@@ -20,7 +20,7 @@ function buildViewport3dDeps(container: HTMLElement): Viewport3dDeps {
   const cameraManager = new CameraManager(renderer, eventManager)
   const controlsManager = new ControlsManager(
     container,
-    cameraManager.activeCamera
+    cameraManager.activeCamera,
   )
   cameraManager.setControls(controlsManager.controls)
 
@@ -31,7 +31,7 @@ function buildViewport3dDeps(container: HTMLElement): Viewport3dDeps {
     view,
     getActiveCamera,
     getControls,
-    eventManager
+    eventManager,
   )
 
   const lightingManager = new LightingManager(sceneManager.scene, eventManager)
@@ -40,7 +40,7 @@ function buildViewport3dDeps(container: HTMLElement): Viewport3dDeps {
     getActiveCamera,
     getControls,
     () => cameraManager.getCameraState(),
-    eventManager
+    eventManager,
   )
 
   return {
@@ -50,18 +50,18 @@ function buildViewport3dDeps(container: HTMLElement): Viewport3dDeps {
     cameraManager,
     controlsManager,
     lightingManager,
-    viewHelperManager
+    viewHelperManager,
   }
 }
 
 export function createViewport3d(
   container: HTMLElement,
-  options?: Load3DOptions
+  options?: Load3DOptions,
 ): Viewport3d {
   const viewport = new Viewport3d(
     container,
     buildViewport3dDeps(container),
-    options
+    options,
   )
   viewport.start()
   return viewport

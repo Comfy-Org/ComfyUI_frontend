@@ -20,32 +20,32 @@ function useBillingUIInternal() {
     canSubscribeSelfServe,
     snapshotAuthoritative,
     canManageSubscription,
-    canDowngradeToPersonal
+    canDowngradeToPersonal,
   } = useBillingCapabilities()
 
   const permissions = computed(() => ({
     canManageSubscription: canManageSubscription.value,
     canManageSubscriptionLifecycle: canManageSubscription.value,
-    canDowngradeToPersonal: canDowngradeToPersonal.value
+    canDowngradeToPersonal: canDowngradeToPersonal.value,
   }))
   const canReactivatePlan = computed<boolean>(() =>
     pendingServerFact(
       'BE-23885',
       isCloud && shouldUseWorkspaceBilling.value
         ? canReactivate.value
-        : canManageSubscription.value
-    )
+        : canManageSubscription.value,
+    ),
   )
   const canOpenPricingSurface = computed<boolean>(() =>
     pendingServerFact(
       'BE-23885',
       isCloud && shouldUseWorkspaceBilling.value && snapshotAuthoritative.value
         ? canSubscribeSelfServe.value
-        : canManageSubscription.value
-    )
+        : canManageSubscription.value,
+    ),
   )
-  const isSubscriptionCancelled = computed(
-    () => subscription.value?.isCancelled ?? false
+  const isSubscriptionCanceled = computed(
+    () => subscription.value?.isCancelled ?? false,
   )
 
   return {
@@ -53,15 +53,15 @@ function useBillingUIInternal() {
     canReactivatePlan,
     canOpenPricingSurface,
     workspaceType: computed(
-      () => workspace.activeWorkspace?.type ?? 'personal'
+      () => workspace.activeWorkspace?.type ?? 'personal',
     ),
     isInPersonalWorkspace: computed(() => workspace.isInPersonalWorkspace),
     isWorkspaceSubscribed: computed(() => billingState.isWorkspaceSubscribed),
     canAccessSubscriptionFeatures,
-    isSubscriptionCancelled,
+    isSubscriptionCancelled: isSubscriptionCanceled,
     isTeamPlanCancelled: computed(
-      () => isTeamPlan.value && isSubscriptionCancelled.value
-    )
+      () => isTeamPlan.value && isSubscriptionCanceled.value,
+    ),
   }
 }
 

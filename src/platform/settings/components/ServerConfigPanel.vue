@@ -46,7 +46,7 @@
           v-model:form-value="item.value"
           :item="translateItem(item)"
           :label-class="{
-            'text-primary': item.initialValue !== item.value
+            'text-primary': item.initialValue !== item.value,
           }"
         />
       </div>
@@ -55,21 +55,21 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Message from '@comfyorg/design-system/message/Message'
+import type {
+  FormItem as FormItemType,
+  ServerConfigValue,
+} from '@comfyorg/settings-core/types'
 import { storeToRefs } from 'pinia'
 import { onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import FormItem from '@/components/common/FormItem.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import Message from '@comfyorg/design-system/message/Message'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import type { ServerConfig } from '@/constants/serverConfig'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type {
-  FormItem as FormItemType,
-  ServerConfigValue
-} from '@comfyorg/settings-core/types'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { useServerConfigStore } from '@/stores/serverConfigStore'
 import { electronAPI } from '@/utils/envUtil'
 
@@ -81,7 +81,7 @@ const {
   serverConfigValues,
   launchArgs,
   commandLineArgs,
-  modifiedConfigs
+  modifiedConfigs,
 } = storeToRefs(serverConfigStore)
 
 let restartTriggered = false
@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
 
   toast.warning(t('serverConfig.restartRequiredToastSummary'), {
     description: t('serverConfig.restartRequiredToastDetail'),
-    duration: 10_000
+    duration: 10_000,
   })
 })
 
@@ -131,7 +131,7 @@ const translateItem = (item: ServerConfig<ServerConfigValue>): FormItemType => {
     name: t(`serverConfigItems.${item.id}.name`, item.name),
     tooltip: item.tooltip
       ? t(`serverConfigItems.${item.id}.tooltip`, item.tooltip)
-      : undefined
+      : undefined,
   }
 }
 </script>

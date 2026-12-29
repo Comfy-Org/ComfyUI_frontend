@@ -8,8 +8,8 @@ export function shouldRenderExecutionItemList(cards: ErrorCardData[]): boolean {
         card.nodeId &&
         card.errors.length > 0 &&
         card.errors.every(
-          (error) => !error.isRuntimeError && Boolean(error.displayItemLabel)
-        )
+          (error) => !error.isRuntimeError && Boolean(error.displayItemLabel),
+        ),
     )
   )
 }

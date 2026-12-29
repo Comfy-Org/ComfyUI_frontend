@@ -3,13 +3,12 @@ import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
-import type {
-  ChatSession,
-  HistoryGroups
-} from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+import { buildHistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 import {
   DOCK_PREVIEW_CHARS,
-  DOCK_TITLE_CHARS
+  DOCK_TITLE_CHARS,
 } from '@/workbench/extensions/agent/utils/chatHistoryRowText'
 
 import ChatHistoryScreen from './ChatHistoryScreen.vue'
@@ -21,30 +20,41 @@ function session(overrides: Partial<ChatSession> & { id: string }) {
     title: overrides.id,
     updatedAt: NOW,
     titleSource: 'server',
-    ...overrides
+    ...overrides,
   } satisfies ChatSession
 }
 
-function groupsOf(...today: ChatSession[]): HistoryGroups {
-  return { current: [], today, yesterday: [], earlier: [] }
+function groupsOf(
+  sessions: ChatSession[],
+  activeSessionId: string | null = null,
+): HistoryGroups {
+  return buildHistoryGroups({
+    sessions,
+    activeSessionId,
+    currentWorkflowId: null,
+    workflowsById: new Map(),
+    fallbackWorkflowName: 'Untitled workflow',
+  })
 }
 
 function renderScreen(
   sessions: ChatSession[],
   props: {
+    activeSessionId?: string | null
     workflowNameFor?: (s: { workflowId?: string }) => string | undefined
-  } = {}
+  } = {},
 ) {
+  const { activeSessionId = null, ...rest } = props
   return render(ChatHistoryScreen, {
-    props: { groups: groupsOf(...sessions), ...props },
-    global: { plugins: [i18n] }
+    props: { groups: groupsOf(sessions, activeSessionId), ...rest },
+    global: { plugins: [i18n] },
   })
 }
 
 async function search(user: ReturnType<typeof userEvent.setup>, text: string) {
   await user.type(
     screen.getByRole('combobox', { name: 'Search chat history' }),
-    text
+    text,
   )
 }
 
@@ -66,8 +76,8 @@ describe('ChatHistoryScreen search highlights', () => {
       session({
         id: 'a',
         title: 'Weekly Plan',
-        preview: 'Help me plan the week'
-      })
+        preview: 'Help me plan the week',
+      }),
     ])
 
     await search(user, 'PLAN')
@@ -152,7 +162,7 @@ describe('ChatHistoryScreen search match line', () => {
 
     const row = screen.getByRole('button', { name: title })
     expect(within(row).getAllByText(/^(Title|Message|Workflow):/)).toHaveLength(
-      1
+      1,
     )
     expect(within(row).getByText(/^Title:/)).toBeVisible()
   })
@@ -165,10 +175,10 @@ describe('ChatHistoryScreen search match line', () => {
           id: 'a',
           title: 'Weekly plan',
           preview: 'Help me plan the week',
-          workflowId: 'wf'
-        })
+          workflowId: 'wf',
+        }),
       ],
-      { workflowNameFor: () => 'Plan board' }
+      { workflowNameFor: () => 'Plan board' },
     )
 
     await search(user, 'plan')
@@ -189,7 +199,7 @@ describe('ChatHistoryScreen search workflow tail', () => {
   it('shows the date untruncated and the workflow name middle-truncated', async () => {
     const user = userEvent.setup()
     renderScreen([session({ id: 'a', title: 'Cats', workflowId: 'wf' })], {
-      workflowNameFor: () => LONG_WORKFLOW
+      workflowNameFor: () => LONG_WORKFLOW,
     })
 
     await search(user, 'cats')
@@ -197,7 +207,7 @@ describe('ChatHistoryScreen search workflow tail', () => {
     const row = screen.getByRole('button', { name: 'Cats' })
     expect(within(row).getByText('Nov 10')).toBeVisible()
     expect(
-      within(row).queryByText(LONG_WORKFLOW, { ignore: SCREEN_READER_ONLY })
+      within(row).queryByText(LONG_WORKFLOW, { ignore: SCREEN_READER_ONLY }),
     ).toBeNull()
     const tail = within(row).getByText(/^Portrait.*…/)
     expect(tail.textContent).toHaveLength(18)
@@ -207,7 +217,7 @@ describe('ChatHistoryScreen search workflow tail', () => {
   it('keeps a workflow match visible inside the truncated tail', async () => {
     const user = userEvent.setup()
     renderScreen([session({ id: 'a', title: 'Cats', workflowId: 'wf' })], {
-      workflowNameFor: () => LONG_WORKFLOW
+      workflowNameFor: () => LONG_WORKFLOW,
     })
 
     await search(user, 'copy')
@@ -219,17 +229,9 @@ describe('ChatHistoryScreen search workflow tail', () => {
 
   it('shrinks the workflow name while the current marker shares the line', async () => {
     const user = userEvent.setup()
-    render(ChatHistoryScreen, {
-      props: {
-        groups: {
-          current: [session({ id: 'a', title: 'Cats', workflowId: 'wf' })],
-          today: [],
-          yesterday: [],
-          earlier: []
-        },
-        workflowNameFor: () => LONG_WORKFLOW
-      },
-      global: { plugins: [i18n] }
+    renderScreen([session({ id: 'a', title: 'Cats', workflowId: 'wf' })], {
+      activeSessionId: 'a',
+      workflowNameFor: () => LONG_WORKFLOW,
     })
 
     await search(user, 'cats')

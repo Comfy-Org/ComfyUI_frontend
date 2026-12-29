@@ -26,7 +26,7 @@ interface ImageUploadComboOptions extends ComboInputOptions {
  * Narrows from base InputSpec to augmented type.
  */
 export function isImageUploadInput(
-  inputData: InputSpec
+  inputData: InputSpec,
 ): inputData is [string, ImageUploadComboOptions] {
   const options = inputData[1]
   return (

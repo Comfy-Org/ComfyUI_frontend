@@ -29,16 +29,16 @@ async function readFeatures(
   {
     cloudBaseUrl,
     fetchImpl,
-    timeoutMs = DEFAULT_TIMEOUT_MS
+    timeoutMs = DEFAULT_TIMEOUT_MS,
   }: FeaturesReadOptions,
-  init: RequestInit
+  init: RequestInit,
 ): Promise<unknown> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetchImpl(`${cloudBaseUrl}/api/features`, {
       ...init,
-      signal: controller.signal
+      signal: controller.signal,
     })
     return response.ok ? await response.json() : undefined
   } catch {
@@ -55,16 +55,16 @@ async function readFeatures(
  */
 export async function readAnonymousFeatureFlag(
   options: FeaturesReadOptions,
-  key: string
+  key: string,
 ): Promise<boolean> {
   return readsLiteralTrue(
     await readFeatures(options, { credentials: 'omit' }),
-    key
+    key,
   )
 }
 
 export function readWebSessionProbe(
-  options: FeaturesReadOptions
+  options: FeaturesReadOptions,
 ): Promise<boolean> {
   return readAnonymousFeatureFlag(options, 'web_session_probe')
 }
@@ -96,7 +96,7 @@ export async function resolveUnifiedWebSession({
   const body = await readFeatures(options, {
     credentials: 'include',
     cache: 'no-store',
-    headers: { 'X-Comfy-Client': client }
+    headers: { 'X-Comfy-Client': client },
   })
   return readsLiteralTrue(body, 'unified_web_session')
 }

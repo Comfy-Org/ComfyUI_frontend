@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 
+import { disposeObject3D } from '#/load3d/SceneModelManager'
 import type { SceneOverlay } from '#/load3d/interfaces'
 
 import { computeSubjectTransform } from './cameraTransform'
+import { SUBJECT_MODEL_SCENE_SCALE } from './subjectModel'
 import { DEFAULT_CAMERA_INFO_STATE } from './types'
 import type { CameraInfoCameraType, CameraInfoState } from './types'
 
@@ -24,6 +26,7 @@ export class CameraInfoOverlay implements SceneOverlay {
   private readonly referenceCube: THREE.Mesh
   private readonly referenceCubeEdges: THREE.LineSegments
   private readonly axesHelper: THREE.AxesHelper
+  private subjectModel: THREE.Object3D | null = null
 
   private renderCamera: THREE.Camera | null = null
   private disposed = false
@@ -35,7 +38,7 @@ export class CameraInfoOverlay implements SceneOverlay {
       this.state.fov,
       1,
       SUBJECT_CAMERA_NEAR,
-      SUBJECT_CAMERA_FAR
+      SUBJECT_CAMERA_FAR,
     )
     this.subjectOrthographic = new THREE.OrthographicCamera(
       -ORTHO_FRUSTUM_HALF,
@@ -43,22 +46,22 @@ export class CameraInfoOverlay implements SceneOverlay {
       ORTHO_FRUSTUM_HALF,
       -ORTHO_FRUSTUM_HALF,
       SUBJECT_CAMERA_NEAR,
-      SUBJECT_CAMERA_FAR
+      SUBJECT_CAMERA_FAR,
     )
     this.subjectCamera = this.subjectCameraFor(this.state.cameraType)
 
     const cubeGeometry = new THREE.BoxGeometry(
       REFERENCE_CUBE_SIZE,
       REFERENCE_CUBE_SIZE,
-      REFERENCE_CUBE_SIZE
+      REFERENCE_CUBE_SIZE,
     )
     this.referenceCube = new THREE.Mesh(
       cubeGeometry,
       new THREE.MeshStandardMaterial({
         color: 0xb8bcc4,
         roughness: 0.55,
-        metalness: 0.15
-      })
+        metalness: 0.15,
+      }),
     )
     this.referenceCube.position.set(0, REFERENCE_CUBE_SIZE / 2, 0)
 
@@ -67,8 +70,8 @@ export class CameraInfoOverlay implements SceneOverlay {
       new THREE.LineBasicMaterial({
         color: 0x1a1a1a,
         transparent: true,
-        opacity: 0.4
-      })
+        opacity: 0.4,
+      }),
     )
     this.referenceCube.add(this.referenceCubeEdges)
 
@@ -112,11 +115,24 @@ export class CameraInfoOverlay implements SceneOverlay {
     this.disposed = true
     this.disposeCameraHelper()
     this.detach()
+    this.releaseSubjectModel()
     this.referenceCube.geometry.dispose()
     ;(this.referenceCube.material as THREE.Material).dispose()
     this.referenceCubeEdges.geometry.dispose()
     ;(this.referenceCubeEdges.material as THREE.Material).dispose()
     this.axesHelper.dispose()
+  }
+
+  setSubjectModel(model: THREE.Object3D | null): void {
+    this.releaseSubjectModel()
+    if (this.disposed) {
+      if (model) disposeObject3D(model, new Set())
+      return
+    }
+    this.subjectModel = model
+    if (model) this.referenceGroup.add(model)
+    this.referenceCube.visible = !model
+    this.axesHelper.scale.setScalar(model ? SUBJECT_MODEL_SCENE_SCALE : 1)
   }
 
   getSubjectCamera(): THREE.Camera {
@@ -145,6 +161,13 @@ export class CameraInfoOverlay implements SceneOverlay {
     }
     this.applyStateToScene()
     if (modeChanged || cameraTypeChanged) this.refreshHelperVisibility()
+  }
+
+  private releaseSubjectModel(): void {
+    if (!this.subjectModel) return
+    this.referenceGroup.remove(this.subjectModel)
+    disposeObject3D(this.subjectModel, new Set())
+    this.subjectModel = null
   }
 
   private applyStateToScene(): void {
@@ -207,7 +230,7 @@ function cloneState(state: CameraInfoState): CameraInfoState {
     lookAt: { position: { ...state.lookAt.position } },
     quaternion: {
       position: { ...state.quaternion.position },
-      quat: { ...state.quaternion.quat }
-    }
+      quat: { ...state.quaternion.quat },
+    },
   }
 }

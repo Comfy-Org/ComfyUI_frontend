@@ -12,27 +12,27 @@ vi.mock(import('@/config/checkoutUi'), { spy: true })
 vi.mock(import('@/views/CheckoutView.vue'), async () => {
   const { defineComponent, h } = await import('vue')
   return {
-    default: defineComponent({ render: () => h('h1', 'Embedded checkout') })
+    default: defineComponent({ render: () => h('h1', 'Embedded checkout') }),
   }
 })
 
 vi.mock(import('@/views/FullPageCheckoutView.vue'), async () => {
   const { defineComponent, h } = await import('vue')
   return {
-    default: defineComponent({ render: () => h('h1', 'Full-page checkout') })
+    default: defineComponent({ render: () => h('h1', 'Full-page checkout') }),
   }
 })
 
 vi.mock(import('@/views/EntryErrorView.vue'), async () => {
   const { defineComponent, h } = await import('vue')
   return {
-    default: defineComponent({ render: () => h('h1', 'Entry error') })
+    default: defineComponent({ render: () => h('h1', 'Entry error') }),
   }
 })
 
 const HEADINGS: Record<CheckoutUiVariant, string> = {
   embedded: 'Embedded checkout',
-  full_page: 'Full-page checkout'
+  full_page: 'Full-page checkout',
 }
 
 function renderRoute() {
@@ -46,7 +46,7 @@ describe('CheckoutRouteView', () => {
 
   it('shows only the loading frame until the variant is known', async () => {
     vi.mocked(awaitCheckoutUiVariant).mockReturnValue(
-      new Promise(() => undefined)
+      new Promise(() => undefined),
     )
     renderRoute()
     await nextTick()
@@ -57,7 +57,7 @@ describe('CheckoutRouteView', () => {
 
   it.for<{ variant: CheckoutUiVariant; other: CheckoutUiVariant }>([
     { variant: 'embedded', other: 'full_page' },
-    { variant: 'full_page', other: 'embedded' }
+    { variant: 'full_page', other: 'embedded' },
   ])(
     'renders only the $variant checkout once it is known',
     async ({ variant, other }) => {
@@ -65,18 +65,18 @@ describe('CheckoutRouteView', () => {
       renderRoute()
 
       expect(
-        await screen.findByRole('heading', { name: HEADINGS[variant] })
+        await screen.findByRole('heading', { name: HEADINGS[variant] }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('heading', { name: HEADINGS[other] })
+        screen.queryByRole('heading', { name: HEADINGS[other] }),
       ).not.toBeInTheDocument()
       expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for<{ variant: CheckoutUiVariant; heading: string }>([
     { variant: 'embedded', heading: 'Entry error' },
-    { variant: 'full_page', heading: 'Full-page checkout' }
+    { variant: 'full_page', heading: 'Full-page checkout' },
   ])(
     'explains an unreadable checkout link as $heading on the $variant checkout',
     async ({ variant, heading }) => {
@@ -85,8 +85,8 @@ describe('CheckoutRouteView', () => {
       renderRoute()
 
       expect(
-        await screen.findByRole('heading', { name: heading })
+        await screen.findByRole('heading', { name: heading }),
       ).toBeInTheDocument()
-    }
+    },
   )
 })

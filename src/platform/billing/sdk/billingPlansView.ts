@@ -1,9 +1,8 @@
 import type { BillingPlansData } from '@comfyorg/account-core/billing'
-
 import type {
   BillingPlansResponse,
   Plan,
-  TeamCreditStops
+  TeamCreditStops,
 } from '@comfyorg/billing-core'
 
 import { asSafeNumber } from './safeInt64'
@@ -25,11 +24,19 @@ type StopPrice = TeamCreditStops['stops'][number]['monthly']
  */
 /** An absent grant stays absent; one a number cannot hold exactly fails the plan. */
 function projectCredits(
-  raw: DecodedPlan['credits']
+  raw: DecodedPlan['credits'],
 ): Pick<Plan, 'credits'> | undefined {
   if (raw === undefined) return {}
   const credits = asSafeNumber(raw)
   return credits === undefined ? undefined : { credits }
+}
+
+function projectListPrice(
+  raw: DecodedPlan['list_price_cents'],
+): Pick<Plan, 'list_price_cents'> | undefined {
+  if (raw === undefined) return {}
+  const list_price_cents = asSafeNumber(raw)
+  return list_price_cents === undefined ? undefined : { list_price_cents }
 }
 
 function projectFeatureItem({
@@ -42,7 +49,7 @@ function projectFeatureItem({
 }
 
 function projectFeatureItems(
-  raw: DecodedPlan['feature_items']
+  raw: DecodedPlan['feature_items'],
 ): Pick<Plan, 'feature_items'> {
   if (raw === undefined) return {}
   return { feature_items: raw.map(projectFeatureItem) }
@@ -51,19 +58,22 @@ function projectFeatureItems(
 function projectPlan({
   credits: rawCredits,
   feature_items: rawFeatureItems,
+  list_price_cents: rawListPrice,
   ...plan
 }: DecodedPlan): Plan | undefined {
   const credits = projectCredits(rawCredits)
+  const listPrice = projectListPrice(rawListPrice)
   const featureItems = projectFeatureItems(rawFeatureItems)
   const credits_cents = asSafeNumber(plan.credits_cents)
   const max_seats = asSafeNumber(plan.max_seats)
   const price_cents = asSafeNumber(plan.price_cents)
   const total_cost_cents = asSafeNumber(plan.seat_summary.total_cost_cents)
   const total_credits_cents = asSafeNumber(
-    plan.seat_summary.total_credits_cents
+    plan.seat_summary.total_credits_cents,
   )
   if (
     credits === undefined ||
+    listPrice === undefined ||
     credits_cents === undefined ||
     max_seats === undefined ||
     price_cents === undefined ||
@@ -74,6 +84,7 @@ function projectPlan({
   return {
     ...plan,
     ...credits,
+    ...listPrice,
     ...featureItems,
     credits_cents,
     max_seats,
@@ -81,13 +92,13 @@ function projectPlan({
     seat_summary: {
       seat_count: plan.seat_summary.seat_count,
       total_cost_cents,
-      total_credits_cents
-    }
+      total_credits_cents,
+    },
   }
 }
 
 function projectStopPrice(
-  price: DecodedStop['monthly']
+  price: DecodedStop['monthly'],
 ): StopPrice | undefined {
   const list_price_cents = asSafeNumber(price.list_price_cents)
   const price_cents = asSafeNumber(price.price_cents)
@@ -102,7 +113,7 @@ function projectStopPrice(
 }
 
 function projectStop(
-  stop: DecodedStop
+  stop: DecodedStop,
 ): TeamCreditStops['stops'][number] | undefined {
   const credits = asSafeNumber(stop.credits)
   const monthly = projectStopPrice(stop.monthly)
@@ -114,7 +125,7 @@ function projectStop(
 
 function projectAll<T, U>(
   items: readonly T[],
-  project: (item: T) => U | undefined
+  project: (item: T) => U | undefined,
 ): U[] | undefined {
   const projected: U[] = []
   for (const item of items) {
@@ -130,7 +141,7 @@ function projectAll<T, U>(
  * undefined when a value in it cannot be held exactly.
  */
 export function projectBillingPlans(
-  data: BillingPlansData
+  data: BillingPlansData,
 ): BillingPlansResponse | undefined {
   const { team_credit_stops, ...rest } = data
   const plans = projectAll(data.plans, projectPlan)
@@ -143,7 +154,7 @@ export function projectBillingPlans(
     plans,
     team_credit_stops: {
       default_stop_index: team_credit_stops.default_stop_index,
-      stops
-    }
+      stops,
+    },
   }
 }

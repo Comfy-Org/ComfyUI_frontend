@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
@@ -23,7 +23,7 @@ test.describe('Comfy.Workflow.ConfirmDelete', () => {
   })
 
   test('on (default): right-click → Delete prompts the confirm dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting('Comfy.Workflow.ConfirmDelete', true)
 
@@ -34,7 +34,7 @@ test.describe('Comfy.Workflow.ConfirmDelete', () => {
   })
 
   test('off: right-click → Delete bypasses the confirm dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting('Comfy.Workflow.ConfirmDelete', false)
 

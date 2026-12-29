@@ -3,13 +3,13 @@ import type { LocationQuery } from 'vue-router'
 
 import {
   clearPreservedQuery,
-  getPreservedQueryParam
+  getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 
 import {
   isValidShareId,
-  preserveLoggedOutShareAuthAttribution
+  preserveLoggedOutShareAuthAttribution,
 } from './shareAuthAttribution'
 
 const SHARE_AUTH_NAMESPACE = PRESERVED_QUERY_NAMESPACES.SHARE_AUTH
@@ -17,7 +17,7 @@ const invalidShareQueries: Array<{ name: string; query: LocationQuery }> = [
   { name: 'missing', query: {} },
   { name: 'array value', query: { share: ['share-id-1'] } },
   { name: 'invalid characters', query: { share: '../share-id-1' } },
-  { name: 'too long', query: { share: 'a'.repeat(129) } }
+  { name: 'too long', query: { share: 'a'.repeat(129) } },
 ]
 
 describe('shareAuthAttribution', () => {
@@ -29,10 +29,10 @@ describe('shareAuthAttribution', () => {
     preserveLoggedOutShareAuthAttribution({ share: 'share-id_1.2' }, false)
 
     expect(getPreservedQueryParam(SHARE_AUTH_NAMESPACE, 'share')).toBe(
-      'share-id_1.2'
+      'share-id_1.2',
     )
     expect(sessionStorage.getItem('Comfy.PreservedQuery.share_auth')).toContain(
-      'share-id_1.2'
+      'share-id_1.2',
     )
   })
 
@@ -40,7 +40,7 @@ describe('shareAuthAttribution', () => {
     preserveLoggedOutShareAuthAttribution({ share: 'share-id-1' }, true)
 
     expect(
-      getPreservedQueryParam(SHARE_AUTH_NAMESPACE, 'share')
+      getPreservedQueryParam(SHARE_AUTH_NAMESPACE, 'share'),
     ).toBeUndefined()
     expect(sessionStorage.getItem('Comfy.PreservedQuery.share_auth')).toBeNull()
   })
@@ -51,12 +51,12 @@ describe('shareAuthAttribution', () => {
       preserveLoggedOutShareAuthAttribution(query, false)
 
       expect(
-        getPreservedQueryParam(SHARE_AUTH_NAMESPACE, 'share')
+        getPreservedQueryParam(SHARE_AUTH_NAMESPACE, 'share'),
       ).toBeUndefined()
       expect(
-        sessionStorage.getItem('Comfy.PreservedQuery.share_auth')
+        sessionStorage.getItem('Comfy.PreservedQuery.share_auth'),
       ).toBeNull()
-    }
+    },
   )
 
   it.for([
@@ -70,7 +70,7 @@ describe('shareAuthAttribution', () => {
     { shareId: 'share id', expected: false },
     { shareId: '\u5171\u4eab', expected: false },
     { shareId: 'a'.repeat(129), expected: false },
-    { shareId: '', expected: false }
+    { shareId: '', expected: false },
   ])('validates "$shareId" as $expected', ({ shareId, expected }) => {
     expect(isValidShareId(shareId)).toBe(expected)
   })

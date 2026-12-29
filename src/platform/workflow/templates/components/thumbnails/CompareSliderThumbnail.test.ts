@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import CompareSliderThumbnail from '@/platform/workflow/templates/components/thumbnails/CompareSliderThumbnail.vue'
@@ -10,9 +10,9 @@ vi.mock<unknown>(
     default: {
       name: 'BaseThumbnail',
       template: '<div class="base-thumbnail"><slot /></div>',
-      props: ['isHovered']
-    }
-  })
+      props: ['isHovered'],
+    },
+  }),
 )
 
 vi.mock<unknown>(import('@/components/common/LazyImage.vue'), () => ({
@@ -20,8 +20,8 @@ vi.mock<unknown>(import('@/components/common/LazyImage.vue'), () => ({
     name: 'LazyImage',
     template:
       '<img :src="src" :alt="alt" :class="imageClass" :style="imageStyle" draggable="false" />',
-    props: ['src', 'alt', 'imageClass', 'imageStyle']
-  }
+    props: ['src', 'alt', 'imageClass', 'imageStyle'],
+  },
 }))
 
 const mockRect = (el: HTMLElement, width: number) => {
@@ -34,7 +34,7 @@ const mockRect = (el: HTMLElement, width: number) => {
     height: 100,
     x: 0,
     y: 0,
-    toJSON: () => ({})
+    toJSON: () => ({}),
   })
 }
 
@@ -46,8 +46,8 @@ describe('CompareSliderThumbnail', () => {
         overlayImageSrc: '/overlay-image.jpg',
         alt: 'Comparison Image',
         isVideo: false,
-        ...props
-      }
+        ...props,
+      },
     })
   }
 

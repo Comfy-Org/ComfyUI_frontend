@@ -3,6 +3,7 @@
     :type
     :disabled="disabled || loading"
     :aria-busy="loading || undefined"
+    :data-variant="variant"
     :class="cn(buttonVariants({ variant, size }), customClass)"
   >
     <i
@@ -18,21 +19,20 @@
 </template>
 
 <script setup lang="ts">
+import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 /**
  * The cloud app's Button, as a native button: same variant classes, same
  * loading treatment (spinner with the label kept for screen readers).
  */
 import type { HTMLAttributes } from 'vue'
 
-import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
-import { buttonVariants } from '@comfyorg/design-system/button.variants'
-import { cn } from '@comfyorg/tailwind-utils'
-
 const {
   type = 'button',
   class: customClass = '',
   loading = false,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   type?: 'button' | 'submit'
   variant?: ButtonVariants['variant']

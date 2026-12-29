@@ -1,10 +1,14 @@
+import { tryOnScopeDispose } from '@vueuse/core'
 import { computed } from 'vue'
 
 import {
   asHistoryReference,
-  useWidgetHistoryStore
+  useWidgetHistoryStore,
 } from '@/stores/widgetHistoryStore'
-import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
+import type {
+  HistoryDirection,
+  WidgetHistoryScope,
+} from '@/stores/widgetHistoryStore'
 
 const PAINTER_HISTORY_BUDGET_BYTES = 512 * 1024 * 1024
 const PAINTER_HISTORY_COMPRESS_MIN_PIXELS = 1_000_000
@@ -30,7 +34,7 @@ let nextSequence = 0
 
 export function clampCanvasRect(
   rect: CanvasRect,
-  canvas: { width: number; height: number }
+  canvas: { width: number; height: number },
 ): CanvasRect | null {
   const x = Math.max(0, Math.floor(rect.x))
   const y = Math.max(0, Math.floor(rect.y))
@@ -51,7 +55,7 @@ function blankCanvas(width: number, height: number) {
 
 export function captureCanvasRegion(
   source: HTMLCanvasElement,
-  { x, y, width, height }: CanvasRect
+  { x, y, width, height }: CanvasRect,
 ): CanvasRegion | null {
   const target = blankCanvas(width, height)
   if (!target) return null
@@ -62,7 +66,7 @@ export function captureCanvasRegion(
     width,
     height,
     sequence: nextSequence++,
-    pixels: { canvas: target.canvas }
+    pixels: { canvas: target.canvas },
   })
 }
 
@@ -97,7 +101,7 @@ function releaseRegion({ pixels }: CanvasRegion) {
 
 function paintCanvasRegion(
   ctx: CanvasRenderingContext2D,
-  { x, y, width, height, pixels }: CanvasRegion
+  { x, y, width, height, pixels }: CanvasRegion,
 ): boolean {
   if (!pixels.canvas) return false
   ctx.save()
@@ -120,7 +124,7 @@ async function decodeBitmap(png: Blob): Promise<ImageBitmap | null> {
 async function decodeRegion({
   width,
   height,
-  pixels
+  pixels,
 }: CanvasRegion): Promise<boolean> {
   const png = pixels.png
   const bitmap = png ? await decodeBitmap(png) : null
@@ -158,7 +162,7 @@ export function usePainterHistory({
   onRestore,
   canRestore = () => true,
   budgetBytes = PAINTER_HISTORY_BUDGET_BYTES,
-  compressMinPixels = PAINTER_HISTORY_COMPRESS_MIN_PIXELS
+  compressMinPixels = PAINTER_HISTORY_COMPRESS_MIN_PIXELS,
 }: UsePainterHistoryOptions) {
   const store = useWidgetHistoryStore()
   let pending = Promise.resolve()
@@ -169,7 +173,7 @@ export function usePainterHistory({
     return store
       .storedSteps()
       .flatMap(({ scope, value }) =>
-        isCanvasRegion(value) ? [{ scope, region: value }] : []
+        isCanvasRegion(value) ? [{ scope, region: value }] : [],
       )
   }
 
@@ -179,11 +183,11 @@ export function usePainterHistory({
 
   function enforceBudget() {
     const regions = storedRegions().sort(
-      (a, b) => a.region.sequence - b.region.sequence
+      (a, b) => a.region.sequence - b.region.sequence,
     )
     let total = regions.reduce(
       (sum, { region }) => sum + regionBytes(region),
-      0
+      0,
     )
     for (const { scope, region } of regions) {
       if (total <= budgetBytes) return
@@ -208,7 +212,7 @@ export function usePainterHistory({
   }
 
   function dropRegions(
-    regions: { scope: WidgetHistoryScope; region: CanvasRegion }[]
+    regions: { scope: WidgetHistoryScope; region: CanvasRegion }[],
   ) {
     for (const { scope, region } of regions) {
       store.dropStep(scope, region)
@@ -218,15 +222,15 @@ export function usePainterHistory({
 
   function dropOtherCanvasRegions({
     widgetId,
-    rootGraphId
+    rootGraphId,
   }: WidgetHistoryScope) {
     dropRegions(
       storedRegions().filter(
         ({ scope, region }) =>
           scope.rootGraphId === rootGraphId &&
           scope.widgetId === widgetId &&
-          !ownRegions.has(region)
-      )
+          !ownRegions.has(region),
+      ),
     )
   }
 
@@ -249,7 +253,7 @@ export function usePainterHistory({
     target: WidgetHistoryScope,
     ctx: CanvasRenderingContext2D,
     next: CanvasRegion,
-    direction: 'undo' | 'redo'
+    direction: HistoryDirection,
   ) {
     const current = captureCanvasRegion(ctx.canvas, next)
     if (!current) return
@@ -264,12 +268,12 @@ export function usePainterHistory({
     onRestore()
   }
 
-  function nextStep(target: WidgetHistoryScope, direction: 'undo' | 'redo') {
+  function nextStep(target: WidgetHistoryScope, direction: HistoryDirection) {
     const next = store.peek(target, direction)?.value
     return isCanvasRegion(next) && ownRegions.has(next) ? next : undefined
   }
 
-  async function travel(direction: 'undo' | 'redo'): Promise<void> {
+  async function travel(direction: HistoryDirection): Promise<void> {
     const target = scope()
     const ctx = context()
     const next = target && nextStep(target, direction)
@@ -282,7 +286,7 @@ export function usePainterHistory({
     swapRegion(target, ctx, next, direction)
   }
 
-  function enqueue(direction: 'undo' | 'redo') {
+  function enqueue(direction: HistoryDirection) {
     pendingCount++
     const run = pending
       .then(() => travel(direction))
@@ -306,6 +310,15 @@ export function usePainterHistory({
     return !!target && !!nextStep(target, 'redo')
   })
 
+  tryOnScopeDispose(
+    store.registerTraveler({
+      scope,
+      canTravel: (direction) =>
+        direction === 'undo' ? canUndo.value : canRedo.value,
+      travel: enqueue,
+    }),
+  )
+
   return {
     canUndo,
     canRedo,
@@ -313,6 +326,6 @@ export function usePainterHistory({
     record,
     discard,
     undo: () => enqueue('undo'),
-    redo: () => enqueue('redo')
+    redo: () => enqueue('redo'),
   }
 }

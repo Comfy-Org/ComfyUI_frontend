@@ -5,7 +5,7 @@ import type { components } from '@/types/comfyRegistryTypes'
 type SafeNestedProperty<
   T,
   K1 extends keyof T,
-  K2 extends keyof NonNullable<T[K1]>
+  K2 extends keyof NonNullable<T[K1]>,
 > = T[K1] extends undefined | null ? undefined : NonNullable<T[K1]>[K2]
 
 type RegistryNodePack = components['schemas']['Node']

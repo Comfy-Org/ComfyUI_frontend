@@ -21,22 +21,22 @@
 
 <script setup lang="ts">
 import type { RetentionFlowResponse } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { onMounted, onUnmounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import CancelSubscriptionDialogContent from '@/platform/billing/subscription/components/CancelSubscriptionDialogContent.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import CancellationSurveyStep from '@/platform/billing/subscription/components/CancellationSurveyStep.vue'
+import CancelSubscriptionDialogContent from '@/platform/billing/subscription/components/CancelSubscriptionDialogContent.vue'
 import RetentionOfferStep from '@/platform/billing/subscription/components/RetentionOfferStep.vue'
 import { recordRetentionFlowEvent } from '@/platform/billing/subscription/launchCancellationFlow'
 import type { CancellationSurveyExit } from '@/platform/billing/subscription/utils/cancellationSurvey'
 import type { RetentionOfferOutcome } from '@/platform/billing/subscription/utils/retentionOffer'
 import {
   createCancelFlowReporter,
-  getSubscriptionCancellationMetadata
+  getSubscriptionCancellationMetadata,
 } from '@/platform/billing/subscription/utils/subscriptionCancellationTelemetry'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useDialogStore } from '@/stores/dialogStore'
 
 type CancellationFlowStep = 'survey' | 'offer' | 'confirm'
@@ -60,17 +60,17 @@ const offerSession =
         offer: flow.offer,
         subscription: flow.subscription,
         sessionId: flow.session_id,
-        workspaceId
+        workspaceId,
       }
     : null
 const stepAfterSurvey: CancellationFlowStep = offerSession ? 'offer' : 'confirm'
 const step = shallowRef<CancellationFlowStep>(
-  surveyId ? 'survey' : stepAfterSurvey
+  surveyId ? 'survey' : stepAfterSurvey,
 )
 
 const cancelReport = createCancelFlowReporter(telemetry, () => ({
   duration: subscription.value?.duration,
-  tier: tier.value
+  tier: tier.value,
 }))
 let keptByOffer = false
 
@@ -79,7 +79,7 @@ function cancellationMetadata() {
     cancelAt,
     duration: subscription.value?.duration,
     endDate: subscription.value?.endDate,
-    tier: tier.value
+    tier: tier.value,
   })
 }
 
@@ -87,7 +87,7 @@ onMounted(() => {
   if (flow) void recordRetentionFlowEvent(flow.session_id, 'flow_opened')
   telemetry?.trackSubscriptionCancellation(
     'flow_opened',
-    cancellationMetadata()
+    cancellationMetadata(),
   )
   cancelReport.intent()
 })
@@ -118,7 +118,7 @@ function onOfferDecision(outcome: RetentionOfferOutcome) {
   keptByOffer = outcome === 'retained' || outcome === 'pending'
   if (outcome === 'pending')
     useToast().warning(t('subscription.retentionOffer.pendingToast'), {
-      duration: 10000
+      duration: 10000,
     })
   closeFlow()
 }

@@ -1,11 +1,26 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { once } from 'es-toolkit'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { createUuidv4 } from '@/utils/uuid'
 
-import { recordDevEvent } from './devPanelLog'
-import type { PermanentDocSubscribeRefusalCode } from './docFrameCodes'
-import { isPermanentSubscribeRefusalCode } from './docFrameCodes'
+import { recordDevEvent } from './crdtLog'
+import type {
+  CatalogRefusalDetail,
+  PermanentDocSubscribeRefusalCode,
+  RetryableDocSubscribeRefusalTelemetryCode,
+} from './docFrameCodes'
+import {
+  invalidatesConfirmedSubscribe,
+  isPermanentSubscribeRefusalCode,
+  retryableDocSubscribeRefusalTelemetryCode,
+} from './docFrameCodes'
+import {
+  STALE_AFTER_MS,
+  SUBSCRIBE_ACK_MAX_TIMEOUTS,
+  SUBSCRIBE_ACK_TIMEOUT_MS,
+  SUBSCRIBE_CATCHUP_GRACE_MS,
+} from './lifecycleTiming'
 
 // FE-1902: the doc id is otherwise held only in memory (set on turn ack), so a
 // panel remount loses the binding until the NEXT turn ack. Persist it per-tab
@@ -43,52 +58,38 @@ const DOC_ID_REFRESH_INTERVAL_MS = DOC_ID_TTL_MS / 2
 const SUBSCRIBE_RETRY_BASE_MS = 500
 const SUBSCRIBE_RETRY_MAX_ATTEMPTS = 6
 
+const MAX_TAG_VALUE_LENGTH = 200
+
+function catalogRefusalTags(
+  catalog: CatalogRefusalDetail | undefined,
+): Record<string, string | number | undefined> {
+  if (!catalog) return {}
+  let joined = ''
+  for (const name of catalog.refusedClasses ?? []) {
+    const next = joined === '' ? name : `${joined},${name}`
+    if (next.length <= MAX_TAG_VALUE_LENGTH) joined = next
+  }
+  return {
+    ...(joined !== '' && { refused_classes: joined }),
+    refused_total: catalog.refusedTotal,
+  }
+}
+
 export type SubscribeGiveUpReason = 'refused' | 'retry_exhausted' | 'timeout'
+
+export interface RecoverableGiveUpReport {
+  /** The last retryable refusal code; absent when none was seen. */
+  refusalCode?: RetryableDocSubscribeRefusalTelemetryCode
+}
 
 const SILENT_PERMANENT_REFUSAL_CODES: ReadonlySet<PermanentDocSubscribeRefusalCode> =
   new Set(['unsupported'])
 
 function isNotifyingPermanentRefusalCode(
-  code: PermanentDocSubscribeRefusalCode
+  code: PermanentDocSubscribeRefusalCode,
 ): boolean {
   return !SILENT_PERMANENT_REFUSAL_CODES.has(code)
 }
-
-/**
- * A `doc_subscribe` that left the transport and was never answered is retried
- * on the same lineage after this long. The ingest relay's own resync budget is
- * 15 s, so a shorter window would stack a duplicate subscribe behind a slow but
- * live catch-up.
- */
-export const SUBSCRIBE_ACK_TIMEOUT_MS = 15_000
-// The third unanswered attempt is terminal: frames at 0 s, 15 s and 30 s,
-// give-up at 45 s. Silent attempts also count into the shared refusal budget.
-export const SUBSCRIBE_ACK_MAX_TIMEOUTS = 3
-
-/**
- * Recency heartbeat budget (BE-9740's FE half): a bound, healthy channel that
- * delivers NO doc-scoped frame for this long gets ONE active probe - a
- * resubscribe whose state-vector catch-up is a no-op on a healthy channel and
- * exactly the observed recovery on a stale one. A stale channel and an idle
- * workflow look identical passively, so expiry probes instead of alarming.
- */
-export const STALE_AFTER_MS = 30_000
-
-/**
- * PM-1405 RCA: a confirmed subscribe (`doc_subscribed: {ok: true}`) is not
- * itself the catch-up - the host sends the ack and the catch-up
- * `doc_update` as two separate frames, and the second can be acked-but-never
- * sent (an observed real anomaly, not a hypothetical). Relying on the
- * passive {@link STALE_AFTER_MS} heartbeat alone to notice leaves the canvas
- * with nothing to show for up to 30 real seconds. Probe again this much
- * sooner, once per catch-up-gap episode, right after the first confirmed
- * subscribe: a resubscribe is a no-op on a doc that had nothing to catch up
- * on, and the active repair on one whose catch-up went missing. A backend
- * that keeps acknowledging the resubscribe without ever minting content is a
- * valid state too, so this fast probe fires at most once per gap - see
- * `usedCatchUpGrace`.
- */
-export const SUBSCRIBE_CATCHUP_GRACE_MS = 2_000
 
 const pageSessionNonce = once(createUuidv4)
 
@@ -98,22 +99,14 @@ interface PersistedDocIdRecord {
   expiresAt: number
 }
 
-function safeSessionStorage(): Storage | null {
-  try {
-    return window.sessionStorage
-  } catch {
-    return null
-  }
-}
-
 function persistDocId(docId: string): void {
   try {
     const record: PersistedDocIdRecord = {
       docId,
       nonce: pageSessionNonce(),
-      expiresAt: Date.now() + DOC_ID_TTL_MS
+      expiresAt: Date.now() + DOC_ID_TTL_MS,
     }
-    safeSessionStorage()?.setItem(DOC_ID_SESSION_KEY, JSON.stringify(record))
+    safeSessionStorage.setItem(DOC_ID_SESSION_KEY, JSON.stringify(record))
   } catch {
     return
   }
@@ -121,7 +114,7 @@ function persistDocId(docId: string): void {
 
 function readPersistedDocId(): string | null {
   try {
-    const raw = safeSessionStorage()?.getItem(DOC_ID_SESSION_KEY)
+    const raw = safeSessionStorage.getItem(DOC_ID_SESSION_KEY)
     if (!raw) return null
     const record = JSON.parse(raw) as Partial<PersistedDocIdRecord>
     if (
@@ -141,18 +134,14 @@ function readPersistedDocId(): string | null {
 }
 
 function clearPersistedDocId(): void {
-  try {
-    safeSessionStorage()?.removeItem(DOC_ID_SESSION_KEY)
-  } catch {
-    // Best-effort.
-  }
+  safeSessionStorage.removeItem(DOC_ID_SESSION_KEY)
 }
 
 export class AgentCrdtDocLifecycle {
   private subscribeRetryTimer: ReturnType<typeof setTimeout> | null = null
   private subscribeRetryAttempt = 0
   // The recency heartbeat: armed only while a subscribe is CONFIRMED (bound +
-  // healthy by definition), slid forward by every doc-scoped frame, cancelled
+  // healthy by definition), slid forward by every doc-scoped frame, canceled
   // by the same lifecycle exits as the subscribe retry. The probe is
   // `resubscribe()` (not `reconcile()`, which no-ops while intent equals
   // reality - and a stale channel's intent DOES equal reality). Within one
@@ -178,17 +167,18 @@ export class AgentCrdtDocLifecycle {
   // The workflow id last notified (reportError + onGaveUp) for a permanent
   // refusal. A reconnect to the SAME workflow answered with the SAME
   // permanent code is one unchanged fact, not a new one - re-arm only when
-  // the target actually changes (retarget/doc_reset) or a subscribe for it
+  // the target or lineage changes, the tab activity changes, or a subscribe
   // actually succeeds (`onSubscribeConfirmed`), never on a bare reconnect
   // that never recovers. See `resetNotifiedGiveUp`.
   private lastNotifiedGiveUpWorkflowId: string | null = null
   // Stale-ack race: an ack-timeout resubscribe can leave the OLDER attempt
   // still outstanding at the doc-host while a NEWER one (sent on the same
-  // lineage) confirms first. A confirm and a permanent refusal can never
+  // lineage) confirms first. A confirm and a refusal can never
   // both be the answer to the SAME subscribe, so once this is true, any
-  // permanent refusal that arrives before another subscribe is sent cannot
+  // refusal that arrives before another subscribe is sent cannot
   // be answering the one that just confirmed - it must be the older
-  // attempt's late answer - and `onSubscribeRefused` discards it instead of
+  // attempt's late answer unless it invalidates the active subscription.
+  // `onSubscribeRefused` discards late answers instead of
   // tearing down the confirm's own probe/latch. Cleared by the next actual
   // send (`onSubscribeSent`), which starts a fresh round.
   private confirmedSinceLastSend = false
@@ -197,15 +187,27 @@ export class AgentCrdtDocLifecycle {
   // no more often than DOC_ID_REFRESH_INTERVAL_MS, so a doc that keeps
   // delivering frames keeps its rebind window instead of lapsing mid-session.
   private lastPersistedAt = 0
+  // Diagnostics for a recoverable give-up: the last retryable refusal code
+  // and when the document last confirmed, so a report can tell an idle
+  // credential expiry from a refusal loop on a fresh subscribe.
+  private lastRetryableRefusalCode: RetryableDocSubscribeRefusalTelemetryCode | null =
+    null
+  private lastConfirmedAt: number | null = null
   // PM-1405: caps the fast catch-up probe to one shot per gap episode. Set on
   // the first confirmed subscribe of an episode, cleared when real content
   // arrives (the episode is over) or the episode restarts (bind/reconnect).
   private usedCatchUpGrace = false
+  private socketClosed = false
+  private silenceReconnectSpent = false
 
   constructor(
     private readonly workflowId: () => string | null,
     private readonly resubscribe: () => boolean | void,
-    private readonly onGaveUp: (reason: SubscribeGiveUpReason) => void
+    private readonly onGaveUp: (
+      reason: SubscribeGiveUpReason,
+      report?: RecoverableGiveUpReport,
+    ) => void,
+    private readonly reconnectTransport?: () => void,
   ) {}
 
   readPersistedDocId(): string | null {
@@ -218,7 +220,10 @@ export class AgentCrdtDocLifecycle {
 
   onSubscribeConfirmed(): void {
     this.clearAckTimer()
+    this.lastConfirmedAt = Date.now()
+    this.lastRetryableRefusalCode = null
     this.gaveUp = false
+    this.silenceReconnectSpent = false
     this.recoverableGiveUpReason = null
     this.confirmedSinceLastSend = true
     this.resetNotifiedGiveUp()
@@ -233,21 +238,36 @@ export class AgentCrdtDocLifecycle {
     if (workflowId !== null) this.persistConfirmedDocId(workflowId)
   }
 
+  isLateSubscribeRefusal(code: unknown): boolean {
+    return this.confirmedSinceLastSend && !invalidatesConfirmedSubscribe(code)
+  }
+
   /** Returns whether this refusal newly triggered a give-up notification. */
-  onSubscribeRefused(code?: string): boolean {
+  onSubscribeRefused(code?: string, catalog?: CatalogRefusalDetail): boolean {
+    if (this.isLateSubscribeRefusal(code)) return false
+    this.confirmedSinceLastSend = false
     if (code !== undefined && isPermanentSubscribeRefusalCode(code)) {
-      if (this.confirmedSinceLastSend) return false
       const supersedesRecoverableGiveUp = this.recoverableGiveUpReason !== null
       this.recoverableGiveUpReason = null
       if (supersedesRecoverableGiveUp) this.gaveUp = false
       this.clearAckTimer()
       this.clearStaleProbe()
-      return this.giveUpPermanently(code, isNotifyingPermanentRefusalCode(code))
+      return this.giveUpPermanently(
+        code,
+        isNotifyingPermanentRefusalCode(code),
+        code === 'catalog_mismatch' ? catalog : undefined,
+      )
     }
     this.clearAckTimer()
     this.clearStaleProbe()
+    this.recordRetryableRefusal(code)
     this.scheduleSubscribeRetry()
     return false
+  }
+
+  recordRetryableRefusal(code?: string): void {
+    this.lastRetryableRefusalCode =
+      retryableDocSubscribeRefusalTelemetryCode(code)
   }
 
   refusalIsFinal(): boolean {
@@ -262,6 +282,12 @@ export class AgentCrdtDocLifecycle {
     this.recoverableGiveUpReason = null
   }
 
+  /** Drops the pending ack and probe while a socket reconnect answers the refusal. */
+  awaitReconnect(): void {
+    this.clearAckTimer()
+    this.clearStaleProbe()
+  }
+
   onSubscribeSent(workflowId: string): void {
     this.clearAckTimer()
     this.confirmedSinceLastSend = false
@@ -274,18 +300,19 @@ export class AgentCrdtDocLifecycle {
         this.ackTimeouts >= SUBSCRIBE_ACK_MAX_TIMEOUTS ||
         this.subscribeRetryAttempt >= SUBSCRIBE_RETRY_MAX_ATTEMPTS
       ) {
+        if (this.reopenSilentSocket(workflowId)) return
         this.giveUp(
           workflowId,
           this.subscribeRetryAttempt >= SUBSCRIBE_RETRY_MAX_ATTEMPTS
             ? 'retry_exhausted'
-            : 'timeout'
+            : 'timeout',
         )
         return
       }
       this.subscribeRetryAttempt += 1
       recordDevEvent('subscribe_ack_timeout', {
         attempt: this.subscribeRetryAttempt,
-        workflowId
+        workflowId,
       })
       this.resubscribeOrScheduleRetry()
     }, SUBSCRIBE_ACK_TIMEOUT_MS)
@@ -300,6 +327,14 @@ export class AgentCrdtDocLifecycle {
    */
   onReconnected(): void {
     this.resetForNewAttempt()
+  }
+
+  /** Parks every timer until `onReconnected`. */
+  onSocketClosed(): void {
+    this.clearAckTimer()
+    this.clearSubscribeRetry()
+    this.clearStaleProbe()
+    this.socketClosed = true
   }
 
   onDocumentUpdate(): void {
@@ -323,12 +358,25 @@ export class AgentCrdtDocLifecycle {
   }
 
   private shouldDeferSubscribe(): boolean {
-    return this.gaveUp || this.subscribeRetryTimer !== null
+    return this.gaveUp || this.socketClosed || this.subscribeRetryTimer !== null
   }
 
   clearForRetarget(): void {
+    this.resetForActivityChange()
+    this.clearForNewDocument()
+  }
+
+  resetForActivityChange(): void {
     this.resetForNewAttempt()
+    this.silenceReconnectSpent = false
     this.resetNotifiedGiveUp()
+  }
+
+  /** Starts a fresh reporting episode when the target or document lineage changes. */
+  clearForNewDocument(): void {
+    this.resetNotifiedGiveUp()
+    this.lastRetryableRefusalCode = null
+    this.lastConfirmedAt = null
   }
 
   /** Re-reads the bound document, deferring to a retry or give-up in progress. */
@@ -350,11 +398,11 @@ export class AgentCrdtDocLifecycle {
   /**
    * Lets a permanent refusal for a different episode of the same workflow
    * id notify again. Called when the subscribed target actually changes
-   * (retarget), its lineage restarts (`doc_reset`), or it actually confirms
-   * (`onSubscribeConfirmed`) - never on a bare reconnect that never
+   * (retarget), its lineage restarts (`doc_reset`), the tab changes activity,
+   * or it confirms (`onSubscribeConfirmed`) - never on a bare reconnect that never
    * recovers, which keeps the same episode and the same unrecoverable fact.
    */
-  resetNotifiedGiveUp(): void {
+  private resetNotifiedGiveUp(): void {
     this.lastNotifiedGiveUpWorkflowId = null
     this.lastReportedRecoverableWorkflowId = null
   }
@@ -384,7 +432,7 @@ export class AgentCrdtDocLifecycle {
       this.armStaleProbe()
       if (this.ackTimer !== null) return
       recordDevEvent(isCatchUpProbe ? 'catchup_probe' : 'stale_probe', {
-        workflowId: this.workflowId()
+        workflowId: this.workflowId(),
       })
       this.resubscribeOrScheduleRetry()
     }, delayMs)
@@ -397,6 +445,18 @@ export class AgentCrdtDocLifecycle {
     this.gaveUp = false
     this.recoverableGiveUpReason = null
     this.usedCatchUpGrace = false
+    this.socketClosed = false
+  }
+
+  private reopenSilentSocket(workflowId: string): boolean {
+    if (this.reconnectTransport === undefined || this.silenceReconnectSpent)
+      return false
+    if (this.ackTimeouts < SUBSCRIBE_ACK_MAX_TIMEOUTS) return false
+    this.silenceReconnectSpent = true
+    this.onSocketClosed()
+    recordDevEvent('subscribe_ack_reconnect', { workflowId })
+    this.reconnectTransport()
+    return true
   }
 
   private clearAckTimer(): void {
@@ -407,7 +467,11 @@ export class AgentCrdtDocLifecycle {
   }
 
   /** Returns whether this call actually notified (reportError + onGaveUp). */
-  private giveUpPermanently(code: string, notify: boolean): boolean {
+  private giveUpPermanently(
+    code: string,
+    notify: boolean,
+    catalog?: CatalogRefusalDetail,
+  ): boolean {
     // A redelivered/duplicate refusal frame answers nothing new once the
     // latch is already set — without this guard it would re-run the report
     // and the caller's `onGaveUp` (toast/telemetry) a second time.
@@ -428,13 +492,23 @@ export class AgentCrdtDocLifecycle {
     recordDevEvent(
       'subscribe_refused_permanent',
       { code, terminal: true },
-      { level: 'warn' }
+      { level: 'warn' },
     )
     reportError(new Error(`agent doc subscribe permanently refused: ${code}`), {
       surface: 'agent',
       errorType: 'failure_confirming_agent_doc_subscribe',
       level: 'warning',
-      tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' }
+      tags: {
+        feature_area: 'agent',
+        operation: 'sync',
+        outcome: 'gave_up',
+        ...catalogRefusalTags(catalog),
+      },
+      ...(catalog && {
+        context: {
+          refused_class_list: catalog.refusedClasses,
+        },
+      }),
     })
     this.onGaveUp('refused')
     return true
@@ -442,7 +516,7 @@ export class AgentCrdtDocLifecycle {
 
   private giveUp(
     workflowId: string,
-    reason: Extract<SubscribeGiveUpReason, 'retry_exhausted' | 'timeout'>
+    reason: Extract<SubscribeGiveUpReason, 'retry_exhausted' | 'timeout'>,
   ): void {
     this.clearStaleProbe()
     this.gaveUp = true
@@ -450,25 +524,46 @@ export class AgentCrdtDocLifecycle {
     recordDevEvent(
       reason === 'timeout' ? 'subscribe_ack_timeout' : 'subscribe_retry',
       { attempt: this.subscribeRetryAttempt, workflowId, terminal: true },
-      { level: 'warn' }
+      { level: 'warn' },
     )
+    let report: RecoverableGiveUpReport | undefined
     if (workflowId !== this.lastReportedRecoverableWorkflowId) {
       this.lastReportedRecoverableWorkflowId = workflowId
+      report = {
+        ...(this.lastRetryableRefusalCode !== null && {
+          refusalCode: this.lastRetryableRefusalCode,
+        }),
+      }
       reportError(
         new Error(
           reason === 'timeout'
             ? 'agent doc subscribe was sent but never acknowledged'
-            : 'agent doc subscription retries were exhausted'
+            : 'agent doc subscription retries were exhausted',
         ),
         {
           surface: 'agent',
           errorType: 'failure_confirming_agent_doc_subscribe',
           level: 'warning',
-          tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' }
-        }
+          tags: {
+            feature_area: 'agent',
+            operation: 'sync',
+            outcome: 'gave_up',
+            ...(this.lastRetryableRefusalCode !== null && {
+              refusal_code: this.lastRetryableRefusalCode,
+            }),
+          },
+          ...(this.lastConfirmedAt !== null && {
+            context: {
+              since_confirm_s: Math.max(
+                0,
+                Math.round((Date.now() - this.lastConfirmedAt) / 1000),
+              ),
+            },
+          }),
+        },
       )
     }
-    this.onGaveUp(reason)
+    this.onGaveUp(reason, report)
   }
 
   private clearSubscribeRetry(): void {
@@ -495,7 +590,7 @@ export class AgentCrdtDocLifecycle {
       if (this.workflowId() !== target) return
       recordDevEvent('subscribe_retry', {
         attempt: this.subscribeRetryAttempt,
-        workflowId: target
+        workflowId: target,
       })
       this.resubscribeOrScheduleRetry()
     }, delay)

@@ -12,7 +12,7 @@ export const AuthErrorCodes = {
   NETWORK_REQUEST_FAILED: 'auth/network-request-failed',
   POPUP_BLOCKED: 'auth/popup-blocked',
   POPUP_CLOSED_BY_USER: 'auth/popup-closed-by-user',
-  USER_DISABLED: 'auth/user-disabled'
+  USER_DISABLED: 'auth/user-disabled',
 } satisfies Pick<
   typeof FirebaseAuth.AuthErrorCodes,
   | 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN'
@@ -34,13 +34,13 @@ export class GithubAuthProvider implements ProviderMethods {
 }
 
 export const browserLocalPersistence = {
-  type: 'LOCAL'
+  type: 'LOCAL',
 } satisfies FirebaseAuth.Persistence
 export const browserSessionPersistence = {
-  type: 'SESSION'
+  type: 'SESSION',
 } satisfies FirebaseAuth.Persistence
 export const indexedDBLocalPersistence = {
-  type: 'LOCAL'
+  type: 'LOCAL',
 } satisfies FirebaseAuth.Persistence
 export const browserPopupRedirectResolver =
   {} satisfies FirebaseAuth.PopupRedirectResolver

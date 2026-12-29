@@ -4,7 +4,7 @@ import type {
   Compositor,
   CompositeInput,
   FBOHandle,
-  NodeTexture
+  NodeTexture,
 } from '#/compositor'
 import { DefaultContentStore } from '#/impl/contentStore'
 import { defaultMode } from '#/mode'
@@ -24,8 +24,8 @@ const stubKind = {
   renderNode: (_node: unknown, ctx: { region: unknown }) => ({
     source: document.createElement('canvas'),
     rect: ctx.region,
-    linear: false
-  })
+    linear: false,
+  }),
 } as unknown as NodeKind
 
 beforeAll(() => registerNodeKind(stubKind))
@@ -39,13 +39,13 @@ function leaf(opacity = 1, visible = true): SceneNode {
     opacity,
     mode: defaultMode('normal'),
     transform: { ...T },
-    locks: { ...LOCKS }
+    locks: { ...LOCKS },
   } as unknown as SceneNode
 }
 
 function group(
   children: SceneNode[],
-  opts: Partial<GroupData> = {}
+  opts: Partial<GroupData> = {},
 ): GroupData {
   return {
     kind: 'group',
@@ -58,7 +58,7 @@ function group(
     locks: { ...LOCKS },
     children,
     passThrough: false,
-    ...opts
+    ...opts,
   }
 }
 
@@ -68,7 +68,7 @@ function doc(children: SceneNode[]): Document {
     width: 100,
     height: 100,
     root: group(children),
-    channels: []
+    channels: [],
   }
 }
 
@@ -88,12 +88,12 @@ class FakeCompositor implements Compositor {
   composite(
     inputs: CompositeInput[],
     target?: FBOHandle | null,
-    region?: Rect
+    region?: Rect,
   ) {
     this.composites.push({
       inputs: [...inputs],
       target: target ?? null,
-      region: region ?? null
+      region: region ?? null,
     })
   }
   allocTarget(width: number, height: number): FBOHandle {
@@ -131,7 +131,7 @@ describe('renderDocument', () => {
     const c = new FakeCompositor()
     renderDocument(
       doc([leaf(0.5), leaf(1, false), leaf(0), leaf(0.8)]),
-      deps(c)
+      deps(c),
     )
     expect(c.composites).toHaveLength(1)
     const { inputs, target } = c.composites[0]
@@ -159,7 +159,7 @@ describe('renderDocument', () => {
       override composite(
         inputs: CompositeInput[],
         target?: FBOHandle | null,
-        region?: Rect
+        region?: Rect,
       ) {
         if (!target) throw new Error('boom')
         super.composite(inputs, target, region)
@@ -178,7 +178,7 @@ describe('renderDocument', () => {
       override composite(
         inputs: CompositeInput[],
         target?: FBOHandle | null,
-        region?: Rect
+        region?: Rect,
       ) {
         if (target && ++this.targetComposites === 2) throw new Error('boom')
         super.composite(inputs, target, region)
@@ -190,7 +190,7 @@ describe('renderDocument', () => {
     expect(() => renderDocument(doc([first, second]), deps(c))).toThrow('boom')
     expect(c.allocated).toHaveLength(2)
     expect([...c.freed].sort((a, b) => a - b)).toEqual(
-      c.allocated.map((h) => h.id).sort((a, b) => a - b)
+      c.allocated.map((h) => h.id).sort((a, b) => a - b),
     )
   })
 
@@ -206,7 +206,7 @@ describe('renderDocument', () => {
     const inner = group([leaf(1)], { id: 'inner' })
     const outer = group([inner], { id: 'outer' })
     expect(() => renderDocument(doc([outer]), deps(c))).toThrow(
-      'out of targets'
+      'out of targets',
     )
     expect(c.allocated).toHaveLength(1)
     expect(c.freed).toEqual([c.allocated[0].id])
@@ -247,7 +247,7 @@ describe('mask channels and buildDocumentInputs', () => {
       rotate() {},
       drawImage() {},
       imageSmoothingEnabled: false,
-      imageSmoothingQuality: 'low'
+      imageSmoothingQuality: 'low',
     })
     restoreGetContext = () => {
       proto.getContext = original
@@ -266,7 +266,7 @@ describe('mask channels and buildDocumentInputs', () => {
   function withMask(node: SceneNode, contentId: string, enabled = true) {
     return {
       ...node,
-      mask: { id: 'm', role: 'mask' as const, contentId, enabled }
+      mask: { id: 'm', role: 'mask' as const, contentId, enabled },
     } as SceneNode
   }
 
@@ -286,7 +286,7 @@ describe('mask channels and buildDocumentInputs', () => {
     const mid = d.content.register(maskCanvas())
     renderDocument(
       doc([withMask(leaf(1), mid, false), withMask(leaf(0.5), 'missing')]),
-      d
+      d,
     )
     const inputs = c.composites[0].inputs as Array<{ mask?: NodeTexture }>
     expect(inputs[0].mask).toBeUndefined()
@@ -332,7 +332,7 @@ describe('paint preview overrides (incremental placed cache)', () => {
       rect() {},
       clip() {},
       imageSmoothingEnabled: false,
-      imageSmoothingQuality: 'low'
+      imageSmoothingQuality: 'low',
     }
     proto.getContext = () => stub
     restoreGetContext = () => {
@@ -345,13 +345,13 @@ describe('paint preview overrides (incremental placed cache)', () => {
   function previewDeps(
     c: Compositor,
     overrides: Map<string, PreviewOverride>,
-    placedCache: Map<string, PlacedEntry>
+    placedCache: Map<string, PlacedEntry>,
   ): RenderDeps {
     return {
       content: new DefaultContentStore(),
       compositor: c,
       overrides,
-      placedCache
+      placedCache,
     }
   }
 
@@ -396,7 +396,7 @@ describe('paint preview overrides (incremental placed cache)', () => {
     overrides.set(`content:${node.id}`, {
       canvas: cv,
       version: 2,
-      rects: [{ x: 1, y: 2, w: 3, h: 4 }]
+      rects: [{ x: 1, y: 2, w: 3, h: 4 }],
     })
     renderDocument(doc([node]), d)
 
@@ -404,7 +404,7 @@ describe('paint preview overrides (incremental placed cache)', () => {
     expect(t2.version).toBe(2)
     expect(t2.dirtyRects).toEqual([{ x: 1, y: 2, w: 3, h: 4 }])
     expect(t2.source).toBe(
-      (c.composites[0].inputs[0] as { texture: NodeTexture }).texture.source
+      (c.composites[0].inputs[0] as { texture: NodeTexture }).texture.source,
     )
   })
 
@@ -421,7 +421,7 @@ describe('paint preview overrides (incremental placed cache)', () => {
     overrides.set(`content:${node.id}`, {
       canvas: cv,
       version: 3,
-      rects: [{ x: 1, y: 2, w: 3, h: 4 }]
+      rects: [{ x: 1, y: 2, w: 3, h: 4 }],
     })
     renderDocument(doc([node]), d)
 
@@ -440,7 +440,7 @@ describe('paint preview overrides (incremental placed cache)', () => {
     overrides.set(`content:${node.id}`, {
       canvas: previewCanvas(),
       version: 1,
-      rects: null
+      rects: null,
     })
     renderDocument(doc([node]), d)
     expect(placedCache.has(`preview:content:${node.id}`)).toBe(true)

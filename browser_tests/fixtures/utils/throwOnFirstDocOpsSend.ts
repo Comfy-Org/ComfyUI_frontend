@@ -31,7 +31,7 @@ export async function throwOnFirstDocOpsSend(page: Page): Promise<void> {
     const nativeSend = WebSocket.prototype.send
     let throwsLeft = 1
     WebSocket.prototype.send = function (
-      data: Parameters<WebSocket['send']>[0]
+      data: Parameters<WebSocket['send']>[0],
     ) {
       if (isDocOpsFrame(data) && throwsLeft > 0) {
         throwsLeft--

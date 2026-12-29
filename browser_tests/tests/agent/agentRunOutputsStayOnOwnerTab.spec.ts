@@ -1,13 +1,12 @@
-import { expect } from '@playwright/test'
-
 import { agentExecutionTest as test } from '@e2e/fixtures/agentExecutionFixture'
 import { SOURCE_NODE_ID } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
 import {
   HIDDEN_OUTPUT,
   RUN_JOB_ID,
   SHOWN_OUTPUT,
-  runSuccessFrame
+  runSuccessFrame,
 } from '@e2e/fixtures/data/agent/agentRunOutputOwner'
+import { expect } from '@playwright/test'
 
 test.describe(
   'PM-2275: an Agent run keeps its outputs on the tab it ran for',
@@ -15,12 +14,12 @@ test.describe(
     tag: ['@cloud', '@agent', '@vue-nodes'],
     annotation: {
       type: 'issue',
-      description: 'https://linear.app/comfyorg/issue/PM-2275'
-    }
+      description: 'https://linear.app/comfyorg/issue/PM-2275',
+    },
   },
   () => {
     test('an output that lands while the user is on another tab is there on return', async ({
-      rig: { harness, execution }
+      rig: { harness, execution },
     }) => {
       const { topbar } = harness
 
@@ -33,25 +32,25 @@ test.describe(
       await test.step('the first output lands while its tab is visible', async () => {
         execution.deliverOutput(RUN_JOB_ID, {
           nodeId: String(SOURCE_NODE_ID),
-          filename: SHOWN_OUTPUT
+          filename: SHOWN_OUTPUT,
         })
         await expect(harness.outputImage(SOURCE_NODE_ID)).toHaveAttribute(
           'src',
-          new RegExp(SHOWN_OUTPUT)
+          new RegExp(SHOWN_OUTPUT),
         )
       })
 
       await test.step('the user opens a copy of the workflow mid-run, with the same node ids', async () => {
         await harness.duplicateWorkflowIntoNewTab()
         await expect(
-          harness.vueNodes.getNodeLocator(String(SOURCE_NODE_ID))
+          harness.vueNodes.getNodeLocator(String(SOURCE_NODE_ID)),
         ).toBeVisible()
       })
 
       await test.step('the second output lands while its tab is hidden', async () => {
         execution.deliverOutput(RUN_JOB_ID, {
           nodeId: String(SOURCE_NODE_ID),
-          filename: HIDDEN_OUTPUT
+          filename: HIDDEN_OUTPUT,
         })
         execution.status(1)
       })
@@ -61,7 +60,7 @@ test.describe(
         await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
         await expect(harness.outputImage(SOURCE_NODE_ID)).toHaveAttribute(
           'src',
-          new RegExp(HIDDEN_OUTPUT)
+          new RegExp(HIDDEN_OUTPUT),
         )
       })
 
@@ -71,5 +70,5 @@ test.describe(
         await expect(harness.outputImage(SOURCE_NODE_ID)).toHaveCount(0)
       })
     })
-  }
+  },
 )

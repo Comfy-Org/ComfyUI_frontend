@@ -18,9 +18,9 @@
 </template>
 
 <script setup lang="ts">
-import WaveAudioPlayer from '@/components/common/WaveAudioPlayer.vue'
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 
-import type { AssetMeta } from '@/platform/assets/schemas/mediaAssetSchema'
+import WaveAudioPlayer from '@/components/common/WaveAudioPlayer.vue'
 
 const { asset } = defineProps<{
   asset: AssetMeta

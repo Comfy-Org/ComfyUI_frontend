@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 import {
   authErrorMessage,
   classifyAuthError,
-  severityForAuthError
+  severityForAuthError,
 } from './firebaseAuthError'
 import type { AuthErrorCopy } from './firebaseAuthError'
 
 const firebaseError = (code: string, message = 'Firebase: error.') => ({
   code,
-  message
+  message,
 })
 
 const hostCopy: AuthErrorCopy = {
@@ -17,45 +17,45 @@ const hostCopy: AuthErrorCopy = {
   'auth/popup-blocked': 'Pop-up blocked.',
   'auth/too-many-requests': 'Slow down.',
   generic: 'Something went wrong.',
-  signupBlocked: "We couldn't create your account."
+  signupBlocked: "We couldn't create your account.",
 }
 
 describe('classifyAuthError', () => {
   it.for([
     'auth/unauthorized-domain',
     'auth/invalid-dynamic-link-domain',
-    'auth/unauthorized-continue-uri'
+    'auth/unauthorized-continue-uri',
   ])('classifies %s as unauthorized-domain', (code) => {
     expect(classifyAuthError(firebaseError(code))).toEqual({
       kind: 'unauthorized-domain',
-      code
+      code,
     })
   })
 
   it.for([
     'auth/popup-closed-by-user',
     'auth/cancelled-popup-request',
-    'auth/popup-blocked'
+    'auth/popup-blocked',
   ])('classifies %s as popup-dismissed', (code) => {
     expect(classifyAuthError(firebaseError(code))).toEqual({
       kind: 'popup-dismissed',
-      code
+      code,
     })
   })
 
   it('detects signup_blocked from the message regardless of case or code', () => {
     expect(
       classifyAuthError(
-        firebaseError('auth/internal-error', 'Firebase: SIGNUP_BLOCKED (...)')
+        firebaseError('auth/internal-error', 'Firebase: SIGNUP_BLOCKED (...)'),
       ),
-      'beforeUserCreated rejections collapse the code to auth/internal-error, so the message is the only channel'
+      'beforeUserCreated rejections collapse the code to auth/internal-error, so the message is the only channel',
     ).toEqual({ kind: 'signup-blocked', code: 'auth/internal-error' })
   })
 
   it('classifies any other auth/* code as a plain auth error carrying its code', () => {
     expect(classifyAuthError(firebaseError('auth/wrong-password'))).toEqual({
       kind: 'auth',
-      code: 'auth/wrong-password'
+      code: 'auth/wrong-password',
     })
   })
 
@@ -72,8 +72,8 @@ describe('classifyAuthError', () => {
     ['an auth/ code with no message', { code: 'auth/internal-error' }],
     [
       'an auth/ code with a non-string message',
-      { code: 'auth/internal-error', message: 123 }
-    ]
+      { code: 'auth/internal-error', message: 123 },
+    ],
   ] as const)('classifies %s as unknown', ([, value]) => {
     expect(classifyAuthError(value)).toEqual({ kind: 'unknown' })
   })
@@ -84,15 +84,15 @@ describe('severityForAuthError', () => {
     expect(
       severityForAuthError({
         kind: 'popup-dismissed',
-        code: 'auth/cancelled-popup-request'
+        code: 'auth/cancelled-popup-request',
       }),
-      'the user closing a window is not an application error'
+      'the user closing a window is not an application error',
     ).toBe('warning')
     for (const classification of [
       { kind: 'unauthorized-domain', code: 'auth/unauthorized-domain' },
       { kind: 'signup-blocked', code: 'auth/internal-error' },
       { kind: 'auth', code: 'auth/invalid-credential' },
-      { kind: 'unknown' }
+      { kind: 'unknown' },
     ] as const) {
       expect(severityForAuthError(classification)).toBe('error')
     }
@@ -104,8 +104,8 @@ describe('authErrorMessage resolves a classification against host copy', () => {
     expect(
       authErrorMessage(
         classifyAuthError(firebaseError('auth/popup-blocked')),
-        hostCopy
-      )
+        hostCopy,
+      ),
     ).toBe(hostCopy['auth/popup-blocked'])
   })
 
@@ -113,8 +113,8 @@ describe('authErrorMessage resolves a classification against host copy', () => {
     expect(
       authErrorMessage(
         classifyAuthError(firebaseError('auth/some-new-code')),
-        hostCopy
-      )
+        hostCopy,
+      ),
     ).toBe(hostCopy.generic)
   })
 
@@ -122,10 +122,10 @@ describe('authErrorMessage resolves a classification against host copy', () => {
     expect(
       authErrorMessage(
         classifyAuthError(
-          firebaseError('auth/internal-error', 'SIGNUP_BLOCKED')
+          firebaseError('auth/internal-error', 'SIGNUP_BLOCKED'),
         ),
-        hostCopy
-      )
+        hostCopy,
+      ),
     ).toBe(hostCopy.signupBlocked)
   })
 
@@ -137,22 +137,22 @@ describe('authErrorMessage resolves a classification against host copy', () => {
         'auth/wrong-password': 'Wrong password',
         'auth/invalid-credential': 'Invalid login credentials.',
         generic: 'host generic',
-        signupBlocked: 'host blocked'
+        signupBlocked: 'host blocked',
       }
 
       expect(
         authErrorMessage(
           classifyAuthError(firebaseError(code)),
-          distinguishing
+          distinguishing,
         ),
-        'the collapse is the package rule, not a property of any table; a host table must not reopen the oracle'
+        'the collapse is the package rule, not a property of any table; a host table must not reopen the oracle',
       ).toBe('Invalid login credentials.')
-    }
+    },
   )
 
   it('gives the host generic line for a non-Firebase failure', () => {
     expect(
-      authErrorMessage(classifyAuthError(new Error('boom')), hostCopy)
+      authErrorMessage(classifyAuthError(new Error('boom')), hostCopy),
     ).toBe(hostCopy.generic)
   })
 
@@ -160,8 +160,8 @@ describe('authErrorMessage resolves a classification against host copy', () => {
     expect(
       authErrorMessage(
         classifyAuthError(firebaseError('auth/unauthorized-domain')),
-        hostCopy
-      )
+        hostCopy,
+      ),
     ).toBe(hostCopy.generic)
   })
 })

@@ -18,20 +18,20 @@ describe('rotateSubjectByDrag - orbit', () => {
 
     expect(result).not.toBeNull()
     expect(result!.nextState.orbit.yaw).toBeCloseTo(
-      state.orbit.yaw + 0.1 * RAD2DEG
+      state.orbit.yaw + 0.1 * RAD2DEG,
     )
     expect(result!.nextState.orbit.pitch).toBeCloseTo(
-      state.orbit.pitch + 0.05 * RAD2DEG
+      state.orbit.pitch + 0.05 * RAD2DEG,
     )
     expect(new Set(result!.updates.map((u) => u.fieldName))).toEqual(
-      new Set(['mode.yaw', 'mode.pitch'])
+      new Set(['mode.yaw', 'mode.pitch']),
     )
   })
 
   it('clamps pitch to the pole limit', () => {
     const state = stateWith({
       mode: 'orbit',
-      orbit: { yaw: 0, pitch: 80, distance: 4 }
+      orbit: { yaw: 0, pitch: 80, distance: 4 },
     })
     const result = rotateSubjectByDrag(state, 0, 1)
 
@@ -44,7 +44,7 @@ describe('rotateSubjectByDrag - look_at', () => {
     const state = stateWith({
       mode: 'look_at',
       lookAt: { position: { x: 0, y: 0, z: 5 } },
-      target: { x: 0, y: 0, z: 0 }
+      target: { x: 0, y: 0, z: 0 },
     })
     const result = rotateSubjectByDrag(state, 0.2, 0)
 
@@ -55,13 +55,13 @@ describe('rotateSubjectByDrag - look_at', () => {
     const after = new THREE.Vector3(
       nextTarget.x,
       nextTarget.y,
-      nextTarget.z
+      nextTarget.z,
     ).distanceTo(pos)
 
     expect(after).toBeCloseTo(before)
     expect(nextTarget.x).not.toBeCloseTo(0)
     expect(new Set(result!.updates.map((u) => u.fieldName))).toEqual(
-      new Set(['target_x', 'target_y', 'target_z'])
+      new Set(['target_x', 'target_y', 'target_z']),
     )
   })
 
@@ -69,7 +69,7 @@ describe('rotateSubjectByDrag - look_at', () => {
     const state = stateWith({
       mode: 'look_at',
       lookAt: { position: { x: 1, y: 1, z: 1 } },
-      target: { x: 1, y: 1, z: 1 }
+      target: { x: 1, y: 1, z: 1 },
     })
 
     expect(rotateSubjectByDrag(state, 0.1, 0.1)).toBeNull()
@@ -82,8 +82,8 @@ describe('rotateSubjectByDrag - quaternion', () => {
       mode: 'quaternion',
       quaternion: {
         position: { x: 0, y: 0, z: 5 },
-        quat: { x: 0, y: 0, z: 0, w: 1 }
-      }
+        quat: { x: 0, y: 0, z: 0, w: 1 },
+      },
     })
     const result = rotateSubjectByDrag(state, 0.2, 0.1)
 
@@ -94,7 +94,7 @@ describe('rotateSubjectByDrag - quaternion', () => {
     expect(q).not.toEqual({ x: 0, y: 0, z: 0, w: 1 })
     expect(result!.nextState.quaternion.position).toEqual({ x: 0, y: 0, z: 5 })
     expect(new Set(result!.updates.map((u) => u.fieldName))).toEqual(
-      new Set(['mode.quat_x', 'mode.quat_y', 'mode.quat_z', 'mode.quat_w'])
+      new Set(['mode.quat_x', 'mode.quat_y', 'mode.quat_z', 'mode.quat_w']),
     )
   })
 
@@ -103,8 +103,8 @@ describe('rotateSubjectByDrag - quaternion', () => {
       mode: 'quaternion',
       quaternion: {
         position: { x: 0, y: 0, z: 0 },
-        quat: { x: 0, y: 0, z: 0, w: 0 }
-      }
+        quat: { x: 0, y: 0, z: 0, w: 0 },
+      },
     })
     const result = rotateSubjectByDrag(state, 0.1, 0)
     const q = result!.nextState.quaternion.quat
@@ -117,8 +117,8 @@ describe('rotateSubjectByDrag - quaternion', () => {
       mode: 'quaternion',
       quaternion: {
         position: { x: 0, y: 0, z: 0 },
-        quat: { x: 0, y: 0, z: 0, w: 1 }
-      }
+        quat: { x: 0, y: 0, z: 0, w: 1 },
+      },
     })
     const q = quatFrom(rotateSubjectByDrag(state, 0.3, 0))
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(q)
@@ -134,8 +134,8 @@ describe('rotateSubjectByDrag - quaternion', () => {
       mode: 'quaternion',
       quaternion: {
         position: { x: 0, y: 0, z: 0 },
-        quat: { x: 0, y: 0, z: 0, w: 1 }
-      }
+        quat: { x: 0, y: 0, z: 0, w: 1 },
+      },
     })
     const q = quatFrom(rotateSubjectByDrag(state, 0, 0.3))
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(q)
@@ -145,7 +145,7 @@ describe('rotateSubjectByDrag - quaternion', () => {
 })
 
 function quatFrom(
-  result: ReturnType<typeof rotateSubjectByDrag>
+  result: ReturnType<typeof rotateSubjectByDrag>,
 ): THREE.Quaternion {
   const { x, y, z, w } = result!.nextState.quaternion.quat
   return new THREE.Quaternion(x, y, z, w)
@@ -165,14 +165,14 @@ describe('dollySubjectByWheel - perspective', () => {
   it('orbit: clamps distance to the same bounds as the handle drag', () => {
     const state = stateWith({
       mode: 'orbit',
-      orbit: { yaw: 0, pitch: 0, distance: 4 }
+      orbit: { yaw: 0, pitch: 0, distance: 4 },
     })
 
     expect(dollySubjectByWheel(state, -100000)!.nextState.orbit.distance).toBe(
-      0.5
+      0.5,
     )
     expect(dollySubjectByWheel(state, 100000)!.nextState.orbit.distance).toBe(
-      100
+      100,
     )
   })
 
@@ -180,7 +180,7 @@ describe('dollySubjectByWheel - perspective', () => {
     const state = stateWith({
       mode: 'look_at',
       lookAt: { position: { x: 0, y: 0, z: 5 } },
-      target: { x: 0, y: 0, z: 0 }
+      target: { x: 0, y: 0, z: 0 },
     })
     const result = dollySubjectByWheel(state, -100)
     const pos = result!.nextState.lookAt.position
@@ -195,7 +195,7 @@ describe('dollySubjectByWheel - perspective', () => {
     const state = stateWith({
       mode: 'look_at',
       lookAt: { position: { x: 0, y: 0, z: 5 } },
-      target: { x: 0, y: 0, z: 0 }
+      target: { x: 0, y: 0, z: 0 },
     })
     const pos = dollySubjectByWheel(state, 100000)!.nextState.lookAt.position
 
@@ -207,8 +207,8 @@ describe('dollySubjectByWheel - perspective', () => {
       mode: 'quaternion',
       quaternion: {
         position: { x: 0, y: 0, z: 5 },
-        quat: { x: 0, y: 0, z: 0, w: 1 }
-      }
+        quat: { x: 0, y: 0, z: 0, w: 1 },
+      },
     })
     const result = dollySubjectByWheel(state, -100)
     const pos = result!.nextState.quaternion.position
@@ -240,7 +240,7 @@ describe('dollySubjectByWheel - orthographic', () => {
 })
 
 function rotateResultDistance(
-  result: ReturnType<typeof dollySubjectByWheel>
+  result: ReturnType<typeof dollySubjectByWheel>,
 ): number {
   return result!.nextState.orbit.distance
 }

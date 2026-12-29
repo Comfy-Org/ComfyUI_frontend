@@ -7,29 +7,26 @@ import { createRendererViewState } from '#/three/sharedWebGLRenderer'
 import { DEFAULT_MODEL_CAPABILITIES } from './ModelAdapter'
 import type { ModelAdapterCapabilities } from './ModelAdapter'
 import {
-  cloneObject3DResources,
   disposeObject3D,
-  SceneModelManager
+  SceneModelManager,
+  shareObject3DResources,
 } from './SceneModelManager'
 import type { EventManagerInterface } from './interfaces'
 import { QuadWireframeOverlay } from './quadWireframe/QuadWireframeManager'
-import {
-  faceSizesFor,
-  registerFaceSizes
-} from './quadWireframe/faceSizesRegistry'
+import { registerFaceSizes } from './quadWireframe/faceSizesRegistry'
 
 function createMockEventManager(): EventManagerInterface {
   return {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    emitEvent: vi.fn()
+    emitEvent: vi.fn(),
   }
 }
 
 function quadWireframeOf(mesh: THREE.Mesh): QuadWireframeOverlay | undefined {
   return mesh.children.find(
     (child): child is QuadWireframeOverlay =>
-      child instanceof QuadWireframeOverlay
+      child instanceof QuadWireframeOverlay,
   )
 }
 
@@ -39,7 +36,7 @@ function createManager(
     eventManager?: EventManagerInterface
     capabilities?: Partial<ModelAdapterCapabilities>
     disposeModelViaAdapter?: (model: THREE.Object3D) => void
-  } = {}
+  } = {},
 ) {
   const scene = overrides.scene ?? new THREE.Scene()
   const viewState = createRendererViewState()
@@ -50,7 +47,7 @@ function createManager(
   const setupGizmo = vi.fn()
   const capabilities: ModelAdapterCapabilities = {
     ...DEFAULT_MODEL_CAPABILITIES,
-    ...overrides.capabilities
+    ...overrides.capabilities,
   }
 
   const manager = new SceneModelManager(
@@ -62,7 +59,7 @@ function createManager(
     setupGizmo,
     () => capabilities,
     () => null,
-    overrides.disposeModelViaAdapter
+    overrides.disposeModelViaAdapter,
   )
 
   return {
@@ -72,7 +69,7 @@ function createManager(
     eventManager,
     camera,
     setupCamera,
-    setupGizmo
+    setupGizmo,
   }
 }
 
@@ -87,7 +84,7 @@ function createManagerWithPose(opts: {
   const setupGizmo = vi.fn()
   const capabilities: ModelAdapterCapabilities = {
     ...DEFAULT_MODEL_CAPABILITIES,
-    ...opts.capabilities
+    ...opts.capabilities,
   }
 
   const manager = new SceneModelManager(
@@ -100,7 +97,7 @@ function createManagerWithPose(opts: {
     () => capabilities,
     () => null,
     () => {},
-    () => opts.pose
+    () => opts.pose,
   )
 
   return { manager, scene, setupCamera, setupGizmo }
@@ -138,47 +135,113 @@ describe('line resource ownership', () => {
     {
       name: 'Line',
       createLine: (geometry: THREE.BufferGeometry, material: THREE.Material) =>
-        new THREE.Line(geometry, material)
+        new THREE.Line(geometry, material),
     },
     {
       name: 'LineLoop',
       createLine: (geometry: THREE.BufferGeometry, material: THREE.Material) =>
-        new THREE.LineLoop(geometry, material)
+        new THREE.LineLoop(geometry, material),
     },
     {
       name: 'LineSegments',
       createLine: (geometry: THREE.BufferGeometry, material: THREE.Material) =>
-        new THREE.LineSegments(geometry, material)
-    }
-  ])('$name clones and disposes geometry and material', ({ createLine }) => {
-    const sourceGeometry = new THREE.BufferGeometry()
-    const sourceMaterial = new THREE.LineBasicMaterial()
-    const line = createLine(sourceGeometry, sourceMaterial)
+        new THREE.LineSegments(geometry, material),
+    },
+  ])(
+    '$name shares geometry with its copy and frees it after both are disposed',
+    ({ createLine }) => {
+      const geometry = new THREE.BufferGeometry()
+      const source = createLine(geometry, new THREE.LineBasicMaterial())
+      const copy = source.clone()
+      shareObject3DResources(copy)
+      const geometryDispose = vi.spyOn(geometry, 'dispose')
+      const copyMaterialDispose = vi.spyOn(copy.material, 'dispose')
 
-    cloneObject3DResources(line)
+      disposeObject3D(copy, new Set())
+      expect(copy.geometry).toBe(geometry)
+      expect(copy.material).not.toBe(source.material)
+      expect(copyMaterialDispose).toHaveBeenCalledOnce()
+      expect(geometryDispose).not.toHaveBeenCalled()
 
-    expect(line.geometry).not.toBe(sourceGeometry)
-    expect(line.material).not.toBe(sourceMaterial)
-    const geometryDispose = vi.spyOn(line.geometry, 'dispose')
-    const materialDispose = vi.spyOn(line.material, 'dispose')
-    disposeObject3D(line, new Set())
-    expect(geometryDispose).toHaveBeenCalledOnce()
-    expect(materialDispose).toHaveBeenCalledOnce()
+      disposeObject3D(source, new Set())
+      expect(geometryDispose).toHaveBeenCalledOnce()
+    },
+  )
+})
+
+describe('disposeObject3D', () => {
+  it('releases the bone texture of a skinned mesh', () => {
+    const bone = new THREE.Bone()
+    const skinned = new THREE.SkinnedMesh(new THREE.BoxGeometry())
+    skinned.add(bone)
+    skinned.bind(new THREE.Skeleton([bone]))
+    skinned.skeleton.computeBoneTexture()
+
+    disposeObject3D(skinned, new Set())
+
+    expect(skinned.skeleton.boneTexture).toBeNull()
+  })
+
+  it('releases the instance buffers of an instanced mesh', () => {
+    const instanced = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshBasicMaterial(),
+      2,
+    )
+    const disposed = vi.fn()
+    instanced.addEventListener('dispose', disposed)
+
+    disposeObject3D(instanced, new Set())
+
+    expect(disposed).toHaveBeenCalledOnce()
   })
 })
 
-describe('cloneObject3DResources', () => {
-  it('keeps n-gon face sizes on cloned mesh geometry', () => {
-    const sourceGeometry = new THREE.BoxGeometry()
-    const faceSizes = new Uint32Array([4, 4, 4, 4, 4, 4])
-    registerFaceSizes(sourceGeometry, faceSizes)
-    const mesh = new THREE.Mesh(sourceGeometry, new THREE.MeshBasicMaterial())
+describe('shareObject3DResources', () => {
+  function texturedMesh(materialCount: number) {
+    const texture = new THREE.Texture()
+    const materials = Array.from(
+      { length: materialCount },
+      () => new THREE.MeshStandardMaterial({ map: texture }),
+    )
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      materialCount === 1 ? materials[0] : materials,
+    )
+    return { mesh, texture, dispose: vi.spyOn(texture, 'dispose') }
+  }
 
-    cloneObject3DResources(mesh)
+  it.for([
+    { materialCount: 1, copies: 1, order: 'copies first' },
+    { materialCount: 1, copies: 1, order: 'source first' },
+    { materialCount: 2, copies: 1, order: 'copies first' },
+    { materialCount: 1, copies: 2, order: 'source first' },
+  ] as const)(
+    'frees a texture on $materialCount material(s) shared by $copies copies only after the last holder ($order)',
+    ({ materialCount, copies, order }) => {
+      const { mesh, texture, dispose } = texturedMesh(materialCount)
+      const clones = Array.from({ length: copies }, () => {
+        const copy = mesh.clone()
+        shareObject3DResources(copy)
+        return copy
+      })
+      const holders =
+        order === 'copies first' ? [...clones, mesh] : [mesh, ...clones]
 
-    expect(mesh.geometry).not.toBe(sourceGeometry)
-    expect(faceSizesFor(mesh.geometry)).toBe(faceSizes)
-  })
+      for (const holder of holders.slice(0, -1)) {
+        disposeObject3D(holder, new Set())
+        expect(dispose).not.toHaveBeenCalled()
+      }
+      disposeObject3D(holders[holders.length - 1], new Set())
+
+      expect(dispose).toHaveBeenCalledOnce()
+      for (const copy of clones) {
+        const [material] = [copy.material].flat()
+        expect(material).not.toBe([mesh.material].flat()[0])
+        expect(material).toMatchObject({ map: texture })
+      }
+    },
+  )
 })
 
 describe('SceneModelManager', () => {
@@ -206,7 +269,7 @@ describe('SceneModelManager', () => {
       expect(manager.wireframeMaterial.wireframe).toBe(true)
       expect(manager.depthMaterial).toBeInstanceOf(THREE.MeshDepthMaterial)
       expect(manager.standardMaterial).toBeInstanceOf(
-        THREE.MeshStandardMaterial
+        THREE.MeshStandardMaterial,
       )
     })
   })
@@ -269,7 +332,7 @@ describe('SceneModelManager', () => {
 
     it('preserves a borrowed texture while replacing the rendered model', () => {
       const { manager, scene } = createManager({
-        capabilities: { requiresMaterialRebuild: true }
+        capabilities: { requiresMaterialRebuild: true },
       })
       const texture = new THREE.Texture()
       const textureDispose = vi.spyOn(texture, 'dispose')
@@ -373,20 +436,20 @@ describe('SceneModelManager', () => {
 
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'upDirectionChange',
-        '+z'
+        '+z',
       )
     })
 
     it('uses the adapter default pose when fitToViewer is disabled and a pose is provided', async () => {
       const pose = {
         size: new THREE.Vector3(5, 5, 5),
-        center: new THREE.Vector3(0, 2.5, 0)
+        center: new THREE.Vector3(0, 2.5, 0),
       }
       const { manager, scene, setupCamera, setupGizmo } = createManagerWithPose(
         {
           capabilities: { fitToViewer: false },
-          pose
-        }
+          pose,
+        },
       )
       const model = createMeshModel()
 
@@ -402,8 +465,8 @@ describe('SceneModelManager', () => {
       const { manager, scene, setupCamera, setupGizmo } = createManagerWithPose(
         {
           capabilities: { fitToViewer: false },
-          pose: null
-        }
+          pose: null,
+        },
       )
       const model = createMeshModel()
 
@@ -449,9 +512,8 @@ describe('SceneModelManager', () => {
       const { manager } = createManager()
       const model = createMeshModel()
       const mesh = model.children[0]
-      if (!(mesh instanceof THREE.Mesh) || Array.isArray(mesh.material)) {
-        throw new Error('Expected a mesh with one material')
-      }
+      assert.instanceOf(mesh, THREE.Mesh, 'Expected a mesh with one material')
+      assert(!Array.isArray(mesh.material), 'Expected a mesh with one material')
       const geoDispose = vi.spyOn(mesh.geometry, 'dispose')
       const matDispose = vi.spyOn(mesh.material, 'dispose')
 
@@ -465,12 +527,12 @@ describe('SceneModelManager', () => {
     it.for([
       {
         mode: 'normal',
-        shared: (manager: SceneModelManager) => manager.normalMaterial
+        shared: (manager: SceneModelManager) => manager.normalMaterial,
       },
       {
         mode: 'wireframe',
-        shared: (manager: SceneModelManager) => manager.occluderMaterial
-      }
+        shared: (manager: SceneModelManager) => manager.occluderMaterial,
+      },
     ] as const)(
       'disposes the parked original but keeps the shared $mode material',
       async ({ mode, shared }) => {
@@ -488,16 +550,22 @@ describe('SceneModelManager', () => {
 
         expect(disposeOriginal).toHaveBeenCalledOnce()
         expect(disposeShared).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('disposes points geometry and materials', async () => {
       const { manager } = createManager()
       const model = createPointsModel()
       const points = model.children[0]
-      if (!(points instanceof THREE.Points) || Array.isArray(points.material)) {
-        throw new Error('Expected points with one material')
-      }
+      assert.instanceOf(
+        points,
+        THREE.Points,
+        'Expected points with one material',
+      )
+      assert(
+        !Array.isArray(points.material),
+        'Expected points with one material',
+      )
       const geoDispose = vi.spyOn(points.geometry, 'dispose')
       const matDispose = vi.spyOn(points.material, 'dispose')
 
@@ -511,7 +579,7 @@ describe('SceneModelManager', () => {
     it('preserves SparkRenderer across model reloads', async () => {
       const { manager, scene } = createManager()
       const sparkRenderer = new SparkRenderer({
-        renderer: {} as THREE.WebGLRenderer
+        renderer: {} as THREE.WebGLRenderer,
       })
       scene.add(sparkRenderer)
 
@@ -645,7 +713,7 @@ describe('SceneModelManager', () => {
       expect(manager.materialMode).toBe('normal')
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'materialModeChange',
-        'normal'
+        'normal',
       )
     })
 
@@ -661,7 +729,7 @@ describe('SceneModelManager', () => {
       expect(quadWireframeOf(mesh)).toBeDefined()
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'materialModeChange',
-        'wireframe'
+        'wireframe',
       )
     })
 
@@ -701,13 +769,13 @@ describe('SceneModelManager', () => {
       manager.setMaterialMode('wireframe')
 
       expect(
-        quadWireframeOf(mesh)!.geometry.getAttribute('position').count
+        quadWireframeOf(mesh)!.geometry.getAttribute('position').count,
       ).toBe(24)
       expect(mesh.material).toBe(manager.occluderMaterial)
       expect(manager.occluderMaterial.colorWrite).toBe(false)
       expect(manager.occluderMaterial.depthWrite).toBe(true)
       expect(quadWireframeOf(mesh)!.renderOrder).toBeGreaterThan(
-        mesh.renderOrder
+        mesh.renderOrder,
       )
 
       manager.setMaterialMode('original')
@@ -776,14 +844,14 @@ describe('SceneModelManager', () => {
       manager.originalModel = new THREE.BufferGeometry()
       manager.originalModel.setAttribute(
         'position',
-        new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 2, 2, 2], 3)
+        new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 2, 2, 2], 3),
       )
 
       manager.setMaterialMode('wireframe')
 
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'materialModeChange',
-        'wireframe'
+        'wireframe',
       )
     })
   })
@@ -835,7 +903,7 @@ describe('SceneModelManager', () => {
         { dir: '+x', axis: 'z', value: -Math.PI / 2 },
         { dir: '-y', axis: 'x', value: Math.PI },
         { dir: '-z', axis: 'x', value: Math.PI / 2 },
-        { dir: '+z', axis: 'x', value: -Math.PI / 2 }
+        { dir: '+z', axis: 'x', value: -Math.PI / 2 },
       ]
 
       for (const { dir, axis, value } of directions) {
@@ -844,7 +912,7 @@ describe('SceneModelManager', () => {
         expect(manager.currentUpDirection).toBe(dir)
         expect(eventManager.emitEvent).toHaveBeenCalledWith(
           'upDirectionChange',
-          dir
+          dir,
         )
       }
     })
@@ -871,7 +939,7 @@ describe('SceneModelManager', () => {
 
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'upDirectionChange',
-        'original'
+        'original',
       )
     })
   })
@@ -923,7 +991,7 @@ describe('SceneModelManager', () => {
 
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'skeletonVisibilityChange',
-        true
+        true,
       )
     })
 
@@ -981,7 +1049,7 @@ describe('SceneModelManager', () => {
       expect(model.rotation.x).toBeCloseTo(-Math.PI / 2)
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'upDirectionChange',
-        '+z'
+        '+z',
       )
     })
 
@@ -1034,17 +1102,17 @@ describe('SceneModelManager', () => {
   describe('PLY mode switching', () => {
     function createPLYManager() {
       const ctx = createManager({
-        capabilities: { requiresMaterialRebuild: true }
+        capabilities: { requiresMaterialRebuild: true },
       })
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute(
         'position',
-        new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 2, 0, 0], 3)
+        new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 2, 0, 0], 3),
       )
 
       const mesh = new THREE.Mesh(
         geometry.clone(),
-        ctx.manager.standardMaterial.clone()
+        ctx.manager.standardMaterial.clone(),
       )
       const group = new THREE.Group()
       group.name = 'MainModel'
@@ -1068,7 +1136,7 @@ describe('SceneModelManager', () => {
       expect(points).toBeInstanceOf(THREE.Points)
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'materialModeChange',
-        'pointCloud'
+        'pointCloud',
       )
     })
 
@@ -1094,21 +1162,21 @@ describe('SceneModelManager', () => {
 
     it('uses vertex colors when available', () => {
       const { manager, scene } = createManager({
-        capabilities: { requiresMaterialRebuild: true }
+        capabilities: { requiresMaterialRebuild: true },
       })
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute(
         'position',
-        new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 2, 0, 0], 3)
+        new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 2, 0, 0], 3),
       )
       geometry.setAttribute(
         'color',
-        new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1], 3)
+        new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1], 3),
       )
 
       const mesh = new THREE.Mesh(
         geometry.clone(),
-        new THREE.MeshBasicMaterial()
+        new THREE.MeshBasicMaterial(),
       )
       const group = new THREE.Group()
       group.name = 'MainModel'
@@ -1122,7 +1190,7 @@ describe('SceneModelManager', () => {
 
       const mainModel = scene.children.find((c) => c.name === 'MainModel')
       const points = mainModel!.children.find(
-        (c) => c instanceof THREE.Points
+        (c) => c instanceof THREE.Points,
       ) as THREE.Points
       expect((points.material as THREE.PointsMaterial).vertexColors).toBe(true)
     })

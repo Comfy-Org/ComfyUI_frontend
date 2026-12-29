@@ -289,7 +289,7 @@ They resolve in this order, first match wins:
    (`src/utils/sessionFeatureFlagOverride.ts`)
 2. **Dev override** — `getDevOverride()`
    (`src/utils/devFeatureFlagOverride.ts`)
-3. **Remote config** — the matching `remoteConfig.value.*` field, when the
+3. **Remote config** — the matching `useRemoteConfigStore().config.*` field, when the
    getter passes one
 4. **Server feature flag** — `api.getServerFeature(flagKey, defaultValue)`
 
@@ -380,7 +380,7 @@ if feature_flags.supports_feature(sockets_metadata, sid, "your_new_feature"):
 
 ### Frontend
 
-1. **For client capabilities**, add to `src/config/clientFeatureFlags.json`:
+1. **For client capabilities**, add to `packages/api-client/src/clientFeatureFlags.json`:
 
 ```json
 {
@@ -401,7 +401,7 @@ if feature_flags.supports_feature(sockets_metadata, sid, "your_new_feature"):
 // In src/platform/remoteConfig/serverFeatureFlag.ts
 export enum ServerFeatureFlag {
   // ... existing entries
-  YOUR_EXTENSION_NEW_FEATURE = 'extension.yourExtension.supports_new_feature'
+  YOUR_EXTENSION_NEW_FEATURE = 'extension.yourExtension.supports_new_feature',
 }
 ```
 
@@ -415,9 +415,9 @@ export function useFeatureFlags() {
     get yourExtensionNewFeature() {
       return api.getServerFeature(
         ServerFeatureFlag.YOUR_EXTENSION_NEW_FEATURE,
-        false
+        false,
       )
-    }
+    },
   })
   // ...
 }

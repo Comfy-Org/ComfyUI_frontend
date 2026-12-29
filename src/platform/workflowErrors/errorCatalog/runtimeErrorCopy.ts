@@ -1,11 +1,10 @@
-import type { ResolvedCatalogErrorMessage } from './types'
-
 import {
   normalizeNodeName,
   translateCatalogMessage,
-  translateOptionalCatalogMessage
+  translateOptionalCatalogMessage,
 } from './catalogI18n'
 import type { CatalogParams, ErrorResolveContext } from './catalogI18n'
+import type { ResolvedCatalogErrorMessage } from './types'
 
 // Builds resolved display fields while callers keep the raw API message/details
 // on the ErrorItem.
@@ -18,7 +17,7 @@ export function resolveRuntimeCatalogCopy(
     includeToast?: boolean
     params?: CatalogParams
     detailsFallback?: string
-  } = {}
+  } = {},
 ): ResolvedCatalogErrorMessage {
   const keyPrefix = `errorCatalog.runtimeErrors.${catalogId}`
   const nodeName = normalizeNodeName(context.nodeDisplayName)
@@ -30,7 +29,7 @@ export function resolveRuntimeCatalogCopy(
   const result: ResolvedCatalogErrorMessage = {
     catalogId,
     displayTitle: resolveMessage('title'),
-    displayMessage
+    displayMessage,
   }
 
   if (options.includeToast !== false) {
@@ -41,7 +40,7 @@ export function resolveRuntimeCatalogCopy(
   const displayDetails = translateOptionalCatalogMessage(
     `${keyPrefix}.details`,
     options.detailsFallback,
-    params
+    params,
   )
   if (displayDetails) result.displayDetails = displayDetails
 

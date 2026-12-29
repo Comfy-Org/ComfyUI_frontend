@@ -7,7 +7,7 @@
 export const TIER_CATALOG = {
   standard: { monthly: 20, yearly: 16, credits: 4200 },
   creator: { monthly: 35, yearly: 28, credits: 7400 },
-  pro: { monthly: 100, yearly: 80, credits: 21100 }
+  pro: { monthly: 100, yearly: 80, credits: 21100 },
 } as const satisfies Record<
   string,
   { monthly: number; yearly: number; credits: number }
@@ -55,7 +55,7 @@ export function mapApiTeamCreditStops(
       price_cents: number
       period_charge_cents: number
     }
-  }[]
+  }[],
 ): TeamCreditStopPrice[] {
   return stops.map((stop) => {
     const listCents = stop.yearly.list_price_cents
@@ -70,12 +70,12 @@ export function mapApiTeamCreditStops(
       discountPercentYearly,
       priceUsd: {
         monthly: stop.monthly.price_cents / 100,
-        yearly: stop.yearly.price_cents / 100
+        yearly: stop.yearly.price_cents / 100,
       },
       periodChargeUsd: {
         monthly: stop.monthly.period_charge_cents / 100,
-        yearly: stop.yearly.period_charge_cents / 100
-      }
+        yearly: stop.yearly.period_charge_cents / 100,
+      },
     }
   })
 }
@@ -87,7 +87,7 @@ export function mapApiTeamCreditStops(
 export function getStopDiscountedMonthlyUsd(
   stop: Pick<TeamCreditStopPrice, 'usd' | 'discountPercentYearly'> &
     Partial<Pick<TeamCreditStopPrice, 'priceUsd'>>,
-  cycle: 'monthly' | 'yearly'
+  cycle: 'monthly' | 'yearly',
 ): number {
   if (stop.priceUsd) return stop.priceUsd[cycle]
   const percent =

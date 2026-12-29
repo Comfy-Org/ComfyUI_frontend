@@ -4,7 +4,6 @@
 // Vite defines (__DISTRIBUTION__ via reportError). tsx is not Vite, so the shim
 // has to run before those modules evaluate.
 import './vite-define-shim'
-
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -16,6 +15,10 @@ import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { z } from 'zod'
 
 import {
+  zAgentTurnAccepted,
+  zAgentWsEvent,
+} from '../src/workbench/extensions/agent/schemas/agentApiSchema'
+import {
   RecordRefusal,
   assembleConversation,
   parseOrRefuse,
@@ -23,21 +26,17 @@ import {
   turnLabel,
   zJsonObject,
   zRowsDump,
-  zSeedFixture
+  zSeedFixture,
 } from './agentConversationAssemble'
-import { splitCommandLine } from './dev-agent-options'
-import {
-  zAgentTurnAccepted,
-  zAgentWsEvent
-} from '../src/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   NormalizedRows,
   RawCapture,
   RecordedFrame,
   RecordedTurn,
   TurnAck,
-  TurnIds
+  TurnIds,
 } from './agentConversationAssemble'
+import { splitCommandLine } from './dev-agent-options'
 
 const USAGE =
   'usage: pnpm exec tsx scripts/agentConversationRecord.ts <caseId> <seedFixture.json> --prompt "<turn 1>" [--prompt "<turn 2>" ...] --out <fixture.json> [--work <dir>] [--cancel-turn <k> --cancel-after-ms <n>]'
@@ -53,7 +52,7 @@ const zEnv = z.object({
   AGENT_PG_EXEC: z.string().default('psql -U postgres -d postgres -At -c'),
   AGENT_TURN_TIMEOUT: z.coerce.number().positive().default(180_000),
   AGENT_ATTEMPT: z.string().default(''),
-  AGENT_TURN_TOKEN: z.string().default('')
+  AGENT_TURN_TOKEN: z.string().default(''),
 })
 
 const zSeedAck = zAgentTurnAccepted.required({ workflow_id: true })
@@ -62,7 +61,7 @@ const zSeedAck = zAgentTurnAccepted.required({ workflow_id: true })
 const zSocketFrame = z
   .object({
     type: z.string(),
-    data: zJsonObject.optional().catch(undefined)
+    data: zJsonObject.optional().catch(undefined),
   })
   .transform((frame) => ({ type: frame.type, data: frame.data ?? {} }))
 
@@ -89,7 +88,7 @@ const ROWS_TIMEOUT_MS = 60_000
 export function readRows(
   exec: string[],
   path: string,
-  ids: TurnIds & { workflowId: string }
+  ids: TurnIds & { workflowId: string },
 ): NormalizedRows {
   const quote = (value: string): string => `'${value.replace(/'/g, "''")}'`
   const sql = `select json_build_object('source', 'postgres', 'parents', coalesce((select json_agg(row_to_json(r) order by r.started_at, r.id) from (select parent.id, parent.tool_call_id, parent.tool_name, parent.status, parent.result, parent.started_at, parent.workflow_id, coalesce(json_agg(json_build_object('op_id', child.op_id, 'status', child.status, 'op_index', child.op_index) order by child.op_index) filter (where child.id is not null), '[]'::json) as children from agent_tool_calls as parent left join agent_tool_calls as child on child.parent_call_id = parent.id where parent.thread_id = ${quote(ids.threadId)} and parent.message_id = ${quote(ids.messageId)} and parent.parent_call_id is null group by parent.id) r), '[]'::json), 'draft', (select content from workflow_drafts where workflow_id = ${quote(ids.workflowId)} limit 1))`
@@ -97,8 +96,8 @@ export function readRows(
     execFileSync(exec[0], [...exec.slice(1), sql], {
       encoding: 'utf8',
       maxBuffer: ROWS_MAX_BYTES,
-      timeout: ROWS_TIMEOUT_MS
-    }).trim()
+      timeout: ROWS_TIMEOUT_MS,
+    }).trim(),
   )
   writeJson(path, dump)
   const { parents, draft } = parseOrRefuse(zRowsDump, dump, 'rows dump')
@@ -107,14 +106,14 @@ export function readRows(
     draft,
     retrieval: { kind: 'postgres-json', sql },
     path,
-    sha256: sha256OfFile(path)
+    sha256: sha256OfFile(path),
   }
 }
 
 function openStream(
   raw: RawCapture,
   redisExec: string[],
-  onFrame: (frame: RecordedFrame) => void
+  onFrame: (frame: RecordedFrame) => void,
 ): () => void {
   const push = (payload: string): void => {
     const frame = zSocketFrame.safeParse(safeJson(payload))
@@ -124,7 +123,7 @@ function openStream(
   const child = spawn(
     redisExec[0],
     [...redisExec.slice(1), 'SUBSCRIBE', raw.channel],
-    { stdio: ['ignore', 'pipe', 'inherit'] }
+    { stdio: ['ignore', 'pipe', 'inherit'] },
   )
   child.stdout.setEncoding('utf8')
   child.on('error', (error) => {
@@ -163,15 +162,15 @@ async function recordTurns(
     seed: WorkflowJSON
     prompts: string[]
     cancel?: { turn: number; afterMs: number }
-  }
+  },
 ): Promise<void> {
   const stop = openStream(raw, options.redisExec, (frame) =>
-    raw.frames.push({ ...frame, at_ms: Date.now() })
+    raw.frames.push({ ...frame, at_ms: Date.now() }),
   )
 
   const postTurn = async (
     thread: string,
-    turn: AgentPostMessageRequest
+    turn: AgentPostMessageRequest,
   ): Promise<TurnAck> => {
     const response = await fetch(
       `${raw.base}/agent/threads/${thread}/messages`,
@@ -179,8 +178,8 @@ async function recordTurns(
         method: 'POST',
         headers: options.headers,
         body: JSON.stringify(turn),
-        signal: AbortSignal.timeout(30_000)
-      }
+        signal: AbortSignal.timeout(30_000),
+      },
     )
     const payload = await response.text()
     const body = zJsonObject.safeParse(safeJson(payload))
@@ -192,7 +191,7 @@ async function recordTurns(
   // The panel's own stop button posts this and expects a 202.
   const postCancel = async (
     thread: string,
-    messageId: string
+    messageId: string,
   ): Promise<TurnAck> => {
     const response = await fetch(
       `${raw.base}/agent/threads/${thread}/messages/${messageId}/cancel`,
@@ -200,13 +199,13 @@ async function recordTurns(
         method: 'POST',
         headers: options.headers,
         body: '{}',
-        signal: AbortSignal.timeout(30_000)
-      }
+        signal: AbortSignal.timeout(30_000),
+      },
     )
     const payload = await response.text()
     return {
       status: response.status,
-      body: zJsonObject.safeParse(safeJson(payload)).data ?? null
+      body: zJsonObject.safeParse(safeJson(payload)).data ?? null,
     }
   }
 
@@ -236,7 +235,7 @@ async function recordTurns(
     refuse(
       raw.stream_closed
         ? `frame stream closed before the ${label} agent_message_done`
-        : `no agent_message_done for the ${label} within ${options.timeoutMs}ms`
+        : `no agent_message_done for the ${label} within ${options.timeoutMs}ms`,
     )
   }
 
@@ -255,7 +254,7 @@ async function recordTurns(
     const seedTurn = await postTurn('new', {
       content:
         'Hello. Please do nothing to the workflow yet; just acknowledge.',
-      draft: { content: options.seed }
+      draft: { content: options.seed },
     })
     raw.seed_turn = seedTurn
     const seedAck = zSeedAck.safeParse(seedTurn.body)
@@ -271,12 +270,12 @@ async function recordTurns(
         workflow_id: seedAck.data.workflow_id,
         draft: { content: options.seed },
         open_tabs: [
-          { workflow_id: seedAck.data.workflow_id, name: raw.seed_name }
-        ]
+          { workflow_id: seedAck.data.workflow_id, name: raw.seed_name },
+        ],
       })
       const turn: RecordedTurn = {
         prompt,
-        accepted: posted
+        accepted: posted,
       }
       raw.turns.push(turn)
       const ack = zAgentTurnAccepted.safeParse(posted.body)
@@ -287,20 +286,20 @@ async function recordTurns(
         ack.data.workflow_id !== seedAck.data.workflow_id
       )
         refuse(
-          `${turnLabel(index)} accepted workflow ${ack.data.workflow_id}, not the seeded workflow ${seedAck.data.workflow_id}`
+          `${turnLabel(index)} accepted workflow ${ack.data.workflow_id}, not the seeded workflow ${seedAck.data.workflow_id}`,
         )
       thread = ack.data.thread_id
       if (options.cancel?.turn === index + 1) {
         await sleep(options.cancel.afterMs)
         if (done(ack.data.message_id))
           refuse(
-            `${turnLabel(index)} completed before the cancel was sent; lower --cancel-after-ms`
+            `${turnLabel(index)} completed before the cancel was sent; lower --cancel-after-ms`,
           )
         turn.cancel_sent_at_ms = Date.now()
         turn.cancel_ack = await postCancel(thread, ack.data.message_id)
         if (turn.cancel_ack.status !== 202)
           refuse(
-            `${turnLabel(index)} cancel not accepted: ${JSON.stringify(turn.cancel_ack)}`
+            `${turnLabel(index)} cancel not accepted: ${JSON.stringify(turn.cancel_ack)}`,
           )
       }
       await waitDone(ack.data.message_id, turnLabel(index))
@@ -336,7 +335,7 @@ async function main(argv: string[]): Promise<void> {
       ? undefined
       : {
           turn: Number(flags['--cancel-turn']),
-          afterMs: Number(flags['--cancel-after-ms'] ?? '5000')
+          afterMs: Number(flags['--cancel-after-ms'] ?? '5000'),
         }
   if (
     cancel &&
@@ -353,9 +352,9 @@ async function main(argv: string[]): Promise<void> {
     {
       ...process.env,
       AGENT_WORKSPACE_ID: process.env.AGENT_WORKSPACE_ID,
-      AGENT_USER_ID: process.env.AGENT_USER_ID
+      AGENT_USER_ID: process.env.AGENT_USER_ID,
     },
-    'environment'
+    'environment',
   )
   const attempt = (
     env.AGENT_ATTEMPT.trim() || new Date().toISOString().replace(/[:.]/g, '-')
@@ -364,7 +363,7 @@ async function main(argv: string[]): Promise<void> {
   const seed = parseOrRefuse(
     zSeedFixture,
     JSON.parse(readFileSync(seedPath, 'utf8')),
-    `seed fixture ${seedPath}`
+    `seed fixture ${seedPath}`,
   )
   const workDir = flags['--work'] || join(dirname(outPath), 'recordings')
   mkdirSync(workDir, { recursive: true })
@@ -389,7 +388,7 @@ async function main(argv: string[]): Promise<void> {
     turns: [],
     timed_out: false,
     frames: [],
-    error: null
+    error: null,
   }
 
   try {
@@ -398,19 +397,19 @@ async function main(argv: string[]): Promise<void> {
         'content-type': 'application/json',
         'X-Comfy-M2M-Secret': readFileSync(
           env.AGENT_M2M_SECRET_FILE,
-          'utf8'
+          'utf8',
         ).trim(),
         'X-Comfy-Workspace': env.AGENT_WORKSPACE_ID,
         'X-Comfy-User': env.AGENT_USER_ID,
         ...(env.AGENT_TURN_TOKEN
           ? { 'X-Comfy-Token': env.AGENT_TURN_TOKEN }
-          : {})
+          : {}),
       },
       redisExec: splitCommandLine(env.AGENT_REDIS_EXEC),
       timeoutMs: env.AGENT_TURN_TIMEOUT,
       seed: seed.workflow.seed,
       prompts,
-      cancel
+      cancel,
     })
 
     const rows = raw.turns.map((turn, index) => {
@@ -421,8 +420,8 @@ async function main(argv: string[]): Promise<void> {
         {
           threadId: ids.thread_id,
           messageId: ids.message_id,
-          workflowId: String(raw.seed_workflow_id)
-        }
+          workflowId: String(raw.seed_workflow_id),
+        },
       )
     })
     writeJson(rawPath, raw)
@@ -434,21 +433,21 @@ async function main(argv: string[]): Promise<void> {
       provenance: {
         cloudSha: env.AGENT_CLOUD_SHA,
         model: env.AGENT_MODEL,
-        exportedAt: new Date().toISOString()
+        exportedAt: new Date().toISOString(),
       },
       rawSha256: sha256OfFile(rawPath),
-      rawPath
+      rawPath,
     })
     writeJson(outPath, conversation)
     writeJson(sidecar('receipt.json'), receipt)
     const perTurn = receipt.turns
       .map(
         (turn, index) =>
-          `t${index + 1}[frames=${turn.frames_kept} parents=${turn.parents} mutating=${turn.mutating_parents}]`
+          `t${index + 1}[frames=${turn.frames_kept} parents=${turn.parents} mutating=${turn.mutating_parents}]`,
       )
       .join(' ')
     process.stdout.write(
-      `recorded ${outPath} sha256=${sha256OfFile(outPath)} attempt=${attempt} turns=${receipt.turns.length} ${perTurn} dropped=${JSON.stringify(receipt.frames_dropped)} workflow=${receipt.workflow_id}\nsidecars in ${workDir}\n`
+      `recorded ${outPath} sha256=${sha256OfFile(outPath)} attempt=${attempt} turns=${receipt.turns.length} ${perTurn} dropped=${JSON.stringify(receipt.frames_dropped)} workflow=${receipt.workflow_id}\nsidecars in ${workDir}\n`,
     )
   } catch (error) {
     raw.error = error instanceof Error ? error.message : String(error)
@@ -456,7 +455,7 @@ async function main(argv: string[]): Promise<void> {
     writeFileSync(
       join(workDir, `${caseId}.refused.jsonl`),
       `${JSON.stringify({ at: new Date().toISOString(), attempt, refused: raw.error })}\n`,
-      { flag: 'a' }
+      { flag: 'a' },
     )
     throw error
   }
@@ -467,7 +466,7 @@ if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
   main(process.argv.slice(2)).catch((error: unknown) => {
     const refused = error instanceof RecordRefusal
     process.stderr.write(
-      `record: ${refused ? 'REFUSED' : 'FAILED'}: ${error instanceof Error ? error.message : String(error)}\n`
+      `record: ${refused ? 'REFUSED' : 'FAILED'}: ${error instanceof Error ? error.message : String(error)}\n`,
     )
     process.exitCode = 1
   })

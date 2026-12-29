@@ -59,7 +59,7 @@ function readContentBox(canvas: HTMLCanvasElement): Size {
     Number.parseFloat(style.borderBottomWidth)
   return {
     width: canvas.offsetWidth - (horizontalInsets || 0),
-    height: canvas.offsetHeight - (verticalInsets || 0)
+    height: canvas.offsetHeight - (verticalInsets || 0),
   }
 }
 
@@ -68,7 +68,7 @@ function isAxisSizedElsewhere(
   requestedSize: number,
   backingSize: number,
   layoutSize: number,
-  hasInlineSize: boolean
+  hasInlineSize: boolean,
 ): boolean | undefined {
   if (!(rectSize > 0 && Math.abs(rectSize - requestedSize) < 1)) return false
   if (hasInlineSize || backingSize !== layoutSize) return true
@@ -78,7 +78,7 @@ function isAxisSizedElsewhere(
 function readSizeOwnership(
   canvas: HTMLCanvasElement,
   width: number,
-  height: number
+  height: number,
 ): SizeOwnership {
   const rect = canvas.getBoundingClientRect()
   const layout = readContentBox(canvas)
@@ -87,14 +87,14 @@ function readSizeOwnership(
     width,
     canvas.width,
     layout.width,
-    Boolean(canvas.style.width)
+    Boolean(canvas.style.width),
   )
   const independentHeight = isAxisSizedElsewhere(
     rect.height,
     height,
     canvas.height,
     layout.height,
-    Boolean(canvas.style.height)
+    Boolean(canvas.style.height),
   )
   if (independentWidth !== undefined && independentHeight !== undefined)
     return { independentWidth, independentHeight, discardedBitmap: false }
@@ -109,7 +109,7 @@ function readSizeOwnership(
     canvas.width,
     canvas.height,
     canvas.style.cssText,
-    canvas.className
+    canvas.className,
   ].join('|')
   const cached = sizeOwnershipByCanvas.get(canvas)
   if (cached?.signature === signature)
@@ -119,7 +119,7 @@ function readSizeOwnership(
   const ownership = {
     independentWidth: independentWidth ?? probed.width > 0,
     independentHeight: independentHeight ?? probed.height > 0,
-    discardedBitmap: true
+    discardedBitmap: true,
   }
   sizeOwnershipByCanvas.set(canvas, { signature, ownership })
   return ownership
@@ -134,7 +134,7 @@ function readSizeOwnership(
 function applyLogicalCanvasStyle(
   canvas: HTMLCanvasElement,
   width: number,
-  height: number
+  height: number,
 ): boolean {
   if (!(width > 0) || !(height > 0)) return false
 
@@ -174,7 +174,7 @@ function readBrowserDpr(): number {
 function measureViewport(
   cssWidth: number,
   cssHeight: number,
-  rawDpr: number
+  rawDpr: number,
 ): CanvasViewport {
   // Keep at least one backing pixel per CSS pixel. DPR values below one are
   // valid browser inputs, but using them directly makes the canvas blurry.
@@ -184,13 +184,13 @@ function measureViewport(
     cssHeight,
     dpr,
     physicalWidth: Math.round(cssWidth * dpr),
-    physicalHeight: Math.round(cssHeight * dpr)
+    physicalHeight: Math.round(cssHeight * dpr),
   })
 }
 
 function measureViewportFromElement(
   element: HTMLCanvasElement,
-  rawDpr = window.devicePixelRatio
+  rawDpr = window.devicePixelRatio,
 ): CanvasViewport {
   const initialRect = element.getBoundingClientRect()
   if (initialRect.width === 0 || initialRect.height === 0) {
@@ -206,7 +206,7 @@ function measureViewportFromElement(
     return measureViewport(
       previousViewport.cssWidth,
       previousViewport.cssHeight,
-      rawDpr
+      rawDpr,
     )
   }
 
@@ -219,7 +219,7 @@ function measureViewportFromElement(
 
 function applySurfaceViewport(
   canvas: HTMLCanvasElement,
-  viewport: CanvasViewport
+  viewport: CanvasViewport,
 ): void {
   const { physicalWidth, physicalHeight, dpr } = viewport
   if (canvas.width !== physicalWidth) canvas.width = physicalWidth
@@ -231,7 +231,7 @@ function applyViewport(
   viewport: CanvasViewport,
   fg: HTMLCanvasElement,
   bg: HTMLCanvasElement,
-  consumer?: CanvasViewportConsumer
+  consumer?: CanvasViewportConsumer,
 ): CanvasViewport {
   applySurfaceViewport(fg, viewport)
   if (bg !== fg) applySurfaceViewport(bg, viewport)
@@ -250,5 +250,5 @@ export {
   measureViewport,
   measureViewportFromElement,
   applyLogicalCanvasStyle,
-  applyViewport
+  applyViewport,
 }

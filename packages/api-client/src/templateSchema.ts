@@ -13,7 +13,7 @@ export const zTemplateInput = z.object({
     .string()
     .regex(/^[a-f0-9]{40}$/)
     .optional()
-    .catch(undefined)
+    .catch(undefined),
 })
 
 export type TemplateInput = z.infer<typeof zTemplateInput>

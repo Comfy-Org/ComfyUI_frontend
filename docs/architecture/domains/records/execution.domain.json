@@ -53,6 +53,12 @@
     },
     {
       "path": "src/utils/objectUrlUtil.ts"
+    },
+    {
+      "path": "src/platform/execution/composables/useQueueProgress.ts"
+    },
+    {
+      "path": "src/platform/execution/diagnostics/**"
     }
   ],
   "publicEntryPoints": [],
@@ -101,6 +107,10 @@
         "src/composables/useViewErrorsInGraph.test.ts",
         "src/utils/nodeOutputUtil.test.ts"
       ]
+    },
+    {
+      "name": "Live progress projection supports queue and linear mode views",
+      "checks": ["src/platform/execution/composables/useQueueProgress.test.ts"]
     }
   ],
   "adrs": [],

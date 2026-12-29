@@ -7,7 +7,7 @@ type PromotedInputLike = {
 
 export function matchPromotedInput(
   inputs: PromotedInputLike[] | undefined,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): PromotedInputLike | undefined {
   if (!inputs) return undefined
 

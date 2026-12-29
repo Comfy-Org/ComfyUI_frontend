@@ -21,11 +21,12 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 import { z } from 'zod'
 
 import type { PackedPublishable } from './packPublishable'
@@ -35,7 +36,7 @@ import { formatViolations } from './publishableTarball'
 
 const zWorkspaceManifest = z.object({
   name: z.string(),
-  dependencies: z.record(z.string(), z.string()).optional()
+  dependencies: z.record(z.string(), z.string()).optional(),
 })
 
 type WorkspaceManifest = z.infer<typeof zWorkspaceManifest>
@@ -57,14 +58,14 @@ const keep = process.argv.includes('--keep')
  */
 const BUNDLER_ONLY_ENTRIES = [
   '@comfyorg/account-ui/billing/stripe',
-  '@comfyorg/account-ui/billing/checkout'
+  '@comfyorg/account-ui/billing/checkout',
 ]
 
 const PUBLISHED_PACKAGES = [
   'account-core',
   'account-ui',
   'billing-contract',
-  'ingest-types'
+  'ingest-types',
 ]
 
 function readWorkspaceManifest(dir: string): WorkspaceManifest {
@@ -77,25 +78,25 @@ function workspacePackageDirs(): Map<string, string> {
     readdirSync(packagesDir)
       .map((entry) => join(packagesDir, entry))
       .filter((dir) => existsSync(join(dir, 'package.json')))
-      .map((dir) => [readWorkspaceManifest(dir).name, dir])
+      .map((dir) => [readWorkspaceManifest(dir).name, dir]),
   )
 }
 
 function workspaceDependencies(
   dir: string,
-  dirsByName: Map<string, string>
+  dirsByName: Map<string, string>,
 ): Array<[string, string]> {
   return Object.entries(readWorkspaceManifest(dir).dependencies ?? {})
     .filter(([, specifier]) => specifier.startsWith('workspace:'))
     .map(([name]) => [
       name,
-      dirsByName.get(name) ?? fail(`workspace dependency ${name} not found`)
+      dirsByName.get(name) ?? fail(`workspace dependency ${name} not found`),
     ])
 }
 
 function workspaceDependencyClosure(
   dirs: string[],
-  dirsByName: Map<string, string>
+  dirsByName: Map<string, string>,
 ): Map<string, string> {
   const closure = new Map<string, string>()
   const queue = dirs.flatMap((dir) => workspaceDependencies(dir, dirsByName))
@@ -121,7 +122,7 @@ function packOrFail(dir: string, destination: string): PackedPublishable {
     fail(`${packed.manifest.name}\n${formatViolations(packed.violations)}`)
   }
   log(
-    `packed ${packed.manifest.name}: ${packed.files.length} files, specifiers rewritten`
+    `packed ${packed.manifest.name}: ${packed.files.length} files, specifiers rewritten`,
   )
   return packed
 }
@@ -371,19 +372,19 @@ export interface RejectedByRealDeclarations {
 `
 
 function assertTypedConsumerCoversEveryExport(
-  manifests: PublishedManifest[]
+  manifests: PublishedManifest[],
 ): void {
   const uncovered = manifests
     .flatMap((manifest) =>
       Object.keys(manifest.exports)
         .filter((subpath) => subpath !== './package.json')
         .map((subpath) => subpath.replace(/^\.$/, '').replace(/^\./, ''))
-        .map((suffix) => `${manifest.name}${suffix}`)
+        .map((suffix) => `${manifest.name}${suffix}`),
     )
     .filter((specifier) => !TYPED_CONSUMER_SOURCE.includes(`'${specifier}'`))
   if (uncovered.length > 0) {
     fail(
-      `TYPED_CONSUMER_SOURCE does not import these exports:\n${uncovered.join('\n')}`
+      `TYPED_CONSUMER_SOURCE does not import these exports:\n${uncovered.join('\n')}`,
     )
   }
 }
@@ -402,8 +403,8 @@ function main(): void {
     const directDependencies = Object.fromEntries(
       manifests.map((manifest, index) => [
         manifest.name,
-        `file:${packedRoots[index].filename}`
-      ])
+        `file:${packedRoots[index].filename}`,
+      ]),
     )
     const siblings = workspaceDependencyClosure(rootDirs, dirsByName)
     const overrides = {
@@ -412,10 +413,10 @@ function main(): void {
           .filter(([name]) => !(name in directDependencies))
           .map(([name, dir]) => [
             name,
-            `file:${packOrFail(dir, tarballDir).filename}`
-          ])
+            `file:${packOrFail(dir, tarballDir).filename}`,
+          ]),
       ),
-      ...directDependencies
+      ...directDependencies,
     }
     writeFileSync(
       join(consumerDir, 'package.json'),
@@ -428,14 +429,14 @@ function main(): void {
             ...directDependencies,
             ...Object.assign(
               {},
-              ...manifests.map((manifest) => manifest.peerDependencies ?? {})
-            )
+              ...manifests.map((manifest) => manifest.peerDependencies ?? {}),
+            ),
           },
-          overrides
+          overrides,
         },
         null,
-        2
-      )
+        2,
+      ),
     )
     log(`installing into ${consumerDir}`)
     run(
@@ -445,9 +446,9 @@ function main(): void {
         '--ignore-scripts',
         '--no-audit',
         '--no-fund',
-        '--loglevel=error'
+        '--loglevel=error',
       ],
-      consumerDir
+      consumerDir,
     )
 
     const packageList = manifests
@@ -457,7 +458,7 @@ function main(): void {
       join(consumerDir, 'consumer.mjs'),
       `const PACKAGES = [${packageList}]\n` +
         `const BUNDLER_ONLY = ${JSON.stringify(BUNDLER_ONLY_ENTRIES)}\n` +
-        NODE_CONSUMER_SOURCE
+        NODE_CONSUMER_SOURCE,
     )
     process.stdout.write(run('node', ['consumer.mjs'], consumerDir))
 
@@ -472,9 +473,9 @@ function main(): void {
         '--moduleResolution',
         'nodenext',
         '--strict',
-        'consumer.ts'
+        'consumer.ts',
       ],
-      { cwd: consumerDir, stdio: 'inherit' }
+      { cwd: consumerDir, stdio: 'inherit' },
     )
     log('tsc (nodenext, strict): a type and a value resolved from every entry')
     log('packed tarball smoke test passed')

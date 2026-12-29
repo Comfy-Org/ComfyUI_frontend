@@ -1,14 +1,15 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { captureGesture } from './canvas/captureGesture'
 import type {
   GestureEffect,
   GestureEvent,
   GesturePoint,
   GesturePolicy,
-  GestureState
+  GestureState,
 } from './canvas/reduceGesture'
 import { idleGesture, reduceGesture } from './canvas/reduceGesture'
-import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 
 function positionOf(e: PointerEvent): GesturePoint {
   return { x: e.clientX, y: e.clientY }
@@ -73,7 +74,7 @@ export class CanvasPointer {
   static gesturePolicy(): GesturePolicy {
     return {
       maxClickDrift: CanvasPointer.maxClickDrift,
-      doubleClickTime: CanvasPointer.doubleClickTime
+      doubleClickTime: CanvasPointer.doubleClickTime,
     }
   }
 
@@ -99,6 +100,9 @@ export class CanvasPointer {
   eMove?: CanvasPointerEvent
   /** The last pointerup event for the primary button */
   eUp?: CanvasPointerEvent
+
+  /** Screen-space travel already applied by canvas panning since the last pointerdown */
+  panTravel: [number, number] = [0, 0]
 
   /** Currently detected input device type */
   detectedDevice: 'mouse' | 'trackpad' = 'mouse'
@@ -188,16 +192,17 @@ export class CanvasPointer {
     this.eDown = e
     this.pointerId = e.pointerId
     this.releaseCapture = captureGesture(this.element, e.pointerId, () =>
-      this.reset()
+      this.reset(),
     )
     this.dispatch(
       {
         type: 'down',
         position: positionOf(e),
         timeStamp: e.timeStamp,
-        policy: CanvasPointer.gesturePolicy()
+        button: e.button,
+        policy: CanvasPointer.gesturePolicy(),
       },
-      e
+      e,
     )
   }
 
@@ -239,13 +244,13 @@ export class CanvasPointer {
     return {
       type: 'up',
       position: positionOf(e),
-      acceptsDoubleClick: !!this.onDoubleClick
+      acceptsDoubleClick: !!this.onDoubleClick,
     }
   }
 
   private dispatch(
     event: GestureEvent,
-    e: CanvasPointerEvent
+    e: CanvasPointerEvent,
   ): GestureEffect[] {
     const { state, effects } = reduceGesture(this.state, event)
     this.state = state
@@ -260,7 +265,7 @@ export class CanvasPointer {
       movePress: () => this.onDrag?.(e),
       moveDrag: () => this.onDrag?.(e),
       endDrag: () => this.onDragEnd?.(e),
-      cancelDrag: () => this.onDragCancel?.()
+      cancelDrag: () => this.onDragCancel?.(),
     }
     for (const effect of effects) handlers[effect]()
     return effects
@@ -468,6 +473,7 @@ export class CanvasPointer {
         this.isDown = false
         this.isDouble = false
         this.resizeDirection = undefined
+        this.panTravel = [0, 0]
 
         if (this.clearEventsOnReset) {
           this.eDown = undefined

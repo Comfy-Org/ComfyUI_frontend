@@ -1,9 +1,10 @@
-import { useStorage } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
 
 import { isCloud, isDesktop, isNightly } from '@/platform/distribution/types'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
+import { isSurveyActive } from './surveyActivity'
 import { useFeatureUsageTracker } from './useFeatureUsageTracker'
 
 export interface FeatureSurveyConfig {
@@ -13,6 +14,12 @@ export interface FeatureSurveyConfig {
   triggerThreshold?: number
   delayMs?: number
   enabled?: boolean
+  /**
+   * UTC date-time (ending in `Z`) after which the survey stops showing and
+   * stops counting usage, e.g. `'2027-03-31T00:00:00Z'`. Any other format, or
+   * an impossible date, counts as already expired. Omit for no time limit.
+   */
+  expiresAt?: string
   /**
    * How the survey is presented.
    * - `floating` (default): auto-popup in the lower-right once eligible.
@@ -33,30 +40,30 @@ const DEFAULT_THRESHOLD = 3
 const DEFAULT_DELAY_MS = 5000
 
 export function useSurveyEligibility(
-  config: MaybeRefOrGetter<FeatureSurveyConfig>
+  config: MaybeRefOrGetter<FeatureSurveyConfig>,
 ) {
-  const state = useStorage<SurveyState>(STORAGE_KEY, {
+  const state = useSafeLocalStorage<SurveyState>(STORAGE_KEY, {
     optedOut: false,
-    seenSurveys: {}
+    seenSurveys: {},
   })
   const resolvedConfig = computed(() => toValue(config))
 
   const { useCount } = useFeatureUsageTracker(resolvedConfig.value.featureId)
 
   const threshold = computed(
-    () => resolvedConfig.value.triggerThreshold ?? DEFAULT_THRESHOLD
+    () => resolvedConfig.value.triggerThreshold ?? DEFAULT_THRESHOLD,
   )
   const delayMs = computed(
-    () => resolvedConfig.value.delayMs ?? DEFAULT_DELAY_MS
+    () => resolvedConfig.value.delayMs ?? DEFAULT_DELAY_MS,
   )
-  const isSurveyEnabled = computed(() => resolvedConfig.value.enabled ?? true)
+  const isSurveyEnabled = computed(() => isSurveyActive(resolvedConfig.value))
 
   const isNightlyLocalhost = computed(() => isNightly && !isCloud && !isDesktop)
 
   const hasReachedThreshold = computed(() => useCount.value >= threshold.value)
 
   const hasSeenSurvey = computed(
-    () => !!state.value.seenSurveys[resolvedConfig.value.featureId]
+    () => !!state.value.seenSurveys[resolvedConfig.value.featureId],
   )
 
   const isInGlobalCooldown = computed(() => {
@@ -90,7 +97,7 @@ export function useSurveyEligibility(
   function resetState() {
     state.value = {
       optedOut: false,
-      seenSurveys: {}
+      seenSurveys: {},
     }
   }
 
@@ -99,6 +106,6 @@ export function useSurveyEligibility(
     delayMs,
     markSurveyShown,
     optOut,
-    resetState
+    resetState,
   }
 }

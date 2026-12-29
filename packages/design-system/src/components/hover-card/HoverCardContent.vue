@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   HoverCardContent,
   injectHoverCardRootContext,
-  useForwardProps,
-  HoverCardPortal
+  useForwardPropsEmits,
+  HoverCardPortal,
 } from 'reka-ui'
-import type { HoverCardContentProps } from 'reka-ui'
+import type {
+  FocusOutsideEvent,
+  HoverCardContentProps,
+  PointerDownOutsideEvent,
+} from 'reka-ui'
 import { computed } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   class: className,
@@ -18,7 +21,17 @@ const {
   ...rest
 } = defineProps<HoverCardContentProps & { class?: HTMLAttributes['class'] }>()
 
-const forwarded = useForwardProps(computed(() => rest))
+const emits = defineEmits<{
+  escapeKeyDown: [event: KeyboardEvent]
+  pointerDownOutside: [event: PointerDownOutsideEvent]
+  focusOutside: [event: FocusOutsideEvent]
+  interactOutside: [event: PointerDownOutsideEvent | FocusOutsideEvent]
+}>()
+
+const forwarded = useForwardPropsEmits(
+  computed(() => rest),
+  emits,
+)
 
 const { open } = injectHoverCardRootContext()
 </script>
@@ -32,7 +45,7 @@ const { open } = injectHoverCardRootContext()
       :class="
         cn(
           'z-overlay rounded-lg border border-border/50 bg-secondary p-2.5 shadow-md outline-none',
-          className
+          className,
         )
       "
     >

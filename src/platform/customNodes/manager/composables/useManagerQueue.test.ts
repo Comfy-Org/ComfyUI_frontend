@@ -1,10 +1,10 @@
+import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 import { describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { ref } from 'vue'
 
-import { app } from '@/scripts/app'
 import { useManagerQueue } from '@/platform/customNodes/manager/composables/useManagerQueue'
-import type { components } from '@comfyorg/api-client/generatedManagerTypes'
+import { app } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'))
 
@@ -28,7 +28,7 @@ describe('useManagerQueue', () => {
       history: {},
       running_queue: [],
       pending_queue: [],
-      installed_packs: {}
+      installed_packs: {},
     })
     installedPacks = ref({})
 
@@ -61,9 +61,9 @@ describe('useManagerQueue', () => {
             version: '1.0.0',
             selected_version: '1.0.0',
             mode: 'remote' as const,
-            channel: 'default' as const
-          }
-        }
+            channel: 'default' as const,
+          },
+        },
       ]
       taskQueue.value.pending_queue = [
         {
@@ -75,9 +75,9 @@ describe('useManagerQueue', () => {
             version: '1.0.0',
             selected_version: '1.0.0',
             mode: 'remote' as const,
-            channel: 'default' as const
-          }
-        }
+            channel: 'default' as const,
+          },
+        },
       ]
 
       expect(queue.currentQueueLength.value).toBe(2)
@@ -106,7 +106,7 @@ describe('useManagerQueue', () => {
           kind: 'install',
           timestamp: '2024-01-01T00:00:00Z',
           result: 'success',
-          status: { status_str: 'success', completed: true, messages: [] }
+          status: { status_str: 'success', completed: true, messages: [] },
         },
         task2: {
           ui_id: 'task2',
@@ -114,8 +114,8 @@ describe('useManagerQueue', () => {
           kind: 'install',
           timestamp: '2024-01-01T00:00:00Z',
           result: 'success',
-          status: { status_str: 'success', completed: true, messages: [] }
-        }
+          status: { status_str: 'success', completed: true, messages: [] },
+        },
       }
 
       expect(queue.historyCount.value).toBe(2)
@@ -135,8 +135,8 @@ describe('useManagerQueue', () => {
             status: {
               status_str: 'success' as const,
               completed: true,
-              messages: []
-            }
+              messages: [],
+            },
           },
           task2: {
             ui_id: 'task2',
@@ -147,13 +147,13 @@ describe('useManagerQueue', () => {
             status: {
               status_str: 'success' as const,
               completed: true,
-              messages: []
-            }
-          }
+              messages: [],
+            },
+          },
         },
         running_queue: [],
         pending_queue: [],
-        installed_packs: {}
+        installed_packs: {},
       }
 
       queue.updateTaskState(mockState)
@@ -174,14 +174,14 @@ describe('useManagerQueue', () => {
           'ComfyUI-GGUF@1_1_4': {
             enabled: false,
             cnr_id: 'ComfyUI-GGUF',
-            ver: '1.1.4'
+            ver: '1.1.4',
           },
           'test-pack': {
             enabled: true,
             cnr_id: 'test-pack',
-            ver: '2.0.0'
-          }
-        }
+            ver: '2.0.0',
+          },
+        },
       }
 
       queue.updateTaskState(mockState)
@@ -190,12 +190,12 @@ describe('useManagerQueue', () => {
       expect(installedPacks.value['ComfyUI-GGUF']).toEqual({
         enabled: false,
         cnr_id: 'ComfyUI-GGUF',
-        ver: '1.1.4'
+        ver: '1.1.4',
       })
       expect(installedPacks.value['test-pack']).toEqual({
         enabled: true,
         cnr_id: 'test-pack',
-        ver: '2.0.0'
+        ver: '2.0.0',
       })
 
       // Version suffixed keys should not exist after normalization
@@ -210,7 +210,7 @@ describe('useManagerQueue', () => {
         history: {},
         running_queue: [],
         pending_queue: [],
-        installed_packs: undefined!
+        installed_packs: undefined!,
       } satisfies Partial<ManagerTaskQueue> as ManagerTaskQueue
 
       // Just call the function - if it throws, the test will fail automatically

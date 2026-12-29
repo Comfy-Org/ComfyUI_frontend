@@ -1,36 +1,36 @@
-import { computed, unref } from 'vue'
-import type { MaybeRef } from 'vue'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import { computed, toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { resolveNodeDefSlotText, resolveNodeDefText, t } from '@/i18n'
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
-import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 /**
  * Composable for managing Vue node tooltips
  * Provides tooltip text for node headers, slots, and widgets
  */
-export function useNodeTooltips(nodeType: MaybeRef<string>) {
+export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
   const nodeDefStore = useNodeDefStore()
   const settingsStore = useSettingStore()
 
   const tooltipsEnabled = computed(() =>
-    settingsStore.get('Comfy.EnableTooltips')
+    settingsStore.get('Comfy.EnableTooltips'),
   )
 
   const findNodeDef = (type: string): ComfyNodeDefImpl | undefined =>
     nodeDefStore.nodeDefsByName[type]
-  const nodeDef = computed(() => findNodeDef(unref(nodeType)))
+  const nodeDef = computed(() => findNodeDef(toValue(nodeType)))
 
   const getNodeDescription = computed(() => {
     if (!tooltipsEnabled.value || !nodeDef.value) return ''
 
     return resolveNodeDefText(
       'description',
-      unref(nodeType),
-      nodeDef.value.description || undefined
+      toValue(nodeType),
+      nodeDef.value.description || undefined,
     )
   })
 
@@ -38,14 +38,14 @@ export function useNodeTooltips(nodeType: MaybeRef<string>) {
     nodeDef.value
       ? resolveNodeDefSlotText(
           'tooltip',
-          unref(nodeType),
+          toValue(nodeType),
           inputName,
-          nodeDef.value.inputs[inputName]?.tooltip
+          nodeDef.value.inputs[inputName]?.tooltip,
         )
       : ''
 
   const getInputSlotTooltip = (
-    slot: Pick<INodeSlot, 'localized_name' | 'name'>
+    slot: Pick<INodeSlot, 'localized_name' | 'name'>,
   ) => {
     if (!tooltipsEnabled.value) return ''
 
@@ -58,16 +58,16 @@ export function useNodeTooltips(nodeType: MaybeRef<string>) {
 
   const getOutputSlotTooltip = (
     slot: Pick<INodeSlot, 'name' | 'shape'>,
-    slotIndex: number
+    slotIndex: number,
   ) => {
     if (!tooltipsEnabled.value) return ''
 
     const description = nodeDef.value
       ? resolveNodeDefSlotText(
           'tooltip',
-          unref(nodeType),
+          toValue(nodeType),
           slotIndex,
-          nodeDef.value.outputs[slotIndex]?.tooltip
+          nodeDef.value.outputs[slotIndex]?.tooltip,
         )
       : ''
     const text = description || `Output: ${slot.name || ''}`
@@ -78,7 +78,7 @@ export function useNodeTooltips(nodeType: MaybeRef<string>) {
 
   const getWidgetTooltip = (
     widget: { name: string; tooltip?: string },
-    fullValue = ''
+    fullValue = '',
   ) => {
     if (!tooltipsEnabled.value) return ''
 
@@ -92,6 +92,6 @@ export function useNodeTooltips(nodeType: MaybeRef<string>) {
     getNodeDescription,
     getInputSlotTooltip,
     getOutputSlotTooltip,
-    getWidgetTooltip
+    getWidgetTooltip,
   }
 }

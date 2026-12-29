@@ -22,7 +22,7 @@ export function getFromFlacBuffer(buffer: ArrayBuffer): Record<string, string> {
     if (blockType === 4) {
       // Vorbis Comment block type
       vorbisComment = parseVorbisComment(
-        new DataView(buffer, offset, blockSize)
+        new DataView(buffer, offset, blockSize),
       )
     }
 
@@ -34,7 +34,7 @@ export function getFromFlacBuffer(buffer: ArrayBuffer): Record<string, string> {
 }
 
 export async function getFromFlacFile(
-  file: File
+  file: File,
 ): Promise<Record<string, string>> {
   const buffer = await readFileAsArrayBuffer(file)
   if (!buffer) return {}

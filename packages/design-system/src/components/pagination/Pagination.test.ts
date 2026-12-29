@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import Pagination from '@comfyorg/design-system/pagination/Pagination'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
-
-import Pagination from '@comfyorg/design-system/pagination/Pagination'
 
 describe('Pagination', () => {
   it('returns to the first page when the page size changes', async () => {
@@ -23,8 +22,8 @@ describe('Pagination', () => {
           next-label="Next"
           :format-page-label="(page) => 'Page ' + page"
           :items-per-page-options="[25, 50, 100]"
-        />`
-      })
+        />`,
+      }),
     )
 
     await user.click(screen.getByRole('button', { name: 'Page 10' }))

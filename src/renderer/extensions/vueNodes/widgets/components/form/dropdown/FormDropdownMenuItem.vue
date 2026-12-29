@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { useIntersectionObserver } from '@vueuse/core'
-import { computed, inject, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useIntersectionObserver, useResizeObserver } from '@vueuse/core'
+import { computed, inject, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import {
   findServerPreviewUrl,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 
 import { AssetKindKey } from './types'
@@ -31,6 +30,7 @@ const assetKind = inject(AssetKindKey)
 
 const isVideo = computed(() => assetKind?.value === 'video')
 const isMesh = computed(() => assetKind?.value === 'mesh')
+const isAudio = computed(() => assetKind?.value === 'audio')
 
 const mediaContainerRef = ref<HTMLElement>()
 const resolvedMeshPreview = ref<string | null>(null)
@@ -50,21 +50,43 @@ async function resolveMeshPreview() {
 
 useIntersectionObserver(mediaContainerRef, ([entry]) => {
   if (!entry.isIntersecting) return
-  if (!isMesh.value || meshPreviewAttempted.value) return
+  if (!isMesh.value || props.previewUrl || meshPreviewAttempted.value) return
   meshPreviewAttempted.value = true
   void resolveMeshPreview()
 })
+
+const nameElement = useTemplateRef<HTMLSpanElement>('nameElement')
+const nameClamped = ref(false)
+
+function measureNameClamp() {
+  const element = nameElement.value
+  if (!element) return
+  const clampedHeight = element.clientHeight
+  element.style.webkitLineClamp = 'unset'
+  const fullHeight = element.scrollHeight
+  element.style.webkitLineClamp = ''
+  nameClamped.value = fullHeight > clampedHeight + 1
+}
+
+useResizeObserver(nameElement, measureNameClamp)
+
+watch(
+  () => props.label ?? props.name,
+  () => void nextTick(measureNameClamp),
+)
 
 watch(
   () => props.name,
   () => {
     meshPreviewAttempted.value = false
     resolvedMeshPreview.value = null
-  }
+  },
 )
 
 const displayedPreviewUrl = computed(() =>
-  isMesh.value ? resolvedMeshPreview.value : props.previewUrl
+  isMesh.value
+    ? props.previewUrl || resolvedMeshPreview.value
+    : props.previewUrl,
 )
 
 function handleClick() {
@@ -103,30 +125,28 @@ function handleVideoLoad(event: Event) {
           'flex-row rounded-lg text-left hover:bg-muted':
             layout === 'list-small',
           // selection
-          'ring-2 ring-muted-foreground': layout === 'list' && selected
+          'ring-2 ring-muted-foreground': layout === 'list' && selected,
         },
-        candidate && !selected && layout !== 'grid' && 'bg-muted'
+        candidate && !selected && layout !== 'grid' && 'bg-muted',
       )
     "
     @click="handleClick"
   >
-    <!-- Image -->
     <div
       v-if="layout !== 'list-small'"
       ref="mediaContainerRef"
       :class="
         cn(
           'relative',
-          'aspect-square w-full overflow-hidden outline-1 -outline-offset-1 outline-border',
+          'aspect-square w-full overflow-hidden',
           'transition-[transform,box-shadow] duration-150',
           {
-            'max-w-16 min-w-16 rounded-l-lg': layout === 'list',
-            'rounded-sm group-hover/item:scale-108 group-active/item:scale-95':
+            'w-16 shrink-0 rounded-l-lg': layout === 'list',
+            'rounded-sm group-hover/item:z-10 group-hover/item:scale-108 group-active/item:scale-95':
               layout === 'grid',
-            // selection
             'ring-2 ring-muted-foreground':
-              layout === 'grid' && (selected || candidate)
-          }
+              layout === 'grid' && (selected || candidate),
+          },
         )
       "
     >
@@ -135,10 +155,10 @@ function handleVideoLoad(event: Event) {
         v-if="selected"
         :aria-label="t('g.selected')"
         role="img"
-        class="absolute top-1 left-1 size-4 rounded-full border border-foreground bg-primary"
+        class="absolute top-1 left-1 size-4 rounded-full border border-foreground bg-foreground"
       >
         <i
-          class="bold icon-[lucide--check] size-3 translate-y-[-0.5px] text-foreground"
+          class="bold icon-[lucide--check] size-3 translate-y-[-0.5px] text-background"
           aria-hidden="true"
         />
       </div>
@@ -146,17 +166,27 @@ function handleVideoLoad(event: Event) {
         v-if="previewUrl && isVideo"
         :src="previewUrl"
         :aria-label="label ?? name"
-        class="size-full object-cover"
+        class="size-full object-contain"
         preload="metadata"
         muted
         @loadeddata="handleVideoLoad"
       />
+      <div
+        v-else-if="isAudio"
+        data-testid="dropdown-item-audio-placeholder"
+        class="flex size-full items-center justify-center bg-muted"
+      >
+        <i
+          class="icon-[lucide--music] size-8 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </div>
       <img
         v-else-if="displayedPreviewUrl"
         :src="displayedPreviewUrl"
         :alt="name"
         draggable="false"
-        class="size-full object-cover"
+        class="size-full object-contain"
         @load="handleImageLoad"
       />
       <div
@@ -172,26 +202,26 @@ function handleVideoLoad(event: Event) {
         class="size-full bg-linear-to-tr from-blue-400 via-teal-500 to-green-400"
       />
     </div>
-    <!-- Name -->
     <div
       :class="
         cn('flex gap-1', {
           'flex-col': layout === 'grid',
           'w-full min-w-0 flex-col justify-center px-4 py-1': layout === 'list',
           'w-full flex-row items-center justify-between p-2':
-            layout === 'list-small'
+            layout === 'list-small',
         })
       "
     >
-      <Tooltip :disabled="layout !== 'grid'">
+      <Tooltip :disabled="!nameClamped">
         <TooltipTrigger as-child>
           <span
+            ref="nameElement"
             :class="
               cn(
-                'line-clamp-2 block overflow-hidden text-xs wrap-break-word',
+                'line-clamp-2 text-xs wrap-break-word',
                 'transition-colors duration-150',
-                // selection
-                !!selected && 'text-foreground'
+                layout === 'grid' && 'min-h-[2lh]',
+                !!selected && 'text-foreground',
               )
             "
           >
@@ -200,8 +230,7 @@ function handleVideoLoad(event: Event) {
         </TooltipTrigger>
         <TooltipContent>{{ label ?? name }}</TooltipContent>
       </Tooltip>
-      <!-- Meta Data -->
-      <span v-if="actualDimensions" class="block text-xs text-muted-foreground">
+      <span class="block min-h-lh truncate text-xs text-muted-foreground">
         {{ actualDimensions }}
       </span>
     </div>

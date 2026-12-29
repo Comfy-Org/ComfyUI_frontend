@@ -15,13 +15,33 @@ const arrayMutationMethods = new Set<PropertyKey>([
   'shift',
   'sort',
   'splice',
-  'unshift'
+  'unshift',
 ])
+
+const typedArrayReadMethods = new Set<PropertyKey>([
+  Symbol.iterator,
+  'at',
+  'entries',
+  'includes',
+  'indexOf',
+  'join',
+  'keys',
+  'lastIndexOf',
+  'slice',
+  'toLocaleString',
+  'toString',
+  'values',
+])
+
+/** Whether calling `property` on a typed array can change its elements, directly or through a callback. */
+export function isTypedArrayMutationMethod(property: PropertyKey): boolean {
+  return !typedArrayReadMethods.has(property)
+}
 
 function snapshot(target: object): unknown[] {
   return Reflect.ownKeys(target).flatMap((property) => [
     property,
-    Reflect.get(target, property)
+    Reflect.get(target, property),
   ])
 }
 
@@ -32,8 +52,8 @@ export function createMutationView<TTarget extends object>(
     commit,
     observe = target,
     mapValue = (_property, value) => value,
-    shouldCommitMethod = () => true
-  }: MutationViewOptions
+    shouldCommitMethod = () => true,
+  }: MutationViewOptions,
 ): TTarget {
   function commitIfChanged(previous: unknown[]): void {
     const current = snapshot(observe)
@@ -50,7 +70,11 @@ export function createMutationView<TTarget extends object>(
       const value = mapValue(property, Reflect.get(target, property, target))
       if (property === 'constructor') return value
       if (typeof value !== 'function') return value
-      if (!shouldCommitMethod(property)) return value.bind(target)
+      if (!shouldCommitMethod(property))
+        return (...args: unknown[]) => {
+          synchronize?.()
+          return Reflect.apply(value, target, args)
+        }
 
       return (...args: unknown[]) => {
         synchronize?.()
@@ -89,18 +113,18 @@ export function createMutationView<TTarget extends object>(
       } finally {
         commitIfChanged(previous)
       }
-    }
+    },
   })
 }
 
 export function createArrayMutationView<TValue>(
   target: TValue[],
   commit: () => void,
-  synchronize?: () => void
+  synchronize?: () => void,
 ): TValue[] {
   return createMutationView(target, {
     commit,
     synchronize,
-    shouldCommitMethod: (property) => arrayMutationMethods.has(property)
+    shouldCommitMethod: (property) => arrayMutationMethods.has(property),
   })
 }

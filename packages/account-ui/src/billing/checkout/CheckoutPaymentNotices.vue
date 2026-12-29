@@ -32,7 +32,7 @@ const {
   reconciliationOperationId,
   authenticationState,
   authenticationError,
-  copy
+  copy,
 } = defineProps<{
   embeddedCheckoutEnabled: boolean
   reconciliationOperationId: string | null

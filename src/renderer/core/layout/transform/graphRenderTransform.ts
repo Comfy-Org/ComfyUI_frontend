@@ -1,9 +1,10 @@
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import { createBounds } from '@/lib/litegraph/src/measure'
 import type {
   Bounds,
-  Point2D as Point
+  Point2D as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import { createBounds } from '@/lib/litegraph/src/measure'
 
 export const RENDER_SCALE_FACTOR = 1.2
 
@@ -31,25 +32,25 @@ export function getGraphRenderAnchor(graph: LGraph): Point {
 export function unprojectPoint(
   point: Point,
   anchor: Point,
-  scale: number
+  scale: number,
 ): Point {
   if (scale === 1) return point
   return {
     x: anchor.x + (point.x - anchor.x) / scale,
-    y: anchor.y + (point.y - anchor.y) / scale
+    y: anchor.y + (point.y - anchor.y) / scale,
   }
 }
 
 export function unprojectBounds(
   bounds: Bounds,
   anchor: Point,
-  scale: number
+  scale: number,
 ): Bounds {
   const topLeft = unprojectPoint({ x: bounds.x, y: bounds.y }, anchor, scale)
   return {
     x: topLeft.x,
     y: topLeft.y,
     width: bounds.width / scale,
-    height: bounds.height / scale
+    height: bounds.height / scale,
   }
 }

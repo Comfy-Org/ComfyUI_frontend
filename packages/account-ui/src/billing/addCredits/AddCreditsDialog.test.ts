@@ -1,17 +1,27 @@
 import '@testing-library/jest-dom/vitest'
+import type {
+  AddCreditsAutoTopUpOffer,
+  AddCreditsRefusal,
+  AutoTopUpActivation,
+  AutoTopUpActivationOutcome,
+  TopupBalanceAfter,
+} from '@comfyorg/account-core/billing'
 import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
-
-import type { AddCreditsRefusal } from '@comfyorg/account-core/billing'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import AddCreditsDialog from './AddCreditsDialog.vue'
+import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 import type {
   AddCreditsCheckoutResult,
   AddCreditsCheckoutTab,
   AddCreditsPorts,
-  AddCreditsQuoteResult
+  AddCreditsQuoteResult,
 } from './useAddCreditsDialog'
+
+expectTypeOf<['threshold', true]>().not.toExtend<AutoTopUpEdit>()
+expectTypeOf<['limitOn', 'false']>().not.toExtend<AutoTopUpEdit>()
+expectTypeOf<['limitOn', true]>().toExtend<AutoTopUpEdit>()
 
 const CHECKOUT_URL = 'https://billing.comfy.org/topup?session=cs_1'
 const AUTO_TOP_UP_SETUP_URL =
@@ -30,39 +40,69 @@ class FakeTab implements AddCreditsCheckoutTab {
   }
 }
 
+interface HeldQuote {
+  readonly amountCents: number
+  readonly signal: AbortSignal
+  readonly answer: (result: AddCreditsQuoteResult) => void
+}
+
 class FakePorts implements AddCreditsPorts {
   quotes: number[] = []
   checkouts: number[] = []
+  autoTopUps: (AutoTopUpActivation | undefined)[] = []
   tabs: FakeTab[] = []
   popupsBlocked = false
   quoteFails = false
   quoteHeld = false
+  heldQuotes: HeldQuote[] = []
   checkoutAnswer: AddCreditsCheckoutResult | undefined = {
     status: 'ok',
-    url: CHECKOUT_URL
+    url: CHECKOUT_URL,
   }
   checkoutHeld: ((answer: AddCreditsCheckoutResult) => void) | undefined
-  landed: (() => void) | undefined
+  landed: ((activation?: AutoTopUpActivationOutcome) => void) | undefined
   watchStopped = false
   autoTopUpSetupUrl: AddCreditsPorts['autoTopUpSetupUrl']
+  activatesAutoTopUp = true
+  singleUseCheckout = false
 
   quoteRejects = false
   checkoutRejects = false
+  balanceAfter: TopupBalanceAfter | undefined
+  hostedCheckoutRequired: boolean | undefined
 
-  quote = (amountCents: number): Promise<AddCreditsQuoteResult> => {
+  quote = (
+    amountCents: number,
+    signal: AbortSignal,
+  ): Promise<AddCreditsQuoteResult> => {
     this.quotes.push(amountCents)
-    if (this.quoteHeld) return new Promise(() => {})
+    if (this.quoteHeld)
+      return new Promise((answer) => {
+        this.heldQuotes.push({ amountCents, signal, answer })
+      })
     if (this.quoteRejects)
       return Promise.reject(new TypeError('Failed to fetch'))
-    return Promise.resolve(
-      this.quoteFails
-        ? { status: 'error' }
-        : { status: 'ok', credits: Math.round(amountCents * CREDITS_PER_CENT) }
-    )
+    if (this.quoteFails) return Promise.resolve({ status: 'error' })
+    const credits = Math.round(amountCents * CREDITS_PER_CENT)
+    return Promise.resolve({
+      status: 'ok',
+      credits,
+      ...(this.balanceAfter === undefined
+        ? {}
+        : { balanceAfter: this.balanceAfter }),
+      ...(this.hostedCheckoutRequired === undefined
+        ? {}
+        : { hostedCheckoutRequired: this.hostedCheckoutRequired }),
+    })
   }
 
-  createCheckout = (amountCents: number) => {
+  createCheckout = (
+    amountCents: number,
+    _signal: AbortSignal,
+    autoTopUp?: AutoTopUpActivation,
+  ) => {
     this.checkouts.push(amountCents)
+    this.autoTopUps.push(autoTopUp)
     if (this.checkoutRejects)
       return Promise.reject(new TypeError('Failed to fetch'))
     return new Promise<AddCreditsCheckoutResult>((resolve) => {
@@ -78,7 +118,9 @@ class FakePorts implements AddCreditsPorts {
     return tab
   }
 
-  watchPayment = (landed: () => void) => {
+  watchPayment = (
+    landed: (activation?: AutoTopUpActivationOutcome) => void,
+  ) => {
     this.landed = landed
     return () => {
       this.watchStopped = true
@@ -92,8 +134,14 @@ class FakePorts implements AddCreditsPorts {
 
 type Props = InstanceType<typeof AddCreditsDialog>['$props']
 
-function renderDialog(props: Partial<Props> = {}) {
-  const ports = new FakePorts()
+function renderDialog(
+  props: Partial<Props> = {},
+  balanceAfter?: TopupBalanceAfter,
+  hostedCheckoutRequired?: boolean,
+) {
+  const ports = props.ports instanceof FakePorts ? props.ports : new FakePorts()
+  ports.balanceAfter = balanceAfter
+  ports.hostedCheckoutRequired = hostedCheckoutRequired
   const user = userEvent.setup()
   const rendered = render(AddCreditsDialog, {
     props: {
@@ -101,8 +149,8 @@ function renderDialog(props: Partial<Props> = {}) {
       canTopUp: true,
       supportUrl: SUPPORT_URL,
       locale: 'en-US',
-      ...props
-    }
+      ...props,
+    },
   })
   return { ports, user, ...rendered }
 }
@@ -115,6 +163,86 @@ const summary = () => screen.getByTestId('add-credits-summary')
 const notice = () => screen.getByTestId('add-credits-notice')
 
 describe('AddCreditsDialog amount step', () => {
+  it.for([
+    { maxTopupCents: 2000, opening: '20', summary: '$20.00' },
+    { maxTopupCents: 500, opening: '5', summary: '$5.00' },
+  ])(
+    'uses the served $opening maximum when it arrives after mount',
+    async (row) => {
+      const { rerender } = renderDialog()
+      expect(preset('$50')).toHaveAttribute('aria-checked', 'true')
+
+      await rerender({ maxTopupCents: row.maxTopupCents })
+
+      expect(field()).toHaveValue(row.opening)
+      expect(preset('$25')).toBeDisabled()
+      expect(preset('$50')).toBeDisabled()
+      expect(preset('$100')).toBeDisabled()
+      expect(
+        await within(summary()).findByText(`${row.summary}, paid at checkout`),
+      ).toBeVisible()
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+    },
+  )
+
+  it('returns to the default preset when a later maximum allows it', async () => {
+    const { rerender } = renderDialog({ maxTopupCents: 2000 })
+    expect(field()).toHaveValue('20')
+
+    await rerender({ maxTopupCents: 5000 })
+
+    expect(field()).toHaveValue('')
+    expect(preset('$50')).toHaveAttribute('aria-checked', 'true')
+    expect(
+      await within(summary()).findByText('$50.00, paid at checkout'),
+    ).toBeVisible()
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+  })
+
+  it.for([
+    {
+      edit: 'typed',
+      choose: (user: ReturnType<typeof userEvent.setup>) =>
+        user.type(field(), '17'),
+      fieldValue: '17',
+      summary: '$17.00',
+    },
+    {
+      edit: 'preset',
+      choose: (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(preset('$10')),
+      fieldValue: '',
+      summary: '$10.00',
+    },
+  ])('keeps the $edit amount when a maximum arrives', async (row) => {
+    const { user, rerender } = renderDialog()
+    await row.choose(user)
+
+    await rerender({ maxTopupCents: 2000 })
+
+    expect(field()).toHaveValue(row.fieldValue)
+    expect(
+      await within(summary()).findByText(`${row.summary}, paid at checkout`),
+    ).toBeVisible()
+    expect(continueButton()).toBeEnabled()
+  })
+
+  it.for([
+    { maxTopupCents: 2000, opening: '20', summary: '$20.00' },
+    { maxTopupCents: 500, opening: '5', summary: '$5.00' },
+  ])('opens at the served $opening maximum', async (row) => {
+    renderDialog({ maxTopupCents: row.maxTopupCents })
+
+    expect(field()).toHaveValue(row.opening)
+    expect(preset('$25')).toBeDisabled()
+    expect(preset('$50')).toBeDisabled()
+    expect(preset('$100')).toBeDisabled()
+    expect(
+      await within(summary()).findByText(`${row.summary}, paid at checkout`),
+    ).toBeVisible()
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+  })
+
   it('opens on $50 with its quoted credits', async () => {
     const { ports } = renderDialog()
 
@@ -123,13 +251,13 @@ describe('AddCreditsDialog amount step', () => {
       '$10',
       '$25',
       '$50',
-      '$100'
+      '$100',
     ])
     expect(preset('$50')).toHaveAttribute('aria-checked', 'true')
     expect(field()).toHaveValue('')
     expect(await within(summary()).findByText('10,550 credits')).toBeVisible()
     expect(
-      within(summary()).getByText('$50.00, paid at checkout')
+      within(summary()).getByText('$50.00, paid at checkout'),
     ).toBeVisible()
     expect(continueButton()).toBeEnabled()
     expect(ports.quotes).toEqual([5000])
@@ -144,7 +272,7 @@ describe('AddCreditsDialog amount step', () => {
     expect(field()).toHaveValue('')
     expect(preset('$25')).toHaveAttribute('aria-checked', 'true')
     expect(
-      await within(summary()).findByText('$25.00, paid at checkout')
+      await within(summary()).findByText('$25.00, paid at checkout'),
     ).toBeVisible()
   })
 
@@ -155,7 +283,7 @@ describe('AddCreditsDialog amount step', () => {
 
     expect(presets().some((radio) => radio.ariaChecked === 'true')).toBe(false)
     expect(
-      await within(summary()).findByText('$25.00, paid at checkout')
+      await within(summary()).findByText('$25.00, paid at checkout'),
     ).toBeVisible()
   })
 
@@ -172,10 +300,10 @@ describe('AddCreditsDialog amount step', () => {
   it.for([
     { input: '3', error: 'Minimum is $5.' },
     {
-      input: '10001',
-      error: 'The largest top-up is $10,000. Add more with another top-up.'
+      input: '2501',
+      error: 'The largest top-up is $2,500. Add more with another top-up.',
     },
-    { input: '12.50', error: 'Whole dollars only.' }
+    { input: '12.50', error: 'Whole dollars only.' },
   ])(
     '"$input" shows "$error" and disables Continue',
     async ({ input, error }) => {
@@ -184,12 +312,12 @@ describe('AddCreditsDialog amount step', () => {
       await user.type(field(), input)
 
       expect(screen.getByTestId('add-credits-amount-error')).toHaveTextContent(
-        error
+        error,
       )
       expect(field()).toHaveAttribute('aria-invalid', 'true')
       expect(field()).toHaveValue(input)
       expect(continueButton()).toBeDisabled()
-    }
+    },
   )
 
   it('counts "12." as $12', async () => {
@@ -199,7 +327,7 @@ describe('AddCreditsDialog amount step', () => {
 
     expect(continueButton()).toBeEnabled()
     expect(
-      await within(summary()).findByText('$12.00, paid at checkout')
+      await within(summary()).findByText('$12.00, paid at checkout'),
     ).toBeVisible()
   })
 
@@ -209,7 +337,7 @@ describe('AddCreditsDialog amount step', () => {
     await user.type(field(), '600')
 
     expect(screen.getByTestId('add-credits-amount-error')).toHaveTextContent(
-      'The largest top-up is $500.'
+      'The largest top-up is $500.',
     )
   })
 
@@ -217,23 +345,152 @@ describe('AddCreditsDialog amount step', () => {
     renderDialog({ negativeBalanceCredits: 23000, suggestedTopupCents: 11400 })
 
     expect(
-      screen.getByTestId('add-credits-negative-balance')
-    ).toHaveTextContent(
-      'Your balance is −23,000 credits. This top-up covers that first.'
-    )
+      screen.getByTestId('add-credits-negative-balance'),
+    ).toHaveTextContent(/^Your balance is −23,000 credits\.$/)
     expect(field()).toHaveValue('114')
     expect(presets().some((radio) => radio.ariaChecked === 'true')).toBe(false)
     expect(
-      await within(summary()).findByText('$114.00, paid at checkout')
+      await within(summary()).findByText('$114.00, paid at checkout'),
     ).toBeVisible()
+  })
+
+  it.for<{
+    name: string
+    balanceAfter: TopupBalanceAfter
+    afterLine: string
+    warns: boolean
+  }>([
+    {
+      name: 'a top-up that clears the balance',
+      balanceAfter: { credits: 2_325, runsPaused: false },
+      afterLine: 'After this top-up: 2,325 credits.',
+      warns: false,
+    },
+    {
+      name: 'a top-up that leaves runs paused',
+      balanceAfter: { credits: -840, runsPaused: true },
+      afterLine: 'Still negative after this top-up: −840 credits.',
+      warns: true,
+    },
+    {
+      name: 'a non-negative balance that still keeps runs paused',
+      balanceAfter: { credits: 5, runsPaused: true },
+      afterLine: 'After this top-up: 5 credits.',
+      warns: true,
+    },
+  ])(
+    'shows the served balance after $name',
+    async ({ balanceAfter, afterLine, warns }) => {
+      const { ports } = renderDialog(
+        { negativeBalanceCredits: 1_895, suggestedTopupCents: 11400 },
+        balanceAfter,
+      )
+
+      expect(await screen.findByText(afterLine)).toBeVisible()
+      expect(ports.quotes).toContain(11400)
+      expect(
+        screen
+          .getByTestId('add-credits-negative-balance')
+          .classList.contains('text-warning'),
+      ).toBe(warns)
+    },
+  )
+
+  it('requotes the balance after when the current balance changes', async () => {
+    const { ports, rerender } = renderDialog(
+      { negativeBalanceCredits: 1_895, suggestedTopupCents: 11400 },
+      { credits: 2_325, runsPaused: false },
+    )
+    expect(
+      await screen.findByText('After this top-up: 2,325 credits.'),
+    ).toBeVisible()
+
+    ports.balanceAfter = { credits: -840, runsPaused: true }
+    await rerender({ negativeBalanceCredits: 5_060 })
+
+    expect(
+      await screen.findByText(
+        'Still negative after this top-up: −840 credits.',
+      ),
+    ).toBeVisible()
+    expect(
+      screen.queryByText('After this top-up: 2,325 credits.'),
+    ).not.toBeInTheDocument()
+    expect(ports.quotes).toEqual([11400, 11400])
+  })
+
+  it('requotes the balance after when the account behind the quote changes', async () => {
+    const { ports, rerender } = renderDialog(
+      {
+        negativeBalanceCredits: 1_895,
+        suggestedTopupCents: 11400,
+        quoteScope: 'workspace-a',
+      },
+      { credits: 2_325, runsPaused: false },
+    )
+    expect(
+      await screen.findByText('After this top-up: 2,325 credits.'),
+    ).toBeVisible()
+
+    ports.balanceAfter = { credits: -840, runsPaused: true }
+    await rerender({ quoteScope: 'workspace-b' })
+
+    expect(
+      await screen.findByText(
+        'Still negative after this top-up: −840 credits.',
+      ),
+    ).toBeVisible()
+    expect(ports.quotes).toEqual([11400, 11400])
+  })
+
+  it('leads the plan callout with the Cloud plan requirement', async () => {
+    const { user, emitted } = renderDialog({
+      planLine: 'no_plan',
+      canChoosePlan: true,
+    })
+
+    const callout = screen.getByTestId('add-credits-plan-line')
+    expect(callout.textContent).toMatch(
+      /^\s*You need a Cloud plan to run workflows on Cloud/,
+    )
+    expect(callout).toHaveTextContent("Buying credits doesn't start a plan.")
+
+    await user.click(screen.getByRole('button', { name: 'Choose a plan' }))
+
+    expect(emitted('choosePlan')).toHaveLength(1)
+  })
+
+  it('offers no Choose a plan without the can_open_plans fact', () => {
+    renderDialog({ planLine: 'ended' })
+
+    expect(screen.getByTestId('add-credits-plan-line')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
   })
 
   it('renders the plan line it is given', () => {
     renderDialog({ planLine: 'ended' })
 
     expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
-      "Buying credits doesn't restart your Cloud plan."
+      'You need an active Cloud plan to run workflows on Cloud',
     )
+    expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
+      "Buying credits doesn't restart your plan.",
+    )
+  })
+
+  it('tells an ended sales-managed workspace to contact sales', () => {
+    renderDialog({ planLine: 'ended_sales_managed', canChoosePlan: true })
+
+    expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
+      "Buying credits doesn't restart your plan. Contact sales to renew it.",
+    )
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
+  })
+
+  it('shows no plan callout without a plan line', () => {
+    renderDialog()
+
+    expect(screen.queryByTestId('add-credits-plan-line')).toBeNull()
   })
 
   it('shows a skeleton while the quote is pending', async () => {
@@ -264,12 +521,153 @@ describe('AddCreditsDialog amount step', () => {
     expect(await within(summary()).findByText('— credits')).toBeVisible()
   })
 
-  it('an earlier payment still processing keeps Continue enabled', () => {
+  it('an earlier payment still processing keeps Continue enabled', async () => {
     renderDialog({ pendingTopup: { kind: 'processing', amountCents: 2500 } })
 
     expect(notice()).toHaveTextContent('A $25 payment is still processing')
     expect(notice()).toHaveTextContent('No need to pay again.')
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+  })
+})
+
+describe('AddCreditsDialog Continue while a quote is loading', () => {
+  const ANSWER = { status: 'ok', credits: 4_220 } as const
+
+  function renderHeld(props: Partial<Props> = {}) {
+    const ports = new FakePorts()
+    ports.quoteHeld = true
+    return { ...renderDialog({ ports, ...props }), ports }
+  }
+
+  it('holds Continue until the first quote arrives', async () => {
+    const { ports, user } = renderHeld()
+
+    expect(continueButton()).toBeDisabled()
+    await user.click(continueButton())
+    expect(ports.checkouts).toEqual([])
+
+    ports.heldQuotes[0].answer(ANSWER)
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user.click(continueButton())
+
+    expect(ports.checkouts).toEqual([5000])
+  })
+
+  it.for<{ change: string; props: Partial<Props> }>([
+    { change: 'balance', props: { negativeBalanceCredits: 5_060 } },
+    { change: 'workspace', props: { quoteScope: 'workspace-b' } },
+  ])(
+    'holds a focused Continue against Enter and Space while the $change change is quoted again',
+    async ({ props }) => {
+      const { ports, user, rerender } = renderDialog({
+        negativeBalanceCredits: 1_895,
+        quoteScope: 'workspace-a',
+      })
+      await within(summary()).findByText('10,550 credits')
+      continueButton().focus()
+      ports.quoteHeld = true
+
+      await rerender(props)
+      await user.keyboard('{Enter}')
+      await user.keyboard(' ')
+
+      expect(continueButton()).toBeDisabled()
+      expect(ports.checkouts).toEqual([])
+
+      ports.heldQuotes[0].answer(ANSWER)
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      await user.click(continueButton())
+
+      expect(ports.checkouts).toEqual([5000])
+    },
+  )
+
+  it('waits for the edited amount quote and ignores the superseded one', async () => {
+    const { ports, user } = renderHeld()
+    await user.click(preset('$25'))
+
+    ports.heldQuotes[0].answer({ status: 'ok', credits: 10_550 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(continueButton()).toBeDisabled()
+    expect(screen.getByTestId('add-credits-credits-loading')).toBeVisible()
+
+    ports.heldQuotes[1].answer({ status: 'ok', credits: 5_275 })
+    expect(await within(summary()).findByText('5,275 credits')).toBeVisible()
+    await user.click(continueButton())
+
+    expect(ports.checkouts).toEqual([2500])
+  })
+
+  it('holds Continue again when the customer returns to an amount whose quote failed', async () => {
+    const { ports, user } = renderDialog()
+    ports.quoteFails = true
+    await user.click(preset('$10'))
+    await within(summary()).findByText('— credits')
+    ports.quoteHeld = true
+    await user.click(preset('$25'))
+
+    await user.click(preset('$10'))
+
+    expect(continueButton()).toBeDisabled()
+  })
+
+  it('releases Continue when the quote never answers, and drops its late answer', async () => {
+    const { ports, user } = renderHeld()
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(within(summary()).getByText('— credits')).toBeVisible()
     expect(continueButton()).toBeEnabled()
+    expect(ports.heldQuotes[0].signal.aborted).toBe(true)
+
+    ports.heldQuotes[0].answer(ANSWER)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(within(summary()).getByText('— credits')).toBeVisible()
+
+    await user.click(continueButton())
+    expect(ports.checkouts).toEqual([5000])
+  })
+
+  it('lets the customer retry a refused checkout after the quote failed', async () => {
+    const { ports, user } = renderHeld()
+    ports.heldQuotes[0].answer({ status: 'error' })
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    ports.refuse({ kind: 'checkout_failed' })
+    await user.click(continueButton())
+    expect(notice()).toHaveTextContent("Couldn't open checkout")
+
+    ports.checkoutAnswer = { status: 'ok', url: CHECKOUT_URL }
+    await user.click(continueButton())
+
+    expect(ports.checkouts).toEqual([5000, 5000])
+    expect(
+      screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
+    ).toBeVisible()
+  })
+
+  it.for([
+    { refresh: 'pending', settle: () => {} },
+    {
+      refresh: 'failed',
+      settle: (ports: FakePorts) =>
+        ports.heldQuotes[0].answer({ status: 'error' }),
+    },
+  ])('reopens checkout during a $refresh refresh', async ({ settle }) => {
+    const { ports, user, rerender } = renderDialog({
+      negativeBalanceCredits: 1_895,
+    })
+    await within(summary()).findByText('10,550 credits')
+    await user.click(continueButton())
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 5_060 })
+    settle(ports)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await user.click(screen.getByRole('button', { name: 'Reopen checkout' }))
+
+    expect(ports.quotes).toEqual([5000, 5000])
+    expect(ports.checkouts).toEqual([5000, 5000])
   })
 })
 
@@ -282,7 +680,7 @@ describe('AddCreditsDialog checkout hand-off', () => {
     expect(ports.checkouts).toEqual([5000])
     expect(ports.tabs[0].url).toBe(CHECKOUT_URL)
     expect(
-      screen.getByRole('heading', { name: 'Checkout opened in a new tab' })
+      screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
     ).toBeVisible()
     const opened = screen.getByTestId('add-credits-opened-summary')
     expect(within(opened).getByText('10,550')).toBeVisible()
@@ -302,7 +700,7 @@ describe('AddCreditsDialog checkout hand-off', () => {
     await user.click(continueButton())
 
     expect(
-      screen.getByRole('heading', { name: 'Checkout opened in your browser' })
+      screen.getByRole('heading', { name: 'Checkout opened in your browser' }),
     ).toBeVisible()
   })
 
@@ -320,8 +718,8 @@ describe('AddCreditsDialog checkout hand-off', () => {
     ports.checkoutHeld?.({ status: 'ok', url: CHECKOUT_URL })
     expect(
       await screen.findByRole('heading', {
-        name: 'Checkout opened in a new tab'
-      })
+        name: 'Checkout opened in a new tab',
+      }),
     ).toBeVisible()
   })
 
@@ -369,7 +767,7 @@ describe('AddCreditsDialog checkout hand-off', () => {
 
     expect(notice()).toHaveTextContent("You've hit the top-up limit for now")
     expect(notice()).toHaveTextContent(
-      'Try again in 40 minutes, or message support.'
+      'Try again in 40 minutes, or message support.',
     )
     expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
   })
@@ -381,7 +779,7 @@ describe('AddCreditsDialog checkout hand-off', () => {
     await user.click(continueButton())
 
     expect(
-      screen.getByRole('heading', { name: "Checkout didn't open" })
+      screen.getByRole('heading', { name: "Checkout didn't open" }),
     ).toBeVisible()
     const link = screen.getByTestId('add-credits-open-checkout')
     expect(link).toHaveAttribute('href', CHECKOUT_URL)
@@ -391,25 +789,262 @@ describe('AddCreditsDialog checkout hand-off', () => {
     await user.click(link)
 
     expect(
-      screen.getByRole('heading', { name: 'Checkout opened in a new tab' })
+      screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
     ).toBeVisible()
   })
 })
 
+function renderTaxDialog(
+  hostedCheckoutRequired: boolean | undefined,
+  props: Partial<Props> = {},
+) {
+  return renderDialog(props, undefined, hostedCheckoutRequired)
+}
+
+const TAX_NOTE =
+  'Tax depends on your billing address. Stripe shows the exact amount before you pay.'
+
+const openedSummary = () => screen.getByTestId('add-credits-opened-summary')
+
+function openedRow(label: string) {
+  return within(openedSummary()).getByText(label).closest('div')
+}
+
+function expectTaxRows(amount: string) {
+  const opened = openedSummary()
+  expect(openedRow('Top-up credits')).toHaveTextContent(
+    `Top-up credits${amount}`,
+  )
+  expect(openedRow('Subtotal')).toHaveTextContent(`Subtotal${amount}`)
+  expect(openedRow('Estimated tax')).toHaveTextContent(
+    'Estimated taxShown on Stripe',
+  )
+  expect(openedRow('Total due')).toHaveTextContent(`Total due${amount} + tax`)
+  expect(within(opened).queryByText('Credits')).not.toBeInTheDocument()
+  expect(within(opened).queryByText('Amount')).not.toBeInTheDocument()
+  expect(screen.getByTestId('add-credits-opened-tax-note')).toHaveTextContent(
+    TAX_NOTE,
+  )
+  expect(screen.queryByRole('button', { name: /tax/i })).not.toBeInTheDocument()
+}
+
+describe('AddCreditsDialog when tax is added at checkout', () => {
+  it.for([
+    { served: true, footer: '$50.00 plus tax at checkout', taxRows: true },
+    { served: false, footer: '$50.00, paid at checkout', taxRows: false },
+    { served: undefined, footer: '$50.00, paid at checkout', taxRows: false },
+  ])(
+    'a served hosted checkout fact of $served reads "$footer"',
+    async ({ served, footer, taxRows }) => {
+      const { user } = renderTaxDialog(served)
+
+      expect(await within(summary()).findByText('10,550 credits')).toBeVisible()
+      expect(within(summary()).getByText(footer)).toBeVisible()
+
+      await user.click(continueButton())
+
+      if (taxRows) {
+        expectTaxRows('$50.00')
+        expect(
+          within(openedSummary()).queryByText('10,550'),
+        ).not.toBeInTheDocument()
+        return
+      }
+      expect(within(openedSummary()).getByText('10,550')).toBeVisible()
+      expect(within(openedSummary()).getByText('Amount')).toBeVisible()
+      expect(within(openedSummary()).getByText('$50.00')).toBeVisible()
+      expect(
+        within(openedSummary()).queryByText('Subtotal'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument()
+    },
+  )
+
+  it('describes a custom amount with its own quoted credits', async () => {
+    const { user } = renderTaxDialog(true)
+
+    await user.clear(field())
+    await user.type(field(), '20')
+
+    expect(
+      await within(summary()).findByText('$20.00 plus tax at checkout'),
+    ).toBeVisible()
+    expect(within(summary()).getByText('4,220 credits')).toBeVisible()
+
+    await user.click(continueButton())
+
+    expectTaxRows('$20.00')
+  })
+
+  it('drops the tax line once the quote for another workspace says no tax', async () => {
+    const { ports, rerender } = renderTaxDialog(true, {
+      quoteScope: 'workspace-a',
+    })
+    expect(
+      await within(summary()).findByText('$50.00 plus tax at checkout'),
+    ).toBeVisible()
+
+    ports.quoteHeld = true
+    await rerender({ quoteScope: 'workspace-b' })
+
+    expect(screen.getByTestId('add-credits-credits-loading')).toBeVisible()
+    expect(
+      within(summary()).queryByText('$50.00 plus tax at checkout'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the accepted quote for the opened checkout after the workspace changes', async () => {
+    const { ports, user, rerender } = renderTaxDialog(true, {
+      quoteScope: 'workspace-a',
+    })
+    await within(summary()).findByText('$50.00 plus tax at checkout')
+    await user.click(continueButton())
+
+    ports.hostedCheckoutRequired = false
+    await rerender({ quoteScope: 'workspace-b' })
+
+    expect(ports.quotes).toEqual([5000, 5000])
+    expectTaxRows('$50.00')
+  })
+
+  it('keeps another workspace quote out of a checkout continued after its own quote failed', async () => {
+    const { ports, user, rerender } = renderTaxDialog(true, {
+      quoteScope: 'workspace-a',
+    })
+    await within(summary()).findByText('$50.00 plus tax at checkout')
+    ports.quoteFails = true
+    await user.click(preset('$10'))
+    await within(summary()).findByText('— credits')
+    await user.click(continueButton())
+
+    ports.quoteFails = false
+    await rerender({ quoteScope: 'workspace-b' })
+
+    await waitFor(() => expect(ports.quotes).toEqual([5000, 1000, 1000]))
+    await new Promise((settled) => setTimeout(settled))
+    expect(within(openedSummary()).getByText('Amount')).toBeVisible()
+    expect(
+      within(openedSummary()).queryByText('Subtotal'),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument()
+  })
+
+  it('shows the tax rows after following the blocked pop-up link', async () => {
+    const { ports, user, emitted } = renderTaxDialog(true)
+    await within(summary()).findByText('$50.00 plus tax at checkout')
+    ports.popupsBlocked = true
+
+    await user.click(continueButton())
+    const link = screen.getByTestId('add-credits-open-checkout')
+    link.addEventListener('click', (event) => event.preventDefault())
+    await user.click(link)
+
+    expectTaxRows('$50.00')
+    expect(emitted().close).toBeUndefined()
+  })
+
+  it('reopening keeps the tax rows and never reports the payment', async () => {
+    const { ports, user, emitted } = renderTaxDialog(true)
+    await within(summary()).findByText('$50.00 plus tax at checkout')
+    await user.click(continueButton())
+
+    await user.click(screen.getByTestId('add-credits-reopen'))
+
+    expect(ports.checkouts).toEqual([5000, 5000])
+    expectTaxRows('$50.00')
+    expect(emitted().close).toBeUndefined()
+  })
+})
+
+describe('AddCreditsDialog with a single-use checkout', () => {
+  it('never offers the checkout as a link when the pop-up is blocked, and opens a fresh one from the blocked step', async () => {
+    const { ports, user } = renderDialog()
+    ports.singleUseCheckout = true
+    ports.popupsBlocked = true
+
+    await user.click(continueButton())
+
+    expect(
+      screen.getByRole('heading', { name: "Checkout didn't open" }),
+    ).toBeVisible()
+    expect(ports.checkouts).toEqual([])
+    const open = screen.getByTestId('add-credits-open-checkout')
+    expect(open).not.toHaveAttribute('href')
+
+    ports.popupsBlocked = false
+    await user.click(open)
+
+    expect(ports.checkouts).toEqual([5000])
+    expect(ports.tabs[0].url).toBe(CHECKOUT_URL)
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Checkout opened in a new tab',
+      }),
+    ).toBeVisible()
+  })
+
+  it('disables the blocked step Open checkout while top-up is not allowed', async () => {
+    const { ports, user, rerender } = renderDialog()
+    ports.singleUseCheckout = true
+    ports.popupsBlocked = true
+    await user.click(continueButton())
+
+    await rerender({ canTopUp: false })
+
+    expect(screen.getByTestId('add-credits-open-checkout')).toBeDisabled()
+  })
+
+  it('shows the server message when the checkout is refused', async () => {
+    const { ports, user } = renderDialog()
+    ports.singleUseCheckout = true
+    ports.refuse({
+      kind: 'checkout_failed',
+      serverMessage: 'Only the workspace owner can add credits.',
+    })
+
+    await user.click(continueButton())
+
+    expect(notice()).toHaveTextContent("Couldn't open checkout")
+    expect(notice()).toHaveTextContent(
+      'Only the workspace owner can add credits.',
+    )
+  })
+})
+
 describe('AddCreditsDialog refusals', () => {
+  it('shows the above-limit notice without a numeric limit', async () => {
+    const { ports, user } = renderDialog()
+    ports.refuse({ kind: 'amount_above_max' })
+
+    await user.click(continueButton())
+
+    expect(
+      within(notice()).getByText(
+        "This amount is above your workspace's top-up limit.",
+      ),
+    ).toBeVisible()
+    expect(
+      within(notice()).getByText(
+        'Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.',
+      ),
+    ).toBeVisible()
+    expect(notice()).not.toHaveTextContent('$')
+    expect(ports.tabs[0].closed).toBe(true)
+  })
+
   it.for<{ refusal: AddCreditsRefusal; wait: string }>([
     {
       refusal: { kind: 'rate_limited', retryAfterSeconds: 2400 },
-      wait: 'Try again in 40 minutes, or message support.'
+      wait: 'Try again in 40 minutes, or message support.',
     },
     {
       refusal: { kind: 'rate_limited', retryAfterSeconds: 3600 },
-      wait: 'Try again in an hour, or message support.'
+      wait: 'Try again in an hour, or message support.',
     },
     {
       refusal: { kind: 'rate_limited' },
-      wait: 'Try again later, or message support.'
-    }
+      wait: 'Try again later, or message support.',
+    },
   ])('rate limited, shows "$wait"', async ({ refusal, wait }) => {
     const { ports, user } = renderDialog()
     ports.refuse(refusal)
@@ -419,7 +1054,7 @@ describe('AddCreditsDialog refusals', () => {
     expect(notice()).toHaveTextContent("You've hit the top-up limit for now")
     expect(notice()).toHaveTextContent(wait)
     expect(
-      within(notice()).getByRole('link', { name: 'message support' })
+      within(notice()).getByRole('link', { name: 'message support' }),
     ).toHaveAttribute('href', SUPPORT_URL)
     expect(continueButton()).toBeDisabled()
   })
@@ -431,7 +1066,7 @@ describe('AddCreditsDialog refusals', () => {
     await user.click(continueButton())
 
     expect(notice()).toHaveTextContent(
-      "Buying credits isn't available right now"
+      "Buying credits isn't available right now",
     )
     expect(notice()).toHaveTextContent('Try again later, or message support.')
     expect(continueButton()).toBeDisabled()
@@ -440,9 +1075,9 @@ describe('AddCreditsDialog refusals', () => {
   it.for([
     {
       denial: 'topup_purchases_paused',
-      title: "Buying credits isn't available right now"
+      title: "Buying credits isn't available right now",
     },
-    { denial: undefined, title: "You can't add credits right now" }
+    { denial: undefined, title: "You can't add credits right now" },
   ] as const)(
     'can_top_up going false while open ($denial)',
     async ({ denial, title }) => {
@@ -452,7 +1087,7 @@ describe('AddCreditsDialog refusals', () => {
 
       expect(notice()).toHaveTextContent(title)
       expect(continueButton()).toBeDisabled()
-    }
+    },
   )
 })
 
@@ -462,13 +1097,13 @@ describe('AddCreditsDialog pending bank check', () => {
       pendingTopup: {
         kind: 'needs_verification',
         amountCents: 2500,
-        verifyUrl: 'https://bank.example/3ds'
-      }
+        verifyUrl: 'https://bank.example/3ds',
+      },
     })
 
     expect(notice()).toHaveTextContent('Your $25 payment needs verification')
     expect(
-      screen.getByRole('link', { name: /Verify payment/ })
+      screen.getByRole('link', { name: /Verify payment/ }),
     ).toHaveAttribute('href', 'https://bank.example/3ds')
     expect(screen.queryByTestId('add-credits-continue')).toBeNull()
     expect(field()).toBeDisabled()
@@ -481,8 +1116,8 @@ describe('AddCreditsDialog pending bank check', () => {
     renderDialog({
       pendingTopup: {
         kind: 'needs_verification',
-        verifyUrl: 'https://bank.example/3ds'
-      }
+        verifyUrl: 'https://bank.example/3ds',
+      },
     })
 
     expect(notice()).toHaveTextContent('Your payment needs verification')
@@ -495,7 +1130,7 @@ describe('AddCreditsDialog pending bank check', () => {
 
     expect(notice()).toHaveTextContent("Your $25 payment wasn't verified")
     expect(
-      screen.getByRole('link', { name: 'Contact support' })
+      screen.getByRole('link', { name: 'Contact support' }),
     ).toHaveAttribute('href', SUPPORT_URL)
     expect(within(summary()).getByText('$25.00 top-up')).toBeVisible()
     expect(within(summary()).getByText('Not verified')).toBeVisible()
@@ -508,7 +1143,7 @@ describe('AddCreditsDialog auto top-up suggestion', () => {
     'Buy credits automatically when you run low, so workflows and API calls keep running.'
 
   async function landPayment(
-    autoTopUpSetupUrl: AddCreditsPorts['autoTopUpSetupUrl']
+    autoTopUpSetupUrl: AddCreditsPorts['autoTopUpSetupUrl'],
   ) {
     const rendered = renderDialog()
     rendered.ports.autoTopUpSetupUrl = autoTopUpSetupUrl
@@ -519,7 +1154,7 @@ describe('AddCreditsDialog auto top-up suggestion', () => {
 
   it('suggests auto top-up instead of closing when the payment lands and it is offered', async () => {
     const { emitted } = await landPayment(() =>
-      Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+      Promise.resolve(AUTO_TOP_UP_SETUP_URL),
     )
 
     expect(await screen.findByText(OFFER)).toBeVisible()
@@ -529,7 +1164,7 @@ describe('AddCreditsDialog auto top-up suggestion', () => {
 
   it('Set up opens Platform billing in a new tab and closes the dialog', async () => {
     const { user, emitted } = await landPayment(() =>
-      Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+      Promise.resolve(AUTO_TOP_UP_SETUP_URL),
     )
 
     const setUp = await screen.findByRole('link', { name: 'Set up' })
@@ -544,10 +1179,10 @@ describe('AddCreditsDialog auto top-up suggestion', () => {
 
   it.for([
     { name: 'Not now', button: 'Not now', declined: true },
-    { name: 'the X', button: 'Close', declined: false }
+    { name: 'the X', button: 'Close', declined: false },
   ])('$name closes the suggestion', async ({ button, declined }) => {
     const { user, emitted } = await landPayment(() =>
-      Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+      Promise.resolve(AUTO_TOP_UP_SETUP_URL),
     )
     await screen.findByText(OFFER)
 
@@ -562,12 +1197,481 @@ describe('AddCreditsDialog auto top-up suggestion', () => {
     { name: 'not offered', answer: () => Promise.resolve(null) },
     {
       name: 'the read fails',
-      answer: () => Promise.reject(new TypeError('Failed to fetch'))
-    }
+      answer: () => Promise.reject(new TypeError('Failed to fetch')),
+    },
   ])('closes once the payment lands when $name', async ({ answer }) => {
     const { emitted } = await landPayment(answer)
 
     await vi.waitFor(() => expect(emitted().close).toHaveLength(1))
     expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+  })
+
+  it('withdraws a shown suggestion and closes once its setup link is hidden', async () => {
+    const { emitted, rerender } = await landPayment(() =>
+      Promise.resolve(AUTO_TOP_UP_SETUP_URL),
+    )
+    await screen.findByText(OFFER)
+
+    await rerender({ autoTopUpSetupHidden: true })
+
+    expect(screen.queryByRole('link', { name: 'Set up' })).toBeNull()
+    expect(emitted().close).toHaveLength(1)
+    expect(emitted().declineAutoTopUp).toBeUndefined()
+  })
+})
+
+describe('AddCreditsDialog auto top-up with the purchase', () => {
+  const BILLING_URL = 'https://platform.comfy.org/profile/billing'
+  const RULES = {
+    minReloadCredits: 1055,
+    maxReloadCredits: 12_660_000,
+    maxMonthlyBudgetCents: 6_000_000,
+  }
+  const CHECKBOX: AddCreditsAutoTopUpOffer = {
+    kind: 'checkbox',
+    rules: RULES,
+    defaultCard: null,
+  }
+  const checkbox = () =>
+    screen.getByRole('checkbox', { name: /Turn on auto top-up/ })
+  const threshold = () => screen.getByLabelText('When credits drop below')
+  const target = () => screen.getByLabelText('Top up to')
+
+  function renderOffered(
+    autoTopUp: AddCreditsAutoTopUpOffer = CHECKBOX,
+    props: Partial<Props> = {},
+  ) {
+    return renderDialog({ autoTopUp, billingUrl: BILLING_URL, ...props })
+  }
+
+  it('shows the checkbox unchecked with its pitch when the host turns auto top-up on with the purchase', () => {
+    renderOffered()
+
+    expect(checkbox()).toHaveAttribute('aria-checked', 'false')
+    expect(
+      screen.getByText(
+        'Buy credits automatically when you run low, so workflows keep running.',
+      ),
+    ).toBeVisible()
+    expect(screen.queryByLabelText('Top up to')).toBeNull()
+  })
+
+  it.for<{ name: string; props: Partial<Props> }>([
+    { name: 'no served offer', props: { billingUrl: BILLING_URL } },
+    {
+      name: 'a hidden offer',
+      props: { autoTopUp: { kind: 'hidden' }, billingUrl: BILLING_URL },
+    },
+    { name: 'no Billing link', props: { autoTopUp: CHECKBOX } },
+    {
+      name: 'a host that cannot turn auto top-up on with the purchase',
+      props: {
+        autoTopUp: CHECKBOX,
+        billingUrl: BILLING_URL,
+        ports: Object.assign(new FakePorts(), { activatesAutoTopUp: false }),
+      },
+    },
+  ])('shows no checkbox for $name', ({ props }) => {
+    renderDialog(props)
+
+    expect(screen.queryByTestId('add-credits-auto-top-up')).toBeNull()
+  })
+
+  it('keeps the after-payment suggestion for a host that cannot turn auto top-up on with the purchase', async () => {
+    const ports = Object.assign(new FakePorts(), {
+      activatesAutoTopUp: false,
+      autoTopUpSetupUrl: () => Promise.resolve(AUTO_TOP_UP_SETUP_URL),
+    })
+    const { user, emitted } = renderOffered(CHECKBOX, { ports })
+    await user.click(continueButton())
+
+    ports.landed?.()
+
+    expect(
+      await screen.findByText(
+        'Buy credits automatically when you run low, so workflows and API calls keep running.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Set up' })).toHaveAttribute(
+      'href',
+      AUTO_TOP_UP_SETUP_URL,
+    )
+    expect(emitted().close).toBeUndefined()
+  })
+
+  it('checking prefills the starting threshold and the credits picked on top', async () => {
+    const { user } = renderOffered()
+
+    await user.click(checkbox())
+
+    expect(threshold()).toHaveValue('1000')
+    expect(
+      screen.getByText('Counts plan credits and credits you’ve bought.'),
+    ).toBeVisible()
+    expect(target()).toHaveValue('11550')
+    expect(
+      screen.getByText('11,550 credits. Each top-up is at least $50.00.'),
+    ).toBeVisible()
+    expect(
+      screen.getByText(
+        'Up to $60,000 a month, the maximum. Turn on to set a lower limit.',
+      ),
+    ).toBeVisible()
+  })
+
+  it('the target follows the amount picked until it is edited', async () => {
+    const { user } = renderOffered()
+    await user.click(checkbox())
+
+    await user.click(preset('$25'))
+    expect(target()).toHaveValue('6275')
+
+    await user.clear(target())
+    await user.type(target(), '9000')
+    await user.click(preset('$100'))
+    expect(target()).toHaveValue('9000')
+  })
+
+  it.for([
+    {
+      name: 'a target under the minimum top-up',
+      input: '2000',
+      message: 'Must be at least 2,055 credits, about $5 above your threshold.',
+    },
+    {
+      name: 'a fractional target',
+      input: '2100.5',
+      message: 'Enter a whole number of credits.',
+    },
+  ])(
+    'shows the Billing dialog copy for $name and holds Continue',
+    async ({ input, message }) => {
+      const { user } = renderOffered()
+      await user.click(checkbox())
+
+      await user.clear(target())
+      await user.type(target(), input)
+
+      expect(screen.getByText(message)).toBeVisible()
+      expect(continueButton()).toBeDisabled()
+    },
+  )
+
+  it('turning the limit on prefills $10,000 and checks it against the ceiling', async () => {
+    const { user } = renderOffered()
+    await user.click(checkbox())
+
+    await user.click(screen.getByRole('switch'))
+    const limit = screen.getByLabelText('Monthly limit', { selector: 'input' })
+    expect(limit).toHaveValue('10000')
+    expect(
+      screen.getByTestId('add-credits-auto-top-up-consent'),
+    ).toHaveTextContent('up to $10,000 a month')
+
+    await user.clear(limit)
+    await user.type(limit, '60001')
+    expect(screen.getByText('Enter a valid value.')).toBeVisible()
+    expect(continueButton()).toBeDisabled()
+  })
+
+  it.for([
+    {
+      name: 'no default card',
+      defaultCard: null,
+      consent:
+        'Top-ups are charged to the card you pay with at checkout, up to $60,000 a month. Turn this off anytime in Billing.',
+    },
+    {
+      name: 'a default card',
+      defaultCard: { brand: 'Visa', last4: '4242' },
+      consent:
+        'Top-ups are charged to your default card, Visa ···· 4242, up to $60,000 a month. Turn this off anytime in Billing.',
+    },
+  ])(
+    'the consent names the card for $name',
+    async ({ defaultCard, consent }) => {
+      const { user } = renderOffered({ ...CHECKBOX, defaultCard })
+      await user.click(checkbox())
+
+      const line = screen.getByTestId('add-credits-auto-top-up-consent')
+      expect(line).toHaveTextContent(consent)
+      expect(
+        within(line).getByRole('link', { name: 'Billing' }),
+      ).toHaveAttribute('href', BILLING_URL)
+    },
+  )
+
+  it.for([
+    { name: 'says', limitIncludesTax: true, shown: 1 },
+    { name: 'does not say', limitIncludesTax: false, shown: 0 },
+  ])(
+    '$name the monthly limit includes tax as the offer serves it',
+    async ({ limitIncludesTax, shown }) => {
+      const { user } = renderOffered({ ...CHECKBOX, limitIncludesTax })
+      await user.click(checkbox())
+
+      expect(
+        screen.queryAllByText(
+          'Your monthly limit includes tax. You get credits for the price before tax.',
+        ),
+      ).toHaveLength(shown)
+    },
+  )
+
+  it('sends the settings shown with the purchase', async () => {
+    const { user, ports } = renderOffered()
+    await user.click(checkbox())
+    await user.click(screen.getByRole('switch'))
+    await user.clear(threshold())
+    await user.type(threshold(), '2000')
+    await user.clear(target())
+    await user.type(target(), '17000')
+    const limit = screen.getByLabelText('Monthly limit', { selector: 'input' })
+    await user.clear(limit)
+    await user.type(limit, '250')
+
+    await user.click(continueButton())
+
+    expect(ports.autoTopUps).toEqual([
+      {
+        threshold_credits: 2000,
+        target_credits: 17000,
+        monthly_budget_cents: 25000,
+      },
+    ])
+  })
+
+  it('reopening checkout sends the settings the buyer accepted', async () => {
+    const { user, ports } = renderOffered()
+    await user.click(checkbox())
+    await user.click(continueButton())
+
+    await user.click(screen.getByTestId('add-credits-reopen'))
+
+    const accepted = {
+      threshold_credits: 1000,
+      target_credits: 11550,
+      monthly_budget_cents: null,
+    }
+    expect(ports.autoTopUps).toEqual([accepted, accepted])
+  })
+
+  it('an unchecked purchase sends no settings and closes on landing without a second ask', async () => {
+    const { user, ports, emitted } = renderOffered()
+    ports.autoTopUpSetupUrl = () => Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+    await user.click(continueButton())
+    expect(ports.autoTopUps).toEqual([undefined])
+
+    ports.landed?.()
+
+    await vi.waitFor(() => expect(emitted().close).toHaveLength(1))
+  })
+
+  it.for([
+    { budget: null, expected: 'No monthly limit.' },
+    { budget: 200000, expected: 'Up to $2,000 a month.' },
+  ])(
+    'shows the served auto top-up settings with $expected',
+    async ({ budget, expected }) => {
+      const { user, ports } = renderOffered()
+      await user.click(checkbox())
+      await user.click(continueButton())
+
+      ports.landed?.({
+        status: 'on',
+        settings: {
+          threshold_credits: 2000,
+          target_credits: 15000,
+          monthly_budget_cents: budget,
+        },
+      })
+
+      expect(
+        await screen.findByRole('heading', { name: 'Auto top-up is on' }),
+      ).toBeVisible()
+      expect(
+        screen.getByTestId('add-credits-auto-top-up-on'),
+      ).toHaveTextContent('Below 2,000 credits, tops up to 15,000.')
+      expect(
+        screen.getByTestId('add-credits-auto-top-up-on'),
+      ).toHaveTextContent(expected)
+      expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute(
+        'href',
+        BILLING_URL,
+      )
+      expect(screen.getByRole('button', { name: 'Done' })).toBeVisible()
+    },
+  )
+
+  it("shows Auto top-up didn't turn on with Set up when the server reports a failure", async () => {
+    const { user, ports, emitted } = renderOffered()
+    ports.autoTopUpSetupUrl = () => Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+    await user.click(checkbox())
+    await user.click(continueButton())
+
+    ports.landed?.({ status: 'failed' })
+
+    expect(
+      await screen.findByRole('heading', {
+        name: "Auto top-up didn't turn on",
+      }),
+    ).toBeVisible()
+    expect(
+      screen.getByText(
+        'Your credits were added. Set up auto top-up in Billing to try again.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Set up' })).toHaveAttribute(
+      'href',
+      AUTO_TOP_UP_SETUP_URL,
+    )
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(emitted().close).toHaveLength(1)
+  })
+
+  it("keeps Auto top-up didn't turn on but drops Set up once its setup link is hidden", async () => {
+    const { user, ports, rerender, emitted } = renderOffered()
+    ports.autoTopUpSetupUrl = () => Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+    await user.click(checkbox())
+    await user.click(continueButton())
+    ports.landed?.({ status: 'failed' })
+    await screen.findByRole('link', { name: 'Set up' })
+
+    await rerender({ autoTopUpSetupHidden: true })
+
+    expect(
+      screen.getByRole('heading', { name: "Auto top-up didn't turn on" }),
+    ).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Set up' })).toBeNull()
+    expect(emitted().close).toBeUndefined()
+  })
+
+  it('sends the owner to Billing to check auto top-up when the host cannot read whether it turned on', async () => {
+    const { user, ports, emitted } = renderOffered()
+    ports.autoTopUpSetupUrl = () => Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+    await user.click(checkbox())
+    await user.click(continueButton())
+
+    ports.landed?.({ status: 'unconfirmed' })
+
+    expect(
+      await screen.findByRole('heading', { name: 'Credits added' }),
+    ).toBeVisible()
+    expect(
+      screen.getByText('Open Billing to check that auto top-up is on.'),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Manage' })).toHaveAttribute(
+      'href',
+      BILLING_URL,
+    )
+    expect(
+      screen.queryByRole('heading', { name: "Auto top-up didn't turn on" }),
+    ).toBeNull()
+    expect(emitted().close).toBeUndefined()
+  })
+
+  it('a checked purchase that lands without an outcome closes without claiming a failure', async () => {
+    const { user, ports, emitted } = renderOffered()
+    ports.autoTopUpSetupUrl = () => Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+    await user.click(checkbox())
+    await user.click(continueButton())
+
+    ports.landed?.()
+
+    await vi.waitFor(() => expect(emitted().close).toHaveLength(1))
+    expect(
+      screen.queryByRole('heading', { name: "Auto top-up didn't turn on" }),
+    ).toBeNull()
+  })
+
+  it('says auto top-up is on with a Manage link when it already is', () => {
+    renderOffered({ kind: 'on' })
+
+    const line = screen.getByTestId('add-credits-auto-top-up-is-on')
+    expect(line).toHaveTextContent('Auto top-up is on. Manage')
+    expect(within(line).getByRole('link', { name: 'Manage' })).toHaveAttribute(
+      'target',
+      '_blank',
+    )
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+})
+
+describe('AddCreditsDialog when the host opens billing itself', () => {
+  const BILLING_URL = 'https://platform.test/profile/billing'
+
+  function expectNoPlatformLink(container: Element) {
+    expect(screen.queryAllByRole('link')).toEqual([])
+    expect(container.innerHTML).not.toContain('platform.test')
+  }
+
+  it('offers Manage as a button that asks the host to open billing', async () => {
+    const { user, emitted, container } = renderDialog({
+      autoTopUp: { kind: 'on' },
+      billingUrl: BILLING_URL,
+      hostOpensBilling: true,
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Manage' }))
+
+    expect(emitted().openBilling).toHaveLength(1)
+    expectNoPlatformLink(container)
+  })
+
+  it('offers Set up as a button that asks the host and closes the dialog', async () => {
+    const { user, ports, emitted, container } = renderDialog({
+      hostOpensBilling: true,
+    })
+    ports.autoTopUpSetupUrl = () => Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+    await user.click(continueButton())
+    ports.landed?.()
+
+    await user.click(await screen.findByRole('button', { name: 'Set up' }))
+
+    expect(emitted().setUpAutoTopUp).toHaveLength(1)
+    expect(emitted().close).toHaveLength(1)
+    expectNoPlatformLink(container)
+  })
+
+  it('turns a shown Set up link into a button once the host starts opening billing itself', async () => {
+    const { user, ports, emitted, rerender, container } = renderDialog({
+      autoTopUp: {
+        kind: 'checkbox',
+        rules: {
+          minReloadCredits: 1055,
+          maxReloadCredits: 12_660_000,
+          maxMonthlyBudgetCents: 6_000_000,
+        },
+        defaultCard: null,
+      },
+      billingUrl: BILLING_URL,
+    })
+    ports.autoTopUpSetupUrl = () => Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+    await user.click(
+      screen.getByRole('checkbox', { name: /Turn on auto top-up/ }),
+    )
+    await user.click(continueButton())
+    ports.landed?.({ status: 'failed' })
+    await screen.findByRole('link', { name: 'Set up' })
+
+    await rerender({ hostOpensBilling: true })
+    await user.click(screen.getByRole('button', { name: 'Set up' }))
+
+    expect(emitted().openBilling).toHaveLength(1)
+    expectNoPlatformLink(container)
+  })
+
+  it('does not ask the host to open a plain link', async () => {
+    const { user, emitted } = renderDialog({
+      autoTopUp: { kind: 'on' },
+      billingUrl: BILLING_URL,
+    })
+    const manage = screen.getByRole('link', { name: 'Manage' })
+    manage.addEventListener('click', (event) => event.preventDefault())
+
+    await user.click(manage)
+
+    expect(manage).toHaveAttribute('href', BILLING_URL)
+    expect(emitted().openBilling).toBeUndefined()
   })
 })

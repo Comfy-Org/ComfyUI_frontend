@@ -1,18 +1,17 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
 import type { ComponentProps } from 'vue-component-type-helpers'
 
 import Tag from './Tag.vue'
 
 function renderTag(
   props: ComponentProps<typeof Tag>,
-  options?: { slots?: Record<string, string> }
+  options?: { slots?: Record<string, string> },
 ) {
   return render(Tag, {
     props,
-    ...options
+    ...options,
   })
 }
 
@@ -39,8 +38,8 @@ describe('Tag', () => {
     { name: 'by default', props: { label: 'Test' } },
     {
       name: 'when only removeLabel is set',
-      props: { label: 'Test', removeLabel: 'Remove' }
-    }
+      props: { label: 'Test', removeLabel: 'Remove' },
+    },
   ])('does not show a remove button $name', ({ props }) => {
     renderTag(props)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
@@ -55,7 +54,7 @@ describe('Tag', () => {
     renderTag({ label: 'Open workflow', interactive: true })
 
     expect(
-      screen.getByRole('button', { name: 'Open workflow' })
+      screen.getByRole('button', { name: 'Open workflow' }),
     ).toHaveAttribute('tabindex', '0')
   })
 
@@ -66,7 +65,7 @@ describe('Tag', () => {
       label: 'Test',
       removable: true,
       removeLabel: 'Remove',
-      onRemove
+      onRemove,
     })
 
     await user.click(screen.getByRole('button', { name: 'Remove' }))
@@ -85,9 +84,9 @@ describe('Tag', () => {
           interactive: true,
           removable: true,
           removeLabel: 'Remove',
-          onRemove
+          onRemove,
         },
-        attrs: { role: 'button', tabindex: 0, onClick }
+        attrs: { role: 'button', tabindex: 0, onClick },
       })
       const removeButton = screen.getByRole('button', { name: 'Remove' })
 
@@ -96,7 +95,7 @@ describe('Tag', () => {
 
       expect(onRemove).toHaveBeenCalledOnce()
       expect(onClick).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('renders icon slot content', () => {
@@ -104,9 +103,9 @@ describe('Tag', () => {
       { label: 'LoRA' },
       {
         slots: {
-          icon: '<i data-testid="tag-icon" class="icon-[lucide--folder]" />'
-        }
-      }
+          icon: '<i data-testid="tag-icon" class="icon-[lucide--folder]" />',
+        },
+      },
     )
     expect(screen.getByTestId('tag-icon')).toBeInTheDocument()
   })

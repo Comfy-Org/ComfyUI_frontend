@@ -6,9 +6,30 @@ import { afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import './vitest.mocks.setup'
 import './vitest.network.setup'
 
+import {
+  safeLocalStorage,
+  safeSessionStorage,
+} from '@/base/storage/safeStorage'
 import { clearRegisteredLiteGraphTypes } from '@/lib/litegraph/src/litegraphInstance'
-import { remoteConfigState } from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { StubPath2D } from '@/utils/__tests__/stubPath2D'
+
+function testRuntimeConfig(): Window['__CONFIG__'] {
+  return {
+    subscription_required: true,
+    mixpanel_token: 'test-token',
+    comfy_api_base_url: 'https://stagingapi.comfy.org',
+    comfy_platform_base_url: 'https://stagingplatform.comfy.org',
+    firebase_config: {
+      apiKey: 'test',
+      authDomain: 'test.firebaseapp.com',
+      projectId: 'test',
+      storageBucket: 'test.appspot.com',
+      messagingSenderId: '123',
+      appId: '123',
+    },
+  }
+}
 
 beforeEach(({ task }) => {
   for (
@@ -20,7 +41,7 @@ beforeEach(({ task }) => {
       throw new Error(
         'Frontend setup shares Pinia, timers, and DOM state. ' +
           'Keep this test and its ancestor suites sequential, or move it to ' +
-          'a project with test-owned fixtures and no frontend setup.'
+          'a project with test-owned fixtures and no frontend setup.',
       )
     }
   }
@@ -29,7 +50,8 @@ beforeEach(({ task }) => {
   vi.stubGlobal('Path2D', StubPath2D)
   const pinia = createTestingPinia({ stubActions: false })
   setActivePinia(pinia)
-  remoteConfigState.value = 'anonymous'
+  if (globalThis.window)
+    useRemoteConfigStore(pinia).acceptConfig(testRuntimeConfig(), false)
 
   return () => disposePinia(pinia)
 })
@@ -44,7 +66,7 @@ afterEach(() => {
 // but not awaited here: the app module's import tree includes `useApp()`
 // callers, so awaiting it inside this factory would deadlock on itself.
 const appBridge = vi.hoisted(() => ({
-  loading: undefined as Promise<unknown> | undefined
+  loading: undefined as Promise<unknown> | undefined,
 }))
 vi.mock('@/scripts/appInstance', () => {
   let appModule: typeof import('@/scripts/app') | undefined
@@ -55,12 +77,17 @@ vi.mock('@/scripts/appInstance', () => {
     useApp: () => {
       if (!appModule) throw new Error('@/scripts/app is still loading')
       return appModule.app
-    }
+    },
   }
 })
 // Settle before vitest.timer.setup.ts resets the document so the app's DOM
 // side effects are cleared like any other import-time DOM.
-beforeAll(() => appBridge.loading)
+beforeAll(() => appBridge.loading, 60_000)
+beforeEach(() => {
+  safeLocalStorage.reset()
+  safeSessionStorage.reset()
+})
+
 beforeEach(() => appBridge.loading)
 
 // Augment Window interface for tests
@@ -102,24 +129,6 @@ globalThis.__USE_PROD_CONFIG__ = false
 globalThis.__DISTRIBUTION__ = 'localhost'
 globalThis.__IS_NIGHTLY__ = false
 
-// Define runtime config for tests (absent in @vitest-environment node files)
-if (globalThis.window) {
-  window.__CONFIG__ = {
-    subscription_required: true,
-    mixpanel_token: 'test-token',
-    comfy_api_base_url: 'https://stagingapi.comfy.org',
-    comfy_platform_base_url: 'https://stagingplatform.comfy.org',
-    firebase_config: {
-      apiKey: 'test',
-      authDomain: 'test.firebaseapp.com',
-      projectId: 'test',
-      storageBucket: 'test.appspot.com',
-      messagingSenderId: '123',
-      appId: '123'
-    }
-  }
-}
-
 // Mock Worker for extendable-media-recorder
 globalThis.Worker = vi.fn(function () {
   return {
@@ -127,6 +136,6 @@ globalThis.Worker = vi.fn(function () {
     terminate: vi.fn(),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn()
+    dispatchEvent: vi.fn(),
   }
 })

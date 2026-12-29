@@ -8,7 +8,7 @@ import {
   drawMaskShape,
   drawRgbShape,
   resetDirtyRect,
-  updateDirtyRect
+  updateDirtyRect,
 } from './brushDrawingUtils'
 import { getEffectiveBrushSize, getEffectiveHardness } from './brushUtils'
 import { resampleSegment } from './splineUtils'
@@ -52,7 +52,7 @@ export function useBrushDrawing(initialSettings?: {
     const effectiveHardness = getEffectiveHardness(
       brushRadius,
       hardness,
-      effectiveRadius
+      effectiveRadius,
     )
 
     const isErasing = mask_ctx.globalCompositeOperation === 'destination-out'
@@ -70,7 +70,7 @@ export function useBrushDrawing(initialSettings?: {
         effectiveRadius,
         effectiveHardness,
         opacity,
-        store.rgbColor
+        store.rgbColor,
       )
     } else {
       drawMaskShape(
@@ -81,7 +81,7 @@ export function useBrushDrawing(initialSettings?: {
         effectiveHardness,
         opacity,
         isErasing,
-        store.maskColor
+        store.maskColor,
       )
     }
 
@@ -89,7 +89,7 @@ export function useBrushDrawing(initialSettings?: {
       gpu.dirtyRect.value,
       point.x,
       point.y,
-      effectiveRadius
+      effectiveRadius,
     )
   }
 
@@ -142,12 +142,12 @@ export function useBrushDrawing(initialSettings?: {
     p1: Point,
     p2: Point,
     compositionOp: CompositionOperation,
-    spacing: number
+    spacing: number,
   ): Promise<void> {
     const { points, remainder } = resampleSegment(
       [p1, p2],
       spacing,
-      lineRemainder.value
+      lineRemainder.value,
     )
     lineRemainder.value = remainder
     initShape(compositionOp)
@@ -180,7 +180,7 @@ export function useBrushDrawing(initialSettings?: {
         Math.pow(100, store.brushSettings.stepSize / 100) / 100
       const targetSpacing = Math.max(
         1.0,
-        store.brushSettings.size * stepPercentage
+        store.brushSettings.size * stepPercentage,
       )
 
       if (event.shiftKey && lineStartPoint.value) {
@@ -189,7 +189,7 @@ export function useBrushDrawing(initialSettings?: {
           lineStartPoint.value,
           coords_canvas,
           compositionOp,
-          targetSpacing
+          targetSpacing,
         )
       } else {
         isDrawingLine.value = false
@@ -346,6 +346,6 @@ export function useBrushDrawing(initialSettings?: {
     destroy: gpu.destroy,
     initGPUResources: gpu.initGPUResources,
     initPreviewCanvas: gpu.initPreviewCanvas,
-    clearGPU: gpu.clearGPU
+    clearGPU: gpu.clearGPU,
   }
 }

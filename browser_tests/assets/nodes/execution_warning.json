@@ -1,0 +1,77 @@
+{
+  "id": "7f9e2c41-5b3a-4d8e-9c61-0a2b3c4d5e01",
+  "revision": 0,
+  "last_node_id": 1,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "DevToolsEmitExecutionWarning",
+      "pos": [200, 200],
+      "size": [400, 200],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "text",
+          "type": "STRING",
+          "widget": {
+            "name": "text"
+          },
+          "link": null
+        },
+        {
+          "name": "count",
+          "type": "INT",
+          "widget": {
+            "name": "count"
+          },
+          "link": null
+        },
+        {
+          "name": "raise_error",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "raise_error"
+          },
+          "link": null
+        },
+        {
+          "name": "wait_for_release",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "wait_for_release"
+          },
+          "link": null
+        },
+        {
+          "name": "value",
+          "type": "*",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "DevToolsEmitExecutionWarning"
+      },
+      "widgets_values": ["Falling back to CPU", 1, false, false]
+    }
+  ],
+  "links": [],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 1,
+      "offset": [0, 0]
+    }
+  },
+  "version": 0.4
+}

@@ -2,7 +2,7 @@ import { DEFAULT_CAMERA_INFO_STATE } from '@comfyorg/viewport3d/cameraInfo/types
 import type {
   CameraInfoCameraType,
   CameraInfoMode,
-  CameraInfoState
+  CameraInfoState,
 } from '@comfyorg/viewport3d/cameraInfo/types'
 
 interface WidgetLike {
@@ -17,16 +17,16 @@ export interface NodeWithWidgets {
 const VALID_MODES: readonly CameraInfoMode[] = [
   'orbit',
   'look_at',
-  'quaternion'
+  'quaternion',
 ]
 const VALID_CAMERA_TYPES: readonly CameraInfoCameraType[] = [
   'perspective',
-  'orthographic'
+  'orthographic',
 ]
 
 function widgetByName(
   node: NodeWithWidgets,
-  name: string
+  name: string,
 ): WidgetLike | undefined {
   return node.widgets?.find((w) => w.name === name)
 }
@@ -58,7 +58,7 @@ export function readStateFromWidgets(node: NodeWithWidgets): CameraInfoState {
     target: {
       x: num(node, 'target_x', d.target.x),
       y: num(node, 'target_y', d.target.y),
-      z: num(node, 'target_z', d.target.z)
+      z: num(node, 'target_z', d.target.z),
     },
     roll: num(node, 'roll', d.roll),
     fov: num(node, 'fov', d.fov),
@@ -67,35 +67,35 @@ export function readStateFromWidgets(node: NodeWithWidgets): CameraInfoState {
     orbit: {
       yaw: num(node, 'mode.yaw', d.orbit.yaw),
       pitch: num(node, 'mode.pitch', d.orbit.pitch),
-      distance: num(node, 'mode.distance', d.orbit.distance)
+      distance: num(node, 'mode.distance', d.orbit.distance),
     },
     lookAt: {
       position: {
         x: num(node, 'mode.position_x', d.lookAt.position.x),
         y: num(node, 'mode.position_y', d.lookAt.position.y),
-        z: num(node, 'mode.position_z', d.lookAt.position.z)
-      }
+        z: num(node, 'mode.position_z', d.lookAt.position.z),
+      },
     },
     quaternion: {
       position: {
         x: num(node, 'mode.position_x', d.quaternion.position.x),
         y: num(node, 'mode.position_y', d.quaternion.position.y),
-        z: num(node, 'mode.position_z', d.quaternion.position.z)
+        z: num(node, 'mode.position_z', d.quaternion.position.z),
       },
       quat: {
         x: num(node, 'mode.quat_x', d.quaternion.quat.x),
         y: num(node, 'mode.quat_y', d.quaternion.quat.y),
         z: num(node, 'mode.quat_z', d.quaternion.quat.z),
-        w: num(node, 'mode.quat_w', d.quaternion.quat.w)
-      }
-    }
+        w: num(node, 'mode.quat_w', d.quaternion.quat.w),
+      },
+    },
   }
 }
 
 export function writeWidgetValue(
   node: NodeWithWidgets,
   name: string,
-  value: number | string
+  value: number | string,
 ): void {
   const widget = widgetByName(node, name)
   if (!widget || widget.value === value) return

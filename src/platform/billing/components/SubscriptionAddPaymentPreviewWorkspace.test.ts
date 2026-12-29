@@ -1,18 +1,17 @@
+import type {
+  PreviewSubscribeResponse,
+  SubscriptionDuration,
+} from '@comfyorg/billing-core'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type {
-  PreviewSubscribeResponse,
-  SubscriptionDuration
-} from '@comfyorg/billing-core'
-
 import SubscriptionAddPaymentPreviewWorkspace from './SubscriptionAddPaymentPreviewWorkspace.vue'
 
 function previewFixture(
   duration: SubscriptionDuration,
-  priceCents: number
+  priceCents: number,
 ): PreviewSubscribeResponse {
   return {
     allowed: true,
@@ -38,10 +37,10 @@ function previewFixture(
       seat_summary: {
         seat_count: 1,
         total_cost_cents: priceCents,
-        total_credits_cents: 0
+        total_credits_cents: 0,
       },
-      period_end: '2027-06-19T00:00:00Z'
-    }
+      period_end: '2027-06-19T00:00:00Z',
+    },
   }
 }
 
@@ -55,25 +54,25 @@ const i18n = createI18n({
       subscription: {
         preview: {
           renewsAt: 'Renews at {amount} on {date}. Cancel anytime.',
-          renewsAtAmount: 'Renews at {amount}. Cancel anytime.'
-        }
-      }
-    }
-  }
+          renewsAtAmount: 'Renews at {amount}. Cancel anytime.',
+        },
+      },
+    },
+  },
 })
 
 const globalOptions = {
   plugins: [i18n],
   stubs: {
-    'i18n-t': { template: '<span />' }
-  }
+    'i18n-t': { template: '<span />' },
+  },
 }
 
 describe('SubscriptionAddPaymentPreviewWorkspace', () => {
   it('renders personal tier price and credits from tierKey', () => {
     render(SubscriptionAddPaymentPreviewWorkspace, {
       props: { tierKey: 'creator' },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(screen.getByText('subscription.tiers.creator.name')).toBeTruthy()
     expect(screen.getByText('$35')).toBeTruthy()
@@ -82,7 +81,7 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
   it('renders the team plan from the selected slider stop', () => {
     render(SubscriptionAddPaymentPreviewWorkspace, {
       props: { teamPlan: { usd: 400, credits: 84_400, discountedUsd: 380 } },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(screen.getByText('subscription.teamPlan.name')).toBeTruthy()
     expect(screen.getByText('$380')).toBeTruthy()
@@ -95,16 +94,16 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
       props: {
         tierKey: 'creator',
         billingCycle: 'yearly',
-        previewData: previewFixture('ANNUAL', 33_600)
+        previewData: previewFixture('ANNUAL', 33_600),
       },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(screen.getByText('subscription.usdPerMonth')).toBeTruthy()
     expect(screen.getByText('$28')).toBeTruthy()
     expect(screen.getByText('subscription.billedYearly')).toBeTruthy()
     expect(screen.getByText('$336.00')).toBeTruthy()
     expect(
-      screen.getByText('subscription.preview.eachYearCreditsRefill')
+      screen.getByText('subscription.preview.eachYearCreditsRefill'),
     ).toBeTruthy()
     expect(screen.getByText('88,800')).toBeTruthy()
   })
@@ -112,7 +111,7 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
   it('divides the yearly price by twelve in the fallback path', () => {
     render(SubscriptionAddPaymentPreviewWorkspace, {
       props: { tierKey: 'creator', billingCycle: 'yearly' },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(screen.getByText('$28')).toBeTruthy()
     expect(screen.getByText('subscription.billedYearly')).toBeTruthy()
@@ -124,18 +123,18 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
       props: {
         tierKey: 'creator',
         billingCycle: 'monthly',
-        previewData: previewFixture('MONTHLY', 3_500)
+        previewData: previewFixture('MONTHLY', 3_500),
       },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(screen.getByText('$35')).toBeTruthy()
     expect(screen.getByText('subscription.billedMonthly')).toBeTruthy()
     expect(screen.queryByText('subscription.billedYearly')).toBeNull()
     expect(
-      screen.getByText('subscription.preview.eachMonthCreditsRefill')
+      screen.getByText('subscription.preview.eachMonthCreditsRefill'),
     ).toBeTruthy()
     expect(
-      screen.queryByText('subscription.preview.eachYearCreditsRefill')
+      screen.queryByText('subscription.preview.eachYearCreditsRefill'),
     ).toBeNull()
   })
 
@@ -143,9 +142,9 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
     render(SubscriptionAddPaymentPreviewWorkspace, {
       props: {
         billingCycle: 'yearly',
-        teamPlan: { usd: 400, credits: 84_400, discountedUsd: 380 }
+        teamPlan: { usd: 400, credits: 84_400, discountedUsd: 380 },
       },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(screen.getByText('$380')).toBeTruthy()
     expect(screen.getByText('subscription.billedYearly')).toBeTruthy()
@@ -156,12 +155,12 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
     const { emitted } = render(SubscriptionAddPaymentPreviewWorkspace, {
       props: {
         teamPlan: { usd: 400, credits: 84_400, discountedUsd: 380 },
-        previewData: previewFixture('MONTHLY', 38_000)
+        previewData: previewFixture('MONTHLY', 38_000),
       },
-      global: globalOptions
+      global: globalOptions,
     })
     await userEvent.click(
-      screen.getByText('subscription.preview.subscribeToPlan')
+      screen.getByText('subscription.preview.subscribeToPlan'),
     )
     expect(emitted().addCreditCard).toBeTruthy()
   })
@@ -171,50 +170,50 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue({} as Window)
     const { container } = render(SubscriptionAddPaymentPreviewWorkspace, {
       props: { tierKey: 'creator', actionUrl },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(open).not.toHaveBeenCalled()
     expect(container.innerHTML).not.toContain(actionUrl)
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'subscription.preview.completeVerification'
-      })
+        name: 'subscription.preview.completeVerification',
+      }),
     )
     expect(open).toHaveBeenCalledWith(
       actionUrl,
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
   })
 
   it('hides the standard subscribe action during parked-checkout recovery', () => {
     render(SubscriptionAddPaymentPreviewWorkspace, {
       props: { tierKey: 'creator', parkedCheckoutRecovery: true },
-      global: globalOptions
+      global: globalOptions,
     })
 
     // Both emit addCreditCard; rendering them together offers the same action twice.
     expect(
       screen.queryByRole('button', {
-        name: /subscription\.preview\.(subscribeToPlan|payAndSubscribe)/
-      })
+        name: /subscription\.preview\.(subscribeToPlan|payAndSubscribe)/,
+      }),
     ).toBeNull()
   })
 
   it('retries the subscribe from the parked-checkout prompt', async () => {
     const { emitted } = render(SubscriptionAddPaymentPreviewWorkspace, {
       props: { tierKey: 'creator', parkedCheckoutRecovery: true },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'subscription.preview.parkedCheckoutDetail'
+      'subscription.preview.parkedCheckoutDetail',
     )
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'subscription.preview.completePayment'
-      })
+        name: 'subscription.preview.completePayment',
+      }),
     )
     expect(emitted().addCreditCard).toBeTruthy()
   })
@@ -223,18 +222,18 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
     render(SubscriptionAddPaymentPreviewWorkspace, {
       props: {
         tierKey: 'creator',
-        actionUrl: 'https://verify.example/sensitive-token'
+        actionUrl: 'https://verify.example/sensitive-token',
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(
-      screen.getByText('subscription.preview.pendingVerificationDetail')
+      screen.getByText('subscription.preview.pendingVerificationDetail'),
     ).toBeTruthy()
     expect(
       screen.getByRole('button', {
-        name: 'subscription.preview.subscribeToPlan'
-      })
+        name: 'subscription.preview.subscribeToPlan',
+      }),
     ).toBeDisabled()
   })
 
@@ -243,22 +242,22 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
       props: {
         tierKey: 'creator',
         authenticationState: 'failed_retryable',
-        actionUrl: 'https://verify.example/sensitive-token'
+        actionUrl: 'https://verify.example/sensitive-token',
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(
       screen.queryByRole('button', {
-        name: 'subscription.preview.completeVerification'
-      })
+        name: 'subscription.preview.completeVerification',
+      }),
     ).toBeNull()
   })
 
   it('owns a back action', async () => {
     const { emitted } = render(SubscriptionAddPaymentPreviewWorkspace, {
       props: { tierKey: 'creator' },
-      global: globalOptions
+      global: globalOptions,
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'g.back' }))
@@ -270,9 +269,9 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
     render(SubscriptionAddPaymentPreviewWorkspace, {
       props: {
         teamPlan: { usd: 700, credits: 147_700, discountedUsd: 665 },
-        previewData: null
+        previewData: null,
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(screen.queryByText('subscription.preview.totalDueToday')).toBeNull()
@@ -291,12 +290,12 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
 
     render(SubscriptionAddPaymentPreviewWorkspace, {
       props: { tierKey: 'creator', previewData: legacy },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(screen.getByText('$20.00')).toBeTruthy()
     expect(
-      screen.getByText('Renews at $20.00 on Jun 19, 2027. Cancel anytime.')
+      screen.getByText('Renews at $20.00 on Jun 19, 2027. Cancel anytime.'),
     ).toBeTruthy()
   })
 })

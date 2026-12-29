@@ -8,11 +8,11 @@ const maybeLocalOptions: PlaywrightTestConfig = process.env.PLAYWRIGHT_LOCAL
       timeout: 30_000,
       retries: 0,
       workers: 1,
-      use: { trace: 'on', video: 'on' }
+      use: { trace: 'on', video: 'on' },
     }
   : {
       retries: process.env.CI ? 2 : 0,
-      use: { trace: 'on-first-retry' }
+      use: { trace: 'on-first-retry' },
     }
 
 export default defineConfig({
@@ -27,7 +27,7 @@ export default defineConfig({
   ...maybeLocalOptions,
   use: {
     ...maybeLocalOptions.use,
-    baseURL: E2E_ORIGIN
+    baseURL: E2E_ORIGIN,
   },
   // A production build, served statically: what a preview deployment runs,
   // built with the suite's own deployment variables rather than a local .env.
@@ -36,7 +36,7 @@ export default defineConfig({
     url: E2E_ORIGIN,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
-    env: E2E_VITE_ENV
+    env: E2E_VITE_ENV,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }]
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 })

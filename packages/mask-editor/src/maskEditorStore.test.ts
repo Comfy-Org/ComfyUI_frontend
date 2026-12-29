@@ -5,18 +5,18 @@ import {
   BrushShape,
   ColorComparisonMethod,
   MaskBlendMode,
-  Tools
+  Tools,
 } from './types'
 
 import { useMaskEditorStore } from './maskEditorStore'
 
 const mockHistory = vi.hoisted(() => ({
   canUndo: { value: false },
-  canRedo: { value: false }
+  canRedo: { value: false },
 }))
 
 vi.mock<unknown>(import('./useCanvasHistory'), () => ({
-  useCanvasHistory: vi.fn(() => mockHistory)
+  useCanvasHistory: vi.fn(() => mockHistory),
 }))
 
 const makeCanvas = (): HTMLCanvasElement => {
@@ -94,7 +94,7 @@ describe('maskEditorStore', () => {
         size: 20,
         opacity: 1,
         hardness: 1,
-        stepSize: 5
+        stepSize: 5,
       })
     })
   })
@@ -256,7 +256,7 @@ describe('maskEditorStore', () => {
     it.for([
       ['maskCanvas', 'maskCtx'],
       ['rgbCanvas', 'rgbCtx'],
-      ['imgCanvas', 'imgCtx']
+      ['imgCanvas', 'imgCtx'],
     ] as const)(
       'should derive %s using getContext with willReadFrequently',
       async ([canvasKey, ctxKey]) => {
@@ -267,16 +267,16 @@ describe('maskEditorStore', () => {
         await nextTick()
 
         expect(canvas.getContext).toHaveBeenCalledWith('2d', {
-          willReadFrequently: true
+          willReadFrequently: true,
         })
         expect(store[ctxKey]).not.toBeNull()
-      }
+      },
     )
 
     it.for([
       ['maskCanvas', 'maskCtx'],
       ['rgbCanvas', 'rgbCtx'],
-      ['imgCanvas', 'imgCtx']
+      ['imgCanvas', 'imgCtx'],
     ] as const)(
       'should leave existing %s ctx untouched when canvas is cleared',
       async ([canvasKey, ctxKey]) => {
@@ -290,7 +290,7 @@ describe('maskEditorStore', () => {
         await nextTick()
 
         expect(store[ctxKey]).toBe(ctx)
-      }
+      },
     )
   })
 
@@ -327,7 +327,7 @@ describe('maskEditorStore', () => {
         size: 10,
         opacity: 0.7,
         hardness: 1,
-        stepSize: 5
+        stepSize: 5,
       })
       expect(store.maskBlendMode).toBe(MaskBlendMode.Black)
       expect(store.activeLayer).toBe('mask')

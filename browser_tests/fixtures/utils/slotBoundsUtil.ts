@@ -20,7 +20,7 @@ interface NodeSlotData {
  */
 export async function measureNodeSlotOffsets(
   page: Page,
-  nodeId: string
+  nodeId: string,
 ): Promise<NodeSlotData | null> {
   return page.evaluate((id) => {
     const nodeEl = document.querySelector(`[data-node-id="${id}"]`)
@@ -35,7 +35,7 @@ export async function measureNodeSlotOffsets(
       slots.push({
         key: (slotEl as HTMLElement).dataset.slotKey ?? 'unknown',
         offsetX: slotRect.left + slotRect.width / 2 - nodeRect.left,
-        offsetY: slotRect.top + slotRect.height / 2 - nodeRect.top
+        offsetY: slotRect.top + slotRect.height / 2 - nodeRect.top,
       })
     }
 
@@ -43,7 +43,7 @@ export async function measureNodeSlotOffsets(
       nodeId: id,
       nodeW: nodeRect.width,
       nodeH: nodeRect.height,
-      slots
+      slots,
     }
   }, nodeId)
 }
@@ -54,27 +54,27 @@ export async function measureNodeSlotOffsets(
 export function expectSlotsWithinBounds(
   data: NodeSlotData,
   margin: number,
-  label?: string
+  label?: string,
 ) {
   const prefix = label ? `${label}: ` : ''
 
   for (const slot of data.slots) {
     expect(
       slot.offsetX,
-      `${prefix}Slot ${slot.key} X=${slot.offsetX} outside width=${data.nodeW}`
+      `${prefix}Slot ${slot.key} X=${slot.offsetX} outside width=${data.nodeW}`,
     ).toBeGreaterThanOrEqual(-margin)
     expect(
       slot.offsetX,
-      `${prefix}Slot ${slot.key} X=${slot.offsetX} outside width=${data.nodeW}`
+      `${prefix}Slot ${slot.key} X=${slot.offsetX} outside width=${data.nodeW}`,
     ).toBeLessThanOrEqual(data.nodeW + margin)
 
     expect(
       slot.offsetY,
-      `${prefix}Slot ${slot.key} Y=${slot.offsetY} outside height=${data.nodeH}`
+      `${prefix}Slot ${slot.key} Y=${slot.offsetY} outside height=${data.nodeH}`,
     ).toBeGreaterThanOrEqual(-margin)
     expect(
       slot.offsetY,
-      `${prefix}Slot ${slot.key} Y=${slot.offsetY} outside height=${data.nodeH}`
+      `${prefix}Slot ${slot.key} Y=${slot.offsetY} outside height=${data.nodeH}`,
     ).toBeLessThanOrEqual(data.nodeH + margin)
   }
 }
@@ -85,7 +85,7 @@ export function expectSlotsWithinBounds(
 export async function assertNodeSlotsWithinBounds(
   page: Page,
   nodeId: string,
-  margin: number = 20
+  margin: number = 20,
 ) {
   await page
     .locator(`[data-node-id="${nodeId}"] [data-slot-key]`)

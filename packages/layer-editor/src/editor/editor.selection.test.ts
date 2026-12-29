@@ -34,7 +34,7 @@ class FakeCompositor implements Compositor {
     return {
       width: 1,
       height: 1,
-      data: new Uint8ClampedArray(4)
+      data: new Uint8ClampedArray(4),
     } as unknown as ImageData
   }
   async toBlob(): Promise<Blob> {
@@ -66,7 +66,7 @@ function bufOf(c: HTMLCanvasElement): PixelBuf {
     b = {
       w: c.width,
       h: c.height,
-      data: new Uint8ClampedArray(c.width * c.height * 4)
+      data: new Uint8ClampedArray(c.width * c.height * 4),
     }
     bufs.set(c, b)
   }
@@ -88,7 +88,7 @@ function makePixelCtx(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
     y: number,
     w: number,
     h: number,
-    rgba: [number, number, number, number]
+    rgba: [number, number, number, number],
   ): void => {
     const b = bufOf(canvas)
     const x0 = Math.max(0, Math.floor(x))
@@ -188,7 +188,7 @@ function makePixelCtx(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
       const out: FakeImg = {
         width: w,
         height: h,
-        data: new Uint8ClampedArray(w * h * 4)
+        data: new Uint8ClampedArray(w * h * 4),
       }
       for (let yy = 0; yy < h; yy++) {
         const sy = y + yy
@@ -218,8 +218,8 @@ function makePixelCtx(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
     createImageData: (w: number, h: number): FakeImg => ({
       width: w,
       height: h,
-      data: new Uint8ClampedArray(w * h * 4)
-    })
+      data: new Uint8ClampedArray(w * h * 4),
+    }),
   }
   return ctx as unknown as CanvasRenderingContext2D
 }
@@ -229,7 +229,7 @@ const origGetContext = HTMLCanvasElement.prototype.getContext
 beforeEach(() => {
   HTMLCanvasElement.prototype.getContext = function (
     this: HTMLCanvasElement,
-    kind: string
+    kind: string,
   ) {
     return kind === '2d' ? makePixelCtx(this) : null
   } as typeof HTMLCanvasElement.prototype.getContext
@@ -261,9 +261,9 @@ function probeToolContext(editor: Editor): ToolContext {
         onButtonRelease: () => {},
         onHover: () => {},
         cursorFor: () => 'default',
-        drawOverlay: () => {}
+        drawOverlay: () => {},
       }
-    }
+    },
   })
   editor.setTool('sel-probe')
   return captured!
@@ -276,13 +276,13 @@ describe('createEditor — selection channel ops', () => {
     ctx.selection.combineShape(
       'Marquee',
       rectMask(40, 40, { x: 4, y: 4, w: 10, h: 10 }),
-      'replace'
+      'replace',
     )
     expect(editor.selectionBounds()).toEqual({ x: 4, y: 4, w: 10, h: 10 })
     ctx.selection.combineShape(
       'Marquee',
       rectMask(40, 40, { x: 20, y: 20, w: 6, h: 6 }),
-      'add'
+      'add',
     )
     expect(editor.selectionBounds()).toEqual({ x: 4, y: 4, w: 22, h: 22 })
     const mask = ctx.selection.currentMask()
@@ -292,7 +292,7 @@ describe('createEditor — selection channel ops', () => {
     ctx.selection.combineShape(
       'Clear',
       rectMask(40, 40, { x: 0, y: 0, w: 40, h: 40 }),
-      'subtract'
+      'subtract',
     )
     expect(editor.selectionBounds()).toBeNull()
     ctx.selection.none()
@@ -305,7 +305,7 @@ describe('createEditor — selection channel ops', () => {
     ctx.selection.combineShape(
       'Marquee',
       rectMask(40, 40, { x: 5, y: 5, w: 8, h: 8 }),
-      'replace'
+      'replace',
     )
     const polys = editor.overlay.items.filter((i) => i.type === 'polyline')
     expect(polys).toHaveLength(1)

@@ -1,9 +1,10 @@
 import type {
   AddCreditsAmount,
   AddCreditsAmountCheck,
-  AddCreditsBounds
+  AddCreditsBounds,
 } from './addCreditsAmount'
 import { checkAddCreditsAmount } from './addCreditsAmount'
+import type { AutoTopUpActivation } from './addCreditsAutoTopUp'
 import type { AddCreditsRefusal } from './addCreditsRefusal'
 
 /**
@@ -34,10 +35,29 @@ export type AddCreditsState =
       readonly step: 'checkout_blocked'
       readonly amount: AddCreditsAmount
       readonly amountCents: number
-      readonly checkoutUrl: string
+      /** `checkout_opened` while an earlier checkout from this dialog can still be paid. */
+      readonly origin: 'amount' | 'checkout_opened'
+      /** Absent when the checkout URL works once and is requested again from this step. */
+      readonly checkoutUrl?: string
     }
   | { readonly step: 'auto_top_up_offer'; readonly setupUrl: string }
+  | {
+      readonly step: 'auto_top_up_on'
+      readonly settings: AutoTopUpActivation
+    }
+  | {
+      readonly step: 'auto_top_up_failed'
+      readonly setupUrl?: string
+      readonly consentChanged?: true
+    }
+  | { readonly step: 'auto_top_up_unconfirmed' }
   | { readonly step: 'landed' }
+
+export type AutoTopUpActivationOutcome =
+  | { readonly status: 'on'; readonly settings: AutoTopUpActivation }
+  | { readonly status: 'failed' }
+  | { readonly status: 'consent_changed' }
+  | { readonly status: 'unconfirmed' }
 
 export type AddCreditsEvent =
   | { readonly type: 'preset_picked'; readonly cents: number }
@@ -48,6 +68,7 @@ export type AddCreditsEvent =
       readonly tabReserved: boolean
     }
   | { readonly type: 'checkout_created'; readonly checkoutUrl: string }
+  | { readonly type: 'tab_blocked'; readonly amountCents: number }
   | { readonly type: 'checkout_refused'; readonly refusal: AddCreditsRefusal }
   | { readonly type: 'checkout_abandoned' }
   | { readonly type: 'blocked_link_followed' }
@@ -55,6 +76,7 @@ export type AddCreditsEvent =
       readonly type: 'payment_landed'
       /** Platform's Turn on auto top-up link, when the served facts offer it. */
       readonly autoTopUpSetupUrl?: string
+      readonly activation?: AutoTopUpActivationOutcome
     }
 
 export function startAddCredits(amount: AddCreditsAmount): AddCreditsState {
@@ -68,14 +90,14 @@ type EventOf<T extends AddCreditsEvent['type']> = Extract<
 
 type Transition<T extends AddCreditsEvent['type']> = (
   state: AddCreditsState,
-  event: EventOf<T>
+  event: EventOf<T>,
 ) => AddCreditsState
 
 type Opening = Extract<AddCreditsState, { readonly step: 'opening' }>
 
 function backToOrigin(
   state: Opening,
-  refusal: AddCreditsRefusal | undefined
+  refusal: AddCreditsRefusal | undefined,
 ): AddCreditsState {
   const withRefusal = refusal === undefined ? {} : { refusal }
   return state.origin === 'checkout_opened'
@@ -83,9 +105,38 @@ function backToOrigin(
         step: 'checkout_opened',
         amount: state.amount,
         amountCents: state.amountCents,
-        ...withRefusal
+        ...withRefusal,
       }
     : { step: 'amount', amount: state.amount, ...withRefusal }
+}
+
+const LANDABLE_STEPS: ReadonlySet<AddCreditsState['step']> = new Set([
+  'opening',
+  'checkout_opened',
+  'checkout_blocked',
+])
+
+function landedState({
+  activation,
+  autoTopUpSetupUrl,
+}: EventOf<'payment_landed'>): AddCreditsState {
+  if (activation?.status === 'on') {
+    return { step: 'auto_top_up_on', settings: activation.settings }
+  }
+  if (activation?.status === 'unconfirmed') {
+    return { step: 'auto_top_up_unconfirmed' }
+  }
+  if (activation?.status === 'consent_changed') {
+    return { step: 'auto_top_up_failed', consentChanged: true }
+  }
+  if (activation?.status === 'failed') {
+    return autoTopUpSetupUrl === undefined
+      ? { step: 'auto_top_up_failed' }
+      : { step: 'auto_top_up_failed', setupUrl: autoTopUpSetupUrl }
+  }
+  return autoTopUpSetupUrl === undefined
+    ? { step: 'landed' }
+    : { step: 'auto_top_up_offer', setupUrl: autoTopUpSetupUrl }
 }
 
 const TRANSITIONS: { readonly [T in AddCreditsEvent['type']]: Transition<T> } =
@@ -99,13 +150,28 @@ const TRANSITIONS: { readonly [T in AddCreditsEvent['type']]: Transition<T> } =
         ? { step: 'amount', amount: { kind: 'custom', input: event.input } }
         : state,
     checkout_requested: (state, event) =>
-      state.step === 'amount' || state.step === 'checkout_opened'
+      state.step === 'amount' ||
+      state.step === 'checkout_opened' ||
+      state.step === 'checkout_blocked'
         ? {
             step: 'opening',
             amount: state.amount,
             amountCents: event.amountCents,
-            origin: state.step,
-            tabReserved: event.tabReserved
+            origin:
+              state.step === 'checkout_blocked' ? state.origin : state.step,
+            tabReserved: event.tabReserved,
+          }
+        : state,
+    tab_blocked: (state, event) =>
+      state.step === 'amount' ||
+      state.step === 'checkout_opened' ||
+      state.step === 'checkout_blocked'
+        ? {
+            step: 'checkout_blocked',
+            amount: state.amount,
+            amountCents: event.amountCents,
+            origin:
+              state.step === 'checkout_blocked' ? state.origin : state.step,
           }
         : state,
     checkout_created: (state, event) => {
@@ -117,7 +183,8 @@ const TRANSITIONS: { readonly [T in AddCreditsEvent['type']]: Transition<T> } =
             step: 'checkout_blocked',
             amount,
             amountCents,
-            checkoutUrl: event.checkoutUrl
+            origin: state.origin,
+            checkoutUrl: event.checkoutUrl,
           }
     },
     checkout_refused: (state, event) =>
@@ -129,25 +196,16 @@ const TRANSITIONS: { readonly [T in AddCreditsEvent['type']]: Transition<T> } =
         ? {
             step: 'checkout_opened',
             amount: state.amount,
-            amountCents: state.amountCents
+            amountCents: state.amountCents,
           }
         : state,
-    payment_landed: (state, event) => {
-      if (
-        state.step === 'amount' ||
-        state.step === 'landed' ||
-        state.step === 'auto_top_up_offer'
-      )
-        return state
-      return event.autoTopUpSetupUrl === undefined
-        ? { step: 'landed' }
-        : { step: 'auto_top_up_offer', setupUrl: event.autoTopUpSetupUrl }
-    }
+    payment_landed: (state, event) =>
+      LANDABLE_STEPS.has(state.step) ? landedState(event) : state,
   }
 
 export function reduceAddCredits(
   state: AddCreditsState,
-  event: AddCreditsEvent
+  event: AddCreditsEvent,
 ): AddCreditsState {
   switch (event.type) {
     case 'preset_picked':
@@ -158,6 +216,8 @@ export function reduceAddCredits(
       return TRANSITIONS.checkout_requested(state, event)
     case 'checkout_created':
       return TRANSITIONS.checkout_created(state, event)
+    case 'tab_blocked':
+      return TRANSITIONS.tab_blocked(state, event)
     case 'checkout_refused':
       return TRANSITIONS.checkout_refused(state, event)
     case 'checkout_abandoned':
@@ -207,12 +267,12 @@ export interface AddCreditsAmountView {
 const BLOCKING_REFUSALS: ReadonlySet<AddCreditsRefusal['kind']> = new Set([
   'rate_limited',
   'purchases_paused',
-  'not_allowed'
+  'not_allowed',
 ])
 
 /** A refusal that holds Continue and Reopen until the server lifts it. */
 export function addCreditsRefusalBlocks(
-  refusal: AddCreditsRefusal | undefined
+  refusal: AddCreditsRefusal | undefined,
 ): boolean {
   return refusal !== undefined && BLOCKING_REFUSALS.has(refusal.kind)
 }
@@ -220,7 +280,7 @@ export function addCreditsRefusalBlocks(
 /** What the amount step renders, from the dialog state and the served facts. */
 export function viewAddCreditsAmount(
   state: Extract<AddCreditsState, { readonly step: 'amount' | 'opening' }>,
-  facts: AddCreditsFacts
+  facts: AddCreditsFacts,
 ): AddCreditsAmountView {
   const check = checkAddCreditsAmount(state.amount, facts.bounds)
   const pending = facts.pendingTopup
@@ -254,6 +314,6 @@ export function viewAddCreditsAmount(
       facts.canTopUp &&
       !locked &&
       check.status === 'valid' &&
-      !addCreditsRefusalBlocks(refusal)
+      !addCreditsRefusalBlocks(refusal),
   }
 }

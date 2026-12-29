@@ -1,6 +1,6 @@
 import type {
   Point2D as Offset,
-  Point2D as Point
+  Point2D as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 const ZOOM_MIN = 0.2
@@ -29,7 +29,7 @@ export function calculateFitView(params: FitViewParams): FitViewResult {
     imageWidth,
     imageHeight,
     toolPanelWidth,
-    sidePanelWidth
+    sidePanelWidth,
   } = params
 
   const availableWidth = rootWidth - sidePanelWidth - toolPanelWidth
@@ -71,7 +71,7 @@ export function calculateZoomAroundPoint(
   zoomFactor: number,
   panOffset: Offset,
   focalX: number,
-  focalY: number
+  focalY: number,
 ): { zoomRatio: number; panOffset: Offset } {
   const newZoom = clampZoom(currentZoom * zoomFactor)
   const scaleFactor = newZoom / currentZoom
@@ -80,30 +80,30 @@ export function calculateZoomAroundPoint(
     zoomRatio: newZoom,
     panOffset: {
       x: panOffset.x + focalX - focalX * scaleFactor,
-      y: panOffset.y + focalY - focalY * scaleFactor
-    }
+      y: panOffset.y + focalY - focalY * scaleFactor,
+    },
   }
 }
 
 export function calculateDragPan(
   mouseDownPoint: Point,
   currentPoint: Point,
-  initialPan: Offset
+  initialPan: Offset,
 ): Offset {
   return {
     x: initialPan.x - (mouseDownPoint.x - currentPoint.x),
-    y: initialPan.y - (mouseDownPoint.y - currentPoint.y)
+    y: initialPan.y - (mouseDownPoint.y - currentPoint.y),
   }
 }
 
 export function calculateSingleTouchPan(
   lastPoint: Point,
   currentPoint: Point,
-  panOffset: Offset
+  panOffset: Offset,
 ): Offset {
   return {
     x: panOffset.x + (currentPoint.x - lastPoint.x),
-    y: panOffset.y + (currentPoint.y - lastPoint.y)
+    y: panOffset.y + (currentPoint.y - lastPoint.y),
   }
 }
 
@@ -116,21 +116,21 @@ export function getDistanceBetweenPoints(a: Point, b: Point): number {
 export function getMidpoint(a: Point, b: Point): Point {
   return {
     x: (a.x + b.x) / 2,
-    y: (a.y + b.y) / 2
+    y: (a.y + b.y) / 2,
   }
 }
 
 export function getCursorPoint(clientPoint: Point, panOffset: Offset): Point {
   return {
     x: clientPoint.x - panOffset.x,
-    y: clientPoint.y - panOffset.y
+    y: clientPoint.y - panOffset.y,
   }
 }
 
 export function isDoubleTap(
   currentTime: number,
   lastTapTime: number,
-  delay: number
+  delay: number,
 ): boolean {
   return currentTime - lastTapTime < delay
 }
@@ -144,14 +144,14 @@ export function interpolateView(
   targetZoom: number,
   startPan: Offset,
   targetPan: Offset,
-  easedProgress: number
+  easedProgress: number,
 ): { zoomRatio: number; panOffset: Offset } {
   return {
     zoomRatio: startZoom + (targetZoom - startZoom) * easedProgress,
     panOffset: {
       x: startPan.x + (targetPan.x - startPan.x) * easedProgress,
-      y: startPan.y + (targetPan.y - startPan.y) * easedProgress
-    }
+      y: startPan.y + (targetPan.y - startPan.y) * easedProgress,
+    },
   }
 }
 
@@ -159,7 +159,7 @@ export function calculatePanZoomStyles(
   imageWidth: number,
   imageHeight: number,
   zoomRatio: number,
-  panOffset: Offset
+  panOffset: Offset,
 ): {
   rawWidth: number
   rawHeight: number
@@ -176,6 +176,6 @@ export function calculatePanZoomStyles(
     containerLeft: `${panOffset.x}px`,
     containerTop: `${panOffset.y}px`,
     containerWidth: `${rawWidth}px`,
-    containerHeight: `${rawHeight}px`
+    containerHeight: `${rawHeight}px`,
   }
 }

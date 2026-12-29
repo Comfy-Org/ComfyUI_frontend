@@ -22,7 +22,7 @@
         :class="
           cn(
             'flex w-full items-center gap-4',
-            isHeaderCollapsed ? 'min-w-0 flex-1' : 'mb-6'
+            isHeaderCollapsed ? 'min-w-0 flex-1' : 'mb-6',
           )
         "
       >
@@ -96,7 +96,7 @@
                 'sticky -top-px z-10 grid w-full items-center bg-background px-2 pt-[calc(--spacing(2)+1px)] pb-2',
                 activeView === 'pending'
                   ? uiConfig.pendingGridCols
-                  : uiConfig.headerGridCols
+                  : uiConfig.headerGridCols,
               )
             "
           >
@@ -133,7 +133,7 @@
                     'text-xs text-muted-foreground',
                     uiConfig.showCreditsColumn
                       ? 'justify-self-start'
-                      : 'justify-self-end'
+                      : 'justify-self-end',
                   )
                 "
               >
@@ -240,11 +240,11 @@
             ? $t(
                 'workspacePanel.members.totalMembersUnlimited',
                 { count: totalMembers },
-                totalMembers
+                totalMembers,
               )
             : $t('workspacePanel.members.totalMembersCount', {
                 count: totalMembers,
-                maxSeats: maxSeats
+                maxSeats: maxSeats,
               })
         }}
         {{ $t('workspacePanel.members.needMoreMembers') }}
@@ -262,23 +262,24 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
-
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import Button from '@comfyorg/design-system/button/Button'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import WorkspaceMenuButton from '@/platform/account/components/dialogs/settings/WorkspaceMenuButton.vue'
-import MemberListItem from '@/platform/workspace/components/dialogs/settings/MemberListItem.vue'
-import MemberUpsellBanner from '@/platform/billing/components/settings/MemberUpsellBanner.vue'
-import PendingInvitesList from '@/platform/workspace/components/dialogs/settings/PendingInvitesList.vue'
-import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
-import { useMembersPanel } from '@/platform/account/composables/useMembersPanel'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import WorkspaceMenuButton from '@/platform/account/components/dialogs/settings/WorkspaceMenuButton.vue'
+import { useMembersPanel } from '@/platform/account/composables/useMembersPanel'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import MemberUpsellBanner from '@/platform/billing/components/settings/MemberUpsellBanner.vue'
+import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
+import { useSettingsHeaderCollapse } from '@/platform/settings/composables/useSettingsHeaderCollapse'
+import MemberListItem from '@/platform/workspace/components/dialogs/settings/MemberListItem.vue'
+import PendingInvitesList from '@/platform/workspace/components/dialogs/settings/PendingInvitesList.vue'
+import { buildSupportFormUrl } from '@/utils/supportFormUrl'
 
 const TEAM_PLAN_REQUEST_URL =
   'https://comfysupport.portal.usepylon.com/forms/team-plan-requests'
@@ -313,7 +314,7 @@ const {
   toggleSort,
   showTeamPlans,
   handleResendInvite,
-  handleRevokeInvite
+  handleRevokeInvite,
 } = useMembersPanel()
 
 const { isHeaderCollapsed, handlePanelScroll } = useSettingsHeaderCollapse()
@@ -353,11 +354,17 @@ const emptyStateMessage = computed(() => {
 })
 
 const livePendingCount = computed(
-  () => pendingInvites.value.filter((invite) => invite.token).length
+  () => pendingInvites.value.filter((invite) => invite.token).length,
 )
 
 function handleContactUs() {
-  window.open(TEAM_PLAN_REQUEST_URL, '_blank', 'noopener,noreferrer')
+  window.open(
+    buildSupportFormUrl(TEAM_PLAN_REQUEST_URL, {
+      email: useAuthStore().userEmail,
+    }),
+    '_blank',
+    'noopener,noreferrer',
+  )
 }
 
 function handleContactSales() {

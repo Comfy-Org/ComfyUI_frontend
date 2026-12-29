@@ -9,7 +9,7 @@ function rightMouse(type: string, x: number, y: number, buttons = 2) {
     clientX: x,
     clientY: y,
     bubbles: true,
-    cancelable: true
+    cancelable: true,
   })
   return event
 }
@@ -94,7 +94,7 @@ describe('attachContextMenuGuard', () => {
   it('ignores onMenu when isDisabled returns true', () => {
     let disabled = true
     dispose = attachContextMenuGuard(target, onMenu, {
-      isDisabled: () => disabled
+      isDisabled: () => disabled,
     })
 
     target.dispatchEvent(rightMouse('mousedown', 10, 10))

@@ -1,6 +1,6 @@
 # Entity System Structural Problems
 
-This document catalogs the structural problems in the current litegraph entity system. It provides the concrete "why" behind the ECS migration proposed in [ADR-ECS-0008](../adr/ECS-0008-entity-component-system.md). For the as-is relationship map, see [Entity Interactions](entity-interactions.md).
+This document catalogs the structural problems in the current litegraph entity system. It provides the concrete "why" behind the ECS migration proposed in [ADR-ECS-entity-component-system](../adr/ECS-entity-component-system.md). For the as-is relationship map, see [Entity Interactions](entity-interactions.md).
 
 All file references are relative to `src/lib/litegraph/src/`.
 
@@ -98,16 +98,16 @@ Negative sentinel values in the ID space. Links check `origin_id === SUBGRAPH_IN
 
 If a widget is renamed, all these lookups silently break.
 
-**Slots** are identified by their array index on the parent node. The serialized link format (`SerialisedLLinkArray`) stores slot indices:
+**Slots** are identified by their array index on the parent node. The serialized link format (`SerializedLLinkArray`) stores slot indices:
 
 ```ts
-type SerialisedLLinkArray = [
+type SerializedLLinkArray = [
   id,
   origin_id,
   origin_slot,
   target_id,
   target_slot,
-  type
+  type,
 ]
 ```
 
@@ -115,7 +115,7 @@ If slots are reordered (e.g., by an extension adding a slot), all links referenc
 
 ### No Cross-Kind ID Safety
 
-Nothing prevents passing a `LinkId` where a `NodeId` is expected — they're both `number`. The dedicated-store direction addresses this with branded string keys where cross-kind safety pays off (for example `WidgetId` in `widgetValueStore`, `src/types/widgetId.ts`).
+Nothing prevents passing a `LinkId` where a `NodeId` is expected — they're both `number`. The dedicated-store direction addresses this with branded string keys where cross-kind safety pays off (for example `WidgetId` in `widgetValueStore`, `packages/graph-model/src/widgetId.ts`).
 
 ## 5. Law of Demeter Violations
 

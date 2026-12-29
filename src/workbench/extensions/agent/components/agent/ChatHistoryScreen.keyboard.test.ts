@@ -3,10 +3,9 @@ import { render, screen } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
-import type {
-  ChatSession,
-  HistoryGroups
-} from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+import { buildHistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import ChatHistoryScreen from './ChatHistoryScreen.vue'
 
@@ -18,57 +17,56 @@ function session(overrides: Partial<ChatSession> & { id: string }) {
     title: overrides.id,
     updatedAt: NOW,
     titleSource: 'server',
-    ...overrides
+    ...overrides,
   } satisfies ChatSession
 }
 
 const current = session({
   id: 'current',
   title: 'Deploy plan',
-  updatedAt: NOW
+  updatedAt: NOW,
 })
 const planToday = session({
   id: 'plan-today',
   title: 'Weekly plan',
   preview: 'Help me plan the week',
   workflowId: 'wf-1',
-  updatedAt: NOW - 1000
+  updatedAt: NOW - 1000,
 })
 const planEarlier = session({
   id: 'plan-earlier',
   title: 'Old plan',
-  updatedAt: NOW - 10 * DAY
+  updatedAt: NOW - 10 * DAY,
 })
 const unrelated = session({
   id: 'unrelated',
   title: 'Cats',
-  updatedAt: NOW - 2000
+  updatedAt: NOW - 2000,
 })
 
-const groups: HistoryGroups = {
-  current: [current],
-  today: [planToday, unrelated],
-  yesterday: [],
-  earlier: [planEarlier]
-}
+const groups: HistoryGroups = buildHistoryGroups({
+  sessions: [current, planToday, unrelated, planEarlier],
+  activeSessionId: 'current',
+  currentWorkflowId: null,
+  workflowsById: new Map(),
+  fallbackWorkflowName: 'Untitled workflow',
+})
 
 function renderScreen(
   props: {
     groups?: HistoryGroups
     workflowNameFor?: (s: { workflowId?: string }) => string | undefined
-  } = {}
+  } = {},
 ) {
   return render(ChatHistoryScreen, {
     props: { groups, ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
 function field() {
   return screen.getByRole('combobox', { name: 'Search chat history' })
 }
-
-const bucketLabels = /^(Current|Today|Yesterday|Earlier)$/
 
 describe('ChatHistoryScreen keyboard path', () => {
   beforeEach(() => {
@@ -84,7 +82,8 @@ describe('ChatHistoryScreen keyboard path', () => {
 
     expect(field()).toHaveValue('')
     expect(field()).toHaveFocus()
-    expect(screen.getAllByText(bucketLabels)).toHaveLength(3)
+    expect(screen.getByRole('region', { name: 'Recent' })).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Workflows' })).toBeVisible()
     expect(emitted('back')).toBeUndefined()
   })
 
@@ -241,7 +240,7 @@ describe('ChatHistoryScreen keyboard path', () => {
     await user.type(field(), 'plan')
 
     expect(
-      screen.getByRole('list', { name: 'Search results' })
+      screen.getByRole('list', { name: 'Search results' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(3)
   })

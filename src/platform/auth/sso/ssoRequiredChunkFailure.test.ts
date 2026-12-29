@@ -1,9 +1,9 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useToast } from '@/components/ui/toast/toastStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/auth/sso/SsoRequiredDialogContent.vue'), () => {
@@ -20,13 +20,13 @@ describe('the SSO-required screen when its chunk fails to load', () => {
         expect.objectContaining({
           kind: 'error',
           title: 'Your organization requires single sign-on',
-          description: expect.stringContaining('Continue with SSO')
-        })
-      ])
+          description: expect.stringContaining('Continue with SSO'),
+        }),
+      ]),
     )
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ surface: 'auth' })
+      expect.objectContaining({ surface: 'auth' }),
     )
   })
 })

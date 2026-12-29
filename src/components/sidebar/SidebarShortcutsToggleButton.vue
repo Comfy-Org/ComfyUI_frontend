@@ -9,10 +9,10 @@
 </template>
 
 <script setup lang="ts">
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 
@@ -25,11 +25,11 @@ const command = commandStore.getCommand('Workspace.ToggleBottomPanel.Shortcuts')
 const { formatKeySequence } = commandStore
 
 const isShortcutsPanelVisible = computed(
-  () => bottomPanelStore.activePanel === 'shortcuts'
+  () => bottomPanelStore.activePanel === 'shortcuts',
 )
 
 const tooltipText = computed(
-  () => `${t('shortcuts.keyboardShortcuts')} (${formatKeySequence(command)})`
+  () => `${t('shortcuts.keyboardShortcuts')} (${formatKeySequence(command)})`,
 )
 
 /**
@@ -38,7 +38,7 @@ const tooltipText = computed(
 const toggleShortcutsPanel = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'sidebar_shortcuts_panel_toggled',
-    element_group: 'sidebar'
+    element_group: 'sidebar',
   })
   bottomPanelStore.togglePanel('shortcuts')
 }

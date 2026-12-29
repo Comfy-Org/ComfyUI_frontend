@@ -1,12 +1,14 @@
+import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  plugins: [vue()],
   test: {
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      include: ['src/**/*.ts'],
-      exclude: ['src/**/*.d.ts']
+      include: ['src/**/*.ts', 'src/**/*.vue'],
+      exclude: ['src/**/*.d.ts'],
     },
     environment: 'happy-dom',
     include: ['src/**/*.test.ts'],
@@ -22,7 +24,7 @@ export default defineConfig({
       '../../vitest.console.setup.ts',
       '../../vitest.network.setup.ts',
       '../../vitest.timer.setup.ts',
-      './vitest.setup.ts'
-    ]
-  }
+      './vitest.setup.ts',
+    ],
+  },
 })

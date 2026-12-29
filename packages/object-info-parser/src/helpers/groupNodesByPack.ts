@@ -13,7 +13,7 @@ export interface NodePack {
 }
 
 export function groupNodesByPack(
-  defs: Record<string, ComfyNodeDef>
+  defs: Record<string, ComfyNodeDef>,
 ): NodePack[] {
   const byPackId = new Map<string, NodePack>()
 
@@ -39,7 +39,7 @@ export function groupNodesByPack(
     byPackId.set(packId, {
       id: packId,
       displayName: source.displayText,
-      nodes: [node]
+      nodes: [node],
     })
   }
 

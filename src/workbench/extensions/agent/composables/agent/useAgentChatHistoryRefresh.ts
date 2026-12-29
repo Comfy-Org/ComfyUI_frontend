@@ -3,11 +3,11 @@ import { onScopeDispose } from 'vue'
 import type { AgentThreadSummary } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AgentRestClient,
-  ThreadListing
+  ThreadListing,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type {
   ChatSession,
-  useAgentChatHistoryStore
+  useAgentChatHistoryStore,
 } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { readablePreview } from '@/workbench/extensions/agent/utils/chatPreviewText'
 
@@ -28,7 +28,7 @@ type HistoryRefreshDeps = {
   untitledChat: () => string
   onFailure: (
     failure: HistoryRefreshFailure,
-    uiTreatment: HistoryFailureTreatment
+    uiTreatment: HistoryFailureTreatment,
   ) => void
 }
 
@@ -36,7 +36,7 @@ export function useAgentChatHistoryRefresh({
   listThreads,
   history,
   untitledChat,
-  onFailure
+  onFailure,
 }: HistoryRefreshDeps) {
   let latestStartedRefresh = 0
   let latestAppliedRefresh = 0
@@ -54,7 +54,7 @@ export function useAgentChatHistoryRefresh({
     const lastActivityAt = [
       thread.last_message_at,
       thread.updated_at,
-      thread.created_at
+      thread.created_at,
     ]
       .map((stamp) => Date.parse(stamp))
       .find((time) => !Number.isNaN(time))
@@ -65,13 +65,13 @@ export function useAgentChatHistoryRefresh({
       lastActivityAt,
       titleSource: thread.title ? 'server' : 'fallback',
       workflowId: thread.workflow_id || undefined,
-      preview: thread.preview || undefined
+      preview: thread.preview || undefined,
     }
   }
 
   function ownsFailure(
     generation: number,
-    uiTreatment: HistoryFailureTreatment
+    uiTreatment: HistoryFailureTreatment,
   ): boolean {
     const failureOwner =
       uiTreatment === 'error_overlay'
@@ -95,7 +95,7 @@ export function useAgentChatHistoryRefresh({
   function cover(generation: number, workflowId?: string): void {
     coveredAt.set(
       workflowId,
-      Math.max(coveredAt.get(workflowId) ?? 0, generation)
+      Math.max(coveredAt.get(workflowId) ?? 0, generation),
     )
   }
 
@@ -107,7 +107,7 @@ export function useAgentChatHistoryRefresh({
     for (const cached of candidates) {
       const sighting = newestSighting.get(cached.id) ?? {
         generation: 0,
-        session: cached
+        session: cached,
       }
       const shown =
         !visible.has(cached.id) &&
@@ -132,7 +132,7 @@ export function useAgentChatHistoryRefresh({
   function applyListing(
     generation: number,
     sessions: ChatSession[],
-    retained: ChatSession[]
+    retained: ChatSession[],
   ): void {
     record(generation, sessions)
     history.replaceAll(visibleSessions([...sessions, ...retained]))
@@ -142,13 +142,13 @@ export function useAgentChatHistoryRefresh({
   function applyPartialListing(
     generation: number,
     uiTreatment: HistoryFailureTreatment,
-    listing: Extract<ThreadListing, { status: 'incomplete' }>
+    listing: Extract<ThreadListing, { status: 'incomplete' }>,
   ): HistoryRefreshOutcome {
     const ownsNotice = ownsFailure(generation, uiTreatment)
     applyListing(
       generation,
       listing.threads.map(toChatSession),
-      history.sessions.filter(({ id }) => newestSighting.has(id))
+      history.sessions.filter(({ id }) => newestSighting.has(id)),
     )
     latestAppliedRefresh = Math.max(latestAppliedRefresh, generation)
     if (!ownsNotice) return 'superseded'
@@ -160,7 +160,7 @@ export function useAgentChatHistoryRefresh({
     result: ThreadListing,
     generation: number,
     uiTreatment: HistoryFailureTreatment,
-    workflowId?: string
+    workflowId?: string,
   ): HistoryRefreshOutcome {
     if (controller.signal.aborted || result.status === 'aborted')
       return 'aborted'
@@ -177,7 +177,7 @@ export function useAgentChatHistoryRefresh({
     applyListing(
       generation,
       result.threads.map(toChatSession),
-      history.sessions
+      history.sessions,
     )
     latestAppliedRefresh = Math.max(latestAppliedRefresh, generation)
     return superseded ? 'superseded' : 'complete'
@@ -185,7 +185,7 @@ export function useAgentChatHistoryRefresh({
 
   async function refreshHistory(
     uiTreatment: HistoryFailureTreatment = 'error_overlay',
-    workflowId?: string
+    workflowId?: string,
   ): Promise<HistoryRefreshOutcome> {
     if (controller.signal.aborted) return 'aborted'
     const { signal } = controller
@@ -195,5 +195,9 @@ export function useAgentChatHistoryRefresh({
     return applyRefreshResult(result, generation, uiTreatment, workflowId)
   }
 
-  return { refreshHistory }
+  function hasCompleteCoverage(workflowId?: string): boolean {
+    return coverage(workflowId) > 0
+  }
+
+  return { refreshHistory, hasCompleteCoverage }
 }

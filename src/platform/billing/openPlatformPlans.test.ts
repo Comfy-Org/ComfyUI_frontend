@@ -5,10 +5,10 @@ import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/billing/refreshOnReturn'), () => ({
-  registerRefreshOnReturn: vi.fn(() => vi.fn())
+  registerRefreshOnReturn: vi.fn(() => vi.fn()),
 }))
 vi.mock(import('@/platform/workspace/utils/platformLink'), () => ({
-  platformLink: (path: string) => `https://platform.test${path}`
+  platformLink: (path: string) => `https://platform.test${path}`,
 }))
 
 describe('navigateToPlatformPlans', () => {
@@ -20,10 +20,10 @@ describe('navigateToPlatformPlans', () => {
 
     expect(registerRefreshOnReturn).toHaveBeenCalledOnce()
     expect(assign).toHaveBeenCalledWith(
-      'https://platform.test/profile/billing/plans'
+      'https://platform.test/profile/billing/plans',
     )
     expect(
-      vi.mocked(registerRefreshOnReturn).mock.invocationCallOrder[0]
+      vi.mocked(registerRefreshOnReturn).mock.invocationCallOrder[0],
     ).toBeLessThan(assign.mock.invocationCallOrder[0])
   })
 })

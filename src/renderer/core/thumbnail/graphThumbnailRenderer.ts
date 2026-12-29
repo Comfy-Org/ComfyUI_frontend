@@ -1,9 +1,9 @@
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   calculateMinimapScale,
-  calculateNodeBounds
+  calculateNodeBounds,
 } from '@/renderer/core/spatial/boundsCalculator'
-
+import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import { renderMinimapToCanvas } from '@/renderer/extensions/minimap/minimapCanvasRenderer'
 
 /**
@@ -11,7 +11,7 @@ import { renderMinimapToCanvas } from '@/renderer/extensions/minimap/minimapCanv
  * Used by workflow thumbnail generation.
  */
 export function createGraphThumbnail(
-  graph: LGraph | null | undefined
+  graph: LGraph | null | undefined,
 ): string | null {
   if (!graph || graph._nodes.length === 0) {
     return null
@@ -20,7 +20,6 @@ export function createGraphThumbnail(
   const width = 250
   const height = 200
 
-  // Calculate bounds using spatial calculator
   const bounds = calculateNodeBounds(graph._nodes)
   if (!bounds) {
     return null
@@ -28,13 +27,11 @@ export function createGraphThumbnail(
 
   const scale = calculateMinimapScale(bounds, width, height)
 
-  // Create detached canvas
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
 
-  // Render the minimap
-  renderMinimapToCanvas(canvas, graph, {
+  renderMinimapToCanvas(canvas, new MinimapDataSource(graph), {
     bounds,
     scale,
     settings: {
@@ -42,15 +39,14 @@ export function createGraphThumbnail(
       showLinks: false,
       showGroups: true,
       renderBypass: false,
-      renderError: false
+      renderError: false,
     },
     width,
-    height
+    height,
   })
 
   const dataUrl = canvas.toDataURL()
 
-  // Explicit cleanup (optional but good practice)
   const ctx = canvas.getContext('2d')
   if (ctx) {
     ctx.clearRect(0, 0, width, height)

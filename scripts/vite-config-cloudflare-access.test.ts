@@ -21,7 +21,7 @@ const PRINT_API_PROXY_SECURE = `import('./vite.config.mts').then(({ default: con
 })`
 
 async function apiProxyHeaders(
-  serviceToken: Record<string, string>
+  serviceToken: Record<string, string>,
 ): Promise<Record<string, string> | null> {
   const { stdout } = await execFileAsync(
     process.execPath,
@@ -34,9 +34,9 @@ async function apiProxyHeaders(
         DEV_SERVER_COMFYUI_URL: 'https://nightly.example.com/',
         DEV_SERVER_CF_ACCESS_CLIENT_ID: '',
         DEV_SERVER_CF_ACCESS_CLIENT_SECRET: '',
-        ...serviceToken
-      }
-    }
+        ...serviceToken,
+      },
+    },
   )
   const printed = /<headers>(.*)<\/headers>/s.exec(stdout)
   if (!printed) throw new Error(`Config printed no headers: ${stdout}`)
@@ -79,7 +79,7 @@ interface WsUpgradeVerdicts {
 }
 
 async function wsUpgradeVerdicts(
-  serviceToken: Record<string, string>
+  serviceToken: Record<string, string>,
 ): Promise<WsUpgradeVerdicts> {
   const { stdout } = await execFileAsync(
     process.execPath,
@@ -92,9 +92,9 @@ async function wsUpgradeVerdicts(
         DEV_SERVER_COMFYUI_URL: 'https://nightly.example.com/',
         DEV_SERVER_CF_ACCESS_CLIENT_ID: '',
         DEV_SERVER_CF_ACCESS_CLIENT_SECRET: '',
-        ...serviceToken
-      }
-    }
+        ...serviceToken,
+      },
+    },
   )
   const printed = /<verdicts>(.*)<\/verdicts>/s.exec(stdout)
   if (!printed) throw new Error(`Config printed no verdicts: ${stdout}`)
@@ -152,7 +152,7 @@ const PRINT_HTTP_BYPASS_VERDICTS = `import('./vite.config.mts').then(({ default:
 })`
 
 async function httpBypassVerdicts(
-  serviceToken: Record<string, string>
+  serviceToken: Record<string, string>,
 ): Promise<Record<string, unknown>> {
   const { stdout } = await execFileAsync(
     process.execPath,
@@ -165,9 +165,9 @@ async function httpBypassVerdicts(
         DEV_SERVER_COMFYUI_URL: 'https://nightly.example.com/',
         DEV_SERVER_CF_ACCESS_CLIENT_ID: '',
         DEV_SERVER_CF_ACCESS_CLIENT_SECRET: '',
-        ...serviceToken
-      }
-    }
+        ...serviceToken,
+      },
+    },
   )
   const printed = /<http>(.*)<\/http>/s.exec(stdout)
   if (!printed) throw new Error(`Config printed no verdicts: ${stdout}`)
@@ -175,7 +175,7 @@ async function httpBypassVerdicts(
 }
 
 async function apiProxySecure(
-  serviceToken: Record<string, string>
+  serviceToken: Record<string, string>,
 ): Promise<boolean> {
   const { stdout } = await execFileAsync(
     process.execPath,
@@ -189,9 +189,9 @@ async function apiProxySecure(
         DISTRIBUTION: 'cloud',
         DEV_SERVER_CF_ACCESS_CLIENT_ID: '',
         DEV_SERVER_CF_ACCESS_CLIENT_SECRET: '',
-        ...serviceToken
-      }
-    }
+        ...serviceToken,
+      },
+    },
   )
   const printed = /<secure>(.*)<\/secure>/s.exec(stdout)
   if (!printed) throw new Error(`Config printed no secure value: ${stdout}`)
@@ -203,11 +203,11 @@ describe('Cloudflare Access service token on the backend proxy', () => {
     await expect(
       apiProxyHeaders({
         DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access',
-        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret'
-      })
+        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret',
+      }),
     ).resolves.toEqual({
       'CF-Access-Client-Id': 'client-id.access',
-      'CF-Access-Client-Secret': 'client-secret'
+      'CF-Access-Client-Secret': 'client-secret',
     })
   }, 60_000)
 
@@ -220,8 +220,8 @@ describe('Cloudflare Access service token on the backend proxy', () => {
       apiProxyHeaders({
         DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access',
         DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret',
-        VITE_REMOTE_DEV: 'true'
-      })
+        VITE_REMOTE_DEV: 'true',
+      }),
     ).rejects.toThrow('cannot be used with VITE_REMOTE_DEV')
   }, 60_000)
 
@@ -229,8 +229,8 @@ describe('Cloudflare Access service token on the backend proxy', () => {
     await expect(
       apiProxySecure({
         DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access',
-        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret'
-      })
+        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret',
+      }),
     ).resolves.toBe(true)
   }, 60_000)
 
@@ -238,19 +238,19 @@ describe('Cloudflare Access service token on the backend proxy', () => {
     await expect(
       wsUpgradeVerdicts({
         DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access',
-        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret'
-      })
+        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret',
+      }),
     ).resolves.toEqual({
       guarded: true,
       hostileRejected: true,
       sameOriginRejected: false,
-      originlessRejected: false
+      originlessRejected: false,
     })
   }, 60_000)
 
   it('leaves the /ws proxy unguarded when no service token is configured', async () => {
     await expect(wsUpgradeVerdicts({})).resolves.toMatchObject({
-      guarded: false
+      guarded: false,
     })
   }, 60_000)
 
@@ -258,14 +258,14 @@ describe('Cloudflare Access service token on the backend proxy', () => {
     await expect(
       httpBypassVerdicts({
         DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access',
-        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret'
-      })
+        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret',
+      }),
     ).resolves.toMatchObject({
       internalGuarded: true,
       internalHostileStatus: 403,
       internalCrossSiteGetRejected: true,
       apiHostileRejected: true,
-      oauthHostileRejected: true
+      oauthHostileRejected: true,
     })
   }, 60_000)
 
@@ -273,15 +273,15 @@ describe('Cloudflare Access service token on the backend proxy', () => {
     await expect(
       httpBypassVerdicts({
         DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access',
-        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret'
-      })
+        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret',
+      }),
     ).resolves.toMatchObject({
       internalSameOriginRejected: false,
       internalSameOriginGetRejected: false,
       internalNonBrowserRejected: false,
       apiExtensionsBody: '[]',
       oauthConsentRewritten: true,
-      wsUpgradeUntouched: true
+      wsUpgradeUntouched: true,
     })
   }, 60_000)
 
@@ -291,7 +291,7 @@ describe('Cloudflare Access service token on the backend proxy', () => {
       apiHostileRejected: false,
       oauthHostileRejected: false,
       apiExtensionsBody: '[]',
-      oauthConsentRewritten: true
+      oauthConsentRewritten: true,
     })
   }, 60_000)
 })

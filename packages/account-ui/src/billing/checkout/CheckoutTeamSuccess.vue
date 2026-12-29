@@ -31,7 +31,7 @@
             {{
               inviteCopy.invitedMessage(
                 invitedEmails.join(', '),
-                invitedEmails.length
+                invitedEmails.length,
               )
             }}
           </p>
@@ -66,6 +66,11 @@
 </template>
 
 <script setup lang="ts">
+import type {
+  SubscriptionPreview,
+  WorkspaceInvite,
+  WorkspaceInviteCommands,
+} from '@comfyorg/account-core/billing'
 /**
  * The success step with the team invite the cloud app shows after a
  * multi-seat subscribe: emails in, one invite per address through the
@@ -73,21 +78,15 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 
-import type {
-  SubscriptionPreview,
-  WorkspaceInvite,
-  WorkspaceInviteCommands
-} from '@comfyorg/account-core/billing'
-
 import CheckoutButton from './CheckoutButton.vue'
-import CheckoutInviteForm from './CheckoutInviteForm.vue'
-import CheckoutSuccess from './CheckoutSuccess.vue'
 import type { CheckoutInviteCopy, CheckoutSuccessCopy } from './checkoutCopy'
+import CheckoutInviteForm from './CheckoutInviteForm.vue'
 import type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
+import CheckoutSuccess from './CheckoutSuccess.vue'
 import {
   isValidEmail,
   normalizeEmail,
-  sanitizeInviteEmails
+  sanitizeInviteEmails,
 } from './inviteEmails'
 
 const MAX_INVITES_PER_BATCH = 30
@@ -103,7 +102,7 @@ const {
   maxSeats,
   occupiedSeats,
   invites,
-  planReplaced = false
+  planReplaced = false,
 } = defineProps<{
   plan: CheckoutPlan
   copy: CheckoutSuccessCopy
@@ -122,8 +121,12 @@ const {
 
 const emit = defineEmits<{
   close: []
+  /** A batch is going out; messages about an earlier one are now stale. */
+  sending: []
   /** Some invites were sent; the seat count the host shows is now stale. */
   invited: [emails: string[]]
+  /** Names the addresses the server already has, for the host's warning toast. */
+  invitesSkipped: [detail: string]
   /** The detail for the host's error toast. */
   invitesFailed: [detail: string]
 }>()
@@ -149,29 +152,29 @@ watch(
       if (result.status === 'ok') pendingInvites.value = result.value
     })
   },
-  { immediate: true }
+  { immediate: true },
 )
 const inviting = computed(
-  () => showInviteBlock.value && invitedEmails.value.length === 0
+  () => showInviteBlock.value && invitedEmails.value.length === 0,
 )
 const inputClass = computed(() =>
   darkSurface
     ? 'min-h-10 w-full bg-secondary px-3 focus-within:bg-secondary hover:bg-accent'
-    : 'min-h-10 w-full bg-muted px-3 focus-within:bg-muted hover:bg-muted/80'
+    : 'min-h-10 w-full bg-muted px-3 focus-within:bg-muted hover:bg-muted/80',
 )
 
 const invalidEmails = computed(() =>
-  emails.value.filter((email) => !isValidEmail(email))
+  emails.value.filter((email) => !isValidEmail(email)),
 )
 const pendingEmails = computed(
   () =>
-    new Set(pendingInvites.value.map((invite) => normalizeEmail(invite.email)))
+    new Set(pendingInvites.value.map((invite) => normalizeEmail(invite.email))),
 )
 const alreadyInvitedEmails = computed(() =>
-  emails.value.filter((email) => pendingEmails.value.has(email))
+  emails.value.filter((email) => pendingEmails.value.has(email)),
 )
 const newInviteEmails = computed(() =>
-  emails.value.filter((email) => !pendingEmails.value.has(email))
+  emails.value.filter((email) => !pendingEmails.value.has(email)),
 )
 const remainingSeats = computed(() => {
   if (maxSeats === null || occupiedSeats === null) return null
@@ -182,14 +185,14 @@ const remainingSeats = computed(() => {
 const seatOverage = computed(() =>
   remainingSeats.value === null
     ? 0
-    : Math.max(0, newInviteEmails.value.length - remainingSeats.value)
+    : Math.max(0, newInviteEmails.value.length - remainingSeats.value),
 )
 const canSubmit = computed(
   () =>
     remainingSeats.value !== null &&
     newInviteEmails.value.length > 0 &&
     invalidEmails.value.length === 0 &&
-    seatOverage.value === 0
+    seatOverage.value === 0,
 )
 
 function onEmailsUpdate(value: string[]) {
@@ -203,16 +206,34 @@ async function sendInvites() {
     await pendingInvitesRequest
     if (!canSubmit.value) return
     const batch = [...newInviteEmails.value]
+    emit('sending')
     const results = await Promise.all(
-      batch.map((email) => invites.createInvite(email))
+      batch.map((email) => invites.createInvite(email)),
     )
     const sent = batch.filter((_, index) => results[index].status === 'ok')
-    const failed = batch.filter((_, index) => results[index].status !== 'ok')
+    const conflicting = batch.filter((_, index) => {
+      const result = results[index]
+      return result.status === 'error' && result.httpStatus === 409
+    })
+    const retryable = batch.filter(
+      (email) => !sent.includes(email) && !conflicting.includes(email),
+    )
     sentEmails.push(...sent)
     if (sent.length > 0) emit('invited', sent)
-    if (failed.length > 0) {
-      emails.value = failed
-      emit('invitesFailed', inviteCopy.failedCount(failed.length))
+    if (conflicting.length > 0) {
+      emit(
+        'invitesSkipped',
+        inviteCopy.alreadyInvitedOrMember(
+          conflicting.join(', '),
+          conflicting.length,
+        ),
+      )
+    }
+    if (retryable.length > 0) {
+      emit('invitesFailed', inviteCopy.failedCount(retryable.length))
+    }
+    if (retryable.length > 0 || sentEmails.length === 0) {
+      emails.value = retryable
       return
     }
     invitedEmails.value = [...sentEmails]

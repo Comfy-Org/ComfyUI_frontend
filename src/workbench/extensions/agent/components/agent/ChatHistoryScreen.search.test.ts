@@ -3,10 +3,9 @@ import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
-import type {
-  ChatSession,
-  HistoryGroups
-} from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+import { buildHistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import ChatHistoryScreen from './ChatHistoryScreen.vue'
 
@@ -18,60 +17,68 @@ function session(overrides: Partial<ChatSession> & { id: string }) {
     title: overrides.id,
     updatedAt: NOW,
     titleSource: 'server',
-    ...overrides
+    ...overrides,
   } satisfies ChatSession
 }
 
 const current = session({
   id: 'current',
   title: 'Deploy plan',
-  updatedAt: NOW
+  updatedAt: NOW,
 })
 const planToday = session({
   id: 'plan-today',
   title: 'Weekly plan',
   preview: 'Help me plan the week',
   workflowId: 'wf-1',
-  updatedAt: NOW - 1000
+  updatedAt: NOW - 1000,
 })
 const planEarlier = session({
   id: 'plan-earlier',
   title: 'Old plan',
-  updatedAt: NOW - 10 * DAY
+  updatedAt: NOW - 10 * DAY,
 })
 const unrelated = session({
   id: 'unrelated',
   title: 'Cats',
-  updatedAt: NOW - 2000
+  updatedAt: NOW - 2000,
 })
 
-const groups: HistoryGroups = {
-  current: [current],
-  today: [planToday, unrelated],
-  yesterday: [],
-  earlier: [planEarlier]
+function buildGroups(
+  sessions: ChatSession[],
+  activeSessionId: string | null = 'current',
+): HistoryGroups {
+  return buildHistoryGroups({
+    sessions,
+    activeSessionId,
+    currentWorkflowId: null,
+    workflowsById: new Map([
+      ['wf-1', { name: 'Portrait flow', isOpen: false }],
+    ]),
+    fallbackWorkflowName: 'Untitled workflow',
+  })
 }
+
+const groups = buildGroups([current, planToday, unrelated, planEarlier])
 
 function renderScreen(
   props: {
     groups?: HistoryGroups
     workflowNameFor?: (s: { workflowId?: string }) => string | undefined
-  } = {}
+  } = {},
 ) {
   return render(ChatHistoryScreen, {
     props: { groups, ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
 async function search(user: ReturnType<typeof userEvent.setup>, text: string) {
   await user.type(
     screen.getByRole('combobox', { name: 'Search chat history' }),
-    text
+    text,
   )
 }
-
-const bucketLabels = /^(Current|Today|Yesterday|Earlier)$/
 
 describe('ChatHistoryScreen search', () => {
   beforeEach(() => {
@@ -84,11 +91,13 @@ describe('ChatHistoryScreen search', () => {
     const field = screen.getByRole('combobox', { name: 'Search chat history' })
     expect(field).toHaveAttribute('placeholder', 'Search chats')
     expect(field).not.toHaveFocus()
-    expect(screen.getAllByText(bucketLabels).map((l) => l.textContent)).toEqual(
-      ['Current', 'Today', 'Earlier']
-    )
+    expect(screen.getByRole('region', { name: 'Recent' })).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Workflows' })).toBeVisible()
     expect(
-      screen.getAllByRole('button', { name: 'Chat options' })
+      within(screen.getByRole('region', { name: 'Recent' })).getAllByRole(
+        'button',
+        { name: 'Chat options' },
+      ),
     ).toHaveLength(4)
   })
 
@@ -98,7 +107,8 @@ describe('ChatHistoryScreen search', () => {
 
     await search(user, '   ')
 
-    expect(screen.getAllByText(bucketLabels)).toHaveLength(3)
+    expect(screen.getByRole('region', { name: 'Recent' })).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Workflows' })).toBeVisible()
   })
 
   it('replaces the grouped list with flat results in recency order', async () => {
@@ -107,22 +117,25 @@ describe('ChatHistoryScreen search', () => {
 
     await search(user, 'plan')
 
-    expect(screen.queryByText(bucketLabels)).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Recent' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Workflows' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cats' })).toBeNull()
     expect(
       screen
         .getAllByRole('button', { name: /plan/i })
-        .map((button) => button.getAttribute('aria-label'))
+        .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Deploy plan', 'Weekly plan', 'Old plan'])
   })
 
   it('orders results by recency even when the current chat is older', async () => {
     const user = userEvent.setup()
     renderScreen({
-      groups: {
-        ...groups,
-        current: [{ ...current, updatedAt: NOW - 5 * DAY }]
-      }
+      groups: buildGroups([
+        { ...current, updatedAt: NOW - 5 * DAY },
+        planToday,
+        unrelated,
+        planEarlier,
+      ]),
     })
 
     await search(user, 'plan')
@@ -130,8 +143,34 @@ describe('ChatHistoryScreen search', () => {
     expect(
       screen
         .getAllByRole('button', { name: /plan/i })
-        .map((button) => button.getAttribute('aria-label'))
+        .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Weekly plan', 'Deploy plan', 'Old plan'])
+  })
+
+  it('finds chats inside a collapsed workflow group and keeps the collapse state after clearing', async () => {
+    const user = userEvent.setup()
+    renderScreen({
+      workflowNameFor: (s) =>
+        s.workflowId === 'wf-1' ? 'Portrait flow' : undefined,
+    })
+
+    const workflows = screen.getByRole('region', { name: 'Workflows' })
+    const portraitGroup = within(workflows).getByRole('button', {
+      name: 'Portrait flow',
+    })
+    await user.click(portraitGroup)
+    expect(portraitGroup).toHaveAttribute('aria-expanded', 'false')
+
+    await search(user, 'weekly')
+    expect(screen.getByRole('button', { name: 'Weekly plan' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(
+      within(screen.getByRole('region', { name: 'Workflows' })).getByRole(
+        'button',
+        { name: 'Portrait flow' },
+      ),
+    ).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('announces the result count, then the no-results message, and nothing without a query', async () => {
@@ -145,13 +184,13 @@ describe('ChatHistoryScreen search', () => {
     expect(status()).toHaveTextContent('3 chats found')
 
     await user.clear(
-      screen.getByRole('combobox', { name: 'Search chat history' })
+      screen.getByRole('combobox', { name: 'Search chat history' }),
     )
     await search(user, 'zzzq')
     expect(status()).toHaveTextContent('No chats match "zzzq"')
 
     await user.clear(
-      screen.getByRole('combobox', { name: 'Search chat history' })
+      screen.getByRole('combobox', { name: 'Search chat history' }),
     )
     await search(user, 'weekly')
     expect(status()).toHaveTextContent('1 chat found')
@@ -176,8 +215,8 @@ describe('ChatHistoryScreen search', () => {
 
     expect(
       within(screen.getByRole('button', { name: 'Old plan' })).getByText(
-        'Oct 31'
-      )
+        'Oct 31',
+      ),
     ).toBeVisible()
   })
 
@@ -185,7 +224,7 @@ describe('ChatHistoryScreen search', () => {
     const user = userEvent.setup()
     renderScreen({
       workflowNameFor: (s) =>
-        s.workflowId === 'wf-1' ? 'Portrait flow' : undefined
+        s.workflowId === 'wf-1' ? 'Portrait flow' : undefined,
     })
 
     await search(user, 'plan')
@@ -193,11 +232,11 @@ describe('ChatHistoryScreen search', () => {
     expect(
       within(screen.getByRole('button', { name: 'Weekly plan' })).getByText(
         'Portrait flow',
-        { ignore: '.sr-only' }
-      )
+        { ignore: '.sr-only' },
+      ),
     ).toBeVisible()
     expect(
-      screen.getAllByText('Portrait flow', { ignore: '.sr-only' })
+      screen.getAllByText('Portrait flow', { ignore: '.sr-only' }),
     ).toHaveLength(1)
   })
 
@@ -219,8 +258,8 @@ describe('ChatHistoryScreen search', () => {
     expect(screen.getAllByText('Current chat')).toHaveLength(1)
     expect(
       within(screen.getByRole('button', { name: 'Deploy plan' })).getByText(
-        'Current chat'
-      )
+        'Current chat',
+      ),
     ).toBeVisible()
   })
 
@@ -276,9 +315,12 @@ describe('ChatHistoryScreen search', () => {
     await search(user, 'plan')
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
 
-    expect(screen.getAllByText(bucketLabels)).toHaveLength(3)
-    expect(screen.getByRole('button', { name: 'Cats' })).toBeVisible()
+    const recent = screen.getByRole('region', { name: 'Recent' })
+    expect(recent).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Workflows' })).toBeVisible()
+    expect(within(recent).getByRole('button', { name: 'Cats' })).toBeVisible()
   })
+
   describe('local data wins (BC-13)', () => {
     it('matches and displays a locally renamed chat by its new title only', async () => {
       const user = userEvent.setup()
@@ -287,21 +329,23 @@ describe('ChatHistoryScreen search', () => {
       expect(screen.getByRole('button', { name: 'Weekly plan' })).toBeVisible()
 
       await rerender({
-        groups: {
-          ...groups,
-          today: [{ ...planToday, title: 'Sprint outline' }, unrelated]
-        }
+        groups: buildGroups([
+          current,
+          { ...planToday, title: 'Sprint outline' },
+          unrelated,
+          planEarlier,
+        ]),
       })
 
       expect(screen.queryByRole('button', { name: 'Weekly plan' })).toBeNull()
       expect(screen.getByText('No chats match "weekly"')).toBeVisible()
 
       await user.clear(
-        screen.getByRole('combobox', { name: 'Search chat history' })
+        screen.getByRole('combobox', { name: 'Search chat history' }),
       )
       await search(user, 'sprint')
       expect(
-        screen.getByRole('button', { name: 'Sprint outline' })
+        screen.getByRole('button', { name: 'Sprint outline' }),
       ).toBeVisible()
     })
 
@@ -311,7 +355,9 @@ describe('ChatHistoryScreen search', () => {
       await search(user, 'old')
       expect(screen.getByRole('button', { name: 'Old plan' })).toBeVisible()
 
-      await rerender({ groups: { ...groups, earlier: [] } })
+      await rerender({
+        groups: buildGroups([current, planToday, unrelated]),
+      })
 
       expect(screen.queryByRole('button', { name: 'Old plan' })).toBeNull()
       expect(screen.getByText('No chats match "old"')).toBeVisible()

@@ -10,17 +10,17 @@ export function useMinimapSettings() {
   const settingStore = useSettingStore()
 
   const nodeColors = computed(() =>
-    settingStore.get('Comfy.Minimap.NodeColors')
+    settingStore.get('Comfy.Minimap.NodeColors'),
   )
   const showLinks = computed(() => settingStore.get('Comfy.Minimap.ShowLinks'))
   const showGroups = computed(() =>
-    settingStore.get('Comfy.Minimap.ShowGroups')
+    settingStore.get('Comfy.Minimap.ShowGroups'),
   )
   const renderBypass = computed(() =>
-    settingStore.get('Comfy.Minimap.RenderBypassState')
+    settingStore.get('Comfy.Minimap.RenderBypassState'),
   )
   const renderError = computed(() =>
-    settingStore.get('Comfy.Minimap.RenderErrorState')
+    settingStore.get('Comfy.Minimap.RenderErrorState'),
   )
 
   const width = 253
@@ -30,14 +30,14 @@ export function useMinimapSettings() {
     width: `${width}px`,
     height: `${height}px`,
     border: '1px solid var(--border)',
-    borderRadius: '8px'
+    borderRadius: '8px',
   }))
 
   const panelStyles = computed(() => ({
     width: `210px`,
     height: `${height}px`,
     border: '1px solid var(--border)',
-    borderRadius: '8px'
+    borderRadius: '8px',
   }))
 
   return {
@@ -47,6 +47,6 @@ export function useMinimapSettings() {
     renderBypass,
     renderError,
     containerStyles,
-    panelStyles
+    panelStyles,
   }
 }

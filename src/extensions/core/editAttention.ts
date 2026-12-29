@@ -1,4 +1,4 @@
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 
 type Enclosure = {
@@ -15,7 +15,7 @@ export function incrementWeight(weight: string, delta: number): string {
 
 export function findNearestEnclosure(
   text: string,
-  cursorPos: number
+  cursorPos: number,
 ): Enclosure | null {
   let start = cursorPos
   let end = cursorPos
@@ -62,7 +62,7 @@ export function addWeightToParentheses(text: string): string {
 export const editAttentionExtension: ComfyExtension = {
   name: 'Comfy.EditAttention',
   init() {
-    const editAttentionDelta = app.ui.settings.addSetting({
+    const editAttentionDelta = useApp().ui.settings.addSetting({
       id: 'Comfy.EditAttention.Delta',
       category: ['Comfy', 'EditTokenWeight', 'Delta'],
       name: 'Ctrl+up/down precision',
@@ -70,9 +70,9 @@ export const editAttentionExtension: ComfyExtension = {
       attrs: {
         min: 0.01,
         max: 0.5,
-        step: 0.01
+        step: 0.01,
       },
-      defaultValue: 0.05
+      defaultValue: 0.05,
     })
 
     function editAttention(event: KeyboardEvent) {
@@ -148,7 +148,7 @@ export const editAttentionExtension: ComfyExtension = {
           } else {
             return `(${text}:${weight})`
           }
-        }
+        },
       )
 
       inputField.setSelectionRange(start, end)
@@ -157,5 +157,5 @@ export const editAttentionExtension: ComfyExtension = {
       inputField.setSelectionRange(start, start + updatedText.length)
     }
     window.addEventListener('keydown', editAttention)
-  }
+  },
 }

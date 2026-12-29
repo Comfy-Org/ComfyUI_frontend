@@ -11,7 +11,7 @@
       v-if="field.type === 'single'"
       :model-value="(modelValue as string) ?? ''"
       type="single"
-      class="flex w-full flex-col gap-2"
+      class="w-full flex-col gap-2"
       @update:model-value="onSingleChange"
     >
       <ToggleGroupItem
@@ -34,7 +34,7 @@
       v-else
       :model-value="(modelValue as string[]) ?? []"
       type="multiple"
-      class="flex w-full flex-col gap-2"
+      class="w-full flex-col gap-2"
       @update:model-value="onMultiChange"
     >
       <ToggleGroupItem
@@ -61,7 +61,7 @@
       :placeholder="
         $t(
           `cloudOnboarding.survey.options.${field.id}.otherPlaceholder`,
-          $t('cloudOnboarding.survey.otherPlaceholder')
+          $t('cloudOnboarding.survey.otherPlaceholder'),
         )
       "
       @update:model-value="onOtherChange"
@@ -92,17 +92,17 @@
 </template>
 
 <script setup lang="ts">
+import Input from '@comfyorg/design-system/input/Input'
+import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
+import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Input from '@comfyorg/design-system/input/Input'
-import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
-import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import type {
   LocalizedString,
   OnboardingSurveyField,
-  OnboardingSurveyOption
+  OnboardingSurveyOption,
 } from '@/platform/remoteConfig/types'
 
 import { OTHER_TEXT_MAX_LENGTH } from './surveySchema'
@@ -111,7 +111,7 @@ const {
   field,
   modelValue,
   otherValue,
-  errorMessage = ''
+  errorMessage = '',
 } = defineProps<{
   field: OnboardingSurveyField
   modelValue: string | string[] | undefined
@@ -128,7 +128,7 @@ const { t, te, locale } = useI18n()
 const controlId = useId()
 
 const optionCardClass =
-  'group h-auto w-full items-center justify-start gap-3 rounded-md border border-solid border-smoke-800/10 bg-smoke-800/10 px-4 py-3 text-left text-sm text-primary-comfy-canvas shadow-inset-highlight transition-colors hover:bg-sand-300/20 data-[state=on]:bg-sand-300/15 data-[state=on]:ring-1 data-[state=on]:ring-inset data-[state=on]:ring-brand-yellow'
+  'group h-auto w-full justify-start gap-3 rounded-md border border-solid border-smoke-800/10 bg-smoke-800/10 px-4 py-3 text-left text-primary-comfy-canvas shadow-inset-highlight transition-colors hover:bg-sand-300/20 data-[state=on]:bg-sand-300/15 data-[state=on]:ring-1 data-[state=on]:ring-inset data-[state=on]:ring-brand-yellow'
 
 const checkMarkClass =
   'icon-[lucide--check] text-brand-yellow opacity-0 group-data-[state=on]:opacity-100'
@@ -139,7 +139,7 @@ const inputClass =
 const isOtherSelected = computed(() =>
   Array.isArray(modelValue)
     ? modelValue.includes('other')
-    : modelValue === 'other'
+    : modelValue === 'other',
 )
 
 const resolveLocalized = (value: LocalizedString): string => {
@@ -166,7 +166,7 @@ const onMultiChange = (value: unknown) => {
   const selected = Array.isArray(value) ? value : []
   emit(
     'update:modelValue',
-    selected.filter((v): v is string => typeof v === 'string')
+    selected.filter((v): v is string => typeof v === 'string'),
   )
 }
 const onTextChange = (value: string | number | undefined) => {

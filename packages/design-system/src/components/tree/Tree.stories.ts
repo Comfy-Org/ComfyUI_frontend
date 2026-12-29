@@ -26,25 +26,28 @@ const modelFolders: ModelItem[] = [
         children: [
           {
             key: 'checkpoints/sdxl/sd_xl_base_1.0',
-            label: 'sd_xl_base_1.0.safetensors'
+            label: 'sd_xl_base_1.0.safetensors',
           },
           {
             key: 'checkpoints/sdxl/sd_xl_refiner_1.0',
-            label: 'sd_xl_refiner_1.0.safetensors'
-          }
-        ]
+            label: 'sd_xl_refiner_1.0.safetensors',
+          },
+        ],
       },
-      { key: 'checkpoints/dreamshaper_8', label: 'dreamshaper_8.safetensors' }
-    ]
+      { key: 'checkpoints/dreamshaper_8', label: 'dreamshaper_8.safetensors' },
+    ],
   },
   {
     key: 'loras',
     label: 'loras',
     children: [
-      { key: 'loras/detail_tweaker_xl', label: 'detail_tweaker_xl.safetensors' }
-    ]
+      {
+        key: 'loras/detail_tweaker_xl',
+        label: 'detail_tweaker_xl.safetensors',
+      },
+    ],
   },
-  { key: 'vae', label: 'vae', children: [] }
+  { key: 'vae', label: 'vae', children: [] },
 ]
 
 const meta: Meta<TreeStoryArgs> = {
@@ -52,14 +55,14 @@ const meta: Meta<TreeStoryArgs> = {
   tags: ['autodocs'],
   args: {
     items: modelFolders,
-    defaultExpanded: []
+    defaultExpanded: [],
   },
   render: (args) => ({
     components: { Tree, TreeItem },
     setup: () => ({
       args,
       expanded: ref([...args.defaultExpanded]),
-      selected: ref<ModelItem>()
+      selected: ref<ModelItem>(),
     }),
     template: `
       <Tree
@@ -89,8 +92,8 @@ const meta: Meta<TreeStoryArgs> = {
           </TreeItem>
         </template>
       </Tree>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -99,5 +102,5 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 
 export const Nested: Story = {
-  args: { defaultExpanded: ['checkpoints', 'checkpoints/sdxl', 'loras'] }
+  args: { defaultExpanded: ['checkpoints', 'checkpoints/sdxl', 'loras'] },
 }

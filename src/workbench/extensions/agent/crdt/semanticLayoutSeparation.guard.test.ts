@@ -9,7 +9,7 @@ const POSITIONAL_ROOTS = [
   'pan',
   'zoom',
   'pos',
-  'size'
+  'size',
 ]
 
 function deliveredRoots(host: Y.Doc): string[] {
@@ -30,19 +30,19 @@ describe('layout stays out of the semantic document', () => {
             type: 'Source',
             pos: [640, 480],
             inputs: [],
-            outputs: [{ name: 'out', type: 'IMAGE', links: [9] }]
+            outputs: [{ name: 'out', type: 'IMAGE', links: [9] }],
           },
           {
             id: 2,
             type: 'Sink',
             pos: [1200, 480],
             inputs: [{ name: 'image', type: 'IMAGE', link: 9 }],
-            outputs: []
-          }
+            outputs: [],
+          },
         ],
-        links: [[9, 1, 0, 2, 0, 'IMAGE']]
+        links: [[9, 1, 0, 2, 0, 'IMAGE']],
       },
-      { types: {} }
+      { types: {} },
     )
 
     const roots = deliveredRoots(host)
@@ -62,12 +62,12 @@ describe('layout stays out of the semantic document', () => {
             pos: [640, 480],
             size: [210, 60],
             inputs: [],
-            outputs: []
-          }
+            outputs: [],
+          },
         ],
-        links: []
+        links: [],
       },
-      { types: {} }
+      { types: {} },
     )
 
     const node = host.getMap('nodes').get('1')
@@ -75,7 +75,7 @@ describe('layout stays out of the semantic document', () => {
     host.destroy()
 
     expect(
-      Object.keys(payload).filter((key) => key === 'pos' || key === 'size')
+      Object.keys(payload).filter((key) => key === 'pos' || key === 'size'),
     ).toEqual([])
   })
 })

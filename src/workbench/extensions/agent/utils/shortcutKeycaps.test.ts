@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks'
+
 import { describe, expect, it } from 'vitest'
 
 import { renderShortcutKeycaps } from './shortcutKeycaps'
@@ -15,8 +16,8 @@ const defaults: Record<string, string[][]> = {
   'Comfy.Canvas.ZoomIn': [
     ['Alt', '='],
     ['Alt', 'Shift', '+'],
-    ['Alt', '+']
-  ]
+    ['Alt', '+'],
+  ],
 }
 
 const resolveDefaults = (commandId: string) => defaults[commandId] ?? []
@@ -33,7 +34,7 @@ describe('renderShortcutKeycaps', () => {
   it('wraps a combo the model wrote in keycaps', () => {
     const out = renderShortcutKeycaps(
       '<p>Hit Ctrl+Shift+P to open the palette.</p>',
-      resolveNothing
+      resolveNothing,
     )
     expect(out).toContain('<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>')
   })
@@ -41,7 +42,7 @@ describe('renderShortcutKeycaps', () => {
   it('uses the rebound key when the model wrote the shipped default', () => {
     const out = renderShortcutKeycaps(
       '<p>Press Ctrl+B to bypass the upscaler.</p>',
-      rebindBypassTo(['Alt', 'q'])
+      rebindBypassTo(['Alt', 'q']),
     )
     expect(out).toContain('<kbd>Alt</kbd>+<kbd>Q</kbd>')
     expect(out).not.toContain('Ctrl')
@@ -50,7 +51,7 @@ describe('renderShortcutKeycaps', () => {
   it('rewrites a Mac-shaped combo to the label the settings panel shows', () => {
     const out = renderShortcutKeycaps(
       '<p>Press Cmd+B to bypass it.</p>',
-      rebindBypassTo(['Alt', 'q'])
+      rebindBypassTo(['Alt', 'q']),
     )
     expect(out).toContain('<kbd>Alt</kbd>+<kbd>Q</kbd>')
   })
@@ -58,7 +59,7 @@ describe('renderShortcutKeycaps', () => {
   it('never re-keys a combo that is not a canvas action default', () => {
     const out = renderShortcutKeycaps(
       '<p>Hit Ctrl+Z to undo, then save.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     expect(out).toContain('<kbd>Ctrl</kbd>+<kbd>Z</kbd>')
     expect(out).not.toContain('<kbd>S</kbd>')
@@ -67,7 +68,7 @@ describe('renderShortcutKeycaps', () => {
   it('does not borrow a binding from an unrelated action word in the sentence', () => {
     const out = renderShortcutKeycaps(
       '<p>Copy it with Ctrl+C, then run the graph.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     expect(out).toContain('<kbd>Ctrl</kbd>+<kbd>C</kbd>')
     expect(out).not.toContain('Enter')
@@ -76,7 +77,7 @@ describe('renderShortcutKeycaps', () => {
   it('leaves a wrong key the model invented as written', () => {
     const out = renderShortcutKeycaps(
       '<p>Press Ctrl+Shift+B to bypass it.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     expect(out).toContain('<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>')
   })
@@ -84,7 +85,7 @@ describe('renderShortcutKeycaps', () => {
   it('re-keys each combo to its own command', () => {
     const out = renderShortcutKeycaps(
       '<p>Use Ctrl+B to bypass or Ctrl+M to mute</p>',
-      rebindBypassTo(['Alt', 'q'])
+      rebindBypassTo(['Alt', 'q']),
     )
     expect(out).toContain('<kbd>Alt</kbd>+<kbd>Q</kbd>')
     expect(out).toContain('<kbd>Ctrl</kbd>+<kbd>M</kbd>')
@@ -93,7 +94,7 @@ describe('renderShortcutKeycaps', () => {
   it('resolves a combo whose action word sits in another inline element', () => {
     const out = renderShortcutKeycaps(
       '<p>Press Ctrl+B to <strong>bypass</strong> the node.</p>',
-      rebindBypassTo(['Alt', 'q'])
+      rebindBypassTo(['Alt', 'q']),
     )
     expect(out).toContain('<kbd>Alt</kbd>+<kbd>Q</kbd>')
   })
@@ -101,7 +102,7 @@ describe('renderShortcutKeycaps', () => {
   it('reads a combo that markdown emphasis split across elements', () => {
     const out = renderShortcutKeycaps(
       '<p>Press <strong>Ctrl</strong>+<strong>B</strong> to bypass it.</p>',
-      rebindBypassTo(['Alt', 'q'])
+      rebindBypassTo(['Alt', 'q']),
     )
     const text = new DOMParser().parseFromString(out, 'text/html').body
       .textContent
@@ -111,7 +112,7 @@ describe('renderShortcutKeycaps', () => {
   it('reads a cross-platform alternation as one combo', () => {
     const out = renderShortcutKeycaps(
       '<p>Press Ctrl/Cmd+B to bypass it.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     expect(out).toContain('<kbd>Ctrl</kbd>+<kbd>B</kbd>')
     expect(out).not.toContain('Ctrl/')
@@ -120,7 +121,7 @@ describe('renderShortcutKeycaps', () => {
   it('re-keys a cross-platform alternation without leaving half of it in prose', () => {
     const out = renderShortcutKeycaps(
       '<p>Press Cmd/Ctrl+B to bypass it.</p>',
-      rebindBypassTo(['Alt', 'q'])
+      rebindBypassTo(['Alt', 'q']),
     )
     const text = new DOMParser().parseFromString(out, 'text/html').body
       .textContent
@@ -130,7 +131,7 @@ describe('renderShortcutKeycaps', () => {
   it('keeps a combo the command is still bound to, rather than its sibling default', () => {
     const out = renderShortcutKeycaps(
       '<p>Use Alt++ to zoom in.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     expect(out).toContain('<kbd>Alt</kbd>+<kbd>+</kbd>')
     expect(out).not.toContain('<kbd>=</kbd>')
@@ -139,7 +140,7 @@ describe('renderShortcutKeycaps', () => {
   it('reads two shortcuts joined by a plus as two combos', () => {
     const out = renderShortcutKeycaps(
       '<p>Press Ctrl+C + Ctrl+V to duplicate it.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     expect(out).toContain('<kbd>Ctrl</kbd>+<kbd>C</kbd>')
     expect(out).toContain('<kbd>Ctrl</kbd>+<kbd>V</kbd>')
@@ -150,48 +151,48 @@ describe('renderShortcutKeycaps', () => {
     [
       'a line break',
       '<p>Ctrl<br>+B is not a shortcut.</p>',
-      '<p>Ctrl<br>+B is not a shortcut.</p>'
+      '<p>Ctrl<br>+B is not a shortcut.</p>',
     ],
     [
       'a block boundary',
       '<li>Ends with Ctrl</li><li>+B starts the next</li>',
-      '<li>Ends with Ctrl</li><li>+B starts the next</li>'
+      '<li>Ends with Ctrl</li><li>+B starts the next</li>',
     ],
     [
       'a code span',
       '<p>Ctrl<code>x</code>+B is not a shortcut.</p>',
-      '<p>Ctrl<code>x</code>+B is not a shortcut.</p>'
+      '<p>Ctrl<code>x</code>+B is not a shortcut.</p>',
     ],
     [
       'an alternation of different modifiers',
       '<p>Ctrl/Alt+B is not one shortcut.</p>',
-      '<p>Ctrl/Alt+B is not one shortcut.</p>'
+      '<p>Ctrl/Alt+B is not one shortcut.</p>',
     ],
     [
       'a word that begins with a key letter',
       '<p>Ctrl+click a node to add it to the selection.</p>',
-      '<p>Ctrl+click a node to add it to the selection.</p>'
+      '<p>Ctrl+click a node to add it to the selection.</p>',
     ],
     [
       'a modifier run followed by a word',
       '<p>Ctrl+Shift+click to bypass several at once.</p>',
-      '<p>Ctrl+Shift+click to bypass several at once.</p>'
+      '<p>Ctrl+Shift+click to bypass several at once.</p>',
     ],
     [
       'a drag gesture',
       '<p>Shift+drag to move the group, or Alt+drag to copy it.</p>',
-      '<p>Shift+drag to move the group, or Alt+drag to copy it.</p>'
+      '<p>Shift+drag to move the group, or Alt+drag to copy it.</p>',
     ],
     [
       'a modifier at the end of a longer word',
       '<p>The salt+B variant is not a shortcut.</p>',
-      '<p>The salt+B variant is not a shortcut.</p>'
+      '<p>The salt+B variant is not a shortcut.</p>',
     ],
     [
       'an action with no key',
       '<p>Select the node and bypass it.</p>',
-      '<p>Select the node and bypass it.</p>'
-    ]
+      '<p>Select the node and bypass it.</p>',
+    ],
   ])('leaves the HTML unchanged across %s', ([, html, expected]) => {
     expect(renderShortcutKeycaps(html, resolveDefaults)).toBe(expected)
   })
@@ -199,7 +200,7 @@ describe('renderShortcutKeycaps', () => {
   it('reads a combo the model wrote in capitals', () => {
     const out = renderShortcutKeycaps(
       '<p>Press CMD+B to bypass it.</p>',
-      rebindBypassTo(['Alt', 'q'])
+      rebindBypassTo(['Alt', 'q']),
     )
     expect(out).toContain('<kbd>Alt</kbd>+<kbd>Q</kbd>')
   })
@@ -207,7 +208,7 @@ describe('renderShortcutKeycaps', () => {
   it('folds a named-key synonym onto the key the command ships', () => {
     const out = renderShortcutKeycaps(
       '<p>Hit Cmd+Return to queue it.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     expect(out).toContain('<kbd>Ctrl</kbd>+<kbd>Enter</kbd>')
   })
@@ -215,7 +216,7 @@ describe('renderShortcutKeycaps', () => {
   it('keeps a plus that is the key rather than the separator', () => {
     const out = renderShortcutKeycaps(
       '<p>Press Alt+Shift++ to zoom in.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     expect(out).toContain('<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>+</kbd>')
   })
@@ -233,7 +234,7 @@ describe('renderShortcutKeycaps', () => {
       expect(out).toBe(hostile)
       expect(elapsed).toBeGreaterThan(0)
       expect(elapsed).toBeLessThan(1000)
-    }
+    },
   )
 
   it('never rewrites inside code, a link, or an existing keycap', () => {
@@ -250,7 +251,7 @@ describe('renderShortcutKeycaps', () => {
   it('keeps the surrounding prose', () => {
     const out = renderShortcutKeycaps(
       '<p>Done. Press Ctrl+B to bypass it; the node stays wired.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     const text = new DOMParser().parseFromString(out, 'text/html').body
       .textContent
@@ -265,7 +266,7 @@ describe('renderShortcutKeycaps', () => {
   it('is stable when applied to its own output, as a streamed reply re-renders', () => {
     const once = renderShortcutKeycaps(
       '<p>Press Ctrl+B to bypass it.</p>',
-      resolveDefaults
+      resolveDefaults,
     )
     expect(renderShortcutKeycaps(once, resolveDefaults)).toBe(once)
   })
@@ -274,7 +275,7 @@ describe('renderShortcutKeycaps', () => {
     const hostile = () => [['<img src=x onerror=alert(1)>', 'b']]
     const out = renderShortcutKeycaps(
       '<p>Press Ctrl+B to bypass it.</p>',
-      hostile
+      hostile,
     )
     expect(out).not.toContain('<img')
     expect(out).toContain('&lt;img')

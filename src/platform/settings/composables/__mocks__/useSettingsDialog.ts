@@ -5,7 +5,7 @@ import type { useSettingsDialog as realUseSettingsDialog } from '@/platform/sett
 const settingsDialog: ReturnType<typeof realUseSettingsDialog> = {
   show: vi.fn(),
   hide: vi.fn(),
-  showAbout: vi.fn()
+  showAbout: vi.fn(),
 }
 
 export const useSettingsDialog = vi.fn(() => settingsDialog)

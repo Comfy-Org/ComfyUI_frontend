@@ -1,7 +1,7 @@
+import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
 import { describe, expect, test } from 'vitest'
 import { computed, isReactive } from 'vue'
 
-import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 describe('slot label reactivity (regression #16642)', () => {
@@ -16,7 +16,7 @@ describe('slot label reactivity (regression #16642)', () => {
       name: 'out',
       type: 'STRING',
       links: [],
-      boundingRect: new Float64Array(4)
+      boundingRect: new Float64Array(4),
     }
     node.outputs[0] = output
     expect(outLabel.value).toBeUndefined()

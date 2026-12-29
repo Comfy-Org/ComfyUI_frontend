@@ -41,8 +41,8 @@ const meta: Meta<typeof ComponentName> = {
   tags: ['autodocs'],
   args: { size: 'md', bordered: true, onDismiss: fn() },
   argTypes: {
-    size: { control: 'select', options: ['sm', 'md', 'lg', 'xl'] }
-  }
+    size: { control: 'select', options: ['sm', 'md', 'lg', 'xl'] },
+  },
 }
 
 export default meta
@@ -125,8 +125,8 @@ const meta: Meta<typeof TextInput> = {
       const value = ref('Hello world')
       return { value, ...toRefs(args) }
     },
-    template: '<TextInput v-model="value" :disabled="disabled" :size="size" />'
-  })
+    template: '<TextInput v-model="value" :disabled="disabled" :size="size" />',
+  }),
 }
 
 export const Default: Story = {}
@@ -158,7 +158,7 @@ export const MenuOpen: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Open' }))
     await expect(canvas.getByRole('menu')).toBeVisible()
-  }
+  },
 }
 ```
 

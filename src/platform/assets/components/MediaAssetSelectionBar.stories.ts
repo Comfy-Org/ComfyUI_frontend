@@ -8,22 +8,22 @@ const meta: Meta<typeof MediaAssetSelectionBar> = {
   decorators: [
     () => ({
       template:
-        '<div class="bg-background" style="position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:480px;width:360px;"><story /></div>'
-    })
-  ]
+        '<div class="bg-background" style="position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:480px;width:360px;"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
-  args: { count: 2, showDelete: true }
+  args: { count: 2, showDelete: true },
 }
 
 export const SingleSelection: Story = {
-  args: { count: 1, showDelete: true }
+  args: { count: 1, showDelete: true },
 }
 
 export const WithoutDelete: Story = {
-  args: { count: 3, showDelete: false }
+  args: { count: 3, showDelete: false },
 }

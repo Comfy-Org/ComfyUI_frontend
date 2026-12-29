@@ -1,21 +1,24 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { cn } from '@comfyorg/tailwind-utils'
+import type { ResolvedTabPrimaryStatus } from '@/platform/workflow/management/components/tabs/workflowTabStatus'
+import WorkflowTabStatus from '@/platform/workflow/management/components/tabs/WorkflowTabStatus.vue'
+import { planChatRow } from '@/workbench/extensions/agent/utils/chatHistoryRowText'
+import type {
+  ChatSearchField,
+  ChatSearchRange,
+} from '@/workbench/extensions/agent/utils/chatHistorySearch'
 
 import ChatHistoryHighlight from './ChatHistoryHighlight.vue'
 import ChatHistoryRowDetails from './ChatHistoryRowDetails.vue'
 
-import type {
-  ChatSearchField,
-  ChatSearchRange
-} from '@/workbench/extensions/agent/utils/chatHistorySearch'
-import { planChatRow } from '@/workbench/extensions/agent/utils/chatHistoryRowText'
-
 const {
   title,
+  subtitle,
+  status,
   preview,
   date,
   workflowName,
@@ -23,9 +26,11 @@ const {
   current = false,
   loading = false,
   failed = false,
-  working = false
+  soft = false,
 } = defineProps<{
   title: string
+  subtitle?: string
+  status?: ResolvedTabPrimaryStatus
   preview?: string
   date?: string
   workflowName?: string
@@ -33,34 +38,33 @@ const {
   current?: boolean
   loading?: boolean
   failed?: boolean
-  /** The agent has a turn running in this chat. */
-  working?: boolean
+  soft?: boolean
 }>()
 const emit = defineEmits<{ select: [] }>()
 const { t } = useI18n()
 const displayTitle = computed(() => title.trim() || t('agent.untitledChat'))
 const errorId = useId()
 const detailsId = useId()
-const workingId = useId()
+const isSearchResult = computed(() => date !== undefined)
+const hasSecondaryLine = computed(
+  () => Boolean(subtitle) || isSearchResult.value,
+)
 const describedBy = computed(
   () =>
-    [
-      // The working label sits inside the details line on result rows and
-      // stands alone on plain rows, so exactly one of them describes it.
-      date === undefined ? (working ? workingId : undefined) : detailsId,
-      failed ? errorId : undefined
-    ]
+    [isSearchResult.value ? detailsId : undefined, failed ? errorId : undefined]
       .filter(Boolean)
-      .join(' ') || undefined
+      .join(' ') || undefined,
 )
 
 const plan = computed(() =>
-  planChatRow({ title, preview, workflowName, ranges, current })
+  isSearchResult.value
+    ? planChatRow({ title, preview, workflowName, ranges, current })
+    : undefined,
 )
 const titleParts = computed(() =>
-  plan.value.titleParts.length
+  plan.value?.titleParts.length
     ? plan.value.titleParts
-    : [{ text: displayTitle.value, highlighted: false }]
+    : [{ text: displayTitle.value, highlighted: false }],
 )
 </script>
 
@@ -68,48 +72,63 @@ const titleParts = computed(() =>
   <div class="flex min-w-0 flex-1 flex-col">
     <Button
       type="button"
-      variant="muted-textonly"
+      variant="textonly"
       size="unset"
       :aria-busy="loading"
       :aria-label="displayTitle"
       :aria-describedby="describedBy"
       :disabled="loading"
-      data-history-result
-      class="min-w-0 items-start justify-start text-left text-xs font-normal"
+      :data-history-result="isSearchResult ? '' : undefined"
+      :class="
+        cn(
+          'min-w-0 justify-start gap-2 py-2 text-left text-xs font-normal hover:bg-transparent',
+          hasSecondaryLine ? 'items-start' : 'items-center',
+          soft ? 'text-foreground/85' : 'text-foreground',
+        )
+      "
       @click="emit('select')"
     >
-      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span
-          :class="
-            cn(
-              'truncate',
-              date !== undefined && 'font-medium text-foreground',
-              working && 'agent-shimmer-text'
-            )
-          "
+      <span
+        v-if="loading"
+        :class="
+          cn(
+            'inline-flex size-4 shrink-0 items-center justify-center',
+            hasSecondaryLine && 'mt-px',
+          )
+        "
+      >
+        <i
+          aria-hidden="true"
+          class="icon-[lucide--loader-circle] size-3.5 animate-spin text-muted-foreground"
+        />
+      </span>
+      <WorkflowTabStatus
+        v-else
+        :status
+        :reserve-space="true"
+        :class="hasSecondaryLine ? 'mt-px' : undefined"
+      />
+      <span
+        v-if="plan && date !== undefined"
+        class="flex min-w-0 flex-1 flex-col gap-0.5"
+      >
+        <span class="truncate font-medium text-foreground"
           ><ChatHistoryHighlight :parts="titleParts"
         /></span>
         <ChatHistoryRowDetails
-          v-if="date !== undefined"
           :id="detailsId"
           :plan
           :date
           :workflow-name
           :current
-          :working
         />
-        <span
-          v-else-if="working"
-          :id="workingId"
-          class="text-xs text-primary"
-          >{{ t('agent.historyWorking') }}</span
-        >
       </span>
-      <i
-        v-if="loading"
-        aria-hidden="true"
-        class="icon-[lucide--loader-circle] animate-spin"
-      />
+      <span v-else class="flex min-w-0 flex-1 flex-col">
+        <span class="truncate">{{ displayTitle }}</span>
+        <span v-if="subtitle" class="truncate text-xs text-muted-foreground">{{
+          subtitle
+        }}</span>
+      </span>
     </Button>
     <span v-if="loading" role="status" class="sr-only">{{
       t('g.loading')
@@ -118,7 +137,7 @@ const titleParts = computed(() =>
       v-if="failed"
       :id="errorId"
       role="alert"
-      class="text-xs whitespace-normal text-destructive"
+      class="-mt-1 pb-2 pl-6 text-xs whitespace-normal text-destructive"
       >{{ t('agent.historyOpenFailed') }}</span
     >
   </div>

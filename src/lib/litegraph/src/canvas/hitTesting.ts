@@ -1,9 +1,14 @@
-import type { LGraph, LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-
+import type {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+} from '@comfyorg/graph-model/entityRegistry'
 import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
 
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { Reroute } from '@/lib/litegraph/src/Reroute'
+import { getSlotLayoutAtPoint } from '@/renderer/core/canvas/litegraph/slotCalculations'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
 /**
  * Resolves the reroute under a canvas-space point, preferring the layout store
@@ -14,11 +19,11 @@ export function findRerouteAtPoint(
   x: number,
   y: number,
   visibleReroutes: Iterable<Reroute>,
-  renderedPaths: ReadonlySet<LinkSegment>
+  renderedPaths: ReadonlySet<LinkSegment>,
 ): Reroute | undefined {
   const layoutHit = layoutStore.queryRerouteAtPoint(graph.rootGraph.id, {
     x,
-    y
+    y,
   })
   const layoutReroute = layoutHit ? graph.getReroute(layoutHit.id) : undefined
   return (
@@ -31,7 +36,7 @@ export function findRerouteAtPoint(
 export function queryRenderedLinkSegmentsAtPoint(
   canvas: LGraphCanvas,
   x: number,
-  y: number
+  y: number,
 ): ReadonlySet<LinkSegment> {
   const { ctx, renderedPaths } = canvas
   const { lineWidth } = ctx
@@ -41,7 +46,7 @@ export function queryRenderedLinkSegmentsAtPoint(
     const layoutHit = layoutStore.queryLinkSegmentAtPoint(
       { x, y },
       ctx,
-      canvas.dpr
+      canvas.dpr,
     )
     const { dpr } = canvas
     for (const segment of renderedPaths) {
@@ -58,4 +63,16 @@ export function queryRenderedLinkSegmentsAtPoint(
   } finally {
     ctx.lineWidth = lineWidth
   }
+}
+
+export function getNodeOrSlotOwnerOnPos(
+  graph: LGraph,
+  x: number,
+  y: number,
+  nodeList?: LGraphNode[],
+): LGraphNode | undefined {
+  const node = graph.getNodeOnPos(x, y, nodeList)
+  if (node || !litegraph().vueNodesMode) return node ?? undefined
+  const slot = getSlotLayoutAtPoint(graph, { x, y })
+  return graph.getNodeById(slot?.nodeId) ?? undefined
 }

@@ -1,13 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
-
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { AgentPanelRenderStage } from '@comfyorg/telemetry/types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useAgentPanelRenderStore } from './agentPanelRenderStore'
 import { useAgentPanelStore } from './agentPanelStore'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 type RenderStore = ReturnType<typeof useAgentPanelRenderStore>
 
@@ -34,18 +34,18 @@ describe('agentPanelRenderStore', () => {
     {
       name: 'the dock chunk never resolved',
       progress: () => {},
-      stage: 'dock_unresolved'
+      stage: 'dock_unresolved',
     },
     {
       name: 'the panel root chunk is still loading',
       progress: (store) => store.reach('root_unresolved'),
-      stage: 'root_unresolved'
+      stage: 'root_unresolved',
     },
     {
       name: 'the panel root resolved but never mounted',
       progress: (store) => store.reach('root_resolved_not_mounted'),
-      stage: 'root_resolved_not_mounted'
-    }
+      stage: 'root_resolved_not_mounted',
+    },
   ])(
     'reports a $stage stall 3s after opening when $name',
     async ({ progress, stage }) => {
@@ -57,7 +57,7 @@ describe('agentPanelRenderStore', () => {
       expect(stalled()).not.toHaveBeenCalled()
       vi.advanceTimersByTime(1)
       expect(stalled()).toHaveBeenCalledExactlyOnceWith({ stage })
-    }
+    },
   )
 
   it('reports nothing when the panel content is drawn within 3s', async () => {
@@ -84,7 +84,7 @@ describe('agentPanelRenderStore', () => {
     vi.advanceTimersByTime(3_000)
 
     expect(stalled()).toHaveBeenCalledExactlyOnceWith({
-      stage: 'dock_unresolved'
+      stage: 'dock_unresolved',
     })
   })
 })

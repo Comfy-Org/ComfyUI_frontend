@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -8,7 +8,7 @@ test.describe(
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test('Rebinding a promoted input does not leak a host edit into a sibling host', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const hostAId = '11'
       const hostBId = '12'
@@ -21,7 +21,7 @@ test.describe(
           .getByRole('textbox', { name: 'text' })
 
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/shared-definition-two-hosts-promoted-text'
+        'subgraphs/shared-definition-two-hosts-promoted-text',
       )
 
       const hostA = await comfyPage.nodeOps.getNodeRefById(hostAId)
@@ -29,7 +29,7 @@ test.describe(
       const hostAType = await hostA.getType()
       expect(
         await hostB.getType(),
-        'Both hosts must instantiate the same subgraph definition'
+        'Both hosts must instantiate the same subgraph definition',
       ).toBe(hostAType)
 
       await promotedTextarea(hostAId).fill(hostAValue)
@@ -42,11 +42,11 @@ test.describe(
 
       const interiorNodes = await comfyPage.nodeOps.getNodeRefsByType(
         'CLIPTextEncode',
-        true
+        true,
       )
       expect(
         interiorNodes,
-        'Expected exactly one interior CLIPTextEncode'
+        'Expected exactly one interior CLIPTextEncode',
       ).toHaveLength(1)
 
       await comfyPage.subgraph.rebindPromotedInput(interiorNodes[0], 'text')
@@ -58,12 +58,12 @@ test.describe(
 
       await expect(
         promotedTextarea(hostAId),
-        'Host A must not adopt the sibling host edit'
+        'Host A must not adopt the sibling host edit',
       ).not.toHaveValue(hostBValue)
       await expect(
         promotedTextarea(hostBId),
-        'Host B must not adopt the sibling host edit'
+        'Host B must not adopt the sibling host edit',
       ).not.toHaveValue(hostAValue)
     })
-  }
+  },
 )

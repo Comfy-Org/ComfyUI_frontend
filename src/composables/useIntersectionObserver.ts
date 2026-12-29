@@ -8,7 +8,7 @@ interface UseIntersectionObserverOptions extends IntersectionObserverInit {
 export function useIntersectionObserver(
   target: Ref<Element | null>,
   callback: IntersectionObserverCallback,
-  options: UseIntersectionObserverOptions = {}
+  options: UseIntersectionObserverOptions = {},
 ) {
   const { immediate = true, ...observerOptions } = options
 
@@ -55,6 +55,6 @@ export function useIntersectionObserver(
     isIntersecting,
     observe,
     unobserve,
-    cleanup
+    cleanup,
   }
 }

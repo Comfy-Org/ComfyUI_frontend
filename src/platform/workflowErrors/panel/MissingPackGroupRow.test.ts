@@ -1,14 +1,17 @@
 import type { ReleaseUnsupportedPack } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import type { Mock } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Ref } from 'vue'
 import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import type { WorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
 import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import type { components } from '@/types/comfyRegistryTypes'
 
 import MissingPackGroupRow from './MissingPackGroupRow.vue'
@@ -23,22 +26,22 @@ const manager: WorkflowErrorManager = {
   useMissingNodes: () => ({
     missingNodePacks: mockMissingNodePacks,
     missingCoreNodes: computed(() => ({})),
-    isLoading: mockIsLoading
+    isLoading: mockIsLoading,
   }),
   useManagerState: () => ({
     shouldShowManagerButtons: mockShouldShowManagerButtons,
-    shouldShowInstallButton: computed(() => false)
+    shouldShowInstallButton: computed(() => false),
   }),
   usePackInstall: () => ({
     isInstalling: mockIsInstalling,
-    installAllPacks: mockInstallAllPacks
+    installAllPacks: mockInstallAllPacks,
   }),
   useApplyChanges: () => ({
     isRestarting: computed(() => false),
-    applyChanges: vi.fn()
+    applyChanges: vi.fn(),
   }),
   isPackInstalled: mockIsPackInstalled,
-  openManager: vi.fn()
+  openManager: vi.fn(),
 }
 
 const i18n = createI18n({
@@ -50,7 +53,7 @@ const i18n = createI18n({
       g: {
         install: 'Install',
         loading: 'Loading',
-        search: 'Search'
+        search: 'Search',
       },
       rightSidePanel: {
         locateNodeFor: 'Locate {item}',
@@ -62,26 +65,26 @@ const i18n = createI18n({
           collapse: 'Collapse',
           expand: 'Expand',
           unsupportedOnBuild: 'Not supported on this build: {cause}',
-          unsupportedOnBuildNoCause: 'Not supported on this build'
-        }
-      }
-    }
+          unsupportedOnBuildNoCause: 'Not supported on this build',
+        },
+      },
+    },
   },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function makeGroup(
-  overrides: Partial<MissingPackGroup> = {}
+  overrides: Partial<MissingPackGroup> = {},
 ): MissingPackGroup {
   return {
     packId: 'my-pack',
     nodeTypes: [
       { type: 'MissingA', nodeId: '10', isReplaceable: false },
-      { type: 'MissingB', nodeId: '11', isReplaceable: false }
+      { type: 'MissingB', nodeId: '11', isReplaceable: false },
     ],
     isResolving: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -89,14 +92,14 @@ const nvidiaVfx: ReleaseUnsupportedPack = {
   folder: 'ComfyUI-NVIDIA-VFX',
   registry_id: 'comfyui-nvidia-vfx',
   repository: 'https://github.com/NVIDIA/ComfyUI-NVIDIA-VFX',
-  cause: 'needs a GPU'
+  cause: 'needs a GPU',
 }
 
 function buildLeftOut(pack: ReleaseUnsupportedPack | undefined) {
   return vi
     .spyOn(useDeploymentPickStore(), 'unsupportedPackFor')
     .mockImplementation((cnrId) =>
-      pack && cnrId === pack.registry_id ? pack : undefined
+      pack && cnrId === pack.registry_id ? pack : undefined,
     )
 }
 
@@ -104,8 +107,8 @@ function packGroup(cnrId: string | undefined): MissingPackGroup {
   return makeGroup({
     packId: cnrId ?? 'comfyui-nvidia-vfx',
     nodeTypes: [
-      { type: 'NVVFXSuperRes', nodeId: '7', cnrId, isReplaceable: false }
-    ]
+      { type: 'NVVFXSuperRes', nodeId: '7', cnrId, isReplaceable: false },
+    ],
   })
 }
 
@@ -113,7 +116,8 @@ function renderRow(
   props: Partial<{
     group: MissingPackGroup
     showInfoButton: boolean
-  }> = {}
+  }> = {},
+  askAgentPort?: { canAskAgent: Ref<boolean>; askAgentAboutIssues: Mock },
 ) {
   const user = userEvent.setup()
   const onLocateNode = vi.fn()
@@ -124,14 +128,21 @@ function renderRow(
       showInfoButton: false,
       onLocateNode,
       onOpenManagerInfo,
-      ...props
+      ...props,
     },
     global: {
       plugins: [i18n],
-      provide: { [WorkflowErrorManagerKey]: manager }
-    }
+      provide: {
+        [WorkflowErrorManagerKey]: manager,
+        ...(askAgentPort ? { [AskAgentPortKey]: askAgentPort } : {}),
+      },
+    },
   })
   return { user, onLocateNode, onOpenManagerInfo }
+}
+
+function agentPort() {
+  return { canAskAgent: ref(true), askAgentAboutIssues: vi.fn() }
 }
 
 describe('MissingPackGroupRow', () => {
@@ -149,6 +160,15 @@ describe('MissingPackGroupRow', () => {
       expect(screen.getByText(/my-pack/)).toBeInTheDocument()
     })
 
+    it('exposes the full pack name as a tooltip', () => {
+      renderRow({
+        group: makeGroup({
+          nodeTypes: [{ type: 'MissingA', isReplaceable: false }],
+        }),
+      })
+      expect(screen.getByTitle(/my-pack/)).toBeInTheDocument()
+    })
+
     it('renders "Unknown pack" when packId is null', () => {
       renderRow({ group: makeGroup({ packId: null }) })
       expect(screen.getByText(/Unknown pack/)).toBeInTheDocument()
@@ -163,15 +183,17 @@ describe('MissingPackGroupRow', () => {
       renderRow({
         group: makeGroup({
           isResolving: true,
-          nodeTypes: [{ type: 'OnlyNode', nodeId: '100', isReplaceable: false }]
-        })
+          nodeTypes: [
+            { type: 'OnlyNode', nodeId: '100', isReplaceable: false },
+          ],
+        }),
       })
 
       expect(
-        screen.queryByRole('button', { name: 'Locate OnlyNode' })
+        screen.queryByRole('button', { name: 'Locate OnlyNode' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryAllByRole('button', { name: /^Locate / })
+        screen.queryAllByRole('button', { name: /^Locate / }),
       ).toHaveLength(0)
     })
 
@@ -193,7 +215,7 @@ describe('MissingPackGroupRow', () => {
       renderRow({ group: makeGroup({ packId: null }) })
 
       expect(
-        screen.getByRole('button', { name: 'Collapse' })
+        screen.getByRole('button', { name: 'Collapse' }),
       ).toBeInTheDocument()
       expect(screen.getByText('MissingA')).toBeInTheDocument()
       expect(screen.getByText('MissingB')).toBeInTheDocument()
@@ -205,9 +227,9 @@ describe('MissingPackGroupRow', () => {
           nodeTypes: [
             { type: 'NodeA', nodeId: '1', isReplaceable: false },
             { type: 'NodeB', nodeId: '2', isReplaceable: false },
-            { type: 'NodeC', nodeId: '3', isReplaceable: false }
-          ]
-        })
+            { type: 'NodeC', nodeId: '3', isReplaceable: false },
+          ],
+        }),
       })
 
       await user.click(screen.getByRole('button', { name: 'Expand' }))
@@ -230,21 +252,23 @@ describe('MissingPackGroupRow', () => {
     it('hides a single nodeType without an expand control', () => {
       renderRow({
         group: makeGroup({
-          nodeTypes: [{ type: 'OnlyNode', nodeId: '1', isReplaceable: false }]
-        })
+          nodeTypes: [{ type: 'OnlyNode', nodeId: '1', isReplaceable: false }],
+        }),
       })
 
       expect(screen.queryByText('OnlyNode')).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Expand' })
+        screen.queryByRole('button', { name: 'Expand' }),
       ).not.toBeInTheDocument()
     })
 
     it('emits locateNode when the pack label is clicked for one nodeType', async () => {
       const { user, onLocateNode } = renderRow({
         group: makeGroup({
-          nodeTypes: [{ type: 'OnlyNode', nodeId: '100', isReplaceable: false }]
-        })
+          nodeTypes: [
+            { type: 'OnlyNode', nodeId: '100', isReplaceable: false },
+          ],
+        }),
       })
 
       await user.click(screen.getByRole('button', { name: 'my-pack' }))
@@ -255,8 +279,10 @@ describe('MissingPackGroupRow', () => {
     it('moves locate to the header when there is one nodeType', async () => {
       const { user, onLocateNode } = renderRow({
         group: makeGroup({
-          nodeTypes: [{ type: 'OnlyNode', nodeId: '100', isReplaceable: false }]
-        })
+          nodeTypes: [
+            { type: 'OnlyNode', nodeId: '100', isReplaceable: false },
+          ],
+        }),
       })
 
       await user.click(screen.getByRole('button', { name: 'Locate OnlyNode' }))
@@ -283,14 +309,14 @@ describe('MissingPackGroupRow', () => {
     it('does not show Locate for nodeType without nodeId', () => {
       renderRow({
         group: makeGroup({
-          nodeTypes: [{ type: 'NoId', isReplaceable: false }]
-        })
+          nodeTypes: [{ type: 'NoId', isReplaceable: false }],
+        }),
       })
       expect(
-        screen.queryByRole('button', { name: 'Locate NoId' })
+        screen.queryByRole('button', { name: 'Locate NoId' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryAllByRole('button', { name: /^Locate / })
+        screen.queryAllByRole('button', { name: /^Locate / }),
       ).toHaveLength(0)
     })
 
@@ -299,21 +325,21 @@ describe('MissingPackGroupRow', () => {
         group: makeGroup({
           nodeTypes: [
             { type: 'WithId', nodeId: '100', isReplaceable: false },
-            { type: 'WithoutId', isReplaceable: false }
-          ]
-        })
+            { type: 'WithoutId', isReplaceable: false },
+          ],
+        }),
       })
       await user.click(screen.getByRole('button', { name: 'Expand' }))
       expect(screen.getByText('WithId')).toBeInTheDocument()
       expect(screen.getByText('WithoutId')).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Locate WithId' })
+        screen.getByRole('button', { name: 'Locate WithId' }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Locate WithoutId' })
+        screen.queryByRole('button', { name: 'Locate WithoutId' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryAllByRole('button', { name: /^Locate / })
+        screen.queryAllByRole('button', { name: /^Locate / }),
       ).toHaveLength(1)
     })
   })
@@ -323,7 +349,7 @@ describe('MissingPackGroupRow', () => {
       mockShouldShowManagerButtons.value = false
       renderRow()
       expect(
-        screen.queryByRole('button', { name: 'Install' })
+        screen.queryByRole('button', { name: 'Install' }),
       ).not.toBeInTheDocument()
     })
 
@@ -331,7 +357,7 @@ describe('MissingPackGroupRow', () => {
       mockShouldShowManagerButtons.value = true
       renderRow({ group: makeGroup({ packId: null }) })
       expect(
-        screen.queryByRole('button', { name: 'Install' })
+        screen.queryByRole('button', { name: 'Install' }),
       ).not.toBeInTheDocument()
     })
 
@@ -365,7 +391,7 @@ describe('MissingPackGroupRow', () => {
       mockMissingNodePacks.value = [{ id: 'my-pack', name: 'My Pack' }]
       renderRow()
       expect(
-        screen.getByRole('button', { name: 'Install' })
+        screen.getByRole('button', { name: 'Install' }),
       ).toBeInTheDocument()
     })
 
@@ -390,24 +416,24 @@ describe('MissingPackGroupRow', () => {
     it('shows Info button when showInfoButton true and packId not null', () => {
       renderRow({ showInfoButton: true })
       expect(
-        screen.getByRole('button', { name: 'View in Manager' })
+        screen.getByRole('button', { name: 'View in Manager' }),
       ).toBeInTheDocument()
     })
 
     it('hides Info button when showInfoButton is false', () => {
       renderRow({ showInfoButton: false })
       expect(
-        screen.queryByRole('button', { name: 'View in Manager' })
+        screen.queryByRole('button', { name: 'View in Manager' }),
       ).not.toBeInTheDocument()
     })
 
     it('hides Info button when packId is null', () => {
       renderRow({
         showInfoButton: true,
-        group: makeGroup({ packId: null })
+        group: makeGroup({ packId: null }),
       })
       expect(
-        screen.queryByRole('button', { name: 'View in Manager' })
+        screen.queryByRole('button', { name: 'View in Manager' }),
       ).not.toBeInTheDocument()
     })
 
@@ -423,18 +449,18 @@ describe('MissingPackGroupRow', () => {
       {
         name: 'the cause',
         pack: nvidiaVfx,
-        text: 'Not supported on this build: needs a GPU'
+        text: 'Not supported on this build: needs a GPU',
       },
       {
         name: 'the cause as logged',
         pack: { ...nvidiaVfx, cause: 'bad <module>: a/b & missing' },
-        text: 'Not supported on this build: bad <module>: a/b & missing'
+        text: 'Not supported on this build: bad <module>: a/b & missing',
       },
       {
         name: 'only that, with no cause logged',
         pack: { ...nvidiaVfx, cause: '' },
-        text: 'Not supported on this build'
-      }
+        text: 'Not supported on this build',
+      },
     ])('says $name', ({ pack, text }) => {
       const lookup = buildLeftOut(pack)
 
@@ -451,7 +477,7 @@ describe('MissingPackGroupRow', () => {
 
       expect(lookup).not.toHaveBeenCalled()
       expect(
-        screen.queryByText(/Not supported on this build/)
+        screen.queryByText(/Not supported on this build/),
       ).not.toBeInTheDocument()
     })
 
@@ -466,22 +492,22 @@ describe('MissingPackGroupRow', () => {
               type: 'OtherNode',
               nodeId: '6',
               cnrId: 'comfyui-impact-pack',
-              isReplaceable: false
+              isReplaceable: false,
             },
             {
               type: 'NVVFXSuperRes',
               nodeId: '7',
               cnrId: 'comfyui-nvidia-vfx',
-              isReplaceable: false
-            }
-          ]
-        })
+              isReplaceable: false,
+            },
+          ],
+        }),
       })
 
       expect(
         screen.getByText('Not supported on this build: needs a GPU', {
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeInTheDocument()
     })
 
@@ -492,7 +518,7 @@ describe('MissingPackGroupRow', () => {
 
       expect(screen.getByText('comfyui-nvidia-vfx')).toBeInTheDocument()
       expect(
-        screen.queryByText(/Not supported on this build/)
+        screen.queryByText(/Not supported on this build/),
       ).not.toBeInTheDocument()
     })
   })
@@ -501,6 +527,70 @@ describe('MissingPackGroupRow', () => {
     it('handles empty nodeTypes array', () => {
       renderRow({ group: makeGroup({ nodeTypes: [] }) })
       expect(screen.getByText('0')).toBeInTheDocument()
+    })
+  })
+})
+
+describe('Ask agent where the row would otherwise end', () => {
+  it('offers it when the registry has no entry for the pack', () => {
+    mockShouldShowManagerButtons.value = true
+    renderRow({ group: makeGroup({ packId: null }) }, agentPort())
+
+    expect(screen.getByTestId('missing-pack-ask-agent')).toBeVisible()
+    mockShouldShowManagerButtons.value = false
+  })
+
+  it('offers it when the manager is unavailable to install', () => {
+    renderRow({ group: makeGroup() }, agentPort())
+
+    expect(screen.getByTestId('missing-pack-ask-agent')).toBeVisible()
+  })
+
+  it('stays out of the way when Install is offered', () => {
+    mockShouldShowManagerButtons.value = true
+    mockMissingNodePacks.value = [{ id: 'my-pack' }]
+
+    renderRow({ group: makeGroup() }, agentPort())
+
+    expect(screen.getByText('Install')).toBeVisible()
+    expect(screen.queryByTestId('missing-pack-ask-agent')).toBeNull()
+  })
+
+  it('hands over every node type the pack is missing', async () => {
+    const port = agentPort()
+    const { user } = renderRow({ group: makeGroup({ packId: null }) }, port)
+
+    await user.click(screen.getByTestId('missing-pack-ask-agent'))
+
+    const context = port.askAgentAboutIssues.mock.calls[0][0]
+    expect(
+      context.problems.map((p: { nodeType: string }) => p.nodeType),
+    ).toEqual(['MissingA', 'MissingB'])
+    expect(context.problems[0]).toMatchObject({ category: 'missing_node' })
+  })
+
+  it('tells the agent the pack is simply unknown to the registry', async () => {
+    const port = agentPort()
+    const { user } = renderRow({ group: makeGroup({ packId: null }) }, port)
+
+    await user.click(screen.getByTestId('missing-pack-ask-agent'))
+
+    expect(port.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
+      packId: null,
+      reason: 'not_in_registry',
+    })
+  })
+
+  it('tells the agent the registry has the pack but can’t install it here', async () => {
+    mockShouldShowManagerButtons.value = false
+    const port = agentPort()
+    const { user } = renderRow({ group: makeGroup() }, port)
+
+    await user.click(screen.getByTestId('missing-pack-ask-agent'))
+
+    expect(port.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
+      packId: 'my-pack',
+      reason: 'manager_unavailable',
     })
   })
 })

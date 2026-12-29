@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type { ComfyExtension } from '@/types/comfy'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
+import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 describe('Context Menu Extension API', () => {
   let mockCanvas: LGraphCanvas
@@ -17,36 +17,36 @@ describe('Context Menu Extension API', () => {
   // Mock menu items
   const canvasMenuItem1: IContextMenuValue = {
     content: 'Canvas Item 1',
-    callback: () => {}
+    callback: () => {},
   }
   const canvasMenuItem2: IContextMenuValue = {
     content: 'Canvas Item 2',
-    callback: () => {}
+    callback: () => {},
   }
   const nodeMenuItem1: IContextMenuValue = {
     content: 'Node Item 1',
-    callback: () => {}
+    callback: () => {},
   }
   const nodeMenuItem2: IContextMenuValue = {
     content: 'Node Item 2',
-    callback: () => {}
+    callback: () => {},
   }
 
   // Mock extensions
   const createCanvasMenuExtension = (
     name: string,
-    items: (IContextMenuValue | null)[]
+    items: (IContextMenuValue | null)[],
   ): ComfyExtension => ({
     name,
-    getCanvasMenuItems: () => items
+    getCanvasMenuItems: () => items,
   })
 
   const createNodeMenuExtension = (
     name: string,
-    items: IContextMenuValue[]
+    items: IContextMenuValue[],
   ): ComfyExtension => ({
     name,
-    getNodeMenuItems: () => items
+    getNodeMenuItems: () => items,
   })
 
   beforeEach(() => {
@@ -55,13 +55,13 @@ describe('Context Menu Extension API', () => {
 
     mockCanvas = createMockCanvas({
       graph_mouse: [100, 100],
-      selectedItems: new Set()
+      selectedItems: new Set(),
     })
 
     mockNode = createMockLGraphNode({
       id: 1,
       type: 'TestNode',
-      pos: [0, 0]
+      pos: [0, 0],
     })
   })
 
@@ -70,7 +70,7 @@ describe('Context Menu Extension API', () => {
       const ext1 = createCanvasMenuExtension('Extension 1', [canvasMenuItem1])
       const ext2 = createCanvasMenuExtension('Extension 2', [
         canvasMenuItem2,
-        { content: 'Item 3', callback: () => {} }
+        { content: 'Item 3', callback: () => {} },
       ])
 
       extensionStore.registerExtension(ext1)
@@ -94,12 +94,12 @@ describe('Context Menu Extension API', () => {
           submenu: {
             options: [
               { content: 'Submenu Item 1', callback: () => {} },
-              { content: 'Submenu Item 2', callback: () => {} }
-            ]
-          }
+              { content: 'Submenu Item 2', callback: () => {} },
+            ],
+          },
         },
         null,
-        { content: 'After Separator', callback: () => {} }
+        { content: 'After Separator', callback: () => {} },
       ])
 
       extensionStore.registerExtension(extension)
@@ -117,10 +117,10 @@ describe('Context Menu Extension API', () => {
 
     it('should skip extensions without getCanvasMenuItems', () => {
       const canvasExtension = createCanvasMenuExtension('Canvas Ext', [
-        canvasMenuItem1
+        canvasMenuItem1,
       ])
       const extensionWithoutCanvasMenu: ComfyExtension = {
-        name: 'No Canvas Menu'
+        name: 'No Canvas Menu',
       }
 
       extensionStore.registerExtension(canvasExtension)
@@ -137,7 +137,7 @@ describe('Context Menu Extension API', () => {
     it('should not duplicate menu items when collected multiple times', () => {
       const extension = createCanvasMenuExtension('Test Extension', [
         canvasMenuItem1,
-        canvasMenuItem2
+        canvasMenuItem2,
       ])
 
       extensionStore.registerExtension(extension)
@@ -171,7 +171,7 @@ describe('Context Menu Extension API', () => {
       const ext1 = createNodeMenuExtension('Extension 1', [nodeMenuItem1])
       const ext2 = createNodeMenuExtension('Extension 2', [
         nodeMenuItem2,
-        { content: 'Item 3', callback: () => {} }
+        { content: 'Item 3', callback: () => {} },
       ])
 
       extensionStore.registerExtension(ext1)
@@ -194,10 +194,10 @@ describe('Context Menu Extension API', () => {
           submenu: {
             options: [
               { content: 'Node Submenu 1', callback: () => {} },
-              { content: 'Node Submenu 2', callback: () => {} }
-            ]
-          }
-        }
+              { content: 'Node Submenu 2', callback: () => {} },
+            ],
+          },
+        },
       ])
 
       extensionStore.registerExtension(extension)
@@ -213,7 +213,7 @@ describe('Context Menu Extension API', () => {
     it('should skip extensions without getNodeMenuItems', () => {
       const nodeExtension = createNodeMenuExtension('Node Ext', [nodeMenuItem1])
       const extensionWithoutNodeMenu: ComfyExtension = {
-        name: 'No Node Menu'
+        name: 'No Node Menu',
       }
 
       extensionStore.registerExtension(nodeExtension)

@@ -1,6 +1,6 @@
 import {
   escapeI18nMessage,
-  normalizeI18nKey
+  normalizeI18nKey,
 } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 interface LocalizableInput {
@@ -43,20 +43,20 @@ export type WidgetLabels = Record<
 
 export function serializeNodeDefLocales(
   nodeDefs: readonly LocalizableNodeDef[],
-  widgetLabels: WidgetLabels = {}
+  widgetLabels: WidgetLabels = {},
 ) {
   const dataTypes = Object.fromEntries(
     nodeDefs
       .flatMap((nodeDef) => [
         ...Object.values(nodeDef.inputs).map(({ type }) => type),
-        ...nodeDef.outputs.map(({ type }) => type)
+        ...nodeDef.outputs.map(({ type }) => type),
       ])
       .flatMap((type) => type.split(','))
       .map((dataType) => [
         normalizeI18nKey(dataType),
-        escapeI18nMessage(dataType)
+        escapeI18nMessage(dataType),
       ])
-      .sort((a, b) => a[0].localeCompare(b[0]))
+      .sort((a, b) => a[0].localeCompare(b[0])),
   )
 
   function serializeInputs(nodeDef: LocalizableNodeDef) {
@@ -69,11 +69,11 @@ export function serializeNodeDefLocales(
             normalizeI18nKey(name ?? ''),
             {
               name: name === undefined ? undefined : escapeI18nMessage(name),
-              tooltip
-            }
-          ]
+              tooltip,
+            },
+          ],
         ]
-      })
+      }),
     )
     return Object.keys(inputs).length > 0 ? inputs : undefined
   }
@@ -88,7 +88,7 @@ export function serializeNodeDefLocales(
         if (serializedName === undefined && tooltip === undefined) return []
 
         return [[index.toString(), { name: serializedName, tooltip }]]
-      })
+      }),
     )
     return Object.keys(outputs).length > 0 ? outputs : undefined
   }
@@ -99,9 +99,11 @@ export function serializeNodeDefLocales(
         normalizeI18nKey(name),
         {
           name:
-            label.name === undefined ? undefined : escapeI18nMessage(label.name)
-        }
-      ])
+            label.name === undefined
+              ? undefined
+              : escapeI18nMessage(label.name),
+        },
+      ]),
     )
   }
 
@@ -111,31 +113,31 @@ export function serializeNodeDefLocales(
       .map((nodeDef) => {
         const inputs = {
           ...serializeInputs(nodeDef),
-          ...serializeWidgetLabels(nodeDef.name)
+          ...serializeWidgetLabels(nodeDef.name),
         }
 
         return [
           normalizeI18nKey(nodeDef.name),
           {
             display_name: escapeI18nMessage(
-              nodeDef.display_name ?? nodeDef.name
+              nodeDef.display_name ?? nodeDef.name,
             ),
             description: nodeDef.description
               ? escapeI18nMessage(nodeDef.description)
               : undefined,
             inputs: Object.keys(inputs).length > 0 ? inputs : undefined,
-            outputs: serializeOutputs(nodeDef)
-          }
+            outputs: serializeOutputs(nodeDef),
+          },
         ]
-      })
+      }),
   )
 
   const nodeCategories = Object.fromEntries(
     nodeDefs.flatMap(({ category }) =>
       category
         .split('/')
-        .map((part) => [normalizeI18nKey(part), escapeI18nMessage(part)])
-    )
+        .map((part) => [normalizeI18nKey(part), escapeI18nMessage(part)]),
+    ),
   )
 
   return { dataTypes, nodeCategories, nodeDefinitions }

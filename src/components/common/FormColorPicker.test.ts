@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -15,17 +15,17 @@ const i18n = createI18n({
         rgba: 'RGBA',
         saturationBrightness: 'Color saturation and brightness',
         hue: 'Hue',
-        alpha: 'Alpha'
-      }
-    }
-  }
+        alpha: 'Alpha',
+      },
+    },
+  },
 })
 
 function renderForm(props: Record<string, unknown> = {}) {
   const user = userEvent.setup()
   const result = render(FormColorPicker, {
     global: { plugins: [i18n] },
-    props: { modelValue: '000000', ...props }
+    props: { modelValue: '000000', ...props },
   })
   return { ...result, user }
 }
@@ -36,9 +36,9 @@ describe('FormColorPicker', () => {
     const { user } = renderForm({
       modelValue: '000000',
       label: 'Color',
-      'onUpdate:modelValue': onUpdate
+      'onUpdate:modelValue': onUpdate,
     })
-    const input = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const input = screen.getByPlaceholderText<HTMLInputElement>('Color')
 
     await user.clear(input)
     await user.type(input, '#abcdef{enter}')
@@ -51,9 +51,9 @@ describe('FormColorPicker', () => {
     const { user } = renderForm({
       modelValue: '000000',
       label: 'Color',
-      'onUpdate:modelValue': onUpdate
+      'onUpdate:modelValue': onUpdate,
     })
-    const input = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const input = screen.getByPlaceholderText<HTMLInputElement>('Color')
 
     await user.clear(input)
     await user.type(input, '#ab')
@@ -65,9 +65,9 @@ describe('FormColorPicker', () => {
     const { user } = renderForm({
       modelValue: '282828',
       label: 'Color',
-      'onUpdate:modelValue': onUpdate
+      'onUpdate:modelValue': onUpdate,
     })
-    const input = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const input = screen.getByPlaceholderText<HTMLInputElement>('Color')
 
     await user.clear(input)
     await user.type(input, '#ab{enter}')
@@ -81,9 +81,9 @@ describe('FormColorPicker', () => {
     const { user } = renderForm({
       modelValue: '000000',
       label: 'Color',
-      'onUpdate:modelValue': onUpdate
+      'onUpdate:modelValue': onUpdate,
     })
-    const input = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const input = screen.getByPlaceholderText<HTMLInputElement>('Color')
 
     await user.clear(input)
     await user.type(input, '#11223344{enter}')
@@ -95,15 +95,15 @@ describe('FormColorPicker', () => {
     const { container } = renderForm({
       modelValue: '000000',
       label: 'Color',
-      disabled: true
+      disabled: true,
     })
-    const textInput = screen.getByPlaceholderText('Color') as HTMLInputElement
+    const textInput = screen.getByPlaceholderText<HTMLInputElement>('Color')
     expect(textInput.disabled).toBe(true)
 
     // oxlint-disable-next-line testing-library/no-node-access, testing-library/no-container -- the picker trigger has no stable accessible name
-    const trigger = container.querySelector(
-      '.color-picker-wrapper > button'
-    ) as HTMLButtonElement | null
+    const trigger = container.querySelector<HTMLButtonElement>(
+      '.color-picker-wrapper > button',
+    )
     expect(trigger).not.toBeNull()
     expect(trigger?.disabled).toBe(true)
   })

@@ -1,14 +1,13 @@
 import type { CompactRect } from '@comfyorg/shared-frontend-utils/geometry'
-import { toLightThemeNodeColor } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 import { useThemeStore } from '@/platform/theme/themeStore'
 
-import { MinimapDataSource } from './data/MinimapDataSource'
+import type { MinimapDataSource } from './data/MinimapDataSource'
 import type {
   MinimapNodeData,
   MinimapNodeExecutionState,
-  MinimapRenderContext
+  MinimapRenderContext,
 } from './types'
 
 export const MINIMAP_DECORATION_POP_MS = 260
@@ -17,7 +16,13 @@ const BYPASS_COLOR = '#6a246a'
 
 type MinimapColors = ReturnType<typeof readMinimapColors>
 
-let cachedColors: { key: string; colors: MinimapColors } | undefined
+let cachedColors:
+  | {
+      palette: ReturnType<typeof useThemeStore>['activeTheme']
+      colorScheme: ReturnType<typeof useThemeStore>['colorScheme']
+      colors: MinimapColors
+    }
+  | undefined
 
 function resolveThemeColor(token: string): string {
   const probe = document.createElement('span')
@@ -28,7 +33,7 @@ function resolveThemeColor(token: string): string {
   return color
 }
 
-function readMinimapColors(isLightTheme: boolean, activityOutline: string) {
+function readMinimapColors(lightensNodes: boolean, activityOutline: string) {
   const primary = resolveThemeColor('primary')
   const mutedForeground = resolveThemeColor('muted-foreground')
   return {
@@ -43,21 +48,25 @@ function readMinimapColors(isLightTheme: boolean, activityOutline: string) {
     runningColor: '#00FF00',
     successColor: '#239B23',
     activityOutlineColor: activityOutline,
-    isLightTheme
+    lightensNodes,
   }
 }
 
 function getMinimapColors(): MinimapColors {
   const themeStore = useThemeStore()
   const palette = themeStore.activeTheme
-  const key = `${palette.id}:${themeStore.colorScheme}`
-  if (cachedColors?.key !== key) {
+  const colorScheme = themeStore.colorScheme
+  if (
+    cachedColors?.palette !== palette ||
+    cachedColors.colorScheme !== colorScheme
+  ) {
     cachedColors = {
-      key,
+      palette,
+      colorScheme,
       colors: readMinimapColors(
-        themeStore.colorScheme === 'light',
-        palette.canvas.nodeSelectedTitleColor
-      )
+        Boolean(palette.canvas.nodeLightness),
+        palette.canvas.nodeSelectedTitleColor,
+      ),
     }
   }
   return cachedColors.colors
@@ -69,7 +78,7 @@ function getMinimapColors(): MinimapColors {
 function getNodeColor(
   node: MinimapNodeData,
   settings: MinimapRenderContext['settings'],
-  colors: MinimapColors
+  colors: MinimapColors,
 ): string {
   if (settings.renderBypass && node.mode === LGraphEventMode.BYPASS) {
     return colors.bypassColor
@@ -77,9 +86,7 @@ function getNodeColor(
 
   if (settings.nodeColors) {
     if (node.bgcolor) {
-      return colors.isLightTheme
-        ? toLightThemeNodeColor(node.bgcolor)
-        : node.bgcolor
+      return useThemeStore().toNodeColor(node.bgcolor)
     }
     return colors.nodeColorDefault
   }
@@ -93,7 +100,7 @@ function renderGroups(
   offsetX: number,
   offsetY: number,
   context: MinimapRenderContext,
-  colors: MinimapColors
+  colors: MinimapColors,
 ) {
   const groups = dataSource.getGroups()
   if (groups.length === 0) return
@@ -109,7 +116,7 @@ function renderGroups(
     if (context.settings.nodeColors) {
       color = group.color ?? colors.groupColorDefault
 
-      if (colors.isLightTheme) {
+      if (colors.lightensNodes) {
         color = `color-mix(in srgb, ${color} 50%, transparent)`
       }
     }
@@ -125,13 +132,13 @@ function renderNodeDecorations(
   offsetX: number,
   offsetY: number,
   context: MinimapRenderContext,
-  colors: MinimapColors
+  colors: MinimapColors,
 ) {
   const decorations = new Map(
     (context.decorations ?? []).map((decoration) => [
       decoration.target.nodeId,
-      decoration
-    ])
+      decoration,
+    ]),
   )
   if (decorations.size === 0) return
 
@@ -165,7 +172,7 @@ function renderNodes(
   offsetX: number,
   offsetY: number,
   context: MinimapRenderContext,
-  colors: MinimapColors
+  colors: MinimapColors,
 ) {
   const nodes = dataSource.getNodes()
   if (nodes.length === 0) return
@@ -200,7 +207,7 @@ function renderNodes(
       w,
       h,
       hasErrors: node.hasErrors,
-      executionState: node.executionState
+      executionState: node.executionState,
     })
   }
 
@@ -238,16 +245,13 @@ function renderNodes(
   ctx.restore()
 }
 
-/**
- * Render connections on the minimap
- */
 function renderConnections(
   ctx: CanvasRenderingContext2D,
   dataSource: MinimapDataSource,
   offsetX: number,
   offsetY: number,
   context: MinimapRenderContext,
-  colors: MinimapColors
+  colors: MinimapColors,
 ) {
   const links = dataSource.getLinks()
   if (links.length === 0) return
@@ -278,7 +282,6 @@ function renderConnections(
     const inputX = x2
     const inputY = y2 + link.targetNode.height * context.scale * 0.2
 
-    // Draw connection line
     ctx.beginPath()
     ctx.moveTo(outputX, outputY)
     ctx.lineTo(inputX, inputY)
@@ -287,38 +290,28 @@ function renderConnections(
     connections.push({ x1: outputX, y1: outputY, x2: inputX, y2: inputY })
   }
 
-  // Render connection slots on top
   ctx.fillStyle = colors.slotColor
   for (const conn of connections) {
-    // Output slot
     ctx.beginPath()
     ctx.arc(conn.x1, conn.y1, slotRadius, 0, Math.PI * 2)
     ctx.fill()
 
-    // Input slot
     ctx.beginPath()
     ctx.arc(conn.x2, conn.y2, slotRadius, 0, Math.PI * 2)
     ctx.fill()
   }
 }
 
-/**
- * Render a graph to a minimap canvas
- */
 export function renderMinimapToCanvas(
   canvas: HTMLCanvasElement,
-  graph: LGraph,
-  context: MinimapRenderContext
+  dataSource: MinimapDataSource,
+  context: MinimapRenderContext,
 ) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  // Clear canvas
   ctx.clearRect(0, 0, context.width, context.height)
 
-  const dataSource = new MinimapDataSource(graph, context.nodeProgressStates)
-
-  // Fast path for empty graph
   if (!dataSource.hasData()) {
     return
   }
@@ -327,7 +320,6 @@ export function renderMinimapToCanvas(
   const offsetX = (context.width - context.bounds.width * context.scale) / 2
   const offsetY = (context.height - context.bounds.height * context.scale) / 2
 
-  // Render in correct order: groups -> links -> nodes
   if (context.settings.showGroups) {
     renderGroups(ctx, dataSource, offsetX, offsetY, context, colors)
   }

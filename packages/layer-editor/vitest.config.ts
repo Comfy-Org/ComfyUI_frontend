@@ -6,7 +6,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       include: ['src/**/*.ts'],
-      exclude: ['src/compositor/webglCompositor.ts', 'src/**/*.d.ts']
+      exclude: ['src/compositor/webglCompositor.ts', 'src/**/*.d.ts'],
     },
     environment: 'happy-dom',
     include: ['src/**/*.test.ts'],
@@ -21,7 +21,7 @@ export default defineConfig({
     setupFiles: [
       '../../vitest.console.setup.ts',
       '../../vitest.network.setup.ts',
-      '../../vitest.timer.setup.ts'
-    ]
-  }
+      '../../vitest.timer.setup.ts',
+    ],
+  },
 })

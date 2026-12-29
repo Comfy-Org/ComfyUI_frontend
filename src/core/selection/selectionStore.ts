@@ -1,3 +1,8 @@
+import type {
+  GraphScope,
+  OwningGraphId,
+  RootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
 import { isEqual } from 'es-toolkit'
 import { defineStore, getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
@@ -5,13 +10,8 @@ import { reactive, ref } from 'vue'
 
 import type {
   SelectableKey,
-  SelectionCommand
+  SelectionCommand,
 } from '@/core/selection/selectionState'
-import type {
-  GraphScope,
-  OwningGraphId,
-  RootGraphId
-} from '@comfyorg/graph-model/graphScopeId'
 
 type SelectionRoots = ReadonlyMap<
   RootGraphId,
@@ -20,13 +20,13 @@ type SelectionRoots = ReadonlyMap<
 
 export const useSelectionStore = defineStore('selection', () => {
   const roots = reactive(
-    new Map<RootGraphId, Map<OwningGraphId, Set<SelectableKey>>>()
+    new Map<RootGraphId, Map<OwningGraphId, Set<SelectableKey>>>(),
   )
   const revision = ref(0)
 
   function setSelection(
     scope: GraphScope,
-    selection: Set<SelectableKey>
+    selection: Set<SelectableKey>,
   ): void {
     const owners = roots.get(scope.rootGraphId)
     if (owners) owners.set(scope.owningGraphId, selection)
@@ -37,7 +37,7 @@ export const useSelectionStore = defineStore('selection', () => {
   function addSelection(
     scope: GraphScope,
     current: Set<SelectableKey> | undefined,
-    key: SelectableKey
+    key: SelectableKey,
   ): boolean {
     if (current) {
       const size = current.size
@@ -57,7 +57,7 @@ export const useSelectionStore = defineStore('selection', () => {
   function replaceSelection(
     scope: GraphScope,
     current: Set<SelectableKey> | undefined,
-    keys: readonly SelectableKey[]
+    keys: readonly SelectableKey[],
   ): boolean {
     const next = new Set(keys)
     if (isEqual([...(current ?? [])], [...next])) return false
@@ -109,7 +109,7 @@ export const useSelectionStore = defineStore('selection', () => {
     clearRoot,
     getRevision,
     selectedKeys,
-    isSelected
+    isSelected,
   }
 })
 
@@ -131,7 +131,7 @@ function selectionStore(): SelectionStore {
 
 export function isSelectedIn(
   scope: GraphScope | undefined,
-  key: SelectableKey
+  key: SelectableKey,
 ): boolean {
   return (
     scope !== undefined &&
@@ -146,11 +146,11 @@ export function isSelectedIn(
 export function setSelectedIn(
   scope: GraphScope | undefined,
   key: SelectableKey,
-  selected: boolean
+  selected: boolean,
 ): void {
   if (!scope) return
   selectionStore().apply(scope, {
     type: selected ? 'selection.add' : 'selection.remove',
-    key
+    key,
   })
 }

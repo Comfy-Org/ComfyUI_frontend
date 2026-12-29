@@ -5,7 +5,7 @@
       :class="
         cn(
           'flex min-h-8 items-center gap-1',
-          selectionEmphasisClass(highlighted)
+          selectionEmphasisClass(highlighted),
         )
       "
     >
@@ -28,7 +28,7 @@
           :class="
             cn(
               'icon-[lucide--chevron-right] text-muted-foreground transition-transform duration-200',
-              expanded && 'rotate-90'
+              expanded && 'rotate-90',
             )
           "
         />
@@ -79,7 +79,7 @@
           {{
             t(
               'nodeReplacement.willBeReplacedBy',
-              'This node will be replaced by:'
+              'This node will be replaced by:',
             )
           }}
           <Badge
@@ -161,14 +161,14 @@
 
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge'
-import { computed, ref } from 'vue'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import { selectionEmphasisClass } from '@/platform/workflowErrors/panel/selectionEmphasis'
-import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import { selectionEmphasisClass } from '@/platform/workflowErrors/panel/selectionEmphasis'
 import type { SwapNodeGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
 
 const { group, highlighted } = defineProps<{
@@ -187,10 +187,10 @@ const { t } = useI18n()
 const expanded = ref(false)
 const hasMultipleNodeTypes = computed(() => group.nodeTypes.length > 1)
 const replacementLabel = computed(
-  () => group.newNodeId ?? t('nodeReplacement.unknownNode', 'Unknown')
+  () => group.newNodeId ?? t('nodeReplacement.unknownNode', 'Unknown'),
 )
 const locateNodeLabel = computed(() =>
-  t('rightSidePanel.locateNode', 'Locate node on canvas')
+  t('rightSidePanel.locateNode', 'Locate node on canvas'),
 )
 const titleToggleAriaLabel = computed(
   () =>
@@ -198,7 +198,7 @@ const titleToggleAriaLabel = computed(
       expanded.value
         ? t('rightSidePanel.missingNodePacks.collapse', 'Collapse')
         : t('rightSidePanel.missingNodePacks.expand', 'Expand')
-    } ${group.type}`
+    } ${group.type}`,
 )
 const primaryLocatableNodeType = computed(() => {
   if (group.nodeTypes.length !== 1) return null
@@ -222,7 +222,7 @@ function getLabel(nodeType: MissingNodeType): string {
 }
 
 function isLocatableNodeType(
-  nodeType: MissingNodeType
+  nodeType: MissingNodeType,
 ): nodeType is Exclude<MissingNodeType, string> & { nodeId: string | number } {
   return typeof nodeType !== 'string' && nodeType.nodeId != null
 }

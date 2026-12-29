@@ -1,49 +1,44 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import {
+  assert,
   afterEach,
   beforeEach,
   describe,
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
-import { isReactive, isReadonly, nextTick } from 'vue'
+import { computed, isReactive, isReadonly, nextTick } from 'vue'
 
 import {
   startFeatureFlagTelemetry,
-  useFeatureFlags
+  useFeatureFlags,
 } from '@/composables/useFeatureFlags'
-import * as distributionTypes from '@/platform/distribution/types'
 import {
-  authenticatedRemoteConfigState,
-  remoteConfig,
-  remoteConfigState,
-  sessionAgentGrant,
-  sessionAgentGrantValidUntil,
-  useRemoteConfigCache
-} from '@/platform/remoteConfig/remoteConfig'
+  setLocalBillingNewUxEnabled,
+  setLocalBillingWebEnabled,
+} from '@/platform/billing/localBillingWebEnabled'
+import * as distributionTypes from '@/platform/distribution/types'
+import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
 import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
 
-// Mock the API module
 vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/utils/sessionFeatureFlagOverride'), () => ({
-  getSessionOverride: vi.fn()
+  getSessionOverride: vi.fn(),
 }))
 
-// Mock the distribution types module
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: false,
-  isNightly: false
+  isDesktop: false,
+  isNightly: false,
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
-
-const { cachedBillingControlEnabled, cachedV1PaymentRecovery } =
-  useRemoteConfigCache()
 
 function persistFromAnotherTab(key: string, value: string) {
   localStorage.setItem(key, value)
@@ -51,12 +46,33 @@ function persistFromAnotherTab(key: string, value: string) {
     new StorageEvent('storage', {
       key,
       newValue: value,
-      storageArea: localStorage
-    })
+      storageArea: localStorage,
+    }),
   )
 }
 
 describe('useFeatureFlags', () => {
+  it.for([
+    { value: undefined, enabled: false },
+    { value: false, enabled: false },
+    { value: true, enabled: true },
+  ])(
+    'resolves CRDT diagnostics from the flag: $value',
+    ({ value, enabled }) => {
+      useRemoteConfigStore().acceptConfig(
+        { 'Comfy.Agent.CrdtDebug': value },
+        false,
+      )
+      localStorage.setItem('Comfy.Agent.CrdtDebug.enabled', 'true')
+      expect(useFeatureFlags().flags.agentCrdtDebugEnabled).toBe(enabled)
+    },
+  )
+
+  afterEach(() => {
+    vi.mocked(distributionTypes).isCloud = false
+    vi.mocked(distributionTypes).isNightly = false
+  })
+
   describe('flags object', () => {
     it('should provide reactive readonly flags', () => {
       const { flags } = useFeatureFlags()
@@ -70,28 +86,28 @@ describe('useFeatureFlags', () => {
         (path, defaultValue) => {
           if (path === ServerFeatureFlag.SUPPORTS_PREVIEW_METADATA) return true
           return defaultValue
-        }
+        },
       )
 
       const { flags } = useFeatureFlags()
       expect(flags.supportsPreviewMetadata).toBe(true)
       expect(api.getServerFeature).toHaveBeenCalledWith(
-        ServerFeatureFlag.SUPPORTS_PREVIEW_METADATA
+        ServerFeatureFlag.SUPPORTS_PREVIEW_METADATA,
       )
     })
 
     it('should access maxUploadSize', () => {
       vi.mocked(api.getServerFeature).mockImplementation(
         (path, defaultValue) => {
-          if (path === ServerFeatureFlag.MAX_UPLOAD_SIZE) return 209715200 // 200MB
+          if (path === ServerFeatureFlag.MAX_UPLOAD_SIZE) return 209715200
           return defaultValue
-        }
+        },
       )
 
       const { flags } = useFeatureFlags()
       expect(flags.maxUploadSize).toBe(209715200)
       expect(api.getServerFeature).toHaveBeenCalledWith(
-        ServerFeatureFlag.MAX_UPLOAD_SIZE
+        ServerFeatureFlag.MAX_UPLOAD_SIZE,
       )
     })
 
@@ -100,19 +116,19 @@ describe('useFeatureFlags', () => {
         (path, defaultValue) => {
           if (path === ServerFeatureFlag.MANAGER_SUPPORTS_V4) return true
           return defaultValue
-        }
+        },
       )
 
       const { flags } = useFeatureFlags()
       expect(flags.supportsManagerV4).toBe(true)
       expect(api.getServerFeature).toHaveBeenCalledWith(
-        ServerFeatureFlag.MANAGER_SUPPORTS_V4
+        ServerFeatureFlag.MANAGER_SUPPORTS_V4,
       )
     })
 
     it('should return undefined when features are not available and no default provided', () => {
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -128,7 +144,7 @@ describe('useFeatureFlags', () => {
         (path, defaultValue) => {
           if (path === 'custom.feature') return 'custom-value'
           return defaultValue
-        }
+        },
       )
 
       const { featureFlag } = useFeatureFlags()
@@ -137,7 +153,7 @@ describe('useFeatureFlags', () => {
       expect(customFlag.value).toBe('custom-value')
       expect(api.getServerFeature).toHaveBeenCalledWith(
         'custom.feature',
-        'default'
+        'default',
       )
     })
 
@@ -146,7 +162,7 @@ describe('useFeatureFlags', () => {
         (path, defaultValue) => {
           if (path === 'extension.custom.nested.feature') return true
           return defaultValue
-        }
+        },
       )
 
       const { featureFlag } = useFeatureFlags()
@@ -160,7 +176,7 @@ describe('useFeatureFlags', () => {
         (path, defaultValue) => {
           if (path === ServerFeatureFlag.MAX_UPLOAD_SIZE) return 104857600
           return defaultValue
-        }
+        },
       )
 
       const { featureFlag } = useFeatureFlags()
@@ -171,14 +187,10 @@ describe('useFeatureFlags', () => {
   })
 
   describe('hostedBillingDestination', () => {
-    afterEach(() => {
-      remoteConfig.value = {}
-    })
-
     it('stays on stripe when the server reports nothing, even with a development URL configured', () => {
       vi.stubEnv('VITE_BILLING_WEB_URL', 'http://localhost:5174')
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -187,194 +199,120 @@ describe('useFeatureFlags', () => {
       expect(flags.hostedBillingWebEnabled).toBe(false)
       expect(api.getServerFeature).toHaveBeenCalledWith(
         ServerFeatureFlag.HOSTED_BILLING_DESTINATION,
-        'stripe'
+        'stripe',
       )
     })
 
     it('enables the hosted app only on the billing_web variant', () => {
       const { flags } = useFeatureFlags()
 
-      remoteConfig.value = { hosted_billing_destination: 'billing_web' }
+      useRemoteConfigStore().acceptConfig(
+        { hosted_billing_destination: 'billing_web' },
+        false,
+      )
       expect(flags.hostedBillingDestination).toBe('billing_web')
       expect(flags.hostedBillingWebEnabled).toBe(true)
 
-      remoteConfig.value = { hosted_billing_destination: 'true' }
+      useRemoteConfigStore().acceptConfig(
+        { hosted_billing_destination: 'true' },
+        false,
+      )
       expect(flags.hostedBillingDestination).toBe('stripe')
       expect(flags.hostedBillingWebEnabled).toBe(false)
     })
   })
 
-  describe('billingSdkTopupEnabled', () => {
-    afterEach(() => {
-      remoteConfig.value = {}
-    })
-
+  describe('billingNewUxEnabled', () => {
     it.for([
-      ['missing', undefined, false],
-      ['malformed', 'true', false],
-      ['true', true, true]
-    ] as const)('is fail-closed for %s values', ([, value, expected]) => {
-      vi.mocked(api.getServerFeature).mockReturnValue(value)
+      { label: 'absent', value: undefined, enabled: false },
+      { label: 'false', value: false, enabled: false },
+      { label: 'a string', value: 'true', enabled: false },
+      { label: 'true', value: true, enabled: true },
+    ])(
+      'enables the 1.61 billing UX only for literal true ($label)',
+      ({ value, enabled }) => {
+        useRemoteConfigStore().acceptConfig({}, false)
+        vi.mocked(api.getServerFeature).mockReturnValue(value)
 
-      expect(useFeatureFlags().flags.billingSdkTopupEnabled).toBe(expected)
-      expect(api.getServerFeature).toHaveBeenCalledWith(
-        ServerFeatureFlag.BILLING_SDK_TOPUP_ENABLED,
-        false
+        expect(useFeatureFlags().flags.billingNewUxEnabled).toBe(enabled)
+      },
+    )
+
+    it('reads the billing rollout from /features', () => {
+      useRemoteConfigStore().acceptConfig(
+        { billing_new_ux_enabled: true },
+        false,
       )
+      vi.mocked(api.getServerFeature).mockReturnValue(false)
+
+      expect(useFeatureFlags().flags.billingNewUxEnabled).toBe(true)
     })
 
-    it('is false when feature lookup throws', () => {
-      vi.mocked(api.getServerFeature).mockImplementation(() => {
-        throw new Error('feature service unavailable')
+    describe('off cloud, from the flags local reads from Cloud', () => {
+      beforeEach(() => {
+        vi.mocked(api.getServerFeature).mockReturnValue(false)
       })
 
-      expect(useFeatureFlags().flags.billingSdkTopupEnabled).toBe(false)
-    })
-
-    // `/features` is the channel the cloud staged rollout actually publishes
-    // on, and boot awaits it; the WebSocket handshake lands after the billing
-    // gate has already chosen a rail.
-    it.for([
-      { source: 'topup', config: { billing_sdk_topup_enabled: true } },
-      {
-        source: 'subscription',
-        config: { billing_sdk_subscription_enabled: true }
-      }
-    ])('reads the $source flag off /features', ({ config }) => {
-      vi.mocked(api.getServerFeature).mockReturnValue(undefined)
-      remoteConfig.value = config
-
-      const { flags } = useFeatureFlags()
-
-      expect(
-        'billing_sdk_topup_enabled' in config
-          ? flags.billingSdkTopupEnabled
-          : flags.billingSdkSubscriptionEnabled
-      ).toBe(true)
-    })
-
-    it('falls back to the handshake while /features omits the key', () => {
-      remoteConfig.value = {}
-      vi.mocked(api.getServerFeature).mockReturnValue(true)
-
-      expect(useFeatureFlags().flags.billingSdkTopupEnabled).toBe(true)
-    })
-
-    it('refuses a malformed /features value without asking the handshake', () => {
-      remoteConfig.value = {
-        billing_sdk_topup_enabled: 'true'
-      } as unknown as typeof remoteConfig.value
-      vi.mocked(api.getServerFeature).mockReturnValue(true)
-
-      expect(useFeatureFlags().flags.billingSdkTopupEnabled).toBe(false)
-    })
-  })
-
-  describe('billingSdkTopupRailEnabled', () => {
-    afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
-    })
-
-    it.for([
-      { auth: 'off', unifiedCloudAuth: false, expected: false },
-      { auth: 'on', unifiedCloudAuth: true, expected: true }
-    ])(
-      'follows the SDK flag only while unified auth is $auth',
-      ({ unifiedCloudAuth, expected }) => {
-        vi.mocked(distributionTypes).isCloud = true
-        vi.mocked(api.getServerFeature).mockImplementation((path) => {
-          if (path === ServerFeatureFlag.BILLING_SDK_TOPUP_ENABLED) return true
-          if (path === ServerFeatureFlag.UNIFIED_CLOUD_AUTH)
-            return unifiedCloudAuth
-          return false
-        })
-
-        expect(useFeatureFlags().flags.billingSdkTopupRailEnabled).toBe(
-          expected
-        )
-      }
-    )
-  })
-
-  describe('billingSdkSubscriptionEnabled', () => {
-    it.for([
-      ['missing', undefined, false],
-      ['malformed', 'true', false],
-      ['true', true, true]
-    ] as const)('is fail-closed for %s values', ([, value, expected]) => {
-      vi.mocked(api.getServerFeature).mockReturnValue(value)
-
-      expect(useFeatureFlags().flags.billingSdkSubscriptionEnabled).toBe(
-        expected
-      )
-      expect(api.getServerFeature).toHaveBeenCalledWith(
-        ServerFeatureFlag.BILLING_SDK_SUBSCRIPTION_ENABLED,
-        false
-      )
-    })
-
-    it('is false when feature lookup throws', () => {
-      vi.mocked(api.getServerFeature).mockImplementation(() => {
-        throw new Error('feature service unavailable')
+      afterEach(() => {
+        setLocalBillingWebEnabled(false)
+        setLocalBillingNewUxEnabled(false)
       })
 
-      expect(useFeatureFlags().flags.billingSdkSubscriptionEnabled).toBe(false)
-    })
-  })
+      it('follows Cloud while the handoff is open', () => {
+        const { flags } = useFeatureFlags()
+        const shown = computed(() => flags.billingNewUxEnabled)
+        setLocalBillingWebEnabled(true)
 
-  describe('billingSdkSubscriptionRailEnabled', () => {
-    afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
-    })
+        expect(shown.value).toBe(false)
+        setLocalBillingNewUxEnabled(true)
+        expect(shown.value).toBe(true)
+        setLocalBillingWebEnabled(false)
+        expect(shown.value).toBe(false)
+      })
 
-    it.for([
-      { auth: 'off', unifiedCloudAuth: false, expected: false },
-      { auth: 'on', unifiedCloudAuth: true, expected: true }
-    ])(
-      'follows the SDK flag only while unified auth is $auth',
-      ({ unifiedCloudAuth, expected }) => {
+      it('ignores those flags on Cloud', () => {
         vi.mocked(distributionTypes).isCloud = true
-        vi.mocked(api.getServerFeature).mockImplementation((path) => {
-          if (path === ServerFeatureFlag.BILLING_SDK_SUBSCRIPTION_ENABLED)
-            return true
-          if (path === ServerFeatureFlag.UNIFIED_CLOUD_AUTH)
-            return unifiedCloudAuth
-          return false
-        })
+        setLocalBillingWebEnabled(true)
+        setLocalBillingNewUxEnabled(true)
 
-        expect(useFeatureFlags().flags.billingSdkSubscriptionRailEnabled).toBe(
-          expected
-        )
-      }
-    )
+        expect(useFeatureFlags().flags.billingNewUxEnabled).toBe(false)
+      })
+    })
   })
 
-  describe('ssoEnabled', () => {
-    afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
-    })
+  describe('billingSdkRailEnabled', () => {
+    it.for([
+      { build: 'the Cloud build', cloud: true, expected: true },
+      { build: 'any other build', cloud: false, expected: false },
+    ])('is $expected on $build', ({ cloud, expected }) => {
+      vi.mocked(distributionTypes).isCloud = cloud
 
+      expect(useFeatureFlags().flags.billingSdkRailEnabled).toBe(expected)
+    })
+  })
+
+  describe.for(['ssoEnabled', 'lineagePanelEnabled'] as const)('%s', (flag) => {
     it.for([
       {
         case: 'missing on cloud',
         cloud: true,
         value: undefined,
-        expected: false
+        expected: false,
       },
       { case: 'false on cloud', cloud: true, value: false, expected: false },
       {
         case: 'malformed on cloud',
         cloud: true,
         value: 'true',
-        expected: false
+        expected: false,
       },
       { case: 'true on cloud', cloud: true, value: true, expected: true },
-      { case: 'true off cloud', cloud: false, value: true, expected: false }
+      { case: 'true off cloud', cloud: false, value: true, expected: false },
     ])('is $expected when $case', ({ cloud, value, expected }) => {
       vi.mocked(distributionTypes).isCloud = cloud
       vi.mocked(api.getServerFeature).mockReturnValue(value)
 
-      expect(useFeatureFlags().flags.ssoEnabled).toBe(expected)
+      expect(useFeatureFlags().flags[flag]).toBe(expected)
     })
 
     it('is false on cloud when feature lookup throws', () => {
@@ -383,54 +321,50 @@ describe('useFeatureFlags', () => {
         throw new Error('feature service unavailable')
       })
 
-      expect(useFeatureFlags().flags.ssoEnabled).toBe(false)
+      expect(useFeatureFlags().flags[flag]).toBe(false)
     })
   })
 
   describe.for([
     {
       flag: 'unifiedBillingSettingsEnabled' as const,
-      offCloudTrue: true
-    }
+      offCloudTrue: false,
+    },
   ])('$flag', ({ flag, offCloudTrue }) => {
-    afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
-    })
-
     it.for([
       {
         case: 'missing on cloud',
         cloud: true,
         value: undefined,
-        expected: false
+        expected: false,
       },
       { case: 'false on cloud', cloud: true, value: false, expected: false },
       {
         case: 'malformed on cloud',
         cloud: true,
         value: 'true',
-        expected: false
+        expected: false,
       },
       { case: 'true on cloud', cloud: true, value: true, expected: true },
       {
         case: 'missing off cloud',
         cloud: false,
         value: undefined,
-        expected: false
+        expected: false,
       },
       { case: 'false off cloud', cloud: false, value: false, expected: false },
       {
         case: 'malformed off cloud',
         cloud: false,
         value: 'true',
-        expected: false
+        expected: false,
       },
       {
         case: 'true off cloud',
         cloud: false,
         value: true,
-        expected: offCloudTrue
-      }
+        expected: offCloudTrue,
+      },
     ])('is $expected when $case', ({ cloud, value, expected }) => {
       vi.mocked(distributionTypes).isCloud = cloud
       vi.mocked(api.getServerFeature).mockReturnValue(value)
@@ -455,26 +389,68 @@ describe('useFeatureFlags', () => {
     })
   })
 
-  describe('localWebSsoEnabled', () => {
+  describe('unifiedBillingSettingsEnabled off cloud', () => {
     afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
+      setLocalBillingWebEnabled(false)
     })
 
+    it.for([
+      {
+        case: 'local web with local_billing_web on',
+        desktop: false,
+        flag: true,
+        expected: true,
+      },
+      {
+        case: 'local web with local_billing_web off',
+        desktop: false,
+        flag: false,
+        expected: false,
+      },
+      {
+        case: 'Desktop with local_billing_web on',
+        desktop: true,
+        flag: true,
+        expected: false,
+      },
+    ])('is $expected on $case', ({ desktop, flag, expected }) => {
+      vi.stubGlobal('__comfyDesktop2', desktop ? {} : undefined)
+      setLocalBillingWebEnabled(flag)
+      vi.mocked(api.getServerFeature).mockReturnValue(true)
+
+      expect(useFeatureFlags().flags.unifiedBillingSettingsEnabled).toBe(
+        expected,
+      )
+    })
+
+    it('follows the flag as it changes on local web', () => {
+      const { flags } = useFeatureFlags()
+      const shown = computed(() => flags.unifiedBillingSettingsEnabled)
+
+      expect(shown.value).toBe(false)
+      setLocalBillingWebEnabled(true)
+      expect(shown.value).toBe(true)
+      setLocalBillingWebEnabled(false)
+      expect(shown.value).toBe(false)
+    })
+  })
+
+  describe('localWebSsoEnabled', () => {
     it.for([
       {
         case: 'missing locally',
         cloud: false,
         value: undefined,
-        expected: false
+        expected: false,
       },
       {
         case: 'malformed locally',
         cloud: false,
         value: 'true',
-        expected: false
+        expected: false,
       },
       { case: 'true locally', cloud: false, value: true, expected: true },
-      { case: 'true on cloud', cloud: true, value: true, expected: false }
+      { case: 'true on cloud', cloud: true, value: true, expected: false },
     ])('is $expected when $case', ({ cloud, value, expected }) => {
       vi.mocked(distributionTypes).isCloud = cloud
       vi.mocked(api.getServerFeature).mockReturnValue(value)
@@ -483,19 +459,43 @@ describe('useFeatureFlags', () => {
     })
   })
 
+  describe('localMcpConnectEnabled', () => {
+    it.for([
+      { case: 'missing', cloud: false, value: undefined, expected: false },
+      { case: 'malformed', cloud: false, value: 'true', expected: false },
+      { case: 'true locally', cloud: false, value: true, expected: true },
+      { case: 'true on cloud', cloud: true, value: true, expected: false },
+    ])('is $expected when $case', ({ cloud, value, expected }) => {
+      vi.mocked(distributionTypes).isCloud = cloud
+      vi.mocked(api.getServerFeature).mockReturnValue(value)
+
+      expect(useFeatureFlags().flags.localMcpConnectEnabled).toBe(expected)
+    })
+  })
+
+  describe('workspaceBudgetsHardCapsEnabled', () => {
+    it.for([
+      { case: 'missing', value: undefined, expected: false },
+      { case: 'malformed', value: 'true', expected: false },
+      { case: 'served false', value: false, expected: false },
+      { case: 'served true', value: true, expected: true },
+    ])('is $expected when $case', ({ value, expected }) => {
+      vi.mocked(api.getServerFeature).mockReturnValue(value)
+
+      expect(useFeatureFlags().flags.workspaceBudgetsHardCapsEnabled).toBe(
+        expected,
+      )
+    })
+  })
+
   describe('nodeLibraryEssentialsEnabled', () => {
     beforeEach(() => {
       vi.mocked(distributionTypes).isNightly = true
     })
 
-    afterEach(() => {
-      vi.mocked(distributionTypes).isNightly = false
-      remoteConfig.value = {}
-    })
-
     it('defaults on when nightly serves no value for the flag', () => {
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -503,9 +503,12 @@ describe('useFeatureFlags', () => {
     })
 
     it('lets a remote config false turn off the nightly default', () => {
-      remoteConfig.value = { node_library_essentials_enabled: false }
+      useRemoteConfigStore().acceptConfig(
+        { node_library_essentials_enabled: false },
+        false,
+      )
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -516,7 +519,7 @@ describe('useFeatureFlags', () => {
       vi.mocked(api.getServerFeature).mockImplementation((path, defaultValue) =>
         path === ServerFeatureFlag.NODE_LIBRARY_ESSENTIALS_ENABLED
           ? false
-          : defaultValue
+          : defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -527,12 +530,8 @@ describe('useFeatureFlags', () => {
   describe('openOnCloudEnabled', () => {
     beforeEach(() => {
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
-    })
-
-    afterEach(() => {
-      remoteConfig.value = {}
     })
 
     it('stays off in a production build that serves no value', () => {
@@ -541,53 +540,128 @@ describe('useFeatureFlags', () => {
       expect(useFeatureFlags().flags.openOnCloudEnabled).toBe(false)
     })
 
-    it('defaults on in a development build that serves no value', () => {
+    it('stays off in a development build that serves no value', () => {
       vi.stubEnv('DEV', true)
 
-      expect(useFeatureFlags().flags.openOnCloudEnabled).toBe(true)
+      expect(useFeatureFlags().flags.openOnCloudEnabled).toBe(false)
+    })
+
+    it('keeps local controls off while the Cloud account decision is unavailable', () => {
+      useRemoteConfigStore().acceptConfig(
+        {
+          open_on_cloud_enabled: true,
+          open_on_cloud_use_local_agent_enabled: true,
+        },
+        false,
+      )
+
+      const { flags } = useFeatureFlags()
+      expect(flags.openOnCloudEnabled).toBe(false)
+      expect(flags.openOnCloudUseLocalAgentEnabled).toBe(false)
     })
 
     it.for([
       { dev: false, served: true, expected: true },
-      { dev: true, served: false, expected: false }
+      { dev: true, served: false, expected: false },
     ])(
       'follows a remote config $served over the dev=$dev default',
       ({ dev, served, expected }) => {
+        vi.mocked(distributionTypes).isCloud = true
+        onTestFinished(() => {
+          vi.mocked(distributionTypes).isCloud = false
+        })
         vi.stubEnv('DEV', dev)
-        remoteConfig.value = { open_on_cloud_enabled: served }
+        useRemoteConfigStore().acceptConfig(
+          { open_on_cloud_enabled: served },
+          false,
+        )
 
         expect(useFeatureFlags().flags.openOnCloudEnabled).toBe(expected)
-      }
+      },
+    )
+  })
+
+  describe('openOnCloudUseLocalAgentEnabled', () => {
+    beforeEach(() => {
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (_path, defaultValue) => defaultValue,
+      )
+    })
+
+    it.for([false, true])('defaults off in dev=%s', (dev) => {
+      vi.stubEnv('DEV', dev)
+
+      expect(useFeatureFlags().flags.openOnCloudUseLocalAgentEnabled).toBe(
+        false,
+      )
+    })
+
+    it.for([
+      { case: 'boolean true', served: true, expected: true },
+      { case: 'boolean false', served: false, expected: false },
+      { case: 'string "true"', served: 'true', expected: false },
+    ])(
+      'uses only a boolean true from remote config: $case',
+      async ({ served, expected }) => {
+        vi.mocked(distributionTypes).isCloud = true
+        onTestFinished(() => {
+          vi.mocked(distributionTypes).isCloud = false
+        })
+        const previousConfig = window.__CONFIG__
+        onTestFinished(() => {
+          window.__CONFIG__ = previousConfig
+        })
+        vi.mocked(api.apiURL).mockReturnValue('/api/features')
+        vi.mocked(fetch).mockResolvedValue(
+          Response.json({ open_on_cloud_use_local_agent_enabled: served }),
+        )
+
+        await refreshRemoteConfig({ useAuth: false })
+
+        expect(useRemoteConfigStore().loadState).toBe('anonymous')
+        expect(useFeatureFlags().flags.openOnCloudUseLocalAgentEnabled).toBe(
+          expected,
+        )
+      },
     )
   })
 
   describe('assetsEnabled', () => {
-    it.for([
-      ['stable cohort without the flag', undefined, false],
-      ['beta cohort with the flag', true, true],
-      ['beta cohort after the kill switch', false, false]
-    ] as const)(
-      'maps the %s response to the expected state',
-      ([, servedValue, expected]) => {
-        vi.mocked(api.getServerFeature).mockImplementation(
-          (path, defaultValue) =>
-            path === 'assets' && servedValue !== undefined
-              ? servedValue
-              : defaultValue
-        )
+    it('defaults to disabled when Core omits the socket flag', () => {
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (_path, defaultValue) => defaultValue,
+      )
 
-        expect(useFeatureFlags().flags.assetsEnabled).toBe(expected)
-      }
-    )
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(false)
+    })
+
+    it.for([
+      { served: true, enabled: true },
+      { served: false, enabled: false },
+    ])('reads the Core socket flag $served', ({ served, enabled }) => {
+      vi.mocked(api.getServerFeature).mockReturnValue(served)
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
+    })
+
+    it.for([
+      { served: undefined, enabled: true },
+      { served: false, enabled: false },
+    ])('reads the Cloud response flag $served', ({ served, enabled }) => {
+      vi.mocked(distributionTypes).isCloud = true
+      vi.mocked(api.getServerFeature).mockReturnValue(false)
+      useRemoteConfigStore().acceptConfig({ assets: served }, false)
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(enabled)
+    })
   })
 
   describe('partnerNodeGovernanceEnabled', () => {
-    afterEach(() => {
-      remoteConfig.value = {}
-    })
-
     it('uses the workspace eligibility flag', () => {
-      remoteConfig.value = { partner_node_governance_enabled: true }
+      useRemoteConfigStore().acceptConfig(
+        { partner_node_governance_enabled: true },
+        false,
+      )
 
       const { flags } = useFeatureFlags()
 
@@ -596,7 +670,7 @@ describe('useFeatureFlags', () => {
 
     it('defaults to false when the remote flag is unset', () => {
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -606,12 +680,11 @@ describe('useFeatureFlags', () => {
   })
 
   describe('deploymentCompatibilityMarksEnabled', () => {
-    afterEach(() => {
-      remoteConfig.value = {}
-    })
-
     it('turns on from remote config', () => {
-      remoteConfig.value = { deployment_compatibility_marks_enabled: true }
+      useRemoteConfigStore().acceptConfig(
+        { deployment_compatibility_marks_enabled: true },
+        false,
+      )
 
       const { flags } = useFeatureFlags()
 
@@ -620,7 +693,7 @@ describe('useFeatureFlags', () => {
 
     it('falls back to the server feature of the same key', () => {
       vi.mocked(api.getServerFeature).mockImplementation((path, defaultValue) =>
-        path === 'deployment_compatibility_marks_enabled' ? true : defaultValue
+        path === 'deployment_compatibility_marks_enabled' ? true : defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -630,7 +703,7 @@ describe('useFeatureFlags', () => {
 
     it('defaults to false when the remote flag is unset', () => {
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -640,12 +713,11 @@ describe('useFeatureFlags', () => {
   })
 
   describe('runtimeLibraryModelsEnabled', () => {
-    afterEach(() => {
-      remoteConfig.value = {}
-    })
-
     it('turns on from remote config', () => {
-      remoteConfig.value = { runtime_library_models_enabled: true }
+      useRemoteConfigStore().acceptConfig(
+        { runtime_library_models_enabled: true },
+        false,
+      )
 
       const { flags } = useFeatureFlags()
 
@@ -654,7 +726,7 @@ describe('useFeatureFlags', () => {
 
     it('falls back to the server feature of the same key', () => {
       vi.mocked(api.getServerFeature).mockImplementation((path, defaultValue) =>
-        path === 'runtime_library_models_enabled' ? true : defaultValue
+        path === 'runtime_library_models_enabled' ? true : defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -664,7 +736,7 @@ describe('useFeatureFlags', () => {
 
     it('defaults to false when the remote flag is unset', () => {
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -673,13 +745,60 @@ describe('useFeatureFlags', () => {
     })
   })
 
-  describe('modelUploadFolders', () => {
-    afterEach(() => {
-      remoteConfig.value = {}
+  describe('customDeploymentsEditorEnabled', () => {
+    it('turns on from remote config', () => {
+      useRemoteConfigStore().acceptConfig(
+        { custom_deployments_editor_enabled: true },
+        false,
+      )
+
+      expect(useFeatureFlags().flags.customDeploymentsEditorEnabled).toBe(true)
     })
 
+    it.for([
+      { served: undefined, label: 'unset' },
+      { served: 'true', label: 'a string' },
+      { served: 1, label: 'a number' },
+    ])('stays off when the served value is $label', ({ served }) => {
+      vi.mocked(api.getServerFeature).mockImplementation((path, defaultValue) =>
+        path === 'custom_deployments_editor_enabled'
+          ? (served ?? defaultValue)
+          : defaultValue,
+      )
+
+      expect(useFeatureFlags().flags.customDeploymentsEditorEnabled).toBe(false)
+    })
+
+    it('stays off when the lookup throws', () => {
+      vi.mocked(api.getServerFeature).mockImplementation(() => {
+        throw new Error('features not loaded')
+      })
+
+      expect(useFeatureFlags().flags.customDeploymentsEditorEnabled).toBe(false)
+    })
+
+    it.for([
+      { served: 'true', label: 'a string' },
+      { served: 1, label: 'a number' },
+    ])('stays off when remote config serves $label', ({ served }) => {
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (_path, defaultValue) => defaultValue,
+      )
+      useRemoteConfigStore().acceptConfig(
+        { custom_deployments_editor_enabled: served },
+        false,
+      )
+
+      expect(useFeatureFlags().flags.customDeploymentsEditorEnabled).toBe(false)
+    })
+  })
+
+  describe('modelUploadFolders', () => {
     it('lists the folders the server accepts uploads into', () => {
-      remoteConfig.value = { model_upload_folders: ['checkpoints', 'loras'] }
+      useRemoteConfigStore().acceptConfig(
+        { model_upload_folders: ['checkpoints', 'loras'] },
+        false,
+      )
 
       const { flags } = useFeatureFlags()
 
@@ -688,7 +807,7 @@ describe('useFeatureFlags', () => {
 
     it('is empty when the server sends no list', () => {
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -711,7 +830,7 @@ describe('useFeatureFlags', () => {
         (path, defaultValue) => {
           if (path === ServerFeatureFlag.ASSET_DELETION_ENABLED) return true
           return defaultValue
-        }
+        },
       )
 
       const { flags } = useFeatureFlags()
@@ -756,23 +875,11 @@ describe('useFeatureFlags', () => {
   describe('auth-gated flags on cloud', () => {
     beforeEach(() => {
       vi.mocked(distributionTypes).isCloud = true
-      remoteConfigState.value = 'unloaded'
-      remoteConfig.value = {}
-      cachedBillingControlEnabled.value = undefined
-      cachedV1PaymentRecovery.value = undefined
-    })
-
-    afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
-      remoteConfigState.value = 'unloaded'
-      remoteConfig.value = {}
-      cachedBillingControlEnabled.value = undefined
-      cachedV1PaymentRecovery.value = undefined
     })
 
     it.for([
       { stored: 'false', expected: false },
-      { stored: 'true', expected: true }
+      { stored: 'true', expected: true },
     ])(
       'resolves a persisted $stored as a boolean during the auth window',
       ({ stored, expected }) => {
@@ -787,12 +894,16 @@ describe('useFeatureFlags', () => {
 
         expect(flags.billingControlEnabled).toBe(expected)
         expect(flags.v1PaymentRecovery).toBe(expected)
-      }
+      },
     )
 
     it('returns the cached session value during the auth window', () => {
-      cachedBillingControlEnabled.value = true
-      cachedV1PaymentRecovery.value = true
+      const store = useRemoteConfigStore()
+      store.acceptConfig(
+        { billing_control_enabled: true, v1_payment_recovery: true },
+        true,
+      )
+      store.invalidate()
 
       const { flags } = useFeatureFlags()
       expect(flags.billingControlEnabled).toBe(true)
@@ -806,12 +917,13 @@ describe('useFeatureFlags', () => {
     })
 
     it('prefers authenticated remoteConfig over the server feature fallback', () => {
-      remoteConfigState.value = 'authenticated'
-      authenticatedRemoteConfigState.value = 'authenticated'
-      remoteConfig.value = {
-        billing_control_enabled: false,
-        v1_payment_recovery: true
-      }
+      useRemoteConfigStore().acceptConfig(
+        {
+          billing_control_enabled: false,
+          v1_payment_recovery: true,
+        },
+        true,
+      )
       vi.mocked(api.getServerFeature).mockReturnValue(false)
 
       const { flags } = useFeatureFlags()
@@ -820,15 +932,13 @@ describe('useFeatureFlags', () => {
     })
 
     it('falls back to api.getServerFeature when authenticated config omits the flag', () => {
-      remoteConfigState.value = 'authenticated'
-      authenticatedRemoteConfigState.value = 'authenticated'
-      remoteConfig.value = {}
+      useRemoteConfigStore().acceptConfig({}, true)
       vi.mocked(api.getServerFeature).mockImplementation(
         (path, defaultValue) => {
           if (path === ServerFeatureFlag.BILLING_CONTROL_ENABLED) return true
           if (path === ServerFeatureFlag.V1_PAYMENT_RECOVERY) return true
           return defaultValue
-        }
+        },
       )
 
       const { flags } = useFeatureFlags()
@@ -843,14 +953,14 @@ describe('useFeatureFlags', () => {
         (path, defaultValue) => {
           if (path === ServerFeatureFlag.SIGNUP_TURNSTILE) return 'enforce'
           return defaultValue
-        }
+        },
       )
 
       const { flags } = useFeatureFlags()
       expect(flags.signupTurnstileMode).toBe('enforce')
       expect(api.getServerFeature).toHaveBeenCalledWith(
         ServerFeatureFlag.SIGNUP_TURNSTILE,
-        'off'
+        'off',
       )
     })
 
@@ -858,7 +968,7 @@ describe('useFeatureFlags', () => {
       vi.mocked(api.getServerFeature).mockReturnValue('off')
       localStorage.setItem(
         `ff:${ServerFeatureFlag.SIGNUP_TURNSTILE}`,
-        '"shadow"'
+        '"shadow"',
       )
 
       const { flags } = useFeatureFlags()
@@ -867,12 +977,11 @@ describe('useFeatureFlags', () => {
   })
 
   describe('supportsModelTypeTags', () => {
-    afterEach(() => {
-      remoteConfig.value = {}
-    })
-
     it('uses the remote config value', () => {
-      remoteConfig.value = { supports_model_type_tags: true }
+      useRemoteConfigStore().acceptConfig(
+        { supports_model_type_tags: true },
+        false,
+      )
 
       const { flags } = useFeatureFlags()
 
@@ -884,7 +993,7 @@ describe('useFeatureFlags', () => {
         (path, defaultValue) => {
           if (path === ServerFeatureFlag.SUPPORTS_MODEL_TYPE_TAGS) return true
           return defaultValue
-        }
+        },
       )
 
       const { flags } = useFeatureFlags()
@@ -892,13 +1001,13 @@ describe('useFeatureFlags', () => {
       expect(flags.supportsModelTypeTags).toBe(true)
       expect(api.getServerFeature).toHaveBeenCalledWith(
         ServerFeatureFlag.SUPPORTS_MODEL_TYPE_TAGS,
-        false
+        false,
       )
     })
 
     it('defaults to false when neither source has the flag', () => {
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const { flags } = useFeatureFlags()
@@ -907,81 +1016,153 @@ describe('useFeatureFlags', () => {
     })
   })
 
-  describe('feature flag telemetry', () => {
-    afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
-      remoteConfigState.value = 'unloaded'
-      remoteConfig.value = {}
+  describe('asset management flags', () => {
+    function serveFlags(served: Record<string, unknown>) {
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (path, defaultValue) => served[path] ?? defaultValue,
+      )
+    }
+
+    function overrideFlags(overrides: Record<string, boolean>) {
+      vi.mocked(getSessionOverride).mockImplementation(
+        (flagKey) => overrides[flagKey],
+      )
+    }
+
+    function assetFlags() {
+      const { flags } = useFeatureFlags()
+      return {
+        management: flags.assetManagementEnabled,
+        folders: flags.assetFoldersEnabled,
+        search: flags.assetSearchEnabled,
+      }
+    }
+
+    it('is off when the server sends none of the flags', () => {
+      serveFlags({ assets: true })
+
+      expect(assetFlags()).toEqual({
+        management: false,
+        folders: false,
+        search: false,
+      })
     })
 
+    it('follows what the server reports', () => {
+      serveFlags({
+        assets: true,
+        asset_management: true,
+        asset_folders: true,
+        asset_search: false,
+      })
+
+      expect(assetFlags()).toEqual({
+        management: true,
+        folders: true,
+        search: false,
+      })
+    })
+
+    it.for([
+      { served: { assets: true, asset_management: 'true' } },
+      {
+        served: {
+          assets: true,
+          asset_management: true,
+          asset_folders: 1,
+          asset_search: 'false',
+        },
+        management: true,
+      },
+    ])(
+      'counts only a literal true: $served',
+      ({ served, management = false }) => {
+        serveFlags(served)
+
+        expect(assetFlags()).toEqual({
+          management,
+          folders: false,
+          search: false,
+        })
+      },
+    )
+
+    it('follows the server features on cloud too', () => {
+      vi.mocked(distributionTypes).isCloud = true
+      serveFlags({ asset_management: true, asset_search: true })
+
+      expect(assetFlags()).toEqual({
+        management: true,
+        folders: false,
+        search: true,
+      })
+    })
+
+    it('reports each flag as the server sent it, without combining them', () => {
+      serveFlags({
+        assets: false,
+        asset_management: true,
+        asset_folders: false,
+        asset_search: true,
+      })
+
+      expect(assetFlags()).toEqual({
+        management: true,
+        folders: false,
+        search: true,
+      })
+    })
+
+    it('takes an override over what the server sent', () => {
+      serveFlags({ assets: true, asset_management: true, asset_folders: true })
+      overrideFlags({ asset_management: false, asset_folders: false })
+
+      expect(assetFlags()).toEqual({
+        management: false,
+        folders: false,
+        search: false,
+      })
+    })
+  })
+
+  describe('feature flag telemetry', () => {
     it('synchronizes resolved values when their sources change', async () => {
       vi.mocked(distributionTypes).isCloud = true
-      remoteConfigState.value = 'authenticated'
-      authenticatedRemoteConfigState.value = 'authenticated'
-      remoteConfig.value = {
-        partner_node_governance_enabled: false,
-        unified_cloud_auth: false
-      }
+      useRemoteConfigStore().acceptConfig(
+        {
+          partner_node_governance_enabled: false,
+        },
+        true,
+      )
       vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
+        (_path, defaultValue) => defaultValue,
       )
 
       const stop = startFeatureFlagTelemetry()
       onTestFinished(stop)
       expect(useTelemetry()?.trackFeatureFlagEvaluation).toHaveBeenCalledWith(
         ServerFeatureFlag.PARTNER_NODE_GOVERNANCE_ENABLED,
-        false
-      )
-      expect(useTelemetry()?.trackFeatureFlagEvaluation).toHaveBeenCalledWith(
-        ServerFeatureFlag.UNIFIED_CLOUD_AUTH,
-        false
+        false,
       )
       expect(useTelemetry()?.trackFeatureFlagEvaluation).toHaveBeenCalledWith(
         'assets',
-        true
+        true,
       )
 
       const currentTelemetry = useTelemetry()
-      if (!currentTelemetry) throw new Error('Expected telemetry mock')
+      assert.exists(currentTelemetry, 'Expected telemetry mock')
       vi.mocked(currentTelemetry.trackFeatureFlagEvaluation).mockClear()
-      remoteConfig.value = { partner_node_governance_enabled: true }
+      useRemoteConfigStore().acceptConfig(
+        { partner_node_governance_enabled: true },
+        false,
+      )
       await nextTick()
 
       expect(useTelemetry()?.trackFeatureFlagEvaluation).toHaveBeenCalledWith(
         ServerFeatureFlag.PARTNER_NODE_GOVERNANCE_ENABLED,
-        true
+        true,
       )
     })
-
-    it.for([
-      { served: true, override: undefined, reported: true },
-      { served: undefined, override: undefined, reported: false },
-      { served: false, override: true, reported: true }
-    ])(
-      'reports unified_web_session as $reported when the server serves $served and the session override is $override',
-      ({ served, override, reported }) => {
-        vi.mocked(getSessionOverride).mockImplementation((flagKey) =>
-          flagKey === ServerFeatureFlag.UNIFIED_WEB_SESSION
-            ? override
-            : undefined
-        )
-        vi.mocked(distributionTypes).isCloud = true
-        remoteConfigState.value = 'authenticated'
-        authenticatedRemoteConfigState.value = 'authenticated'
-        remoteConfig.value = { unified_web_session: served }
-        vi.mocked(api.getServerFeature).mockImplementation(
-          (_path, defaultValue) => defaultValue
-        )
-
-        const stop = startFeatureFlagTelemetry()
-        onTestFinished(stop)
-
-        expect(useTelemetry()?.trackFeatureFlagEvaluation).toHaveBeenCalledWith(
-          ServerFeatureFlag.UNIFIED_WEB_SESSION,
-          reported
-        )
-      }
-    )
 
     it('does not report when getters are only read', () => {
       vi.mocked(api.getServerFeature).mockReturnValue(false)
@@ -1006,205 +1187,16 @@ describe('useFeatureFlags', () => {
     })
   })
 
-  describe('unifiedCloudAuthEnabled', () => {
-    it('reads the unified_cloud_auth server feature when set', () => {
-      vi.mocked(distributionTypes).isCloud = true
-      vi.mocked(api.getServerFeature).mockImplementation(
-        (path, defaultValue) => {
-          if (path === ServerFeatureFlag.UNIFIED_CLOUD_AUTH) return true
-          return defaultValue
-        }
-      )
-
-      const { flags } = useFeatureFlags()
-      expect(flags.unifiedCloudAuthEnabled).toBe(true)
-    })
-
-    it('lets a dev override beat the server value', () => {
-      vi.mocked(distributionTypes).isCloud = true
-      vi.mocked(api.getServerFeature).mockReturnValue(false)
-      localStorage.setItem('ff:unified_cloud_auth', 'true')
-
-      const { flags } = useFeatureFlags()
-      expect(flags.unifiedCloudAuthEnabled).toBe(true)
-    })
-
-    it('is disabled outside the cloud distribution', () => {
-      vi.mocked(distributionTypes).isCloud = false
-      remoteConfig.value = { unified_cloud_auth: true }
-
-      expect(useFeatureFlags().flags.unifiedCloudAuthEnabled).toBe(false)
-    })
-  })
-
-  describe('unifiedWebSessionEnabled', () => {
-    beforeEach(() => {
-      vi.mocked(distributionTypes).isCloud = true
-      authenticatedRemoteConfigState.value = 'authenticated'
-      vi.mocked(api.getServerFeature).mockImplementation(
-        (_path, defaultValue) => defaultValue
-      )
-    })
-
-    afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
-      authenticatedRemoteConfigState.value = 'unloaded'
-      remoteConfigState.value = 'unloaded'
-      remoteConfig.value = {}
-    })
-
-    it.for([
-      {
-        name: 'is off when /api/features lacks the flag',
-        state: 'authenticated',
-        config: {},
-        expected: false
-      },
-      {
-        name: 'is off when remote config failed to load',
-        state: 'error',
-        config: {},
-        expected: false
-      },
-      {
-        name: 'is on when the server sends true',
-        state: 'authenticated',
-        config: { unified_web_session: true },
-        expected: true
-      }
-    ] as const)('$name', ({ state, config, expected }) => {
-      remoteConfigState.value = state
-      authenticatedRemoteConfigState.value =
-        state === 'authenticated' ? 'authenticated' : state
-      remoteConfig.value = config
-
-      expect(useFeatureFlags().flags.unifiedWebSessionEnabled).toBe(expected)
-    })
-
-    it('ignores the server-feature fallback when /api/features lacks the flag', () => {
-      remoteConfigState.value = 'authenticated'
-      authenticatedRemoteConfigState.value = 'authenticated'
-      vi.mocked(api.getServerFeature).mockImplementation((path, defaultValue) =>
-        path === ServerFeatureFlag.UNIFIED_WEB_SESSION ? true : defaultValue
-      )
-
-      expect(useFeatureFlags().flags.unifiedWebSessionEnabled).toBe(false)
-    })
-
-    it.for(['"true"', '"false"', '1'])(
-      'is off for the malformed override value %s',
-      (rawValue) => {
-        remoteConfigState.value = 'authenticated'
-        localStorage.setItem(
-          `ff:${ServerFeatureFlag.UNIFIED_WEB_SESSION}`,
-          rawValue
-        )
-
-        expect(useFeatureFlags().flags.unifiedWebSessionEnabled).toBe(false)
-      }
-    )
-
-    it('lets a false ff: override turn off a server true', () => {
-      remoteConfigState.value = 'authenticated'
-      remoteConfig.value = { unified_web_session: true }
-      localStorage.setItem(
-        `ff:${ServerFeatureFlag.UNIFIED_WEB_SESSION}`,
-        'false'
-      )
-
-      expect(useFeatureFlags().flags.unifiedWebSessionEnabled).toBe(false)
-    })
-
-    it('lets a false ?ff= override beat a true ff: override and server value', () => {
-      remoteConfigState.value = 'authenticated'
-      remoteConfig.value = { unified_web_session: true }
-      localStorage.setItem(
-        `ff:${ServerFeatureFlag.UNIFIED_WEB_SESSION}`,
-        'true'
-      )
-      vi.mocked(getSessionOverride).mockImplementation((flagKey) =>
-        flagKey === ServerFeatureFlag.UNIFIED_WEB_SESSION ? false : undefined
-      )
-
-      expect(useFeatureFlags().flags.unifiedWebSessionEnabled).toBe(false)
-    })
-
-    it('honours the ff: localStorage dev override', () => {
-      remoteConfigState.value = 'authenticated'
-      localStorage.setItem(
-        `ff:${ServerFeatureFlag.UNIFIED_WEB_SESSION}`,
-        'true'
-      )
-
-      expect(useFeatureFlags().flags.unifiedWebSessionEnabled).toBe(true)
-    })
-
-    it('honours the ?ff= session override', () => {
-      remoteConfigState.value = 'authenticated'
-      vi.mocked(getSessionOverride).mockImplementation((flagKey) =>
-        flagKey === ServerFeatureFlag.UNIFIED_WEB_SESSION ? true : undefined
-      )
-
-      expect(useFeatureFlags().flags.unifiedWebSessionEnabled).toBe(true)
-    })
-
-    it('is off outside the cloud distribution', () => {
-      vi.mocked(distributionTypes).isCloud = false
-      remoteConfigState.value = 'authenticated'
-      remoteConfig.value = { unified_web_session: true }
-
-      expect(useFeatureFlags().flags.unifiedWebSessionEnabled).toBe(false)
-    })
-
-    it.for([
-      {
-        name: 'unified_cloud_auth on does not turn it on',
-        config: { unified_cloud_auth: true },
-        expected: {
-          unifiedCloudAuthEnabled: true,
-          unifiedWebSessionEnabled: false
-        }
-      },
-      {
-        name: 'it turns on without unified_cloud_auth and leaves that flag off',
-        config: { unified_cloud_auth: false, unified_web_session: true },
-        expected: {
-          unifiedCloudAuthEnabled: false,
-          unifiedWebSessionEnabled: true
-        }
-      }
-    ])(
-      'is independent of unified_cloud_auth: $name',
-      ({ config, expected }) => {
-        remoteConfigState.value = 'authenticated'
-        remoteConfig.value = config
-
-        const { flags } = useFeatureFlags()
-        expect({
-          unifiedCloudAuthEnabled: flags.unifiedCloudAuthEnabled,
-          unifiedWebSessionEnabled: flags.unifiedWebSessionEnabled
-        }).toEqual(expected)
-      }
-    )
-  })
-
   describe('session override precedence', () => {
-    afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
-      remoteConfigState.value = 'unloaded'
-      cachedBillingControlEnabled.value = undefined
-      remoteConfig.value = {}
-    })
-
     it('beats the dev override, remote config and the server value', () => {
       vi.mocked(getSessionOverride).mockImplementation((flagKey) =>
-        flagKey === ServerFeatureFlag.SIGNUP_TURNSTILE ? 'enforce' : undefined
+        flagKey === ServerFeatureFlag.SIGNUP_TURNSTILE ? 'enforce' : undefined,
       )
       localStorage.setItem(
         `ff:${ServerFeatureFlag.SIGNUP_TURNSTILE}`,
-        '"shadow"'
+        '"shadow"',
       )
-      remoteConfig.value = { signup_turnstile: 'off' }
+      useRemoteConfigStore().acceptConfig({ signup_turnstile: 'off' }, false)
       vi.mocked(api.getServerFeature).mockReturnValue('off')
 
       const { flags } = useFeatureFlags()
@@ -1215,7 +1207,7 @@ describe('useFeatureFlags', () => {
       vi.mocked(getSessionOverride).mockImplementation((flagKey) =>
         flagKey === ServerFeatureFlag.NODE_LIBRARY_ESSENTIALS_ENABLED
           ? false
-          : undefined
+          : undefined,
       )
       vi.mocked(api.getServerFeature).mockReturnValue(true)
 
@@ -1227,9 +1219,12 @@ describe('useFeatureFlags', () => {
       vi.mocked(getSessionOverride).mockImplementation((flagKey) =>
         flagKey === ServerFeatureFlag.NODE_LIBRARY_ESSENTIALS_ENABLED
           ? false
-          : undefined
+          : undefined,
       )
-      remoteConfig.value = { node_library_essentials_enabled: true }
+      useRemoteConfigStore().acceptConfig(
+        { node_library_essentials_enabled: true },
+        false,
+      )
       vi.mocked(api.getServerFeature).mockReturnValue(true)
 
       const { flags } = useFeatureFlags()
@@ -1238,10 +1233,13 @@ describe('useFeatureFlags', () => {
 
     it('beats the auth-window fallback on auth-gated flags', () => {
       vi.mocked(distributionTypes).isCloud = true
-      remoteConfigState.value = 'unloaded'
-      cachedBillingControlEnabled.value = false
+      const store = useRemoteConfigStore()
+      store.acceptConfig({ billing_control_enabled: false }, true)
+      store.invalidate()
       vi.mocked(getSessionOverride).mockImplementation((flagKey) =>
-        flagKey === ServerFeatureFlag.BILLING_CONTROL_ENABLED ? true : undefined
+        flagKey === ServerFeatureFlag.BILLING_CONTROL_ENABLED
+          ? true
+          : undefined,
       )
 
       const { flags } = useFeatureFlags()
@@ -1251,93 +1249,80 @@ describe('useFeatureFlags', () => {
   describe('agentInAppExperienceEnabled', () => {
     beforeEach(() => {
       vi.mocked(distributionTypes).isCloud = true
-      remoteConfigState.value = 'unloaded'
-      remoteConfig.value = {}
-      sessionAgentGrant.value = undefined
-      sessionAgentGrantValidUntil.value = undefined
-    })
-
-    afterEach(() => {
-      vi.mocked(distributionTypes).isCloud = false
-      remoteConfigState.value = 'unloaded'
-      remoteConfig.value = {}
-      sessionAgentGrant.value = undefined
-      sessionAgentGrantValidUntil.value = undefined
     })
 
     it('is false off-cloud even when the authenticated config grants it', () => {
       vi.mocked(distributionTypes).isCloud = false
-      remoteConfigState.value = 'authenticated'
-      authenticatedRemoteConfigState.value = 'authenticated'
-      remoteConfig.value = { 'agent-in-app-experience': true }
+      useRemoteConfigStore().acceptConfig(
+        { 'agent-in-app-experience': true },
+        true,
+      )
 
       const { flags } = useFeatureFlags()
       expect(flags.agentInAppExperienceEnabled).toBe(false)
     })
 
     it('is false during the anonymous window even when the config already grants it', () => {
-      remoteConfigState.value = 'anonymous'
-      authenticatedRemoteConfigState.value = 'unloaded'
-      remoteConfig.value = { 'agent-in-app-experience': true }
+      useRemoteConfigStore().acceptConfig(
+        { 'agent-in-app-experience': true },
+        false,
+      )
 
       const { flags } = useFeatureFlags()
       expect(flags.agentInAppExperienceEnabled).toBe(false)
     })
 
     it('is true once the authenticated config grants it', () => {
-      remoteConfigState.value = 'authenticated'
-      authenticatedRemoteConfigState.value = 'authenticated'
-      remoteConfig.value = { 'agent-in-app-experience': true }
+      useRemoteConfigStore().acceptConfig(
+        { 'agent-in-app-experience': true },
+        true,
+      )
 
       const { flags } = useFeatureFlags()
       expect(flags.agentInAppExperienceEnabled).toBe(true)
     })
 
     it('is false when the authenticated config omits the key', () => {
-      remoteConfigState.value = 'authenticated'
-      authenticatedRemoteConfigState.value = 'authenticated'
-      remoteConfig.value = {}
+      useRemoteConfigStore().acceptConfig({}, true)
 
       const { flags } = useFeatureFlags()
       expect(flags.agentInAppExperienceEnabled).toBe(false)
     })
 
     it('keeps this session granted when a later refresh fails transiently', () => {
-      remoteConfigState.value = 'authenticated'
-      authenticatedRemoteConfigState.value = 'authenticated'
-      remoteConfig.value = { 'agent-in-app-experience': true }
-      sessionAgentGrant.value = true
-      sessionAgentGrantValidUntil.value = Date.now() + 60_000
+      const store = useRemoteConfigStore()
+      store.acceptConfig({ 'agent-in-app-experience': true }, true)
       const { flags } = useFeatureFlags()
       expect(flags.agentInAppExperienceEnabled).toBe(true)
 
-      remoteConfigState.value = 'error'
-      authenticatedRemoteConfigState.value = 'error'
+      store.failLoad(true)
 
       expect(flags.agentInAppExperienceEnabled).toBe(true)
     })
 
     it('expires the transient session grant after its bounded fallback window', () => {
-      remoteConfigState.value = 'error'
-      sessionAgentGrant.value = true
-      sessionAgentGrantValidUntil.value = Date.now() - 1
+      const store = useRemoteConfigStore()
+      store.acceptConfig({ 'agent-in-app-experience': true }, true)
+      store.failLoad(true)
+      vi.advanceTimersByTime(15 * 60_000)
 
       const { flags } = useFeatureFlags()
       expect(flags.agentInAppExperienceEnabled).toBe(false)
     })
 
     it('drops the grant when the session itself is gone', () => {
-      remoteConfigState.value = 'error'
-      remoteConfig.value = {}
-      sessionAgentGrant.value = undefined
+      const store = useRemoteConfigStore()
+      store.acceptConfig({ 'agent-in-app-experience': true }, true)
+      store.failLoad(true, { reason: 'http', status: 401 })
 
       const { flags } = useFeatureFlags()
       expect(flags.agentInAppExperienceEnabled).toBe(false)
     })
 
     it('treats an explicitly revoked grant as off during a refresh failure', () => {
-      remoteConfigState.value = 'error'
-      sessionAgentGrant.value = false
+      const store = useRemoteConfigStore()
+      store.acceptConfig({}, true)
+      store.failLoad(true)
 
       const { flags } = useFeatureFlags()
       expect(flags.agentInAppExperienceEnabled).toBe(false)
@@ -1346,7 +1331,9 @@ describe('useFeatureFlags', () => {
     it('honours a session override ahead of the cloud and auth guards', () => {
       vi.mocked(distributionTypes).isCloud = false
       vi.mocked(getSessionOverride).mockImplementation((flagKey) =>
-        flagKey === ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE ? true : undefined
+        flagKey === ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE
+          ? true
+          : undefined,
       )
 
       const { flags } = useFeatureFlags()

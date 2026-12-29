@@ -5,9 +5,8 @@
 import { createSharedComposable } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
-import { useSettingStore } from '@/platform/settings/settingStore'
-
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 function useVueFeatureFlagsIndividual() {
   const settingStore = useSettingStore()
@@ -26,14 +25,14 @@ function useVueFeatureFlagsIndividual() {
     () => {
       LiteGraph.vueNodesMode = shouldRenderVueNodes.value
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
-    shouldRenderVueNodes
+    shouldRenderVueNodes,
   }
 }
 
 export const useVueFeatureFlags = createSharedComposable(
-  useVueFeatureFlagsIndividual
+  useVueFeatureFlagsIndividual,
 )

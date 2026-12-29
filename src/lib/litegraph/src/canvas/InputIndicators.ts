@@ -1,4 +1,5 @@
 import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
+
 import { isMiddleButtonHeld } from '@/base/pointerUtils'
 
 /**
@@ -105,11 +106,11 @@ export class InputIndicators implements Disposable {
       endAngle,
       x,
       y,
-      inactiveColour,
-      colour1,
-      colour2,
-      colour3,
-      fontString
+      inactiveColour: inactiveColor,
+      colour1: color1,
+      colour2: color2,
+      colour3: color3,
+      fontString,
     } = this
 
     const { fillStyle, font } = ctx
@@ -125,19 +126,19 @@ export class InputIndicators implements Disposable {
       textX + 0,
       textY,
       'Shift',
-      this.shiftDown ? colour1 : inactiveColour
+      this.shiftDown ? color1 : inactiveColor,
     )
     textMarker(
       textX + 45,
       textY + 20,
       'Alt',
-      this.altDown ? colour2 : inactiveColour
+      this.altDown ? color2 : inactiveColor,
     )
     textMarker(
       textX + 30,
       textY,
       'Control',
-      this.ctrlDown ? colour3 : inactiveColour
+      this.ctrlDown ? color3 : inactiveColor,
     )
     textMarker(textX - 30, textY, '↩️', this.undoDown ? '#000' : 'transparent')
     textMarker(textX + 45, textY, '↪️', this.redoDown ? '#000' : 'transparent')
@@ -146,29 +147,29 @@ export class InputIndicators implements Disposable {
     drawDot(mouseDotX, mouseDotY)
     drawDot(mouseDotX + 15, mouseDotY)
     drawDot(mouseDotX + 30, mouseDotY)
-    ctx.fillStyle = inactiveColour
+    ctx.fillStyle = inactiveColor
     ctx.fill()
 
-    const leftButtonColour = this.mouse0Down ? colour1 : inactiveColour
-    const middleButtonColour = this.mouse1Down ? colour2 : inactiveColour
-    const rightButtonColour = this.mouse2Down ? colour3 : inactiveColour
-    if (this.mouse0Down) mouseMarker(mouseDotX, mouseDotY, leftButtonColour)
+    const leftButtonColor = this.mouse0Down ? color1 : inactiveColor
+    const middleButtonColor = this.mouse1Down ? color2 : inactiveColor
+    const rightButtonColor = this.mouse2Down ? color3 : inactiveColor
+    if (this.mouse0Down) mouseMarker(mouseDotX, mouseDotY, leftButtonColor)
     if (this.mouse1Down)
-      mouseMarker(mouseDotX + 15, mouseDotY, middleButtonColour)
+      mouseMarker(mouseDotX + 15, mouseDotY, middleButtonColor)
     if (this.mouse2Down)
-      mouseMarker(mouseDotX + 30, mouseDotY, rightButtonColour)
+      mouseMarker(mouseDotX + 30, mouseDotY, rightButtonColor)
 
     ctx.fillStyle = fillStyle
     ctx.font = font
 
-    function textMarker(x: number, y: number, text: string, colour: string) {
-      ctx.fillStyle = colour
+    function textMarker(x: number, y: number, text: string, color: string) {
+      ctx.fillStyle = color
       ctx.fillText(text, x, y)
     }
 
-    function mouseMarker(x: number, y: number, colour: string) {
+    function mouseMarker(x: number, y: number, color: string) {
       ctx.beginPath()
-      ctx.fillStyle = colour
+      ctx.fillStyle = color
       drawDot(x, y)
       ctx.fill()
     }
