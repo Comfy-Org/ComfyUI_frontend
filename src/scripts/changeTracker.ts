@@ -681,6 +681,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
       this.commitCanvasSnapshot(currentState)
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
       void this.squashState()
+    } else {
+      this.announceCapture(this.activeState, this.activeState)
     }
     return true
   }
@@ -710,15 +712,22 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const previousState = this.activeState
     reuseUnchangedStrings(currentState, previousState)
     this.activeState = currentState
+    this.announceCapture(currentState, previousState)
+    this.updateModified(previousState)
+  }
+
+  private announceCapture(
+    state: ComfyWorkflowJSON,
+    previous: ComfyWorkflowJSON,
+  ) {
     const { workflow } = this
     if (workflow.graph)
       emitGraphStateCaptured({
         workflow,
         graph: workflow.graph,
-        state: currentState,
-        previous: previousState,
+        state,
+        previous,
       })
-    this.updateModified(previousState)
   }
 
   /**

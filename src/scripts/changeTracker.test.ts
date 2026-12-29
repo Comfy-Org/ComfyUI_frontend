@@ -1803,6 +1803,23 @@ describe('ChangeTracker', () => {
         expect(tracker.undoQueue.at(-1)).toBe(initial)
       })
 
+      it('announces an unchanged capture with the active state as both states', () => {
+        const tracker = createTracker(createState(1))
+        const active = tracker.activeState
+        const captures: GraphStateCapture[] = []
+        onTestFinished(
+          onGraphStateCaptured((capture) => captures.push(capture)),
+        )
+        mockCanvasState(structuredClone(active))
+
+        tracker.captureCanvasState()
+
+        expect(captures).toHaveLength(1)
+        expect(captures[0].state).toBe(active)
+        expect(captures[0].previous).toBe(active)
+        expect(tracker.undoQueue).toHaveLength(0)
+      })
+
       it('caps undoQueue at MAX_HISTORY', () => {
         const tracker = createTracker(createState(1))
         for (let i = 0; i < ChangeTracker.MAX_HISTORY; i++) {

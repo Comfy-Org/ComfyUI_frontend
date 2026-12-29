@@ -17,7 +17,10 @@ export interface GraphRestore {
   entry?: ComfyWorkflowJSON
 }
 
-/** A state the change tracker made a workflow's active state after an edit. */
+/**
+ * A state the change tracker captured from the live graph. A capture that
+ * found nothing changed announces the active state as both fields.
+ */
 export interface GraphStateCapture {
   workflow: ComfyWorkflow
   graph: LGraph
