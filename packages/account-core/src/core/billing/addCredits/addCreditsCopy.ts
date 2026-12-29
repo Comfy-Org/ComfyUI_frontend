@@ -130,7 +130,7 @@ export const ADD_CREDITS_COPY = {
   'autoTopUpOn.title': 'Auto top-up is on',
   'autoTopUpOn.summary': 'Below {threshold} credits, tops up to {target}.',
   'autoTopUpOn.limit': 'Up to {limit} a month.',
-  'autoTopUpOn.noLimit': 'No monthly limit.',
+  'autoTopUpOn.checkLimit': 'Check your monthly limit in Billing.',
   'autoTopUpOn.done': 'Done',
   'autoTopUpFailed.title': "Auto top-up didn't turn on",
   'autoTopUpFailed.consentChanged':

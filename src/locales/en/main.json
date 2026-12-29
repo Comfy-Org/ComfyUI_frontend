@@ -8080,7 +8080,7 @@
       "title": "Auto top-up is on",
       "summary": "Below {threshold} credits, tops up to {target}.",
       "limit": "Up to {limit} a month.",
-      "noLimit": "No monthly limit.",
+      "checkLimit": "Check your monthly limit in Billing.",
       "done": "Done"
     },
     "autoTopUpFailed": {
