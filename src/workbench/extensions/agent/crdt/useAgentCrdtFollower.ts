@@ -81,7 +81,11 @@ import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
-import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
+import {
+  readDocSlotNames,
+  readDocWidgetValue,
+  REFUSED_NODE_DELETE,
+} from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
 import { admittedWire, createOpSender } from './opSender'
 import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
@@ -1090,6 +1094,10 @@ function startAgentCrdtFollower(
     const pendingWorkflowIds = [...senders].flatMap(([workflowId, sender]) =>
       workflowId !== null && sender.pending() > 0 ? [workflowId] : [],
     )
+    const pendingBatchWorkflowIds = [...senders].flatMap(
+      ([workflowId, sender]) =>
+        workflowId === null ? [] : Array(sender.pending()).fill(workflowId),
+    )
     const waitingWorkflowIds = pendingWorkflowIds.filter(
       (id) => id !== rebindingWorkflowId,
     )
@@ -1098,7 +1106,11 @@ function startAgentCrdtFollower(
       ...workflowsWithUnsentIntent.keys(),
       ...unresolvedEdits.keys(),
     ])
-    recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
+    recordUnsyncedHumanOps(
+      tabId,
+      workflowsWithUnsyncedOps,
+      pendingBatchWorkflowIds,
+    )
   }
   let rebindTimer: ReturnType<typeof setTimeout> | undefined
   function finishRebind() {
@@ -1508,6 +1520,7 @@ function startAgentCrdtFollower(
     const pendingFrames = pendingProjectionFrames.get(workflowId) ?? []
     const outcome = projection.applyCollected(workflowId)
     if (!outcome.applied) return
+    armRefusedDeleteRetry(outcome)
     const settlesCatchUp = catchUpAwaitingProjectionFor === workflowId
     settleCollectedProjection(workflowId, outcome, pendingFrames)
     if (settlesCatchUp) clearSyncStaleness()
@@ -1521,6 +1534,43 @@ function startAgentCrdtFollower(
   }
   const isCurrentWorkflow = (workflowId: unknown): workflowId is string =>
     isTargetActive.value && workflowId === subscribedWorkflowId.value
+  /**
+   * A remote delete a view refused stays queued as a failed frame. Closing or
+   * moving that view detaches it from the definition, so the next detach on
+   * the bound graph replays the queue. Deferred, since a detach fires inside
+   * graph mutations.
+   */
+  let refusedDeleteGraph: LGraph | null = null
+  const disarmRefusedDeleteRetry = (): void => {
+    refusedDeleteGraph?.events.removeEventListener(
+      'canvas:detached',
+      onViewDetached,
+    )
+    refusedDeleteGraph = null
+  }
+  function onViewDetached(): void {
+    queueMicrotask(() => {
+      const workflowId = subscribedWorkflowId.value
+      if (workflowId === null || !projection.hasPendingFailure(workflowId)) {
+        disarmRefusedDeleteRetry()
+        return
+      }
+      const refusingGraphIsPresented =
+        isCurrentWorkflow(workflowId) &&
+        getGraph()?.rootGraph === refusedDeleteGraph
+      if (!refusingGraphIsPresented) return
+      retryFailedProjection(workflowId)
+      if (!projection.hasPendingFailure(workflowId)) disarmRefusedDeleteRetry()
+    })
+  }
+  const armRefusedDeleteRetry = (outcome: FrameOutcome): void => {
+    if (!outcome.applied || !outcome.failureKinds[REFUSED_NODE_DELETE]) return
+    const root = getGraph()?.rootGraph ?? null
+    if (root === refusedDeleteGraph) return
+    disarmRefusedDeleteRetry()
+    root?.events.addEventListener('canvas:detached', onViewDetached)
+    refusedDeleteGraph = root
+  }
   /**
    * The host echoes this tab's own ops back as a `doc_update`. The graph
    * already holds that edit (the intent was minted from it), so the frame is
@@ -1635,6 +1685,14 @@ function startAgentCrdtFollower(
       return !pending
     }
     reportMaterialized(workflowId, outcome.createdNodeIds)
+    for (const context of outcome.recovered) {
+      if (context.rollback || context.opIds.length === 0) continue
+      events.onAppliedUpdate?.({
+        workflowId,
+        opIds: context.opIds,
+        isLive: !context.catchUp,
+      })
+    }
     if (outcome.failureCount === 0) {
       clearProjectionStaleness(workflowId)
       return true
@@ -1719,6 +1777,7 @@ function startAgentCrdtFollower(
     lastFrameType.value = event.type
     retryFailedProjection(update.workflowId)
     const outcome = applyFrame(update)
+    armRefusedDeleteRetry(outcome)
     drainRejectedOps(update.workflowId)
     settleCatchUpProjection(update, outcome)
     notifyAppliedUpdate(update, outcome, events)
@@ -1983,10 +2042,14 @@ function startAgentCrdtFollower(
     if (next !== null) initialBind = false
     const current = subscribedWorkflowId.value
     pausePreviousSender(null)
+    const hasWorkAwaitingReturn = (workflowId: string): boolean =>
+      heldSenders.has(workflowId) ||
+      projection.hasPendingFailure(workflowId) ||
+      pendingProjectionFrames.has(workflowId)
     if (
       current !== null &&
       ((next === previousWorkflowId && next === current) ||
-        (next === null && heldSenders.has(current)))
+        (next === null && hasWorkAwaitingReturn(current)))
     ) {
       if (connected.value || canvasMayBeStale.value) {
         markCanvasStale('tab_inactive')
@@ -2084,6 +2147,7 @@ function startAgentCrdtFollower(
       () => bridge.removeEventListener('doc_stale', onStale),
       () => bridge.removeEventListener('doc_subscribe_sent', onSubscribeSent),
       () => bridge.removeEventListener('doc_reseed_result', onReseedResult),
+      () => disarmRefusedDeleteRetry(),
       () => {
         for (const timer of heldExpiries.values()) clearTimeout(timer)
         heldExpiries.clear()

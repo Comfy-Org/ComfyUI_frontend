@@ -74,7 +74,7 @@ describe('releasing a subgraph the canvas is viewing', () => {
     expect(canvas.graph).toBe(rootGraph)
   })
 
-  it('finishes removing the instance when canvas navigation throws', () => {
+  it('keeps the instance and definition when navigation repeatedly fails', () => {
     const { rootGraph, subgraph, instance, canvas } = createOpenSubgraph()
     const inner = subgraph.nodes[0]
     const onRemoved = vi.fn()
@@ -85,9 +85,9 @@ describe('releasing a subgraph the canvas is viewing', () => {
 
     rootGraph.remove(instance)
 
-    expect(rootGraph.nodes).not.toContain(instance)
-    expect(rootGraph.subgraphs.has(subgraph.id)).toBe(false)
-    expect(onRemoved).toHaveBeenCalledOnce()
+    expect(rootGraph.nodes).toContain(instance)
+    expect(rootGraph.subgraphs.get(subgraph.id)).toBe(subgraph)
+    expect(onRemoved).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'graph',
       errorType: 'error_moving_canvas_off_released_subgraph',
@@ -156,5 +156,20 @@ describe('releasing a subgraph the canvas is viewing', () => {
     expect(attachment).toHaveBeenCalledOnce()
     expect(rootGraph.list_of_graphcanvas).toEqual([canvas])
     expect(reportError).toHaveBeenCalledOnce()
+  })
+})
+
+describe('detaching a view', () => {
+  it('tells the root graph which graph the view left', () => {
+    const { rootGraph, subgraph, canvas } = createOpenSubgraph()
+    const left: unknown[] = []
+    rootGraph.events.addEventListener('canvas:detached', (event) =>
+      left.push(event.detail.graph),
+    )
+
+    subgraph.detachCanvas(canvas)
+    subgraph.detachCanvas(canvas)
+
+    expect(left).toEqual([subgraph])
   })
 })

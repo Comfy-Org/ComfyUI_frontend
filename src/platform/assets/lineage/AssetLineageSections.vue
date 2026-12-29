@@ -3,6 +3,7 @@
     v-if="lineage && !editedAsset"
     class="px-5 py-3.5"
     :asset="lineage.asset"
+    :file-name
     @open-file="emit('open', { kind: 'file', asset: $event })"
   />
   <slot :edited-asset />
@@ -51,9 +52,11 @@ import {
 import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
 import { useAssetLineage } from '@/platform/assets/lineage/useAssetLineage'
 
-const { assetId, isUpload, isHidden } = defineProps<{
+const { assetId, fileName, isUpload, isHidden } = defineProps<{
   /** The asset's cloud id; without one nothing is requested or shown. */
   assetId?: string
+  /** The name shown for the file. */
+  fileName: string
   isUpload: boolean
   /** The file is behind its list of copies, so nothing counts as viewed. */
   isHidden?: boolean

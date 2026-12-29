@@ -595,6 +595,9 @@
     "applyChanges": "Apply Changes",
     "restartToApplyChanges": "To apply changes, please restart ComfyUI",
     "someTasksFailed": "{count} task failed | {count} tasks failed",
+    "restartToApplyChangesSomeTasksFailed": "To apply changes, please restart ComfyUI. {count} task failed | To apply changes, please restart ComfyUI. {count} tasks failed",
+    "restartCompleted": "Restart complete. Installed extensions are ready to use.",
+    "restartCompletedSomeTasksFailed": "Restart complete. Installed extensions are ready to use. {count} task failed | Restart complete. Installed extensions are ready to use. {count} tasks failed",
     "clickToFinishSetup": "Click",
     "toFinishSetup": "to finish setup",
     "restartingBackend": "Restarting backend to apply changes...",
@@ -1507,6 +1510,8 @@
     "resyncError": "Unable to resync logs after the backend reconnected. Reopen the console to retry."
   },
   "workflowService": {
+    "imageExportWorkflowChanged": "You switched workflows. Return to the original workflow and export the image again.",
+    "pendingAgentExport": "Wait for Agent to confirm your edits, then export again.",
     "exportWorkflow": "Export Workflow",
     "enterFilename": "Enter the filename",
     "enterFilenamePrompt": "Enter the filename:",
@@ -5752,6 +5757,7 @@
       "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
     },
     "identicalTo": "This file is identical to {file}.",
+    "identicalToSameName": "This file is identical to another file named {file}.",
     "noInputs": "Made without any files",
     "notChecked": "Not checked",
     "openedFiles": "Files you opened",
@@ -7732,6 +7738,7 @@
     "helpful": "Helpful",
     "notHelpful": "Not helpful",
     "worked": "Worked",
+    "canvasConfirmed": "Confirmed on your canvas",
     "workedNotConfirmedOnCanvas": "Changes not confirmed on your canvas",
     "toolNotConfirmedOnCanvas": "{tool} — not confirmed on your canvas",
     "toolOutcomeUnknown": "{tool} — outcome unknown",
@@ -7836,6 +7843,8 @@
       "body2": "To build your workflows, Comfy Agent processes some of your data. Please rest assured, your data is never used for AI model training. By clicking Start, you agree to its usage.",
       "readDocs": "Read the docs",
       "reject": "Skip for now",
+      "skippedQueuedSend": "Your queued message wasn’t sent. The Agent needs your OK before it can reply.",
+      "skippedSend": "The Agent needs your OK before it can reply. Send again to choose.",
       "accept": "Start using Comfy Agent",
       "agreeAndContinue": "Agree and continue with sign in",
       "body2BeforeSignIn": "To build your workflows, Comfy Agent processes some of your data. Please rest assured, your data is never used for AI model training. By clicking Agree and continue, you agree to its usage.",

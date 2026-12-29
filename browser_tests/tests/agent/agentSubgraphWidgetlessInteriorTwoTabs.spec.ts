@@ -460,7 +460,7 @@ test.describe(
   () => {
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027639623
     test('a replacement at the same position receives the link without the deleted title', async ({
-      newIsolatedContext,
+      createContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(150000)
@@ -516,7 +516,7 @@ test.describe(
           ),
         )
       const fresh = await openTwoTabs(
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
         doc,
         saved,
@@ -531,7 +531,7 @@ test.describe(
       // Reopen both tabs from the same stale autosave. The document now
       // holds link 42, so the reopened tabs must pair it with the same sink.
       const reopened = await openTwoTabs(
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
         doc,
         saved,
@@ -551,13 +551,13 @@ test.describe(
       },
     ])
       test(`a remapped widgetless sink ${label} is not duplicated and takes later edits`, async ({
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
       }) => {
         test.setTimeout(90000)
         const doc = host()
         const fresh = await openTwoTabs(
-          newIsolatedContext,
+          createContext,
           agentFlagEnabled,
           doc,
           seed,
@@ -584,7 +584,7 @@ test.describe(
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057807002
     test('a renumbered seed keeps its links beside a peer sink added at its position after the colliding root node is deleted', async ({
-      newIsolatedContext,
+      createContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
@@ -606,7 +606,7 @@ test.describe(
         { ...added, node_id: PEER_ID, node: { ...added.node, id: PEER_ID } },
       ])
       const fresh = await openTwoTabs(
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
         doc,
         saved,
@@ -649,7 +649,7 @@ test.describe(
     })
 
     test('two added widgetless sinks of one type keep edits on the intended sink after an undo reorders them', async ({
-      newIsolatedContext,
+      createContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(90000)
@@ -661,7 +661,7 @@ test.describe(
       nodes.push(...nodes.splice(2, 1))
       expect(nodes.map((n) => n.id)).toEqual([10, 11, LOWER_ID, UPPER_ID])
       const fresh = await openTwoTabs(
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
         doc,
         saved,
@@ -687,13 +687,13 @@ test.describe(
       'unstamped seeds',
     ])
       test(`three sinks with ${mode} keep their wires after reorder`, async ({
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
       }) => {
         test.setTimeout(120000)
         const { host, saved } = wiredTriple(mode)
         const fresh = await openTwoTabs(
-          newIsolatedContext,
+          createContext,
           agentFlagEnabled,
           host,
           saved,
@@ -737,13 +737,13 @@ test.describe(
       { count: 3, unique: true, collide: true, reorder: true },
     ])
       test(`seed sinks ${JSON.stringify(shape)} take the first rewire`, async ({
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
       }) => {
         test.setTimeout(120000)
         const { host, saved, sinkIds, samplerIds } = seedSinks(shape)
         const fresh = await openTwoTabs(
-          newIsolatedContext,
+          createContext,
           agentFlagEnabled,
           host,
           saved,
@@ -805,7 +805,7 @@ test.describe(
     // Two unfed seed sinks at one position, both renumbered on load: nothing
     // tells them apart, so the rewire must not pick one.
     test('indistinguishable seed sinks leave the first rewire unresolved', async ({
-      newIsolatedContext,
+      createContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(120000)
@@ -817,7 +817,7 @@ test.describe(
         wired: false,
       })
       const fresh = await openTwoTabs(
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
         host,
         saved,

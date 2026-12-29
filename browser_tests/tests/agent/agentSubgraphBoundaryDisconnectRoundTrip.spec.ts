@@ -420,18 +420,13 @@ test.describe(
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
     test('a pass-through from a boundary input to a boundary output', async ({
-      newIsolatedContext,
+      createContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(150_000)
       const saved = boundarySeed()
       const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, saved, catalog)
-      const tab = await openTab(
-        newIsolatedContext,
-        agentFlagEnabled,
-        host,
-        saved,
-      )
+      const tab = await openTab(createContext, agentFlagEnabled, host, saved)
       const deleted = {
         ...unfed(CONNECTED, 'text_out'),
         text: [TEXT_LINK_ID],
@@ -488,18 +483,13 @@ test.describe(
     })
 
     test('an interior origin into a boundary output', async ({
-      newIsolatedContext,
+      createContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(150_000)
       const saved = boundarySeed()
       const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, saved, catalog)
-      const tab = await openTab(
-        newIsolatedContext,
-        agentFlagEnabled,
-        host,
-        saved,
-      )
+      const tab = await openTab(createContext, agentFlagEnabled, host, saved)
       const relinked: BoundaryState = {
         ...CONNECTED,
         outputs: { ...CONNECTED.outputs, latent_out: [LATENT_RELINK_ID] },
@@ -568,7 +558,7 @@ test.describe(
     })
 
     test('a renamed boundary output whose link key moves to an existing key', async ({
-      newIsolatedContext,
+      createContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(240_000)
@@ -584,12 +574,7 @@ test.describe(
         primitive: { label: 'connect to widget input', type: '*', links: 0 },
       }
       let persisted: Seed
-      const tab = await openTab(
-        newIsolatedContext,
-        agentFlagEnabled,
-        host,
-        saved,
-      )
+      const tab = await openTab(createContext, agentFlagEnabled, host, saved)
       try {
         await expectState(tab.page, CONNECTED)
 
@@ -636,7 +621,7 @@ test.describe(
       expect(def.links.map((l) => l.id)).not.toContain(SEED_LINK_ID)
 
       const reopened = await openTab(
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
         host,
         persisted,

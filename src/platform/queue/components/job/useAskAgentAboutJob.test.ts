@@ -2,7 +2,7 @@ import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type {
   ComfyWorkflow,
   LoadedComfyWorkflow,
@@ -24,7 +24,7 @@ const port = vi.hoisted(() => ({
 vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
   useAskAgentPort: () => port as never,
 }))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/services/dialogService'))
 const getJobWorkflowMock = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/platform/queue/services/jobOutputCache'), () => ({
