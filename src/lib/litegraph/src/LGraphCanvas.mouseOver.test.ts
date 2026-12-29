@@ -25,7 +25,10 @@ function createCanvas(graph: LGraph) {
     width: 800,
     height: 600,
   })
-  return new LGraphCanvas(canvasElement, graph, { skip_render: true })
+  return new LGraphCanvas(canvasElement, graph, {
+    skip_render: true,
+    skip_events: true,
+  })
 }
 
 function moveOver(canvas: LGraphCanvas, clientX: number, clientY: number) {
