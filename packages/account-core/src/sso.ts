@@ -8,7 +8,7 @@ import type { SsoDiscoverResponse } from '@comfyorg/ingest-types'
 import {
   zDiscoverSsoBody,
   zDiscoverSsoResponse,
-  zErrorResponse
+  zErrorResponse,
 } from '@comfyorg/ingest-types/zod'
 
 import { timedSignal } from './core/requestTimeout'
@@ -17,7 +17,7 @@ import { safeInternalPath } from './redirect'
 export {
   isAccountOutsideOrganizationRefusal,
   isSsoRequiredRefusal,
-  ssoRequiredOrganizationId
+  ssoRequiredOrganizationId,
 } from './core/ssoRequired'
 
 const SSO_DISCOVER_PATH = '/api/auth/sso/discover'
@@ -29,7 +29,6 @@ export type SsoDiscovery =
       readonly kind: 'sso'
       /** False for an organization in optional mode, which only offers SSO. */
       readonly required: boolean
-      readonly organizationName?: string
     }
   | { readonly kind: 'not-sso' }
   | { readonly kind: 'invalid-email' }
@@ -46,10 +45,7 @@ export interface DiscoverSsoOptions {
 
 function fromResponse(body: SsoDiscoverResponse): SsoDiscovery {
   if (!body.sso) return { kind: 'not-sso' }
-  const required = body.required ?? true
-  return body.organization_name === undefined
-    ? { kind: 'sso', required }
-    : { kind: 'sso', required, organizationName: body.organization_name }
+  return { kind: 'sso', required: body.required ?? true }
 }
 
 /** How the person reached discover: the SSO entry, or an email sign-in or sign-up. */
@@ -61,7 +57,7 @@ export type SsoSignInVia = 'sso-entry' | 'email-sign-in'
  */
 export function sendsToSso(
   discovery: SsoDiscovery,
-  via: SsoSignInVia
+  via: SsoSignInVia,
 ): boolean {
   if (discovery.kind !== 'sso') return false
   return via === 'sso-entry' || discovery.required
@@ -93,7 +89,7 @@ function classify(status: number, body: unknown): SsoDiscovery {
  */
 export async function discoverSso(
   email: string,
-  options: DiscoverSsoOptions
+  options: DiscoverSsoOptions,
 ): Promise<SsoDiscovery> {
   const request = zDiscoverSsoBody.safeParse({ email: email.trim() })
   if (!request.success || request.data.email === '') {
@@ -101,7 +97,7 @@ export async function discoverSso(
   }
   const { signal, release } = timedSignal(
     options.signal,
-    options.timeoutMs ?? DEFAULT_DISCOVER_TIMEOUT_MS
+    options.timeoutMs ?? DEFAULT_DISCOVER_TIMEOUT_MS,
   )
   try {
     const response = await options.fetchImpl(
@@ -110,8 +106,8 @@ export async function discoverSso(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(request.data),
-        signal
-      }
+        signal,
+      },
     )
     return classify(response.status, await readJson(response))
   } catch {
@@ -141,7 +137,7 @@ function absoluteUrl(raw: string): URL | null {
 function ssoReturnTo(
   raw: string,
   origin: string,
-  appOrigin: string | undefined
+  appOrigin: string | undefined,
 ): string {
   const url = appOrigin === undefined ? null : absoluteUrl(raw)
   if (url && url.origin === appOrigin) return isApiRoute(url) ? '/' : url.href
@@ -169,7 +165,7 @@ export function ssoStartUrl(
      * only when the origin is an https one it trusts with the web session.
      */
     readonly appOrigin?: string
-  }
+  },
 ): string {
   const url = new URL(SSO_START_PATH, options.origin)
   if (options.email !== undefined) {
@@ -180,7 +176,7 @@ export function ssoStartUrl(
   }
   url.searchParams.set(
     'return_to',
-    ssoReturnTo(options.returnTo, options.origin, options.appOrigin)
+    ssoReturnTo(options.returnTo, options.origin, options.appOrigin),
   )
   return url.toString()
 }
@@ -205,7 +201,7 @@ const SSO_ERROR_CODES = [
   'SSO_SEAT_LIMIT_REACHED',
   'SSO_SIGN_IN_FAILED',
   'SSO_UNAVAILABLE',
-  'SSO_USER_SUSPENDED'
+  'SSO_USER_SUSPENDED',
 ] as const
 
 export type SsoErrorCode = (typeof SSO_ERROR_CODES)[number]

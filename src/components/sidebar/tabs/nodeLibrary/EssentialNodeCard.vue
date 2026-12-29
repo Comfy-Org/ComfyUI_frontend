@@ -3,7 +3,7 @@
     :class="
       cn(
         'group @container relative flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-lg bg-secondary pt-3 pb-2 transition-colors duration-150 select-none hover:bg-accent',
-        nodeDef ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
+        nodeDef ? 'cursor-grab active:cursor-grabbing' : 'cursor-default',
       )
     "
     :data-node-name="tile.nodeName"
@@ -23,7 +23,7 @@
       <i :class="cn('text-muted-foreground', tile.partnerLogo)" />
     </span>
     <TextTickerMultiLine
-      class="flex h-7.5 w-full shrink-0 flex-col justify-center px-2 text-center text-xs/3.75 font-normal text-foreground @min-[7rem]:h-9 @min-[7rem]:text-sm/4.5"
+      class="flex h-7.5 shrink-0 flex-col justify-center px-2 text-center text-xs/3.75 font-normal text-foreground @min-[7rem]:h-9 @min-[7rem]:text-sm/4.5"
       :text="nodeDef?.display_name ?? tile.nodeName"
     />
   </div>
@@ -36,15 +36,15 @@
 </template>
 
 <script setup lang="ts">
+import TextTickerMultiLine from '@comfyorg/design-system/common/TextTickerMultiLine'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useTemplateRef } from 'vue'
 
-import TextTickerMultiLine from '@comfyorg/design-system/common/TextTickerMultiLine'
 import NodePreviewCard from '@/components/node/NodePreviewCard.vue'
 import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
 import { useNodePreviewAndDrag } from '@/composables/node/useNodePreviewAndDrag'
 import { useEssentialTileNodeDef } from '@/composables/useEssentialTileNodeDef'
 import type { EssentialTile } from '@/constants/essentialsNodes'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { previewPanel, tile } = defineProps<{
   tile: EssentialTile
@@ -59,6 +59,6 @@ const {
   handleMouseEnter,
   handleMouseLeave,
   handleDragStart,
-  handleDragEnd
+  handleDragEnd,
 } = useNodePreviewAndDrag(nodeDef, previewRef, () => previewPanel ?? null)
 </script>

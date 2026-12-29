@@ -25,7 +25,7 @@ export type RetentionOfferOutcome =
 
 export function reduceRetentionOffer(
   phase: RetentionOfferPhase,
-  event: RetentionOfferEvent
+  event: RetentionOfferEvent,
 ): RetentionOfferPhase {
   switch (event.type) {
     case 'acceptRequested':
@@ -48,7 +48,7 @@ export function reduceRetentionOffer(
 }
 
 export function outcomeOnClose(
-  phase: RetentionOfferPhase
+  phase: RetentionOfferPhase,
 ): RetentionOfferOutcome {
   switch (phase) {
     case 'applied':
@@ -66,19 +66,7 @@ export function outcomeOnClose(
 
 export function discountedAmount(
   amount: number,
-  offer: Pick<RetentionOffer, 'percent_off'>
+  offer: Pick<RetentionOffer, 'percent_off'>,
 ): number {
   return Math.round((amount * (100 - offer.percent_off)) / 100)
-}
-
-export function fullPriceRenewal(periodEnd: number, months: number): Date {
-  const start = new Date(periodEnd * 1000)
-  const renewal = new Date(start)
-  renewal.setUTCDate(1)
-  renewal.setUTCMonth(start.getUTCMonth() + months)
-  const lastDayOfMonth = new Date(
-    Date.UTC(renewal.getUTCFullYear(), renewal.getUTCMonth() + 1, 0)
-  ).getUTCDate()
-  renewal.setUTCDate(Math.min(start.getUTCDate(), lastDayOfMonth))
-  return renewal
 }

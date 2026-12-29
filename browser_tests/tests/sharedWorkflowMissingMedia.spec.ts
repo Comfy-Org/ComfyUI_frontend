@@ -1,20 +1,19 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
   sharedWorkflowImportFixture,
-  sharedWorkflowImportScenario
+  sharedWorkflowImportScenario,
 } from '@e2e/fixtures/sharedWorkflowImportFixture'
 import type { SharedWorkflowImportMocks } from '@e2e/fixtures/sharedWorkflowImportFixture'
-import { PropertiesPanelHelper } from '@e2e/tests/propertiesPanel/PropertiesPanelHelper'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect, mergeTests } from '@playwright/test'
 
 const IMPORT_ORDER_TIMEOUT_MS = 5_000
 
 async function expectImportPrecedesInputAssetScan(
-  mocks: SharedWorkflowImportMocks
+  mocks: SharedWorkflowImportMocks,
 ): Promise<void> {
   await expect(async () => {
     const events = mocks.getRequestEvents()
@@ -23,13 +22,13 @@ async function expectImportPrecedesInputAssetScan(
 
     expect(importIndex, `events: ${events.join(',')}`).toBeGreaterThanOrEqual(0)
     expect(afterImportIndex, `events: ${events.join(',')}`).toBeGreaterThan(
-      importIndex
+      importIndex,
     )
   }).toPass({ timeout: IMPORT_ORDER_TIMEOUT_MS })
 }
 
 async function getCachedMissingMediaWarningNames(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<string[] | null> {
   return await comfyPage.page.evaluate(() => {
     const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
@@ -38,7 +37,7 @@ async function getCachedMissingMediaWarningNames(
 
     return (
       workflow.pendingWarnings?.missingMediaCandidates?.map(
-        (candidate) => candidate.name
+        (candidate) => candidate.name,
       ) ?? []
     )
   })
@@ -46,13 +45,13 @@ async function getCachedMissingMediaWarningNames(
 
 async function expectNoMissingMediaAfterInputAssetScan(
   comfyPage: ComfyPage,
-  mocks: SharedWorkflowImportMocks
+  mocks: SharedWorkflowImportMocks,
 ): Promise<void> {
   await mocks.waitForInputAssetResponseAfterImport()
   await comfyPage.nextFrame()
 
   await expect(
-    comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+    comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
   ).toBeHidden()
   await expect
     .poll(() => getCachedMissingMediaWarningNames(comfyPage))
@@ -60,19 +59,19 @@ async function expectNoMissingMediaAfterInputAssetScan(
 }
 
 async function openPanelAndExpectNoMissingMedia(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<void> {
   const page = comfyPage.page
   const errorOverlay = page.getByTestId(TestIds.dialogs.errorOverlay)
   await expect(errorOverlay).toBeHidden()
 
-  const panel = new PropertiesPanelHelper(page)
+  const panel = new PropertiesPanel(page)
   await panel.open(comfyPage.actionbar.propertiesButton)
   await expect(
-    panel.root.getByTestId(TestIds.propertiesPanel.errorsTab)
+    panel.root.getByTestId(TestIds.propertiesPanel.errorsTab),
   ).toBeHidden()
   await expect(page.getByTestId(TestIds.dialogs.missingMediaGroup)).toHaveCount(
-    0
+    0,
   )
 }
 
@@ -82,29 +81,25 @@ test.describe('Shared workflow missing media', { tag: '@cloud' }, () => {
   // Missing media only surfaces the overlay when the Errors tab is enabled
   // (src/stores/executionErrorStore.ts).
   test.use({
+    initialUrl: `/?share=${sharedWorkflowImportScenario.shareId}`,
     initialSettings: {
-      'Comfy.RightSidePanel.ShowErrorsTab': true
-    }
+      'Comfy.RightSidePanel.ShowErrorsTab': true,
+    },
   })
 
-  test.beforeEach(async ({ comfyPage, sharedWorkflowImportMocks }) => {
+  test.beforeEach(async ({ sharedWorkflowImportMocks }) => {
     sharedWorkflowImportMocks.resetAndStartRecording()
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-    await comfyPage.setup({
-      clearStorage: false,
-      url: `/?share=${sharedWorkflowImportScenario.shareId}`
-    })
   })
 
   test('imports shared media before loading workflow so missing media is not surfaced', async ({
     comfyPage,
-    sharedWorkflowImportMocks
+    sharedWorkflowImportMocks,
   }) => {
     const { page } = comfyPage
 
     const dialog = page.getByTestId(TestIds.dialogs.openSharedWorkflow)
     await expect(
-      dialog.getByTestId(TestIds.dialogs.openSharedWorkflowTitle)
+      dialog.getByTestId(TestIds.dialogs.openSharedWorkflowTitle),
     ).toBeVisible()
 
     await dialog.getByTestId(TestIds.dialogs.openSharedWorkflowConfirm).click()
@@ -114,25 +109,25 @@ test.describe('Shared workflow missing media', { tag: '@cloud' }, () => {
         page.evaluate(() =>
           window.app!.graph.nodes.map((node) => ({
             type: node.type,
-            value: node.widgets?.[0]?.value
-          }))
-        )
+            value: node.widgets?.[0]?.value,
+          })),
+        ),
       )
       .toEqual([
         {
           type: 'LoadImage',
-          value: sharedWorkflowImportScenario.inputFileName
-        }
+          value: sharedWorkflowImportScenario.inputFileName,
+        },
       ])
     await expectImportPrecedesInputAssetScan(sharedWorkflowImportMocks)
     await expectNoMissingMediaAfterInputAssetScan(
       comfyPage,
-      sharedWorkflowImportMocks
+      sharedWorkflowImportMocks,
     )
 
     expect(sharedWorkflowImportMocks.getImportBody()).toEqual({
       published_asset_ids: [sharedWorkflowImportScenario.publishedAssetId],
-      share_id: sharedWorkflowImportScenario.shareId
+      share_id: sharedWorkflowImportScenario.shareId,
     })
     expect(new URL(page.url()).searchParams.has('share')).toBe(false)
     await openPanelAndExpectNoMissingMedia(comfyPage)

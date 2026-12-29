@@ -15,7 +15,7 @@ function statusBody(overrides: Partial<StatusBody> = {}): StatusBody {
     ended_at: null,
     scheduled_change: null,
     team_credit_stop: null,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -26,14 +26,14 @@ const BILLING_RAILS = ['stripe'] as const satisfies readonly NonNullable<
 /** Every kind the lifecycle adopts from a server-reported pending operation. */
 const PENDING_OP_TYPES = [
   'subscription',
-  'topup'
+  'topup',
 ] as const satisfies readonly NonNullable<Status['pending_billing_op_type']>[]
 
 /** Every value subscribe eligibility distinguishes; only 'canceled' reroutes to resubscribe. */
 const SUBSCRIPTION_STATUSES = [
   'active',
   'ended',
-  'canceled'
+  'canceled',
 ] as const satisfies readonly NonNullable<Status['subscription_status']>[]
 
 /** Every tier the status can report; eligibility reads only 'FREE' as unpaid. */
@@ -44,7 +44,7 @@ const SUBSCRIPTION_TIERS = [
   'PRO',
   'FOUNDERS_EDITION',
   'TEAM',
-  'ENTERPRISE'
+  'ENTERPRISE',
 ] as const satisfies readonly NonNullable<Status['subscription_tier']>[]
 
 // Compile-time pins: a regen that moves these fails the package typecheck.
@@ -76,13 +76,13 @@ expectTypeOf<Status['payment_intent_client_secret']>().toEqualTypeOf<
 describe('billing status contract', () => {
   it('accepts a status carrying only the required fields', () => {
     expect(zBillingStatusResponse.safeParse(statusBody())).toMatchObject({
-      success: true
+      success: true,
     })
   })
 
   it.for(BILLING_RAILS)('accepts the %s rail', (billing_rail) => {
     expect(
-      zBillingStatusResponse.safeParse(statusBody({ billing_rail }))
+      zBillingStatusResponse.safeParse(statusBody({ billing_rail })),
     ).toMatchObject({ success: true })
   })
 
@@ -91,13 +91,13 @@ describe('billing status contract', () => {
     (pending_billing_op_type) => {
       const body = statusBody({
         pending_billing_op_id: 'op-1',
-        pending_billing_op_type
+        pending_billing_op_type,
       })
 
       expect(zBillingStatusResponse.safeParse(body)).toMatchObject({
-        success: true
+        success: true,
       })
-    }
+    },
   )
 
   it.for(SUBSCRIPTION_STATUSES)(
@@ -105,20 +105,20 @@ describe('billing status contract', () => {
     (subscription_status) => {
       const body = statusBody({
         subscription_status,
-        subscription_tier: 'PRO'
+        subscription_tier: 'PRO',
       })
 
       expect(zBillingStatusResponse.safeParse(body)).toMatchObject({
-        success: true
+        success: true,
       })
-    }
+    },
   )
 
   it.for(SUBSCRIPTION_TIERS)('accepts the %s tier', (subscription_tier) => {
     const body = statusBody({ subscription_tier })
 
     expect(zBillingStatusResponse.safeParse(body)).toMatchObject({
-      success: true
+      success: true,
     })
   })
 })

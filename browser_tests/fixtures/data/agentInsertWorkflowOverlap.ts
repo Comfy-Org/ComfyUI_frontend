@@ -8,7 +8,7 @@ function note(
   id: number,
   pos: [number, number],
   size: [number, number],
-  text: string
+  text: string,
 ) {
   return {
     id,
@@ -21,24 +21,24 @@ function note(
     inputs: [],
     outputs: [],
     properties: {},
-    widgets_values: [text]
+    widgets_values: [text],
   }
 }
 
 export const EXISTING_NODES = [
   note(1, [0, 180], [400, 300], 'Existing node A'),
   note(2, [450, 180], [400, 300], 'Existing node B'),
-  note(3, [900, 180], [400, 300], 'Existing node C')
+  note(3, [900, 180], [400, 300], 'Existing node C'),
 ]
 
 export const Z_IMAGE_TEMPLATE_NODES = [
   note(35, [-420, 200], [510, 772], 'Template note'),
   note(57, [130, 200], [400, 470], 'Template sampler'),
-  note(9, [570, 200], [780, 660], 'Template save')
+  note(9, [570, 200], [780, 660], 'Template save'),
 ]
 
 export const OVERLAP_CATALOG: WidgetCatalog = {
-  types: { MarkdownNote: { widget_order: ['text'] } }
+  types: { MarkdownNote: { widget_order: ['text'] } },
 }
 
 export const INSERT_TEMPLATE_OPS = [
@@ -48,6 +48,6 @@ export const INSERT_TEMPLATE_OPS = [
     base_version: 1,
     stamp: [1, 'agent:e2e:turn-1'],
     op: 'insert_workflow',
-    workflow: { nodes: Z_IMAGE_TEMPLATE_NODES, links: [] }
-  }
+    workflow: { nodes: Z_IMAGE_TEMPLATE_NODES, links: [] },
+  },
 ] satisfies Op[]

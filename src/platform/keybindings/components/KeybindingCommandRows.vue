@@ -17,7 +17,7 @@
           :class="
             cn(
               'flex min-w-0 items-center gap-1 truncate',
-              !command.expandable && 'pl-5'
+              !command.expandable && 'pl-5',
             )
           "
           :title="command.id"
@@ -27,14 +27,14 @@
             :class="
               cn(
                 'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
-                expanded && 'rotate-90'
+                expanded && 'rotate-90',
               )
             "
           />
           <Tooltip
             v-if="
               command.keybindings.some(
-                (binding) => binding.combo.isBrowserReserved
+                (binding) => binding.combo.isBrowserReserved,
               )
             "
           >
@@ -147,18 +147,16 @@
 </template>
 
 <script setup lang="ts">
-import { RovingFocusItem } from 'reka-ui'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
 import TableCell from '@comfyorg/design-system/table/TableCell'
 import TableRow from '@comfyorg/design-system/table/TableRow'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import type { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
+import type { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { cn } from '@comfyorg/tailwind-utils'
+import { RovingFocusItem } from 'reka-ui'
 
 import KeybindingList from './KeybindingList.vue'
 import KeyComboDisplay from './KeyComboDisplay.vue'
@@ -194,8 +192,8 @@ function dispatchKeyboardContextMenu(event: KeyboardEvent) {
       bubbles: true,
       cancelable: true,
       clientX: left,
-      clientY: bottom
-    })
+      clientY: bottom,
+    }),
   )
 }
 </script>

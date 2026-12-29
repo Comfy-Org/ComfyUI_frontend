@@ -1,18 +1,22 @@
-import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import MembersPanelContent from '@/platform/account/components/dialogs/settings/MembersPanelContent.vue'
-
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type {
   WorkspacePendingInvite,
-  WorkspaceMember
+  WorkspaceMember,
 } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const mockDistribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => mockDistribution)
+
+vi.mock(import('firebase/auth'))
 
 const mockHandleResendInvite = vi.fn()
 const mockHandleRevokeInvite = vi.fn()
@@ -45,7 +49,7 @@ const {
   mockPermissions,
   mockIsPlanEnded,
   mockIsSalesManagedPlan,
-  mockUiConfig
+  mockUiConfig,
 } = vi.hoisted(() => {
   // oxlint-disable-next-line typescript/no-require-imports, typescript/consistent-type-imports
   const { ref } = require('vue') as typeof import('vue')
@@ -79,7 +83,7 @@ const {
       canInviteMembers: true,
       canManageInvites: true,
       canManageMembers: true,
-      canManageSubscription: true
+      canManageSubscription: true,
     }),
     mockUiConfig: ref({
       showMembersList: true,
@@ -90,8 +94,8 @@ const {
       pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
       headerGridCols: 'grid-cols-[50%_40%_10%]',
       workspaceMenuAction: 'delete',
-      workspaceMenuDisabledTooltip: null as string | null
-    })
+      workspaceMenuDisabledTooltip: null as string | null,
+    }),
   }
 })
 
@@ -105,7 +109,7 @@ vi.mock<unknown>(
       isInPersonalWorkspace: mockIsInPersonalWorkspace,
       hasTeamPlan: mockHasTeamPlan,
       hasMemberSeats: computed(
-        () => mockMaxSeats.value === 0 || (mockMaxSeats.value ?? 0) > 1
+        () => mockMaxSeats.value === 0 || (mockMaxSeats.value ?? 0) > 1,
       ),
       isPlanLoading: mockIsPlanLoading,
       isOnTeamPlan: mockIsOnTeamPlan,
@@ -123,7 +127,7 @@ vi.mock<unknown>(
         email: 'owner@example.com',
         role: 'owner' as const,
         joinDate: new Date(0),
-        isOriginalOwner: true
+        isOriginalOwner: true,
       })),
       filteredMembers: mockFilteredMembers,
       filteredPendingInvites: mockFilteredPendingInvites,
@@ -141,15 +145,15 @@ vi.mock<unknown>(
                     ...(member.role === 'member'
                       ? [{ label: 'setCreditLimit' }]
                       : []),
-                    { label: 'removeMember' }
-                  ]
-            ])
-          )
+                    { label: 'removeMember' },
+                  ],
+            ]),
+          ),
       ),
       members: mockMembers,
       membersLoaded: mockMembersLoaded,
       totalMembers: computed(
-        () => mockTotalMembers.value ?? mockMembers.value.length
+        () => mockTotalMembers.value ?? mockMembers.value.length,
       ),
       pendingInvites: mockPendingInvites,
       pendingInvitesLoaded: mockPendingInvitesLoaded,
@@ -165,9 +169,9 @@ vi.mock<unknown>(
       handleResendInvite: mockHandleResendInvite,
       handleRevokeInvite: mockHandleRevokeInvite,
       handleRemoveMember: vi.fn(),
-      handleChangeRole: vi.fn()
-    })
-  })
+      handleChangeRole: vi.fn(),
+    }),
+  }),
 )
 
 const i18n = createI18n({
@@ -184,13 +188,13 @@ const i18n = createI18n({
             '{count} total member. | {count} total members.',
           noInvites: 'No pending invites',
           noInvitesMatch: 'No invites match "{query}"',
-          tabs: { pendingCount: 'Pending ({count})' }
-        }
-      }
-    }
+          tabs: { pendingCount: 'Pending ({count})' },
+        },
+      },
+    },
   },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function renderComponent() {
@@ -200,15 +204,15 @@ function renderComponent() {
       stubs: {
         WorkspaceMenuButton: {
           name: 'WorkspaceMenuButton',
-          template: '<button aria-label="workspace-menu-stub" />'
-        }
-      }
-    }
+          template: '<button aria-label="workspace-menu-stub" />',
+        },
+      },
+    },
   })
 }
 
 function createMember(
-  overrides: Partial<WorkspaceMember> = {}
+  overrides: Partial<WorkspaceMember> = {},
 ): WorkspaceMember {
   return {
     id: 'member-1',
@@ -217,19 +221,19 @@ function createMember(
     joinDate: new Date('2025-01-15'),
     role: 'member',
     isOriginalOwner: false,
-    ...overrides
+    ...overrides,
   }
 }
 
 function createInvite(
-  overrides: Partial<WorkspacePendingInvite> = {}
+  overrides: Partial<WorkspacePendingInvite> = {},
 ): WorkspacePendingInvite {
   return {
     id: 'invite-1',
     email: 'invitee@example.com',
     inviteDate: new Date('2025-03-01'),
     expiryDate: new Date('2025-04-01'),
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -264,7 +268,7 @@ describe('MembersPanelContent', () => {
       canInviteMembers: true,
       canManageInvites: true,
       canManageMembers: true,
-      canManageSubscription: true
+      canManageSubscription: true,
     }
     mockUiConfig.value = {
       showMembersList: true,
@@ -275,7 +279,7 @@ describe('MembersPanelContent', () => {
       pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
       headerGridCols: 'grid-cols-[50%_40%_10%]',
       workspaceMenuAction: 'delete',
-      workspaceMenuDisabledTooltip: null
+      workspaceMenuDisabledTooltip: null,
     }
   })
 
@@ -296,7 +300,7 @@ describe('MembersPanelContent', () => {
     it('shows the upsell banner below the members card', () => {
       renderComponent()
       expect(
-        screen.getByText('workspacePanel.members.upsellBanner')
+        screen.getByText('workspacePanel.members.upsellBanner'),
       ).toBeTruthy()
     })
 
@@ -304,8 +308,8 @@ describe('MembersPanelContent', () => {
       renderComponent()
       await userEvent.click(
         screen.getByRole('button', {
-          name: /workspacePanel\.members\.upgradeToTeam/
-        })
+          name: /workspacePanel\.members\.upgradeToTeam/,
+        }),
       )
       expect(mockShowTeamPlans).toHaveBeenCalled()
     })
@@ -320,13 +324,13 @@ describe('MembersPanelContent', () => {
       {
         name: 'ended self-serve',
         isPlanEnded: true,
-        isSalesManagedPlan: false
+        isSalesManagedPlan: false,
       },
       {
         name: 'ended sales-managed',
         isPlanEnded: true,
-        isSalesManagedPlan: true
-      }
+        isSalesManagedPlan: true,
+      },
     ])(
       'pitches the Team plan whatever the plan state ($name)',
       async ({ isPlanEnded, isSalesManagedPlan }) => {
@@ -335,16 +339,16 @@ describe('MembersPanelContent', () => {
         renderComponent()
 
         expect(
-          screen.getByText('workspacePanel.members.upsellBanner')
+          screen.getByText('workspacePanel.members.upsellBanner'),
         ).toBeTruthy()
         expect(screen.queryByText(/workspacePanel\.members\.ended/)).toBeNull()
         await userEvent.click(
           screen.getByRole('button', {
-            name: /workspacePanel\.members\.upgradeToTeam/
-          })
+            name: /workspacePanel\.members\.upgradeToTeam/,
+          }),
         )
         expect(mockShowTeamPlans).toHaveBeenCalled()
-      }
+      },
     )
   })
 
@@ -354,7 +358,7 @@ describe('MembersPanelContent', () => {
       mockPendingInvites.value = [
         createInvite({ id: 'inv-live', token: 'tok-live' }),
         createInvite({ id: 'inv-exp-1', email: 'a@example.com' }),
-        createInvite({ id: 'inv-exp-2', email: 'b@example.com' })
+        createInvite({ id: 'inv-exp-2', email: 'b@example.com' }),
       ]
       mockFilteredPendingInvites.value = mockPendingInvites.value
       renderComponent()
@@ -383,7 +387,7 @@ describe('MembersPanelContent', () => {
 
     it.for([
       { maxSeats: 1, ended: false },
-      { maxSeats: 73, ended: true }
+      { maxSeats: 73, ended: true },
     ])(
       'renders the returned roster without management ($maxSeats seats, ended: $ended)',
       ({ maxSeats, ended }) => {
@@ -400,10 +404,10 @@ describe('MembersPanelContent', () => {
           createMember({
             id: 'self',
             name: 'Owner User',
-            email: 'owner@example.com'
+            email: 'owner@example.com',
           }),
           createMember({ id: 'alice', name: 'Alice' }),
-          createMember({ id: 'bob', name: 'Bob' })
+          createMember({ id: 'bob', name: 'Bob' }),
         ]
 
         renderComponent()
@@ -412,12 +416,12 @@ describe('MembersPanelContent', () => {
         expect(screen.getByText('Alice')).toBeInTheDocument()
         expect(screen.getByText('Bob')).toBeInTheDocument()
         expect(
-          screen.getByText('workspacePanel.members.columns.role')
+          screen.getByText('workspacePanel.members.columns.role'),
         ).toBeInTheDocument()
         expect(
-          screen.queryByRole('button', { name: /Pending/ })
+          screen.queryByRole('button', { name: /Pending/ }),
         ).not.toBeInTheDocument()
-      }
+      },
     )
 
     it('keeps rendering members while seat capacity is unresolved', () => {
@@ -428,18 +432,18 @@ describe('MembersPanelContent', () => {
 
       expect(screen.getByText('Alice')).toBeTruthy()
       expect(
-        screen.queryByText('workspacePanel.members.upsellBanner')
+        screen.queryByText('workspacePanel.members.upsellBanner'),
       ).toBeNull()
     })
 
     it('shows the Role column header and member roles', () => {
       mockFilteredMembers.value = [
         createMember({ role: 'owner', email: 'boss@test.com' }),
-        createMember({ id: '2', role: 'member', email: 'peer@test.com' })
+        createMember({ id: '2', role: 'member', email: 'peer@test.com' }),
       ]
       renderComponent()
       expect(
-        screen.getByText('workspacePanel.members.columns.role')
+        screen.getByText('workspacePanel.members.columns.role'),
       ).toBeTruthy()
       expect(screen.getByText('workspaceSwitcher.roleOwner')).toBeTruthy()
       expect(screen.getByText('workspaceSwitcher.roleMember')).toBeTruthy()
@@ -451,34 +455,34 @@ describe('MembersPanelContent', () => {
         createMember({
           id: '2',
           name: 'Bob',
-          email: 'bob@test.com'
-        })
+          email: 'bob@test.com',
+        }),
       ]
       renderComponent()
       expect(screen.getByText('Alice')).toBeTruthy()
       expect(screen.getByText('Bob')).toBeTruthy()
       expect(
-        screen.queryByText('workspacePanel.members.upsellBanner')
+        screen.queryByText('workspacePanel.members.upsellBanner'),
       ).toBeNull()
     })
 
     it('shows more options button for non-current members', () => {
       mockFilteredMembers.value = [
-        createMember({ name: 'Other', email: 'other@test.com' })
+        createMember({ name: 'Other', email: 'other@test.com' }),
       ]
       renderComponent()
       expect(
-        screen.queryAllByRole('button', { name: 'g.moreOptions' })
+        screen.queryAllByRole('button', { name: 'g.moreOptions' }),
       ).toHaveLength(1)
     })
 
     it('hides the menu for the current user', () => {
       mockFilteredMembers.value = [
-        createMember({ name: 'Owner User', email: 'owner@example.com' })
+        createMember({ name: 'Owner User', email: 'owner@example.com' }),
       ]
       renderComponent()
       expect(
-        screen.queryAllByRole('button', { name: 'g.moreOptions' })
+        screen.queryAllByRole('button', { name: 'g.moreOptions' }),
       ).toHaveLength(0)
     })
 
@@ -489,19 +493,19 @@ describe('MembersPanelContent', () => {
           id: 'creator-1',
           name: 'Creator',
           email: 'creator@test.com',
-          role: 'owner'
+          role: 'owner',
         }),
-        createMember({ id: '2', name: 'Other', email: 'other@test.com' })
+        createMember({ id: '2', name: 'Other', email: 'other@test.com' }),
       ]
       renderComponent()
 
       const creatorRow = screen.getByTestId('member-row-creator-1')
       const otherRow = screen.getByTestId('member-row-2')
       expect(
-        within(creatorRow).queryByRole('button', { name: 'g.moreOptions' })
+        within(creatorRow).queryByRole('button', { name: 'g.moreOptions' }),
       ).not.toBeInTheDocument()
       expect(
-        within(otherRow).getByRole('button', { name: 'g.moreOptions' })
+        within(otherRow).getByRole('button', { name: 'g.moreOptions' }),
       ).toBeInTheDocument()
     })
   })
@@ -517,8 +521,8 @@ describe('MembersPanelContent', () => {
 
       await waitFor(() =>
         expect(
-          screen.queryByText('invitee@example.com')
-        ).not.toBeInTheDocument()
+          screen.queryByText('invitee@example.com'),
+        ).not.toBeInTheDocument(),
       )
     })
 
@@ -533,15 +537,15 @@ describe('MembersPanelContent', () => {
       mockFilteredPendingInvites.value = [createInvite({ id: 'inv-42' })]
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: 'g.moreOptions' })
+        screen.getByRole('button', { name: 'g.moreOptions' }),
       )
       await userEvent.click(
         screen.getByRole('menuitem', {
-          name: 'workspacePanel.members.actions.cancelInvite'
-        })
+          name: 'workspacePanel.members.actions.cancelInvite',
+        }),
       )
       expect(mockHandleRevokeInvite).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'inv-42' })
+        expect.objectContaining({ id: 'inv-42' }),
       )
     })
 
@@ -550,15 +554,15 @@ describe('MembersPanelContent', () => {
       mockFilteredPendingInvites.value = [createInvite({ id: 'inv-42' })]
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: 'g.moreOptions' })
+        screen.getByRole('button', { name: 'g.moreOptions' }),
       )
       await userEvent.click(
         screen.getByRole('menuitem', {
-          name: 'workspacePanel.members.actions.resendInvite'
-        })
+          name: 'workspacePanel.members.actions.resendInvite',
+        }),
       )
       expect(mockHandleResendInvite).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'inv-42' })
+        expect.objectContaining({ id: 'inv-42' }),
       )
     })
   })
@@ -571,7 +575,7 @@ describe('MembersPanelContent', () => {
         canInviteMembers: false,
         canManageInvites: false,
         canManageMembers: false,
-        canManageSubscription: false
+        canManageSubscription: false,
       }
       mockUiConfig.value.showPendingTab = false
     })
@@ -580,7 +584,7 @@ describe('MembersPanelContent', () => {
       mockPendingInvites.value = [createInvite()]
       renderComponent()
       expect(
-        screen.queryByText(/workspacePanel\.members\.tabs\.pendingCount/)
+        screen.queryByText(/workspacePanel\.members\.tabs\.pendingCount/),
       ).toBeNull()
     })
 
@@ -589,17 +593,17 @@ describe('MembersPanelContent', () => {
       mockPendingInvites.value = [createInvite()]
       renderComponent()
       expect(
-        screen.queryByText(/workspacePanel\.members\.pendingInvitesCount/)
+        screen.queryByText(/workspacePanel\.members\.pendingInvitesCount/),
       ).toBeNull()
     })
 
     it('shows no action menus on member rows', () => {
       mockFilteredMembers.value = [
-        createMember({ name: 'Other', email: 'other@test.com' })
+        createMember({ name: 'Other', email: 'other@test.com' }),
       ]
       renderComponent()
       expect(
-        screen.queryAllByRole('button', { name: 'g.moreOptions' })
+        screen.queryAllByRole('button', { name: 'g.moreOptions' }),
       ).toHaveLength(0)
     })
 
@@ -610,8 +614,8 @@ describe('MembersPanelContent', () => {
 
       expect(
         screen.queryByRole('button', {
-          name: /workspacePanel\.members\.upgradeToTeam/
-        })
+          name: /workspacePanel\.members\.upgradeToTeam/,
+        }),
       ).toBeNull()
     })
 
@@ -622,15 +626,15 @@ describe('MembersPanelContent', () => {
 
       expect(
         screen.queryByRole('button', {
-          name: /workspacePanel\.members\.reactivateTeam/
-        })
+          name: /workspacePanel\.members\.reactivateTeam/,
+        }),
       ).toBeNull()
     })
   })
 
   it.for([
     { maxSeats: null, upsells: 0 },
-    { maxSeats: 1, upsells: 1 }
+    { maxSeats: 1, upsells: 1 },
   ])(
     'renders fetched personal members with seat limit $maxSeats',
     ({ maxSeats, upsells }) => {
@@ -638,7 +642,7 @@ describe('MembersPanelContent', () => {
       mockMaxSeats.value = maxSeats
       mockFilteredMembers.value = [
         createMember({ id: 'alice', name: 'Alice' }),
-        createMember({ id: 'bob', name: 'Bob' })
+        createMember({ id: 'bob', name: 'Bob' }),
       ]
 
       renderComponent()
@@ -646,15 +650,15 @@ describe('MembersPanelContent', () => {
       expect(screen.getByText('Alice')).toBeTruthy()
       expect(screen.getByText('Bob')).toBeTruthy()
       expect(
-        screen.queryAllByText('workspacePanel.members.upsellBanner')
+        screen.queryAllByText('workspacePanel.members.upsellBanner'),
       ).toHaveLength(upsells)
-    }
+    },
   )
 
   describe('ended team plan', () => {
     it.for([
       { name: 'self-serve', isSalesManagedPlan: false },
-      { name: 'sales-managed', isSalesManagedPlan: true }
+      { name: 'sales-managed', isSalesManagedPlan: true },
     ])(
       'leaves the ended notice to the settings status banner ($name)',
       ({ isSalesManagedPlan }) => {
@@ -665,12 +669,12 @@ describe('MembersPanelContent', () => {
 
         expect(
           screen.queryByRole('status'),
-          'the Members panel renders no second ended banner'
+          'the Members panel renders no second ended banner',
         ).toBeNull()
         expect(
-          screen.getByText('workspacePanel.members.planEndedFooter')
+          screen.getByText('workspacePanel.members.planEndedFooter'),
         ).toBeTruthy()
-      }
+      },
     )
   })
 
@@ -685,13 +689,13 @@ describe('MembersPanelContent', () => {
       renderComponent()
 
       expect(
-        screen.getByText('workspacePanel.members.planEndedFooter')
+        screen.getByText('workspacePanel.members.planEndedFooter'),
       ).toBeTruthy()
       expect(
-        screen.queryByText('workspacePanel.members.needMoreMembers')
+        screen.queryByText('workspacePanel.members.needMoreMembers'),
       ).toBeNull()
       await userEvent.click(
-        footerButton(/workspacePanel\.members\.resubscribe/)
+        footerButton(/workspacePanel\.members\.resubscribe/),
       )
       expect(mockShowTeamPlans).toHaveBeenCalled()
     })
@@ -705,12 +709,12 @@ describe('MembersPanelContent', () => {
       // The action lands on the enterprise page, never the team-plan
       // request form the footer's Contact us uses.
       await userEvent.click(
-        footerButton(/workspacePanel\.members\.contactSales/)
+        footerButton(/workspacePanel\.members\.contactSales/),
       )
       expect(openSpy).toHaveBeenCalledWith(
-        'https://comfy.org/cloud/enterprise/',
+        'https://comfy.org/cloud/enterprise/?utm_source=comfyui_local&utm_medium=product&utm_campaign=contact_sales',
         '_blank',
-        'noopener,noreferrer'
+        'noopener,noreferrer',
       )
       openSpy.mockRestore()
     })
@@ -722,7 +726,7 @@ describe('MembersPanelContent', () => {
       mockIsPlanEnded.value = false
       renderComponent()
       expect(
-        screen.queryByText('workspacePanel.members.planEndedFooter')
+        screen.queryByText('workspacePanel.members.planEndedFooter'),
       ).toBeNull()
     })
   })
@@ -740,7 +744,7 @@ describe('MembersPanelContent', () => {
     it('shows upsell banner', () => {
       renderComponent()
       expect(
-        screen.getByText('workspacePanel.members.upsellBanner')
+        screen.getByText('workspacePanel.members.upsellBanner'),
       ).toBeTruthy()
     })
 
@@ -751,14 +755,14 @@ describe('MembersPanelContent', () => {
       mockIsOnTeamPlan.value = true
       renderComponent()
       expect(
-        screen.queryByText('workspacePanel.members.upsellBanner')
+        screen.queryByText('workspacePanel.members.upsellBanner'),
       ).toBeNull()
     })
 
     it('opens subscription dialog on upgrade click', async () => {
       renderComponent()
       const upgradeBtn = screen.getByRole('button', {
-        name: /workspacePanel\.members\.upgradeToTeam/
+        name: /workspacePanel\.members\.upgradeToTeam/,
       })
       await userEvent.click(upgradeBtn)
       expect(mockShowTeamPlans).toHaveBeenCalled()
@@ -778,7 +782,7 @@ describe('MembersPanelContent', () => {
       mockIsPlanLoading.value = true
       renderComponent()
       expect(
-        screen.queryByText('workspacePanel.members.upsellBanner')
+        screen.queryByText('workspacePanel.members.upsellBanner'),
       ).toBeNull()
     })
   })
@@ -788,15 +792,33 @@ describe('MembersPanelContent', () => {
       const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
       renderComponent()
       expect(
-        screen.getByText(/workspacePanel\.members\.needMoreMembers/)
+        screen.getByText(/workspacePanel\.members\.needMoreMembers/),
       ).toBeTruthy()
       await userEvent.click(
-        screen.getByText('workspacePanel.members.contactUs')
+        screen.getByText('workspacePanel.members.contactUs'),
       )
       expect(openSpy).toHaveBeenCalledWith(
         'https://comfysupport.portal.usepylon.com/forms/team-plan-requests',
         '_blank',
-        'noopener,noreferrer'
+        'noopener,noreferrer',
+      )
+      openSpy.mockRestore()
+    })
+
+    it('pre-fills the Team plan request form with the signed-in email', async () => {
+      useAuthStore().currentUser = fromPartial<User>({
+        uid: 'u1',
+        email: 'a+b@example.com',
+      })
+      const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+      renderComponent()
+      await userEvent.click(
+        screen.getByText('workspacePanel.members.contactUs'),
+      )
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://comfysupport.portal.usepylon.com/forms/team-plan-requests?email=a%2Bb%40example.com',
+        '_blank',
+        'noopener,noreferrer',
       )
       openSpy.mockRestore()
     })
@@ -811,7 +833,7 @@ describe('MembersPanelContent', () => {
     beforeEach(() => {
       mockFilteredMembers.value = [
         createMember({ id: '1' }),
-        createMember({ id: '2' })
+        createMember({ id: '2' }),
       ]
       mockMembers.value = mockFilteredMembers.value
     })
@@ -935,7 +957,7 @@ describe('MembersPanelContent', () => {
     it('invokes the invite flow from the header invite button', async () => {
       renderComponent()
       await userEvent.click(
-        screen.getByRole('button', { name: 'workspacePanel.inviteMember' })
+        screen.getByRole('button', { name: 'workspacePanel.inviteMember' }),
       )
       expect(mockHandleInviteMember).toHaveBeenCalled()
     })
@@ -944,7 +966,7 @@ describe('MembersPanelContent', () => {
       mockShowInviteButton.value = false
       renderComponent()
       expect(
-        screen.queryByRole('button', { name: 'workspacePanel.inviteMember' })
+        screen.queryByRole('button', { name: 'workspacePanel.inviteMember' }),
       ).toBeNull()
     })
 
@@ -952,10 +974,10 @@ describe('MembersPanelContent', () => {
       mockUiConfig.value = { ...mockUiConfig.value, showPendingTab: false }
       renderComponent()
       expect(
-        screen.queryByText('workspacePanel.members.tabs.active')
+        screen.queryByText('workspacePanel.members.tabs.active'),
       ).toBeNull()
       expect(
-        screen.getByText('workspacePanel.members.columns.role')
+        screen.getByText('workspacePanel.members.columns.role'),
       ).toBeInTheDocument()
     })
 
@@ -964,10 +986,10 @@ describe('MembersPanelContent', () => {
       mockShowViewTabs.value = false
       renderComponent()
       expect(
-        screen.queryByText('workspacePanel.members.tabs.active')
+        screen.queryByText('workspacePanel.members.tabs.active'),
       ).toBeNull()
       expect(
-        screen.queryByText('workspacePanel.members.columns.role')
+        screen.queryByText('workspacePanel.members.columns.role'),
       ).toBeNull()
     })
   })

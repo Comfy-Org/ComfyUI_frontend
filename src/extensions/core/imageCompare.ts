@@ -9,5 +9,5 @@ export const imageCompareExtension: ComfyExtension = {
 
     const [oldWidth, oldHeight] = node.size
     node.setSize([Math.max(oldWidth, 400), Math.max(oldHeight, 350)])
-  }
+  },
 }

@@ -8,7 +8,7 @@ function isCalledFromEvaluatedCode(event: ErrorEvent): boolean {
   if (!UNKNOWN_COMMAND.test(exception?.value ?? '')) return false
 
   const caller = exception?.stacktrace?.frames?.at(
-    -(COMMAND_STORE_FRAME_DEPTH + 1)
+    -(COMMAND_STORE_FRAME_DEPTH + 1),
   )
   return caller?.filename === '<anonymous>' && caller.lineno !== undefined
 }

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join, posix, relative, sep } from 'node:path'
+
 import type { PluginOption, UserConfig } from 'vite'
 import dts from 'vite-plugin-dts'
 
@@ -22,7 +23,7 @@ const builtEntryName = (target: ExportTarget) =>
 
 function readEntries(packageDir: string): Record<string, string> {
   const manifest: PublishedManifest = JSON.parse(
-    readFileSync(join(packageDir, 'package.json'), 'utf8')
+    readFileSync(join(packageDir, 'package.json'), 'utf8'),
   )
   return Object.fromEntries(
     Object.entries(manifest.publishConfig.exports).flatMap(([key, target]) => {
@@ -30,7 +31,7 @@ function readEntries(packageDir: string): Record<string, string> {
       return name
         ? [[name, join(packageDir, sourcePath(manifest.exports[key]))]]
         : []
-    })
+    }),
   )
 }
 
@@ -43,7 +44,7 @@ const toPosix = (path: string) => path.split(sep).join(posix.sep)
 function resolveImportsSpecifier(
   specifier: string,
   declarationDir: string,
-  outDir: string
+  outDir: string,
 ): string {
   const path = toPosix(relative(declarationDir, join(outDir, specifier)))
   return path.startsWith('.') ? path : `./${path}`
@@ -52,7 +53,7 @@ function resolveImportsSpecifier(
 function rewriteSpecifier(
   specifier: string,
   declarationDir: string,
-  outDir: string
+  outDir: string,
 ): string {
   const relativeSpecifier = specifier.startsWith('#/')
     ? resolveImportsSpecifier(specifier.slice(2), declarationDir, outDir)
@@ -71,7 +72,7 @@ export function definePublishedPackageConfig({
   packageDir,
   external,
   plugins = [],
-  cleanVueFileName = false
+  cleanVueFileName = false,
 }: {
   packageDir: string
   external: (string | RegExp)[]
@@ -89,9 +90,9 @@ export function definePublishedPackageConfig({
         external,
         output: {
           entryFileNames: '[name].js',
-          chunkFileNames: 'shared/[name]-[hash].js'
-        }
-      }
+          chunkFileNames: 'shared/[name]-[hash].js',
+        },
+      },
     },
     plugins: [
       ...plugins,
@@ -102,10 +103,10 @@ export function definePublishedPackageConfig({
           content: content.replace(
             SPECIFIER,
             (_match, prefix: string, quote: string, specifier: string) =>
-              `${prefix}${quote}${rewriteSpecifier(specifier, dirname(filePath), outDir)}${quote}`
-          )
-        })
-      })
-    ]
+              `${prefix}${quote}${rewriteSpecifier(specifier, dirname(filePath), outDir)}${quote}`,
+          ),
+        }),
+      }),
+    ],
   }
 }

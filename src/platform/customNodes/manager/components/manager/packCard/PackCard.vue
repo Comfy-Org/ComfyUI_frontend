@@ -4,7 +4,7 @@
       cn(
         'flex size-full cursor-pointer flex-col overflow-hidden rounded-lg bg-secondary transition-colors duration-200 select-none',
         isSelected ? 'ring-3 ring-muted-foreground' : 'hover:bg-accent',
-        isDisabled && 'opacity-60'
+        isDisabled && 'opacity-60',
       )
     "
   >
@@ -67,21 +67,21 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-import PackVersionBadge from '@/platform/customNodes/manager/components/manager/PackVersionBadge.vue'
 import PackBanner from '@/platform/customNodes/manager/components/manager/packBanner/PackBanner.vue'
 import PackCardFooter from '@/platform/customNodes/manager/components/manager/packCard/PackCardFooter.vue'
+import PackVersionBadge from '@/platform/customNodes/manager/components/manager/PackVersionBadge.vue'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import {
   IsInstallingKey,
-  isMergedNodePack
+  isMergedNodePack,
 } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import type {
   MergedNodePack,
-  RegistryPack
+  RegistryPack,
 } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 
 const { nodePack, isSelected = false } = defineProps<{
@@ -99,14 +99,14 @@ provide(IsInstallingKey, isInstalling)
 
 const isInstalled = computed(() => isPackInstalled(nodePack?.id))
 const isDisabled = computed(
-  () => isInstalled.value && !isPackEnabled(nodePack?.id)
+  () => isInstalled.value && !isPackEnabled(nodePack?.id),
 )
 
 const nodesCount = computed(() =>
-  isMergedNodePack(nodePack) ? nodePack.comfy_nodes?.length : undefined
+  isMergedNodePack(nodePack) ? nodePack.comfy_nodes?.length : undefined,
 )
 const nodesLabel = computed(() =>
-  nodesCount.value ? t('g.nodesCount', nodesCount.value) : ''
+  nodesCount.value ? t('g.nodesCount', nodesCount.value) : '',
 )
 const publisherName = computed(() => {
   if (!nodePack) return null
@@ -119,7 +119,7 @@ const formattedLatestVersionDate = computed(() => {
   if (!nodePack.latest_version?.createdAt) return null
 
   return d(new Date(nodePack.latest_version.createdAt), {
-    dateStyle: 'medium'
+    dateStyle: 'medium',
   })
 })
 </script>

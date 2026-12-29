@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
@@ -9,7 +9,7 @@ import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './subgraph/__fixtures__/subgraphHelpers'
 
 const SURFACES = ['canvas', 'vueNode', 'panel'] as const
@@ -25,7 +25,7 @@ function visibilityOf(widget: IBaseWidget): WidgetVisibilityComponent {
 function createWidgetNode(
   graph: LGraph,
   name = 'prompt',
-  options: Record<string, unknown> = {}
+  options: Record<string, unknown> = {},
 ) {
   const node = new LGraphNode('WidgetNode')
   const widget = node.addWidget('text', name, 'default', () => {}, options)
@@ -58,7 +58,7 @@ describe('widget connection suppression', () => {
     expect(visibility.suppression.byConnection).toBe(true)
     for (const surface of SURFACES) {
       expect(
-        isWidgetVisibleOnSurface(visibility, surface, { showAdvanced: true })
+        isWidgetVisibleOnSurface(visibility, surface, { showAdvanced: true }),
       ).toBe(false)
     }
     expect(widget.hidden).toBe(true)
@@ -69,7 +69,7 @@ describe('widget connection suppression', () => {
   it('restores visibility on disconnect and preserves the advanced tier', () => {
     const graph = new LGraph()
     const { node, widget } = createWidgetNode(graph, 'prompt', {
-      advanced: true
+      advanced: true,
     })
     const source = createSourceNode(graph)
 
@@ -80,13 +80,13 @@ describe('widget connection suppression', () => {
     expect(visibility.suppression.byConnection).toBe(false)
     expect(widget.hidden).toBe(false)
     expect(
-      isWidgetVisibleOnSurface(visibility, 'vueNode', { showAdvanced: false })
+      isWidgetVisibleOnSurface(visibility, 'vueNode', { showAdvanced: false }),
     ).toBe(false)
     expect(
-      isWidgetVisibleOnSurface(visibility, 'vueNode', { showAdvanced: true })
+      isWidgetVisibleOnSurface(visibility, 'vueNode', { showAdvanced: true }),
     ).toBe(true)
     expect(
-      isWidgetVisibleOnSurface(visibility, 'canvas', { showAdvanced: false })
+      isWidgetVisibleOnSurface(visibility, 'canvas', { showAdvanced: false }),
     ).toBe(true)
   })
 
@@ -107,7 +107,7 @@ describe('widget connection suppression', () => {
     const { widget, node } = createWidgetNode(graph)
     const source = createSourceNode(graph)
     const link = source.connect(0, node, 0)
-    if (!link) throw new Error('Failed to connect nodes')
+    assert.exists(link, 'Failed to connect nodes')
 
     graph.removeLink(link.id)
 
@@ -157,7 +157,7 @@ describe('widget connection suppression', () => {
 
     const graph = new LGraph()
     const node = LiteGraph.createNode(nodeType)
-    if (!node) throw new Error('Failed to create node')
+    assert.exists(node, 'Failed to create node')
     graph.add(node)
     const source = createSourceNode(graph)
     source.connect(0, node, 0)
@@ -165,7 +165,7 @@ describe('widget connection suppression', () => {
     const restored = new LGraph()
     restored.configure(graph.serialize())
     const restoredNode = restored.nodes.find((n) => n.type === nodeType)
-    if (!restoredNode?.widgets) throw new Error('Node not restored')
+    assert.exists(restoredNode?.widgets, 'Node not restored')
     const [linked, free] = restoredNode.widgets
 
     expect(visibilityOf(linked).suppression.byConnection).toBe(true)
@@ -182,7 +182,7 @@ describe('widget connection suppression', () => {
       'control_after_generate',
       'randomize',
       () => {},
-      { values: ['fixed', 'randomize'] }
+      { values: ['fixed', 'randomize'] },
     )
     seed.linkedWidgets = [control]
     const input = node.addInput('seed', 'INT')
@@ -235,7 +235,7 @@ describe('widget connection suppression', () => {
   describe('subgraph boundary links', () => {
     it('keeps interior and promoted host suppression independent', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'prompt', type: 'STRING' }]
+        inputs: [{ name: 'prompt', type: 'STRING' }],
       })
       const { node, widget } = createWidgetNode(subgraph)
 
@@ -248,7 +248,7 @@ describe('widget connection suppression', () => {
       expect(widget.hidden).toBe(true)
 
       const hostWidget = host.widgets.at(0)
-      if (!hostWidget) throw new Error('Missing promoted host widget')
+      assert.exists(hostWidget, 'Missing promoted host widget')
       expect(visibilityOf(hostWidget).suppression.byConnection).toBe(false)
 
       const source = createSourceNode(subgraph.rootGraph)

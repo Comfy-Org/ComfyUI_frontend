@@ -8,7 +8,7 @@ import {
   readJson,
   readText,
   writeFormatted,
-  writeText
+  writeText,
 } from './outcome'
 import type { Outcome } from './outcome'
 import { loadArchitectureConfiguration } from './records'
@@ -27,12 +27,12 @@ const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
 const failure = (errors: string[]): ArchitectureReport => ({
   errors,
-  warnings: []
+  warnings: [],
 })
 
 export function runArchitecture(
   repositoryRoot: string,
-  mode: Mode
+  mode: Mode,
 ): ArchitectureReport {
   const loaded = loadArchitectureConfiguration(repositoryRoot)
   if (!loaded.ok) return failure(loaded.errors)
@@ -41,8 +41,8 @@ export function runArchitecture(
     ...configuration.warnings,
     ...configuration.unclassifiedFiles.map((file) => ({
       message: `${file} is not claimed by any domain. Add it to a module in docs/architecture/domains/records.`,
-      file
-    }))
+      file,
+    })),
   ]
   if (mode === 'catalog') {
     const codeowners = readText(repositoryRoot, 'CODEOWNERS')
@@ -54,9 +54,9 @@ export function runArchitecture(
         buildCatalog(
           configuration,
           parseCodeowners(codeowners.value),
-          importEdges(graph.value)
-        )
-      )
+          importEdges(graph.value),
+        ),
+      ),
     )
     return { errors: [], warnings }
   }
@@ -65,13 +65,13 @@ export function runArchitecture(
     const written = writeFormatted(
       repositoryRoot,
       BOUNDARIES_PATH,
-      json(boundaries)
+      json(boundaries),
     )
     return { errors: written.ok ? [] : written.errors, warnings }
   }
   const suppressions = censusSuppressions(
     repositoryRoot,
-    configuration.sourceFiles
+    configuration.sourceFiles,
   )
   if (!suppressions.ok) return failure(suppressions.errors)
   const committedBoundaries = readJson(repositoryRoot, BOUNDARIES_PATH)
@@ -83,9 +83,9 @@ export function runArchitecture(
       ...ledgerErrors(suppressions.value, configuration.exceptions),
       ...(inSync
         ? []
-        : [`${BOUNDARIES_PATH} is out of date; run pnpm architecture:update`])
+        : [`${BOUNDARIES_PATH} is out of date; run pnpm architecture:update`]),
     ],
-    warnings
+    warnings,
   }
 }
 
@@ -125,7 +125,7 @@ function markdownList(lines: string[]): string {
       .map((line) => `- ${escapeMarkdown(line).replaceAll('\n', '\n  ')}`),
     ...(lines.length > MARKDOWN_LIST_LIMIT
       ? [`- …and ${lines.length - MARKDOWN_LIST_LIMIT} more`]
-      : [])
+      : []),
   ].join('\n')
 }
 
@@ -140,8 +140,8 @@ function formatMarkdown({ errors, warnings }: ArchitectureReport): string {
     markdownSection('Errors', errors),
     markdownSection(
       'Warnings',
-      warnings.map(({ message }) => message)
-    )
+      warnings.map(({ message }) => message),
+    ),
   ]
     .filter(Boolean)
     .join('\n')
@@ -151,7 +151,7 @@ function formatText({ errors, warnings }: ArchitectureReport): string {
   return (
     bulletSection(
       'Warnings',
-      warnings.map(({ message }) => message)
+      warnings.map(({ message }) => message),
     ) + bulletSection('Errors', errors)
   )
 }
@@ -160,18 +160,19 @@ function formatAnnotations({ errors, warnings }: ArchitectureReport): string {
   return [
     ...warnings.map(
       ({ message, file }) =>
-        `::warning file=${escapeWorkflowProperty(file)},title=Architecture::${escapeWorkflowCommand(message)}\n`
+        `::warning file=${escapeWorkflowProperty(file)},title=Architecture::${escapeWorkflowCommand(message)}\n`,
     ),
     ...errors.map(
-      (error) => `::error title=Architecture::${escapeWorkflowCommand(error)}\n`
-    )
+      (error) =>
+        `::error title=Architecture::${escapeWorkflowCommand(error)}\n`,
+    ),
   ].join('')
 }
 
 /** Renders a report as plain text, GitHub Actions annotations, or a Markdown PR report section. */
 export function formatReport(
   report: ArchitectureReport,
-  format: 'text' | 'github' | 'markdown'
+  format: 'text' | 'github' | 'markdown',
 ): string {
   if (format === 'github') return formatAnnotations(report)
   if (format === 'markdown') return formatMarkdown(report)
@@ -191,9 +192,9 @@ function parseOptions(args: string[]): Outcome<CliOptions> {
         catalog: { type: 'boolean' },
         check: { type: 'boolean' },
         update: { type: 'boolean' },
-        report: { type: 'string' }
-      }
-    })
+        report: { type: 'string' },
+      },
+    }),
   )
   if (!parsed.ok) return parsed
   const { values } = parsed.value
@@ -201,7 +202,7 @@ function parseOptions(args: string[]): Outcome<CliOptions> {
   if (modes.length !== 1)
     return {
       ok: false,
-      errors: [`Pass exactly one of ${MODES.map((m) => `--${m}`).join(', ')}`]
+      errors: [`Pass exactly one of ${MODES.map((m) => `--${m}`).join(', ')}`],
     }
   if (values.report === '')
     return { ok: false, errors: ['--report requires a file path'] }
@@ -218,7 +219,7 @@ export function main(args: string[], repositoryRoot: string): number {
   }
   const { mode, reportFile } = options.value
   const run = attempt(`run architecture ${mode}`, () =>
-    runArchitecture(repositoryRoot, mode)
+    runArchitecture(repositoryRoot, mode),
   )
   const ran = run.ok ? run.value : failure(run.errors)
   const written = reportFile
@@ -231,13 +232,13 @@ export function main(args: string[], repositoryRoot: string): number {
   process.stderr.write(formatReport(report, format))
   if (report.errors.length) {
     process.stderr.write(
-      `Architecture ${mode} failed with ${report.errors.length} error(s)\n`
+      `Architecture ${mode} failed with ${report.errors.length} error(s)\n`,
     )
     return 1
   }
   if (mode !== 'catalog')
     process.stdout.write(
-      `Architecture ${mode} passed with ${report.warnings.length} warning(s)\n`
+      `Architecture ${mode} passed with ${report.warnings.length} warning(s)\n`,
     )
   return 0
 }

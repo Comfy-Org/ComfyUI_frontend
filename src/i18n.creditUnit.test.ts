@@ -15,13 +15,13 @@ describe('credits.creditUnit in Russian', () => {
     [5, 'Кредитов'],
     [7, 'Кредитов'],
     [21, 'Кредит'],
-    [1.5, 'Кредита']
+    [1.5, 'Кредита'],
   ] as const)(
     'reads %s as %s under the app plural rule',
     async ([count, unit]) => {
       await loadLocale('ru')
       i18n.global.locale.value = 'ru'
       expect(i18n.global.t('credits.creditUnit', count)).toBe(unit)
-    }
+    },
   )
 })

@@ -12,20 +12,20 @@ export const DEFAULT_RETRY_POLICY: RetryPolicy = {
   baseDelayMs: 500,
   maxDelayMs: 10_000,
   retryNonIdempotent: false,
-  retrySignInRefusal: false
+  retrySignInRefusal: false,
 }
 
 /** Sends once: for callers that already retry on their own backoff. */
 export const NO_RETRY_POLICY: RetryPolicy = {
   ...DEFAULT_RETRY_POLICY,
-  maxAttempts: 1
+  maxAttempts: 1,
 }
 
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 504])
 const IDEMPOTENT_METHODS: ReadonlySet<string> = new Set([
   'GET',
   'HEAD',
-  'OPTIONS'
+  'OPTIONS',
 ])
 
 function isRetryableStatus(status: number): boolean {
@@ -38,14 +38,14 @@ function isIdempotentMethod(method: string): boolean {
 
 export function canRetryMethod(
   method: string,
-  policy: RetryPolicy = DEFAULT_RETRY_POLICY
+  policy: RetryPolicy = DEFAULT_RETRY_POLICY,
 ): boolean {
   return policy.retryNonIdempotent || isIdempotentMethod(method)
 }
 
 /** `policy`, also sending a write once more after a sign-in check refusal. */
 export function withSignInRefusalRetry(
-  policy: RetryPolicy = DEFAULT_RETRY_POLICY
+  policy: RetryPolicy = DEFAULT_RETRY_POLICY,
 ): RetryPolicy {
   return { ...policy, retrySignInRefusal: true }
 }
@@ -53,7 +53,7 @@ export function withSignInRefusalRetry(
 /** Whether a sign-in check refusal is the only answer that can resend `method`. */
 export function canRetrySignInRefusal(
   method: string,
-  policy: RetryPolicy = DEFAULT_RETRY_POLICY
+  policy: RetryPolicy = DEFAULT_RETRY_POLICY,
 ): boolean {
   return policy.retrySignInRefusal && !canRetryMethod(method, policy)
 }
@@ -61,7 +61,7 @@ export function canRetrySignInRefusal(
 /** Milliseconds a `Retry-After` header asks for (delta-seconds or HTTP-date). */
 export function parseRetryAfterMs(
   value: string | null | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): number | undefined {
   const trimmed = value?.trim()
   if (!trimmed) return undefined
@@ -81,13 +81,13 @@ interface SignInRefusalInput {
 }
 
 async function readBodyWithinCap(
-  readBody: SignInRefusalInput['readBody']
+  readBody: SignInRefusalInput['readBody'],
 ): Promise<unknown> {
   const reading = new AbortController()
   try {
     return await Promise.race([
       readBody(reading.signal),
-      sleep(SIGN_IN_REFUSAL_BODY_READ_MAX_MS, reading.signal)
+      sleep(SIGN_IN_REFUSAL_BODY_READ_MAX_MS, reading.signal),
     ])
   } finally {
     reading.abort()
@@ -103,7 +103,7 @@ const SIGN_IN_CHECK_UNAVAILABLE_MESSAGE = 'authentication service unavailable'
 export async function isSignInCheckRefusal({
   status,
   readRetryAfter,
-  readBody
+  readBody,
 }: SignInRefusalInput): Promise<boolean> {
   if (status !== 503) return false
   try {
@@ -151,7 +151,7 @@ export function nextRetry({
   policy = DEFAULT_RETRY_POLICY,
   random = Math.random,
   now = Date.now,
-  signInRefusal = false
+  signInRefusal = false,
 }: RetryDecisionInput): RetryDecision {
   const methodRetries = canRetryMethod(method, policy)
   const refusalRetries = signInRefusal && policy.retrySignInRefusal
@@ -172,7 +172,7 @@ export function nextRetry({
 
   const ceiling = Math.min(
     policy.maxDelayMs,
-    policy.baseDelayMs * 2 ** (attempt - 1)
+    policy.baseDelayMs * 2 ** (attempt - 1),
   )
   const jittered = ceiling / 2 + (random() * ceiling) / 2
   if (retryAfterMs === undefined) return { retry: true, delayMs: jittered }
@@ -181,8 +181,8 @@ export function nextRetry({
     retry: true,
     delayMs: Math.min(
       policy.maxDelayMs,
-      Math.max(jittered, retryAfterMs + spread)
-    )
+      Math.max(jittered, retryAfterMs + spread),
+    ),
   }
 }
 
@@ -207,7 +207,7 @@ export async function signInRefusalDelayMs({
     attempt: 1,
     policy,
     random,
-    signInRefusal: true
+    signInRefusal: true,
   })
   if (!decision.retry) return undefined
   return (await isSignInCheckRefusal(answer)) ? decision.delayMs : undefined

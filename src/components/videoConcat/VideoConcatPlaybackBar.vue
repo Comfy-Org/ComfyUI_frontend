@@ -20,7 +20,7 @@
       {{
         t('videoEdit.timecode', {
           current: formatTimecode(currentTime),
-          total: formatTimecode(totalDuration)
+          total: formatTimecode(totalDuration),
         })
       }}
     </span>
@@ -51,9 +51,9 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import Slider from '@comfyorg/design-system/slider/Slider'
 import { useI18n } from 'vue-i18n'
 
-import Slider from '@comfyorg/design-system/slider/Slider'
 import { useVideoEditFormats } from '@/composables/video/useVideoEditFormats'
 
 const { currentTime, totalDuration } = defineProps<{

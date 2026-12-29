@@ -8,7 +8,7 @@ function makeMockEventManager() {
   return {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    emitEvent: vi.fn()
+    emitEvent: vi.fn(),
   } satisfies EventManagerInterface
 }
 
@@ -29,10 +29,10 @@ describe('LightingManager', () => {
 
       expect(manager.lights).toHaveLength(6)
       const ambient = manager.lights.filter(
-        (l) => l instanceof THREE.AmbientLight
+        (l) => l instanceof THREE.AmbientLight,
       )
       const directional = manager.lights.filter(
-        (l) => l instanceof THREE.DirectionalLight
+        (l) => l instanceof THREE.DirectionalLight,
       )
       expect(ambient).toHaveLength(1)
       expect(directional).toHaveLength(5)
@@ -47,7 +47,7 @@ describe('LightingManager', () => {
       const positions = manager.lights
         .filter(
           (l): l is THREE.DirectionalLight =>
-            l instanceof THREE.DirectionalLight
+            l instanceof THREE.DirectionalLight,
         )
         .map((l) => l.position.toArray())
 
@@ -57,8 +57,8 @@ describe('LightingManager', () => {
           [0, 10, -10],
           [-10, 0, 0],
           [10, 0, 0],
-          [0, -10, 0]
-        ])
+          [0, -10, 0],
+        ]),
       )
     })
   })
@@ -67,13 +67,13 @@ describe('LightingManager', () => {
     it('scales each light by its stored multiplier and records the requested intensity', () => {
       manager.init()
       const ambient = manager.lights.find(
-        (l): l is THREE.AmbientLight => l instanceof THREE.AmbientLight
+        (l): l is THREE.AmbientLight => l instanceof THREE.AmbientLight,
       )!
       const mainLight = manager.lights.find(
         (l): l is THREE.DirectionalLight =>
           l instanceof THREE.DirectionalLight &&
           l.position.y === 10 &&
-          l.position.z === 10
+          l.position.z === 10,
       )!
 
       manager.setLightIntensity(2)
@@ -94,6 +94,32 @@ describe('LightingManager', () => {
     it('is a no-op (no error) when called before init', () => {
       expect(() => manager.setLightIntensity(1)).not.toThrow()
       expect(events.emitEvent).toHaveBeenCalledWith('lightIntensityChange', 1)
+    })
+  })
+
+  describe('getLightInfo', () => {
+    it('describes the rig as an ambient environment plus shadowless directionals at the current intensity', () => {
+      manager.init()
+      manager.setLightIntensity(2)
+
+      const info = manager.getLightInfo()
+
+      expect(info.environment).toEqual({ color: '#ffffff', intensity: 1 })
+      expect(info.lights[0]).toEqual({
+        type: 'directional',
+        color: '#ffffff',
+        intensity: 1.6,
+        position: { x: 0, y: 10, z: 10 },
+        target: { x: 0, y: 0, z: 0 },
+        castShadow: false,
+      })
+      expect(info.lights).toHaveLength(5)
+    })
+
+    it('leaves out light types light_info cannot describe', () => {
+      manager.lights = [new THREE.PointLight(0xffffff, 1)]
+
+      expect(manager.getLightInfo()).toEqual({ lights: [] })
     })
   })
 
@@ -129,7 +155,7 @@ describe('LightingManager', () => {
 
       expect(manager.lights).toEqual([])
       expect(
-        scene.children.filter((c) => c instanceof THREE.Light)
+        scene.children.filter((c) => c instanceof THREE.Light),
       ).toHaveLength(0)
       expect(lightCount).toBeGreaterThan(0)
     })
@@ -142,7 +168,7 @@ describe('LightingManager', () => {
 
       expect(events.emitEvent).toHaveBeenLastCalledWith(
         'lightIntensityChange',
-        5
+        5,
       )
     })
   })

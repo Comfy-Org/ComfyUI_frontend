@@ -1,8 +1,6 @@
-import { z } from 'zod'
-
 import type {
   OAuthTokens,
-  TokenFailureReason
+  TokenFailureReason,
 } from '@comfyorg/account-core/oauthPkce'
 import {
   LOCAL_WEB_CLIENT_ID,
@@ -11,18 +9,20 @@ import {
   exchangeAuthorizationCode,
   localRedirectUri,
   readAuthorizationResponse,
-  refreshAccessToken
+  refreshAccessToken,
+  revokeRefreshToken,
 } from '@comfyorg/account-core/oauthPkce'
+import { z } from 'zod'
 
 import type {
   DesktopHostAuthBridge,
-  DesktopHostAuthState
+  DesktopHostAuthState,
 } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import { readAccessTokenIdentity } from '@/platform/auth/localWeb/accessTokenIdentity'
 import type { LocalWebTokenStore } from '@/platform/auth/localWeb/localWebTokenStore'
 import {
   savePendingSignIn,
-  takePendingSignIn
+  takePendingSignIn,
 } from '@/platform/auth/localWeb/pendingSignIn'
 
 const REFRESH_MARGIN_MS = 60_000
@@ -30,7 +30,7 @@ const CALLBACK_PATH = '/oauth/local-callback.html'
 const CALLBACK_MESSAGE_TYPE = 'comfy-local-web-sign-in'
 const POPUP_POLL_MS = 500
 const UNREACHABLE_TOKEN_RETRY_DELAYS_MS = [
-  5_000, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000, 60_000
+  5_000, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000, 60_000,
 ]
 const TAB_WORKSPACE_KEY = 'Comfy.LocalWebSignIn.TabWorkspace'
 const CALLBACK_PARAMS = [
@@ -39,12 +39,12 @@ const CALLBACK_PARAMS = [
   'error',
   'error_description',
   'error_uri',
-  'iss'
+  'iss',
 ]
 
 const zCallbackMessage = z.object({
   type: z.literal(CALLBACK_MESSAGE_TYPE),
-  search: z.string()
+  search: z.string(),
 })
 
 export interface FailedSignIn {
@@ -83,7 +83,7 @@ export interface LocalWebAuthEnvironment {
   /** The page URL, which carries the authorize redirect on return. */
   pageUrl: () => string
   replaceUrl: (url: string) => void
-  sessionStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+  tabStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
   tokens: LocalWebTokenStore
   /** Runs a refresh while no other tab of this origin is refreshing. */
   withRefreshLock: <T>(task: () => Promise<T>) => Promise<T>
@@ -108,7 +108,7 @@ export interface LocalWebAuthBridge extends DesktopHostAuthBridge {
  * access token as the workspace credential, exactly as Desktop does.
  */
 export function createLocalWebAuthBridge(
-  env: LocalWebAuthEnvironment
+  env: LocalWebAuthEnvironment,
 ): LocalWebAuthBridge {
   const listeners = new Set<(state: DesktopHostAuthState) => void>()
   let refreshing: Promise<OAuthTokens | undefined> | undefined
@@ -129,12 +129,12 @@ export function createLocalWebAuthBridge(
     issuer: env.issuer,
     clientId: LOCAL_WEB_CLIENT_ID,
     fetchImpl: env.fetchImpl,
-    now: env.now
+    now: env.now,
   })
 
   function tabWorkspaceId(): string | undefined {
     try {
-      return env.sessionStorage.getItem(TAB_WORKSPACE_KEY) ?? undefined
+      return env.tabStorage.getItem(TAB_WORKSPACE_KEY) ?? undefined
     } catch {
       return undefined
     }
@@ -142,9 +142,8 @@ export function createLocalWebAuthBridge(
 
   function pinTab(workspaceId: string | undefined): boolean {
     try {
-      if (workspaceId)
-        env.sessionStorage.setItem(TAB_WORKSPACE_KEY, workspaceId)
-      else env.sessionStorage.removeItem(TAB_WORKSPACE_KEY)
+      if (workspaceId) env.tabStorage.setItem(TAB_WORKSPACE_KEY, workspaceId)
+      else env.tabStorage.removeItem(TAB_WORKSPACE_KEY)
       return true
     } catch {
       return false
@@ -193,7 +192,7 @@ export function createLocalWebAuthBridge(
 
   function adopt(
     tokens: OAuthTokens,
-    { forNewTabs }: { forNewTabs: boolean }
+    { forNewTabs }: { forNewTabs: boolean },
   ): 'adopted' | 'invalid-token' | 'storage-unavailable' {
     const identity = readAccessTokenIdentity(tokens.accessToken)
     if (!identity) return 'invalid-token'
@@ -214,7 +213,8 @@ export function createLocalWebAuthBridge(
     const incoming = readAccessTokenIdentity(tokens.accessToken)?.userId
     const kept = activeTokens() ?? env.tokens.read()
     const previous = kept && readAccessTokenIdentity(kept.accessToken)?.userId
-    if (previous && incoming && previous !== incoming) env.tokens.clear()
+    if (previous && incoming && previous !== incoming)
+      revokeSignIns(env.tokens.clear())
   }
 
   function abandonSignIn(): void {
@@ -225,10 +225,16 @@ export function createLocalWebAuthBridge(
 
   function signOutLocally(): DesktopHostAuthState {
     abandonSignIn()
-    env.tokens.clear()
+    revokeSignIns(env.tokens.clear())
     pinTab(undefined)
     emit()
     return currentState()
+  }
+
+  function revokeSignIns(tokens: OAuthTokens[]): void {
+    new Set(tokens.map((t) => t.refreshToken)).forEach(
+      (refreshToken) => void revokeRefreshToken(refreshToken, tokenOptions()),
+    )
   }
 
   function isFresh(tokens: OAuthTokens): boolean {
@@ -250,7 +256,7 @@ export function createLocalWebAuthBridge(
 
   function keptFor(
     workspaceId: string,
-    userId: string
+    userId: string,
   ): OAuthTokens | undefined {
     const kept = env.tokens.readWorkspace(workspaceId)
     return kept && readAccessTokenIdentity(kept.accessToken)?.userId === userId
@@ -260,7 +266,7 @@ export function createLocalWebAuthBridge(
 
   async function keptWorkspaceTokens(
     workspaceId: string,
-    userId: string
+    userId: string,
   ): Promise<
     | { kind: 'kept'; tokens: OAuthTokens }
     | { kind: 'missing' }
@@ -303,7 +309,7 @@ export function createLocalWebAuthBridge(
     if (unreachableTokenRetry) return
     unreachableTokenRetry = {
       round: ++unreachableTokenRetryRound,
-      timer: undefined
+      timer: undefined,
     }
     retryUnreachableToken(unreachableTokenRetry.round, 0)
   }
@@ -364,9 +370,9 @@ export function createLocalWebAuthBridge(
   async function finishSignIn(
     params: URLSearchParams,
     redirectUri: string,
-    stillWanted: () => boolean = () => true
+    stillWanted: () => boolean = () => true,
   ): Promise<SignInCallbackOutcome> {
-    const pending = takePendingSignIn(env.sessionStorage)
+    const pending = takePendingSignIn(env.tabStorage)
     const response = readAuthorizationResponse(params, pending?.state)
     if (response.kind === 'denied') {
       return { kind: 'failed', reason: 'denied', error: response.error }
@@ -376,7 +382,7 @@ export function createLocalWebAuthBridge(
     }
     const result = await exchangeAuthorizationCode(
       { code: response.code, verifier: pending.verifier, redirectUri },
-      tokenOptions()
+      tokenOptions(),
     )
     if (!result.ok) {
       return { kind: 'failed', reason: result.reason, error: result.error }
@@ -395,7 +401,7 @@ export function createLocalWebAuthBridge(
   }
 
   async function preparedAuthorizeUrl(
-    stillWanted: () => boolean
+    stillWanted: () => boolean,
   ): Promise<string | undefined> {
     if (!stillWanted()) return undefined
     const pkce = await createPkceRequest().catch(() => undefined)
@@ -403,7 +409,7 @@ export function createLocalWebAuthBridge(
     const pageOrigin = new URL(env.pageUrl()).origin
     const state = `${pkce.state}~${encodeURIComponent(pageOrigin)}`
     if (
-      !savePendingSignIn(env.sessionStorage, { verifier: pkce.verifier, state })
+      !savePendingSignIn(env.tabStorage, { verifier: pkce.verifier, state })
     ) {
       env.reportSignInFailure({ kind: 'failed', reason: 'storage-unavailable' })
       return undefined
@@ -413,18 +419,18 @@ export function createLocalWebAuthBridge(
       clientId: LOCAL_WEB_CLIENT_ID,
       redirectUri: callbackUri,
       challenge: pkce.challenge,
-      state
+      state,
     })
   }
 
   async function finishPopupSignIn(
     search: string,
-    stillWanted: () => boolean
+    stillWanted: () => boolean,
   ): Promise<void> {
     const outcome = await finishSignIn(
       new URLSearchParams(search),
       callbackUri,
-      stillWanted
+      stillWanted,
     )
     if (outcome.kind === 'failed' && outcome.reason !== 'denied') {
       env.reportSignInFailure(outcome)
@@ -433,7 +439,7 @@ export function createLocalWebAuthBridge(
 
   async function signInThroughPopup(
     popup: LocalWebPopup,
-    stillWanted: () => boolean
+    stillWanted: () => boolean,
   ): Promise<DesktopHostAuthState> {
     const url = await preparedAuthorizeUrl(stillWanted)
     if (!url) {
@@ -448,7 +454,7 @@ export function createLocalWebAuthBridge(
   }
 
   function requestSignIn(
-    stillWanted: () => boolean = () => true
+    stillWanted: () => boolean = () => true,
   ): Promise<DesktopHostAuthState> {
     if (signingIn) return signingIn.done
     const popup = env.openPopup()
@@ -459,7 +465,7 @@ export function createLocalWebAuthBridge(
     let canceled = false
     const done = signInThroughPopup(
       popup,
-      () => !canceled && stillWanted()
+      () => !canceled && stillWanted(),
     ).finally(() => {
       if (signingIn?.done === done) signingIn = undefined
     })
@@ -522,6 +528,6 @@ export function createLocalWebAuthBridge(
       CALLBACK_PARAMS.forEach((param) => url.searchParams.delete(param))
       env.replaceUrl(url.href)
       return finishSignIn(params, localRedirectUri(url.origin))
-    }
+    },
   }
 }

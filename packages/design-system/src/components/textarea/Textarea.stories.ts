@@ -6,7 +6,7 @@ import Textarea from './Textarea.vue'
 const meta: Meta<typeof Textarea> = {
   title: 'UI/Textarea',
   component: Textarea,
-  tags: ['autodocs']
+  tags: ['autodocs'],
 }
 
 export default meta
@@ -20,16 +20,16 @@ export const Default: Story = {
       return { value }
     },
     template:
-      '<Textarea v-model="value" placeholder="Type something..." class="max-w-sm" />'
-  })
+      '<Textarea v-model="value" placeholder="Type something..." class="max-w-sm" />',
+  }),
 }
 
 export const Disabled: Story = {
   render: () => ({
     components: { Textarea },
     template:
-      '<Textarea model-value="Disabled textarea" disabled class="max-w-sm" />'
-  })
+      '<Textarea model-value="Disabled textarea" disabled class="max-w-sm" />',
+  }),
 }
 
 export const WithLabel: Story = {
@@ -49,6 +49,6 @@ export const WithLabel: Story = {
           class="size-full resize-none border-none bg-transparent pt-5 text-xs"
         />
       </div>
-    `
-  })
+    `,
+  }),
 }

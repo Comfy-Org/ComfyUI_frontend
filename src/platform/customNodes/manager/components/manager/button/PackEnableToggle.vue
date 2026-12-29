@@ -29,19 +29,19 @@
   </div>
 </template>
 <script setup lang="ts">
+import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
+import Button from '@comfyorg/design-system/button/Button'
+import Switch from '@comfyorg/design-system/switch/Switch'
 import { debounce } from 'es-toolkit/compat'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Switch from '@comfyorg/design-system/switch/Switch'
-import type { components } from '@/types/comfyRegistryTypes'
+import { useNodeConflictDialog } from '@/platform/customNodes/manager/composables/dialogs/useNodeConflictDialog'
 import { useConflictAcknowledgment } from '@/platform/customNodes/manager/composables/useConflictAcknowledgment'
 import { useImportFailedDetection } from '@/platform/customNodes/manager/composables/useImportFailedDetection'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
-import { useNodeConflictDialog } from '@/platform/customNodes/manager/composables/dialogs/useNodeConflictDialog'
 import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores/conflictDetectionStore'
-import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
+import type { components } from '@/types/comfyRegistryTypes'
 
 const TOGGLE_DEBOUNCE_MS = 256
 
@@ -88,7 +88,7 @@ const showConflictModal = (skipModalDismissed: boolean) => {
   if (packageConflict.value && !modal_dismissed) {
     // Check if there's an import failed conflict first
     const hasImportFailed = packageConflict.value.conflicts.some(
-      (conflict) => conflict.type === 'import_failed'
+      (conflict) => conflict.type === 'import_failed',
     )
     if (hasImportFailed) {
       // Show import failed dialog instead of general conflict dialog
@@ -110,8 +110,8 @@ const showConflictModal = (skipModalDismissed: boolean) => {
         dialogComponentProps: {
           onClose: () => {
             markConflictsAsSeen()
-          }
-        }
+          },
+        },
       })
     }
   }
@@ -126,7 +126,7 @@ const handleEnable = () => {
     id: nodePack.id,
     version:
       version.value ??
-      ('latest' as ManagerComponents['schemas']['SelectedVersion'])
+      ('latest' as ManagerComponents['schemas']['SelectedVersion']),
   })
 }
 
@@ -139,7 +139,7 @@ const handleDisable = () => {
     id: nodePack.id,
     version:
       version.value ??
-      ('latest' as ManagerComponents['schemas']['SelectedVersion'])
+      ('latest' as ManagerComponents['schemas']['SelectedVersion']),
   })
 }
 
@@ -160,7 +160,7 @@ const onToggle = debounce(
     void handleToggle(enable)
   },
   TOGGLE_DEBOUNCE_MS,
-  { trailing: true }
+  { trailing: true },
 )
 const handleToggleInteraction = async (event: Event) => {
   if (!canToggleDirectly.value) {

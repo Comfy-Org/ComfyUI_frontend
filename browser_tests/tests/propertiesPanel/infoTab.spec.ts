@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-
 import type { ObjectInfoResponse } from '@comfyorg/object-info-parser'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
-import { PropertiesPanelHelper } from '@e2e/tests/propertiesPanel/PropertiesPanelHelper'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test.describe('Properties panel - Info tab', () => {
-  let panel: PropertiesPanelHelper
+  let panel: PropertiesPanel
 
   test.beforeEach(async ({ comfyPage }) => {
-    panel = new PropertiesPanelHelper(comfyPage.page)
+    panel = new PropertiesPanel(comfyPage.page)
     await comfyPage.actionbar.propertiesButton.click()
     await comfyPage.nodeOps.selectNodes(['KSampler'])
     await panel.switchToTab('Info')
@@ -19,7 +18,7 @@ test.describe('Properties panel - Info tab', () => {
   test('should show node help content', async () => {
     await expect(panel.contentArea).toBeVisible()
     await expect(
-      panel.contentArea.getByRole('heading', { name: 'Inputs' })
+      panel.contentArea.getByRole('heading', { name: 'Inputs' }),
     ).toBeVisible()
   })
 })
@@ -49,14 +48,14 @@ test.describe('Properties panel - Info tab dynamic combo inputs', () => {
                 optional: {
                   [NESTED_ADVANCED_INPUT_NAME]: [
                     'INT',
-                    { advanced: true, tooltip: ADVANCED_INPUT_TOOLTIP }
-                  ]
-                }
-              }
-            }
-          ]
-        }
-      ]
+                    { advanced: true, tooltip: ADVANCED_INPUT_TOOLTIP },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
     }
   }
 
@@ -66,13 +65,13 @@ test.describe('Properties panel - Info tab dynamic combo inputs', () => {
     async ({ comfyPage }) => {
       const unrouteObjectInfo = await routeObjectInfoFromSetupApi(
         comfyPage.page,
-        addAdvancedDynamicComboInput
+        addAdvancedDynamicComboInput,
       )
       // Reload so the node definition store boots from the patched object_info.
       await comfyPage.workflow.reloadAndWaitForApp()
       await comfyPage.workflow.loadWorkflow('inputs/string_input')
 
-      const panel = new PropertiesPanelHelper(comfyPage.page)
+      const panel = new PropertiesPanel(comfyPage.page)
       await comfyPage.actionbar.propertiesButton.click()
 
       // The workflow's only node sits at (15, 48), close enough to the canvas
@@ -89,19 +88,19 @@ test.describe('Properties panel - Info tab dynamic combo inputs', () => {
       try {
         await expect(
           panel.contentArea.getByRole('cell', {
-            name: NESTED_ADVANCED_INPUT_NAME
-          })
+            name: NESTED_ADVANCED_INPUT_NAME,
+          }),
         ).toBeVisible()
         await expect(
-          panel.contentArea.getByRole('cell', { name: ADVANCED_INPUT_TOOLTIP })
+          panel.contentArea.getByRole('cell', { name: ADVANCED_INPUT_TOOLTIP }),
         ).toBeVisible()
         await expectElementScreenshot(
           panel.contentArea,
-          'info-tab-dynamic-combo-advanced-input.png'
+          'info-tab-dynamic-combo-advanced-input.png',
         )
       } finally {
         await unrouteObjectInfo()
       }
-    }
+    },
   )
 })

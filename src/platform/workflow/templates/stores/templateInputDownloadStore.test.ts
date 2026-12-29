@@ -5,14 +5,14 @@ import { useTemplateInputDownloadStore } from './templateInputDownloadStore'
 
 function progress(
   status: ComfyTemplateInputDownloadProgress['status'],
-  value: number
+  value: number,
 ): ComfyTemplateInputDownloadProgress {
   return {
     downloadId: 'download-1',
     filename: 'subject.png',
     progress: value,
     status,
-    templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }]
+    templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }],
   }
 }
 
@@ -26,7 +26,7 @@ describe('useTemplateInputDownloadStore', () => {
     expect(store.downloads[0]).toMatchObject({
       filename: 'subject.png',
       progress: 0.4,
-      status: 'downloading'
+      status: 'downloading',
     })
     expect(store.blockingFilenames).toEqual(new Set(['subject.png']))
 
@@ -50,13 +50,13 @@ describe('useTemplateInputDownloadStore', () => {
       store.updateProgress(progress(status, 0.4))
       expect(store.downloads).toEqual([])
       expect(store.blockingFilenames).toEqual(new Set())
-    }
+    },
   )
 
   it.for([
     { name: 'above one', value: 2 },
     { name: 'below zero', value: -1 },
-    { name: 'not finite', value: Number.NaN }
+    { name: 'not finite', value: Number.NaN },
   ])('reports a progress $name as unknown', ({ value }) => {
     const store = useTemplateInputDownloadStore()
 
@@ -72,12 +72,12 @@ describe('useTemplateInputDownloadStore', () => {
     store.updateProgress({
       ...progress('downloading', 0.8),
       downloadId: 'download-2',
-      filename: 'backdrop.png'
+      filename: 'backdrop.png',
     })
 
     expect(store.downloads).toHaveLength(2)
     expect(store.blockingFilenames).toEqual(
-      new Set(['subject.png', 'backdrop.png'])
+      new Set(['subject.png', 'backdrop.png']),
     )
   })
 

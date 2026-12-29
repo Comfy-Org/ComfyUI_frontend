@@ -65,7 +65,7 @@ const bounds = ref({ x: 0, y: 0, width: 0, height: 0 })
 
 const x = computed({
   get: () => bounds.value.x,
-  set: (value) => (bounds.value = { ...bounds.value, x: value })
+  set: (value) => (bounds.value = { ...bounds.value, x: value }),
 })
 ```
 
@@ -205,7 +205,7 @@ const bounds = ref({ x: 0, y: 0, width: 0, height: 0 })
 // Views, not copies
 const x = computed({
   get: () => bounds.value.x,
-  set: (value) => (bounds.value = { ...bounds.value, x: value })
+  set: (value) => (bounds.value = { ...bounds.value, x: value }),
 })
 const area = computed(() => bounds.value.width * bounds.value.height)
 ```

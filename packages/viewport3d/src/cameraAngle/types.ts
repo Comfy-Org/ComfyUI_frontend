@@ -12,13 +12,13 @@ export type CameraAngleViewMode = 'camera' | 'object'
 
 export const CAMERA_ANGLE_VIEW_MODES: readonly CameraAngleViewMode[] = [
   'camera',
-  'object'
+  'object',
 ]
 
 export const CAMERA_ANGLE_WIDGET_NAMES: Record<CameraAngleField, string> = {
   horizontal: 'horizontal_angle',
   vertical: 'vertical_angle',
-  zoom: 'zoom'
+  zoom: 'zoom',
 }
 
 export const CAMERA_ANGLE_VIEW_WIDGET_NAME = 'view'
@@ -26,13 +26,13 @@ export const CAMERA_ANGLE_VIEW_WIDGET_NAME = 'view'
 export const CAMERA_ANGLE_LIMITS = {
   horizontal: { min: 0, max: 360 },
   vertical: { min: -30, max: 60 },
-  zoom: { min: 0, max: 10 }
+  zoom: { min: 0, max: 10 },
 } as const
 
 export const DEFAULT_CAMERA_ANGLE_STATE: CameraAngleState = {
   horizontal: 0,
   vertical: 0,
-  zoom: 5
+  zoom: 5,
 }
 
 export const SUBJECT_CENTER: Vector3Like = { x: 0, y: 0, z: 0 }
@@ -60,5 +60,5 @@ export const DEFAULT_SUBJECT_FACE_LABELS: SubjectFaceLabels = {
   left: 'LEFT',
   right: 'RIGHT',
   top: 'TOP',
-  bottom: 'BOTTOM'
+  bottom: 'BOTTOM',
 }

@@ -1,23 +1,26 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
 import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import OpenSharedWorkflowDialogContent from '@/platform/workflow/sharing/components/OpenSharedWorkflowDialogContent.vue'
+import { SharedWorkflowLoadError } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
 const mockGetSharedWorkflow = vi.fn()
 
+vi.mock(import('@comfyorg/telemetry/reportError'))
+
 vi.mock<unknown>(
   import('@/platform/workflow/sharing/services/workflowShareService'),
   () => ({
-    SharedWorkflowLoadError: class extends Error {},
     useWorkflowShareService: () => ({
-      getSharedWorkflow: mockGetSharedWorkflow
-    })
-  })
+      getSharedWorkflow: mockGetSharedWorkflow,
+    }),
+  }),
 )
 
 const i18n = createI18n({
@@ -39,18 +42,18 @@ const i18n = createI18n({
         openWithoutImporting: 'Open without importing',
         opening: 'Opening shared workflow...',
         loadError:
-          'Could not load this shared workflow. Please try again later.'
+          'Could not load this shared workflow. Please try again later.',
       },
       shareWorkflow: {
         mediaLabel: '{count} Media File | {count} Media Files',
-        modelsLabel: '{count} Model | {count} Models'
-      }
-    }
-  }
+        modelsLabel: '{count} Model | {count} Models',
+      },
+    },
+  },
 })
 
 function makePayload(
-  overrides: Partial<SharedWorkflowPayload> = {}
+  overrides: Partial<SharedWorkflowPayload> = {},
 ): SharedWorkflowPayload {
   return {
     shareId: 'share-id-1',
@@ -59,10 +62,10 @@ function makePayload(
     listed: true,
     publishedAt: new Date('2026-02-20T00:00:00Z'),
     workflowJson: fromPartial<SharedWorkflowPayload['workflowJson']>({
-      nodes: []
+      nodes: [],
     }),
     assets: [],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -76,16 +79,16 @@ function renderComponent(props: Record<string, unknown> = {}) {
       plugins: [i18n],
       stubs: {
         AssetSectionList: { template: '<div class="asset-list-stub" />' },
-        'asset-section-list': { template: '<div class="asset-list-stub" />' }
-      }
+        'asset-section-list': { template: '<div class="asset-list-stub" />' },
+      },
     },
     props: {
       shareId: 'test-share-id',
       onConfirm: vi.fn(),
       onOpenWithoutImporting: vi.fn(),
       onCancel: vi.fn(),
-      ...props
-    }
+      ...props,
+    },
   })
 }
 
@@ -102,7 +105,7 @@ describe('OpenSharedWorkflowDialogContent', () => {
       mockGetSharedWorkflow.mockReturnValue(new Promise(() => {}))
       renderComponent()
       expect(
-        screen.getByRole('heading', { name: 'Open shared workflow' })
+        screen.getByRole('heading', { name: 'Open shared workflow' }),
       ).toBeInTheDocument()
     })
   })
@@ -114,7 +117,7 @@ describe('OpenSharedWorkflowDialogContent', () => {
       await flushPromises()
 
       expect(container.textContent).toContain(
-        'Could not load this shared workflow. Please try again later.'
+        'Could not load this shared workflow. Please try again later.',
       )
     })
 
@@ -128,6 +131,29 @@ describe('OpenSharedWorkflowDialogContent', () => {
       expect(footerButtons[0].textContent).toBe('Close')
     })
 
+    it('reports a failed read through the app reporter, not the global one', async () => {
+      const failure = new SharedWorkflowLoadError(
+        null,
+        'Failed to load shared workflow: network error',
+      )
+      mockGetSharedWorkflow.mockRejectedValue(failure)
+      const globalReportError = vi.fn()
+      vi.stubGlobal('reportError', globalReportError)
+      renderComponent()
+      await flushPromises()
+
+      expect(globalReportError).not.toHaveBeenCalled()
+      expect(reportError).toHaveBeenCalledWith(
+        failure,
+        expect.objectContaining({
+          errorType: 'error_loading_shared_workflow',
+          level: 'warning',
+          sentryMode: 'never',
+        }),
+      )
+      vi.unstubAllGlobals()
+    })
+
     it('calls onCancel when close is clicked in error state', async () => {
       mockGetSharedWorkflow.mockRejectedValue(new Error('Network error'))
       const onCancel = vi.fn()
@@ -135,7 +161,7 @@ describe('OpenSharedWorkflowDialogContent', () => {
       await flushPromises()
 
       const closeButton = Array.from(
-        container.querySelectorAll('footer button')
+        container.querySelectorAll('footer button'),
       ).find((b) => b.textContent === 'Close') as HTMLElement
       await userEvent.click(closeButton)
       expect(onCancel).toHaveBeenCalled()
@@ -145,13 +171,13 @@ describe('OpenSharedWorkflowDialogContent', () => {
   describe('loaded state - no assets', () => {
     it('shows workflow name in body', async () => {
       mockGetSharedWorkflow.mockResolvedValue(
-        makePayload({ name: 'My Workflow' })
+        makePayload({ name: 'My Workflow' }),
       )
       const { container } = renderComponent()
       await flushPromises()
 
       expect(
-        (container.querySelector('main h2') as HTMLElement).textContent
+        (container.querySelector('main h2') as HTMLElement).textContent,
       ).toBe('My Workflow')
     })
 
@@ -200,7 +226,7 @@ describe('OpenSharedWorkflowDialogContent', () => {
       await flushPromises()
 
       const cancelButton = Array.from(
-        container.querySelectorAll('footer button')
+        container.querySelectorAll('footer button'),
       ).find((b) => b.textContent === 'Cancel') as HTMLElement
       await userEvent.click(cancelButton)
       expect(onCancel).toHaveBeenCalled()
@@ -217,7 +243,7 @@ describe('OpenSharedWorkflowDialogContent', () => {
           storage_url: '',
           model: false,
           public: false,
-          in_library: false
+          in_library: false,
         },
         {
           id: 'a2',
@@ -226,7 +252,7 @@ describe('OpenSharedWorkflowDialogContent', () => {
           storage_url: '',
           model: false,
           public: false,
-          in_library: false
+          in_library: false,
         },
         {
           id: 'm1',
@@ -235,9 +261,9 @@ describe('OpenSharedWorkflowDialogContent', () => {
           storage_url: '',
           model: true,
           public: false,
-          in_library: false
-        }
-      ]
+          in_library: false,
+        },
+      ],
     })
 
     it('shows "Copy assets & open workflow" as primary CTA', async () => {
@@ -299,15 +325,15 @@ describe('OpenSharedWorkflowDialogContent', () => {
       await flushPromises()
 
       expect(screen.getByRole('status').textContent).toContain(
-        'Opening shared workflow...'
+        'Opening shared workflow...',
       )
       expect(container.textContent).not.toContain(
-        'Opening the workflow will create a new copy in your workspace'
+        'Opening the workflow will create a new copy in your workspace',
       )
       expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled()
       expect(screen.getByTestId('open-shared-workflow-cancel')).toBeDisabled()
       expect(
-        screen.getByTestId('open-shared-workflow-open-without-importing')
+        screen.getByTestId('open-shared-workflow-open-without-importing'),
       ).toBeDisabled()
       expect(screen.getByTestId('open-shared-workflow-confirm')).toBeDisabled()
     })
@@ -322,7 +348,7 @@ describe('OpenSharedWorkflowDialogContent', () => {
             storage_url: '',
             model: false,
             public: false,
-            in_library: false
+            in_library: false,
           },
           {
             id: 'a2',
@@ -331,9 +357,9 @@ describe('OpenSharedWorkflowDialogContent', () => {
             storage_url: '',
             model: false,
             public: false,
-            in_library: true
-          }
-        ]
+            in_library: true,
+          },
+        ],
       })
       mockGetSharedWorkflow.mockResolvedValue(mixedPayload)
       const { container } = renderComponent()

@@ -1,11 +1,10 @@
 import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 import {
   clearGraphSelection,
-  updateGraphSelection
+  updateGraphSelection,
 } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 /**
  * Snapshot of the selection store exposed through the legacy
@@ -17,24 +16,21 @@ import type { Positionable } from '@comfyorg/graph-model/interfaces'
 export class SelectedItemsView extends Set<Positionable> {
   constructor(
     items: Iterable<Positionable>,
-    private readonly graph: LGraph | null
+    private readonly graph: LGraph | null,
   ) {
     super()
     for (const item of items) super.add(item)
   }
 
-  // fallow-ignore-next-line unused-class-member
   override add(item: Positionable): this {
     if (this.graph) updateGraphSelection(this.graph, item, true)
     return this
   }
 
-  // fallow-ignore-next-line unused-class-member
   override delete(item: Positionable): boolean {
     return this.graph ? updateGraphSelection(this.graph, item, false) : false
   }
 
-  // fallow-ignore-next-line unused-class-member
   override clear(): void {
     clearGraphSelection(this.graph)
   }

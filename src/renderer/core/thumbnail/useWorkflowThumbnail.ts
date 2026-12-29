@@ -13,7 +13,7 @@ export const useWorkflowThumbnail = () => {
    * Capture a thumbnail of the given graph
    */
   const createMinimapPreview = (
-    graph: LGraph | null | undefined
+    graph: LGraph | null | undefined,
   ): Promise<string | null> => {
     try {
       const thumbnailDataUrl = createGraphThumbnail(graph)
@@ -29,7 +29,7 @@ export const useWorkflowThumbnail = () => {
    */
   const storeThumbnail = async (
     workflow: ComfyWorkflow,
-    graph: LGraph | null | undefined
+    graph: LGraph | null | undefined,
   ) => {
     const thumbnail = await createMinimapPreview(graph)
     if (thumbnail) {
@@ -91,6 +91,6 @@ export const useWorkflowThumbnail = () => {
     clearThumbnail,
     clearAllThumbnails,
     moveWorkflowThumbnail,
-    workflowThumbnails
+    workflowThumbnails,
   }
 }

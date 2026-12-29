@@ -7,14 +7,14 @@ export function hasPromotedWidgetTarget<T>(
   root: T,
   maxDepth: number,
   keyOf: (value: T) => unknown,
-  expand: (value: T) => PromotedWidgetExpansion<T>
+  expand: (value: T) => PromotedWidgetExpansion<T>,
 ): boolean {
   const active = new Set<unknown>()
   const resolved = new Map<unknown, boolean>()
 
   const visit = (
     value: T,
-    depth: number
+    depth: number,
   ): { found: boolean; truncated: boolean } => {
     const key = keyOf(value)
     const settled = resolved.get(key)

@@ -1,6 +1,6 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref, watch } from 'vue'
 import type { EffectScope, Ref } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useRetryableMediaSrc } from './useRetryableMediaSrc'
 
@@ -153,7 +153,7 @@ describe('useRetryableMediaSrc', () => {
     const media = runWithScope(() => useRetryableMediaSrc(source))
     const history = [media.src.value]
     const stopHistory = watch(media.src, (value) => history.push(value), {
-      flush: 'sync'
+      flush: 'sync',
     })
 
     media.onError()

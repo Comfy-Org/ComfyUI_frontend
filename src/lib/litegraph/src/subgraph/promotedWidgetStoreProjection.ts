@@ -1,11 +1,12 @@
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 export function createPromotedWidgetStoreProjection(
   input: INodeInputSlot,
-  id: WidgetId
+  id: WidgetId,
 ): IBaseWidget {
   const store = useWidgetValueStore()
   const widget: IBaseWidget = {
@@ -51,12 +52,17 @@ export function createPromotedWidgetStoreProjection(
     },
     callback(next) {
       store.setValue(id, next)
-    }
+    },
   }
+  Object.defineProperty(widget, 'visibility', {
+    get: () => store.getWidgetVisibility(id),
+    enumerable: false,
+    configurable: true,
+  })
   Object.defineProperty(widget, 'widgetId', {
     value: id,
     enumerable: false,
-    configurable: true
+    configurable: true,
   })
   return widget
 }

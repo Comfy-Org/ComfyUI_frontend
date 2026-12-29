@@ -1,12 +1,14 @@
-import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { render, screen, within } from '@testing-library/vue'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { useElementSize } from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { ComfyApp } from '@/scripts/app'
+import type { ComponentWidget } from '@/types/domWidget'
 
 const i18n = createI18n({
   legacy: false,
@@ -32,11 +34,11 @@ const i18n = createI18n({
           left: 'LEFT',
           right: 'RIGHT',
           top: 'TOP',
-          bottom: 'BOTTOM'
-        }
-      }
-    }
-  }
+          bottom: 'BOTTOM',
+        },
+      },
+    },
+  },
 })
 
 type ApiMocks = Record<string, ReturnType<typeof vi.fn>>
@@ -46,7 +48,7 @@ const holder = vi.hoisted(() => ({
   viewMode: null as { value: string } | null,
   prompt: null as { value: string } | null,
   previewVisible: null as { value: boolean } | null,
-  api: null as ApiMocks | null
+  api: null as ApiMocks | null,
 }))
 
 const toolbarWidth = ref(600)
@@ -68,7 +70,7 @@ vi.mock<unknown>(
       handleMouseLeave: vi.fn(),
       setViewMode: vi.fn(),
       setPreviewVisible: vi.fn(),
-      setField: vi.fn()
+      setField: vi.fn(),
     }
     holder.state = state
     holder.viewMode = viewMode
@@ -81,26 +83,34 @@ vi.mock<unknown>(
         state,
         viewMode,
         prompt,
-        previewVisible
-      })
+        previewVisible,
+      }),
     }
-  }
+  },
 )
 
-const { getNodeByLocatorIdMock, rootGraph } = vi.hoisted(() => ({
-  getNodeByLocatorIdMock: vi.fn<() => { id: number } | null>(() => ({ id: 7 })),
-  rootGraph: { events: new EventTarget() }
+const { appGraph } = vi.hoisted(() => ({
+  appGraph: { current: undefined as LGraph | undefined },
 }))
 
-vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { rootGraphOrUndefined: rootGraph }
+vi.mock(import('@/scripts/app'), () => ({
+  app: fromAny<ComfyApp, object>({
+    isGraphReady: true,
+    get rootGraph() {
+      return appGraph.current
+    },
+    get rootGraphOrUndefined() {
+      return appGraph.current
+    },
+  }),
 }))
-vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  getNodeByLocatorId: getNodeByLocatorIdMock
-}))
+vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 import CameraAngle from './CameraAngle.vue'
 
@@ -108,7 +118,7 @@ const SelectStub = defineComponent({
   name: 'Select',
   props: {
     modelValue: { type: String, default: '' },
-    open: { type: Boolean, default: false }
+    open: { type: Boolean, default: false },
   },
   emits: ['update:modelValue', 'update:open'],
   template: `
@@ -119,26 +129,35 @@ const SelectStub = defineComponent({
       <button data-testid="pick-close-up" @click="$emit('update:modelValue', 'closeUp')">close-up</button>
       <slot />
     </div>
-  `
+  `,
 })
 const Passthrough = defineComponent({
   name: 'SelectPassthrough',
-  template: '<slot />'
+  template: '<slot />',
 })
 
-function makeWidget(): SimplifiedWidget {
-  return {
-    name: 'view',
-    type: 'cameraAngle',
-    value: 'camera',
-    options: {},
-    nodeLocatorId: createNodeLocatorId(null, toNodeId(7))
-  }
+function registerCameraAngleNode() {
+  const graph = new LGraph()
+  const node = new LGraphNode('CameraAngle')
+  node.id = toNodeId(7)
+  node.addWidget('text', 'view', 'camera', () => {})
+  graph.add(node)
+  appGraph.current = graph
+  return widgetId(graph.id, node.id, 'view')
 }
 
-function renderComponent() {
+function dispatchGraphConfigured() {
+  appGraph.current!.events.dispatch('configured')
+}
+
+function renderComponent(
+  props: {
+    widget?: ComponentWidget<string | object>
+    widgetId?: ReturnType<typeof widgetId>
+  } = { widgetId: registerCameraAngleNode() },
+) {
   return render(CameraAngle, {
-    props: { widget: makeWidget() },
+    props,
     global: {
       plugins: [i18n],
       stubs: {
@@ -146,9 +165,9 @@ function renderComponent() {
         SelectContent: Passthrough,
         SelectTrigger: Passthrough,
         SelectValue: Passthrough,
-        SelectItem: Passthrough
-      }
-    }
+        SelectItem: Passthrough,
+      },
+    },
   })
 }
 
@@ -158,22 +177,22 @@ function api(): ApiMocks {
 
 describe('CameraAngle', () => {
   beforeEach(() => {
-    rootGraph.events = new EventTarget()
+    appGraph.current = undefined
     holder.state!.value = { horizontal: 0, vertical: 0, zoom: 5 }
     holder.viewMode!.value = 'camera'
     holder.previewVisible!.value = false
     toolbarWidth.value = 600
     vi.mocked(useElementSize).mockImplementation(() =>
-      fromPartial({ width: toolbarWidth, height: ref(400) })
+      fromPartial({ width: toolbarWidth, height: ref(400) }),
     )
     Object.values(api()).forEach((fn) => fn.mockClear())
   })
 
   it('initializes the viewport on mount and cleans up on unmount', () => {
     const { unmount } = renderComponent()
-    expect(getNodeByLocatorIdMock).toHaveBeenCalledWith(
+    expect(getNodeByLocatorId).toHaveBeenCalledWith(
       expect.anything(),
-      createNodeLocatorId(null, toNodeId(7))
+      createNodeLocatorId(null, toNodeId(7)),
     )
     expect(api().initialize).toHaveBeenCalledOnce()
 
@@ -181,11 +200,38 @@ describe('CameraAngle', () => {
     expect(api().cleanup).toHaveBeenCalledOnce()
   })
 
+  it('releases the viewport while its container is still in the document', () => {
+    const { unmount } = renderComponent()
+    const container = api().initialize.mock.lastCall?.[0]
+    const connectedAtCleanup: boolean[] = []
+    api().cleanup.mockImplementationOnce(() =>
+      connectedAtCleanup.push(
+        container instanceof HTMLElement && container.isConnected,
+      ),
+    )
+
+    unmount()
+
+    expect(connectedAtCleanup).toEqual([true])
+  })
+
+  it('initializes the viewport for the node of a canvas DOM widget', () => {
+    const node = new LGraphNode('CameraAngle')
+    renderComponent({
+      widget: fromPartial<ComponentWidget<string | object>>({ node }),
+    })
+
+    expect(getNodeByLocatorId).not.toHaveBeenCalled()
+    expect(api().initialize).toHaveBeenCalledOnce()
+  })
+
   it('initializes the viewport again for the node a reloaded graph holds', async () => {
     renderComponent()
-    getNodeByLocatorIdMock.mockReturnValueOnce({ id: 7 })
+    vi.mocked(getNodeByLocatorId).mockReturnValueOnce(
+      new LGraphNode('CameraAngle'),
+    )
 
-    rootGraph.events.dispatchEvent(new Event('configured'))
+    dispatchGraphConfigured()
     await nextTick()
 
     expect(api().initialize).toHaveBeenCalledTimes(2)
@@ -193,9 +239,9 @@ describe('CameraAngle', () => {
 
   it('cleans up the viewport when a reload leaves no node behind', async () => {
     renderComponent()
-    getNodeByLocatorIdMock.mockReturnValueOnce(null)
+    vi.mocked(getNodeByLocatorId).mockReturnValueOnce(null)
 
-    rootGraph.events.dispatchEvent(new Event('configured'))
+    dispatchGraphConfigured()
     await nextTick()
 
     expect(api().cleanup).toHaveBeenCalledOnce()
@@ -207,7 +253,7 @@ describe('CameraAngle', () => {
 
     expect(screen.getByRole('button', { name: 'Camera' })).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'true',
     )
     await user.click(screen.getByRole('button', { name: 'Object' }))
 
@@ -226,14 +272,14 @@ describe('CameraAngle', () => {
     holder.viewMode!.value = 'object'
     await nextTick()
     expect(
-      screen.getByRole('button', { name: 'Show shot preview' })
+      screen.getByRole('button', { name: 'Show shot preview' }),
     ).toBeDisabled()
   })
 
   it('collapses the toolbar to icons when it gets narrow', async () => {
     renderComponent()
     expect(screen.getByRole('button', { name: 'Object' })).toHaveTextContent(
-      'Object'
+      'Object',
     )
 
     toolbarWidth.value = 300
@@ -242,14 +288,14 @@ describe('CameraAngle', () => {
     const button = screen.getByRole('button', { name: 'Object' })
     expect(button).not.toHaveTextContent('Object')
     expect(
-      screen.getByRole('button', { name: 'Show shot preview' })
+      screen.getByRole('button', { name: 'Show shot preview' }),
     ).not.toHaveTextContent('Preview')
   })
 
   it('shows the prompt that will be output', () => {
     renderComponent()
     expect(screen.getByTestId('camera-angle-prompt')).toHaveTextContent(
-      'front view eye-level shot medium shot'
+      'front view eye-level shot medium shot',
     )
   })
 

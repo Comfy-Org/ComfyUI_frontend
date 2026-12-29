@@ -1,15 +1,16 @@
 import * as THREE from 'three'
 
+import { disposeObject3D } from '#/load3d/SceneModelManager'
 import type { Viewport3d } from '#/load3d/Viewport3d'
 import { createViewport3d } from '#/load3d/createViewport3d'
-import type { Load3DOptions } from '#/load3d/interfaces'
+import type { Load3DOptions, Load3dHost } from '#/load3d/interfaces'
 
 import { CameraInfoOverlay } from './CameraInfoOverlay'
 import { computeSubjectTransform } from './cameraTransform'
 import { CameraHandle } from './handles/CameraHandle'
 import type {
   CameraHandleMode,
-  CameraHandleTransform
+  CameraHandleTransform,
 } from './handles/CameraHandle'
 import { OrbitHandles } from './handles/OrbitHandles'
 import type { OrbitHandleType } from './handles/OrbitHandles'
@@ -19,7 +20,7 @@ import { pickHandleAtPointer } from './handles/handlePicking'
 import {
   pointToDistance,
   pointToPitchAngle,
-  pointToYawAngle
+  pointToYawAngle,
 } from './handles/orbitDragMath'
 import { PointerInteraction } from './handles/pointerInteraction'
 import type { PointerPosition } from './handles/pointerInteraction'
@@ -27,11 +28,17 @@ import { pointToRollAngle } from './handles/rollDragMath'
 import { dollySubjectByWheel, rotateSubjectByDrag } from './lookThroughDragMath'
 import type { LookThroughResult } from './lookThroughDragMath'
 import { fitCameraAspect, renderInsetPreview } from './subjectCameraPreview'
+import {
+  loadSubjectModel,
+  placeInMeshFrame,
+  SUBJECT_MODEL_SCENE_SCALE,
+} from './subjectModel'
+import type { SubjectModelLoad, SubjectModelSource } from './subjectModel'
 import { DEFAULT_CAMERA_INFO_STATE } from './types'
 import type {
   CameraInfoFieldName,
   CameraInfoMode,
-  CameraInfoState
+  CameraInfoState,
 } from './types'
 
 const LOOK_THROUGH_SENSITIVITY = 0.005
@@ -41,7 +48,7 @@ const DRAG_HANDLE_TYPES: Record<DragHandleType, true> = {
   yaw: true,
   pitch: true,
   distance: true,
-  roll: true
+  roll: true,
 }
 const isDragHandleType = (value: string): value is DragHandleType =>
   Object.hasOwn(DRAG_HANDLE_TYPES, value)
@@ -55,8 +62,12 @@ export type TransformGizmoMode =
 const FIELD_NAME_FOR: Record<OrbitHandleType, CameraInfoFieldName> = {
   yaw: 'mode.yaw',
   pitch: 'mode.pitch',
-  distance: 'mode.distance'
+  distance: 'mode.distance',
 }
+
+export type SubjectModelOutcome =
+  | { status: 'shown' | 'cleared' }
+  | Exclude<SubjectModelLoad, { status: 'loaded' }>
 
 export interface CameraInfoViewportOptions extends Load3DOptions {
   onHandleDrag?: (fieldName: CameraInfoFieldName, value: number) => void
@@ -80,11 +91,13 @@ export class CameraInfoViewport {
   private gizmosOn = true
   private lookingThrough = false
   private transformGizmoMode: TransformGizmoMode = 'none'
+  private subjectModelLoad: AbortController | null = null
+  private sceneScale = 1
 
   constructor(
     container: HTMLElement,
     initialState: CameraInfoState = DEFAULT_CAMERA_INFO_STATE,
-    options?: CameraInfoViewportOptions
+    options?: CameraInfoViewportOptions,
   ) {
     this.onHandleDrag = options?.onHandleDrag
     this.viewport = createViewport3d(container, options)
@@ -112,7 +125,7 @@ export class CameraInfoViewport {
         this.onHandleDrag?.('target_x', target.x)
         this.onHandleDrag?.('target_y', target.y)
         this.onHandleDrag?.('target_z', target.z)
-      }
+      },
     )
     this.targetHandle.attach(this.viewport.sceneManager.scene)
     this.targetHandle.setTarget(initialState.target)
@@ -123,7 +136,7 @@ export class CameraInfoViewport {
       (dragging) => {
         this.viewport.controlsManager.controls.enabled = !dragging
       },
-      (transform, mode) => this.handleCameraDrag(transform, mode)
+      (transform, mode) => this.handleCameraDrag(transform, mode),
     )
     this.cameraHandle.attach(this.viewport.sceneManager.scene)
     this.syncCameraHandleSubject(initialState)
@@ -146,13 +159,13 @@ export class CameraInfoViewport {
           rotateSubjectByDrag(
             this.overlay.getState(),
             -dx * LOOK_THROUGH_SENSITIVITY,
-            -dy * LOOK_THROUGH_SENSITIVITY
-          )
+            -dy * LOOK_THROUGH_SENSITIVITY,
+          ),
         ),
       wheelEnabled: () => this.lookingThrough,
       wheel: (deltaY) =>
         this.applyResult(dollySubjectByWheel(this.overlay.getState(), deltaY)),
-      idleCursor: () => (this.input.hoveredHandle ? 'grab' : '')
+      idleCursor: () => (this.input.hoveredHandle ? 'grab' : ''),
     })
     this.input.attach()
 
@@ -198,12 +211,39 @@ export class CameraInfoViewport {
     this.refreshGizmoVisibility()
     if (on) this.fitSubjectAspect()
     this.viewport.setExternalActiveCamera(
-      on ? this.overlay.getSubjectCamera() : null
+      on ? this.overlay.getSubjectCamera() : null,
     )
     if (!on) this.viewport.viewHelperManager.visibleViewHelper(false)
   }
 
+  async showSubjectModel(
+    host: Load3dHost,
+    source: SubjectModelSource | null,
+  ): Promise<SubjectModelOutcome> {
+    this.subjectModelLoad?.abort()
+    const load = new AbortController()
+    this.subjectModelLoad = load
+    if (!source) {
+      this.setSubjectModel(null)
+      return { status: 'cleared' }
+    }
+
+    const loaded = await loadSubjectModel(host, source, load.signal)
+    if (load.signal.aborted) {
+      if (loaded.status === 'loaded') disposeObject3D(loaded.object, new Set())
+      return { status: 'cancelled' }
+    }
+    if (loaded.status !== 'loaded') {
+      this.setSubjectModel(null)
+      return loaded
+    }
+    return this.setSubjectModel(loaded.object)
+      ? { status: 'shown' }
+      : { status: 'empty' }
+  }
+
   remove(): void {
+    this.subjectModelLoad?.abort()
     this.input.detach()
     this.input.cancel()
     this.canvas.style.cursor = ''
@@ -214,6 +254,34 @@ export class CameraInfoViewport {
     this.targetHandle.dispose()
     this.cameraHandle.dispose()
     this.viewport.remove()
+  }
+
+  private setSubjectModel(object: THREE.Object3D | null): boolean {
+    const subject = object ? placeInMeshFrame(object) : null
+    if (object && !subject) disposeObject3D(object, new Set())
+    this.overlay.setSubjectModel(subject?.root ?? null)
+    this.viewport.sceneManager.gridHelper.position.y = subject?.floorY ?? 0
+    this.rescaleScene(subject ? SUBJECT_MODEL_SCENE_SCALE : 1)
+    this.viewport.forceRender()
+    return subject !== null
+  }
+
+  private rescaleScene(scale: number): void {
+    if (scale === this.sceneScale) return
+    const ratio = scale / this.sceneScale
+    this.sceneScale = scale
+
+    this.orbitHandles.setScale(scale)
+    this.orbitHandles.update(this.overlay.getState())
+    this.rollHandle.setScale(scale)
+    this.refreshGizmoVisibility()
+
+    const { controls } = this.viewport.controlsManager
+    this.viewport.cameraManager.activeCamera.position
+      .sub(controls.target)
+      .multiplyScalar(ratio)
+      .add(controls.target)
+    controls.update()
   }
 
   private refreshGizmoVisibility(): void {
@@ -252,7 +320,7 @@ export class CameraInfoViewport {
     const { position, quaternion } = computeSubjectTransform(state)
     this.cameraHandle.setSubject(
       { x: position.x, y: position.y, z: position.z },
-      { x: quaternion.x, y: quaternion.y, z: quaternion.z, w: quaternion.w }
+      { x: quaternion.x, y: quaternion.y, z: quaternion.z, w: quaternion.w },
     )
   }
 
@@ -268,7 +336,7 @@ export class CameraInfoViewport {
 
   private handleCameraDrag(
     transform: CameraHandleTransform,
-    mode: CameraHandleMode
+    mode: CameraHandleMode,
   ): void {
     const state = this.overlay.getState()
     const next = nextStateForCameraDrag(state, transform, mode)
@@ -316,7 +384,7 @@ export class CameraInfoViewport {
       this.pointerNdc,
       this.viewport.cameraManager.activeCamera,
       targets,
-      this.canvas
+      this.canvas,
     )
     return picked !== null && isDragHandleType(picked) ? picked : null
   }
@@ -325,7 +393,7 @@ export class CameraInfoViewport {
     this.updatePointer(position)
     this.raycaster.setFromCamera(
       this.pointerNdc,
-      this.viewport.cameraManager.activeCamera
+      this.viewport.cameraManager.activeCamera,
     )
 
     const state = this.overlay.getState()
@@ -338,7 +406,7 @@ export class CameraInfoViewport {
     const { fieldName, value, nextState } = computeNextState(
       type,
       state,
-      this.dragPoint
+      this.dragPoint,
     )
     this.applyState(nextState)
     this.onHandleDrag?.(fieldName, value)
@@ -356,7 +424,7 @@ export class CameraInfoViewport {
     const canvas = this.viewport.domElement
     fitCameraAspect(
       this.overlay.getSubjectCamera(),
-      canvas.width / canvas.height
+      canvas.width / canvas.height,
     )
   }
 
@@ -370,13 +438,13 @@ export class CameraInfoViewport {
       hidden: [
         {
           isVisible: () => this.overlay.isHelperVisible(),
-          setVisible: (visible) => this.overlay.setHelperVisible(visible)
+          setVisible: (visible) => this.overlay.setHelperVisible(visible),
         },
         this.orbitHandles,
         this.rollHandle,
         this.targetHandle,
-        this.cameraHandle
-      ]
+        this.cameraHandle,
+      ],
     })
   }
 }
@@ -390,19 +458,19 @@ interface OrbitDragResult {
 function computeNextState(
   type: DragHandleType,
   state: CameraInfoState,
-  point: THREE.Vector3
+  point: THREE.Vector3,
 ): OrbitDragResult {
   if (type === 'roll') {
     const cameraPos = computeSubjectTransform(state).position
     const value = pointToRollAngle(
       { x: point.x, y: point.y, z: point.z },
       state.target,
-      { x: cameraPos.x, y: cameraPos.y, z: cameraPos.z }
+      { x: cameraPos.x, y: cameraPos.y, z: cameraPos.z },
     )
     return {
       fieldName: 'roll',
       value,
-      nextState: { ...state, roll: value }
+      nextState: { ...state, roll: value },
     }
   }
   const fieldName = FIELD_NAME_FOR[type]
@@ -411,7 +479,7 @@ function computeNextState(
     return {
       fieldName,
       value,
-      nextState: { ...state, orbit: { ...state.orbit, yaw: value } }
+      nextState: { ...state, orbit: { ...state.orbit, yaw: value } },
     }
   }
   if (type === 'pitch') {
@@ -419,19 +487,19 @@ function computeNextState(
     return {
       fieldName,
       value,
-      nextState: { ...state, orbit: { ...state.orbit, pitch: value } }
+      nextState: { ...state, orbit: { ...state.orbit, pitch: value } },
     }
   }
   const value = pointToDistance(
     point,
     state.target,
     state.orbit.yaw,
-    state.orbit.pitch
+    state.orbit.pitch,
   )
   return {
     fieldName,
     value,
-    nextState: { ...state, orbit: { ...state.orbit, distance: value } }
+    nextState: { ...state, orbit: { ...state.orbit, distance: value } },
   }
 }
 
@@ -454,7 +522,7 @@ function rollApplies(mode: CameraInfoMode): boolean {
 function nextStateForCameraDrag(
   state: CameraInfoState,
   transform: CameraHandleTransform,
-  mode: CameraHandleMode
+  mode: CameraHandleMode,
 ): CameraInfoState {
   const { position, quaternion } = transform
   if (mode === 'translate') {
@@ -464,7 +532,7 @@ function nextStateForCameraDrag(
     if (state.mode === 'quaternion') {
       return {
         ...state,
-        quaternion: { ...state.quaternion, position: { ...position } }
+        quaternion: { ...state.quaternion, position: { ...position } },
       }
     }
     return state
@@ -472,7 +540,7 @@ function nextStateForCameraDrag(
   if (state.mode === 'quaternion') {
     return {
       ...state,
-      quaternion: { ...state.quaternion, quat: { ...quaternion } }
+      quaternion: { ...state.quaternion, quat: { ...quaternion } },
     }
   }
   return state

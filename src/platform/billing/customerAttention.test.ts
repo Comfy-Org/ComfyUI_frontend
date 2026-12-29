@@ -6,55 +6,55 @@ describe('needsCustomerAttention', () => {
   const processing = {
     status: 'pending',
     actionUrl: null,
-    authenticationState: null
+    authenticationState: null,
   } as const
 
   it.for([
     [
       'claims a hosted verification link',
       { actionUrl: 'https://verify.example' },
-      true
+      true,
     ],
     [
       'claims an in-page challenge',
       { authenticationState: 'requires_action' },
-      true
+      true,
     ],
     [
       'claims a retryable decline',
       { authenticationState: 'failed_retryable' },
-      true
+      true,
     ],
     [
       'claims a checkout the server parked on the customer for a card',
       { phase: 'awaiting_payment_method' },
-      true
+      true,
     ],
     [
       'claims an invoice the server parked on the customer for their bank',
       { phase: 'awaiting_invoice_payment' },
-      true
+      true,
     ],
     [
       'leaves a phase the server is still working alone',
       { phase: 'in_progress' },
-      false
+      false,
     ],
     [
       'claims an operation support must reconcile',
       { status: 'reconciliation_needed' },
-      true
+      true,
     ],
     ['leaves a merely processing operation alone', {}, false],
     ['leaves a settled operation alone', { status: 'succeeded' }, false],
     [
       'leaves a settled operation alone once its verification link is stale',
       { status: 'succeeded', actionUrl: 'https://verify.example' },
-      false
-    ]
+      false,
+    ],
   ] as const)('%s', ([, operation, expected]) => {
     expect(needsCustomerAttention({ ...processing, ...operation })).toBe(
-      expected
+      expected,
     )
   })
 })

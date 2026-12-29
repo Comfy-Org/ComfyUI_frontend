@@ -10,33 +10,42 @@
 //   - async evaluation + cache,
 //   - reactive tick to update UI when async evaluation completes.
 
-import {
-  formatPricingResult,
-  getCompiledRuleForNodeType,
-  normalizeWidgetValue
-} from '@comfyorg/shared-frontend-utils/nodePricing'
-import type {
-  CompiledJsonataPricingRule,
-  JsonataEvalContext,
-  JsonataPricingRule,
-  NormalizedWidgetValue
-} from '@comfyorg/shared-frontend-utils/nodePricing'
-import { readonly, ref } from 'vue'
-import type { Ref } from 'vue'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { PriceBadge } from '@comfyorg/object-info-parser'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  estimateApiNodeRunCost,
+  evaluatePricingBasis,
+  formatPricingResult,
+  getCompiledRuleForNodeType,
+  normalizeWidgetValue,
+} from '@comfyorg/shared-frontend-utils/nodePricing'
+import type {
+  ApiNodeCostEntry,
+  ApiNodeCostEstimate,
+  CompiledJsonataPricingRule,
+  JsonataEvalContext,
+  JsonataPricingRule,
+  NodeRunPrice,
+  NormalizedWidgetValue,
+} from '@comfyorg/shared-frontend-utils/nodePricing'
+import { readonly, ref } from 'vue'
+import type { Ref } from 'vue'
 
-const getNodeConstructorData = (node: LGraphNode) => node.constructor.nodeData
+import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { isSubgraphNode } from '@/utils/graphTraversalUtil'
 
 const buildJsonataContext = (
   node: LGraphNode,
   rule: JsonataPricingRule,
-  widgetOverrides?: ReadonlyMap<string, unknown>
+  widgetOverrides?: ReadonlyMap<string, unknown>,
 ): JsonataEvalContext => {
   const widgets: Record<string, NormalizedWidgetValue> = {}
   for (const dep of rule.depends_on.widgets) {
@@ -58,7 +67,7 @@ const buildJsonataContext = (
     const prefix = groupName + '.'
     inputGroups[groupName] = node.inputs.filter(
       (inp: INodeInputSlot, index: number) =>
-        inp.name.startsWith(prefix) && node.isInputConnected(index)
+        inp.name.startsWith(prefix) && node.isInputConnected(index),
     ).length
   }
 
@@ -79,7 +88,7 @@ const safeValueForSig = (v: unknown): string => {
 // Signature determines whether we need to re-evaluate when widgets/inputs change.
 const buildSignature = (
   ctx: JsonataEvalContext,
-  rule: JsonataPricingRule
+  rule: JsonataPricingRule,
 ): string => {
   const parts: string[] = []
   for (const dep of rule.depends_on.widgets) {
@@ -149,7 +158,7 @@ const scheduleEvaluation = (
   node: LGraphNode,
   rule: CompiledJsonataPricingRule,
   ctx: JsonataEvalContext,
-  sig: string
+  sig: string,
 ) => {
   const running = inflight.get(node)
   if (running && running.sig === sig) return
@@ -178,13 +187,10 @@ const scheduleEvaluation = (
   inflight.set(node, { sig, promise })
 }
 
-/**
- * Get the pricing rule for a node from its nodeData.price_badge field.
- */
 const getRuleForNode = (
-  node: LGraphNode
+  node: LGraphNode,
 ): CompiledJsonataPricingRule | undefined => {
-  const nodeData = getNodeConstructorData(node)
+  const nodeData = nodeDefinition(node)
   if (!nodeData?.api_node) return undefined
 
   const nodeName = nodeData.name
@@ -204,25 +210,116 @@ const getNodePriceBadge = (nodeType: string): PriceBadge | undefined => {
   return nodeDefStore.nodeDefsByName[nodeType]?.price_badge
 }
 
+const EMPTY_EVAL_CONTEXT: JsonataEvalContext = {
+  widgets: {},
+  inputs: {},
+  inputGroups: {},
+}
+
+const UNRESOLVED_PRICE: NodeRunPrice = {
+  basis: 'unpriced',
+  reason: 'ambiguous',
+}
+
+type CostBearingNode = {
+  node: LGraphNode
+  nodeData: NonNullable<ReturnType<typeof nodeDefinition>>
+  wrapper?: SubgraphNode
+}
+
+const isRunExcluded = (node: LGraphNode): boolean =>
+  node.mode === LGraphEventMode.NEVER || node.mode === LGraphEventMode.BYPASS
+
+const collectApiNodes = (
+  graph: LGraph | Subgraph,
+  wrapper?: SubgraphNode,
+): CostBearingNode[] =>
+  graph.nodes.flatMap((node) => {
+    if (isRunExcluded(node)) return []
+    if (isSubgraphNode(node)) return collectApiNodes(node.subgraph, node)
+    const nodeData = nodeDefinition(node)
+    return nodeData?.api_node ? [{ node, nodeData, wrapper }] : []
+  })
+
+const widgetInputSlot = (node: LGraphNode, widgetName: string): number =>
+  node.inputs.findIndex(
+    (input: INodeInputSlot) => input.widget?.name === widgetName,
+  )
+
+const isSlotPromoted = (
+  wrapper: SubgraphNode,
+  node: LGraphNode,
+  slot: number,
+): boolean =>
+  wrapper.inputs.some(
+    (input) =>
+      input.widgetId !== undefined &&
+      (input._subgraphSlot?.linkIds ?? []).some((linkId: LinkId) => {
+        const link = wrapper.subgraph.getLink(linkId)
+        return link?.target_id === node.id && link.target_slot === slot
+      }),
+  )
+
+const hasPromotedPricingWidget = (
+  { node, wrapper }: CostBearingNode,
+  rule: CompiledJsonataPricingRule,
+): boolean => {
+  if (!wrapper) return false
+  return rule.depends_on.widgets.some((dep) => {
+    const slot = widgetInputSlot(node, dep.name)
+    return slot !== -1 && isSlotPromoted(wrapper, node, slot)
+  })
+}
+
+const hasLinkedPricingWidget = (
+  node: LGraphNode,
+  rule: CompiledJsonataPricingRule,
+): boolean =>
+  rule.depends_on.widgets.some((dep) => {
+    const slot = widgetInputSlot(node, dep.name)
+    return slot !== -1 && node.isInputConnected(slot)
+  })
+
+const costEntryFor = async (
+  costNode: CostBearingNode,
+): Promise<ApiNodeCostEntry> => {
+  const { node, nodeData } = costNode
+  const badge = nodeData.price_badge
+  const rule = badge ? getCompiledRuleForNodeType(nodeData.name, badge) : null
+  const entry = { nodeType: nodeData.name, nodeId: node.id }
+  if (
+    rule &&
+    (hasPromotedPricingWidget(costNode, rule) ||
+      hasLinkedPricingWidget(node, rule))
+  )
+    return { ...entry, price: UNRESOLVED_PRICE }
+
+  const context = rule ? buildJsonataContext(node, rule) : EMPTY_EVAL_CONTEXT
+  return {
+    ...entry,
+    price: await evaluatePricingBasis(nodeData.name, badge, context),
+  }
+}
+
+/** What one run of this graph would charge for its api nodes, as a floor. */
+const estimateGraphRunCost = async (
+  graph: LGraph,
+): Promise<ApiNodeCostEstimate> =>
+  estimateApiNodeRunCost(
+    await Promise.all(collectApiNodes(graph).map(costEntryFor)),
+  )
+
 // -----------------------------
 // Public composable API
 // -----------------------------
 export const useNodePricing = () => {
-  /**
-   * Sync getter:
-   * - returns cached label for the current node signature when available
-   * - schedules async evaluation when needed
-   * - remains non-fatal on errors (returns safe fallback '')
-   */
   const getNodeDisplayPrice = (
     node: LGraphNode,
-    widgetOverrides?: ReadonlyMap<string, unknown>
+    widgetOverrides?: ReadonlyMap<string, unknown>,
   ): string => {
-    // Make this function reactive: when async evaluation completes, we bump pricingTick,
-    // which causes this getter to recompute in Vue render/computed contexts.
     void pricingTick.value
 
-    const nodeData = getNodeConstructorData(node)
+    const nodeData = nodeDefinition(node)
     if (!nodeData?.api_node) return ''
 
     const rule = getRuleForNode(node)
@@ -236,8 +333,6 @@ export const useNodePricing = () => {
     const hit = sigCache?.get(sig)
     if (hit !== undefined) return hit
 
-    // Cache miss: start async evaluation.
-    // Return the last-known label (if any) to avoid flicker.
     scheduleEvaluation(node, rule, ctx, sig)
     const labels = [...(sigCache?.values() ?? [])]
     return labels.at(-1) ?? ''
@@ -259,7 +354,7 @@ export const useNodePricing = () => {
     for (const n of [
       ...widgetNames,
       ...dependsOn.inputs,
-      ...dependsOn.input_groups
+      ...dependsOn.input_groups,
     ]) {
       if (!out.includes(n)) out.push(n)
     }
@@ -300,11 +395,12 @@ export const useNodePricing = () => {
 
   return {
     getNodeDisplayPrice,
+    estimateGraphRunCost,
     getRelevantWidgetNames,
     hasDynamicPricing,
     getInputGroupPrefixes,
     getInputNames,
     getNodeRevisionRef, // Each node has its own independent ref, so updates to one won't trigger others
-    pricingRevision: readonly(pricingTick) // reactive invalidation signal
+    pricingRevision: readonly(pricingTick), // reactive invalidation signal
   }
 }

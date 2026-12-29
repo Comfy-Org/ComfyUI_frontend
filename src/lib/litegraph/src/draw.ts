@@ -1,7 +1,8 @@
-import type { Rectangle } from './infrastructure/Rectangle'
-import type { CanvasColour } from '@comfyorg/graph-model/interfaces'
-import { litegraph } from './litegraphInstance'
 import { RenderShape, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import type { CanvasColour } from '@comfyorg/graph-model/interfaces'
+
+import type { Rectangle } from './infrastructure/Rectangle'
+import { litegraph } from './litegraphInstance'
 import { cachedMeasureText } from './utils/textMeasureCache'
 
 const ELLIPSIS = '\u2026'
@@ -10,7 +11,7 @@ const ONE_DOT_LEADER = '\u2024'
 
 export enum SlotType {
   Array = 'array',
-  Event = -1
+  Event = -1,
 }
 
 /** @see RenderShape */
@@ -19,7 +20,7 @@ export enum SlotShape {
   Arrow = RenderShape.ARROW,
   Grid = RenderShape.GRID,
   Circle = RenderShape.CIRCLE,
-  HollowCircle = RenderShape.HollowCircle
+  HollowCircle = RenderShape.HollowCircle,
 }
 
 /** @see LinkDirection */
@@ -27,7 +28,7 @@ export enum SlotDirection {}
 
 export enum LabelPosition {
   Left = 'left',
-  Right = 'right'
+  Right = 'right',
 }
 
 export interface IDrawBoundingOptions {
@@ -35,15 +36,15 @@ export interface IDrawBoundingOptions {
   shape?: RenderShape
   /** The radius of the rounded corners for {@link RenderShape.ROUND} and {@link RenderShape.CARD} */
   round_radius?: number
-  /** Shape will extend above the Y-axis 0 by this amount @deprecated This is node-specific: it should be removed entirely, and behaviour defined by the caller more explicitly */
+  /** Shape will extend above the Y-axis 0 by this amount @deprecated This is node-specific: it should be removed entirely, and behavior defined by the caller more explicitly */
   title_height?: number
-  /** @deprecated This is node-specific: it should be removed entirely, and behaviour defined by the caller more explicitly */
+  /** @deprecated This is node-specific: it should be removed entirely, and behavior defined by the caller more explicitly */
   title_mode?: TitleMode
   /** The color that should be drawn */
   color?: CanvasColour
   /** The distance between the edge of the {@link area} and the middle of the line */
   padding?: number
-  /** @deprecated This is node-specific: it should be removed entirely, and behaviour defined by the caller more explicitly */
+  /** @deprecated This is node-specific: it should be removed entirely, and behavior defined by the caller more explicitly */
   collapsed?: boolean
   /** Thickness of the line drawn (`lineWidth`) */
   lineWidth?: number
@@ -77,8 +78,8 @@ export function strokeShape(
     color,
     padding = 6,
     collapsed = false,
-    lineWidth: thickness = 1
-  }: IDrawBoundingOptions = {}
+    lineWidth: thickness = 1,
+  }: IDrawBoundingOptions = {},
 ): void {
   // These param defaults are not compile-time static, and must be re-evaluated at runtime
   round_radius ??= litegraph().ROUND_RADIUS
@@ -106,7 +107,7 @@ export function strokeShape(
         x - padding,
         y - padding,
         width + 2 * padding,
-        height + 2 * padding
+        height + 2 * padding,
       )
       break
     }
@@ -123,7 +124,7 @@ export function strokeShape(
         y - padding,
         width + 2 * padding,
         height + 2 * padding,
-        cornerRadii
+        cornerRadii,
       )
       break
     }
@@ -143,7 +144,7 @@ export function strokeShape(
   ctx.lineWidth = lineWidth
   ctx.strokeStyle = strokeStyle
 
-  // TODO: Store and reset value properly.  Callers currently expect this behaviour (e.g. muted nodes).
+  // TODO: Store and reset value properly.  Callers currently expect this behavior (e.g. muted nodes).
   ctx.globalAlpha = 1
 }
 
@@ -157,7 +158,7 @@ export function strokeShape(
 function truncateTextToWidth(
   ctx: CanvasRenderingContext2D,
   text: string,
-  maxWidth: number
+  maxWidth: number,
 ): string {
   if (!(maxWidth > 0)) return ''
 
@@ -213,15 +214,15 @@ export function drawTextInArea({
   ctx,
   text,
   area,
-  align = 'left'
+  align = 'left',
 }: IDrawTextInAreaOptions) {
-  const { left, right, bottom, width, centreX } = area
+  const { left, right, bottom, width, centreX: centerX } = area
 
   // Text already fits
   const fullWidth = cachedMeasureText(ctx, text)
   if (fullWidth <= width) {
     ctx.textAlign = align
-    const x = align === 'left' ? left : align === 'right' ? right : centreX
+    const x = align === 'left' ? left : align === 'right' ? right : centerX
     ctx.fillText(text, x, bottom)
     return
   }

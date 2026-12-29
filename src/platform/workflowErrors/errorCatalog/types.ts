@@ -1,5 +1,6 @@
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { PromptError } from '@comfyorg/api-client/types'
+
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
@@ -21,6 +22,8 @@ export interface ResolvedErrorMessage {
   toastTitle?: string
   /** Message for single-error overlays/toasts. */
   toastMessage?: string
+  /** Show the whole overlay message instead of clamping it. */
+  toastUnclamped?: true
 }
 
 export type ResolvedCatalogErrorMessage = ResolvedErrorMessage & {
@@ -63,6 +66,8 @@ export type MissingErrorMessageSource =
        * absent on Comfy Cloud and outside Cloud.
        */
       deploymentLabel?: string
+      /** The Build that deployment runs, named in its place when it has a name. */
+      buildLabel?: string
     }
   | {
       kind: 'swap_nodes'
@@ -80,6 +85,8 @@ export type MissingErrorMessageSource =
        * absent on Comfy Cloud and outside Cloud.
        */
       deploymentLabel?: string
+      /** The Build that deployment runs, named in its place when it has a name. */
+      buildLabel?: string
     }
   | {
       kind: 'missing_media'

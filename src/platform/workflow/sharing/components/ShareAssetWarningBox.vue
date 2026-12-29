@@ -21,7 +21,7 @@
             :class="
               cn(
                 'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
-                isWarningExpanded && 'rotate-90'
+                isWarningExpanded && 'rotate-90',
               )
             "
           />
@@ -49,17 +49,17 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { AssetInfo } from '@comfyorg/ingest-types'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger
+  CollapsibleTrigger,
 } from 'reka-ui'
 import { ref } from 'vue'
 
-import type { AssetInfo } from '@comfyorg/ingest-types'
 import AssetSectionList from '@/platform/workflow/sharing/components/AssetSectionList.vue'
-import { cn } from '@comfyorg/tailwind-utils'
-import Button from '@comfyorg/design-system/button/Button'
 
 const { items } = defineProps<{
   items: AssetInfo[]

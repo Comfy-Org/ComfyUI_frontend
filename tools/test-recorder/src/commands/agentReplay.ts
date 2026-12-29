@@ -57,33 +57,33 @@ export function listReplayCases(root: string = process.cwd()): string[] {
  */
 export function specExists(
   spec: string,
-  root: string = process.cwd()
+  root: string = process.cwd(),
 ): boolean {
   if (!spec.includes('/') && !spec.includes('\\')) return true
   return existsSync(isAbsolute(spec) ? spec : join(root, spec))
 }
 
 export function agentReplayInvocation(
-  options: AgentReplayOptions
+  options: AgentReplayOptions,
 ): AgentReplayInvocation {
   const args = [
     'exec',
     'playwright',
     'test',
     options.spec ?? DEFAULT_SPEC,
-    '--project=cloud'
+    '--project=cloud',
   ]
   if (options.caseId)
     args.push(
       '-g',
-      `(^|\\s)recorded ${options.caseId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`
+      `(^|\\s)recorded ${options.caseId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`,
     )
   if (options.headed) args.push('--headed')
   // Video is the only local setting this command owns; PLAYWRIGHT_LOCAL would
   // switch it on for every run, so it is not set here.
   const env: Record<string, string> = {
     PLAYWRIGHT_TEST_URL: options.url ?? DEFAULT_URL,
-    DISTRIBUTION: 'cloud'
+    DISTRIBUTION: 'cloud',
   }
   if (options.video) env.RECORD_VIDEO = 'true'
   return { args, env }
@@ -96,19 +96,19 @@ type Prompts = {
 
 export async function promptAgentReplayOptions(
   cases: string[],
-  prompts: Prompts = { select, confirm }
+  prompts: Prompts = { select, confirm },
 ): Promise<AgentReplayOptions | null> {
   const caseId = await prompts.select({
     message: 'Which recorded conversation should replay?',
     options: [
       { value: '', label: 'All recordings' },
-      ...cases.map((id) => ({ value: id, label: id }))
-    ]
+      ...cases.map((id) => ({ value: id, label: id })),
+    ],
   })
   if (isCancel(caseId)) return null
   const headed = await prompts.confirm({
     message: 'Watch it in a headed browser?',
-    initialValue: false
+    initialValue: false,
   })
   if (isCancel(headed)) return null
   return { caseId: caseId || undefined, headed }
@@ -117,12 +117,12 @@ export async function promptAgentReplayOptions(
 type Runner = (
   command: string,
   args: string[],
-  options: SpawnSyncOptionsWithBufferEncoding
+  options: SpawnSyncOptionsWithBufferEncoding,
 ) => { status: number | null }
 
 export function runAgentReplay(
   options: AgentReplayOptions,
-  run: Runner = runCommand
+  run: Runner = runCommand,
 ): number {
   if (options.help) {
     process.stdout.write(AGENT_REPLAY_USAGE)
@@ -131,7 +131,7 @@ export function runAgentReplay(
   const { args, env } = agentReplayInvocation(options)
   const result = run('pnpm', args, {
     stdio: 'inherit',
-    env: { ...process.env, ...env }
+    env: { ...process.env, ...env },
   })
   return result.status ?? 1
 }
@@ -150,18 +150,18 @@ const KNOWN_FLAGS = new Set<string>([...VALUE_FLAGS, ...PRESENCE_FLAGS])
 
 export async function agentReplayCli(
   argv: string[],
-  deps: AgentReplayCliDeps = {}
+  deps: AgentReplayCliDeps = {},
 ): Promise<number> {
   const { positional, flags } = parseFlags(argv, VALUE_FLAGS)
   const unknown = [
     ...positional,
     ...Object.keys(flags)
       .filter((flag) => !KNOWN_FLAGS.has(flag))
-      .map((flag) => `--${flag}`)
+      .map((flag) => `--${flag}`),
   ]
   if (unknown.length > 0) {
     process.stderr.write(
-      `unknown argument ${unknown.join(' ')}\n${AGENT_REPLAY_USAGE}`
+      `unknown argument ${unknown.join(' ')}\n${AGENT_REPLAY_USAGE}`,
     )
     return 1
   }
@@ -186,7 +186,7 @@ export async function agentReplayCli(
   const cases = (deps.cases ?? listReplayCases)()
   if (flags.case !== undefined && !cases.includes(flags.case)) {
     process.stderr.write(
-      `no recording named ${flags.case}; recordings: ${cases.join(', ')}\n`
+      `no recording named ${flags.case}; recordings: ${cases.join(', ')}\n`,
     )
     return 1
   }
@@ -199,7 +199,7 @@ export async function agentReplayCli(
         spec: flags.spec,
         url: flags.url,
         headed: flags.headed !== undefined,
-        video: flags.video !== undefined
+        video: flags.video !== undefined,
       }
   return options === null ? 0 : runAgentReplay(options, deps.run)
 }

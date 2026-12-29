@@ -8,19 +8,21 @@
       "
       :placeholder="$t('g.searchPlaceholder', { subject: $t('g.extensions') })"
     />
-    <Message v-if="hasChanges" severity="info" class="max-h-96 overflow-y-auto">
+    <Message
+      v-if="hasPendingExtensionChanges"
+      severity="info"
+      class="max-h-96 overflow-y-auto"
+    >
       <ul>
         <li v-for="ext in changedExtensions" :key="ext.name">
           <span>
-            {{ extensionStore.isExtensionEnabled(ext.name) ? '[-]' : '[+]' }}
+            {{ isExtensionEnabled(ext.name) ? '[-]' : '[+]' }}
           </span>
           {{ ext.name }}
         </li>
         <li v-for="path in changedExtensionPaths" :key="path">
           <span>
-            {{
-              extensionStore.isExtensionPathEnabledAtBoot(path) ? '[-]' : '[+]'
-            }}
+            {{ isExtensionPathEnabledAtBoot(path) ? '[-]' : '[+]' }}
           </span>
           {{ extensionNameFromPath(path) }}
         </li>
@@ -28,7 +30,7 @@
       <div class="flex justify-end">
         <Button
           variant="destructive"
-          :disabled="extensionStore.isSavingExtensionPaths"
+          :disabled="isSavingExtensionPaths"
           @click="applyChanges"
         >
           {{ $t('g.reloadToApplyChanges') }}
@@ -47,9 +49,9 @@
       </ToggleGroup>
     </div>
     <ExtensionPathTable
-      :paths="extensionStore.extensionPaths"
+      :paths="extensionPaths"
       :enabled-by-path
-      :disabled="extensionStore.isSavingExtensionPaths"
+      :disabled="isSavingExtensionPaths"
       @set-enabled="handleExtensionPathEnabled"
     />
     <ExtensionListTable
@@ -61,33 +63,34 @@
       :actions
       @toggle-all="toggleAllVisible"
       @set-selected="setExtensionSelected"
-      @set-enabled="setExtensionEnabled"
+      @set-enabled="(name, enabled) => handleExtensionsEnabled([name], enabled)"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import type { CheckboxCheckedState } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import Message from '@comfyorg/design-system/message/Message'
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import {
   filterByQuery,
-  sortByText
+  sortByText,
 } from '@comfyorg/design-system/lib/table/tableUtils'
 import type { TableSortDirection } from '@comfyorg/design-system/lib/table/tableUtils'
+import Message from '@comfyorg/design-system/message/Message'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
+import type { SettingWriteOutcome } from '@comfyorg/settings-core/settingStore'
+import { storeToRefs } from 'pinia'
+import type { CheckboxCheckedState } from 'reka-ui'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import ExtensionListTable from '@/platform/extensions/components/ExtensionListTable.vue'
 import ExtensionPathTable from '@/platform/extensions/components/ExtensionPathTable.vue'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { extensionNameFromPath } from '@/platform/settings/utils/extensionPath'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { extensionNameFromPath } from '@/platform/settings/utils/extensionPath'
 
 const { t } = useI18n()
 
@@ -96,8 +99,8 @@ type FilterTypeKey = (typeof filterTypeKeys)[number]
 const filterTypes = computed(() =>
   filterTypeKeys.map((key) => ({
     label: t(`g.${key}`),
-    value: key
-  }))
+    value: key,
+  })),
 )
 const filterType = ref<FilterTypeKey>('all')
 const selectedNames = ref(new Set<string>())
@@ -105,26 +108,39 @@ const searchQuery = ref('')
 const nameSortDirection = ref<TableSortDirection | null>(null)
 
 const extensionStore = useExtensionStore()
-const settingStore = useSettingStore()
+const {
+  agentExtensions,
+  changedExtensionPaths,
+  changedExtensions,
+  enabledByName,
+  enabledByPath,
+  extensionPaths,
+  extensions,
+  hasEditableAgentExtensions,
+  hasPendingExtensionChanges,
+  hasThirdPartyExtensions,
+  isSavingExtensionPaths,
+  thirdPartyExtensions,
+} = storeToRefs(extensionStore)
+const {
+  isCoreExtension,
+  isExtensionEnabled,
+  isExtensionPathEnabledAtBoot,
+  setExtensionPathEnabled,
+  setExtensionsEnabled,
+} = extensionStore
 const toast = useToast()
 
-const enabledByName = ref<Record<string, boolean>>({})
-
 const filteredExtensions = computed(() => {
-  const extensions = extensionStore.extensions
   switch (filterType.value) {
     case 'core':
-      return extensions.filter((ext) =>
-        extensionStore.isCoreExtension(ext.name)
-      )
+      return extensions.value.filter((ext) => isCoreExtension(ext.name))
     case 'custom':
-      return extensions.filter(
-        (ext) => !extensionStore.isCoreExtension(ext.name)
-      )
+      return thirdPartyExtensions.value
     case 'agentCreated':
-      return extensionStore.agentExtensions
+      return agentExtensions.value
     default:
-      return extensions
+      return extensions.value
   }
 })
 
@@ -132,18 +148,18 @@ const visibleExtensions = computed(() => {
   const filtered = filterByQuery(
     filteredExtensions.value,
     searchQuery.value,
-    (extension) => [extension.name]
+    (extension) => [extension.name],
   )
   return sortByText(
     filtered,
     nameSortDirection.value,
-    (extension) => extension.name
+    (extension) => extension.name,
   )
 })
 
 const selectAllState = computed<CheckboxCheckedState>(() => {
   const selectedCount = visibleExtensions.value.filter((extension) =>
-    selectedNames.value.has(extension.name)
+    selectedNames.value.has(extension.name),
   ).length
   if (selectedCount === 0) return false
   return selectedCount === visibleExtensions.value.length
@@ -162,122 +178,41 @@ function toggleAllVisible(selected: CheckboxCheckedState) {
   selectedNames.value = new Set(
     selected === true
       ? visibleExtensions.value.map((extension) => extension.name)
-      : []
+      : [],
   )
-}
-
-watch(
-  () => extensionStore.extensions,
-  (extensions) => {
-    extensions.forEach((ext) => {
-      if (ext.name in enabledByName.value) return
-      enabledByName.value[ext.name] = extensionStore.isExtensionEnabled(
-        ext.name
-      )
-    })
-  },
-  { immediate: true }
-)
-
-const enabledByPath = computed(() => {
-  const disabledPaths = new Set(
-    extensionStore.getCurrentDisabledExtensionPaths()
-  )
-  return Object.fromEntries(
-    extensionStore.extensionPaths.map((path) => [
-      path,
-      !disabledPaths.has(path)
-    ])
-  )
-})
-
-const changedExtensions = computed(() => {
-  return extensionStore.extensions.filter(
-    (ext) =>
-      enabledByName.value[ext.name] !==
-      extensionStore.isExtensionEnabled(ext.name)
-  )
-})
-
-const changedExtensionPaths = computed(() => {
-  return extensionStore.extensionPaths.filter(
-    (path) =>
-      enabledByPath.value[path] !==
-      extensionStore.isExtensionPathEnabledAtBoot(path)
-  )
-})
-
-const hasChanges = computed(() => {
-  return (
-    changedExtensions.value.length > 0 || changedExtensionPaths.value.length > 0
-  )
-})
-
-const updateExtensionStatus = async () => {
-  const editingDisabledExtensionNames = Object.entries(enabledByName.value)
-    .filter(([_, enabled]) => !enabled)
-    .map(([name]) => name)
-
-  await settingStore.set('Comfy.Extension.Disabled', [
-    ...extensionStore.inactiveDisabledExtensionNames,
-    ...editingDisabledExtensionNames
-  ])
-}
-
-async function setExtensionEnabled(name: string, enabled: boolean) {
-  enabledByName.value[name] = enabled
-  await updateExtensionStatus()
 }
 
 async function handleExtensionPathEnabled(path: string, enabled: boolean) {
-  const result = await extensionStore.setExtensionPathEnabled(path, enabled)
-  if (result === 'refused') {
-    toast.warning(t('g.warning'), {
-      description: t('g.extensionPathSaveRefused'),
-      duration: 5000
-    })
-  } else if (result === 'unconfirmed' || result === 'indeterminate') {
-    toast.warning(t('g.warning'), {
-      description: t('g.extensionPathSaveUnconfirmed'),
-      duration: 5000
-    })
+  warnIfUnsaved(await setExtensionPathEnabled(path, enabled))
+}
+
+async function handleExtensionsEnabled(
+  names: readonly string[],
+  enabled: boolean,
+) {
+  warnIfUnsaved(await setExtensionsEnabled(names, enabled))
+}
+
+function warnIfUnsaved(status: SettingWriteOutcome['status'] | undefined) {
+  switch (status) {
+    case 'refused':
+      toast.warning(t('g.warning'), {
+        description: t('g.extensionPathSaveRefused'),
+        duration: 5000,
+      })
+      break
+    case 'unconfirmed':
+    case 'indeterminate':
+      toast.warning(t('g.warning'), {
+        description: t('g.extensionPathSaveUnconfirmed'),
+        duration: 5000,
+      })
+      break
   }
 }
 
-const enableAllExtensions = async () => {
-  extensionStore.extensions.forEach((ext) => {
-    if (extensionStore.isExtensionReadOnly(ext.name)) return
-
-    enabledByName.value[ext.name] = true
-  })
-  await updateExtensionStatus()
-}
-
-const disableAllExtensions = async () => {
-  extensionStore.extensions.forEach((ext) => {
-    if (extensionStore.isExtensionReadOnly(ext.name)) return
-
-    enabledByName.value[ext.name] = false
-  })
-  await updateExtensionStatus()
-}
-
-const disableThirdPartyExtensions = async () => {
-  extensionStore.extensions.forEach((ext) => {
-    if (extensionStore.isCoreExtension(ext.name)) return
-
-    enabledByName.value[ext.name] = false
-  })
-  await updateExtensionStatus()
-}
-
-async function disableAgentExtensions() {
-  extensionStore.agentExtensions.forEach((ext) => {
-    if (extensionStore.isExtensionReadOnly(ext.name)) return
-
-    enabledByName.value[ext.name] = false
-  })
-  await updateExtensionStatus()
+function namesOf(extensionList: readonly { name: string }[]) {
+  return extensionList.map((ext) => ext.name)
 }
 
 const applyChanges = () => {
@@ -288,53 +223,39 @@ const actions = computed<MenuItem[]>(() => [
   {
     label: t('g.enableSelected'),
     icon: 'icon-[lucide--check]',
-    command: async () => {
-      selectedNames.value.forEach((name) => {
-        if (!extensionStore.isExtensionReadOnly(name)) {
-          enabledByName.value[name] = true
-        }
-      })
-      await updateExtensionStatus()
-    }
+    command: () => handleExtensionsEnabled([...selectedNames.value], true),
   },
   {
     label: t('g.disableSelected'),
     icon: 'icon-[lucide--x]',
-    command: async () => {
-      selectedNames.value.forEach((name) => {
-        if (!extensionStore.isExtensionReadOnly(name)) {
-          enabledByName.value[name] = false
-        }
-      })
-      await updateExtensionStatus()
-    }
+    command: () => handleExtensionsEnabled([...selectedNames.value], false),
   },
   {
-    separator: true
+    separator: true,
   },
   {
     label: t('g.enableAll'),
     icon: 'icon-[lucide--check]',
-    command: enableAllExtensions
+    command: () => handleExtensionsEnabled(namesOf(extensions.value), true),
   },
   {
     label: t('g.disableAll'),
     icon: 'icon-[lucide--x]',
-    command: disableAllExtensions
+    command: () => handleExtensionsEnabled(namesOf(extensions.value), false),
   },
   {
     label: t('g.disableThirdParty'),
     icon: 'icon-[lucide--x]',
-    command: disableThirdPartyExtensions,
-    disabled: !extensionStore.hasThirdPartyExtensions
+    command: () =>
+      handleExtensionsEnabled(namesOf(thirdPartyExtensions.value), false),
+    disabled: !hasThirdPartyExtensions.value,
   },
   {
     label: t('g.disableAgentCreated'),
     icon: 'icon-[lucide--x]',
-    command: disableAgentExtensions,
-    disabled: !extensionStore.agentExtensions.some(
-      (extension) => !extensionStore.isExtensionReadOnly(extension.name)
-    )
-  }
+    command: () =>
+      handleExtensionsEnabled(namesOf(agentExtensions.value), false),
+    disabled: !hasEditableAgentExtensions.value,
+  },
 ])
 </script>

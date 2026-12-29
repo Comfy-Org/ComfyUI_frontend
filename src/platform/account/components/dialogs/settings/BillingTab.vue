@@ -1,30 +1,75 @@
 <template>
   <div class="flex flex-col gap-12 pt-7 pb-6" data-testid="billing-tab">
     <WorkspaceHeaderMenu />
-    <BillingPausedBanner
-      :can-manage-billing="capabilities.canManageBilling.value"
-    />
-    <BillingPlanCheckoutBanner
-      :banner="planCheckout.banner.value"
+    <BillingProjectsOwnerNotice />
+    <BillingBanner
+      v-if="isPaused"
+      :view="pausedView(capabilities.canManageBilling.value, payInvoiceAmount)"
+      :copy="bannerCopy"
+    >
+      <template #action>
+        <PaymentRecoveryActions
+          surface="billing_tab_banner"
+          :offers-invoice="payInvoiceAmount !== null"
+          size="md"
+        />
+      </template>
+    </BillingBanner>
+    <BillingBanner
+      v-if="otherPlanCheckout"
+      :view="planCheckoutBannerView(otherPlanCheckout, bannerCopy)"
+      :copy="bannerCopy"
       @dismiss="planCheckout.dismiss"
     />
-    <BillingTopupCheckoutBanner
-      :banner="topupCheckout.banner.value"
-      :can-top-up="capabilities.canTopUp.value"
+    <BillingBanner v-if="signupBanner" :view="signupBanner" :copy="bannerCopy">
+      <template #action="{ action: shown, href, label, variant }">
+        <SignupPaymentBannerAction
+          :visible="showSignupAction"
+          :attributes="signupActionButton(shown, href)"
+          :variant
+          :label
+          :loading="signupPayment.isOpeningPayment.value"
+          @click="followSignupAction(shown)"
+        />
+      </template>
+      <template #additional-actions>
+        <SignupPaymentBannerActions :recovery="signupBannerRecovery" />
+      </template>
+    </BillingBanner>
+    <BillingBanner
+      v-if="topupCheckout.banner.value"
+      :view="
+        topupCheckoutBannerView(
+          topupCheckout.banner.value,
+          topupBannerCopy,
+          capabilities.canTopUp.value,
+        )
+      "
+      :copy="topupBannerCopy"
       :add-credits-variant="addCreditsVariant"
       @dismiss="topupCheckout.dismiss"
-      @add-credits="addCredits('settings_billing_panel')"
+      @action="addCredits('settings_billing_panel')"
     />
-    <BillingParkedBanner
-      :parked="
+    <BillingBanner
+      v-if="
         capabilities.hasParkedBillingOperation.value &&
         capabilities.canManageBilling.value
       "
+      :view="parkedView"
+      :copy="bannerCopy"
     />
     <BillingStatusBanner section="billing" />
-    <BillingLocalCreditBanner
-      :suppressed="suppressCreditBanner"
+    <BillingBanner
+      v-if="creditBanner"
+      :view="creditBanner"
+      :copy="creditBannerCopy"
+      :loading="isUpdatingCreditPayment"
       :add-credits-variant="creditBannerAddCreditsVariant"
+      @action="actOnCreditBanner"
+      @dismiss="dismissCreditBanner"
+    />
+    <BillingAddressCorrectionBanner
+      :shown-skipped-reload-id="shownAddressSkipId"
     />
     <section class="flex flex-col gap-3" data-testid="billing-plan-section">
       <h2 class="m-0 text-base font-medium text-foreground">
@@ -48,7 +93,7 @@
         data-testid="billing-load-error"
       >
         <p class="m-0 text-sm text-muted-foreground">
-          {{ $t('workspacePanel.billingTab.loadError') }}
+          {{ $t(loadErrorKey) }}
         </p>
         <Button variant="secondary" size="md" class="shrink-0" @click="retry">
           {{ $t('workspacePanel.billingTab.tryAgain') }}
@@ -58,10 +103,28 @@
         v-else
         :state="planRow"
         :action="action"
+        :copy="planRowCopy"
+        :locale
         :sales-variant="salesVariant"
         :add-credits-variant="addCreditsVariant"
         :can-manage-subscription="capabilities.canManageSubscription.value"
-      />
+      >
+        <template #leading>
+          <BillingPlanLifecycle :state="planRow" />
+        </template>
+        <template #action="{ action: shown, label, variant }">
+          <Button
+            v-bind="planActionButton(shown)"
+            :variant
+            size="md"
+            class="shrink-0 no-underline"
+            @click="followPlanAction(shown)"
+          >
+            {{ label }}
+            <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
+          </Button>
+        </template>
+      </BillingPlanRow>
     </section>
 
     <section
@@ -69,70 +132,52 @@
       class="flex flex-col gap-3"
       data-testid="billing-credits-section"
     >
-      <BillingCreditsCard
-        :state="creditsCard"
-        :add-credits="
-          addCreditsAvailability({
-            resolved: capabilities.hasResolvedCapabilities.value,
-            canTopUp: capabilities.canTopUp.value,
-            denial: capabilities.topUpDenial.value
-          })
-        "
-        :add-credits-variant="addCreditsVariant"
-        :plan-credit-note="planCreditNote"
-        @retry="retryBalance"
-        @add-credits="addCredits('credits_panel')"
+      <BillingCreditsSection>
+        <BillingCreditsCard
+          :state="creditsCard"
+          :add-credits="
+            addCreditsAvailability({
+              resolved: capabilities.hasResolvedCapabilities.value,
+              canTopUp: capabilities.canTopUp.value,
+              denial: capabilities.topUpDenial.value,
+            })
+          "
+          :add-credits-variant="addCreditsVariant"
+          :plan-credit-note="planCreditNote"
+          :copy="creditsCardCopy"
+          :locale
+          @retry="retryBalance"
+          @add-credits="addCredits('credits_panel')"
+          @choose-plan="openPlans"
+        />
+      </BillingCreditsSection>
+      <BillingAutoTopUpCard
+        v-if="autoTopUpSection.kind === 'card'"
+        :state="autoTopUpCardState"
+        :off-view="autoTopUpOffView"
+        :setup="autoTopUpSetup"
+        :copy="autoTopUpCardCopy"
+        :locale
+        :action-href="autoTopUpHref"
+        :limit-includes-tax="autoTopUpLimitIncludesTax"
+        @action="openAutoTopUp"
+        @retry="retryAutoTopUp"
       />
-      <BillingAutoTopUpCard v-if="autoTopUpSection.kind === 'card'" />
-      <BillingAutoTopUpMemberCard
+      <BillingAutoTopUpMemberBlock
         v-else-if="autoTopUpSection.kind === 'memberBlock'"
+        :copy="autoTopUpMemberCopy"
+        :view="autoTopUpMemberView"
+        :locale
       />
     </section>
 
+    <TaxExemptionSection />
+
     <div class="flex flex-col gap-6">
-      <section class="flex flex-col gap-3" data-testid="billing-handoff">
-        <h2 class="m-0 text-base font-medium text-foreground">
-          {{ $t(`workspacePanel.billingTab.handoff.${handoffAudience}.label`) }}
-        </h2>
-        <div
-          class="flex items-center gap-4 rounded-xl border border-border px-5 py-4"
-          data-testid="billing-handoff-card"
-        >
-          <i18n-t
-            v-if="handoffAudience === 'owner'"
-            keypath="workspacePanel.billingTab.handoff.owner.line"
-            tag="p"
-            class="m-0 text-sm text-muted-foreground"
-          >
-            <template #platform>
-              <a
-                :href="handoffHref"
-                target="_blank"
-                rel="noopener"
-                class="text-muted-foreground underline hover:text-foreground"
-                @click="trackHandoff"
-              >
-                {{ $t('workspacePanel.billingTab.handoff.owner.platform') }}
-              </a>
-            </template>
-          </i18n-t>
-          <Button
-            as="a"
-            :href="handoffHref"
-            target="_blank"
-            rel="noopener"
-            variant="secondary"
-            size="md"
-            class="ml-auto shrink-0 no-underline"
-            @click="trackHandoff"
-          >
-            {{
-              $t(`workspacePanel.billingTab.handoff.${handoffAudience}.action`)
-            }}
-            <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
-          </Button>
-        </div>
-      </section>
+      <BillingPlatformHandoffCard
+        :audience="handoffAudience"
+        :member-usage-visible="capabilities.canViewWorkspaceUsage.value"
+      />
 
       <footer class="flex items-center gap-4" data-testid="billing-footer">
         <Button
@@ -165,44 +210,72 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-
-import Button from '@comfyorg/design-system/button/Button'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { isCloud } from '@/platform/distribution/types'
-import { useExternalLink } from '@/composables/useExternalLink'
-import { useMessageSupport } from '@/platform/billing/subscription/composables/useSubscriptionActions'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/telemetry/utils/paymentIntentSource'
-import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/WorkspaceHeaderMenu.vue'
-import BillingLocalCreditBanner from '@/platform/billing/components/billingTab/BillingLocalCreditBanner.vue'
-import BillingPlanCheckoutBanner from '@/platform/billing/components/billingTab/BillingPlanCheckoutBanner.vue'
-import BillingParkedBanner from '@/platform/billing/components/billingTab/BillingParkedBanner.vue'
-import BillingPausedBanner from '@/platform/billing/components/billingTab/BillingPausedBanner.vue'
-import BillingTopupCheckoutBanner from '@/platform/billing/components/billingTab/BillingTopupCheckoutBanner.vue'
-import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
-import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanCheckoutBanner'
-import BillingAutoTopUpCard from '@/platform/billing/components/billingTab/BillingAutoTopUpCard.vue'
-import BillingAutoTopUpMemberCard from '@/platform/billing/components/billingTab/BillingAutoTopUpMemberCard.vue'
-import BillingCreditsCard from '@/platform/billing/components/billingTab/BillingCreditsCard.vue'
-import BillingPlanRow from '@/platform/billing/components/billingTab/BillingPlanRow.vue'
 import {
   addCreditsAvailability,
   addCreditsEmphasis,
+  CONTACT_SALES_URL,
   deriveAutoTopUpSection,
   deriveBillingTabLoad,
-  planRowAction
+  planNotStartedBannerFor,
+  planRowAction,
 } from '@comfyorg/account-core/billing'
+import type { PlanRowAction } from '@comfyorg/account-core/billing'
+import type { BillingBannerAction } from '@comfyorg/account-ui/billing'
+import {
+  BillingAutoTopUpCard,
+  BillingAutoTopUpMemberBlock,
+  BillingBanner,
+  BillingCreditsCard,
+  BillingPlanRow,
+  planCheckoutBannerView,
+  suppressesCreditBanners,
+  topupCheckoutBannerView,
+} from '@comfyorg/account-ui/billing'
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useExternalLink } from '@/composables/useExternalLink'
+import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/WorkspaceHeaderMenu.vue'
+import { refreshBilling } from '@/platform/billing/billingRefresh'
+import BillingAddressCorrectionBanner from '@/platform/billing/components/billingTab/BillingAddressCorrectionBanner.vue'
+import BillingCreditsSection from '@/platform/billing/components/billingTab/BillingCreditsSection.vue'
+import BillingPlanLifecycle from '@/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
+import BillingProjectsOwnerNotice from '@/platform/billing/components/billingTab/BillingProjectsOwnerNotice.vue'
+import TaxExemptionSection from '@/platform/billing/components/billingTab/TaxExemptionSection.vue'
 import { useBillingCreditsCard } from '@/platform/billing/components/billingTab/useBillingCreditsCard'
 import { useBillingPlanRow } from '@/platform/billing/components/billingTab/useBillingPlanRow'
+import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
+import BillingPlatformHandoffCard from '@/platform/billing/components/settings/BillingPlatformHandoffCard.vue'
+import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
+import SignupPaymentBannerAction from '@/platform/billing/components/SignupPaymentBannerAction.vue'
+import SignupPaymentBannerActions from '@/platform/billing/components/SignupPaymentBannerActions.vue'
+import { usePrefetchAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
+import { useAutoTopUpCardSection } from '@/platform/billing/composables/useAutoTopUpCardSection'
+import { useAutoTopUpMemberBlockCopy } from '@/platform/billing/composables/useAutoTopUpCopy'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
+import { useBillingBannerCopy } from '@/platform/billing/composables/useBillingBannerCopy'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useTopUpPlanCreditCopy } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useCreditBanner } from '@/platform/billing/composables/useCreditBanner'
+import { useCreditsCardCopy } from '@/platform/billing/composables/useCreditsCardCopy'
 import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanCheckoutBanner'
+import { usePlanRowCopy } from '@/platform/billing/composables/usePlanRowCopy'
+import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
+import { useRefreshBillingOnReturn } from '@/platform/billing/composables/useRefreshBillingOnReturn'
+import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import { useTopupCheckoutBanner } from '@/platform/billing/composables/useTopupCheckoutBanner'
-import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
+import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import { useMessageSupport } from '@/platform/billing/subscription/composables/useSubscriptionActions'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
+import { isCloud } from '@/platform/distribution/types'
+import { productLink } from '@/platform/links/productLink'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const billing = useBillingContext()
@@ -211,32 +284,119 @@ const capabilities = useBillingCapabilities()
 const { isPaused } = usePausedBanner()
 const planCheckout = usePlanCheckoutBanner()
 const topupCheckout = useTopupCheckoutBanner(
-  () => capabilities.canManageBilling.value
+  () => capabilities.canManageBilling.value,
 )
-const suppressCreditBanner = computed(
+const signupPayment = useSubscriptionPaymentRecovery('status')
+const matchesSignup = computed(() => {
+  const checkout = planCheckout.banner.value
+  return (
+    checkout?.opId !== undefined &&
+    checkout.opId ===
+      signupPayment.subscriptionPaymentRecovery.value?.billing_op_id
+  )
+})
+const isSignupVerification = computed(
   () =>
-    isPaused.value ||
-    planCheckout.banner.value != null ||
-    topupCheckout.banner.value != null
+    planCheckout.banner.value?.kind === 'verifyPayment' &&
+    (planCheckout.signupVerification.value || matchesSignup.value),
 )
+const otherPlanCheckout = computed(() =>
+  isSignupVerification.value ? null : planCheckout.banner.value,
+)
+const signupBannerRecovery = computed(() =>
+  isSignupVerification.value && !matchesSignup.value
+    ? undefined
+    : signupPayment,
+)
+const showSignupAction = computed(
+  () =>
+    !signupPayment.retryUrl.value &&
+    !signupPayment.isCanceling.value &&
+    !signupPayment.canRecheckCancellation.value,
+)
+const planNotStarted = computed(() =>
+  planCheckout.banner.value
+    ? null
+    : planNotStartedBannerFor({
+        isCloud,
+        recovery: billing.statusPaymentRecovery.value,
+        planTier: signupPayment.recoveryPlanTier.value,
+        paymentPage: signupPayment.recoveryPaymentPage.value,
+      }),
+)
+const suppressCreditBanner = computed(() =>
+  suppressesCreditBanners([
+    ...(isPaused.value ? (['paused'] as const) : []),
+    ...(planCheckout.banner.value ? (['planCheckout'] as const) : []),
+    ...(planNotStarted.value ? (['planNotStarted'] as const) : []),
+    ...(topupCheckout.banner.value ? (['topupCheckout'] as const) : []),
+  ]),
+)
+const {
+  copy: bannerCopy,
+  topupCopy: topupBannerCopy,
+  pausedView,
+  parkedView,
+  planNotStartedView,
+} = useBillingBannerCopy()
+const signupVerificationView = computed(() => {
+  const checkout = planCheckout.banner.value
+  if (!checkout || !isSignupVerification.value) return null
+  const view = planCheckoutBannerView(checkout, bannerCopy.value)
+  const page = signupBannerRecovery.value?.recoveryPaymentPage.value
+  switch (page?.kind) {
+    case 'hostedPage':
+      return { ...view, action: 'verifyPayment' as const, href: null }
+    case 'clientSecretOnly':
+      return {
+        ...view,
+        action: 'verifyPayment' as const,
+        href: page.checkoutUrl,
+      }
+    default:
+      return { ...view, action: null, href: null }
+  }
+})
+const planNotStartedBannerView = computed(() => {
+  const banner = planNotStarted.value
+  if (!banner) return null
+  return planNotStartedView(banner, capabilities.canOpenPlans.value)
+})
+const signupBanner = computed(
+  () => signupVerificationView.value ?? planNotStartedBannerView.value,
+)
+const { reportShownWhile, payInvoiceAmount } = usePaymentRecoveryDialog()
+reportShownWhile('billing_tab_banner', isPaused)
+const {
+  view: creditBanner,
+  copy: creditBannerCopy,
+  isUpdatingPayment: isUpdatingCreditPayment,
+  act: actOnCreditBanner,
+  dismiss: dismissCreditBanner,
+  shownAddressSkipId,
+} = useCreditBanner(suppressCreditBanner)
 const { state: planRow } = useBillingPlanRow()
+const planRowCopy = usePlanRowCopy()
+const { locale } = useI18n()
 const { state: creditsCard } = useBillingCreditsCard(planRow)
-const planCreditNote = useTopUpPlanCreditCopy()
+const planRequiredNote = usePlanRequiredNote()
+const creditsCardCopy = useCreditsCardCopy()
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const telemetry = useTelemetry()
+const loadErrorKey = isCloud
+  ? 'workspacePanel.billingTab.loadError'
+  : 'workspacePanel.billingTab.localLoadError'
 const { isLoadingSupport, handleMessageSupport } = useMessageSupport()
 const { buildDocsUrl, docsPaths } = useExternalLink()
 const partnerNodesPricingHref = computed(() =>
-  buildDocsUrl(docsPaths.partnerNodesPricing, { includeLocale: true })
+  buildDocsUrl(docsPaths.partnerNodesPricing, {
+    campaign: 'billing_settings',
+    includeLocale: true,
+  }),
 )
 
-const HANDOFF = {
-  owner: { path: '/profile/billing', target: 'open_billing' },
-  member: { path: '/profile/usage', target: 'usage' }
-} as const
-
 const handoffAudience = computed(() =>
-  capabilities.canManageBilling.value ? 'owner' : 'member'
+  capabilities.canManageBilling.value ? 'owner' : 'member',
 )
 
 const load = computed(() =>
@@ -245,26 +405,47 @@ const load = computed(() =>
     billingError: billing.error.value,
     billingInitialized: billing.isInitialized.value,
     capabilitiesReady: capabilities.isReady.value,
-    capabilitiesResolved: capabilities.hasResolvedCapabilities.value
-  })
+    capabilitiesResolved: capabilities.hasResolvedCapabilities.value,
+  }),
 )
 
 const action = computed(() =>
   planRowAction(planRow.value, {
     canOpenPlans: capabilities.canOpenPlans.value,
-    planKind: capabilities.planKind.value
-  })
+    planKind: capabilities.planKind.value,
+  }),
 )
 
 const { state: autoTopUp } = useBillingAutoTopUpCard()
+usePrefetchAddCreditsAutoTopUpOffer()
 const autoTopUpSection = computed(() =>
   deriveAutoTopUpSection({
     autoTopUpEnabled: capabilities.autoTopUpEnabled.value,
     canViewAutoTopUpCard: capabilities.canViewAutoTopUpCard.value,
     canViewAutoTopUpMemberNotice:
-      capabilities.canViewAutoTopUpMemberNotice.value
-  })
+      capabilities.canViewAutoTopUpMemberNotice.value,
+  }),
 )
+const {
+  state: autoTopUpCardState,
+  offView: autoTopUpOffView,
+  setup: autoTopUpSetup,
+  copy: autoTopUpCardCopy,
+  href: autoTopUpHref,
+  open: openAutoTopUp,
+  retry: retryAutoTopUp,
+} = useAutoTopUpCardSection(
+  () => load.value === 'ready' && autoTopUpSection.value.kind === 'card',
+)
+const { limitIncludesTax: autoTopUpLimitIncludesTax } = useAutoTopUpTaxFacts()
+const autoTopUpMemberCopy = useAutoTopUpMemberBlockCopy()
+const autoTopUpMemberView = computed(
+  () => capabilities.autoTopUpMemberView.value,
+)
+const salesVariant = computed(() =>
+  billing.subscriptionStatus.value === 'ended' ? 'inverted' : 'secondary',
+)
+
 const addCreditsVariant = computed(() =>
   addCreditsEmphasis({
     availableCents:
@@ -277,22 +458,59 @@ const addCreditsVariant = computed(() =>
         ? autoTopUp.value.settings.status
         : null,
     planActionIsPrimary:
-      action.value === 'subscribe' || (action.value === 'choosePlan' && isCloud)
-  })
+      action.value === 'subscribe' ||
+      (action.value === 'choosePlan' && isCloud) ||
+      (action.value === 'contactSales' && salesVariant.value === 'inverted'),
+  }),
 )
 
 const creditBannerAddCreditsVariant = computed(() =>
-  planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value
+  planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value,
 )
 
-const salesVariant = computed(() =>
-  billing.subscriptionStatus.value === 'ended' ? 'inverted' : 'secondary'
-)
+const {
+  button: plansButton,
+  href: plansHref,
+  open: openPlans,
+} = usePlatformPlansLink()
+const planCreditNote = computed(() => {
+  const note = planRequiredNote.value
+  if (!note?.action) return note
+  if (!capabilities.canOpenPlans.value)
+    return { title: note.title, body: note.body }
+  return plansHref.value ? { ...note, href: plansHref.value } : note
+})
 
-const { href: handoffHref, track: trackHandoff } = usePlatformHandoff(
-  () => HANDOFF[handoffAudience.value].path,
-  () => ({ target: HANDOFF[handoffAudience.value].target })
-)
+const CONTACT_SALES_BUTTON = {
+  as: 'a',
+  href: productLink(CONTACT_SALES_URL, 'billing_plan_row'),
+  target: '_blank',
+  rel: 'noopener',
+} as const
+
+function planActionButton(shown: PlanRowAction) {
+  return shown === 'contactSales' ? CONTACT_SALES_BUTTON : plansButton.value
+}
+
+function followPlanAction(shown: PlanRowAction) {
+  if (shown !== 'contactSales') openPlans()
+}
+
+function signupActionButton(shown: BillingBannerAction, href: string | null) {
+  if (shown === 'viewPlans') return plansButton.value
+  return href
+    ? { as: 'a', href, target: '_blank', rel: 'noopener' }
+    : { as: 'button' }
+}
+
+function followSignupAction(shown: BillingBannerAction) {
+  if (shown === 'verifyPayment') {
+    if (signupPayment.recoveryPaymentPage.value.kind === 'hostedPage')
+      void signupPayment.finishPayment()
+    else signupPayment.refreshOnVerificationReturn()
+  } else if (shown === 'finishPayment') void signupPayment.finishPayment()
+  else if (shown === 'viewPlans') openPlans()
+}
 
 async function retryBalance() {
   await billing.fetchBalance().catch(() => undefined)
@@ -301,7 +519,7 @@ async function retryBalance() {
 function addCredits(source: 'credits_panel' | 'settings_billing_panel') {
   telemetry?.trackAddApiCreditButtonClicked({ source })
   void showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick(source)
+    source: paymentIntentSourceForAddCreditsClick(source),
   })
 }
 
@@ -313,9 +531,13 @@ async function retry() {
 }
 
 onMounted(() => {
-  if (!billing.isInitialized.value && !billing.isLoading.value) {
+  if (billing.isInitialized.value) {
+    void refreshBilling('account')
+  } else if (!billing.isLoading.value) {
     void billing.initialize().catch(() => undefined)
   }
   void capabilities.initialize()
 })
+
+useRefreshBillingOnReturn({ includeCloud: true })
 </script>

@@ -1,45 +1,45 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useClipboard } from '@vueuse/core'
 
+import type { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { i18n } from '@/i18n'
 import { api } from '@/scripts/api'
 
 const { reportError, writeText } = vi.hoisted(() => ({
   reportError: vi.fn(),
-  writeText: vi.fn<ReturnType<typeof useClipboard>['copy']>(() =>
-    Promise.resolve()
-  )
+  writeText: vi.fn<ReturnType<typeof useCopyToClipboard>['copyToClipboard']>(
+    () => Promise.resolve(true),
+  ),
 }))
 
-vi.mock(import('@vueuse/core'), { spy: true })
-vi.mocked(useClipboard).mockReturnValue(fromPartial({ copy: writeText }))
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError
+vi.mock(import('@/composables/useCopyToClipboard'), () => ({
+  useCopyToClipboard: () => ({ copyToClipboard: (text) => writeText(text) }),
 }))
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({ reportError }))
+
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import type { AgentCrdtStatus } from './agentCrdtStatus'
-import CrdtDevPanel from './CrdtDevPanel.vue'
-import { setCrdtDebugEnabled } from './crdtDebugGate'
 import * as crdtDebugReport from './crdtDebugReport'
+import CrdtDevPanel from './CrdtDevPanel.vue'
 import {
   clearDevEvents,
   devEvents,
   recordDevEvent,
-  stringifyDevEvents
-} from './devPanelLog'
+  stringifyDevEvents,
+} from './crdtLog'
 
 vi.mock(import('@/scripts/api'))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { rootGraph: { serialize: () => ({ nodes: [], links: [] }) } }
+  app: { rootGraph: { serialize: () => ({ nodes: [], links: [] }) } },
 }))
 
 const status: AgentCrdtStatus = {
   enabled: true,
   connected: true,
   canvasMayBeStale: false,
+  canvasStaleCause: null,
   terminal: null,
   workflowId: 'doc-123',
   updatesApplied: 1,
@@ -52,8 +52,8 @@ const status: AgentCrdtStatus = {
     errored: 0,
     gap: 0,
     reset: 0,
-    dropped: 0
-  }
+    dropped: 0,
+  },
 }
 
 async function flushPromises() {
@@ -64,7 +64,7 @@ function renderPanel(overrides: Partial<AgentCrdtStatus> = {}) {
   localStorage.setItem('Comfy.Agent.CrdtDevPanel.open', 'true')
   return render(CrdtDevPanel, {
     props: { status: { ...status, ...overrides } },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -72,22 +72,20 @@ describe('CrdtDevPanel clipboard controls', () => {
   beforeEach(() => {
     api.clientId = 'client-test-1'
     api.api_host = 'localhost:8188'
-    vi.mocked(useClipboard).mockReturnValue(fromPartial({ copy: writeText }))
-    setCrdtDebugEnabled(true)
+    useRemoteConfigStore().acceptConfig(
+      { 'Comfy.Agent.CrdtDebug': true },
+      false,
+    )
     clearDevEvents()
     localStorage.clear()
     writeText.mockClear()
-    Object.defineProperty(window.navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText }
-    })
   })
 
   it('copies the displayed document id', async () => {
     renderPanel()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Copy document id' })
+      screen.getByRole('button', { name: 'Copy document id' }),
     )
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith('doc-123')
@@ -98,22 +96,14 @@ describe('CrdtDevPanel clipboard controls', () => {
     const collectReport = vi
       .spyOn(crdtDebugReport, 'collectCrdtDebugReport')
       .mockResolvedValue(report)
-    vi.mocked(useClipboard).mockReturnValue(
-      fromPartial({ copy: vi.fn(() => Promise.resolve()) })
-    )
     const user = userEvent.setup()
-    const writeReport = vi
-      .spyOn(navigator.clipboard, 'writeText')
-      .mockResolvedValue(undefined)
-      .mockRejectedValueOnce(
-        new DOMException('Clipboard denied', 'NotAllowedError')
-      )
+    writeText.mockResolvedValueOnce(false)
     renderPanel()
 
     await user.click(screen.getByRole('button', { name: 'Copy full report' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Clipboard access failed. Select and copy the report below, or retry.'
+      'Clipboard access failed. Select and copy the report below, or retry.',
     )
     const manualCopy = screen.getByRole('textbox', { name: 'Report to copy' })
     expect(manualCopy).toHaveValue(report)
@@ -121,7 +111,7 @@ describe('CrdtDevPanel clipboard controls', () => {
 
     await user.click(screen.getByRole('button', { name: 'Retry copy report' }))
 
-    expect(writeReport).toHaveBeenLastCalledWith(report)
+    expect(writeText).toHaveBeenLastCalledWith(report)
     expect(collectReport).toHaveBeenCalledOnce()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
@@ -131,16 +121,16 @@ describe('CrdtDevPanel clipboard controls', () => {
     const user = userEvent.setup()
     recordDevEvent('doc_nodes_changed', {
       added: ['node-added'],
-      removed: ['node-removed']
+      removed: ['node-removed'],
     })
     renderPanel()
     await user.click(screen.getByTestId('crdt-dev-panel-tab-log'))
 
     await user.click(
-      screen.getByRole('button', { name: 'Copy node id node-added' })
+      screen.getByRole('button', { name: 'Copy node id node-added' }),
     )
     await user.click(
-      screen.getByRole('button', { name: 'Copy node id node-removed' })
+      screen.getByRole('button', { name: 'Copy node id node-removed' }),
     )
 
     expect(writeText).toHaveBeenNthCalledWith(1, 'node-added')
@@ -172,7 +162,7 @@ describe('CrdtDevPanel clipboard controls', () => {
       renderPanel()
 
       const docButton = screen.getByRole('button', {
-        name: 'Copy document id'
+        name: 'Copy document id',
       })
       expect(docButton).toHaveTextContent(/^Copy$/)
 
@@ -220,18 +210,18 @@ describe('CrdtDevPanel clipboard controls', () => {
   it('shows transient Copy failed feedback when the clipboard write fails', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      writeText.mockRejectedValueOnce(new Error('NotAllowedError'))
+      writeText.mockResolvedValueOnce(false)
       renderPanel()
 
       const docButton = screen.getByRole('button', {
-        name: 'Copy document id'
+        name: 'Copy document id',
       })
       await userEvent.click(docButton)
 
       expect(writeText).toHaveBeenCalledOnce()
       expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'crdt_dev_panel_clipboard_write_failed'
+        errorType: 'crdt_dev_panel_clipboard_write_failed',
       })
       expect(docButton).toHaveTextContent('Copy failed')
 
@@ -252,12 +242,14 @@ describe('CrdtDevPanel clipboard controls', () => {
 
     await user.selectOptions(
       screen.getByTestId('crdt-dev-panel-filter'),
-      'doc_update'
+      'doc_update',
     )
     await user.click(screen.getByRole('button', { name: 'Copy log' }))
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
-      stringifyDevEvents(devEvents.value.filter((e) => e.kind === 'doc_update'))
+      stringifyDevEvents(
+        devEvents.value.filter((e) => e.kind === 'doc_update'),
+      ),
     )
   })
 
@@ -266,17 +258,17 @@ describe('CrdtDevPanel clipboard controls', () => {
     recordDevEvent('doc_nodes_changed', { added: 1, removed: 'node' })
     recordDevEvent('doc_nodes_changed', {
       added: Array.from({ length: 52 }, (_, index) => `node-${index}`),
-      removed: ['node-0', 'node-51']
+      removed: ['node-0', 'node-51'],
     })
     renderPanel()
     await user.click(screen.getByTestId('crdt-dev-panel-tab-log'))
 
     expect(
-      screen.getAllByRole('button', { name: /^Copy node id / })
+      screen.getAllByRole('button', { name: /^Copy node id / }),
     ).toHaveLength(50)
     expect(screen.getByText('+2 more')).toBeInTheDocument()
     expect(
-      screen.getAllByRole('button', { name: 'Copy node id node-0' })
+      screen.getAllByRole('button', { name: 'Copy node id node-0' }),
     ).toHaveLength(1)
   })
 
@@ -290,7 +282,7 @@ describe('CrdtDevPanel clipboard controls', () => {
     await user.click(screen.getByRole('button', { name: 'Copy log detail' }))
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
-      '{"count":"7","self":"[Circular]"}'
+      '{"count":"7","self":"[Circular]"}',
     )
   })
 
@@ -302,7 +294,7 @@ describe('CrdtDevPanel clipboard controls', () => {
       },
       toString() {
         throw new Error('not stringifiable')
-      }
+      },
     })
     renderPanel()
     await user.click(screen.getByTestId('crdt-dev-panel-tab-log'))
@@ -317,7 +309,7 @@ describe('CrdtDevPanel clipboard controls', () => {
   it('bounds retained details and truncates excerpts on code-point boundaries', async () => {
     const user = userEvent.setup()
     recordDevEvent('doc_update', {
-      added: Array.from({ length: 3000 }, (_, index) => `node-${index}`)
+      added: Array.from({ length: 3000 }, (_, index) => `node-${index}`),
     })
     recordDevEvent('doc_update', { [`${'x'.repeat(197)}😀tail`]: 1 })
     renderPanel()
@@ -325,7 +317,7 @@ describe('CrdtDevPanel clipboard controls', () => {
 
     expect(screen.getByText(`{"${'x'.repeat(197)}😀…`)).toBeInTheDocument()
     const detailButtons = screen.getAllByRole('button', {
-      name: 'Copy log detail'
+      name: 'Copy log detail',
     })
     await user.click(detailButtons[1])
     expect(writeText.mock.calls[0][0]).toHaveLength(20_001)
@@ -337,14 +329,20 @@ describe('CrdtDevPanel clipboard controls', () => {
     let resolveSecond: (() => void) | undefined
     writeText
       .mockImplementationOnce(
-        () => new Promise<void>((resolve) => (resolveFirst = resolve))
+        () =>
+          new Promise<boolean>(
+            (resolve) => (resolveFirst = () => resolve(true)),
+          ),
       )
       .mockImplementationOnce(
-        () => new Promise<void>((resolve) => (resolveSecond = resolve))
+        () =>
+          new Promise<boolean>(
+            (resolve) => (resolveSecond = () => resolve(true)),
+          ),
       )
     recordDevEvent('doc_nodes_changed', {
       added: ['node-a', 'node-b'],
-      removed: []
+      removed: [],
     })
     renderPanel()
     await userEvent.click(screen.getByTestId('crdt-dev-panel-tab-log'))
@@ -368,7 +366,10 @@ describe('CrdtDevPanel clipboard controls', () => {
     try {
       let resolveWrite: (() => void) | undefined
       writeText.mockImplementationOnce(
-        () => new Promise<void>((resolve) => (resolveWrite = resolve))
+        () =>
+          new Promise<boolean>(
+            (resolve) => (resolveWrite = () => resolve(true)),
+          ),
       )
       const panel = renderPanel()
       screen
@@ -393,14 +394,14 @@ describe('CrdtDevPanel clipboard controls', () => {
     renderPanel({ workflowId: null })
 
     expect(
-      screen.queryByRole('button', { name: 'Copy document id' })
+      screen.queryByRole('button', { name: 'Copy document id' }),
     ).not.toBeInTheDocument()
     await user.click(screen.getByTestId('crdt-dev-panel-tab-log'))
     expect(
-      screen.queryByRole('button', { name: /^Copy node id / })
+      screen.queryByRole('button', { name: /^Copy node id / }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Copy log detail' })
+      screen.queryByRole('button', { name: 'Copy log detail' }),
     ).not.toBeInTheDocument()
     expect(writeText).not.toHaveBeenCalled()
   })

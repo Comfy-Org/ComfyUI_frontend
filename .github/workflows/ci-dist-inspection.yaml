@@ -1,0 +1,163 @@
+name: 'CI: Dist Inspection'
+run-name: 'Dist inspection for ${{ github.event.pull_request.number || github.ref }}'
+
+on:
+  pull_request:
+    branches-ignore: [wip/*, draft/*, temp/*]
+  push:
+    branches: [main, dev*]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should-run: ${{ steps.changes.outputs.should-run-source }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: changes
+        uses: ./.github/actions/changes-filter
+
+  inspect:
+    needs: changes
+    if: ${{ needs.changes.outputs.should-run == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup frontend
+        uses: ./.github/actions/setup-frontend
+
+      - name: Validate production dependency licenses
+        id: licenses
+        background: true
+        run: |
+          set -euo pipefail
+          echo '🔍 Checking production dependency licenses...'
+
+          if pnpx license-checker-rseidelsohn@4.4.2 \
+            --production \
+            --summary \
+            --excludePackages '@comfyorg/comfyui-frontend;@comfyorg/account-core;@comfyorg/comfyui-api-types;@comfyorg/account-ui;@comfyorg/api-client;@comfyorg/assets-core;@comfyorg/billing-contract;@comfyorg/billing-core;@comfyorg/design-system;@comfyorg/graph-model;@comfyorg/ingest-types;@comfyorg/keybindings;@comfyorg/layer-editor;@comfyorg/layer-editor-ui;@comfyorg/mask-editor;@comfyorg/registry-types;@comfyorg/settings-core;@comfyorg/shared-frontend-utils;@comfyorg/tailwind-utils;@comfyorg/telemetry;@comfyorg/test-utils;@comfyorg/theme-core;@comfyorg/viewport3d;@comfyorg/comfyui-electron-types;@comfyorg/comfy-multi-player' \
+            --clarificationsFile .github/license-clarifications.json \
+            --onlyAllow 'MIT;MIT*;Apache-2.0;BSD-2-Clause;BSD-3-Clause;ISC;0BSD;BlueOak-1.0.0;Python-2.0;CC0-1.0;Unlicense;(MIT OR Apache-2.0);(MIT OR GPL-3.0);(Apache-2.0 OR MIT);(MPL-2.0 OR Apache-2.0);MPL-2.0;CC-BY-4.0;CC-BY-3.0;GPL-3.0-only'; then
+            echo ''
+            echo '✅ All production dependency licenses are approved!'
+          else
+            echo ''
+            echo '❌ ERROR: Found dependencies with non-approved licenses!'
+            echo ''
+            echo 'To fix this:'
+            echo '1. Check the license of the problematic package'
+            echo '2. Find an alternative package with an approved license'
+            echo '3. If the license is safe and OSI-approved, add it to the --onlyAllow list'
+            echo ''
+            echo 'For more info on OSI-approved licenses:'
+            echo 'https://opensource.org/licenses'
+            exit 1
+          fi
+
+      - name: Build project
+        run: pnpm build:dist
+        env:
+          DISTRIBUTION: localhost
+
+      - parallel:
+          - name: Check for proprietary fonts in dist
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=fonts
+
+          - name: Scan dist for GTM telemetry references
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=gtm
+
+          - name: Scan dist for Mixpanel telemetry references
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=mixpanel
+
+          - name: Scan dist for PostHog telemetry references
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=posthog
+
+          - name: Scan dist for Datadog RUM references
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=datadog
+
+          - name: Scan dist for Customer.io telemetry references
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=customerio
+
+          - name: Scan dist for Syft telemetry references
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=syft
+
+          - name: Scan dist for Cloudflare Turnstile sitekey references
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=turnstile
+
+          - name: Inspect minified production and desktop builds
+            run: |
+              set -euo pipefail
+              for dist_target in localhost desktop; do
+                out_dir="dist-${dist_target}-prod"
+                echo "🔨 Building minified production dist for DISTRIBUTION=${dist_target} into ${out_dir}..."
+                DISTRIBUTION="$dist_target" ENABLE_MINIFY=true USE_PROD_CONFIG=true \
+                  pnpm exec vite build --config vite.config.mts --outDir "$out_dir"
+                pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts "$out_dir"
+                rm -rf "$out_dir"
+              done
+
+          - name: Collect size data
+            id: size
+            if: github.repository == 'Comfy-Org/ComfyUI_frontend' && (github.ref == 'refs/heads/main' || github.base_ref == 'main')
+            run: pnpm size:collect
+
+      - name: Upload size data
+        if: ${{ !cancelled() && steps.size.outcome == 'success' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: size-data
+          path: temp/size
+
+      - name: Wait for license validation
+        wait: licenses
+
+  pypi-wheel-size:
+    needs: changes
+    if: ${{ needs.changes.outputs.should-run == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup frontend
+        uses: ./.github/actions/setup-frontend
+
+      - name: Build project
+        run: pnpm build:dist
+        env:
+          ENABLE_MINIFY: 'true'
+          USE_PROD_CONFIG: 'true'
+          GENERATE_SOURCEMAP: 'false'
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.x'
+
+      - name: Build pypi package
+        run: |
+          set -euo pipefail
+          mkdir -p comfyui_frontend_package/comfyui_frontend_package/static/
+          cp -r dist/* comfyui_frontend_package/comfyui_frontend_package/static/
+          python -m pip install build
+          python -m build --wheel comfyui_frontend_package
+
+      - name: Verify pypi package size
+        run: python3 tools/ci/src/cicd/verify-pypi-wheel.py comfyui_frontend_package/dist --max-bytes 20971520

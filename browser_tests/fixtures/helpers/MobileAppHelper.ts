@@ -1,8 +1,7 @@
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import { TestIds } from '@e2e/fixtures/selectors'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
 
 export class MobileAppHelper {
   private readonly page: Page
@@ -12,7 +11,7 @@ export class MobileAppHelper {
   readonly view: Locator
   readonly workflows: Locator
 
-  constructor(comfyPage: ComfyPage) {
+  constructor(comfyPage: ComfyPageCore) {
     this.page = comfyPage.page
     this.view = this.page.getByTestId(TestIds.linear.mobile)
     this.contentPanel = this.view.getByRole('tabpanel').first()
@@ -25,7 +24,7 @@ export class MobileAppHelper {
     await this.workflows.click()
     const workflow = this.page.getByRole('menuitemradio', {
       name: workflowName,
-      exact: true
+      exact: true,
     })
     await workflow.click()
     await this.workflows.click()
@@ -33,8 +32,8 @@ export class MobileAppHelper {
       this.page.getByRole('menuitemradio', {
         name: workflowName,
         exact: true,
-        checked: true
-      })
+        checked: true,
+      }),
     ).toBeVisible()
     await this.page.keyboard.press('Escape')
     await expect(workflow).toBeHidden()

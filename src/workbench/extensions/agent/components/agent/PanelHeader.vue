@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 const { isMaximized = false } = defineProps<{
   isMaximized?: boolean
@@ -19,10 +18,10 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const sizeToggleIcon = computed(() =>
-  isMaximized ? 'icon-[lucide--minimize-2]' : 'icon-[lucide--maximize-2]'
+  isMaximized ? 'icon-[lucide--minimize-2]' : 'icon-[lucide--maximize-2]',
 )
 const sizeToggleLabel = computed(() =>
-  isMaximized ? t('agent.minimize') : t('agent.maximize')
+  isMaximized ? t('agent.minimize') : t('agent.maximize'),
 )
 </script>
 

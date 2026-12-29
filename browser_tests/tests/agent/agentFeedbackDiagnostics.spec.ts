@@ -1,16 +1,15 @@
+import { agentConsentTest as test } from '@e2e/fixtures/agentConsentFixture'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentConsentTest as test } from '@e2e/fixtures/agentConsentFixture'
 
 test.describe('Agent feedback diagnostics', { tag: ['@cloud', '@ui'] }, () => {
   test.use({
     agentConsentAccepted: false,
     initialLocalStorage: {
       'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
-        'true'
-    }
+        'true',
+    },
   })
 
   test.describe('when the consent check fails', () => {
@@ -18,25 +17,25 @@ test.describe('Agent feedback diagnostics', { tag: ['@cloud', '@ui'] }, () => {
 
     test('reports the failed check rather than one still running', async ({
       agentPanel,
-      typeform
+      typeform,
     }) => {
       await agentPanel.openFromClosed()
       await expect(agentPanel.consentLoadError).toContainText(
-        enMessages.agent.consent.loadErrorTitle
+        enMessages.agent.consent.loadErrorTitle,
       )
 
       await agentPanel.consentContactFormButton.click()
 
       await expect(typeform.root).toHaveAttribute(
         'data-tf-hidden',
-        typeform.hiddenField('consent', 'check_failed')
+        typeform.hiddenField('consent', 'check_failed'),
       )
     })
   })
 
   test('names the page load, hold and composer state with no thread', async ({
     agentPanel,
-    typeform
+    typeform,
   }) => {
     await agentPanel.openFromClosed()
     await expect(agentPanel.consentDialog).toBeVisible()
@@ -52,26 +51,26 @@ test.describe('Agent feedback diagnostics', { tag: ['@cloud', '@ui'] }, () => {
 
     await expect(typeform.root).toHaveAttribute(
       'data-tf-hidden',
-      typeform.hiddenField('consent', 'accepted')
+      typeform.hiddenField('consent', 'accepted'),
     )
     await expect(typeform.root).toHaveAttribute(
       'data-tf-hidden',
-      typeform.hiddenField('held', 'none')
+      typeform.hiddenField('held', 'none'),
     )
     await expect(typeform.root).toHaveAttribute(
       'data-tf-hidden',
-      typeform.hiddenField('composer', 'idle')
+      typeform.hiddenField('composer', 'idle'),
     )
     await expect(typeform.root).toHaveAttribute(
       'data-tf-hidden',
       typeform.hiddenField(
         'client',
-        '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-      )
+        '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
+      ),
     )
     await expect(typeform.root).not.toHaveAttribute(
       'data-tf-hidden',
-      /(^|,)session=/
+      /(^|,)session=/,
     )
   })
 })

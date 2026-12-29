@@ -11,7 +11,7 @@ describe('getSvgMetadata', () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg">
       <metadata><![CDATA[${JSON.stringify({
         workflow: { nodes: [] },
-        prompt: { '1': {} }
+        prompt: { '1': {} },
       })}]]></metadata>
       <rect width="1" height="1"/>
     </svg>`
@@ -20,7 +20,7 @@ describe('getSvgMetadata', () => {
 
     expect(result).toEqual({
       workflow: { nodes: [] },
-      prompt: { '1': {} }
+      prompt: { '1': {} },
     })
   })
 
@@ -49,8 +49,8 @@ describe('getSvgMetadata', () => {
 
     expect(result).toEqual({
       prompt: {
-        '1': { class_type: 'KSampler', inputs: { cfg: null, denoise: null } }
-      }
+        '1': { class_type: 'KSampler', inputs: { cfg: null, denoise: null } },
+      },
     })
   })
 })

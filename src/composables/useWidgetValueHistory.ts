@@ -1,3 +1,4 @@
+import { tryOnScopeDispose } from '@vueuse/core'
 import { cloneDeep, isEqual } from 'es-toolkit'
 import { computed, nextTick } from 'vue'
 
@@ -13,7 +14,7 @@ interface UseWidgetValueHistoryOptions {
 export function useWidgetValueHistory({
   scope,
   read,
-  apply
+  apply,
 }: UseWidgetValueHistoryOptions) {
   const store = useWidgetHistoryStore()
   let committed = cloneDeep(read())
@@ -73,6 +74,15 @@ export function useWidgetValueHistory({
     return !!target && store.canRedo(target)
   })
 
+  tryOnScopeDispose(
+    store.registerTraveler({
+      scope,
+      canTravel: (direction) =>
+        direction === 'undo' ? canUndo.value : canRedo.value,
+      travel: (direction) => (direction === 'undo' ? undo() : redo()),
+    }),
+  )
+
   return {
     canUndo,
     canRedo,
@@ -80,6 +90,6 @@ export function useWidgetValueHistory({
     syncBaseline,
     discardHistory,
     undo,
-    redo
+    redo,
   }
 }

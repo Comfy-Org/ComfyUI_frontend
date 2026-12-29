@@ -35,31 +35,31 @@ const lineAt = (source: string, index: number): number =>
 export function extractTickets(source: string): TicketReference[] {
   return [...source.matchAll(CALL_PATTERN)].map((match) => ({
     line: lineAt(source, match.index),
-    ticket: TICKET_LITERAL.exec(match[1].trim())?.[2] ?? null
+    ticket: TICKET_LITERAL.exec(match[1].trim())?.[2] ?? null,
   }))
 }
 
 export function indexIssueStates(
   tickets: readonly string[],
-  nodes: readonly IssueNode[]
+  nodes: readonly IssueNode[],
 ): Record<string, IssueState | null> {
   const states = new Map(nodes.map((node) => [node.identifier, node.state]))
   return Object.fromEntries(
-    tickets.map((ticket) => [ticket, states.get(ticket) ?? null])
+    tickets.map((ticket) => [ticket, states.get(ticket) ?? null]),
   )
 }
 
 export function expiredTickets(
-  states: Record<string, IssueState | null>
+  states: Record<string, IssueState | null>,
 ): ExpiredTickets {
   const entries = Object.entries(states)
   return {
     closed: entries.flatMap(([ticket, state]) =>
       state && CLOSED_STATE_TYPES.has(state.type)
         ? [{ ticket, state: state.name }]
-        : []
+        : [],
     ),
-    unknown: entries.flatMap(([ticket, state]) => (state ? [] : [ticket]))
+    unknown: entries.flatMap(([ticket, state]) => (state ? [] : [ticket])),
   }
 }
 
@@ -76,7 +76,7 @@ export function preflight({
   mode,
   tickets,
   nonLiteral,
-  readCredentials
+  readCredentials,
 }: {
   mode: CheckMode
   tickets: readonly string[]
@@ -88,8 +88,8 @@ export function preflight({
       kind: 'fail',
       lines: [
         "pendingServerFact needs a 'BE-<number>' string literal as its first argument so its expiry can be checked:",
-        ...nonLiteral.map((location) => `  ${location}`)
-      ]
+        ...nonLiteral.map((location) => `  ${location}`),
+      ],
     }
   }
   if (mode === 'offline') {
@@ -97,7 +97,7 @@ export function preflight({
       kind: 'pass',
       message: tickets.length
         ? `${tickets.length} pendingServerFact ticket(s) are well-formed; expiry is checked by the scheduled job on main.`
-        : 'No pendingServerFact call sites. Nothing to check.'
+        : 'No pendingServerFact call sites. Nothing to check.',
     }
   }
   // Online runs exchange a token even with no call sites, so broken
@@ -108,8 +108,8 @@ export function preflight({
       kind: 'fail',
       lines: [
         `The Linear app credentials are not set (${tickets.length} pendingServerFact ticket(s) to check).`,
-        'Set the LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET secrets so ticket expiry can be checked.'
-      ]
+        'Set the LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET secrets so ticket expiry can be checked.',
+      ],
     }
   }
   return { kind: 'query', credentials: { clientId, clientSecret } }
@@ -120,7 +120,7 @@ export const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql'
 
 const tokenResponseSchema = z.object({
   access_token: z.string().min(1),
-  token_type: z.string()
+  token_type: z.string(),
 })
 
 const issuesResponseSchema = z.object({
@@ -129,11 +129,11 @@ const issuesResponseSchema = z.object({
       nodes: z.array(
         z.object({
           identifier: z.string(),
-          state: z.object({ type: z.string(), name: z.string() })
-        })
-      )
-    })
-  })
+          state: z.object({ type: z.string(), name: z.string() }),
+        }),
+      ),
+    }),
+  }),
 })
 
 type Fetch = (input: string, init: RequestInit) => Promise<Response>
@@ -153,7 +153,7 @@ async function postAndParse<T>({
   url,
   init,
   schema,
-  secrets
+  secrets,
 }: {
   label: string
   fetch: Fetch
@@ -170,13 +170,13 @@ async function postAndParse<T>({
   } catch (cause) {
     return {
       ok: false,
-      reason: redact(`${label} request failed: ${String(cause)}`, secrets)
+      reason: redact(`${label} request failed: ${String(cause)}`, secrets),
     }
   }
   if (!response.ok) {
     return {
       ok: false,
-      reason: redact(`${label} responded ${response.status}: ${text}`, secrets)
+      reason: redact(`${label} responded ${response.status}: ${text}`, secrets),
     }
   }
   let body: unknown
@@ -185,7 +185,7 @@ async function postAndParse<T>({
   } catch {
     return {
       ok: false,
-      reason: `${label} responded ${response.status} with a body that is not JSON.`
+      reason: `${label} responded ${response.status} with a body that is not JSON.`,
     }
   }
   const parsed = schema.safeParse(body)
@@ -196,14 +196,14 @@ async function postAndParse<T>({
     .join('; ')
   return {
     ok: false,
-    reason: `${label} responded ${response.status} with an unexpected shape: ${issues}`
+    reason: `${label} responded ${response.status} with an unexpected shape: ${issues}`,
   }
 }
 
 export async function fetchIssueStates({
   credentials,
   tickets,
-  fetch
+  fetch,
 }: {
   credentials: LinearCredentials
   tickets: readonly string[]
@@ -218,15 +218,15 @@ export async function fetchIssueStates({
       method: 'POST',
       headers: {
         Authorization: `Basic ${basic}`,
-        'Content-Type': 'application/x-www-form-urlencoded'
+        'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: new URLSearchParams({
         grant_type: 'client_credentials',
-        scope: 'read'
-      }).toString()
+        scope: 'read',
+      }).toString(),
     },
     schema: tokenResponseSchema,
-    secrets: [credentials.clientSecret, basic]
+    secrets: [credentials.clientSecret, basic],
   })
   if (!token.ok) return token
 
@@ -239,21 +239,21 @@ export async function fetchIssueStates({
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         query: ISSUE_STATES_QUERY,
         variables: {
-          numbers: tickets.map((ticket) => Number(ticket.slice('BE-'.length)))
-        }
-      })
+          numbers: tickets.map((ticket) => Number(ticket.slice('BE-'.length))),
+        },
+      }),
     },
     schema: issuesResponseSchema,
-    secrets: [credentials.clientSecret, basic, accessToken]
+    secrets: [credentials.clientSecret, basic, accessToken],
   })
   if (!issues.ok) return issues
   return {
     ok: true,
-    states: indexIssueStates(tickets, issues.value.data.issues.nodes)
+    states: indexIssueStates(tickets, issues.value.data.issues.nodes),
   }
 }

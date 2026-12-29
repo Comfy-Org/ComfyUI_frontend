@@ -1,10 +1,10 @@
 import type { CustomerActionHold } from '@comfyorg/account-core/billing'
 import { isBlockedOnCustomerPhase } from '@comfyorg/account-core/billing'
-
 import type {
   BillingAuthenticationState,
-  BillingOperationPhase
+  BillingOperationPhase,
 } from '@comfyorg/billing-core'
+
 import type { ToastId } from '@/types/toastId'
 
 // Re-exported so both rails read one definition: a second copy that drifted
@@ -27,7 +27,7 @@ interface CustomerAttentionOperation {
 
 /** The poller's rule for which operation a dialog must show instead of its first step. */
 export function needsCustomerAttention(
-  operation: CustomerAttentionOperation
+  operation: CustomerAttentionOperation,
 ): boolean {
   return (
     operation.status === 'reconciliation_needed' ||
@@ -65,7 +65,7 @@ export function isParkedCheckout(operation: ProgressToastOperation): boolean {
 }
 
 export function progressToastKind(
-  operation: ProgressToastOperation
+  operation: ProgressToastOperation,
 ): ProgressToastKind | undefined {
   if (operation.actionUrl) return 'action'
   if (isParkedCheckout(operation)) return undefined
@@ -90,13 +90,13 @@ interface LegacyActionOperation {
  */
 export function legacyOperationActionHold(
   operation: LegacyActionOperation,
-  holdsClientSecret: boolean
+  holdsClientSecret: boolean,
 ): CustomerActionHold {
   return {
     authenticationState: operation.authenticationState,
     offersHostedPage: operation.actionUrl !== null,
     ...(holdsClientSecret && {
-      challenge: operation.isAuthenticating ? 'in_progress' : 'required'
-    })
+      challenge: operation.isAuthenticating ? 'in_progress' : 'required',
+    }),
   }
 }

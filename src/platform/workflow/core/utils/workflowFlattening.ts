@@ -25,7 +25,7 @@ export interface FlattenableSubgraphDefinition {
 }
 
 function isFlattenableWorkflowNode(
-  value: unknown
+  value: unknown,
 ): value is FlattenableWorkflowNode {
   if (value === null || typeof value !== 'object') return false
   const candidate = value as Record<string, unknown>
@@ -36,7 +36,7 @@ function isFlattenableWorkflowNode(
 }
 
 function parseWorkflowNodes(
-  nodes: readonly unknown[]
+  nodes: readonly unknown[],
 ): readonly FlattenableWorkflowNode[] | undefined {
   return nodes.every(isFlattenableWorkflowNode) ? nodes : undefined
 }
@@ -63,15 +63,15 @@ function subgraphDefinitionSource(definition: unknown):
     id: candidate.id,
     name: candidate.name,
     nodes: candidate.nodes,
-    source: candidate
+    source: candidate,
   }
 }
 
 export function parseFlattenableSubgraphDefinitions(
   definitions: readonly unknown[],
   parseNodes: (
-    nodes: readonly unknown[]
-  ) => readonly FlattenableWorkflowNode[] | undefined = parseWorkflowNodes
+    nodes: readonly unknown[],
+  ) => readonly FlattenableWorkflowNode[] | undefined = parseWorkflowNodes,
 ): FlattenableSubgraphDefinition[] {
   const copies = new Map<object, FlattenableSubgraphDefinition>()
   const pending: Array<{
@@ -80,7 +80,7 @@ export function parseFlattenableSubgraphDefinitions(
   }> = []
 
   function parse(
-    definition: unknown
+    definition: unknown,
   ): FlattenableSubgraphDefinition | undefined {
     const candidate = subgraphDefinitionSource(definition)
     if (!candidate) return
@@ -91,7 +91,7 @@ export function parseFlattenableSubgraphDefinitions(
     const clone: FlattenableSubgraphDefinition = {
       id: candidate.id,
       name: candidate.name,
-      nodes
+      nodes,
     }
     copies.set(candidate.source, clone)
     pending.push({ clone, source: candidate.source })
@@ -114,7 +114,7 @@ export function parseFlattenableSubgraphDefinitions(
         subgraphs: definitions.subgraphs.flatMap((definition) => {
           const parsed = parse(definition)
           return parsed ? [parsed] : []
-        })
+        }),
       }
   }
   return result
@@ -128,7 +128,7 @@ export function parseFlattenableSubgraphDefinitions(
  */
 export function buildSubgraphExecutionPaths(
   rootNodes: readonly FlattenableWorkflowNode[],
-  allSubgraphDefs: readonly FlattenableSubgraphDefinition[]
+  allSubgraphDefs: readonly FlattenableSubgraphDefinition[],
 ): Map<string, string[]> {
   const subgraphDefMap = new Map(allSubgraphDefs.map((s) => [s.id, s]))
   const pathMap = new Map<string, string[]>()
@@ -136,7 +136,7 @@ export function buildSubgraphExecutionPaths(
 
   function build(
     nodes: readonly FlattenableWorkflowNode[],
-    parentPrefix: string
+    parentPrefix: string,
   ) {
     for (const n of nodes) {
       if (typeof n.type !== 'string' || !subgraphDefMap.has(n.type)) continue
@@ -169,7 +169,7 @@ export function buildSubgraphExecutionPaths(
  * Recursively collect all subgraph definitions from root and nested levels.
  */
 export function collectSubgraphDefinitions(
-  rootDefs: readonly FlattenableSubgraphDefinition[]
+  rootDefs: readonly FlattenableSubgraphDefinition[],
 ): FlattenableSubgraphDefinition[] {
   const result: FlattenableSubgraphDefinition[] = []
   const seen = new Set<string>()
@@ -195,10 +195,10 @@ export function collectSubgraphDefinitions(
 
 export function collectReachableSubgraphDefinitions(
   rootNodes: readonly FlattenableWorkflowNode[],
-  allSubgraphDefs: readonly FlattenableSubgraphDefinition[]
+  allSubgraphDefs: readonly FlattenableSubgraphDefinition[],
 ): FlattenableSubgraphDefinition[] {
   const byId = new Map(
-    collectSubgraphDefinitions(allSubgraphDefs).map((def) => [def.id, def])
+    collectSubgraphDefinitions(allSubgraphDefs).map((def) => [def.id, def]),
   )
   const reached = new Map<string, FlattenableSubgraphDefinition>()
   const pending = [...rootNodes]
@@ -216,11 +216,11 @@ export function collectReachableSubgraphDefinitions(
  * Each node's `id` is prefixed with its execution path (e.g. node "3" inside container "11" -> "11:3").
  */
 export function flattenWorkflowNodes(
-  graphData: FlattenableWorkflowGraph
+  graphData: FlattenableWorkflowGraph,
 ): Readonly<FlattenableWorkflowNode>[] {
   const rootNodes = graphData.nodes ?? []
   const allDefs = collectSubgraphDefinitions(
-    parseFlattenableSubgraphDefinitions(graphData.definitions?.subgraphs ?? [])
+    parseFlattenableSubgraphDefinitions(graphData.definitions?.subgraphs ?? []),
   )
   const pathMap = buildSubgraphExecutionPaths(rootNodes, allDefs)
 
@@ -234,7 +234,7 @@ export function flattenWorkflowNodes(
       for (const node of def.nodes) {
         allNodes.push({
           ...node,
-          id: `${prefix}:${node.id}`
+          id: `${prefix}:${node.id}`,
         })
       }
     }

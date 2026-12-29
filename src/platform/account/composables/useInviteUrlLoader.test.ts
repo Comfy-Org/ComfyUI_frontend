@@ -1,21 +1,19 @@
 import { fakeWebSessionUser } from '@comfyorg/account-core/testing'
-import type { User } from 'firebase/auth'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
-import { useAuthStore } from '@/stores/authStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import type { User } from 'firebase/auth'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent } from 'vue'
 import type { App } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useInviteUrlLoader as createInviteUrlLoader } from '@/platform/account/composables/useInviteUrlLoader'
+import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 /**
  * Unit tests for useInviteUrlLoader composable
@@ -31,26 +29,26 @@ import { useInviteUrlLoader as createInviteUrlLoader } from '@/platform/account/
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),
   hydratePreservedQuery: vi.fn(),
-  mergePreservedQueryIntoQuery: vi.fn()
+  mergePreservedQueryIntoQuery: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/navigation/preservedQueryManager'),
-  () => preservedQueryMocks
+  () => preservedQueryMocks,
 )
 
 const mockRouteQuery = vi.hoisted(() => ({
-  value: {} as Record<string, string>
+  value: {} as Record<string, string>,
 }))
 const mockRouterReplace = vi.hoisted(() =>
   vi.fn(({ query }: { query: Record<string, string> }) => {
     mockRouteQuery.value = query
-  })
+  }),
 )
 const mockRouterResolve = vi.hoisted(() =>
   vi.fn(({ query }: { query: Record<string, string> }) => ({
-    href: `/cloud/login?${new URLSearchParams(query)}`
-  }))
+    href: `/cloud/login?${new URLSearchParams(query)}`,
+  })),
 )
 
 vi.mock<unknown>(import('vue-router'), () => ({
@@ -60,12 +58,12 @@ vi.mock<unknown>(import('vue-router'), () => ({
     },
     get fullPath() {
       return `/?${new URLSearchParams(mockRouteQuery.value)}`
-    }
+    },
   }),
   useRouter: () => ({
     replace: mockRouterReplace,
-    resolve: mockRouterResolve
-  })
+    resolve: mockRouterResolve,
+  }),
 }))
 
 vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
@@ -81,8 +79,8 @@ function useInviteUrlLoader(): ReturnType<typeof createInviteUrlLoader> {
       setup() {
         result = createInviteUrlLoader()
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(
     createI18n({
@@ -104,12 +102,12 @@ function useInviteUrlLoader(): ReturnType<typeof createInviteUrlLoader> {
             inviteNeedsSignIn: enMessages.workspace.inviteNeedsSignIn,
             inviteNeedsSignInDetail:
               enMessages.workspace.inviteNeedsSignInDetail,
-            inviteSignIn: enMessages.workspace.inviteSignIn
+            inviteSignIn: enMessages.workspace.inviteSignIn,
           },
-          g: { unknownError: 'Unknown error' }
-        }
-      }
-    })
+          g: { unknownError: 'Unknown error' },
+        },
+      },
+    }),
   )
   app.mount(document.createElement('div'))
   apps.push(app)
@@ -143,24 +141,24 @@ describe('useInviteUrlLoader', () => {
     it('restores preserved query and processes invite', async () => {
       mockRouteQuery.value = {}
       preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
-        invite: 'preserved-token'
+        invite: 'preserved-token',
       })
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockResolvedValue({
         workspaceId: 'ws-123',
-        workspaceName: 'Test Workspace'
+        workspaceName: 'Test Workspace',
       })
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
       expect(preservedQueryMocks.hydratePreservedQuery).toHaveBeenCalledWith(
-        'invite'
+        'invite',
       )
       expect(mockRouterReplace).toHaveBeenCalledWith({
-        query: { invite: 'preserved-token' }
+        query: { invite: 'preserved-token' },
       })
       expect(useTeamWorkspaceStore().acceptInvite).toHaveBeenCalledWith(
-        'preserved-token'
+        'preserved-token',
       )
     })
 
@@ -168,54 +166,85 @@ describe('useInviteUrlLoader', () => {
       mockRouteQuery.value = { invite: 'valid-token' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockResolvedValue({
         workspaceId: 'ws-123',
-        workspaceName: 'Test Workspace'
+        workspaceName: 'Test Workspace',
       })
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
       expect(useTeamWorkspaceStore().acceptInvite).toHaveBeenCalledWith(
-        'valid-token'
+        'valid-token',
       )
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           actions: [expect.objectContaining({ label: 'View workspace' })],
           description: 'You have been added to Test Workspace',
           kind: 'success',
-          title: 'Invite Accepted'
-        })
+          title: 'Invite Accepted',
+        }),
       ])
+    })
+
+    it('keeps the restored invite when an older acceptance settles after Back', async () => {
+      mockRouteQuery.value = { invite: 'original' }
+      let finishAccept!: () => void
+      const pendingAcceptance = new Promise<{
+        workspaceId: string
+        workspaceName: string
+      }>((resolve) => {
+        finishAccept = () =>
+          resolve({ workspaceId: 'ws-123', workspaceName: 'Test Workspace' })
+      })
+      vi.mocked(useTeamWorkspaceStore().acceptInvite).mockReturnValueOnce(
+        pendingAcceptance,
+      )
+      const isCurrent = vi.fn(() => true)
+
+      const loading = useInviteUrlLoader().loadInviteFromUrl(isCurrent)
+      await vi.waitFor(() =>
+        expect(useTeamWorkspaceStore().acceptInvite).toHaveBeenCalledWith(
+          'original',
+        ),
+      )
+      mockRouteQuery.value = { invite: 'restored' }
+      isCurrent.mockReturnValue(false)
+      finishAccept()
+      await loading
+
+      expect(mockRouteQuery.value).toEqual({ invite: 'restored' })
+      expect(useToast().toasts).toEqual([])
     })
 
     it.for([
       {
         name: 'dismisses the toast once the switch succeeds',
-        switchWorkspace: () => Promise.resolve(),
-        toasts: []
+        switchWorkspace: () => Promise.resolve(true),
+        toasts: [],
       },
       {
         name: 'keeps the toast and reports a failed switch',
-        switchWorkspace: () => Promise.reject(new Error('switch failed')),
+        switchWorkspace: (): Promise<boolean> =>
+          Promise.reject(new Error('switch failed')),
         toasts: [
           expect.objectContaining({
             kind: 'success',
-            title: 'Invite Accepted'
+            title: 'Invite Accepted',
           }),
           expect.objectContaining({
             duration: 5000,
             kind: 'error',
-            title: 'Failed to switch workspace'
-          })
-        ]
-      }
+            title: 'Failed to switch workspace',
+          }),
+        ],
+      },
     ])('View workspace $name', async ({ switchWorkspace, toasts }) => {
       mockRouteQuery.value = { invite: 'valid-token' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockResolvedValue({
         workspaceId: 'ws-123',
-        workspaceName: 'Test Workspace'
+        workspaceName: 'Test Workspace',
       })
       vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockImplementation(
-        switchWorkspace
+        switchWorkspace,
       )
       await useInviteUrlLoader().loadInviteFromUrl()
       const action = useToast().toasts.at(-1)?.actions[0]
@@ -224,7 +253,8 @@ describe('useInviteUrlLoader', () => {
       await action.onClick()
 
       expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-        'ws-123'
+        'ws-123',
+        undefined,
       )
       expect(useToast().toasts).toEqual(toasts)
     })
@@ -232,14 +262,14 @@ describe('useInviteUrlLoader', () => {
     it('shows the invalid-link dialog instead of a toast on 404', async () => {
       mockRouteQuery.value = { invite: 'dead-token' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
-        new WorkspaceApiError('Invite not found or expired', 404, 'NOT_FOUND')
+        new WorkspaceApiError('Invite not found or expired', 404, 'NOT_FOUND'),
       )
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
       expect(
-        useWorkspaceDialogs().showInviteLinkInvalidDialog
+        useWorkspaceDialogs().showInviteLinkInvalidDialog,
       ).toHaveBeenCalled()
       expect(useToast().toasts).toEqual([])
       expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
@@ -251,18 +281,18 @@ describe('useInviteUrlLoader', () => {
         new WorkspaceApiError(
           'Email does not match invite',
           403,
-          'ACCESS_DENIED'
-        )
+          'ACCESS_DENIED',
+        ),
       )
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
       expect(
-        useWorkspaceDialogs().showInviteLinkInvalidDialog
+        useWorkspaceDialogs().showInviteLinkInvalidDialog,
       ).not.toHaveBeenCalled()
       expect(
-        useWorkspaceDialogs().showInviteWrongAccountDialog
+        useWorkspaceDialogs().showInviteWrongAccountDialog,
       ).toHaveBeenCalledWith({ inviteToken: 'other-account-token' })
       expect(useToast().toasts).toEqual([])
     })
@@ -270,79 +300,82 @@ describe('useInviteUrlLoader', () => {
     const DIRECTORY_TOAST = expect.objectContaining({
       description: 'Ask your organization admin',
       kind: 'info',
-      title: 'Admin manages membership'
+      title: 'Admin manages membership',
     })
 
     it.for([
       {
-        name: 'a directory-managed refusal with sso_enabled on shows the directory message',
+        name: 'shows the directory message',
         sso: true,
         code: 'membership_managed_by_directory',
         wrongAccountDialogs: 0,
-        toasts: [DIRECTORY_TOAST]
+        toasts: [DIRECTORY_TOAST],
       },
       {
-        name: 'a directory-managed refusal with sso_enabled off opens the wrong-account dialog',
+        name: 'opens the wrong-account dialog',
         sso: false,
         code: 'membership_managed_by_directory',
         wrongAccountDialogs: 1,
-        toasts: []
+        toasts: [],
       },
       {
-        name: 'another 403 with sso_enabled on opens the wrong-account dialog',
+        name: 'opens the wrong-account dialog',
         sso: true,
         code: 'ACCESS_DENIED',
         wrongAccountDialogs: 1,
-        toasts: []
-      }
-    ])('$name', async ({ sso, code, wrongAccountDialogs, toasts }) => {
-      vi.mocked(useFeatureFlags().flags).ssoEnabled = sso
-      mockRouteQuery.value = { invite: 'scim-token' }
-      vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
-        new WorkspaceApiError('Forbidden', 403, code)
-      )
+        toasts: [],
+      },
+    ])(
+      'a $code refusal with sso_enabled $sso $name',
+      async ({ sso, code, wrongAccountDialogs, toasts }) => {
+        vi.mocked(useFeatureFlags().flags).ssoEnabled = sso
+        mockRouteQuery.value = { invite: 'scim-token' }
+        vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
+          new WorkspaceApiError('Forbidden', 403, code),
+        )
 
-      const { loadInviteFromUrl } = useInviteUrlLoader()
-      await loadInviteFromUrl()
+        const { loadInviteFromUrl } = useInviteUrlLoader()
+        await loadInviteFromUrl()
 
-      expect(
-        useWorkspaceDialogs().showInviteWrongAccountDialog
-      ).toHaveBeenCalledTimes(wrongAccountDialogs)
-      expect(useToast().toasts).toEqual(toasts)
-      expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-        'invite'
-      )
-    })
+        expect(
+          useWorkspaceDialogs().showInviteWrongAccountDialog,
+        ).toHaveBeenCalledTimes(wrongAccountDialogs)
+        expect(useToast().toasts).toEqual(toasts)
+        expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
+          'invite',
+        )
+      },
+    )
 
     it('keeps the toast for a 404 without a parsed API code', async () => {
       mockRouteQuery.value = { invite: 'waf-blocked' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
-        new WorkspaceApiError('Forbidden', 404, undefined)
+        new WorkspaceApiError('Forbidden', 404, undefined),
       )
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
       expect(
-        useWorkspaceDialogs().showInviteLinkInvalidDialog
+        useWorkspaceDialogs().showInviteLinkInvalidDialog,
       ).not.toHaveBeenCalled()
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'error',
-          title: 'Failed to Accept Invite'
-        })
+          title: 'Failed to Accept Invite',
+        }),
       ])
     })
 
     it('falls back to the toast when the dialog chunk fails to load', async () => {
       mockRouteQuery.value = { invite: 'dead-token' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
-        new WorkspaceApiError('Invite not found or expired', 404, 'NOT_FOUND')
+        new WorkspaceApiError('Invite not found or expired', 404, 'NOT_FOUND'),
       )
       vi.mocked(
-        useWorkspaceDialogs().showInviteLinkInvalidDialog
+        useWorkspaceDialogs().showInviteLinkInvalidDialog,
       ).mockRejectedValue(
-        new Error('failed to fetch dynamically imported module')
+        new Error('failed to fetch dynamically imported module'),
       )
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
@@ -351,8 +384,8 @@ describe('useInviteUrlLoader', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'error',
-          title: 'Failed to Accept Invite'
-        })
+          title: 'Failed to Accept Invite',
+        }),
       ])
       vi.mocked(useWorkspaceDialogs().showInviteLinkInvalidDialog).mockReset()
     })
@@ -360,17 +393,17 @@ describe('useInviteUrlLoader', () => {
     it('shows error toast when invite acceptance fails', async () => {
       mockRouteQuery.value = { invite: 'invalid-token' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
-        new Error('Invalid invite')
+        new Error('Invalid invite'),
       )
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
       expect(useTeamWorkspaceStore().acceptInvite).toHaveBeenCalledWith(
-        'invalid-token'
+        'invalid-token',
       )
       expect(useToast().error).toHaveBeenCalledWith('Failed to Accept Invite', {
-        description: 'Invalid invite'
+        description: 'Invalid invite',
       })
     })
 
@@ -378,7 +411,7 @@ describe('useInviteUrlLoader', () => {
       mockRouteQuery.value = { invite: 'valid-token', other: 'param' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockResolvedValue({
         workspaceId: 'ws-123',
-        workspaceName: 'Test Workspace'
+        workspaceName: 'Test Workspace',
       })
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
@@ -386,7 +419,7 @@ describe('useInviteUrlLoader', () => {
 
       // Should replace with query without invite param
       expect(mockRouterReplace).toHaveBeenCalledWith({
-        query: { other: 'param' }
+        query: { other: 'param' },
       })
     })
 
@@ -394,35 +427,35 @@ describe('useInviteUrlLoader', () => {
       mockRouteQuery.value = { invite: 'valid-token' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockResolvedValue({
         workspaceId: 'ws-123',
-        workspaceName: 'Test Workspace'
+        workspaceName: 'Test Workspace',
       })
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
       expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-        'invite'
+        'invite',
       )
     })
 
     it('clears preserved query even on error', async () => {
       mockRouteQuery.value = { invite: 'invalid-token' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
-        new Error('Invalid invite')
+        new Error('Invalid invite'),
       )
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
       await loadInviteFromUrl()
 
       expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-        'invite'
+        'invite',
       )
     })
 
     it('sends any token format to backend for validation', async () => {
       mockRouteQuery.value = { invite: 'any-token-format==' }
       vi.mocked(useTeamWorkspaceStore().acceptInvite).mockRejectedValue(
-        new Error('Invalid token')
+        new Error('Invalid token'),
       )
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
@@ -430,10 +463,10 @@ describe('useInviteUrlLoader', () => {
 
       // Token is sent to backend, which validates and rejects
       expect(useTeamWorkspaceStore().acceptInvite).toHaveBeenCalledWith(
-        'any-token-format=='
+        'any-token-format==',
       )
       expect(useToast().error).toHaveBeenCalledWith('Failed to Accept Invite', {
-        description: 'Invalid token'
+        description: 'Invalid token',
       })
     })
 
@@ -448,7 +481,7 @@ describe('useInviteUrlLoader', () => {
 
     it('ignores non-string invite param', async () => {
       mockRouteQuery.value = {
-        invite: fromAny<string, unknown>(['array', 'value'])
+        invite: fromAny<string, unknown>(['array', 'value']),
       }
 
       const { loadInviteFromUrl } = useInviteUrlLoader()
@@ -466,7 +499,7 @@ describe('useInviteUrlLoader', () => {
         outcome: 'shows the SSO toast',
         expectedAcceptInviteCalls: 0,
         expectedSsoToast: true,
-        expectedSignInToast: false
+        expectedSignInToast: false,
       },
       {
         name: 'an OIDC SSO session',
@@ -476,7 +509,7 @@ describe('useInviteUrlLoader', () => {
         outcome: 'shows the SSO toast',
         expectedAcceptInviteCalls: 0,
         expectedSsoToast: true,
-        expectedSignInToast: false
+        expectedSignInToast: false,
       },
       {
         name: 'an SSO session beside its Firebase login',
@@ -486,7 +519,7 @@ describe('useInviteUrlLoader', () => {
         outcome: 'accepts the invite',
         expectedAcceptInviteCalls: 1,
         expectedSsoToast: false,
-        expectedSignInToast: false
+        expectedSignInToast: false,
       },
       {
         name: 'a Google session beside its Firebase login',
@@ -496,7 +529,7 @@ describe('useInviteUrlLoader', () => {
         outcome: 'accepts the invite',
         expectedAcceptInviteCalls: 1,
         expectedSsoToast: false,
-        expectedSignInToast: false
+        expectedSignInToast: false,
       },
       {
         name: 'a Google session',
@@ -506,7 +539,7 @@ describe('useInviteUrlLoader', () => {
         outcome: 'offers a sign-in',
         expectedAcceptInviteCalls: 0,
         expectedSsoToast: false,
-        expectedSignInToast: true
+        expectedSignInToast: true,
       },
       {
         name: 'an SSO session with sso_enabled off',
@@ -516,7 +549,7 @@ describe('useInviteUrlLoader', () => {
         outcome: 'offers a sign-in',
         expectedAcceptInviteCalls: 0,
         expectedSsoToast: false,
-        expectedSignInToast: true
+        expectedSignInToast: true,
       },
       {
         name: 'an API-key login with no web session',
@@ -526,8 +559,8 @@ describe('useInviteUrlLoader', () => {
         outcome: 'offers a sign-in',
         expectedAcceptInviteCalls: 0,
         expectedSsoToast: false,
-        expectedSignInToast: true
-      }
+        expectedSignInToast: true,
+      },
     ])(
       '$name $outcome',
       async ({
@@ -536,7 +569,7 @@ describe('useInviteUrlLoader', () => {
         firebase,
         expectedAcceptInviteCalls,
         expectedSsoToast,
-        expectedSignInToast
+        expectedSignInToast,
       }) => {
         vi.mocked(useFeatureFlags().flags).ssoEnabled = sso
         const authStore = useAuthStore()
@@ -549,36 +582,36 @@ describe('useInviteUrlLoader', () => {
               ? null
               : fakeWebSessionUser({
                   id: 'session-user',
-                  signInProvider: provider
-                })
+                  signInProvider: provider,
+                }),
         })
         mockRouteQuery.value = { invite: 'valid-token' }
         vi.mocked(useTeamWorkspaceStore().acceptInvite).mockResolvedValue({
           workspaceId: 'ws-123',
-          workspaceName: 'Test Workspace'
+          workspaceName: 'Test Workspace',
         })
 
         const { loadInviteFromUrl } = useInviteUrlLoader()
         await loadInviteFromUrl()
 
         expect(
-          vi.mocked(useTeamWorkspaceStore().acceptInvite).mock.calls.length
+          vi.mocked(useTeamWorkspaceStore().acceptInvite).mock.calls.length,
         ).toBe(expectedAcceptInviteCalls)
         expect(
           useToast().toasts.some(
-            ({ title }) => title === 'Ask your admin to add you'
-          )
+            ({ title }) => title === 'Ask your admin to add you',
+          ),
         ).toBe(expectedSsoToast)
         expect(
           useToast().toasts.some(
-            ({ title }) => title === enMessages.workspace.inviteNeedsSignIn
-          )
+            ({ title }) => title === enMessages.workspace.inviteNeedsSignIn,
+          ),
         ).toBe(expectedSignInToast)
         expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
         expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-          'invite'
+          'invite',
         )
-      }
+      },
     )
 
     it.for<{
@@ -589,13 +622,13 @@ describe('useInviteUrlLoader', () => {
       {
         name: 'the URL',
         query: { invite: 'valid-token' },
-        preserved: null
+        preserved: null,
       },
       {
         name: 'the preserved query',
         query: {},
-        preserved: { invite: 'valid-token' }
-      }
+        preserved: { invite: 'valid-token' },
+      },
     ])(
       'offers a tab with no Firebase login a sign-in that returns to the invite from $name',
       async ({ query, preserved }) => {
@@ -603,7 +636,7 @@ describe('useInviteUrlLoader', () => {
         useAuthStore().currentUser = null
         mockRouteQuery.value = query
         preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue(
-          preserved
+          preserved,
         )
 
         await useInviteUrlLoader().loadInviteFromUrl()
@@ -613,8 +646,8 @@ describe('useInviteUrlLoader', () => {
           name: 'cloud-login',
           query: {
             switchAccount: 'true',
-            previousFullPath: encodeURIComponent('/?invite=valid-token')
-          }
+            previousFullPath: encodeURIComponent('/?invite=valid-token'),
+          },
         })
         const [toast] = useToast().toasts
         expect(toast).toMatchObject({
@@ -623,9 +656,9 @@ describe('useInviteUrlLoader', () => {
           description: enMessages.workspace.inviteNeedsSignInDetail,
           actions: [
             expect.objectContaining({
-              label: enMessages.workspace.inviteSignIn
-            })
-          ]
+              label: enMessages.workspace.inviteSignIn,
+            }),
+          ],
         })
         expect(location.assign).not.toHaveBeenCalled()
 
@@ -633,9 +666,9 @@ describe('useInviteUrlLoader', () => {
         await toast.actions[0].onClick()
 
         expect(location.assign).toHaveBeenCalledWith(
-          '/cloud/login?switchAccount=true&previousFullPath=%252F%253Finvite%253Dvalid-token'
+          '/cloud/login?switchAccount=true&previousFullPath=%252F%253Finvite%253Dvalid-token',
         )
-      }
+      },
     )
   })
 })

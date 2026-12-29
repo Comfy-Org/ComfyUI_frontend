@@ -1,6 +1,6 @@
+import userEvent from '@testing-library/user-event'
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access, testing-library/prefer-user-event */
 import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -9,13 +9,13 @@ import PaletteSwatchRow from './PaletteSwatchRow.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { palette: { swatchTitle: 'Edit', addColor: 'Add' } } }
+  messages: { en: { palette: { swatchTitle: 'Edit', addColor: 'Add' } } },
 })
 
 function renderRow(modelValue: string[], max = 5) {
   return render(PaletteSwatchRow, {
     props: { modelValue, max },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -59,7 +59,7 @@ describe('PaletteSwatchRow', () => {
     await fireEvent.pointerDown(container.querySelector('[data-index="0"]')!, {
       button: 0,
       clientX: 5,
-      clientY: 5
+      clientY: 5,
     })
     expect(emitted()['update:modelValue']).toBeUndefined()
   })

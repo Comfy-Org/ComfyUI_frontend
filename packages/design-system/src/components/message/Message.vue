@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
 
 import type { MessageVariants } from './message.variants'
 import { messageVariants } from './message.variants'
@@ -12,7 +10,7 @@ const {
   severity,
   closeLabel,
   closable,
-  class: customClass = ''
+  class: customClass = '',
 } = defineProps<
   {
     severity?: MessageVariants['severity']

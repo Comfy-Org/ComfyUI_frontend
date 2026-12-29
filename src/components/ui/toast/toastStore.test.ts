@@ -16,8 +16,8 @@ describe('useToast', () => {
         duration: Number.POSITIVE_INFINITY,
         id,
         kind: 'error',
-        title: 'Save failed'
-      })
+        title: 'Save failed',
+      }),
     ])
 
     toast.dismiss(id)
@@ -32,7 +32,7 @@ describe('useToast', () => {
     toast.error('Upload failed', { id })
 
     expect(toast.toasts).toEqual([
-      expect.objectContaining({ id, kind: 'error', title: 'Upload failed' })
+      expect.objectContaining({ id, kind: 'error', title: 'Upload failed' }),
     ])
   })
 
@@ -50,8 +50,8 @@ describe('useToast', () => {
         id,
         instance: before.instance,
         title: 'Starting... 3 s',
-        description: 'Waiting'
-      })
+        description: 'Waiting',
+      }),
     ])
   })
 
@@ -93,5 +93,19 @@ describe('useToast', () => {
     expectTypeOf<number>().not.toExtend<ToastId>()
     expectTypeOf(useToast().info('Saved')).toEqualTypeOf<ToastId>()
     expectTypeOf(useToast().dismiss).parameter(0).toEqualTypeOf<ToastId>()
+  })
+
+  it('stays held until every hold is released, whatever order they end in', () => {
+    const toast = useToast()
+    const releaseAsk = toast.hold()
+    const releaseOther = toast.hold()
+    expect(toast.isHeld).toBe(true)
+
+    releaseAsk()
+    expect(toast.isHeld).toBe(true)
+
+    releaseOther()
+    releaseOther()
+    expect(toast.isHeld).toBe(false)
   })
 })

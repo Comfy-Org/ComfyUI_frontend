@@ -1,22 +1,22 @@
-import { computed } from 'vue'
-import { describe, expect, it } from 'vitest'
-
 import type { CurveData } from '@comfyorg/graph-model/curve'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { describe, expect, it } from 'vitest'
+import { computed } from 'vue'
+
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
 import type { extractUniformSources } from '@/renderer/glsl/useGLSLUniforms'
 import { useGLSLUniforms } from '@/renderer/glsl/useGLSLUniforms'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { UUID } from '@/utils/uuid'
 
 /**
  * Regression guard for the GLSL live preview breaking on *promoted* subgraph
  * widget edits (QA 2026-07-20, Terry Jia; fixed by #13875).
  *
- * Under ADR-SUBGRAPH-PROMOTION-0009 link-only promotion, a promoted proxy widget's live value is
+ * Under ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs link-only promotion, a promoted proxy widget's live value is
  * stored at the host widget key (`hostWidgetId`), while the uniform source is
  * still discovered from the interior source node. `useGLSLUniforms` must read
  * the host key so edits to the promoted curve/range proxy reach the renderer.
@@ -37,7 +37,7 @@ const emptySources: UniformSources = {
   floats: [],
   ints: [],
   bools: [],
-  curves: []
+  curves: [],
 }
 
 const rendererConfig: GLSLRendererConfig = {
@@ -45,7 +45,7 @@ const rendererConfig: GLSLRendererConfig = {
   maxFloatUniforms: 20,
   maxIntUniforms: 20,
   maxBoolUniforms: 10,
-  maxCurves: 4
+  maxCurves: 4,
 }
 
 function runUniforms(sources: UniformSources) {
@@ -54,7 +54,7 @@ function runUniforms(sources: UniformSources) {
     computed<NodeId | undefined>(() => HOST_NODE_ID),
     computed<LGraphNode | null>(() => null),
     computed<UniformSources | null>(() => sources),
-    computed(() => rendererConfig)
+    computed(() => rendererConfig),
   )
 }
 
@@ -63,16 +63,16 @@ describe('useGLSLUniforms reads promoted widget values from the host key', () =>
     const staleCurve: CurveData = {
       points: [
         [0, 0],
-        [1, 0]
+        [1, 0],
       ],
-      interpolation: 'linear'
+      interpolation: 'linear',
     }
     const editedCurve: CurveData = {
       points: [
         [0, 0],
-        [1, 1]
+        [1, 1],
       ],
-      interpolation: 'linear'
+      interpolation: 'linear',
     }
 
     const hostCurveId = widgetId(GRAPH_ID, HOST_NODE_ID, 'curve0')
@@ -80,12 +80,12 @@ describe('useGLSLUniforms reads promoted widget values from the host key', () =>
     store.registerWidget(widgetId(GRAPH_ID, INTERIOR_NODE_ID, 'curve'), {
       type: 'curve',
       value: staleCurve,
-      options: {}
+      options: {},
     })
     store.registerWidget(hostCurveId, {
       type: 'curve',
       value: editedCurve,
-      options: {}
+      options: {},
     })
 
     const { curveValues } = runUniforms({
@@ -95,9 +95,9 @@ describe('useGLSLUniforms reads promoted widget values from the host key', () =>
           nodeId: INTERIOR_NODE_ID,
           widgetName: 'curve',
           hostWidgetId: hostCurveId,
-          directValue: () => staleCurve
-        }
-      ]
+          directValue: () => staleCurve,
+        },
+      ],
     })
 
     expect(curveValues.value).toEqual([editedCurve])
@@ -109,12 +109,12 @@ describe('useGLSLUniforms reads promoted widget values from the host key', () =>
     store.registerWidget(widgetId(GRAPH_ID, INTERIOR_NODE_ID, 'range'), {
       type: 'number',
       value: 7,
-      options: {}
+      options: {},
     })
     store.registerWidget(hostRangeId, {
       type: 'number',
       value: 42,
-      options: {}
+      options: {},
     })
 
     const { floatValues } = runUniforms({
@@ -124,9 +124,9 @@ describe('useGLSLUniforms reads promoted widget values from the host key', () =>
           nodeId: INTERIOR_NODE_ID,
           widgetName: 'range',
           hostWidgetId: hostRangeId,
-          directValue: () => 7
-        }
-      ]
+          directValue: () => 7,
+        },
+      ],
     })
 
     expect(floatValues.value).toEqual([42])

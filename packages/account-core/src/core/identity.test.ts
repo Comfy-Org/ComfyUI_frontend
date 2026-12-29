@@ -14,7 +14,7 @@ describe('identity brand', () => {
     const client = createSessionClient(
       { exchangeUrl: EXCHANGE_URL, storage: memoryStorage() },
       // @ts-expect-error createSessionClient takes only a branded identity
-      port
+      port,
     )
     client.dispose()
 

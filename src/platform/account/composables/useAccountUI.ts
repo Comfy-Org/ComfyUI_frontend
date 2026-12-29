@@ -13,8 +13,8 @@ function useAccountUIInternal() {
     ...billing,
     permissions: computed(() => ({
       ...workspace.permissions.value,
-      ...billing.permissions.value
-    }))
+      ...billing.permissions.value,
+    })),
   }
 }
 

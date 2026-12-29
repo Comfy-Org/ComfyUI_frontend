@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import { isTerminal } from '@comfyorg/account-core/billing'
+import {
+  CheckoutSteps,
+  useBillingClient,
+  useCheckout,
+} from '@comfyorg/account-ui/billing'
+import type { BillingOutcome } from '@comfyorg/billing-contract'
+import { billingIntentPath } from '@comfyorg/billing-contract'
 /**
  * Where a hosted payment step sends the customer back. Nothing about the
  * payment travels in the URL: the lifecycle recovers whatever this scope is
@@ -9,15 +17,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-
-import { isTerminal } from '@comfyorg/account-core/billing'
-import {
-  CheckoutSteps,
-  useBillingClient,
-  useCheckout
-} from '@comfyorg/account-ui/billing'
-import type { BillingOutcome } from '@comfyorg/billing-contract'
-import { billingIntentPath } from '@comfyorg/billing-contract'
 
 import HostedSurface from '@/components/HostedSurface.vue'
 import { useHostedCopy } from '@/composables/useHostedCopy'
@@ -35,7 +34,7 @@ const checkout = useCheckout({
   openUrl: (url) => window.location.assign(url),
   navigationMode: 'redirect',
   // Deferred: reads the key at challenge time, not this setup's snapshot.
-  challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey)
+  challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey),
 })
 
 watch(
@@ -43,7 +42,7 @@ watch(
   (operation) => {
     if (operation !== undefined && isTerminal(operation))
       reportReturnedSubscriptionCheckout(operation, { ui: 'embedded' })
-  }
+  },
 )
 
 const recovering = ref(true)
@@ -65,7 +64,7 @@ onMounted(async () => {
 function retryPayment() {
   void router.push({
     path: billingIntentPath('checkout'),
-    query: route.query
+    query: route.query,
   })
 }
 
@@ -84,12 +83,12 @@ const outcome = computed<BillingOutcome>(() => {
 const awaitingServer = computed(
   () =>
     checkout.operation.value !== undefined &&
-    checkout.projection.value.step === 'preview'
+    checkout.projection.value.step === 'preview',
 )
 
 const returnResult = computed(() => ({
   result: outcome.value,
-  reference: checkout.projection.value.operationId
+  reference: checkout.projection.value.operationId,
 }))
 </script>
 

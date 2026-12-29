@@ -7,7 +7,7 @@ const UNDEFINED_FOLLOW_ON_PATTERNS = [
   /^Cannot destructure property .+ as it is undefined\.?$/,
   /^Cannot read propert(?:y|ies) of undefined\b/,
   /^undefined is not an object \(evaluating .+\)$/,
-  /^undefined has no properties$/
+  /^undefined has no properties$/,
 ]
 
 function isUndefinedFollowOn(event: ErrorEvent): boolean {
@@ -39,7 +39,7 @@ export function tagSentryStaleChunkCause(event: ErrorEvent): ErrorEvent {
 
     return {
       ...event,
-      tags: { ...event.tags, error_cause: VITE_PRELOAD_ERROR }
+      tags: { ...event.tags, error_cause: VITE_PRELOAD_ERROR },
     }
   } catch {
     return event

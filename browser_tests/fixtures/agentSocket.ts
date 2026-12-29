@@ -1,8 +1,7 @@
 import type { AgentIdentity } from '@comfyorg/ingest-types'
-import type { Page } from '@playwright/test'
-
 import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Page } from '@playwright/test'
 
 export const AGENT_SOCKET_URL = /\/api\/agent\/events(?:\?|$)/
 
@@ -19,8 +18,8 @@ export async function announceHandledAgentFrames(page: Page): Promise<void> {
           this.addEventListener('message', ({ data }) => {
             setTimeout(() =>
               document.dispatchEvent(
-                new CustomEvent(eventName, { detail: data })
-              )
+                new CustomEvent(eventName, { detail: data }),
+              ),
             )
           })
         }
@@ -29,20 +28,20 @@ export async function announceHandledAgentFrames(page: Page): Promise<void> {
     },
     {
       urlPattern: AGENT_SOCKET_URL.source,
-      eventName: AGENT_FRAME_HANDLED_EVENT
-    }
+      eventName: AGENT_FRAME_HANDLED_EVENT,
+    },
   )
 }
 
 export async function mockAgentIdentity(
   page: Page,
-  userId = WEB_SESSION.user.id
+  userId = WEB_SESSION.user.id,
 ): Promise<void> {
   const identity: AgentIdentity = {
     workspace_id: 'ws-personal',
-    user_id: userId
+    user_id: userId,
   }
   await page.route('**/api/agent/identity', (route) =>
-    route.fulfill(jsonRoute(identity))
+    route.fulfill(jsonRoute(identity)),
   )
 }

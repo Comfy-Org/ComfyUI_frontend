@@ -1,18 +1,18 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { readonly, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { t } from '@/i18n'
+import { billingApi } from '@/platform/billing/api/billingApi'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
 import { recordRetentionFlowEvent } from '@/platform/billing/subscription/launchCancellationFlow'
 import type {
   RetentionOfferEvent,
-  RetentionOfferPhase
+  RetentionOfferPhase,
 } from '@/platform/billing/subscription/utils/retentionOffer'
 import { reduceRetentionOffer } from '@/platform/billing/subscription/utils/retentionOffer'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { billingApi } from '@/platform/billing/api/billingApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
 
 type RedemptionResult = Exclude<
   RetentionOfferEvent,
@@ -38,7 +38,7 @@ function refusal(error: unknown): RedemptionResult | undefined {
 
 async function redeem(
   sessionId: string,
-  workspaceId: string
+  workspaceId: string,
 ): Promise<RedemptionResult> {
   try {
     const acceptance = await billingApi.acceptRetentionOffer(sessionId)
@@ -46,7 +46,7 @@ async function redeem(
     const operation = await useBillingOperationStore().startOperation(
       acceptance.billing_op_id,
       'retention',
-      { workspaceId }
+      { workspaceId },
     )
     switch (operation.status) {
       case 'succeeded':
@@ -61,7 +61,7 @@ async function redeem(
     if (refused) return refused
     reportError(error, {
       surface: 'billing',
-      errorType: 'failure_confirming_retention_offer'
+      errorType: 'failure_confirming_retention_offer',
     })
     return { type: 'unconfirmed' }
   }
@@ -81,10 +81,10 @@ export function useRetentionOffer(sessionId: string, workspaceId: string) {
     } catch (error) {
       reportError(error, {
         surface: 'billing',
-        errorType: 'error_refreshing_billing_after_retention_discount'
+        errorType: 'error_refreshing_billing_after_retention_discount',
       })
       useToast().warning(t('subscription.retentionOffer.refreshFailed'), {
-        duration: 8000
+        duration: 8000,
       })
     }
   }
@@ -96,7 +96,7 @@ export function useRetentionOffer(sessionId: string, workspaceId: string) {
 
   async function accept() {
     const requested = reduceRetentionOffer(phase.value, {
-      type: 'acceptRequested'
+      type: 'acceptRequested',
     })
     if (requested === phase.value) return
     phase.value = requested

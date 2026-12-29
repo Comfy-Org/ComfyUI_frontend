@@ -3,7 +3,7 @@
     :class="
       cn(
         'inline-flex aspect-square items-center justify-center overflow-hidden rounded-full bg-muted',
-        size === 'large' ? 'size-12' : 'size-8'
+        size === 'large' ? 'size-12' : 'size-8',
       )
     "
   >
@@ -15,12 +15,13 @@
       class="size-full object-cover"
       @error="handleImageError"
     />
-    <i
-      v-else
-      data-testid="avatar-icon"
-      :aria-label="label"
-      :class="cn('icon-[lucide--user]', iconClass)"
-    />
+    <slot v-else>
+      <i
+        data-testid="avatar-icon"
+        :aria-label="label"
+        :class="cn('icon-[lucide--user]', iconClass)"
+      />
+    </slot>
   </span>
 </template>
 
@@ -32,7 +33,7 @@ const {
   photoUrl,
   label,
   iconClass = 'size-4',
-  size = 'normal'
+  size = 'normal',
 } = defineProps<{
   photoUrl?: string | null
   label: string
@@ -50,6 +51,6 @@ watch(
   () => photoUrl,
   () => {
     imageError.value = false
-  }
+  },
 )
 </script>

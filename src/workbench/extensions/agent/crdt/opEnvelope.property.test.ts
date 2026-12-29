@@ -21,8 +21,8 @@ function addNode(id: number): GraphOperation {
       pos: [id, id],
       inputs: [],
       outputs: [],
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   }
 }
 
@@ -65,17 +65,17 @@ const operationsArb = fc.array(
       arbitrary: fc
         .tuple(fc.integer({ min: 0, max: 40 }), fc.string({ maxLength: 32 }))
         .map(([id, value]) => setWidget(id, value)),
-      weight: 4
+      weight: 4,
     },
     { arbitrary: fc.integer({ min: 0, max: 40 }).map(deleteNode), weight: 2 },
     {
       arbitrary: fc
         .array(fc.integer({ min: 0, max: 40 }), { maxLength: 4 })
         .map(clear),
-      weight: 1
-    }
+      weight: 1,
+    },
   ),
-  { maxLength: 40 }
+  { maxLength: 40 },
 )
 
 describe('chunkWireOps (property)', () => {
@@ -85,7 +85,7 @@ describe('chunkWireOps (property)', () => {
         const ops = mintWireOps(operations, MINT).map(sizedOf)
 
         expect(chunkWireOps(ops)).toEqual(batchesBelowCaps(ops))
-      })
+      }),
     )
   })
 })
@@ -106,12 +106,12 @@ describe('mintWireOps (property)', () => {
               op_id: expect.stringMatching(/^[0-9a-f]{32}$/),
               actor,
               base_version: baseVersion,
-              stamp: [baseVersion, actor]
-            }))
+              stamp: [baseVersion, actor],
+            })),
           )
           expect(new Set(minted.map((op) => op.op_id)).size).toBe(minted.length)
-        }
-      )
+        },
+      ),
     )
   })
 })

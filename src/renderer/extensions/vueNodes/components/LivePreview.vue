@@ -43,7 +43,7 @@ watch(
     // Reset error state when URL changes, but keep previous dimensions
     // to avoid flickering "Calculating dimensions" text during live preview
     imageError.value = false
-  }
+  },
 )
 
 const handleImageLoad = (event: Event) => {

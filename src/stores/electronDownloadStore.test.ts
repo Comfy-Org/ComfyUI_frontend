@@ -11,12 +11,12 @@ const downloadManager = vi.hoisted(() => ({
   onDownloadProgress: vi.fn(),
   pauseDownload: vi.fn(),
   resumeDownload: vi.fn(),
-  startDownload: vi.fn()
+  startDownload: vi.fn(),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isDesktop: true }))
 vi.mock<unknown>(import('@/utils/envUtil'), () => ({
-  electronAPI: () => ({ DownloadManager: downloadManager })
+  electronAPI: () => ({ DownloadManager: downloadManager }),
 }))
 
 function deferred<T>() {
@@ -36,7 +36,7 @@ function downloadState(overrides: Partial<DownloadState> = {}): DownloadState {
     receivedBytes: 256,
     totalBytes: 1024,
     isPaused: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -47,7 +47,7 @@ function progressUpdate(overrides: Partial<ElectronDownload> = {}) {
     progress: 0.5,
     savePath: '/models/checkpoints/model.safetensors',
     status: DownloadStatus.IN_PROGRESS,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -60,13 +60,13 @@ describe('useElectronDownloadStore progress observation', () => {
     downloadManager.onDownloadProgress.mockImplementation(
       (listener: (download: ElectronDownload) => void) => {
         emitProgress = listener
-      }
+      },
     )
   })
 
   it('restores status, bytes, and a valid byte fraction', async () => {
     downloadManager.getAllDownloads.mockResolvedValueOnce([
-      downloadState({ state: DownloadStatus.PAUSED })
+      downloadState({ state: DownloadStatus.PAUSED }),
     ])
     const store = useElectronDownloadStore()
 
@@ -77,14 +77,14 @@ describe('useElectronDownloadStore progress observation', () => {
         status: DownloadStatus.PAUSED,
         receivedBytes: 256,
         totalBytes: 1024,
-        progress: 0.25
+        progress: 0.25,
       })
     })
   })
 
   it('keeps restored bytes without inventing a fraction for an empty total', async () => {
     downloadManager.getAllDownloads.mockResolvedValueOnce([
-      downloadState({ receivedBytes: 0, totalBytes: 0 })
+      downloadState({ receivedBytes: 0, totalBytes: 0 }),
     ])
     const store = useElectronDownloadStore()
 
@@ -94,14 +94,14 @@ describe('useElectronDownloadStore progress observation', () => {
         filename: 'model.safetensors',
         status: DownloadStatus.IN_PROGRESS,
         receivedBytes: 0,
-        totalBytes: 0
+        totalBytes: 0,
       })
     })
   })
 
   it('deduplicates restored downloads by URL across initialization', async () => {
     downloadManager.getAllDownloads.mockResolvedValue([
-      downloadState({ state: DownloadStatus.PAUSED })
+      downloadState({ state: DownloadStatus.PAUSED }),
     ])
     const store = useElectronDownloadStore()
 
@@ -126,7 +126,7 @@ describe('useElectronDownloadStore progress observation', () => {
 
   it('installs the live listener before awaiting the restored snapshot', () => {
     downloadManager.getAllDownloads.mockReturnValueOnce(
-      deferred<DownloadState[]>().promise
+      deferred<DownloadState[]>().promise,
     )
 
     useElectronDownloadStore()
@@ -138,16 +138,16 @@ describe('useElectronDownloadStore progress observation', () => {
   it('handles a rejected snapshot while keeping live updates usable', async () => {
     const automaticSnapshot = deferred<DownloadState[]>()
     downloadManager.getAllDownloads.mockReturnValueOnce(
-      automaticSnapshot.promise
+      automaticSnapshot.promise,
     )
     const store = useElectronDownloadStore()
     downloadManager.getAllDownloads.mockRejectedValueOnce(
-      new Error('snapshot unavailable')
+      new Error('snapshot unavailable'),
     )
 
     const outcome = await store.initialize().then(
       () => 'resolved',
-      () => 'rejected'
+      () => 'rejected',
     )
     automaticSnapshot.resolve([])
     await automaticSnapshot.promise
@@ -158,7 +158,7 @@ describe('useElectronDownloadStore progress observation', () => {
     emitProgress(progressUpdate())
 
     expect(store.findByUrl('https://example.com/model.safetensors')).toEqual(
-      progressUpdate()
+      progressUpdate(),
     )
   })
 
@@ -187,7 +187,7 @@ describe('useElectronDownloadStore progress observation', () => {
     const store = useElectronDownloadStore()
     await vi.waitFor(() => {
       expect(
-        store.findByUrl('https://example.com/model.safetensors')
+        store.findByUrl('https://example.com/model.safetensors'),
       ).toBeDefined()
     })
 
@@ -198,7 +198,7 @@ describe('useElectronDownloadStore progress observation', () => {
 
     expect(listener).toHaveBeenCalledOnce()
     expect(listener).toHaveBeenLastCalledWith(
-      expect.objectContaining(progressUpdate())
+      expect.objectContaining(progressUpdate()),
     )
     expect(listener.mock.lastCall?.[0].receivedBytes).toBeUndefined()
     expect(listener.mock.lastCall?.[0].totalBytes).toBeUndefined()
@@ -206,13 +206,13 @@ describe('useElectronDownloadStore progress observation', () => {
     emitProgress(
       progressUpdate({
         url: 'https://example.com/other.safetensors',
-        filename: 'other.safetensors'
-      })
+        filename: 'other.safetensors',
+      }),
     )
 
     expect(listener).toHaveBeenCalledTimes(2)
     expect(listener.mock.lastCall?.[0].url).toBe(
-      'https://example.com/other.safetensors'
+      'https://example.com/other.safetensors',
     )
 
     stop()

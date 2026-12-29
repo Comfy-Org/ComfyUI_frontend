@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   registerSettingDialogComponent,
-  useSettingsDialog
+  useSettingsDialog,
 } from '@/platform/settings/composables/useSettingsDialog'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -10,7 +10,7 @@ const SettingDialogStub = { name: 'SettingDialogStub' }
 
 function liveContentProps() {
   return useDialogStore().dialogStack.find(
-    (dialog) => dialog.key === 'global-settings'
+    (dialog) => dialog.key === 'global-settings',
   )?.contentProps
 }
 
@@ -50,7 +50,7 @@ describe('useSettingsDialog panel routing', () => {
     const dialog = useDialogStore().dialogStack[0]
     expect(dialog.contentProps.defaultPanel).toBe('extension')
     expect(dialog.contentProps.scrollToSettingId).toBe(
-      'Comfy.Extension.Disabled'
+      'Comfy.Extension.Disabled',
     )
   })
 
@@ -63,7 +63,7 @@ describe('useSettingsDialog panel routing', () => {
 
     expect(requestedPanel()).toBe('extension')
     expect(liveContentProps()?.navigationRequestId).toBeGreaterThan(
-      Number(firstRequestId)
+      Number(firstRequestId),
     )
   })
 

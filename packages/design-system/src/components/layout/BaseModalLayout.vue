@@ -3,7 +3,7 @@
     :class="
       cn(
         'relative overflow-hidden rounded-2xl border bg-background shadow-lg',
-        sizeClasses
+        sizeClasses,
       )
     "
     @keydown.esc.capture="handleEscape"
@@ -78,7 +78,7 @@
             :class="
               cn(
                 'px-6 pt-2 pb-6 text-2xl font-normal capitalize select-none',
-                hasLeftPanel && 'sr-only'
+                hasLeftPanel && 'sr-only',
               )
             "
           >
@@ -143,17 +143,16 @@
 </template>
 
 <script setup lang="ts">
+import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
+import Button from '@comfyorg/design-system/button/Button'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useBreakpoints } from '@vueuse/core'
 import { computed, ref, useSlots, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
-import { cn } from '@comfyorg/tailwind-utils'
-
 const SIZE_CLASSES = {
   md: 'h-[80vh] w-[90vw] max-w-[1400px]',
-  lg: 'h-[80vh] max-h-[1026px] w-[90vw] max-w-[1280px] min-[1450px]:max-w-[1724px] min-[3000px]:max-h-[1320px] min-[3000px]:max-w-[2200px]'
+  lg: 'h-[80vh] max-h-[1026px] w-[90vw] max-w-[1280px] min-[1450px]:max-w-[1724px] min-[3000px]:max-h-[1320px] min-[3000px]:max-w-[2200px]',
 } as const
 
 type ModalSize = keyof typeof SIZE_CLASSES
@@ -169,7 +168,7 @@ const {
   contentPadding = 'default',
   headerPadding = 'default',
   closeButtonVariant,
-  closeIcon = 'icon-[lucide--x]'
+  closeIcon = 'icon-[lucide--x]',
 } = defineProps<{
   contentTitle: string
   labels: {
@@ -195,7 +194,7 @@ const emit = defineEmits<{
 const sizeClasses = computed(() => SIZE_CLASSES[size])
 
 const isRightPanelOpen = defineModel<boolean>('rightPanelOpen', {
-  default: false
+  default: false,
 })
 
 const slots = useSlots()
@@ -227,29 +226,29 @@ const showLeftPanel = computed(() => {
 const headerClass = computed(() =>
   cn(
     'flex w-full items-center justify-between gap-2',
-    headerPadding === 'symmetric' ? 'px-6 py-5' : 'h-18 px-6'
-  )
+    headerPadding === 'symmetric' ? 'px-6 py-5' : 'h-18 px-6',
+  ),
 )
 
 const headerContentClass = computed(() =>
   cn(
     'flex min-w-0 flex-1 gap-2',
-    headerPadding === 'symmetric' && 'min-h-10 items-center'
-  )
+    headerPadding === 'symmetric' && 'min-h-10 items-center',
+  ),
 )
 
 const contentContainerClass = computed(() =>
   cn(
     'flex scrollbar-custom min-h-0 flex-1 flex-col overflow-y-auto',
     contentPadding === 'default' && 'px-6 pt-0 pb-10',
-    contentPadding === 'compact' && 'px-6 pt-0 pb-2'
-  )
+    contentPadding === 'compact' && 'px-6 pt-0 pb-2',
+  ),
 )
 
 const gridStyle = computed(() => ({
   gridTemplateColumns: hasRightPanel.value
     ? `${hasLeftPanel.value && showLeftPanel.value ? leftPanelWidth : '0rem'} 1fr ${isRightPanelOpen.value ? '18rem' : '0rem'}`
-    : `${hasLeftPanel.value && showLeftPanel.value ? leftPanelWidth : '0rem'} 1fr`
+    : `${hasLeftPanel.value && showLeftPanel.value ? leftPanelWidth : '0rem'} 1fr`,
 }))
 
 const toggleLeftPanel = () => {
@@ -285,6 +284,6 @@ defineExpose({
   getContentScrollTop: () => contentContainer.value?.scrollTop ?? 0,
   setContentScrollTop: (scrollTop: number) => {
     if (contentContainer.value) contentContainer.value.scrollTop = scrollTop
-  }
+  },
 })
 </script>

@@ -1,21 +1,28 @@
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { useSubscriptionActions } from '@/platform/billing/subscription/composables/useSubscriptionActions'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { mockBillingContext } from '@/utils/__tests__/mockBillingContext'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
+import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useSubscriptionActions } from '@/platform/billing/subscription/composables/useSubscriptionActions'
 
 const { mockReportError } = vi.hoisted(() => ({
-  mockReportError: vi.fn()
+  mockReportError: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
+
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+
+beforeEach(() => {
+  provideCurrentUser(useCurrentUser)
+})
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
@@ -30,14 +37,14 @@ vi.mock(import('@comfyorg/telemetry'))
 const mockOpen = vi.fn()
 Object.defineProperty(window, 'open', {
   writable: true,
-  value: mockOpen
+  value: mockOpen,
 })
 
 beforeEach(() => {
   const telemetry = useTelemetry()
   if (!telemetry) throw new Error('Expected telemetry mock')
   vi.mocked(useTelemetry).mockImplementation(() =>
-    mockIsCloud.value ? telemetry : null
+    mockIsCloud.value ? telemetry : null,
   )
 })
 
@@ -51,16 +58,16 @@ describe('useSubscriptionActions', () => {
       const { handleAddApiCredits } = useSubscriptionActions()
       handleAddApiCredits()
       expect(
-        useBillingDialogs().showTopUpCreditsDialog
+        useBillingDialogs().showTopUpCreditsDialog,
       ).toHaveBeenCalledExactlyOnceWith({ source: 'settings_billing_panel' })
       expect(
-        useTelemetry()?.trackAddApiCreditButtonClicked
+        useTelemetry()?.trackAddApiCreditButtonClicked,
       ).toHaveBeenCalledWith({ source: 'settings_billing_panel' })
     })
   })
 
   describe('handleMessageSupport', () => {
-    it('should execute support command and manage loading state', async () => {
+    it('opens the billing support form and manages loading state', async () => {
       const { handleMessageSupport, isLoadingSupport } =
         useSubscriptionActions()
 
@@ -70,8 +77,10 @@ describe('useSubscriptionActions', () => {
       expect(isLoadingSupport.value).toBe(true)
 
       await promise
-      expect(useCommandStore().execute).toHaveBeenCalledWith(
-        'Comfy.ContactSupport'
+      expect(mockOpen).toHaveBeenCalledExactlyOnceWith(
+        'https://comfysupport.portal.usepylon.com/forms/billing-refund-issue',
+        '_blank',
+        'noopener,noreferrer',
       )
       expect(isLoadingSupport.value).toBe(false)
     })
@@ -84,13 +93,13 @@ describe('useSubscriptionActions', () => {
       expect(useTelemetry()?.trackHelpResourceClicked).toHaveBeenCalledWith({
         resource_type: 'help_feedback',
         is_external: true,
-        source: 'subscription'
+        source: 'subscription',
       })
     })
 
     it('does not fire telemetry when messaging support in OSS builds', async () => {
       const telemetry = useTelemetry()
-      if (!telemetry) throw new Error('Expected telemetry mock')
+      assert.exists(telemetry, 'Expected telemetry mock')
       mockIsCloud.value = false
       const { handleMessageSupport } = useSubscriptionActions()
 
@@ -100,9 +109,9 @@ describe('useSubscriptionActions', () => {
     })
 
     it('tells the user when contacting support fails, and stops loading', async () => {
-      vi.mocked(useCommandStore().execute).mockRejectedValueOnce(
-        new Error('Command failed')
-      )
+      mockOpen.mockImplementationOnce(() => {
+        throw new Error('Popup blocked')
+      })
       const { handleMessageSupport, isLoadingSupport } =
         useSubscriptionActions()
 
@@ -111,40 +120,24 @@ describe('useSubscriptionActions', () => {
       expect(isLoadingSupport.value).toBe(false)
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
-          description: 'Command failed',
-          kind: 'error'
-        })
+          description: 'Popup blocked',
+          kind: 'error',
+        }),
       ])
     })
 
     it('reports a failed support request so it is visible without the user', async () => {
-      const failure = new Error('Command failed')
-      vi.mocked(useCommandStore().execute).mockRejectedValueOnce(failure)
+      const failure = new Error('Popup blocked')
+      mockOpen.mockImplementationOnce(() => {
+        throw failure
+      })
       const { handleMessageSupport } = useSubscriptionActions()
 
       await handleMessageSupport()
 
       expect(mockReportError).toHaveBeenCalledWith(failure, {
         surface: 'billing',
-        errorType: 'contact_support_failed'
-      })
-    })
-
-    // Commands run arbitrary registered functions, including ones contributed
-    // by extensions, so the rejected value is not guaranteed to be an Error.
-    // Normalizing it is reportError's job, covered in reportError.test.ts; what
-    // matters here is that the raw cause reaches the reporter at all.
-    it('reports a thrown non-Error', async () => {
-      vi.mocked(useCommandStore().execute).mockRejectedValueOnce(
-        'Command failed'
-      )
-      const { handleMessageSupport } = useSubscriptionActions()
-
-      await handleMessageSupport()
-
-      expect(mockReportError).toHaveBeenCalledWith('Command failed', {
-        surface: 'billing',
-        errorType: 'contact_support_failed'
+        errorType: 'contact_support_failed',
       })
     })
   })
@@ -162,7 +155,7 @@ describe('useSubscriptionActions', () => {
     it('swallows refresh failures without surfacing a toast', async () => {
       const billing = mockBillingContext()
       vi.mocked(billing.fetchBalance).mockRejectedValueOnce(
-        new Error('Fetch failed')
+        new Error('Fetch failed'),
       )
       const { handleRefresh } = useSubscriptionActions()
 
@@ -177,8 +170,8 @@ describe('useSubscriptionActions', () => {
       handleLearnMoreClick()
 
       expect(mockOpen).toHaveBeenCalledWith(
-        'https://docs.comfy.org/get_started/cloud',
-        '_blank'
+        'https://docs.comfy.org/get_started/cloud?utm_source=comfyui_local&utm_medium=product&utm_campaign=subscription_learn_more',
+        '_blank',
       )
     })
   })

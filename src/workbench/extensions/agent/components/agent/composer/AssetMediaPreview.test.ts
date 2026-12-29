@@ -11,7 +11,7 @@ describe('retained asset media previews', () => {
     async (kind) => {
       const { rerender } = render(AssetMediaPreview, {
         props: { name: 'Media', mediaUrl: '/media', kind, active: true },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       const player = screen.getByLabelText('Media', { selector: kind })
       assert.instanceOf(player, HTMLMediaElement)
@@ -24,6 +24,6 @@ describe('retained asset media previews', () => {
       await rerender({ active: true })
       expect(screen.getByLabelText('Media', { selector: kind })).toBe(player)
       expect(player.currentTime).toBe(0)
-    }
+    },
   )
 })

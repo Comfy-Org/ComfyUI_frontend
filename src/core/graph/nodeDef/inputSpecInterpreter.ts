@@ -1,6 +1,8 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { createInputSpecInterpreter } from '@comfyorg/object-info-parser/inputSpecInterpreter'
 import type { InputSpecDiagnosticSink } from '@comfyorg/object-info-parser/inputSpecInterpreter'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { isCloud } from '@/platform/distribution/types'
 
 const MAX_SPEC_DRIFT_REPORTS = 10
 const reportedSpecDrift = new Set<string>()
@@ -22,16 +24,23 @@ const warnSpecDrift: InputSpecDiagnosticSink = (spec, error, optionIndex) => {
       failure_kind: 'degraded',
       feature_area: 'node_definition',
       operation: 'parse_input_spec',
-      outcome: 'recovered'
+      outcome: 'recovered',
     },
     context: {
       controlType: spec.type,
       optionIndex,
-      issueCount: error.issues.length
+      issueCount: error.issues.length,
     },
-    level: 'warning'
+    level: 'warning',
   })
 }
+
+export const validatedInputSpecInterpreter =
+  createInputSpecInterpreter(warnSpecDrift)
+
+export const inputSpecInterpreter = createInputSpecInterpreter(warnSpecDrift, {
+  skipValidation: () => isCloud,
+})
 
 export const {
   inputSpecTree,
@@ -39,6 +48,5 @@ export const {
   dynamicComboOptionKeys,
   dynamicComboOptionTypes,
   flattenInputSpecs,
-  collectSearchableInputTypes,
-  collectSearchableOutputTypes
-} = createInputSpecInterpreter(warnSpecDrift)
+  collectSearchableOutputTypes,
+} = validatedInputSpecInterpreter

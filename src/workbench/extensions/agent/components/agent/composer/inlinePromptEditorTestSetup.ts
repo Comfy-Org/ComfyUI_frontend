@@ -6,18 +6,18 @@ export function setupInlinePromptEditorDom(): void {
       {
         target: Range.prototype,
         key: 'getClientRects',
-        value: () => Object.assign([], { item: () => null })
+        value: () => Object.assign([], { item: () => null }),
       },
       {
         target: Range.prototype,
         key: 'getBoundingClientRect',
-        value: () => new DOMRect()
+        value: () => new DOMRect(),
       },
       {
         target: Document.prototype,
         key: 'elementFromPoint',
-        value: () => null
-      }
+        value: () => null,
+      },
     ]
     const restore: (() => void)[] = []
     for (const { target, key, value } of fallbacks) {
@@ -26,7 +26,7 @@ export function setupInlinePromptEditorDom(): void {
       Object.defineProperty(target, key, {
         configurable: true,
         writable: true,
-        value
+        value,
       })
       restore.push(() => {
         if (descriptor) Object.defineProperty(target, key, descriptor)

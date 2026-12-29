@@ -12,10 +12,10 @@ export function subscribeToRunDialogOptions(facts: {
     'BE-24447',
     facts.hasFunds === true &&
       (facts.subscriptionState === 'never_subscribed' ||
-        facts.subscriptionState === 'ended')
+        facts.subscriptionState === 'ended'),
   )
   return {
     reason: 'subscribe_to_run',
-    ...(creditsLocked && { creditsLocked: true })
+    ...(creditsLocked && { creditsLocked: true }),
   }
 }

@@ -4,7 +4,7 @@ import {
   agentTest,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import {
   OVERFLOW_PLAIN_MESSAGE_ID,
@@ -13,7 +13,7 @@ import {
   OVERFLOW_PLAIN_WORKFLOW_ID,
   overflowPlainCatalog,
   overflowPlainNodeDef,
-  overflowPlainSeed
+  overflowPlainSeed,
 } from '@e2e/fixtures/data/agent/overflowWidgetPlainNode'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
@@ -30,19 +30,19 @@ export const overflowPlainNodeTest = agentTest.extend<{
   overflowPlainHost: async ({ page, agentFlagEnabled }, use) => {
     await page.route('**/api/object_info', (route) =>
       route.fulfill(
-        jsonRoute({ [OVERFLOW_PLAIN_NODE_TYPE]: overflowPlainNodeDef })
-      )
+        jsonRoute({ [OVERFLOW_PLAIN_NODE_TYPE]: overflowPlainNodeDef }),
+      ),
     )
 
     const doc = new HostDoc(
       OVERFLOW_PLAIN_WORKFLOW_ID,
       overflowPlainSeed,
-      overflowPlainCatalog
+      overflowPlainCatalog,
     )
     const socket = new AgentFollowerHostSocket(
       page,
       OVERFLOW_PLAIN_WORKFLOW_ID,
-      doc
+      doc,
     )
     await socket.install()
 
@@ -53,10 +53,10 @@ export const overflowPlainNodeTest = agentTest.extend<{
         await mockAgentTurnApi(page, {
           thread_id: OVERFLOW_PLAIN_THREAD_ID,
           message_id: OVERFLOW_PLAIN_MESSAGE_ID,
-          workflow_id: OVERFLOW_PLAIN_WORKFLOW_ID
+          workflow_id: OVERFLOW_PLAIN_WORKFLOW_ID,
         })
         await mockWorkflowPersistence(page, OVERFLOW_PLAIN_WORKFLOW_ID)
-      }
+      },
     })
 
     await use({
@@ -67,9 +67,9 @@ export const overflowPlainNodeTest = agentTest.extend<{
           type: 'agent_message_done',
           data: {
             message_id: OVERFLOW_PLAIN_MESSAGE_ID,
-            thread_id: OVERFLOW_PLAIN_THREAD_ID
-          }
-        })
+            thread_id: OVERFLOW_PLAIN_THREAD_ID,
+          },
+        }),
     })
-  }
+  },
 })

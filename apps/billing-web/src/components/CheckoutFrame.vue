@@ -16,7 +16,7 @@
             'h-[min(740px,85vh)] overflow-hidden rounded-2xl bg-background xl:h-[min(740px,90vh)] xl:w-[512px]',
           step !== 'fit' &&
             'max-xl:w-[min(430px,92vw)] motion-safe:xl:transition-[width] motion-safe:xl:duration-300 motion-safe:xl:ease-in-out',
-          step === 'payment' && 'max-xl:h-[85vh]'
+          step === 'payment' && 'max-xl:h-[85vh]',
         )
       "
     >
@@ -25,7 +25,7 @@
         :class="
           cn(
             buttonVariants({ variant: 'muted-textonly', size: 'icon' }),
-            'absolute top-6 right-4 shrink-0 rounded-full'
+            'absolute top-6 right-4 shrink-0 rounded-full',
           )
         "
         :aria-label="closeLabel"

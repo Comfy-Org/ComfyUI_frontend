@@ -8,14 +8,14 @@ import TypeformEmbed from './TypeformEmbed.vue'
 
 const embedState = vi.hoisted(() => ({
   typeformError: false,
-  isValidTypeformId: true
+  isValidTypeformId: true,
 }))
 
 vi.mock<unknown>(import('./useTypeformEmbed'), () => ({
   useTypeformEmbed: vi.fn(() => ({
     typeformError: ref(embedState.typeformError),
-    isValidTypeformId: ref(embedState.isValidTypeformId)
-  }))
+    isValidTypeformId: ref(embedState.isValidTypeformId),
+  })),
 }))
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
@@ -45,7 +45,7 @@ describe('TypeformEmbed', () => {
 
     expect(screen.getByTestId('typeform-embed')).toHaveAttribute(
       'data-tf-redirect-target',
-      '_self'
+      '_self',
     )
   })
 
@@ -53,7 +53,7 @@ describe('TypeformEmbed', () => {
     renderEmbed({ typeformId: 'abc123', autoResize: true })
 
     expect(screen.getByTestId('typeform-embed')).toHaveAttribute(
-      'data-tf-auto-resize'
+      'data-tf-auto-resize',
     )
   })
 

@@ -1,15 +1,16 @@
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { t } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { createInstallationBundle } from '@/platform/workflow/deploy/api/installationBundleApi'
 import type { BundleFailureReason } from '@/platform/workflow/deploy/api/installationBundleApi'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import { tagPlatformUrl } from '@/platform/workspace/utils/platformLink'
 
 type InstallationDeployState =
   | { status: 'idle' }
@@ -41,12 +42,12 @@ const FAILURE_MESSAGE_KEY = {
   offline: 'deployToComfyApi.bundleUnavailable',
   busy: 'deployToComfyApi.bundleBusy',
   unavailable: 'deployToComfyApi.bundleUnavailable',
-  invalid_request: 'deployToComfyApi.bundleRejected'
+  invalid_request: 'deployToComfyApi.bundleRejected',
 } satisfies Record<BundleFailureReason, string>
 
 const REPORTED_REASONS: ReadonlySet<BundleFailureReason> = new Set([
   'unavailable',
-  'invalid_request'
+  'invalid_request',
 ])
 
 export function useInstallationDeploy() {
@@ -89,7 +90,7 @@ export function useInstallationDeploy() {
       return {
         ok: true,
         header: { Authorization: `Bearer ${workspace.token}` },
-        owner
+        owner,
       }
     }
     if (authStore.isAuthenticated) return { ok: false, reason: 'unauthorized' }
@@ -117,7 +118,7 @@ export function useInstallationDeploy() {
       reportError(cause ?? reason, {
         errorType: 'error_creating_installation_bundle',
         surface: 'platform',
-        context: { reason }
+        context: { reason },
       })
     }
     toast.error(t(FAILURE_MESSAGE_KEY[reason]))
@@ -134,7 +135,7 @@ export function useInstallationDeploy() {
     stopUploading()
   }
 
-  async function deploy() {
+  async function deploy(correlationId?: string) {
     const workflow = captureOpenWorkflow()
     state.value = { status: 'uploading' }
     const credential = await signedInCredential()
@@ -144,7 +145,14 @@ export function useInstallationDeploy() {
     const bundle = await createInstallationBundle(credential.header, workflow)
     if (owner !== authStore.currentUserIdentity()) return stopUploading()
     if (!bundle.ok) return fail(bundle)
-    state.value = { status: 'ready', url: bundle.url }
+    state.value = {
+      status: 'ready',
+      url: tagPlatformUrl(
+        bundle.url,
+        'deploy-installation-button',
+        correlationId,
+      ),
+    }
   }
 
   return { state, deploy }

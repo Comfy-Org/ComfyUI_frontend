@@ -16,11 +16,12 @@ import type {
   AccountUser,
   MintHandle,
   RefreshSchedulerOptions,
-  SessionFailure
+  SessionFailure,
 } from './sessionContracts'
 import { isPermanentSessionError } from './sessionContracts'
 
 export const DEFAULT_BUFFER_MS = 5 * 60 * 1000
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1
 
 /** Guards captured before a scheduled mint, re-checked before its commit. */
 interface RefreshGuards {
@@ -37,14 +38,14 @@ export interface RefreshHost {
   guardsHold: (
     guards: RefreshGuards,
     user: AccountUser,
-    mintId: number
+    mintId: number,
   ) => boolean
   /** A forced mint for the target that produced the live credential. */
   mint: (user: AccountUser) => MintHandle
   /** Returns a failure when the refreshed session was rejected (wrong scope). */
   commitRefreshed: (
     session: AccountCredential,
-    mintId: number
+    mintId: number,
   ) => SessionFailure | undefined
   commitPermanentFailure: (failure: SessionFailure) => void
   /** Clears iff the live credential is still `expiring`; returns what it committed. */
@@ -63,7 +64,7 @@ export interface RefreshScheduler {
 
 function disposeQuietly(
   dispose: (() => void) | undefined,
-  label: string
+  label: string,
 ): void {
   try {
     dispose?.()
@@ -74,7 +75,7 @@ function disposeQuietly(
 
 export function createRefreshScheduler(
   options: RefreshSchedulerOptions,
-  host: RefreshHost
+  host: RefreshHost,
 ): RefreshScheduler {
   const bufferMs = options.bufferMs ?? DEFAULT_BUFFER_MS
   const retryBaseMs = options.retryBaseMs ?? 5000
@@ -147,7 +148,7 @@ export function createRefreshScheduler(
     try {
       stopCredentialFeed = crossTab.port.onCredential(
         key,
-        adoptPublishedCredential
+        adoptPublishedCredential,
       )
       releaseLeadership = crossTab.port.requestLeadership(key, () => {
         // A grant is honored only for the coordination generation that issued
@@ -220,30 +221,28 @@ export function createRefreshScheduler(
     } finally {
       armingScheduledRefresh = false
     }
-    // A follower holds past the leader's refresh point by bounded random
-    // jitter; when no published credential has arrived by then, the leader
-    // is gone and this tab refreshes for itself. Never tighter than one
-    // retry interval: a token already inside the buffer (a host buffer at
-    // or above the TTL, a skewed clock) would otherwise re-mint in a loop.
-    const jitter = isRefreshLeader ? 0 : Math.random() * followerJitterMs
-    scheduledTimer = setTimeout(
-      () => {
-        scheduledTimer = undefined
-        void runScheduledRefresh()
-      },
-      Math.max(retryBaseMs, expiresAt - bufferMs - now) + jitter
+    const refreshDelay = Math.max(retryBaseMs, expiresAt - bufferMs - now)
+    const cappedRefreshDelay = Math.min(
+      refreshDelay,
+      MAX_TIMER_DELAY_MS - followerJitterMs,
     )
+    const jitter = isRefreshLeader ? 0 : Math.random() * followerJitterMs
+    scheduledTimer = setTimeout(() => {
+      scheduledTimer = undefined
+      void runScheduledRefresh()
+    }, cappedRefreshDelay + jitter)
   }
 
-  /**
-   * Retries are spent and the credential still has time on it: keep serving
-   * it until its expiry instant, then fail closed and tell the host, as the
-   * cloud store's clear-at-expiry does. A dead scheduler must never leave an
-   * expired token in circulation.
-   */
   function armClearAtExpiry(expiring: AccountCredential): void {
-    const now = host.now()
+    const timeUntilExpiry = expiring.expiresAt - host.now()
     clearExpiry()
+    if (timeUntilExpiry > MAX_TIMER_DELAY_MS) {
+      expiryTimer = setTimeout(
+        () => armClearAtExpiry(expiring),
+        MAX_TIMER_DELAY_MS,
+      )
+      return
+    }
     expiryTimer = setTimeout(
       () => {
         expiryTimer = undefined
@@ -252,7 +251,7 @@ export function createRefreshScheduler(
         stopScheduledRefresh()
         reportOutcome?.({ outcome: 'expired', failure: committed })
       },
-      Math.max(0, expiring.expiresAt - now)
+      Math.max(0, timeUntilExpiry),
     )
   }
 
@@ -327,6 +326,6 @@ export function createRefreshScheduler(
       stopScheduledRefresh()
       clearExpiry()
       teardownCoordination()
-    }
+    },
   }
 }

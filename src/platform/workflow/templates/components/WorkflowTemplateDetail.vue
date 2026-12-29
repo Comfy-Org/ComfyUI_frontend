@@ -1,13 +1,13 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import WorkflowTemplateDescription from '@/platform/workflow/templates/components/WorkflowTemplateDescription.vue'
 import WorkflowTemplateDetailGroup from '@/platform/workflow/templates/components/WorkflowTemplateDetailGroup.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import type {
   TemplateDetailGroup,
-  TemplateModelSetup
+  TemplateAssetSetup,
 } from '@/platform/workflow/templates/types/templateDetail'
 
 const {
@@ -17,7 +17,7 @@ const {
   cloudUrl,
   isPartnerNode = false,
   openPending = false,
-  modelSetup
+  assetSetup,
 } = defineProps<{
   title: string
   description: string
@@ -25,12 +25,12 @@ const {
   cloudUrl?: string
   isPartnerNode?: boolean
   openPending?: boolean
-  modelSetup?: TemplateModelSetup
+  assetSetup?: TemplateAssetSetup
 }>()
 
 const emit = defineEmits<{
   'open-template': []
-  'download-models-and-open': []
+  'download-assets-and-open': []
   'download-model': [rowId: string]
 }>()
 
@@ -39,17 +39,17 @@ const detailRoot = ref<HTMLElement | null>(null)
 const detailId = useId()
 const cloudTitleId = `${detailId}-cloud-title`
 const groupTitleId = (groupId: string) => `${detailId}-group-${groupId}`
-const offerDownloadAndOpen = computed(() => modelSetup !== undefined)
-const downloadModelsAndOpenLabel = computed(() => {
+const offerDownloadAndOpen = computed(() => assetSetup !== undefined)
+const downloadAssetsAndOpenLabel = computed(() => {
   const size =
-    modelSetup?.state === 'startable' ? modelSetup.remainingSize : undefined
+    assetSetup?.state === 'startable' ? assetSetup.remainingSize : undefined
   return size
-    ? t('templateWorkflows.detail.downloadModelsAndOpenWithSize', { size })
-    : t('templateWorkflows.detail.downloadModelsAndOpen')
+    ? t('templateWorkflows.detail.downloadAssetsAndOpenWithSize', { size })
+    : t('templateWorkflows.detail.downloadAssetsAndOpen')
 })
 
 defineExpose({
-  focus: () => detailRoot.value?.focus()
+  focus: () => detailRoot.value?.focus(),
 })
 </script>
 
@@ -59,7 +59,7 @@ defineExpose({
     data-testid="template-workflow-detail"
     :aria-label="title"
     tabindex="-1"
-    class="@container/template-detail flex size-full min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground"
+    class="@container/template-detail flex size-full min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground outline-none"
   >
     <div
       class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden border-t border-border/50 @[48rem]/template-detail:grid-cols-[minmax(20rem,5fr)_minmax(0,6fr)] @[48rem]/template-detail:grid-rows-[auto_minmax(0,1fr)]"
@@ -82,7 +82,7 @@ defineExpose({
                 t(
                   isPartnerNode
                     ? 'templateWorkflows.detail.partnerNodeTitle'
-                    : 'templateWorkflows.detail.cloudUpsellTitle'
+                    : 'templateWorkflows.detail.cloudUpsellTitle',
                 )
               }}
             </h3>
@@ -91,7 +91,7 @@ defineExpose({
                 t(
                   isPartnerNode
                     ? 'templateWorkflows.detail.partnerNodeDescription'
-                    : 'templateWorkflows.detail.cloudUpsellDescription'
+                    : 'templateWorkflows.detail.cloudUpsellDescription',
                 )
               }}
             </p>
@@ -147,23 +147,23 @@ defineExpose({
           :aria-disabled="openPending"
           @click="emit('open-template')"
         >
-          {{ t('templateWorkflows.detail.openNow') }}
+          {{ t('templateWorkflows.detail.justOpen') }}
         </Button>
         <Button
           variant="inverted"
           size="lg"
           :loading="openPending"
-          :disabled="modelSetup?.state === 'resolving'"
+          :disabled="assetSetup?.state === 'resolving'"
           @click="
             offerDownloadAndOpen
-              ? emit('download-models-and-open')
+              ? emit('download-assets-and-open')
               : emit('open-template')
           "
         >
           {{
             offerDownloadAndOpen
-              ? downloadModelsAndOpenLabel
-              : t('templateWorkflows.detail.openNow')
+              ? downloadAssetsAndOpenLabel
+              : t('templateWorkflows.detail.open')
           }}
         </Button>
       </div>

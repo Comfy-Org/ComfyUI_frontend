@@ -49,7 +49,7 @@ describe('templateRankingStore', () => {
       // curation = neutral 0.5, freshness = 0.1 (old date), usage = 0
       // score = 0 * 0.5 + 0.5 * 0.3 + 0.1 * 0.2 = 0.17
       expect(
-        store.computeDefaultScore(threeYearsAgo, undefined, 0)
+        store.computeDefaultScore(threeYearsAgo, undefined, 0),
       ).toBeCloseTo(0.17, 2)
     })
 
@@ -69,7 +69,7 @@ describe('templateRankingStore', () => {
       store.largestUsageScore = 100
 
       expect(store.computeDefaultScore('2024-01-01', 0, 0)).toBe(
-        store.computeDefaultScore('2024-01-01', undefined, 0)
+        store.computeDefaultScore('2024-01-01', undefined, 0),
       )
     })
 

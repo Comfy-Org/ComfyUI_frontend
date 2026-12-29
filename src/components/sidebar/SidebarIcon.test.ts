@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
@@ -12,14 +12,14 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: {}
-  }
+    en: {},
+  },
 })
 
 describe('SidebarIcon', () => {
   const exampleProps: SidebarIconProps = {
     icon: 'pi pi-cog',
-    selected: false
+    selected: false,
   }
 
   function renderSidebarIcon(props: Partial<SidebarIconProps> = {}) {
@@ -27,9 +27,9 @@ describe('SidebarIcon', () => {
 
     const result = render(SidebarIcon, {
       global: {
-        plugins: [i18n]
+        plugins: [i18n],
       },
-      props: { ...exampleProps, ...props }
+      props: { ...exampleProps, ...props },
     })
 
     return { ...result, user }
@@ -51,10 +51,10 @@ describe('SidebarIcon', () => {
     renderSidebarIcon({
       tooltip: 'Assets',
       provenanceBadge: 'AI',
-      provenanceLabel: 'Agent-created'
+      provenanceLabel: 'Agent-created',
     })
     expect(screen.getByRole('button')).toHaveAccessibleName(
-      'Assets (Agent-created)'
+      'Assets (Agent-created)',
     )
   })
 
@@ -70,7 +70,7 @@ describe('SidebarIcon', () => {
       () => {
         expect(screen.getByRole('tooltip')).toBeInTheDocument()
       },
-      { timeout: 1000 }
+      { timeout: 1000 },
     )
   })
 
@@ -79,7 +79,7 @@ describe('SidebarIcon', () => {
     renderSidebarIcon({ tooltip: tooltipText })
     expect(screen.getByRole('button')).toHaveAttribute(
       'aria-label',
-      tooltipText
+      tooltipText,
     )
   })
 
@@ -94,10 +94,10 @@ describe('SidebarIcon', () => {
     await waitFor(
       () => {
         expect(screen.getByTestId('tooltip-content')).toHaveTextContent(
-          labelText
+          labelText,
         )
       },
-      { timeout: 1000 }
+      { timeout: 1000 },
     )
   })
 })

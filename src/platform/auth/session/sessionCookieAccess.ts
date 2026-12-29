@@ -11,7 +11,7 @@ export function provideEnsureSessionCookie(ensure: () => Promise<void>): void {
 export function ensureSessionCookie(): Promise<void> {
   assert(
     providedEnsureSessionCookie,
-    'authStore has not provided ensureSessionCookie'
+    'authStore has not provided ensureSessionCookie',
   )
   return providedEnsureSessionCookie()
 }

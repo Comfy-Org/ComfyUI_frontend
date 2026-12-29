@@ -1,5 +1,5 @@
-import * as THREE from 'three'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import * as THREE from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,7 +12,7 @@ const {
   mockGetHelper,
   mockDispose,
   transformControlsInstances,
-  omitGetPointer
+  omitGetPointer,
 } = vi.hoisted(() => ({
   mockSetMode: vi.fn(),
   mockAttach: vi.fn(),
@@ -20,13 +20,14 @@ const {
   mockGetHelper: vi.fn(),
   mockDispose: vi.fn(),
   transformControlsInstances: [] as unknown[],
-  omitGetPointer: { value: false }
+  omitGetPointer: { value: false },
 }))
 
 vi.mock(import('three/examples/jsm/controls/TransformControls'), () => {
   class TransformControls {
     enabled = true
     dragging = false
+    axis: string | null = null
     camera: THREE.Camera
     _getPointer?: (event: PointerEvent) => {
       x: number
@@ -101,7 +102,7 @@ describe('GizmoManager', () => {
       interactionElement,
       orbitControls,
       () => camera,
-      onTransformChange
+      onTransformChange,
     )
   })
 
@@ -122,13 +123,13 @@ describe('GizmoManager', () => {
       manager.setPointerNdcSource((clientX, clientY) => ({
         x: clientX / 100,
         y: clientY / 100,
-        inside: true
+        inside: true,
       }))
 
       const pointer = getPointerOverride()!({
         clientX: 50,
         clientY: -25,
-        button: 2
+        button: 2,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: 0.5, y: -0.25, button: 2 })
@@ -141,7 +142,7 @@ describe('GizmoManager', () => {
       const pointer = getPointerOverride()!({
         clientX: 0,
         clientY: 0,
-        button: 0
+        button: 0,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: 10, y: 10, button: 0 })
@@ -154,7 +155,7 @@ describe('GizmoManager', () => {
       const pointer = getPointerOverride()!({
         clientX: 0,
         clientY: 0,
-        button: 0
+        button: 0,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: 10, y: 10, button: 0 })
@@ -168,7 +169,7 @@ describe('GizmoManager', () => {
       const pointer = getPointerOverride()!({
         clientX: 0,
         clientY: 0,
-        button: -1
+        button: -1,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: -1.2, y: 0.4, button: -1 })
@@ -181,7 +182,7 @@ describe('GizmoManager', () => {
       const pointer = getPointerOverride()!({
         clientX: 0,
         clientY: 0,
-        button: 1
+        button: 1,
       } as PointerEvent)
 
       expect(pointer).toEqual({ x: 0.5, y: 0.5, button: 1 })
@@ -193,7 +194,7 @@ describe('GizmoManager', () => {
       const stock = getPointerOverride()!({
         clientX: 40,
         clientY: 60,
-        button: 2
+        button: 2,
       } as PointerEvent)
       expect(stock).toEqual({ x: 0, y: 0, button: 2 })
 
@@ -202,7 +203,7 @@ describe('GizmoManager', () => {
       const mapped = getPointerOverride()!({
         clientX: 40,
         clientY: 60,
-        button: 2
+        button: 2,
       } as PointerEvent)
       expect(mapped).toEqual({ x: 0.5, y: -0.25, button: 2 })
     })
@@ -214,9 +215,98 @@ describe('GizmoManager', () => {
       manager.init()
 
       expect(console.warn).toHaveBeenCalledWith(
-        expect.stringContaining('_getPointer')
+        expect.stringContaining('_getPointer'),
       )
       expect(lastControls()._getPointer).toBeUndefined()
+    })
+  })
+
+  describe('scale drag', () => {
+    type DragControls = {
+      dragging: boolean
+      axis: string | null
+      _getPointer: (event: PointerEvent) => unknown
+      emit: (event: string, data: unknown) => void
+    }
+
+    function startDrag(mode: 'scale' | 'translate', axis: string) {
+      manager.init()
+      manager.setPointerNdcSource((clientX, clientY) => ({
+        x: clientX,
+        y: clientY,
+        inside: true,
+      }))
+      const model = new THREE.Object3D()
+      model.scale.set(2, 2, 2)
+      manager.setupForModel(model)
+      manager.setEnabled(true)
+      manager.setMode(mode)
+      const controls = transformControlsInstances.at(-1) as DragControls
+      controls.axis = axis
+      controls._getPointer(
+        fromPartial<PointerEvent>({ clientX: 100, clientY: 100, button: 0 }),
+      )
+      controls.dragging = true
+      controls.emit('mouseDown', { mode })
+
+      function move(clientX: number, clientY: number, shiftKey = false) {
+        return controls._getPointer(
+          fromPartial<PointerEvent>({ clientX, clientY, shiftKey, button: -1 }),
+        )
+      }
+      function objectChange() {
+        controls.emit('objectChange', {})
+      }
+      return { model, move, objectChange }
+    }
+
+    it.for([
+      { name: 'right grows', to: [220, 100], factor: Math.E },
+      { name: 'down shrinks', to: [100, 220], factor: 1 / Math.E },
+      {
+        name: 'far left stays positive',
+        to: [-2300, 100],
+        factor: Math.exp(-20),
+      },
+    ])('uniform handle: $name', ({ to, factor }) => {
+      const { model, move, objectChange } = startDrag('scale', 'XYZ')
+      move(to[0], to[1])
+      model.scale.set(-50, -50, -50)
+      objectChange()
+
+      expect(model.scale.x).toBeCloseTo(2 * factor, 10)
+      expect(model.scale.y).toBeCloseTo(2 * factor, 10)
+      expect(model.scale.z).toBeCloseTo(2 * factor, 10)
+      expect(model.scale.x).toBeGreaterThan(0)
+    })
+
+    it('keeps the start sign when an axis drag crosses the origin', () => {
+      const { model, move, objectChange } = startDrag('scale', 'X')
+      move(40, 100)
+      model.scale.set(-3, 2, 2)
+      objectChange()
+
+      expect(model.scale.toArray()).toEqual([0.001, 2, 2])
+    })
+
+    it('moves the virtual pointer at a tenth of the speed while Shift is held', () => {
+      const { model, move, objectChange } = startDrag('scale', 'XYZ')
+      move(160, 100)
+      const pointer = move(220, 100, true)
+      objectChange()
+
+      expect(pointer).toEqual({ x: 166, y: 100, button: -1 })
+      expect(model.scale.x).toBeCloseTo(2 * Math.exp(66 / 120), 10)
+    })
+
+    it('leaves translate drags to TransformControls', () => {
+      const { model, move, objectChange } = startDrag('translate', 'X')
+      const pointer = move(220, 100, true)
+      model.scale.set(-3, 2, 2)
+      objectChange()
+
+      expect(pointer).toEqual({ x: 220, y: 100, button: -1 })
+      expect(model.scale.toArray()).toEqual([-3, 2, 2])
     })
   })
 
@@ -400,7 +490,7 @@ describe('GizmoManager', () => {
       manager.applyTransform(
         { x: 0, y: 0, z: 0 },
         { x: 0, y: 0, z: 0 },
-        { x: 2, y: 3, z: 4 }
+        { x: 2, y: 3, z: 4 },
       )
 
       expect(model.scale.x).toBeCloseTo(2)
@@ -411,7 +501,7 @@ describe('GizmoManager', () => {
     it('does nothing without a target', () => {
       manager.init()
       expect(() =>
-        manager.applyTransform({ x: 1, y: 2, z: 3 }, { x: 0, y: 0, z: 0 })
+        manager.applyTransform({ x: 1, y: 2, z: 3 }, { x: 0, y: 0, z: 0 }),
       ).not.toThrow()
     })
   })
@@ -425,7 +515,7 @@ describe('GizmoManager', () => {
       manager.applyModelTransform({
         position: { x: 1, y: 2, z: 3 },
         quaternion: { x: 0.1, y: 0.2, z: 0.3, w: 0.92 },
-        scale: { x: 2, y: 2, z: 2 }
+        scale: { x: 2, y: 2, z: 2 },
       })
 
       expect(model.position.x).toBeCloseTo(1)
@@ -445,8 +535,8 @@ describe('GizmoManager', () => {
         manager.applyModelTransform({
           position: { x: 0, y: 0, z: 0 },
           quaternion: { x: 0, y: 0, z: 0, w: 1 },
-          scale: { x: 1, y: 1, z: 1 }
-        })
+          scale: { x: 1, y: 1, z: 1 },
+        }),
       ).not.toThrow()
     })
   })

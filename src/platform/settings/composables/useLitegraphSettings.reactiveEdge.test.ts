@@ -1,5 +1,5 @@
-import { effectScope, nextTick } from 'vue'
 import { expect, it, vi } from 'vitest'
+import { effectScope, nextTick } from 'vue'
 
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -13,7 +13,7 @@ const createCanvas = (draw: () => void) => {
   element.getContext = vi.fn().mockReturnValue({})
   const canvas = new LGraphCanvas(element, new LGraph(), {
     skip_events: true,
-    skip_render: true
+    skip_render: true,
   })
   vi.spyOn(canvas, 'draw').mockImplementation(draw)
   return canvas

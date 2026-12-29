@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import {
   nodesOutsideViewport,
   nodesWithoutGeometry,
-  overlappingNodePairs
+  overlappingNodePairs,
 } from '@e2e/fixtures/utils/nodeLayoutGeometry'
+import { expect } from '@playwright/test'
 
 const BATCHED_CASE = 'agent-rec-batched-ops'
 const SEQUENTIAL_CASE = 'agent-rec-three-sequential-adds'
@@ -17,7 +16,7 @@ test.describe('Agent layout quality', { tag: ['@cloud', '@vue-nodes'] }, () => {
     test.use({ conversationCase: BATCHED_CASE })
 
     test('draws every node without overlapping another', async ({
-      agentConversation
+      agentConversation,
     }) => {
       test.setTimeout(90_000)
       await agentConversation.runTurns()
@@ -35,7 +34,7 @@ test.describe('Agent layout quality', { tag: ['@cloud', '@vue-nodes'] }, () => {
 
     test('draws every node inside the viewport', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       await agentConversation.runTurns()
@@ -53,7 +52,7 @@ test.describe('Agent layout quality', { tag: ['@cloud', '@vue-nodes'] }, () => {
     test.use({ conversationCase: SEQUENTIAL_CASE })
 
     test('draws every node without overlapping another', async ({
-      agentConversation
+      agentConversation,
     }) => {
       test.setTimeout(90_000)
       await agentConversation.runTurns()

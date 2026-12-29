@@ -1,6 +1,6 @@
 import type {
   LGraphConfig,
-  LGraphExtra
+  LGraphExtra,
 } from '@comfyorg/graph-model/entityRegistry'
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
@@ -15,7 +15,7 @@ interface GraphMetadata {
 
 export const useGraphMetadataStore = defineStore('graphMetadata', () => {
   const metadataByRoot = shallowReactive(
-    new Map<UUID, Map<UUID, GraphMetadata>>()
+    new Map<UUID, Map<UUID, GraphMetadata>>(),
   )
 
   function get(rootGraphId: UUID, graphId: UUID = rootGraphId): GraphMetadata {
@@ -30,7 +30,7 @@ export const useGraphMetadataStore = defineStore('graphMetadata', () => {
     const created = shallowReactive<GraphMetadata>({
       revision: 0,
       config: {},
-      extra: {}
+      extra: {},
     })
     metadata.set(graphId, created)
     return created

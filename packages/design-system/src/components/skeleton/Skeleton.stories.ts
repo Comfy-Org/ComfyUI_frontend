@@ -6,7 +6,7 @@ const meta: Meta<typeof Skeleton> = {
   title: 'Components/Skeleton',
   component: Skeleton,
   tags: ['autodocs'],
-  args: { class: 'h-4 w-48' }
+  args: { class: 'h-4 w-48' },
 }
 
 export default meta
@@ -24,6 +24,6 @@ export const CardPlaceholder: Story = {
           <Skeleton class="h-4 w-3/5" />
           <Skeleton class="h-3 w-full" />
         </div>
-      </div>`
-  })
+      </div>`,
+  }),
 }

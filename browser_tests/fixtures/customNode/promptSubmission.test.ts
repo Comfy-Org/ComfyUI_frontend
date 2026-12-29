@@ -1,11 +1,10 @@
-import { describe, expect, it } from 'vitest'
-
 import {
   capturePromptResponse,
   isServerSideFault,
   serverSideFault,
-  summarizePromptError
+  summarizePromptError,
 } from '@e2e/fixtures/customNode/promptSubmission'
+import { describe, expect, it } from 'vitest'
 
 describe('summarizePromptError', () => {
   it('names the node class and failing input', () => {
@@ -16,12 +15,12 @@ describe('summarizePromptError', () => {
           '7': {
             class_type: 'ImpactInt',
             errors: [
-              { type: 'value_not_in_list', message: 'msg', details: 'value' }
+              { type: 'value_not_in_list', message: 'msg', details: 'value' },
             ],
-            dependent_outputs: []
-          }
-        }
-      })
+            dependent_outputs: [],
+          },
+        },
+      }),
     ).toBe('failed; ImpactInt: value')
   })
 
@@ -33,12 +32,12 @@ describe('summarizePromptError', () => {
           '3': {
             class_type: 'KSampler',
             errors: [
-              { type: 'x', message: 'required input missing', details: '' }
+              { type: 'x', message: 'required input missing', details: '' },
             ],
-            dependent_outputs: []
-          }
-        }
-      })
+            dependent_outputs: [],
+          },
+        },
+      }),
     ).toBe('KSampler: required input missing')
     expect(summarizePromptError(null)).toBeUndefined()
     expect(summarizePromptError('not an object')).toBeUndefined()
@@ -53,17 +52,17 @@ describe('capturePromptResponse', () => {
         {
           sequence: 1,
           status: 400,
-          body: { error: { message: 'prompt rejected' }, node_errors: {} }
-        }
-      )
+          body: { error: { message: 'prompt rejected' }, node_errors: {} },
+        },
+      ),
     ).toEqual({
       sequence: 1,
       promptId: undefined,
       rejection: {
         status: 400,
         summary: 'prompt rejected',
-        errorType: undefined
-      }
+        errorType: undefined,
+      },
     })
 
     const server = capturePromptResponse(
@@ -74,15 +73,15 @@ describe('capturePromptResponse', () => {
         body: {
           error: {
             message: 'Failed to create job record',
-            type: 'DATABASE_ERROR'
-          }
-        }
-      }
+            type: 'DATABASE_ERROR',
+          },
+        },
+      },
     )
     const failure = serverSideFault(server.rejection!)
     expect(isServerSideFault(failure)).toBe(true)
     expect(failure.message).toBe(
-      'prompt submission failed server-side (HTTP 500 POST /prompt) - Failed to create job record [type: DATABASE_ERROR] - backend/environment fault, not a pack validation reject'
+      'prompt submission failed server-side (HTTP 500 POST /prompt) - Failed to create job record [type: DATABASE_ERROR] - backend/environment fault, not a pack validation reject',
     )
     expect(isServerSideFault(new Error('VALIDATION_FAIL'))).toBe(false)
   })
@@ -94,25 +93,25 @@ describe('capturePromptResponse', () => {
         sequence: 2,
         status: 200,
         body: { prompt_id: 'newer-success' },
-        promptId: 'newer-success'
-      }
+        promptId: 'newer-success',
+      },
     )
     expect(
       capturePromptResponse(success, {
         sequence: 1,
         status: 500,
-        body: { error: { message: 'older rejection' } }
-      })
+        body: { error: { message: 'older rejection' } },
+      }),
     ).toBe(success)
   })
 
   it('represents a non-JSON 5xx as an environment fault', () => {
     const captured = capturePromptResponse(
       { sequence: 0 },
-      { sequence: 1, status: 502, body: undefined }
+      { sequence: 1, status: 502, body: undefined },
     )
     expect(serverSideFault(captured.rejection!).message).toBe(
-      'prompt submission failed server-side (HTTP 502 POST /prompt) - backend/environment fault, not a pack validation reject'
+      'prompt submission failed server-side (HTTP 502 POST /prompt) - backend/environment fault, not a pack validation reject',
     )
   })
 })

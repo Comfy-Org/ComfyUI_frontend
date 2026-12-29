@@ -1,8 +1,7 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 /** Locate a workflow label in whatever panel is visible (browse or search). */
 function findWorkflow(page: Page, name: string) {
@@ -15,7 +14,7 @@ test.describe('Workflow sidebar - search', () => {
   test.beforeEach(async ({ comfyPage }) => {
     await comfyPage.workflow.setupWorkflowsDirectory({
       'alpha-workflow.json': 'default.json',
-      'beta-workflow.json': 'default.json'
+      'beta-workflow.json': 'default.json',
     })
     await comfyPage.menu.workflowsTab.open()
   })
@@ -57,13 +56,13 @@ test.describe('Workflow sidebar - search', () => {
       await comfyPage.workflow.setupWorkflowsDirectory({
         'alpha-workflow.json': 'default.json',
         'beta-workflow.json': 'default.json',
-        'gamma-workflow.json': 'default.json'
+        'gamma-workflow.json': 'default.json',
       })
       await comfyPage.menu.workflowsTab.open()
     })
 
     test('Deleting a workflow while search is active removes it from results', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.workflowsTab
 
@@ -71,7 +70,7 @@ test.describe('Workflow sidebar - search', () => {
       await expect(findWorkflow(comfyPage.page, 'alpha-workflow')).toBeVisible()
 
       await findWorkflow(comfyPage.page, 'alpha-workflow').click({
-        button: 'right'
+        button: 'right',
       })
       await comfyPage.contextMenu.clickMenuItem('Delete')
 
@@ -79,7 +78,7 @@ test.describe('Workflow sidebar - search', () => {
     })
 
     test('Deleting during search does not affect other matched results', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.workflowsTab
 
@@ -90,7 +89,7 @@ test.describe('Workflow sidebar - search', () => {
       await expect(findWorkflow(comfyPage.page, 'gamma-workflow')).toBeVisible()
 
       await findWorkflow(comfyPage.page, 'alpha-workflow').click({
-        button: 'right'
+        button: 'right',
       })
       await comfyPage.contextMenu.clickMenuItem('Delete')
 
@@ -100,7 +99,7 @@ test.describe('Workflow sidebar - search', () => {
     })
 
     test('Clearing search after deleting during search shows correct workflows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.workflowsTab
 
@@ -108,7 +107,7 @@ test.describe('Workflow sidebar - search', () => {
       await expect(findWorkflow(comfyPage.page, 'alpha-workflow')).toBeVisible()
 
       await findWorkflow(comfyPage.page, 'alpha-workflow').click({
-        button: 'right'
+        button: 'right',
       })
       await comfyPage.contextMenu.clickMenuItem('Delete')
 

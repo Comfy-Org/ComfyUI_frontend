@@ -1,12 +1,10 @@
-import type { Locator } from '@playwright/test'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import type { Locator } from '@playwright/test'
 
 const WORKFLOW = 'subgraphs/subgraph-promoted-int-text-with-primitives'
 const HOST_ID = '1'
@@ -24,12 +22,12 @@ async function centerOf(locator: Locator) {
 async function isInputConnected(
   comfyPage: ComfyPage,
   nodeId: string,
-  slot: number
+  slot: number,
 ) {
   return comfyPage.page.evaluate(
     ([id, slot]) =>
       window.app!.graph.getNodeById(id)?.isInputConnected(slot) ?? false,
-    [toNodeId(nodeId), slot] as const
+    [toNodeId(nodeId), slot] as const,
   )
 }
 
@@ -43,24 +41,24 @@ test.describe(
 
     for (const [label, targetId, widthInput] of [
       ['promoted subgraph host', HOST_ID, HOST_WIDTH_INPUT],
-      ['plain EmptyLatentImage', PLAIN_LATENT_ID, PLAIN_WIDTH_INPUT]
+      ['plain EmptyLatentImage', PLAIN_LATENT_ID, PLAIN_WIDTH_INPUT],
     ] as const) {
       test(`keeps the width label visible after an Int is wired into the ${label}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const node = comfyPage.vueNodes.getNodeLocator(targetId)
         const widthLabel = node.getByText('width', { exact: true })
         const widthDot = comfyPage.vueNodes.getInputSlotConnectionDot(
           targetId,
-          widthInput
+          widthInput,
         )
         await expect(widthLabel).toBeVisible()
 
         await comfyPage.canvasOps.dragAndDrop(
           await centerOf(
-            comfyPage.vueNodes.getOutputSlotConnectionDot(PRIMITIVE_INT_ID, 0)
+            comfyPage.vueNodes.getOutputSlotConnectionDot(PRIMITIVE_INT_ID, 0),
           ),
-          await centerOf(widthDot)
+          await centerOf(widthDot),
         )
         await expect
           .poll(() => isInputConnected(comfyPage, targetId, widthInput))
@@ -70,5 +68,5 @@ test.describe(
         await expect(widthLabel).toBeVisible()
       })
     }
-  }
+  },
 )

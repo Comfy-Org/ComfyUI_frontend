@@ -1,7 +1,9 @@
-import { useI18n } from 'vue-i18n'
-
-import type { BillingPlansData } from '@comfyorg/account-core/billing'
+import type {
+  BillingFailure,
+  BillingPlansData,
+} from '@comfyorg/account-core/billing'
 import { PURCHASE_REFUSAL_SERVER_CODES } from '@comfyorg/account-core/billing'
+import { useI18n } from 'vue-i18n'
 
 import { unbrokenDate } from '@/checkout/longDate'
 
@@ -28,12 +30,13 @@ export interface HostedCopy {
 interface RefusedCall {
   readonly code: string
   readonly serverMessage?: string
+  readonly details?: BillingFailure['details']
 }
 
 const SERVER_WORDED_CODES: ReadonlySet<string> = new Set([
   'REQUEST_FAILED',
   'CONFLICT',
-  ...PURCHASE_REFUSAL_SERVER_CODES
+  ...PURCHASE_REFUSAL_SERVER_CODES,
 ])
 
 export function useHostedCopy(): HostedCopy {
@@ -44,7 +47,9 @@ export function useHostedCopy(): HostedCopy {
     return code !== undefined && te(key) ? t(key) : t(`hosted.${group}.unknown`)
   }
 
-  function refusal({ code, serverMessage }: RefusedCall): string {
+  function refusal({ code, serverMessage, details }: RefusedCall): string {
+    if (code === 'INVALID_AMOUNT' && details?.reason === 'above_max')
+      return t('checkout.fullPage.ending.amount_above_limit.body')
     return SERVER_WORDED_CODES.has(code) && serverMessage
       ? serverMessage
       : coded('failure', code)
@@ -55,10 +60,10 @@ export function useHostedCopy(): HostedCopy {
     planName: (plan) =>
       t('hosted.plan.name', {
         tier: coded('tier', plan.tier),
-        duration: coded('duration', plan.duration)
+        duration: coded('duration', plan.duration),
       }),
     refusal,
     date: (isoDate) => unbrokenDate(d(new Date(isoDate), 'medium')),
-    money: (cents) => n(Number(cents) / 100, 'currency')
+    money: (cents) => n(Number(cents) / 100, 'currency'),
   }
 }

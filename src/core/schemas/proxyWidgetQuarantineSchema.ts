@@ -1,7 +1,6 @@
-import { z } from 'zod'
-
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { z } from 'zod'
 
 import { parseNodePropertyArray } from './parseNodePropertyArray'
 import { serializedProxyWidgetTupleSchema } from './promotionSchema'
@@ -12,7 +11,7 @@ const proxyWidgetQuarantineReasonSchema = z.enum([
   'missingSubgraphInput',
   'ambiguousSubgraphInput',
   'unlinkedSourceWidget',
-  'primitiveBypassFailed'
+  'primitiveBypassFailed',
 ])
 export type ProxyWidgetQuarantineReason = z.infer<
   typeof proxyWidgetQuarantineReasonSchema
@@ -22,11 +21,11 @@ const proxyWidgetErrorQuarantineEntrySchema = z.object({
   originalEntry: serializedProxyWidgetTupleSchema,
   reason: proxyWidgetQuarantineReasonSchema,
   hostValue: z.unknown().optional(),
-  attemptedAtVersion: z.literal(1)
+  attemptedAtVersion: z.literal(1),
 })
 
 const proxyWidgetErrorQuarantinePropertySchema = z.array(
-  proxyWidgetErrorQuarantineEntrySchema
+  proxyWidgetErrorQuarantineEntrySchema,
 )
 
 export type ProxyWidgetErrorQuarantineEntry = Omit<
@@ -35,11 +34,11 @@ export type ProxyWidgetErrorQuarantineEntry = Omit<
 > & { hostValue?: WidgetValue }
 
 export function parseProxyWidgetErrorQuarantine(
-  property: NodeProperty | undefined
+  property: NodeProperty | undefined,
 ): ProxyWidgetErrorQuarantineEntry[] {
   return parseNodePropertyArray(
     property,
     proxyWidgetErrorQuarantinePropertySchema,
-    'properties.proxyWidgetErrorQuarantine'
+    'properties.proxyWidgetErrorQuarantine',
   ) as ProxyWidgetErrorQuarantineEntry[]
 }

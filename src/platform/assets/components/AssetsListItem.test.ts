@@ -1,9 +1,8 @@
-import { nextTick } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-
-import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import AssetsListItem from './AssetsListItem.vue'
 
@@ -12,7 +11,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const globalConfig = { plugins: [i18n] }
@@ -36,9 +35,9 @@ describe('AssetsListItem', () => {
       props: {
         previewUrl: 'https://example.com/preview.mp4',
         previewAlt: 'clip.mp4',
-        isVideoPreview: true
+        isVideoPreview: true,
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- no ARIA role for <video> in happy-dom
@@ -51,7 +50,7 @@ describe('AssetsListItem', () => {
     expect(container.querySelector('.bg-black\\/15')).toBeInTheDocument()
     expect(
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- CSS class query for play icon styling
-      container.querySelector('.icon-\\[lucide--play\\]')
+      container.querySelector('.icon-\\[lucide--play\\]'),
     ).toBeInTheDocument()
   })
 
@@ -59,9 +58,9 @@ describe('AssetsListItem', () => {
     const { container } = render(AssetsListItem, {
       props: {
         previewUrl: 'https://example.com/preview.mp4',
-        isVideoPreview: true
+        isVideoPreview: true,
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- no ARIA role for <video> in happy-dom
@@ -91,9 +90,9 @@ describe('AssetsListItem', () => {
     const { container, emitted } = render(AssetsListItem, {
       props: {
         previewUrl: 'https://example.com/preview.mp4',
-        isVideoPreview: true
+        isVideoPreview: true,
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- no ARIA role for <video> in happy-dom
@@ -117,13 +116,13 @@ describe('AssetsListItem', () => {
     const { container } = render(AssetsListItem, {
       props: {
         previewUrl: 'https://example.com/preview.mp4',
-        isVideoPreview: true
+        isVideoPreview: true,
       },
       attrs: {
         role: 'button',
-        'aria-label': 'clip.mp4 video'
+        'aria-label': 'clip.mp4 video',
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- no ARIA role for <video> in happy-dom
@@ -142,9 +141,9 @@ describe('AssetsListItem', () => {
       props: {
         previewUrl: 'https://example.com/preview.jpg',
         previewAlt: 'image.png',
-        isVideoPreview: false
+        isVideoPreview: false,
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     expect(screen.getByRole('img')).toBeInTheDocument()
@@ -153,7 +152,7 @@ describe('AssetsListItem', () => {
     expect(container.querySelector('video')).not.toBeInTheDocument()
     expect(
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- CSS class query for play icon styling
-      container.querySelector('.icon-\\[lucide--play\\]')
+      container.querySelector('.icon-\\[lucide--play\\]'),
     ).not.toBeInTheDocument()
   })
 
@@ -162,9 +161,9 @@ describe('AssetsListItem', () => {
     const { emitted } = render(AssetsListItem, {
       props: {
         previewUrl: 'https://example.com/preview.jpg',
-        previewAlt: 'image.png'
+        previewAlt: 'image.png',
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     await user.click(screen.getByRole('img'))
@@ -176,9 +175,9 @@ describe('AssetsListItem', () => {
     const user = userEvent.setup()
     const { container, emitted } = render(AssetsListItem, {
       props: {
-        iconName: 'icon-[lucide--box]'
+        iconName: 'icon-[lucide--box]',
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- aria-hidden icon, no semantic query available

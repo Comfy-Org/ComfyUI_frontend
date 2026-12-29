@@ -5,21 +5,21 @@ import { highlightQuery } from './highlightQuery'
 describe('highlightQuery', () => {
   it('should return one plain-text part when query is empty', () => {
     expect(highlightQuery('Hello World', '')).toEqual([
-      { text: 'Hello World', highlighted: false }
+      { text: 'Hello World', highlighted: false },
     ])
   })
 
   it('should mark matching text for highlighting', () => {
     expect(highlightQuery('Hello World', 'World')).toEqual([
       { text: 'Hello ', highlighted: false },
-      { text: 'World', highlighted: true }
+      { text: 'World', highlighted: true },
     ])
   })
 
   it('should be case-insensitive', () => {
     expect(highlightQuery('Hello World', 'hello')).toEqual([
       { text: 'Hello', highlighted: true },
-      { text: ' World', highlighted: false }
+      { text: ' World', highlighted: false },
     ])
   })
 
@@ -27,7 +27,7 @@ describe('highlightQuery', () => {
     expect(highlightQuery('<script>alert("xss")</script>', 'alert')).toEqual([
       { text: '<script>', highlighted: false },
       { text: 'alert', highlighted: true },
-      { text: '("xss")</script>', highlighted: false }
+      { text: '("xss")</script>', highlighted: false },
     ])
   })
 
@@ -35,7 +35,7 @@ describe('highlightQuery', () => {
     expect(highlightQuery('price is $10.00', '$10')).toEqual([
       { text: 'price is ', highlighted: false },
       { text: '$10', highlighted: true },
-      { text: '.00', highlighted: false }
+      { text: '.00', highlighted: false },
     ])
   })
 
@@ -43,7 +43,7 @@ describe('highlightQuery', () => {
     expect(highlightQuery('foo bar foo', 'foo')).toEqual([
       { text: 'foo', highlighted: true },
       { text: ' bar ', highlighted: false },
-      { text: 'foo', highlighted: true }
+      { text: 'foo', highlighted: true },
     ])
   })
 
@@ -51,25 +51,25 @@ describe('highlightQuery', () => {
     expect(highlightQuery('convert image to mask', 'geto')).toEqual([
       { text: 'convert ima', highlighted: false },
       { text: 'ge to', highlighted: true },
-      { text: ' mask', highlighted: false }
+      { text: ' mask', highlighted: false },
     ])
   })
 
   it('should not match across line breaks', () => {
     expect(highlightQuery('ge\nto', 'geto')).toEqual([
-      { text: 'ge\nto', highlighted: false }
+      { text: 'ge\nto', highlighted: false },
     ])
   })
 
   it('should not match across tabs', () => {
     expect(highlightQuery('ge\tto', 'geto')).toEqual([
-      { text: 'ge\tto', highlighted: false }
+      { text: 'ge\tto', highlighted: false },
     ])
   })
 
   it('should not match across multiple spaces', () => {
     expect(highlightQuery('ge  to', 'geto')).toEqual([
-      { text: 'ge  to', highlighted: false }
+      { text: 'ge  to', highlighted: false },
     ])
   })
 
@@ -96,7 +96,7 @@ describe('highlightQuery', () => {
     expect(highlightQuery(text, query)).toEqual([
       { text: 'x', highlighted: false },
       { text: query, highlighted: true },
-      { text: 'y', highlighted: false }
+      { text: 'y', highlighted: false },
     ])
   })
 })

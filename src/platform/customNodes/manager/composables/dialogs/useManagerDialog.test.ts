@@ -2,17 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { api } from '@/scripts/api'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useSystemStatsStore } from '@/stores/systemStatsStore'
-import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
 import {
   ManagerUIState,
-  __resetIncompatibleToastGuard
+  __resetIncompatibleToastGuard,
 } from '@/platform/customNodes/manager/composables/useManagerState'
+import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { api } from '@/scripts/api'
+import { useDialogStore } from '@/stores/dialogStore'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 vi.mock(import('@/i18n'))
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
@@ -26,9 +26,9 @@ const systemStats = (argv: string[]) => ({
     pytorch_version: '2.0.0',
     argv,
     ram_total: 16000000000,
-    ram_free: 8000000000
+    ram_free: 8000000000,
   },
-  devices: []
+  devices: [],
 })
 
 /** Drives the real useManagerState() into the given state via its inputs. */
@@ -39,10 +39,10 @@ function setManagerState(state: ManagerUIState) {
     argv.push('--enable-manager-legacy-ui')
   useSystemStatsStore().$patch({
     systemStats: systemStats(argv),
-    isInitialized: true
+    isInitialized: true,
   })
   vi.spyOn(api, 'getClientFeatureFlags').mockReturnValue({
-    supports_manager_v4_ui: true
+    supports_manager_v4_ui: true,
   })
   vi.spyOn(api, 'getServerFeature').mockImplementation((name: string) => {
     if (name === 'extension.manager.supports_v4') return true
@@ -56,13 +56,13 @@ const incompatibleToast = expect.objectContaining({
   description: 'manager.incompatibleVersion.message',
   duration: 15000,
   kind: 'warning',
-  title: 'manager.incompatibleVersion.title'
+  title: 'manager.incompatibleVersion.title',
 })
 
 const legacyErrorToast = expect.objectContaining({
   description: 'manager.legacyMenuNotAvailable',
   kind: 'error',
-  title: 'g.error'
+  title: 'g.error',
 })
 
 describe('useManagerDialog', () => {
@@ -87,7 +87,7 @@ describe('useManagerDialog', () => {
   it('hide() closes the global-manager dialog', () => {
     useManagerDialog().hide()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'global-manager'
+      key: 'global-manager',
     })
   })
 
@@ -104,7 +104,7 @@ describe('useManagerDialog', () => {
       setManagerState(ManagerUIState.INCOMPATIBLE)
       useSystemStatsStore().systemStats = systemStats([
         'main.py',
-        '--enable-manager'
+        '--enable-manager',
       ])
       await nextTick()
 
@@ -133,12 +133,12 @@ describe('useManagerDialog', () => {
       setManagerState(ManagerUIState.NEW_UI)
       await useManagerDialog().openManager({
         initialTab: ManagerTab.Missing,
-        initialPackId: 'pack-1'
+        initialPackId: 'pack-1',
       })
       const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
       expect(args.props).toMatchObject({
         initialTab: ManagerTab.Missing,
-        initialPackId: 'pack-1'
+        initialPackId: 'pack-1',
       })
     })
 
@@ -155,24 +155,24 @@ describe('useManagerDialog', () => {
       await useManagerDialog().openManager()
       await useManagerDialog().openManager({ legacyCommand: 'Custom.Command' })
       expect(
-        vi.mocked(useCommandStore().execute).mock.calls.map(([id]) => id)
+        vi.mocked(useCommandStore().execute).mock.calls.map(([id]) => id),
       ).toEqual(['Comfy.Manager.Menu.ToggleVisibility', 'Custom.Command'])
     })
 
     it.for([
       { showToastOnLegacyError: undefined, toasts: 1, settings: 0 },
-      { showToastOnLegacyError: false, toasts: 0, settings: 1 }
+      { showToastOnLegacyError: false, toasts: 0, settings: 1 },
     ])(
       'LEGACY_UI command failure with showToastOnLegacyError=$showToastOnLegacyError',
       async ({ showToastOnLegacyError, toasts, settings }) => {
         setManagerState(ManagerUIState.LEGACY_UI)
         vi.mocked(useCommandStore().execute).mockRejectedValue(
-          new Error('missing')
+          new Error('missing'),
         )
         await useManagerDialog().openManager({ showToastOnLegacyError })
         expect(useToast().toasts).toHaveLength(toasts)
         expect(useSettingsDialog().show).toHaveBeenCalledTimes(settings)
-      }
+      },
     )
   })
 })
