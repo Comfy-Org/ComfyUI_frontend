@@ -25,11 +25,13 @@ import {
   LiteGraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { reorderSubgraphOutputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
@@ -83,12 +85,14 @@ const CATALOG: WidgetCatalog = {
 /** A subgraph whose interior ids 7 and 8 collide with root nodes. */
 function workflow(
   types: [string, string] = ['prompt', 'prompt'],
-  wireSeedToOutput = false,
+  seedOutputs: readonly string[] = [],
 ) {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
     rootGraph: graph,
-    ...(wireSeedToOutput ? { outputs: [{ name: 'out', type: 'NUMBER' }] } : {}),
+    ...(seedOutputs.length
+      ? { outputs: seedOutputs.map((name) => ({ name, type: 'NUMBER' })) }
+      : {}),
   })
   graph.subgraphs.set(subgraph.id, subgraph)
   for (const [index, type] of types.entries()) {
@@ -98,7 +102,7 @@ function workflow(
     if (node.widgets?.[0]) node.widgets[0].value = index + 1
     subgraph.add(node)
   }
-  if (wireSeedToOutput) {
+  if (seedOutputs.length) {
     const seed = subgraph.getNodeById(toNodeId(7))!
     subgraph.outputs[0].connect(seed.outputs[0], seed)
   }
@@ -115,10 +119,10 @@ function workflow(
   return serialized as unknown as WorkflowJSON
 }
 
-function start(types?: [string, string], wireSeedToOutput = false) {
+function start(types?: [string, string], seedOutputs?: readonly string[]) {
   const graph = new LGraph()
   onTestFinished(enableSubgraphNodeCreation(graph))
-  const hostDoc = mint(workflow(types, wireSeedToOutput), CATALOG)
+  const hostDoc = mint(workflow(types, seedOutputs), CATALOG)
   const follower = new FollowerDoc()
   const projection = new AgentCrdtProjection(() => graph)
   projection.bind('workflow', follower)
@@ -535,14 +539,18 @@ describe('subgraph interior identity on reopen', () => {
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5083871391
   describe('a refused deletion of a seed wired to a subgraph output', () => {
-    const setup = () => {
-      const state = start(undefined, true)
+    const setup = (
+      outputs: readonly string[] = ['out'],
+      afterDelete?: (subgraph: Subgraph) => void,
+    ) => {
+      const state = start(undefined, outputs)
       const outputLinks = () => state.subgraph.outputs[0].linkIds
       const seed = byValue(state, 1)
       expect(outputLinks()).toHaveLength(1)
       reopen(state)
       state.subgraph.remove(seed)
       expect(outputLinks()).toHaveLength(0)
+      afterDelete?.(state.subgraph)
       const follower = new FollowerDoc()
       const projection = new AgentCrdtProjection(() => state.graph)
       projection.bind('workflow', follower)
@@ -573,6 +581,34 @@ describe('subgraph interior identity on reopen', () => {
       expect(values(state)).toEqual([1, 2])
       const link = state.subgraph.links.get(outputLinks()[0])
       expect(link?.origin_id).toBe(byValue(state, 1).id)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#pullrequestreview-6543670378
+    const feeders = (subgraph: Subgraph) =>
+      subgraph.outputs.map((output) => ({
+        name: output.name,
+        origins: output.linkIds.map((id) => subgraph.links.get(id)?.origin_id),
+      }))
+
+    it('reconnects the chosen output after the outputs are reordered', () => {
+      const { state, projection } = setup(['chosen', 'spare'], (subgraph) =>
+        expect(reorderSubgraphOutputs(subgraph, [1, 0])).toBe(true),
+      )
+      projection.rebuildLiftedDeletes('workflow', 2)
+      expect(values(state)).toEqual([1, 2])
+      expect(feeders(state.subgraph)).toEqual([
+        { name: 'spare', origins: [] },
+        { name: 'chosen', origins: [byValue(state, 1).id] },
+      ])
+    })
+
+    it('leaves the outputs disconnected after the chosen output is removed', () => {
+      const { state, projection } = setup(['chosen', 'spare'], (subgraph) =>
+        subgraph.removeOutput(subgraph.outputs[0]),
+      )
+      projection.rebuildLiftedDeletes('workflow', 2)
+      expect(values(state)).toEqual([1, 2])
+      expect(feeders(state.subgraph)).toEqual([{ name: 'spare', origins: [] }])
     })
 
     it('leaves a newer connection on the output alone', () => {

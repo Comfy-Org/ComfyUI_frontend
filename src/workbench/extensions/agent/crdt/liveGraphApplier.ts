@@ -3185,6 +3185,7 @@ export class LiveGraphApplier {
     if (!interiorLinkAdds?.size && (rollback || !this.ambiguousFeeds.size))
       return
     const boundaries = readBoundaryDeclarations(doc)
+    const outputBoundaries = readBoundaryDeclarations(doc, 'outputs')
     const linkAdds = this.withoutHeldDeleteLinks(
       docLinks,
       mergeInteriorKeys(
@@ -3201,6 +3202,7 @@ export class LiveGraphApplier {
       const finished = this.try(context, () =>
         this.buildInteriorLink({
           boundaries,
+          outputBoundaries,
           subgraph: add.subgraph,
           definitionId: add.definitionId,
           key: add.key,
@@ -3596,15 +3598,19 @@ export class LiveGraphApplier {
    * that output is free; a newer connection already there is left alone.
    */
   private buildInteriorOutputLink({
+    outputBoundaries,
     subgraph,
     definitionId,
     link,
     slotNames,
   }: InteriorLinkBuild): void {
     const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
-    const output = subgraph.rootGraph.subgraphs
-      .get(definitionId)
-      ?.outputs.at(link.targetSlot)
+    const output = resolveBoundaryInput({
+      declarations: outputBoundaries,
+      definitionId,
+      index: link.targetSlot,
+      slots: subgraph.rootGraph.subgraphs.get(definitionId)?.outputs,
+    })
     if (!origin || !output || output.linkIds.length > 0) return
     const originSlot = liveOutputSlot(
       origin,
@@ -5293,6 +5299,7 @@ interface InteriorAdd<T> {
 
 interface InteriorLinkBuild {
   boundaries: BoundaryDeclarations
+  outputBoundaries: BoundaryDeclarations
   subgraph: LGraph
   definitionId: string
   key: string

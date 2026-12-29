@@ -1045,7 +1045,7 @@ interface BoundaryDeclaration {
   type?: unknown
 }
 
-/** Boundary input declarations by definition ID; `null` when copies disagree. */
+/** Boundary slot declarations by definition ID; `null` when copies disagree. */
 export type BoundaryDeclarations = ReadonlyMap<
   string,
   readonly BoundaryDeclaration[] | null
@@ -1065,7 +1065,10 @@ function boundaryDeclaration(input: unknown): BoundaryDeclaration {
  * Reads every definition's boundary declarations once per frame. A nested
  * definition carried twice resolves only when both copies agree.
  */
-export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
+export function readBoundaryDeclarations(
+  doc: Y.Doc,
+  kind: 'inputs' | 'outputs' = 'inputs',
+): BoundaryDeclarations {
   const index = new Map<string, BoundaryDeclaration[] | null>()
   const root = definitionsMap(doc)
   if (!root) return index
@@ -1074,7 +1077,7 @@ export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
     for (const definition of walkDefinitions(value)) {
       const id = plain(readField(definition, 'id'))
       if (typeof id !== 'string') continue
-      const inputs = readList(plain(readField(definition, 'inputs'))).map(
+      const inputs = readList(plain(readField(definition, kind))).map(
         boundaryDeclaration,
       )
       if (!index.has(id)) index.set(id, inputs)
