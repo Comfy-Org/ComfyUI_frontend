@@ -2,6 +2,7 @@ import type { JobAssetsResult } from '@comfyorg/api-client/jobs/jobTypes'
 import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -60,7 +61,8 @@ const completed: Partial<TaskResponse> = {
 
 function answerPolls(...answers: Partial<TaskResponse>[]) {
   let at = 0
-  vi.mocked(api.fetchApi).mockImplementation(async (route) => {
+  vi.mocked(api.fetchApi).mockImplementation(async (route, options) => {
+    if (options?.method === 'DELETE') return new Response(null, { status: 204 })
     if (route.startsWith('/assets/exports/'))
       return Response.json({ url: 'https://files.test/trace-1.zip' })
     return Response.json({
@@ -80,6 +82,12 @@ function startsTask() {
     .spyOn(ingestApiClient, 'post')
     .mockResolvedValue({ data: { task_id: TASK_ID, status: 'created' } })
 }
+
+const serverCancels = () =>
+  vi
+    .mocked(api.fetchApi)
+    .mock.calls.filter(([, options]) => options?.method === 'DELETE')
+    .map(([route]) => route)
 
 function watchDownloads() {
   const downloads: string[] = []
@@ -306,14 +314,16 @@ describe('ExportSelectedHistoryDialog', () => {
     await confirm()
     await cancelExport()
     expect(shownToasts()).toEqual([CANCELED])
+    expect(serverCancels()).toEqual([`/tasks/${TASK_ID}`])
 
     await vi.advanceTimersByTimeAsync(10 * POLL_MS)
     expect(downloads).toEqual([])
+    expect(serverCancels()).toHaveLength(1)
     expect(shownToasts()).not.toContain('History downloaded')
     expect(useTelemetry()!.trackLineageEvent).not.toHaveBeenCalled()
   })
 
-  it('starts nothing when canceled before the server answers', async () => {
+  it('cancels on the server the task of an export canceled before the answer', async () => {
     let accept = () => {}
     vi.spyOn(ingestApiClient, 'post').mockReturnValue(
       new Promise((resolve) => {
@@ -324,9 +334,11 @@ describe('ExportSelectedHistoryDialog', () => {
 
     await confirm()
     await cancelDialog()
+    expect(shownToasts()).toEqual([CANCELED])
     accept()
     await vi.advanceTimersByTimeAsync(0)
 
+    expect(serverCancels()).toEqual([`/tasks/${TASK_ID}`])
     expect(shownToasts()).toEqual([CANCELED])
     expect(screen.queryByText('History of 3 files')).not.toBeInTheDocument()
   })
@@ -354,6 +366,7 @@ describe('ExportSelectedHistoryDialog', () => {
       advanceTimers: vi.advanceTimersByTimeAsync,
     })
     expect(statuses()).toContain('Preparing the ZIP for 3 files…')
+    expect(serverCancels()).toEqual([`/tasks/${TASK_ID}`])
   })
 
   it('shows one export when the server returns the task already running', async () => {
@@ -369,5 +382,47 @@ describe('ExportSelectedHistoryDialog', () => {
 
     await vi.advanceTimersByTimeAsync(3 * POLL_MS)
     expect(downloads).toHaveLength(1)
+  })
+
+  it('keeps the running export when a repeat of it is canceled before the answer', async () => {
+    const post = startsTask()
+    const downloads = watchDownloads()
+    answerPolls({ status: 'running' }, completed)
+    const { confirm, cancelDialog, openAgain } = openDialog(files(3))
+    await confirm()
+
+    let accept = () => {}
+    post.mockReturnValue(
+      new Promise((resolve) => {
+        accept = () => resolve({ data: { task_id: TASK_ID } })
+      }),
+    )
+    await openAgain()
+    await confirm()
+    await cancelDialog()
+    accept()
+    await vi.advanceTimersByTimeAsync(2 * POLL_MS)
+
+    expect(serverCancels()).toEqual([])
+    expect(downloads).toHaveLength(1)
+  })
+
+  it('says the export was canceled when another tab canceled the shared task', async () => {
+    startsTask()
+    const downloads = watchDownloads()
+    answerPolls({ status: 'cancelled' })
+    const { confirm } = openDialog(files(3))
+
+    await confirm()
+    await vi.advanceTimersByTimeAsync(POLL_MS)
+
+    expect(shownToasts()).toEqual([CANCELED])
+    expect(
+      screen.queryByRole('button', { name: 'Cancel export' }),
+    ).not.toBeInTheDocument()
+    expect(downloads).toEqual([])
+    expect(serverCancels()).toEqual([])
+    expect(reportError).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackLineageEvent).not.toHaveBeenCalled()
   })
 })
