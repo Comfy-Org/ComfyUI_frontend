@@ -111,6 +111,46 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
     })
   })
 
+  test.describe('on a short window when Cloud refuses the checkout', () => {
+    test.use({ viewport: { width: 1280, height: 720 } })
+
+    test('brings each refusal into view and lets the keyboard retry', async ({
+      page,
+    }) => {
+      await mockAutoTopUpPurchase(page, {
+        activation: AUTO_TOP_UP_ACTIVATED,
+        atCheckout: true,
+      })
+      let refusals = 0
+      await page.route('**/api/billing/topup/checkout', (route) => {
+        refusals++
+        return route.fulfill({
+          status: 400,
+          json: { code: 'INVALID_REQUEST', message: 'refused' },
+        })
+      })
+      const dialog = new TopUpCreditsDialog(page)
+      await dialog.openFromTopupLink()
+      await dialog.autoTopUpCheckbox.click()
+
+      await dialog.continueButton.press('Enter')
+
+      await expect(dialog.notice).toBeInViewport({ ratio: 1 })
+      await expect(dialog.notice).toBeFocused()
+
+      await test.step('a second refusal comes into view again', async () => {
+        await page.keyboard.press('Tab')
+        await expect(dialog.continueButton).toBeFocused()
+        await dialog.preset50.scrollIntoViewIfNeeded()
+        await expect(dialog.notice).not.toBeInViewport()
+        await page.keyboard.press('Enter')
+        await expect.poll(() => refusals).toBe(2)
+        await expect(dialog.notice).toBeInViewport({ ratio: 1 })
+        await expect(dialog.notice).toBeFocused()
+      })
+    })
+  })
+
   test.describe('when billing serves a tax-inclusive monthly limit', () => {
     const TAX_LINE =
       'Your monthly limit includes tax. You get credits for the price before tax.'
