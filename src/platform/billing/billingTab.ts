@@ -83,7 +83,7 @@ export function reserveBillingTab(opening?: OpeningPage): BillingTab | null {
     }
   }
   const tab = tryOpen('')
-  if (tab === null || tab === 'threw') return null
+  if (!tab || tab === 'threw') return null
   tab.opener = null
   if (opening) paintOpeningPage(tab.document, opening)
   return {
