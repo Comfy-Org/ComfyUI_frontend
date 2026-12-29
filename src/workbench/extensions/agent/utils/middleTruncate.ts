@@ -59,6 +59,26 @@ function layoutFor(len: number, max: number, keep?: ChatSearchRange): Layout {
   return windowLayout(len, max, keep)
 }
 
+function isSurrogateSplit(text: string, index: number): boolean {
+  if (index <= 0 || index >= text.length) return false
+  const prev = text.charCodeAt(index - 1)
+  const curr = text.charCodeAt(index)
+  return prev >= 0xd800 && prev <= 0xdbff && curr >= 0xdc00 && curr <= 0xdfff
+}
+
+function alignPiece(text: string, piece: Piece): Piece {
+  const from = isSurrogateSplit(text, piece.from) ? piece.from + 1 : piece.from
+  const to = isSurrogateSplit(text, piece.to) ? piece.to - 1 : piece.to
+  return { from, to: Math.max(from, to) }
+}
+
+function alignLayout(text: string, layout: Layout): Layout {
+  return {
+    ...layout,
+    pieces: layout.pieces.map((piece) => alignPiece(text, piece)),
+  }
+}
+
 function render(text: string, layout: Layout) {
   const { pieces, leading, trailing } = layout
   let out = leading ? ELLIPSIS : ''
@@ -77,7 +97,7 @@ export function middleTruncate(text: string, maxChars: number): string {
   if (maxChars <= 0) return ''
   if (text.length <= maxChars) return text
   if (maxChars === 1) return ELLIPSIS
-  return render(text, layoutFor(text.length, maxChars)).text
+  return render(text, alignLayout(text, layoutFor(text.length, maxChars))).text
 }
 
 /** Middle truncation that keeps the first range visible and remaps ranges. */
@@ -97,7 +117,7 @@ export function middleTruncateWithRanges(
     }
   }
 
-  const layout = layoutFor(text.length, maxChars, ranges[0])
+  const layout = alignLayout(text, layoutFor(text.length, maxChars, ranges[0]))
   const { text: out, starts } = render(text, layout)
   const mapped: ChatSearchRange[] = []
   let visible = ranges.length === 0

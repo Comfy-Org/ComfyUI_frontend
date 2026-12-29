@@ -39,20 +39,24 @@ export function useChatHistorySearch(options: ChatHistorySearchOptions) {
     },
   })
 
-  function searchable(session: ChatSession): SearchableChatSession {
+  function searchable(
+    session: ChatSession,
+    currentId: string | null,
+  ): SearchableChatSession {
     const preview = readablePreview(session.preview)
     return {
       ...session,
       preview: preview === readablePreview(session.title) ? undefined : preview,
       workflowName: options.workflowNameFor(session),
-      isCurrent: session.id === options.currentSessionId(),
+      isCurrent: session.id === currentId,
     }
   }
 
   const results = computed<ChatHistorySearchResult[] | null>(() => {
     if (!isSearchingChatHistory(state.value)) return null
+    const currentId = options.currentSessionId()
     return searchChatHistory(
-      options.sessions().map(searchable),
+      options.sessions().map((session) => searchable(session, currentId)),
       state.value.text,
     )
   })

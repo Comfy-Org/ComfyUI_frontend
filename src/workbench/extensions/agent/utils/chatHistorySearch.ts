@@ -30,12 +30,17 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+function codePointStep(text: string, index: number): number {
+  const codePoint = text.codePointAt(index)
+  return codePoint !== undefined && codePoint > 0xffff ? 2 : 1
+}
+
 function findOccurrences(text: string, matcher: RegExp): ChatSearchRange[] {
   const found: ChatSearchRange[] = []
   matcher.lastIndex = 0
   for (let m = matcher.exec(text); m; m = matcher.exec(text)) {
     found.push({ start: m.index, end: m.index + m[0].length })
-    matcher.lastIndex = m.index + 1
+    matcher.lastIndex = m.index + codePointStep(text, m.index)
   }
   return found
 }
@@ -112,7 +117,7 @@ export function searchChatHistory<T extends ChatSearchable>(
   }
 
   const matchers = uniqueWords.map(
-    (word) => new RegExp(escapeRegExp(word), 'gi'),
+    (word) => new RegExp(escapeRegExp(word), 'giu'),
   )
   return sessions.flatMap((session) => matchSession(session, matchers) ?? [])
 }

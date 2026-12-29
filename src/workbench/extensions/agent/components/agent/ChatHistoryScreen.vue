@@ -65,10 +65,13 @@ const itemsById = computed(
   () => new Map(allItems.value.map((item) => [item.session.id, item])),
 )
 
+const currentSessionId = computed(
+  () => allItems.value.find((item) => item.isCurrent)?.session.id ?? null,
+)
+
 const search = useChatHistorySearch({
   sessions: () => allItems.value.map((item) => item.session),
-  currentSessionId: () =>
-    allItems.value.find((item) => item.isCurrent)?.session.id ?? null,
+  currentSessionId: () => currentSessionId.value,
   workflowNameFor: (session) => workflowNameFor(session),
 })
 
@@ -171,11 +174,15 @@ function stepResultFocus(event: KeyboardEvent, from: HTMLButtonElement): void {
 }
 
 function onResultsKeydown(event: KeyboardEvent): void {
-  const target = event.target
-  if (event.isComposing || !search.results.value || !isResultButton(target))
+  if (event.isComposing || event.defaultPrevented || !search.results.value)
     return
-  if (event.key === 'Escape') escapeSearch(event)
-  else if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+  if (event.key === 'Escape') {
+    escapeSearch(event)
+    return
+  }
+  const target = event.target
+  if (!isResultButton(target)) return
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
     stepResultFocus(event, target)
   else if (isPlainCharacterKey(event)) focusField()
 }

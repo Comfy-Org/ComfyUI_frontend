@@ -30,6 +30,25 @@ describe('middleTruncate', () => {
   ] as const)('handles a tiny budget of %i', ([max, expected]) => {
     expect(middleTruncate('abcdef', max)).toBe(expected)
   })
+
+  it('keeps truncation boundaries outside surrogate pairs', () => {
+    const emoji = '😀'.repeat(12)
+    const out = middleTruncate(emoji, 18)
+
+    expect(() => encodeURIComponent(out)).not.toThrow()
+    expect(out).toBe('😀😀😀😀…😀😀😀😀')
+    expect(out.length).toBeLessThanOrEqual(18)
+
+    const withRanges = middleTruncateWithRanges(emoji, 18, [
+      { start: 20, end: 24 },
+    ])
+    expect(() => encodeURIComponent(withRanges.text)).not.toThrow()
+    expect(withRanges.text.length).toBeLessThanOrEqual(18)
+    expect(withRanges.visible).toBe(true)
+    expect(
+      withRanges.ranges.map((r) => withRanges.text.slice(r.start, r.end)),
+    ).toEqual(['😀😀'])
+  })
 })
 
 describe('middleTruncateWithRanges', () => {

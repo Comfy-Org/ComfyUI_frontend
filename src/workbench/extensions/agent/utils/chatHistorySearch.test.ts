@@ -102,6 +102,11 @@ describe('searchChatHistory', () => {
       expect(results?.[0].ranges.title).toEqual([{ start: 6, end: 11 }])
     })
 
+    it('matches supplementary Unicode letters case-insensitively at code-point boundaries', () => {
+      const results = searchChatHistory([row('a', { title: '𐐀𐐀' })], '𐐨')
+      expect(results?.[0].ranges.title).toEqual([{ start: 0, end: 4 }])
+    })
+
     it('does not fold accents', () => {
       expect(searchChatHistory([row('a', { title: 'café' })], 'cafe')).toEqual(
         [],

@@ -193,4 +193,29 @@ describe('useChatHistorySearch', () => {
 
     expect(ids(search)).toEqual(['a'])
   })
+
+  it('resolves currentSessionId once per search rather than once per session', () => {
+    let lookups = 0
+    const search = useChatHistorySearch({
+      sessions: () => [
+        session('a', { title: 'plan A' }),
+        session('b', { title: 'plan B' }),
+        session('c', { title: 'plan C' }),
+      ],
+      currentSessionId: () => {
+        lookups += 1
+        return 'b'
+      },
+      workflowNameFor: () => undefined,
+    })
+
+    search.text.value = 'plan'
+
+    expect(search.results.value?.map((r) => r.session.isCurrent)).toEqual([
+      false,
+      true,
+      false,
+    ])
+    expect(lookups).toBe(1)
+  })
 })

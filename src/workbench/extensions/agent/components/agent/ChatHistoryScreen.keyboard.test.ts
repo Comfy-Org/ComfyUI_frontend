@@ -129,6 +129,23 @@ describe('ChatHistoryScreen keyboard path', () => {
 
       expect(keys).toEqual([])
     })
+
+    it('from a result action button, clearing the query and returning focus to the field', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderScreen()
+      await user.type(field(), 'plan')
+      await user.click(
+        screen.getAllByRole('button', { name: 'Copy as markdown' })[0],
+      )
+      keys.length = 0
+
+      await user.keyboard('{Escape}')
+
+      expect(field()).toHaveFocus()
+      expect(field()).toHaveValue('')
+      expect(keys).toEqual([])
+      expect(emitted('back')).toBeUndefined()
+    })
   })
 
   it('Esc with an empty query leaves History immediately', async () => {
