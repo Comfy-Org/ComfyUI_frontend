@@ -785,6 +785,9 @@ test.describe(
           name: 'e2e.pngExportDuringLoad',
           beforeLoadGraph: () => pause('resumeLoad'),
           afterConfigureGraph: () => pause('finishLoad'),
+          afterLoadGraph: () => {
+            document.body.setAttribute('data-export-phase', 'loaded')
+          },
         })
       })
       await importDefaultWorkflow(page)
@@ -805,6 +808,11 @@ test.describe(
       } finally {
         await page.evaluate(() => window.dispatchEvent(new Event('finishLoad')))
       }
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-export-phase',
+        'loaded',
+      )
+      await png.expectNoDownloads()
     })
 
     test('a second pending edit does not restart the offline export deadline', async ({
