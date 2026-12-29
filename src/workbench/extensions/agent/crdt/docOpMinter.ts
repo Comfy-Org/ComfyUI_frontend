@@ -532,10 +532,6 @@ function promotedHostWrite(
   )
 }
 
-/**
- * The promoted payload addressed in the document's array, or null when the
- * document's layout does not place the live index.
- */
 function documentPromotedPayload(
   node: LGraphNode,
   nodeId: NodeId,

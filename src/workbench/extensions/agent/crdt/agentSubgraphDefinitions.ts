@@ -781,12 +781,7 @@ export interface DocPromotedWidgets {
   valueCount: number | null
   declaredNames: readonly string[]
   promotedNames: readonly string[] | null | undefined
-  /**
-   * Declared inputs the document's definition no longer links to anything
-   * inside. Deleting a promoted interior drops its boundary link but neither
-   * the declaration nor the host's positional value, so the array keeps a
-   * stale slot that only a name lookup can step over.
-   */
+  /** Declared inputs with no remaining boundary links. */
   unbackedNames?: readonly string[]
 }
 
