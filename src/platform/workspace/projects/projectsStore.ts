@@ -61,8 +61,8 @@ function canQueueRunsIn({
   )
 }
 
-/** A `?workflowId=` link naming no project points into the default project. */
-function hasDefaultProjectWorkflowLink(): boolean {
+/** Such a link names its own project, and its loader switches to it. */
+function hasProjectOrWorkflowLink(): boolean {
   const params = new URLSearchParams(window.location.search)
   const carries = (namespace: string, key: string) => {
     hydratePreservedQuery(namespace)
@@ -71,8 +71,8 @@ function hasDefaultProjectWorkflowLink(): boolean {
     )
   }
   return (
-    carries(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID, 'workflowId') &&
-    !carries(PRESERVED_QUERY_NAMESPACES.PROJECT, 'project')
+    carries(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID, 'workflowId') ||
+    carries(PRESERVED_QUERY_NAMESPACES.PROJECT, 'project')
   )
 }
 
@@ -244,7 +244,7 @@ export const useProjectsStore = defineStore('projects', () => {
       canRestoreAtBoot &&
       bootSelectionOpen &&
       !last?.is_default &&
-      !hasDefaultProjectWorkflowLink()
+      !hasProjectOrWorkflowLink()
     if (!isBootLanding) return
     if (!isDefaultProjectRunRestricted.value) return
     const target =

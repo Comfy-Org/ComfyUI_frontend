@@ -1,6 +1,6 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
@@ -70,6 +70,16 @@ describe('handledDefaultProjectRunNotPermitted', () => {
     await toast.actions[0].onClick()
     expect(useProjectsStore().switcherOpenAsks).toBe(1)
     expect(projectsApi.list).toHaveBeenCalledOnce()
+  })
+
+  it('clears the warning once the member switches project', async () => {
+    handledDefaultProjectRunNotPermitted(refusal(NOT_PERMITTED))
+    expect(useToast().toasts).toHaveLength(1)
+
+    useProjectsStore().select('proj-studio')
+    await nextTick()
+
+    expect(useToast().toasts).toEqual([])
   })
 
   it('offers no switch in app mode, where the switcher is not on screen', () => {

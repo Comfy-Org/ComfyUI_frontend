@@ -102,6 +102,20 @@ describe('ProjectSwitcher', () => {
     ).toBeInTheDocument()
   })
 
+  it('ignores a request made during a project switch', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    useProjectSwitchStore().isSwitching = true
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    useProjectsStore().requestSwitcherOpen()
+    await nextTick()
+
+    expect(
+      await screen.findByTestId('project-switcher-trigger'),
+    ).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('ignores a request made while projects are unavailable', async () => {
     listProjects.mockRejectedValueOnce(
       new WorkspaceApiError('Projects off', 403, 'projects_not_available'),

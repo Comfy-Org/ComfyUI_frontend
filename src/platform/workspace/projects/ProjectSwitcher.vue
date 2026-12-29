@@ -98,15 +98,15 @@ const menu = useTemplateRef('menu')
 const current = computed(() =>
   projectsStore.available ? projectsStore.selectedProject : undefined,
 )
+const canSwitch = computed(
+  () => workflowStore.tabsRestored && !projectSwitch.isSwitching,
+)
 watch(
   () => projectsStore.switcherOpenAsks,
   () => {
     // A request made while hidden must not open the menu later.
-    if (current.value) isOpen.value = true
+    if (current.value && canSwitch.value) isOpen.value = true
   },
-)
-const canSwitch = computed(
-  () => workflowStore.tabsRestored && !projectSwitch.isSwitching,
 )
 
 function focusSearch(event: Event) {

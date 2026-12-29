@@ -646,14 +646,15 @@ describe('useProjectsStore when the caller may not run in the default project', 
   })
 
   it.for([
-    { url: '/?workflowId=wf-1', expected: undefined },
-    { url: '/?workflowId=wf-1&project=proj-studio', expected: 'proj-studio' },
-  ])('starts in $expected when opened at $url', async ({ url, expected }) => {
+    '/?workflowId=wf-1',
+    '/?project=proj-studio',
+    '/?workflowId=wf-1&project=proj-studio',
+  ])('leaves the project to the link when opened at %s', async (url) => {
     window.history.replaceState(null, '', url)
 
     await loadWith(restricted)
 
-    expect(currentProjectId()).toBe(expected)
+    expect(currentProjectId()).toBeUndefined()
   })
 
   it('does not move them when the projects answer after boot moved on', async () => {
