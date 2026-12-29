@@ -540,6 +540,12 @@ function isDeselectAllOptions(
   return value != null && !('boundingRect' in value)
 }
 
+function isWritableMouseOver(
+  value: unknown,
+): value is NonNullable<LGraphNode['mouseOver']> {
+  return typeof value === 'object' && value !== null && !Object.isFrozen(value)
+}
+
 function marqueeSelectsLinks(
   canvas: LGraphCanvas,
   e: Pick<CanvasPointerEvent, 'shiftKey' | 'altKey'>,
@@ -3321,7 +3327,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         node.onMouseMove?.(e, [x - node.pos[0], y - node.pos[1]], this)
 
-        const { mouseOver } = node
+        let { mouseOver } = node
+        if (!isWritableMouseOver(mouseOver)) {
+          mouseOver = {}
+          node.mouseOver = mouseOver
+        }
         if (
           mouseOver.inputId !== inputId ||
           mouseOver.outputId !== outputId ||
