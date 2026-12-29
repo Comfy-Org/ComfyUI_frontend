@@ -206,5 +206,34 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
         { asset_ids: [OTHER_RUN_FILE.id] },
       ])
     })
+
+    test('keeps Cancel export out of keyboard reach while the panel is folded', async ({
+      assetDetails,
+      lineage,
+      page,
+    }) => {
+      await lineage.keepExportsRunning()
+      const assetsTab = await lineage.selectGeneratedFile()
+      await assetsTab.exportHistoryButton.click()
+      await assetDetails.confirmExportButton.click()
+      const panel = assetsTab.exportHistoryPanel
+      const cancel = panel.getByRole('button', { name: 'Cancel export' })
+      const fold = panel.getByRole('button', { name: 'Collapse' })
+      const unfold = panel.getByRole('button', { name: 'Expand' })
+
+      await fold.press('Enter')
+      await expect(unfold).toBeFocused()
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Preparing the ZIP' }),
+      ).toHaveText('Preparing the ZIP for 1 file…')
+      await page.keyboard.press('Shift+Tab')
+      await expect(unfold).not.toBeFocused()
+      await expect(cancel).not.toBeFocused()
+
+      await unfold.press('Enter')
+      await expect(fold).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(cancel).toBeFocused()
+    })
   })
 })

@@ -5,39 +5,41 @@
     :announcement="label"
   >
     <template #default>
-      <div class="flex h-12 items-center border-b px-4">
-        <h3 class="text-sm font-bold">
-          {{ t('assetLineage.export.exportingHistory') }}
-        </h3>
-      </div>
-      <div class="flex max-h-75 flex-col gap-2 overflow-y-auto p-4">
-        <div
-          v-for="{ taskId, fileCount } in shownExports"
-          :key="taskId"
-          class="flex flex-col gap-2 rounded-lg bg-secondary px-4 py-3 text-sm"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <span class="truncate">
-              {{
-                t(
-                  'assetLineage.export.historyOf',
-                  { count: fileCount },
-                  fileCount,
-                )
-              }}
-            </span>
-            <Loader size="sm" />
-          </div>
-          <p class="m-0 text-muted-foreground">
-            {{ t('assetLineage.export.keepWorking') }}
-          </p>
-          <Button
-            variant="textonly"
-            class="self-end"
-            @click="historyExports.cancel(taskId)"
+      <div :inert="!isExpanded">
+        <div class="flex h-12 items-center border-b px-4">
+          <h3 class="text-sm font-bold">
+            {{ t('assetLineage.export.exportingHistory') }}
+          </h3>
+        </div>
+        <div class="flex max-h-75 flex-col gap-2 overflow-y-auto p-4">
+          <div
+            v-for="{ taskId, fileCount } in shownExports"
+            :key="taskId"
+            class="flex flex-col gap-2 rounded-lg bg-secondary px-4 py-3 text-sm"
           >
-            {{ t('assetLineage.export.cancelExport') }}
-          </Button>
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate">
+                {{
+                  t(
+                    'assetLineage.export.historyOf',
+                    { count: fileCount },
+                    fileCount,
+                  )
+                }}
+              </span>
+              <Loader size="sm" />
+            </div>
+            <p class="m-0 text-muted-foreground">
+              {{ t('assetLineage.export.keepWorking') }}
+            </p>
+            <Button
+              variant="textonly"
+              class="self-end"
+              @click="historyExports.cancel(taskId)"
+            >
+              {{ t('assetLineage.export.cancelExport') }}
+            </Button>
+          </div>
         </div>
       </div>
     </template>
