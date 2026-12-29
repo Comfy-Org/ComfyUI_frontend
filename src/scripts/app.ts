@@ -390,14 +390,6 @@ function sanitizeMissingPlaceholders(
   }
 }
 
-/**
- * Missing node types are left untouched in the serialized workflow data, so a
- * placeholder serializes its original type at any time, including from node
- * `onConfigure` hooks. Only the live placeholder's `type` is sanitized, right
- * after it is added and again before it is configured, so replacement matching
- * keeps working. Configuring the placeholder resets an empty title, so the
- * title fallback is reapplied after its `configure`.
- */
 function configureWithSanitizedMissingPlaceholders(
   missingOriginals: ReadonlySet<string> | undefined,
   configure: () => void,
@@ -406,9 +398,9 @@ function configureWithSanitizedMissingPlaceholders(
     configure()
     return
   }
-  const isMissingPlaceholder = (
+  function isMissingPlaceholder(
     node: unknown,
-  ): node is LGraphNode & { last_serialization: { type: string } } => {
+  ): node is LGraphNode & { last_serialization: { type: string } } {
     if (!(node instanceof LGraphNode) || node.constructor !== LGraphNode)
       return false
     const serial = node.last_serialization
@@ -419,25 +411,20 @@ function configureWithSanitizedMissingPlaceholders(
     )
   }
   const originalAdd = LGraph.prototype.add
-  const wrappedAdd = function (
+  function wrappedAdd(
     this: LGraph,
     node: LGraphNode | LGraphGroup | null,
     skipComputeOrderOrOptions?: boolean | GraphAddOptions,
   ): LGraphNode | null | undefined {
-    const added: LGraphNode | null | undefined = Reflect.apply(
-      originalAdd,
-      this,
-      [node, skipComputeOrderOrOptions],
-    )
     if (isMissingPlaceholder(node))
       sanitizeMissingPlaceholder(node, node.last_serialization.type)
-    return added
+    return Reflect.apply(originalAdd, this, [node, skipComputeOrderOrOptions])
   }
   const originalConfigure = LGraphNode.prototype.configure
-  const wrappedConfigure: LGraphNode['configure'] = function (
+  function wrappedConfigure(
     this: LGraphNode,
-    info,
-  ) {
+    info: Parameters<LGraphNode['configure']>[0],
+  ): ReturnType<LGraphNode['configure']> {
     const missing = isMissingPlaceholder(this)
     if (missing) sanitizeMissingPlaceholder(this, this.last_serialization.type)
     try {
@@ -466,20 +453,20 @@ function configureGraphBeforeCallbacks(
   const hasOwnOnConfigure = Object.hasOwn(graph, 'onConfigure')
   const originalOnConfigure = graph.onConfigure
   let ranBeforeCallbacks = false
-  const restoreOnConfigure = () => {
+  function restoreOnConfigure(): void {
     if (graph.onConfigure !== wrappedOnConfigure) return
     if (hasOwnOnConfigure) graph.onConfigure = originalOnConfigure
     else delete graph.onConfigure
   }
-  const runBeforeCallbacks = () => {
+  function runBeforeCallbacks(): void {
     if (ranBeforeCallbacks) return
     ranBeforeCallbacks = true
     beforeCallbacks()
   }
-  const wrappedOnConfigure: NonNullable<LGraph['onConfigure']> = function (
+  function wrappedOnConfigure(
     this: LGraph,
-    ...args
-  ) {
+    ...args: Parameters<NonNullable<LGraph['onConfigure']>>
+  ): ReturnType<NonNullable<LGraph['onConfigure']>> {
     restoreOnConfigure()
     runBeforeCallbacks()
     return originalOnConfigure?.apply(this, args)
