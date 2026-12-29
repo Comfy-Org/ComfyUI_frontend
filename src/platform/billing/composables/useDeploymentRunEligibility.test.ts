@@ -90,19 +90,23 @@ function setAllowance(remaining: number) {
   )
 }
 
-function setSubscription(active: boolean) {
+function setSubscription(
+  active: boolean,
+  state: 'active' | 'never_subscribed' | 'ended' = 'active',
+) {
   vi.mocked(useWorkspaceBilling).mockReturnValue(
     fromPartial<WorkspaceBilling>({
       initialize: async () => {},
       subscription: computed(() =>
         fromPartial<SubscriptionInfo>({ isActive: active, tier: 'FREE' }),
       ),
+      subscriptionState: computed(() => state),
       canAccessSubscriptionFeatures: computed(() => active),
     }),
   )
 }
 
-describe('Run on a deployment after the ordinary allowance is exhausted', () => {
+describe('Run on a Free deployment', () => {
   let scope: EffectScope
 
   async function start() {
@@ -155,6 +159,41 @@ describe('Run on a deployment after the ordinary allowance is exhausted', () => 
     },
   )
 
+  it('keeps Run available before 5/5 despite an ordinary funds denial', async () => {
+    setAllowance(1)
+    useBillingCapabilities().runWorkflowsDenial =
+      runWorkflowsDenialFact('no_funds')
+    const billing = await start()
+
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+    expect(billing.canRunWorkflows.value).toBe(true)
+    expect(billing.canAccessSubscriptionFeatures.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it.for(['active', 'never_subscribed'] as const)(
+    'requires the selected deployment at 5/5 for a %s Free session',
+    async (state) => {
+      setSubscription(true, state)
+      const billing = await start()
+
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+      expect(billing.canRunWorkflows.value).toBe(false)
+      expect(billing.canAccessSubscriptionFeatures.value).toBe(true)
+
+      select('dep-2')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    },
+  )
+
+  it('never uses a deployment to clear a no-funds refusal at 5/5', async () => {
+    useBillingCapabilities().runWorkflowsDenial =
+      runWorkflowsDenialFact('no_funds')
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
   it('keeps ordinary Cloud at 5/5 on the subscription prompt', async () => {
     select(null)
     expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
@@ -194,7 +233,7 @@ describe('Run on a deployment after the ordinary allowance is exhausted', () => 
   })
 
   it('keeps inactive subscriptions blocked', async () => {
-    setSubscription(false)
+    setSubscription(false, 'ended')
     expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
     expect(read).not.toHaveBeenCalled()
   })
