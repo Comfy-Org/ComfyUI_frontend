@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { Semaphore } from 'es-toolkit'
 
 import type {
@@ -23,8 +24,15 @@ export async function filterPixels(
     if (signal.aborted) return undefined
     const pixels = read()
     return pixels && (await filterInWorker({ pixels, filter, params }, signal))
-  } catch {
+  } catch (error) {
     if (signal.aborted) return undefined
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_filtering_preview_in_worker',
+      level: 'warning',
+      sentryMode: 'once_per_page',
+      tags: { outcome: 'degraded', filter },
+    })
     const pixels = read()
     return pixels && applyFilter(pixels, filter, params)
   } finally {
@@ -40,15 +48,19 @@ async function filterInWorker(
     new URL('./imageFilter.worker.ts', import.meta.url),
     { type: 'module' },
   )
+  const listening = new AbortController()
   try {
     return await new Promise((resolve, reject) => {
       worker.onmessage = ({ data }: MessageEvent<ImageFilterResponse>) =>
         resolve(data)
       worker.onerror = () => reject(new Error('The image filter worker failed'))
-      signal.addEventListener('abort', () => resolve(undefined), { once: true })
+      signal.addEventListener('abort', () => resolve(undefined), {
+        signal: listening.signal,
+      })
       worker.postMessage(request, [request.pixels.data.buffer])
     })
   } finally {
+    listening.abort()
     worker.terminate()
   }
 }
