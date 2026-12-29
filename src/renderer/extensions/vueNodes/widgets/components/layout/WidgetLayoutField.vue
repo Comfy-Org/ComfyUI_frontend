@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { useWidgetBorderStyle } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useHideLayoutField, useWidgetHeight } from '@/types/widgetTypes'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
+
+import { useWidgetBorderStyle } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useHideLayoutField, useWidgetHeight } from '@/types/widgetTypes'
 
 import WidgetLayoutFieldLabel from './WidgetLayoutFieldLabel.vue'
 
@@ -13,7 +14,7 @@ const {
   valueText,
   inputId,
   fullWidthControl,
-  noBorder
+  noBorder,
 } = defineProps<{
   widgetId: WidgetId
   displayLabel?: string
@@ -36,7 +37,7 @@ const borderStyle = useWidgetBorderStyle(() => widgetId)
         'relative isolate flex min-w-0 items-center rounded-(--node-widget-radius) border-(length:--node-widget-border-width) border-node-border bg-input focus-within:ring focus-within:ring-ring **:focus-visible:ring-0 **:focus-visible:outline-none',
         fullWidthControl ? 'py-2' : useWidgetHeight(),
         !noBorder && borderStyle,
-        rootClass
+        rootClass,
       )
     "
     data-part="widget-field"
@@ -69,7 +70,7 @@ const borderStyle = useWidgetBorderStyle(() => widgetId)
           valueText !== undefined &&
             'before:invisible before:col-start-1 before:row-start-1 before:truncate before:pl-2 before:content-[attr(data-value)]',
           valueText !== undefined &&
-            (fullWidthControl ? 'before:pr-2' : 'before:pr-7')
+            (fullWidthControl ? 'before:pr-2' : 'before:pr-7'),
         )
       "
     >

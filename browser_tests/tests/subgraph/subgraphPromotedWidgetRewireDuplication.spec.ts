@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { expect } from '@playwright/test'
 
 // Reported (Jo Zhang / Christian Byrne): when the in-app AI agent (or a
 // manual drag) wires a new node into a subgraph's promoted "prompt" widget,
@@ -77,7 +76,7 @@ async function buildBaselineSubgraph(comfyPage: ComfyPage): Promise<string> {
 function widgetLocators(comfyPage: ComfyPage, subgraphNodeId: string) {
   const node = comfyPage.vueNodes.getNodeLocator(subgraphNodeId)
   return PROMOTED_WIDGET_NAMES.map(
-    (name) => [name, node.getByLabel(name, { exact: true })] as const
+    (name) => [name, node.getByLabel(name, { exact: true })] as const,
   )
 }
 
@@ -86,12 +85,12 @@ function widgetLocators(comfyPage: ComfyPage, subgraphNodeId: string) {
  * must still render exactly once. */
 async function expectSingleRenderedWidgetOfEach(
   comfyPage: ComfyPage,
-  subgraphNodeId: string
+  subgraphNodeId: string,
 ) {
   for (const [name, locator] of widgetLocators(comfyPage, subgraphNodeId)) {
     await expect(
       locator,
-      `"${name}" widget should render exactly once`
+      `"${name}" widget should render exactly once`,
     ).toHaveCount(1)
   }
 }
@@ -104,14 +103,14 @@ test.describe(
 
     test.describe('Interior rewire (rebinding the link behind the promoted widget)', () => {
       test('keeps sibling promoted widgets rendered exactly once on the subgraph host', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const subgraphNodeId = await buildBaselineSubgraph(comfyPage)
 
         await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
         const [interiorClip] = await comfyPage.nodeOps.getNodeRefsByType(
           'CLIPTextEncode',
-          true
+          true,
         )
         await comfyPage.subgraph.rebindPromotedInput(interiorClip, 'text')
         await comfyPage.subgraph.exitViaBreadcrumb()
@@ -120,14 +119,14 @@ test.describe(
       })
 
       test('undo restores exactly one of each promoted widget', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const subgraphNodeId = await buildBaselineSubgraph(comfyPage)
 
         await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
         const [interiorClip] = await comfyPage.nodeOps.getNodeRefsByType(
           'CLIPTextEncode',
-          true
+          true,
         )
         await comfyPage.subgraph.rebindPromotedInput(interiorClip, 'text')
         await comfyPage.subgraph.exitViaBreadcrumb()
@@ -144,7 +143,7 @@ test.describe(
 
     test.describe("External boundary wire (new node onto the host node's promoted widget socket)", () => {
       test('keeps sibling promoted widgets rendered exactly once on the subgraph host', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const subgraphNodeId = await buildBaselineSubgraph(comfyPage)
 
@@ -156,7 +155,7 @@ test.describe(
         const source: NodeReference = await comfyPage.nodeOps.addNode(
           'PrimitiveNode',
           {},
-          { x: 100, y: 800 }
+          { x: 100, y: 800 },
         )
         await comfyPage.nextFrame()
 
@@ -171,7 +170,7 @@ test.describe(
       })
 
       test('undo keeps rendered promoted widgets consistent with the host model', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const subgraphNodeId = await buildBaselineSubgraph(comfyPage)
 
@@ -183,7 +182,7 @@ test.describe(
         const source: NodeReference = await comfyPage.nodeOps.addNode(
           'PrimitiveNode',
           {},
-          { x: 100, y: 800 }
+          { x: 100, y: 800 },
         )
         await comfyPage.nextFrame()
         await source.connectWidget(0, subgraphNodeRef, textWidgetIndex)
@@ -210,20 +209,20 @@ test.describe(
         expect(modelWidgetNames, 'host node should survive undo').not.toBeNull()
         expect(
           new Set(modelWidgetNames).size,
-          'model should hold no duplicate widgets'
+          'model should hold no duplicate widgets',
         ).toBe(modelWidgetNames!.length)
 
         for (const [name, locator] of widgetLocators(
           comfyPage,
-          subgraphNodeId
+          subgraphNodeId,
         )) {
           const expected = modelWidgetNames!.includes(name) ? 1 : 0
           await expect(
             locator,
-            `"${name}" should render ${expected === 1 ? 'exactly once' : 'not at all'}`
+            `"${name}" should render ${expected === 1 ? 'exactly once' : 'not at all'}`,
           ).toHaveCount(expected)
         }
       })
     })
-  }
+  },
 )

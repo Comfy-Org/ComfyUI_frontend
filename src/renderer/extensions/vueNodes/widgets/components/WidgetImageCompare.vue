@@ -80,14 +80,14 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useMouseInElement } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
 import { useImageCompareImages } from '@/renderer/extensions/vueNodes/widgets/composables/useImageCompareImages'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
 import { widgetNodeLocatorId } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import BatchNavigation from './BatchNavigation.vue'
 
@@ -98,7 +98,7 @@ const { widgetId, nodeId } = defineProps<{
 
 const node = useWidgetHostNode(
   () => nodeId,
-  () => widgetNodeLocatorId(widgetId)
+  () => widgetNodeLocatorId(widgetId),
 )
 
 const { beforeImages, afterImages } = useImageCompareImages(node, nodeId)
@@ -117,7 +117,7 @@ watch([elementX, elementWidth, isOutside], ([x, width, outside]) => {
 })
 
 const showBatchNav = computed(
-  () => beforeImages.value.length > 1 || afterImages.value.length > 1
+  () => beforeImages.value.length > 1 || afterImages.value.length > 1,
 )
 
 watch(beforeImages, (images) => {
@@ -132,6 +132,6 @@ const beforeImage = computed(() => beforeImages.value[beforeIndex.value] ?? '')
 const afterImage = computed(() => afterImages.value[afterIndex.value] ?? '')
 
 const hasCompareImages = computed(() =>
-  Boolean(beforeImage.value && afterImage.value)
+  Boolean(beforeImage.value && afterImage.value),
 )
 </script>

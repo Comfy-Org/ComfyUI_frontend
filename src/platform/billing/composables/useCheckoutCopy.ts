@@ -1,7 +1,7 @@
 import type {
   CheckoutCopy,
   CheckoutPlan,
-  CheckoutSuccessCopy
+  CheckoutSuccessCopy,
 } from '@comfyorg/account-ui/billing/checkout'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,7 +9,7 @@ import { useI18n } from 'vue-i18n'
 import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import {
   getTierCredits,
-  getTierPrice
+  getTierPrice,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 
@@ -28,7 +28,7 @@ export function useCheckoutCopy() {
     'date',
     'newPlan',
     'nextDate',
-    'amount'
+    'amount',
   ])
 
   const copy = computed<CheckoutCopy>(() => ({
@@ -45,17 +45,17 @@ export function useCheckoutCopy() {
       t('subscription.preview.renewsAtAmount', { amount }),
     discount: {
       plan: t('subscription.preview.discount.plan'),
-      promotion: t('subscription.preview.discount.promotion')
+      promotion: t('subscription.preview.discount.promotion'),
     },
     promoCodePlaceholder: t('subscription.preview.promoCodePlaceholder'),
     applyPromoCode: t('subscription.preview.applyPromoCode'),
     reconciliationTitle: t('billingOperation.reconciliationTitle'),
     reconciliationDetail: t('billingOperation.reconciliationDetail'),
     authenticationFailedDetail: t(
-      'billingOperation.authenticationFailedDetail'
+      'billingOperation.authenticationFailedDetail',
     ),
     pendingVerificationDetail: t(
-      'subscription.preview.pendingVerificationDetail'
+      'subscription.preview.pendingVerificationDetail',
     ),
     completeVerification: t('subscription.preview.completeVerification'),
     cancelPaymentAndRetry: t('subscription.preview.cancelPaymentAndRetry'),
@@ -85,60 +85,60 @@ export function useCheckoutCopy() {
       titleAnnual: t('subscription.preview.reactivation.titleAnnual'),
       upgradeBody: t(
         'subscription.preview.reactivation.upgradeBody',
-        reactivationTokens
+        reactivationTokens,
       ),
       downgradeBody: t(
         'subscription.preview.reactivation.downgradeBody',
-        reactivationTokens
+        reactivationTokens,
       ),
       durationChangeBody: t(
         'subscription.preview.reactivation.durationChangeBody',
-        reactivationTokens
+        reactivationTokens,
       ),
       durationChangeBodyMonthly: t(
         'subscription.preview.reactivation.durationChangeBodyMonthly',
-        reactivationTokens
+        reactivationTokens,
       ),
       withoutRenewalDate: {
         upgradeBody: t(
           'subscription.preview.reactivation.withoutRenewalDate.upgradeBody',
-          reactivationTokens
+          reactivationTokens,
         ),
         downgradeBody: t(
           'subscription.preview.reactivation.withoutRenewalDate.downgradeBody',
-          reactivationTokens
+          reactivationTokens,
         ),
         durationChangeBody: t(
           'subscription.preview.reactivation.withoutRenewalDate.durationChangeBody',
-          reactivationTokens
+          reactivationTokens,
         ),
         durationChangeBodyMonthly: t(
           'subscription.preview.reactivation.withoutRenewalDate.durationChangeBodyMonthly',
-          reactivationTokens
-        )
+          reactivationTokens,
+        ),
       },
       confirmButton: t('subscription.preview.reactivation.confirmButton'),
       confirmButtonWithCharge: (amount) =>
         t('subscription.preview.reactivation.confirmButtonWithCharge', {
-          amount
+          amount,
         }),
       checkboxLabel: (amount) =>
-        t('subscription.preview.reactivation.checkboxLabel', { amount })
+        t('subscription.preview.reactivation.checkboxLabel', { amount }),
     },
     savedMethod: {
       savedPaymentMethod: t('subscription.preview.savedPaymentMethod'),
       changePaymentMethod: t('subscription.preview.changePaymentMethod'),
       addNewPaymentMethod: t('subscription.preview.addNewPaymentMethod'),
       alipay: t('subscription.preview.alipay'),
-      selectLabel: t('g.singleSelectDropdown')
+      selectLabel: t('g.singleSelectDropdown'),
     },
     terms: {
       agreement: t(
         'subscription.preview.termsAgreement',
-        keepTokens(['terms', 'privacy'])
+        keepTokens(['terms', 'privacy']),
       ),
       terms: t('subscription.preview.terms'),
-      privacyPolicy: t('subscription.preview.privacyPolicy')
+      privacyPolicy: t('subscription.preview.privacyPolicy'),
     },
     payment: {
       paymentMethod: t('subscription.preview.paymentMethod'),
@@ -146,8 +146,8 @@ export function useCheckoutCopy() {
       billingAddress: t('subscription.preview.billingAddress'),
       alipayRenewalNote: t('subscription.preview.alipayRenewalNote'),
       unavailable: t('subscription.preview.stripeUnavailable'),
-      genericError: t('g.error')
-    }
+      genericError: t('g.error'),
+    },
   }))
 
   const successCopy = computed<CheckoutSuccessCopy>(() => ({
@@ -161,33 +161,33 @@ export function useCheckoutCopy() {
     promoApplied: (code) => t('subscription.success.promoApplied', { code }),
     promoRenews: (amount, date) =>
       t('subscription.success.promoRenews', { amount, date }),
-    close: t('g.close')
+    close: t('g.close'),
   }))
 
   function checkoutPlan(
     tierKey: Exclude<TierKey, 'free' | 'founder'> | null | undefined,
-    teamPlan: TeamPlanSelection | null
+    teamPlan: TeamPlanSelection | null,
   ): CheckoutPlan {
     if (teamPlan) {
       return {
         name: t('subscription.teamPlan.name'),
         monthlyPriceUsd: {
           monthly: teamPlan.discountedUsd,
-          yearly: teamPlan.discountedUsd
+          yearly: teamPlan.discountedUsd,
         },
         monthlyCredits: teamPlan.credits,
         yearlyChargeUsd: teamPlan.periodChargeUsd?.yearly,
-        pricedByQuote: false
+        pricedByQuote: false,
       }
     }
     return {
       name: t(`subscription.tiers.${tierKey}.name`),
       monthlyPriceUsd: {
         monthly: tierKey ? getTierPrice(tierKey, false) : 0,
-        yearly: tierKey ? getTierPrice(tierKey, true) : 0
+        yearly: tierKey ? getTierPrice(tierKey, true) : 0,
       },
       monthlyCredits: tierKey ? (getTierCredits(tierKey) ?? 0) : 0,
-      pricedByQuote: true
+      pricedByQuote: true,
     }
   }
 

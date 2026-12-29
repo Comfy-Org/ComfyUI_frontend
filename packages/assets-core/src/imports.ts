@@ -9,20 +9,20 @@ export interface ImportSource {
 export const civitaiImportSource: ImportSource = {
   type: 'civitai',
   name: 'Civitai',
-  hostnames: ['civitai.com', 'civitai.red']
+  hostnames: ['civitai.com', 'civitai.red'],
 }
 
 export const huggingfaceImportSource: ImportSource = {
   type: 'huggingface',
   name: 'Hugging Face',
-  hostnames: ['huggingface.co']
+  hostnames: ['huggingface.co'],
 }
 
 export function validateSourceUrl(url: string, source: ImportSource): boolean {
   try {
     const hostname = new URL(url).hostname.toLowerCase()
     return source.hostnames.some(
-      (h) => hostname === h || hostname.endsWith(`.${h}`)
+      (h) => hostname === h || hostname.endsWith(`.${h}`),
     )
   } catch {
     return false

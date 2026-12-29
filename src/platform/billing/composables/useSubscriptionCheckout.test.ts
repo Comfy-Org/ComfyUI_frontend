@@ -1,47 +1,44 @@
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
-import SubscriptionRequiredDialogContentUnified from '@/platform/billing/components/SubscriptionRequiredDialogContentUnified.vue'
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick, reactive, ref } from 'vue'
-
-import type { BillingOperationRecordView } from '@/platform/billing/sdk/operationRecordView'
-import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
-import type {
-  SettledSubscribeResponse,
-  SubscriptionRailOutcome
-} from '@/platform/billing/sdk/subscriptionOperationView'
-import { billingOperation } from './billingOperationTestUtils'
-import type { BillingOperation } from './billingOperationTestUtils'
-import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-
-import { createI18n } from 'vue-i18n'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import {
-  clearCheckoutJourney,
-  getActiveCheckoutJourney,
-  resolveCheckoutJourney
-} from '@/platform/billing/utils/checkoutJourney'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import type {
   BillingStatus,
   BillingStatusResponse,
   Plan,
-  PreviewSubscribeResponse
+  PreviewSubscribeResponse,
 } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, nextTick, reactive, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import SubscriptionRequiredDialogContentUnified from '@/platform/billing/components/SubscriptionRequiredDialogContentUnified.vue'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
+import type { BillingOperationRecordView } from '@/platform/billing/sdk/operationRecordView'
+import type {
+  SettledSubscribeResponse,
+  SubscriptionRailOutcome,
+} from '@/platform/billing/sdk/subscriptionOperationView'
+import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
+import {
+  clearCheckoutJourney,
+  getActiveCheckoutJourney,
+  resolveCheckoutJourney,
+} from '@/platform/billing/utils/checkoutJourney'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
+import { billingOperation } from './billingOperationTestUtils'
+import type { BillingOperation } from './billingOperationTestUtils'
 import {
   findPlanSlug,
-  useSubscriptionCheckout
+  useSubscriptionCheckout,
 } from './useSubscriptionCheckout'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -62,8 +59,8 @@ function makeStandardYearly(): Plan {
     seat_summary: {
       seat_count: 1,
       total_cost_cents: 1600,
-      total_credits_cents: 4200
-    }
+      total_credits_cents: 4200,
+    },
   }
 }
 
@@ -80,8 +77,8 @@ function makeCreatorMonthly(): Plan {
     seat_summary: {
       seat_count: 1,
       total_cost_cents: 3500,
-      total_credits_cents: 7400
-    }
+      total_credits_cents: 7400,
+    },
   }
 }
 
@@ -119,7 +116,7 @@ function makeReactivationAuthorityPreview({
   creditsTodayCents,
   creditsNextPeriodCents,
   currentPlan,
-  newPlan
+  newPlan,
 }: ReactivationPreviewInput): PreviewSubscribeResponse {
   const makePlan = ({
     slug,
@@ -127,7 +124,7 @@ function makeReactivationAuthorityPreview({
     duration,
     priceCents,
     creditsCents,
-    periodEnd
+    periodEnd,
   }: ReactivationPreviewPlanInput): PreviewSubscribeResponse['new_plan'] => ({
     slug,
     tier,
@@ -138,8 +135,8 @@ function makeReactivationAuthorityPreview({
     seat_summary: {
       seat_count: 1,
       total_cost_cents: priceCents,
-      total_credits_cents: creditsCents
-    }
+      total_credits_cents: creditsCents,
+    },
   })
 
   return {
@@ -154,13 +151,13 @@ function makeReactivationAuthorityPreview({
     proration_at: '2026-07-30T00:00:00Z',
     requires_reactivation_confirmation: true,
     current_plan: makePlan(currentPlan),
-    new_plan: makePlan(newPlan)
+    new_plan: makePlan(newPlan),
   }
 }
 
 beforeEach(() => {
   vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
-    billingOperation()
+    billingOperation(),
   )
   vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(undefined)
 })
@@ -168,13 +165,13 @@ beforeEach(() => {
 describe('findPlanSlug', () => {
   it('finds an annual plan by tier key and yearly billing cycle', () => {
     expect(findPlanSlug(allPlans(), 'standard', 'yearly')).toBe(
-      'standard-yearly'
+      'standard-yearly',
     )
   })
 
   it('finds a monthly plan by tier key and monthly billing cycle', () => {
     expect(findPlanSlug(allPlans(), 'creator', 'monthly')).toBe(
-      'creator-monthly'
+      'creator-monthly',
     )
   })
 
@@ -207,7 +204,7 @@ const {
   mockSubscription,
   mockBillingStatus,
   mockSubscriptionRail,
-  mockOpenHostedBillingTab
+  mockOpenHostedBillingTab,
 } = vi.hoisted(() => {
   return {
     mockSubscribe: vi.fn(),
@@ -228,25 +225,25 @@ const {
       value: {
         canManageSubscription: true,
         canManageSubscriptionLifecycle: true,
-        canDowngradeToPersonal: true
-      }
+        canDowngradeToPersonal: true,
+      },
     },
     mockCanReactivatePlan: { value: true },
     mockSubscription: {
       value: null as {
         isCancelled: boolean
-      } | null
+      } | null,
     },
     mockBillingStatus: { value: null as BillingStatus | null },
     mockSubscriptionRail: {
-      value: null as SubscriptionRailStub | null
+      value: null as SubscriptionRailStub | null,
     },
-    mockOpenHostedBillingTab: vi.fn(() => false)
+    mockOpenHostedBillingTab: vi.fn(() => false),
   }
 })
 
 vi.mock<unknown>(import('@/platform/billing/openHostedBillingTab'), () => ({
-  openHostedBillingTab: mockOpenHostedBillingTab
+  openHostedBillingTab: mockOpenHostedBillingTab,
 }))
 
 /** The reads the checkout takes off the rail, as the store answers them. */
@@ -256,7 +253,7 @@ interface SubscriptionRailStub {
   subscriptionActionOperation?: RailOperation
   getOperation: (opId: string) => RailOperation | undefined
   openPaymentPortal?: (
-    returnUrl: string
+    returnUrl: string,
   ) => Promise<SubscriptionRailOutcome<string>>
   cancelOperation?: (opId: string) => Promise<SubscriptionRailOutcome>
 }
@@ -267,13 +264,13 @@ interface SubscriptionRailStub {
  * operation the legacy transport issued is the case the 404 fallback turns on.
  */
 function railStub(
-  overrides: Partial<SubscriptionRailStub> = {}
+  overrides: Partial<SubscriptionRailStub> = {},
 ): SubscriptionRailStub {
   return {
     subscriptionActionUrl: null,
     subscriptionRouteAvailable: true,
     getOperation: () => undefined,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -288,7 +285,7 @@ async function previewSubscribe(...args: unknown[]) {
   const response = await mockPreviewSubscribe(...args)
   const reactivationDescriptor = Object.getOwnPropertyDescriptor(
     response,
-    'requires_reactivation_confirmation'
+    'requires_reactivation_confirmation',
   )
   if (
     !response.allowed ||
@@ -299,7 +296,7 @@ async function previewSubscribe(...args: unknown[]) {
   }
   Object.defineProperty(response, 'requires_reactivation_confirmation', {
     configurable: true,
-    value: mockSubscription.value?.isCancelled ?? false
+    value: mockSubscription.value?.isCancelled ?? false,
   })
   return response
 }
@@ -320,10 +317,10 @@ vi.mock<unknown>(
       billingStatus: {
         get value() {
           return mockBillingStatus.value
-        }
-      }
-    })
-  })
+        },
+      },
+    }),
+  }),
 )
 
 vi.mock<unknown>(
@@ -331,10 +328,10 @@ vi.mock<unknown>(
   () => ({
     useBillingRouting: () => ({
       shouldUseWorkspaceBilling: computed(
-        () => mockShouldUseWorkspaceBilling.value
-      )
-    })
-  })
+        () => mockShouldUseWorkspaceBilling.value,
+      ),
+    }),
+  }),
 )
 
 vi.mock<unknown>(import('@/platform/billing/composables/useBillingUI'), () => ({
@@ -342,19 +339,19 @@ vi.mock<unknown>(import('@/platform/billing/composables/useBillingUI'), () => ({
     permissions: {
       get value() {
         return mockPermissions.value
-      }
+      },
     },
     canReactivatePlan: {
       get value() {
         return mockCanReactivatePlan.value
-      }
-    }
-  })
+      },
+    },
+  }),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
-  isDesktop: false
+  isDesktop: false,
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -363,62 +360,62 @@ vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingDialogs'),
   () => ({
     useBillingDialogs: () => ({
-      showDowngradeToPersonalDialog: mockShowDowngradeToPersonalDialog
-    })
-  })
+      showDowngradeToPersonalDialog: mockShowDowngradeToPersonalDialog,
+    }),
+  }),
 )
 
 provideBillingDialogs(() => ({
   showSubscriptionRequiredDialog: vi.fn(),
   showDowngradeToPersonalDialog: mockShowDowngradeToPersonalDialog,
-  showTopUpCreditsDialog: vi.fn()
+  showTopUpCreditsDialog: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/platform/billing/api/billingApi'), () => ({
   billingApi: {
     resubscribe: mockResubscribe,
     getBillingStatus: mockGetBillingStatus,
-    getPaymentPortalUrl: mockGetPaymentPortalUrl
+    getPaymentPortalUrl: mockGetPaymentPortalUrl,
   },
   WorkspaceApiError: class WorkspaceApiError extends Error {
     constructor(
       message: string,
       public readonly status?: number,
-      public readonly code?: string
+      public readonly code?: string,
     ) {
       super(message)
       this.name = 'WorkspaceApiError'
     }
-  }
+  },
 }))
 
 vi.mock<unknown>(
   import('@/platform/billing/composables/useSubscriptionRail'),
-  () => ({ useSubscriptionRail: () => mockSubscriptionRail.value })
+  () => ({ useSubscriptionRail: () => mockSubscriptionRail.value }),
 )
 
 type ReadRail = Pick<BillingReadRail, 'readStatus'>
 
 /** Null is the legacy client; a rail is what the SDK store would hand back. */
 const railState = vi.hoisted(() => ({
-  rail: null as Partial<ReadRail> | null
+  rail: null as Partial<ReadRail> | null,
 }))
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingReadRail'),
   () => ({
     useBillingReadRail: () => railState.rail,
-    provideBillingSdkStore: () => {}
-  })
+    provideBillingSdkStore: () => {},
+  }),
 )
 
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 function latestPaymentRecoveryAction() {
@@ -441,11 +438,11 @@ const i18n = createI18n({
         unableToSubscribe: 'Unable to subscribe',
         tiers: {
           standard: { name: 'Standard' },
-          creator: { name: 'Creator' }
+          creator: { name: 'Creator' },
         },
         teamPlan: {
           name: 'Team plan',
-          unavailable: 'Team plan unavailable'
+          unavailable: 'Team plan unavailable',
         },
         preview: {
           paymentPopupBlocked: 'Payment popup blocked',
@@ -453,19 +450,19 @@ const i18n = createI18n({
           reactivation: {
             amountChanged: 'Reactivation amount changed',
             confirmationRequired: 'Reactivation confirmation required',
-            unavailable: 'Reactivation unavailable'
-          }
-        }
+            unavailable: 'Reactivation unavailable',
+          },
+        },
       },
       billingOperation: {
-        subscriptionSuccess: 'Subscription updated'
+        subscriptionSuccess: 'Subscription updated',
       },
       toastMessages: {
         failedToAccessBillingPortal: 'Billing portal unavailable',
-        invalidBillingPortalUrl: 'Invalid billing portal URL'
-      }
-    }
-  }
+        invalidBillingPortalUrl: 'Invalid billing portal URL',
+      },
+    },
+  },
 })
 
 describe('useSubscriptionCheckout', () => {
@@ -473,26 +470,26 @@ describe('useSubscriptionCheckout', () => {
 
   function setup(
     paymentIntentSource?: PaymentIntentSource,
-    tierPlanType: 'personal' | 'team' = 'personal'
+    tierPlanType: 'personal' | 'team' = 'personal',
   ) {
     return mountCheckout(paymentIntentSource, tierPlanType).checkout
   }
 
   function mountCheckout(
     paymentIntentSource?: PaymentIntentSource,
-    tierPlanType: 'personal' | 'team' = 'personal'
+    tierPlanType: 'personal' | 'team' = 'personal',
   ) {
     let checkout!: ReturnType<typeof useSubscriptionCheckout>
     const { unmount } = render(
       {
         setup() {
           checkout = useSubscriptionCheckout(emit, paymentIntentSource, {
-            tierPlanType
+            tierPlanType,
           })
           return () => null
-        }
+        },
       },
-      { global: { plugins: [i18n] } }
+      { global: { plugins: [i18n] } },
     )
     return { checkout, unmount }
   }
@@ -504,13 +501,13 @@ describe('useSubscriptionCheckout', () => {
   }
 
   async function setupWithApprovedPreview(
-    paymentIntentSource?: PaymentIntentSource
+    paymentIntentSource?: PaymentIntentSource,
   ) {
     const checkout = await setup(paymentIntentSource)
     checkout.previewData.value = {
       allowed: true,
       transition_type: 'new_subscription',
-      requires_reactivation_confirmation: false
+      requires_reactivation_confirmation: false,
     } as PreviewSubscribeResponse
     return checkout
   }
@@ -520,7 +517,7 @@ describe('useSubscriptionCheckout', () => {
     mockPreviewSubscribe.mockRejectedValueOnce(new Error('preview unavailable'))
     await checkout.handleSubscribeClick({
       tierKey: 'standard',
-      billingCycle: 'yearly'
+      billingCycle: 'yearly',
     })
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
       operation: 'subscription_checkout',
@@ -528,7 +525,7 @@ describe('useSubscriptionCheckout', () => {
       outcome: 'pending',
       tier: 'standard',
       cycle: 'yearly',
-      payment_intent_source: undefined
+      payment_intent_source: undefined,
     })
     expect(mockSubscribe).not.toHaveBeenCalled()
   })
@@ -539,7 +536,7 @@ describe('useSubscriptionCheckout', () => {
     const checkout = await setup()
     await checkout.handleSubscribeClick({
       tierKey: 'standard',
-      billingCycle: 'yearly'
+      billingCycle: 'yearly',
     })
     expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalled()
     expect(mockPreviewSubscribe).not.toHaveBeenCalled()
@@ -550,7 +547,7 @@ describe('useSubscriptionCheckout', () => {
     mockPreviewSubscribe.mockRejectedValueOnce(errorWithCode(code, message))
     await checkout.handleSubscribeClick({
       tierKey: 'standard',
-      billingCycle: 'yearly'
+      billingCycle: 'yearly',
     })
     return checkout
   }
@@ -561,7 +558,7 @@ describe('useSubscriptionCheckout', () => {
     mockOpenHostedBillingTab.mockReturnValue(false)
     railState.rail = null
     Object.assign(useBillingOperationStore(), {
-      subscriptionActionOperation: undefined
+      subscriptionActionOperation: undefined,
     })
     mockPlans.value = allPlans()
     mockFetchPlans.mockResolvedValue(undefined)
@@ -569,16 +566,16 @@ describe('useSubscriptionCheckout', () => {
       allowed: true,
       transition_type: 'new_subscription',
       is_immediate: true,
-      requires_reactivation_confirmation: false
+      requires_reactivation_confirmation: false,
     })
     vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
       billingOperation({
         status: 'succeeded',
-        workspaceId: 'workspace-1'
-      })
+        workspaceId: 'workspace-1',
+      }),
     )
     vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
-      undefined
+      undefined,
     )
     mockShowDowngradeToPersonalDialog.mockResolvedValue(null)
     Object.assign(useAuthStore(), { userId: 'user-1' })
@@ -587,12 +584,12 @@ describe('useSubscriptionCheckout', () => {
     mockOpen.mockReturnValue({})
     mockGetBillingStatus.mockResolvedValue({ billing_status: 'paid' })
     mockGetPaymentPortalUrl.mockResolvedValue({
-      url: 'https://billing.stripe.com/portal'
+      url: 'https://billing.stripe.com/portal',
     })
     vi.stubGlobal('location', {
       href: 'https://app.test/subscribe?invite=secret#token',
       origin: 'https://app.test',
-      pathname: '/subscribe'
+      pathname: '/subscribe',
     })
     vi.stubGlobal('open', mockOpen)
     mockShouldUseWorkspaceBilling.value = true
@@ -600,7 +597,7 @@ describe('useSubscriptionCheckout', () => {
     mockPermissions.value = {
       canManageSubscription: true,
       canManageSubscriptionLifecycle: true,
-      canDowngradeToPersonal: true
+      canDowngradeToPersonal: true,
     }
     useBillingCapabilities().canSubscribeSelfServe = computed(() => true)
     useBillingCapabilities().canReactivate = computed(() => true)
@@ -619,8 +616,8 @@ describe('useSubscriptionCheckout', () => {
       planMode: 'team',
       stop: { id: 'team_700', usd: 700, credits: 147700, discountedUsd: 665 },
       billingCycle: 'monthly',
-      isChange: true
-    }
+      isChange: true,
+    },
   ] as const)(
     'completes a cancelled $planMode plan change from the confirmation dialog',
     async (initialCheckout) => {
@@ -639,42 +636,42 @@ describe('useSubscriptionCheckout', () => {
         cancel_at: '2026-11-20T00:00:00Z',
         current_plan: {
           ...makeCreatorMonthly(),
-          period_end: '2026-11-27T00:00:00Z'
+          period_end: '2026-11-27T00:00:00Z',
         },
         new_plan: {
           ...makeStandardYearly(),
-          period_end: '2027-10-27T00:00:00Z'
-        }
+          period_end: '2027-10-27T00:00:00Z',
+        },
       })
       mockSubscribe.mockResolvedValue({
         status: 'subscribed',
-        billing_op_id: 'op-dialog-reactivation'
+        billing_op_id: 'op-dialog-reactivation',
       })
       render(SubscriptionRequiredDialogContentUnified, {
         props: {
           onClose: vi.fn(),
           initialCheckout,
-          paymentIntentSource: undefined
+          paymentIntentSource: undefined,
         },
         global: {
           plugins: [i18n],
           stubs: {
             UnifiedPricingTable: true,
             SubscriptionSuccessWorkspace: {
-              template: '<p>Plan change completed</p>'
-            }
-          }
-        }
+              template: '<p>Plan change completed</p>',
+            },
+          },
+        },
       })
 
       await userEvent.click(
         await screen.findByRole('button', {
-          name: 'subscription.preview.reactivation.confirmButtonWithCharge'
-        })
+          name: 'subscription.preview.reactivation.confirmButtonWithCharge',
+        }),
       )
 
       expect(await screen.findByText('Plan change completed')).toBeVisible()
-    }
+    },
   )
 
   describe('checkout journey instrumentation', () => {
@@ -690,7 +687,7 @@ describe('useSubscriptionCheckout', () => {
 
     it.for([
       { paymentIntentSource: 'agent_paywall', entrySource: 'agent_paywall' },
-      { paymentIntentSource: undefined, entrySource: 'pricing' }
+      { paymentIntentSource: undefined, entrySource: 'pricing' },
     ] as const)(
       'derives the $entrySource entry source from $paymentIntentSource',
       async ({ paymentIntentSource, entrySource }) => {
@@ -698,14 +695,14 @@ describe('useSubscriptionCheckout', () => {
 
         await checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
 
         expect(journeyEvents().map((event) => event.entry_source)).toEqual([
           entrySource,
-          entrySource
+          entrySource,
         ])
-      }
+      },
     )
 
     it('keeps the source on the journey so an operation recovered after reload can report it', async () => {
@@ -713,12 +710,12 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(getActiveCheckoutJourney()).toMatchObject({
         entry_source: 'pricing',
-        payment_intent_source: 'upgrade_to_add_credits'
+        payment_intent_source: 'upgrade_to_add_credits',
       })
     })
 
@@ -736,18 +733,18 @@ describe('useSubscriptionCheckout', () => {
         entryFlow: 'initial_subscription',
         entrySource: 'pricing',
         intent: 'standard:yearly',
-        assignment: { status: 'unavailable' }
+        assignment: { status: 'unavailable' },
       })
 
       const checkout = await setup('agent_paywall')
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(journeyEvents().map((event) => event.entry_source)).toEqual([
         'agent_paywall',
-        'agent_paywall'
+        'agent_paywall',
       ])
     })
 
@@ -756,12 +753,12 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-1'
+        billing_op_id: 'op-1',
       })
       await checkout.handleConfirmTransition()
 
@@ -769,26 +766,26 @@ describe('useSubscriptionCheckout', () => {
       expect(phases).toContain('entered')
       expect(phases).toContain('preview_ready')
       expect(phases.indexOf('entered')).toBeLessThan(
-        phases.indexOf('submitted')
+        phases.indexOf('submitted'),
       )
       expect(phases.indexOf('submitted')).toBeLessThan(
-        phases.indexOf('operation_linked')
+        phases.indexOf('operation_linked'),
       )
 
       const events = (
         vi.mocked(useTelemetry()?.trackCheckoutJourneyEvent)?.mock.calls ?? []
       ).map(([event]) => event)
       const opLinked = events.find(
-        (event) => event.phase === 'operation_linked'
+        (event) => event.phase === 'operation_linked',
       )
       expect(opLinked).toMatchObject({
         billing_op_id: 'op-1',
-        assignment_status: 'unavailable'
+        assignment_status: 'unavailable',
       })
 
       // Every phase must share one journey identity.
       const journeyIds = new Set(
-        events.map((event) => event.checkout_journey_id)
+        events.map((event) => event.checkout_journey_id),
       )
       expect(journeyIds.size).toBe(1)
     })
@@ -800,7 +797,7 @@ describe('useSubscriptionCheckout', () => {
         is_immediate: true,
         requires_reactivation_confirmation: false,
         quote_id: 'q1',
-        quote_version: version
+        quote_version: version,
       })
       // First revision, then the same revision again (suppressed), then a new
       // accepted revision (emitted): two preview_ready across three installs.
@@ -812,12 +809,12 @@ describe('useSubscriptionCheckout', () => {
       for (let i = 0; i < 3; i++) {
         await checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
       }
 
       const previews = journeyPhases().filter(
-        (phase) => phase === 'preview_ready'
+        (phase) => phase === 'preview_ready',
       )
       expect(previews).toHaveLength(2)
     })
@@ -827,11 +824,11 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       const entered = journeyPhases().filter((phase) => phase === 'entered')
@@ -843,7 +840,7 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       mockSubscribe.mockImplementationOnce(async () => {
@@ -854,7 +851,7 @@ describe('useSubscriptionCheckout', () => {
           entryFlow: 'initial_subscription',
           entrySource: 'pricing',
           intent: 'creator:yearly',
-          assignment: { status: 'unavailable' }
+          assignment: { status: 'unavailable' },
         })
         return { status: 'subscribed', billing_op_id: 'op-1' }
       })
@@ -864,7 +861,7 @@ describe('useSubscriptionCheckout', () => {
         vi.mocked(useTelemetry()?.trackCheckoutJourneyEvent)?.mock.calls ?? []
       ).map(([event]) => event)
       expect(events.some((event) => event.phase === 'operation_linked')).toBe(
-        false
+        false,
       )
     })
 
@@ -879,7 +876,7 @@ describe('useSubscriptionCheckout', () => {
       assert.exists(entered)
       assert.exists(failed)
       expect(events.some((event) => event.phase === 'operation_linked')).toBe(
-        false
+        false,
       )
       // The failure must carry the entered journey's identity and no operation.
       expect(failed.checkout_journey_id).toBe(entered.checkout_journey_id)
@@ -895,15 +892,15 @@ describe('useSubscriptionCheckout', () => {
         { exit: 'dialog_close', leave: (unmount: () => void) => unmount() },
         {
           exit: 'page_exit',
-          leave: () => window.dispatchEvent(new Event('pagehide'))
-        }
+          leave: () => window.dispatchEvent(new Event('pagehide')),
+        },
       ] as const)(
         'reports a $exit after the quote with no operation',
         async ({ exit, leave }) => {
           const { checkout, unmount } = mountCheckout()
           await checkout.handleSubscribeClick({
             tierKey: 'standard',
-            billingCycle: 'yearly'
+            billingCycle: 'yearly',
           })
 
           leave(unmount)
@@ -913,21 +910,21 @@ describe('useSubscriptionCheckout', () => {
               checkout_journey_id: activeJourneyId(),
               entry_flow: 'initial_subscription',
               last_phase: 'preview_ready',
-              exit
-            })
+              exit,
+            }),
           ])
-        }
+        },
       )
 
       it('reports no exit when the dialog closes after the operation was linked', async () => {
         const { checkout, unmount } = mountCheckout()
         await checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
         mockSubscribe.mockResolvedValueOnce({
           status: 'subscribed',
-          billing_op_id: 'op-1'
+          billing_op_id: 'op-1',
         })
         await checkout.handleConfirmTransition()
 
@@ -942,7 +939,7 @@ describe('useSubscriptionCheckout', () => {
         const { checkout, unmount } = mountCheckout()
         await checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
 
         unmount()
@@ -955,7 +952,7 @@ describe('useSubscriptionCheckout', () => {
         const first = mountCheckout()
         await first.checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
         first.unmount()
 
@@ -965,18 +962,18 @@ describe('useSubscriptionCheckout', () => {
         const resumed = mountCheckout()
         await resumed.checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
         resumed.unmount()
 
         expect(
           abandonedEvents().map((event) => [
             event.checkout_journey_id,
-            event.last_phase
-          ])
+            event.last_phase,
+          ]),
         ).toEqual([
           [activeJourneyId(), 'preview_ready'],
-          [activeJourneyId(), 'preview_ready']
+          [activeJourneyId(), 'preview_ready'],
         ])
       })
     })
@@ -988,11 +985,11 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-legacy'
+        billing_op_id: 'op-legacy',
       })
 
       await checkout.handleConfirmTransition()
@@ -1003,8 +1000,8 @@ describe('useSubscriptionCheckout', () => {
         'standard-yearly',
         expect.objectContaining({
           returnUrl: 'https://platform.comfy.org/payment/success',
-          cancelUrl: 'https://platform.comfy.org/payment/failed'
-        })
+          cancelUrl: 'https://platform.comfy.org/payment/failed',
+        }),
       )
     })
 
@@ -1019,13 +1016,13 @@ describe('useSubscriptionCheckout', () => {
         cost_next_period_cents: 1600,
         credits_today_cents: 4200,
         credits_next_period_cents: 4200,
-        new_plan: makeStandardYearly().seat_summary
+        new_plan: makeStandardYearly().seat_summary,
       }
       mockPreviewSubscribe.mockResolvedValueOnce(preview)
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(checkout.checkoutStep.value).toBe('preview')
@@ -1036,13 +1033,13 @@ describe('useSubscriptionCheckout', () => {
     it('subscribes after a failed plan-picker preview leaves no preview installed', async () => {
       mockSubscription.value = null
       mockPreviewSubscribe.mockRejectedValueOnce(
-        errorWithCode('BILLING_UNAVAILABLE', 'Billing system unavailable')
+        errorWithCode('BILLING_UNAVAILABLE', 'Billing system unavailable'),
       )
       const checkout = await setup()
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(checkout.previewData.value).toBeNull()
@@ -1050,7 +1047,7 @@ describe('useSubscriptionCheckout', () => {
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
         transition_type: 'new_subscription',
-        is_immediate: true
+        is_immediate: true,
       })
 
       await checkout.handleConfirmTransition()
@@ -1064,29 +1061,29 @@ describe('useSubscriptionCheckout', () => {
         allowed: true,
         transition_type: 'new_subscription',
         is_immediate: true,
-        requires_reactivation_confirmation: false
+        requires_reactivation_confirmation: false,
       })
       const checkout = await setup()
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockSubscribe.mockRejectedValueOnce(
-        errorWithCode('REACTIVATION_CONFIRMATION_REQUIRED', 'Reactivate first')
+        errorWithCode('REACTIVATION_CONFIRMATION_REQUIRED', 'Reactivate first'),
       )
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'new_subscription',
         is_immediate: true,
-        requires_reactivation_confirmation: false
+        requires_reactivation_confirmation: false,
       })
 
       await checkout.handleConfirmTransition()
 
       expect(checkout.reactivationRequired.value).toBe(false)
       expect(useToast().error).toHaveBeenCalledWith('Error', {
-        description: 'Reactivate first'
+        description: 'Reactivate first',
       })
     })
 
@@ -1097,30 +1094,30 @@ describe('useSubscriptionCheckout', () => {
         transition_type: 'upgrade',
         is_immediate: true,
         requires_reactivation_confirmation: false,
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       const checkout = await setup()
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockSubscribe.mockRejectedValueOnce(
-        errorWithCode('REACTIVATION_CONFIRMATION_REQUIRED', 'Reactivate first')
+        errorWithCode('REACTIVATION_CONFIRMATION_REQUIRED', 'Reactivate first'),
       )
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'upgrade',
         is_immediate: true,
         requires_reactivation_confirmation: true,
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
 
       await checkout.handleConfirmTransition()
 
       expect(checkout.reactivationRequired.value).toBe(true)
       expect(useToast().toasts).not.toContainEqual(
-        expect.objectContaining({ description: 'Reactivate first' })
+        expect.objectContaining({ description: 'Reactivate first' }),
       )
     })
 
@@ -1133,25 +1130,25 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
       mockSubscribe.mockRejectedValueOnce(
-        errorWithCode('REACTIVATION_CONFIRMATION_REQUIRED', 'Reactivate first')
+        errorWithCode('REACTIVATION_CONFIRMATION_REQUIRED', 'Reactivate first'),
       )
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'new_subscription',
         is_immediate: true,
-        requires_reactivation_confirmation: false
+        requires_reactivation_confirmation: false,
       })
 
       await checkout.handleTeamSubscribe()
 
       expect(checkout.reactivationRequired.value).toBe(false)
       expect(useToast().error).toHaveBeenCalledWith('Error', {
-        description: 'Reactivate first'
+        description: 'Reactivate first',
       })
     })
 
@@ -1159,18 +1156,18 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup()
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: false,
-        reason: 'Not allowed'
+        reason: 'Not allowed',
       })
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(checkout.checkoutStep.value).toBe('pricing')
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ description: 'Not allowed' })
+        expect.objectContaining({ description: 'Not allowed' }),
       )
     })
 
@@ -1178,7 +1175,7 @@ describe('useSubscriptionCheckout', () => {
       ['SUBSCRIPTION_PAYMENT_REQUIRED', null],
       ['OUTSTANDING_PAYMENT_REQUIRED', null],
       ['TRANSITION_NOT_ALLOWED', 'payment_failed'],
-      ['TRANSITION_NOT_ALLOWED', 'paused']
+      ['TRANSITION_NOT_ALLOWED', 'paused'],
     ] as const)(
       'routes %s previews to the billing portal when billing status is %s',
       async ([code, status]) => {
@@ -1188,14 +1185,14 @@ describe('useSubscriptionCheckout', () => {
         await submitRejectedPreview(code)
         expect(mockGetBillingStatus).toHaveBeenCalledTimes(status ? 1 : 0)
         expect(mockGetPaymentPortalUrl).toHaveBeenCalledWith(
-          'https://app.test/subscribe'
+          'https://app.test/subscribe',
         )
         expect(mockOpen).toHaveBeenCalledWith(
           'https://billing.stripe.com/portal',
-          '_blank'
+          '_blank',
         )
         expect(globalThis.location.href).toBe(
-          'https://app.test/subscribe?invite=secret#token'
+          'https://app.test/subscribe?invite=secret#token',
         )
         expect(mockFetchStatus).not.toHaveBeenCalled()
 
@@ -1203,7 +1200,7 @@ describe('useSubscriptionCheckout', () => {
         await vi.waitFor(() => expect(mockFetchStatus).toHaveBeenCalledOnce())
         window.dispatchEvent(new Event('focus'))
         expect(mockFetchStatus).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it('re-reads capabilities when the user returns from the recovery portal', async () => {
@@ -1213,7 +1210,7 @@ describe('useSubscriptionCheckout', () => {
       window.dispatchEvent(new Event('focus'))
 
       await vi.waitFor(() =>
-        expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
+        expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce(),
       )
       expect(mockFetchStatus).toHaveBeenCalledOnce()
     })
@@ -1221,20 +1218,20 @@ describe('useSubscriptionCheckout', () => {
     it('warns when the billing portal popup is blocked', async () => {
       mockOpen.mockReturnValueOnce(null)
       const checkout = await submitRejectedPreview(
-        'SUBSCRIPTION_PAYMENT_REQUIRED'
+        'SUBSCRIPTION_PAYMENT_REQUIRED',
       )
 
       expect(checkout.selectedTierKey.value).toBe('standard')
       expect(globalThis.location.href).toBe(
-        'https://app.test/subscribe?invite=secret#token'
+        'https://app.test/subscribe?invite=secret#token',
       )
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           actions: [{ label: 'Try again', onClick: expect.any(Function) }],
           description: 'Payment popup blocked',
           kind: 'warning',
-          title: 'Warning'
-        })
+          title: 'Warning',
+        }),
       ])
     })
 
@@ -1245,12 +1242,12 @@ describe('useSubscriptionCheckout', () => {
           {
             setup() {
               checkout = useSubscriptionCheckout(emit, undefined, {
-                rendersPastDueNotice: () => rendersNotice
+                rendersPastDueNotice: () => rendersNotice,
               })
               return () => null
-            }
+            },
           },
-          { global: { plugins: [i18n] } }
+          { global: { plugins: [i18n] } },
         )
         return checkout
       }
@@ -1260,7 +1257,7 @@ describe('useSubscriptionCheckout', () => {
         mockPreviewSubscribe.mockRejectedValueOnce(errorWithCode(code))
         await checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
         return checkout
       }
@@ -1269,11 +1266,11 @@ describe('useSubscriptionCheckout', () => {
         const checkout = mountWithNotice()
         await checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
         expect(checkout.checkoutStep.value).toBe('preview')
         mockSubscribe.mockRejectedValueOnce(
-          errorWithCode('OUTSTANDING_PAYMENT_REQUIRED')
+          errorWithCode('OUTSTANDING_PAYMENT_REQUIRED'),
         )
         await checkout.handleConfirmTransition()
         return checkout
@@ -1293,14 +1290,14 @@ describe('useSubscriptionCheckout', () => {
 
         expect(checkout.outstandingPaymentRefusals.value).toBe(0)
         expect(useToast().toasts).toEqual([
-          expect.objectContaining({ kind: 'warning' })
+          expect.objectContaining({ kind: 'warning' }),
         ])
       })
 
       it('counts a typed refusal and skips the popup-blocked toast', async () => {
         mockOpen.mockReturnValueOnce(null)
         const checkout = await submitRejectedPreviewWithNotice(
-          'OUTSTANDING_PAYMENT_REQUIRED'
+          'OUTSTANDING_PAYMENT_REQUIRED',
         )
 
         expect(checkout.outstandingPaymentRefusals.value).toBe(1)
@@ -1310,7 +1307,7 @@ describe('useSubscriptionCheckout', () => {
       it('counts a typed refusal and skips the error toast when the portal fails', async () => {
         mockGetPaymentPortalUrl.mockRejectedValueOnce(new Error('portal down'))
         const checkout = await submitRejectedPreviewWithNotice(
-          'OUTSTANDING_PAYMENT_REQUIRED'
+          'OUTSTANDING_PAYMENT_REQUIRED',
         )
 
         expect(checkout.outstandingPaymentRefusals.value).toBe(1)
@@ -1321,35 +1318,35 @@ describe('useSubscriptionCheckout', () => {
         const checkout = mountWithNotice(false)
         mockOpen.mockReturnValueOnce(null)
         mockPreviewSubscribe.mockRejectedValueOnce(
-          errorWithCode('OUTSTANDING_PAYMENT_REQUIRED')
+          errorWithCode('OUTSTANDING_PAYMENT_REQUIRED'),
         )
         await checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
 
         expect(checkout.outstandingPaymentRefusals.value).toBe(1)
         expect(useToast().toasts).toEqual([
-          expect.objectContaining({ kind: 'warning' })
+          expect.objectContaining({ kind: 'warning' }),
         ])
       })
 
       it('keeps the existing toast for other recovery codes', async () => {
         mockOpen.mockReturnValueOnce(null)
         const checkout = await submitRejectedPreviewWithNotice(
-          'SUBSCRIPTION_PAYMENT_REQUIRED'
+          'SUBSCRIPTION_PAYMENT_REQUIRED',
         )
 
         expect(checkout.outstandingPaymentRefusals.value).toBe(0)
         expect(useToast().toasts).toEqual([
-          expect.objectContaining({ kind: 'warning' })
+          expect.objectContaining({ kind: 'warning' }),
         ])
       })
 
       it('still toasts on hosts without the notice', async () => {
         mockGetPaymentPortalUrl.mockRejectedValueOnce(new Error('portal down'))
         const checkout = await submitRejectedPreview(
-          'OUTSTANDING_PAYMENT_REQUIRED'
+          'OUTSTANDING_PAYMENT_REQUIRED',
         )
 
         expect(checkout.outstandingPaymentRefusals.value).toBe(1)
@@ -1367,7 +1364,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(mockOpen).toHaveBeenLastCalledWith(
         'https://billing.stripe.com/portal',
-        '_blank'
+        '_blank',
       )
       window.dispatchEvent(new Event('focus'))
       await vi.waitFor(() => expect(mockFetchStatus).toHaveBeenCalledOnce())
@@ -1376,13 +1373,13 @@ describe('useSubscriptionCheckout', () => {
     it('removes the retry toast when returning to pricing', async () => {
       mockOpen.mockReturnValueOnce(null)
       const checkout = await submitRejectedPreview(
-        'SUBSCRIPTION_PAYMENT_REQUIRED'
+        'SUBSCRIPTION_PAYMENT_REQUIRED',
       )
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           actions: [expect.any(Object)],
-          kind: 'warning'
-        })
+          kind: 'warning',
+        }),
       ])
 
       checkout.handleBackToPricing()
@@ -1393,7 +1390,7 @@ describe('useSubscriptionCheckout', () => {
     it('removes the retry toast when the checkout composable is disposed', async () => {
       mockOpen.mockReturnValueOnce(null)
       mockPreviewSubscribe.mockRejectedValueOnce(
-        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED', 'error')
+        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED', 'error'),
       )
       let checkout!: ReturnType<typeof useSubscriptionCheckout>
       const { unmount } = render(
@@ -1401,19 +1398,19 @@ describe('useSubscriptionCheckout', () => {
           setup() {
             checkout = useSubscriptionCheckout(emit)
             return () => null
-          }
+          },
         },
-        { global: { plugins: [i18n] } }
+        { global: { plugins: [i18n] } },
       )
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           actions: [expect.any(Object)],
-          kind: 'warning'
-        })
+          kind: 'warning',
+        }),
       ])
 
       unmount()
@@ -1424,7 +1421,7 @@ describe('useSubscriptionCheckout', () => {
     it('refreshes status on return even after checkout is disposed', async () => {
       mockOpen.mockReturnValueOnce(null)
       mockPreviewSubscribe.mockRejectedValueOnce(
-        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED', 'error')
+        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED', 'error'),
       )
       let checkout!: ReturnType<typeof useSubscriptionCheckout>
       const { unmount } = render(
@@ -1432,13 +1429,13 @@ describe('useSubscriptionCheckout', () => {
           setup() {
             checkout = useSubscriptionCheckout(emit)
             return () => null
-          }
+          },
         },
-        { global: { plugins: [i18n] } }
+        { global: { plugins: [i18n] } },
       )
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       const onAction = latestPaymentRecoveryAction()
 
@@ -1456,7 +1453,7 @@ describe('useSubscriptionCheckout', () => {
     it('refreshes status on return after checkout is disposed when the portal opened first time', async () => {
       mockOpen.mockReturnValueOnce({})
       mockPreviewSubscribe.mockRejectedValueOnce(
-        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED', 'error')
+        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED', 'error'),
       )
       let checkout!: ReturnType<typeof useSubscriptionCheckout>
       const { unmount } = render(
@@ -1464,13 +1461,13 @@ describe('useSubscriptionCheckout', () => {
           setup() {
             checkout = useSubscriptionCheckout(emit)
             return () => null
-          }
+          },
         },
-        { global: { plugins: [i18n] } }
+        { global: { plugins: [i18n] } },
       )
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       expect(mockOpen).toHaveBeenCalledOnce()
       unmount()
@@ -1482,12 +1479,12 @@ describe('useSubscriptionCheckout', () => {
     it('keeps the original error path for non-payment transition failures', async () => {
       await submitRejectedPreview(
         'TRANSITION_NOT_ALLOWED',
-        'Plan change is unavailable'
+        'Plan change is unavailable',
       )
       expect(mockGetPaymentPortalUrl).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
-        expect.objectContaining({ description: 'Plan change is unavailable' })
+        expect.objectContaining({ description: 'Plan change is unavailable' }),
       )
     })
 
@@ -1496,42 +1493,42 @@ describe('useSubscriptionCheckout', () => {
       mockGetPaymentPortalUrl.mockRejectedValueOnce(portalError)
       await submitRejectedPreview(
         'SUBSCRIPTION_PAYMENT_REQUIRED',
-        'Update your payment method before changing plans'
+        'Update your payment method before changing plans',
       )
       expect(mockReportError).toHaveBeenCalledWith(portalError, {
         surface: 'workspace',
-        errorType: 'billing_portal_open_failure'
+        errorType: 'billing_portal_open_failure',
       })
       expect(globalThis.location.href).toBe(
-        'https://app.test/subscribe?invite=secret#token'
+        'https://app.test/subscribe?invite=secret#token',
       )
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
         expect.objectContaining({
-          description: 'Update your payment method before changing plans'
-        })
+          description: 'Update your payment method before changing plans',
+        }),
       )
     })
 
     it('keeps the portal error for legacy transition recovery', async () => {
       mockGetBillingStatus.mockResolvedValueOnce({
-        billing_status: 'payment_failed'
+        billing_status: 'payment_failed',
       })
       const portalError = new Error('Portal unavailable')
       mockGetPaymentPortalUrl.mockRejectedValueOnce(portalError)
 
       await submitRejectedPreview(
         'TRANSITION_NOT_ALLOWED',
-        'Plan change is unavailable'
+        'Plan change is unavailable',
       )
 
       expect(mockReportError).toHaveBeenCalledWith(portalError, {
         surface: 'workspace',
-        errorType: 'billing_portal_open_failure'
+        errorType: 'billing_portal_open_failure',
       })
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
-        expect.objectContaining({ description: 'Portal unavailable' })
+        expect.objectContaining({ description: 'Portal unavailable' }),
       )
     })
 
@@ -1550,25 +1547,25 @@ describe('useSubscriptionCheckout', () => {
       '',
       'javascript:alert(1)',
       'https://billing.stripe.com.evil.test/portal',
-      'https://checkout.comfy.org.evil.test/portal'
+      'https://checkout.comfy.org.evil.test/portal',
     ])('rejects an unsafe billing portal URL: %s', async (url) => {
       mockGetPaymentPortalUrl.mockResolvedValueOnce({ url })
       await submitRejectedPreview(
         'SUBSCRIPTION_PAYMENT_REQUIRED',
-        'Update your payment method before changing plans'
+        'Update your payment method before changing plans',
       )
       // The load-bearing half of "rejected": a look-alike origin must not be
       // handed to a tab either. Asserting only the unchanged location and the
       // toast would still pass if the URL were opened alongside them.
       expect(mockOpen).not.toHaveBeenCalled()
       expect(globalThis.location.href).toBe(
-        'https://app.test/subscribe?invite=secret#token'
+        'https://app.test/subscribe?invite=secret#token',
       )
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
         expect.objectContaining({
-          description: 'Update your payment method before changing plans'
-        })
+          description: 'Update your payment method before changing plans',
+        }),
       )
     })
 
@@ -1576,7 +1573,7 @@ describe('useSubscriptionCheckout', () => {
       const RAIL_PORTAL = 'https://billing.stripe.com/rail-portal'
 
       function railStatus(
-        billing_status: BillingStatus
+        billing_status: BillingStatus,
       ): BillingStatusResponse {
         return {
           billing_status,
@@ -1586,12 +1583,12 @@ describe('useSubscriptionCheckout', () => {
           max_seats: 1,
           occupied_seats: 1,
           scheduled_change: null,
-          team_credit_stop: null
+          team_credit_stop: null,
         }
       }
 
       function readStatusOnRail(
-        result: Awaited<ReturnType<ReadRail['readStatus']>>
+        result: Awaited<ReturnType<ReadRail['readStatus']>>,
       ) {
         const readStatus = vi
           .fn<ReadRail['readStatus']>()
@@ -1611,7 +1608,7 @@ describe('useSubscriptionCheckout', () => {
       it('reads the second TRANSITION_NOT_ALLOWED check off the rail', async () => {
         const readStatus = readStatusOnRail({
           status: 'ok',
-          value: railStatus('payment_failed')
+          value: railStatus('payment_failed'),
         })
 
         await submitRejectedPreview('TRANSITION_NOT_ALLOWED')
@@ -1620,7 +1617,7 @@ describe('useSubscriptionCheckout', () => {
         expect(mockGetBillingStatus).not.toHaveBeenCalled()
         expect(mockOpen).toHaveBeenCalledWith(
           'https://billing.stripe.com/portal',
-          '_blank'
+          '_blank',
         )
       })
 
@@ -1629,16 +1626,16 @@ describe('useSubscriptionCheckout', () => {
       it.for([
         [
           'reports a healthy status',
-          { status: 'ok', value: railStatus('paid') }
+          { status: 'ok', value: railStatus('paid') },
         ],
         [
           'has left the scope the read was for',
-          { status: 'error', code: 'SUPERSEDED' }
+          { status: 'error', code: 'SUPERSEDED' },
         ],
-        ['cannot answer at all', { status: 'error', code: 'REQUEST_FAILED' }]
+        ['cannot answer at all', { status: 'error', code: 'REQUEST_FAILED' }],
       ] as const)('recovers nothing when the rail %s', async ([, result]) => {
         mockGetBillingStatus.mockResolvedValue({
-          billing_status: 'payment_failed'
+          billing_status: 'payment_failed',
         })
         readStatusOnRail(result)
 
@@ -1652,13 +1649,13 @@ describe('useSubscriptionCheckout', () => {
       it('opens the portal URL the rail hands back', async () => {
         const openPaymentPortal = railPortal({
           status: 'ok',
-          value: RAIL_PORTAL
+          value: RAIL_PORTAL,
         })
 
         await submitRejectedPreview('SUBSCRIPTION_PAYMENT_REQUIRED')
 
         expect(openPaymentPortal).toHaveBeenCalledWith(
-          'https://app.test/subscribe'
+          'https://app.test/subscribe',
         )
         expect(mockGetPaymentPortalUrl).not.toHaveBeenCalled()
         expect(mockOpen).toHaveBeenCalledWith(RAIL_PORTAL, '_blank')
@@ -1670,14 +1667,14 @@ describe('useSubscriptionCheckout', () => {
         await submitRejectedPreview('SUBSCRIPTION_PAYMENT_REQUIRED')
 
         expect(openPaymentPortal).toHaveBeenCalledWith(
-          'https://app.test/subscribe'
+          'https://app.test/subscribe',
         )
         expect(mockGetPaymentPortalUrl).toHaveBeenCalledWith(
-          'https://app.test/subscribe'
+          'https://app.test/subscribe',
         )
         expect(mockOpen).toHaveBeenCalledWith(
           'https://billing.stripe.com/portal',
-          '_blank'
+          '_blank',
         )
       })
 
@@ -1687,19 +1684,19 @@ describe('useSubscriptionCheckout', () => {
 
         await submitRejectedPreview(
           'SUBSCRIPTION_PAYMENT_REQUIRED',
-          'Update your payment method before changing plans'
+          'Update your payment method before changing plans',
         )
 
         expect(mockGetPaymentPortalUrl).not.toHaveBeenCalled()
         expect(mockReportError).toHaveBeenCalledWith(portalError, {
           surface: 'workspace',
-          errorType: 'billing_portal_open_failure'
+          errorType: 'billing_portal_open_failure',
         })
         expect(useToast().error).toHaveBeenCalledWith(
           'Error',
           expect.objectContaining({
-            description: 'Update your payment method before changing plans'
-          })
+            description: 'Update your payment method before changing plans',
+          }),
         )
       })
     })
@@ -1720,7 +1717,7 @@ describe('useSubscriptionCheckout', () => {
         mockSubscriptionRail.value = railStub({
           openPaymentPortal: vi
             .fn<NonNullable<SubscriptionRailStub['openPaymentPortal']>>()
-            .mockResolvedValue(outcome)
+            .mockResolvedValue(outcome),
         })
       }
 
@@ -1732,22 +1729,22 @@ describe('useSubscriptionCheckout', () => {
         {
           name: 'the legacy client',
           arrange: () => {},
-          billingClient: 'legacy'
+          billingClient: 'legacy',
         },
         {
           name: 'the SDK rail',
           arrange: () =>
             useRailPortal({
               status: 'ok',
-              value: 'https://billing.stripe.com/rail-portal'
+              value: 'https://billing.stripe.com/rail-portal',
             }),
-          billingClient: 'sdk'
+          billingClient: 'sdk',
         },
         {
           name: 'the legacy client when the rail route is not deployed',
           arrange: () => useRailPortal({ status: 'unavailable' }),
-          billingClient: 'legacy'
-        }
+          billingClient: 'legacy',
+        },
       ])(
         'reports the recovery portal opening from $name and one return',
         async ({ arrange, billingClient }) => {
@@ -1763,17 +1760,17 @@ describe('useSubscriptionCheckout', () => {
               stage: 'opened',
               outcome: 'pending',
               target: 'payment_recovery',
-              billing_client: billingClient
+              billing_client: billingClient,
             },
             {
               operation: 'portal',
               stage: 'returned',
               outcome: 'pending',
               target: 'payment_recovery',
-              billing_client: billingClient
-            }
+              billing_client: billingClient,
+            },
           ])
-        }
+        },
       )
 
       it('reports a blocked recovery tab as a failed open and the retry as the open', async () => {
@@ -1788,8 +1785,8 @@ describe('useSubscriptionCheckout', () => {
             target: 'payment_recovery',
             billing_client: 'legacy',
             failure_category: 'redirect',
-            error_code: 'payment_popup_blocked'
-          }
+            error_code: 'payment_popup_blocked',
+          },
         ])
 
         const onAction = latestPaymentRecoveryAction()
@@ -1803,15 +1800,15 @@ describe('useSubscriptionCheckout', () => {
             stage: 'opened',
             outcome: 'pending',
             target: 'payment_recovery',
-            billing_client: 'legacy'
+            billing_client: 'legacy',
           },
           {
             operation: 'portal',
             stage: 'returned',
             outcome: 'pending',
             target: 'payment_recovery',
-            billing_client: 'legacy'
-          }
+            billing_client: 'legacy',
+          },
         ])
       })
 
@@ -1831,7 +1828,7 @@ describe('useSubscriptionCheckout', () => {
           target: 'payment_recovery',
           billing_client: 'legacy',
           failure_category: 'redirect',
-          error_code: 'payment_popup_blocked'
+          error_code: 'payment_popup_blocked',
         }
         expect(portalEvents()).toEqual([blocked, blocked])
       })
@@ -1845,35 +1842,35 @@ describe('useSubscriptionCheckout', () => {
           name: 'a refused legacy portal request',
           arrange: () =>
             mockGetPaymentPortalUrl.mockRejectedValueOnce(
-              new WorkspaceApiError('Forbidden', 403)
+              new WorkspaceApiError('Forbidden', 403),
             ),
-          failure: { failure_category: 'api_rejected' }
+          failure: { failure_category: 'api_rejected' },
         },
         {
           name: 'a legacy portal request that never reached the server',
           arrange: () =>
             mockGetPaymentPortalUrl.mockRejectedValueOnce(
-              new WorkspaceApiError('Network down')
+              new WorkspaceApiError('Network down'),
             ),
-          failure: { failure_category: 'network' }
+          failure: { failure_category: 'network' },
         },
         {
           name: 'a rail portal failure',
           arrange: () =>
             useRailPortal({
               status: 'error',
-              error: new WorkspaceApiError('Forbidden', 403)
+              error: new WorkspaceApiError('Forbidden', 403),
             }),
-          failure: { failure_category: 'api_rejected' }
+          failure: { failure_category: 'api_rejected' },
         },
         {
           name: 'a portal address that fails validation',
           arrange: () =>
             mockGetPaymentPortalUrl.mockResolvedValueOnce({
-              url: 'https://billing.stripe.com.evil.test/portal'
+              url: 'https://billing.stripe.com.evil.test/portal',
             }),
-          failure: { billing_client: 'legacy', failure_category: 'unknown' }
-        }
+          failure: { billing_client: 'legacy', failure_category: 'unknown' },
+        },
       ])(
         'reports $name as a failed open and keeps the error report',
         async ({ arrange, failure }) => {
@@ -1888,14 +1885,14 @@ describe('useSubscriptionCheckout', () => {
               stage: 'failed',
               outcome: 'failure',
               target: 'payment_recovery',
-              ...failure
-            }
+              ...failure,
+            },
           ])
           expect(mockReportError).toHaveBeenCalledWith(expect.any(Error), {
             surface: 'workspace',
-            errorType: 'billing_portal_open_failure'
+            errorType: 'billing_portal_open_failure',
           })
-        }
+        },
       )
 
       it('reports nothing when the rejection needs no payment recovery', async () => {
@@ -1911,12 +1908,12 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(useToast().error).toHaveBeenCalledWith(
         'Unable to subscribe',
-        expect.objectContaining({ description: 'This plan is not available' })
+        expect.objectContaining({ description: 'This plan is not available' }),
       )
       expect(mockFetchPlans).toHaveBeenCalledOnce()
     })
@@ -1932,7 +1929,7 @@ describe('useSubscriptionCheckout', () => {
               mockPlans.value = [makeCreatorMonthly()]
               resolve()
             }
-          })
+          }),
       )
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -1943,12 +1940,12 @@ describe('useSubscriptionCheckout', () => {
         cost_next_period_cents: 3500,
         credits_today_cents: 7400,
         credits_next_period_cents: 7400,
-        new_plan: makeCreatorMonthly().seat_summary
+        new_plan: makeCreatorMonthly().seat_summary,
       })
 
       const checkoutPromise = checkout.handleSubscribeClick({
         tierKey: 'creator',
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
 
       expect(checkout.checkoutStep.value).toBe('pricing')
@@ -1968,12 +1965,12 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
-        expect.objectContaining({ description: 'Network error' })
+        expect.objectContaining({ description: 'Network error' }),
       )
     })
 
@@ -1981,12 +1978,12 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup()
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
-        transition_type: 'new_subscription'
+        transition_type: 'new_subscription',
       })
 
       await checkout.handleSubscribeClick({
         tierKey: 'creator',
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
 
       expect(mockPreviewSubscribe).toHaveBeenCalledWith('creator-monthly')
@@ -1996,7 +1993,7 @@ describe('useSubscriptionCheckout', () => {
       mockPermissions.value = {
         canManageSubscription: false,
         canManageSubscriptionLifecycle: false,
-        canDowngradeToPersonal: false
+        canDowngradeToPersonal: false,
       }
       useBillingCapabilities().canSubscribeSelfServe = computed(() => false)
       useBillingCapabilities().canReactivate = computed(() => false)
@@ -2006,7 +2003,7 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(mockPreviewSubscribe).not.toHaveBeenCalled()
@@ -2020,7 +2017,7 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(mockPreviewSubscribe).not.toHaveBeenCalled()
@@ -2035,7 +2032,7 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(mockShowDowngradeToPersonalDialog).not.toHaveBeenCalled()
@@ -2050,7 +2047,7 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(mockShowDowngradeToPersonalDialog).not.toHaveBeenCalled()
@@ -2064,13 +2061,13 @@ describe('useSubscriptionCheckout', () => {
       useBillingCapabilities().canDowngradeToPersonal = computed(() => false)
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
-        transition_type: 'upgrade'
+        transition_type: 'upgrade',
       })
       const checkout = await setup(undefined, 'team')
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(mockPreviewSubscribe).toHaveBeenCalledWith('standard-yearly')
@@ -2083,12 +2080,12 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(mockShowDowngradeToPersonalDialog).toHaveBeenCalledWith({
         planName: 'Standard',
-        planSlug: 'standard-yearly'
+        planSlug: 'standard-yearly',
       })
       expect(mockPreviewSubscribe).not.toHaveBeenCalled()
       expect(checkout.checkoutStep.value).toBe('pricing')
@@ -2100,13 +2097,13 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(mockShowDowngradeToPersonalDialog).toHaveBeenCalledWith({
         planName: 'Standard',
         planSlug: 'standard-yearly',
-        paymentIntentSource: 'team_members_panel'
+        paymentIntentSource: 'team_members_panel',
       })
     })
 
@@ -2129,13 +2126,13 @@ describe('useSubscriptionCheckout', () => {
           seat_summary: {
             seat_count: 1,
             total_cost_cents: 3_500,
-            total_credits_cents: 7_400
-          }
-        }
+            total_credits_cents: 7_400,
+          },
+        },
       }
       const response = {
         status: 'subscribed' as const,
-        billing_op_id: 'existing-downgrade'
+        billing_op_id: 'existing-downgrade',
       }
       mockIsTeamPlan.value = true
       mockShowDowngradeToPersonalDialog.mockResolvedValue({ preview, response })
@@ -2143,13 +2140,13 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'creator',
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
 
       expect(checkout.previewData.value).toStrictEqual(preview)
       expect(checkout.checkoutStep.value).toBe('success')
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ stage: 'intent', outcome: 'pending' })
+        expect.objectContaining({ stage: 'intent', outcome: 'pending' }),
       )
       expect(useToast().toasts).toEqual([])
       expect(useTelemetry()?.trackBeginCheckout).toHaveBeenCalledWith(
@@ -2157,8 +2154,8 @@ describe('useSubscriptionCheckout', () => {
           tier: 'creator',
           cycle: 'monthly',
           checkout_type: 'change',
-          billing_op_id: 'existing-downgrade'
-        })
+          billing_op_id: 'existing-downgrade',
+        }),
       )
     })
 
@@ -2181,9 +2178,9 @@ describe('useSubscriptionCheckout', () => {
           seat_summary: {
             seat_count: 1,
             total_cost_cents: 3_500,
-            total_credits_cents: 7_400
-          }
-        }
+            total_credits_cents: 7_400,
+          },
+        },
       }
       // The rail's own shape: the server charged for this downgrade, so the
       // announcement the poller made is still owed, while the conversion the
@@ -2191,7 +2188,7 @@ describe('useSubscriptionCheckout', () => {
       const response = {
         status: 'subscribed' as const,
         billing_op_id: 'charged-downgrade',
-        requiredPayment: true
+        requiredPayment: true,
       }
       mockIsTeamPlan.value = true
       mockShowDowngradeToPersonalDialog.mockResolvedValue({ preview, response })
@@ -2199,18 +2196,18 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeClick({
         tierKey: 'creator',
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
 
       expect(checkout.checkoutStep.value).toBe('success')
       expect(
-        useTelemetry()?.trackMonthlySubscriptionSucceeded
+        useTelemetry()?.trackMonthlySubscriptionSucceeded,
       ).not.toHaveBeenCalled()
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ stage: 'intent', outcome: 'pending' })
+        expect.objectContaining({ stage: 'intent', outcome: 'pending' }),
       )
       expect(useToast().success).toHaveBeenCalledWith('Subscription updated', {
-        duration: 5000
+        duration: 5000,
       })
     })
 
@@ -2220,19 +2217,19 @@ describe('useSubscriptionCheckout', () => {
         preview: { is_immediate: true },
         response: {
           status: 'subscribed',
-          billing_op_id: 'immediate-downgrade'
-        }
+          billing_op_id: 'immediate-downgrade',
+        },
       })
       const checkout = await setup()
 
       await checkout.handleSubscribeClick({
         tierKey: 'creator',
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
 
       expect(checkout.checkoutStep.value).toBe('success')
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ stage: 'intent', outcome: 'pending' })
+        expect.objectContaining({ stage: 'intent', outcome: 'pending' }),
       )
     })
 
@@ -2243,13 +2240,13 @@ describe('useSubscriptionCheckout', () => {
 
         await checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
 
         expect(mockOpenHostedBillingTab).toHaveBeenCalledWith('checkout', {
           plan: 'standard-yearly',
           source: 'subscribe_to_run',
-          journeyId: activeJourneyId()
+          journeyId: activeJourneyId(),
         })
         expect(mockPreviewSubscribe).not.toHaveBeenCalled()
         expect(emit).toHaveBeenCalledWith('close', false)
@@ -2261,12 +2258,12 @@ describe('useSubscriptionCheckout', () => {
 
         await checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
 
         expect(mockOpenHostedBillingTab).toHaveBeenCalledWith('checkout', {
           plan: 'standard-yearly',
-          journeyId: activeJourneyId()
+          journeyId: activeJourneyId(),
         })
         expect(mockPreviewSubscribe).toHaveBeenCalledOnce()
         expect(checkout.checkoutStep.value).toBe('preview')
@@ -2278,12 +2275,12 @@ describe('useSubscriptionCheckout', () => {
 
         const pending = checkout.handleSubscribeClick({
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         })
 
         expect(mockOpenHostedBillingTab).toHaveBeenCalledWith('checkout', {
           plan: 'standard-yearly',
-          journeyId: activeJourneyId()
+          journeyId: activeJourneyId(),
         })
 
         await pending
@@ -2296,18 +2293,18 @@ describe('useSubscriptionCheckout', () => {
       id: 'team_1400',
       usd: 1400,
       credits: 295_400,
-      discountedUsd: 1295
+      discountedUsd: 1295,
     }
 
     async function startTeamPaymentRecovery(message = 'error') {
       mockPreviewSubscribe.mockRejectedValueOnce(
-        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED', message)
+        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED', message),
       )
       const checkout = await setup()
       const selection = checkout.handleSubscribeTeamClick({
         stop: teamStop,
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
       return { checkout, selection }
     }
@@ -2320,12 +2317,12 @@ describe('useSubscriptionCheckout', () => {
 
         await checkout.handleSubscribeTeamClick({
           stop: teamStop,
-          billingCycle: 'monthly'
+          billingCycle: 'monthly',
         })
 
         expect(mockPreviewSubscribe).toHaveBeenCalledWith(
           'team_per_credit_monthly',
-          { teamCreditStopId: 'team_1400' }
+          { teamCreditStopId: 'team_1400' },
         )
         expect(checkout.previewData.value?.allowed).toBe(true)
         expect(checkout.checkoutStep.value).toBe('preview')
@@ -2333,19 +2330,19 @@ describe('useSubscriptionCheckout', () => {
 
       it('holds the pricing table until the preview resolves', async () => {
         let resolvePreview!: (
-          preview: Partial<PreviewSubscribeResponse>
+          preview: Partial<PreviewSubscribeResponse>,
         ) => void
         mockPreviewSubscribe.mockImplementationOnce(
           () =>
             new Promise<Partial<PreviewSubscribeResponse>>((resolve) => {
               resolvePreview = resolve
-            })
+            }),
         )
         const checkout = await setupTeamTier()
 
         const selection = checkout.handleSubscribeTeamClick({
           stop: teamStop,
-          billingCycle: 'monthly'
+          billingCycle: 'monthly',
         })
 
         expect(checkout.checkoutStep.value).toBe('pricing')
@@ -2364,13 +2361,13 @@ describe('useSubscriptionCheckout', () => {
         await checkout.handleSubscribeTeamClick({
           stop: teamStop,
           billingCycle: 'monthly',
-          isChange: true
+          isChange: true,
         })
 
         expect(checkout.checkoutStep.value).toBe('pricing')
         expect(checkout.previewData.value).toBeNull()
         expect(useToast().toasts).toEqual([
-          expect.objectContaining({ kind: 'error' })
+          expect.objectContaining({ kind: 'error' }),
         ])
       })
 
@@ -2382,16 +2379,16 @@ describe('useSubscriptionCheckout', () => {
           await checkout.handleSubscribeTeamClick({
             stop: { usd: 1400, credits: 295_400, discountedUsd: 1295 },
             billingCycle: 'monthly',
-            isChange
+            isChange,
           })
 
           expect(mockPreviewSubscribe).not.toHaveBeenCalled()
           expect(checkout.checkoutStep.value).toBe('pricing')
           expect(checkout.selectedTeamStop.value).toBeNull()
           expect(useToast().toasts).toEqual([
-            expect.objectContaining({ kind: 'error' })
+            expect.objectContaining({ kind: 'error' }),
           ])
-        }
+        },
       )
     })
 
@@ -2400,7 +2397,7 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleSubscribeTeamClick({
         stop: { id: 'team_400', usd: 400, credits: 84_400, discountedUsd: 380 },
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(checkout.checkoutStep.value).toBe('preview')
@@ -2408,11 +2405,11 @@ describe('useSubscriptionCheckout', () => {
         id: 'team_400',
         usd: 400,
         credits: 84_400,
-        discountedUsd: 380
+        discountedUsd: 380,
       })
       expect(checkout.selectedBillingCycle.value).toBe('yearly')
       expect(checkout.previewData.value?.transition_type).toBe(
-        'new_subscription'
+        'new_subscription',
       )
       expect(checkout.selectedTierKey.value).toBeNull()
     })
@@ -2423,7 +2420,7 @@ describe('useSubscriptionCheckout', () => {
         allowed: true,
         transition_type: 'upgrade' as const,
         is_immediate: true,
-        cost_today_cents: 105_000
+        cost_today_cents: 105_000,
       }
       mockPreviewSubscribe.mockResolvedValueOnce(transition)
 
@@ -2432,15 +2429,15 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
 
       expect(mockPreviewSubscribe).toHaveBeenCalledWith(
         'team_per_credit_monthly',
-        { teamCreditStopId: 'team_1400' }
+        { teamCreditStopId: 'team_1400' },
       )
       expect(checkout.previewData.value).toStrictEqual(transition)
     })
@@ -2451,7 +2448,7 @@ describe('useSubscriptionCheckout', () => {
         () =>
           new Promise<Partial<PreviewSubscribeResponse>>((resolve) => {
             resolvePreview = resolve
-          })
+          }),
       )
       const checkout = await setup()
 
@@ -2460,10 +2457,10 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
 
       expect(checkout.checkoutStep.value).toBe('pricing')
@@ -2475,7 +2472,7 @@ describe('useSubscriptionCheckout', () => {
         allowed: true,
         transition_type: 'upgrade',
         is_immediate: true,
-        cost_today_cents: 105_000
+        cost_today_cents: 105_000,
       })
       await selectionPromise
 
@@ -2491,7 +2488,7 @@ describe('useSubscriptionCheckout', () => {
       void checkout.handleSubscribeTeamClick({
         stop: teamStop,
         billingCycle: 'monthly',
-        isChange: false
+        isChange: false,
       })
 
       expect(checkout.previewVariant.value).toBe('team-new')
@@ -2501,20 +2498,20 @@ describe('useSubscriptionCheckout', () => {
 
     it('discards a Team preview for a superseded stop and cycle', async () => {
       let resolveStalePreview!: (
-        preview: Partial<PreviewSubscribeResponse>
+        preview: Partial<PreviewSubscribeResponse>,
       ) => void
       mockPreviewSubscribe
         .mockImplementationOnce(
           () =>
             new Promise<Partial<PreviewSubscribeResponse>>((resolve) => {
               resolveStalePreview = resolve
-            })
+            }),
         )
         .mockResolvedValueOnce({
           allowed: true,
           transition_type: 'downgrade',
           is_immediate: false,
-          cost_today_cents: 0
+          cost_today_cents: 0,
         })
       const checkout = await setup()
 
@@ -2523,27 +2520,27 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
       await checkout.handleSubscribeTeamClick({
         stop: {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 630
+          discountedUsd: 630,
         },
         billingCycle: 'yearly',
-        isChange: true
+        isChange: true,
       })
 
       resolveStalePreview({
         allowed: true,
         transition_type: 'upgrade',
         is_immediate: true,
-        cost_today_cents: 105_000
+        cost_today_cents: 105_000,
       })
       await staleSelection
 
@@ -2551,7 +2548,7 @@ describe('useSubscriptionCheckout', () => {
       expect(checkout.selectedBillingCycle.value).toBe('yearly')
       expect(checkout.previewData.value).toMatchObject({
         transition_type: 'downgrade',
-        cost_today_cents: 0
+        cost_today_cents: 0,
       })
       expect(checkout.isLoadingPreview.value).toBe(false)
     })
@@ -2562,7 +2559,7 @@ describe('useSubscriptionCheckout', () => {
         () =>
           new Promise<{ url: string }>((resolve) => {
             resolvePortal = resolve
-          })
+          }),
       )
       const { checkout, selection } = await startTeamPaymentRecovery()
       await vi.waitFor(() => expect(mockGetPaymentPortalUrl).toHaveBeenCalled())
@@ -2573,7 +2570,7 @@ describe('useSubscriptionCheckout', () => {
       await selection
 
       expect(globalThis.location.href).toBe(
-        'https://app.test/subscribe?invite=secret#token'
+        'https://app.test/subscribe?invite=secret#token',
       )
       expect(checkout.checkoutStep.value).toBe('pricing')
       expect(mockOpen).not.toHaveBeenCalled()
@@ -2597,10 +2594,10 @@ describe('useSubscriptionCheckout', () => {
 
     it('returns a failed Team payment recovery to pricing', async () => {
       mockGetPaymentPortalUrl.mockRejectedValueOnce(
-        new Error('Portal unavailable')
+        new Error('Portal unavailable'),
       )
       const { checkout, selection } = await startTeamPaymentRecovery(
-        'Update your payment method before changing plans'
+        'Update your payment method before changing plans',
       )
       await selection
 
@@ -2610,8 +2607,8 @@ describe('useSubscriptionCheckout', () => {
         expect.objectContaining({
           description: 'Update your payment method before changing plans',
           kind: 'error',
-          title: 'Error'
-        })
+          title: 'Error',
+        }),
       ])
     })
 
@@ -2624,10 +2621,10 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
 
       expect(checkout.previewData.value).toBeNull()
@@ -2642,20 +2639,20 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
         billingCycle: 'monthly',
-        isChange: false
+        isChange: false,
       })
 
       expect(mockPreviewSubscribe).toHaveBeenCalledWith(
         'team_per_credit_monthly',
         {
-          teamCreditStopId: 'team_700'
-        }
+          teamCreditStopId: 'team_700',
+        },
       )
       expect(checkout.previewData.value?.transition_type).toBe(
-        'new_subscription'
+        'new_subscription',
       )
     })
 
@@ -2666,7 +2663,7 @@ describe('useSubscriptionCheckout', () => {
         transition_type: 'upgrade',
         is_immediate: true,
         cost_today_cents: 70_000,
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       const checkout = await setup()
 
@@ -2675,17 +2672,17 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
         billingCycle: 'monthly',
-        isChange: false
+        isChange: false,
       })
 
       expect(mockPreviewSubscribe).toHaveBeenCalledWith(
         'team_per_credit_monthly',
         {
-          teamCreditStopId: 'team_700'
-        }
+          teamCreditStopId: 'team_700',
+        },
       )
       expect(checkout.previewData.value).not.toBeNull()
       expect(checkout.previewVariant.value).toBe('team-change')
@@ -2699,7 +2696,7 @@ describe('useSubscriptionCheckout', () => {
         is_immediate: false,
         cost_today_cents: 0,
         proration_at: '2026-07-29T12:00:00Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       }
       mockPreviewSubscribe.mockResolvedValueOnce(preview)
       const checkout = await setup()
@@ -2709,10 +2706,10 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
 
       expect(checkout.previewData.value).toEqual(preview)
@@ -2721,11 +2718,11 @@ describe('useSubscriptionCheckout', () => {
 
       mockPreviewSubscribe.mockResolvedValueOnce({
         ...preview,
-        proration_at: '2026-07-29T12:01:00Z'
+        proration_at: '2026-07-29T12:01:00Z',
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-team-scheduled-reactivation'
+        billing_op_id: 'op-team-scheduled-reactivation',
       })
       await checkout.handleTeamSubscribe(true)
 
@@ -2733,8 +2730,8 @@ describe('useSubscriptionCheckout', () => {
         'team_per_credit_monthly',
         expect.objectContaining({
           confirmReactivation: true,
-          prorationAt: undefined
-        })
+          prorationAt: undefined,
+        }),
       )
     })
 
@@ -2743,7 +2740,7 @@ describe('useSubscriptionCheckout', () => {
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'new_subscription',
-        is_immediate: true
+        is_immediate: true,
       })
       const checkout = await setup()
 
@@ -2752,17 +2749,17 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
         billingCycle: 'monthly',
-        isChange: false
+        isChange: false,
       })
 
       expect(checkout.previewData.value).toBeNull()
       expect(checkout.checkoutStep.value).toBe('pricing')
       expect(checkout.selectedTeamStop.value).toBeNull()
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
     })
 
@@ -2776,17 +2773,17 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
         billingCycle: 'monthly',
-        isChange: false
+        isChange: false,
       })
 
       expect(checkout.previewData.value).toBeNull()
       expect(checkout.checkoutStep.value).toBe('pricing')
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ description: 'not supported' })
+        expect.objectContaining({ description: 'not supported' }),
       )
     })
 
@@ -2801,10 +2798,10 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
 
       expect(mockPreviewSubscribe).not.toHaveBeenCalled()
@@ -2821,10 +2818,10 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
 
       expect(mockPreviewSubscribe).not.toHaveBeenCalled()
@@ -2840,14 +2837,14 @@ describe('useSubscriptionCheckout', () => {
         await checkout.handleSubscribeTeamClick({
           stop: teamStop,
           billingCycle: 'yearly',
-          isChange: true
+          isChange: true,
         })
 
         expect(mockOpenHostedBillingTab).toHaveBeenCalledWith('checkout', {
           plan: 'team_per_credit_annual',
           teamCreditStopId: 'team_1400',
           source: 'team_members_panel',
-          journeyId: activeJourneyId()
+          journeyId: activeJourneyId(),
         })
         expect(mockPreviewSubscribe).not.toHaveBeenCalled()
         expect(emit).toHaveBeenCalledWith('close', false)
@@ -2858,20 +2855,20 @@ describe('useSubscriptionCheckout', () => {
         mockPreviewSubscribe.mockResolvedValueOnce({
           allowed: true,
           transition_type: 'upgrade',
-          is_immediate: true
+          is_immediate: true,
         })
         const checkout = await setup()
 
         await checkout.handleSubscribeTeamClick({
           stop: teamStop,
           billingCycle: 'monthly',
-          isChange: true
+          isChange: true,
         })
 
         expect(mockOpenHostedBillingTab).toHaveBeenCalledWith('checkout', {
           plan: 'team_per_credit_monthly',
           teamCreditStopId: 'team_1400',
-          journeyId: activeJourneyId()
+          journeyId: activeJourneyId(),
         })
         expect(mockPreviewSubscribe).toHaveBeenCalledOnce()
         expect(checkout.checkoutStep.value).toBe('preview')
@@ -2883,14 +2880,14 @@ describe('useSubscriptionCheckout', () => {
         await checkout.handleSubscribeTeamClick({
           stop: { ...teamStop, id: undefined },
           billingCycle: 'monthly',
-          isChange: true
+          isChange: true,
         })
 
         expect(mockOpenHostedBillingTab).not.toHaveBeenCalled()
         expect(checkout.checkoutStep.value).toBe('pricing')
         expect(useToast().error).toHaveBeenCalledWith(
           'Team plan',
-          expect.objectContaining({ description: 'Team plan unavailable' })
+          expect.objectContaining({ description: 'Team plan unavailable' }),
         )
       })
     })
@@ -2906,12 +2903,12 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup()
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
-        transition_type: 'new_subscription'
+        transition_type: 'new_subscription',
       })
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(checkout.previewVariant.value).toBe('personal-new')
@@ -2921,12 +2918,12 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup()
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
-        transition_type: 'upgrade'
+        transition_type: 'upgrade',
       })
 
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       expect(checkout.previewVariant.value).toBe('personal-change')
@@ -2937,7 +2934,7 @@ describe('useSubscriptionCheckout', () => {
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'new_subscription',
-        is_immediate: true
+        is_immediate: true,
       })
 
       await checkout.handleSubscribeTeamClick({
@@ -2945,10 +2942,10 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
         billingCycle: 'monthly',
-        isChange: false
+        isChange: false,
       })
 
       expect(checkout.previewVariant.value).toBe('team-new')
@@ -2960,7 +2957,7 @@ describe('useSubscriptionCheckout', () => {
         allowed: true,
         transition_type: 'upgrade',
         is_immediate: true,
-        cost_today_cents: 105_000
+        cost_today_cents: 105_000,
       })
 
       await checkout.handleSubscribeTeamClick({
@@ -2968,10 +2965,10 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
 
       expect(checkout.previewVariant.value).toBe('team-change')
@@ -2986,13 +2983,13 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-team-1'
+        billing_op_id: 'op-team-1',
       })
 
       await checkout.handleTeamSubscribe()
@@ -3004,7 +3001,7 @@ describe('useSubscriptionCheckout', () => {
         tier: 'team',
         cycle: 'monthly',
         checkout_type: 'new',
-        payment_intent_source: undefined
+        payment_intent_source: undefined,
       })
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
         operation: 'operation',
@@ -3015,14 +3012,14 @@ describe('useSubscriptionCheckout', () => {
         tier: 'team',
         cycle: 'monthly',
         checkout_type: 'new',
-        payment_intent_source: undefined
+        payment_intent_source: undefined,
       })
     })
 
     it.for([
       { rail: 'off', routes: true, billingClient: 'legacy' },
       { rail: 'on', routes: true, billingClient: 'sdk' },
-      { rail: 'on', routes: false, billingClient: 'legacy' }
+      { rail: 'on', routes: false, billingClient: 'legacy' },
     ] as const)(
       'names the $billingClient client on its own start and success while the rail is $rail (routes served: $routes)',
       async ({ rail, routes, billingClient }) => {
@@ -3036,13 +3033,13 @@ describe('useSubscriptionCheckout', () => {
             id: 'team_700',
             usd: 700,
             credits: 147_700,
-            discountedUsd: 665
+            discountedUsd: 665,
           },
-          billingCycle: 'monthly'
+          billingCycle: 'monthly',
         })
         mockSubscribe.mockResolvedValueOnce({
           status: 'subscribed',
-          billing_op_id: 'op-team-1'
+          billing_op_id: 'op-team-1',
         })
 
         await checkout.handleTeamSubscribe()
@@ -3055,14 +3052,14 @@ describe('useSubscriptionCheckout', () => {
         expect(operationEvents).toEqual([
           expect.objectContaining({
             stage: 'started',
-            billing_client: billingClient
+            billing_client: billingClient,
           }),
           expect.objectContaining({
             stage: 'succeeded',
-            billing_client: billingClient
-          })
+            billing_client: billingClient,
+          }),
         ])
-      }
+      },
     )
 
     it('subscribes with the team plan slug, stop id and billing cycle', async () => {
@@ -3072,13 +3069,13 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-team-1'
+        billing_op_id: 'op-team-1',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -3091,15 +3088,15 @@ describe('useSubscriptionCheckout', () => {
         returnUrl: 'https://platform.comfy.org/payment/success',
         cancelUrl: 'https://platform.comfy.org/payment/failed',
         confirmReactivation: false,
-        attemptStartedAt: expect.any(Number)
+        attemptStartedAt: expect.any(Number),
       })
       expect(checkout.checkoutStep.value).toBe('success')
       expect(useTelemetry()?.trackBeginCheckout).toHaveBeenCalledWith(
         expect.objectContaining({
           tier: 'team',
           checkout_type: 'new',
-          billing_op_id: 'op-team-1'
-        })
+          billing_op_id: 'op-team-1',
+        }),
       )
     })
 
@@ -3110,13 +3107,13 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-team-reactivate'
+        billing_op_id: 'op-team-reactivate',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -3125,7 +3122,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(mockSubscribe).toHaveBeenCalledWith(
         'team_per_credit_monthly',
-        expect.objectContaining({ confirmReactivation: true })
+        expect.objectContaining({ confirmReactivation: true }),
       )
     })
 
@@ -3140,17 +3137,17 @@ describe('useSubscriptionCheckout', () => {
         cost_today_cents: 105_000,
         credits_today_cents: 221_550,
         proration_at: '2026-07-29T12:00:00Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       await checkout.handleSubscribeTeamClick({
         stop: {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -3160,11 +3157,11 @@ describe('useSubscriptionCheckout', () => {
         cost_today_cents: 104_999,
         credits_today_cents: 221_548,
         proration_at: '2026-07-29T12:05:00Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-team-quoted-reactivation'
+        billing_op_id: 'op-team-quoted-reactivation',
       })
 
       await checkout.handleTeamSubscribe(true)
@@ -3172,14 +3169,14 @@ describe('useSubscriptionCheckout', () => {
       expect(mockPreviewSubscribe).toHaveBeenCalledTimes(2)
       expect(mockPreviewSubscribe).toHaveBeenLastCalledWith(
         'team_per_credit_monthly',
-        expect.objectContaining({ promotionCode: 'SAVE20' })
+        expect.objectContaining({ promotionCode: 'SAVE20' }),
       )
       expect(mockSubscribe).toHaveBeenCalledWith(
         'team_per_credit_monthly',
         expect.objectContaining({
           confirmReactivation: true,
-          prorationAt: '2026-07-29T12:00:00Z'
-        })
+          prorationAt: '2026-07-29T12:00:00Z',
+        }),
       )
     })
 
@@ -3193,17 +3190,17 @@ describe('useSubscriptionCheckout', () => {
         cost_today_cents: 105_000,
         credits_next_period_cents: 295_400,
         proration_at: '2026-07-29T12:00:00Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       await checkout.handleSubscribeTeamClick({
         stop: {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -3212,20 +3209,20 @@ describe('useSubscriptionCheckout', () => {
         cost_today_cents: 105_000,
         credits_next_period_cents: 300_000,
         proration_at: '2026-07-29T12:05:00Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
 
       await checkout.handleTeamSubscribe(true)
 
       expect(mockSubscribe).not.toHaveBeenCalled()
       expect(checkout.previewData.value?.credits_next_period_cents).toBe(
-        300_000
+        300_000,
       )
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
         expect.objectContaining({
-          description: 'Reactivation confirmation required'
-        })
+          description: 'Reactivation confirmation required',
+        }),
       )
     })
 
@@ -3238,17 +3235,17 @@ describe('useSubscriptionCheckout', () => {
         is_immediate: true,
         cost_today_cents: 105_000,
         proration_at: '2026-07-29T12:00:00Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       await checkout.handleSubscribeTeamClick({
         stop: {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -3256,12 +3253,12 @@ describe('useSubscriptionCheckout', () => {
         is_immediate: true,
         cost_today_cents: 104_999,
         proration_at: '2026-07-29T12:14:00Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       mockSubscribe.mockRejectedValueOnce(
         Object.assign(new Error('Quote expired'), {
-          code: 'PRORATION_QUOTE_EXPIRED'
-        })
+          code: 'PRORATION_QUOTE_EXPIRED',
+        }),
       )
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -3269,33 +3266,33 @@ describe('useSubscriptionCheckout', () => {
         is_immediate: true,
         cost_today_cents: 105_000,
         proration_at: '2026-07-29T12:16:00Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
 
       await checkout.handleTeamSubscribe(true)
 
       expect(mockSubscribe).toHaveBeenCalledTimes(1)
       expect(checkout.previewData.value?.proration_at).toBe(
-        '2026-07-29T12:16:00Z'
+        '2026-07-29T12:16:00Z',
       )
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
         expect.objectContaining({
-          description: 'Reactivation confirmation required'
-        })
+          description: 'Reactivation confirmation required',
+        }),
       )
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           operation: 'subscription_checkout',
           stage: 'failed',
           outcome: 'failure',
-          tier: 'team'
-        })
+          tier: 'team',
+        }),
       )
 
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-team-refreshed-quote'
+        billing_op_id: 'op-team-refreshed-quote',
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -3303,7 +3300,7 @@ describe('useSubscriptionCheckout', () => {
         is_immediate: true,
         cost_today_cents: 104_999,
         proration_at: '2026-07-29T12:16:05Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       await checkout.handleTeamSubscribe(true)
 
@@ -3311,8 +3308,8 @@ describe('useSubscriptionCheckout', () => {
         'team_per_credit_monthly',
         expect.objectContaining({
           confirmReactivation: true,
-          prorationAt: '2026-07-29T12:16:00Z'
-        })
+          prorationAt: '2026-07-29T12:16:00Z',
+        }),
       )
       expect(checkout.checkoutStep.value).toBe('success')
     })
@@ -3324,7 +3321,7 @@ describe('useSubscriptionCheckout', () => {
         transition_type: 'upgrade',
         is_immediate: true,
         requires_reactivation_confirmation: true,
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       const checkout = await setup()
       await checkout.handleSubscribeTeamClick({
@@ -3332,19 +3329,19 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
 
       await checkout.handleTeamSubscribe()
 
       expect(mockSubscribe).not.toHaveBeenCalled()
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ stage: 'intent', outcome: 'pending' })
+        expect.objectContaining({ stage: 'intent', outcome: 'pending' }),
       )
     })
 
@@ -3356,24 +3353,24 @@ describe('useSubscriptionCheckout', () => {
         transition_type: 'upgrade',
         is_immediate: true,
         cost_today_cents: 105_000,
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       await checkout.handleSubscribeTeamClick({
         stop: {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'upgrade',
         is_immediate: true,
         cost_today_cents: 120_000,
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
 
       await checkout.handleTeamSubscribe(true)
@@ -3381,7 +3378,7 @@ describe('useSubscriptionCheckout', () => {
       expect(mockSubscribe).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ description: 'Reactivation amount changed' })
+        expect.objectContaining({ description: 'Reactivation amount changed' }),
       )
       expect(checkout.previewData.value?.cost_today_cents).toBe(120_000)
 
@@ -3390,18 +3387,18 @@ describe('useSubscriptionCheckout', () => {
         transition_type: 'upgrade',
         is_immediate: true,
         cost_today_cents: 120_000,
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-team-retry-amount-changed'
+        billing_op_id: 'op-team-retry-amount-changed',
       })
 
       await checkout.handleTeamSubscribe(true)
 
       expect(mockSubscribe).toHaveBeenCalledWith(
         'team_per_credit_monthly',
-        expect.objectContaining({ confirmReactivation: true })
+        expect.objectContaining({ confirmReactivation: true }),
       )
       expect(checkout.checkoutStep.value).toBe('success')
     })
@@ -3413,9 +3410,9 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 665
+          discountedUsd: 665,
         },
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
       mockFetchStatus.mockRejectedValueOnce(new Error('status unavailable'))
 
@@ -3427,10 +3424,10 @@ describe('useSubscriptionCheckout', () => {
       expect(mockSubscribe).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ description: 'status unavailable' })
+        expect.objectContaining({ description: 'status unavailable' }),
       )
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ stage: 'intent', outcome: 'pending' })
+        expect.objectContaining({ stage: 'intent', outcome: 'pending' }),
       )
     })
 
@@ -3449,7 +3446,7 @@ describe('useSubscriptionCheckout', () => {
           duration: 'MONTHLY',
           priceCents: 20_000,
           creditsCents: 42_200,
-          periodEnd: '2026-08-29T00:00:00Z'
+          periodEnd: '2026-08-29T00:00:00Z',
         },
         newPlan: {
           slug: 'team_per_credit_monthly',
@@ -3457,28 +3454,28 @@ describe('useSubscriptionCheckout', () => {
           duration: 'MONTHLY',
           priceCents: 39_000,
           creditsCents: 84_400,
-          periodEnd: '2026-08-30T00:00:00Z'
-        }
+          periodEnd: '2026-08-30T00:00:00Z',
+        },
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         ...preview,
-        requires_reactivation_confirmation: false
+        requires_reactivation_confirmation: false,
       })
       await checkout.handleSubscribeTeamClick({
         stop: {
           id: 'team_400',
           usd: 400,
           credits: 84_400,
-          discountedUsd: 390
+          discountedUsd: 390,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
 
       mockSubscribe.mockRejectedValueOnce(
         Object.assign(new Error('reactivation confirmation required'), {
-          code: 'REACTIVATION_CONFIRMATION_REQUIRED'
-        })
+          code: 'REACTIVATION_CONFIRMATION_REQUIRED',
+        }),
       )
       mockPreviewSubscribe.mockResolvedValueOnce(preview)
 
@@ -3489,17 +3486,17 @@ describe('useSubscriptionCheckout', () => {
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
         expect.objectContaining({
-          description: 'Reactivation confirmation required'
-        })
+          description: 'Reactivation confirmation required',
+        }),
       )
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'failed' })
+        expect.objectContaining({ stage: 'failed' }),
       )
 
       mockPreviewSubscribe.mockResolvedValueOnce(preview)
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-team-authoritative-reactivation'
+        billing_op_id: 'op-team-authoritative-reactivation',
       })
 
       await checkout.handleTeamSubscribe(true)
@@ -3508,8 +3505,8 @@ describe('useSubscriptionCheckout', () => {
         'team_per_credit_monthly',
         expect.objectContaining({
           confirmReactivation: true,
-          prorationAt: '2026-07-30T00:00:00Z'
-        })
+          prorationAt: '2026-07-30T00:00:00Z',
+        }),
       )
       expect(checkout.checkoutStep.value).toBe('success')
       expect(
@@ -3518,16 +3515,16 @@ describe('useSubscriptionCheckout', () => {
           ?.mock.calls.filter(
             ([event]) =>
               event.operation === 'subscription_checkout' &&
-              event.stage === 'started'
-          )
+              event.stage === 'started',
+          ),
       ).toHaveLength(1)
       expect(
         vi
           .mocked(useTelemetry()?.trackBillingEvent)
           ?.mock.calls.filter(
             ([event]) =>
-              event.operation === 'operation' && event.stage === 'started'
-          )
+              event.operation === 'operation' && event.stage === 'started',
+          ),
       ).toHaveLength(1)
     })
 
@@ -3538,13 +3535,13 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 630
+          discountedUsd: 630,
         },
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-team-2'
+        billing_op_id: 'op-team-2',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -3555,8 +3552,8 @@ describe('useSubscriptionCheckout', () => {
         'team_per_credit_annual',
         expect.objectContaining({
           teamCreditStopId: 'team_700',
-          billingCycle: 'yearly'
-        })
+          billingCycle: 'yearly',
+        }),
       )
     })
 
@@ -3567,14 +3564,14 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 630
+          discountedUsd: 630,
         },
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'needs_payment_method',
         billing_op_id: 'op-team-3',
-        payment_method_url: 'https://stripe.com/team-pay'
+        payment_method_url: 'https://stripe.com/team-pay',
       })
 
       const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
@@ -3582,7 +3579,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(openSpy).toHaveBeenCalledWith(
         'https://stripe.com/team-pay',
-        '_blank'
+        '_blank',
       )
       openSpy.mockRestore()
     })
@@ -3591,14 +3588,14 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup()
       await checkout.handleSubscribeTeamClick({
         stop: { usd: 700, credits: 147_700, discountedUsd: 630 },
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       await checkout.handleTeamSubscribe()
 
       expect(mockSubscribe).not.toHaveBeenCalled()
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
     })
 
@@ -3609,9 +3606,9 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_700',
           usd: 700,
           credits: 147_700,
-          discountedUsd: 630
+          discountedUsd: 630,
         },
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockSubscribe.mockRejectedValueOnce(new Error('Team payment failed'))
 
@@ -3619,7 +3616,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ description: 'Team payment failed' })
+        expect.objectContaining({ description: 'Team payment failed' }),
       )
       expect(useTelemetry()?.trackBeginCheckout).not.toHaveBeenCalled()
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
@@ -3631,7 +3628,7 @@ describe('useSubscriptionCheckout', () => {
         checkout_type: 'new',
         payment_intent_source: undefined,
         failure_category: 'unknown',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
@@ -3643,10 +3640,10 @@ describe('useSubscriptionCheckout', () => {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
+          discountedUsd: 1295,
         },
         billingCycle: 'monthly',
-        isChange: true
+        isChange: true,
       })
       await checkout.handleTeamSubscribe()
 
@@ -3654,7 +3651,7 @@ describe('useSubscriptionCheckout', () => {
       expect(checkout.checkoutStep.value).toBe('pricing')
       expect(useToast().error).toHaveBeenCalledWith(
         'Team plan',
-        expect.objectContaining({ description: 'not supported' })
+        expect.objectContaining({ description: 'not supported' }),
       )
     })
   })
@@ -3662,25 +3659,25 @@ describe('useSubscriptionCheckout', () => {
   describe('hosted payment step on the SDK rail', () => {
     it('re-offers the hosted page the rail opened for itself', async () => {
       mockSubscriptionRail.value = railStub({
-        subscriptionActionUrl: 'https://pay.example/op-3'
+        subscriptionActionUrl: 'https://pay.example/op-3',
       })
 
       const checkout = await setupWithApprovedPreview()
 
       expect(checkout.activeCheckoutActionUrl.value).toBe(
-        'https://pay.example/op-3'
+        'https://pay.example/op-3',
       )
     })
 
     it('holds the rail it read at setup when the flag flips mid-checkout', async () => {
       mockSubscriptionRail.value = railStub({
-        subscriptionActionUrl: 'https://pay.example/op-3'
+        subscriptionActionUrl: 'https://pay.example/op-3',
       })
 
       const checkout = await setupWithApprovedPreview()
 
       expect(checkout.activeCheckoutActionUrl.value).toBe(
-        'https://pay.example/op-3'
+        'https://pay.example/op-3',
       )
 
       mockSubscriptionRail.value = null
@@ -3688,12 +3685,12 @@ describe('useSubscriptionCheckout', () => {
         subscriptionActionOperation: {
           opId: 'op-3',
           status: 'pending',
-          workspaceId: 'workspace-1'
-        }
+          workspaceId: 'workspace-1',
+        },
       })
 
       expect(checkout.activeCheckoutActionUrl.value).toBe(
-        'https://pay.example/op-3'
+        'https://pay.example/op-3',
       )
     })
 
@@ -3719,18 +3716,18 @@ describe('useSubscriptionCheckout', () => {
         isAuthenticating: false,
         canRetryAuthentication: false,
         errorMessage: 'Your bank declined the verification.',
-        cancelable
+        cancelable,
       }
     }
 
     function railHolding(
       record: RailOperation,
-      cancelOperation: SubscriptionRailStub['cancelOperation'] = vi.fn()
+      cancelOperation: SubscriptionRailStub['cancelOperation'] = vi.fn(),
     ) {
       mockSubscriptionRail.value = railStub({
         subscriptionActionOperation: record,
         getOperation: (opId) => (opId === record.opId ? record : undefined),
-        cancelOperation
+        cancelOperation,
       })
     }
 
@@ -3742,7 +3739,7 @@ describe('useSubscriptionCheckout', () => {
         const checkout = await setup()
 
         expect(checkout.paymentCancelable.value).toBe(cancelable)
-      }
+      },
     )
 
     it('asks the rail to cancel the watched payment once and is busy until it answers', async () => {
@@ -3751,7 +3748,7 @@ describe('useSubscriptionCheckout', () => {
         () =>
           new Promise<SubscriptionRailOutcome>((resolve) => {
             answer = resolve
-          })
+          }),
       )
       railHolding(declinedPlanChange(true), cancelOperation)
       const checkout = await setup()
@@ -3773,15 +3770,15 @@ describe('useSubscriptionCheckout', () => {
         declinedPlanChange(true),
         vi.fn(async () => ({
           status: 'error' as const,
-          error: new Error('This payment is already processing.')
-        }))
+          error: new Error('This payment is already processing.'),
+        })),
       )
       const checkout = await setup()
 
       await checkout.cancelPayment()
 
       expect(checkout.cancelPaymentError.value).toBe(
-        'This payment is already processing.'
+        'This payment is already processing.',
       )
     })
   })
@@ -3798,15 +3795,15 @@ describe('useSubscriptionCheckout', () => {
       isAuthenticating: false,
       canRetryAuthentication: false,
       errorMessage: 'Your card was declined.',
-      cancelable: false
+      cancelable: false,
     }
 
     it('reads the lifecycle on the rail, not the store the poller writes', async () => {
       mockSubscriptionRail.value = railStub({
-        subscriptionActionOperation: PARKED
+        subscriptionActionOperation: PARKED,
       })
       Object.assign(useBillingOperationStore(), {
-        subscriptionActionOperation: undefined
+        subscriptionActionOperation: undefined,
       })
 
       const checkout = await setupWithApprovedPreview()
@@ -3817,7 +3814,7 @@ describe('useSubscriptionCheckout', () => {
 
     it.for([
       { rail: 'off', railValue: null },
-      { rail: 'on, route 404', railValue: railStub() }
+      { rail: 'on, route 404', railValue: railStub() },
     ])(
       'registers exactly one poller for a legacy-transport checkout with the rail $rail',
       async ({ railValue }) => {
@@ -3827,7 +3824,7 @@ describe('useSubscriptionCheckout', () => {
         checkout.selectedBillingCycle.value = 'yearly'
         mockSubscribe.mockResolvedValueOnce({
           status: 'pending_payment',
-          billing_op_id: 'op-fallback'
+          billing_op_id: 'op-fallback',
         })
 
         vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
@@ -3835,8 +3832,8 @@ describe('useSubscriptionCheckout', () => {
             opId: 'op-fallback',
             status: 'pending',
             workspaceId: 'workspace-1',
-            phase: 'awaiting_payment_method'
-          })
+            phase: 'awaiting_payment_method',
+          }),
         )
 
         await checkout.handleAddCreditCard()
@@ -3845,19 +3842,19 @@ describe('useSubscriptionCheckout', () => {
         expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
           'op-fallback',
           'subscription',
-          expect.any(Object)
+          expect.any(Object),
         )
         // And the checkout watches the operation it registered: the rail holds
         // nothing for a subscribe the legacy transport issued, so a rail-only
         // read would leave the recovery prompt with no operation at all.
         expect(checkout.parkedCheckoutRecovery.value).toBe(true)
-      }
+      },
     )
 
     it('reads the poller off the rail, not the lifecycle', async () => {
       mockSubscriptionRail.value = null
       Object.assign(useBillingOperationStore(), {
-        subscriptionActionOperation: PARKED
+        subscriptionActionOperation: PARKED,
       })
 
       const checkout = await setupWithApprovedPreview()
@@ -3871,7 +3868,7 @@ describe('useSubscriptionCheckout', () => {
    * and half of it is a legacy branch that Step 5 deletes; the rest of this
    * suite asserts a great deal but not as a matrix over the two rails, so a
    * removal could pass by deleting a case rather than by preserving a
-   * behaviour. Every row below asserts the same user-visible result on both
+   * behavior. Every row below asserts the same user-visible result on both
    * rails, so a removal that changes one of them fails here.
    */
   describe('rail x checkoutType x outcome', () => {
@@ -3890,13 +3887,13 @@ describe('useSubscriptionCheckout', () => {
       settled: { status: 'subscribed', billing_op_id: 'op-matrix' },
       'parked then settles': {
         status: 'pending_payment',
-        billing_op_id: 'op-matrix'
+        billing_op_id: 'op-matrix',
       },
       'parked then fails': {
         status: 'pending_payment',
-        billing_op_id: 'op-matrix'
+        billing_op_id: 'op-matrix',
       },
-      'no response': undefined
+      'no response': undefined,
     }
 
     /**
@@ -3906,7 +3903,7 @@ describe('useSubscriptionCheckout', () => {
      * table means, with no fields no row reads.
      */
     function quoteFor(
-      checkoutType: 'new' | 'change'
+      checkoutType: 'new' | 'change',
     ): PreviewSubscribeResponse {
       return {
         allowed: true,
@@ -3928,9 +3925,9 @@ describe('useSubscriptionCheckout', () => {
           seat_summary: {
             seat_count: 1,
             total_cost_cents: 2_000,
-            total_credits_cents: 2_110
-          }
-        }
+            total_credits_cents: 2_110,
+          },
+        },
       }
     }
 
@@ -3953,7 +3950,7 @@ describe('useSubscriptionCheckout', () => {
         isAuthenticating: record.isAuthenticating,
         canRetryAuthentication: record.canRetryAuthentication,
         errorMessage: record.errorMessage,
-        cancelable: false
+        cancelable: false,
       }
     }
 
@@ -3961,18 +3958,18 @@ describe('useSubscriptionCheckout', () => {
       railOn: boolean,
       checkoutType: 'new' | 'change',
       outcome: Outcome,
-      confirmReactivation = false
+      confirmReactivation = false,
     ) {
       const operation = billingOperation({
         opId: 'op-matrix',
         status: outcome === 'parked then fails' ? 'failed' : 'succeeded',
-        workspaceId: 'workspace-1'
+        workspaceId: 'workspace-1',
       })
       mockSubscriptionRail.value = railOn
         ? railStub({ getOperation: () => onRail(operation) })
         : null
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
-        railOn ? undefined : operation
+        railOn ? undefined : operation,
       )
       const checkout = await setup()
       checkout.selectedTierKey.value = 'standard'
@@ -3980,7 +3977,7 @@ describe('useSubscriptionCheckout', () => {
       checkout.previewData.value = quoteFor(checkoutType)
       mockSubscribe.mockResolvedValueOnce(SUBSCRIBE_RESULT[outcome])
       vi.mocked(useBillingOperationStore().startOperation).mockResolvedValue(
-        operation
+        operation,
       )
 
       await checkout.handleConfirmTransition(confirmReactivation)
@@ -4013,13 +4010,13 @@ describe('useSubscriptionCheckout', () => {
       { outcome: 'settled', step: 'success', stillWatching: false },
       { outcome: 'parked then settles', step: 'success', stillWatching: true },
       { outcome: 'parked then fails', step: UNMOVED, stillWatching: false },
-      { outcome: 'no response', step: UNMOVED, stillWatching: false }
+      { outcome: 'no response', step: UNMOVED, stillWatching: false },
     ]
 
     const CHECKOUT_TYPES = ['new', 'change'] as const
     const RAILS = [
       { rail: 'legacy', railOn: false },
-      { rail: 'SDK', railOn: true }
+      { rail: 'SDK', railOn: true },
     ] as const
 
     it.for(
@@ -4031,10 +4028,10 @@ describe('useSubscriptionCheckout', () => {
             checkoutType,
             outcome,
             step,
-            stillWatching
-          }))
-        )
-      )
+            stillWatching,
+          })),
+        ),
+      ),
     )(
       'a $checkoutType checkout that is $outcome leaves the same step on the $rail rail',
       async ({ railOn, checkoutType, outcome, step, stillWatching }) => {
@@ -4045,7 +4042,7 @@ describe('useSubscriptionCheckout', () => {
         // Whatever the outcome, the attempt is over: a checkout left busy is
         // a dialog the customer cannot leave or retry from.
         expect(checkout.isSubscribing.value).toBe(false)
-      }
+      },
     )
 
     // Parked rather than settled inline, so this pair crosses the rails on the
@@ -4058,16 +4055,16 @@ describe('useSubscriptionCheckout', () => {
           railOn,
           'change',
           'parked then settles',
-          true
+          true,
         )
 
         expect(mockSubscribe).toHaveBeenCalledWith(
           expect.any(String),
-          expect.objectContaining({ confirmReactivation: true })
+          expect.objectContaining({ confirmReactivation: true }),
         )
         expect(checkout.checkoutStep.value).toBe('success')
         expect(checkout.isPolling.value).toBe(true)
-      }
+      },
     )
   })
 
@@ -4078,14 +4075,14 @@ describe('useSubscriptionCheckout', () => {
           opId: 'op-recovered-3ds',
           status: 'pending',
           workspaceId: 'workspace-1',
-          actionUrl: 'https://verify.example/sensitive-token'
-        }
+          actionUrl: 'https://verify.example/sensitive-token',
+        },
       })
 
       const checkout = await setup()
 
       expect(checkout.activeCheckoutActionUrl.value).toBe(
-        'https://verify.example/sensitive-token'
+        'https://verify.example/sensitive-token',
       )
       expect(checkout.isPolling.value).toBe(true)
     })
@@ -4099,8 +4096,8 @@ describe('useSubscriptionCheckout', () => {
           authenticationState: 'failed_retryable',
           errorMessage: 'Challenge was closed',
           canRetryAuthentication: false,
-          isAuthenticating: false
-        }
+          isAuthenticating: false,
+        },
       })
 
       const checkout = await setup()
@@ -4124,7 +4121,7 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup()
       await checkout.handleSubscribeTeamClick({
         stop: { id: 'team_400', usd: 400, credits: 84_400, discountedUsd: 380 },
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
 
       checkout.handleBackToPricing()
@@ -4139,30 +4136,32 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedTierKey.value = 'standard'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-pending'
+        billing_op_id: 'op-pending',
       })
       vi.mocked(useBillingOperationStore().getOperation).mockImplementation(
         (opId) =>
           opId === 'op-pending'
             ? billingOperation({
                 status: 'pending',
-                workspaceId: 'workspace-1'
+                workspaceId: 'workspace-1',
               })
-            : undefined
+            : undefined,
       )
       let resolveOperation!: (operation: BillingOperation) => void
       vi.mocked(
-        useBillingOperationStore().startOperation
+        useBillingOperationStore().startOperation,
       ).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveOperation = resolve
-          })
+          }),
       )
 
       const payment = checkout.handleAddCreditCard()
       await vi.waitFor(() =>
-        expect(useBillingOperationStore().startOperation).toHaveBeenCalledOnce()
+        expect(
+          useBillingOperationStore().startOperation,
+        ).toHaveBeenCalledOnce(),
       )
       checkout.handleBackToPricing()
 
@@ -4187,32 +4186,32 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedTierKey.value = 'standard'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-pending'
+        billing_op_id: 'op-pending',
       })
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
         billingOperation({
           status: 'pending',
           workspaceId: 'workspace-1',
-          actionUrl: 'https://verify.example/sensitive-token'
-        })
+          actionUrl: 'https://verify.example/sensitive-token',
+        }),
       )
       let resolveOperation!: (operation: BillingOperation) => void
       vi.mocked(
-        useBillingOperationStore().startOperation
+        useBillingOperationStore().startOperation,
       ).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveOperation = resolve
-          })
+          }),
       )
 
       const payment = checkout.handleAddCreditCard()
       await vi.waitFor(() =>
-        expect(checkout.activeCheckoutActionUrl.value).not.toBeNull()
+        expect(checkout.activeCheckoutActionUrl.value).not.toBeNull(),
       )
 
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
 
       expect(checkout.activeCheckoutActionUrl.value).toBeNull()
@@ -4221,8 +4220,8 @@ describe('useSubscriptionCheckout', () => {
       resolveOperation(
         billingOperation({
           status: 'succeeded',
-          workspaceId: 'workspace-1'
-        })
+          workspaceId: 'workspace-1',
+        }),
       )
       await payment
 
@@ -4237,23 +4236,26 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedTierKey.value = 'standard'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-busy'
+        billing_op_id: 'op-busy',
       })
       vi.mocked(useBillingOperationStore().getOperation).mockImplementation(
-        (opId) => (opId === 'op-busy' ? billingOperation(operation) : undefined)
+        (opId) =>
+          opId === 'op-busy' ? billingOperation(operation) : undefined,
       )
       let resolveOperation!: (operation: BillingOperation) => void
       vi.mocked(
-        useBillingOperationStore().startOperation
+        useBillingOperationStore().startOperation,
       ).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveOperation = resolve
-          })
+          }),
       )
       const payment = checkout.handleAddCreditCard()
       await vi.waitFor(() =>
-        expect(useBillingOperationStore().startOperation).toHaveBeenCalledOnce()
+        expect(
+          useBillingOperationStore().startOperation,
+        ).toHaveBeenCalledOnce(),
       )
       return { checkout, payment, finish: () => resolveOperation }
     }
@@ -4263,13 +4265,13 @@ describe('useSubscriptionCheckout', () => {
         status: 'pending',
         workspaceId: 'workspace-1',
         authenticationState: 'requires_action',
-        isAuthenticating: true
+        isAuthenticating: true,
       })
 
       expect(checkout.isPolling.value).toBe(true)
 
       finish()(
-        billingOperation({ status: 'failed', workspaceId: 'workspace-1' })
+        billingOperation({ status: 'failed', workspaceId: 'workspace-1' }),
       )
       await payment
     })
@@ -4279,13 +4281,13 @@ describe('useSubscriptionCheckout', () => {
         status: 'pending',
         workspaceId: 'workspace-1',
         authenticationState: 'requires_action',
-        isAuthenticating: false
+        isAuthenticating: false,
       })
 
       expect(checkout.isPolling.value).toBe(false)
 
       finish()(
-        billingOperation({ status: 'failed', workspaceId: 'workspace-1' })
+        billingOperation({ status: 'failed', workspaceId: 'workspace-1' }),
       )
       await payment
     })
@@ -4293,14 +4295,14 @@ describe('useSubscriptionCheckout', () => {
     it('stays busy from settlement until the success step takes over', async () => {
       const { checkout, payment, finish } = await startPendingCheckout({
         status: 'succeeded',
-        workspaceId: 'workspace-1'
+        workspaceId: 'workspace-1',
       })
 
       expect(checkout.isPolling.value).toBe(true)
       expect(checkout.checkoutStep.value).toBe('preview')
 
       finish()(
-        billingOperation({ status: 'succeeded', workspaceId: 'workspace-1' })
+        billingOperation({ status: 'succeeded', workspaceId: 'workspace-1' }),
       )
       await payment
       expect(checkout.checkoutStep.value).toBe('success')
@@ -4314,7 +4316,7 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-1'
+        billing_op_id: 'op-1',
       })
 
       await checkout.handleAddCreditCard()
@@ -4326,7 +4328,7 @@ describe('useSubscriptionCheckout', () => {
         tier: 'standard',
         cycle: 'yearly',
         checkout_type: 'new',
-        payment_intent_source: undefined
+        payment_intent_source: undefined,
       })
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
         operation: 'operation',
@@ -4337,7 +4339,7 @@ describe('useSubscriptionCheckout', () => {
         tier: 'standard',
         cycle: 'yearly',
         checkout_type: 'new',
-        payment_intent_source: undefined
+        payment_intent_source: undefined,
       })
     })
 
@@ -4347,7 +4349,7 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-1'
+        billing_op_id: 'op-1',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockReturnValueOnce(new Promise(() => {}))
@@ -4358,7 +4360,7 @@ describe('useSubscriptionCheckout', () => {
         returnUrl: 'https://platform.comfy.org/payment/success',
         cancelUrl: 'https://platform.comfy.org/payment/failed',
         confirmReactivation: false,
-        attemptStartedAt: expect.any(Number)
+        attemptStartedAt: expect.any(Number),
       })
       expect(checkout.checkoutStep.value).toBe('success')
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
@@ -4370,10 +4372,10 @@ describe('useSubscriptionCheckout', () => {
         checkout_type: 'new',
         payment_intent_source: undefined,
         billing_op_id: 'op-1',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
       expect(
-        useTelemetry()?.trackMonthlySubscriptionSucceeded
+        useTelemetry()?.trackMonthlySubscriptionSucceeded,
       ).not.toHaveBeenCalled()
       expect(mockFetchStatus).toHaveBeenCalledTimes(1)
       expect(mockFetchBalance).not.toHaveBeenCalled()
@@ -4386,7 +4388,7 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-1'
+        billing_op_id: 'op-1',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -4403,7 +4405,7 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-1'
+        billing_op_id: 'op-1',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -4416,7 +4418,7 @@ describe('useSubscriptionCheckout', () => {
         cycle: 'yearly',
         checkout_type: 'new',
         billing_op_id: 'op-1',
-        payment_intent_source: 'subscribe_to_run'
+        payment_intent_source: 'subscribe_to_run',
       })
     })
 
@@ -4427,7 +4429,7 @@ describe('useSubscriptionCheckout', () => {
       mockSubscribe.mockResolvedValueOnce({
         status: 'needs_payment_method',
         billing_op_id: 'op-2',
-        payment_method_url: 'https://stripe.com/pay'
+        payment_method_url: 'https://stripe.com/pay',
       })
 
       const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
@@ -4444,7 +4446,7 @@ describe('useSubscriptionCheckout', () => {
       mockSubscribe.mockResolvedValueOnce({
         status: 'needs_payment_method',
         billing_op_id: 'op-blocked',
-        payment_method_url: 'https://stripe.com/pay'
+        payment_method_url: 'https://stripe.com/pay',
       })
       const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
 
@@ -4455,13 +4457,13 @@ describe('useSubscriptionCheckout', () => {
           actions: [{ label: 'Try again', onClick: expect.any(Function) }],
           description: 'Payment popup blocked',
           kind: 'warning',
-          title: 'Warning'
-        })
+          title: 'Warning',
+        }),
       ])
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-blocked',
         'subscription',
-        expect.objectContaining({ paymentMethodUrl: 'https://stripe.com/pay' })
+        expect.objectContaining({ paymentMethodUrl: 'https://stripe.com/pay' }),
       )
 
       const onAction = latestPaymentRecoveryAction()
@@ -4469,7 +4471,7 @@ describe('useSubscriptionCheckout', () => {
       onAction()
       expect(openSpy).toHaveBeenCalledExactlyOnceWith(
         'https://stripe.com/pay',
-        '_blank'
+        '_blank',
       )
 
       checkout.handleBackToPricing()
@@ -4485,7 +4487,7 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'needs_payment_method',
-        billing_op_id: 'op-no-url'
+        billing_op_id: 'op-no-url',
       })
       const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
@@ -4495,7 +4497,7 @@ describe('useSubscriptionCheckout', () => {
       expect(useBillingOperationStore().startOperation).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ description: 'Stripe unavailable' })
+        expect.objectContaining({ description: 'Stripe unavailable' }),
       )
       openSpy.mockRestore()
     })
@@ -4506,10 +4508,10 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-parked'
+        billing_op_id: 'op-parked',
       })
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
-        billingOperation({ phase: 'awaiting_payment_method' })
+        billingOperation({ phase: 'awaiting_payment_method' }),
       )
 
       await checkout.handleAddCreditCard()
@@ -4520,7 +4522,7 @@ describe('useSubscriptionCheckout', () => {
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-parked',
         'subscription',
-        expect.any(Object)
+        expect.any(Object),
       )
     })
 
@@ -4530,10 +4532,10 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-parked'
+        billing_op_id: 'op-parked',
       })
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
-        billingOperation({ phase: 'awaiting_payment_method' })
+        billingOperation({ phase: 'awaiting_payment_method' }),
       )
 
       await checkout.handleAddCreditCard()
@@ -4554,30 +4556,32 @@ describe('useSubscriptionCheckout', () => {
       checkout.previewData.value = {
         allowed: true,
         transition_type: 'new_subscription',
-        requires_reactivation_confirmation: false
+        requires_reactivation_confirmation: false,
       } as PreviewSubscribeResponse
       checkout.selectedTierKey.value = 'standard'
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-parked'
+        billing_op_id: 'op-parked',
       })
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
-        billingOperation({ phase: 'awaiting_payment_method' })
+        billingOperation({ phase: 'awaiting_payment_method' }),
       )
       let resolveOperation!: (operation: BillingOperation) => void
       vi.mocked(
-        useBillingOperationStore().startOperation
+        useBillingOperationStore().startOperation,
       ).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveOperation = resolve
-          })
+          }),
       )
 
       const payment = checkout.handleAddCreditCard()
       await vi.waitFor(() =>
-        expect(useBillingOperationStore().startOperation).toHaveBeenCalledOnce()
+        expect(
+          useBillingOperationStore().startOperation,
+        ).toHaveBeenCalledOnce(),
       )
 
       expect(checkout.parkedCheckoutRecovery.value).toBe(true)
@@ -4591,7 +4595,7 @@ describe('useSubscriptionCheckout', () => {
       mockSubscribe.mockResolvedValueOnce({
         status: 'needs_payment_method',
         billing_op_id: 'op-parked',
-        payment_method_url: 'https://stripe.com/pay'
+        payment_method_url: 'https://stripe.com/pay',
       })
       await checkout.handleAddCreditCard()
 
@@ -4614,12 +4618,12 @@ describe('useSubscriptionCheckout', () => {
         isAuthenticating: false,
         canRetryAuthentication: false,
         errorMessage: null,
-        cancelable: false
+        cancelable: false,
       }
       const SETTLED: SettledSubscribeResponse = {
         status: 'subscribed',
         billing_op_id: 'op-parked',
-        requiredPayment: true
+        requiredPayment: true,
       }
 
       function selectPersonal(checkout: Checkout) {
@@ -4633,7 +4637,7 @@ describe('useSubscriptionCheckout', () => {
           () =>
             new Promise((resolve) => {
               settle = resolve
-            })
+            }),
         )
         return () => settle(SETTLED)
       }
@@ -4652,7 +4656,7 @@ describe('useSubscriptionCheckout', () => {
         {
           plan: 'personal',
           select: selectPersonal,
-          submit: (checkout: Checkout) => checkout.handleAddCreditCard()
+          submit: (checkout: Checkout) => checkout.handleAddCreditCard(),
         },
         {
           plan: 'team',
@@ -4662,12 +4666,12 @@ describe('useSubscriptionCheckout', () => {
                 id: 'team_700',
                 usd: 700,
                 credits: 147_700,
-                discountedUsd: 665
+                discountedUsd: 665,
               },
-              billingCycle: 'yearly'
+              billingCycle: 'yearly',
             }),
-          submit: (checkout: Checkout) => checkout.handleTeamSubscribe()
-        }
+          submit: (checkout: Checkout) => checkout.handleTeamSubscribe(),
+        },
       ])(
         'releases the submit-busy state once the $plan checkout parks on the customer',
         async ({ select, submit }) => {
@@ -4692,7 +4696,7 @@ describe('useSubscriptionCheckout', () => {
 
           settle()
           await payment
-        }
+        },
       )
 
       it('releases a resubmit of a parked checkout that gets the same hosted step back', async () => {
@@ -4743,12 +4747,12 @@ describe('useSubscriptionCheckout', () => {
           () =>
             new Promise((_, reject) => {
               failSubscribe = reject
-            })
+            }),
         )
         const verifying: RailOperation = {
           ...PARKED_ON_CARD,
           actionUrl: null,
-          phase: null
+          phase: null,
         }
         const payment = checkout.handleAddCreditCard()
         await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledOnce())
@@ -4775,26 +4779,28 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedTierKey.value = 'standard'
       checkout.selectedBillingCycle.value = 'yearly'
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
-        billingOperation({ phase: 'awaiting_payment_method' })
+        billingOperation({ phase: 'awaiting_payment_method' }),
       )
 
       // A adopts a parked operation and releases the lock, then stays suspended.
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-parked'
+        billing_op_id: 'op-parked',
       })
       let resolveA!: (operation: BillingOperation) => void
       vi.mocked(
-        useBillingOperationStore().startOperation
+        useBillingOperationStore().startOperation,
       ).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveA = resolve
-          })
+          }),
       )
       const attemptA = checkout.handleAddCreditCard()
       await vi.waitFor(() =>
-        expect(useBillingOperationStore().startOperation).toHaveBeenCalledOnce()
+        expect(
+          useBillingOperationStore().startOperation,
+        ).toHaveBeenCalledOnce(),
       )
 
       // B takes the lock and is held inside subscribe().
@@ -4806,9 +4812,9 @@ describe('useSubscriptionCheckout', () => {
               resolve({
                 status: 'needs_payment_method',
                 billing_op_id: 'op-b',
-                payment_method_url: 'https://stripe.com/pay'
+                payment_method_url: 'https://stripe.com/pay',
               })
-          })
+          }),
       )
       const attemptB = checkout.handleAddCreditCard()
       await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledTimes(2))
@@ -4830,12 +4836,12 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-3ds'
+        billing_op_id: 'op-3ds',
       })
       // Also blocked on the customer, but it needs authentication rather than a
       // card — actionUrl drives that, and offering this prompt would misdirect.
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
-        billingOperation({ phase: 'awaiting_invoice_payment' })
+        billingOperation({ phase: 'awaiting_invoice_payment' }),
       )
 
       await checkout.handleAddCreditCard()
@@ -4849,12 +4855,12 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-unknown-phase'
+        billing_op_id: 'op-unknown-phase',
       })
       // Absent is no claim, never an implied in_progress — but it is equally
-      // not a licence to stop polling and prompt.
+      // not a license to stop polling and prompt.
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
-        billingOperation({ phase: null })
+        billingOperation({ phase: null }),
       )
 
       await checkout.handleAddCreditCard()
@@ -4868,7 +4874,7 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-live'
+        billing_op_id: 'op-live',
       })
 
       await checkout.handleAddCreditCard()
@@ -4877,7 +4883,7 @@ describe('useSubscriptionCheckout', () => {
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-live',
         'subscription',
-        expect.any(Object)
+        expect.any(Object),
       )
     })
 
@@ -4888,15 +4894,15 @@ describe('useSubscriptionCheckout', () => {
       mockSubscribe.mockResolvedValueOnce({
         status: 'needs_payment_method',
         billing_op_id: 'op-async-1',
-        payment_method_url: 'https://stripe.com/pay'
+        payment_method_url: 'https://stripe.com/pay',
       })
       vi.mocked(
-        useBillingOperationStore().startOperation
+        useBillingOperationStore().startOperation,
       ).mockResolvedValueOnce(
         billingOperation({
           status: 'succeeded',
-          workspaceId: 'workspace-1'
-        })
+          workspaceId: 'workspace-1',
+        }),
       )
       const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
@@ -4911,8 +4917,8 @@ describe('useSubscriptionCheckout', () => {
           checkoutType: 'new',
           paymentIntentSource: undefined,
           attemptStartedAt: expect.any(Number),
-          paymentMethodUrl: 'https://stripe.com/pay'
-        }
+          paymentMethodUrl: 'https://stripe.com/pay',
+        },
       )
       expect(checkout.checkoutStep.value).toBe('success')
       openSpy.mockRestore()
@@ -4925,14 +4931,14 @@ describe('useSubscriptionCheckout', () => {
       checkout.checkoutStep.value = 'preview'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-async-2'
+        billing_op_id: 'op-async-2',
       })
       vi.mocked(
-        useBillingOperationStore().startOperation
+        useBillingOperationStore().startOperation,
       ).mockResolvedValueOnce(
         billingOperation({
-          status: 'failed'
-        })
+          status: 'failed',
+        }),
       )
 
       await checkout.handleAddCreditCard()
@@ -4945,8 +4951,8 @@ describe('useSubscriptionCheckout', () => {
           cycle: 'yearly',
           checkoutType: 'new',
           paymentIntentSource: undefined,
-          attemptStartedAt: expect.any(Number)
-        }
+          attemptStartedAt: expect.any(Number),
+        },
       )
       expect(checkout.checkoutStep.value).toBe('preview')
     })
@@ -4957,16 +4963,16 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'monthly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-alipay'
+        billing_op_id: 'op-alipay',
       })
       let resolveOperation!: (operation: BillingOperation) => void
       vi.mocked(
-        useBillingOperationStore().startOperation
+        useBillingOperationStore().startOperation,
       ).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveOperation = resolve
-          })
+          }),
       )
 
       const payment = checkout.handleAddCreditCard()
@@ -4974,26 +4980,26 @@ describe('useSubscriptionCheckout', () => {
         expect(
           JSON.parse(
             sessionStorage.getItem('comfy:pending-subscription-checkout') ??
-              'null'
-          )
+              'null',
+          ),
         ).toMatchObject({
           operationId: 'op-alipay',
           workspaceId: 'workspace-1',
           selection: {
             planMode: 'personal',
             tierKey: 'creator',
-            billingCycle: 'monthly'
-          }
+            billingCycle: 'monthly',
+          },
         })
       })
 
       resolveOperation(
-        billingOperation({ status: 'failed', workspaceId: 'workspace-1' })
+        billingOperation({ status: 'failed', workspaceId: 'workspace-1' }),
       )
       await payment
 
       expect(
-        sessionStorage.getItem('comfy:pending-subscription-checkout')
+        sessionStorage.getItem('comfy:pending-subscription-checkout'),
       ).toBeNull()
     })
 
@@ -5004,16 +5010,16 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'monthly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'pending_payment',
-        billing_op_id: 'op-legacy-alipay'
+        billing_op_id: 'op-legacy-alipay',
       })
       let resolveOperation!: (operation: BillingOperation) => void
       vi.mocked(
-        useBillingOperationStore().startOperation
+        useBillingOperationStore().startOperation,
       ).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveOperation = resolve
-          })
+          }),
       )
 
       const payment = checkout.handleAddCreditCard()
@@ -5022,8 +5028,8 @@ describe('useSubscriptionCheckout', () => {
         expect(
           JSON.parse(
             sessionStorage.getItem('comfy:pending-subscription-checkout') ??
-              'null'
-          )
+              'null',
+          ),
         ).toMatchObject({
           operationId: 'op-legacy-alipay',
           workspaceId: 'workspace-1',
@@ -5031,19 +5037,19 @@ describe('useSubscriptionCheckout', () => {
           selection: {
             planMode: 'personal',
             tierKey: 'creator',
-            billingCycle: 'monthly'
+            billingCycle: 'monthly',
           },
-          attemptedAt: expect.any(Number)
+          attemptedAt: expect.any(Number),
         })
       })
 
       resolveOperation(
-        billingOperation({ status: 'failed', workspaceId: 'workspace-1' })
+        billingOperation({ status: 'failed', workspaceId: 'workspace-1' }),
       )
       await payment
 
       expect(
-        sessionStorage.getItem('comfy:pending-subscription-checkout')
+        sessionStorage.getItem('comfy:pending-subscription-checkout'),
       ).toBeNull()
     })
 
@@ -5057,7 +5063,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ description: 'Payment failed' })
+        expect.objectContaining({ description: 'Payment failed' }),
       )
       expect(useTelemetry()?.trackBeginCheckout).not.toHaveBeenCalled()
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
@@ -5069,7 +5075,7 @@ describe('useSubscriptionCheckout', () => {
         checkout_type: 'new',
         payment_intent_source: undefined,
         failure_category: 'unknown',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
@@ -5091,7 +5097,7 @@ describe('useSubscriptionCheckout', () => {
         payment_intent_source: undefined,
         failure_category: 'unknown',
         error_code: 'missing_checkout_response',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
@@ -5111,10 +5117,10 @@ describe('useSubscriptionCheckout', () => {
       const canChangeSeats = ref(true)
       const canSubscribeSelfServe = ref(true)
       useBillingCapabilities().canChangeSeats = computed(
-        () => canChangeSeats.value
+        () => canChangeSeats.value,
       )
       useBillingCapabilities().canSubscribeSelfServe = computed(
-        () => canSubscribeSelfServe.value
+        () => canSubscribeSelfServe.value,
       )
 
       const checkout = await setupWithApprovedPreview()
@@ -5137,7 +5143,7 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-3'
+        billing_op_id: 'op-3',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -5146,7 +5152,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(checkout.checkoutStep.value).toBe('success')
       expect(
-        useTelemetry()?.trackMonthlySubscriptionSucceeded
+        useTelemetry()?.trackMonthlySubscriptionSucceeded,
       ).not.toHaveBeenCalled()
     })
 
@@ -5155,20 +5161,20 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedTierKey.value = 'standard'
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockRejectedValueOnce(
-        new Error('Your bank declined this payment.')
+        new Error('Your bank declined this payment.'),
       )
       await checkout.handleConfirmTransition()
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           description: 'Your bank declined this payment.',
           kind: 'error',
-          title: 'Error'
-        })
+          title: 'Error',
+        }),
       ])
 
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-3'
+        billing_op_id: 'op-3',
       })
       await checkout.handleConfirmTransition()
 
@@ -5183,7 +5189,7 @@ describe('useSubscriptionCheckout', () => {
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
         billing_op_id: 'op-3',
-        requiredPayment: true
+        requiredPayment: true,
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -5191,16 +5197,16 @@ describe('useSubscriptionCheckout', () => {
       await checkout.handleConfirmTransition()
 
       expect(
-        useTelemetry()?.trackMonthlySubscriptionSucceeded
+        useTelemetry()?.trackMonthlySubscriptionSucceeded,
       ).toHaveBeenCalledExactlyOnceWith({
         tier: 'standard',
         cycle: 'yearly',
         checkout_type: 'new',
         payment_intent_source: undefined,
-        billing_op_id: 'op-3'
+        billing_op_id: 'op-3',
       })
       expect(useToast().success).toHaveBeenCalledWith('Subscription updated', {
-        duration: 5000
+        duration: 5000,
       })
     })
 
@@ -5211,7 +5217,7 @@ describe('useSubscriptionCheckout', () => {
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
         billing_op_id: 'op-3',
-        requiredPayment: false
+        requiredPayment: false,
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -5220,7 +5226,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(checkout.checkoutStep.value).toBe('success')
       expect(
-        useTelemetry()?.trackMonthlySubscriptionSucceeded
+        useTelemetry()?.trackMonthlySubscriptionSucceeded,
       ).not.toHaveBeenCalled()
       expect(useToast().toasts).toEqual([])
     })
@@ -5235,17 +5241,17 @@ describe('useSubscriptionCheckout', () => {
 
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ description: 'Transition error' })
+        expect.objectContaining({ description: 'Transition error' }),
       )
     })
 
     it('returns to pricing when reactivation payment recovery fails', async () => {
       mockSubscription.value = { isCancelled: true }
       mockPreviewSubscribe.mockRejectedValueOnce(
-        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED')
+        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED'),
       )
       mockGetPaymentPortalUrl.mockRejectedValueOnce(
-        new Error('Portal unavailable')
+        new Error('Portal unavailable'),
       )
       const checkout = await setup()
       checkout.selectedTierKey.value = 'standard'
@@ -5261,10 +5267,10 @@ describe('useSubscriptionCheckout', () => {
 
     it('recovers payment failure while refreshing an expired quote', async () => {
       mockSubscribe.mockRejectedValueOnce(
-        errorWithCode('PRORATION_QUOTE_EXPIRED', 'Quote expired')
+        errorWithCode('PRORATION_QUOTE_EXPIRED', 'Quote expired'),
       )
       mockPreviewSubscribe.mockRejectedValueOnce(
-        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED')
+        errorWithCode('SUBSCRIPTION_PAYMENT_REQUIRED'),
       )
       const checkout = await setup()
       checkout.selectedTierKey.value = 'standard'
@@ -5274,7 +5280,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(mockOpen).toHaveBeenCalledWith(
         'https://billing.stripe.com/portal',
-        '_blank'
+        '_blank',
       )
       expect(useToast().toasts).toEqual([])
     })
@@ -5285,7 +5291,7 @@ describe('useSubscriptionCheckout', () => {
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-reactivate'
+        billing_op_id: 'op-reactivate',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -5294,7 +5300,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(mockSubscribe).toHaveBeenCalledWith(
         'standard-yearly',
-        expect.objectContaining({ confirmReactivation: true })
+        expect.objectContaining({ confirmReactivation: true }),
       )
     })
 
@@ -5313,7 +5319,7 @@ describe('useSubscriptionCheckout', () => {
           duration: 'MONTHLY',
           priceCents: 3500,
           creditsCents: 7400,
-          periodEnd: '2026-08-29T00:00:00Z'
+          periodEnd: '2026-08-29T00:00:00Z',
         },
         newPlan: {
           slug: 'standard-yearly',
@@ -5321,21 +5327,21 @@ describe('useSubscriptionCheckout', () => {
           duration: 'ANNUAL',
           priceCents: 1600,
           creditsCents: 4200,
-          periodEnd: '2027-08-29T00:00:00Z'
-        }
+          periodEnd: '2027-08-29T00:00:00Z',
+        },
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         ...preview,
-        requires_reactivation_confirmation: false
+        requires_reactivation_confirmation: false,
       })
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockSubscribe.mockRejectedValueOnce(
         Object.assign(new Error('reactivation confirmation required'), {
-          code: 'REACTIVATION_CONFIRMATION_REQUIRED'
-        })
+          code: 'REACTIVATION_CONFIRMATION_REQUIRED',
+        }),
       )
       mockPreviewSubscribe.mockResolvedValueOnce(preview)
 
@@ -5346,11 +5352,11 @@ describe('useSubscriptionCheckout', () => {
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
         expect.objectContaining({
-          description: 'Reactivation confirmation required'
-        })
+          description: 'Reactivation confirmation required',
+        }),
       )
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'failed' })
+        expect.objectContaining({ stage: 'failed' }),
       )
     })
 
@@ -5363,7 +5369,7 @@ describe('useSubscriptionCheckout', () => {
         duration: 'MONTHLY',
         price_cents: 3500,
         credits_cents: 7400,
-        period_end: '2026-08-29T00:00:00Z'
+        period_end: '2026-08-29T00:00:00Z',
       }
       const newPlan = {
         slug: 'standard-yearly',
@@ -5371,7 +5377,7 @@ describe('useSubscriptionCheckout', () => {
         duration: 'ANNUAL',
         price_cents: 1600,
         credits_cents: 4200,
-        period_end: '2027-08-29T00:00:00Z'
+        period_end: '2027-08-29T00:00:00Z',
       }
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -5382,11 +5388,11 @@ describe('useSubscriptionCheckout', () => {
         credits_today_cents: 3150,
         proration_at: '2026-07-29T12:00:00Z',
         current_plan: currentPlan,
-        new_plan: newPlan
+        new_plan: newPlan,
       })
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -5397,11 +5403,11 @@ describe('useSubscriptionCheckout', () => {
         credits_today_cents: 3148,
         proration_at: '2026-07-29T12:05:00Z',
         current_plan: currentPlan,
-        new_plan: newPlan
+        new_plan: newPlan,
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-personal-quoted-reactivation'
+        billing_op_id: 'op-personal-quoted-reactivation',
       })
 
       await checkout.handleConfirmTransition(true)
@@ -5409,14 +5415,14 @@ describe('useSubscriptionCheckout', () => {
       expect(mockPreviewSubscribe).toHaveBeenCalledTimes(2)
       expect(mockPreviewSubscribe).toHaveBeenLastCalledWith(
         'standard-yearly',
-        expect.objectContaining({ promotionCode: 'SAVE20' })
+        expect.objectContaining({ promotionCode: 'SAVE20' }),
       )
       expect(mockSubscribe).toHaveBeenCalledWith(
         'standard-yearly',
         expect.objectContaining({
           confirmReactivation: true,
-          prorationAt: '2026-07-29T12:00:00Z'
-        })
+          prorationAt: '2026-07-29T12:00:00Z',
+        }),
       )
     })
 
@@ -5428,23 +5434,23 @@ describe('useSubscriptionCheckout', () => {
         transition_type: 'upgrade',
         is_immediate: true,
         cost_today_cents: 1500,
-        proration_at: '2026-07-29T12:00:00Z'
+        proration_at: '2026-07-29T12:00:00Z',
       })
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'upgrade',
         is_immediate: true,
         cost_today_cents: 1499,
-        proration_at: '2026-07-29T12:14:00Z'
+        proration_at: '2026-07-29T12:14:00Z',
       })
       mockSubscribe.mockRejectedValueOnce(
         Object.assign(new Error('Quote expired'), {
-          code: 'PRORATION_QUOTE_EXPIRED'
-        })
+          code: 'PRORATION_QUOTE_EXPIRED',
+        }),
       )
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -5452,31 +5458,31 @@ describe('useSubscriptionCheckout', () => {
         is_immediate: true,
         cost_today_cents: 1600,
         proration_at: '2026-07-29T12:16:00Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
 
       await checkout.handleConfirmTransition(true)
 
       expect(mockSubscribe).toHaveBeenCalledTimes(1)
       expect(checkout.previewData.value?.proration_at).toBe(
-        '2026-07-29T12:16:00Z'
+        '2026-07-29T12:16:00Z',
       )
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
-        expect.objectContaining({ description: 'Reactivation amount changed' })
+        expect.objectContaining({ description: 'Reactivation amount changed' }),
       )
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           operation: 'subscription_checkout',
           stage: 'failed',
           outcome: 'failure',
-          tier: 'standard'
-        })
+          tier: 'standard',
+        }),
       )
 
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-personal-refreshed-quote'
+        billing_op_id: 'op-personal-refreshed-quote',
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
@@ -5484,7 +5490,7 @@ describe('useSubscriptionCheckout', () => {
         is_immediate: true,
         cost_today_cents: 1599,
         proration_at: '2026-07-29T12:16:05Z',
-        current_plan: { period_end: '2026-08-29T00:00:00Z' }
+        current_plan: { period_end: '2026-08-29T00:00:00Z' },
       })
       await checkout.handleConfirmTransition(true)
 
@@ -5492,8 +5498,8 @@ describe('useSubscriptionCheckout', () => {
         'standard-yearly',
         expect.objectContaining({
           confirmReactivation: true,
-          prorationAt: '2026-07-29T12:16:00Z'
-        })
+          prorationAt: '2026-07-29T12:16:00Z',
+        }),
       )
       expect(checkout.checkoutStep.value).toBe('success')
     })
@@ -5506,22 +5512,22 @@ describe('useSubscriptionCheckout', () => {
         transition_type: 'upgrade',
         is_immediate: true,
         cost_today_cents: 1500,
-        proration_at: '2026-07-29T12:00:00Z'
+        proration_at: '2026-07-29T12:00:00Z',
       })
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'upgrade',
         is_immediate: true,
-        cost_today_cents: 1499
+        cost_today_cents: 1499,
       })
       mockSubscribe.mockRejectedValueOnce(
         Object.assign(new Error('Quote expired'), {
-          code: 'PRORATION_QUOTE_EXPIRED'
-        })
+          code: 'PRORATION_QUOTE_EXPIRED',
+        }),
       )
       mockPreviewSubscribe.mockRejectedValueOnce(new Error('Preview offline'))
 
@@ -5530,10 +5536,10 @@ describe('useSubscriptionCheckout', () => {
       expect(checkout.checkoutStep.value).toBe('preview')
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
-        expect.objectContaining({ description: 'Preview offline' })
+        expect.objectContaining({ description: 'Preview offline' }),
       )
       expect(useToast().toasts).not.toContainEqual(
-        expect.objectContaining({ description: 'Reactivation unavailable' })
+        expect.objectContaining({ description: 'Reactivation unavailable' }),
       )
     })
 
@@ -5547,7 +5553,7 @@ describe('useSubscriptionCheckout', () => {
 
       expect(mockSubscribe).not.toHaveBeenCalled()
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalled()
     })
@@ -5558,16 +5564,16 @@ describe('useSubscriptionCheckout', () => {
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'upgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       })
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'upgrade',
-        cost_today_cents: 2000
+        cost_today_cents: 2000,
       })
 
       await checkout.handleConfirmTransition(true)
@@ -5575,25 +5581,25 @@ describe('useSubscriptionCheckout', () => {
       expect(mockSubscribe).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ description: 'Reactivation amount changed' })
+        expect.objectContaining({ description: 'Reactivation amount changed' }),
       )
       expect(checkout.previewData.value?.cost_today_cents).toBe(2000)
 
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'upgrade',
-        cost_today_cents: 2000
+        cost_today_cents: 2000,
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-retry-amount-changed'
+        billing_op_id: 'op-retry-amount-changed',
       })
 
       await checkout.handleConfirmTransition(true)
 
       expect(mockSubscribe).toHaveBeenCalledWith(
         'standard-yearly',
-        expect.objectContaining({ confirmReactivation: true })
+        expect.objectContaining({ confirmReactivation: true }),
       )
       expect(checkout.checkoutStep.value).toBe('success')
     })
@@ -5604,20 +5610,20 @@ describe('useSubscriptionCheckout', () => {
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'upgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       })
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
         transition_type: 'upgrade',
-        cost_today_cents: 1500
+        cost_today_cents: 1500,
       })
       mockSubscribe.mockResolvedValueOnce({
         status: 'subscribed',
-        billing_op_id: 'op-reactivate-checked'
+        billing_op_id: 'op-reactivate-checked',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -5627,7 +5633,7 @@ describe('useSubscriptionCheckout', () => {
       expect(mockPreviewSubscribe).toHaveBeenCalledTimes(2)
       expect(mockSubscribe).toHaveBeenCalledWith(
         'standard-yearly',
-        expect.objectContaining({ confirmReactivation: true })
+        expect.objectContaining({ confirmReactivation: true }),
       )
       expect(checkout.checkoutStep.value).toBe('success')
     })
@@ -5636,20 +5642,20 @@ describe('useSubscriptionCheckout', () => {
       const canChangeSeats = ref(true)
       const canSubscribeSelfServe = ref(true)
       useBillingCapabilities().canChangeSeats = computed(
-        () => canChangeSeats.value
+        () => canChangeSeats.value,
       )
       useBillingCapabilities().canSubscribeSelfServe = computed(
-        () => canSubscribeSelfServe.value
+        () => canSubscribeSelfServe.value,
       )
 
       const checkout = await setup()
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
-        transition_type: 'downgrade'
+        transition_type: 'downgrade',
       })
       await checkout.handleSubscribeClick({
         tierKey: 'standard',
-        billingCycle: 'yearly'
+        billingCycle: 'yearly',
       })
       expect(checkout.checkoutStep.value).toBe('preview')
       mockPermissions.value.canManageSubscription = false
@@ -5673,7 +5679,7 @@ describe('useSubscriptionCheckout', () => {
       await checkout.handleResubscribe()
 
       expect(mockOpenHostedBillingTab).toHaveBeenCalledWith('subscription', {
-        source: 'settings_billing_panel'
+        source: 'settings_billing_panel',
       })
       expect(mockResubscribe).not.toHaveBeenCalled()
       expect(emit).toHaveBeenCalledWith('close', false)
@@ -5684,7 +5690,7 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup('subscribe_to_run')
       mockResubscribe.mockResolvedValueOnce({
         billing_op_id: 'op-4',
-        status: 'active'
+        status: 'active',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -5692,7 +5698,7 @@ describe('useSubscriptionCheckout', () => {
       await checkout.handleResubscribe()
 
       expect(mockOpenHostedBillingTab).toHaveBeenCalledWith('subscription', {
-        source: 'subscribe_to_run'
+        source: 'subscribe_to_run',
       })
       expect(mockResubscribe).toHaveBeenCalled()
       expect(emit).toHaveBeenCalledWith('close', true)
@@ -5702,7 +5708,7 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup('subscribe_to_run')
       mockResubscribe.mockResolvedValueOnce({
         billing_op_id: 'op-4',
-        status: 'active'
+        status: 'active',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -5714,7 +5720,7 @@ describe('useSubscriptionCheckout', () => {
         stage: 'started',
         outcome: 'pending',
         source: 'pricing_dialog',
-        payment_intent_source: 'subscribe_to_run'
+        payment_intent_source: 'subscribe_to_run',
       })
     })
 
@@ -5722,7 +5728,7 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup('subscribe_to_run')
       mockResubscribe.mockResolvedValueOnce({
         billing_op_id: 'op-4',
-        status: 'active'
+        status: 'active',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -5733,7 +5739,7 @@ describe('useSubscriptionCheckout', () => {
       expect(emit).toHaveBeenCalledWith('close', true)
       expect(useTelemetry()?.trackResubscribeClicked).toHaveBeenCalledWith({
         source: 'pricing_dialog',
-        payment_intent_source: 'subscribe_to_run'
+        payment_intent_source: 'subscribe_to_run',
       })
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
         operation: 'resubscribe',
@@ -5741,14 +5747,14 @@ describe('useSubscriptionCheckout', () => {
         outcome: 'success',
         source: 'pricing_dialog',
         payment_intent_source: 'subscribe_to_run',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
     it('shows error toast on failure', async () => {
       const checkout = await setup()
       mockResubscribe.mockRejectedValueOnce(
-        new Error('Resubscribe failed for person@example.com')
+        new Error('Resubscribe failed for person@example.com'),
       )
 
       await checkout.handleResubscribe()
@@ -5756,8 +5762,8 @@ describe('useSubscriptionCheckout', () => {
       expect(useToast().error).toHaveBeenCalledWith(
         'Error',
         expect.objectContaining({
-          description: 'Resubscribe failed for person@example.com'
-        })
+          description: 'Resubscribe failed for person@example.com',
+        }),
       )
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
         operation: 'resubscribe',
@@ -5766,7 +5772,7 @@ describe('useSubscriptionCheckout', () => {
         source: 'pricing_dialog',
         payment_intent_source: undefined,
         failure_category: 'unknown',
-        duration_ms: expect.any(Number)
+        duration_ms: expect.any(Number),
       })
     })
 
@@ -5780,14 +5786,14 @@ describe('useSubscriptionCheckout', () => {
       expect(mockResubscribe).toHaveBeenCalledOnce()
       expect(useTelemetry()?.trackResubscribeClicked).toHaveBeenCalledOnce()
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ stage: 'succeeded' })
+        expect.objectContaining({ stage: 'succeeded' }),
       )
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith({
         operation: 'resubscribe',
         stage: 'started',
         outcome: 'pending',
         source: 'pricing_dialog',
-        payment_intent_source: 'subscribe_to_run'
+        payment_intent_source: 'subscribe_to_run',
       })
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledTimes(1)
     })
@@ -5806,7 +5812,7 @@ describe('useSubscriptionCheckout', () => {
         outcome: 'failure',
         source: 'pricing_dialog',
         payment_intent_source: undefined,
-        failure_category: 'api_rejected'
+        failure_category: 'api_rejected',
       })
     })
 
@@ -5816,7 +5822,7 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup()
       mockResubscribe.mockResolvedValueOnce({
         billing_op_id: 'op-legacy-rail',
-        status: 'active'
+        status: 'active',
       })
       mockFetchStatus.mockResolvedValueOnce(undefined)
       mockFetchBalance.mockResolvedValueOnce(undefined)
@@ -5859,14 +5865,14 @@ describe('useSubscriptionCheckout', () => {
       vi.mocked(useTelemetry()?.trackBillingEvent)?.mockImplementationOnce(
         (event: { stage: string }) => {
           callOrder.push(`trackBillingEvent:${event.stage}`)
-        }
+        },
       )
       const checkout = await setup('subscribe_to_run')
 
       await checkout.handleResubscribe()
 
       expect(callOrder.indexOf('trackBillingEvent:started')).toBeLessThan(
-        callOrder.indexOf('resubscribe')
+        callOrder.indexOf('resubscribe'),
       )
     })
   })

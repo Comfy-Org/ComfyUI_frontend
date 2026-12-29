@@ -6,14 +6,14 @@ import { useReleaseService } from '@/platform/updates/common/releaseService'
 
 // Hoist the mock to avoid hoisting issues
 const mockAxiosInstance = vi.hoisted(() => ({
-  get: vi.fn()
+  get: vi.fn(),
 }))
 
 vi.mock<unknown>(import('axios'), () => ({
   default: {
     create: vi.fn(() => mockAxiosInstance),
-    isAxiosError: vi.fn()
-  }
+    isAxiosError: vi.fn(),
+  },
 }))
 
 describe('useReleaseService', () => {
@@ -26,14 +26,14 @@ describe('useReleaseService', () => {
       version: '1.2.0',
       attention: 'high' as const,
       content: 'New features and improvements',
-      published_at: '2023-12-01T00:00:00Z'
-    }
+      published_at: '2023-12-01T00:00:00Z',
+    },
   ]
 
   beforeEach(() => {
     useRemoteConfigStore().acceptConfig(
       { comfy_api_base_url: 'https://api.example.com' },
-      false
+      false,
     )
     vi.mocked(axios.isAxiosError).mockReturnValue(true)
     service = useReleaseService()
@@ -50,17 +50,17 @@ describe('useReleaseService', () => {
 
       const result = await service.getReleases({
         project: 'comfyui',
-        current_version: '1.0.0'
+        current_version: '1.0.0',
       })
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith('/releases', {
         baseURL: 'https://api.example.com',
         params: {
           project: 'comfyui',
-          current_version: '1.0.0'
+          current_version: '1.0.0',
         },
         signal: undefined,
-        headers: undefined
+        headers: undefined,
       })
 
       expect(result).toEqual(mockReleases)
@@ -74,7 +74,7 @@ describe('useReleaseService', () => {
       const result = await service.getReleases({
         project: 'comfyui',
         current_version: '1.0.0',
-        form_factor: 'desktop-windows'
+        form_factor: 'desktop-windows',
       })
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith('/releases', {
@@ -82,10 +82,10 @@ describe('useReleaseService', () => {
         params: {
           project: 'comfyui',
           current_version: '1.0.0',
-          form_factor: 'desktop-windows'
+          form_factor: 'desktop-windows',
         },
         signal: undefined,
-        headers: undefined
+        headers: undefined,
       })
 
       expect(result).toEqual(mockReleases)
@@ -94,7 +94,7 @@ describe('useReleaseService', () => {
     it('sends the request to the base URL configured after service creation', async () => {
       useRemoteConfigStore().acceptConfig(
         { comfy_api_base_url: 'https://changed.example.com' },
-        false
+        false,
       )
       mockAxiosInstance.get.mockResolvedValue({ data: mockReleases })
 
@@ -104,7 +104,7 @@ describe('useReleaseService', () => {
         baseURL: 'https://changed.example.com',
         params: { project: 'comfyui' },
         signal: undefined,
-        headers: undefined
+        headers: undefined,
       })
     })
 
@@ -114,14 +114,14 @@ describe('useReleaseService', () => {
 
       await service.getReleases(
         { project: 'comfyui' },
-        { signal: abortController.signal }
+        { signal: abortController.signal },
       )
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith('/releases', {
         baseURL: 'https://api.example.com',
         params: { project: 'comfyui' },
         signal: abortController.signal,
-        headers: undefined
+        headers: undefined,
       })
     })
 
@@ -130,14 +130,14 @@ describe('useReleaseService', () => {
 
       await service.getReleases(
         { project: 'comfyui' },
-        { deployEnvironment: 'local-desktop' }
+        { deployEnvironment: 'local-desktop' },
       )
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith('/releases', {
         baseURL: 'https://api.example.com',
         params: { project: 'comfyui' },
         signal: undefined,
-        headers: { 'Comfy-Env': 'local-desktop' }
+        headers: { 'Comfy-Env': 'local-desktop' },
       })
     })
 
@@ -145,8 +145,8 @@ describe('useReleaseService', () => {
       const errorResponse = {
         response: {
           status: 400,
-          data: { message: 'Invalid parameters' }
-        }
+          data: { message: 'Invalid parameters' },
+        },
       }
       mockAxiosInstance.get.mockRejectedValue(errorResponse)
       vi.mocked(axios.isAxiosError).mockReturnValue(true)
@@ -162,8 +162,8 @@ describe('useReleaseService', () => {
       const errorResponse = {
         response: {
           status: 401,
-          data: { message: 'Unauthorized' }
-        }
+          data: { message: 'Unauthorized' },
+        },
       }
       mockAxiosInstance.get.mockRejectedValue(errorResponse)
 
@@ -177,8 +177,8 @@ describe('useReleaseService', () => {
       const errorResponse = {
         response: {
           status: 404,
-          data: { message: 'Not found' }
-        }
+          data: { message: 'Not found' },
+        },
       }
       mockAxiosInstance.get.mockRejectedValue(errorResponse)
 
@@ -192,8 +192,8 @@ describe('useReleaseService', () => {
       const errorResponse = {
         response: {
           status: 500,
-          data: { message: 'Server error' }
-        }
+          data: { message: 'Server error' },
+        },
       }
       mockAxiosInstance.get.mockRejectedValue(errorResponse)
 
@@ -216,7 +216,7 @@ describe('useReleaseService', () => {
     it('should handle abort errors gracefully', async () => {
       const abortError = {
         name: 'AbortError',
-        message: 'Request aborted'
+        message: 'Request aborted',
       }
       mockAxiosInstance.get.mockRejectedValue(abortError)
 

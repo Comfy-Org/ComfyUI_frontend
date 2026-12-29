@@ -42,9 +42,9 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import OAuthConsentAccountRow from '@/platform/cloud/oauth/OAuthConsentAccountRow.vue'
 import type { OAuthConsentAccount } from '@/platform/cloud/oauth/OAuthConsentAccountRow.vue'
 import OAuthConsentAppIcons from '@/platform/cloud/oauth/OAuthConsentAppIcons.vue'

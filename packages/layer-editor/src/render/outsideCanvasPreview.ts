@@ -15,7 +15,7 @@ export interface OutsideCanvasPreviewLayer {
 
 function extendsOutsideCanvas(
   transform: Transform,
-  canvas: CanvasSize
+  canvas: CanvasSize,
 ): boolean {
   const bounds = placedBounds(transform)
   return (
@@ -29,11 +29,11 @@ function extendsOutsideCanvas(
 export function drawOutsideCanvasPreview(
   ctx: CanvasRenderingContext2D,
   canvas: CanvasSize,
-  layers: OutsideCanvasPreviewLayer[]
+  layers: OutsideCanvasPreviewLayer[],
 ): void {
   const clippedLayers = layers.filter(
     (layer) =>
-      layer.opacity > 0 && extendsOutsideCanvas(layer.transform, canvas)
+      layer.opacity > 0 && extendsOutsideCanvas(layer.transform, canvas),
   )
   if (!clippedLayers.length) return
 

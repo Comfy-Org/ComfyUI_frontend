@@ -15,7 +15,7 @@ const shownPerPage = new WeakMap<object, ShownForDrop>()
 function shownBefore(
   page: object,
   drop: number,
-  offer: CustomDeploymentOfferKind
+  offer: CustomDeploymentOfferKind,
 ): boolean {
   const known = shownPerPage.get(page)
   const shown =
@@ -36,6 +36,6 @@ export function watchBuildOfferShown(shown: () => BuildOfferShown | null) {
       if (current === null || shownBefore(page, drop, current.offer)) return
       trackBuildOfferShown(current)
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

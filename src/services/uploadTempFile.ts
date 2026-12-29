@@ -10,7 +10,7 @@ type TempFileUpload =
 
 export async function uploadTempFile(
   file: File,
-  subfolder: string
+  subfolder: string,
 ): Promise<TempFileUpload> {
   const body = new FormData()
   body.append('image', file)

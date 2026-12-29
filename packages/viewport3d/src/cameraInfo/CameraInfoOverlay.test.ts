@@ -8,7 +8,7 @@ import type { CameraInfoState } from './types'
 function setupOverlay(initial?: Partial<CameraInfoState>) {
   const overlay = new CameraInfoOverlay({
     ...DEFAULT_CAMERA_INFO_STATE,
-    ...initial
+    ...initial,
   })
   const scene = new THREE.Scene()
   overlay.attach(scene)
@@ -39,11 +39,11 @@ describe('CameraInfoOverlay', () => {
       const subjectCameras = ctx.scene.children.filter(
         (c) =>
           c instanceof THREE.PerspectiveCamera ||
-          c instanceof THREE.OrthographicCamera
+          c instanceof THREE.OrthographicCamera,
       )
       expect(subjectCameras).toHaveLength(2)
       expect(
-        ctx.scene.children.some((c) => c instanceof THREE.CameraHelper)
+        ctx.scene.children.some((c) => c instanceof THREE.CameraHelper),
       ).toBe(true)
     })
 
@@ -56,8 +56,8 @@ describe('CameraInfoOverlay', () => {
           (c) =>
             c instanceof THREE.PerspectiveCamera ||
             c instanceof THREE.OrthographicCamera ||
-            c instanceof THREE.CameraHelper
-        )
+            c instanceof THREE.CameraHelper,
+        ),
       ).toBe(false)
     })
 
@@ -70,8 +70,8 @@ describe('CameraInfoOverlay', () => {
           (c) =>
             c instanceof THREE.PerspectiveCamera ||
             c instanceof THREE.OrthographicCamera ||
-            c instanceof THREE.CameraHelper
-        )
+            c instanceof THREE.CameraHelper,
+        ),
       ).toBe(false)
     })
   })
@@ -82,7 +82,7 @@ describe('CameraInfoOverlay', () => {
         ...DEFAULT_CAMERA_INFO_STATE,
         mode: 'orbit',
         target: { x: 0, y: 0, z: 0 },
-        orbit: { yaw: 0, pitch: 0, distance: 5 }
+        orbit: { yaw: 0, pitch: 0, distance: 5 },
       })
 
       const cam = ctx.overlay.getSubjectCamera()
@@ -94,7 +94,7 @@ describe('CameraInfoOverlay', () => {
     it('updates fov on the perspective subject camera', () => {
       ctx.overlay.applyState({
         ...DEFAULT_CAMERA_INFO_STATE,
-        fov: 70
+        fov: 70,
       })
 
       const cam = ctx.overlay.getSubjectCamera() as THREE.PerspectiveCamera
@@ -106,19 +106,19 @@ describe('CameraInfoOverlay', () => {
     it('toggling to orthographic swaps the active subject camera and points the helper at it', () => {
       ctx.overlay.applyState({
         ...DEFAULT_CAMERA_INFO_STATE,
-        cameraType: 'orthographic'
+        cameraType: 'orthographic',
       })
 
       expect(ctx.overlay.getSubjectCamera()).toBeInstanceOf(
-        THREE.OrthographicCamera
+        THREE.OrthographicCamera,
       )
       const newHelper = ctx.scene.children.find(
-        (c): c is THREE.CameraHelper => c instanceof THREE.CameraHelper
+        (c): c is THREE.CameraHelper => c instanceof THREE.CameraHelper,
       )
       expect(newHelper).toBeDefined()
       expect(newHelper?.camera).toBe(ctx.overlay.getSubjectCamera())
       expect(
-        ctx.scene.children.filter((c) => c instanceof THREE.CameraHelper)
+        ctx.scene.children.filter((c) => c instanceof THREE.CameraHelper),
       ).toHaveLength(1)
     })
   })
@@ -130,7 +130,7 @@ describe('CameraInfoOverlay', () => {
       ctx.overlay.onActiveCameraChange(subjectCam)
 
       const helper = ctx.scene.children.find(
-        (c): c is THREE.CameraHelper => c instanceof THREE.CameraHelper
+        (c): c is THREE.CameraHelper => c instanceof THREE.CameraHelper,
       )!
       expect(helper.visible).toBe(false)
     })
@@ -143,7 +143,7 @@ describe('CameraInfoOverlay', () => {
       ctx.overlay.onActiveCameraChange(otherCam)
 
       const helper = ctx.scene.children.find(
-        (c): c is THREE.CameraHelper => c instanceof THREE.CameraHelper
+        (c): c is THREE.CameraHelper => c instanceof THREE.CameraHelper,
       )!
       expect(helper.visible).toBe(true)
     })
@@ -165,7 +165,7 @@ describe('CameraInfoOverlay', () => {
       findByName(ctx.scene, 'CameraInfoReference')!.children.find(
         (child) =>
           child instanceof THREE.Mesh &&
-          child.geometry instanceof THREE.BoxGeometry
+          child.geometry instanceof THREE.BoxGeometry,
       )!
 
     it('shows the model in place of the reference cube', () => {

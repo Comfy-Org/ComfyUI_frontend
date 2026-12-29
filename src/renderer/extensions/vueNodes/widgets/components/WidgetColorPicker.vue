@@ -12,20 +12,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
-
-import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IColorWidgetOptions } from '@comfyorg/graph-model/widgets'
 import {
   hexToInt,
   intToHex,
   isColorFormat,
-  toHexFromFormat
+  toHexFromFormat,
 } from '@comfyorg/shared-frontend-utils/colorUtil'
-
-import type { IColorWidgetOptions } from '@comfyorg/graph-model/widgets'
+import { computed, ref, useId, watch } from 'vue'
 
 import AppColorPicker from '@/components/common/AppColorPicker.vue'
+import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
 

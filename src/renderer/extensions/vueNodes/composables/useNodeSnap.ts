@@ -29,6 +29,6 @@ export function useNodeSnap() {
     gridSize,
     alwaysSnap,
     shouldSnap,
-    applySnapToPosition
+    applySnapToPosition,
   }
 }

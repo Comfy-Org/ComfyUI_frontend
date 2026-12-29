@@ -9,7 +9,7 @@ export function getChartByName(name: string): Chart | undefined {
 }
 
 function createCanvasContext(
-  canvas: HTMLCanvasElement
+  canvas: HTMLCanvasElement,
 ): CanvasRenderingContext2D {
   const context: Partial<CanvasRenderingContext2D> = {
     canvas,
@@ -41,7 +41,7 @@ function createCanvasContext(
     lineWidth: 1,
     globalAlpha: 1,
     textAlign: 'left',
-    textBaseline: 'alphabetic'
+    textBaseline: 'alphabetic',
   }
   return context as CanvasRenderingContext2D
 }
@@ -50,6 +50,6 @@ export function stubCanvasGetContext(): void {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     function (this: HTMLCanvasElement, _contextId: string) {
       return createCanvasContext(this)
-    } as HTMLCanvasElement['getContext']
+    } as HTMLCanvasElement['getContext'],
   )
 }

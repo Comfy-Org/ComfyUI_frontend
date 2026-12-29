@@ -1,7 +1,7 @@
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { assetService } from '@/platform/assets/services/assetService'
-import { api } from '@/scripts/api'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { api } from '@/scripts/api'
 
 import { getAssetContentId } from './assetUrlUtil'
 import { cappedTotalParams } from './cappedTotalParams'
@@ -23,12 +23,12 @@ export function isAssetPreviewSupported(): boolean {
 }
 
 async function fetchOwnAssets(
-  params: Record<string, string>
+  params: Record<string, string>,
 ): Promise<AssetRecord[]> {
   const query = new URLSearchParams({
     ...params,
     include_public: 'false',
-    ...cappedTotalParams()
+    ...cappedTotalParams(),
   })
   const res = await api.fetchApi(`/assets?${query}`)
   if (!res.ok) return []
@@ -49,7 +49,7 @@ export function resolvePreviewUrl(asset: AssetRecord): string {
  * On local, filenames are not hashed; use name_contains to match.
  */
 export async function findOutputAsset(
-  name: string
+  name: string,
 ): Promise<AssetRecord | undefined> {
   const byHash = await fetchOwnAssets({ hash: name })
   const hashMatch = byHash.find((a) => a.hash === name)
@@ -60,7 +60,7 @@ export async function findOutputAsset(
 }
 
 export async function findServerPreviewUrl(
-  name: string
+  name: string,
 ): Promise<string | null> {
   try {
     const asset = await findOutputAsset(name)
@@ -74,7 +74,7 @@ export async function findServerPreviewUrl(
 
 export async function persistThumbnail(
   name: string,
-  blob: Blob
+  blob: Blob,
 ): Promise<void> {
   try {
     const asset = await findOutputAsset(name)
@@ -85,11 +85,11 @@ export async function persistThumbnail(
       data: await blobToDataUrl(blob),
       name: previewFilename,
       tags: ['output'],
-      user_metadata: { filename: previewFilename }
+      user_metadata: { filename: previewFilename },
     })
 
     await assetService.updateAsset(asset.id, {
-      preview_id: uploaded.id
+      preview_id: uploaded.id,
     })
     await useAssetsStore().outputAssets.invalidate()
   } catch {

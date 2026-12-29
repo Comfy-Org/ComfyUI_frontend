@@ -12,14 +12,14 @@ const CHROMATICITIES = {
     red: [0.64, 0.33],
     green: [0.3, 0.6],
     blue: [0.15, 0.06],
-    white: D65
+    white: D65,
   },
   'Rec.2020': {
     red: [0.708, 0.292],
     green: [0.17, 0.797],
     blue: [0.131, 0.046],
-    white: D65
-  }
+    white: D65,
+  },
 } satisfies Record<string, Chromaticities>
 
 export type GamutName = keyof typeof CHROMATICITIES
@@ -67,7 +67,7 @@ function rgbToXyz(c: Chromaticities): Mat3 {
     sb * by,
     sr * (1 - rx - ry),
     sg * (1 - gx - gy),
-    sb * (1 - bx - by)
+    sb * (1 - bx - by),
   ]
 }
 
@@ -98,7 +98,7 @@ function invert(m: Mat3): Mat3 {
     (c * d - a * f) * invDet,
     (d * h - e * g) * invDet,
     (b * g - a * h) * invDet,
-    (a * e - b * d) * invDet
+    (a * e - b * d) * invDet,
   ]
 }
 
@@ -137,7 +137,7 @@ function matchesGamut(c: ChromaticityCoords, gamut: GamutName): boolean {
 }
 
 export function detectGamutFromChromaticities(
-  c: ChromaticityCoords | undefined
+  c: ChromaticityCoords | undefined,
 ): GamutName {
   if (!c) return 'sRGB'
   return GAMUT_NAMES.find((name) => matchesGamut(c, name)) ?? 'sRGB'

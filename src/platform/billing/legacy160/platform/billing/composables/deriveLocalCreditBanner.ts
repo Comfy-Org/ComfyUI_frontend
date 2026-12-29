@@ -17,7 +17,7 @@ export interface LocalCreditBannerInput {
 }
 
 export function deriveLocalCreditBanner(
-  input: LocalCreditBannerInput
+  input: LocalCreditBannerInput,
 ): LocalCreditBannerKind | null {
   if (!input.unifiedBillingSettingsEnabled) return null
   if (input.autoTopUp) return input.autoTopUp

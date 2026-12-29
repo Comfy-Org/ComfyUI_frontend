@@ -1,6 +1,6 @@
 import type {
   Size2D as Viewport,
-  Bounds as SpotlightRect
+  Bounds as SpotlightRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Placement } from '@floating-ui/vue'
 export type { Size2D as Viewport } from '@comfyorg/shared-frontend-utils/geometry'
@@ -17,7 +17,7 @@ const SPOTLIGHT_EDGE_INSET = 2
 export const CARD_WIDTH = 300
 export const VIEWPORT_MARGIN = 12
 export const CARD_GAP = 16
-/** Wide enough for the cursor glyph to sit centred between card and target. */
+/** Wide enough for the cursor glyph to sit centered between card and target. */
 export const CURSOR_GAP = 40
 /** The card's travel to a new target; whatever moves that target waits it out. */
 export const CARD_GLIDE_MS = 300
@@ -32,48 +32,48 @@ export function unionRect(a: DOMRectReadOnly, b: DOMRectReadOnly): DOMRect {
     left,
     top,
     Math.max(a.right, b.right) - left,
-    Math.max(a.bottom, b.bottom) - top
+    Math.max(a.bottom, b.bottom) - top,
   )
 }
 
 export function clampSpotlightRect(
   r: DOMRect,
   pad: number,
-  viewport: Viewport
+  viewport: Viewport,
 ): SpotlightRect {
   const left = Math.max(SPOTLIGHT_EDGE_INSET, r.left - pad)
   const top = Math.max(SPOTLIGHT_EDGE_INSET, r.top - pad)
   const right = Math.min(viewport.width - SPOTLIGHT_EDGE_INSET, r.right + pad)
   const bottom = Math.min(
     viewport.height - SPOTLIGHT_EDGE_INSET,
-    r.bottom + pad
+    r.bottom + pad,
   )
   return {
     x: left,
     y: top,
     width: Math.max(0, right - left),
-    height: Math.max(0, bottom - top)
+    height: Math.max(0, bottom - top),
   }
 }
 
 export function clampSpotlight(
   r: DOMRect,
   pad: number,
-  viewport: Viewport
+  viewport: Viewport,
 ): BoxStyle {
   const { x, y, width, height } = clampSpotlightRect(r, pad, viewport)
   return {
     left: `${x}px`,
     top: `${y}px`,
     width: `${width}px`,
-    height: `${height}px`
+    height: `${height}px`,
   }
 }
 
 /** Under `fill-rule="evenodd"`, the hole subpath is what lets input through. */
 export function hitRegionPath(
   viewport: Viewport,
-  hole: SpotlightRect | null
+  hole: SpotlightRect | null,
 ): string {
   const outer = `M0 0H${viewport.width}V${viewport.height}H0Z`
   if (!hole) return outer
@@ -90,14 +90,14 @@ const CURSOR_EDGE_CLASS = {
   top: '-top-7 left-1/2 -translate-x-1/2 rotate-45',
   bottom: '-bottom-7 left-1/2 -translate-x-1/2 -rotate-[135deg]',
   left: '-left-7 top-1/2 -translate-y-1/2 -rotate-45',
-  right: '-right-7 top-1/2 -translate-y-1/2 rotate-[135deg]'
+  right: '-right-7 top-1/2 -translate-y-1/2 rotate-[135deg]',
 } as const
 
 const TARGET_FACING_EDGE = {
   top: 'bottom',
   bottom: 'top',
   left: 'right',
-  right: 'left'
+  right: 'left',
 } as const
 
 type Side = keyof typeof TARGET_FACING_EDGE

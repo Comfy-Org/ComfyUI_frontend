@@ -1,12 +1,12 @@
-import { assetRequestIncludesTag } from '@e2e/fixtures/assetApiFixture'
-import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-import type { Page } from '@playwright/test'
 import type {
   Asset,
   ImportPublishedAssetsRequest,
   ListAssetsResponse,
-  AssetInfo
+  AssetInfo,
 } from '@comfyorg/ingest-types'
+import { assetRequestIncludesTag } from '@e2e/fixtures/assetApiFixture'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import type { Page } from '@playwright/test'
 import type { z } from 'zod'
 
 import type { zSharedWorkflowResponse } from '@/platform/workflow/sharing/schemas/shareSchemas'
@@ -17,7 +17,7 @@ export const sharedWorkflowImportScenario = {
   shareId: 'shared-missing-media-e2e',
   workflowId: 'shared-missing-media-workflow',
   publishedAssetId: 'published-input-asset-1',
-  inputFileName: 'shared_imported_image.png'
+  inputFileName: 'shared_imported_image.png',
 } as const
 
 type SharedWorkflowRequestEvent =
@@ -41,7 +41,7 @@ const sharedWorkflowAsset: AssetInfo = {
   storage_url: '',
   model: false,
   public: false,
-  in_library: false
+  in_library: false,
 }
 
 const defaultInputAsset: Asset & { hash?: string } = {
@@ -54,7 +54,7 @@ const defaultInputAsset: Asset & { hash?: string } = {
   can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
-  last_access_time: '2026-05-01T00:00:00Z'
+  last_access_time: '2026-05-01T00:00:00Z',
 }
 
 const importedInputAsset: Asset & { hash?: string } = {
@@ -67,7 +67,7 @@ const importedInputAsset: Asset & { hash?: string } = {
   can_modify: true,
   created_at: '2026-05-01T00:00:00Z',
   updated_at: '2026-05-01T00:00:00Z',
-  last_access_time: '2026-05-01T00:00:00Z'
+  last_access_time: '2026-05-01T00:00:00Z',
 }
 
 const sharedWorkflowResponse: SharedWorkflowResponse = {
@@ -94,19 +94,19 @@ const sharedWorkflowResponse: SharedWorkflowResponse = {
           {
             name: 'IMAGE',
             type: 'IMAGE',
-            links: null
+            links: null,
           },
           {
             name: 'MASK',
             type: 'MASK',
-            links: null
-          }
+            links: null,
+          },
         ],
         properties: {
-          'Node name for S&R': 'LoadImage'
+          'Node name for S&R': 'LoadImage',
         },
-        widgets_values: [sharedWorkflowImportScenario.inputFileName, 'image']
-      }
+        widgets_values: [sharedWorkflowImportScenario.inputFileName, 'image'],
+      },
     ],
     links: [],
     groups: [],
@@ -114,11 +114,11 @@ const sharedWorkflowResponse: SharedWorkflowResponse = {
     extra: {
       ds: {
         offset: [0, 0],
-        scale: 1
-      }
-    }
+        scale: 1,
+      },
+    },
   },
-  assets: [sharedWorkflowAsset]
+  assets: [sharedWorkflowAsset],
 }
 
 export const sharedWorkflowImportFixture = base.extend<{
@@ -127,11 +127,11 @@ export const sharedWorkflowImportFixture = base.extend<{
   sharedWorkflowImportMocks: async ({ page }, use) => {
     const mocks = await mockSharedWorkflowImportFlow(page)
     await use(mocks)
-  }
+  },
 })
 
 async function mockSharedWorkflowImportFlow(
-  page: Page
+  page: Page,
 ): Promise<SharedWorkflowImportMocks> {
   let isRecording = false
   let importEndpointCalled = false
@@ -158,9 +158,9 @@ async function mockSharedWorkflowImportFlow(
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(sharedWorkflowResponse)
+        body: JSON.stringify(sharedWorkflowResponse),
       })
-    }
+    },
   )
 
   await page.route('**/api/assets/import', async (route) => {
@@ -171,7 +171,7 @@ async function mockSharedWorkflowImportFlow(
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({})
+      body: JSON.stringify({}),
     })
   })
 
@@ -186,30 +186,30 @@ async function mockSharedWorkflowImportFlow(
       recordRequestEvent(
         importEndpointCalled
           ? 'input-assets-after-import'
-          : 'input-assets-before-import'
+          : 'input-assets-before-import',
       )
     }
 
     const allAssets = [
       defaultInputAsset,
-      ...(importEndpointCalled ? [importedInputAsset] : [])
+      ...(importEndpointCalled ? [importedInputAsset] : []),
     ]
     const assets = includeTags.length
       ? allAssets.filter((asset) =>
-          includeTags.every((tag) => asset.tags?.includes(tag))
+          includeTags.every((tag) => asset.tags?.includes(tag)),
         )
       : allAssets
 
     const response: ListAssetsResponse = {
       assets,
       total: assets.length,
-      has_more: false
+      has_more: false,
     }
 
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(response)
+      body: JSON.stringify(response),
     })
 
     if (isInputAssetRequest && importEndpointCalled) {
@@ -227,7 +227,7 @@ async function mockSharedWorkflowImportFlow(
     },
     getImportBody: () => importBody,
     getRequestEvents: () => [...requestEvents],
-    waitForInputAssetResponseAfterImport: () => inputAssetResponseAfterImport
+    waitForInputAssetResponseAfterImport: () => inputAssetResponseAfterImport,
   }
 }
 

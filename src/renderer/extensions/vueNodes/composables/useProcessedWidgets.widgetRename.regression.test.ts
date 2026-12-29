@@ -1,16 +1,16 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 const GRAPH_ID = 'graph-widget-rename'
 
 const noopUi = {
   getTooltipText: () => '',
-  handleNodeRightClick: () => {}
+  handleNodeRightClick: () => {},
 }
 
 function setup(initialName: string) {
@@ -34,14 +34,14 @@ function renderedWidgetNames(graph: LGraph, node: LGraphNode): string[] {
       flags: {},
       properties: {},
       inputs: [],
-      outputs: []
+      outputs: [],
     },
     widgetIds: undefined,
     graphId: GRAPH_ID,
     showAdvanced: true,
     isGraphReady: true,
     rootGraph: graph,
-    ui: noopUi
+    ui: noopUi,
   }).map((w) => w.name)
 }
 
@@ -57,7 +57,7 @@ describe('widget rename after registration (#15600)', () => {
     const { node } = setup('Original')
     const store = useWidgetValueStore()
     expect(
-      store.getWidget(widgetId(GRAPH_ID, node.id, 'Original'))
+      store.getWidget(widgetId(GRAPH_ID, node.id, 'Original')),
     ).toBeDefined()
   })
 
@@ -82,7 +82,7 @@ describe('widget rename after registration (#15600)', () => {
     expect(renderedWidgetNames(graph, node)).toEqual([
       'first',
       'middle',
-      'last'
+      'last',
     ])
 
     middle.name = 'renamed'
@@ -90,7 +90,7 @@ describe('widget rename after registration (#15600)', () => {
     expect(renderedWidgetNames(graph, node)).toEqual([
       'first',
       'renamed',
-      'last'
+      'last',
     ])
   })
 
@@ -101,10 +101,10 @@ describe('widget rename after registration (#15600)', () => {
     widget.name = 'Renamed'
 
     expect(
-      store.getWidget(widgetId(GRAPH_ID, node.id, 'Renamed'))
+      store.getWidget(widgetId(GRAPH_ID, node.id, 'Renamed')),
     ).toBeDefined()
     expect(
-      store.getWidget(widgetId(GRAPH_ID, node.id, 'Original'))
+      store.getWidget(widgetId(GRAPH_ID, node.id, 'Original')),
     ).toBeUndefined()
   })
 
@@ -136,7 +136,7 @@ describe('widget rename after registration (#15600)', () => {
     expect(store.getWidget(secondId)).toBeDefined()
     expect(store.getNodeWidgetIds(GRAPH_ID, node.id)).toEqual([
       firstId,
-      secondId
+      secondId,
     ])
     expect(renderedWidgetNames(graph, node)).toEqual(['first', 'second'])
   })
@@ -167,14 +167,14 @@ describe('widget rename after registration (#15600)', () => {
         flags: {},
         properties: {},
         inputs: [],
-        outputs: []
+        outputs: [],
       },
       widgetIds: undefined,
       graphId: GRAPH_ID,
       showAdvanced: true,
       isGraphReady: true,
       rootGraph: graph,
-      ui: noopUi
+      ui: noopUi,
     })
     expect(rendered).toHaveLength(1)
     expect(rendered[0].value).toBe('carried')

@@ -1,8 +1,5 @@
-import type { Page, WebSocketRoute } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import { bootSubscribedAgentTab } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { bootSubscribedAgentTab } from '@e2e/fixtures/agentPanelFixture'
 import {
   EXISTING_NODES,
   INCOMING_NODES,
@@ -10,9 +7,11 @@ import {
   MESSAGE_ID,
   THREAD_ID,
   TITLE_BAR_CATALOG,
-  WORKFLOW_ID
+  WORKFLOW_ID,
 } from '@e2e/fixtures/data/agentTitleBarOverlap'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { Page, WebSocketRoute } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 function readNodeBoxes(page: Page) {
   return page.evaluate(() => {
@@ -27,9 +26,9 @@ function readNodeBoxes(page: Page) {
           x: node.pos[0],
           y: node.pos[1],
           width: node.size[0],
-          height: node.size[1]
+          height: node.size[1],
         },
-        rendered: { x: bx, y: by, width: bw, height: bh }
+        rendered: { x: bx, y: by, width: bw, height: bh },
       }
     })
   })
@@ -43,12 +42,12 @@ function describeUnmeasured(boxes: readonly NodeBox[]) {
     .filter(
       (box) =>
         box.rendered.width <= 0 ||
-        box.rendered.height < box.body.height + box.titleBarHeight
+        box.rendered.height < box.body.height + box.titleBarHeight,
     )
     .map(
       (box) =>
         `"${box.text}" has no rendered box including its title bar ` +
-        `(${box.rendered.width}x${box.rendered.height})`
+        `(${box.rendered.width}x${box.rendered.height})`,
     )
 }
 
@@ -69,7 +68,7 @@ function overlap(a: Box, b: Box): number {
 function describeOverlaps(
   incoming: readonly NodeBox[],
   existing: readonly NodeBox[],
-  which: 'body' | 'rendered'
+  which: 'body' | 'rendered',
 ) {
   return incoming.flatMap((node) =>
     existing
@@ -77,14 +76,14 @@ function describeOverlaps(
       .map(
         (other) =>
           `"${node.text}" overlaps "${other.text}" by ` +
-          `${overlap(node[which], other[which])}px`
-      )
+          `${overlap(node[which], other[which])}px`,
+      ),
   )
 }
 
 export async function bindTitleBarOverlapTab(
   page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>
+  getAgentSocket: () => Promise<WebSocketRoute>,
 ) {
   await page.setViewportSize({ width: 1920, height: 1280 })
   const socket = await bootSubscribedAgentTab({
@@ -93,15 +92,15 @@ export async function bindTitleBarOverlapTab(
     turn: {
       message_id: MESSAGE_ID,
       thread_id: THREAD_ID,
-      workflow_id: WORKFLOW_ID
+      workflow_id: WORKFLOW_ID,
     },
-    prompt: 'Add a node below the one already here'
+    prompt: 'Add a node below the one already here',
   })
 
   const host = new HostDoc(
     WORKFLOW_ID,
     { nodes: EXISTING_NODES, links: [] },
-    TITLE_BAR_CATALOG
+    TITLE_BAR_CATALOG,
   )
   for (const frame of host.initialSync()) socket.send(JSON.stringify(frame))
   await expect
@@ -125,8 +124,8 @@ export async function bindTitleBarOverlapTab(
         titleBarHeight: boxes[0].titleBarHeight,
         renderedOverlaps: describeOverlaps(incoming, existing, 'rendered'),
         bodyOverlaps: describeOverlaps(incoming, existing, 'body'),
-        boxes
+        boxes,
       }
-    }
+    },
   }
 }

@@ -6,7 +6,7 @@ import { isMediaRoute } from './mediaRoute'
  */
 export function scopeMediaRoute(
   route: string,
-  workspaceId: string | undefined
+  workspaceId: string | undefined,
 ): string {
   if (!workspaceId || !isMediaRoute(route)) return route
   const hashStart = route.indexOf('#')

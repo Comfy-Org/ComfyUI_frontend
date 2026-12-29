@@ -7,7 +7,7 @@ import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
  * Base class for widgets that have increment and decrement buttons.
  */
 export abstract class BaseSteppedWidget<
-  TWidget extends IBaseWidget = IBaseWidget
+  TWidget extends IBaseWidget = IBaseWidget,
 > extends BaseWidget<TWidget> {
   /**
    * Whether the widget can increment its value
@@ -60,7 +60,7 @@ export abstract class BaseSteppedWidget<
 
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    options: DrawWidgetOptions
+    options: DrawWidgetOptions,
   ) {
     // Store original context attributes
     const { fillStyle, strokeStyle, textAlign } = ctx

@@ -13,7 +13,7 @@ import { getFromWebpFile } from '@/scripts/metadata/webp'
 import type { ComfyMetadata } from '@/types/metadataTypes'
 
 export async function getWorkflowDataFromFile(
-  file: File
+  file: File,
 ): Promise<ComfyMetadata | Record<string, string | object> | undefined> {
   if (file.type === 'image/png') {
     return await getFromPngFile(file)

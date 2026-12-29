@@ -1,8 +1,3 @@
-import type { WebSocketRoute } from '@playwright/test'
-import { expect, mergeTests } from '@playwright/test'
-
-import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
@@ -11,13 +6,17 @@ import {
   agentTest,
   pushDelta,
   pushThinking,
-  pushTurnEvent
+  pushTurnEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
+import type { WebSocketRoute } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
+
+import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 export function paragraphs(count: number, prefix: string): string {
   return Array.from(
     { length: count },
-    (_, index) => `${prefix} ${index + 1}: workflow detail.\n\n`
+    (_, index) => `${prefix} ${index + 1}: workflow detail.\n\n`,
   ).join('')
 }
 
@@ -25,7 +24,7 @@ class AgentStreamingScrollDriver {
   constructor(
     private readonly agentPanel: AgentPanel,
     private readonly acceptedTurns: AgentTurnAccepted[],
-    private readonly getAgentSocket: () => Promise<WebSocketRoute>
+    private readonly getAgentSocket: () => Promise<WebSocketRoute>,
   ) {}
 
   async sendAndAccept(prompt: string): Promise<string> {
@@ -39,7 +38,7 @@ class AgentStreamingScrollDriver {
   async streamReply(
     prompt: string,
     count: number,
-    prefix: string
+    prefix: string,
   ): Promise<string> {
     const socket = await this.getAgentSocket()
     const messageId = await this.sendAndAccept(prompt)
@@ -56,7 +55,7 @@ class AgentStreamingScrollDriver {
     await this.agentPanel.workSummary.dispatchEvent('click')
     await expect(this.agentPanel.workSummary).toHaveAttribute(
       'aria-expanded',
-      'true'
+      'true',
     )
     await this.agentPanel.waitForAnimationsToFinish()
   }
@@ -73,9 +72,9 @@ class AgentStreamingScrollDriver {
       socket,
       Array.from(
         { length: steps },
-        (_, index) => `Step ${index + 1}: check the graph.`
+        (_, index) => `Step ${index + 1}: check the graph.`,
       ).join('\n\n'),
-      messageId
+      messageId,
     )
     pushTurnEvent(socket, TOOL_CALL_EVENT, messageId)
     pushDelta(socket, 'Done.', messageId)
@@ -83,7 +82,7 @@ class AgentStreamingScrollDriver {
 
     await expect(this.agentPanel.workSummary).toHaveAttribute(
       'aria-expanded',
-      'false'
+      'false',
     )
     await this.agentPanel.waitForAnimationsToFinish()
   }
@@ -93,13 +92,13 @@ class AgentStreamingScrollDriver {
     const messageId = await this.streamReply(
       'Explain this workflow in detail',
       40,
-      'Paragraph'
+      'Paragraph',
     )
     pushTurnEvent(socket, MESSAGE_DONE_EVENT, messageId)
     await expect(
       this.agentPanel.root.getByText('Paragraph 40: workflow detail.', {
-        exact: true
-      })
+        exact: true,
+      }),
     ).toBeInViewport()
 
     await this.finishWorkedTurn(3)
@@ -108,14 +107,14 @@ class AgentStreamingScrollDriver {
 
 export const agentStreamingScrollTest = mergeTests(
   agentTest,
-  webSocketFixture
+  webSocketFixture,
 ).extend<{ agentStreamingScroll: AgentStreamingScrollDriver }>({
   agentStreamingScroll: async (
     { acceptedTurns, agentPanel, getAgentSocket },
-    use
+    use,
   ) => {
     await use(
-      new AgentStreamingScrollDriver(agentPanel, acceptedTurns, getAgentSocket)
+      new AgentStreamingScrollDriver(agentPanel, acceptedTurns, getAgentSocket),
     )
-  }
+  },
 })

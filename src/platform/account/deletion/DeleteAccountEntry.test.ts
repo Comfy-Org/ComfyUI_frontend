@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -9,28 +9,28 @@ import DeleteAccountEntry from './DeleteAccountEntry.vue'
 
 const { showDeleteAccountDialog, distribution } = vi.hoisted(() => ({
   showDeleteAccountDialog: vi.fn(),
-  distribution: { isCloud: true }
+  distribution: { isCloud: true },
 }))
 
 vi.mock(import('@/platform/account/deletion/useDeleteAccountDialog'), () => ({
-  useDeleteAccountDialog: () => ({ showDeleteAccountDialog })
+  useDeleteAccountDialog: () => ({ showDeleteAccountDialog }),
 }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderEntry(email: string | null) {
   render(DeleteAccountEntry, {
     props: { email },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -40,7 +40,7 @@ describe('DeleteAccountEntry', () => {
     renderEntry('me@example.com')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Delete account' })
+      screen.getByRole('button', { name: 'Delete account' }),
     )
 
     expect(showDeleteAccountDialog).toHaveBeenCalledWith('me@example.com')
@@ -48,16 +48,16 @@ describe('DeleteAccountEntry', () => {
 
   it.for([
     ['outside Cloud', false, 'me@example.com'],
-    ['without an email', true, null]
+    ['without an email', true, null],
   ] as const)('points to support %s', ([, cloud, email]) => {
     distribution.isCloud = cloud
     renderEntry(email)
 
     expect(
-      screen.queryByRole('button', { name: 'Delete account' })
+      screen.queryByRole('button', { name: 'Delete account' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'support@comfy.org' })
+      screen.getByRole('link', { name: 'support@comfy.org' }),
     ).toBeInTheDocument()
   })
 })

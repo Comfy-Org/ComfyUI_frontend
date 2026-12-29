@@ -11,7 +11,7 @@ import {
   isTabInUse,
   isTabsOwnNewChat,
   useDismissOnSend,
-  useStartScreenVisibility
+  useStartScreenVisibility,
 } from './useStartScreenVisibility'
 
 vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
@@ -38,13 +38,13 @@ describe('useStartScreenVisibility', () => {
       },
       get isGraphReady() {
         return true
-      }
+      },
     } as unknown as ReturnType<typeof useApp>)
     const workflowStore = useWorkflowStore()
     const tab = new ComfyWorkflow({
       path: 'workflows/Unsaved Workflow.json',
       modified: 0,
-      size: -1
+      size: -1,
     })
     workflowStore.attachWorkflow(tab, 0)
     workflowStore.activeWorkflow = tab as LoadedComfyWorkflow
@@ -79,12 +79,12 @@ describe('isTabInUse', () => {
       case: 'canvas shows previous tab',
       shown: otherGraph,
       nodes: 3,
-      inUse: false
+      inUse: false,
     },
-    { case: 'own graph is empty', shown: ownGraph, nodes: 0, inUse: false }
+    { case: 'own graph is empty', shown: ownGraph, nodes: 0, inUse: false },
   ])('is $inUse when $case', ({ shown, nodes, inUse }) => {
     expect(
-      isTabInUse({ tabGraph: ownGraph, canvasGraph: shown, nodeCount: nodes })
+      isTabInUse({ tabGraph: ownGraph, canvasGraph: shown, nodeCount: nodes }),
     ).toBe(inUse)
   })
 })
@@ -102,8 +102,8 @@ describe('useDismissOnSend & isTabsOwnNewChat', () => {
         userMessageCount,
         activeTab,
         showsChatOf: () => showsOwnChat.value,
-        dismiss
-      })
+        dismiss,
+      }),
     )
 
     userMessageCount.value = 1
@@ -132,7 +132,7 @@ describe('useDismissOnSend & isTabsOwnNewChat', () => {
     target: null,
     threadId: null,
     activeBlankChatId: 'blank:tab',
-    tabBlankChatId: 'blank:tab'
+    tabBlankChatId: 'blank:tab',
   }
 
   it.for([
@@ -141,14 +141,14 @@ describe('useDismissOnSend & isTabsOwnNewChat', () => {
     {
       name: 'a chat targeting another tab',
       change: { target: { path: 'workflows/Other.json' } },
-      owns: false
+      owns: false,
     },
     { name: 'a past conversation', change: { threadId: 'th-1' }, owns: false },
     {
       name: "another tab's new chat",
       change: { activeBlankChatId: 'blank:other' },
-      owns: false
-    }
+      owns: false,
+    },
   ])('isTabsOwnNewChat is $owns for $name', ({ change, owns }) => {
     expect(isTabsOwnNewChat({ ...own, ...change })).toBe(owns)
   })

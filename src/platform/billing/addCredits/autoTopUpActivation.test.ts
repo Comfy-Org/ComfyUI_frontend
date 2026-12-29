@@ -1,6 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { readAutoTopUpActivation } from './autoTopUpActivation'
 
@@ -8,11 +7,11 @@ const ACCEPTED = {
   threshold_credits: 1000,
   target_credits: 11_550,
   monthly_budget_cents: 2000,
-  monthly_budget_is_default: false
+  monthly_budget_is_default: false,
 }
 
 function checkout(
-  fields: Partial<HostedTopupCheckout> = {}
+  fields: Partial<HostedTopupCheckout> = {},
 ): HostedTopupCheckout {
   return {
     session_id: 'cs_1',
@@ -20,7 +19,7 @@ function checkout(
     payment_amount_cents: 5000,
     state: 'fulfilled',
     auto_top_up: ACCEPTED,
-    ...fields
+    ...fields,
   }
 }
 
@@ -39,7 +38,7 @@ describe('readAutoTopUpActivation', () => {
 
   it('reports on with the accepted settings the server echoed', async () => {
     const { outcome } = await readServed(
-      checkout({ auto_top_up_activation: 'on' })
+      checkout({ auto_top_up_activation: 'on' }),
     )
 
     expect(outcome).toEqual({
@@ -47,8 +46,8 @@ describe('readAutoTopUpActivation', () => {
       settings: {
         threshold_credits: 1000,
         target_credits: 11_550,
-        monthly_budget_cents: 2000
-      }
+        monthly_budget_cents: 2000,
+      },
     })
   })
 
@@ -56,13 +55,13 @@ describe('readAutoTopUpActivation', () => {
     const { outcome } = await readServed(
       checkout({
         auto_top_up_activation: 'on',
-        auto_top_up: { ...ACCEPTED, monthly_budget_is_default: true }
-      })
+        auto_top_up: { ...ACCEPTED, monthly_budget_is_default: true },
+      }),
     )
 
     expect(outcome).toMatchObject({
       status: 'on',
-      settings: { monthly_budget_cents: null }
+      settings: { monthly_budget_cents: null },
     })
   })
 
@@ -70,8 +69,8 @@ describe('readAutoTopUpActivation', () => {
     const { outcome } = await readServed(
       checkout({
         auto_top_up_activation: 'failed',
-        auto_top_up_activation_reason: 'activation_error'
-      })
+        auto_top_up_activation_reason: 'activation_error',
+      }),
     )
 
     expect(outcome).toEqual({ status: 'failed' })
@@ -80,12 +79,12 @@ describe('readAutoTopUpActivation', () => {
   it.for([
     {
       name: 'not_attempted',
-      served: { auto_top_up_activation: 'not_attempted' }
+      served: { auto_top_up_activation: 'not_attempted' },
     },
     {
       name: 'on without accepted settings',
-      served: { auto_top_up_activation: 'on', auto_top_up: undefined }
-    }
+      served: { auto_top_up_activation: 'on', auto_top_up: undefined },
+    },
   ] as const)('reports no outcome for $name', async ({ served }) => {
     const { outcome } = await readServed(checkout(served))
 
@@ -113,6 +112,32 @@ describe('readAutoTopUpActivation', () => {
     await vi.runAllTimersAsync()
 
     expect(await outcome).toBeUndefined()
+  })
+
+  it('keeps a fulfilled result through a later unavailable receipt during activation', async () => {
+    const read = vi
+      .fn<() => Promise<HostedTopupCheckout | undefined>>()
+      .mockResolvedValueOnce(checkout({ auto_top_up_activation: 'pending' }))
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue(checkout({ auto_top_up_activation: 'on' }))
+    const outcome = readAutoTopUpActivation(read, new AbortController().signal)
+    await vi.runAllTimersAsync()
+
+    expect(await outcome).toMatchObject({ status: 'on' })
+    expect(read).toHaveBeenCalledTimes(3)
+  })
+
+  it('requests another receipt when payment is confirmed but credits are still applying at timeout', async () => {
+    const read = vi.fn<() => Promise<HostedTopupCheckout>>().mockResolvedValue(
+      checkout({
+        state: 'credits_applying',
+        auto_top_up_activation: 'pending',
+      }),
+    )
+    const outcome = readAutoTopUpActivation(read, new AbortController().signal)
+    await vi.runAllTimersAsync()
+
+    expect(await outcome).toBe('retry')
   })
 
   it('stops reading once the dialog lets go', async () => {
@@ -145,7 +170,7 @@ describe('readAutoTopUpActivation', () => {
       (signal: AbortSignal) =>
         new Promise<HostedTopupCheckout>((_, reject) => {
           signal.addEventListener('abort', () => reject(signal.reason))
-        })
+        }),
     )
     const outcome = readAutoTopUpActivation(read, scope.signal)
     scope.abort()

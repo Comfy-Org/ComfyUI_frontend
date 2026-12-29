@@ -1,14 +1,14 @@
-import { compact, uniqBy } from 'es-toolkit'
-
-import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
-import type { AssetId, AssetItem } from '@comfyorg/assets-core/schema'
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import {
   getAssetDisplayName,
   getOutputSubfolder,
-  getAssetType
+  getAssetType,
 } from '@comfyorg/assets-core/metadata'
+import type { AssetId, AssetItem } from '@comfyorg/assets-core/schema'
+import { compact, uniqBy } from 'es-toolkit'
+
+import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { isResultItemType } from '@/utils/typeGuardUtil'
 
@@ -36,17 +36,17 @@ function widgetValueVariants(
   name: string | undefined,
   type: string | undefined,
   subfolder?: string,
-  hash?: string
+  hash?: string,
 ): string[] {
   const rootFolder = isResultItemType(type) ? type : undefined
   return compact([name, hash]).map((filename) =>
-    createAnnotatedPath(filename, { rootFolder, subfolder })
+    createAnnotatedPath(filename, { rootFolder, subfolder }),
   )
 }
 
 export function buildAssetDeletionPlan(
   assets: AssetItem[],
-  { assetsEnabled }: { assetsEnabled: boolean }
+  { assetsEnabled }: { assetsEnabled: boolean },
 ): DeleteOperation[] {
   if (!assetsEnabled) {
     const operations: JobDeletion[] = assets.flatMap((asset) => {
@@ -57,8 +57,8 @@ export function buildAssetDeletionPlan(
           kind: 'job',
           id: jobId,
           name: getAssetDisplayName(asset),
-          markDeletionId: asset.id
-        }
+          markDeletionId: asset.id,
+        },
       ]
     })
     return uniqBy(operations, (op) => op.id)
@@ -79,10 +79,10 @@ export function buildAssetDeletionPlan(
             output.filename,
             output.type,
             output.subfolder,
-            output.hash
-          )
+            output.hash,
+          ),
         }
-      }
+      },
     )
     if (childAssets.length > 0) return childAssets
 
@@ -100,9 +100,9 @@ export function buildAssetDeletionPlan(
             ? 'temp'
             : (stored?.type ?? getAssetType(asset, 'input')),
           getOutputSubfolder(asset),
-          asset.hash ?? stored?.hash
-        )
-      }
+          asset.hash ?? stored?.hash,
+        ),
+      },
     ]
   })
 }
@@ -112,19 +112,19 @@ export function getDeletionNames(operation: DeleteOperation): string[] {
     ...(operation.name ? [operation.name] : []),
     ...(operation.dependents
       ? operation.dependents.flatMap(getDeletionNames)
-      : [])
+      : []),
   ]
 }
 
 export function getDeletionOperationCount(
   kind: DeleteOperation['kind'],
-  operations: DeleteOperation[]
+  operations: DeleteOperation[],
 ): number {
   return operations.reduce(
     (tally, op) =>
       tally +
       (op.kind === kind ? 1 : 0) +
       getDeletionOperationCount(kind, op.dependents ?? []),
-    0
+    0,
   )
 }

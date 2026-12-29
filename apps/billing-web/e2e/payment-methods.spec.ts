@@ -5,7 +5,7 @@ const PAYMENT_METHODS = entryPath('payment-methods')
 
 test('hands the visitor to the payment portal as soon as the page opens', async ({
   page,
-  signIn
+  signIn,
 }) => {
   await signIn(PAYMENT_METHODS)
 
@@ -14,7 +14,7 @@ test('hands the visitor to the payment portal as soon as the page opens', async 
 
 test('stays put after the portal sends the visitor back and offers it again', async ({
   page,
-  signIn
+  signIn,
 }) => {
   await signIn(entryPath('payment-methods', { portal: 'return' }))
 

@@ -132,22 +132,22 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import Card from '@comfyorg/design-system/card/Card'
-import { useToast } from '@/components/ui/toast/toastStore'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useWorkspaceTierLabel } from '@/platform/billing/composables/useWorkspaceTierLabel'
+import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 import { useCreateWorkspaceRefusal } from '@/platform/workspace/composables/useCreateWorkspaceRefusal'
 import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspaceSwitch'
-import { useWorkspaceTierLabel } from '@/platform/billing/composables/useWorkspaceTierLabel'
-import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const { onConfirm } = defineProps<{
   onConfirm?: (name: string) => void | Promise<void>
@@ -170,26 +170,26 @@ const loading = ref(false)
 const workspaceName = ref('')
 
 const ownedTeamWorkspaces = computed(() =>
-  sharedWorkspaces.value.filter((w) => w.role === 'owner')
+  sharedWorkspaces.value.filter((w) => w.role === 'owner'),
 )
 
 const tierLabels = computed(
   () =>
     new Map(
       ownedTeamWorkspaces.value.map(
-        (w) => [w.id, getTierLabel(billingState.getSummary(w))] as const
-      )
-    )
+        (w) => [w.id, getTierLabel(billingState.getSummary(w))] as const,
+      ),
+    ),
 )
 
 const subtitle = computed(() =>
   ownedTeamWorkspaces.value.length > 0
     ? t('teamWorkspacesDialog.subtitle')
-    : t('teamWorkspacesDialog.subtitleNoWorkspaces')
+    : t('teamWorkspacesDialog.subtitleNoWorkspaces'),
 )
 
 const showNameError = computed(
-  () => workspaceName.value.length > 0 && !isValidName.value
+  () => workspaceName.value.length > 0 && !isValidName.value,
 )
 
 const isValidName = computed(() => {
@@ -207,7 +207,7 @@ async function handleSwitch(workspaceId: string) {
     dialogStore.closeDialog({ key: DIALOG_KEY })
   } catch (error) {
     toast.error(t('workspaceSwitcher.failedToSwitch'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   }
 }
@@ -221,7 +221,7 @@ async function onCreate() {
       await workspaceStore.createWorkspace(name)
     } catch (error) {
       toast.error(t('workspacePanel.toast.failedToCreateWorkspace'), {
-        description: getErrorMessage(error) ?? t('g.unknownError')
+        description: getErrorMessage(error) ?? t('g.unknownError'),
       })
       return
     }
@@ -229,7 +229,7 @@ async function onCreate() {
       await onConfirm?.(name)
     } catch (error) {
       toast.error(t('teamWorkspacesDialog.confirmCallbackFailed'), {
-        description: getErrorMessage(error) ?? t('g.unknownError')
+        description: getErrorMessage(error) ?? t('g.unknownError'),
       })
     }
     dialogStore.closeDialog({ key: DIALOG_KEY })

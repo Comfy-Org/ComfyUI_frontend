@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { DialogRoot, DialogTrigger } from 'reka-ui'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 defineProps<{
   title?: string

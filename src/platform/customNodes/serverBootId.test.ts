@@ -18,7 +18,7 @@ describe('bootIdOf', () => {
     { case: 'empty string', flags: { server_boot_id: '' } },
     { case: 'non-string', flags: { server_boot_id: 1 } },
     { case: 'not an object', flags: 'boot-1' },
-    { case: 'null', flags: null }
+    { case: 'null', flags: null },
   ])('returns undefined when the flag is $case', ({ flags }) => {
     expect(bootIdOf(flags)).toBeUndefined()
   })

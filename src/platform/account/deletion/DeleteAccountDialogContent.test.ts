@@ -1,57 +1,56 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen } from '@testing-library/vue'
+import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
   readAccountDeletionEligibility,
-  requestAccountDeletion
+  requestAccountDeletion,
 } from '@/platform/account/deletion/accountDeletionApi'
 import type {
   AccountDeletionBlocker,
   DeletionRequestOutcome,
-  EligibilityRead
+  EligibilityRead,
 } from '@/platform/account/deletion/accountDeletionApi'
+import { DELETE_ACCOUNT_DIALOG_KEY } from '@/platform/account/deletion/constants'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useDialogStore } from '@/stores/dialogStore'
 
-import { DELETE_ACCOUNT_DIALOG_KEY } from '@/platform/account/deletion/constants'
 import DeleteAccountDialogContent from './DeleteAccountDialogContent.vue'
 
 const { askForFreshSignIn } = vi.hoisted(() => ({
-  askForFreshSignIn: vi.fn()
+  askForFreshSignIn: vi.fn(),
 }))
 
 vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
   firebaseIdentity: fromPartial<FirebaseIdentity>({
     onUserChanged: () => () => {},
     onTokenChanged: () => () => {},
-    currentUser: () => null
-  })
+    currentUser: () => null,
+  }),
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/account/deletion/accountDeletionApi'), () => ({
   readAccountDeletionEligibility: vi.fn(),
-  requestAccountDeletion: vi.fn()
+  requestAccountDeletion: vi.fn(),
 }))
 vi.mock(import('@/platform/auth/composables/useFreshSignIn'), () => ({
-  useFreshSignIn: () => ({ askForFreshSignIn })
+  useFreshSignIn: () => ({ askForFreshSignIn }),
 }))
 vi.mock(import('vue-router'), () => ({
   useRouter: () =>
     ({
-      resolve: ({ name }: { name: string }) => ({ href: `/route/${name}` })
-    }) as never
+      resolve: ({ name }: { name: string }) => ({ href: `/route/${name}` }),
+    }) as never,
 }))
 
 const EMAIL = 'me@example.com'
@@ -59,17 +58,17 @@ const EMAIL = 'me@example.com'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function eligibility(
   canDelete: boolean,
-  blockers: AccountDeletionBlocker[] = []
+  blockers: AccountDeletionBlocker[] = [],
 ): EligibilityRead {
   return {
     ok: true,
     canDelete: receiveServerFact('can_delete_account', canDelete),
-    blockers
+    blockers,
   }
 }
 
@@ -78,7 +77,7 @@ async function renderDialog(read: EligibilityRead) {
   const user = userEvent.setup()
   render(DeleteAccountDialogContent, {
     props: { email: EMAIL },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return user
 }
@@ -90,12 +89,12 @@ function deleteButton() {
 async function typeEmailAndDelete(
   user: ReturnType<typeof userEvent.setup>,
   outcome: DeletionRequestOutcome,
-  typed = EMAIL
+  typed = EMAIL,
 ) {
   vi.mocked(requestAccountDeletion).mockResolvedValue(outcome)
   await user.type(
     await screen.findByLabelText(`Type ${EMAIL} to confirm`),
-    typed
+    typed,
   )
   await user.click(deleteButton())
 }
@@ -111,13 +110,13 @@ describe('DeleteAccountDialogContent', () => {
 
     expect(
       screen.getByText(
-        'Deleting your Comfy account removes it from Comfy Cloud and the Comfy Registry. It removes:'
-      )
+        'Deleting your Comfy account removes it from Comfy Cloud and the Comfy Registry. It removes:',
+      ),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Workflows and files you made in team workspaces stay with the team, without your name.'
-      )
+        'Workflows and files you made in team workspaces stay with the team, without your name.',
+      ),
     ).toBeInTheDocument()
     expect(screen.getByText('Any unused credits')).toBeInTheDocument()
     expect(screen.getByText("You can't undo this.")).toBeInTheDocument()
@@ -128,25 +127,25 @@ describe('DeleteAccountDialogContent', () => {
       eligibility(false, [
         'billing_active',
         'team_workspace_owner',
-        'self_serve_unavailable'
-      ])
+        'self_serve_unavailable',
+      ]),
     )
 
     expect(
       await screen.findByText(
-        'Cancel your paid plan and wait for it to end. If a payment is pending or failed, settle it first.'
-      )
+        'Cancel your paid plan and wait for it to end. If a payment is pending or failed, settle it first.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Delete the team workspaces you own.')
+      screen.getByText('Delete the team workspaces you own.'),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Contact support@comfy.org to finish deleting your account.'
-      )
+        'Contact support@comfy.org to finish deleting your account.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByLabelText(`Type ${EMAIL} to confirm`)
+      screen.queryByLabelText(`Type ${EMAIL} to confirm`),
     ).not.toBeInTheDocument()
     expect(deleteButton()).toBeDisabled()
   })
@@ -156,8 +155,8 @@ describe('DeleteAccountDialogContent', () => {
 
     expect(
       await screen.findByText(
-        "We couldn't check whether your account can be deleted. Try again later."
-      )
+        "We couldn't check whether your account can be deleted. Try again later.",
+      ),
     ).toBeInTheDocument()
     expect(deleteButton()).toBeDisabled()
   })
@@ -179,13 +178,13 @@ describe('DeleteAccountDialogContent', () => {
     await typeEmailAndDelete(
       user,
       { status: 'requested' },
-      ` ${EMAIL.toUpperCase()} `
+      ` ${EMAIL.toUpperCase()} `,
     )
 
     expect(requestAccountDeletion).toHaveBeenCalledWith(EMAIL.toUpperCase())
     expect(useAuthStore().logout).toHaveBeenCalledOnce()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'delete-account'
+      key: 'delete-account',
     })
     expect(location.assign).toHaveBeenCalledWith('/route/cloud-account-deleted')
   })
@@ -205,18 +204,18 @@ describe('DeleteAccountDialogContent', () => {
 
     await typeEmailAndDelete(user, {
       status: 'blocked',
-      blockers: ['team_workspace_owner']
+      blockers: ['team_workspace_owner'],
     })
 
     expect(
-      await screen.findByText('Delete the team workspaces you own.')
+      await screen.findByText('Delete the team workspaces you own.'),
     ).toBeInTheDocument()
     expect(useAuthStore().logout).not.toHaveBeenCalled()
   })
 
   it('asks a session-only tab to sign in before it sends anything', async () => {
     Object.assign(useCurrentUser(), {
-      needsFirebaseSignIn: computed(() => true)
+      needsFirebaseSignIn: computed(() => true),
     })
     const user = await renderDialog(eligibility(true))
 
@@ -231,20 +230,20 @@ describe('DeleteAccountDialogContent', () => {
     const logout = vi.spyOn(authStore, 'logout')
     let answer!: (outcome: DeletionRequestOutcome) => void
     vi.mocked(requestAccountDeletion).mockReturnValue(
-      new Promise((resolve) => (answer = resolve))
+      new Promise((resolve) => (answer = resolve)),
     )
     const user = await renderDialog(eligibility(true))
 
     await user.type(
       await screen.findByLabelText(`Type ${EMAIL} to confirm`),
-      EMAIL
+      EMAIL,
     )
     await user.click(deleteButton())
     vi.spyOn(authStore, 'userId', 'get').mockReturnValue('someone-else')
     answer({ status: 'requested' })
 
     await vi.waitFor(() =>
-      expect(useDialogStore().closeDialog).toHaveBeenCalled()
+      expect(useDialogStore().closeDialog).toHaveBeenCalled(),
     )
     expect(logout).not.toHaveBeenCalled()
     expect(location.assign).not.toHaveBeenCalled()
@@ -253,7 +252,7 @@ describe('DeleteAccountDialogContent', () => {
   it('locks every way out of the dialog while ingest answers', async () => {
     let answer!: (outcome: DeletionRequestOutcome) => void
     vi.mocked(requestAccountDeletion).mockReturnValue(
-      new Promise((resolve) => (answer = resolve))
+      new Promise((resolve) => (answer = resolve)),
     )
     const dialogStore = useDialogStore()
     const update = vi.spyOn(dialogStore, 'updateDialog')
@@ -261,7 +260,7 @@ describe('DeleteAccountDialogContent', () => {
 
     await user.type(
       await screen.findByLabelText(`Type ${EMAIL} to confirm`),
-      EMAIL
+      EMAIL,
     )
     await user.click(deleteButton())
 
@@ -270,22 +269,22 @@ describe('DeleteAccountDialogContent', () => {
       key: DELETE_ACCOUNT_DIALOG_KEY,
       dialogComponentProps: {
         closable: false,
-        dismissOnPointerDownOutside: false
-      }
+        dismissOnPointerDownOutside: false,
+      },
     })
     expect(dialogStore.closeDialog).not.toHaveBeenCalled()
 
     answer({ status: 'email_mismatch' })
 
     await vi.waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled(),
     )
     expect(update).toHaveBeenLastCalledWith({
       key: DELETE_ACCOUNT_DIALOG_KEY,
       dialogComponentProps: {
         closable: true,
-        dismissOnPointerDownOutside: true
-      }
+        dismissOnPointerDownOutside: true,
+      },
     })
   })
 
@@ -297,13 +296,31 @@ describe('DeleteAccountDialogContent', () => {
 
     await vi.waitFor(() =>
       expect(location.assign).toHaveBeenCalledWith(
-        '/route/cloud-account-deleted'
-      )
+        '/route/cloud-account-deleted',
+      ),
     )
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'account_deletion_sign_out_failed' })
+      expect.objectContaining({
+        errorType: 'account_deletion_sign_out_failed',
+      }),
     )
+  })
+
+  it('sends a Desktop app user to the web, where a fresh sign-in is possible', async () => {
+    vi.stubGlobal('__comfyDesktop2', {})
+    await renderDialog(eligibility(true))
+
+    expect(
+      await screen.findByText(
+        "You can't delete your account from the Desktop app. Open cloud.comfy.org in your web browser, sign in, then go to Settings, Account.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(`Type ${EMAIL} to confirm`),
+    ).not.toBeInTheDocument()
+    expect(deleteButton()).toBeDisabled()
+    expect(readAccountDeletionEligibility).not.toHaveBeenCalled()
   })
 
   it('tells a directory-managed user to contact support', async () => {
@@ -311,8 +328,8 @@ describe('DeleteAccountDialogContent', () => {
 
     expect(
       await screen.findByText(
-        'Your company manages this account through single sign-on. Contact support@comfy.org to delete it.'
-      )
+        'Your company manages this account through single sign-on. Contact support@comfy.org to delete it.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -322,7 +339,7 @@ describe('DeleteAccountDialogContent', () => {
     await typeEmailAndDelete(user, { status: 'email_mismatch' })
 
     expect(
-      await screen.findByText("That email doesn't match your account.")
+      await screen.findByText("That email doesn't match your account."),
     ).toBeInTheDocument()
     expect(useAuthStore().logout).not.toHaveBeenCalled()
   })

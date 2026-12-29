@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type {
   GLTFLoaderPlugin,
-  GLTFParser
+  GLTFParser,
 } from 'three/examples/jsm/loaders/GLTFLoader'
 
 import { materialTextures, setMaterialTexture } from './materialTextures'
@@ -25,20 +25,20 @@ function enqueueDecode<T>(task: () => Promise<T>): Promise<T> {
 export function previewTextureSize(
   width: number,
   height: number,
-  maxSize: number = MAX_PREVIEW_TEXTURE_SIZE
+  maxSize: number = MAX_PREVIEW_TEXTURE_SIZE,
 ): { width: number; height: number } | null {
   const longest = Math.max(width, height)
   if (longest <= maxSize) return null
   const scale = maxSize / longest
   return {
     width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale))
+    height: Math.max(1, Math.round(height * scale)),
   }
 }
 
 async function decodePreviewBitmap(
   blob: Blob,
-  options: ImageBitmapOptions
+  options: ImageBitmapOptions,
 ): Promise<ImageBitmap> {
   const decodeOptions = { ...options, colorSpaceConversion: 'none' as const }
   const full = await createImageBitmap(blob, decodeOptions)
@@ -50,7 +50,7 @@ async function decodePreviewBitmap(
       colorSpaceConversion: 'none',
       resizeWidth: size.width,
       resizeHeight: size.height,
-      resizeQuality: 'high'
+      resizeQuality: 'high',
     })
     fullResolutionSources.set(preview, { blob, options: decodeOptions })
     return preview
@@ -64,13 +64,13 @@ class PreviewImageBitmapLoader extends THREE.ImageBitmapLoader {
     url: string,
     onLoad?: (data: ImageBitmap) => void,
     _onProgress?: (event: ProgressEvent) => void,
-    onError?: (err: unknown) => void
+    onError?: (err: unknown) => void,
   ): void {
     const resolved = this.manager.resolveURL(this.path + url)
     const init: RequestInit = {
       credentials: this.crossOrigin === 'anonymous' ? 'same-origin' : 'include',
       headers: this.requestHeader,
-      signal: this.manager.abortController.signal
+      signal: this.manager.abortController.signal,
     }
     const options = { ...this.options }
     this.manager.itemStart(resolved)
@@ -82,7 +82,7 @@ class PreviewImageBitmapLoader extends THREE.ImageBitmapLoader {
         (error: unknown) => {
           onError?.(error)
           this.manager.itemError(resolved)
-        }
+        },
       )
       .finally(() => this.manager.itemEnd(resolved))
   }
@@ -100,7 +100,7 @@ export function previewTexturesPlugin(parser: GLTFParser): GLTFLoaderPlugin {
 }
 
 function fullResolutionSourceOf(
-  texture: THREE.Texture
+  texture: THREE.Texture,
 ): FullResolutionSource | undefined {
   return texture.image instanceof ImageBitmap
     ? fullResolutionSources.get(texture.image)
@@ -108,7 +108,7 @@ function fullResolutionSourceOf(
 }
 
 function renderablesOf(
-  model: THREE.Object3D
+  model: THREE.Object3D,
 ): Array<THREE.Mesh | THREE.Points | THREE.Line> {
   const renderables: Array<THREE.Mesh | THREE.Points | THREE.Line> = []
   model.traverse((child) => {
@@ -124,7 +124,7 @@ function renderablesOf(
 
 export async function withFullResolutionTextures<T>(
   model: THREE.Object3D,
-  task: () => Promise<T>
+  task: () => Promise<T>,
 ): Promise<T> {
   const restoredImages = new Map<
     FullResolutionSource,
@@ -134,12 +134,12 @@ export async function withFullResolutionTextures<T>(
   const restoredMaterials = new Map<THREE.Material, THREE.Material>()
 
   const fullImage = async (
-    source: FullResolutionSource
+    source: FullResolutionSource,
   ): Promise<THREE.TextureSource<ImageBitmap>> => {
     const cached = restoredImages.get(source)
     if (cached) return cached
     const full = new THREE.TextureSource(
-      await createImageBitmap(source.blob, source.options)
+      await createImageBitmap(source.blob, source.options),
     )
     restoredImages.set(source, full)
     return full
@@ -147,7 +147,7 @@ export async function withFullResolutionTextures<T>(
 
   const restoreTexture = async (
     texture: THREE.Texture,
-    source: FullResolutionSource
+    source: FullResolutionSource,
   ): Promise<THREE.Texture> => {
     const known = restoredTextures.get(texture)
     if (known) return known
@@ -158,7 +158,7 @@ export async function withFullResolutionTextures<T>(
   }
 
   const restoreMaterial = async (
-    material: THREE.Material
+    material: THREE.Material,
   ): Promise<THREE.Material> => {
     const known = restoredMaterials.get(material)
     if (known) return known
@@ -166,7 +166,7 @@ export async function withFullResolutionTextures<T>(
       ([property, texture]) => {
         const source = fullResolutionSourceOf(texture)
         return source ? [{ property, texture, source }] : []
-      }
+      },
     )
     if (restorable.length === 0) return material
     const copy = material.clone()

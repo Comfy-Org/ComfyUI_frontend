@@ -1,21 +1,19 @@
 <script setup lang="ts">
+import LayoutField from '@comfyorg/design-system/field/LayoutField'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-
+import {
+  nodeColorChoiceName,
+  nodeColorChoices,
+} from '@comfyorg/graph-model/nodeColorChoices'
+import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import {
-  nodeColorChoiceName,
-  nodeColorChoices
-} from '@comfyorg/graph-model/nodeColorChoices'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import LayoutField from '@comfyorg/design-system/field/LayoutField'
 
 type PickedNode = Pick<LGraphNode, 'getColorOption' | 'setColorOption'>
 
@@ -28,7 +26,7 @@ function getColorValue(color: string) {
   const adjusted = (lightness: number) => adjustColor(color, { lightness })
   return {
     swatch: `light-dark(${adjusted(0.4)}, ${adjusted(0.3)})`,
-    ring: `light-dark(${adjusted(0.1)}, ${adjusted(0.5)})`
+    ring: `light-dark(${adjusted(0.1)}, ${adjusted(0.5)})`,
   }
 }
 
@@ -37,8 +35,8 @@ const colorOptions = nodeColorChoices(LGraphCanvas.node_colors).map(
     name,
     option,
     localizedName: () => t(`color.${name}`),
-    value: getColorValue(option?.bgcolor ?? LiteGraph.NODE_DEFAULT_BGCOLOR)
-  })
+    value: getColorValue(option?.bgcolor ?? LiteGraph.NODE_DEFAULT_BGCOLOR),
+  }),
 )
 
 const nodeColor = computed<string | null>({
@@ -55,7 +53,7 @@ const nodeColor = computed<string | null>({
     for (const item of nodes) item.setColorOption(choice.option)
 
     emit('changed')
-  }
+  },
 })
 </script>
 
@@ -71,7 +69,7 @@ const nodeColor = computed<string | null>({
             :class="
               cn(
                 'flex size-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-left ring-0 outline-0',
-                option.name === nodeColor ? 'bg-muted' : 'hover:bg-muted'
+                option.name === nodeColor ? 'bg-muted' : 'hover:bg-muted',
               )
             "
             @click="nodeColor = option.name"
@@ -81,7 +79,7 @@ const nodeColor = computed<string | null>({
               :style="{
                 backgroundColor: option.value.swatch,
                 '--tw-ring-color':
-                  option.name === nodeColor ? option.value.ring : undefined
+                  option.name === nodeColor ? option.value.ring : undefined,
               }"
               :data-testid="option.name"
             />

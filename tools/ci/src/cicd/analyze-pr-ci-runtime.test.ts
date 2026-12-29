@@ -4,7 +4,7 @@ import {
   analyze,
   classify,
   elapsedMinutes,
-  options
+  options,
 } from './analyze-pr-ci-runtime'
 
 describe('CI runtime CLI options', () => {
@@ -14,7 +14,7 @@ describe('CI runtime CLI options', () => {
     { args: ['--cache'] },
     { args: ['--output'] },
     { args: ['--cohort', '--refresh'] },
-    { args: ['--cache', '--refresh'] }
+    { args: ['--cache', '--refresh'] },
   ])('rejects a missing operand in $args', ({ args }) => {
     expect(() => options(args)).toThrow(`${args[0]} requires a value`)
   })
@@ -28,14 +28,14 @@ describe('CI runtime CLI options', () => {
         'ci-cache',
         '--output',
         'report.json',
-        '--refresh'
-      ])
+        '--refresh',
+      ]),
     ).toEqual({
       cohort: 3,
       commits: 5,
       cache: 'ci-cache',
       output: 'report.json',
-      refresh: true
+      refresh: true,
     })
   })
 })
@@ -49,7 +49,7 @@ describe('CI runtime ownership', () => {
     [
       'CI: Playwright Videos',
       'playwright-video-new-tests (chromium, 1, 2)',
-      'e2e-video'
+      'e2e-video',
     ],
     ['CI: Lint Format', 'repo-checks', 'repo-checks'],
     ['CI: Lint Format', 'lint-and-format', null],
@@ -60,15 +60,15 @@ describe('CI runtime ownership', () => {
     [
       'CI: Tests E2E',
       'ecosystem / ecosystem-matrix (vue, shard 2)',
-      'custom-nodes'
+      'custom-nodes',
     ],
     ['CI: Tests E2E', 'test', null],
-    ['PR: Unified Report', 'test', null]
+    ['PR: Unified Report', 'test', null],
   ] satisfies [string, string, string | null][])(
     '%s / %s => %s',
     ([workflow, job, expected]) => {
       expect(classify(workflow, job)?.category ?? null).toBe(expected)
-    }
+    },
   )
 })
 
@@ -77,7 +77,7 @@ describe('cohort arithmetic', () => {
     ['success', '2026-01-01T00:00:00Z', '2026-01-01T00:04:00Z', 4],
     ['failure', '2026-01-01T00:00:00Z', '2026-01-01T00:02:00Z', 2],
     ['cancelled', '2026-01-01T00:00:00Z', '2026-01-01T00:01:00Z', 1],
-    ['skipped', null, null, null]
+    ['skipped', null, null, null],
   ] satisfies [string, string | null, string | null, number | null][])(
     'measures %s jobs as %s minutes',
     ([conclusion, started_at, completed_at, expected]) => {
@@ -90,10 +90,10 @@ describe('cohort arithmetic', () => {
           started_at,
           completed_at,
           html_url: 'u',
-          labels: []
-        })
+          labels: [],
+        }),
       ).toBe(expected)
-    }
+    },
   )
 
   it('counts real cancelled time, same-SHA gate waste, and missing source SHAs', () => {
@@ -106,7 +106,7 @@ describe('cohort arithmetic', () => {
       runUrl: 'u',
       jobUrl: 'u',
       labels: [],
-      runCompletedAt: '2026-01-01T00:10:00Z'
+      runCompletedAt: '2026-01-01T00:10:00Z',
     }
     const samples = [
       {
@@ -120,7 +120,7 @@ describe('cohort arithmetic', () => {
         gate: true,
         expensive: false,
         conclusion: 'failure',
-        elapsedMinutes: 2
+        elapsedMinutes: 2,
       },
       {
         ...base,
@@ -133,7 +133,7 @@ describe('cohort arithmetic', () => {
         gate: false,
         expensive: true,
         conclusion: 'cancelled',
-        elapsedMinutes: 7
+        elapsedMinutes: 7,
       },
       {
         ...base,
@@ -146,22 +146,22 @@ describe('cohort arithmetic', () => {
         gate: false,
         expensive: true,
         conclusion: 'success',
-        elapsedMinutes: 3
-      }
+        elapsedMinutes: 3,
+      },
     ]
     const result = analyze(samples, [
       { pr: 1, sha: 'a' },
       { pr: 1, sha: 'b' },
-      { pr: 2, sha: 'c' }
+      { pr: 2, sha: 'c' },
     ])
     expect(result.gateFailureImpact).toEqual({
       shas: 1,
       runnerMinutes: 7,
-      jobs: 1
+      jobs: 1,
     })
     expect(result).toMatchObject({ sourceShas: 3, measuredShas: 2 })
     expect(
-      result.workflows.find((x) => x.workflow === 'CI: Tests Unit')
+      result.workflows.find((x) => x.workflow === 'CI: Tests Unit'),
     ).toMatchObject({ p50RunnerMinutes: 3, p90RunnerMinutes: 7 })
   })
 })

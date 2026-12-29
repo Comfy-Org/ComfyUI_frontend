@@ -1,0 +1,38 @@
+{
+  "id": "search-ranking",
+  "capability": "Search ranking",
+  "description": "Term matching and ranking for in-app search: which items match a query, literally, with a typo, or approximately, and how matches are ordered by match quality and node usage, plus the ranking cases and tuning tool that pick the weights. Search interfaces and the node catalog remain in their own domains.",
+  "modules": [
+    {
+      "path": "src/platform/searchRanking/**"
+    },
+    {
+      "path": "tools/search-ranking/src/**"
+    }
+  ],
+  "publicEntryPoints": [
+    "src/platform/searchRanking/nodeRankedSearch.ts",
+    "src/platform/searchRanking/rankedSearch.ts",
+    "src/platform/searchRanking/termSearch.ts"
+  ],
+  "characterizationScenarios": [
+    {
+      "name": "Queries match items by every term, ignoring case, accents and punctuation, and tolerating typos and approximate terms",
+      "checks": ["src/platform/searchRanking/termSearch.test.ts"]
+    },
+    {
+      "name": "Matches rank by tier, deprecation, tie-breaker and weights, and explain why",
+      "checks": ["src/platform/searchRanking/rankedSearch.test.ts"]
+    },
+    {
+      "name": "Common queries list the preferred core node first",
+      "checks": ["src/platform/searchRanking/nodeRankingCases.test.ts"]
+    }
+  ],
+  "adrs": ["docs/adr/NODE-MENU-render-canvas-and-link-menus-in-vue.md"],
+  "compatibilityPromises": [
+    "Every case in the ranking cases file lists its preferred node first with the default weights.",
+    "Callers import only the public entry points; the ranking cases and fixtures stay internal."
+  ],
+  "deepImports": "enforced"
+}

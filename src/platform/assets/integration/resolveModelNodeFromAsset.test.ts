@@ -1,18 +1,18 @@
-import {
-  ModelNodeProvider,
-  useModelToNodeStore
-} from '@/stores/modelToNodeStore'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { AssetItem, ModelBrowserAsset } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { AssetItem, ModelBrowserAsset } from '@comfyorg/assets-core/schema'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   canCreateNodeForAsset,
-  resolveModelNodeFromAsset
+  resolveModelNodeFromAsset,
 } from '@/platform/assets/integration/resolveModelNodeFromAsset'
+import {
+  ModelNodeProvider,
+  useModelToNodeStore,
+} from '@/stores/modelToNodeStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 const mockGetNodeProvider = vi.fn()
 
@@ -26,9 +26,9 @@ function createMockAsset(overrides: Partial<AssetItem> = {}): AssetItem {
     updated_at: '2025-10-01T00:00:00Z',
     tags: ['models', 'checkpoints'],
     user_metadata: {
-      filename: 'models/checkpoints/test-model.safetensors'
+      filename: 'models/checkpoints/test-model.safetensors',
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -36,34 +36,34 @@ function createMockNodeProvider(
   overrides: {
     nodeDef?: { name: string; display_name: string }
     key?: string
-  } = {}
+  } = {},
 ) {
   return {
     nodeDef: {
       name: 'CheckpointLoaderSimple',
       display_name: 'Load Checkpoint',
-      ...overrides.nodeDef
+      ...overrides.nodeDef,
     },
-    key: overrides.key ?? 'ckpt_name'
+    key: overrides.key ?? 'ckpt_name',
   }
 }
 
 function mockProvider(
-  provider: ReturnType<typeof createMockNodeProvider> | null
+  provider: ReturnType<typeof createMockNodeProvider> | null,
 ) {
   mockGetNodeProvider.mockReturnValue(provider)
 }
 
 beforeEach(() => {
   vi.mocked(useModelToNodeStore().getNodeProvider).mockImplementation(
-    mockGetNodeProvider
+    mockGetNodeProvider,
   )
 })
 
 describe('canCreateNodeForAsset', () => {
   it('rejects an asset with no usable category before the registry is ready', () => {
     expect(canCreateNodeForAsset(createMockAsset({ tags: ['models'] }))).toBe(
-      false
+      false,
     )
   })
 
@@ -73,23 +73,23 @@ describe('canCreateNodeForAsset', () => {
 
   it.for([
     { providerCategory: 'checkpoints', expected: true },
-    { providerCategory: 'vae', expected: false }
+    { providerCategory: 'vae', expected: false },
   ])(
     'returns $expected when the registry provider category is $providerCategory',
     ({ providerCategory, expected }) => {
       useNodeDefStore().nodeDefsByName = {
-        TestNode: fromPartial<ComfyNodeDefImpl>({ name: 'TestNode' })
+        TestNode: fromPartial<ComfyNodeDefImpl>({ name: 'TestNode' }),
       }
       useModelToNodeStore().registerNodeProvider(
         providerCategory,
         new ModelNodeProvider(
           fromPartial<ComfyNodeDefImpl>({ name: 'TestNode' }),
-          'model_name'
-        )
+          'model_name',
+        ),
       )
 
       expect(canCreateNodeForAsset(createMockAsset())).toBe(expected)
-    }
+    },
   )
 })
 
@@ -97,32 +97,32 @@ describe('resolveModelNodeFromAsset', () => {
   it.for([
     '../private.safetensors',
     '/absolute.safetensors',
-    'folder\\model.safetensors'
+    'folder\\model.safetensors',
   ])('refuses unsafe server loader path %s', (loader_path) => {
     mockProvider(createMockNodeProvider())
     expect(
-      resolveModelNodeFromAsset(createMockAsset({ loader_path }))
+      resolveModelNodeFromAsset(createMockAsset({ loader_path })),
     ).toMatchObject({
       success: false,
-      error: { code: 'INVALID_ASSET' }
+      error: { code: 'INVALID_ASSET' },
     })
   })
 
   it('selects the loader for the unshadowed category of a shared model', () => {
     const provider = createMockNodeProvider({
       nodeDef: { name: 'VAELoader', display_name: 'Load VAE' },
-      key: 'vae_name'
+      key: 'vae_name',
     })
     mockGetNodeProvider.mockImplementation((category) =>
-      category === 'vae' ? provider : createMockNodeProvider()
+      category === 'vae' ? provider : createMockNodeProvider(),
     )
     const asset: ModelBrowserAsset = {
       ...createMockAsset({ tags: ['models', 'loras', 'vae'] }),
-      browserCategories: ['vae']
+      browserCategories: ['vae'],
     }
     expect(resolveModelNodeFromAsset(asset)).toMatchObject({
       success: true,
-      value: { provider }
+      value: { provider },
     })
   })
 
@@ -132,11 +132,11 @@ describe('resolveModelNodeFromAsset', () => {
       const result = resolveModelNodeFromAsset(
         createMockAsset({
           loader_path: 'artist/style.safetensors',
-          user_metadata: { filename: 'style.safetensors' }
-        })
+          user_metadata: { filename: 'style.safetensors' },
+        }),
       )
       expect(result.success && result.value.filename).toBe(
-        'artist/style.safetensors'
+        'artist/style.safetensors',
       )
     })
 
@@ -148,10 +148,10 @@ describe('resolveModelNodeFromAsset', () => {
       if (result.success) {
         expect(mockGetNodeProvider).toHaveBeenCalledWith('checkpoints')
         expect(result.value.provider.nodeDef.name).toBe(
-          'CheckpointLoaderSimple'
+          'CheckpointLoaderSimple',
         )
         expect(result.value.filename).toBe(
-          'models/checkpoints/test-model.safetensors'
+          'models/checkpoints/test-model.safetensors',
         )
       }
     })
@@ -160,7 +160,7 @@ describe('resolveModelNodeFromAsset', () => {
       vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = true
       mockProvider(createMockNodeProvider())
       const result = resolveModelNodeFromAsset(
-        createMockAsset({ tags: ['models', 'model_type:vae'] })
+        createMockAsset({ tags: ['models', 'model_type:vae'] }),
       )
 
       expect(result.success).toBe(true)
@@ -170,10 +170,10 @@ describe('resolveModelNodeFromAsset', () => {
     it('skips an unresolvable incidental tag and resolves via the model_type value', () => {
       vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = true
       mockGetNodeProvider.mockImplementation((category: string) =>
-        category === 'vae' ? createMockNodeProvider() : undefined
+        category === 'vae' ? createMockNodeProvider() : undefined,
       )
       const result = resolveModelNodeFromAsset(
-        createMockAsset({ tags: ['models', 'model_type:vae', 'foo/bar'] })
+        createMockAsset({ tags: ['models', 'model_type:vae', 'foo/bar'] }),
       )
 
       expect(result.success).toBe(true)
@@ -186,12 +186,12 @@ describe('resolveModelNodeFromAsset', () => {
       mockGetNodeProvider.mockImplementation((category: string) =>
         category === 'LLM/Qwen-VL/Qwen3-0.6B'
           ? createMockNodeProvider()
-          : undefined
+          : undefined,
       )
       const result = resolveModelNodeFromAsset(
         createMockAsset({
-          tags: ['models', 'model_type:LLM', 'LLM/Qwen-VL/Qwen3-0.6B']
-        })
+          tags: ['models', 'model_type:LLM', 'LLM/Qwen-VL/Qwen3-0.6B'],
+        }),
       )
 
       expect(result.success).toBe(true)
@@ -203,14 +203,16 @@ describe('resolveModelNodeFromAsset', () => {
       const result = resolveModelNodeFromAsset(
         createMockAsset({
           user_metadata: {},
-          metadata: { filename: 'models/checkpoints/from-metadata.safetensors' }
-        })
+          metadata: {
+            filename: 'models/checkpoints/from-metadata.safetensors',
+          },
+        }),
       )
 
       expect(result.success).toBe(true)
       if (result.success) {
         expect(result.value.filename).toBe(
-          'models/checkpoints/from-metadata.safetensors'
+          'models/checkpoints/from-metadata.safetensors',
         )
       }
     })
@@ -218,7 +220,7 @@ describe('resolveModelNodeFromAsset', () => {
     it('falls back to asset.name when both filename sources missing', () => {
       mockProvider(createMockNodeProvider())
       const result = resolveModelNodeFromAsset(
-        createMockAsset({ user_metadata: {}, metadata: undefined })
+        createMockAsset({ user_metadata: {}, metadata: undefined }),
       )
 
       expect(result.success).toBe(true)
@@ -232,16 +234,16 @@ describe('resolveModelNodeFromAsset', () => {
         createMockNodeProvider({
           nodeDef: {
             name: 'FL_ChatterboxVC',
-            display_name: 'FL Chatterbox VC'
+            display_name: 'FL Chatterbox VC',
           },
-          key: ''
-        })
+          key: '',
+        }),
       )
       const result = resolveModelNodeFromAsset(
         createMockAsset({
           tags: ['models', 'chatterbox/chatterbox_vc'],
-          user_metadata: { filename: 'chatterbox_vc_model.pt' }
-        })
+          user_metadata: { filename: 'chatterbox_vc_model.pt' },
+        }),
       )
 
       expect(result.success).toBe(true)
@@ -256,7 +258,7 @@ describe('resolveModelNodeFromAsset', () => {
     it('fails when the asset does not match the schema', () => {
       const invalid = {
         id: 'asset-123',
-        tags: ['models', 'checkpoints']
+        tags: ['models', 'checkpoints'],
       } as unknown as AssetItem
 
       const result = resolveModelNodeFromAsset(invalid)
@@ -276,19 +278,19 @@ describe('resolveModelNodeFromAsset', () => {
         overrides: {
           user_metadata: undefined,
           metadata: undefined,
-          name: ''
+          name: '',
         },
-        errorPattern: /Invalid filename.*expected non-empty string/
+        errorPattern: /Invalid filename.*expected non-empty string/,
       },
       {
         case: 'empty filename with no fallback',
         overrides: {
           user_metadata: { filename: '' },
           metadata: undefined,
-          name: ''
+          name: '',
         },
-        errorPattern: /Invalid filename.*expected non-empty string/
-      }
+        errorPattern: /Invalid filename.*expected non-empty string/,
+      },
     ])('fails when asset has $case', ({ overrides, errorPattern }) => {
       const result = resolveModelNodeFromAsset(createMockAsset(overrides))
       expect(result.success).toBe(false)
@@ -303,18 +305,18 @@ describe('resolveModelNodeFromAsset', () => {
       {
         case: 'no tags',
         overrides: { tags: undefined },
-        message: 'Asset has no tags defined'
+        message: 'Asset has no tags defined',
       },
       {
         case: 'only excluded tags',
         overrides: { tags: ['models', 'missing'] },
-        message: 'Asset has no valid category tag'
+        message: 'Asset has no valid category tag',
       },
       {
         case: 'only the models tag',
         overrides: { tags: ['models'] },
-        message: 'Asset has no valid category tag'
-      }
+        message: 'Asset has no valid category tag',
+      },
     ])('fails when asset has $case', ({ overrides, message }) => {
       const result = resolveModelNodeFromAsset(createMockAsset(overrides))
       expect(result.success).toBe(false)

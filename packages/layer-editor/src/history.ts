@@ -3,7 +3,7 @@ export const Dirty = {
   STRUCTURE: 1 << 1,
   SELECTION: 1 << 2,
   META: 1 << 3,
-  CHANNEL: 1 << 4
+  CHANNEL: 1 << 4,
 } as const
 
 export const DIRTY_ALL = ~0
@@ -204,7 +204,7 @@ export class History {
   labels(): { undo: string[]; redo: string[] } {
     return {
       undo: this.undoStack.map((c) => c.label),
-      redo: this.redoStack.map((c) => c.label)
+      redo: this.redoStack.map((c) => c.label),
     }
   }
 }

@@ -6,12 +6,12 @@ export function unbrokenDate(formatted: string): string {
 function utcDate(
   iso: string,
   locale: string,
-  options: Intl.DateTimeFormatOptions
+  options: Intl.DateTimeFormatOptions,
 ): string {
   return unbrokenDate(
     new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(
-      new Date(iso)
-    )
+      new Date(iso),
+    ),
   )
 }
 
@@ -20,7 +20,7 @@ export function longDate(iso: string, locale: string): string {
   return utcDate(iso, locale, {
     month: 'long',
     day: 'numeric',
-    year: 'numeric'
+    year: 'numeric',
   })
 }
 

@@ -13,7 +13,7 @@ function apiError(code: string | undefined, details?: Record<string, unknown>) {
     undefined,
     'create',
     undefined,
-    details
+    details,
   )
 }
 
@@ -24,14 +24,14 @@ describe('projectFailureFrom', () => {
     ['project_frozen', { kind: 'project_frozen' }],
     ['project_name_taken', { kind: 'name_taken' }],
     ['invalid_request', { kind: 'invalid_request' }],
-    ['not_found', { kind: 'not_found' }]
+    ['not_found', { kind: 'not_found' }],
   ])('maps $0 to its own state', ([code, expected]) => {
     expect(projectFailureFrom(apiError(code))).toEqual(expected)
   })
 
   it('carries the plan limit from a limit refusal', () => {
     expect(
-      projectFailureFrom(apiError('project_limit_reached', { max_active: 3 }))
+      projectFailureFrom(apiError('project_limit_reached', { max_active: 3 })),
     ).toEqual({ kind: 'limit_reached', maxActive: 3 })
   })
 
@@ -40,35 +40,35 @@ describe('projectFailureFrom', () => {
     ([maxActive]) => {
       expect(
         projectFailureFrom(
-          apiError('project_limit_reached', { max_active: maxActive })
-        )
+          apiError('project_limit_reached', { max_active: maxActive }),
+        ),
       ).toEqual({ kind: 'limit_reached', maxActive: undefined })
-    }
+    },
   )
 
   it('names the people who are not in the workspace', () => {
     expect(
       projectFailureFrom(
-        apiError('not_workspace_member', { user_ids: ['u1', 'u2', 7] })
-      )
+        apiError('not_workspace_member', { user_ids: ['u1', 'u2', 7] }),
+      ),
     ).toEqual({ kind: 'not_workspace_member', userIds: ['u1', 'u2'] })
   })
 
   it('tolerates a missing user id list', () => {
     expect(projectFailureFrom(apiError('not_workspace_member'))).toEqual({
       kind: 'not_workspace_member',
-      userIds: []
+      userIds: [],
     })
   })
 
   it.for([
     ['an unlisted code', apiError('something_new')],
     ['no code', apiError(undefined)],
-    ['a non-API error', new TypeError('offline')]
+    ['a non-API error', new TypeError('offline')],
   ])('treats $0 as unknown and keeps the cause', ([, error]) => {
     expect(projectFailureFrom(error)).toEqual({
       kind: 'unknown',
-      cause: error
+      cause: error,
     })
   })
 })

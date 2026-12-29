@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 /**
  * PM-1673: typing into an agent-created multiline text node garbles the input
@@ -57,7 +56,7 @@ test.describe(
        * input event.
        */
       test('a keystroke after the turn still round-trips through the CRDT host', async ({
-        agentConversation
+        agentConversation,
       }) => {
         test.setTimeout(90_000)
         await agentConversation.runTurns()
@@ -76,7 +75,7 @@ test.describe(
         const outcomes = await agentConversation.waitForHumanOps(1)
 
         expect(
-          outcomes.filter((outcome) => outcome.outcome === 'rejected')
+          outcomes.filter((outcome) => outcome.outcome === 'rejected'),
         ).toEqual([])
         // The document moved, so the round trip is real rather than a frame
         // the page sent and dropped. Polled, because the outcome counter
@@ -84,7 +83,7 @@ test.describe(
         // this widget's.
         await expect
           .poll(() =>
-            agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET)
+            agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET),
           )
           .toBe(`${AGENT_VALUE}!`)
         await expect(field).toHaveValue(`${AGENT_VALUE}!`)
@@ -116,7 +115,7 @@ test.describe(
        * fast enough to outrun the echo.
        */
       test('typing mid-prompt survives the late echo of an earlier keystroke', async ({
-        agentConversation
+        agentConversation,
       }, testInfo) => {
         test.setTimeout(90_000)
         await agentConversation.runTurns()
@@ -153,7 +152,7 @@ test.describe(
         // whether or not the defect is fixed - and the widget it names is
         // still a keystroke behind the live one asserted above.
         expect(
-          agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET)
+          agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET),
         ).toBe(`${head}X${tail}`)
 
         // Z must not be typed until the echo has landed, or a clobber would
@@ -163,7 +162,7 @@ test.describe(
         await agentConversation.waitForPendingFrames(
           BARRIER_NODE_ID,
           BARRIER_WIDGET,
-          'released echo applied'
+          'released echo applied',
         )
 
         await field.press('Z')
@@ -173,19 +172,19 @@ test.describe(
           body: [
             `typed:    ${typed}`,
             `rendered: ${await field.inputValue()}`,
-            `echo:     ${head}X${tail}`
+            `echo:     ${head}X${tail}`,
           ].join('\n'),
-          contentType: 'text/plain'
+          contentType: 'text/plain',
         })
         await testInfo.attach('multiline-widget-after-echo.png', {
           body: await agentConversation.vueNodes
             .getNodeLocator(TEXT_NODE_ID)
             .screenshot(),
-          contentType: 'image/png'
+          contentType: 'image/png',
         })
 
         await expect(field).toHaveValue(typed)
       })
     })
-  }
+  },
 )

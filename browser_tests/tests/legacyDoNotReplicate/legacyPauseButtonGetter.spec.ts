@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 const NODE_TYPE = 'DevToolsWASPause'
@@ -27,9 +27,9 @@ test.describe('WAS Pause live disabled getter', { tag: '@widget' }, () => {
         await comfyPage.page.evaluate(
           (id) =>
             window.dispatchEvent(
-              new CustomEvent('devtools-was-pause', { detail: String(id) })
+              new CustomEvent('devtools-was-pause', { detail: String(id) }),
             ),
-          node.id
+          node.id,
         )
         await comfyPage.nextFrame()
       })
@@ -40,7 +40,7 @@ test.describe('WAS Pause live disabled getter', { tag: '@widget' }, () => {
           .poll(() => node.getProperty('properties'))
           .toMatchObject({ resumed: true })
       })
-    }
+    },
   )
 
   test(
@@ -60,9 +60,9 @@ test.describe('WAS Pause live disabled getter', { tag: '@widget' }, () => {
         await comfyPage.page.evaluate(
           (id) =>
             window.dispatchEvent(
-              new CustomEvent('devtools-was-pause', { detail: String(id) })
+              new CustomEvent('devtools-was-pause', { detail: String(id) }),
             ),
-          node.id
+          node.id,
         )
         await comfyPage.nextFrame()
       })
@@ -81,9 +81,9 @@ test.describe('WAS Pause live disabled getter', { tag: '@widget' }, () => {
         await comfyPage.page.evaluate(
           (id) =>
             window.dispatchEvent(
-              new CustomEvent('devtools-was-pause', { detail: String(id) })
+              new CustomEvent('devtools-was-pause', { detail: String(id) }),
             ),
-          node.id
+          node.id,
         )
         await expect
           .poll(() => node.getProperty('properties'))
@@ -95,7 +95,7 @@ test.describe('WAS Pause live disabled getter', { tag: '@widget' }, () => {
           .toMatchObject({ resumed: true })
         await expect(button).toBeDisabled()
       })
-    }
+    },
   )
 
   test(
@@ -112,9 +112,9 @@ test.describe('WAS Pause live disabled getter', { tag: '@widget' }, () => {
         await comfyPage.page.evaluate(
           (id) =>
             window.dispatchEvent(
-              new CustomEvent('devtools-was-pause', { detail: String(id) })
+              new CustomEvent('devtools-was-pause', { detail: String(id) }),
             ),
-          node.id
+          node.id,
         )
         await comfyPage.nextFrame()
       })
@@ -128,6 +128,6 @@ test.describe('WAS Pause live disabled getter', { tag: '@widget' }, () => {
           .toMatchObject({ resumed: true })
         await expect(button).toBeDisabled()
       })
-    }
+    },
   )
 })

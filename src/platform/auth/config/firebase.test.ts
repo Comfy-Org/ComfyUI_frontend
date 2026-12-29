@@ -16,7 +16,7 @@ const cloudConfig = {
   projectId: 'some-cloud-project',
   storageBucket: 'cloud.appspot.com',
   messagingSenderId: '1',
-  appId: '1:1:web:abc'
+  appId: '1:1:web:abc',
 }
 
 describe('getFirebaseConfig', () => {
@@ -45,7 +45,7 @@ describe('getFirebaseConfig', () => {
   it.for([
     { serverConfig: { firebase_config: cloudConfig }, source: 'server' },
     { serverConfig: { firebase_env: 'dev' as const }, source: 'server' },
-    { serverConfig: {}, source: 'build-time' }
+    { serverConfig: {}, source: 'build-time' },
   ])('reports the $source source for %#', async ({ serverConfig, source }) => {
     const { getFirebaseConfigSource, useRemoteConfigStore } =
       await loadFirebase(true)

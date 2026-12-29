@@ -1,10 +1,10 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { Settings } from '@comfyorg/settings-core/types'
 import { cloneDeep } from 'es-toolkit'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@comfyorg/settings-core/types'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import { useNodeTooltips } from './useNodeTooltips'
@@ -14,7 +14,7 @@ const jsonTooltip =
   'Positive point prompts as JSON [{"x": int, "y": int}, ...] (pixel coords)'
 
 const positiveCoordsWidget: { name: string; tooltip?: string } = {
-  name: 'positive_coords'
+  name: 'positive_coords',
 }
 
 function mergeOutputTooltipMessage(tooltip: string | null) {
@@ -23,11 +23,11 @@ function mergeOutputTooltipMessage(tooltip: string | null) {
       SAM3_Detect: {
         outputs: {
           0: {
-            tooltip
-          }
-        }
-      }
-    }
+            tooltip,
+          },
+        },
+      },
+    },
   })
 }
 
@@ -44,23 +44,23 @@ const sam3DetectNodeDef: ComfyNodeDef = {
         'STRING',
         {
           tooltip: jsonTooltip,
-          forceInput: true
-        }
-      ]
-    }
+          forceInput: true,
+        },
+      ],
+    },
   },
   output: ['MASK'],
   output_name: ['masks'],
   output_tooltips: [jsonTooltip],
   output_node: false,
   deprecated: false,
-  experimental: false
+  experimental: false,
 }
 
 function setTooltipsEnabled(enabled: boolean) {
   vi.spyOn(useSettingStore(), 'get').mockImplementation(
     <K extends keyof Settings>(key: K): Settings[K] =>
-      (key === 'Comfy.EnableTooltips' ? enabled : undefined) as Settings[K]
+      (key === 'Comfy.EnableTooltips' ? enabled : undefined) as Settings[K],
   )
 }
 
@@ -96,14 +96,14 @@ describe('useNodeTooltips', () => {
       useNodeTooltips('SAM3_Detect')
 
     expect(
-      getInputSlotTooltip({ name: 'stale_input', localized_name: 'Stale' })
+      getInputSlotTooltip({ name: 'stale_input', localized_name: 'Stale' }),
     ).toBe('Input: Stale')
     expect(getWidgetTooltip({ name: 'stale_widget' })).toBe('')
   })
 
   it.for([
     { enabled: true, expected: 'Full widget value' },
-    { enabled: false, expected: '' }
+    { enabled: false, expected: '' },
   ])(
     'shows widget values only while tooltips are enabled ($enabled)',
     ({ enabled, expected }) => {
@@ -111,9 +111,9 @@ describe('useNodeTooltips', () => {
       const { getWidgetTooltip } = useNodeTooltips('SAM3_Detect')
 
       expect(
-        getWidgetTooltip({ name: 'stale_widget' }, 'Full widget value')
+        getWidgetTooltip({ name: 'stale_widget' }, 'Full widget value'),
       ).toBe(expected)
-    }
+    },
   )
 
   it('reads output slot tooltips without i18n placeholder errors', () => {
@@ -128,14 +128,14 @@ describe('useNodeTooltips', () => {
     mergeCustomNodesI18n({
       en: {
         nodeDefs: {
-          [nodeName]: { description: 'Localized frontend description' }
-        }
-      }
+          [nodeName]: { description: 'Localized frontend description' },
+        },
+      },
     })
     useNodeDefStore().addNodeDef({
       ...sam3DetectNodeDef,
       name: nodeName,
-      description: 'Frontend description'
+      description: 'Frontend description',
     })
 
     const { getNodeDescription } = useNodeTooltips(nodeName)

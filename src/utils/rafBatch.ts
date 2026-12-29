@@ -49,7 +49,7 @@ export function createRafBatch(run: () => void) {
  */
 export function createRafCoalescer<T>(
   apply: (value: T) => void,
-  label?: string
+  label?: string,
 ) {
   let hasPending = false
   let pendingValue: T | undefined
@@ -60,7 +60,7 @@ export function createRafCoalescer<T>(
     const value = pendingValue as T
     if (import.meta.env.DEV && label) {
       performance.mark(`${label}:apply`, {
-        detail: { dropped: droppedCount }
+        detail: { dropped: droppedCount },
       })
     }
     droppedCount = 0

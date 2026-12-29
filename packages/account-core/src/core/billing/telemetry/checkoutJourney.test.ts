@@ -5,7 +5,7 @@ import {
   CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE,
   CHECKOUT_JOURNEY_SCHEMA_VERSION,
   getCheckoutJourneyTelemetryEventName,
-  getCheckoutJourneyTelemetryEventPayload
+  getCheckoutJourneyTelemetryEventPayload,
 } from './checkoutJourney'
 
 const CONTEXT = {
@@ -14,7 +14,7 @@ const CONTEXT = {
   assignment_status: 'unavailable',
   entry_flow: 'initial_subscription',
   entry_source: 'other',
-  ui_mode: 'full_page'
+  ui_mode: 'full_page',
 } as const
 
 const PAYLOAD_OF_CONTEXT = {
@@ -24,7 +24,7 @@ const PAYLOAD_OF_CONTEXT = {
   assignment_status: 'unavailable',
   entry_flow: 'initial_subscription',
   entry_source: 'other',
-  ui_mode: 'full_page'
+  ui_mode: 'full_page',
 } as const
 
 interface PayloadCase {
@@ -39,18 +39,18 @@ const CASES: readonly PayloadCase[] = [
     event: {
       ...CONTEXT,
       phase: 'entered',
-      payment_intent_source: 'subscribe_to_run'
+      payment_intent_source: 'subscribe_to_run',
     },
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       phase: 'entered',
-      payment_intent_source: 'subscribe_to_run'
-    }
+      payment_intent_source: 'subscribe_to_run',
+    },
   },
   {
     name: 'an entry without a source carries none',
     event: { ...CONTEXT, phase: 'entered' },
-    payload: { ...PAYLOAD_OF_CONTEXT, phase: 'entered' }
+    payload: { ...PAYLOAD_OF_CONTEXT, phase: 'entered' },
   },
   {
     name: 'a denied capability names its bounded reason',
@@ -58,14 +58,14 @@ const CASES: readonly PayloadCase[] = [
       ...CONTEXT,
       phase: 'preview_failed',
       failure_category: 'api_rejected',
-      denial_reason: 'not_workspace_owner'
+      denial_reason: 'not_workspace_owner',
     },
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       phase: 'preview_failed',
       failure_category: 'api_rejected',
-      denial_reason: 'not_workspace_owner'
-    }
+      denial_reason: 'not_workspace_owner',
+    },
   },
   {
     name: 'a refused quote names the checkout code',
@@ -73,14 +73,14 @@ const CASES: readonly PayloadCase[] = [
       ...CONTEXT,
       phase: 'preview_failed',
       failure_category: 'api_rejected',
-      error_code: 'quote_not_allowed'
+      error_code: 'quote_not_allowed',
     },
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       phase: 'preview_failed',
       failure_category: 'api_rejected',
-      error_code: 'quote_not_allowed'
-    }
+      error_code: 'quote_not_allowed',
+    },
   },
   {
     name: 'a method choice names its rail and kind',
@@ -88,14 +88,14 @@ const CASES: readonly PayloadCase[] = [
       ...CONTEXT,
       phase: 'method_selected',
       rail: 'new',
-      method_kind: 'alipay'
+      method_kind: 'alipay',
     },
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       phase: 'method_selected',
       rail: 'new',
-      method_kind: 'alipay'
-    }
+      method_kind: 'alipay',
+    },
   },
   {
     name: 'a method on file carries no kind',
@@ -103,8 +103,8 @@ const CASES: readonly PayloadCase[] = [
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       phase: 'method_selected',
-      rail: 'on_file'
-    }
+      rail: 'on_file',
+    },
   },
   {
     name: 'a promo result names whether the link carried the code',
@@ -113,8 +113,8 @@ const CASES: readonly PayloadCase[] = [
       ...PAYLOAD_OF_CONTEXT,
       phase: 'promo',
       result: 'applied',
-      prefilled: true
-    }
+      prefilled: true,
+    },
   },
   {
     name: 'a promo checkout applied itself says so',
@@ -123,15 +123,15 @@ const CASES: readonly PayloadCase[] = [
       phase: 'promo',
       result: 'applied',
       prefilled: true,
-      auto_applied: true
+      auto_applied: true,
     },
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       phase: 'promo',
       result: 'applied',
       prefilled: true,
-      auto_applied: true
-    }
+      auto_applied: true,
+    },
   },
   {
     name: 'a promo the customer typed reports prefilled as false, not absent',
@@ -140,8 +140,8 @@ const CASES: readonly PayloadCase[] = [
       ...PAYLOAD_OF_CONTEXT,
       phase: 'promo',
       result: 'rejected',
-      prefilled: false
-    }
+      prefilled: false,
+    },
   },
   {
     name: 'a blocked pay names its reason',
@@ -149,21 +149,21 @@ const CASES: readonly PayloadCase[] = [
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       phase: 'pay_blocked',
-      reason: 'promo_unapplied'
-    }
+      reason: 'promo_unapplied',
+    },
   },
   {
     name: 'a failed preview without a refusal carries only its category',
     event: {
       ...CONTEXT,
       phase: 'preview_failed',
-      failure_category: 'network'
+      failure_category: 'network',
     },
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       phase: 'preview_failed',
-      failure_category: 'network'
-    }
+      failure_category: 'network',
+    },
   },
   {
     name: 'an abandoned checkout names the last phase it reached and how the customer left',
@@ -172,15 +172,15 @@ const CASES: readonly PayloadCase[] = [
       billing_op_id: 'op-1',
       phase: 'abandoned',
       last_phase: 'operation_linked',
-      exit: 'page_exit'
+      exit: 'page_exit',
     },
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       billing_op_id: 'op-1',
       phase: 'abandoned',
       last_phase: 'operation_linked',
-      exit: 'page_exit'
-    }
+      exit: 'page_exit',
+    },
   },
   {
     name: 'an ending names its screen and whose payment it was',
@@ -188,26 +188,26 @@ const CASES: readonly PayloadCase[] = [
       ...CONTEXT,
       phase: 'ended',
       ending_kind: 'success',
-      attribution: 'started'
+      attribution: 'started',
     },
     payload: {
       ...PAYLOAD_OF_CONTEXT,
       phase: 'ended',
       ending_kind: 'success',
-      attribution: 'started'
-    }
+      attribution: 'started',
+    },
   },
   {
     name: 'an ending no payment reached carries no attribution',
     event: { ...CONTEXT, phase: 'ended', ending_kind: 'refused' },
-    payload: { ...PAYLOAD_OF_CONTEXT, phase: 'ended', ending_kind: 'refused' }
-  }
+    payload: { ...PAYLOAD_OF_CONTEXT, phase: 'ended', ending_kind: 'refused' },
+  },
 ]
 
 describe('the checkout journey payload', () => {
   it.for(CASES)('$name', ({ event, payload }) => {
     expect(getCheckoutJourneyTelemetryEventPayload(event)).toStrictEqual(
-      payload
+      payload,
     )
   })
 })
@@ -216,7 +216,7 @@ const baseContext = {
   checkout_journey_id: 'journey-1',
   checkout_entered_at: '2026-09-09T00:00:00.000Z',
   entry_flow: 'initial_subscription',
-  entry_source: 'pricing'
+  entry_source: 'pricing',
 } as const
 
 describe('getCheckoutJourneyTelemetryEventName', () => {
@@ -225,10 +225,10 @@ describe('getCheckoutJourneyTelemetryEventName', () => {
       ...baseContext,
       phase: 'preview_ready',
       assignment_status: 'resolved',
-      assigned_arm: 'treatment'
+      assigned_arm: 'treatment',
     }
     expect(getCheckoutJourneyTelemetryEventName(event)).toBe(
-      'billing.checkout.preview_ready'
+      'billing.checkout.preview_ready',
     )
   })
 
@@ -243,10 +243,10 @@ describe('getCheckoutJourneyTelemetryEventName', () => {
       const event = {
         ...baseContext,
         phase,
-        assignment_status: 'unavailable'
+        assignment_status: 'unavailable',
       } as CheckoutJourneyTelemetryEvent
       expect(getCheckoutJourneyTelemetryEventName(event)).toBe(name)
-    }
+    },
   )
 })
 
@@ -256,7 +256,7 @@ describe('getCheckoutJourneyTelemetryEventPayload', () => {
       ...baseContext,
       phase: 'entered',
       assignment_status: 'resolved',
-      assigned_arm: 'control'
+      assigned_arm: 'control',
     }
     const payload = getCheckoutJourneyTelemetryEventPayload(event)
     expect(payload.schema_version).toBe(CHECKOUT_JOURNEY_SCHEMA_VERSION)
@@ -267,7 +267,7 @@ describe('getCheckoutJourneyTelemetryEventPayload', () => {
     const event: CheckoutJourneyTelemetryEvent = {
       ...baseContext,
       phase: 'entered',
-      assignment_status: 'unavailable'
+      assignment_status: 'unavailable',
     }
     const payload = getCheckoutJourneyTelemetryEventPayload(event)
     expect('billing_op_id' in payload).toBe(false)
@@ -280,7 +280,7 @@ describe('getCheckoutJourneyTelemetryEventPayload', () => {
       phase: 'entered',
       assignment_status: 'resolved',
       assigned_arm: 'treatment',
-      ui_mode: 'embedded'
+      ui_mode: 'embedded',
     }
     const payload = getCheckoutJourneyTelemetryEventPayload(event)
     expect(payload.ui_mode).toBe('embedded')
@@ -293,13 +293,13 @@ describe('getCheckoutJourneyTelemetryEventPayload', () => {
       assignment_status: 'resolved',
       assigned_arm: 'treatment',
       failure_category: 'network',
-      preview_revision: 'rev-7'
+      preview_revision: 'rev-7',
     }
     const payload = getCheckoutJourneyTelemetryEventPayload(event)
     expect(payload).toMatchObject({
       phase: 'preview_failed',
       failure_category: 'network',
-      preview_revision: 'rev-7'
+      preview_revision: 'rev-7',
     })
   })
 
@@ -310,12 +310,12 @@ describe('getCheckoutJourneyTelemetryEventPayload', () => {
       assignment_status: 'resolved',
       assigned_arm: 'treatment',
       element: 'address',
-      element_phase: 'mount'
+      element_phase: 'mount',
     }
     const payload = getCheckoutJourneyTelemetryEventPayload(event)
     expect(payload).toMatchObject({
       element: 'address',
-      element_phase: 'mount'
+      element_phase: 'mount',
     })
   })
 })

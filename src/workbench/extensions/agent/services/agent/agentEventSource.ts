@@ -35,9 +35,10 @@ export function createAgentEventSource({
   reconnectDelayMs = 1000,
   maxReconnectDelayMs = 30_000,
   random = Math.random,
-  reportFailure = () => {}
+  reportFailure = () => {},
 }: AgentEventSourceOptions): AgentEventSocket {
   const listeners = new Set<(raw: unknown) => void>()
+  const observers = new Set<(raw: unknown) => void>()
   const statusListeners = new Set<(live: boolean) => void>()
   let socket: WebSocket | null = null
   let nextReconnectDelayMs = reconnectDelayMs
@@ -45,8 +46,8 @@ export function createAgentEventSource({
     () => void connect(),
     () => nextReconnectDelayMs,
     {
-      immediate: false
-    }
+      immediate: false,
+    },
   )
   let connectGeneration = 0
   let connecting = false
@@ -67,7 +68,7 @@ export function createAgentEventSource({
     if (listeners.size === 0 || reconnectTimer.isPending.value) return
     const ceiling = Math.min(
       maxReconnectDelayMs,
-      reconnectDelayMs * 2 ** failedConnects
+      reconnectDelayMs * 2 ** failedConnects,
     )
     failedConnects += 1
     nextReconnectDelayMs = ceiling * (0.5 + 0.5 * random())
@@ -82,7 +83,7 @@ export function createAgentEventSource({
 
   function reportFailureOnce(
     error: unknown,
-    failure: AgentSocketFailure
+    failure: AgentSocketFailure,
   ): void {
     if (reportedFailures.has(failure)) return
     reportedFailures.add(failure)
@@ -156,6 +157,7 @@ export function createAgentEventSource({
         }
       }
       listeners.forEach((listener) => listener(frame))
+      observers.forEach((observer) => observer(frame))
     })
     current.addEventListener('error', () => {
       if (socket === current) current.close()
@@ -208,10 +210,14 @@ export function createAgentEventSource({
         if (listeners.size === 0) disconnect()
       }
     },
+    observe(observer) {
+      observers.add(observer)
+      return () => observers.delete(observer)
+    },
     onStatus(listener) {
       statusListeners.add(listener)
       listener(socket?.readyState === WebSocket.OPEN)
       return () => statusListeners.delete(listener)
-    }
+    },
   }
 }

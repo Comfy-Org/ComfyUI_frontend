@@ -1,23 +1,22 @@
 <script setup lang="ts">
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Button from '@comfyorg/design-system/button/Button'
+import FieldSwitch from '@comfyorg/design-system/field/FieldSwitch'
+import LayoutField from '@comfyorg/design-system/field/LayoutField'
+import NumberField from '@comfyorg/design-system/number-field/NumberField'
+import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
+import Slider from '@comfyorg/design-system/slider/Slider'
+import type { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
+import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Slider from '@comfyorg/design-system/slider/Slider'
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
-import NumberField from '@comfyorg/design-system/number-field/NumberField'
-import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
-import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { WidgetInputBaseClass } from '@/renderer/extensions/vueNodes/widgets/components/layout'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { cn } from '@comfyorg/tailwind-utils'
-
-import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
-import FieldSwitch from '@comfyorg/design-system/field/FieldSwitch'
-import LayoutField from '@comfyorg/design-system/field/LayoutField'
 
 const { t } = useI18n()
 const settingStore = useSettingStore()
@@ -27,40 +26,43 @@ const settingsDialog = useSettingsDialog()
 const showAdvancedParameters = computed({
   get: () => settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets'),
   set: (value) =>
-    settingStore.set('Comfy.Node.AlwaysShowAdvancedWidgets', value)
+    settingStore.setInBackground('Comfy.Node.AlwaysShowAdvancedWidgets', value),
 })
 
 const showToolbox = computed({
   get: () => settingStore.get('Comfy.Canvas.SelectionToolbox'),
-  set: (value) => settingStore.set('Comfy.Canvas.SelectionToolbox', value)
+  set: (value) =>
+    settingStore.setInBackground('Comfy.Canvas.SelectionToolbox', value),
 })
 
 const nodes2Enabled = computed({
   get: () => settingStore.get('Comfy.VueNodes.Enabled'),
-  set: (value) => settingStore.set('Comfy.VueNodes.Enabled', value)
+  set: (value) => settingStore.setInBackground('Comfy.VueNodes.Enabled', value),
 })
 
 // CANVAS settings
 const gridSpacing = computed({
   get: () => settingStore.get('Comfy.SnapToGrid.GridSize'),
-  set: (value) => settingStore.set('Comfy.SnapToGrid.GridSize', value)
+  set: (value) =>
+    settingStore.setInBackground('Comfy.SnapToGrid.GridSize', value),
 })
 
 const snapToGrid = computed({
   get: () => settingStore.get('pysssss.SnapToGrid'),
-  set: (value) => settingStore.set('pysssss.SnapToGrid', value)
+  set: (value) => settingStore.setInBackground('pysssss.SnapToGrid', value),
 })
 
 // CONNECTION LINKS settings
 const linkShape = computed({
   get: () => settingStore.get('Comfy.Graph.LinkMarkers'),
-  set: (value) => settingStore.set('Comfy.Graph.LinkMarkers', value)
+  set: (value) =>
+    settingStore.setInBackground('Comfy.Graph.LinkMarkers', value),
 })
 
 const linkShapeOptions = computed(() => [
   { value: LinkMarkerShape.None, name: t('g.none') },
   { value: LinkMarkerShape.Circle, name: t('shape.circle') },
-  { value: LinkMarkerShape.Arrow, name: t('shape.arrow') }
+  { value: LinkMarkerShape.Arrow, name: t('shape.arrow') },
 ])
 
 let theOldLinkRenderMode: LinkRenderType = LiteGraph.SPLINE_LINK
@@ -72,8 +74,8 @@ const showConnectedLinks = computed({
       theOldLinkRenderMode = oldLinkRenderMode
     }
     const newMode = value ? theOldLinkRenderMode : LiteGraph.HIDDEN_LINK
-    settingStore.set('Comfy.LinkRenderMode', newMode)
-  }
+    settingStore.setInBackground('Comfy.LinkRenderMode', newMode)
+  },
 })
 
 const GRID_SIZE_MIN = 1

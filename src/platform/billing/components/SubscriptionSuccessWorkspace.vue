@@ -28,7 +28,7 @@
               $t(
                 'workspacePanel.inviteMemberDialog.invitedMessage',
                 { emails: invitedEmails.join(', ') },
-                invitedEmails.length
+                invitedEmails.length,
               )
             }}
           </p>
@@ -66,21 +66,20 @@
 <script setup lang="ts">
 /**
  * The cloud app's binding of the shared success step, plus the team invite
- * that follows a multi-seat upgrade (ADR BILLING-WEB-0038).
+ * that follows a multi-seat upgrade (ADR BILLING-WEB-checkout-only-hosts-own-plan-selection).
  */
 import { CheckoutSuccess } from '@comfyorg/account-ui/billing/checkout'
+import type { PreviewSubscribeResponse } from '@comfyorg/billing-core'
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { refreshBilling } from '@/platform/billing/billingRefresh'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useCheckoutCopy } from '@/platform/billing/composables/useCheckoutCopy'
 import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
-import type { PreviewSubscribeResponse } from '@comfyorg/billing-core'
-import { useCheckoutCopy } from '@/platform/billing/composables/useCheckoutCopy'
-
 import InviteMembersForm from '@/platform/workspace/components/InviteMembersForm.vue'
 
 const {
@@ -88,7 +87,7 @@ const {
   previewData = null,
   teamPlan = null,
   billingCycle = 'monthly',
-  promoApplied = null
+  promoApplied = null,
 } = defineProps<{
   tierKey?: Exclude<TierKey, 'free' | 'founder'> | null
   previewData?: PreviewSubscribeResponse | null
@@ -114,7 +113,7 @@ const { maxSeats, occupiedSeats } = useBillingContext()
 const inviteFormMaxSeats = computed(() => maxSeats.value)
 const inviteFormOccupiedSeats = computed(() => occupiedSeats.value)
 const showInviteBlock = computed(
-  () => maxSeats.value === 0 || (maxSeats.value ?? 0) > 1
+  () => maxSeats.value === 0 || (maxSeats.value ?? 0) > 1,
 )
 
 const invitedEmails = ref<string[]>([])
@@ -125,7 +124,7 @@ const canSendInvites = computed(
   () =>
     maxSeats.value !== null &&
     occupiedSeats.value !== null &&
-    (inviteForm.value?.canSubmit ?? false)
+    (inviteForm.value?.canSubmit ?? false),
 )
 const isSendingInvites = computed(() => inviteForm.value?.loading ?? false)
 

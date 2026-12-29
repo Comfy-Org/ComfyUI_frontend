@@ -2,24 +2,24 @@ import type {
   LGraph,
   LGraphGroup,
   LGraphNode,
-  Reroute
+  Reroute,
 } from '@comfyorg/graph-model/entityRegistry'
-
-import {
-  createMutationView,
-  isTypedArrayMutationMethod
-} from '@/lib/litegraph/src/infrastructure/createMutationView'
-import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type {
   PointTuple as LegacyPoint,
   SizeTuple as LegacySize,
   Point2D as Point,
-  Size2D as Size
+  Size2D as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
+
+import {
+  createMutationView,
+  isTypedArrayMutationMethod,
+} from '@/lib/litegraph/src/infrastructure/createMutationView'
+import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import type { LayoutOperation } from '@/renderer/core/layout/types'
-import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { UUID } from '@/utils/uuid'
 
 type GraphLayoutOwner = Pick<
@@ -46,7 +46,7 @@ const nodeAttachmentOwners = new Map<
 
 function nodeAttachmentOwner(
   graphId: UUID,
-  nodeId: LayoutNode['id']
+  nodeId: LayoutNode['id'],
 ): LayoutNode | undefined {
   return nodeAttachmentOwners.get(graphId)?.get(nodeId)?.deref()
 }
@@ -98,7 +98,7 @@ function nodeGeometryProjection(node: LayoutNode): NodeGeometryProjection {
     positionView: createMutationView(position, {
       commit: () => commitNodePosition(node),
       shouldCommitMethod: isTypedArrayMutationMethod,
-      synchronize: () => refreshNodeGeometry(node)
+      synchronize: () => refreshNodeGeometry(node),
     }),
     renderedSize: [0, 0],
     storedRect: new Float64Array(4),
@@ -106,8 +106,8 @@ function nodeGeometryProjection(node: LayoutNode): NodeGeometryProjection {
     sizeView: createMutationView(size, {
       commit: () => commitNodeSize(node),
       shouldCommitMethod: isTypedArrayMutationMethod,
-      synchronize: () => refreshNodeGeometry(node)
-    })
+      synchronize: () => refreshNodeGeometry(node),
+    }),
   }
   nodeGeometryProjections.set(node, projection)
   return projection
@@ -156,24 +156,24 @@ export function refreshNodeGeometry(node: LayoutNode): void {
     layoutStore.readNodeRect(
       attachment.graphId,
       attachment.id,
-      projection.buffer
+      projection.buffer,
     )
   }
 }
 
 export function readNodeRenderingSize(
   node: LayoutNode,
-  measured?: Size
+  measured?: Size,
 ): LegacySize {
   refreshNodeGeometry(node)
   const projection = nodeGeometryProjection(node)
   projection.renderedSize[0] = Math.max(
     projection.size[0],
-    measured?.width ?? 0
+    measured?.width ?? 0,
   )
   projection.renderedSize[1] = Math.max(
     projection.size[1],
-    measured?.height ?? 0
+    measured?.height ?? 0,
   )
   return projection.renderedSize
 }
@@ -194,7 +194,7 @@ function commitNodePosition(node: LayoutNode): void {
     layoutStore.readNodeRect(
       attachment.graphId,
       attachment.id,
-      projection.storedRect
+      projection.storedRect,
     ) &&
     projection.storedRect[0] === position.x &&
     projection.storedRect[1] === position.y
@@ -222,7 +222,7 @@ function commitNodeSize(node: LayoutNode): void {
     layoutStore.readNodeRect(
       attachment.graphId,
       attachment.id,
-      projection.storedRect
+      projection.storedRect,
     ) &&
     projection.storedRect[2] === projection.size[0] &&
     projection.storedRect[3] === projection.size[1]
@@ -231,7 +231,7 @@ function commitNodeSize(node: LayoutNode): void {
 
   resizeNodeLayout(node, {
     width: projection.size[0],
-    height: projection.size[1]
+    height: projection.size[1],
   })
   projection.geometryVersion = -1
   refreshNodeGeometry(node)
@@ -249,7 +249,7 @@ const rerouteAttachments = new WeakMap<
 function canvasOperationMeta() {
   return {
     source: LayoutSource.Canvas,
-    timestamp: Date.now()
+    timestamp: Date.now(),
   }
 }
 
@@ -283,10 +283,10 @@ function attachNodeLayoutIn(graphId: UUID, node: LayoutNode): void {
       position,
       size,
       zIndex: layoutStore.allocateZIndex(),
-      visible: true
+      visible: true,
     },
     nodeId: node.id,
-    type: 'createNode'
+    type: 'createNode',
   })
   adoptNodeAttachment(graphId, node)
 }
@@ -296,11 +296,11 @@ function adoptNodeAttachment(graphId: UUID, node: LayoutNode): void {
   const geometrySynchronized = layoutStore.readNodeRect(
     graphId,
     node.id,
-    projection.buffer
+    projection.buffer,
   )
   nodeAttachments.set(node, {
     graphId,
-    id: node.id
+    id: node.id,
   })
   setNodeAttachmentOwner(graphId, node)
   projection.layoutRef = layoutStore.getNodeLayoutRef(graphId, node.id)
@@ -311,7 +311,7 @@ function adoptNodeAttachment(graphId: UUID, node: LayoutNode): void {
 
 function transferableNodeAttachment(
   node: LGraphNode,
-  replacement: LGraphNode
+  replacement: LGraphNode,
 ): NodeLayoutAttachment | undefined {
   const attachment = nodeAttachments.get(node)
   if (
@@ -327,14 +327,14 @@ function transferableNodeAttachment(
 
 export function canTransferLayoutAttachment(
   node: LGraphNode,
-  replacement: LGraphNode
+  replacement: LGraphNode,
 ): boolean {
   return transferableNodeAttachment(node, replacement) !== undefined
 }
 
 export function transferLayoutAttachment(
   node: LGraphNode,
-  replacement: LGraphNode
+  replacement: LGraphNode,
 ): boolean {
   const attachment = transferableNodeAttachment(node, replacement)
   if (!attachment) return false
@@ -343,7 +343,7 @@ export function transferLayoutAttachment(
   const geometrySynchronized = layoutStore.readNodeRect(
     attachment.graphId,
     attachment.id,
-    replacementProjection.buffer
+    replacementProjection.buffer,
   )
 
   nodeAttachments.delete(node)
@@ -352,7 +352,7 @@ export function transferLayoutAttachment(
   setNodeAttachmentOwner(attachment.graphId, replacement)
   replacementProjection.layoutRef = layoutStore.getNodeLayoutRef(
     attachment.graphId,
-    attachment.id
+    attachment.id,
   )
   if (geometrySynchronized) {
     replacementProjection.geometryVersion = layoutStore.nodeGeometryVersion
@@ -361,7 +361,7 @@ export function transferLayoutAttachment(
 }
 
 function takeNodeLayoutAttachment(
-  node: LayoutNode
+  node: LayoutNode,
 ): LayoutAttachment<LayoutNode['id']> | undefined {
   const attachment = nodeAttachments.get(node)
   if (!attachment) return
@@ -383,13 +383,13 @@ export function detachNodeLayout(node: LayoutNode): void {
     ...canvasOperationMeta(),
     graphId: attachment.graphId,
     nodeId: attachment.id,
-    type: 'deleteNode'
+    type: 'deleteNode',
   })
 }
 
 export function attachGroupLayout(
   graph: LayoutGraph,
-  group: LGraphGroup
+  group: LGraphGroup,
 ): void {
   const graphId = graph.rootGraph.id
   if (layoutStore.getGroupLayout(graphId, group.id)) {
@@ -405,9 +405,9 @@ export function attachGroupLayout(
     layout: {
       id: group.id,
       position: { x: group.pos[0], y: group.pos[1] },
-      size: { width: group.size[0], height: group.size[1] }
+      size: { width: group.size[0], height: group.size[1] },
     },
-    type: 'createGroup'
+    type: 'createGroup',
   })
   groupAttachments.set(group, { graphId, id: group.id })
 }
@@ -421,14 +421,14 @@ export function detachGroupLayout(group: LGraphGroup): void {
     ...canvasOperationMeta(),
     graphId: attachment.graphId,
     groupId: attachment.id,
-    type: 'deleteGroup'
+    type: 'deleteGroup',
   })
 }
 
 /** Attaches a reroute, adopting an existing store entry when one exists. */
 export function materializeRerouteLayout(
   graph: LayoutGraph,
-  reroute: Reroute
+  reroute: Reroute,
 ): void {
   const graphId = graph.rootGraph.id
   if (layoutStore.getRerouteLayout(graphId, reroute.id)) {
@@ -441,7 +441,7 @@ export function materializeRerouteLayout(
     graphId,
     position: { x: reroute.pos[0], y: reroute.pos[1] },
     rerouteId: reroute.id,
-    type: 'createReroute'
+    type: 'createReroute',
   })
   rerouteAttachments.set(reroute, { graphId, id: reroute.id })
 }
@@ -455,7 +455,7 @@ export function detachRerouteLayout(reroute: Reroute): void {
     ...canvasOperationMeta(),
     graphId: attachment.graphId,
     rerouteId: attachment.id,
-    type: 'deleteReroute'
+    type: 'deleteReroute',
   })
 }
 
@@ -467,7 +467,7 @@ function moveNodeLayout(node: LayoutNode, position: Point): void {
     graphId: attachment.graphId,
     nodeId: attachment.id,
     position,
-    type: 'moveNode'
+    type: 'moveNode',
   })
 }
 
@@ -476,8 +476,8 @@ export function resizeNodeLayout(
   size: Size,
   {
     position,
-    source = LayoutSource.Canvas
-  }: { position?: Point; source?: LayoutSource } = {}
+    source = LayoutSource.Canvas,
+  }: { position?: Point; source?: LayoutSource } = {},
 ): void {
   const attachment = nodeAttachments.get(node)
   if (!attachment) return
@@ -487,10 +487,10 @@ export function resizeNodeLayout(
       [
         {
           nodeId: attachment.id,
-          bounds: { ...position, ...size }
-        }
+          bounds: { ...position, ...size },
+        },
       ],
-      { source }
+      { source },
     )
     return
   }
@@ -500,14 +500,14 @@ export function resizeNodeLayout(
     size,
     source,
     timestamp: Date.now(),
-    type: 'resizeNode'
+    type: 'resizeNode',
   })
 }
 
 export function setGroupBoundsLayout(
   group: LGraphGroup,
   position: Point,
-  size: Size
+  size: Size,
 ): void {
   const attachment = groupAttachments.get(group)
   if (!attachment) return
@@ -517,7 +517,7 @@ export function setGroupBoundsLayout(
     groupId: attachment.id,
     position,
     size,
-    type: 'setGroupBounds'
+    type: 'setGroupBounds',
   })
 }
 
@@ -529,7 +529,7 @@ export function moveRerouteLayout(reroute: Reroute, position: Point): void {
     graphId: attachment.graphId,
     position,
     rerouteId: attachment.id,
-    type: 'moveReroute'
+    type: 'moveReroute',
   })
 }
 
@@ -537,7 +537,7 @@ type OperationMeta = ReturnType<typeof canvasOperationMeta>
 
 function detachIoNodeAttachments(
   owner: GraphLayoutOwner,
-  meta: OperationMeta
+  meta: OperationMeta,
 ): LayoutOperation[] {
   return [owner.inputNode, owner.outputNode].flatMap(
     (ioNode): LayoutOperation[] => {
@@ -548,16 +548,16 @@ function detachIoNodeAttachments(
           ...meta,
           graphId: attachment.graphId,
           nodeId: attachment.id,
-          type: 'deleteNode'
-        }
+          type: 'deleteNode',
+        },
       ]
-    }
+    },
   )
 }
 
 function detachNodeAttachments(
   owner: GraphLayoutOwner,
-  meta: OperationMeta
+  meta: OperationMeta,
 ): LayoutOperation[] {
   return owner._nodes.flatMap((node): LayoutOperation[] => {
     const attachment = nodeAttachments.get(node)
@@ -565,7 +565,7 @@ function detachNodeAttachments(
     layoutStore.readNodeRect(
       attachment.graphId,
       attachment.id,
-      nodeGeometryProjection(node).buffer
+      nodeGeometryProjection(node).buffer,
     )
     nodeAttachments.delete(node)
     if (!deleteNodeAttachmentOwner(attachment.graphId, node)) return []
@@ -574,15 +574,15 @@ function detachNodeAttachments(
         ...meta,
         graphId: attachment.graphId,
         nodeId: attachment.id,
-        type: 'deleteNode'
-      }
+        type: 'deleteNode',
+      },
     ]
   })
 }
 
 function detachGroupAttachments(
   owner: GraphLayoutOwner,
-  meta: OperationMeta
+  meta: OperationMeta,
 ): LayoutOperation[] {
   return owner._groups.flatMap((group): LayoutOperation[] => {
     const attachment = groupAttachments.get(group)
@@ -594,15 +594,15 @@ function detachGroupAttachments(
         ...meta,
         graphId: attachment.graphId,
         groupId: attachment.id,
-        type: 'deleteGroup'
-      }
+        type: 'deleteGroup',
+      },
     ]
   })
 }
 
 function detachRerouteAttachments(
   owner: GraphLayoutOwner,
-  meta: OperationMeta
+  meta: OperationMeta,
 ): LayoutOperation[] {
   return [...owner.reroutes.values()].flatMap((reroute): LayoutOperation[] => {
     const attachment = rerouteAttachments.get(reroute)
@@ -614,8 +614,8 @@ function detachRerouteAttachments(
         ...meta,
         graphId: attachment.graphId,
         rerouteId: attachment.id,
-        type: 'deleteReroute'
-      }
+        type: 'deleteReroute',
+      },
     ]
   })
 }
@@ -627,7 +627,7 @@ function detachRerouteAttachments(
  */
 export function detachGraphLayouts(
   graphs: readonly GraphLayoutOwner[],
-  { removeRootKeyedLayouts = true }: { removeRootKeyedLayouts?: boolean } = {}
+  { removeRootKeyedLayouts = true }: { removeRootKeyedLayouts?: boolean } = {},
 ): void {
   const meta = canvasOperationMeta()
   const operations: LayoutOperation[] = []
@@ -640,7 +640,7 @@ export function detachGraphLayouts(
     const rootKeyed = [
       ...detachNodeAttachments(owner, meta),
       ...detachGroupAttachments(owner, meta),
-      ...detachRerouteAttachments(owner, meta)
+      ...detachRerouteAttachments(owner, meta),
     ]
     if (removeRootKeyedLayouts) operations.push(...rootKeyed)
     for (const subgraph of owner._subgraphs.values()) collect(subgraph)

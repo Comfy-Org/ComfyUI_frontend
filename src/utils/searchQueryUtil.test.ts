@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildPackSearchFallbacks,
   splitOnSeparators,
-  toRepoName
+  toRepoName,
 } from '@/utils/searchQueryUtil'
 
 describe('splitOnSeparators', () => {
@@ -12,16 +12,16 @@ describe('splitOnSeparators', () => {
     { input: 'euler-discrete-scheduler', expected: 'euler discrete scheduler' },
     {
       input: 'ComfyUI-Euler_DiscreteScheduler',
-      expected: 'ComfyUI Euler DiscreteScheduler'
+      expected: 'ComfyUI Euler DiscreteScheduler',
     },
     {
       input: 'comfyui-seedvr2_videoupscaler',
-      expected: 'comfyui seedvr2 videoupscaler'
+      expected: 'comfyui seedvr2 videoupscaler',
     },
     { input: 'qwen3-vl', expected: 'qwen3 vl' },
     { input: 'comfyui-47064894', expected: 'comfyui 47064894' },
     { input: 'euler  discrete', expected: 'euler discrete' },
-    { input: '--euler-discrete--', expected: 'euler discrete' }
+    { input: '--euler-discrete--', expected: 'euler discrete' },
   ])('splits "$input" into "$expected"', ({ input, expected }) => {
     expect(splitOnSeparators(input)).toBe(expected)
   })
@@ -40,7 +40,7 @@ describe('splitOnSeparators', () => {
     'minimax h3',
     'euler discrete scheduler',
     'scheduler',
-    ''
+    '',
   ])('leaves %j unchanged', (input) => {
     expect(splitOnSeparators(input)).toBe(input)
   })
@@ -52,17 +52,17 @@ describe('toRepoName', () => {
     { query: 'github.com/kijai/ComfyUI-KJNodes', expected: 'ComfyUI-KJNodes' },
     {
       query: 'https://github.com/kijai/ComfyUI-KJNodes',
-      expected: 'ComfyUI-KJNodes'
+      expected: 'ComfyUI-KJNodes',
     },
     {
       query: 'https://www.github.com/kijai/ComfyUI-KJNodes',
-      expected: 'ComfyUI-KJNodes'
+      expected: 'ComfyUI-KJNodes',
     },
     { query: 'GitHub.com/kijai/ComfyUI-KJNodes', expected: 'ComfyUI-KJNodes' },
     { query: 'github.com/kijai/kjnodes', expected: 'kjnodes' },
     {
       query: 'git@github.com:kijai/ComfyUI-KJNodes.git',
-      expected: 'ComfyUI-KJNodes'
+      expected: 'ComfyUI-KJNodes',
     },
     { query: 'kijai/ComfyUI-KJNodes', expected: 'ComfyUI-KJNodes' },
     { query: 'kijai/comfyui-kjnodes.git', expected: 'comfyui-kjnodes' },
@@ -75,14 +75,14 @@ describe('toRepoName', () => {
     { query: 'kijai/comfyui-kjnodes / /', expected: 'comfyui-kjnodes' },
     {
       query: 'ltdrdata/ComfyUI-Manager.git /',
-      expected: 'ComfyUI-Manager'
+      expected: 'ComfyUI-Manager',
     },
     { query: 'Comfy-Org/ComfyUI-Manager', expected: 'ComfyUI-Manager' },
     { query: 'ZHO-ZHO-ZHO/ComfyUI-Gemini', expected: 'ComfyUI-Gemini' },
     {
       query: 'ainvfx/comfyui-seedvr2_videoupscaler',
-      expected: 'comfyui-seedvr2_videoupscaler'
-    }
+      expected: 'comfyui-seedvr2_videoupscaler',
+    },
   ])('strips "$query" to "$expected"', ({ query, expected }) => {
     expect(toRepoName(query)).toBe(expected)
   })
@@ -95,10 +95,10 @@ describe('toRepoName', () => {
     '/pulls',
     '.git',
     '/',
-    '#readme'
+    '#readme',
   ])('strips the URL tail "%s" from a GitHub repo URL', (tail) => {
     expect(toRepoName(`https://github.com/kijai/ComfyUI-KJNodes${tail}`)).toBe(
-      'ComfyUI-KJNodes'
+      'ComfyUI-KJNodes',
     )
   })
 
@@ -116,7 +116,7 @@ describe('toRepoName', () => {
 
       expect(toRepoName(`a/${slug}`)).toBe(slug)
       expect(toRepoName(`a/${slug}!`)).toBe(`a/${slug}!`)
-    }
+    },
   )
 
   it.for([
@@ -126,12 +126,12 @@ describe('toRepoName', () => {
     { query: ' comfyui-kjnodes.git// ', expected: 'comfyui-kjnodes' },
     { query: 'trailing-slash/', expected: 'trailing-slash' },
     { query: 'kijai/kjnodes/', expected: 'kijai/kjnodes' },
-    { query: 'image/upscaling/', expected: 'image/upscaling' }
+    { query: 'image/upscaling/', expected: 'image/upscaling' },
   ])(
     'drops only the suffix from "$query" to "$expected"',
     ({ query, expected }) => {
       expect(toRepoName(query)).toBe(expected)
-    }
+    },
   )
 
   it.for([
@@ -152,7 +152,7 @@ describe('toRepoName', () => {
     'kijai/comfyui-',
     'kijai/kjnodes',
     'owner/repo-name/tree/main',
-    'github.com/kijai'
+    'github.com/kijai',
   ])('keeps %j unchanged', (query) => {
     expect(toRepoName(query)).toBe(query)
   })
@@ -162,38 +162,38 @@ describe('buildPackSearchFallbacks', () => {
   it.for([
     {
       query: 'ComfyUI-KJNodes.git',
-      expected: ['ComfyUI-KJNodes', 'ComfyUI KJNodes']
+      expected: ['ComfyUI-KJNodes', 'ComfyUI KJNodes'],
     },
     {
       query: 'kijai/comfyui-KJNodes//',
-      expected: ['comfyui-KJNodes', 'comfyui KJNodes']
+      expected: ['comfyui-KJNodes', 'comfyui KJNodes'],
     },
     {
       query: 'kijai/comfyui-KJNodes',
-      expected: ['comfyui-KJNodes', 'comfyui KJNodes']
+      expected: ['comfyui-KJNodes', 'comfyui KJNodes'],
     },
     {
       query: 'kijai/comfyui-KJNodes/',
-      expected: ['comfyui-KJNodes', 'comfyui KJNodes']
+      expected: ['comfyui-KJNodes', 'comfyui KJNodes'],
     },
     {
       query: 'https://github.com/kijai/ComfyUI-KJNodes',
-      expected: ['ComfyUI-KJNodes', 'ComfyUI KJNodes']
+      expected: ['ComfyUI-KJNodes', 'ComfyUI KJNodes'],
     },
     {
       query: 'kijai/comfyui-kjnodes /',
-      expected: ['comfyui-kjnodes', 'comfyui kjnodes']
+      expected: ['comfyui-kjnodes', 'comfyui kjnodes'],
     },
     {
       query: 'kijai/comfyui-kjnodes / /',
-      expected: ['comfyui-kjnodes', 'comfyui kjnodes']
+      expected: ['comfyui-kjnodes', 'comfyui kjnodes'],
     },
     { query: 'comfyui-kjnodes /', expected: ['comfyui kjnodes'] },
     {
       query: 'euler-discrete-scheduler',
-      expected: ['euler discrete scheduler']
+      expected: ['euler discrete scheduler'],
     },
-    { query: 'github.com/kijai/kjnodes', expected: ['kjnodes'] }
+    { query: 'github.com/kijai/kjnodes', expected: ['kjnodes'] },
   ])('yields $expected for "$query"', ({ query, expected }) => {
     expect(buildPackSearchFallbacks(query)).toEqual(expected)
   })
@@ -216,7 +216,7 @@ describe('buildPackSearchFallbacks', () => {
     '   ',
     'gguf ',
     'euler  discrete',
-    ' euler \t discrete '
+    ' euler \t discrete ',
   ])('yields nothing for %j', (query) => {
     expect(buildPackSearchFallbacks(query)).toEqual([])
   })

@@ -11,14 +11,17 @@ function readProject(repoRoot: string) {
   const listed = execFileSync(
     'git',
     ['ls-files', '--', ...SOURCE_ROOTS, 'components.d.ts'],
-    { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 }
+    { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 },
   )
   const files = listed
     .split('\n')
     .filter((file) => /\.(vue|css|ts)$/.test(file))
     .filter((file) => !file.endsWith('.d.ts') || file === 'components.d.ts')
   return new Map(
-    files.map((file) => [file, readFileSync(path.join(repoRoot, file), 'utf8')])
+    files.map((file) => [
+      file,
+      readFileSync(path.join(repoRoot, file), 'utf8'),
+    ]),
   )
 }
 
@@ -36,12 +39,12 @@ function formatFinding({ file, line, tag, tokens }: Finding) {
 function removeFindings(
   repoRoot: string,
   files: ReadonlyMap<string, string>,
-  byFile: ReadonlyMap<string, Finding[]>
+  byFile: ReadonlyMap<string, Finding[]>,
 ) {
   for (const [file, list] of byFile)
     writeFileSync(
       path.join(repoRoot, file),
-      applyFindings(files.get(file)!, list)
+      applyFindings(files.get(file)!, list),
     )
 }
 

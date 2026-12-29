@@ -15,12 +15,12 @@ export function useWorkspaceDialogs() {
       key: 'delete-workspace',
       component,
       props: options,
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
   }
 
   async function showCreateWorkspaceDialog(
-    onConfirm?: (name: string) => void | Promise<void>
+    onConfirm?: (name: string) => void | Promise<void>,
   ) {
     const { default: component } =
       await import('@/platform/workspace/components/dialogs/CreateWorkspaceDialogContent.vue')
@@ -29,13 +29,13 @@ export function useWorkspaceDialogs() {
       component,
       props: { onConfirm },
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
   async function showTeamWorkspacesDialog(
-    onConfirm?: (name: string) => void | Promise<void>
+    onConfirm?: (name: string) => void | Promise<void>,
   ) {
     const { default: component } =
       await import('@/platform/account/components/dialogs/TeamWorkspacesDialogContent.vue')
@@ -44,8 +44,8 @@ export function useWorkspaceDialogs() {
       component,
       props: { onConfirm },
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
@@ -55,7 +55,7 @@ export function useWorkspaceDialogs() {
     return dialogStore.showDialog({
       key: 'leave-workspace',
       component,
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
   }
 
@@ -66,8 +66,8 @@ export function useWorkspaceDialogs() {
       key: 'edit-workspace',
       component,
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
@@ -79,9 +79,9 @@ export function useWorkspaceDialogs() {
       component,
       props: {
         memberId,
-        onRemoved: () => void refreshBilling('account')
+        onRemoved: () => void refreshBilling('account'),
       },
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
   }
 
@@ -96,7 +96,7 @@ export function useWorkspaceDialogs() {
       key: 'change-member-role',
       component,
       props,
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
   }
 
@@ -111,7 +111,7 @@ export function useWorkspaceDialogs() {
       key: 'workspace-admin',
       component,
       props,
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
   }
 
@@ -127,7 +127,7 @@ export function useWorkspaceDialogs() {
       key: 'set-member-credit-limit',
       component,
       props,
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
   }
 
@@ -138,8 +138,8 @@ export function useWorkspaceDialogs() {
       key: 'invite-member',
       component,
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
@@ -150,8 +150,8 @@ export function useWorkspaceDialogs() {
       key: 'invite-member-upsell',
       component,
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
@@ -162,8 +162,8 @@ export function useWorkspaceDialogs() {
       key: 'invite-link-invalid',
       component,
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
@@ -176,8 +176,8 @@ export function useWorkspaceDialogs() {
       component,
       props,
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
@@ -189,9 +189,9 @@ export function useWorkspaceDialogs() {
       component,
       props: {
         inviteId,
-        onRevoked: () => void refreshBilling('account')
+        onRevoked: () => void refreshBilling('account'),
       },
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
   }
   return {
@@ -208,6 +208,6 @@ export function useWorkspaceDialogs() {
     showInviteMemberDialog,
     showInviteMemberUpsellDialog,
     showInviteLinkInvalidDialog,
-    showInviteWrongAccountDialog
+    showInviteWrongAccountDialog,
   }
 }

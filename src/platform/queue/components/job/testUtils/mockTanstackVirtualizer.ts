@@ -17,7 +17,7 @@ vi.mock<unknown>(import('@tanstack/vue-virtual'), async () => {
             key: options.getItemKey?.(index) ?? index,
             index,
             start,
-            size
+            size,
           }
 
           start += size
@@ -26,8 +26,8 @@ vi.mock<unknown>(import('@tanstack/vue-virtual'), async () => {
 
         return {
           getVirtualItems: () => items,
-          getTotalSize: () => start
+          getTotalSize: () => start,
         }
-      })
+      }),
   }
 })

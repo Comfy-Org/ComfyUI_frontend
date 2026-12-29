@@ -41,10 +41,21 @@ export interface BillingTab {
   close(): void
 }
 
+/**
+ * `window.open` that reports a refused open as `null`: Chrome can throw
+ * ("The provided callback is no longer runnable") instead of returning `null`.
+ */
+function tryOpen(url: string): Window | null {
+  try {
+    return window.open(url, '_blank')
+  } catch {
+    return null
+  }
+}
+
 /** Opens a billing page in a new tab; `false` only when the browser blocked it. */
 export function openBillingUrl(url: string): boolean {
-  const tab = window.open(url, '_blank')
-  return tab !== null || handsPopupsToSystemBrowser()
+  return tryOpen(url) !== null || handsPopupsToSystemBrowser()
 }
 
 /**
@@ -58,10 +69,10 @@ export function reserveBillingTab(opening?: OpeningPage): BillingTab | null {
       navigate: (url) => {
         window.open(url, '_blank')
       },
-      close: () => {}
+      close: () => {},
     }
   }
-  const tab = window.open('', '_blank')
+  const tab = tryOpen('')
   if (!tab) return null
   tab.opener = null
   if (opening) paintOpeningPage(tab.document, opening)
@@ -69,6 +80,6 @@ export function reserveBillingTab(opening?: OpeningPage): BillingTab | null {
     navigate: (url) => {
       tab.location.href = url
     },
-    close: () => tab.close()
+    close: () => tab.close(),
   }
 }

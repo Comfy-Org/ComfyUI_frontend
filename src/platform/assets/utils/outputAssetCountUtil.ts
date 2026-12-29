@@ -1,6 +1,7 @@
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetType } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
 type SelectedJobOutputs = {
@@ -9,7 +10,7 @@ type SelectedJobOutputs = {
 }
 
 export function getAssetOutputCount(
-  asset: Pick<AssetItem, 'user_metadata'>
+  asset: Pick<AssetItem, 'user_metadata'>,
 ): number {
   const count = asset.user_metadata?.outputCount
   return typeof count === 'number' && count > 0 ? count : 1
@@ -44,7 +45,7 @@ export function getTotalAssetOutputCount(assets: readonly AssetItem[]): number {
     if (!metadata) {
       individualCounts.set(
         asset.id,
-        isJobOutput ? getAssetOutputCount(asset) : 1
+        isJobOutput ? getAssetOutputCount(asset) : 1,
       )
       continue
     }
@@ -57,14 +58,14 @@ export function getTotalAssetOutputCount(assets: readonly AssetItem[]): number {
 
     selectedOutputs.expectedCount = Math.max(
       selectedOutputs.expectedCount,
-      getAssetOutputCount(asset)
+      getAssetOutputCount(asset),
     )
     selectedOutputs.outputKeys.add(
       getOutputKey({
         nodeId: metadata.nodeId,
         subfolder: metadata.subfolder,
-        filename: asset.name
-      }) ?? `asset:${asset.id}`
+        filename: asset.name,
+      }) ?? `asset:${asset.id}`,
     )
   }
 

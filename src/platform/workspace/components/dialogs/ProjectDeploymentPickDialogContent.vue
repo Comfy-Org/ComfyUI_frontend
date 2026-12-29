@@ -12,7 +12,7 @@
         $t(
           'deploymentSwitcher.projectSwitchDialog.body',
           { project: projectName },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       }}
     </p>
@@ -106,20 +106,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
 import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
+import { computed, ref, useId } from 'vue'
+
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import DeploymentStatusIcon from '@/platform/workspace/components/DeploymentStatusIcon.vue'
 import {
   COMFY_CLOUD_ROW,
-  useDeploymentLabels
+  useDeploymentLabels,
 } from '@/platform/workspace/composables/useDeploymentLabels'
 
 const { projectName, sharedCloudAllowed, deployments, onResult } = defineProps<{
@@ -135,11 +135,11 @@ const { deploymentRowLabels } = useDeploymentLabels()
 
 const options = computed(() => [
   ...(sharedCloudAllowed ? [deploymentRowLabels(null)] : []),
-  ...deployments.map((deployment) => deploymentRowLabels(deployment))
+  ...deployments.map((deployment) => deploymentRowLabels(deployment)),
 ])
 
 const selectedOption = computed(() =>
-  options.value.find((option) => option.value === selected.value)
+  options.value.find((option) => option.value === selected.value),
 )
 
 function confirm() {

@@ -13,7 +13,7 @@ export interface AutoTopUpBannerInput {
 
 /** The auto top-up banner for a served failed auto top-up, shown only to who can manage it on an active plan. */
 export function deriveAutoTopUpBanner(
-  input: AutoTopUpBannerInput
+  input: AutoTopUpBannerInput,
 ): AutoTopUpBannerKind | null {
   if (!input.enabled || !input.canManageAutoTopUp) return null
   if (input.isPaused || !input.hasActivePlan) return null

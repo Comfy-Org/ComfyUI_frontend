@@ -5,7 +5,7 @@ import { computed, shallowRef } from 'vue'
 
 import type {
   AgentModelFeatureSelection,
-  AgentModelSelection
+  AgentModelSelection,
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import {
   AgentApiError,
@@ -14,14 +14,14 @@ import {
   isModelSelectionDisabledRefusal,
   isModelUnavailableRefusal,
   isNetworkFeaturesError,
-  isRetryableHttpFeaturesError
+  isRetryableHttpFeaturesError,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 
 import { useAgentSendGateStore } from './agentSendGateStore'
 import type {
   ModelSelectionData,
   ModelSelectionEvent,
-  ModelSelectionState
+  ModelSelectionState,
 } from './modelSelectionState'
 import {
   INITIAL_MODEL_SELECTION_STATE,
@@ -29,7 +29,7 @@ import {
   normalizeModelThreadId,
   reduceModelSelection,
   resolveTurnModelSelection,
-  selectedModelFromData
+  selectedModelFromData,
 } from './modelSelectionState'
 
 type SaveModelSelectionOutcome =
@@ -105,7 +105,7 @@ export const useAgentModelSelectionStore = defineStore(
 
     function canReuseCache(
       normalizedThreadId: string | null,
-      force: boolean
+      force: boolean,
     ): boolean {
       if (force || Date.now() >= cacheExpiresAtMs) return false
       if (state.value.phase === 'unavailable') return true
@@ -117,14 +117,14 @@ export const useAgentModelSelectionStore = defineStore(
 
     function applyLoadResult(
       normalizedThreadId: string | null,
-      result: FeaturesResult
+      result: FeaturesResult,
     ): void {
       if (result.ok) {
         cacheExpiresAtMs = Date.now() + cacheDurationMs(result.value.max_age_s)
         dispatch({
           type: 'load_succeeded',
           threadId: normalizedThreadId,
-          features: result.value
+          features: result.value,
         })
         return
       }
@@ -139,7 +139,7 @@ export const useAgentModelSelectionStore = defineStore(
         cacheExpiresAtMs = 0
         dispatch({
           type: 'load_retryable_error',
-          threadId: normalizedThreadId
+          threadId: normalizedThreadId,
         })
         return
       }
@@ -151,14 +151,14 @@ export const useAgentModelSelectionStore = defineStore(
     function tryReuseCachedLoad(
       normalizedThreadId: string | null,
       threadChanged: boolean,
-      force: boolean
+      force: boolean,
     ): boolean {
       if (!canReuseCache(normalizedThreadId, force)) return false
       if (threadChanged) {
         advanceContextEpoch()
         dispatch({
           type: 'load_unavailable',
-          threadId: normalizedThreadId
+          threadId: normalizedThreadId,
         })
       }
       return true
@@ -166,7 +166,7 @@ export const useAgentModelSelectionStore = defineStore(
 
     async function load(
       nextThreadId: string | null = null,
-      options: { force?: boolean } = {}
+      options: { force?: boolean } = {},
     ): Promise<void> {
       const normalizedThreadId = normalizeModelThreadId(nextThreadId)
       const threadChanged = state.value.threadId !== normalizedThreadId
@@ -175,7 +175,7 @@ export const useAgentModelSelectionStore = defineStore(
         tryReuseCachedLoad(
           normalizedThreadId,
           threadChanged,
-          options.force === true
+          options.force === true,
         )
       )
         return
@@ -193,7 +193,7 @@ export const useAgentModelSelectionStore = defineStore(
 
       const result = await api.getModelFeatures({
         threadId: normalizedThreadId ?? undefined,
-        signal: controller.signal
+        signal: controller.signal,
       })
 
       if (activeLoadController === controller) activeLoadController = null
@@ -209,7 +209,7 @@ export const useAgentModelSelectionStore = defineStore(
         deferredRefresh = {
           contextEpoch: loadContextEpoch,
           threadId: normalizedThreadId,
-          result
+          result,
         }
         return
       }
@@ -226,7 +226,7 @@ export const useAgentModelSelectionStore = defineStore(
         data.selectionSource === 'default' &&
         data.defaultSelectionId !== CHINA_DEFAULT_SELECTION_ID &&
         data.selections.some(
-          (option) => option.id === CHINA_DEFAULT_SELECTION_ID
+          (option) => option.id === CHINA_DEFAULT_SELECTION_ID,
         )
       )
     }
@@ -256,7 +256,7 @@ export const useAgentModelSelectionStore = defineStore(
 
     function matchesSentModel(
       sent: AgentModelSelection,
-      currentSend: AgentModelSelection
+      currentSend: AgentModelSelection,
     ): boolean {
       if (sent.model_id !== currentSend.model_id) return false
       if (sent.option_id === undefined) return true
@@ -264,14 +264,14 @@ export const useAgentModelSelectionStore = defineStore(
     }
 
     function findSelectedOption(
-      data: ModelSelectionData | null
+      data: ModelSelectionData | null,
     ): AgentModelFeatureSelection | undefined {
       return data?.selections.find((option) => option.id === data.selectedId)
     }
 
     function matchesRefusedOption(
       data: ModelSelectionData | null,
-      failedModelSelection: AgentModelSelection | undefined
+      failedModelSelection: AgentModelSelection | undefined,
     ): string | null {
       if (!data) return null
       if (failedModelSelection === undefined) return data.selectedId
@@ -286,7 +286,7 @@ export const useAgentModelSelectionStore = defineStore(
 
     async function handleTurnModelUnavailable(
       failedThreadId: string | null,
-      failedModelSelection?: AgentModelSelection
+      failedModelSelection?: AgentModelSelection,
     ): Promise<void> {
       const normalized = normalizeModelThreadId(failedThreadId)
       if (normalized !== state.value.threadId) return
@@ -297,7 +297,7 @@ export const useAgentModelSelectionStore = defineStore(
       if (refusedId !== null) {
         dispatch({
           type: 'override_refused',
-          scope: { kind: 'selections', ids: [refusedId] }
+          scope: { kind: 'selections', ids: [refusedId] },
         })
         dispatch({ type: 'fallback_to_default' })
       }
@@ -307,7 +307,7 @@ export const useAgentModelSelectionStore = defineStore(
       if (
         matchesRefusedOption(
           activeModelSelectionData(state.value),
-          failedModelSelection
+          failedModelSelection,
         ) !== null
       ) {
         dispatch({ type: 'fallback_to_default' })
@@ -346,7 +346,7 @@ export const useAgentModelSelectionStore = defineStore(
       >['scope'],
       revision: number,
       startContextEpoch: number,
-      status: 'unavailable' | 'disabled'
+      status: 'unavailable' | 'disabled',
     ): Promise<SaveModelSelectionOutcome> {
       if (
         startContextEpoch !== contextEpoch ||
@@ -373,14 +373,14 @@ export const useAgentModelSelectionStore = defineStore(
       cause: unknown,
       selectionId: string,
       revision: number,
-      startContextEpoch: number
+      startContextEpoch: number,
     ): Promise<SaveModelSelectionOutcome> {
       if (isModelUnavailableRefusal(cause)) {
         return handleRefusedSave(
           { kind: 'selections', ids: [selectionId] },
           revision,
           startContextEpoch,
-          'unavailable'
+          'unavailable',
         )
       }
       if (isModelSelectionDisabledRefusal(cause)) {
@@ -388,7 +388,7 @@ export const useAgentModelSelectionStore = defineStore(
           { kind: 'all' },
           revision,
           startContextEpoch,
-          'disabled'
+          'disabled',
         )
       }
       if (cause instanceof AgentApiError && cause.status === 404) {
@@ -404,7 +404,7 @@ export const useAgentModelSelectionStore = defineStore(
     async function persistSelection(
       targetThreadId: string | null,
       selection: Parameters<typeof api.putModelPreference>[0],
-      startContextEpoch: number
+      startContextEpoch: number,
     ): Promise<Awaited<ReturnType<typeof api.putModelPreference>>> {
       pendingSaveCount += 1
       try {
@@ -418,10 +418,10 @@ export const useAgentModelSelectionStore = defineStore(
 
     async function commitSavedSelection(
       selectionId: string,
-      revision: number
+      revision: number,
     ): Promise<SaveModelSelectionOutcome> {
       const currentSelections = activeModelSelectionData(
-        state.value
+        state.value,
       )?.selections
       if (!currentSelections?.some((option) => option.id === selectionId)) {
         if (
@@ -440,7 +440,7 @@ export const useAgentModelSelectionStore = defineStore(
     }
 
     async function save(
-      selectionId: string
+      selectionId: string,
     ): Promise<SaveModelSelectionOutcome> {
       const initialData = activeModelSelectionData(state.value)
       if (!initialData?.selections.some((option) => option.id === selectionId))
@@ -454,14 +454,14 @@ export const useAgentModelSelectionStore = defineStore(
         return { status: 'superseded' }
 
       const currentMatch = activeModelSelectionData(
-        state.value
+        state.value,
       )?.selections.find((option) => option.id === selectionId)
       if (!currentMatch) return { status: 'unavailable' }
 
       const result = await persistSelection(
         state.value.threadId,
         currentMatch.send,
-        startContextEpoch
+        startContextEpoch,
       )
       if (startContextEpoch !== contextEpoch) return { status: 'superseded' }
 
@@ -470,7 +470,7 @@ export const useAgentModelSelectionStore = defineStore(
           result.cause,
           selectionId,
           revision,
-          startContextEpoch
+          startContextEpoch,
         )
       }
       if (revision <= appliedSaveRevision) return { status: 'superseded' }
@@ -498,7 +498,7 @@ export const useAgentModelSelectionStore = defineStore(
      * `save` PUT; sends before the PUT resolves keep the prior selection.
      */
     function turnModelSelectionForThread(
-      targetThreadId: string | null
+      targetThreadId: string | null,
     ): AgentModelSelection | undefined {
       if (state.value.threadId !== normalizeModelThreadId(targetThreadId))
         return undefined
@@ -512,17 +512,17 @@ export const useAgentModelSelectionStore = defineStore(
     const groups = computed(() => activeData.value?.groups ?? [])
     const selectedId = computed(() => activeData.value?.selectedId ?? null)
     const selectionSource = computed(
-      () => activeData.value?.selectionSource ?? null
+      () => activeData.value?.selectionSource ?? null,
     )
     const selectedModel = computed(() =>
-      selectedModelFromData(activeData.value)
+      selectedModelFromData(activeData.value),
     )
     const switchingDisplayModel = computed(() =>
-      state.value.phase === 'loading' ? state.value.previousThreadModel : null
+      state.value.phase === 'loading' ? state.value.previousThreadModel : null,
     )
     const hasModels = computed(() => selections.value.length > 0)
     const turnModelSelection = computed(() =>
-      resolveTurnModelSelection(state.value)
+      resolveTurnModelSelection(state.value),
     )
 
     return {
@@ -542,7 +542,7 @@ export const useAgentModelSelectionStore = defineStore(
       handleTurnModelUnavailable,
       save,
       adoptThread,
-      reset
+      reset,
     }
-  }
+  },
 )

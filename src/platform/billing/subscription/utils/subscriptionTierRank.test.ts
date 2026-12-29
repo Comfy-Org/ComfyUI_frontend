@@ -7,7 +7,7 @@ describe('subscriptionTierRank', () => {
     const yearlyPro = getPlanRank({ tierKey: 'pro', billingCycle: 'yearly' })
     const monthlyStandard = getPlanRank({
       tierKey: 'standard',
-      billingCycle: 'monthly'
+      billingCycle: 'monthly',
     })
 
     expect(yearlyPro).toBeLessThan(monthlyStandard)
@@ -16,7 +16,7 @@ describe('subscriptionTierRank', () => {
   it('identifies downgrades correctly', () => {
     const result = isPlanDowngrade({
       current: { tierKey: 'pro', billingCycle: 'yearly' },
-      target: { tierKey: 'creator', billingCycle: 'monthly' }
+      target: { tierKey: 'creator', billingCycle: 'monthly' },
     })
 
     expect(result).toBe(true)
@@ -26,22 +26,22 @@ describe('subscriptionTierRank', () => {
     expect(
       isPlanDowngrade({
         current: { tierKey: 'standard', billingCycle: 'monthly' },
-        target: { tierKey: 'creator', billingCycle: 'monthly' }
-      })
+        target: { tierKey: 'creator', billingCycle: 'monthly' },
+      }),
     ).toBe(false)
 
     expect(
       isPlanDowngrade({
         current: { tierKey: 'creator', billingCycle: 'monthly' },
-        target: { tierKey: 'creator', billingCycle: 'monthly' }
-      })
+        target: { tierKey: 'creator', billingCycle: 'monthly' },
+      }),
     ).toBe(false)
   })
 
   it('treats unknown plans (e.g., founder) as non-downgrade cases', () => {
     const result = isPlanDowngrade({
       current: { tierKey: 'founder', billingCycle: 'monthly' },
-      target: { tierKey: 'standard', billingCycle: 'monthly' }
+      target: { tierKey: 'standard', billingCycle: 'monthly' },
     })
 
     expect(result).toBe(false)

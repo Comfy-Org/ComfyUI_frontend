@@ -18,7 +18,7 @@ export class TargetHandle {
     domElement: HTMLElement,
     private readonly onDraggingChange: DraggingChangeListener,
     private readonly onChange: ChangeListener,
-    name = 'CameraInfoTarget'
+    name = 'CameraInfoTarget',
   ) {
     this.proxy = new THREE.Object3D()
     this.proxy.name = `${name}Proxy`
@@ -94,7 +94,7 @@ export class TargetHandle {
     this.onChange({
       x: this.proxy.position.x,
       y: this.proxy.position.y,
-      z: this.proxy.position.z
+      z: this.proxy.position.z,
     })
   }
 }

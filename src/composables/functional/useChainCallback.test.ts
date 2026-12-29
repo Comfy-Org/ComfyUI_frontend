@@ -28,7 +28,7 @@ describe('useChainCallback', () => {
       undefined,
       function (this: typeof context) {
         expect(this.value).toBe('test')
-      }
+      },
     )
 
     chainedFn.call(context)

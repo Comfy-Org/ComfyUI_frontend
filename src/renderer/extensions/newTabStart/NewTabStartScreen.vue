@@ -66,7 +66,7 @@
           :class="
             cn(
               'mx-auto flex min-h-0 w-full flex-col gap-6 pt-6 pb-6',
-              START_SCREEN_COLUMN
+              START_SCREEN_COLUMN,
             )
           "
         >
@@ -108,11 +108,14 @@
 </template>
 
 <script setup lang="ts">
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { NewTabAction } from '@comfyorg/telemetry/types'
 import {
   onClickOutside,
   until,
   useEventListener,
-  useFocusWithin
+  useFocusWithin,
 } from '@vueuse/core'
 import {
   computed,
@@ -120,13 +123,10 @@ import {
   onUnmounted,
   ref,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { NewTabAction } from '@comfyorg/telemetry/types'
 import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -141,16 +141,16 @@ import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/ag
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 import { isFileDrag } from '@/workbench/extensions/agent/utils/attachableFiles'
 
-import StartScreenChips from './StartScreenChips.vue'
-import StartScreenRecentList from './StartScreenRecentList.vue'
-import StartScreenResultRow from './StartScreenResultRow.vue'
-import StartScreenResults from './StartScreenResults.vue'
-import StartScreenSearchBox from './StartScreenSearchBox.vue'
 import type { RecentRow } from './search/recentWorkflows'
 import { useRecentWorkflows } from './search/recentWorkflows'
 import type { StartScreenTarget } from './search/startScreenResults'
 import { resultsAnnouncement, sameTarget } from './search/startScreenResults'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
+import StartScreenChips from './StartScreenChips.vue'
+import StartScreenRecentList from './StartScreenRecentList.vue'
+import StartScreenResultRow from './StartScreenResultRow.vue'
+import StartScreenResults from './StartScreenResults.vue'
+import StartScreenSearchBox from './StartScreenSearchBox.vue'
 import {
   SECTION_LABEL,
   START_SCREEN_COLUMN,
@@ -158,13 +158,13 @@ import {
   isPlainEscape,
   resultOptionId,
   startScreenEscape,
-  useStartScreenArea
+  useStartScreenArea,
 } from './startScreenShared'
 import {
   START_SCREEN_TEST_ID,
   onStartScreenSearchFocusRequest,
   useStartScreenSearchHint,
-  useStartScreenShown
+  useStartScreenShown,
 } from './startScreenShell'
 import { useStartScreenActions } from './useStartScreenActions'
 import { useStartScreenTracking } from './useStartScreenTracking'
@@ -173,7 +173,7 @@ import { useStartScreenVisibility } from './useStartScreenVisibility'
 const EXIT_ANIMATED = {
   leaveActiveClass:
     'transition duration-200 ease-out motion-reduce:transition-none',
-  leaveToClass: '-translate-y-2 scale-98 opacity-0'
+  leaveToClass: '-translate-y-2 scale-98 opacity-0',
 }
 const EXIT_INSTANT = { leaveActiveClass: '', leaveToClass: '' }
 
@@ -197,13 +197,13 @@ watch(
     if (!isActive) return
     document.addEventListener('wheel', onCanvasWheel, {
       capture: true,
-      passive: false
+      passive: false,
     })
     onCleanup(() =>
-      document.removeEventListener('wheel', onCanvasWheel, { capture: true })
+      document.removeEventListener('wheel', onCanvasWheel, { capture: true }),
     )
   },
-  { immediate: true, flush: 'sync' }
+  { immediate: true, flush: 'sync' },
 )
 
 const {
@@ -219,7 +219,7 @@ const {
   browseTemplates,
   openRecent,
   openFile,
-  openTemplate
+  openTemplate,
 } = useStartScreenActions()
 
 const area = useStartScreenArea()
@@ -231,7 +231,7 @@ watch(
     query.value = ''
     composing.value = false
     tracking.searchInput('')
-  }
+  },
 )
 
 const { rows: recentRows, loaded: recentsLoaded } = useRecentWorkflows()
@@ -239,7 +239,7 @@ const { popular, results, isPending, isShown, activeTarget, move, highlight } =
   useStartScreenSearch(query, { recentRows, canAskAgent, active: visible })
 const activeOptionId = computed(() => {
   const index = results.value.targets.findIndex((target) =>
-    sameTarget(activeTarget.value, target)
+    sameTarget(activeTarget.value, target),
   )
   return index >= 0 ? resultOptionId(index) : undefined
 })
@@ -252,7 +252,7 @@ const endDrag = () => {
   dragKind.value = 'idle'
 }
 useEventListener(window, ['dragstart', 'dragenter'], startDrag, {
-  capture: true
+  capture: true,
 })
 useEventListener(window, ['dragend', 'drop'], endDrag, { capture: true })
 useEventListener(
@@ -261,7 +261,7 @@ useEventListener(
   (event: DragEvent) => {
     if (!event.relatedTarget) endDrag()
   },
-  { capture: true }
+  { capture: true },
 )
 
 const isListOpen = ref(false)
@@ -272,13 +272,13 @@ const { focused: searchFocused } = useFocusWithin(searchRef)
 onClickOutside(searchRef, () => (isListOpen.value = false))
 watch(query, () => (isListOpen.value = true))
 const showResults = computed(
-  () => isShown.value && isListOpen.value && !composing.value
+  () => isShown.value && isListOpen.value && !composing.value,
 )
 
 const announcement = computed(() =>
   showResults.value && !isPending.value
     ? resultsAnnouncement(results.value, t)
-    : ''
+    : '',
 )
 
 function moveOrReopen(step: 1 | -1): void {
@@ -299,7 +299,7 @@ const shortcutHint = useStartScreenSearchHint()
 onStartScreenSearchFocusRequest(() => searchBoxRef.value?.focus())
 
 const tracking = useStartScreenTracking({
-  hasRecents: () => recentRows.value.length > 0
+  hasRecents: () => recentRows.value.length > 0,
 })
 let consentedBeforeAsk = false
 const { markStartScreen } = useStartScreenShown()
@@ -311,7 +311,7 @@ watch(
     if (shown) void trackShownOnceRecentsLoad()
     else tracking.closed()
   },
-  { immediate: true }
+  { immediate: true },
 )
 onUnmounted(() => markStartScreen(screenId, false))
 
@@ -330,14 +330,14 @@ function track<T>(action: NewTabAction, run: () => T): T {
 async function openRecentFromList(row: RecentRow): Promise<void> {
   tracking.action('recent', {
     position: recentRows.value.indexOf(row) + 1,
-    is_open_tab: row.open
+    is_open_tab: row.open,
   })
   await openRecentRow(row)
 }
 
 async function openPopularTemplate(template: TemplateInfo): Promise<void> {
   tracking.action('popular_template', {
-    position: popular.value.indexOf(template) + 1
+    position: popular.value.indexOf(template) + 1,
   })
   await openTemplate(template)
 }
@@ -353,18 +353,18 @@ function trackSearchPick(target: StartScreenTarget): void {
       ? {
           section: 'recent',
           position: results.value.recent.indexOf(target.row) + 1,
-          is_open_tab: target.row.open
+          is_open_tab: target.row.open,
         }
       : {
           section: 'templates',
-          position: results.value.templates.indexOf(target.template) + 1
-        }
+          position: results.value.templates.indexOf(target.template) + 1,
+        },
   )
 }
 
 const switchingTab = ref(false)
 const exitClasses = computed(() =>
-  switchingTab.value ? EXIT_INSTANT : EXIT_ANIMATED
+  switchingTab.value ? EXIT_INSTANT : EXIT_ANIMATED,
 )
 function releaseLeavingScreen(el: Element): void {
   if (el instanceof HTMLElement) el.inert = true
@@ -402,11 +402,11 @@ async function seeAllWorkflows(): Promise<void> {
 function draftKeyFor(tab: ComfyWorkflow): string {
   return draftKeyForOrigin({
     kind: 'blank',
-    blankChatId: conversationStore.blankChatIdForTab(tab.instanceId)
+    blankChatId: conversationStore.blankChatIdForTab(tab.instanceId),
   })
 }
 const uploadScope = computed(
-  () => `new-tab-start:${workflowStore.activeWorkflow?.instanceId ?? ''}`
+  () => `new-tab-start:${workflowStore.activeWorkflow?.instanceId ?? ''}`,
 )
 const composerDraftKey = computed(() => {
   const tab = workflowStore.activeWorkflow
@@ -487,7 +487,7 @@ useEventListener(
         target instanceof HTMLCanvasElement ||
         within(rootRef.value, target),
       menuOpen: showResults.value,
-      modalOpen: isModalOpen(useDialogStore().dialogStack.length)
+      modalOpen: isModalOpen(useDialogStore().dialogStack.length),
     })
     if (action === 'ignore') return
     event.preventDefault()
@@ -495,7 +495,7 @@ useEventListener(
     if (action === 'closeMenu') isListOpen.value = false
     else track('dismiss_esc', leaveToCanvas)
   },
-  { capture: true }
+  { capture: true },
 )
 
 useEventListener(
@@ -504,6 +504,6 @@ useEventListener(
   (event: LiteGraphCanvasEvent) => {
     if (visible.value && event.detail.subType === 'empty-double-click')
       track('dismiss_double_click', dismiss)
-  }
+  },
 )
 </script>

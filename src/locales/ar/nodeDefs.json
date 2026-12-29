@@ -58,6 +58,81 @@
       }
     }
   },
+  "AceMusicFlashGenerateABC": {
+    "description": "أنشئ نوتة ABC وخطة YAML. يمكن تحرير كليهما أو توصيلهما بعقدة «إنشاء الموسيقى».",
+    "display_name": "إنشاء ACE Music Flash ABC",
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "عدد الرموز الحديثة التي يُتحقَّق منها لرصد التكرار. يؤدي الصفر إلى تعطيل العقوبة."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "وصف"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة"
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "عدد مرات المرور عبر الطبقات المشتركة لنموذج اللغة لكل رمز مُولَّد."
+      },
+      "lyrics": {
+        "name": "كلمات الأغنية"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_tokens"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "name": "خطة",
+        "tooltip": null
+      }
+    }
+  },
   "AddLayer": {
     "display_name": "إضافة طبقة",
     "inputs": {
@@ -830,7 +905,7 @@
     }
   },
   "BlockSparseAttention": {
-    "description": "يطبّق انتباهًا متناثرًا على مستوى الكتل على طبقات الانتباه المؤهلة في النموذج، مما يقلل الحوسبة للتسلسلات الطويلة. تزداد مكاسب السرعة مع طول التسلسل، إذ يكون الانتباه الكثيف أسرع عادةً للتسلسلات القصيرة. خارج نطاق start/end_percent، ومع dense_blocks وتحت min_tokens، يستخدم النموذج الواجهة الخلفية للانتباه الكثيف. استخدم عقدة الواجهة الخلفية لانتباه النموذج لاختيار ذلك البديل.",
+    "description": "يطبّق انتباهًا متناثرًا على شكل كتل على طبقات انتباه النموذج المؤهلة، مما يقلل الحسابات للتسلسلات الطويلة. تزداد مكاسب السرعة مع طول التسلسل لأن الانتباه الكثيف يكون عادةً أسرع للتسلسلات القصيرة. خارج نطاق start/end_percent، ومع dense_blocks، وتحت min_tokens، ومع التبليط السلس، يستخدم النموذج الواجهة الخلفية للانتباه الكثيف. استخدم عقدة الواجهة الخلفية لانتباه النموذج لتحديد ذلك الاحتياط.",
     "display_name": "انتباه متناثر للكتل في النموذج",
     "inputs": {
       "dense_blocks": {
@@ -1943,7 +2018,7 @@
     "inputs": {
       "draft_task_id": {
         "name": "draft_task_id",
-        "tooltip": "خرج draft_task_id من عقدة Seedance 2.5 تم تشغيلها بنموذج Seedance 2.5 Draft، أو معرّف مهمة مسودة ملصق. اضبط التحكم بالبذرة في تلك العقدة على ثابت، وإلا فسيُنشئ التشغيل التالي مسودة جديدة بدلاً من إعادة استخدام المسودة التي راجعتها. يمكن تصيير المسودة لمدة 7 أيام بعد إنشائها."
+        "tooltip": "ناتج draft_task_id من تشغيل عقدة Seedance باستخدام نموذج Seedance 2.5 Draft، أو معرّف مهمة مسودة ملصق. اضبط التحكم في seed لتلك العقدة على ثابت، وإلا فسيُنشئ التشغيل التالي مسودة جديدة بدلًا من إعادة استخدام المسودة التي راجعتها. يمكن تصيير المسودة لمدة 7 أيام بعد إنشائها."
       },
       "resolution": {
         "name": "الدقة",
@@ -1961,8 +2036,8 @@
     }
   },
   "ByteDance2FirstLastFrameNode": {
-    "description": "إنشاء فيديو باستخدام Seedance 2.0 من صورة الإطار الأول وصورة الإطار الأخير (اختياري).",
-    "display_name": "ByteDance Seedance 2.0 من الإطار الأول/الأخير إلى فيديو",
+    "description": "أنشئ فيديو باستخدام Seedance 2.6 أو 2.5 أو 2.0 من صورة إطار أول وصورة اختيارية لإطار أخير.",
+    "display_name": "ByteDance Seedance 2.6 من الإطار الأول والأخير إلى فيديو",
     "inputs": {
       "control_after_generate": {
         "name": "التحكم بعد الإنشاء"
@@ -1985,7 +2060,7 @@
       },
       "model": {
         "name": "النموذج",
-        "tooltip": "Seedance 2.5 لأحدث نموذج وفيديوهات تصل إلى 30 ثانية وإخراج 4k وmp4/mov؛ وSeedance 2.5 Draft لمعاينة سريعة بدقة 480p، حيث يعرض draft_task_id النتيجة النهائية بدقة 1080p أو 4k في عقدة Seedance 2.5 Draft to Final Video؛ وSeedance 2.5 Flash لفيديوهات 480p و720p حتى 30 ثانية؛ وSeedance 2.0 لأقصى جودة و4k؛ وFast لتحسين السرعة؛ وMini لأسرع إنشاء بأقل تكلفة."
+        "tooltip": "Seedance 2.6 لأحدث نموذج، وفيديوهات بدقة 720p إلى 4k لمدة تصل إلى 30 ثانية؛ وSeedance 2.5 لفيديوهات بدقة 480p إلى 4k لمدة تصل إلى 30 ثانية؛ وSeedance 2.5 Draft لمعاينة سريعة بدقة 480p يُصيّر draft_task_id الخاص بها النسخة النهائية بدقة 1080p أو 4k في عقدة Seedance 2.5 Draft to Final Video؛ وSeedance 2.5 Flash لفيديوهات بدقة 480p و720p لمدة تصل إلى 30 ثانية؛ وSeedance 2.0 لأقصى جودة و4k؛ وFast لتحسين السرعة؛ وMini لأسرع توليد بأقل تكلفة."
       },
       "model_duration": {
         "name": "المدة"
@@ -2030,7 +2105,7 @@
       },
       "model": {
         "name": "النموذج",
-        "tooltip": "Seedance 2.5 لأحدث نموذج وفيديوهات تصل إلى 30 ثانية وإخراج 4k وmp4/mov؛ وSeedance 2.5 Draft لمعاينة سريعة بدقة 480p، حيث يعرض draft_task_id النتيجة النهائية بدقة 1080p أو 4k في عقدة Seedance 2.5 Draft to Final Video؛ وSeedance 2.5 Flash لفيديوهات 480p و720p حتى 30 ثانية؛ وSeedance 2.0 لأقصى جودة و4k؛ وFast لتحسين السرعة؛ وMini لأسرع إنشاء بأقل تكلفة."
+        "tooltip": "Seedance 2.6 لأحدث نموذج، وفيديوهات بدقة 720p إلى 4k لمدة تصل إلى 30 ثانية؛ وSeedance 2.5 لفيديوهات بدقة 480p إلى 4k لمدة تصل إلى 30 ثانية؛ وSeedance 2.5 Draft لمعاينة سريعة بدقة 480p يُصيّر draft_task_id الخاص بها النسخة النهائية بدقة 1080p أو 4k في عقدة Seedance 2.5 Draft to Final Video؛ وSeedance 2.5 Flash لفيديوهات بدقة 480p و720p لمدة تصل إلى 30 ثانية؛ وSeedance 2.0 لأقصى جودة و4k؛ وFast لتحسين السرعة؛ وMini لأسرع توليد بأقل تكلفة."
       },
       "model_auto_downscale": {
         "name": "التقليل التلقائي للحجم"
@@ -2075,15 +2150,15 @@
     }
   },
   "ByteDance2ReferenceNodeV2": {
-    "description": "ولّد الفيديو أو حرّره أو مدّده باستخدام Seedance 2.5 أو 2.0 مع الصور ومقاطع الفيديو والصوت المرجعية. يدعم المراجع متعددة الوسائط وتحرير الفيديو وتمديده.",
-    "display_name": "ByteDance Seedance 2.5 مرجع إلى فيديو",
+    "description": "أنشئ الفيديو أو حرّره أو مدّده باستخدام Seedance 2.6 أو 2.5 أو 2.0 مع الصور ومقاطع الفيديو والصوت المرجعية. يدعم المراجع متعددة الوسائط وتحرير الفيديو وتمديد الفيديو.",
+    "display_name": "ByteDance Seedance 2.6 من مرجع إلى فيديو",
     "inputs": {
       "control_after_generate": {
         "name": "التحكم بعد التوليد"
       },
       "model": {
         "name": "model",
-        "tooltip": "Seedance 2.5 لأحدث نموذج وفيديوهات تصل إلى 30 ثانية وإخراج 4k وmp4/mov؛ وSeedance 2.5 Draft لمعاينة سريعة بدقة 480p، حيث يعرض draft_task_id النتيجة النهائية بدقة 1080p أو 4k في عقدة Seedance 2.5 Draft to Final Video؛ وSeedance 2.5 Flash لفيديوهات 480p و720p حتى 30 ثانية؛ وSeedance 2.0 لأقصى جودة و4k؛ وFast لتحسين السرعة؛ وMini لأسرع إنشاء بأقل تكلفة."
+        "tooltip": "Seedance 2.6 لأحدث نموذج، وفيديوهات بدقة 720p إلى 4k لمدة تصل إلى 30 ثانية؛ وSeedance 2.5 لفيديوهات بدقة 480p إلى 4k لمدة تصل إلى 30 ثانية؛ وSeedance 2.5 Draft لمعاينة سريعة بدقة 480p يُصيّر draft_task_id الخاص بها النسخة النهائية بدقة 1080p أو 4k في عقدة Seedance 2.5 Draft to Final Video؛ وSeedance 2.5 Flash لفيديوهات بدقة 480p و720p لمدة تصل إلى 30 ثانية؛ وSeedance 2.0 لأقصى جودة و4k؛ وFast لتحسين السرعة؛ وMini لأسرع توليد بأقل تكلفة."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2132,15 +2207,15 @@
     }
   },
   "ByteDance2TextToVideoNode": {
-    "description": "إنشاء فيديو باستخدام نماذج Seedance 2.0 بناءً على موجه نصي.",
-    "display_name": "ByteDance Seedance 2.0 من نص إلى فيديو",
+    "description": "أنشئ فيديو باستخدام نماذج Seedance 2.6 أو 2.5 أو 2.0 استنادًا إلى موجّه نصي.",
+    "display_name": "ByteDance Seedance 2.6 من نص إلى فيديو",
     "inputs": {
       "control_after_generate": {
         "name": "التحكم بعد الإنشاء"
       },
       "model": {
         "name": "النموذج",
-        "tooltip": "Seedance 2.5 لأحدث نموذج وفيديوهات تصل إلى 30 ثانية وإخراج 4k وmp4/mov؛ وSeedance 2.5 Draft لمعاينة سريعة بدقة 480p، حيث يعرض draft_task_id النتيجة النهائية بدقة 1080p أو 4k في عقدة Seedance 2.5 Draft to Final Video؛ وSeedance 2.5 Flash لفيديوهات 480p و720p حتى 30 ثانية؛ وSeedance 2.0 لأقصى جودة و4k؛ وFast لتحسين السرعة؛ وMini لأسرع إنشاء بأقل تكلفة."
+        "tooltip": "Seedance 2.6 لأحدث نموذج، وفيديوهات بدقة 720p إلى 4k لمدة تصل إلى 30 ثانية؛ وSeedance 2.5 لفيديوهات بدقة 480p إلى 4k لمدة تصل إلى 30 ثانية؛ وSeedance 2.5 Draft لمعاينة سريعة بدقة 480p يُصيّر draft_task_id الخاص بها النسخة النهائية بدقة 1080p أو 4k في عقدة Seedance 2.5 Draft to Final Video؛ وSeedance 2.5 Flash لفيديوهات بدقة 480p و720p لمدة تصل إلى 30 ثانية؛ وSeedance 2.0 لأقصى جودة و4k؛ وFast لتحسين السرعة؛ وMini لأسرع توليد بأقل تكلفة."
       },
       "model_duration": {
         "name": "المدة"
@@ -2333,6 +2408,115 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToMesh": {
+    "description": "حوّل صور كائن واحد إلى شبكة ثلاثية الأبعاد غير مزودة بخامة باستخدام ByteDance Seed3D 3.0، للطباعة ثلاثية الأبعاد أو كنموذج أساسي. المنظر الأمامي مطلوب؛ ويُكمل المنظر الخلفي الجانب الذي لا يستطيع المنظر الأمامي إظهاره.",
+    "display_name": "ByteDance Seed3D 3.0: صورة/صور إلى شبكة",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "تبدأ تفاصيل تضاريس السطح الدقيقة عند المستوى العالي. يبلغ عرض النماذج ذات المستوى المنخفض والمتوسط نحو وحدتين، بينما يبلغ عرض نماذج المستوى العالي وما فوق نحو وحدة واحدة."
+      },
+      "geometry_quality_face_count": {
+        "name": "face_count"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "image_bottom"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "يتحكم seed في ما إذا كان ينبغي للعقدة إعادة التشغيل؛ وتكون النتائج غير حتمية بغض النظر عن seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToModel": {
+    "description": "حوّل صور كائن واحد إلى نموذج ثلاثي الأبعاد مزود بخامة باستخدام ByteDance Seed3D 3.0. المنظر الأمامي مطلوب؛ ويُكمل المنظر الخلفي الجانب الذي لا يستطيع المنظر الأمامي إظهاره.",
+    "display_name": "ByteDance Seed3D 3.0: صورة/صور إلى نموذج",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "تبدأ تفاصيل تضاريس السطح الدقيقة عند المستوى العالي. يبلغ عرض النماذج ذات المستوى المنخفض والمتوسط نحو وحدتين، بينما يبلغ عرض نماذج المستوى العالي وما فوق نحو وحدة واحدة."
+      },
+      "geometry_quality_face_count": {
+        "name": "عدد الأوجه"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "الصورة السفلية"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "يتحكم seed في ما إذا كان ينبغي للعقدة إعادة التشغيل؛ وتكون النتائج غير حتمية بغض النظر عن seed."
+      },
+      "texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "نموذج ثلاثي الأبعاد",
+        "tooltip": null
+      },
+      "1": {
+        "name": "اللون الأساسي",
+        "tooltip": null
+      },
+      "2": {
+        "name": "المعدنية",
+        "tooltip": null
+      },
+      "3": {
+        "name": "الخشونة",
         "tooltip": null
       }
     }
@@ -3533,6 +3717,46 @@
       }
     }
   },
+  "Chat": {
+    "description": "سجل الدردشة، والوسائط المضمنة، وحفظ حالة النموذج. كل تشغيل لسير العمل هو دور واحد.",
+    "display_name": "الدردشة",
+    "inputs": {
+      "conversation": {},
+      "filename": {
+        "name": "filename"
+      },
+      "media": {
+        "name": "media"
+      },
+      "media_tags": {
+        "name": "media_tags",
+        "tooltip": "يربط مقابس الوسائط بأسماء الوسوم، مثل {\"media0\":\"image2\",\"media1\":\"image1\"}. تستخدم المقابس غير المعيّنة <image>."
+      },
+      "model_state": {
+        "name": "model_state"
+      },
+      "text": {
+        "name": "text"
+      },
+      "user_message": {
+        "name": "user_message"
+      }
+    }
+  },
+  "ChatInput": {
+    "description": "يستقبل رسالة واحدة من الدردشة ويحمّل حالة النموذج المحفوظة الخاصة بها.",
+    "display_name": "إدخال الدردشة",
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "model_state",
+        "tooltip": null
+      }
+    }
+  },
   "CheckpointLoader": {
     "display_name": "تحميل نقطة التحقق مع الإعدادات (متوقف)",
     "inputs": {
@@ -4220,6 +4444,15 @@
       }
     }
   },
+  "ConditioningEmpty": {
+    "description": "تكييف بلا موجّه، للنماذج التي لا تستخدم واحدًا. لا يحتاج إلى مُرمّز نصي.",
+    "display_name": "تكييف فارغ",
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ConditioningLoader": {
     "description": "يحمّل conditioning محفوظًا باستخدام Save Conditioning، أو أي ملف safetensors يحتوي على موتر 'conditioning'، من مجلد embeddings.",
     "display_name": "تحميل Conditioning",
@@ -4884,12 +5117,12 @@
     }
   },
   "CreateCameraOrbit": {
-    "description": "عدة كاميرات حول هدف الكاميرا الأولى: منصة دوران افتراضيًا، ومائلة عند الرغبة، مع مناظر مباشرة إلى الأسفل والأعلى. يُصيّر Render Mesh صورة واحدة لكل كاميرا؛ ويُسقطها Bake Texture From Views مجددًا.",
+    "description": "عدة كاميرات حول هدف الكاميرا الأولى: منصة دوران افتراضيًا، مائلة عند الرغبة، إضافةً إلى مشاهد مباشرة من الأسفل والأعلى. تعرض Render Mesh صورة واحدة لكل كاميرا؛ وتُسقط Bake Texture From Views تلك الصور مجددًا. صِل شبكة بدلًا من كاميرا للدوران حول كاميرا أمامية تؤطرها.",
     "display_name": "إنشاء مدار كاميرا",
     "inputs": {
       "camera_info": {
         "name": "camera_info",
-        "tooltip": "الكاميرا الأولى في المدار. تدور قائمة الكاميرات حول كل كاميرا فيها."
+        "tooltip": "الكاميرا الأولى في المدار. تدور قائمة الكاميرات حول كل كاميرا فيها. تبدأ الشبكة بكاميرا أمامية تؤطرها."
       },
       "count": {
         "name": "العدد",
@@ -4901,7 +5134,15 @@
       },
       "poles": {
         "name": "القطبان",
-        "tooltip": "مناظر مباشرة إلى الأسفل و/أو الأعلى نحو الهدف، تُضاف بعد المدار. يشير أعلى صورها بعيدًا عن الكاميرا الأولى."
+        "tooltip": "مشاهد مباشرة من الأسفل و/أو الأعلى للهدف، تُضاف بعد المدار. يشير أعلى صورتها بعيدًا عن كاميرا الإدخال."
+      },
+      "start_pitch": {
+        "name": "start_pitch",
+        "tooltip": "الإمالة من كاميرا الإدخال إلى أول كاميرا في المدار، حيث تكون القيمة الموجبة صعودًا كما في الميل لدى Create Camera Info."
+      },
+      "start_yaw": {
+        "name": "start_yaw",
+        "tooltip": "الدوران من كاميرا الإدخال إلى أول كاميرا في المدار، باتجاه الانحراف في Create Camera Info."
       },
       "yaw": {
         "name": "الانحراف",
@@ -5482,11 +5723,19 @@
     "inputs": {
       "back_image": {
         "name": "back_image",
-        "tooltip": "الجانب الخلفي للشخصية، منظورًا إليه مباشرةً، ومؤطّرًا (بالمقياس والارتفاع نفسيهما) ومضاءً مثل الصورة الأمامية. تتنبأ كل خطوة أيضًا بالشبكة من كل منظور إضافي، وتُمزج النتيجة حيث يكون السطح مواجهًا لذلك المنظور."
+        "tooltip": "الجانب الخلفي للشخصية، منظورًا إليه مباشرةً ومضاءً مثل الصورة الأمامية. تتنبأ كل خطوة أيضًا بالشبكة من كل منظور إضافي، وتُمزج حيث يواجه السطح ذلك المنظور."
       },
       "back_mask": {
         "name": "back_mask",
         "tooltip": "قناع مقدمة الصورة الخلفية."
+      },
+      "bottom_image": {
+        "name": "bottom_image",
+        "tooltip": "أسفل الشخصية، منظورًا إليه مباشرةً من الأسفل مع وجود ظهرها في أعلى الصورة، ومضاءً مثل الصورة الأمامية. تتنبأ كل خطوة أيضًا بالشبكة من كل منظور إضافي، وتُمزج حيث يواجه السطح ذلك المنظور."
+      },
+      "bottom_mask": {
+        "name": "bottom_mask",
+        "tooltip": "قناع المقدمة للصورة السفلية."
       },
       "clip_vision": {
         "name": "clip_vision",
@@ -5502,7 +5751,7 @@
       },
       "left_image": {
         "name": "left_image",
-        "tooltip": "الجانب الأيسر للشخصية، منظورًا إليه مباشرةً، ومؤطّرًا (بالمقياس والارتفاع نفسيهما) ومضاءً مثل الصورة الأمامية. تتنبأ كل خطوة أيضًا بالشبكة من كل منظور إضافي، وتُمزج النتيجة حيث يكون السطح مواجهًا لذلك المنظور."
+        "tooltip": "الجانب الأيسر للشخصية، منظورًا إليه مباشرةً ومضاءً مثل الصورة الأمامية. تتنبأ كل خطوة أيضًا بالشبكة من كل منظور إضافي، وتُمزج حيث يواجه السطح ذلك المنظور."
       },
       "left_mask": {
         "name": "left_mask",
@@ -5518,11 +5767,19 @@
       },
       "right_image": {
         "name": "right_image",
-        "tooltip": "الجانب الأيمن للشخصية، منظورًا إليه مباشرةً، ومؤطّرًا (بالمقياس والارتفاع نفسيهما) ومضاءً مثل الصورة الأمامية. تتنبأ كل خطوة أيضًا بالشبكة من كل منظور إضافي، وتُمزج النتيجة حيث يكون السطح مواجهًا لذلك المنظور."
+        "tooltip": "الجانب الأيمن للشخصية، منظورًا إليه مباشرةً ومضاءً مثل الصورة الأمامية. تتنبأ كل خطوة أيضًا بالشبكة من كل منظور إضافي، وتُمزج حيث يواجه السطح ذلك المنظور."
       },
       "right_mask": {
         "name": "right_mask",
         "tooltip": "قناع مقدمة الصورة اليمنى."
+      },
+      "top_image": {
+        "name": "top_image",
+        "tooltip": "أعلى الشخصية، منظورًا إليه مباشرةً من الأعلى مع وجود ظهرها في أعلى الصورة، ومضاءً مثل الصورة الأمامية. تتنبأ كل خطوة أيضًا بالشبكة من كل منظور إضافي، وتُمزج حيث يواجه السطح ذلك المنظور."
+      },
+      "top_mask": {
+        "name": "top_mask",
+        "tooltip": "قناع المقدمة للصورة العلوية."
       }
     },
     "outputs": {
@@ -6021,6 +6278,22 @@
       },
       "width": {
         "name": "العرض"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "EmptyAceMusicFlashLatentAudio": {
+    "display_name": "صوت كامن فارغ لـ ACE Music Flash",
+    "inputs": {
+      "batch_size": {
+        "name": "batch_size"
+      },
+      "seconds": {
+        "name": "الثواني"
       }
     },
     "outputs": {
@@ -6902,6 +7175,148 @@
       "seed": {
         "name": "البذرة",
         "tooltip": "تتحكم البذرة في ما إذا كانت العقدة ستُشغَّل مجدداً؛ والنتائج غير حتمية بغض النظر عن البذرة."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "description": "يُحرّك صورة باستخدام FLUX 3.1: إذ تصبح الإطار الافتتاحي لمقطع ذي صوت متزامن.",
+    "display_name": "Flux 3.1 من صورة إلى فيديو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "نسبة أبعاد المخرجات. يُختار «auto» استنادًا إلى الموجّه وأي مدخلات."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة",
+        "tooltip": "طول المقطع بالثواني."
+      },
+      "mode": {
+        "name": "الوضع",
+        "tooltip": "يوفر «quality» أفضل نتيجة، لا سيما مع المراجع؛ بينما يعيد «fast» النتيجة بسرعة أكبر وبتكلفة أقل لكل ثانية."
+      },
+      "prompt": {
+        "name": "الموجّه",
+        "tooltip": "كيفية تحرك المشهد وصوته؛ يُفسَّر الموجّه ويُوسَّع قبل التوليد."
+      },
+      "resolution": {
+        "name": "الدقة",
+        "tooltip": "دقة الإخراج. تكون الأبعاد من مضاعفات 32، لذا فإن 720p بنسبة 16:9 تساوي 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "سماحية الإشراف، والقيمة 0 هي الأكثر صرامة."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "بذرة لتحديد ما إذا كان ينبغي إعادة تشغيل العقدة؛ يختار FLUX بذرته الخاصة، لذا تكون النتائج الفعلية غير حتمية بغض النظر عن هذه القيمة."
+      },
+      "start_frame": {
+        "name": "start_frame",
+        "tooltip": "الإطار الافتتاحي للمقطع."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "description": "ينشئ فيديو بصوت متزامن من مرجع واحد إلى 8 مراجع عبر FLUX 3.1: تحمل الصور العناصر والإعدادات، ويمنح clip حركته أو يُحرَّر في موضعه، ويصبح الصوت الموسيقى التصويرية أو الصوت البشري. أشر إليها في الموجّه بصفتها {'@'}Image1 و{'@'}Video1 و{'@'}Audio1.",
+    "display_name": "Flux 3.1 من مرجع إلى فيديو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "نسبة أبعاد الإخراج. يُختار 'auto' من الموجّه وأي مدخلات."
+      },
+      "audios": {
+        "name": "المقاطع الصوتية",
+        "tooltip": "صوت مرجعي يصل طول كل مقطع منه إلى 60 ثانية، ويُشار إليه بصيغة @Audio1 و@Audio2 وهكذا."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة",
+        "tooltip": "طول clip بالثواني."
+      },
+      "images": {
+        "name": "الصور",
+        "tooltip": "صور مرجعية، يُشار إليها في الموجّه بصفتها @Image1 و@Image2 وهكذا."
+      },
+      "mode": {
+        "name": "الوضع",
+        "tooltip": "يمنح 'quality' أفضل نتيجة، لا سيما مع المراجع؛ ويُرجع 'fast' النتيجة أسرع وبتكلفة أقل لكل ثانية."
+      },
+      "prompt": {
+        "name": "الموجّه",
+        "tooltip": "ما ينبغي أن يعرضه clip وكيف ينبغي أن يبدو صوته، والغرض من كل مرجع؛ أشر إليها بصفتها @Image1 و@Video1 و@Audio1. لتحرير clip، وصّله كفيديو واذكر ما الذي يتغير وما الذي يبقى."
+      },
+      "resolution": {
+        "name": "الدقة",
+        "tooltip": "دقة الإخراج. تكون الأبعاد من مضاعفات 32، لذا فإن 720p بنسبة 16:9 تساوي 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "سماحية الإشراف، والقيمة 0 هي الأكثر صرامة."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "بذرة لتحديد ما إذا كان ينبغي إعادة تشغيل العقدة؛ يختار FLUX بذرته الخاصة، لذا تكون النتائج الفعلية غير حتمية بغض النظر عن هذه القيمة."
+      },
+      "videos": {
+        "name": "الفيديوهات",
+        "tooltip": "مقاطع clip مرجعية، يُشار إليها بصفتها @Video1 و@Video2 وهكذا. يُستخدم أول 20 ثانية فقط من كل منها."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "description": "ينشئ فيديو بصوت متزامن من موجّه نصي عبر FLUX 3.1.",
+    "display_name": "Flux 3.1 من نص إلى فيديو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "نسبة أبعاد الإخراج. يُختار 'auto' من الموجّه وأي مدخلات."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة",
+        "tooltip": "طول clip بالثواني."
+      },
+      "mode": {
+        "name": "الوضع",
+        "tooltip": "يمنح 'quality' أفضل نتيجة، لا سيما مع المراجع؛ ويُرجع 'fast' النتيجة أسرع وبتكلفة أقل لكل ثانية."
+      },
+      "prompt": {
+        "name": "الموجّه",
+        "tooltip": "ما تريده، بلغة عادية؛ يُفسَّر الموجّه ويُوسَّع قبل التوليد. صف الصوت المحيط والموسيقى والكلام كلًّا على حدة للحصول على صوت متعدد الطبقات."
+      },
+      "resolution": {
+        "name": "الدقة",
+        "tooltip": "دقة الإخراج. المقاسات من مضاعفات 32، لذا فإن 720p بنسبة 16:9 هي 1280x704."
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "درجة تساهل الإشراف؛ 0 هي الأكثر صرامة."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "بذرة لتحديد ما إذا كان يجب إعادة تشغيل العقدة؛ يختار FLUX بذرته الخاصة، لذا تكون النتائج الفعلية غير حتمية بغض النظر عن هذه القيمة."
       }
     },
     "outputs": {
@@ -7994,7 +8409,7 @@
       },
       "threshold": {
         "name": "العتبة",
-        "tooltip": "تكون قيمة `result` صحيحة عندما يكون التقييم مساويًا لهذه القيمة على الأقل. تحصل الصور النظيفة والواضحة على نحو 7 إلى 8، والمُتضررة بشدة على نحو 3 إلى 5."
+        "tooltip": "تكون `result` بقيمة true عندما تكون الدرجة مساوية لهذه القيمة على الأقل. تحصل الصور النظيفة والحادة على درجات تقارب 7 إلى 8.5، بينما تحصل الصور المتضررة بشدة على درجات تقارب 2 إلى 5."
       },
       "video": {
         "name": "فيديو",
@@ -8037,7 +8452,7 @@
       },
       "threshold": {
         "name": "العتبة",
-        "tooltip": "تكون الإجابة «نعم» عندما يكون احتمال «نعم» مساويًا لهذه القيمة على الأقل. تسجّل إجابات «نعم» الواضحة درجة تقارب 0.85 إلى 0.92، لذا فإن 0.9 أو أكثر يستبعد كثيرًا منها."
+        "tooltip": "تكون الإجابة نعم عندما يكون احتمال نعم مساويًا لهذه القيمة على الأقل. تحصل إجابات نعم الواضحة على درجات تقارب 0.97 إلى 0.99 مع gemini-decision-2، وتقارب 0.85 إلى 0.92 مع gemini-decision-1."
       },
       "video": {
         "name": "فيديو",
@@ -8308,6 +8723,14 @@
         "name": "الصور",
         "tooltip": "صور مرجعية اختيارية، حتى 14 صورة."
       },
+      "input_detail": {
+        "name": "input_detail",
+        "tooltip": "مقدار التفاصيل التي يقرأها النموذج من كل صورة إدخال. نادرًا ما يغير النتائج؛ وتكلف المستويات الأعلى أكثر قليلًا. يستخدم 'auto' الإعداد الافتراضي من Google (عالٍ). مع القناع، تستخدم الصورة 1 الإعداد الافتراضي دائمًا."
+      },
+      "mask": {
+        "name": "قناع",
+        "tooltip": "لوّن باللون الأبيض ما يجب أن يتغير في الصورة 1، بما في ذلك الظلال، وصِف ذلك التغيير فقط. يُعدّ الرمادي الذي يزيد على 50% أبيض، لذا لا يكون للحواف الناعمة تأثير، وقد يمتزج التعديل قليلًا بعد الحافة. يحافظ الإخراج على حجم الصورة 1، مع تغيير حجمها إلى نطاق 512 x 512 حتى 2048 x 2048 عند الحاجة - تُتجاهل الدقة."
+      },
       "prompt": {
         "name": "المطالبة",
         "tooltip": "مطالبة نصية تصف الصورة المراد إنشاؤها أو التعديلات المراد تطبيقها."
@@ -8328,7 +8751,7 @@
       },
       "system_prompt": {
         "name": "موجّه النظام",
-        "tooltip": "تعليمات أساسية تحدد سلوك الذكاء الاصطناعي."
+        "tooltip": "تعليمات أساسية تحدد سلوك الذكاء الاصطناعي. لا تُرسل مع قناع: تعديلات القناع من Google لا تقبل موجّه نظام."
       },
       "thinking_level": {
         "name": "مستوى التفكير"
@@ -8385,6 +8808,26 @@
       "1": {
         "name": "صورة",
         "tooltip": "تصيير Google الخاص للتصميم النهائي."
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "ترقية دقة الصور باستخدام Gemini Nano Banana 3. يعيد النموذج رسم التفاصيل الدقيقة، لذا قد يتغير النص الصغير والخامات.",
+    "display_name": "Gemini Nano Banana 3 لترقية الدقة",
+    "inputs": {
+      "image": {
+        "name": "صورة",
+        "tooltip": "تُرقّى دقة كل صورة في الدفعة وتُحتسب تكلفتها بصورة منفصلة."
+      },
+      "resolution": {
+        "name": "الدقة",
+        "tooltip": "2K: ‏2x، حتى نحو 4 MP. ‏4K: ‏4x للمدخلات التي تصل إلى نحو 2 MP، وإلا ‏2x، حتى نحو 16.7 MP. ‏8K: ‏4x، ويتطلب إدخالًا أكبر من نحو 2 MP أو ذا ضلع طويل يبلغ 4096 px. تعود المدخلات الموجودة أصلًا عند الحد بحجم الحد، وقد يكون أصغر من الإدخال."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "صور",
+        "tooltip": "تخرج الصور ذات الحجم نفسه كدفعة واحدة. إذا اختلفت الأحجام، تخرج كل صورة بشكل منفصل وتعمل العقد التالية مرة واحدة لكل صورة."
       }
     }
   },
@@ -10114,6 +10557,270 @@
       }
     }
   },
+  "Hi3DImageToModelNode": {
+    "description": "أنشئ نموذجًا ثلاثي الأبعاد من صورة واحدة باستخدام Hi3D v3.0.",
+    "display_name": "Hi3D: صورة إلى نموذج",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد الإنشاء"
+      },
+      "image": {
+        "name": "صورة"
+      },
+      "model": {
+        "name": "نموذج",
+        "tooltip": "Flash هو الأسرع ويختار عدد الأوجه بنفسه."
+      },
+      "model_format": {
+        "name": "التنسيق"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      },
+      "model_texture": {
+        "name": "الخامة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "حوّل صورة إلى شبكة نقش بارز قابلة للطباعة باستخدام Hi3D. الأحجام بالملليمتر.",
+    "display_name": "Hi3D: صورة إلى نقش بارز",
+    "inputs": {
+      "background": {
+        "name": "الخلفية",
+        "tooltip": "تؤدي الإزالة إلى قص النقش البارز وفق مخطط الهدف؛ بينما يؤدي الاحتفاظ إلى بنائه على لوحة قاعدة."
+      },
+      "background_strength": {
+        "name": "القوة"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد الإنشاء"
+      },
+      "format": {
+        "name": "التنسيق"
+      },
+      "height_mm": {
+        "name": "height_mm",
+        "tooltip": "ارتفاع النقش البارز."
+      },
+      "image": {
+        "name": "صورة"
+      },
+      "model": {
+        "name": "نموذج"
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كان ينبغي للعقدة إعادة التشغيل؛ النتائج غير حتمية بغض النظر عن البذرة."
+      },
+      "style": {
+        "name": "النمط"
+      },
+      "width_mm": {
+        "name": "width_mm",
+        "tooltip": "عرض الصورة كاملة، بما في ذلك الهوامش الشفافة."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "ولّد نموذجًا ثلاثي الأبعاد من منظر أمامي، مع مناظر خلفية ويسرى ويمنى اختيارية، باستخدام Hi3D v3.0.",
+    "display_name": "Hi3D: من مشاهد متعددة إلى نموذج",
+    "inputs": {
+      "back": {
+        "name": "خلفي"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "front": {
+        "name": "أمامي"
+      },
+      "left": {
+        "name": "يسار"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "model_face_count": {
+        "name": "face_count"
+      },
+      "model_format": {
+        "name": "التنسيق"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      },
+      "model_texture": {
+        "name": "الخامة"
+      },
+      "right": {
+        "name": "يمين"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "قلّل نموذجًا ذا خامة إلى بضعة ألوان مسطحة للطباعة ثلاثية الأبعاد متعددة المواد باستخدام Hi3D.",
+    "display_name": "Hi3D: نموذج متعدد الألوان",
+    "inputs": {
+      "colors": {
+        "name": "الألوان",
+        "tooltip": "يستخدم 0 عدد الألوان اللازم."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "format": {
+        "name": "التنسيق",
+        "tooltip": "يفتح 3MF في برامج التقطيع؛ ولا تتوفر له معاينة."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "نموذج GLB ذو خامة."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كانت العقدة ستُعاد تشغيلها؛ النتائج غير حتمية بغض النظر عن البذرة."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "اقطع نموذجًا إلى أجزاء قابلة للطباعة باستخدام Hi3D. كل جزء شبكة منفصلة في GLB.",
+    "display_name": "Hi3D: تقسيم النموذج",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "mode": {
+        "name": "الوضع"
+      },
+      "mode_joint": {
+        "name": "وصلة"
+      },
+      "mode_merge_joints": {
+        "name": "merge_joints"
+      },
+      "mode_template": {
+        "name": "قالب"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "نموذج GLB أو STL أو OBJ بحجم يصل إلى 200 ميجابايت."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كانت العقدة ستُعاد تشغيلها؛ النتائج غير حتمية بغض النظر عن البذرة."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "لوّن نموذج GLB موجودًا باستخدام عرض أمامي، مع عروض خلفية ويسرى ويمنى اختيارية، بواسطة Hi3D. تُحفظ الهندسة.",
+    "display_name": "Hi3D: إكساء النموذج (متعدد المشاهد)",
+    "inputs": {
+      "back": {
+        "name": "خلفي"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "front": {
+        "name": "أمامي"
+      },
+      "left": {
+        "name": "يسار"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "أي نموذج GLB، بخامات أو من دونها."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "أضف خريطة معدنية-خشونة."
+      },
+      "right": {
+        "name": "يمين"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "تتحكم قيمة seed في ما إذا كان ينبغي إعادة تشغيل العقدة؛ والنتائج غير حتمية بغض النظر عن seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "لوّن نموذج GLB موجودًا من صورة مرجعية واحدة باستخدام Hi3D. تُحفظ الهندسة.",
+    "display_name": "Hi3D: إكساء نموذج",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "image": {
+        "name": "صورة"
+      },
+      "model": {
+        "name": "نموذج",
+        "tooltip": "ينتج Flash خامة بحجم 4096 بكسل، وQuality خامة بحجم 8192 بكسل."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "أي نموذج GLB، بخامات أو من دونها."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "أضف خريطة معدنية-خشونة."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "تتحكم قيمة seed في ما إذا كان ينبغي إعادة تشغيل العقدة؛ والنتائج غير حتمية بغض النظر عن seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
   "HiDreamO1PatchSeamSmoothing": {
     "description": "يتم حساب متوسط مخرجات النموذج عبر عدة مواضع لشبكة الباتشات المحوّلة خلال الجزء الأخير من عملية التوليد. يلغي الحواف.",
     "display_name": "تنعيم حواف الباتش HiDream-O1",
@@ -11420,6 +12127,38 @@
       }
     }
   },
+  "ImageOffset": {
+    "description": "يزيح الصورة مع الالتفاف، ويكررها اختياريًا في شبكة للتحقق مما إذا كانت تتكرر بسلاسة.",
+    "display_name": "إزاحة الصورة",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "repeat_x": {
+        "name": "repeat_x",
+        "tooltip": "عدد النسخ الموصولة جنبًا إلى جنب."
+      },
+      "repeat_y": {
+        "name": "repeat_y",
+        "tooltip": "عدد النسخ التي تُوصَل من الأعلى إلى الأسفل."
+      },
+      "unit": {
+        "name": "unit",
+        "tooltip": "الإزاحة كنسبة مئوية من حجم الصورة أو بالبكسل."
+      },
+      "unit_offset_x": {
+        "name": "offset_x"
+      },
+      "unit_offset_y": {
+        "name": "offset_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "ImageOnlyCheckpointLoader": {
     "display_name": "محمل نقطة تحقق الصور فقط (نموذج img2vid)",
     "inputs": {
@@ -12016,6 +12755,25 @@
       }
     }
   },
+  "KandinskyImageSRScheduler": {
+    "description": "قيم سيغما لـ Kandinsky ImageSR، الذي يأخذ عينات في خطوة أويلر واحدة. تحدد الإبداعية قيمة سيغما الابتدائية. كبّر الصورة باستخدام bicubic وفق المقياس، وقسّمها إلى مربعات بحجم 1024x1024 أو أكبر، مع تداخل بنسبة 25{'%'}، ورمّزها باستخدام FLUX.1 VAE، ثم ادمج المربعات المفكوكة الترميز بالتداخل نفسه. تحقق المربعات الأكبر درجات أعلى قليلًا وتستخدم VRAM أكثر.",
+    "display_name": "مجدول Kandinsky ImageSR",
+    "inputs": {
+      "creativity": {
+        "name": "الإبداعية",
+        "tooltip": "تولّد القيم الأعلى تفاصيل جديدة أكثر. تستوفي القيم الكسرية بين المستويات المرجعية."
+      },
+      "scale": {
+        "name": "المقياس",
+        "tooltip": "المعامل الذي كُبّرت به الصورة، ويكون 4 لأي شيء أكبر. تستوفي القيم بين 1 و2 و4 بين المستويات المرجعية."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "KarrasScheduler": {
     "display_name": "جدول كراس",
     "inputs": {
@@ -12035,6 +12793,95 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "description": "يُنتج مسودة Kling 4.5 بدقة 480p كالفيديو نفسه بدقة 1080p، باللقطات والحركة والصوت نفسها. تُحتسب تكلفة كل تشغيل مجددًا بسعر 1080p وفقًا لمدة المسودة.",
+    "display_name": "Kling 4.5 من المسودة إلى النهائي",
+    "inputs": {
+      "model": {
+        "name": "النموذج"
+      },
+      "model_draft_id": {
+        "name": "draft_id"
+      },
+      "model_resolution": {
+        "name": "الدقة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "description": "أنشئ فيديو بصوت يبدأ بإطار أول، أو ينتهي بإطار أخير، أو كليهما، بطول من 3 إلى 45 ثانية. يأخذ الفيديو نسبة أبعاد الإطار الأول، أو الإطار الأخير إذا كان هو الإطار الوحيد.",
+    "display_name": "Kling 4.5 من صورة إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "model_duration": {
+        "name": "المدة"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_resolution": {
+        "name": "الدقة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "معرّف Kling لنتيجة بدقة 480p. صِله بـ Kling 4.5 من المسودة إلى النهائي لإنتاج النسخة النهائية بدقة 1080p."
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "description": "أنشئ فيديو بصوت من موجّه نصي، بطول من 3 إلى 45 ثانية.",
+    "display_name": "Kling 4.5 من نص إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "model_aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "model_duration": {
+        "name": "المدة"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_resolution": {
+        "name": "الدقة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "draft_id",
+        "tooltip": "معرّف Kling لنتيجة بدقة 480p. صِله بـ Kling 4.5 من المسودة إلى النهائي لإنتاج النسخة النهائية بدقة 1080p."
       }
     }
   },
@@ -15124,11 +15971,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "استخرج قناع ألفا بتدرجات الرمادي (الأبيض هو المقدمة) يطابق فيديو الإدخال إطارًا بإطار. استخدم Get Video Components وImage To Mask لتحويله إلى قناع. لا يتم الاحتفاظ بالصوت.",
+    "description": "استخرج قناع ألفا بتدرج رمادي (الأبيض هو المقدمة) يطابق فيديو الإدخال إطارًا بإطار. تحدد الأقنعة الاختيارية الموضوع الذي يُنشأ له القناع. استخدم الحصول على مكونات الفيديو والصورة إلى قناع لتحويل قناع ألفا إلى mask. لا يُحتفظ بالصوت.",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "التحكم بعد التوليد"
+      },
+      "mask_count": {
+        "name": "عدد الأقنعة",
+        "tooltip": "عدد أقنعة الموضوع المراد إرسالها. عند استخدام 0، ينشئ LTX قناعًا للموضوع الرئيسي. ابدأ بقناع في الإطار 0؛ وتساعد الأقنعة الإضافية الموزعة على المقطع في تتبع موضوع سريع الحركة."
       },
       "seed": {
         "name": "البذرة",
@@ -15136,7 +15987,7 @@
       },
       "video": {
         "name": "فيديو",
-        "tooltip": "حتى 10 ثوانٍ، وبحد أقصى 3840x2160 بأيٍّ من الاتجاهين."
+        "tooltip": "بحد أقصى 3840x2160 بأيٍّ من الاتجاهين، وبجانب قصير لا يقل عن 480. حتى 3072 إطارًا عند 1080p، و2800 إطار عند 1440p، و720 إطارًا عند 4K."
       }
     },
     "outputs": {
@@ -15164,6 +16015,40 @@
       "video": {
         "name": "فيديو",
         "tooltip": "التركيب الأولي: العنصر الموضوع بالفعل فوق اللقطات. من 20 إلى 60 fps، وحتى 20 ثانية، بدقة لا تقل عن 448x256 ولا تزيد عن 3840x2176 في أي من الاتجاهين. حتى 761 إطارًا بدقة 1080p، و417 إطارًا بدقة 1440p، و185 إطارًا بدقة 4K."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "صيّر تخطيطًا ثلاثي الأبعاد، مثل تصيير طيني أو تسجيل تشغيل لمنفذ العرض، بطابع صورة مرجعية. يحدد التخطيط الكاميرا والحركة والتوقيت، وتصبح صورة المظهر الإطار الأول. يحافظ على الحجم ومعدل الإطارات وعدد الإطارات والصوت.",
+    "display_name": "تخطيط فيديو LTX إلى تصيير",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "keyframes": {
+        "name": "الإطارات الرئيسية",
+        "tooltip": "عدد إطارات التخطيط المُصيَّرة الإضافية المراد تثبيتها بالمقطع."
+      },
+      "look": {
+        "name": "المظهر",
+        "tooltip": "الإطار الأول للتخطيط، مُصيَّر بالمظهر النهائي، مثلًا باستخدام نموذج لتحرير الصور. يُقتص من الوسط ليلائم الفيديو. يستبدل المظهر الذي يعرض مشهدًا آخر محتوى التخطيط."
+      },
+      "prompt": {
+        "name": "موجّه",
+        "tooltip": "صف التصيير. تقود صورة المظهر النتيجة، لذا تعمل القيمة الافتراضية عندما تطابق التخطيط. يمكن أن تظهر الكائنات المذكورة هنا حتى إن لم يحتوِ التخطيط على أي منها."
+      },
+      "seed": {
+        "name": "بذرة",
+        "tooltip": "بذرة لتحديد ما إذا كان ينبغي للعقدة إعادة التشغيل؛ النتائج الفعلية غير حتمية بغض النظر عن البذرة."
+      },
+      "video": {
+        "name": "فيديو",
+        "tooltip": "التخطيط. من 20 إلى 60 إطارًا في الثانية، وحتى 385 إطارًا، وبحد أقصى 1920 للجانب الطويل وبحد أدنى 512 للجانب القصير."
       }
     },
     "outputs": {
@@ -16358,12 +17243,16 @@
     }
   },
   "MeshyAnimateModelNode": {
-    "description": "تطبيق حركة أنيميشن محددة على شخصية تم تجهيزها مسبقًا.",
+    "description": "طبّق حركة من المكتبة أو مقطع Video to Motion على شخصية جُهّزت مسبقًا بهيكل عظمي.",
     "display_name": "Meshy: تحريك النموذج",
     "inputs": {
       "action_id": {
         "name": "action_id",
         "tooltip": "قم بزيارة https://docs.meshy.ai/en/api/animation-library للاطلاع على قائمة القيم المتاحة."
+      },
+      "motion_task_id": {
+        "name": "motion_task_id",
+        "tooltip": "مقطع Video to Motion لتشغيله بدلًا من action_id. يجب أن يكون الهيكل عظميًا ثنائي الأرجل."
       },
       "rig_task_id": {
         "name": "rig_task_id"
@@ -16384,6 +17273,45 @@
       }
     }
   },
+  "MeshyEditModelNode": {
+    "description": "أعد تشكيل نموذج Meshy بلا نسيج من موجّه مكوّن من جملة واحدة. النتيجة هي GLB جديد عالي المضلعات بلا نسيج.",
+    "display_name": "Meshy: تحرير النموذج",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "معرّف مهمة لنموذج Meshy بلا نسيج: من Text to Model أو Image to Model أو Multi-Image to Model مع إيقاف النسيج، أو من تحرير سابق. تُرفض النماذج ذات النسيج وSmart Topology وقليلة المضلعات. اربط هذا أو model_3d فقط."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "ملف GLB بلا نسيج ومحكم الإغلاق لتحريره بدلًا من معرّف مهمة؛ يرفض Meshy الملفات ذات النسيج والملفات التي تحتوي على ثقوب. اربط هذا أو meshy_task_id فقط."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "جملة واحدة تصف تغييرًا في الشكل: أضف جزءًا أو أزله أو كبّره أو أعد تشكيله. قد يتغير النموذج بأكمله. للون أو المادة، استخدم نموذج النسيج."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "حتى 5 صور توضّح كيف ينبغي أن يبدو التغيير."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "لا يُرسل إلى Meshy. غيّره لتشغيل التحرير مرة أخرى بالمدخلات نفسها."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": "GLB عالي المضلعات بلا نسيج. يقبله نموذج النسيج كما هو؛ وهو يتجاوز حد التجهيز بهيكل عظمي، لذلك يرفضه نموذج التجهيز بهيكل عظمي."
+      }
+    }
+  },
   "MeshyImageToModelNode": {
     "display_name": "Meshy: من صورة إلى نموذج",
     "inputs": {
@@ -16394,7 +17322,8 @@
         "name": "image"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "يعمل meshy-7 على meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16428,7 +17357,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "لا يُرسل إلى Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16459,7 +17389,7 @@
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
-    "description": "أنشئ شبكة مثلثات جاهزة للألعاب مباشرةً بعدد وجوه مستهدف.",
+    "description": "أنشئ شبكة جاهزة للألعاب مباشرةً بعدد وجوه مستهدف: مثلثات باستخدام meshy-t2.5، أو رباعيات أو مثلثات باستخدام meshy-t3-preview. تُحفظ الرباعيات في مخرج FBX؛ بينما يُحوَّل GLB إلى مثلثات.",
     "display_name": "Meshy: من صورة إلى نموذج (طوبولوجيا ذكية)",
     "inputs": {
       "control_after_generate": {
@@ -16492,7 +17422,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "العدد التقريبي للمثلثات في الشبكة المُنشأة."
+        "tooltip": "العدد التقريبي للوجوه في الشبكة المُنشأة. رباعيات meshy-t3-preview: من 100 إلى 15,000."
       }
     },
     "outputs": {
@@ -16605,7 +17535,8 @@
         "name": "images"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "يعمل meshy-7 على meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16639,7 +17570,8 @@
         "name": "texture_resolution"
       },
       "symmetry_mode": {
-        "name": "symmetry_mode"
+        "name": "symmetry_mode",
+        "tooltip": "لا يُرسل إلى Meshy."
       },
       "ultra_mode": {
         "name": "ultra_mode",
@@ -16681,7 +17613,8 @@
         "name": "meshy_task_id"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "يعمل meshy-7 على meshy-7.1."
       },
       "texture_image": {
         "name": "texture_image",
@@ -16719,6 +17652,10 @@
     "description": "يوفر شخصية مجهزة بالحركة بصيغ قياسية. التجهيز التلقائي غير مناسب حاليًا للنماذج غير المكسوة، أو الأصول غير البشرية، أو الأصول البشرية ذات البنية غير الواضحة للأطراف والجسم.",
     "display_name": "Meshy: تجهيز النموذج بالحركة",
     "inputs": {
+      "animation_type": {
+        "name": "animation_type",
+        "tooltip": "استخدم biped لكائن بشري، وquadruped لحيوان ذي أربع أرجل. يوضح فحص التجهيز الهيكلي أيهما مناسب."
+      },
       "height_meters": {
         "name": "height_meters",
         "tooltip": "الارتفاع التقريبي لنموذج الشخصية بالمتر. يساعد ذلك في دقة القياس والتجهيز."
@@ -16728,7 +17665,7 @@
       },
       "texture_image": {
         "name": "texture_image",
-        "tooltip": "صورة الإكساء الأساسية (UV-unwrapped) للنموذج."
+        "tooltip": "لا يُرسل إلى Meshy."
       }
     },
     "outputs": {
@@ -16750,6 +17687,34 @@
       }
     }
   },
+  "MeshyRiggingCheckNode": {
+    "description": "اسأل Meshy عما إذا كان يمكن تجهيز نموذج مكتمل بهيكل عظمي وتحريكه، وعن نوع الحركة المناسب، قبل تشغيل نموذج التجهيز بهيكل عظمي.",
+    "display_name": "Meshy: فحص التجهيز بهيكل عظمي",
+    "inputs": {
+      "meshy_task_id": {
+        "name": "meshy_task_id",
+        "tooltip": "معرّف مهمة لنموذج Meshy مكتمل: مخرجات Text to Model أو Image to Model أو Multi-Image to Model أو Texture Model أو Edit Model."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "riggable",
+        "tooltip": null
+      },
+      "1": {
+        "name": "animatable",
+        "tooltip": "ما إذا كان Animate Model يستطيع تحريك النموذج بعد تجهيزه بهيكل عظمي."
+      },
+      "2": {
+        "name": "animation_type",
+        "tooltip": "ثنائي الأرجل أو رباعي الأرجل أو غير ذلك. اضبط animation_type في Rig Model على quadruped عندما يشير إلى ذلك."
+      },
+      "3": {
+        "name": "الأسباب",
+        "tooltip": "أسباب تعذّر تجهيز النموذج بهيكل حركة أو تحريكه، سبب واحد في كل سطر. يكون فارغًا عندما يكون ذلك ممكنًا."
+      }
+    }
+  },
   "MeshyTextToModelNode": {
     "display_name": "Meshy: تحويل النص إلى نموذج",
     "inputs": {
@@ -16757,7 +17722,8 @@
         "name": "control after generate"
       },
       "model": {
-        "name": "model"
+        "name": "model",
+        "tooltip": "يعمل meshy-7 على meshy-7.1."
       },
       "pose_mode": {
         "name": "pose_mode",
@@ -16815,7 +17781,7 @@
     }
   },
   "MeshyTextToModelSmartTopologyNode": {
-    "description": "أنشئ شبكة مثلثات جاهزة للألعاب مباشرةً بعدد وجوه مستهدف.",
+    "description": "أنشئ شبكة جاهزة للألعاب مباشرةً بعدد وجوه مستهدف: مثلثات باستخدام meshy-t2.5، أو رباعيات أو مثلثات باستخدام meshy-t3-preview. تُحفظ الرباعيات في مخرج FBX؛ بينما يُحوَّل GLB إلى مثلثات.",
     "display_name": "Meshy: من نص إلى نموذج (طوبولوجيا ذكية)",
     "inputs": {
       "control_after_generate": {
@@ -16836,7 +17802,7 @@
       },
       "target_polycount": {
         "name": "target_polycount",
-        "tooltip": "العدد التقريبي للمثلثات في الشبكة المُنشأة."
+        "tooltip": "العدد التقريبي للوجوه في الشبكة المُنشأة. رباعيات meshy-t3-preview: من 100 إلى 15,000."
       }
     },
     "outputs": {
@@ -16952,7 +17918,8 @@
         "name": "معرّف مهمة Meshy"
       },
       "model": {
-        "name": "النموذج"
+        "name": "النموذج",
+        "tooltip": "تُكسى كل الخيارات باستخدام meshy-7."
       },
       "pbr": {
         "name": "PBR"
@@ -16981,6 +17948,25 @@
       },
       "3": {
         "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "description": "يحوّل فيديو لشخص واحد إلى مقطع حركة لـ Animate Model. صوّر شخصًا واحدًا مع ظهور الجسم كاملًا في الإطار، لمدة من 2 إلى 60 ثانية.",
+    "display_name": "Meshy: من الفيديو إلى الحركة",
+    "inputs": {
+      "video": {
+        "name": "فيديو"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "motion_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -17055,6 +18041,96 @@
       },
       "model_seed": {
         "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoApi": {
+    "description": "يولّد فيديو مصحوبًا بالصوت من موجّه نصي، مع إمكانية توجيهه اختياريًا بصور وصوت مرجعيين، باستخدام نموذج Muse Video من Meta.",
+    "display_name": "Meta Muse Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "نموذج",
+        "tooltip": "النموذج المراد استخدامه."
+      },
+      "model_duration": {
+        "name": "المدة"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_ratio": {
+        "name": "النسبة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoEditApi": {
+    "description": "يحرّر مقاطع الفيديو الموجودة أو يتبعها استنادًا إلى موجّه نصي باستخدام نموذج Muse Video من Meta.",
+    "display_name": "تحرير فيديو Meta Muse",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج",
+        "tooltip": "النموذج المراد استخدامه."
+      },
+      "model_duration": {
+        "name": "المدة"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_ratio": {
+        "name": "النسبة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoExtendApi": {
+    "description": "يمدّد مقطع فيديو موجودًا استنادًا إلى موجّه نصي باستخدام نموذج Muse Video من Meta.",
+    "display_name": "تمديد فيديو Meta Muse",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج",
+        "tooltip": "النموذج المراد استخدامه."
+      },
+      "model_duration": {
+        "name": "المدة"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_ratio": {
+        "name": "النسبة"
+      },
+      "model_seed": {
+        "name": "البذرة"
       }
     },
     "outputs": {
@@ -20913,6 +21989,61 @@
       }
     }
   },
+  "MossImageNode": {
+    "description": "يولّد صورة باستخدام MOSS Image انطلاقًا من موجّه، مع مربعات إحاطة اختيارية لوضع الكائنات والنص.",
+    "display_name": "صورة MOSS",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "نسبة الأبعاد"
+      },
+      "bounding_boxes": {
+        "name": "مربعات_الإحاطة",
+        "tooltip": "مربعات اختيارية من Create Bounding Boxes لوضع الكائنات أو النص في الصورة. المواضع نسبية إلى اللوحة، لذا امنحها نسبة أبعاد الصورة."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "guidance_scale": {
+        "name": "مقياس التوجيه",
+        "tooltip": "مدى الالتزام بالموجّه. يوصي MOSS بالقيم من 3 إلى 6، وقيم أعلى للموجّهات القصيرة."
+      },
+      "model": {
+        "name": "النموذج",
+        "tooltip": "يعرض SFT النص بصورة أكثر موثوقية. أما Base فهو النموذج قبل الضبط الدقيق، وله مظهر مختلف."
+      },
+      "negative_prompt": {
+        "name": "الموجّه السلبي",
+        "tooltip": "ما تريد إظهاره بدرجة أقل. لا تأثير له عند مقياس توجيه يساوي 1."
+      },
+      "prompt": {
+        "name": "الموجّه",
+        "tooltip": "ما تريد توليده. عند استخدام مربعات الإحاطة، صف المشهد العام والأسلوب هنا. يعمل الموجّه والمربعات معًا على أفضل نحو عند ألا يتجاوزا 10,000 حرف."
+      },
+      "prompt_enhance": {
+        "name": "تحسين الموجّه",
+        "tooltip": "اسمح لـMOSS بإعادة صياغة الموجّه بمزيد من التفاصيل، مما يفيد الموجّهات القصيرة أكثر. تختلف النتائج حينئذٍ حتى مع البذرة نفسها. لا يُستخدم ولا تُفرض رسوم عليه عند توصيل مربعات الإحاطة."
+      },
+      "resolution": {
+        "name": "الدقة"
+      },
+      "seed": {
+        "name": "البذرة"
+      },
+      "steps": {
+        "name": "الخطوات",
+        "tooltip": "عدد أقل من الخطوات أسرع لكنه أقل تفصيلًا. يوصي MOSS بما لا يقل عن 50."
+      },
+      "watermark": {
+        "name": "العلامة المائية",
+        "tooltip": "ما إذا كان يجب إضافة علامة مائية \"مولّد بالذكاء الاصطناعي\" إلى الصورة."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MultiGPU_WorkUnits": {
     "description": "يجهز النموذج لتسريع عملية التوليد عبر تقسيم وحدات العمل.\n\nيجب وضع هذه العقدة بعد العقد التي تعدل كائن النموذج نفسه، مثل عقدة التجميع أو تبديل الانتباه.\n\nباستثناء هذه الحالات، يمكن وضع هذه العقدة بأي ترتيب.",
     "display_name": "تقسيم CFG على عدة وحدات معالجة رسومية",
@@ -22778,6 +23909,114 @@
       }
     }
   },
+  "PixverseV7ImageToVideoNode": {
+    "description": "يحرّك صورةً إلى فيديو لمدة تصل إلى 60 ثانية باستخدام PixVerse V7، مع صوت أصلي اختياريًا. يحافظ الإخراج على نسبة أبعاد صورة الإدخال.",
+    "display_name": "PixVerse V7 من صورة إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "image": {
+        "name": "صورة"
+      },
+      "model": {
+        "name": "نموذج",
+        "tooltip": "إعدادات النموذج والتوليد."
+      },
+      "model_duration_seconds": {
+        "name": "duration_seconds"
+      },
+      "model_generate_audio": {
+        "name": "generate_audio"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_quality": {
+        "name": "الجودة"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "description": "يُنشئ فيديو لمدة تصل إلى 60 ثانية من صور وفيديوهات وصوت مرجعي باستخدام PixVerse V7. سمِّ المراجع في الموجّه، على سبيل المثال: «{'@'}Image1 ترقص مثل {'@'}Video1 على إيقاع {'@'}Audio1».",
+    "display_name": "PixVerse V7 من مراجع إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "نموذج",
+        "tooltip": "إعدادات النموذج والتوليد."
+      },
+      "model_aspect_ratio": {
+        "name": "نسبة_الأبعاد"
+      },
+      "model_duration_seconds": {
+        "name": "المدة_بالثواني"
+      },
+      "model_generate_audio": {
+        "name": "توليد_الصوت"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_quality": {
+        "name": "الجودة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "description": "يولّد فيديو تصل مدته إلى 60 ثانية من موجّه نصي باستخدام PixVerse V7، مع صوت أصلي اختياريًا.",
+    "display_name": "PixVerse V7 من نص إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج",
+        "tooltip": "إعدادات النموذج والتوليد."
+      },
+      "model_aspect_ratio": {
+        "name": "نسبة_الأبعاد"
+      },
+      "model_duration_seconds": {
+        "name": "المدة_بالثواني"
+      },
+      "model_generate_audio": {
+        "name": "توليد_الصوت"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_quality": {
+        "name": "الجودة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PolyexponentialScheduler": {
     "display_name": "جدولة متعددة الأسية",
     "inputs": {
@@ -23353,6 +24592,76 @@
       }
     }
   },
+  "QuiverIconsNode": {
+    "description": "أنشئ مجموعة متناسقة من أيقونات SVG من موجز نمط مشترك واحد باستخدام Quiver AI.",
+    "display_name": "مجموعة أيقونات Quiver",
+    "inputs": {
+      "colors": {
+        "name": "الألوان",
+        "tooltip": "ألوان سداسية عشرية مفصولة بفواصل ينبغي رسم المجموعة باستخدامها، مثل #0f172a, #f97316. اتركه فارغًا للسماح للنموذج بالاختيار."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "fill_style": {
+        "name": "نمط_التعبئة",
+        "tooltip": "ما إذا كانت الأيقونات تُرسم كمخططات أم كأشكال مملوءة."
+      },
+      "height": {
+        "name": "الارتفاع",
+        "tooltip": "ارتفاع لوحة SVG الناتجة (viewBox)، بوحدات المستخدم. اضبط العرض والارتفاع معًا للتحكم في حجم الإخراج ونسبة أبعاده؛ اترك أيًّا منهما عند 0 للسماح للنموذج بالاختيار، ما ينتج عنه عادةً لوحة مربعة."
+      },
+      "line_cap": {
+        "name": "نهاية_الخط",
+        "tooltip": "كيفية رسم نهايات الخطوط المفتوحة."
+      },
+      "model": {
+        "name": "النموذج",
+        "tooltip": "النموذج المستخدم لرسم المجموعة. يستدل Telos على البنية بدرجة أكبر ويحافظ على التفاصيل بشكل أفضل في الأيقونات المعقدة، وبالسعر نفسه تقريبًا."
+      },
+      "save_style": {
+        "name": "حفظ_النمط",
+        "tooltip": "اطلب من Quiver حفظ نمط هذا التشغيل وإرجاع معرّفه، لكي تتمكن عمليات التشغيل اللاحقة من توسيع المجموعة. يخضع ذلك لسياسة التخزين الخاصة بمؤسسة Quiver لديك."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "بذرة لتحديد ما إذا كان ينبغي للعقدة إعادة التشغيل؛ النتائج الفعلية غير حتمية بغض النظر عن البذرة."
+      },
+      "stroke_width": {
+        "name": "سماكة_الحد",
+        "tooltip": "السماكة الدقيقة للحد في كل مخطط، بوحدات المستخدم. تتيح القيمة 0 للنموذج الاختيار."
+      },
+      "style_prompt": {
+        "name": "موجز_النمط",
+        "tooltip": "المظهر المشترك بين جميع أيقونات المجموعة، مثل سماكة الحد ونهايات الخطوط والزوايا واللون ومقدار التفاصيل المستخدمة."
+      },
+      "style_ref": {
+        "name": "مرجع_النمط",
+        "tooltip": "معرّف نمط محفوظ من تشغيل سابق، لرسم موضوعات جديدة بالنمط نفسه. له الأولوية على موجز النمط والصور المرجعية وعناصر تحكم النمط أدناه."
+      },
+      "style_reference_images": {
+        "name": "صور_مرجعية_للنمط",
+        "tooltip": "ما يصل إلى 14 أيقونة موجودة لنسخ النمط منها."
+      },
+      "subjects": {
+        "name": "الموضوعات",
+        "tooltip": "موضوع واحد لكل أيقونة في كل سطر، بحد أقصى 9. يجب أن تختلف الموضوعات عن بعضها؛ وتُتجاهل الأسطر الفارغة."
+      },
+      "width": {
+        "name": "العرض",
+        "tooltip": "عرض لوحة SVG الناتجة (viewBox)، بوحدات المستخدم. اضبط العرض والارتفاع معًا للتحكم في حجم الإخراج ونسبة أبعاده؛ اترك أيًّا منهما عند 0 للسماح للنموذج بالاختيار، ما ينتج عنه عادةً لوحة مربعة."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "ملف SVG واحد لكل موضوع، بالترتيب الذي أُدرجت به الموضوعات."
+      },
+      "1": {
+        "name": "مرجع_النمط",
+        "tooltip": "معرّف النمط المحفوظ، عندما يطلب save_style واحدًا ويحفظه Quiver. أعد إدخاله في style_ref لإضافة موضوعات بالنمط نفسه."
+      }
+    }
+  },
   "QuiverImageToSVGNode": {
     "description": "تحويل صورة نقطية إلى SVG باستخدام Quiver AI.",
     "display_name": "تحويل صورة Quiver إلى SVG (قديم)",
@@ -23776,6 +25085,43 @@
       },
       "latents": {
         "name": "المتغيرات الكامنة"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "RecastProNode": {
+    "description": "استبدل شخصًا واحدًا أو شخصين أو حيوانات في فيديو بالأشخاص أو الحيوانات الموجودة في صورك، مع الحفاظ على حركة الفيديو والكاميرا واللقطات والصوت.",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "keep_original_outfit": {
+        "name": "الحفاظ_على_الملابس_الأصلية",
+        "tooltip": "تشغيل: يحتفظ الأشخاص الجدد دائمًا بملابس الأشخاص الذين يستبدلونهم. إيقاف: يحتفظون بها أيضًا ما لم يطلب الموجّه ملابس الصور."
+      },
+      "prompt": {
+        "name": "الموجّه",
+        "tooltip": "اختياري: من يصبح مكان من. أشر إلى الصور بصيغة @Image1، @Image2، ...، مثلًا: «استبدل الرجل على اليسار بـ @Image1، والمرأة بـ @Image2.» سمِّ كل صورة أو لا تسمِّ أيًّا منها. بحد أقصى شخصان أو حيوانان."
+      },
+      "reference_images": {
+        "name": "صور_مرجعية",
+        "tooltip": "من 1 إلى 10 صور للشخص أو الحيوان الجديد، أو للشخصين أو الحيوانين الجديدين، بأبعاد لا تقل عن 256x256 ونسبة أبعاد من 0.4 إلى 2.5. من دون موجّه، يجب أن تعرض جميع الصور الشخص أو الحيوان نفسه."
+      },
+      "resolution": {
+        "name": "الدقة"
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كان ينبغي للعقدة إعادة التشغيل؛ النتائج غير حتمية بغض النظر عن البذرة."
+      },
+      "video": {
+        "name": "فيديو",
+        "tooltip": "فيديو المصدر، مدته من 5 إلى 45 ثانية، وبأبعاد لا تقل عن 256x256."
       }
     },
     "outputs": {
@@ -24421,6 +25767,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "المطابقات",
         "tooltip": null
       }
     }
@@ -25230,6 +26580,10 @@
       "0": {
         "name": "ملف النموذج",
         "tooltip": null
+      },
+      "1": {
+        "name": "معرّف_مهمة_rodin",
+        "tooltip": null
       }
     }
   },
@@ -25307,6 +26661,53 @@
       "0": {
         "name": "ملف النموذج",
         "tooltip": null
+      },
+      "1": {
+        "name": "معرّف_مهمة_rodin",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_PolyGen": {
+    "description": "أنشئ نموذجًا نظيفًا منخفض المضلعات من الصور أو النص أو مهمة Rodin أو نموذج ثلاثي الأبعاد موجود.",
+    "display_name": "Rodin 3D الذكي منخفض المضلعات",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "لا يتم إرسالها إلى Rodin. غيّرها للتشغيل مجددًا بالمدخلات نفسها."
+      },
+      "source": {
+        "name": "المصدر"
+      },
+      "source_face_count": {
+        "name": "face_count"
+      },
+      "source_geometry_file_format": {
+        "name": "geometry_file_format"
+      },
+      "source_material": {
+        "name": "المادة"
+      },
+      "source_mesh_mode": {
+        "name": "mesh_mode"
+      },
+      "source_resolution": {
+        "name": "الدقة"
+      },
+      "source_texture_mode": {
+        "name": "texture_mode"
+      },
+      "source_uhd_texture": {
+        "name": "uhd_texture"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
+        "tooltip": null
       }
     }
   },
@@ -25334,6 +26735,44 @@
       },
       "1": {
         "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_Rigging": {
+    "description": "أضف هيكلًا عظميًا وأوزان الجلد إلى شخصية أو مخلوق ثلاثي الأبعاد، مع رسم حركة جاهز اختياري.",
+    "display_name": "تجهيز Rodin ثلاثي الأبعاد بالهيكل العظمي",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "ملف GLB أو FBX أو OBJ أو STL أو USDZ لشخصية واحدة، تقف منتصبة وتواجه الأمام: +Y للأعلى و+Z للأمام، أو +Z للأعلى و-Y للأمام لملفات STL. صِل هذا أو rodin_task_id."
+      },
+      "rodin_task_id": {
+        "name": "rodin_task_id",
+        "tooltip": "معرّف المهمة من عقدة Rodin Gen-2.5. صِل هذا أو model_3d."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "لا يتم إرسالها إلى Rodin. غيّرها للتشغيل مجددًا بالمدخلات نفسها."
+      },
+      "skeleton": {
+        "name": "الهيكل العظمي",
+        "tooltip": "يختار auto أقرب هيكل عظمي. اختر واحدًا بنفسك لإضافة رسم حركة."
+      },
+      "skeleton_export_format": {
+        "name": "export_format"
+      },
+      "skinning_method": {
+        "name": "skinning_method",
+        "tooltip": "كيفية اتباع السطح للعظام. جرّب الآخر إذا تمددت الأجزاء أو تمزقت."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
         "tooltip": null
       }
     }
@@ -26149,6 +27588,34 @@
       },
       "2": {
         "name": "كامِن"
+      }
+    }
+  },
+  "SampleAceMusicFlash": {
+    "display_name": "مُعيّن عينات ACE Music Flash",
+    "inputs": {
+      "conditioning": {
+        "name": "التكييف"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد الإنشاء"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "sampler": {
+        "name": "مُعيّن العينات"
+      },
+      "seed": {
+        "name": "البذرة"
+      },
+      "steps": {
+        "name": "الخطوات"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -27202,6 +28669,46 @@
       },
       "shift_y": {
         "name": "تحويل_ص"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "description": "يجعل النموذج يُنشئ صورًا تتكرر بسلاسة عبر لفّ الانتباه حول حواف الصورة. يدعم Flux.1 وFlux.3 وKrea 2 وQwen Image وQwen Image Edit وQwen Image 2.1 وZ-Image وIdeogram 4 و4.6 وMOSS-Image وMiniMax H3 (يلتف كل إطار فيديو) وMiniMax H3 Image. استخدمه مع التبليط السلس (VAE).",
+    "display_name": "التبليط السلس",
+    "inputs": {
+      "model": {
+        "name": "النموذج"
+      },
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "description": "يجعل VAE يُشفِّر ويفكّ التشفير مع التفاف حواف الصورة، بحيث لا تحتوي الصور المتجانبة على أي فاصل.",
+    "display_name": "التبليط السلس (VAE)",
+    "inputs": {
+      "tile_x": {
+        "name": "tile_x"
+      },
+      "tile_y": {
+        "name": "tile_y"
+      },
+      "vae": {
+        "name": "vae"
       }
     },
     "outputs": {
@@ -28713,7 +30220,7 @@
       },
       "generate_type": {
         "name": "نوع التوليد",
-        "tooltip": "يعيد Geometry شبكةً بلا نسيج بصيغة GLB فقط."
+        "tooltip": "يعيد Geometry شبكةً بلا خامة بصيغة GLB فقط، ويحملها خرج OBJ أيضًا."
       },
       "generate_type_bake_lighting": {
         "name": "إضاءة مدمجة"
@@ -28781,7 +30288,7 @@
       },
       "generate_type": {
         "name": "generate_type",
-        "tooltip": "يعيد خيار الهندسة شبكةً بلا نسيج بصيغة GLB فقط."
+        "tooltip": "يعيد Geometry شبكةً بلا خامة بصيغة GLB فقط، ويحملها خرج OBJ أيضًا."
       },
       "generate_type_bake_lighting": {
         "name": "bake_lighting"
@@ -29039,6 +30546,102 @@
       },
       "3": {
         "name": "texture_image",
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "description": "أنشئ رموز الموسيقى والتكييف باستخدام ACE Music v1 Flash (https://acemusic.ai). وصّل seconds بـ صوت latent فارغ لـ ACE Music Flash.",
+    "display_name": "ACE Music Flash: إنشاء موسيقى",
+    "inputs": {
+      "abc": {
+        "name": "abc",
+        "tooltip": "وصّل Generate ABC، أو الصق تدوينًا موسيقيًا، أو اتركه فارغًا للحصول على موسيقى دون تدوين موسيقي."
+      },
+      "abc_penalty_window": {
+        "name": "abc_penalty_window",
+        "tooltip": "عدد الرموز المميزة الحديثة التي يتم التحقق منها للتكرار. يؤدي الصفر إلى تعطيل العقوبة."
+      },
+      "abc_repetition_penalty": {
+        "name": "abc_repetition_penalty"
+      },
+      "abc_temperature": {
+        "name": "abc_temperature"
+      },
+      "abc_top_k": {
+        "name": "abc_top_k"
+      },
+      "abc_top_p": {
+        "name": "abc_top_p"
+      },
+      "caption": {
+        "name": "الوصف"
+      },
+      "clip": {
+        "name": "clip"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "المدة",
+        "tooltip": "المدة القصوى بالثواني. قد تنتهي الأغنية في وقت أبكر."
+      },
+      "loop_depth": {
+        "name": "loop_depth",
+        "tooltip": "عدد مرات المرور عبر الطبقات المشتركة لنموذج اللغة لكل رمز مميز مُولَّد."
+      },
+      "lyrics": {
+        "name": "الكلمات"
+      },
+      "music_penalty_window": {
+        "name": "music_penalty_window",
+        "tooltip": "عدد الرموز الحديثة التي تُفحَص للتكرار. يؤدي الصفر إلى تعطيل العقوبة."
+      },
+      "music_repetition_penalty": {
+        "name": "music_repetition_penalty"
+      },
+      "music_temperature": {
+        "name": "music_temperature"
+      },
+      "music_top_k": {
+        "name": "music_top_k"
+      },
+      "music_top_p": {
+        "name": "music_top_p"
+      },
+      "plan_mode": {
+        "name": "plan_mode"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "plan_penalty_window"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "plan_repetition_penalty"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "plan_temperature"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "plan_top_k"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "plan_top_p"
+      },
+      "seed": {
+        "name": "البذرة"
+      },
+      "use_abc": {
+        "name": "use_abc",
+        "tooltip": "أنشئ تدوينًا موسيقيًا هنا إذا كان إدخال ABC فارغًا."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ثوانٍ",
         "tooltip": null
       }
     }
@@ -29495,7 +31098,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "فك ترميز تخميني باستخدام رأس التنبؤ متعدد الرموز في نقطة التحقق. لا تأثير من دون أوزان MTP. يكيّف auto عمق واتساع المسودة مع تطابقات الرموز الملحوظة وتكلفة التنفيذ؛ وتثبّت 2-5 عمق مسودة ثابتًا؛ وتثبّت أوضاع الشجرة كلًا من الاتساع والعمق. يبقى المخرج المُعيَّن موزعًا توزيعًا صحيحًا، لكنه يختلف عن مخرج غير MTP للبذرة نفسها."
+        "tooltip": "فك الترميز التخميني. يستخدم auto تقنية MTP الأصلية التكيفية عند توفرها. يثبت dflash8 وdflash16 عرض التحقق المضمّن لـ DFlash؛ بينما يتكيف dflash auto بينهما. يستخدم off التوليد العادي. يختلف الناتج المأخوذ بعينات عن التوليد العادي للبذرة نفسها."
       },
       "prompt": {
         "name": "الموجه"
@@ -29573,7 +31176,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "فك ترميز تخميني باستخدام رأس التنبؤ متعدد الرموز في نقطة التحقق. لا تأثير من دون أوزان MTP. يكيّف auto عمق واتساع المسودة مع تطابقات الرموز الملحوظة وتكلفة التنفيذ؛ وتثبّت 2-5 عمق مسودة ثابتًا؛ وتثبّت أوضاع الشجرة كلًا من الاتساع والعمق. يبقى المخرج المُعيَّن موزعًا توزيعًا صحيحًا، لكنه يختلف عن مخرج غير MTP للبذرة نفسها."
+        "tooltip": "فك الترميز التخميني. يستخدم auto تقنية MTP الأصلية التكيفية عند توفرها. يثبت dflash8 وdflash16 عرض التحقق المضمّن لـ DFlash؛ بينما يتكيف dflash auto بينهما. يستخدم off التوليد العادي. يختلف الناتج المأخوذ بعينات عن التوليد العادي للبذرة نفسها."
       },
       "prompt": {
         "name": "المطالبة"
@@ -29651,7 +31254,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "فك ترميز تخميني باستخدام رأس التنبؤ متعدد الرموز في نقطة التحقق. لا تأثير من دون أوزان MTP. يتكيف auto مع عمق واتساع المسودة وفقًا لتطابقات الرموز الملحوظة وتكلفة التنفيذ؛ تثبّت 2-5 عمق مسودة ثابتًا؛ وتثبّت أوضاع الشجرة كلاً من الاتساع والعمق. يظل الخرج المُعيَّن موزعًا بصورة صحيحة، لكنه يختلف عن الخرج غير MTP للبذرة نفسها."
+        "tooltip": "فك الترميز التخميني. يستخدم auto تقنية MTP الأصلية التكيفية عند توفرها. يثبت dflash8 وdflash16 عرض التحقق المضمّن لـ DFlash؛ بينما يتكيف dflash auto بينهما. يستخدم off التوليد العادي. يختلف الناتج المأخوذ بعينات عن التوليد العادي للبذرة نفسها."
       },
       "prompt": {
         "name": "الموجّه"
@@ -30493,7 +32096,7 @@
       },
       "quad": {
         "name": "رباعي",
-        "tooltip": "إخراج شبكة رباعية. يقدّم Tripo الشبكات الرباعية بصيغة FBX، لذا تصل النتيجة إلى مخرج FBX ويبقى مخرج GLB فارغًا."
+        "tooltip": "خرج شبكة رباعية. يسلّم Tripo الشبكات الرباعية بصيغة FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -30533,11 +32136,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "فارغ عند تفعيل quad."
+        "tooltip": "النموذج كما أعاده Tripo: FBX عند تفعيل quad، وإلا GLB. يحمل GLB وFBX الملف نفسه."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "يُملأ فقط عند تفعيل quad."
+        "tooltip": "النموذج كما أعاده Tripo: FBX عند تفعيل quad، وإلا GLB. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -30574,7 +32177,7 @@
       },
       "quad": {
         "name": "رباعي",
-        "tooltip": "إخراج شبكة رباعية. يسلّم Tripo الشبكات الرباعية بصيغة FBX، لذا تصل النتيجة عبر مخرج FBX ويبقى مخرج GLB فارغًا."
+        "tooltip": "خرج شبكة رباعية. يسلّم Tripo الشبكات الرباعية بصيغة FBX."
       },
       "smart_low_poly": {
         "name": "متعدد الأضلاع منخفض ذكي",
@@ -30606,11 +32209,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "فارغ عند تمكين quad."
+        "tooltip": "النموذج كما أعاده Tripo: FBX عند تفعيل quad، وإلا GLB. يحمل GLB وFBX الملف نفسه."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "يتم ملؤه فقط عند تمكين quad."
+        "tooltip": "النموذج كما أعاده Tripo: FBX عند تفعيل quad، وإلا GLB. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -30730,7 +32333,7 @@
       },
       "quad": {
         "name": "رباعي",
-        "tooltip": "إخراج شبكة رباعية. يقدّم Tripo الشبكات الرباعية بصيغة FBX، لذا تصل النتيجة إلى مخرج FBX ويبقى مخرج GLB فارغًا."
+        "tooltip": "خرج شبكة رباعية. يسلّم Tripo الشبكات الرباعية بصيغة FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -30766,11 +32369,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "يكون فارغًا عند تفعيل quad."
+        "tooltip": "النموذج كما أعاده Tripo: FBX عند تفعيل quad، وإلا GLB. يحمل GLB وFBX الملف نفسه."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "يُملأ فقط عند تفعيل quad."
+        "tooltip": "النموذج كما أعاده Tripo: FBX عند تفعيل quad، وإلا GLB. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -30992,11 +32595,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "فارغ عند تمكين quad."
+        "tooltip": "النموذج كما أعاده Tripo: FBX عند تفعيل quad، وإلا GLB. يحمل GLB وFBX الملف نفسه."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "يُملأ فقط عند تمكين quad."
+        "tooltip": "النموذج كما أعاده Tripo: FBX عند تفعيل quad، وإلا GLB. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -31052,11 +32655,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "فارغ عند تفعيل الرباعي."
+        "tooltip": "النموذج كما أعاده Tripo: FBX عند تفعيل quad، وإلا GLB. يحمل GLB وFBX الملف نفسه。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "لا يُملأ إلا عند تفعيل الرباعي."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX عند تفعيل quad، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -31115,11 +32718,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "فارغ عند تفعيل الرباعي."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX عند تفعيل quad، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "لا يُملأ إلا عند تفعيل الرباعي."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX عند تفعيل quad، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -31157,11 +32760,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "يُملأ عندما يكون out_format هو glb."
+        "tooltip": "النموذج بتنسيق out_format. يحمل GLB وFBX الملف نفسه."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "يُملأ عندما يكون out_format هو fbx."
+        "tooltip": "النموذج بتنسيق out_format. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -31186,7 +32789,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "إخراج شبكة رباعية. يقدّم Tripo الشبكات الرباعية بصيغة FBX، لذا تصل النتيجة إلى إخراج FBX ويبقى إخراج GLB فارغًا."
+        "tooltip": "إخراج شبكة رباعية. يقدّم Tripo الشبكات الرباعية بتنسيق FBX."
       }
     },
     "outputs": {
@@ -31200,11 +32803,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "يكون فارغًا عند تفعيل quad."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX عند تفعيل quad، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "يُملأ فقط عند تفعيل quad."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX عند تفعيل quad، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -31261,11 +32864,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "يُملأ عندما يكون out_format هو glb."
+        "tooltip": "النموذج بتنسيق out_format. يحمل GLB وFBX الملف نفسه."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "يُملأ عندما يكون out_format هو fbx."
+        "tooltip": "النموذج بتنسيق out_format. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -31357,11 +32960,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "فارغ عندما يكون النموذج المصدر بصيغة FBX."
+        "tooltip": "النموذج بتنسيق النموذج المصدر: ‏FBX لمصدر FBX مثل شبكة رباعية، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "لا يُملأ إلا عندما يكون النموذج المصدر بصيغة FBX، مثل شبكة رباعية."
+        "tooltip": "النموذج بتنسيق النموذج المصدر: ‏FBX لمصدر FBX مثل شبكة رباعية، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       },
       "3": {
         "name": "أطلس UV",
@@ -31500,7 +33103,7 @@
       },
       "quad": {
         "name": "رباعي",
-        "tooltip": "إخراج شبكة رباعية. يسلّم Tripo الشبكات الرباعية بصيغة FBX، لذا تصل النتيجة إلى مخرج FBX ويبقى مخرج GLB فارغًا."
+        "tooltip": "إخراج شبكة رباعية. يقدّم Tripo الشبكات الرباعية بتنسيق FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31537,11 +33140,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "فارغ عند تمكين quad."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX عند تفعيل quad، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "يُملأ فقط عند تمكين quad."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX عند تفعيل quad، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -31581,7 +33184,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "إخراج شبكة رباعية. يسلّم Tripo الشبكات الرباعية بتنسيق FBX، لذا تصل النتيجة إلى مخرج FBX ويبقى مخرج GLB فارغًا."
+        "tooltip": "إخراج شبكة رباعية. يقدّم Tripo الشبكات الرباعية بتنسيق FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31610,11 +33213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "فارغ عند تمكين quad."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX عند تفعيل quad، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "يُملأ فقط عند تمكين quad."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX عند تفعيل quad، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -31673,11 +33276,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "يكون فارغًا عندما يكون المصدر شبكة رباعية أو استيراد FBX."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX للشبكات الرباعية وعمليات استيراد FBX، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "يعيد Tripo ملف FBX للشبكات الرباعية وعمليات استيراد FBX؛ ويكون فارغًا بخلاف ذلك."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX للشبكات الرباعية وعمليات استيراد FBX، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -31728,11 +33331,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "فارغ عندما يكون المصدر شبكة رباعية أو استيراد FBX."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX للشبكات الرباعية وعمليات استيراد FBX، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "يعيد Tripo ‏FBX للشبكات الرباعية وواردات FBX؛ ويكون فارغًا في غير ذلك."
+        "tooltip": "النموذج كما أعاده Tripo: ‏FBX للشبكات الرباعية وعمليات استيراد FBX، وGLB في غير ذلك. يحمل GLB وFBX الملف نفسه."
       }
     }
   },
@@ -32621,6 +34224,35 @@
       },
       "model_target_language": {
         "name": "لغة الهدف"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "حوّل صورة ثابتة ومسار كلام إلى فيديو متحدث متزامن مع حركة الشفاه باستخدام VEED Fabric 2.0. صُمم للقطات الطويلة، حتى 5 دقائق؛ وتكون مدة الفيديو مساوية لمدة الصوت.",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "الصوت",
+        "tooltip": "الكلام الذي ستتم مزامنة حركة الشفاه معه، من 1 إلى 300 ثانية. يحدد طول الفيديو."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "image": {
+        "name": "صورة",
+        "tooltip": "صورة يظهر فيها وجه بوضوح. يكون الفيديو بنسبة 16:9 أو 9:16 أو 1:1 أو قريبًا من 3:2 أو 2:3؛ وتُقتص الصورة إلى الأقرب من هذه النسب."
+      },
+      "resolution": {
+        "name": "الدقة"
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كان ينبغي إعادة تشغيل العقدة؛ النتائج غير حتمية بغض النظر عن البذرة."
       }
     },
     "outputs": {
@@ -35857,6 +37489,35 @@
     "outputs": {
       "0": {
         "name": "شبكة",
+        "tooltip": null
+      }
+    }
+  },
+  "YuE2EncodeAceMusicFlashAudioCodes": {
+    "description": "يرمّز رموز الصوت من ACE Music Flash Generate Music باستخدام مُرمّز النص YuE2. وصّل seconds بـ Empty YuE2 Latent Audio.",
+    "display_name": "YuE2 لترميز رموز صوت ACE Music Flash",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "CLIP من نقطة تحقق YuE2."
+      },
+      "conditioning": {
+        "name": "التكييف",
+        "tooltip": "التكييف من ACE Music Flash Generate Music."
+      },
+      "lyrics": {
+        "name": "كلمات الأغنية"
+      },
+      "style": {
+        "name": "النمط"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ثوانٍ",
         "tooltip": null
       }
     }

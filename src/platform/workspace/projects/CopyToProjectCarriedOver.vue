@@ -27,6 +27,6 @@
 const NOT_COPIED = [
   'projects.copy.runs',
   'projects.copy.outputs',
-  'projects.copy.shareLinks'
+  'projects.copy.shareLinks',
 ] as const
 </script>

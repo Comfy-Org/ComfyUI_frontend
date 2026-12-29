@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-
 import BillingAutoTopUpBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingAutoTopUpBanner.vue'
 
 function renderBanner(kind: 'autoTopUpFailed' | 'autoTopUpOff') {
@@ -14,10 +13,10 @@ function renderBanner(kind: 'autoTopUpFailed' | 'autoTopUpOff') {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
 }
 
@@ -26,13 +25,13 @@ describe('BillingAutoTopUpBanner', () => {
     {
       kind: 'autoTopUpFailed',
       title: 'Auto top-up failed',
-      body: "Your auto top-up charge didn't go through. Update your payment method or add credits manually."
+      body: "Your auto top-up charge didn't go through. Update your payment method or add credits manually.",
     },
     {
       kind: 'autoTopUpOff',
       title: 'Auto top-up turned off',
-      body: 'Your payment method was declined 3 times in a row. Update your payment method, then turn auto top-up back on.'
-    }
+      body: 'Your payment method was declined 3 times in a row. Update your payment method, then turn auto top-up back on.',
+    },
   ] as const)('renders the $kind copy', (row) => {
     renderBanner(row.kind)
 

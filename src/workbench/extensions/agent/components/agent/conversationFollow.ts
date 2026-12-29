@@ -22,7 +22,7 @@ function intentForPosition(atEnd: boolean): ConversationFollowIntent {
 function toggleTrace(
   intent: ConversationFollowIntent,
   traceId: string,
-  open: boolean
+  open: boolean,
 ): ConversationFollowIntent {
   if (!open && intent.kind === 'latest') return intent
   if (intent.kind !== 'paused')
@@ -36,7 +36,7 @@ function toggleTrace(
 function settlePausedTrace(
   intent: ConversationFollowIntent,
   traceId: string,
-  atEnd: boolean
+  atEnd: boolean,
 ): ConversationFollowIntent {
   if (intent.kind !== 'paused' || !intent.traceIds.has(traceId)) return intent
   if (intent.traceIds.size === 1) return intentForPosition(atEnd)
@@ -47,7 +47,7 @@ function settlePausedTrace(
 
 export function reduceConversationFollow(
   intent: ConversationFollowIntent,
-  event: ConversationFollowEvent
+  event: ConversationFollowEvent,
 ): ConversationFollowIntent {
   switch (event.type) {
     case 'trace_toggled':

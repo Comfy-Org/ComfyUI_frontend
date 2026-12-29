@@ -1,41 +1,42 @@
-import { useDialogService } from '@/services/dialogService'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getStopDiscountedMonthlyUsd,
-  mapApiTeamCreditStops
+  mapApiTeamCreditStops,
 } from '@comfyorg/account-ui/billing/catalog'
-import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { t } from '@/i18n'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type {
   SubscriptionCheckoutSelection,
-  SubscriptionDialogOptions
+  SubscriptionDialogOptions,
 } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import {
   navigateToPlatformPlans,
-  openPlatformPlans
+  openPlatformPlans,
 } from '@/platform/billing/openPlatformPlans'
-import { t } from '@/i18n'
-import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
-import { provideSubscriptionDialog } from '@/platform/billing/subscription/composables/subscriptionDialogAccess'
-import { toCurrentTier } from '@/platform/billing/subscription/utils/billingPlanTelemetry'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { provideProjectPlans } from '@/platform/workspace/ports/projectPlans'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { provideSubscriptionDialog } from '@/platform/billing/subscription/composables/subscriptionDialogAccess'
+import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
+import { toCurrentTier } from '@/platform/billing/subscription/utils/billingPlanTelemetry'
 import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   clearPendingSubscriptionCheckout,
   clearPendingSubscriptionCheckoutIfTerminal,
-  getPendingSubscriptionCheckout
+  getPendingSubscriptionCheckout,
 } from '@/platform/billing/utils/pendingSubscriptionCheckout'
 import type { PendingSubscriptionCheckout } from '@/platform/billing/utils/pendingSubscriptionCheckout'
+import { isCloud } from '@/platform/distribution/types'
+import { provideProjectPlans } from '@/platform/workspace/ports/projectPlans'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { useDialogService } from '@/services/dialogService'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const DIALOG_KEY = 'subscription-required'
 
@@ -46,7 +47,7 @@ interface PlansLinkCopy {
 }
 
 function paymentIntentSourceOf(
-  options?: SubscriptionDialogOptions
+  options?: SubscriptionDialogOptions,
 ): PaymentIntentSource | undefined {
   return options?.paymentIntentSource ?? options?.reason
 }
@@ -55,7 +56,7 @@ function getInitialPlanMode(
   explicitMode: SubscriptionDialogOptions['planMode'],
   isTeamPlan: boolean,
   hasCurrentPlan: boolean,
-  isPersonalWorkspace: boolean
+  isPersonalWorkspace: boolean,
 ): NonNullable<SubscriptionDialogOptions['planMode']> {
   if (explicitMode) return explicitMode
   if (isTeamPlan) return 'team'
@@ -76,14 +77,14 @@ export const useSubscriptionDialog = () => {
 
   function trackModalOpened(
     reason?: PaymentIntentSource,
-    refusalType?: string
+    refusalType?: string,
   ) {
     const { tier } = useBillingContext()
     useTelemetry()?.trackSubscription('modal_opened', {
       current_tier: tier.value?.toLowerCase(),
       reason,
       ...(refusalType && { refusal_type: refusalType }),
-      ...getWorkspaceTelemetryContext()
+      ...getWorkspaceTelemetryContext(),
     })
   }
 
@@ -94,21 +95,21 @@ export const useSubscriptionDialog = () => {
       stage: 'paywall_shown',
       outcome: 'pending',
       payment_intent_source: paymentIntentSource,
-      current_tier: toCurrentTier(tier.value)
+      current_tier: toCurrentTier(tier.value),
     })
   }
 
   function trackPaywallEntry(
     reason?: PaymentIntentSource,
     paymentIntentSource?: PaymentIntentSource,
-    refusalType?: string
+    refusalType?: string,
   ) {
     trackModalOpened(reason, refusalType)
     trackPaywallShown(paymentIntentSource)
   }
 
   async function showInactiveMemberDialog(
-    paymentIntentSource?: PaymentIntentSource
+    paymentIntentSource?: PaymentIntentSource,
   ): Promise<boolean> {
     if (!shouldUseWorkspaceBilling.value) return false
 
@@ -120,7 +121,7 @@ export const useSubscriptionDialog = () => {
       component: (
         await import('@/platform/billing/components/SubscriptionInactiveMemberDialog.vue')
       ).default,
-      props: { onClose: hide }
+      props: { onClose: hide },
     })
     trackPaywallShown(paymentIntentSource)
     return true
@@ -136,13 +137,13 @@ export const useSubscriptionDialog = () => {
             maxAvailable.value > 0 &&
             available.value === 0
           ? t('subscription.plansLink.runRefusedFreeRunsUsed', {
-              total: maxAvailable.value
+              total: maxAvailable.value,
             })
           : t('subscription.plansLink.runRefusedNoPlan')
     return {
       title: t('subscription.plansLink.runRefusedTitle'),
       body,
-      linkLabel: t('subscription.plansLink.choosePlan')
+      linkLabel: t('subscription.plansLink.choosePlan'),
     }
   }
 
@@ -150,7 +151,7 @@ export const useSubscriptionDialog = () => {
     return {
       title: t('subscription.plansLink.runRefusedGoogleSignInTitle'),
       body: t('subscription.plansLink.runRefusedGoogleSignIn'),
-      linkLabel: t('subscription.plansLink.choosePlan')
+      linkLabel: t('subscription.plansLink.choosePlan'),
     }
   }
 
@@ -160,13 +161,13 @@ export const useSubscriptionDialog = () => {
       component: (
         await import('@/platform/billing/components/PlatformPlansLinkDialog.vue')
       ).default,
-      props: { ...copy, onClose: hide }
+      props: { ...copy, onClose: hide },
     })
   }
 
   async function handOffToPlatformPlans(
     options: SubscriptionDialogOptions | undefined,
-    trackEntry: () => void
+    trackEntry: () => void,
   ): Promise<void> {
     if (options?.runRefused) {
       await showPlansLinkDialog(runRefusedCopy())
@@ -187,19 +188,19 @@ export const useSubscriptionDialog = () => {
         ? {
             title: t('subscription.plansLink.checkoutUnfinishedTitle'),
             body: t('subscription.plansLink.checkoutUnfinishedBody'),
-            linkLabel: t('subscription.plansLink.openPlansPage')
+            linkLabel: t('subscription.plansLink.openPlansPage'),
           }
         : {
             title: t('subscription.plansLink.blockedTitle'),
             body: t('subscription.plansLink.blockedBody'),
-            linkLabel: t('subscription.plansLink.openPlansPage')
-          }
+            linkLabel: t('subscription.plansLink.openPlansPage'),
+          },
     )
     trackEntry()
   }
 
   async function showPricingTable(
-    options?: SubscriptionDialogOptions
+    options?: SubscriptionDialogOptions,
   ): Promise<boolean> {
     if (!isCloud) return false
     try {
@@ -207,7 +208,7 @@ export const useSubscriptionDialog = () => {
         whenRoutingKnown,
         currentPlanSlug,
         isLegacyTeamPlan,
-        isTeamPlan
+        isTeamPlan,
       } = useBillingContext()
       if (!(await whenRoutingKnown())) return false
       const paymentIntentSource = paymentIntentSourceOf(options)
@@ -218,7 +219,7 @@ export const useSubscriptionDialog = () => {
         onClose: hide,
         reason,
         paymentIntentSource,
-        creditsLocked
+        creditsLocked,
       }
       const trackEntry = () =>
         trackPaywallEntry(reason, paymentIntentSource, refusalType)
@@ -239,7 +240,7 @@ export const useSubscriptionDialog = () => {
       }
 
       const nonDismissableDialogProps = {
-        dismissOnPointerDownOutside: false
+        dismissOnPointerDownOutside: false,
       } as const
 
       if (isLegacyTeamPlan.value) {
@@ -257,11 +258,11 @@ export const useSubscriptionDialog = () => {
             ...(personalInitialCheckout
               ? {
                   initialCheckout: personalInitialCheckout,
-                  isPersonal: true
+                  isPersonal: true,
                 }
-              : {})
+              : {}),
           },
-          dialogComponentProps: nonDismissableDialogProps
+          dialogComponentProps: nonDismissableDialogProps,
         })
         trackEntry()
         return true
@@ -279,26 +280,26 @@ export const useSubscriptionDialog = () => {
             options?.planMode,
             isTeamPlan.value,
             currentPlanSlug.value !== null,
-            workspaceStore.isInPersonalWorkspace
-          )
+            workspaceStore.isInPersonalWorkspace,
+          ),
         },
         dialogComponentProps: {
-          dismissOnPointerDownOutside: false
-        }
+          dismissOnPointerDownOutside: false,
+        },
       })
       trackEntry()
       return true
     } catch (error) {
       reportError(error, {
         surface: 'billing',
-        errorType: 'error_opening_subscription_dialog'
+        errorType: 'error_opening_subscription_dialog',
       })
       return false
     }
   }
 
   async function restoreCheckoutSelection(
-    pending: PendingSubscriptionCheckout
+    pending: PendingSubscriptionCheckout,
   ): Promise<SubscriptionCheckoutSelection | null> {
     const selection = pending.selection
     if (selection.planMode === 'personal') return selection
@@ -309,11 +310,11 @@ export const useSubscriptionDialog = () => {
       teamCreditStops,
       currentTeamCreditStop,
       subscription,
-      subscriptionStatus
+      subscriptionStatus,
     } = useBillingContext()
     await Promise.all([fetchPlans(), fetchStatus()])
     const stop = mapApiTeamCreditStops(teamCreditStops.value?.stops ?? []).find(
-      ({ id }) => id === selection.teamCreditStopId
+      ({ id }) => id === selection.teamCreditStopId,
     )
     if (!stop?.id) return null
 
@@ -325,9 +326,9 @@ export const useSubscriptionDialog = () => {
         credits: stop.credits,
         discountedUsd: getStopDiscountedMonthlyUsd(
           stop,
-          selection.billingCycle
+          selection.billingCycle,
         ),
-        periodChargeUsd: stop.periodChargeUsd
+        periodChargeUsd: stop.periodChargeUsd,
       },
       billingCycle: selection.billingCycle,
       isChange:
@@ -336,12 +337,12 @@ export const useSubscriptionDialog = () => {
         (currentTeamCreditStop.value.id !== stop.id ||
           (subscription.value?.duration === 'MONTHLY'
             ? 'monthly'
-            : 'yearly') !== selection.billingCycle)
+            : 'yearly') !== selection.billingCycle),
     }
   }
 
   async function resumePendingCheckout(
-    pending: PendingSubscriptionCheckout
+    pending: PendingSubscriptionCheckout,
   ): Promise<void> {
     if (
       pending.workspaceId !== workspaceStore.activeWorkspaceId ||
@@ -362,8 +363,8 @@ export const useSubscriptionDialog = () => {
                 ? pending.selection.tierKey
                 : 'team',
             cycle: pending.selection.billingCycle,
-            attemptStartedAt: pending.attemptedAt
-          }
+            attemptStartedAt: pending.attemptedAt,
+          },
         )
     if (!operation) {
       clearPendingSubscriptionCheckout(pending.operationId)
@@ -371,7 +372,7 @@ export const useSubscriptionDialog = () => {
     }
     clearPendingSubscriptionCheckoutIfTerminal(
       pending.operationId,
-      operation.status
+      operation.status,
     )
     if (operation.status !== 'failed') return
 
@@ -379,7 +380,7 @@ export const useSubscriptionDialog = () => {
     await showPricingTable({
       planMode: pending.selection.planMode,
       resumingCheckout: true,
-      ...(initialCheckout && { initialCheckout })
+      ...(initialCheckout && { initialCheckout }),
     })
   }
 
@@ -392,7 +393,7 @@ export const useSubscriptionDialog = () => {
     show: showPricingTable,
     showPricingTable,
     hide,
-    resumePendingPricingFlow
+    resumePendingPricingFlow,
   }
 }
 

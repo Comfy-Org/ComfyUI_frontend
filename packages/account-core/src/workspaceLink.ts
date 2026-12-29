@@ -37,7 +37,7 @@ export function isWorkspaceId(value: string): boolean {
 const PARSE_BASE = 'https://workspace-link.invalid/'
 
 function searchParamsOf(
-  source: URL | URLSearchParams | string
+  source: URL | URLSearchParams | string,
 ): URLSearchParams | undefined {
   if (source instanceof URLSearchParams) return source
   if (source instanceof URL) return source.searchParams
@@ -59,7 +59,7 @@ function searchParamsOf(
  * pointed at two different workspaces by ambiguity.
  */
 export function readWorkspaceLink(
-  source: URL | URLSearchParams | string
+  source: URL | URLSearchParams | string,
 ): WorkspaceLinkRead {
   const params = searchParamsOf(source)
   if (!params) return { status: 'absent' }

@@ -36,7 +36,7 @@ class MediaCacheService {
       () => {
         this.cleanup()
       },
-      5 * 60 * 1000
+      5 * 60 * 1000,
     )
   }
 
@@ -105,7 +105,7 @@ class MediaCacheService {
     entry = {
       src,
       isLoading: true,
-      lastAccessed: Date.now()
+      lastAccessed: Date.now(),
     }
 
     // Update cache with loading entry
@@ -120,7 +120,7 @@ class MediaCacheService {
           src,
           error: true,
           isLoading: false,
-          lastAccessed: Date.now()
+          lastAccessed: Date.now(),
         }
         this.cache.set(src, errorEntry)
         return errorEntry
@@ -135,7 +135,7 @@ class MediaCacheService {
         blob,
         objectUrl,
         isLoading: false,
-        lastAccessed: Date.now()
+        lastAccessed: Date.now(),
       }
 
       this.cache.set(src, updatedEntry)
@@ -148,7 +148,7 @@ class MediaCacheService {
         src,
         error: true,
         isLoading: false,
-        lastAccessed: Date.now()
+        lastAccessed: Date.now(),
       }
 
       this.cache.set(src, errorEntry)
@@ -228,6 +228,6 @@ export function useMediaCache(options?: MediaCacheOptions) {
     clearCache,
     acquireUrl,
     releaseUrl,
-    cache: mediaCacheInstance.cache
+    cache: mediaCacheInstance.cache,
   }
 }

@@ -7,7 +7,7 @@ const AFTER_SHOWN_KINDS = [
   'actioned',
   'completed',
   'expired',
-  'displaced'
+  'displaced',
 ] as const
 
 export type BeforeShownKind = (typeof BEFORE_SHOWN_KINDS)[number]
@@ -53,18 +53,18 @@ export interface AttemptTracker {
   /** Starts an attempt and emits `eligible`, or returns the failure cause. */
   begin: (
     message: Pick<MessageEnvelope, 'id' | 'version'>,
-    at: number
+    at: number,
   ) => LifecycleResult
   /** Records one step, returning a failure cause or null for an invalid step. */
   record: (
     attemptId: string,
     kind: Exclude<LifecycleKind, 'eligible'>,
     at: number,
-    reason?: string
+    reason?: string,
   ) => LifecycleResult | null
   canRecord: (
     attemptId: string,
-    kind: Exclude<LifecycleKind, 'eligible'>
+    kind: Exclude<LifecycleKind, 'eligible'>,
   ) => boolean
   setIdentity: (identity: MessageIdentity) => void
 }
@@ -72,7 +72,7 @@ export interface AttemptTracker {
 export function createAttemptTracker(
   identity: MessageIdentity,
   emit: (event: LifecycleEvent) => undefined,
-  newId: () => string = () => crypto.randomUUID()
+  newId: () => string = () => crypto.randomUUID(),
 ): AttemptTracker {
   let who = identity
   const attempts = new Map<string, Attempt>()
@@ -82,7 +82,7 @@ export function createAttemptTracker(
     attempt: Attempt,
     kind: LifecycleKind,
     at: number,
-    reason?: string
+    reason?: string,
   ): LifecycleResult {
     try {
       const out: LifecycleEvent = {
@@ -94,7 +94,7 @@ export function createAttemptTracker(
         at,
         installId: who.installId,
         ...(who.accountId ? { accountId: who.accountId } : {}),
-        ...(reason ? { reason } : {})
+        ...(reason ? { reason } : {}),
       }
       emit(out)
       return out
@@ -109,7 +109,7 @@ export function createAttemptTracker(
       const attemptId = newId()
       const attempt: Attempt = {
         message: { id: message.id, version: message.version },
-        shown: false
+        shown: false,
       }
       attempts.set(attemptId, attempt)
       return event(attemptId, attempt, 'eligible', at)
@@ -127,7 +127,7 @@ export function createAttemptTracker(
     },
     setIdentity(next) {
       who = next
-    }
+    },
   }
 }
 
@@ -138,7 +138,7 @@ export function createAttemptTracker(
 export function applyLifecycleEvent(
   exposure: MessageExposure | undefined,
   event: Pick<LifecycleEvent, 'kind'>,
-  messageClass: MessageEnvelope['class']
+  messageClass: MessageEnvelope['class'],
 ): MessageExposure {
   const current = exposure ?? { done: false, showings: 0 }
   switch (event.kind) {

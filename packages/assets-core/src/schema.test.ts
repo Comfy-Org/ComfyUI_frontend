@@ -7,7 +7,7 @@ describe('assetItemSchema', () => {
     id: 'oss-asset-1',
     name: 'model.safetensors',
     created_at: '2026-01-01T00:00:00',
-    updated_at: '2026-01-01T00:00:00'
+    updated_at: '2026-01-01T00:00:00',
   }
 
   it('parses an OSS-style asset without can_modify', () => {
@@ -20,7 +20,7 @@ describe('assetItemSchema', () => {
   it('preserves can_modify when present as false', () => {
     const parsed = assetItemSchema.parse({
       ...ossAsset,
-      can_modify: false
+      can_modify: false,
     })
 
     expect(parsed.can_modify).toBe(false)

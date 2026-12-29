@@ -14,8 +14,8 @@ describe('the held jobs events', () => {
         stage: 'viewed',
         outcome: 'pending',
         reason: 'budget_cap',
-        job_count: 3
-      }
+        job_count: 3,
+      },
     ],
     [
       'billing.held_jobs.dismissed',
@@ -23,12 +23,12 @@ describe('the held jobs events', () => {
         operation: 'held_jobs',
         stage: 'dismissed',
         outcome: 'pending',
-        job_count: 3
-      }
+        job_count: 3,
+      },
     ],
     [
       'billing.held_jobs.tab_opened',
-      { operation: 'held_jobs', stage: 'tab_opened', outcome: 'pending' }
+      { operation: 'held_jobs', stage: 'tab_opened', outcome: 'pending' },
     ],
     [
       'billing.held_jobs.resumed',
@@ -38,8 +38,8 @@ describe('the held jobs events', () => {
         outcome: 'success',
         source: 'selected',
         resumed_count: 2,
-        not_resumed_count: 1
-      }
+        not_resumed_count: 1,
+      },
     ],
     [
       'billing.held_jobs.cancelled',
@@ -48,15 +48,15 @@ describe('the held jobs events', () => {
         stage: 'cancelled',
         outcome: 'success',
         source: 'menu',
-        job_count: 1
-      }
-    ]
+        job_count: 1,
+      },
+    ],
   ])('names %s and reports every field it carries', ([name, event]) => {
     expect(getBillingTelemetryEventName(event)).toBe(name)
     expect(Object.values(BILLING_TELEMETRY_EVENTS)).toContain(name)
     expect(getCloudAppBillingTelemetryEventPayload(event)).toStrictEqual({
       ...event,
-      billing_surface: 'cloud_app'
+      billing_surface: 'cloud_app',
     })
   })
 })

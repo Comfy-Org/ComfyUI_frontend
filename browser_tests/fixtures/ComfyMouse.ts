@@ -1,8 +1,7 @@
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
-import type { Locator, Mouse } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { Position } from '@e2e/fixtures/types'
+import type { Locator, Mouse } from '@playwright/test'
 
 /**
  * Used for drag and drop ops
@@ -56,7 +55,7 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
   async dragAndDrop(
     from: Position,
     to: Position,
-    options = ComfyMouse.defaultOptions
+    options = ComfyMouse.defaultOptions,
   ) {
     const { steps } = options
 
@@ -70,7 +69,7 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
   async middleDrag(
     from: Position,
     to: Position,
-    options: Omit<DragOptions, 'button'> = {}
+    options: Omit<DragOptions, 'button'> = {},
   ) {
     await this.dragAndDrop(from, to, { ...options, button: 'middle' })
   }
@@ -78,7 +77,7 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
   async middleDragFromCenter(
     locator: Locator,
     delta: Point2D,
-    options: Omit<DragOptions, 'button'> = {}
+    options: Omit<DragOptions, 'button'> = {},
   ) {
     await locator.waitFor({ state: 'visible' })
     const box = await locator.boundingBox()
@@ -86,12 +85,12 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
 
     const start = {
       x: box.x + box.width / 2,
-      y: box.y + box.height / 2
+      y: box.y + box.height / 2,
     }
     await this.middleDrag(
       start,
       { x: start.x + delta.x, y: start.y + delta.y },
-      options
+      options,
     )
   }
 
@@ -110,7 +109,7 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
 
     await this.dragAndDrop(
       { x: cx, y: cy },
-      { x: cx + (x ?? 0), y: cy + (y ?? 0) }
+      { x: cx + (x ?? 0), y: cy + (y ?? 0) },
     )
   }
 
@@ -121,7 +120,7 @@ export class ComfyMouse implements Omit<Mouse, 'move'> {
     await this.mouse.click(
       box.x + box.width / 2,
       box.y + box.height / 2,
-      options
+      options,
     )
   }
 

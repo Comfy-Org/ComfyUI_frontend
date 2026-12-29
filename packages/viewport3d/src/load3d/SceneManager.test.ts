@@ -2,7 +2,7 @@ import { SparkRenderer } from '@sparkjsdev/spark'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as THREE from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RendererView } from '#/three/RendererView'
 import { createRendererViewState } from '#/three/sharedWebGLRenderer'
@@ -12,10 +12,14 @@ import { SceneManager } from './SceneManager'
 import { QuadWireframeOverlay } from './quadWireframe/QuadWireframeManager'
 
 const { mockTextureLoad } = vi.hoisted(() => ({
-  mockTextureLoad: vi.fn()
+  mockTextureLoad: vi.fn(),
 }))
 
 vi.mock(import('three'), { spy: true })
+
+function isSparkRenderer(child: THREE.Object3D): child is SparkRenderer {
+  return child instanceof SparkRenderer
+}
 
 beforeEach(() => {
   function MockTextureLoader() {
@@ -33,7 +37,7 @@ function makeMockRenderer(pixelRatio = 1): THREE.WebGLRenderer {
   const domElement = {
     toDataURL: vi.fn().mockReturnValue('data:image/png;base64,abc'),
     clientWidth: 400,
-    clientHeight: 300
+    clientHeight: 300,
   }
   return {
     domElement,
@@ -51,7 +55,7 @@ function makeMockRenderer(pixelRatio = 1): THREE.WebGLRenderer {
     setSize: vi.fn(),
     setClearColor: vi.fn(),
     clear: vi.fn(),
-    render: vi.fn()
+    render: vi.fn(),
   } as unknown as THREE.WebGLRenderer
 }
 
@@ -59,23 +63,23 @@ function makeMockEventManager() {
   return {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    emitEvent: vi.fn()
+    emitEvent: vi.fn(),
   } satisfies EventManagerInterface
 }
 
 function makeView(
   renderer: THREE.WebGLRenderer,
   width = 400,
-  height = 300
+  height = 300,
 ): RendererView {
   const canvas = document.createElement('canvas')
   Object.defineProperty(canvas, 'clientWidth', {
     configurable: true,
-    value: width
+    value: width,
   })
   Object.defineProperty(canvas, 'clientHeight', {
     configurable: true,
-    value: height
+    value: height,
   })
   return {
     renderer,
@@ -87,7 +91,7 @@ function makeView(
     bindOutput: vi.fn(),
     resolveOutput: vi.fn(),
     blit: vi.fn(),
-    setSize: vi.fn()
+    setSize: vi.fn(),
   } as unknown as RendererView
 }
 
@@ -95,11 +99,11 @@ function makeRenderer() {
   const canvas = document.createElement('canvas')
   Object.defineProperty(canvas, 'clientWidth', {
     configurable: true,
-    value: 800
+    value: 800,
   })
   Object.defineProperty(canvas, 'clientHeight', {
     configurable: true,
-    value: 600
+    value: 600,
   })
   canvas.width = 800
   canvas.height = 600
@@ -120,7 +124,7 @@ function makeRenderer() {
     getClearAlpha: vi.fn().mockReturnValue(1),
     toneMapping: THREE.NoToneMapping,
     toneMappingExposure: 1,
-    outputColorSpace: THREE.SRGBColorSpace
+    outputColorSpace: THREE.SRGBColorSpace,
   } as unknown as THREE.WebGLRenderer
 }
 
@@ -129,7 +133,7 @@ function makeImageTexture(width = 200, height = 100): THREE.Texture {
   ;(texture as unknown as { image: { width: number; height: number } }).image =
     {
       width,
-      height
+      height,
     }
   return texture
 }
@@ -148,7 +152,7 @@ describe('SceneManager', () => {
       makeView(renderer),
       () => camera,
       () => ({}) as unknown as OrbitControls,
-      events
+      events,
     )
   })
 
@@ -161,7 +165,7 @@ describe('SceneManager', () => {
 
     it('adds a SparkRenderer to the scene so SplatMesh instances render', () => {
       const sparkRenderers = manager.scene.children.filter(
-        (child) => child instanceof SparkRenderer
+        (child) => child instanceof SparkRenderer,
       )
       expect(sparkRenderers).toHaveLength(1)
     })
@@ -171,7 +175,7 @@ describe('SceneManager', () => {
       expect(manager.backgroundMesh).toBeInstanceOf(THREE.Mesh)
       expect(manager.backgroundScene.children).toContain(manager.backgroundMesh)
       expect(manager.backgroundColorMaterial).toBeInstanceOf(
-        THREE.MeshBasicMaterial
+        THREE.MeshBasicMaterial,
       )
     })
 
@@ -184,9 +188,7 @@ describe('SceneManager', () => {
 
   describe('whenSplatsSorted', () => {
     function stubSpark({ sortsFinish }: { sortsFinish: boolean }) {
-      const spark = manager.scene.children.find(
-        (child): child is SparkRenderer => child instanceof SparkRenderer
-      )!
+      const spark = manager.scene.children.find(isSparkRenderer)!
       const update = vi.fn(async () => {
         spark.sorting = true
         if (sortsFinish) {
@@ -249,7 +251,7 @@ describe('SceneManager', () => {
       expect(manager.currentBackgroundType).toBe('color')
       expect(events.emitEvent).toHaveBeenCalledWith(
         'backgroundColorChange',
-        '#ff0000'
+        '#ff0000',
       )
     })
 
@@ -269,7 +271,7 @@ describe('SceneManager', () => {
       expect(manager.backgroundRenderMode).toBe('tiled')
       expect(events.emitEvent).toHaveBeenCalledWith(
         'backgroundRenderModeChange',
-        'tiled'
+        'tiled',
       )
     })
 
@@ -292,23 +294,23 @@ describe('SceneManager', () => {
       await manager.setBackgroundImage('', '')
 
       expect(setBackgroundColor).toHaveBeenCalledWith(
-        manager.currentBackgroundColor
+        manager.currentBackgroundColor,
       )
     })
 
     it('emits a loading-start event before fetching', async () => {
       mockTextureLoad.mockImplementation(
         (_url: string, resolve: (t: THREE.Texture) => void) =>
-          resolve(makeImageTexture())
+          resolve(makeImageTexture()),
       )
 
       const promise = manager.setBackgroundImage(
         'bg.png',
-        '/api/view?filename=bg.png'
+        '/api/view?filename=bg.png',
       )
       expect(events.emitEvent).toHaveBeenCalledWith(
         'backgroundImageLoadingStart',
-        null
+        null,
       )
       await promise
     })
@@ -316,7 +318,7 @@ describe('SceneManager', () => {
     it('loads the texture from the resolved image URL', async () => {
       mockTextureLoad.mockImplementation(
         (_url: string, resolve: (t: THREE.Texture) => void) =>
-          resolve(makeImageTexture())
+          resolve(makeImageTexture()),
       )
 
       await manager.setBackgroundImage('temp/bg.png', '/api/view?type=temp')
@@ -325,14 +327,14 @@ describe('SceneManager', () => {
         '/api/view?type=temp',
         expect.any(Function),
         undefined,
-        expect.any(Function)
+        expect.any(Function),
       )
     })
 
     it('in tiled mode, swaps the background mesh material to use the new texture', async () => {
       const texture = makeImageTexture()
       mockTextureLoad.mockImplementation(
-        (_url: string, resolve: (t: THREE.Texture) => void) => resolve(texture)
+        (_url: string, resolve: (t: THREE.Texture) => void) => resolve(texture),
       )
 
       await manager.setBackgroundImage('bg.png', '/api/view?filename=bg.png')
@@ -340,15 +342,15 @@ describe('SceneManager', () => {
       expect(manager.currentBackgroundType).toBe('image')
       expect(manager.backgroundTexture).toBe(texture)
       expect(manager.backgroundMesh!.material).not.toBe(
-        manager.backgroundColorMaterial
+        manager.backgroundColorMaterial,
       )
       expect(events.emitEvent).toHaveBeenCalledWith(
         'backgroundImageChange',
-        'bg.png'
+        'bg.png',
       )
       expect(events.emitEvent).toHaveBeenCalledWith(
         'backgroundImageLoadingEnd',
-        null
+        null,
       )
     })
 
@@ -356,7 +358,7 @@ describe('SceneManager', () => {
       manager.backgroundRenderMode = 'panorama'
       const texture = makeImageTexture()
       mockTextureLoad.mockImplementation(
-        (_url: string, resolve: (t: THREE.Texture) => void) => resolve(texture)
+        (_url: string, resolve: (t: THREE.Texture) => void) => resolve(texture),
       )
 
       await manager.setBackgroundImage('bg.png', '/api/view?filename=bg.png')
@@ -372,7 +374,7 @@ describe('SceneManager', () => {
 
       mockTextureLoad.mockImplementation(
         (_url: string, resolve: (t: THREE.Texture) => void) =>
-          resolve(makeImageTexture())
+          resolve(makeImageTexture()),
       )
 
       await manager.setBackgroundImage('bg.png', '/api/view?filename=bg.png')
@@ -386,8 +388,8 @@ describe('SceneManager', () => {
           _url: string,
           _resolve: unknown,
           _onProgress: unknown,
-          reject: (e: Error) => void
-        ) => reject(new Error('load failed'))
+          reject: (e: Error) => void,
+        ) => reject(new Error('load failed')),
       )
       const setBackgroundColor = vi.spyOn(manager, 'setBackgroundColor')
 
@@ -395,10 +397,10 @@ describe('SceneManager', () => {
 
       expect(events.emitEvent).toHaveBeenCalledWith(
         'backgroundImageLoadingEnd',
-        null
+        null,
       )
       expect(setBackgroundColor).toHaveBeenCalledWith(
-        manager.currentBackgroundColor
+        manager.currentBackgroundColor,
       )
     })
   })
@@ -410,11 +412,11 @@ describe('SceneManager', () => {
       manager.removeBackgroundImage()
 
       expect(setBackgroundColor).toHaveBeenCalledWith(
-        manager.currentBackgroundColor
+        manager.currentBackgroundColor,
       )
       expect(events.emitEvent).toHaveBeenCalledWith(
         'backgroundImageLoadingEnd',
-        null
+        null,
       )
     })
   })
@@ -434,7 +436,7 @@ describe('SceneManager', () => {
       expect(manager.backgroundRenderMode).toBe('panorama')
       expect(events.emitEvent).toHaveBeenCalledWith(
         'backgroundRenderModeChange',
-        'panorama'
+        'panorama',
       )
     })
 
@@ -470,7 +472,7 @@ describe('SceneManager', () => {
     it('does nothing without a texture or mesh', () => {
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial()
+        new THREE.MeshBasicMaterial(),
       )
       const before = mesh.scale.toArray()
 
@@ -481,7 +483,7 @@ describe('SceneManager', () => {
 
     it('does nothing without a mesh', () => {
       expect(() =>
-        manager.updateBackgroundSize(makeImageTexture(), null, 100, 100)
+        manager.updateBackgroundSize(makeImageTexture(), null, 100, 100),
       ).not.toThrow()
     })
 
@@ -489,7 +491,7 @@ describe('SceneManager', () => {
       const texture = makeImageTexture(400, 100)
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial() // no map
+        new THREE.MeshBasicMaterial(), // no map
       )
       const before = mesh.scale.toArray()
 
@@ -536,7 +538,7 @@ describe('SceneManager', () => {
         texture,
         manager.backgroundMesh,
         800,
-        600
+        600,
       )
     })
 
@@ -555,7 +557,7 @@ describe('SceneManager', () => {
 
       expect(manager.getCurrentBackgroundInfo()).toEqual({
         type: 'color',
-        value: '#abc123'
+        value: '#abc123',
       })
     })
 
@@ -564,7 +566,7 @@ describe('SceneManager', () => {
 
       expect(manager.getCurrentBackgroundInfo()).toEqual({
         type: 'image',
-        value: ''
+        value: '',
       })
     })
   })
@@ -592,7 +594,7 @@ describe('SceneManager', () => {
     it('keeps quad wireframe overlays out of the normal pass only', async () => {
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(),
-        new THREE.MeshStandardMaterial()
+        new THREE.MeshStandardMaterial(),
       )
       const overlay = new QuadWireframeOverlay(new THREE.BufferGeometry())
       mesh.add(overlay)
@@ -615,14 +617,14 @@ describe('SceneManager', () => {
       })
 
       await expect(manager.captureScene(100, 100)).rejects.toThrow(
-        'renderer fail'
+        'renderer fail',
       )
     })
 
     it('restores hidden overlays when the normal pass throws', async () => {
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(),
-        new THREE.MeshStandardMaterial()
+        new THREE.MeshStandardMaterial(),
       )
       const overlay = new QuadWireframeOverlay(new THREE.BufferGeometry())
       mesh.add(overlay)
@@ -635,7 +637,7 @@ describe('SceneManager', () => {
       })
 
       await expect(manager.captureScene(100, 100)).rejects.toThrow(
-        'normal pass fail'
+        'normal pass fail',
       )
 
       expect(overlay.visible).toBe(true)
@@ -651,11 +653,11 @@ describe('SceneManager', () => {
       manager.backgroundTexture = texture
       const disposeColorMat = vi.spyOn(
         manager.backgroundColorMaterial!,
-        'dispose'
+        'dispose',
       )
       const disposeGeometry = vi.spyOn(
         manager.backgroundMesh!.geometry,
-        'dispose'
+        'dispose',
       )
 
       manager.dispose()
@@ -665,6 +667,26 @@ describe('SceneManager', () => {
       expect(disposeGeometry).toHaveBeenCalled()
       expect(manager.scene.children).toHaveLength(0)
       expect(manager.backgroundScene.children).toHaveLength(0)
+    })
+
+    it('releases the splat renderer and the grid helper it created', () => {
+      const spark = manager.scene.children.find(isSparkRenderer)
+      assert.exists(spark)
+      const disposeSpark = vi.spyOn(spark, 'dispose')
+      const disposeGridGeometry = vi.spyOn(
+        manager.gridHelper.geometry,
+        'dispose',
+      )
+      const disposeGridMaterial = vi.spyOn(
+        manager.gridHelper.material,
+        'dispose',
+      )
+
+      manager.dispose()
+
+      expect(disposeSpark).toHaveBeenCalledOnce()
+      expect(disposeGridGeometry).toHaveBeenCalled()
+      expect(disposeGridMaterial).toHaveBeenCalled()
     })
 
     it('clears the scene background when one was set', () => {
@@ -680,7 +702,7 @@ describe('SceneManager', () => {
 function makeSceneManager(
   pixelRatio = 1,
   cameraOverride?: THREE.PerspectiveCamera | THREE.OrthographicCamera,
-  viewSize?: { width: number; height: number }
+  viewSize?: { width: number; height: number },
 ) {
   const renderer = makeMockRenderer(pixelRatio)
   const view = makeView(renderer, viewSize?.width, viewSize?.height)
@@ -729,7 +751,7 @@ describe('SceneManager.captureScene', () => {
   it('restores the view state first and resizes the background to the view size, not the shared buffer size', async () => {
     const { manager, view } = makeSceneManager(1, undefined, {
       width: 640,
-      height: 480
+      height: 480,
     })
     const handleResize = vi.spyOn(manager, 'handleResize')
 
@@ -759,13 +781,13 @@ describe('SceneManager.captureScene', () => {
 
   it.for([
     { activeSplats: 0, highPrecision: false },
-    { activeSplats: 1000, highPrecision: true }
+    { activeSplats: 1000, highPrecision: true },
   ])(
     'resolves every pass before reading pixels, through a temporary half-float target only for splat scenes (%o)',
     async ({ activeSplats, highPrecision }) => {
       const { manager, view, renderer } = makeSceneManager()
       const spark = manager.scene.children.find(
-        (child) => child instanceof SparkRenderer
+        (child) => child instanceof SparkRenderer,
       )
       Object.assign(spark!, { activeSplats })
       const dispose = vi.spyOn(THREE.WebGLRenderTarget.prototype, 'dispose')
@@ -782,11 +804,11 @@ describe('SceneManager.captureScene', () => {
           .mocked(view.resolveOutput)
           .mock.invocationCallOrder.map((order) => ({
             order,
-            call: 'resolve'
+            call: 'resolve',
           })),
         ...vi
           .mocked(renderer.domElement.toDataURL)
-          .mock.invocationCallOrder.map((order) => ({ order, call: 'read' }))
+          .mock.invocationCallOrder.map((order) => ({ order, call: 'read' })),
       ]
         .sort((a, b) => a.order - b.order)
         .map(({ call }) => call)
@@ -796,16 +818,16 @@ describe('SceneManager.captureScene', () => {
         'resolve',
         'read',
         'resolve',
-        'read'
+        'read',
       ])
       expect(dispose).toHaveBeenCalledTimes(highPrecision ? 1 : 0)
-    }
+    },
   )
 
   it('rebinds the canvas before disposing the temporary target when a pass throws', async () => {
     const { manager, view, renderer } = makeSceneManager()
     const spark = manager.scene.children.find(
-      (child) => child instanceof SparkRenderer
+      (child) => child instanceof SparkRenderer,
     )
     Object.assign(spark!, { activeSplats: 1000 })
     vi.mocked(renderer.render).mockImplementation(() => {
@@ -820,14 +842,14 @@ describe('SceneManager.captureScene', () => {
     expect(lastBind.lastCall?.[0]).toBeNull()
     expect(dispose).toHaveBeenCalledOnce()
     expect(lastBind.invocationCallOrder.at(-1)).toBeLessThan(
-      dispose.mock.invocationCallOrder[0]
+      dispose.mock.invocationCallOrder[0],
     )
   })
 
   it('disposes each temporary MeshNormalMaterial after the normal pass', async () => {
     const { manager } = makeSceneManager()
     manager.scene.add(
-      new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+      new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()),
     )
     const disposeSpy = vi.spyOn(THREE.MeshNormalMaterial.prototype, 'dispose')
     await manager.captureScene(800, 600)

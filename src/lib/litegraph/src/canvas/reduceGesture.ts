@@ -1,4 +1,5 @@
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { dist2 } from '@/lib/litegraph/src/measure'
 export type GesturePoint = Readonly<Point2D>
 
@@ -53,7 +54,7 @@ interface GestureResult {
 
 export const idleGesture: GestureState = Object.freeze({
   phase: 'idle',
-  lastClick: undefined
+  lastClick: undefined,
 })
 
 function within(a: GesturePoint, b: GesturePoint, distance: number): boolean {
@@ -61,7 +62,7 @@ function within(a: GesturePoint, b: GesturePoint, distance: number): boolean {
 }
 
 function isDoubleClick(
-  state: Extract<GestureState, { phase: 'pressed' }>
+  state: Extract<GestureState, { phase: 'pressed' }>,
 ): boolean {
   const { lastClick, origin, timeStamp, button, policy } = state
   if (lastClick?.button !== button) return false
@@ -79,7 +80,7 @@ function unchanged(state: GestureState): GestureResult {
 
 function reduceIdle(
   state: Extract<GestureState, { phase: 'idle' }>,
-  event: GestureEvent
+  event: GestureEvent,
 ): GestureResult {
   switch (event.type) {
     case 'down':
@@ -90,9 +91,9 @@ function reduceIdle(
           timeStamp: event.timeStamp,
           button: event.button,
           policy: event.policy,
-          lastClick: state.lastClick
+          lastClick: state.lastClick,
         },
-        effects: []
+        effects: [],
       }
     case 'move':
     case 'up':
@@ -106,7 +107,7 @@ function reduceIdle(
 
 function reducePressed(
   state: Extract<GestureState, { phase: 'pressed' }>,
-  event: GestureEvent
+  event: GestureEvent,
 ): GestureResult {
   const { origin, policy, lastClick } = state
   switch (event.type) {
@@ -115,13 +116,13 @@ function reducePressed(
         return { state, effects: ['movePress'] }
       return {
         state: { phase: 'dragging', lastClick },
-        effects: ['startDrag', 'moveDrag']
+        effects: ['startDrag', 'moveDrag'],
       }
     case 'up':
       if (!within(event.position, origin, policy.maxClickDrift))
         return {
           state: { phase: 'idle', lastClick },
-          effects: ['startDrag', 'endDrag']
+          effects: ['startDrag', 'endDrag'],
         }
       if (event.acceptsDoubleClick && isDoubleClick(state))
         return { state: idleGesture, effects: ['doubleClick'] }
@@ -131,10 +132,10 @@ function reducePressed(
           lastClick: {
             position: origin,
             timeStamp: state.timeStamp,
-            button: state.button
-          }
+            button: state.button,
+          },
         },
-        effects: ['click']
+        effects: ['click'],
       }
     case 'cancel':
       return { state: { phase: 'idle', lastClick }, effects: [] }
@@ -148,7 +149,7 @@ function reducePressed(
 
 function reduceDragging(
   state: Extract<GestureState, { phase: 'dragging' }>,
-  event: GestureEvent
+  event: GestureEvent,
 ): GestureResult {
   const { lastClick } = state
   switch (event.type) {
@@ -168,7 +169,7 @@ function reduceDragging(
 
 export function reduceGesture(
   state: GestureState,
-  event: GestureEvent
+  event: GestureEvent,
 ): GestureResult {
   switch (state.phase) {
     case 'idle':

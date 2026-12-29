@@ -1,39 +1,40 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 import type { PropType } from 'vue'
 
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
-import { i18n } from '@/i18n'
 import { WORKSPACE_INSET_RIGHT } from '@/composables/useWorkspaceInset'
+import { i18n } from '@/i18n'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { api } from '@/scripts/api'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
 
 import DockedAgentPanel from './DockedAgentPanel.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 const billingContext = useBillingContext()
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 vi.mock(
-  import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment')
+  import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'),
 )
 
 const fetchApi = vi.hoisted(() =>
-  vi.fn<(route: string, init?: RequestInit) => Promise<Response>>()
+  vi.fn<(route: string, init?: RequestInit) => Promise<Response>>(),
 )
 beforeEach(() => {
   vi.mocked(useProactiveGreetingAssignment).mockReturnValue(
-    computed(() => undefined)
+    computed(() => undefined),
   )
   vi.spyOn(api, 'fetchApi').mockImplementation(fetchApi)
 })
@@ -41,14 +42,14 @@ beforeEach(() => {
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
 const rootLiveness = vi.hoisted(() => ({
   live: 0,
   maxLive: 0,
-  setupFailures: 0
+  setupFailures: 0,
 }))
 
 vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), async () => {
@@ -60,7 +61,7 @@ vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), async () => {
     default: defineComponent({
       name: 'AgentPanelRoot',
       props: {
-        proactiveAssignment: Object as PropType<AgentGreetingAssignment>
+        proactiveAssignment: Object as PropType<AgentGreetingAssignment>,
       },
       setup(props) {
         if (rootLiveness.setupFailures > 0) {
@@ -82,13 +83,13 @@ vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), async () => {
               {
                 onClick: () => {
                   throw new Error('panel action failed')
-                }
+                },
               },
-              'Fail action'
-            )
+              'Fail action',
+            ),
           ])
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -100,9 +101,13 @@ function openPanel() {
   return store
 }
 
-function renderPanel() {
+function renderPanel(props?: {
+  hasOpaqueNeighbor?: boolean
+  dockSide?: 'left' | 'right'
+}) {
   return render(DockedAgentPanel, {
-    global: { plugins: [i18n] }
+    props,
+    global: { plugins: [i18n] },
   })
 }
 
@@ -111,10 +116,10 @@ describe('DockedAgentPanel', () => {
     const assignment = ref<AgentGreetingAssignment | undefined>({
       userId: 'user-a',
       workspaceId: 'workspace-a',
-      variant: 'C'
+      variant: 'C',
     })
     vi.mocked(useProactiveGreetingAssignment).mockReturnValue(
-      computed(() => assignment.value)
+      computed(() => assignment.value),
     )
     openPanel()
     renderPanel()
@@ -137,9 +142,9 @@ describe('DockedAgentPanel', () => {
       subscription: computed(() =>
         fromPartial<SubscriptionInfo>({
           hasFunds: false,
-          agentHasFunds: false
-        })
-      )
+          agentHasFunds: false,
+        }),
+      ),
     })
   })
 
@@ -152,8 +157,8 @@ describe('DockedAgentPanel', () => {
     expect(container).toHaveClass('docked-agent-panel')
     expect(
       await screen.findByTestId('agent-panel-root-stub', undefined, {
-        timeout: 5000
-      })
+        timeout: 5000,
+      }),
     ).toBeTruthy()
   })
 
@@ -170,7 +175,7 @@ describe('DockedAgentPanel', () => {
     expect(store.isVisible).toBe(true)
     expect(container.style.width).toBe('400px')
     expect(
-      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT)
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
     ).toBe('0px')
     expect(screen.getByTestId('agent-panel-root-stub')).toBe(root)
     expect(rootLiveness.maxLive).toBe(1)
@@ -178,7 +183,7 @@ describe('DockedAgentPanel', () => {
 
   it('restores the server run mode when the panel initializes', async () => {
     fetchApi.mockResolvedValueOnce(
-      jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 })
+      jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 }),
     )
     openPanel()
     renderPanel()
@@ -188,7 +193,7 @@ describe('DockedAgentPanel', () => {
     expect(runMode.creditLimit).toBe(25)
     expect(fetchApi).toHaveBeenCalledWith(
       '/agent/run-mode',
-      expect.objectContaining({ method: 'GET' })
+      expect.objectContaining({ method: 'GET' }),
     )
   })
 
@@ -200,8 +205,8 @@ describe('DockedAgentPanel', () => {
     await vi.waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'agent_run_mode_load_failure'
-      })
+        errorType: 'agent_run_mode_load_failure',
+      }),
     )
   })
 
@@ -210,14 +215,14 @@ describe('DockedAgentPanel', () => {
     renderPanel()
 
     expect(
-      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT)
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
     ).toBe(`${store.width}px`)
 
     store.isOpen = false
     await nextTick()
 
     expect(
-      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT)
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
     ).toBe('0px')
   })
 
@@ -245,7 +250,7 @@ describe('DockedAgentPanel', () => {
     expect(screen.queryByTestId('agent-panel-root-stub')).toBeNull()
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ message: 'panel root setup failed' }),
-      { surface: 'agent', errorType: 'failure_mounting_agent_panel' }
+      { surface: 'agent', errorType: 'failure_mounting_agent_panel' },
     )
 
     await userEvent.click(retry)
@@ -258,7 +263,7 @@ describe('DockedAgentPanel', () => {
     const errorHandler = vi.fn()
     openPanel()
     render(DockedAgentPanel, {
-      global: { plugins: [i18n], config: { errorHandler } }
+      global: { plugins: [i18n], config: { errorHandler } },
     })
     await screen.findByTestId('agent-panel-root-stub')
 
@@ -267,7 +272,7 @@ describe('DockedAgentPanel', () => {
     expect(errorHandler).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ message: 'panel action failed' }),
       expect.anything(),
-      expect.anything()
+      expect.anything(),
     )
     expect(screen.getByTestId('agent-panel-root-stub')).toBeVisible()
     expect(reportError).not.toHaveBeenCalled()
@@ -300,7 +305,7 @@ describe('DockedAgentPanel', () => {
     await user.pointer({
       keys: '[MouseLeft>]',
       target: handle,
-      coords: { x: 800, y: 10 }
+      coords: { x: 800, y: 10 },
     })
     await user.pointer({ coords: { x: 750, y: 10 } })
     expect(store.width).toBe(470)
@@ -316,6 +321,189 @@ describe('DockedAgentPanel', () => {
     expect(store.width).toBe(420)
   })
 
+  it('places the resize handle on the right edge and widens rightward when docked on the left', async () => {
+    const realInnerWidth = window.innerWidth
+    onTestFinished(() => {
+      window.innerWidth = realInnerWidth
+    })
+    window.innerWidth = 1920
+    const store = openPanel()
+    const user = userEvent.setup()
+    renderPanel({ dockSide: 'left' })
+
+    const panel = screen.getByTestId('docked-agent-panel')
+    const handle = screen.getByTestId('agent-panel-resize-handle')
+    expect(panel).toHaveAttribute('data-dock-side', 'left')
+    expect(handle).toHaveAttribute('data-handle-side', 'right')
+    expect(handle).toHaveClass('right-0')
+
+    handle.setPointerCapture = () => {}
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 600, y: 10 },
+    })
+    await user.pointer({ coords: { x: 660, y: 10 } })
+    expect(store.width).toBe(480)
+
+    await user.pointer({ coords: { x: 2000, y: 10 } })
+    expect(store.width).toBe(960)
+
+    await user.pointer({ coords: { x: 0, y: 10 } })
+    expect(store.width).toBe(420)
+  })
+
+  it.for([
+    { dockSide: 'right', dragToX: 0 },
+    { dockSide: 'left', dragToX: 1440 },
+  ] as const)(
+    'caps pointer drag below the overlay threshold when docked on the $dockSide so the resize handle survives close and reopen',
+    async ({ dockSide, dragToX }) => {
+      const realInnerWidth = window.innerWidth
+      onTestFinished(() => {
+        window.innerWidth = realInnerWidth
+      })
+      window.innerWidth = 1440
+      const store = openPanel()
+      store.setReservedWorkspaceWidth(610)
+      const user = userEvent.setup()
+      renderPanel({ dockSide })
+
+      const handle = screen.getByTestId('agent-panel-resize-handle')
+      handle.setPointerCapture = () => {}
+
+      await user.pointer({
+        keys: '[MouseLeft>]',
+        target: handle,
+        coords: { x: 700, y: 10 },
+      })
+      await user.pointer({
+        coords: { x: dragToX, y: 10 },
+      })
+
+      expect(store.width).toBe(670)
+      expect(store.isOverlay).toBe(false)
+      expect(screen.getByTestId('agent-panel-resize-handle')).toBeVisible()
+
+      await user.pointer({ keys: '[/MouseLeft]' })
+
+      store.close('topbar_button')
+      await nextTick()
+      store.open('topbar_button')
+      await nextTick()
+
+      expect(store.isOverlay).toBe(false)
+      expect(store.width).toBe(670)
+      expect(screen.getByTestId('agent-panel-resize-handle')).toBeVisible()
+    },
+  )
+
+  it('keeps displayed width and drag limit aligned when properties opens after widening agent', async () => {
+    const realInnerWidth = window.innerWidth
+    onTestFinished(() => {
+      window.innerWidth = realInnerWidth
+    })
+    window.innerWidth = 1440
+    const store = openPanel()
+    store.setReservedWorkspaceWidth(369)
+    store.setWidth(800)
+    const user = userEvent.setup()
+    renderPanel({ dockSide: 'right' })
+
+    expect(store.width).toBe(800)
+
+    store.setReservedWorkspaceWidth(610)
+    await nextTick()
+    expect(store.width).toBe(670)
+    expect(store.isOverlay).toBe(false)
+
+    const handle = screen.getByTestId('agent-panel-resize-handle')
+    handle.setPointerCapture = () => {}
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 700, y: 10 },
+    })
+    await user.pointer({ coords: { x: 699, y: 10 } })
+    await user.pointer({ keys: '[/MouseLeft]' })
+
+    expect(store.width).toBe(670)
+
+    store.setReservedWorkspaceWidth(369)
+    await nextTick()
+    expect(store.width).toBe(800)
+
+    store.setReservedWorkspaceWidth(610)
+    await nextTick()
+    expect(store.width).toBe(670)
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 700, y: 10 },
+    })
+    await user.pointer({ coords: { x: 720, y: 10 } })
+    await user.pointer({ keys: '[/MouseLeft]' })
+
+    expect(store.width).toBe(650)
+  })
+
+  it('stops a drag at the canvas floor at 700px when no outer side panel is open', async () => {
+    const realInnerWidth = window.innerWidth
+    onTestFinished(() => {
+      window.innerWidth = realInnerWidth
+    })
+    window.innerWidth = 700
+    const store = openPanel()
+    store.setReservedWorkspaceWidth(56)
+    const user = userEvent.setup()
+    renderPanel()
+
+    const handle = screen.getByTestId('agent-panel-resize-handle')
+    handle.setPointerCapture = () => {}
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 280, y: 10 },
+    })
+    await user.pointer({ coords: { x: 0, y: 10 } })
+
+    expect(store.isOverlay).toBe(false)
+    expect(store.width).toBe(700 - 56 - 160)
+    expect(screen.getByTestId('docked-agent-panel')).not.toHaveClass('fixed')
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
+    ).toBe(`${700 - 56 - 160}px`)
+  })
+
+  it('anchors overlay to the left and publishes zero right workspace inset when docked on the left', async () => {
+    const store = openPanel()
+    const { rerender } = renderPanel({ dockSide: 'left' })
+
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
+    ).toBe('0px')
+
+    await rerender({ dockSide: 'right' })
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
+    ).toBe(`${store.width}px`)
+
+    await rerender({ dockSide: 'left' })
+    window.innerWidth = 400
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+
+    const panel = screen.getByTestId('docked-agent-panel')
+    expect(panel).toHaveClass('left-0')
+    expect(panel).not.toHaveClass('right-0')
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT),
+    ).toBe('0px')
+  })
+
   it.for(['pointerup', 'pointercancel'] as const)(
     'stops resizing on document %s',
     async (terminationEvent) => {
@@ -329,7 +517,7 @@ describe('DockedAgentPanel', () => {
       await user.pointer({
         keys: '[MouseLeft>]',
         target: handle,
-        coords: { x: 800, y: 10 }
+        coords: { x: 800, y: 10 },
       })
       await user.pointer({ coords: { x: 750, y: 10 } })
       expect(store.width).toBe(470)
@@ -338,7 +526,7 @@ describe('DockedAgentPanel', () => {
       await user.pointer({ coords: { x: 700, y: 10 } })
 
       expect(store.width).toBe(470)
-    }
+    },
   )
 
   it('settles to one live root and the live turn survives both mode switches through rehydration', async () => {
@@ -347,7 +535,7 @@ describe('DockedAgentPanel', () => {
     const GraphHost = defineComponent({
       components: { DockedAgentPanel },
       setup: () => ({ linearMode }),
-      template: `<div v-show="!linearMode"><DockedAgentPanel v-if="!linearMode" /></div>`
+      template: `<div v-show="!linearMode"><DockedAgentPanel v-if="!linearMode" /></div>`,
     })
     const DualHostHarness = defineComponent({
       components: { GraphHost, DockedAgentPanel },
@@ -355,7 +543,7 @@ describe('DockedAgentPanel', () => {
       template: `
         <GraphHost />
         <DockedAgentPanel v-if="linearMode" />
-      `
+      `,
     })
 
     render(DualHostHarness, { global: { plugins: [i18n] } })

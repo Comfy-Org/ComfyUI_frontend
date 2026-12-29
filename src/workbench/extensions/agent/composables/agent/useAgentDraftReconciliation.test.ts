@@ -6,14 +6,14 @@ import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/ag
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
-import { pendingAssetOwnerKey } from './useAgentDraftSubmission'
 import { useAgentDraftReconciliation } from './useAgentDraftReconciliation'
+import { pendingAssetOwnerKey } from './useAgentDraftSubmission'
 
 type Handler<T> = (payload: T) => void
 
 function captureHook<T>() {
   const state: { handler?: Handler<T>; off: ReturnType<typeof vi.fn> } = {
-    off: vi.fn()
+    off: vi.fn(),
   }
   const register = vi.fn((handler: Handler<T>) => {
     state.handler = handler
@@ -39,16 +39,16 @@ function setup({ threadId = null }: { threadId?: string | null } = {}) {
   }>()
   const preview = captureHook<{ id: string; previewUrl: string }>()
   vi.spyOn(conversationStore, 'onPendingSendsReconciled').mockImplementation(
-    reconciled.register as never
+    reconciled.register as never,
   )
   vi.spyOn(conversationStore, 'onTranscriptHydrated').mockImplementation(
-    hydrated.register as never
+    hydrated.register as never,
   )
   vi.spyOn(conversationStore, 'onBlankChatFailuresBound').mockImplementation(
-    bound.register as never
+    bound.register as never,
   )
   vi.spyOn(composerStore, 'onAssetPreviewUpdated').mockImplementation(
-    preview.register as never
+    preview.register as never,
   )
 
   const threadIdRef = ref<string | null>(threadId)
@@ -61,11 +61,11 @@ function setup({ threadId = null }: { threadId?: string | null } = {}) {
         reconciliation = useAgentDraftReconciliation({
           threadId: threadIdRef,
           rekeySavingReference,
-          cancelUpload
+          cancelUpload,
         })
         return () => null
-      }
-    })
+      },
+    }),
   )
   assert.exists(reconciliation)
   return {
@@ -76,7 +76,7 @@ function setup({ threadId = null }: { threadId?: string | null } = {}) {
     hooks: { reconciled, hydrated, bound, preview },
     rekeySavingReference,
     cancelUpload,
-    unmount
+    unmount,
   }
 }
 
@@ -92,7 +92,7 @@ describe('useAgentDraftReconciliation', () => {
       expect(clear.mock.calls).toEqual([['send-1'], ['send-2']])
       expect(release.mock.calls).toEqual([
         [pendingAssetOwnerKey('send-1')],
-        [pendingAssetOwnerKey('send-2')]
+        [pendingAssetOwnerKey('send-2')],
       ])
     })
 
@@ -116,7 +116,7 @@ describe('useAgentDraftReconciliation', () => {
       hooks.bound.state.handler?.({
         clientMessageIds: ['send-1'],
         threadId: 'thread-1',
-        acceptedTurnId: 'turn-1'
+        acceptedTurnId: 'turn-1',
       })
 
       expect(rebind).toHaveBeenCalledWith(['send-1'], 'thread-1', 'turn-1')
@@ -157,11 +157,11 @@ describe('useAgentDraftReconciliation', () => {
       reconciliation.holdPendingSend('send-2', ['asset-1'], { text: 'b' })
 
       expect(retain.mock.calls).toEqual([
-        [pendingAssetOwnerKey('send-2'), ['asset-1']]
+        [pendingAssetOwnerKey('send-2'), ['asset-1']],
       ])
       expect(hold.mock.calls).toEqual([
         ['send-1', { text: 'a' }],
-        ['send-2', { text: 'b' }]
+        ['send-2', { text: 'b' }],
       ])
     })
 
@@ -191,7 +191,7 @@ describe('useAgentDraftReconciliation', () => {
       expect(transferDraft).toHaveBeenCalledWith('send-1', 'send-2', 'thread-1')
       expect(transferAssets).toHaveBeenCalledWith(
         pendingAssetOwnerKey('send-1'),
-        pendingAssetOwnerKey('send-2')
+        pendingAssetOwnerKey('send-2'),
       )
     })
 
@@ -203,10 +203,10 @@ describe('useAgentDraftReconciliation', () => {
         return undefined
       })
       vi.spyOn(composerStore, 'clearPendingSendDraft').mockImplementation(() =>
-        order.push('clear')
+        order.push('clear'),
       )
       vi.spyOn(composerStore, 'releaseRetainedAssets').mockImplementation(() =>
-        order.push('release')
+        order.push('release'),
       )
 
       reconciliation.discardPendingSend('send-1')
@@ -223,7 +223,7 @@ describe('useAgentDraftReconciliation', () => {
 
       expect(rekeySavingReference).toHaveBeenCalledWith(
         'blank-1',
-        'thread:thread-1'
+        'thread:thread-1',
       )
     })
 
@@ -245,25 +245,25 @@ describe('useAgentDraftReconciliation', () => {
       reconciliation.provisionalTitles.value.set(blankChatId, 'Typed title')
       const hasPending = vi.spyOn(
         conversationStore,
-        'hasPendingSendForBlankChat'
+        'hasPendingSendForBlankChat',
       )
 
       hasPending.mockReturnValueOnce(true)
       reconciliation.dropProvisionalTitleUnlessPending()
       expect(reconciliation.provisionalTitles.value.get(blankChatId)).toBe(
-        'Typed title'
+        'Typed title',
       )
 
       hasPending.mockReturnValueOnce(false)
       reconciliation.dropProvisionalTitleUnlessPending()
       expect(reconciliation.provisionalTitles.value.has(blankChatId)).toBe(
-        false
+        false,
       )
     })
 
     it('leaves a thread composer alone when a new chat starts', () => {
       const { reconciliation, conversationStore, cancelUpload } = setup({
-        threadId: 'thread-1'
+        threadId: 'thread-1',
       })
       const discard = vi.spyOn(conversationStore, 'discardFailedPendingSends')
 
@@ -276,10 +276,10 @@ describe('useAgentDraftReconciliation', () => {
     it('discards failed blank sends and releases their resources before a new chat', () => {
       const { reconciliation, conversationStore, composerStore } = setup()
       vi.spyOn(conversationStore, 'blankChatIdForTab').mockReturnValue(
-        conversationStore.activeBlankChatId
+        conversationStore.activeBlankChatId,
       )
       vi.spyOn(conversationStore, 'discardFailedPendingSends').mockReturnValue([
-        'send-1'
+        'send-1',
       ])
       const release = vi.spyOn(composerStore, 'releaseRetainedAssets')
 

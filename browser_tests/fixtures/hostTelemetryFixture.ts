@@ -25,7 +25,7 @@ export interface CapturedHostErrorReport {
 const BUILD_STAMP_KEYS = ['frontend_version', 'frontend_commit'] as const
 
 function withoutBuildStamp(
-  properties: Record<string, unknown> | undefined
+  properties: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
   const rest = { ...properties }
   for (const key of BUILD_STAMP_KEYS) delete rest[key]
@@ -35,7 +35,7 @@ function withoutBuildStamp(
 /** Properties of every captured `event`, in the order the host received them. */
 export function capturedProperties(
   captured: CapturedTelemetryEvent[],
-  event: string
+  event: string,
 ): Record<string, unknown>[] {
   return captured
     .filter((entry) => entry.event === event)
@@ -49,7 +49,7 @@ export const hostTelemetryFixture = base.extend<{
 }>({
   hostTelemetryWithoutBuildStamp: async (
     { browserName: _browserName },
-    use
+    use,
   ) => {
     await use([])
   },
@@ -64,9 +64,9 @@ export const hostTelemetryFixture = base.extend<{
       page,
       hostTelemetryWithoutBuildStamp,
       hostTelemetryRaw,
-      hostErrorReports
+      hostErrorReports,
     },
-    use
+    use,
   ) => {
     await page.exposeFunction(
       '__captureHostTelemetry',
@@ -74,15 +74,15 @@ export const hostTelemetryFixture = base.extend<{
         hostTelemetryRaw.push(captured)
         hostTelemetryWithoutBuildStamp.push({
           event: captured.event,
-          properties: withoutBuildStamp(captured.properties)
+          properties: withoutBuildStamp(captured.properties),
         })
-      }
+      },
     )
     await page.exposeFunction(
       '__captureHostErrorReport',
       (captured: CapturedHostErrorReport) => {
         hostErrorReports.push(captured)
-      }
+      },
     )
     await page.addInitScript(() => {
       Object.assign(window, {
@@ -94,18 +94,18 @@ export const hostTelemetryFixture = base.extend<{
             },
             captureException: (
               error: { message: string; stack?: string },
-              properties: Record<string, unknown>
+              properties: Record<string, unknown>,
             ) => {
               void window.__captureHostErrorReport?.({
                 message: error.message,
                 stack: error.stack,
-                properties
+                properties,
               })
-            }
-          }
-        }
+            },
+          },
+        },
       })
     })
     await use(page)
-  }
+  },
 })

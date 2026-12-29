@@ -1,17 +1,16 @@
+import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
+import { COMFY_CLIENT } from '@comfyorg/account-core/requestAuth'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
-import { COMFY_CLIENT } from '@comfyorg/account-core/requestAuth'
-
 import type { IWidget } from '@/lib/litegraph/src/litegraph'
 import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
-import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useRemoteWidget'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 type IdentityObserver = (user: User | null) => void
@@ -33,7 +32,7 @@ const identity = vi.hoisted(() => {
       state.user = user
       userObservers.forEach((observer) => observer(user))
       tokenObservers.forEach((observer) => observer(user))
-    }
+    },
   }
 })
 
@@ -41,7 +40,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
@@ -54,15 +53,15 @@ vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
       identity.tokenObservers.add(observer)
       return () => identity.tokenObservers.delete(observer)
     },
-    currentUser: () => identity.state.user
-  })
+    currentUser: () => identity.state.user,
+  }),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
 const USER = fromPartial<User>({
   uid: 'user-a',
-  getIdToken: async () => 'firebase-id-token'
+  getIdToken: async () => 'firebase-id-token',
 })
 
 interface IngestRequest {
@@ -75,7 +74,7 @@ interface IngestRequest {
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 
 const sessionBody = () => ({
@@ -83,7 +82,7 @@ const sessionBody = () => ({
   csrf_token: 'csrf-1',
   expires_at: new Date(Date.now() + 86_400_000).toISOString(),
   absolute_expires_at: new Date(Date.now() + 604_800_000).toISOString(),
-  has_personal_workspace: true
+  has_personal_workspace: true,
 })
 
 const workspaceBody = (id: string | null) => ({
@@ -92,7 +91,7 @@ const workspaceBody = (id: string | null) => ({
   type: id === 'ws-team' ? 'team' : 'personal',
   role: 'owner',
   auth_method: 'web_session',
-  permissions: ['owner:*']
+  permissions: ['owner:*'],
 })
 
 const recordRequest = (path: string, init: RequestInit | undefined) => ({
@@ -101,16 +100,16 @@ const recordRequest = (path: string, init: RequestInit | undefined) => ({
   headers: Object.fromEntries(
     [...new Headers(init?.headers).entries()].map(([name, value]) => [
       name.toLowerCase(),
-      value
-    ])
+      value,
+    ]),
   ),
-  credentials: init?.credentials ?? null
+  credentials: init?.credentials ?? null,
 })
 
 const RESPONSES: Record<string, (workspaceId: string | null) => unknown> = {
   '/api/features': () => ({}),
   '/api/auth/session': sessionBody,
-  '/api/workspaces/current': workspaceBody
+  '/api/workspaces/current': workspaceBody,
 }
 
 function installIngest() {
@@ -126,14 +125,14 @@ function installIngest() {
 }
 
 const workspaceHeader = (workspace: string): Record<string, string> => ({
-  'x-comfy-workspace-id': workspace
+  'x-comfy-workspace-id': workspace,
 })
 
 const sessionRequest = (path: string, workspace: string): IngestRequest => ({
   method: 'GET',
   path,
   headers: { 'x-comfy-client': COMFY_CLIENT, ...workspaceHeader(workspace) },
-  credentials: 'same-origin'
+  credentials: 'same-origin',
 })
 
 describe('remote widgets on the shared web session', () => {
@@ -144,7 +143,7 @@ describe('remote widgets on the shared web session', () => {
 
   it.for([
     { workspace: 'ws-team', other: 'ws-personal' },
-    { workspace: 'ws-personal', other: 'ws-team' }
+    { workspace: 'ws-personal', other: 'ws-team' },
   ])(
     'fetches in $workspace on the session and follows a switch without a token',
     async ({ workspace, other }) => {
@@ -164,9 +163,9 @@ describe('remote widgets on the shared web session', () => {
         defaultValue: 'loading',
         node: createMockLGraphNode({
           addWidget: vi.fn(),
-          onRemoved: undefined
+          onRemoved: undefined,
         }),
-        widget
+        widget,
       })
 
       await hook.waitForInventory()
@@ -179,6 +178,6 @@ describe('remote widgets on the shared web session', () => {
       await hook.waitForInventory()
 
       expect(requests).toEqual([sessionRequest(route, other)])
-    }
+    },
   )
 })

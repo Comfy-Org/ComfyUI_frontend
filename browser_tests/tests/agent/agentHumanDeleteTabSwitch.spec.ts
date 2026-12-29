@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 const PROMPT_NODE_ID = '6'
@@ -16,7 +15,7 @@ test.describe(
     test.use({ conversationCase: CASE, humanOpsHost: 'hold' })
 
     test('keeps two deletions suppressed while the second waits behind an unacknowledged first deletion', async ({
-      agentConversation
+      agentConversation,
     }, testInfo) => {
       test.setTimeout(90_000)
 
@@ -25,27 +24,27 @@ test.describe(
 
       await agentConversation.vueNodes.deleteNode(FIRST_DELETED_NODE_ID)
       await expect(
-        agentConversation.vueNodes.getNodeLocator(FIRST_DELETED_NODE_ID)
+        agentConversation.vueNodes.getNodeLocator(FIRST_DELETED_NODE_ID),
       ).toBeHidden()
       await expect
         .poll(() =>
           agentConversation
             .clientDocFrames()
             .filter((frame) => frame.type === 'doc_ops')
-            .map((frame) => frame.ops)
+            .map((frame) => frame.ops),
         )
         .toEqual([[`delete_node:${FIRST_DELETED_NODE_ID}`]])
 
       await agentConversation.vueNodes.deleteNode(SECOND_DELETED_NODE_ID)
       await expect(
-        agentConversation.vueNodes.getNodeLocator(SECOND_DELETED_NODE_ID)
+        agentConversation.vueNodes.getNodeLocator(SECOND_DELETED_NODE_ID),
       ).toBeHidden()
       await expect
         .poll(
           () =>
             agentConversation
               .clientDocFrames()
-              .filter((frame) => frame.type === 'doc_ops').length
+              .filter((frame) => frame.type === 'doc_ops').length,
         )
         .toBe(1)
 
@@ -54,36 +53,36 @@ test.describe(
 
       const after = await agentConversation.attachEvidence(
         testInfo,
-        'after-return'
+        'after-return',
       )
       await expect(
-        agentConversation.vueNodes.getNodeLocator(FIRST_DELETED_NODE_ID)
+        agentConversation.vueNodes.getNodeLocator(FIRST_DELETED_NODE_ID),
       ).toBeHidden()
       await expect(
-        agentConversation.vueNodes.getNodeLocator(SECOND_DELETED_NODE_ID)
+        agentConversation.vueNodes.getNodeLocator(SECOND_DELETED_NODE_ID),
       ).toBeHidden()
       await expect(
-        agentConversation.vueNodes.getNodeLocator(UNAFFECTED_NODE_IDS[0])
+        agentConversation.vueNodes.getNodeLocator(UNAFFECTED_NODE_IDS[0]),
       ).toBeVisible()
       await expect(
-        agentConversation.vueNodes.getNodeLocator(UNAFFECTED_NODE_IDS[1])
+        agentConversation.vueNodes.getNodeLocator(UNAFFECTED_NODE_IDS[1]),
       ).toBeVisible()
       await expect(
-        agentConversation.vueNodes.getNodeLocator(UNAFFECTED_NODE_IDS[2])
+        agentConversation.vueNodes.getNodeLocator(UNAFFECTED_NODE_IDS[2]),
       ).toBeVisible()
       expect(after.live).toEqual(expect.arrayContaining(UNAFFECTED_NODE_IDS))
       expect(after.live).not.toContain(FIRST_DELETED_NODE_ID)
       expect(after.live).not.toContain(SECOND_DELETED_NODE_ID)
       expect(after.serialized).toEqual(
-        expect.arrayContaining(UNAFFECTED_NODE_IDS)
+        expect.arrayContaining(UNAFFECTED_NODE_IDS),
       )
       expect(after.serialized).not.toContain(FIRST_DELETED_NODE_ID)
       expect(after.serialized).not.toContain(SECOND_DELETED_NODE_ID)
       expect(after.activeState).toEqual(
-        expect.arrayContaining(UNAFFECTED_NODE_IDS)
+        expect.arrayContaining(UNAFFECTED_NODE_IDS),
       )
       expect(after.activeState).not.toContain(FIRST_DELETED_NODE_ID)
       expect(after.activeState).not.toContain(SECOND_DELETED_NODE_ID)
     })
-  }
+  },
 )

@@ -1,7 +1,6 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
-
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import TemplatePreview from './TemplatePreview.vue'
 
@@ -9,7 +8,7 @@ const template: TemplateInfo = {
   name: 'preview',
   mediaType: 'image',
   mediaSubtype: 'png',
-  description: 'Preview fixture'
+  description: 'Preview fixture',
 }
 
 describe('TemplatePreview', () => {
@@ -21,12 +20,12 @@ describe('TemplatePreview', () => {
         overlayImageSrc: '/overlay.png',
         alt: 'Workflow preview',
         getLogoUrl: vi.fn(),
-        isHovered: true
-      }
+        isHovered: true,
+      },
     })
 
     expect(screen.getByTestId('thumbnail-content')).toHaveStyle({
-      transform: 'scale(1)'
+      transform: 'scale(1)',
     })
   })
 
@@ -36,15 +35,15 @@ describe('TemplatePreview', () => {
         template: {
           ...template,
           thumbnailVariant: 'compareSlider',
-          logos: [{ provider: 'Comfy' }]
+          logos: [{ provider: 'Comfy' }],
         },
         baseImageSrc: '/before.png',
         overlayImageSrc: '/after.png',
         alt: 'Comparison preview',
         getLogoUrl: () => '/comfy-logo.svg',
-        isHovered: false
+        isHovered: false,
       },
-      slots: { overlay: '<span>Featured workflow</span>' }
+      slots: { overlay: '<span>Featured workflow</span>' },
     })
 
     expect(screen.getByText('Featured workflow')).toBeInTheDocument()
@@ -57,8 +56,8 @@ describe('TemplatePreview', () => {
   const stubs = {
     LazyImage: {
       props: ['src', 'alt'],
-      template: '<img :src="src" :alt="alt" />'
-    }
+      template: '<img :src="src" :alt="alt" />',
+    },
   }
 
   it.for([
@@ -66,28 +65,28 @@ describe('TemplatePreview', () => {
       name: 'audio',
       overrides: { mediaType: 'audio' as const },
       assert: () =>
-        expect(screen.getByTestId('audio-player')).toBeInTheDocument()
+        expect(screen.getByTestId('audio-player')).toBeInTheDocument(),
     },
     {
       name: 'compareSlider',
       overrides: { thumbnailVariant: 'compareSlider' as const },
       assert: () =>
         expect(
-          screen.getByTestId('compare-slider-container')
-        ).toBeInTheDocument()
+          screen.getByTestId('compare-slider-container'),
+        ).toBeInTheDocument(),
     },
     {
       name: 'hoverDissolve',
       overrides: { thumbnailVariant: 'hoverDissolve' as const },
       assert: () =>
-        expect(screen.getAllByAltText('Workflow preview')).toHaveLength(2)
+        expect(screen.getAllByAltText('Workflow preview')).toHaveLength(2),
     },
     {
       name: 'default',
       overrides: {},
       assert: () =>
-        expect(screen.getAllByAltText('Workflow preview')).toHaveLength(1)
-    }
+        expect(screen.getAllByAltText('Workflow preview')).toHaveLength(1),
+    },
   ])('dispatches the $name media branch', ({ overrides, assert }) => {
     render(TemplatePreview, {
       props: {
@@ -96,9 +95,9 @@ describe('TemplatePreview', () => {
         overlayImageSrc: '/overlay.png',
         alt: 'Workflow preview',
         getLogoUrl: vi.fn(),
-        isHovered: false
+        isHovered: false,
       },
-      global: { stubs }
+      global: { stubs },
     })
 
     assert()

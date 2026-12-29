@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge.vue'
-import { cn } from '@comfyorg/tailwind-utils'
-import { toValue } from 'vue'
-
 import OverlayIcon from '@comfyorg/design-system/common/OverlayIcon.vue'
 import Switch from '@comfyorg/design-system/switch/Switch.vue'
+import { cn } from '@comfyorg/tailwind-utils'
+import { toValue } from 'vue'
 
 import type { MenuItem } from './types'
 
@@ -30,6 +29,12 @@ const { hasSubmenu, item } = defineProps<{
       class="block max-w-64 text-xs whitespace-normal text-muted-foreground"
       >{{ toValue(item.description) }}</span
     >
+  </span>
+  <span
+    v-if="item.detail"
+    class="ml-4 text-xs text-nowrap text-muted-foreground"
+  >
+    {{ item.detail }}
   </span>
   <i v-if="item.trailingIcon" :class="cn(item.trailingIcon, 'ml-auto')" />
   <Badge

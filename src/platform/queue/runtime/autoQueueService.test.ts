@@ -1,18 +1,18 @@
+import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
-import { app } from '@/scripts/app'
 import { api } from '@/scripts/api'
+import { app } from '@/scripts/app'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 
 const mocks = vi.hoisted(() => ({
-  gateBlocks: false
+  gateBlocks: false,
 }))
 
 vi.mock(import('@/platform/auth/partnerNode/usePartnerNodesRunGate'), () => ({
-  partnerRunGateBlocksAutoQueue: () => mocks.gateBlocks
+  partnerRunGateBlocksAutoQueue: () => mocks.gateBlocks,
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -49,13 +49,13 @@ describe('setupAutoQueueHandler', () => {
 
     expect(api.addEventListener).not.toHaveBeenCalledWith(
       'graphChanged',
-      expect.any(Function)
+      expect.any(Function),
     )
 
     listener(new Event('autoQueueGraphChanged'))
 
     expect(app.queuePrompt).toHaveBeenCalledWith(0, 2, {
-      intent: { trigger_source: 'auto_queue' }
+      intent: { trigger_source: 'auto_queue' },
     })
   })
 
@@ -72,7 +72,7 @@ describe('setupAutoQueueHandler', () => {
     await nextTick()
 
     expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(0, 2, {
-      intent: { trigger_source: 'auto_queue' }
+      intent: { trigger_source: 'auto_queue' },
     })
   })
 
@@ -92,7 +92,7 @@ describe('setupAutoQueueHandler', () => {
 
     expect(app.queuePrompt).toHaveBeenCalledTimes(2)
     expect(app.queuePrompt).toHaveBeenLastCalledWith(0, 2, {
-      intent: { trigger_source: 'auto_queue' }
+      intent: { trigger_source: 'auto_queue' },
     })
   })
 
@@ -112,7 +112,7 @@ describe('setupAutoQueueHandler', () => {
       traceback: [],
       current_inputs: {},
       current_outputs: {},
-      timestamp: 1
+      timestamp: 1,
     }
     vi.spyOn(app, 'lastExecutionError', 'get').mockReturnValue(executionError)
     queueCountStore.count = 1
@@ -145,7 +145,7 @@ describe('setupAutoQueueHandler', () => {
 
     expect(
       app.queuePrompt,
-      'a false from a busy processor already enqueued the item; do not queue it again'
+      'a false from a busy processor already enqueued the item; do not queue it again',
     ).toHaveBeenCalledTimes(1)
   })
 
@@ -153,7 +153,7 @@ describe('setupAutoQueueHandler', () => {
     { mode: 'disabled', expected: 0 },
     { mode: 'instant-idle', expected: 0 },
     { mode: 'instant-running', expected: 1 },
-    { mode: 'change', expected: 0 }
+    { mode: 'change', expected: 0 },
   ] as const)(
     'queues $expected batches on drain in $mode mode without a deferred change',
     async ({ mode, expected }) => {
@@ -167,7 +167,7 @@ describe('setupAutoQueueHandler', () => {
       await nextTick()
 
       expect(app.queuePrompt).toHaveBeenCalledTimes(expected)
-    }
+    },
   )
 
   it('stops graph-change and queue-drain submissions when disposed', async () => {
@@ -200,7 +200,7 @@ describe('setupAutoQueueHandler', () => {
   it('skips auto-queue when project.queue write_own is denied without changing the saved mode', async () => {
     onTestFinished(() => setSelectedProjectId(undefined))
     vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-      listProjectsByRole.viewer
+      listProjectsByRole.viewer,
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()

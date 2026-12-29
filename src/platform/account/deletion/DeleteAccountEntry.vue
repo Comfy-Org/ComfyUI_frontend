@@ -22,6 +22,7 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+
 import { useDeleteAccountDialog } from '@/platform/account/deletion/useDeleteAccountDialog'
 import { isCloud } from '@/platform/distribution/types'
 

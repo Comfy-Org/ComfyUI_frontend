@@ -15,14 +15,18 @@ const { item } = defineProps<{
 const disabled = computed(
   () =>
     toValue(item.disabled) ||
-    (item.items ?? item.radioGroup.options).length === 0
+    (item.items ?? item.radioGroup.options).length === 0,
 )
 </script>
 
 <template>
   <MenuSub>
     <MenuSubTrigger
-      :aria-label="toValue(item.ariaLabel) ?? toValue(item.label)"
+      :aria-label="
+        toValue(item.ariaLabel) ??
+        ([toValue(item.label), item.detail].filter(Boolean).join(' ') ||
+          undefined)
+      "
       :disabled
       :class="toValue(item.class)"
     >

@@ -66,7 +66,7 @@ function notifyMounted(graph: MountedGraph) {
 export function onceNodeSizesMounted(
   graph: MountedGraph,
   ids: readonly NodeId[],
-  notify: () => void
+  notify: () => void,
 ) {
   const scope = mountedGraphScope(graph)
   let scopes = waiters.get(graph.rootGraph)
@@ -88,7 +88,7 @@ function forgetWaitersFor(graph: MountedGraph, id: NodeId) {
 export function readMountedNodeSize(
   graph: MountedGraph,
   id: NodeId,
-  { collapsed }: { collapsed: boolean }
+  { collapsed }: { collapsed: boolean },
 ) {
   const view = mountedView(graph, id)
   return view?.collapsed === collapsed ? view.size : undefined
@@ -102,7 +102,7 @@ export function bindMountedNodeSize(
   graph: MountedGraph,
   id: NodeId,
   retire: () => void,
-  resize: MountedNodeSize['resize'] = () => undefined
+  resize: MountedNodeSize['resize'] = () => undefined,
 ) {
   const { rootGraph } = graph
   const scope = mountedGraphScope(graph)
@@ -132,7 +132,7 @@ export function bindMountedNodeSize(
       nodes.delete(id)
       if (view.size) revision.value++
       if (nodes.size === 0) graphs.delete(scope)
-    }
+    },
   }
 }
 

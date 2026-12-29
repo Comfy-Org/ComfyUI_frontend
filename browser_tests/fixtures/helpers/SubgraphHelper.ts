@@ -1,26 +1,25 @@
-import { expect } from '@playwright/test'
-import type { ConsoleMessage, Locator, Page } from '@playwright/test'
-
-import type { Subgraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { parseNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
-
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
-import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
-import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
-import type { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
-import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { SubgraphEditor } from '@e2e/fixtures/components/SubgraphEditor'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
+import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Position, Size } from '@e2e/fixtures/types'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { SubgraphSlotReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { getAllHostPromotedWidgets } from '@e2e/fixtures/utils/promotedWidgets'
 import type { PromotedWidgetEntry } from '@e2e/fixtures/utils/promotedWidgets'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { ConsoleMessage, Locator, Page } from '@playwright/test'
+
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 export interface GraphTopology {
   nodes: string[]
@@ -83,7 +82,7 @@ export class SubgraphHelper {
 
   inputPort(name: string): Locator {
     return this.inputPorts.and(
-      this.inputPanel.getByLabel(name, { exact: true })
+      this.inputPanel.getByLabel(name, { exact: true }),
     )
   }
 
@@ -100,7 +99,7 @@ export class SubgraphHelper {
     return this.page.evaluate((name) => {
       const canvas = window.app?.canvas
       const port = canvas?.subgraph?.inputNode.slots.find(
-        (slot) => slot.name === name
+        (slot) => slot.name === name,
       )
       if (!canvas || !port) throw new Error(`Expected subgraph input ${name}`)
       return port.pos[1] * canvas.ds.scale
@@ -115,7 +114,7 @@ export class SubgraphHelper {
 
   private async portRow(
     type: 'input' | 'output',
-    name?: string
+    name?: string,
   ): Promise<Locator> {
     const index = await this.page.evaluate(
       ([type, name]) => {
@@ -124,23 +123,23 @@ export class SubgraphHelper {
         return name === undefined
           ? 0
           : graph[`${type}s`].findIndex(
-              (slot) => slot.name === name || slot.label === name
+              (slot) => slot.name === name || slot.label === name,
             )
       },
-      [type, name] as const
+      [type, name] as const,
     )
     if (index < 0) throw new Error(`Expected subgraph ${type} ${name}`)
     const { subgraphIo } = TestIds
     return this.page
       .getByTestId(
-        type === 'input' ? subgraphIo.inputPanel : subgraphIo.outputPanel
+        type === 'input' ? subgraphIo.inputPanel : subgraphIo.outputPanel,
       )
       .locator(`[data-subgraph-port="${index}"]`)
   }
 
   private async rightClickPort(
     type: 'input' | 'output',
-    name?: string
+    name?: string,
   ): Promise<void> {
     const row = await this.portRow(type, name)
     await row
@@ -151,13 +150,13 @@ export class SubgraphHelper {
 
   private async doubleClickPort(
     type: 'input' | 'output',
-    name?: string
+    name?: string,
   ): Promise<void> {
     const row = await this.portRow(type, name)
     await row.getByTestId(TestIds.node.slotConnectionDot).dblclick()
     await expect(
       this.comfyPage.nodeOps.promptDialogInput,
-      'double-clicking a port opens the rename prompt'
+      'double-clicking a port opens the rename prompt',
     ).toBeVisible()
   }
 
@@ -214,7 +213,7 @@ export class SubgraphHelper {
   }
 
   private async getIoNodeBounds(
-    side: 'input' | 'output'
+    side: 'input' | 'output',
   ): Promise<Position & Size> {
     return await this.page.evaluate((side) => {
       const graph = app!.canvas.graph as Subgraph
@@ -243,7 +242,7 @@ export class SubgraphHelper {
         expect(node.width, `${label} width ${when}`).toBeCloseTo(panel.width, 0)
         expect(node.height, `${label} height ${when}`).toBeCloseTo(
           panel.height,
-          0
+          0,
         )
       }
     }).toPass({ timeout: 5000 })
@@ -256,7 +255,7 @@ export class SubgraphHelper {
   async connectToInput(
     sourceNode: NodeReference,
     sourceSlotIndex: number,
-    targetInputName?: string
+    targetInputName?: string,
   ): Promise<void> {
     const sourceSlot = await sourceNode.getOutput(sourceSlotIndex)
     const targetSlot = this.getInputSlot(targetInputName)
@@ -267,7 +266,7 @@ export class SubgraphHelper {
 
     await this.comfyPage.canvasOps.dragAndDrop(
       await sourceSlot.getPosition(),
-      targetPosition
+      targetPosition,
     )
     await this.comfyPage.nextFrame()
   }
@@ -279,7 +278,7 @@ export class SubgraphHelper {
   async connectFromInput(
     targetNode: NodeReference,
     targetSlotIndex: number,
-    sourceInputName?: string
+    sourceInputName?: string,
   ): Promise<void> {
     const sourceSlot = this.getInputSlot(sourceInputName)
     const targetSlot = await targetNode.getInput(targetSlotIndex)
@@ -301,7 +300,7 @@ export class SubgraphHelper {
   async connectToOutput(
     sourceNode: NodeReference,
     sourceSlotIndex: number,
-    targetOutputName?: string
+    targetOutputName?: string,
   ): Promise<void> {
     const sourceSlot = await sourceNode.getOutput(sourceSlotIndex)
     const targetSlot = this.getOutputSlot(targetOutputName)
@@ -312,7 +311,7 @@ export class SubgraphHelper {
 
     await this.comfyPage.canvasOps.dragAndDrop(
       await sourceSlot.getPosition(),
-      targetPosition
+      targetPosition,
     )
     await this.comfyPage.nextFrame()
   }
@@ -324,7 +323,7 @@ export class SubgraphHelper {
   async connectFromOutput(
     targetNode: NodeReference,
     targetSlotIndex: number,
-    sourceOutputName?: string
+    sourceOutputName?: string,
   ): Promise<void> {
     const sourceSlot = this.getOutputSlot(sourceOutputName)
     const targetSlot = await targetNode.getInput(targetSlotIndex)
@@ -335,7 +334,7 @@ export class SubgraphHelper {
 
     await this.comfyPage.canvasOps.dragAndDrop(
       sourcePosition,
-      await targetSlot.getPosition()
+      await targetSlot.getPosition(),
     )
     await this.comfyPage.nextFrame()
   }
@@ -347,7 +346,7 @@ export class SubgraphHelper {
    */
   async disconnectPromotedInput(
     interiorNode: NodeReference,
-    inputName: string
+    inputName: string,
   ) {
     const slot = await interiorNode.getInputByName(inputName)
     await slot.removeLinks()
@@ -364,7 +363,7 @@ export class SubgraphHelper {
    */
   async rebindPromotedInput(
     interiorNode: NodeReference,
-    inputName: string
+    inputName: string,
   ): Promise<void> {
     const slot = await this.disconnectPromotedInput(interiorNode, inputName)
 
@@ -374,7 +373,7 @@ export class SubgraphHelper {
 
   async promoteWidget(nodeLocator: Locator, widgetName: string): Promise<void> {
     const widget = nodeLocator.getByTestId(TestIds.widgets.widget).filter({
-      has: this.page.getByLabel(widgetName, { exact: true })
+      has: this.page.getByLabel(widgetName, { exact: true }),
     })
     await this.comfyPage.contextMenu
       .openFor(widget)
@@ -383,7 +382,7 @@ export class SubgraphHelper {
 
   async createWithPromotedAdvancedWidget({
     nodeType,
-    widgetName
+    widgetName,
   }: {
     nodeType: string
     widgetName: string
@@ -393,10 +392,10 @@ export class SubgraphHelper {
     const node = await this.comfyPage.nodeOps.addNode(
       nodeType,
       {},
-      { x: 500, y: 200 }
+      { x: 500, y: 200 },
     )
     await expect(
-      this.comfyPage.vueNodes.getNodeLocator(String(node.id))
+      this.comfyPage.vueNodes.getNodeLocator(String(node.id)),
     ).toBeVisible()
     await node.click('title')
     const host = await node.convertToSubgraph()
@@ -410,7 +409,7 @@ export class SubgraphHelper {
 
   async unpromoteWidget(
     nodeLocator: Locator,
-    widgetName: string
+    widgetName: string,
   ): Promise<void> {
     const widget = nodeLocator.getByLabel(widgetName, { exact: true })
     await this.comfyPage.contextMenu
@@ -425,14 +424,14 @@ export class SubgraphHelper {
   async convertSelectionToSubgraph(): Promise<string> {
     const findSubgraphNodeIds = async () =>
       (await this.comfyPage.nodeOps.getNodeRefsByTitle('New Subgraph')).map(
-        (node) => String(node.id)
+        (node) => String(node.id),
       )
     const existingIds = new Set(await findSubgraphNodeIds())
 
     await this.comfyPage.selectionToolbox
       .getByRole('button', {
         name: 'Convert Selection to Subgraph',
-        exact: true
+        exact: true,
       })
       .click()
 
@@ -513,7 +512,7 @@ export class SubgraphHelper {
   /** ID of the root graph of the active workflow. */
   async getRootGraphId(): Promise<string | null> {
     return this.page.evaluate(
-      () => window.app!.canvas.graph?.rootGraph.id ?? null
+      () => window.app!.canvas.graph?.rootGraph.id ?? null,
     )
   }
 
@@ -552,7 +551,7 @@ export class SubgraphHelper {
               Array.isArray(entry) &&
               entry.length >= 2 &&
               typeof entry[1] === 'string' &&
-              entry[1].startsWith('$$')
+              entry[1].startsWith('$$'),
           ).length
         )
       }, 0)
@@ -578,7 +577,7 @@ export class SubgraphHelper {
   async expectPromotedWidget(
     node: NodeReference,
     name: string,
-    expected: SubgraphHostIdentity & { label: string | null; value: unknown }
+    expected: SubgraphHostIdentity & { label: string | null; value: unknown },
   ): Promise<void> {
     await expect
       .poll(() =>
@@ -587,24 +586,24 @@ export class SubgraphHelper {
             const host = window.app!.rootGraph.getNodeById(id)
             if (!host?.isSubgraphNode()) return null
             const widget = host.widgets.find(
-              (candidate) => candidate.name === widgetName
+              (candidate) => candidate.name === widgetName,
             )
             return {
               type: host.type,
               subgraphId: host.subgraph.id,
               label: widget?.label ?? null,
-              value: widget?.value
+              value: widget?.value,
             }
           },
-          [node.id, name] as const
-        )
+          [node.id, name] as const,
+        ),
       )
       .toEqual(expected)
   }
 
   async expectPersistedHostIds(
     workflowName: string,
-    expectedIds: string[]
+    expectedIds: string[],
   ): Promise<void> {
     const workflow =
       await this.comfyPage.workflow.getPersistedWorkflow(workflowName)
@@ -615,8 +614,8 @@ export class SubgraphHelper {
     const hostIds = workflow.nodes
       .filter((node) =>
         workflow.definitions?.subgraphs.some(
-          (subgraph) => subgraph.id === node.type
-        )
+          (subgraph) => subgraph.id === node.type,
+        ),
       )
       .map((node) => String(node.id))
     expect(hostIds).toEqual(expectedIds)
@@ -635,9 +634,9 @@ export class SubgraphHelper {
             String(link.origin_id),
             link.origin_slot,
             String(link.target_id),
-            link.target_slot
+            link.target_slot,
           ])
-          .sort((a, b) => a.join(':').localeCompare(b.join(':')))
+          .sort((a, b) => a.join(':').localeCompare(b.join(':'))),
       }
     })
   }
@@ -672,14 +671,14 @@ export class SubgraphHelper {
           .length,
         connectedInputs: graph.nodes
           .flatMap((node) => node.inputs)
-          .filter((input) => input.link != null).length
+          .filter((input) => input.link != null).length,
       }
     })
   }
 
   async getSlotLabel(
     type: 'input' | 'output',
-    index = 0
+    index = 0,
   ): Promise<string | null> {
     return this.page.evaluate(
       ([slotType, idx]) => {
@@ -689,7 +688,7 @@ export class SubgraphHelper {
         if (!slot) return null
         return slot.label || slot.name
       },
-      [type, index] as const
+      [type, index] as const,
     )
   }
 
@@ -714,7 +713,7 @@ export class SubgraphHelper {
     const id = await this.page.evaluate(() => {
       const graph = window.app!.canvas.graph!
       const node = graph.nodes.find(
-        (n) => typeof n.isSubgraphNode === 'function' && n.isSubgraphNode()
+        (n) => typeof n.isSubgraphNode === 'function' && n.isSubgraphNode(),
       )
       return node ? String(node.id) : null
     })
@@ -737,7 +736,7 @@ export class SubgraphHelper {
     return this.page.evaluate(
       () =>
         window.app!.canvas.graph!.nodes.filter((node) => node.isSubgraphNode())
-          .length
+          .length,
     )
   }
 
@@ -753,14 +752,14 @@ export class SubgraphHelper {
         .map((definition) => ({
           name: definition.name,
           nodes: definition.nodes.length,
-          links: definition.links.size
+          links: definition.links.size,
         }))
         .sort(
           (a, b) =>
             a.name.localeCompare(b.name) ||
             a.nodes - b.nodes ||
-            a.links - b.links
-        )
+            a.links - b.links,
+        ),
     )
   }
 
@@ -771,14 +770,14 @@ export class SubgraphHelper {
         .map((definition) => ({
           name: definition.name,
           nodes: definition.nodes?.length ?? 0,
-          links: definition.links?.length ?? 0
+          links: definition.links?.length ?? 0,
         }))
         .sort(
           (a, b) =>
             a.name.localeCompare(b.name) ||
             a.nodes - b.nodes ||
-            a.links - b.links
-        )
+            a.links - b.links,
+        ),
     )
   }
 
@@ -790,7 +789,7 @@ export class SubgraphHelper {
         return {
           rootLinks: ['no subgraph node'],
           incompatibleHostInputLinks: ['no subgraph node'],
-          incompatibleHostOutputLinks: ['no subgraph node']
+          incompatibleHostOutputLinks: ['no subgraph node'],
         }
       }
 
@@ -804,7 +803,7 @@ export class SubgraphHelper {
         rootLinks: links
           .map(
             (link) =>
-              `${label(link.origin_id)}:${link.origin_slot}->${label(link.target_id)}:${link.target_slot}`
+              `${label(link.origin_id)}:${link.origin_slot}->${label(link.target_id)}:${link.target_slot}`,
           )
           .sort(),
         incompatibleHostInputLinks: links
@@ -812,22 +811,22 @@ export class SubgraphHelper {
           .filter((link) => host.inputs[link.target_slot]?.type !== link.type)
           .map(
             (link) =>
-              `${link.type} link landed on slot ${link.target_slot} typed ${host.inputs[link.target_slot]?.type}`
+              `${link.type} link landed on slot ${link.target_slot} typed ${host.inputs[link.target_slot]?.type}`,
           ),
         incompatibleHostOutputLinks: links
           .filter((link) => link.origin_id === host.id)
           .filter((link) => host.outputs[link.origin_slot]?.type !== link.type)
           .map(
             (link) =>
-              `${link.type} link left slot ${link.origin_slot} typed ${host.outputs[link.origin_slot]?.type}`
-          )
+              `${link.type} link left slot ${link.origin_slot} typed ${host.outputs[link.origin_slot]?.type}`,
+          ),
       }
     })
   }
 
   async serializeAndReload(): Promise<void> {
     const serialized = await this.page.evaluate(() =>
-      window.app!.graph.serialize()
+      window.app!.graph.serialize(),
     )
     await this.comfyPage.workflow.loadGraphData(serialized as ComfyWorkflowJSON)
   }
@@ -846,12 +845,12 @@ export class SubgraphHelper {
     await this.comfyPage.canvas.dispatchEvent('pointerdown', {
       bubbles: true,
       cancelable: true,
-      button: 0
+      button: 0,
     })
     await this.comfyPage.canvas.dispatchEvent('pointerup', {
       bubbles: true,
       cancelable: true,
-      button: 0
+      button: 0,
     })
     await this.comfyPage.canvas.press('Control+a')
     await this.comfyPage.nextFrame()
@@ -864,18 +863,18 @@ export class SubgraphHelper {
     await this.comfyPage.canvas.dispatchEvent('pointerdown', {
       bubbles: true,
       cancelable: true,
-      button: 0
+      button: 0,
     })
     await this.comfyPage.canvas.dispatchEvent('pointerup', {
       bubbles: true,
       cancelable: true,
-      button: 0
+      button: 0,
     })
     await this.comfyPage.nextFrame()
   }
   async publishSubgraph(name: string = 'test blueprint') {
     await this.comfyPage.command.executeCommand('Comfy.PublishSubgraph', {
-      name
+      name,
     })
   }
 
@@ -905,7 +904,7 @@ export class SubgraphHelper {
           hasPos: !!input.pos,
           posY: input.pos?.[1] ?? null,
           widgetName: input.widget.name,
-          titleHeight
+          titleHeight,
         }
       }
       return null
@@ -914,7 +913,7 @@ export class SubgraphHelper {
 
   static async expectWidgetBelowHeader(
     nodeLocator: Locator,
-    widgetLocator: Locator
+    widgetLocator: Locator,
   ): Promise<void> {
     const headerBox = await nodeLocator
       .locator('[data-testid^="node-header-"]')
@@ -930,8 +929,8 @@ export class SubgraphHelper {
     patterns: string[] = [
       'No link found',
       'Failed to resolve legacy -1',
-      'No inner link found'
-    ]
+      'No inner link found',
+    ],
   ): { warnings: string[]; dispose: () => void } {
     const warnings: string[] = []
     const handler = (msg: ConsoleMessage) => {

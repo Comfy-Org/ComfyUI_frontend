@@ -1,5 +1,5 @@
-import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 
 type DeploymentStatus = WorkspaceDeployment['status']
 
@@ -20,12 +20,12 @@ export type HeldStatuses = ReadonlyMap<string, HeldStatus>
 const STARTING_STATUSES: ReadonlySet<DeploymentStatus> = new Set([
   'queued',
   'provisioning',
-  'starting'
+  'starting',
 ])
 
 const SETTLED_STATUSES: ReadonlySet<DeploymentStatus> = new Set([
   'stopped',
-  'failed'
+  'failed',
 ])
 
 function isStartingStatus(status: DeploymentStatus): boolean {
@@ -35,7 +35,7 @@ function isStartingStatus(status: DeploymentStatus): boolean {
 export function isHeldAt(
   held: HeldStatuses,
   deploymentId: string,
-  now: number
+  now: number,
 ): boolean {
   const kept = held.get(deploymentId)
   return kept !== undefined && now < kept.heldUntil
@@ -45,7 +45,7 @@ export function holdStatus(
   held: HeldStatuses,
   deploymentId: string,
   learned: LearnedStatus,
-  now: number
+  now: number,
 ): HeldStatuses {
   const heldUntil = isHeldAt(held, deploymentId, now)
     ? held.get(deploymentId)!.heldUntil
@@ -53,13 +53,13 @@ export function holdStatus(
   return new Map(held).set(deploymentId, {
     ...learned,
     learnedAt: now,
-    heldUntil
+    heldUntil,
   })
 }
 
 export function withoutHold(
   held: HeldStatuses,
-  deploymentId: string
+  deploymentId: string,
 ): HeldStatuses {
   if (!held.has(deploymentId)) return held
   const next = new Map(held)
@@ -69,7 +69,7 @@ export function withoutHold(
 
 export function withHeldStatuses(
   deployments: WorkspaceDeployment[],
-  held: HeldStatuses
+  held: HeldStatuses,
 ): WorkspaceDeployment[] {
   if (held.size === 0) return deployments
   return deployments.map((deployment) => {
@@ -90,7 +90,7 @@ function movedPast(held: DeploymentStatus, listed: DeploymentStatus): boolean {
 export function releaseHeldStatuses(
   held: HeldStatuses,
   requestedAt: number,
-  deployments: readonly WorkspaceDeployment[]
+  deployments: readonly WorkspaceDeployment[],
 ): HeldStatuses {
   if (held.size === 0) return held
   return new Map(
@@ -99,6 +99,6 @@ export function releaseHeldStatuses(
       if (requestedAt <= kept.learnedAt) return true
       const listed = deployments.find((d) => d.deployment_id === deploymentId)
       return !listed || !movedPast(kept.status, listed.status)
-    })
+    }),
   )
 }

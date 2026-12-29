@@ -24,7 +24,7 @@ import {
   rotateAround,
   scaleAround,
   scaleAroundFrame,
-  unionBounds
+  unionBounds,
 } from './transformMath'
 import type { HandleId } from './transformMath'
 
@@ -95,12 +95,12 @@ class TransformTool implements Tool, TransformToolApi {
 
   constructor(
     readonly id: string,
-    private readonly ctx: ToolContext
+    private readonly ctx: ToolContext,
   ) {
     this.control = {
       ...defaultControl(),
       cursor: 'default',
-      abortMask: Dirty.STRUCTURE
+      abortMask: Dirty.STRUCTURE,
     }
   }
 
@@ -116,7 +116,7 @@ class TransformTool implements Tool, TransformToolApi {
     const rects = flattenTree(doc.root)
       .filter(
         (n) =>
-          n.visible && TRANSFORMABLE_KINDS.has(n.kind) && !excludeIds.has(n.id)
+          n.visible && TRANSFORMABLE_KINDS.has(n.kind) && !excludeIds.has(n.id),
       )
       .map((n) => unionBounds([n.transform]))
     const grid = this.ctx.snapGrid()
@@ -128,15 +128,15 @@ class TransformTool implements Tool, TransformToolApi {
         gridX: grid > 0 ? grid : undefined,
         gridY: grid > 0 ? grid : undefined,
         guideXs: guides.filter((g) => g.axis === 'x').map((g) => g.pos),
-        guideYs: guides.filter((g) => g.axis === 'y').map((g) => g.pos)
-      }
+        guideYs: guides.filter((g) => g.axis === 'y').map((g) => g.pos),
+      },
     )
     return { targets, rects }
   }
 
   private snapMove(
     gizmo: Transform,
-    excludeIds: Set<string>
+    excludeIds: Set<string>,
   ): { dx: number; dy: number } {
     const doc = this.ctx.document()
     const aabb = unionBounds([gizmo])
@@ -149,7 +149,7 @@ class TransformTool implements Tool, TransformToolApi {
       boundsW: doc.width,
       boundsH: doc.height,
       clamp: false,
-      eqRects: rects
+      eqRects: rects,
     })
     this.snapGuides = res.guides
     return { dx: res.rect.x - aabb.x, dy: res.rect.y - aabb.y }
@@ -158,7 +158,7 @@ class TransformTool implements Tool, TransformToolApi {
   private snapResize(
     next: Transform,
     handle: HandleId,
-    excludeIds: Set<string>
+    excludeIds: Set<string>,
   ): Transform {
     if (handle === 'rotate' || Math.abs(next.rotation) > 1e-6) return next
     const doc = this.ctx.document()
@@ -170,7 +170,7 @@ class TransformTool implements Tool, TransformToolApi {
       minWH: 1,
       boundsW: doc.width,
       boundsH: doc.height,
-      clamp: false
+      clamp: false,
     })
     this.snapGuides = res.guides
     return {
@@ -178,7 +178,7 @@ class TransformTool implements Tool, TransformToolApi {
       x: res.rect.x,
       y: res.rect.y,
       w: res.rect.w,
-      h: res.rect.h
+      h: res.rect.h,
     }
   }
 
@@ -235,7 +235,7 @@ class TransformTool implements Tool, TransformToolApi {
         mode: 'rotate',
         gizmoBase,
         grab: angleTo(s.gizmo, pt),
-        bases
+        bases,
       }
       return
     }
@@ -267,7 +267,7 @@ class TransformTool implements Tool, TransformToolApi {
       if (!e.altKey) {
         const adj = this.snapMove(
           applyMove(d.gizmoBase, dx, dy),
-          new Set(d.bases.keys())
+          new Set(d.bases.keys()),
         )
         dx += adj.dx
         dy += adj.dy
@@ -293,7 +293,7 @@ class TransformTool implements Tool, TransformToolApi {
             d.gizmoBase,
             d.handle,
             pt,
-            1
+            1,
           )
           s.gizmo = gizmo
           for (const [id, base] of d.bases)
@@ -303,7 +303,7 @@ class TransformTool implements Tool, TransformToolApi {
             d.gizmoBase,
             d.handle,
             pt,
-            1
+            1,
           )
           s.gizmo = gizmo
           for (const [id, base] of d.bases)
@@ -316,7 +316,7 @@ class TransformTool implements Tool, TransformToolApi {
         d.gizmoBase.rotation,
         d.grab,
         pt,
-        e.shiftKey ? Math.PI / 12 : 0
+        e.shiftKey ? Math.PI / 12 : 0,
       )
       const theta = next.rotation - d.gizmoBase.rotation
       const pivot = center(d.gizmoBase)
@@ -371,33 +371,33 @@ class TransformTool implements Tool, TransformToolApi {
             overlay.add({
               type: 'line',
               a: { x: a, y: g.cross },
-              b: { x: b, y: g.cross }
+              b: { x: b, y: g.cross },
             })
             overlay.add({
               type: 'line',
               a: { x: a, y: g.cross - tick },
-              b: { x: a, y: g.cross + tick }
+              b: { x: a, y: g.cross + tick },
             })
             overlay.add({
               type: 'line',
               a: { x: b, y: g.cross - tick },
-              b: { x: b, y: g.cross + tick }
+              b: { x: b, y: g.cross + tick },
             })
           } else {
             overlay.add({
               type: 'line',
               a: { x: g.cross, y: a },
-              b: { x: g.cross, y: b }
+              b: { x: g.cross, y: b },
             })
             overlay.add({
               type: 'line',
               a: { x: g.cross - tick, y: a },
-              b: { x: g.cross + tick, y: a }
+              b: { x: g.cross + tick, y: a },
             })
             overlay.add({
               type: 'line',
               a: { x: g.cross - tick, y: b },
-              b: { x: g.cross + tick, y: b }
+              b: { x: g.cross + tick, y: b },
             })
           }
         }
@@ -407,13 +407,13 @@ class TransformTool implements Tool, TransformToolApi {
         overlay.add({
           type: 'line',
           a: { x: g.pos, y: 0 },
-          b: { x: g.pos, y: doc.height }
+          b: { x: g.pos, y: doc.height },
         })
       } else {
         overlay.add({
           type: 'line',
           a: { x: 0, y: g.pos },
-          b: { x: doc.width, y: g.pos }
+          b: { x: doc.width, y: g.pos },
         })
       }
     }
@@ -436,12 +436,12 @@ class TransformTool implements Tool, TransformToolApi {
       if (!node || sameTransform(before, node.transform)) continue
       cmds.push(
         new SetTransformCommand('transform', node, before, {
-          ...node.transform
-        })
+          ...node.transform,
+        }),
       )
       const extra =
         getNodeKind(node.kind).onTransformCommitted?.(node, before, {
-          content: this.ctx.content
+          content: this.ctx.content,
         }) ?? null
       if (extra) cmds.push(extra)
     }
@@ -487,7 +487,7 @@ class TransformTool implements Tool, TransformToolApi {
 }
 
 export function isTransformTool(
-  tool: Tool | null
+  tool: Tool | null,
 ): tool is Tool & TransformToolApi {
   return !!tool && tool.id === 'transform'
 }
@@ -495,6 +495,6 @@ export function isTransformTool(
 export function makeTransformToolDef(): ToolDef {
   return {
     id: 'transform',
-    create: (ctx) => new TransformTool('transform', ctx)
+    create: (ctx) => new TransformTool('transform', ctx),
   }
 }

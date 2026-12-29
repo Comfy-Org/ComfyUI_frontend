@@ -1,7 +1,7 @@
 export function failureSummary(
   label: string,
   failures: string[],
-  attachment: string
+  attachment: string,
 ): string {
   if (failures.length === 0) return label
   const preview = failures

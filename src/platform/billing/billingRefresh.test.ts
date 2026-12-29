@@ -4,7 +4,7 @@ import {
   onBillingRefresh,
   provideCheckoutOperationReader,
   readCheckoutOperation,
-  refreshBilling
+  refreshBilling,
 } from './billingRefresh'
 
 describe('refreshBilling', () => {
@@ -32,7 +32,7 @@ describe('refreshBilling', () => {
       onBillingRefresh(async () => {
         await Promise.resolve()
         finished = true
-      })
+      }),
     )
 
     await refreshBilling('account')

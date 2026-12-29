@@ -1,17 +1,16 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { ObjectInfoResponse } from '@comfyorg/object-info-parser'
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { webSocketFixture } from '@e2e/fixtures/ws'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   cleanupFakeModel,
-  loadWorkflowAndOpenErrorsTab
+  loadWorkflowAndOpenErrorsTab,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest, pushAgentEvent } from '@e2e/tests/agent/agentPanelMocks'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { resolveSetupApiUrl } from '@e2e/utils/e2eConfig'
+import { expect, mergeTests } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -24,10 +23,10 @@ test.describe(
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.signed-out': 'true',
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
-          'true'
+          'true',
       },
       initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
-      objectInfo: 'server'
+      objectInfo: 'server',
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -40,13 +39,13 @@ test.describe(
         annotation: {
           type: 'source',
           description:
-            'https://comfy-organization.slack.com/archives/C0BGH348Z0C/p1792786656089399'
-        }
+            'https://comfy-organization.slack.com/archives/C0BGH348Z0C/p1792786656089399',
+        },
       },
       async ({ agentPanel, comfyPage, getAgentSocket }) => {
         const page = comfyPage.page
         const missingModelsGroup = page.getByTestId(
-          TestIds.dialogs.missingModelsGroup
+          TestIds.dialogs.missingModelsGroup,
         )
 
         await loadWorkflowAndOpenErrorsTab(
@@ -58,11 +57,11 @@ test.describe(
                 {
                   name: 'fake_model.safetensors',
                   url: `${resolveSetupApiUrl()}/api/devtools/fake_model.safetensors`,
-                  directory: 'checkpoints'
-                }
-              ]
-            }
-          }
+                  directory: 'checkpoints',
+                },
+              ],
+            },
+          },
         )
         await expect(missingModelsGroup).toBeVisible()
 
@@ -91,8 +90,8 @@ test.describe(
             tool_name: 'refresh_catalog',
             status: 'success',
             message_id: 'message-refresh-catalog-browser-proof',
-            thread_id: 'thread-refresh-catalog-browser-proof'
-          }
+            thread_id: 'thread-refresh-catalog-browser-proof',
+          },
         }
 
         pushAgentEvent(ws, catalogRefreshed)
@@ -102,7 +101,7 @@ test.describe(
 
         await expect(propertiesPanel.errorsTab).toBeHidden()
         await expect(missingModelsGroup).toBeHidden()
-      }
+      },
     )
-  }
+  },
 )

@@ -5,7 +5,7 @@ import { planNotStartedBannerFor } from './planNotStartedBanner'
 
 const recovery = {
   billing_op_id: 'op-signup',
-  reason: 'payment_required'
+  reason: 'payment_required',
 } as const
 
 const CHECKOUT_URL =
@@ -16,20 +16,20 @@ describe('planNotStartedBannerFor', () => {
     { case: 'a hosted payment page', paymentPage: { kind: 'hostedPage' } },
     {
       case: 'only a client secret, with its billing-web checkout',
-      paymentPage: { kind: 'clientSecretOnly', checkoutUrl: CHECKOUT_URL }
+      paymentPage: { kind: 'clientSecretOnly', checkoutUrl: CHECKOUT_URL },
     },
     {
       case: 'no way to pay from a failed read',
-      paymentPage: { kind: 'unavailable' }
-    }
+      paymentPage: { kind: 'unavailable' },
+    },
   ])('carries the served plan and $case', ({ paymentPage }) => {
     expect(
       planNotStartedBannerFor({
         isCloud: true,
         recovery,
         planTier: 'CREATOR',
-        paymentPage
-      })
+        paymentPage,
+      }),
     ).toEqual({ planTier: 'CREATOR', paymentPage })
   })
 
@@ -39,8 +39,8 @@ describe('planNotStartedBannerFor', () => {
         isCloud: true,
         recovery,
         planTier: null,
-        paymentPage: { kind: 'loading' }
-      })
+        paymentPage: { kind: 'loading' },
+      }),
     ).toBeNull()
   })
 
@@ -50,8 +50,8 @@ describe('planNotStartedBannerFor', () => {
         isCloud: true,
         recovery: null,
         planTier: 'CREATOR',
-        paymentPage: { kind: 'hostedPage' }
-      })
+        paymentPage: { kind: 'hostedPage' },
+      }),
     ).toBeNull()
   })
 
@@ -61,8 +61,8 @@ describe('planNotStartedBannerFor', () => {
         isCloud: false,
         recovery,
         planTier: 'CREATOR',
-        paymentPage: { kind: 'hostedPage' }
-      })
+        paymentPage: { kind: 'hostedPage' },
+      }),
     ).toBeNull()
   })
 })

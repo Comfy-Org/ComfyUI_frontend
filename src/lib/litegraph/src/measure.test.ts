@@ -1,13 +1,14 @@
+import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
+import type {
+  PointTuple as Point,
+  Rect,
+} from '@comfyorg/shared-frontend-utils/geometry'
 // TODO: Fix these tests after migration
 import { test as baseTest } from 'vitest'
 
-import type {
-  PointTuple as Point,
-  Rect
-} from '@comfyorg/shared-frontend-utils/geometry'
 import {
   addDirectionalOffset,
-  containsCentre,
+  containsCenter,
   containsRect,
   createBounds,
   dist2,
@@ -21,14 +22,13 @@ import {
   isPointInRect,
   overlapBounding,
   rotateLink,
-  snapPoint
+  snapPoint,
 } from '@/lib/litegraph/src/measure'
-import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 
 const test = baseTest.extend({})
 
 test('distance calculates correct distance between two points', ({
-  expect
+  expect,
 }) => {
   expect(distance([0, 0], [3, 4])).toBe(5) // 3-4-5 triangle
   expect(distance([1, 1], [4, 5])).toBe(5) // Same triangle, shifted
@@ -42,7 +42,7 @@ test('dist2 calculates squared distance between points', ({ expect }) => {
 })
 
 test('isInRectangle correctly identifies points inside rectangle', ({
-  expect
+  expect,
 }) => {
   // Test points inside
   expect(isInRectangle(5, 5, 0, 0, 10, 10)).toBe(true)
@@ -55,7 +55,7 @@ test('isInRectangle correctly identifies points inside rectangle', ({
 })
 
 test('isPointInRect correctly identifies points inside rectangle', ({
-  expect
+  expect,
 }) => {
   const rect: Rect = [0, 0, 10, 10]
   expect(isPointInRect([5, 5], rect)).toBe(true)
@@ -63,7 +63,7 @@ test('isPointInRect correctly identifies points inside rectangle', ({
 })
 
 test('overlapBounding correctly identifies overlapping rectangles', ({
-  expect
+  expect,
 }) => {
   const rect1: Rect = [0, 0, 10, 10]
   const rect2: Rect = [5, 5, 10, 10]
@@ -73,15 +73,15 @@ test('overlapBounding correctly identifies overlapping rectangles', ({
   expect(overlapBounding(rect1, rect3)).toBe(false)
 })
 
-test('containsCentre correctly identifies if rectangle contains center of another', ({
-  expect
+test('containsCenter correctly identifies if rectangle contains center of another', ({
+  expect,
 }) => {
   const container: Rect = [0, 0, 20, 20]
   const inside: Rect = [5, 5, 10, 10] // Center at 10,10
   const outside: Rect = [15, 15, 10, 10] // Center at 20,20
 
-  expect(containsCentre(container, inside)).toBe(true)
-  expect(containsCentre(container, outside)).toBe(false)
+  expect(containsCenter(container, inside)).toBe(true)
+  expect(containsCenter(container, outside)).toBe(false)
 })
 
 test('addDirectionalOffset correctly adds offsets', ({ expect }) => {
@@ -183,7 +183,7 @@ test('snapPoint correctly snaps points to grid using floor', ({ expect }) => {
 test('createBounds correctly creates bounding box', ({ expect }) => {
   const objects = [
     { boundingRect: [0, 0, 10, 10] as Rect },
-    { boundingRect: [5, 5, 10, 10] as Rect }
+    { boundingRect: [5, 5, 10, 10] as Rect },
   ]
 
   const defaultBounds = createBounds(objects)
@@ -197,7 +197,7 @@ test('createBounds correctly creates bounding box', ({ expect }) => {
 })
 
 test('isInsideRectangle handles edge cases differently from isInRectangle', ({
-  expect
+  expect,
 }) => {
   // isInsideRectangle returns false when point is exactly on left or top edge
   expect(isInsideRectangle(0, 5, 0, 0, 10, 10)).toBe(false)
@@ -240,39 +240,39 @@ test('containsRect correctly identifies nested rectangles', ({ expect }) => {
 })
 
 test('rotateLink correctly rotates offsets between directions', ({
-  expect
+  expect,
 }) => {
   const testCases = [
     {
       offset: [10, 5] as Point,
       from: LinkDirection.LEFT,
       to: LinkDirection.RIGHT,
-      expected: [-10, -5]
+      expected: [-10, -5],
     },
     {
       offset: [10, 5] as Point,
       from: LinkDirection.LEFT,
       to: LinkDirection.UP,
-      expected: [5, -10]
+      expected: [5, -10],
     },
     {
       offset: [10, 5] as Point,
       from: LinkDirection.LEFT,
       to: LinkDirection.DOWN,
-      expected: [-5, 10]
+      expected: [-5, 10],
     },
     {
       offset: [10, 5] as Point,
       from: LinkDirection.RIGHT,
       to: LinkDirection.LEFT,
-      expected: [-10, -5]
+      expected: [-10, -5],
     },
     {
       offset: [10, 5] as Point,
       from: LinkDirection.UP,
       to: LinkDirection.DOWN,
-      expected: [-10, -5]
-    }
+      expected: [-10, -5],
+    },
   ]
 
   for (const { offset, from, to, expected } of testCases) {
@@ -297,7 +297,7 @@ test('rotateLink correctly rotates offsets between directions', ({
 })
 
 test('getOrientation correctly determines point position relative to line', ({
-  expect
+  expect,
 }) => {
   const lineStart: Point = [0, 0]
   const lineEnd: Point = [10, 10]
@@ -323,7 +323,7 @@ test('getOrientation correctly determines point position relative to line', ({
 })
 
 test('isInRect correctly identifies if point coordinates are inside rectangle', ({
-  expect
+  expect,
 }) => {
   const rect: Rect = [0, 0, 10, 10]
 

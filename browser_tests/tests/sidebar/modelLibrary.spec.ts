@@ -1,7 +1,6 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { modelLibraryFixture } from '@e2e/fixtures/modelLibraryFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, modelLibraryFixture)
 
@@ -9,10 +8,10 @@ const MOCK_FOLDERS: Record<string, string[]> = {
   checkpoints: [
     'sd_xl_base_1.0.safetensors',
     'dreamshaper_8.safetensors',
-    'realisticVision_v51.safetensors'
+    'realisticVision_v51.safetensors',
   ],
   loras: ['detail_tweaker_xl.safetensors', 'add_brightness.safetensors'],
-  vae: ['sdxl_vae.safetensors']
+  vae: ['sdxl_vae.safetensors'],
 }
 
 test.use({ modelFolders: MOCK_FOLDERS })
@@ -47,10 +46,10 @@ test.describe('Model library sidebar - folders', () => {
 
   test('Expanding a folder loads and shows models', async ({
     comfyPage,
-    modelLibrary
+    modelLibrary,
   }) => {
     await modelLibrary.mockMetadata({
-      'sd_xl_base_1.0.safetensors': { 'modelspec.author': 'Stability AI' }
+      'sd_xl_base_1.0.safetensors': { 'modelspec.author': 'Stability AI' },
     })
     const tab = comfyPage.menu.modelLibraryTab
     await tab.open()
@@ -70,7 +69,7 @@ test.describe('Model library sidebar - folders', () => {
   })
 
   test('Expanding a different folder shows its models', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
     await tab.open()
@@ -123,12 +122,12 @@ test.describe('Model library sidebar - search', () => {
 test.describe('Model library sidebar - refresh', () => {
   test.describe('Updated folders', () => {
     test.use({
-      modelFolders: { checkpoints: ['model_a.safetensors'] }
+      modelFolders: { checkpoints: ['model_a.safetensors'] },
     })
 
     test('Refresh button reloads folder list', async ({
       comfyPage,
-      modelLibrary
+      modelLibrary,
     }) => {
       const tab = comfyPage.menu.modelLibraryTab
       await tab.open()
@@ -137,12 +136,12 @@ test.describe('Model library sidebar - refresh', () => {
 
       await modelLibrary.mockFoldersWithFiles({
         checkpoints: ['model_a.safetensors'],
-        loras: ['lora_b.safetensors']
+        loras: ['lora_b.safetensors'],
       })
 
       const refreshRequest = comfyPage.page.waitForRequest(
         (req) => req.url().endsWith('/experiment/models'),
-        { timeout: 5000 }
+        { timeout: 5000 },
       )
       await tab.refreshButton.click()
       await refreshRequest
@@ -152,7 +151,7 @@ test.describe('Model library sidebar - refresh', () => {
   })
 
   test('Load all folders button triggers loading all model data', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
     await tab.open()
@@ -161,7 +160,7 @@ test.describe('Model library sidebar - refresh', () => {
       (req) =>
         /\/api\/experiment\/models\/[^/]+$/.test(req.url()) &&
         req.method() === 'GET',
-      { timeout: 5000 }
+      { timeout: 5000 },
     )
 
     await tab.loadAllFoldersButton.click()
@@ -173,7 +172,7 @@ test.describe('Model library sidebar - empty state', () => {
   test.use({ modelFolders: {} })
 
   test('Shows empty tree when no model folders exist', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
     await tab.open()
@@ -191,7 +190,7 @@ test.describe('Model library sidebar - empty state', () => {
     })
 
     test('Clicking a model defers creation until placed on the canvas', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.modelLibraryTab
       await tab.open()
@@ -204,7 +203,7 @@ test.describe('Model library sidebar - empty state', () => {
 
       const canvasBox = (await comfyPage.canvas.boundingBox())!
       await comfyPage.canvas.click({
-        position: { x: canvasBox.width / 2, y: canvasBox.height / 2 }
+        position: { x: canvasBox.width / 2, y: canvasBox.height / 2 },
       })
 
       await comfyPage.expectNodeCount(1)
@@ -213,7 +212,7 @@ test.describe('Model library sidebar - empty state', () => {
         .toBe(1)
 
       const [loader] = await comfyPage.nodeOps.getNodeRefsByType(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
       expect(loader).toBeDefined()
       const widget = await loader.getWidgetByName('ckpt_name')
@@ -221,7 +220,7 @@ test.describe('Model library sidebar - empty state', () => {
     })
 
     test('Ghost preview shows the model in the loader widget before placing', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.modelLibraryTab
       await tab.open()
@@ -231,7 +230,7 @@ test.describe('Model library sidebar - empty state', () => {
       await tab.getLeafByLabel('sd_xl_base_1.0').click()
 
       const ghost = comfyPage.page.locator(
-        '[data-node-id="preview-CheckpointLoaderSimple"]'
+        '[data-node-id="preview-CheckpointLoaderSimple"]',
       )
       await expect(ghost).toContainText('sd_xl_base_1.0')
     })
@@ -253,10 +252,10 @@ test.describe('Model library drops on Vue nodes', { tag: '@vue-nodes' }, () => {
   })
 
   test('updates an existing loader without creating another node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const [loader] = await comfyPage.nodeOps.getNodeRefsByType(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     const filename = await loader.getWidgetByName('ckpt_name')
     const node = comfyPage.vueNodes.getNodeByTitle('Load Checkpoint')
@@ -273,7 +272,7 @@ test.describe('Model library drops on Vue nodes', { tag: '@vue-nodes' }, () => {
   })
 
   test('still creates a loader when dropped onto empty canvas', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.menu.topbar.newWorkflowButton.click()
     await comfyPage.expectNodeCount(0)
@@ -281,12 +280,12 @@ test.describe('Model library drops on Vue nodes', { tag: '@vue-nodes' }, () => {
     await comfyPage.menu.modelLibraryTab
       .getLeafByLabel('dreamshaper_8')
       .dragTo(comfyPage.canvas, {
-        targetPosition: { x: box.width / 2, y: box.height / 2 }
+        targetPosition: { x: box.width / 2, y: box.height / 2 },
       })
     await comfyPage.nextFrame()
     await comfyPage.expectNodeCount(1)
     const [loader] = await comfyPage.nodeOps.getNodeRefsByType(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     await expect
       .poll(async () => (await loader.getWidgetByName('ckpt_name')).getValue())

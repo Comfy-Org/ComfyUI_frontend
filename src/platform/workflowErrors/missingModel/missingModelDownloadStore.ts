@@ -4,10 +4,11 @@ import { defineStore } from 'pinia'
 import { ref, shallowReactive, watch } from 'vue'
 
 import { getModelFileKey } from '@/platform/workflow/core/utils/modelRequirements'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import {
   dispatchModelDownload,
   downloadModel,
-  hostReportsModelDownloadProgress
+  hostReportsModelDownloadProgress,
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -59,7 +60,7 @@ function progressFraction(progress: ComfyDownloadProgress): number | null {
 }
 
 function toDownloadState(
-  progress: ComfyDownloadProgress
+  progress: ComfyDownloadProgress,
 ): MissingModelDownloadState | undefined {
   switch (progress.status) {
     case 'pending':
@@ -71,7 +72,7 @@ function toDownloadState(
         paused: progress.status === 'paused',
         receivedBytes: validCount(progress.receivedBytes),
         totalBytes: validCount(progress.totalBytes),
-        fraction: progressFraction(progress)
+        fraction: progressFraction(progress),
       }
     case 'completed':
       return { status: 'done' }
@@ -95,7 +96,7 @@ function isActive(state: MissingModelDownloadState): boolean {
 const HELD_JOB_STATUSES: readonly unknown[] = [
   'pending',
   'downloading',
-  'paused'
+  'paused',
 ] satisfies ComfyDownloadProgress['status'][]
 
 function isOptionalString(value: unknown): boolean {
@@ -120,7 +121,7 @@ function isHostTerminal(status: ComfyDownloadProgress['status']): boolean {
 
 function acceptsEvent(
   current: HostDownload | undefined,
-  progress: ComfyDownloadProgress
+  progress: ComfyDownloadProgress,
 ): boolean {
   if (!current) return true
   if (progress.id === undefined) {
@@ -143,19 +144,19 @@ function isBusy(download: HostDownload | undefined): boolean {
 
 function isMissingCandidate(
   candidates: readonly MissingModelCandidate[] | null,
-  progress: Pick<ComfyDownloadProgress, 'filename' | 'directory'>
+  progress: Pick<ComfyDownloadProgress, 'filename' | 'directory'>,
 ): boolean {
   return !!candidates?.some(
     (candidate) =>
       candidate.name === progress.filename &&
       (progress.directory === undefined ||
-        candidate.directory === progress.directory)
+        candidate.directory === progress.directory),
   )
 }
 
 function endedJobsAfter(
   current: HostDownload | undefined,
-  progress: ComfyDownloadProgress
+  progress: ComfyDownloadProgress,
 ): ReadonlySet<string> {
   const ended = current?.endedJobs ?? new Set<string>()
   return isHostTerminal(progress.status) && progress.id !== undefined
@@ -166,7 +167,7 @@ function endedJobsAfter(
 function nextHostDownload(
   current: HostDownload | undefined,
   progress: ComfyDownloadProgress,
-  state: MissingModelDownloadState
+  state: MissingModelDownloadState,
 ): HostDownload {
   return {
     name: progress.filename,
@@ -177,7 +178,7 @@ function nextHostDownload(
         ? undefined
         : (progress.id ?? current?.jobId),
     jobEnded: isHostTerminal(progress.status),
-    endedJobs: endedJobsAfter(current, progress)
+    endedJobs: endedJobsAfter(current, progress),
   }
 }
 
@@ -199,6 +200,21 @@ export const useMissingModelDownloadStore = defineStore(
       return downloads.get(getModelFileKey(model))?.state ?? IDLE
     }
 
+    function viewedMissingModelCandidates(): MissingModelCandidate[] | null {
+      const rootGraphId = viewedRootGraphId()
+      return rootGraphId
+        ? missingModelStore.missingModelCandidatesFor(rootGraphId)
+        : null
+    }
+
+    function isScanningViewedRoot() {
+      const rootGraphId = viewedRootGraphId()
+      return (
+        rootGraphId !== undefined &&
+        missingModelStore.isScanningMissingModels(rootGraphId)
+      )
+    }
+
     function resetWhere(matches: (download: HostDownload) => boolean) {
       for (const [key, download] of downloads) {
         if (matches(download)) downloads.set(key, { ...download, state: IDLE })
@@ -209,7 +225,7 @@ export const useMissingModelDownloadStore = defineStore(
       if (
         !refreshPending ||
         missingModelStore.isRefreshingMissingModels ||
-        missingModelStore.isScanningMissingModels
+        isScanningViewedRoot()
       )
         return
       refreshPending = false
@@ -218,12 +234,12 @@ export const useMissingModelDownloadStore = defineStore(
 
     function reopenFinished(
       models: readonly { name: string; directory?: string }[],
-      only: (download: HostDownload) => boolean = () => true
+      only: (download: HostDownload) => boolean = () => true,
     ) {
       const missing = new Set(
         models.flatMap(({ name, directory }) =>
-          directory ? [getModelFileKey({ name, directory })] : []
-        )
+          directory ? [getModelFileKey({ name, directory })] : [],
+        ),
       )
       for (const [key, download] of downloads) {
         if (
@@ -237,14 +253,14 @@ export const useMissingModelDownloadStore = defineStore(
     }
 
     function reopenStillMissing(
-      candidates: readonly { name: string; directory?: string }[] | null
+      candidates: readonly { name: string; directory?: string }[] | null,
     ) {
       if (refreshPending || missingModelStore.isRefreshingMissingModels) return
       reopenFinished(candidates ?? [])
     }
 
-    watch(() => missingModelStore.missingModelCandidates, reopenStillMissing)
-    watch(() => missingModelStore.isScanningMissingModels, flushRefresh)
+    watch(viewedMissingModelCandidates, reopenStillMissing)
+    watch(isScanningViewedRoot, flushRefresh)
 
     let finishedBeforeRefresh = new Set<HostDownload>()
     watch(
@@ -253,31 +269,30 @@ export const useMissingModelDownloadStore = defineStore(
         if (refreshing) {
           finishedBeforeRefresh = new Set(
             [...downloads.values()].filter(
-              (download) => download.state.status === 'done'
-            )
+              (download) => download.state.status === 'done',
+            ),
           )
           return
         }
         const finished = finishedBeforeRefresh
         finishedBeforeRefresh = new Set()
-        reopenFinished(
-          missingModelStore.missingModelCandidates ?? [],
-          (download) => finished.has(download)
+        reopenFinished(viewedMissingModelCandidates() ?? [], (download) =>
+          finished.has(download),
         )
         flushRefresh()
-      }
+      },
     )
 
     function keyFor(progress: ComfyDownloadProgress): string | undefined {
       if (progress.directory !== undefined) {
         return getModelFileKey({
           name: progress.filename,
-          directory: progress.directory
+          directory: progress.directory,
         })
       }
       const matches = [...downloads].filter(
         ([, download]) =>
-          download.url === progress.url && download.name === progress.filename
+          download.url === progress.url && download.name === progress.filename,
       )
       return matches.length === 1 ? matches[0][0] : undefined
     }
@@ -290,8 +305,8 @@ export const useMissingModelDownloadStore = defineStore(
       if (!acceptsEvent(current, progress)) return
 
       const isMissing = isMissingCandidate(
-        missingModelStore.missingModelCandidates,
-        progress
+        viewedMissingModelCandidates(),
+        progress,
       )
       downloads.set(key, nextHostDownload(current, progress, state))
       if (state.status === 'done' && current?.state.status !== 'done') {
@@ -320,13 +335,13 @@ export const useMissingModelDownloadStore = defineStore(
       const reportSeedFailure = (error: unknown) =>
         reportError(error, {
           surface: 'platform',
-          errorType: 'error_listing_model_downloads'
+          errorType: 'error_listing_model_downloads',
         })
       const seed = (listing: unknown) => {
         if (subscription !== trackingGeneration) return
         if (!Array.isArray(listing)) {
           reportSeedFailure(
-            new TypeError('Desktop listed model downloads as a non-array')
+            new TypeError('Desktop listed model downloads as a non-array'),
           )
           return
         }
@@ -358,7 +373,7 @@ export const useMissingModelDownloadStore = defineStore(
         } catch (error) {
           reportError(error, {
             surface: 'platform',
-            errorType: 'error_stopping_model_download_tracking'
+            errorType: 'error_stopping_model_download_tracking',
           })
         } finally {
           resetWhere(() => true)
@@ -379,7 +394,7 @@ export const useMissingModelDownloadStore = defineStore(
       if (!current) return
       downloads.set(getModelFileKey(model), {
         ...current,
-        state: { status: 'failed' }
+        state: { status: 'failed' },
       })
     }
 
@@ -389,13 +404,13 @@ export const useMissingModelDownloadStore = defineStore(
       downloads.set(getModelFileKey(model), {
         ...current,
         state: { status: 'done' },
-        jobEnded: true
+        jobEnded: true,
       })
       requestRefresh(
-        isMissingCandidate(missingModelStore.missingModelCandidates, {
+        isMissingCandidate(viewedMissingModelCandidates(), {
           filename: model.name,
-          directory: model.directory
-        })
+          directory: model.directory,
+        }),
       )
     }
 
@@ -403,7 +418,7 @@ export const useMissingModelDownloadStore = defineStore(
       reportError(error, {
         surface: 'platform',
         errorType: 'error_starting_model_download',
-        tags: { host: 'desktop2' }
+        tags: { host: 'desktop2' },
       })
     }
 
@@ -427,7 +442,7 @@ export const useMissingModelDownloadStore = defineStore(
         state: { status: 'requested' },
         jobEnded: false,
         request,
-        endedJobs: current?.endedJobs ?? new Set<string>()
+        endedJobs: current?.endedJobs ?? new Set<string>(),
       })
       dispatchRequest(model, request)
     }
@@ -449,7 +464,7 @@ export const useMissingModelDownloadStore = defineStore(
         (error: unknown) => {
           reportStartFailure(error)
           failRequest(model, request)
-        }
+        },
       )
     }
 
@@ -462,7 +477,7 @@ export const useMissingModelDownloadStore = defineStore(
       )
         return download.jobId
       const sharingUrl = [...downloads.values()].filter(
-        (other) => other.url === download.url && isActive(other.state)
+        (other) => other.url === download.url && isActive(other.state),
       )
       return sharingUrl.length === 1 ? download.url : undefined
     }
@@ -480,13 +495,13 @@ export const useMissingModelDownloadStore = defineStore(
       reportError(error, {
         surface: 'platform',
         errorType: 'error_controlling_model_download',
-        tags: { action }
+        tags: { action },
       })
     }
 
     function withdrawUnreportedRequest(
       model: ModelWithUrl,
-      request: number | undefined
+      request: number | undefined,
     ) {
       const current =
         request === undefined ? undefined : unreportedRequest(model, request)
@@ -513,13 +528,13 @@ export const useMissingModelDownloadStore = defineStore(
               if (accepted === false) {
                 reportControlFailure(
                   new Error(`Host refused ${action}`),
-                  action
+                  action,
                 )
               } else if (accepted === true && action === 'cancelDownload') {
                 withdrawUnreportedRequest(model, request)
               }
             },
-            (error: unknown) => reportControlFailure(error, action)
+            (error: unknown) => reportControlFailure(error, action),
           )
           .finally(() => controlsInFlight.delete(key))
       } catch (error) {
@@ -540,7 +555,7 @@ export const useMissingModelDownloadStore = defineStore(
         canControl(model, 'resumeDownload'),
       pause: (model: ModelWithUrl) => control(model, 'pauseDownload'),
       resume: (model: ModelWithUrl) => control(model, 'resumeDownload'),
-      cancel: (model: ModelWithUrl) => control(model, 'cancelDownload')
+      cancel: (model: ModelWithUrl) => control(model, 'cancelDownload'),
     }
-  }
+  },
 )

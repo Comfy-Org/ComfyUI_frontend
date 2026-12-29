@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   JobGroup,
-  JobListItem
+  JobListItem,
 } from '@/platform/queue/presentation/queueDisplay'
 
 import { buildVirtualJobRows } from './buildVirtualJobRows'
@@ -12,7 +12,7 @@ function buildJob(id: string): JobListItem {
     id,
     title: `Job ${id}`,
     meta: 'meta',
-    state: 'completed'
+    state: 'completed',
   }
 }
 
@@ -22,41 +22,41 @@ describe('buildVirtualJobRows', () => {
       {
         key: 'today',
         label: 'Today',
-        items: [buildJob('job-1'), buildJob('job-2')]
+        items: [buildJob('job-1'), buildJob('job-2')],
       },
       {
         key: 'yesterday',
         label: 'Yesterday',
-        items: [buildJob('job-3')]
-      }
+        items: [buildJob('job-3')],
+      },
     ]
 
     expect(buildVirtualJobRows(displayedJobGroups)).toEqual([
       {
         key: 'header-today',
         type: 'header',
-        label: 'Today'
+        label: 'Today',
       },
       {
         key: 'job-job-1',
         type: 'job',
-        job: displayedJobGroups[0].items[0]
+        job: displayedJobGroups[0].items[0],
       },
       {
         key: 'job-job-2',
         type: 'job',
-        job: displayedJobGroups[0].items[1]
+        job: displayedJobGroups[0].items[1],
       },
       {
         key: 'header-yesterday',
         type: 'header',
-        label: 'Yesterday'
+        label: 'Yesterday',
       },
       {
         key: 'job-job-3',
         type: 'job',
-        job: displayedJobGroups[1].items[0]
-      }
+        job: displayedJobGroups[1].items[0],
+      },
     ])
   })
 
@@ -65,21 +65,21 @@ describe('buildVirtualJobRows', () => {
       {
         key: 'today',
         label: 'Today',
-        items: [buildJob('job-1')]
-      }
+        items: [buildJob('job-1')],
+      },
     ]
 
     expect(buildVirtualJobRows(displayedJobGroups)).toEqual([
       {
         key: 'header-today',
         type: 'header',
-        label: 'Today'
+        label: 'Today',
       },
       {
         key: 'job-job-1',
         type: 'job',
-        job: displayedJobGroups[0].items[0]
-      }
+        job: displayedJobGroups[0].items[0],
+      },
     ])
   })
 })

@@ -1,22 +1,23 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+
 import ErrorNodeCard from './ErrorNodeCard.vue'
 import type { ErrorCardData } from './types'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const meta: Meta<typeof ErrorNodeCard> = {
   title: 'PropertiesPanel/Errors/ErrorNodeCard',
   component: ErrorNodeCard,
   parameters: {
-    layout: 'centered'
+    layout: 'centered',
   },
   decorators: [
     (story) => ({
       components: { story },
       template:
-        '<div class="w-[330px] bg-secondary border border-border rounded-lg p-4"><story /></div>'
-    })
-  ]
+        '<div class="w-[330px] bg-secondary border border-border rounded-lg p-4"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -30,9 +31,9 @@ const singleErrorCard: ErrorCardData = {
   errors: [
     {
       message: 'Required input "text" is missing.',
-      details: 'Input: text\nExpected: STRING'
-    }
-  ]
+      details: 'Input: text\nExpected: STRING',
+    },
+  ],
 }
 
 const multipleErrorsCard: ErrorCardData = {
@@ -43,13 +44,13 @@ const multipleErrorsCard: ErrorCardData = {
   errors: [
     {
       message: 'Required input "samples" is missing.',
-      details: ''
+      details: '',
     },
     {
       message: 'Value "NaN" is not a valid number for "strength".',
-      details: 'Expected: FLOAT [0.0 .. 1.0]'
-    }
-  ]
+      details: 'Expected: FLOAT [0.0 .. 1.0]',
+    },
+  ],
 }
 
 const runtimeErrorCard: ErrorCardData = {
@@ -64,11 +65,11 @@ const runtimeErrorCard: ErrorCardData = {
         'Traceback (most recent call last):',
         '  File "ksampler.py", line 142, in sample',
         '    samples = model.apply(latent)',
-        'RuntimeError: CUDA out of memory.'
+        'RuntimeError: CUDA out of memory.',
       ].join('\n'),
-      isRuntimeError: true
-    }
-  ]
+      isRuntimeError: true,
+    },
+  ],
 }
 
 const subgraphErrorCard: ErrorCardData = {
@@ -79,9 +80,9 @@ const subgraphErrorCard: ErrorCardData = {
   errors: [
     {
       message: 'Latent input is required.',
-      details: ''
-    }
-  ]
+      details: '',
+    },
+  ],
 }
 
 const promptOnlyCard: ErrorCardData = {
@@ -90,40 +91,40 @@ const promptOnlyCard: ErrorCardData = {
   errors: [
     {
       message:
-        'The workflow does not contain any output nodes (e.g. Save Image, Preview Image) to produce a result.'
-    }
-  ]
+        'The workflow does not contain any output nodes (e.g. Save Image, Preview Image) to produce a result.',
+    },
+  ],
 }
 
 export const SingleValidationError: Story = {
   args: {
-    card: singleErrorCard
-  }
+    card: singleErrorCard,
+  },
 }
 
 export const NestedNodeError: Story = {
   args: {
-    card: subgraphErrorCard
-  }
+    card: subgraphErrorCard,
+  },
 }
 
 /** Multiple validation errors on one node */
 export const MultipleErrors: Story = {
   args: {
-    card: multipleErrorsCard
-  }
+    card: multipleErrorsCard,
+  },
 }
 
 /** Runtime execution error with full traceback */
 export const RuntimeError: Story = {
   args: {
-    card: runtimeErrorCard
-  }
+    card: runtimeErrorCard,
+  },
 }
 
 /** Prompt-level error (no node header) */
 export const PromptError: Story = {
   args: {
-    card: promptOnlyCard
-  }
+    card: promptOnlyCard,
+  },
 }

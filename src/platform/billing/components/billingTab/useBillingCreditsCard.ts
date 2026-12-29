@@ -1,10 +1,10 @@
+import { deriveCreditsCard } from '@comfyorg/account-core/billing'
+import type { PlanRowState } from '@comfyorg/account-core/billing'
 import { computed } from 'vue'
 import type { Ref } from 'vue'
 
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { getPlanCreditGrant } from '@/platform/billing/subscription/utils/planCreditGrant'
-import { deriveCreditsCard } from '@comfyorg/account-core/billing'
-import type { PlanRowState } from '@comfyorg/account-core/billing'
 
 export function useBillingCreditsCard(planRow: Ref<PlanRowState>) {
   const {
@@ -13,7 +13,7 @@ export function useBillingCreditsCard(planRow: Ref<PlanRowState>) {
     subscription,
     currentTeamCreditStop,
     nextCreditRefillAt,
-    periodCreditGrant
+    periodCreditGrant,
   } = useBillingContext()
 
   const planPoolCredits = computed(
@@ -21,8 +21,8 @@ export function useBillingCreditsCard(planRow: Ref<PlanRowState>) {
       getPlanCreditGrant({
         tier: subscription.value?.tier,
         duration: subscription.value?.duration,
-        teamMonthlyCredits: currentTeamCreditStop.value?.credits_monthly
-      })?.credits ?? null
+        teamMonthlyCredits: currentTeamCreditStop.value?.credits_monthly,
+      })?.credits ?? null,
   )
 
   const state = computed(() =>
@@ -33,8 +33,8 @@ export function useBillingCreditsCard(planRow: Ref<PlanRowState>) {
       periodCreditGrant: periodCreditGrant.value,
       planPoolCredits: planPoolCredits.value,
       nextCreditRefillAt: nextCreditRefillAt.value,
-      endDate: planRow.value.kind === 'ending' ? planRow.value.endsAt : null
-    })
+      endDate: planRow.value.kind === 'ending' ? planRow.value.endsAt : null,
+    }),
   )
 
   return { state }

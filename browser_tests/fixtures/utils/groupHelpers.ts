@@ -9,26 +9,26 @@ const GROUP_TITLE_CLICK_OFFSET_Y = 15
  */
 export async function getGroupTitlePosition(
   comfyPage: ComfyPage,
-  title: string
+  title: string,
 ): Promise<Point2D> {
   const pos = await comfyPage.page.evaluate(
     ({ title, offsetX, offsetY }) => {
       const app = window.app!
       const group = app.graph.groups.find(
-        (g: { title: string }) => g.title === title
+        (g: { title: string }) => g.title === title,
       )
       if (!group) return null
       const clientPos = app.canvasPosToClientPos([
         group.pos[0] + offsetX,
-        group.pos[1] + offsetY
+        group.pos[1] + offsetY,
       ])
       return { x: clientPos[0], y: clientPos[1] }
     },
     {
       title,
       offsetX: GROUP_TITLE_CLICK_OFFSET_X,
-      offsetY: GROUP_TITLE_CLICK_OFFSET_Y
-    }
+      offsetY: GROUP_TITLE_CLICK_OFFSET_Y,
+    },
   )
   if (!pos) throw new Error(`Group "${title}" not found`)
   return pos
@@ -41,11 +41,11 @@ export async function getGroupTitlePosition(
 export async function setGroupColor(
   comfyPage: ComfyPage,
   title: string,
-  colorName: string
+  colorName: string,
 ): Promise<void> {
   const titlePos = await getGroupTitlePosition(comfyPage, title)
   await comfyPage.page.mouse.click(titlePos.x, titlePos.y, {
-    button: 'right'
+    button: 'right',
   })
   await comfyPage.contextMenu.clickMenuEntry('Edit Group')
   await comfyPage.contextMenu.clickMenuEntry('Color')

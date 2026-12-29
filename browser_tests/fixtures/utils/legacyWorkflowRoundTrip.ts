@@ -18,18 +18,18 @@ const canonicalWidgetInputsByNodeId: Readonly<
     sampler_name: {
       type: 'COMBO',
       link: null,
-      widget: { name: 'sampler_name' }
+      widget: { name: 'sampler_name' },
     },
     scheduler: { type: 'COMBO', link: null, widget: { name: 'scheduler' } },
-    denoise: { type: 'FLOAT', link: null, widget: { name: 'denoise' } }
+    denoise: { type: 'FLOAT', link: null, widget: { name: 'denoise' } },
   },
   4: {
-    ckpt_name: { type: 'COMBO', link: null, widget: { name: 'ckpt_name' } }
+    ckpt_name: { type: 'COMBO', link: null, widget: { name: 'ckpt_name' } },
   },
   5: {
     width: { type: 'INT', link: null, widget: { name: 'width' } },
     height: { type: 'INT', link: null, widget: { name: 'height' } },
-    batch_size: { type: 'INT', link: null, widget: { name: 'batch_size' } }
+    batch_size: { type: 'INT', link: null, widget: { name: 'batch_size' } },
   },
   6: { text: { type: 'STRING', link: null, widget: { name: 'text' } } },
   7: { text: { type: 'STRING', link: null, widget: { name: 'text' } } },
@@ -37,9 +37,9 @@ const canonicalWidgetInputsByNodeId: Readonly<
     filename_prefix: {
       type: 'STRING',
       link: null,
-      widget: { name: 'filename_prefix' }
-    }
-  }
+      widget: { name: 'filename_prefix' },
+    },
+  },
 }
 
 export const legacyWorkflowFixture = zComfyWorkflow.parse(
@@ -47,16 +47,16 @@ export const legacyWorkflowFixture = zComfyWorkflow.parse(
     readFileSync(
       new URL(
         '../../assets/legacy-v1.52.5-entity-roundtrip.json',
-        import.meta.url
+        import.meta.url,
       ),
-      'utf-8'
-    )
-  )
+      'utf-8',
+    ),
+  ),
 )
 
 type WorkflowLink = NonNullable<ComfyWorkflowJSON['links']>[number]
 
-function normaliseLink(link: WorkflowLink) {
+function normalizeLink(link: WorkflowLink) {
   if (Array.isArray(link)) {
     const [id, originId, originSlot, targetId, targetSlot, type] = link
     return { id, originId, originSlot, targetId, targetSlot, type }
@@ -67,7 +67,7 @@ function normaliseLink(link: WorkflowLink) {
     originSlot: link.origin_slot,
     targetId: link.target_id,
     targetSlot: link.target_slot,
-    type: link.type
+    type: link.type,
   }
 }
 
@@ -106,18 +106,18 @@ export function projectWorkflow(workflow: ComfyWorkflowJSON) {
               throw new Error(`Duplicate input name ${name} on node ${node.id}`)
             }
             return [name, { type, link, widget }]
-          }
-        )
+          },
+        ),
       ),
       outputs: node.outputs?.map(({ name, type, links, slot_index }) => ({
         name,
         type,
         links,
-        slot_index
-      }))
+        slot_index,
+      })),
     })),
     links: (workflow.links ?? [])
-      .map(normaliseLink)
+      .map(normalizeLink)
       .sort((a, b) => a.id - b.id)
       .map(({ id, originId, originSlot, targetId, targetSlot, type }) => ({
         id,
@@ -125,16 +125,16 @@ export function projectWorkflow(workflow: ComfyWorkflowJSON) {
         originOutput: outputNameAt(originId, originSlot),
         targetId,
         targetInput: inputNameAt(targetId, targetSlot),
-        type
+        type,
       })),
     groups: workflow.groups,
     reroutes: workflow.extra?.reroutes,
-    linkExtensions: workflow.extra?.linkExtensions
+    linkExtensions: workflow.extra?.linkExtensions,
   }
 }
 
 export function expectedCanonicalPersistence(
-  workflow: WorkflowProjection
+  workflow: WorkflowProjection,
 ): WorkflowProjection {
   return {
     ...workflow,
@@ -142,21 +142,21 @@ export function expectedCanonicalPersistence(
       ...node,
       inputs: {
         ...node.inputs,
-        ...canonicalWidgetInputsByNodeId[String(node.id)]
-      }
-    }))
+        ...canonicalWidgetInputsByNodeId[String(node.id)],
+      },
+    })),
   }
 }
 
 export async function exportedProjection(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<WorkflowProjection> {
   return projectWorkflow(await comfyPage.workflow.getExportedWorkflow())
 }
 
 export async function persistedProjection(
   comfyPage: ComfyPage,
-  path: string
+  path: string,
 ): Promise<WorkflowProjection> {
   const contents = await comfyPage.page.evaluate(async (workflowPath) => {
     const response = await window.app!.api.getUserData(workflowPath)

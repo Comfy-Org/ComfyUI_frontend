@@ -7,7 +7,7 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 
 function createMockLGraphCanvas(
   read_only = true,
-  canvas = document.createElement('canvas')
+  canvas = document.createElement('canvas'),
 ): LGraphCanvas {
   const mockCanvas: Partial<LGraphCanvas> = { read_only, canvas }
   return mockCanvas as LGraphCanvas
@@ -16,7 +16,7 @@ function createMockLGraphCanvas(
 function createMockPointerEvent({
   type = 'pointermove',
   button = 0,
-  buttons = 1
+  buttons = 1,
 }: {
   type?: string
   button?: PointerEvent['button']
@@ -32,7 +32,7 @@ function createMockWheelEvent(
   ctrlKey = false,
   metaKey = false,
   deltaX = 0,
-  deltaY = 0
+  deltaY = 0,
 ): WheelEvent {
   const mockEvent: Partial<WheelEvent> = {
     ctrlKey,
@@ -40,7 +40,7 @@ function createMockWheelEvent(
     deltaX,
     deltaY,
     preventDefault: vi.fn(),
-    stopPropagation: vi.fn()
+    stopPropagation: vi.fn(),
   }
   return mockEvent as WheelEvent
 }
@@ -56,7 +56,7 @@ describe('useCanvasInteractions', () => {
 
   it.for([
     { name: 'middle button', button: 1, buttons: 4 },
-    { name: 'primary button', button: 0, buttons: 1 }
+    { name: 'primary button', button: 0, buttons: 1 },
   ])(
     'ignores $name pointer events before the canvas exists',
     ({ button, buttons }) => {
@@ -65,14 +65,14 @@ describe('useCanvasInteractions', () => {
       const mockEvent = createMockPointerEvent({
         type: 'pointerdown',
         button,
-        buttons
+        buttons,
       })
 
       handlePointerDown(mockEvent)
 
       expect(mockEvent.preventDefault).not.toHaveBeenCalled()
       expect(canvasElement.dispatchEvent).not.toHaveBeenCalled()
-    }
+    },
   )
 
   describe('pointer handlers', () => {
@@ -94,14 +94,14 @@ describe('useCanvasInteractions', () => {
       const mockEvent = createMockPointerEvent({
         type: 'pointerdown',
         button: 1,
-        buttons: 4
+        buttons: 4,
       })
       handlePointerDown(mockEvent)
 
       expect(mockEvent.preventDefault).toHaveBeenCalled()
       expect(mockEvent.stopPropagation).toHaveBeenCalled()
       expect(canvasElement.dispatchEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'pointerdown' })
+        expect.objectContaining({ type: 'pointerdown' }),
       )
     })
 
@@ -114,7 +114,7 @@ describe('useCanvasInteractions', () => {
       expect(mockEvent.preventDefault).toHaveBeenCalled()
       expect(mockEvent.stopPropagation).toHaveBeenCalled()
       expect(canvasElement.dispatchEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'pointermove' })
+        expect.objectContaining({ type: 'pointermove' }),
       )
     })
 
@@ -261,7 +261,7 @@ describe('useCanvasInteractions', () => {
         expect(mockEvent.stopPropagation).toHaveBeenCalled()
 
         document.body.removeChild(captureElement)
-      }
+      },
     )
 
     it('should forward meta+wheel to canvas when capture element IS focused', () => {
@@ -312,7 +312,7 @@ describe('useCanvasInteractions', () => {
         expect(mockEvent.stopPropagation).toHaveBeenCalled()
 
         document.body.removeChild(captureElement)
-      }
+      },
     )
 
     it('should NOT forward vertical-dominant wheel when capture element IS focused', () => {

@@ -28,7 +28,7 @@ const zStoredTokens = z.object({
   accessToken: z.string(),
   refreshToken: z.string(),
   expiresAt: z.number(),
-  scope: z.string()
+  scope: z.string(),
 })
 
 const zStoredWorkspaceTokens = z.record(z.string(), zStoredTokens)
@@ -57,7 +57,7 @@ export function createMemoryTokenStore(): LocalWebTokenStore {
       byWorkspace.clear()
       return forgotten
     },
-    subscribe: () => () => {}
+    subscribe: () => () => {},
   }
 }
 
@@ -72,7 +72,7 @@ function parseStoredTokens(raw: string | null): OAuthTokens | undefined {
 }
 
 function parseStoredWorkspaceTokens(
-  raw: string | null
+  raw: string | null,
 ): Record<string, OAuthTokens> {
   if (raw === null) return {}
   try {
@@ -97,18 +97,18 @@ function ignoringStorageErrors<T>(access: () => T, fallback: T): T {
  */
 export function createStorageTokenStore(
   storage: TokenStorage,
-  storageEvents: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>
+  storageEvents: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
 ): LocalWebTokenStore {
   const readWorkspaces = () =>
     parseStoredWorkspaceTokens(
       ignoringStorageErrors(
         () => storage.getItem(LOCAL_WEB_WORKSPACE_TOKENS_KEY),
-        null
-      )
+        null,
+      ),
     )
   const readActive = () =>
     parseStoredTokens(
-      ignoringStorageErrors(() => storage.getItem(LOCAL_WEB_TOKENS_KEY), null)
+      ignoringStorageErrors(() => storage.getItem(LOCAL_WEB_TOKENS_KEY), null),
     )
   return {
     read: readActive,
@@ -122,7 +122,7 @@ export function createStorageTokenStore(
       ignoringStorageErrors(() => {
         storage.setItem(
           LOCAL_WEB_WORKSPACE_TOKENS_KEY,
-          JSON.stringify({ ...readWorkspaces(), [workspaceId]: tokens })
+          JSON.stringify({ ...readWorkspaces(), [workspaceId]: tokens }),
         )
         return true
       }, false),
@@ -132,7 +132,7 @@ export function createStorageTokenStore(
         if (workspaces[workspaceId]?.refreshToken !== stale.refreshToken) return
         storage.setItem(
           LOCAL_WEB_WORKSPACE_TOKENS_KEY,
-          JSON.stringify(omit(workspaces, [workspaceId]))
+          JSON.stringify(omit(workspaces, [workspaceId])),
         )
       }, undefined)
     },
@@ -140,7 +140,7 @@ export function createStorageTokenStore(
       const active = readActive()
       const forgotten = [
         ...(active ? [active] : []),
-        ...Object.values(readWorkspaces())
+        ...Object.values(readWorkspaces()),
       ]
       ignoringStorageErrors(() => {
         storage.removeItem(LOCAL_WEB_TOKENS_KEY)
@@ -160,6 +160,6 @@ export function createStorageTokenStore(
       }
       storageEvents.addEventListener('storage', onStorage)
       return () => storageEvents.removeEventListener('storage', onStorage)
-    }
+    },
   }
 }

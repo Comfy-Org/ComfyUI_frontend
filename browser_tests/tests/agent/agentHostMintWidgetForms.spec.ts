@@ -1,28 +1,27 @@
-import { expect } from '@playwright/test'
-
 import {
   COMBO_NODE_ID,
   hostMintWidgetFormsTest as test,
-  PREVIEW_NODE_ID
+  PREVIEW_NODE_ID,
 } from '@e2e/tests/agent/agentHostMintWidgetFormsFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent host-minted widget forms',
   { tag: ['@cloud', '@agent', '@vue-nodes', '@widget'] },
   () => {
     test('renders PreviewAny without persisted output and restores every CustomCombo option', async ({
-      hostMintWidgetForms: { combo, missingWidgetReports, preview, rig }
+      hostMintWidgetForms: { combo, missingWidgetReports, preview, rig },
     }) => {
       await expect(preview).toBeVisible()
       await expect(combo).toBeVisible()
       await expect(combo.getByLabel('option1', { exact: true })).toHaveValue(
-        'first'
+        'first',
       )
       await expect(combo.getByLabel('option2', { exact: true })).toHaveValue(
-        'second'
+        'second',
       )
       await expect(combo.getByLabel('option3', { exact: true })).toHaveValue(
-        'third'
+        'third',
       )
       await expect(combo.getByLabel('option4', { exact: true })).toHaveValue('')
       await expect
@@ -30,7 +29,7 @@ test.describe(
         .toBe('first')
       expect(
         rig.host.projection().nodes.find((node) => node.id === COMBO_NODE_ID)
-          ?.widgets_values
+          ?.widgets_values,
       ).toEqual(['first', 0, 'first', 'second', 'third', ''])
       rig.hostSocket.send(
         rig.host.apply([
@@ -38,17 +37,17 @@ test.describe(
             op: 'set_widget',
             node_id: COMBO_NODE_ID,
             widget: 'option3',
-            value: 'host-updated'
-          }
-        ])
+            value: 'host-updated',
+          },
+        ]),
       )
       await expect(combo.getByLabel('option3', { exact: true })).toHaveValue(
-        'host-updated'
+        'host-updated',
       )
       await expect
         .poll(() => rig.widgetValue(PREVIEW_NODE_ID, 'preview_text'))
         .toBe('')
       expect(missingWidgetReports).toHaveLength(0)
     })
-  }
+  },
 )

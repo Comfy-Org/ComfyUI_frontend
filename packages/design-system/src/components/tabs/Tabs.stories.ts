@@ -13,10 +13,10 @@ const meta: Meta<typeof Tabs> = {
   argTypes: {
     activationMode: {
       control: 'inline-radio',
-      options: ['automatic', 'manual']
+      options: ['automatic', 'manual'],
     },
-    'onUpdate:modelValue': { action: 'update:modelValue' }
-  }
+    'onUpdate:modelValue': { action: 'update:modelValue' },
+  },
 }
 
 export default meta
@@ -24,7 +24,7 @@ type Story = StoryObj<typeof meta>
 
 function renderTabs({
   disabled = false,
-  variant = 'default'
+  variant = 'default',
 }: { disabled?: boolean; variant?: 'default' | 'panel' | 'flush' } = {}) {
   function render(args: { activationMode?: 'automatic' | 'manual' }) {
     return {
@@ -50,7 +50,7 @@ function renderTabs({
             Configure how the node behaves.
           </TabsContent>
         </Tabs>
-      `
+      `,
     }
   }
 
@@ -58,22 +58,22 @@ function renderTabs({
 }
 
 export const Default: Story = {
-  render: renderTabs()
+  render: renderTabs(),
 }
 
 export const ManualActivation: Story = {
   render: renderTabs(),
-  args: { activationMode: 'manual' }
+  args: { activationMode: 'manual' },
 }
 
 export const Disabled: Story = {
-  render: renderTabs({ disabled: true })
+  render: renderTabs({ disabled: true }),
 }
 
 export const Panel: Story = {
-  render: renderTabs({ variant: 'panel' })
+  render: renderTabs({ variant: 'panel' }),
 }
 
 export const Flush: Story = {
-  render: renderTabs({ variant: 'flush' })
+  render: renderTabs({ variant: 'flush' }),
 }

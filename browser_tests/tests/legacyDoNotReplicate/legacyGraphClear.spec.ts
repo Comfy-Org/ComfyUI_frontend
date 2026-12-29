@@ -2,7 +2,7 @@ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/legacyGraphInstancePatchesFixture'
 import {
   openSecondWorkflowTab,
-  readLegacyGraphInstancePatches
+  readLegacyGraphInstancePatches,
 } from '@e2e/fixtures/utils/legacyGraphInstancePatches'
 
 test(
@@ -12,7 +12,7 @@ test(
     const before = await readLegacyGraphInstancePatches(comfyPage)
     await comfyPage.nodeOps.clearGraph()
     expect(
-      (await readLegacyGraphInstancePatches(comfyPage)).clear
+      (await readLegacyGraphInstancePatches(comfyPage)).clear,
     ).toBeGreaterThan(before.clear)
 
     await openSecondWorkflowTab(comfyPage)
@@ -20,7 +20,7 @@ test(
     const switched = await readLegacyGraphInstancePatches(comfyPage)
     await comfyPage.nodeOps.clearGraph()
     expect(
-      (await readLegacyGraphInstancePatches(comfyPage)).clear
+      (await readLegacyGraphInstancePatches(comfyPage)).clear,
     ).toBeGreaterThan(switched.clear)
-  }
+  },
 )

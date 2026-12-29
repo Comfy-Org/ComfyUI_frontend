@@ -4,13 +4,13 @@ import { runHandoffBootstrap } from '@/handoff/handoffBootstrap'
 import {
   endHandoffAtExpiry,
   sessionTabStorage,
-  windowNameMarker
+  windowNameMarker,
 } from '@/handoff/handoffTab'
 
 const EXCHANGE_TIMEOUT_MS = 15_000
 
 export async function startBillingWeb(
-  capture: Extract<HandoffCapture, { kind: 'captured' }>
+  capture: Extract<HandoffCapture, { kind: 'captured' }>,
 ): Promise<void> {
   await runHandoffBootstrap({
     capture,
@@ -19,7 +19,7 @@ export async function startBillingWeb(
     fetchImpl: (...args) => window.fetch(...args),
     cloudBaseUrl: CLOUD_BASE_URL,
     now: () => Date.now(),
-    exchangeTimeoutMs: EXCHANGE_TIMEOUT_MS
+    exchangeTimeoutMs: EXCHANGE_TIMEOUT_MS,
   })
   endHandoffAtExpiry(sessionTabStorage)
   await import('@/main')

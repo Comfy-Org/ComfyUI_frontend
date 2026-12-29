@@ -1,14 +1,14 @@
+import type { SubscriptionTier } from '@comfyorg/billing-core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { resolveSubscriptionTierKey } from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
+import { derivePlanRow } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isSalesManagedTier } from '@/platform/billing/subscription/constants/tierPricing'
-import type { SubscriptionTier } from '@comfyorg/billing-core'
-import { resolveSubscriptionTierKey } from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
-import { derivePlanRow } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
 
 export function useBillingPlanRow() {
   const { t } = useI18n()
@@ -17,7 +17,7 @@ export function useBillingPlanRow() {
     subscriptionStatus,
     subscriptionState,
     billingStatus,
-    isTeamPlan
+    isTeamPlan,
   } = useBillingContext()
   const { quotaEnabled, available, maxAvailable } = useFreeTierQuota()
   const scheduled = useScheduledPlanChange()
@@ -40,7 +40,7 @@ export function useBillingPlanRow() {
   const freeRuns = computed(() =>
     quotaEnabled.value
       ? { remaining: available.value, total: maxAvailable.value }
-      : null
+      : null,
   )
 
   const subscriptionFacts = computed(() => {
@@ -50,7 +50,7 @@ export function useBillingPlanRow() {
         duration: null,
         planName: null,
         renewalDate: null,
-        endDate: null
+        endDate: null,
       }
     }
     return {
@@ -58,7 +58,7 @@ export function useBillingPlanRow() {
       planName: planNameFor(current.tier),
       renewalDate: current.renewalDate,
       endDate: current.endDate,
-      endedAt: current.endedAt
+      endedAt: current.endedAt,
     }
   })
 
@@ -70,8 +70,8 @@ export function useBillingPlanRow() {
       billingStatus: billingStatus.value,
       scheduledChange: scheduledChange.value,
       freeRuns: freeRuns.value,
-      planKind: planKind.value
-    })
+      planKind: planKind.value,
+    }),
   )
 
   return { state }

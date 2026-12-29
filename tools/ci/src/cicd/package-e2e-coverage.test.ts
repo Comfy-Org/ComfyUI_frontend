@@ -5,7 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,7 +27,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function field(source: unknown, ...path: string[]): unknown {
   return path.reduce<unknown>(
     (current, key) => (isRecord(current) ? current[key] : undefined),
-    source
+    source,
   )
 }
 
@@ -61,7 +61,7 @@ function coverage(sourcePrefix: string) {
   return Array.from(
     { length: 100 },
     (_, index) =>
-      `SF:${sourcePrefix}/file ${index}.ts\nDA:1,1\nLF:1\nLH:1\nend_of_record\n`
+      `SF:${sourcePrefix}/file ${index}.ts\nDA:1,1\nLF:1\nLH:1\nend_of_record\n`,
   ).join('')
 }
 
@@ -109,7 +109,7 @@ for input in "\${inputs[@]}"; do
   cat "$input" >> "$output"
 done
 `,
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
   writeFileSync(
     join(bin, 'genhtml'),
@@ -125,7 +125,7 @@ while [[ $# -gt 0 ]]; do
 done
 exit 1
 `,
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
 
   return {
@@ -149,7 +149,7 @@ exit 1
           output,
           html,
           String(shardsSucceeded),
-          'abc1234def5678'
+          'abc1234def5678',
         ],
         {
           encoding: 'utf8',
@@ -157,24 +157,24 @@ exit 1
             ...process.env,
             PATH: `${bin}:${process.env.PATH ?? ''}`,
             GITHUB_OUTPUT: githubOutput,
-            GITHUB_STEP_SUMMARY: summary
-          }
-        }
+            GITHUB_STEP_SUMMARY: summary,
+          },
+        },
       )
       return {
         status: result.status,
-        output: `${result.stdout}${result.stderr}`
+        output: `${result.stdout}${result.stderr}`,
       }
     },
     [Symbol.dispose]() {
       rmSync(root, { recursive: true, force: true })
-    }
+    },
   }
 }
 
 function readMetadata(outputDir: string): unknown {
   return JSON.parse(
-    readFileSync(join(outputDir, 'coverage-metadata.json'), 'utf8')
+    readFileSync(join(outputDir, 'coverage-metadata.json'), 'utf8'),
   )
 }
 
@@ -188,11 +188,11 @@ describe('package-e2e-coverage.sh', () => {
 
     expect(result.status).toBe(0)
     expect(readFileSync(fixture.githubOutput, 'utf8')).toBe(
-      'has-coverage=true\ncomplete=true\n'
+      'has-coverage=true\ncomplete=true\n',
     )
     expect(readMetadata(fixture.output)).toEqual({
       complete: true,
-      sourceSha: 'abc1234def5678'
+      sourceSha: 'abc1234def5678',
     })
     expect(result.output).not.toContain('::warning::')
   })
@@ -204,11 +204,11 @@ describe('package-e2e-coverage.sh', () => {
     }
     fixture.writeShard(
       'e2e-coverage-shard-1',
-      sameNamedClosures('src/canvas.ts') + coverage('src')
+      sameNamedClosures('src/canvas.ts') + coverage('src'),
     )
     fixture.writeShard(
       'e2e-coverage-shard-2',
-      sameNamedClosures('src/node.ts') + coverage('src')
+      sameNamedClosures('src/node.ts') + coverage('src'),
     )
 
     const result = fixture.run(true)
@@ -230,17 +230,17 @@ describe('package-e2e-coverage.sh', () => {
 
     expect(result.status).toBe(0)
     expect(readFileSync(fixture.githubOutput, 'utf8')).toBe(
-      'has-coverage=true\ncomplete=false\n'
+      'has-coverage=true\ncomplete=false\n',
     )
     expect(readMetadata(fixture.output)).toEqual({
       complete: false,
-      sourceSha: 'abc1234def5678'
+      sourceSha: 'abc1234def5678',
     })
     expect(result.output).toContain(
-      '::warning::E2E coverage is not verified as a whole merge'
+      '::warning::E2E coverage is not verified as a whole merge',
     )
     expect(
-      readFileSync(join(fixture.output, 'coverage.lcov'), 'utf8')
+      readFileSync(join(fixture.output, 'coverage.lcov'), 'utf8'),
     ).toContain('SF:src/file 0.ts')
 
     const summary = readFileSync(fixture.summary, 'utf8')
@@ -257,7 +257,7 @@ describe('package-e2e-coverage.sh', () => {
 
     expect(result.status).toBe(1)
     expect(result.output).toContain(
-      "shards-succeeded must be 'true' or 'false'"
+      "shards-succeeded must be 'true' or 'false'",
     )
   })
 
@@ -268,7 +268,7 @@ describe('package-e2e-coverage.sh', () => {
 
     expect(result.status).toBe(0)
     expect(readFileSync(fixture.githubOutput, 'utf8')).toBe(
-      'has-coverage=false\n'
+      'has-coverage=false\n',
     )
     expect(existsSync(join(fixture.output, 'coverage.lcov'))).toBe(false)
   })
@@ -288,7 +288,7 @@ describe('package-e2e-coverage.sh', () => {
 describe('e2e-coverage artifact contract', () => {
   it.for([
     '.github/workflows/ci-tests-e2e-coverage-package.yaml',
-    '.github/workflows/ci-tests-e2e-coverage.yaml'
+    '.github/workflows/ci-tests-e2e-coverage.yaml',
   ])('uploads the coverage directory in %s', (file) => {
     expect(uploadedCoveragePaths(file)).toEqual(['coverage/playwright'])
   })
@@ -296,10 +296,10 @@ describe('e2e-coverage artifact contract', () => {
   it('publishes Pages through one job with artifact download permissions', () => {
     const dashboard = readWorkflow('.github/workflows/ci-dashboard-deploy.yaml')
     const coverage = readWorkflow(
-      '.github/workflows/ci-tests-e2e-coverage.yaml'
+      '.github/workflows/ci-tests-e2e-coverage.yaml',
     )
     const publishers = [...jobSteps(dashboard), ...jobSteps(coverage)].filter(
-      (step) => String(field(step, 'uses')).startsWith('actions/deploy-pages@')
+      (step) => String(field(step, 'uses')).startsWith('actions/deploy-pages@'),
     )
 
     expect(publishers).toHaveLength(1)
@@ -307,7 +307,7 @@ describe('e2e-coverage artifact contract', () => {
       actions: 'read',
       contents: 'read',
       pages: 'write',
-      'id-token': 'write'
+      'id-token': 'write',
     })
   })
 
@@ -315,7 +315,7 @@ describe('e2e-coverage artifact contract', () => {
     { reports: [], found: false },
     { reports: ['playwright-report'], found: false },
     { reports: ['coverage'], found: false },
-    { reports: ['playwright-report', 'coverage'], found: true }
+    { reports: ['playwright-report', 'coverage'], found: true },
   ])(
     'deploys reports $reports only when the site is complete',
     (testCase, ctx) => {
@@ -327,7 +327,7 @@ describe('e2e-coverage artifact contract', () => {
         writeFileSync(join(directory, 'index.html'), report)
       })
       const steps = jobSteps(
-        readWorkflow('.github/workflows/ci-dashboard-deploy.yaml')
+        readWorkflow('.github/workflows/ci-dashboard-deploy.yaml'),
       )
       const detect = steps.find((step) => field(step, 'id') === 'report')
       const output = join(root, 'output')
@@ -339,15 +339,15 @@ describe('e2e-coverage artifact contract', () => {
           env: {
             ...process.env,
             GITHUB_OUTPUT: output,
-            GITHUB_STEP_SUMMARY: join(root, 'summary')
+            GITHUB_STEP_SUMMARY: join(root, 'summary'),
           },
-          encoding: 'utf8'
-        }
+          encoding: 'utf8',
+        },
       )
 
       expect(result.status).toBe(0)
       expect(readFileSync(output, 'utf8')).toBe(`found=${testCase.found}\n`)
-    }
+    },
   )
 })
 
@@ -360,11 +360,11 @@ describe('completeness gate wiring', () => {
   // no coverage fails here. Soften this and shards go missing silently again.
   it('fails a shard whose coverage upload finds nothing', () => {
     const upload = jobSteps(
-      readWorkflow('.github/workflows/ci-tests-e2e.yaml')
+      readWorkflow('.github/workflows/ci-tests-e2e.yaml'),
     ).find(
       (step) =>
         field(step, 'with', 'name') ===
-        'e2e-coverage-shard-${{ matrix.shardIndex }}'
+        'e2e-coverage-shard-${{ matrix.shardIndex }}',
     )
 
     expect(field(upload, 'with', 'if-no-files-found')).toBe('error')
@@ -374,12 +374,12 @@ describe('completeness gate wiring', () => {
     const job = field(
       readWorkflow('.github/workflows/ci-tests-e2e.yaml'),
       'jobs',
-      'upload-e2e-coverage'
+      'upload-e2e-coverage',
     )
 
     expect(field(job, 'needs')).toContain(SHARDED)
     expect(field(job, 'with', 'shards_succeeded')).toBe(
-      `\${{ needs.${SHARDED}.result == 'success' }}`
+      `\${{ needs.${SHARDED}.result == 'success' }}`,
     )
   })
 
@@ -387,7 +387,7 @@ describe('completeness gate wiring', () => {
     const job = field(
       readWorkflow('.github/workflows/ci-tests-e2e.yaml'),
       'jobs',
-      'upload-e2e-coverage'
+      'upload-e2e-coverage',
     )
 
     expect(field(job, 'with', 'source_sha')).toBe('${{ github.sha }}')
@@ -395,19 +395,19 @@ describe('completeness gate wiring', () => {
 
   it('gates the saved E2E baseline on a whole merge', () => {
     const steps = jobSteps(
-      readWorkflow('.github/workflows/coverage-slack-notify.yaml')
+      readWorkflow('.github/workflows/coverage-slack-notify.yaml'),
     )
     const save = steps.find(
       (step) =>
         field(step, 'with', 'name') === 'e2e-coverage-baseline' &&
-        String(field(step, 'uses')).startsWith('actions/upload-artifact@')
+        String(field(step, 'uses')).startsWith('actions/upload-artifact@'),
     )
 
     expect(steps.map((step) => field(step, 'id')).filter(Boolean)).toContain(
-      'e2e-meta'
+      'e2e-meta',
     )
     expect(field(save, 'if')).toBe(
-      "success() && steps.e2e-meta.outputs.complete == 'true' && steps.e2e-order.outputs.usable == 'true' && hashFiles('temp/e2e-coverage/coverage.lcov') != ''\n"
+      "success() && steps.e2e-meta.outputs.complete == 'true' && steps.e2e-order.outputs.usable == 'true' && hashFiles('temp/e2e-coverage/coverage.lcov') != ''\n",
     )
   })
 })
@@ -426,17 +426,17 @@ describe('per-merge measurement wiring', () => {
   // its own suite still happily covers.
   it('runs the extracted scripts rather than inline copies of them', () => {
     const commands = jobSteps(readWorkflow(NOTIFY)).map((step) =>
-      String(field(step, 'run') ?? '')
+      String(field(step, 'run') ?? ''),
     )
 
     expect(commands).toContain(
-      'pnpm exec tsx tools/ci/src/cicd/coverage-unit-baseline.ts'
+      'pnpm exec tsx tools/ci/src/cicd/coverage-unit-baseline.ts',
     )
     expect(commands).toContain(
-      'pnpm exec tsx tools/ci/src/cicd/coverage-e2e-order.ts'
+      'pnpm exec tsx tools/ci/src/cicd/coverage-e2e-order.ts',
     )
     expect(commands).toContain(
-      'tools/ci/src/cicd/post-slack-coverage-report.sh'
+      'tools/ci/src/cicd/post-slack-coverage-report.sh',
     )
   })
 
@@ -453,20 +453,20 @@ describe('per-merge measurement wiring', () => {
     const generate = notifyStep((step) => field(step, 'id') === 'slack-payload')
 
     expect(field(generate, 'env', 'UNIT_SPAN_FROM')).toBe(
-      "${{ steps.unit-baseline.outputs.spanned == 'true' && steps.unit-baseline.outputs.ancestor || '' }}"
+      "${{ steps.unit-baseline.outputs.spanned == 'true' && steps.unit-baseline.outputs.ancestor || '' }}",
     )
   })
 
   // Resolving by commit here would re-pick the newest run for that sha —
-  // including a cancelled one, whose tracefile may be truncated — and discard
+  // including a canceled one, whose tracefile may be truncated — and discard
   // the verdict check that chose this run.
   it('downloads the ancestor baseline by resolved run id, not by commit', () => {
     const download = notifyStep(
-      (step) => field(step, 'with', 'path') === 'temp/coverage-baseline'
+      (step) => field(step, 'with', 'path') === 'temp/coverage-baseline',
     )
 
     expect(field(download, 'with', 'run_id')).toBe(
-      '${{ steps.unit-baseline.outputs.run-id }}'
+      '${{ steps.unit-baseline.outputs.run-id }}',
     )
     expect(field(download, 'with', 'commit')).toBeUndefined()
     expect(field(download, 'with', 'workflow_conclusion')).toBeUndefined()
@@ -477,17 +477,17 @@ describe('per-merge measurement wiring', () => {
   // exactly the regressions and let the next delta subtract them out.
   it('reports merges whose unit run failed, not just successes', () => {
     const condition = String(
-      field(readWorkflow(NOTIFY), 'jobs', 'notify', 'if')
+      field(readWorkflow(NOTIFY), 'jobs', 'notify', 'if'),
     )
 
     expect(condition).toContain(
-      'contains(fromJSON(\'["success", "failure"]\'), github.event.workflow_run.conclusion)'
+      'contains(fromJSON(\'["success", "failure"]\'), github.event.workflow_run.conclusion)',
     )
     // Absent coverage has to leave unit out rather than redden the notifier,
     // but an API or extraction failure still should. Matched on path: the
     // ancestor download also carries a run_id.
     const current = notifyStep(
-      (step) => field(step, 'with', 'path') === 'coverage'
+      (step) => field(step, 'with', 'path') === 'coverage',
     )
     expect(field(current, 'with', 'if_no_artifact_found')).toBe('warn')
     expect(field(current, 'continue-on-error')).toBeUndefined()
@@ -495,11 +495,11 @@ describe('per-merge measurement wiring', () => {
 
   it('stores no unit baseline artifact', () => {
     const saves = jobSteps(readWorkflow(NOTIFY)).filter((step) =>
-      String(field(step, 'uses')).startsWith('actions/upload-artifact@')
+      String(field(step, 'uses')).startsWith('actions/upload-artifact@'),
     )
 
     expect(saves.map((step) => field(step, 'with', 'name'))).toEqual([
-      'e2e-coverage-baseline'
+      'e2e-coverage-baseline',
     ])
   })
 
@@ -510,16 +510,16 @@ describe('per-merge measurement wiring', () => {
     const save = notifyStep(
       (step) =>
         field(step, 'with', 'name') === 'e2e-coverage-baseline' &&
-        String(field(step, 'uses')).startsWith('actions/upload-artifact@')
+        String(field(step, 'uses')).startsWith('actions/upload-artifact@'),
     )
 
     expect(
-      jobSteps(readWorkflow(NOTIFY)).map((step) => field(step, 'id'))
+      jobSteps(readWorkflow(NOTIFY)).map((step) => field(step, 'id')),
     ).toContain('e2e-order')
     // Whole value, not its pieces: `success() || ...` contains both and would
     // save a baseline after a rejected post.
     expect(field(save, 'if')).toBe(
-      "success() && steps.e2e-meta.outputs.complete == 'true' && steps.e2e-order.outputs.usable == 'true' && hashFiles('temp/e2e-coverage/coverage.lcov') != ''\n"
+      "success() && steps.e2e-meta.outputs.complete == 'true' && steps.e2e-order.outputs.usable == 'true' && hashFiles('temp/e2e-coverage/coverage.lcov') != ''\n",
     )
   })
 

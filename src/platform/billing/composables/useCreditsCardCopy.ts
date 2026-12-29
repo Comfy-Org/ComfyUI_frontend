@@ -1,6 +1,6 @@
 import type {
   CreditsBreakdownCopy,
-  CreditsCardCopy
+  CreditsCardCopy,
 } from '@comfyorg/account-ui/billing'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -26,7 +26,7 @@ export function useCreditsCardCopy() {
     planTooltip: t(`${k}.planTooltip`),
     planOfPool: t(`${k}.planOfPool`, {
       remaining: '{remaining}',
-      total: '{total}'
+      total: '{total}',
     }),
     planUsed: (percent) => t(`${k}.planUsed`, { percent }),
     refills: (date) => t('subscription.refillsDate', { date }),
@@ -36,7 +36,7 @@ export function useCreditsCardCopy() {
     topUpTooltip: t(`${k}.topUpTooltip`),
     inUse: t(`${k}.inUse`),
     addCredits: t(`${k}.addCredits`),
-    addCreditsReason: (reasonKey) => t(reasonKey)
+    addCreditsReason: (reasonKey) => t(reasonKey),
   }))
 }
 
@@ -47,17 +47,18 @@ export function useCreditsBreakdownCopy() {
   return computed<CreditsBreakdownCopy>(() => ({
     planCredits: t('profileMenu.planCredits'),
     topUpCredits: t('profileMenu.topUpCredits'),
+    uncoveredUsage: t('profileMenu.uncoveredUsage'),
     pendingUsage: (count, credits) =>
       t(`${k}.pendingUsage`, { count }, credits),
     planOfPool: t(`${k}.planOfPool`, {
       remaining: '{remaining}',
-      total: '{total}'
+      total: '{total}',
     }),
     refills: (date) => t('subscription.refillsDate', { date }),
     refillsAfterPayment: t('subscription.refillsAfterPayment'),
     availableUntil: (date) => t(`${k}.availableUntil`, { date }),
     unavailable: canViewWorkspaceUsage.value
       ? t('profileMenu.balanceUnavailable')
-      : t('profileMenu.balanceHiddenFromMembers')
+      : t('profileMenu.balanceHiddenFromMembers'),
   }))
 }

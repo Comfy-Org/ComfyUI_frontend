@@ -76,36 +76,36 @@ export function startAutoTopUpForm(creditsPicked: number): AutoTopUpFormInput {
     threshold: String(AUTO_TOP_UP_STARTING_THRESHOLD_CREDITS),
     target: autoTopUpTargetFor(
       String(AUTO_TOP_UP_STARTING_THRESHOLD_CREDITS),
-      creditsPicked
+      creditsPicked,
     ),
     limit: String(AUTO_TOP_UP_STARTING_LIMIT_CENTS / 100),
-    limitOn: false
+    limitOn: false,
   }
 }
 
 export function autoTopUpTargetFor(
   threshold: string,
-  creditsPicked: number
+  creditsPicked: number,
 ): string {
   const credits = parseWhole(threshold)
   return credits === null ? '' : String(credits + creditsPicked)
 }
 
 export function parseAutoTopUpForm(
-  input: AutoTopUpFormInput
+  input: AutoTopUpFormInput,
 ): AutoTopUpFormValues {
   return {
     thresholdCredits: parseWhole(input.threshold),
     targetCredits: parseWhole(input.target),
     limitOn: input.limitOn,
-    budgetCents: input.limitOn ? parseCents(input.limit) : null
+    budgetCents: input.limitOn ? parseCents(input.limit) : null,
   }
 }
 
 /** What one top-up costs at least, as the server prices it when it checks the limit. */
 export function smallestTopUpCents(
   { thresholdCredits, targetCredits }: AutoTopUpFormValues,
-  maxReloadCredits: number | null
+  maxReloadCredits: number | null,
 ): number | null {
   if (
     thresholdCredits === null ||
@@ -122,7 +122,7 @@ export function smallestTopUpCents(
 /** The dollar value of target minus threshold, rounded down to the cent, so "at least" stays true. */
 export function eachTopUpAtLeastCents({
   thresholdCredits,
-  targetCredits
+  targetCredits,
 }: AutoTopUpFormValues): number | null {
   if (
     thresholdCredits === null ||
@@ -135,7 +135,7 @@ export function eachTopUpAtLeastCents({
 }
 
 function thresholdError(
-  thresholdCredits: number | null
+  thresholdCredits: number | null,
 ): AutoTopUpFieldError | undefined {
   if (thresholdCredits === null) return 'notWhole'
   return thresholdCredits < 1 ? 'belowMinimum' : undefined
@@ -143,7 +143,7 @@ function thresholdError(
 
 function targetError(
   { thresholdCredits, targetCredits }: AutoTopUpFormValues,
-  rules: AutoTopUpRules
+  rules: AutoTopUpRules,
 ): AutoTopUpFieldError | undefined {
   if (targetCredits === null || targetCredits < 1) return 'notWhole'
   if (thresholdCredits === null) return undefined
@@ -158,7 +158,7 @@ function targetError(
 
 function limitError(
   values: AutoTopUpFormValues,
-  rules: AutoTopUpRules
+  rules: AutoTopUpRules,
 ): AutoTopUpFieldError | undefined {
   const { limitOn, budgetCents } = values
   if (!limitOn) return undefined
@@ -170,7 +170,7 @@ function limitError(
 
 export function validateAutoTopUp(
   values: AutoTopUpFormValues,
-  rules: AutoTopUpRules
+  rules: AutoTopUpRules,
 ): AutoTopUpErrors {
   const threshold = thresholdError(values.thresholdCredits)
   const target = targetError(values, rules)
@@ -178,14 +178,14 @@ export function validateAutoTopUp(
   return {
     ...(threshold && { threshold }),
     ...(target && { target }),
-    ...(limit && { limit })
+    ...(limit && { limit }),
   }
 }
 
 /** The request settings for valid values; null while any field is in error. */
 export function autoTopUpActivationFor(
   values: AutoTopUpFormValues,
-  rules: AutoTopUpRules
+  rules: AutoTopUpRules,
 ): AutoTopUpActivation | null {
   if (Object.keys(validateAutoTopUp(values, rules)).length > 0) return null
   if (values.thresholdCredits === null || values.targetCredits === null) {
@@ -194,7 +194,7 @@ export function autoTopUpActivationFor(
   return {
     threshold_credits: values.thresholdCredits,
     target_credits: values.targetCredits,
-    monthly_budget_cents: values.budgetCents
+    monthly_budget_cents: values.budgetCents,
   }
 }
 
@@ -202,7 +202,7 @@ function autoTopUpRulesFrom(settings: AutoReloadSettings): AutoTopUpRules {
   return {
     minReloadCredits: settings.min_reload_credits,
     maxReloadCredits: settings.max_reload_credits,
-    maxMonthlyBudgetCents: settings.max_monthly_budget_cents
+    maxMonthlyBudgetCents: settings.max_monthly_budget_cents,
   }
 }
 
@@ -218,6 +218,8 @@ export type AddCreditsAutoTopUpOffer =
       readonly kind: 'checkbox'
       readonly rules: AutoTopUpRules
       readonly defaultCard: AutoTopUpDefaultCard | null
+      /** Billing served that the monthly limit includes tax; absent reads as no. */
+      readonly limitIncludesTax?: boolean
     }
 
 export interface AddCreditsAutoTopUpFacts {
@@ -230,7 +232,7 @@ export interface AddCreditsAutoTopUpFacts {
 
 /** The checkbox for a manager whose served status is off, the on line while it is on, otherwise nothing. */
 export function addCreditsAutoTopUpOffer(
-  facts: AddCreditsAutoTopUpFacts
+  facts: AddCreditsAutoTopUpFacts,
 ): AddCreditsAutoTopUpOffer {
   const { settings } = facts
   if (!facts.autoTopUpEnabled || settings === null) return { kind: 'hidden' }
@@ -241,6 +243,6 @@ export function addCreditsAutoTopUpOffer(
   return {
     kind: 'checkbox',
     rules: autoTopUpRulesFrom(settings),
-    defaultCard: facts.defaultCard
+    defaultCard: facts.defaultCard,
   }
 }

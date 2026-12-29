@@ -16,7 +16,7 @@ function createIdentity() {
     initSettled: true,
     isInPersonalWorkspace: false,
     workspaceTransitionGeneration: 0,
-    identityGeneration: 0
+    identityGeneration: 0,
   })
   vi.mocked(useWorkspaceIdentity).mockReturnValue(identity)
   return identity
@@ -30,7 +30,7 @@ describe('workspace billing presentation', () => {
   it.for([
     { type: 'personal', subscription_tier: undefined, subscribed: true },
     { type: 'team', subscription_tier: undefined, subscribed: false },
-    { type: 'team', subscription_tier: 'TEAM', subscribed: true }
+    { type: 'team', subscription_tier: 'TEAM', subscribed: true },
   ] as const)(
     'preserves the listed $type/$subscription_tier summary',
     (row) => {
@@ -39,9 +39,9 @@ describe('workspace billing presentation', () => {
       expect(billing.getSummary({ id: 'a', ...row })).toEqual({
         isSubscribed: row.subscribed,
         subscriptionTier: row.subscription_tier ?? null,
-        subscriptionPlan: null
+        subscriptionPlan: null,
       })
-    }
+    },
   )
 
   it('keeps status and routing scoped across switches and clears them on identity change', () => {
@@ -51,14 +51,14 @@ describe('workspace billing presentation', () => {
       name: 'Personal',
       type: 'personal',
       role: 'owner',
-      subscription_tier: undefined
+      subscription_tier: undefined,
     } as const
     const team = {
       ...personal,
       id: 'b',
       name: 'Team',
       type: 'team',
-      subscription_tier: 'TEAM'
+      subscription_tier: 'TEAM',
     } as const
     identity.activeWorkspace = personal
     identity.activeWorkspaceId = personal.id
@@ -66,7 +66,7 @@ describe('workspace billing presentation', () => {
     billing.updateSummary('a', {
       isSubscribed: false,
       subscriptionPlan: 'monthly',
-      subscriptionTier: 'STANDARD'
+      subscriptionTier: 'STANDARD',
     })
 
     identity.workspaceTransitionGeneration++
@@ -75,7 +75,7 @@ describe('workspace billing presentation', () => {
     expect(billing.activeSummary).toEqual({
       isSubscribed: true,
       subscriptionTier: 'TEAM',
-      subscriptionPlan: null
+      subscriptionPlan: null,
     })
 
     identity.workspaceTransitionGeneration++
@@ -88,7 +88,7 @@ describe('workspace billing presentation', () => {
     expect(billing.activeSummary).toEqual({
       isSubscribed: true,
       subscriptionTier: null,
-      subscriptionPlan: null
+      subscriptionPlan: null,
     })
   })
 })

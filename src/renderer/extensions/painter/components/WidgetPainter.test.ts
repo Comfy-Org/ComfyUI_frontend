@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import * as VueUse from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
@@ -15,12 +15,12 @@ beforeEach(() => {
   vi.mocked(VueUse.useElementSize).mockImplementation(() => ({
     width: ref(sizeHolder.width),
     height: ref(sizeHolder.height),
-    stop: vi.fn()
+    stop: vi.fn(),
   }))
 })
 
 const painterHolder = vi.hoisted(() => ({
-  state: null as Record<string, unknown> | null
+  state: null as Record<string, unknown> | null,
 }))
 
 function createDefaultPainterState() {
@@ -47,7 +47,7 @@ function createDefaultPainterState() {
     canUndo: ref(true),
     canRedo: ref(false),
     undo: vi.fn(),
-    redo: vi.fn()
+    redo: vi.fn(),
   }
 }
 
@@ -59,8 +59,8 @@ vi.mock<unknown>(
       if (!painterHolder.state)
         painterHolder.state = createDefaultPainterState()
       return painterHolder.state
-    }
-  })
+    },
+  }),
 )
 
 import WidgetPainter from './WidgetPainter.vue'
@@ -80,11 +80,11 @@ const i18n = createI18n({
         width: 'Width',
         height: 'Height',
         background: 'Background',
-        clear: 'Clear'
+        clear: 'Clear',
       },
-      widgetHistory: { undo: 'Undo', redo: 'Redo' }
-    }
-  }
+      widgetHistory: { undo: 'Undo', redo: 'Redo' },
+    },
+  },
 })
 
 function primePainterState(overrides: Record<string, unknown> = {}) {
@@ -96,17 +96,17 @@ function renderWidget(initialModel = '') {
   const widgetId = registerTestWidget({
     name: 'mask',
     type: 'painter',
-    value: initialModel
+    value: initialModel,
   })
   const Harness = defineComponent({
     components: { WidgetPainter },
     setup: () => ({ value, widgetId }),
-    template: '<WidgetPainter v-model="value" node-id="42" :widget-id />'
+    template: '<WidgetPainter v-model="value" node-id="42" :widget-id />',
   })
   return render(Harness, {
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -125,7 +125,7 @@ describe('WidgetPainter', () => {
       'Hardness',
       'Width',
       'Height',
-      'Background'
+      'Background',
     ]
 
     it('renders every label in wide layout (width >= 350)', () => {
@@ -160,7 +160,7 @@ describe('WidgetPainter', () => {
     it('hides canvas-size and background controls when an image is connected', () => {
       primePainterState({
         isImageInputConnected: ref(true),
-        inputImageUrl: ref('/img.png')
+        inputImageUrl: ref('/img.png'),
       })
       renderWidget()
 
@@ -173,7 +173,7 @@ describe('WidgetPainter', () => {
     it('renders the input image inside the canvas container', () => {
       primePainterState({
         isImageInputConnected: ref(true),
-        inputImageUrl: ref('/img.png')
+        inputImageUrl: ref('/img.png'),
       })
       renderWidget()
 
@@ -235,12 +235,12 @@ describe('WidgetPainter', () => {
     it('invokes handleInputImageLoad when the input image fires load', async () => {
       primePainterState({
         isImageInputConnected: ref(true),
-        inputImageUrl: ref('/img.png')
+        inputImageUrl: ref('/img.png'),
       })
       renderWidget()
 
       const img = within(
-        screen.getByTestId('painter-canvas-container')
+        screen.getByTestId('painter-canvas-container'),
       ).getByRole('img')
       await fireEvent.load(img)
       expect(painterHolder.state!.handleInputImageLoad).toHaveBeenCalled()
@@ -250,7 +250,7 @@ describe('WidgetPainter', () => {
   describe('Node history', () => {
     it.for([
       { label: 'Undo', action: 'undo' },
-      { label: 'Redo', action: 'redo' }
+      { label: 'Redo', action: 'redo' },
     ] as const)(
       'calls $action from the $label button',
       async ({ label, action }) => {
@@ -260,7 +260,7 @@ describe('WidgetPainter', () => {
         await userEvent.click(screen.getByRole('button', { name: label }))
 
         expect(painterHolder.state?.[action]).toHaveBeenCalledOnce()
-      }
+      },
     )
   })
 
@@ -281,7 +281,7 @@ describe('WidgetPainter', () => {
       const user = userEvent.setup()
 
       const slider = await within(
-        screen.getByTestId('painter-size-row')
+        screen.getByTestId('painter-size-row'),
       ).findByRole('slider')
       slider.focus()
       await user.keyboard('{Home}{ArrowRight}')
@@ -294,7 +294,7 @@ describe('WidgetPainter', () => {
       renderWidget()
 
       const colorInput = within(
-        screen.getByTestId('painter-color-row')
+        screen.getByTestId('painter-color-row'),
       ).getByDisplayValue('#000000')
       // <input type="color"> has no userEvent equivalent — fire input directly
       // oxlint-disable-next-line testing-library/prefer-user-event
@@ -309,7 +309,7 @@ describe('WidgetPainter', () => {
       const user = userEvent.setup()
 
       const percentInput = within(
-        screen.getByTestId('painter-color-row')
+        screen.getByTestId('painter-color-row'),
       ).getByDisplayValue('100')
       await user.clear(percentInput)
       await user.type(percentInput, '50')
@@ -324,7 +324,7 @@ describe('WidgetPainter', () => {
       const user = userEvent.setup()
 
       const percentInput = within(
-        screen.getByTestId('painter-color-row')
+        screen.getByTestId('painter-color-row'),
       ).getByDisplayValue('100')
       await user.clear(percentInput)
       await user.type(percentInput, '999')
@@ -338,7 +338,7 @@ describe('WidgetPainter', () => {
       renderWidget()
 
       const bgInput = within(
-        screen.getByTestId('painter-bg-color-row')
+        screen.getByTestId('painter-bg-color-row'),
       ).getByDisplayValue('#ffffff')
       // oxlint-disable-next-line testing-library/prefer-user-event
       await fireEvent.input(bgInput, { target: { value: '#00ff00' } })

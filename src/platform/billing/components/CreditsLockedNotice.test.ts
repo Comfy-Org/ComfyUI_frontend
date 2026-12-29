@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { BillingContext } from '@/platform/billing/composables/types'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
+import type { BillingContext } from '@/platform/billing/composables/types'
 
 import CreditsLockedNotice from './CreditsLockedNotice.vue'
 
@@ -18,11 +18,11 @@ const i18n = createI18n({
       credits: {
         topUp: {
           planRequiredSubscribe: 'Subscribe to run',
-          planRequiredResubscribe: 'Resubscribe to run'
-        }
-      }
-    }
-  }
+          planRequiredResubscribe: 'Resubscribe to run',
+        },
+      },
+    },
+  },
 })
 
 function renderNotice(state: BillingContext['subscriptionState']['value']) {

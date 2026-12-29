@@ -1,7 +1,9 @@
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
-import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { isCloud } from '@/platform/distribution/types'
+import { shallowRef } from 'vue'
+
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { isCloud } from '@/platform/distribution/types'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 
 import { hashPath } from './hashUtil'
 
@@ -18,7 +20,7 @@ export function getWorkspaceId(): string {
 
   try {
     const json = safeSessionStorage.getItem(
-      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
+      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
     )
     if (!json) return 'personal'
 
@@ -28,6 +30,37 @@ export function getWorkspaceId(): string {
   } catch {
     return 'personal'
   }
+}
+
+const accountSubject = shallowRef<string | null | undefined>(undefined)
+
+const apiKeySubject = shallowRef<string | null>(null)
+
+/** Records the signed-in account that Cloud browser storage is scoped to. */
+export function setStorageAccountSubject(
+  subject: string | null | undefined,
+): void {
+  accountSubject.value = subject
+}
+
+/** Records the validated API-key account, used when no other identity is signed in. */
+export function setStorageApiKeySubject(subject: string | null): void {
+  apiKeySubject.value = subject
+}
+
+/** The signed-in account Cloud storage is scoped to; null when signed out, undefined before auth reports. */
+export function getAccountStorageSubject(): string | null | undefined {
+  if (!isCloud) return undefined
+  const identity = accountSubject.value
+  return identity === undefined ? undefined : (identity ?? apiKeySubject.value)
+}
+
+/** The workspace and, on Cloud, the signed-in account; reactive to account changes. */
+export function getAccountStorageScope(): string {
+  const workspaceId = getWorkspaceId()
+  const subject = getAccountStorageSubject()
+  if (subject === undefined) return workspaceId
+  return `${encodeURIComponent(subject ?? 'unauthenticated')}:${workspaceId}`
 }
 
 /** Scopes workflow drafts and tab pointers to the workspace and, outside the default project, to the selected project. */
@@ -52,6 +85,10 @@ export const StorageKeys = {
    */
   draftIndex(workspaceId: string): string {
     return `Comfy.Workflow.DraftIndex.v2:${workspaceId}`
+  },
+
+  draftIndexV3(workspaceId: string): string {
+    return `Comfy.Workflow.DraftIndex.v3:${workspaceId}`
   },
 
   /**
@@ -133,6 +170,8 @@ export const StorageKeys = {
   prefixes: {
     draftIndex: 'Comfy.Workflow.DraftIndex.v2:',
     draftPayload: 'Comfy.Workflow.Draft.v2:',
+    draftIndexV3: 'Comfy.Workflow.DraftIndex.v3:',
+    draftPayloadRescue: 'Comfy.Workflow.Draft.v3:',
     activePath: 'Comfy.Workflow.ActivePath:',
     openPaths: 'Comfy.Workflow.OpenPaths:',
     lastActivePath: 'Comfy.Workflow.LastActivePath:',
@@ -143,6 +182,6 @@ export const StorageKeys = {
     agentDeletedThreads: 'Comfy.Agent.DeletedThreads:',
     agentComposerDraft: 'Comfy.Agent.ComposerDraft:',
     agentPendingSendDraft: 'Comfy.Agent.PendingSendDraft:',
-    agentSkillDrafts: 'Comfy.Agent.SkillDrafts:'
-  }
+    agentSkillDrafts: 'Comfy.Agent.SkillDrafts:',
+  },
 } as const

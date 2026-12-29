@@ -41,10 +41,10 @@ describe('CameraHandle', () => {
 
   it('adds a proxy + a helper to the scene on attach', () => {
     expect(
-      scene.children.find((c) => c.name === 'CameraInfoCameraProxy')
+      scene.children.find((c) => c.name === 'CameraInfoCameraProxy'),
     ).toBeDefined()
     expect(
-      scene.children.find((c) => c.name === 'CameraInfoCameraHandle')
+      scene.children.find((c) => c.name === 'CameraInfoCameraHandle'),
     ).toBeDefined()
   })
 
@@ -69,7 +69,7 @@ describe('CameraHandle', () => {
     handle.setSubject({ x: 1, y: 2, z: 3 }, { x: 0, y: 0, z: 0, w: 1 })
 
     const proxy = scene.children.find(
-      (c) => c.name === 'CameraInfoCameraProxy'
+      (c) => c.name === 'CameraInfoCameraProxy',
     )!
     expect(proxy.position.x).toBe(1)
     expect(proxy.position.y).toBe(2)
@@ -98,7 +98,7 @@ describe('CameraHandle', () => {
 
   it('emits the proxy transform and active mode on gizmo objectChange', () => {
     const proxy = scene.children.find(
-      (c) => c.name === 'CameraInfoCameraProxy'
+      (c) => c.name === 'CameraInfoCameraProxy',
     )!
     proxy.position.set(1, 2, 3)
 
@@ -106,7 +106,7 @@ describe('CameraHandle', () => {
 
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ position: { x: 1, y: 2, z: 3 } }),
-      'translate'
+      'translate',
     )
   })
 
@@ -119,10 +119,10 @@ describe('CameraHandle', () => {
   it('dispose removes proxy and helper from the scene', () => {
     handle.dispose()
     expect(
-      scene.children.find((c) => c.name === 'CameraInfoCameraProxy')
+      scene.children.find((c) => c.name === 'CameraInfoCameraProxy'),
     ).toBeUndefined()
     expect(
-      scene.children.find((c) => c.name === 'CameraInfoCameraHandle')
+      scene.children.find((c) => c.name === 'CameraInfoCameraHandle'),
     ).toBeUndefined()
   })
 })

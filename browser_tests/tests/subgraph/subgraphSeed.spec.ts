@@ -1,11 +1,10 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const wstest = mergeTests(test, webSocketFixture)
 
@@ -49,5 +48,5 @@ wstest(
         await verifySeedControl(false)
       })
     }
-  }
+  },
 )

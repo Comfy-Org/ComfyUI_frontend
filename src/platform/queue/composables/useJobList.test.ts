@@ -1,10 +1,7 @@
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useExecutionStore } from '@/stores/executionStore'
-import { useJobPreviewStore } from '@/stores/jobPreviewStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -12,11 +9,14 @@ import { createI18n } from 'vue-i18n'
 import { useJobList } from '@/platform/queue/composables/useJobList'
 import type {
   JobState,
-  BuildJobDisplayCtx
+  BuildJobDisplayCtx,
 } from '@/platform/queue/presentation/queueDisplay'
 import { buildJobDisplay } from '@/platform/queue/presentation/queueDisplay'
-import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useJobPreviewStore } from '@/stores/jobPreviewStore'
 
 const createTestI18n = () =>
   createI18n({
@@ -26,30 +26,30 @@ const createTestI18n = () =>
       'en-US': {
         queue: {
           jobList: {
-            undated: 'Undated'
+            undated: 'Undated',
           },
           downloadingModel: 'Downloading {name}',
-          downloadedOfTotal: '{downloaded} of {total}'
+          downloadedOfTotal: '{downloaded} of {total}',
         },
         g: {
           emDash: '--',
-          untitled: 'Untitled'
-        }
-      }
-    }
+          untitled: 'Untitled',
+        },
+      },
+    },
   })
 
 vi.mock(import('@/i18n'), () => ({
   st: vi.fn((key: string, fallback?: string) => `i18n(${key})-${fallback}`),
   resolveNodeDefText: vi.fn(
-    (field: string, nodeName: string) => `i18n(${nodeName}.${field})`
-  )
+    (field: string, nodeName: string) => `i18n(${nodeName}.${field})`,
+  ),
 }))
 
 function placeholderJobDisplay(
   task: TaskItemImpl,
   state: JobState,
-  options: BuildJobDisplayCtx
+  options: BuildJobDisplayCtx,
 ) {
   return {
     primary: `Job ${task.jobId}`,
@@ -57,7 +57,7 @@ function placeholderJobDisplay(
     iconName: `${state}-icon`,
     iconImageUrl: undefined,
     showClear: state === 'failed',
-    options
+    options,
   }
 }
 
@@ -73,8 +73,8 @@ const createTask = (job: Partial<JobListItem> = {}) =>
       id: `task-${Math.random().toString(36).slice(2, 7)}`,
       status: 'pending',
       priority: 0,
-      ...job
-    })
+      ...job,
+    }),
   )
 
 const mountUseJobList = () => {
@@ -85,13 +85,13 @@ const mountUseJobList = () => {
       setup() {
         composable = useJobList()
         return {}
-      }
+      },
     },
     {
       global: {
-        plugins: [createTestI18n()]
-      }
-    }
+        plugins: [createTestI18n()],
+      },
+    },
   )
   return { ...result, composable: composable! }
 }
@@ -149,7 +149,7 @@ describe('useJobList', () => {
 
   it('tracks recently added pending jobs and clears the hint after expiry', async () => {
     useQueueStore().pendingTasks = [
-      createTask({ id: '1', priority: 1, status: 'pending' })
+      createTask({ id: '1', priority: 1, status: 'pending' }),
     ]
 
     const { jobItems } = initComposable()
@@ -159,7 +159,7 @@ describe('useJobList', () => {
     expect(buildJobDisplay).toHaveBeenCalledWith(
       expect.anything(),
       'pending',
-      expect.objectContaining({ showAddedHint: true })
+      expect.objectContaining({ showAddedHint: true }),
     )
 
     vi.mocked(buildJobDisplay).mockClear()
@@ -170,14 +170,14 @@ describe('useJobList', () => {
     expect(buildJobDisplay).toHaveBeenCalledWith(
       expect.anything(),
       'pending',
-      expect.objectContaining({ showAddedHint: false })
+      expect.objectContaining({ showAddedHint: false }),
     )
   })
 
   it('removes pending hint immediately when the task leaves the queue', async () => {
     const taskId = '2'
     useQueueStore().pendingTasks = [
-      createTask({ id: taskId, priority: 1, status: 'pending' })
+      createTask({ id: taskId, priority: 1, status: 'pending' }),
     ]
 
     const { jobItems } = initComposable()
@@ -190,20 +190,20 @@ describe('useJobList', () => {
 
     vi.mocked(buildJobDisplay).mockClear()
     useQueueStore().pendingTasks = [
-      createTask({ id: taskId, priority: 2, status: 'pending' })
+      createTask({ id: taskId, priority: 2, status: 'pending' }),
     ]
     await flush()
     void jobItems.value
     expect(buildJobDisplay).toHaveBeenCalledWith(
       expect.anything(),
       'pending',
-      expect.objectContaining({ showAddedHint: true })
+      expect.objectContaining({ showAddedHint: true }),
     )
   })
 
   it('cleans up timeouts on unmount', async () => {
     useQueueStore().pendingTasks = [
-      createTask({ id: '3', priority: 1, status: 'pending' })
+      createTask({ id: '3', priority: 1, status: 'pending' }),
     ]
 
     initComposable()
@@ -222,16 +222,16 @@ describe('useJobList', () => {
         id: 'p',
         priority: 1,
         status: 'pending',
-        create_time: 3000
-      })
+        create_time: 3000,
+      }),
     ]
     useQueueStore().runningTasks = [
       createTask({
         id: 'r',
         priority: 5,
         status: 'in_progress',
-        create_time: 2000
-      })
+        create_time: 2000,
+      }),
     ]
     useQueueStore().historyTasks = [
       createTask({
@@ -239,8 +239,8 @@ describe('useJobList', () => {
         priority: 3,
         status: 'completed',
         create_time: 1000,
-        execution_end_time: 5000
-      })
+        execution_end_time: 5000,
+      }),
     ]
 
     const { allTasksSorted } = initComposable()
@@ -249,7 +249,7 @@ describe('useJobList', () => {
     expect(allTasksSorted.value.map((task) => task.jobId)).toEqual([
       'p',
       'r',
-      'h'
+      'h',
     ])
   })
 
@@ -257,7 +257,7 @@ describe('useJobList', () => {
     useQueueStore().historyTasks = [
       createTask({ id: 'c', priority: 3, status: 'completed' }),
       createTask({ id: 'f', priority: 2, status: 'failed' }),
-      createTask({ id: 'p', priority: 1, status: 'pending' })
+      createTask({ id: 'p', priority: 1, status: 'pending' }),
     ]
 
     const instance = initComposable()
@@ -273,7 +273,7 @@ describe('useJobList', () => {
     expect(instance.hasFailedJobs.value).toBe(true)
 
     useQueueStore().historyTasks = [
-      createTask({ id: 'c', priority: 3, status: 'completed' })
+      createTask({ id: 'c', priority: 3, status: 'completed' }),
     ]
     await flush()
 
@@ -284,7 +284,7 @@ describe('useJobList', () => {
   it('shows cancelled jobs on the Failed tab', async () => {
     useQueueStore().historyTasks = [
       createTask({ id: 'c', priority: 3, status: 'completed' }),
-      createTask({ id: 'x', priority: 2, status: 'cancelled' })
+      createTask({ id: 'x', priority: 2, status: 'cancelled' }),
     ]
 
     const instance = initComposable()
@@ -299,10 +299,10 @@ describe('useJobList', () => {
 
   it('shows only held jobs on the On hold tab and leaves it when none remain', async () => {
     useQueueStore().heldTasks = [
-      createTask({ id: 'held', priority: 2, status: 'held_budget' })
+      createTask({ id: 'held', priority: 2, status: 'held_budget' }),
     ]
     useQueueStore().historyTasks = [
-      createTask({ id: 'c', priority: 1, status: 'completed' })
+      createTask({ id: 'c', priority: 1, status: 'completed' }),
     ]
 
     const instance = initComposable()
@@ -326,14 +326,14 @@ describe('useJobList', () => {
         id: 'wf-1',
         priority: 2,
         status: 'pending',
-        workflow_id: 'workflow-1'
+        workflow_id: 'workflow-1',
       }),
       createTask({
         id: 'wf-2',
         priority: 1,
         status: 'pending',
-        workflow_id: 'workflow-2'
-      })
+        workflow_id: 'workflow-2',
+      }),
     ]
 
     const instance = initComposable()
@@ -358,36 +358,36 @@ describe('useJobList', () => {
         priority: 2,
         status: 'completed',
         create_time: 2000,
-        execution_end_time: 2000
+        execution_end_time: 2000,
       }),
       createTask({
         id: 'beta',
         priority: 1,
         status: 'failed',
         create_time: 1000,
-        execution_end_time: 1000
-      })
+        execution_end_time: 1000,
+      }),
     ]
 
     const instance = initComposable()
     await flush()
     expect(instance.filteredTasks.value.map((task) => task.jobId)).toEqual([
       'alpha',
-      'beta'
+      'beta',
     ])
 
     instance.searchQuery.value = 'beta'
     await vi.advanceTimersByTimeAsync(200)
     await flush()
     expect(instance.filteredTasks.value.map((task) => task.jobId)).toEqual([
-      'beta'
+      'beta',
     ])
 
     instance.searchQuery.value = 'failed meta'
     await vi.advanceTimersByTimeAsync(200)
     await flush()
     expect(instance.filteredTasks.value.map((task) => task.jobId)).toEqual([
-      'beta'
+      'beta',
     ])
 
     instance.searchQuery.value = 'does-not-exist'
@@ -403,15 +403,15 @@ describe('useJobList', () => {
         priority: 3,
         status: 'in_progress',
         execution_start_time: 1_000,
-        execution_end_time: 7_201_000
+        execution_end_time: 7_201_000,
       }),
       createTask({
         id: 'other',
         priority: 2,
         status: 'in_progress',
         execution_start_time: 1_000,
-        execution_end_time: 3_601_000
-      })
+        execution_end_time: 3_601_000,
+      }),
     ]
 
     const executionStore = useExecutionStore()
@@ -422,7 +422,7 @@ describe('useJobList', () => {
       executingNodeProgressForJob: (jobId: string) =>
         jobId === 'active' ? 0.4 : null,
       executingNodeForJob: (jobId: string) =>
-        jobId === 'active' ? { title: 'Render Node' } : null
+        jobId === 'active' ? { title: 'Render Node' } : null,
     })
 
     const { jobItems } = initComposable()
@@ -450,16 +450,16 @@ describe('useJobList', () => {
               count: 1,
               bytesDownloaded: 52428800,
               bytesTotal: 152043520,
-              progress: 0.3448
+              progress: 0.3448,
             }
-          : undefined
+          : undefined,
     )
   }
 
   it.for([
     { state: 'pending', status: 'pending', initializing: false },
     { state: 'initialization', status: 'pending', initializing: true },
-    { state: 'running', status: 'in_progress', initializing: false }
+    { state: 'running', status: 'in_progress', initializing: false },
   ] as const)(
     'shows the model download and its progress on a job in state $state',
     async ({ status, initializing }) => {
@@ -467,7 +467,7 @@ describe('useJobList', () => {
       vi.mocked(isJobInitializingMock).mockReturnValue(initializing)
       useQueueStore().pendingTasks = [
         createTask({ id: 'downloading', status, create_time: 1 }),
-        createTask({ id: 'other', status, create_time: 1 })
+        createTask({ id: 'other', status, create_time: 1 }),
       ]
 
       downloadingStyleLora('downloading')
@@ -478,25 +478,25 @@ describe('useJobList', () => {
       expect(items.get('downloading')).toMatchObject({
         title: 'Downloading my_style_v2.safetensors',
         meta: '50 MB of 145 MB',
-        progressTotalPercent: undefined
+        progressTotalPercent: undefined,
       })
       expect(items.get('downloading')?.progressCurrentPercent).toBeCloseTo(
-        34.48
+        34.48,
       )
       expect(items.get('other')?.title).not.toContain('Downloading')
       expect(items.get('other')?.progressCurrentPercent).toBeUndefined()
-    }
+    },
   )
 
   it('shows the download, not node progress, on the active job', async () => {
     vi.mocked(buildJobDisplay).mockReset()
     useQueueStore().runningTasks = [
-      createTask({ id: 'downloading', status: 'in_progress' })
+      createTask({ id: 'downloading', status: 'in_progress' }),
     ]
     useExecutionStore().activeJobId = 'downloading'
     Object.assign(useExecutionStore(), {
       executionProgressForJob: () => 0.8,
-      executingNodeProgressForJob: () => 0.5
+      executingNodeProgressForJob: () => 0.5,
     })
 
     downloadingStyleLora('downloading')
@@ -506,7 +506,7 @@ describe('useJobList', () => {
     expect(jobItems.value[0]).toMatchObject({
       title: 'Downloading my_style_v2.safetensors',
       meta: '50 MB of 145 MB',
-      progressTotalPercent: undefined
+      progressTotalPercent: undefined,
     })
     expect(jobItems.value[0].progressCurrentPercent).toBeCloseTo(34.48)
   })
@@ -514,7 +514,7 @@ describe('useJobList', () => {
   it('shows no download for a job that already finished', async () => {
     vi.mocked(buildJobDisplay).mockReset()
     useQueueStore().historyTasks = [
-      createTask({ id: 'finished', status: 'completed' })
+      createTask({ id: 'finished', status: 'completed' }),
     ]
 
     downloadingStyleLora('finished')
@@ -530,13 +530,13 @@ describe('useJobList', () => {
       createTask({
         id: 'live-preview',
         priority: 1,
-        status: 'in_progress'
-      })
+        status: 'in_progress',
+      }),
     ]
     Object.assign(useJobPreviewStore(), {
       previewsByPromptId: {
-        'live-preview': 'blob:preview-url'
-      }
+        'live-preview': 'blob:preview-url',
+      },
     })
     Object.assign(useJobPreviewStore(), { isPreviewEnabled: true })
 
@@ -551,13 +551,13 @@ describe('useJobList', () => {
       createTask({
         id: 'disabled-preview',
         priority: 1,
-        status: 'in_progress'
-      })
+        status: 'in_progress',
+      }),
     ]
     Object.assign(useJobPreviewStore(), {
       previewsByPromptId: {
-        'disabled-preview': 'blob:preview-url'
-      }
+        'disabled-preview': 'blob:preview-url',
+      },
     })
     Object.assign(useJobPreviewStore(), { isPreviewEnabled: false })
 
@@ -575,7 +575,7 @@ describe('useJobList', () => {
 
     useExecutionStore().activeJobId = 'active'
     Object.assign(useExecutionStore(), {
-      executingNodeForJob: () => ({ title: '  Visible Node  ' })
+      executingNodeForJob: () => ({ title: '  Visible Node  ' }),
     })
     await flush()
     expect(instance.currentNodeName.value).toBe('Visible Node')
@@ -583,12 +583,12 @@ describe('useJobList', () => {
     Object.assign(useExecutionStore(), {
       executingNodeForJob: () => ({
         title: '   ',
-        type: 'My Node Type'
-      })
+        type: 'My Node Type',
+      }),
     })
     await flush()
     expect(instance.currentNodeName.value).toBe(
-      'i18n(My Node Type.display_name)'
+      'i18n(My Node Type.display_name)',
     )
   })
 
@@ -598,14 +598,14 @@ describe('useJobList', () => {
         id: 'failed-before-execution',
         priority: 1,
         status: 'failed',
-        create_time: Date.now()
+        create_time: Date.now(),
       }),
       createTask({
         id: 'completed-without-end-time',
         priority: 1,
         status: 'completed',
-        create_time: Date.now() - 1_000
-      })
+        create_time: Date.now() - 1_000,
+      }),
     ]
 
     const instance = initComposable()
@@ -615,7 +615,7 @@ describe('useJobList', () => {
     expect(groups.map((g) => g.label)).toEqual(['Today'])
     expect(groups[0].items.map((item) => item.id)).toEqual([
       'failed-before-execution',
-      'completed-without-end-time'
+      'completed-without-end-time',
     ])
   })
 
@@ -626,27 +626,27 @@ describe('useJobList', () => {
         priority: 4,
         status: 'completed',
         execution_start_time: Date.now() - 2_000,
-        execution_end_time: Date.now()
+        execution_end_time: Date.now(),
       }),
       createTask({
         id: 'today-large',
         priority: 3,
         status: 'completed',
         execution_start_time: Date.now() - 5_000,
-        execution_end_time: Date.now()
+        execution_end_time: Date.now(),
       }),
       createTask({
         id: 'yesterday',
         priority: 2,
         status: 'failed',
         execution_start_time: Date.now() - 86_400_000 - 1_000,
-        execution_end_time: Date.now() - 86_400_000
+        execution_end_time: Date.now() - 86_400_000,
       }),
       createTask({
         id: 'undated',
         priority: 1,
-        status: 'pending'
-      })
+        status: 'pending',
+      }),
     ]
 
     const instance = initComposable()
@@ -657,13 +657,13 @@ describe('useJobList', () => {
     expect(groups.map((g) => g.label)).toEqual([
       'Today',
       'Yesterday',
-      'Undated'
+      'Undated',
     ])
 
     const todayGroup = groups[0]
     expect(todayGroup.items.map((item) => item.id)).toEqual([
       'today-large',
-      'today-small'
+      'today-small',
     ])
   })
 })

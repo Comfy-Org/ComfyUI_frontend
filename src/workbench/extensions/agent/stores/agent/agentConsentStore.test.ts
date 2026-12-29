@@ -1,45 +1,46 @@
 vi.mock(import('firebase/auth'))
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
-import type { GlobalSetting } from '@comfyorg/ingest-types'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, ref } from 'vue'
-
-import { fromPartial } from '@total-typescript/shoehorn'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type {
   WebSessionRequestScope,
-  WebSessionRequests
+  WebSessionRequests,
 } from '@comfyorg/api-client/webSessionFetch'
+import type { GlobalSetting } from '@comfyorg/ingest-types'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, ref } from 'vue'
+
+import type { AgentCredentialRail } from '@/platform/auth/agentAuth'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
 import {
   agentConsentErrorTags,
-  useAgentConsentStore
+  agentConsentFailureReport,
+  useAgentConsentStore,
 } from './agentConsentStore'
 
 const accountApi = vi.hoisted(() => ({
   get: vi.fn(),
   set: vi.fn(),
   header: vi.fn(),
-  rail: vi.fn<() => AgentCredentialRail>(() => 'workspace_token')
+  rail: vi.fn<() => AgentCredentialRail>(() => 'workspace_token'),
 }))
 vi.mock(import('@/platform/settings/globalSettingsApi'), () => ({
   getGlobalSetting: accountApi.get,
-  setGlobalSetting: accountApi.set
+  setGlobalSetting: accountApi.set,
 }))
-vi.mock(
-  import('@/workbench/extensions/agent/services/agent/agentAuth'),
-  () => ({
-    agentSettingsAuthHeader: accountApi.header,
-    agentSettingsCredentialRail: accountApi.rail
-  })
-)
+vi.mock(import('@/platform/auth/agentAuth'), () => ({
+  agentSettingsAuthHeader: accountApi.header,
+  agentSettingsCredentialRail: accountApi.rail,
+}))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 const stored: GlobalSetting = {
   key: 'Comfy.AgentPanel.ConsentAccepted',
   value: true,
-  updated_at: '2026-09-09T00:00:00Z'
+  updated_at: '2026-09-09T00:00:00Z',
 }
 
 function deferred<T>() {
@@ -52,6 +53,8 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
+const LOAD = 'agent_consent_setting_load_failure'
+
 describe('agentConsentStore', () => {
   beforeEach(() => {
     useCurrentUser().resolvedUserInfo = computed(() => ({ id: 'account-a' }))
@@ -60,7 +63,7 @@ describe('agentConsentStore', () => {
     Object.assign(useTeamWorkspaceStore(), { workspaceTransitionGeneration: 0 })
     vi.mocked(useTeamWorkspaceStore().initialize).mockResolvedValue(undefined)
     accountApi.header.mockResolvedValue({
-      Authorization: 'Bearer account-a-token'
+      Authorization: 'Bearer account-a-token',
     })
     accountApi.get.mockReset()
     accountApi.get.mockResolvedValue(undefined)
@@ -98,7 +101,7 @@ describe('agentConsentStore', () => {
     const error = await store.load().catch((caught: unknown) => caught)
 
     expect(agentConsentErrorTags(error)).toEqual({
-      credential_rail: 'desktop_host'
+      credential_rail: 'desktop_host',
     })
   })
 
@@ -111,10 +114,97 @@ describe('agentConsentStore', () => {
     expect(agentConsentErrorTags(error)).toBeUndefined()
   })
 
+  it('reports a load that never reached the consent read, because workspace setup failed, as a grouped warning', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new AuthStoreError('Пользователь не аутентифицирован'),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(accountApi.get).not.toHaveBeenCalled()
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      level: 'warning',
+      tags: { consent_stage: 'workspace_scope' },
+      fingerprint: ['agent-consent-workspace-scope', LOAD, 'AuthStoreError'],
+    })
+  })
+
+  it('keeps an unexpected workspace setup failure at error level with default grouping', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new TypeError('boom'),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: { consent_stage: 'workspace_scope' },
+    })
+  })
+
+  it('keeps a workspace setup refused because the account is scheduled for deletion out of Sentry', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      ),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: { consent_stage: 'workspace_scope' },
+      sentryMode: 'never',
+    })
+  })
+
+  it('still reports a workspace setup 403 for another reason', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new WorkspaceApiError('Forbidden', 403, 'FORBIDDEN'),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: { consent_stage: 'workspace_scope' },
+    })
+  })
+
+  it('keeps a failed consent read at error level with its own grouping', async () => {
+    accountApi.get.mockRejectedValueOnce(new Error('offline'))
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: undefined,
+    })
+  })
+
+  it('keeps the credential rail on a consent read left without auth', async () => {
+    accountApi.header.mockResolvedValueOnce(null)
+    accountApi.rail.mockReturnValueOnce('desktop_host')
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: { credential_rail: 'desktop_host' },
+    })
+  })
+
   it('settles a failed scope probe, so a direct caller is not reported as still checking', async () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
     vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
-      new Error('offline')
+      new Error('offline'),
     )
     const store = useAgentConsentStore()
 
@@ -128,13 +218,13 @@ describe('agentConsentStore', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
     const initialize = deferred<undefined>()
     vi.mocked(useTeamWorkspaceStore().initialize).mockReturnValueOnce(
-      initialize.promise
+      initialize.promise,
     )
     const store = useAgentConsentStore()
 
     const probe = store.ensureScope()
     await vi.waitFor(() =>
-      expect(useTeamWorkspaceStore().initialize).toHaveBeenCalledOnce()
+      expect(useTeamWorkspaceStore().initialize).toHaveBeenCalledOnce(),
     )
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
     initialize.reject(new Error('offline'))
@@ -150,13 +240,13 @@ describe('agentConsentStore', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
     const initialize = deferred<undefined>()
     vi.mocked(useTeamWorkspaceStore().initialize).mockReturnValueOnce(
-      initialize.promise
+      initialize.promise,
     )
     const store = useAgentConsentStore()
 
     const probe = store.ensureScope()
     await vi.waitFor(() =>
-      expect(useTeamWorkspaceStore().initialize).toHaveBeenCalledOnce()
+      expect(useTeamWorkspaceStore().initialize).toHaveBeenCalledOnce(),
     )
     identity.value = 'account-b'
     initialize.reject(new Error('offline'))
@@ -189,7 +279,7 @@ describe('agentConsentStore', () => {
     expect(store.accepted).toBe(true)
     expect(accountApi.get).toHaveBeenCalledWith(
       'Comfy.AgentPanel.ConsentAccepted',
-      { Authorization: 'Bearer account-a-token' }
+      { Authorization: 'Bearer account-a-token' },
     )
   })
 
@@ -201,7 +291,7 @@ describe('agentConsentStore', () => {
     expect(store.accepted).toBe(true)
     expect(accountApi.set).toHaveBeenCalledWith(
       { key: 'Comfy.AgentPanel.ConsentAccepted', value: true },
-      { Authorization: 'Bearer account-a-token' }
+      { Authorization: 'Bearer account-a-token' },
     )
   })
 
@@ -224,7 +314,7 @@ describe('agentConsentStore', () => {
       () =>
         new Promise<GlobalSetting>((resolve) => {
           finishSave = resolve
-        })
+        }),
     )
     const store = useAgentConsentStore()
 
@@ -244,9 +334,9 @@ describe('agentConsentStore', () => {
         fromPartial<WebSessionRequests>({
           scope: async () => fromPartial<WebSessionRequestScope>({}),
           workspaceId: () => undefined,
-          send
-        })
-      )
+          send,
+        }),
+      ),
     )
     const store = useAgentConsentStore()
 
@@ -256,11 +346,11 @@ describe('agentConsentStore', () => {
     expect(accountApi.header).not.toHaveBeenCalled()
     expect(accountApi.get).toHaveBeenCalledWith(
       'Comfy.AgentPanel.ConsentAccepted',
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(accountApi.set).toHaveBeenCalledWith(
       { key: 'Comfy.AgentPanel.ConsentAccepted', value: true },
-      expect.any(Function)
+      expect.any(Function),
     )
   })
 
@@ -272,7 +362,7 @@ describe('agentConsentStore', () => {
       () =>
         new Promise<GlobalSetting | undefined>((resolve) => {
           finishLoad = resolve
-        })
+        }),
     )
     const store = useAgentConsentStore()
 
@@ -293,7 +383,7 @@ describe('agentConsentStore', () => {
       () =>
         new Promise<GlobalSetting>((resolve) => {
           finishSave = resolve
-        })
+        }),
     )
     const store = useAgentConsentStore()
 
@@ -312,7 +402,7 @@ describe('agentConsentStore', () => {
       () =>
         new Promise<GlobalSetting>((resolve) => {
           finishSave = resolve
-        })
+        }),
     )
     const store = useAgentConsentStore()
 
@@ -332,7 +422,7 @@ describe('agentConsentStore', () => {
       () =>
         new Promise<GlobalSetting | undefined>((resolve) => {
           finishLoad = resolve
-        })
+        }),
     )
     const store = useAgentConsentStore()
 
@@ -361,7 +451,7 @@ describe('agentConsentStore', () => {
     const store = useAgentConsentStore()
 
     await expect(store.load()).rejects.toThrow(
-      'Comfy account authentication is required'
+      'Comfy account authentication is required',
     )
     expect(accountApi.get).not.toHaveBeenCalled()
     expect(store.accepted).toBe(false)
@@ -384,7 +474,7 @@ describe('agentConsentStore', () => {
     expect(store.accepted).toBe(true)
     Object.assign(useTeamWorkspaceStore(), {
       workspaceTransitionGeneration:
-        useTeamWorkspaceStore().workspaceTransitionGeneration + 1
+        useTeamWorkspaceStore().workspaceTransitionGeneration + 1,
     })
     useTeamWorkspaceStore().isSwitching = true
     expect(store.accepted).toBe(false)
@@ -395,16 +485,16 @@ describe('agentConsentStore', () => {
     const decisionIdentity = store.identity
     Object.assign(useTeamWorkspaceStore(), {
       workspaceTransitionGeneration:
-        useTeamWorkspaceStore().workspaceTransitionGeneration + 1
+        useTeamWorkspaceStore().workspaceTransitionGeneration + 1,
     })
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
     Object.assign(useTeamWorkspaceStore(), {
       workspaceTransitionGeneration:
-        useTeamWorkspaceStore().workspaceTransitionGeneration + 1
+        useTeamWorkspaceStore().workspaceTransitionGeneration + 1,
     })
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-a' })
     await expect(store.accept(decisionIdentity ?? undefined)).resolves.toBe(
-      false
+      false,
     )
     expect(accountApi.set).not.toHaveBeenCalled()
   })
@@ -431,12 +521,12 @@ describe('agentConsentStore', () => {
       const request = store[method]()
       await vi.waitFor(() => expect(operation).toHaveBeenCalledOnce())
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-b'
+        activeWorkspaceId: 'workspace-b',
       })
       response.resolve(stored)
       await expect(request).resolves.toBe(false)
       expect(store.accepted).toBe(false)
-    }
+    },
   )
 
   it('resolves the workspace after sign-in before saving', async () => {
@@ -444,9 +534,9 @@ describe('agentConsentStore', () => {
     vi.mocked(useTeamWorkspaceStore().initialize).mockImplementationOnce(
       async () => {
         Object.assign(useTeamWorkspaceStore(), {
-          activeWorkspaceId: 'workspace-a'
+          activeWorkspaceId: 'workspace-a',
         })
-      }
+      },
     )
     const store = useAgentConsentStore()
     await expect(store.accept()).resolves.toBe(true)

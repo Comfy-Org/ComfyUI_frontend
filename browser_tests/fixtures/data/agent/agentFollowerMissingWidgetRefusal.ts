@@ -1,6 +1,5 @@
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 const missingWidgetNodeType = 'TestMissingWidgetAddress'
@@ -37,10 +36,10 @@ const nodeDef: ComfyNodeDef = {
   input: {
     required: {
       [keptWidget]: ['STRING', { default: 'definition default' }],
-      [otherWidget]: ['STRING', { default: otherDefault }]
-    }
+      [otherWidget]: ['STRING', { default: otherDefault }],
+    },
   },
-  input_order: { required: [keptWidget, otherWidget] }
+  input_order: { required: [keptWidget, otherWidget] },
 }
 
 const markerDef: ComfyNodeDef = {
@@ -54,19 +53,19 @@ const markerDef: ComfyNodeDef = {
   output_is_list: [false],
   output_name: ['STRING'],
   input: {},
-  input_order: {}
+  input_order: {},
 }
 
 export const missingWidgetObjectInfo = {
   [missingWidgetNodeType]: nodeDef,
-  [markerType]: markerDef
+  [markerType]: markerDef,
 }
 
 export const missingWidgetCatalog: WidgetCatalog = {
   types: {
     [missingWidgetNodeType]: { widget_order: [keptWidget] },
-    [markerType]: { widget_order: [] }
-  }
+    [markerType]: { widget_order: [] },
+  },
 }
 
 export const missingWidgetSeed: WorkflowJSON = {
@@ -82,18 +81,18 @@ export const missingWidgetSeed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'STRING', type: 'STRING', links: [] }],
       properties: {},
-      widgets_values: [keptValue]
-    }
+      widgets_values: [keptValue],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 export function createDeliveryBarrierAdd(
-  nodeId: number
+  nodeId: number,
 ): RecordedGraphOperation {
   return {
     op: 'add_node',
@@ -111,7 +110,7 @@ export function createDeliveryBarrierAdd(
       inputs: [],
       outputs: [{ name: 'STRING', type: 'STRING', links: [] }],
       properties: {},
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   }
 }

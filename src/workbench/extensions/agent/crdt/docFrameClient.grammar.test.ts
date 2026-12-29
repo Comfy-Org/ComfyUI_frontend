@@ -5,22 +5,22 @@ import {
   docOpsResultFrame,
   docResetFrame,
   docSubscribedFrame,
-  docUpdateFrame
+  docUpdateFrame,
 } from './__fixtures__/docFrameClient'
 import { parseServerDocFrame } from './docFrameClient'
 
 const validFrames = [
   docUpdateFrame({
     workflow_id: 'workflow_1-ABC',
-    actor: 'agent:thread-1:turn-1'
+    actor: 'agent:thread-1:turn-1',
   }),
   docSubscribedFrame({ workflow_id: 'workflow_1-ABC' }),
   docOpsResultFrame({ workflow_id: 'workflow_1-ABC', seq: 1 }),
   docResetFrame({ workflow_id: 'workflow_1-ABC' }),
   awarenessFrame({
     workflow_id: 'workflow_1-ABC',
-    actor: 'human:user-1:tab-1'
-  })
+    actor: 'human:user-1:tab-1',
+  }),
 ]
 
 const invalidWorkflowIds: [string, string][] = [
@@ -35,7 +35,7 @@ const invalidWorkflowIds: [string, string][] = [
   ['a workflow_id containing a null byte', 'workflow\0invalid'],
   ['a workflow_id containing a newline', 'workflow\ninvalid'],
   ['a workflow_id containing a carriage return', 'workflow\rinvalid'],
-  ['a workflow_id containing a tab', 'workflow\tinvalid']
+  ['a workflow_id containing a tab', 'workflow\tinvalid'],
 ]
 
 const invalidActors: [string, string][] = [
@@ -43,13 +43,13 @@ const invalidActors: [string, string][] = [
   ['an actor with an extra segment', 'human:user:tab:extra'],
   ['an actor with a missing segment', 'human:user'],
   ['an actor exceeding 256 encoded bytes', `human:${'u'.repeat(250)}:tab`],
-  ['an actor outside the closed actor grammar', 'operator:user:tab']
+  ['an actor outside the closed actor grammar', 'operator:user:tab'],
 ]
 
 describe('document frame identifier grammar', () => {
   it.for(invalidWorkflowIds)('rejects %s', ([_name, workflowId]) => {
     expect(
-      parseServerDocFrame(docSubscribedFrame({ workflow_id: workflowId }))
+      parseServerDocFrame(docSubscribedFrame({ workflow_id: workflowId })),
     ).toBeNull()
   })
 
@@ -66,9 +66,9 @@ describe('document frame identifier grammar', () => {
       parseServerDocFrame(
         awarenessFrame({
           workflow_id: 'w'.repeat(128),
-          actor: `human:${'u'.repeat(248)}:t`
-        })
-      )
+          actor: `human:${'u'.repeat(248)}:t`,
+        }),
+      ),
     ).not.toBeNull()
   })
 
@@ -76,8 +76,8 @@ describe('document frame identifier grammar', () => {
     'accepts workflow_id %j allowed by cloud ValidWorkflowID',
     (workflowId) => {
       expect(
-        parseServerDocFrame(docSubscribedFrame({ workflow_id: workflowId }))
+        parseServerDocFrame(docSubscribedFrame({ workflow_id: workflowId })),
       ).not.toBeNull()
-    }
+    },
   )
 })

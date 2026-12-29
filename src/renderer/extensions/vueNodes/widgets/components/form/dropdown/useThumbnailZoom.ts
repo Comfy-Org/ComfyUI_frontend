@@ -1,6 +1,6 @@
 import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
-import { clamp } from 'es-toolkit'
 import type { Serializer } from '@vueuse/core'
+import { clamp } from 'es-toolkit'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 
 /** Thumbnail tile width range in CSS pixels. */
@@ -26,13 +26,13 @@ export const thumbnailSizeSerializer: Serializer<number> = {
       ? zoomThumbnail(size, 1)
       : THUMBNAIL_SIZE.default
   },
-  write: String
+  write: String,
 }
 
 /** Scale factor for one Ctrl/Cmd + wheel event: trackpad pinches zoom smoothly, mouse notches by about a fifth. */
 export function wheelZoomFactor({
   deltaY,
-  deltaMode
+  deltaMode,
 }: Pick<WheelEvent, 'deltaY' | 'deltaMode'>): number {
   const pixelsPerUnit =
     deltaMode === PAGE_DELTA_MODE
@@ -55,7 +55,7 @@ function safariGestureScale(event: Event): number | undefined {
 export function useThumbnailZoom(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
   size: Ref<number>,
-  isEnabled: () => boolean
+  isEnabled: () => boolean,
 ) {
   let pendingFactor = 1
   let frame: number | undefined
@@ -77,7 +77,7 @@ export function useThumbnailZoom(
       event.preventDefault()
       if (isEnabled()) zoomOnNextFrame(wheelZoomFactor(event))
     },
-    { passive: false }
+    { passive: false },
   )
 
   let gestureStartSize = size.value

@@ -1,16 +1,14 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { ListAssetsResponse } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const emptyAssetsResponse: ListAssetsResponse = {
   assets: [],
   total: 0,
-  has_more: false
+  has_more: false,
 }
 
 const assetsFlagIsolationFixture = base.extend<{ assetListRequests: string[] }>(
@@ -26,26 +24,26 @@ const assetsFlagIsolationFixture = base.extend<{ assetListRequests: string[] }>(
         await use(requests)
         await page.unroute(pattern)
       },
-      { auto: true }
-    ]
-  }
+      { auto: true },
+    ],
+  },
 )
 
 export const test = mergeTests(comfyPageFixture, assetsFlagIsolationFixture)
 
 export async function expectHistoryOnlyAssets(
   comfyPage: ComfyPage,
-  assetListRequests: string[]
+  assetListRequests: string[],
 ) {
   await comfyPage.assets.mockOutputHistory([
-    createMockJob({ id: 'legacy-output' })
+    createMockJob({ id: 'legacy-output' }),
   ])
   await comfyPage.assets.mockInputFiles([])
 
   const tab = comfyPage.menu.assetsTab
   await tab.open({ waitForAssets: false })
   await expect(
-    tab.getAssetCardByName('output_legacy-output').or(tab.emptyStateMessage)
+    tab.getAssetCardByName('output_legacy-output').or(tab.emptyStateMessage),
   ).toBeVisible()
 
   await expect(tab.getAssetCardByName('output_legacy-output')).toBeVisible()

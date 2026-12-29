@@ -9,7 +9,7 @@ describe('respondToFetch', () => {
     { name: 'exact URL', route: TOKEN_URL },
     { name: 'pattern', route: /\/auth\/token$/ },
     { name: 'method and URL', route: { method: 'post', url: TOKEN_URL } },
-    { name: 'method only', route: { method: 'POST' } }
+    { name: 'method only', route: { method: 'POST' } },
   ])('answers a request matched by $name', async ({ route }) => {
     respondToFetch(route, () => Response.json({ token: 'abc' }))
 
@@ -20,7 +20,7 @@ describe('respondToFetch', () => {
 
   it.for([
     { name: 'a different URL', request: () => fetch(`${TOKEN_URL}/other`) },
-    { name: 'a different method', request: () => fetch(TOKEN_URL) }
+    { name: 'a different method', request: () => fetch(TOKEN_URL) },
   ])('lets $name fall through to the network guard', async ({ request }) => {
     respondToFetch({ method: 'POST', url: TOKEN_URL }, () => Response.json({}))
 
@@ -35,14 +35,14 @@ describe('respondToFetch', () => {
 
     expect([await first.json(), await second.json()]).toEqual([
       { token: 'abc' },
-      { token: 'abc' }
+      { token: 'abc' },
     ])
   })
 
   it('checks later routes first and falls back once they are used up', async () => {
     respondToFetch(TOKEN_URL, () => Response.json({ attempt: 'retry' }))
     respondToFetch(TOKEN_URL, () => Promise.reject(new TypeError('offline')), {
-      times: 1
+      times: 1,
     })
 
     await expect(fetch(TOKEN_URL)).rejects.toThrow('offline')
@@ -82,7 +82,7 @@ describe('fetchRequests', () => {
     await fetch(TOKEN_URL, {
       method: 'POST',
       headers: { Authorization: 'Bearer firebase' },
-      body: JSON.stringify({ workspace_id: 'ws-1' })
+      body: JSON.stringify({ workspace_id: 'ws-1' }),
     })
     await fetch('https://api.example.com/api/features')
 
@@ -93,7 +93,7 @@ describe('fetchRequests', () => {
     expect(JSON.parse(String(request.body))).toEqual({ workspace_id: 'ws-1' })
     expect(fetchRequests().map(({ url }) => url)).toEqual([
       TOKEN_URL,
-      'https://api.example.com/api/features'
+      'https://api.example.com/api/features',
     ])
   })
 })

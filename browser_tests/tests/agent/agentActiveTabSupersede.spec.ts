@@ -1,5 +1,5 @@
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 
 // FRONT-4417: https://linear.app/comfyorg/issue/FRONT-4417
 test.describe(
@@ -9,15 +9,15 @@ test.describe(
     test.use({ conversationCase: 'agent-rec-text-only-answer' })
 
     test('opens only the latest of two workflows the agent announces back-to-back', async ({
-      agentConversation
+      agentConversation,
     }) => {
       const FIRST = {
         workflowId: '6b0f2a91-3c4d-4e5f-8a6b-7c8d9e0f1a2b',
-        name: 'Abandoned draft'
+        name: 'Abandoned draft',
       }
       const SECOND = {
         workflowId: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b',
-        name: 'Final layout'
+        name: 'Final layout',
       }
       const topbar = agentConversation.topbar
 
@@ -39,5 +39,5 @@ test.describe(
         expect(agentConversation.subscribeCount(FIRST.workflowId)).toBe(0)
       })
     })
-  }
+  },
 )

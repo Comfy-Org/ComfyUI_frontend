@@ -2,7 +2,7 @@ import { getDatadogRum } from '@comfyorg/telemetry/rumContext'
 
 import {
   getFirebaseConfig,
-  getFirebaseConfigSource
+  getFirebaseConfigSource,
 } from '@/platform/auth/config/firebase'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
@@ -15,12 +15,12 @@ export function reportFirebaseConfigSource(): void {
   const source = getFirebaseConfigSource()
   rum.setGlobalContextProperty(
     'firebase_project',
-    getFirebaseConfig().projectId
+    getFirebaseConfig().projectId,
   )
   rum.setGlobalContextProperty('remote_config_source', source)
   if (source === 'server') return
   rum.addAction(
     BOOTSTRAP_FALLBACK_ACTION,
-    useRemoteConfigStore().failure ?? { reason: 'missing_key' }
+    useRemoteConfigStore().failure ?? { reason: 'missing_key' },
   )
 }

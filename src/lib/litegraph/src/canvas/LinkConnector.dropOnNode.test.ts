@@ -1,18 +1,19 @@
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
+
 import type { CanvasPointerEvent } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
   LGraphNode,
   LinkConnector,
   LiteGraph,
-  ToInputRenderLink
+  ToInputRenderLink,
 } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 /**
  * Multi-group autogrow nodes (e.g. the ByteDance Seedance reference node) stack
  * differently typed inputs next to each other — image_1..N, then video_1, audio_1.
- * Every accepted connection inserts a slot, pushing the neighbouring groups down
+ * Every accepted connection inserts a slot, pushing the neighboring groups down
  * by one slot pitch, so the next drop easily lands on an incompatible slot.
  */
 function createTargetNode(graph: LGraph) {
@@ -55,7 +56,7 @@ describe('LinkConnector dropping onto a node', () => {
 
     connector.state.connectingTo = 'input'
     connector.renderLinks.push(
-      new ToInputRenderLink(graph, source, source.outputs[0])
+      new ToInputRenderLink(graph, source, source.outputs[0]),
     )
   })
 

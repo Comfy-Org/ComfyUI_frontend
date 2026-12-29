@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   commitPendingCanvasPlacement,
-  createPanelPlacementCommit
+  createPanelPlacementCommit,
 } from './commitPendingCanvasPlacement'
 
 function canvasWith(ghostNodeId: number | string | null) {
   return {
     state: { ghostNodeId },
-    finalizeGhostPlacement: vi.fn()
+    finalizeGhostPlacement: vi.fn(),
   } as unknown as Parameters<typeof commitPendingCanvasPlacement>[0] & {
     finalizeGhostPlacement: ReturnType<typeof vi.fn>
   }
@@ -52,7 +52,7 @@ describe('commitPendingCanvasPlacement', () => {
   it('places the node when focus moves into the panel', () => {
     const canvas = canvasWith(7)
     expect(
-      commitPendingCanvasPlacement(canvas, new FocusEvent('focusin'))
+      commitPendingCanvasPlacement(canvas, new FocusEvent('focusin')),
     ).toBe(true)
   })
 

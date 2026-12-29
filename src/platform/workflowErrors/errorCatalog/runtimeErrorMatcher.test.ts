@@ -8,7 +8,7 @@ import {
   BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID,
   INSUFFICIENT_CREDITS_CATALOG_ID,
   PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID,
-  WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID
+  WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID,
 } from './catalogIds'
 import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
 
@@ -18,7 +18,7 @@ describe('resolveRuntimeCatalogMatch partner-node 402', () => {
       case: 'legacy sentence',
       message:
         'Payment Required: Please add credits to your account to use this node.',
-      expected: { catalogId: INSUFFICIENT_CREDITS_CATALOG_ID }
+      expected: { catalogId: INSUFFICIENT_CREDITS_CATALOG_ID },
     },
     {
       case: 'personal API key sentence',
@@ -26,8 +26,8 @@ describe('resolveRuntimeCatalogMatch partner-node 402', () => {
         'Payment Required: This API key bills your personal account, which is out of credits.',
       expected: {
         catalogId: PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID,
-        params: { credential: 'api_key' }
-      }
+        params: { credential: 'api_key' },
+      },
     },
     {
       case: 'personal session sentence',
@@ -35,95 +35,95 @@ describe('resolveRuntimeCatalogMatch partner-node 402', () => {
         'Payment Required: This session is set to bill your personal account, which is out of credits.',
       expected: {
         catalogId: PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID,
-        params: { credential: 'session' }
-      }
+        params: { credential: 'session' },
+      },
     },
     {
       case: 'workspace queue sentence',
       message:
         'Payment Required: Please add credits to your workspace to continue.',
-      expected: { catalogId: WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID }
+      expected: { catalogId: WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID },
     },
     {
       case: 'workspace submit sentence',
       message: 'Insufficient credits to queue workflows',
-      expected: { catalogId: WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID }
+      expected: { catalogId: WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID },
     },
     {
       case: 'workspace budget sentence',
       message: 'Payment Required: a workspace budget has been reached.',
-      expected: { catalogId: BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID }
+      expected: { catalogId: BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID },
     },
     {
       case: 'Router budget sentence, which names no scope',
       message: 'A workspace budget has been reached.',
-      expected: { catalogId: BUDGET_EXCEEDED_CATALOG_ID }
+      expected: { catalogId: BUDGET_EXCEEDED_CATALOG_ID },
     },
     {
       case: 'member budget sentence',
       message: 'Payment Required: your member budget has been reached.',
-      expected: { catalogId: BUDGET_EXCEEDED_USER_CATALOG_ID }
+      expected: { catalogId: BUDGET_EXCEEDED_USER_CATALOG_ID },
     },
     {
       case: 'API key budget sentence',
       message: "Payment Required: this API key's budget has been reached.",
-      expected: { catalogId: BUDGET_EXCEEDED_API_KEY_CATALOG_ID }
+      expected: { catalogId: BUDGET_EXCEEDED_API_KEY_CATALOG_ID },
     },
     {
       case: 'deployment budget sentence',
       message: "Payment Required: this deployment's budget has been reached.",
-      expected: { catalogId: BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID }
-    }
+      expected: { catalogId: BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID },
+    },
   ])('catalogs the $case', ({ message, expected }) => {
     expect(
       resolveRuntimeCatalogMatch({
         exceptionType: 'RuntimeError',
-        exceptionMessage: message
-      })
+        exceptionMessage: message,
+      }),
     ).toEqual(expected)
   })
 
   it.for([
     {
       case: 'personal-account phrase without the 402 prefix',
-      message: 'This API key bills your personal account.'
+      message: 'This API key bills your personal account.',
     },
     {
       case: 'team-wallet sentence',
       message:
-        'Payment Required: This API key bills the Acme Studio team, which is out of credits.'
+        'Payment Required: This API key bills the Acme Studio team, which is out of credits.',
     },
     {
       case: 'team-wallet sentence whose team name quotes the personal phrase',
       message:
-        'Payment Required: This API key bills the This API key bills your personal account, team, which is out of credits.'
+        'Payment Required: This API key bills the This API key bills your personal account, team, which is out of credits.',
     },
     {
       case: 'reworded personal sentence',
       message:
-        'Payment Required: This session bills your personal account, which is out of credits.'
+        'Payment Required: This session bills your personal account, which is out of credits.',
     },
     {
       case: 'lengthened legacy sentence',
       message:
-        'Payment Required: Please add credits to your account to use this node. (Node: FluxPro)'
+        'Payment Required: Please add credits to your account to use this node. (Node: FluxPro)',
     },
     {
       case: 'lengthened workspace sentence',
       message:
-        'Payment Required: Please add credits to your workspace to continue. (Node: FluxPro)'
+        'Payment Required: Please add credits to your workspace to continue. (Node: FluxPro)',
     },
     {
       case: 'lengthened budget sentence',
       message:
-        'Payment Required: your member budget has been reached. (Node: IdeogramV4)'
-    }
+        'Payment Required: your member budget has been reached. (Node: IdeogramV4)',
+    },
   ])('does not catalog the $case', ({ message }) => {
     expect(
       resolveRuntimeCatalogMatch({
         exceptionType: 'RuntimeError',
-        exceptionMessage: message
-      })
+        exceptionMessage: message,
+      }),
     ).toBeUndefined()
   })
 })

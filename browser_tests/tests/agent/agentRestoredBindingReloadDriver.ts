@@ -1,13 +1,11 @@
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
-import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
 import type { AgentMessages } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const PANEL_MOUNT_TIMEOUT = 30_000
 
@@ -20,7 +18,7 @@ export class RestoredBindingReloadDriver {
 
   constructor(
     private readonly page: Page,
-    private readonly agentConversation: AgentConversationHarness
+    private readonly agentConversation: AgentConversationHarness,
   ) {}
 
   /** Serve this thread a stored transcript naming its bound workflow, as the service does once a turn has run. */
@@ -34,7 +32,7 @@ export class RestoredBindingReloadDriver {
       if (request.method() !== 'GET') return route.fallback()
       // The thread the panel asks for, so the transcript is stored against whatever id it restored.
       const threadId = /\/threads\/([^/]+)\/messages$/.exec(
-        new URL(request.url()).pathname
+        new URL(request.url()).pathname,
       )?.[1]
       if (threadId === undefined) return route.fallback()
       const history: AgentMessages = [
@@ -46,7 +44,7 @@ export class RestoredBindingReloadDriver {
           role: 'user',
           status: 'complete',
           workflow_id: workflowId,
-          content: { text: content }
+          content: { text: content },
         },
         {
           id: 'restored-assistant-1',
@@ -56,8 +54,8 @@ export class RestoredBindingReloadDriver {
           role: 'assistant',
           status: 'complete',
           workflow_id: workflowId,
-          content: { text: assistantText }
-        }
+          content: { text: assistantText },
+        },
       ]
       return route.fulfill(jsonRoute(history))
     })
@@ -69,14 +67,14 @@ export class RestoredBindingReloadDriver {
     await this.page.reload({ waitUntil: 'domcontentloaded' })
     await expect(panel).toBeVisible({ timeout: PANEL_MOUNT_TIMEOUT })
     await expect(
-      panel.getByText(this.restoredAssistantText).first()
+      panel.getByText(this.restoredAssistantText).first(),
     ).toBeVisible({ timeout: PANEL_MOUNT_TIMEOUT })
     await expect(this.agentConversation.topbar.getActiveTab()).toContainText(
       workflowName,
-      { timeout: PANEL_MOUNT_TIMEOUT }
+      { timeout: PANEL_MOUNT_TIMEOUT },
     )
     await expect(panel.getByTestId('agent-run-notice-unavailable')).toHaveCount(
-      0
+      0,
     )
   }
 
@@ -86,17 +84,17 @@ export class RestoredBindingReloadDriver {
       (candidate) =>
         candidate.method() === 'POST' &&
         /\/api\/agent\/threads\/[^/]+\/messages$/.test(
-          new URL(candidate.url()).pathname
-        )
+          new URL(candidate.url()).pathname,
+        ),
     )
     const parsed = zAgentPostMessageRequest.safeParse(
-      JSON.parse(request.postData() ?? '{}')
+      JSON.parse(request.postData() ?? '{}'),
     )
     expect(
       parsed.success,
-      'the posted turn must match the request schema'
+      'the posted turn must match the request schema',
     ).toBe(true)
-    const body: AgentPostMessageRequest | undefined = parsed.data
+    const body: ParsedAgentPostMessageRequest | undefined = parsed.data
     const nodes: unknown = body?.draft?.content?.nodes
     if (!Array.isArray(nodes))
       throw new Error('the posted turn carried a draft with no nodes')
@@ -105,7 +103,7 @@ export class RestoredBindingReloadDriver {
         typeof candidate === 'object' &&
         candidate !== null &&
         'id' in candidate &&
-        candidate.id === nodeId
+        candidate.id === nodeId,
     )
     const values =
       typeof node === 'object' && node !== null && 'widgets_values' in node

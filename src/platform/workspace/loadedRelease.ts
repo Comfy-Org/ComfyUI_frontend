@@ -12,7 +12,7 @@ import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitch
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   releaseNoticeId,
-  useReleaseNoticeStore
+  useReleaseNoticeStore,
 } from '@/platform/workspace/stores/releaseNoticeStore'
 
 const KEPT_RELEASE_KEY = 'Comfy.Deployment.ReleaseForReload'
@@ -105,7 +105,7 @@ function releaseNotice(releaseId: string | null): ReleaseNotice {
   if (!runsOn || releaseId === null || runsOn.release_id !== releaseId)
     return {
       title: t('deploymentSwitcher.releaseChangedRunUnknown'),
-      target: t('deploymentSwitcher.releaseChangedRunUnknownTarget')
+      target: t('deploymentSwitcher.releaseChangedRunUnknownTarget'),
     }
   const deployment = fullDeploymentLabel(runsOn)
   const version = runsOn.release_version
@@ -114,12 +114,12 @@ function releaseNotice(releaseId: string | null): ReleaseNotice {
       ? t(
           'deploymentSwitcher.releaseChangedRunNoVersion',
           { deployment },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       : t(
           'deploymentSwitcher.releaseChangedRun',
           { deployment, version },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
   return { title, target: deployment }
 }
@@ -131,7 +131,7 @@ export function handledReleaseChange(error: unknown): boolean {
   const boot = store.bootDeployment
   if (boot && releaseId !== null) {
     const listed = store.deployments.find(
-      (candidate) => candidate.deployment_id === boot.deployment_id
+      (candidate) => candidate.deployment_id === boot.deployment_id,
     )
     const previous =
       keptForThisPage?.deploymentId === boot.deployment_id
@@ -148,11 +148,11 @@ export function handledReleaseChange(error: unknown): boolean {
             ...(previous?.staleReleaseIds ?? []),
             sent,
             boot.release_id,
-            listed?.release_id
-          ].filter((id): id is string => id !== undefined)
-        )
+            listed?.release_id,
+          ].filter((id): id is string => id !== undefined),
+        ),
       ],
-      releaseId
+      releaseId,
     })
   }
   const notice = releaseNotice(releaseId)
@@ -161,8 +161,8 @@ export function handledReleaseChange(error: unknown): boolean {
     id: releaseNoticeId,
     action: {
       label: t('deploymentSwitcher.reload'),
-      onClick: () => void reloadOntoNewRelease(notice.target)
-    }
+      onClick: () => void reloadOntoNewRelease(notice.target),
+    },
   })
   return true
 }

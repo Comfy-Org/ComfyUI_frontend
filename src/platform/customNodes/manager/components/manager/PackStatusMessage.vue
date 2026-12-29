@@ -22,13 +22,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import VerifiedIcon from '@comfyorg/design-system/icon/VerifiedIcon'
 import Message from '@comfyorg/design-system/message/Message'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { computed } from 'vue'
+
 import type { PackStatusType } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 import { resolvePackStatusPresentation } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 
@@ -36,7 +36,7 @@ const {
   statusType,
   hasCompatibilityIssues,
   hasImportFailed,
-  isVersionVerified = false
+  isVersionVerified = false,
 } = defineProps<{
   statusType: PackStatusType
   hasCompatibilityIssues?: boolean
@@ -48,8 +48,8 @@ const presentation = computed(() =>
   resolvePackStatusPresentation({
     statusType,
     hasCompatibilityIssues,
-    importFailed: hasImportFailed
-  })
+    importFailed: hasImportFailed,
+  }),
 )
 
 const statusLabel = computed(() => presentation.value.label)

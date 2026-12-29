@@ -12,7 +12,7 @@ vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
     if (!guest.admitted) return false
     guest.leave()
     return true
-  }
+  },
 }))
 
 afterEach(() => {
@@ -22,7 +22,7 @@ afterEach(() => {
 await Promise.all([
   import('@/platform/auth/signin/SignInContent.vue'),
   import('@/platform/auth/signin/UpdatePasswordContent.vue'),
-  import('@/platform/auth/signin/ComfyOrgHeader.vue')
+  import('@/platform/auth/signin/ComfyOrgHeader.vue'),
 ])
 
 function isCallback(value: unknown): value is () => unknown {

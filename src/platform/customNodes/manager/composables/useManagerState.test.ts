@@ -1,13 +1,13 @@
-import { useToast } from '@/components/ui/toast/toastStore'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { api } from '@/scripts/api'
-import { useSystemStatsStore } from '@/stores/systemStatsStore'
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   ManagerUIState,
   __resetIncompatibleToastGuard,
-  useManagerState
+  useManagerState,
 } from '@/platform/customNodes/manager/composables/useManagerState'
+import { api } from '@/scripts/api'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 // Mock dependencies that are not stores
 vi.mock(import('@/i18n'))
@@ -16,7 +16,7 @@ const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -34,9 +34,9 @@ const systemStatsFixture = (argv: string[]) => ({
     pytorch_version: '2.0.0',
     argv,
     ram_total: 16000000000,
-    ram_free: 8000000000
+    ram_free: 8000000000,
   },
-  devices: []
+  devices: [],
 })
 
 /**
@@ -74,7 +74,7 @@ describe('useManagerState', () => {
     it('should return DISABLED state when --enable-manager is NOT present', () => {
       systemStatsStore.$patch({
         systemStats: systemStatsFixture(['python', 'main.py']),
-        isInitialized: true
+        isInitialized: true,
       })
 
       const managerState = useManagerState()
@@ -87,9 +87,9 @@ describe('useManagerState', () => {
           'python',
           'main.py',
           '--enable-manager',
-          '--enable-manager-legacy-ui'
+          '--enable-manager-legacy-ui',
         ]),
-        isInitialized: true
+        isInitialized: true,
       })
 
       const managerState = useManagerState()
@@ -101,13 +101,13 @@ describe('useManagerState', () => {
         systemStats: systemStatsFixture([
           'python',
           'main.py',
-          '--enable-manager'
+          '--enable-manager',
         ]),
-        isInitialized: true
+        isInitialized: true,
       })
 
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 
@@ -120,13 +120,13 @@ describe('useManagerState', () => {
         systemStats: systemStatsFixture([
           'python',
           'main.py',
-          '--enable-manager'
+          '--enable-manager',
         ]),
-        isInitialized: true
+        isInitialized: true,
       })
 
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: false
+        supports_manager_v4_ui: false,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 
@@ -139,9 +139,9 @@ describe('useManagerState', () => {
         systemStats: systemStatsFixture([
           'python',
           'main.py',
-          '--enable-manager'
+          '--enable-manager',
         ]),
-        isInitialized: true
+        isInitialized: true,
       })
 
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({})
@@ -156,9 +156,9 @@ describe('useManagerState', () => {
         systemStats: systemStatsFixture([
           'python',
           'main.py',
-          '--enable-manager'
+          '--enable-manager',
         ]),
-        isInitialized: true
+        isInitialized: true,
       })
 
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({})
@@ -171,11 +171,11 @@ describe('useManagerState', () => {
     it('should handle null systemStats gracefully', () => {
       systemStatsStore.$patch({
         systemStats: null,
-        isInitialized: true
+        isInitialized: true,
       })
 
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 
@@ -191,42 +191,42 @@ describe('useManagerState', () => {
     it('returns INCOMPATIBLE when server supports v4 but csrf_post is false', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: false })
 
       const managerState = useManagerState()
       expect(managerState.managerUIState.value).toBe(
-        ManagerUIState.INCOMPATIBLE
+        ManagerUIState.INCOMPATIBLE,
       )
     })
 
     it('returns INCOMPATIBLE when server supports v4 but csrf_post is undefined', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: undefined })
 
       const managerState = useManagerState()
       expect(managerState.managerUIState.value).toBe(
-        ManagerUIState.INCOMPATIBLE
+        ManagerUIState.INCOMPATIBLE,
       )
     })
 
     it('isIncompatibleManager is true only in INCOMPATIBLE state', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: false })
 
@@ -239,10 +239,10 @@ describe('useManagerState', () => {
     it('shouldShowManagerButtons is false in INCOMPATIBLE state (hide UI)', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: false })
 
@@ -254,10 +254,10 @@ describe('useManagerState', () => {
     it('fires the warning toast exactly once across multiple consumers', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: false })
 
@@ -270,18 +270,18 @@ describe('useManagerState', () => {
           description: 'manager.incompatibleVersion.message',
           duration: 15000,
           kind: 'warning',
-          title: 'manager.incompatibleVersion.title'
-        })
+          title: 'manager.incompatibleVersion.title',
+        }),
       ])
     })
 
     it('does not fire upgrade toast when state is NEW_UI', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 
@@ -297,10 +297,10 @@ describe('useManagerState', () => {
     it('isManagerEnabled should return true when state is not DISABLED / INCOMPATIBLE', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 
@@ -311,7 +311,7 @@ describe('useManagerState', () => {
     it('isManagerEnabled should return false when state is DISABLED', () => {
       systemStatsStore.$patch({
         systemStats: systemStatsFixture(['python', 'main.py']),
-        isInitialized: true
+        isInitialized: true,
       })
 
       const managerState = useManagerState()
@@ -321,10 +321,10 @@ describe('useManagerState', () => {
     it('isNewManagerUI should return true when state is NEW_UI', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 
@@ -338,9 +338,9 @@ describe('useManagerState', () => {
           'python',
           'main.py',
           '--enable-manager',
-          '--enable-manager-legacy-ui'
+          '--enable-manager-legacy-ui',
         ]),
-        isInitialized: true
+        isInitialized: true,
       })
 
       const managerState = useManagerState()
@@ -350,10 +350,10 @@ describe('useManagerState', () => {
     it('shouldShowInstallButton should return true only for NEW_UI', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 
@@ -364,10 +364,10 @@ describe('useManagerState', () => {
     it('shouldShowManagerButtons should return true when state is NEW_UI', () => {
       systemStatsStore.$patch({
         systemStats: enabledManagerStats(),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 
@@ -377,23 +377,23 @@ describe('useManagerState', () => {
 
     it.for([
       { argv: ['python', 'main.py'], expected: false },
-      { argv: ['python', 'main.py', '--enable-manager'], expected: true }
+      { argv: ['python', 'main.py', '--enable-manager'], expected: true },
     ])(
       'shouldShowExtensionsButton follows manager availability off cloud ($argv)',
       ({ argv, expected }) => {
         systemStatsStore.$patch({
           systemStats: systemStatsFixture(argv),
-          isInitialized: true
+          isInitialized: true,
         })
         vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-          supports_manager_v4_ui: true
+          supports_manager_v4_ui: true,
         })
         mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 
         expect(useManagerState().shouldShowExtensionsButton.value).toBe(
-          expected
+          expected,
         )
-      }
+      },
     )
 
     it('shouldShowExtensionsButton stays true on cloud while Manager is unavailable', () => {
@@ -403,10 +403,10 @@ describe('useManagerState', () => {
       })
       systemStatsStore.$patch({
         systemStats: systemStatsFixture(['python', 'main.py']),
-        isInitialized: true
+        isInitialized: true,
       })
       vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_manager_v4_ui: true
+        supports_manager_v4_ui: true,
       })
       mockServerFeatures({ supports_v4: true, supports_csrf_post: true })
 

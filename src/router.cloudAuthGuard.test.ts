@@ -1,32 +1,33 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { User } from 'firebase/auth'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import { resolveWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { getSurveyCompletedStatus } from '@/platform/cloud/onboarding/auth'
 import { createAppRouter } from '@/router'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@/platform/auth/session/cloudIdentityBoot'), () => ({
-  cloudSignIn: vi.fn()
+  cloudSignIn: vi.fn(),
 }))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/cloud/onboarding/auth'), () => ({
-  getSurveyCompletedStatus: vi.fn()
+  getSurveyCompletedStatus: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -43,7 +44,7 @@ function failSignInCheck(isLoggedIn: boolean): DOMException {
   vi.mocked(cloudSignIn).mockRejectedValue(error)
   vi.mocked(useCurrentUser).mockReturnValue({
     ...useCurrentUser(),
-    isLoggedIn: computed(() => isLoggedIn)
+    isLoggedIn: computed(() => isLoggedIn),
   })
   useAuthStore().isInitialized = true
   return error
@@ -54,7 +55,7 @@ function launchRouterForDesktopAccount(desktopAccount: string) {
   useAuthStore().isInitialized = true
   useAuthStore().currentUser = fromPartial<User>({ uid: 'cloud-user' })
   vi.stubGlobal('__comfyDesktop2', {
-    Auth: { getCloudLaunchAccount: async () => desktopAccount }
+    Auth: { getCloudLaunchAccount: async () => desktopAccount },
   })
   return createAppRouter()
 }
@@ -65,10 +66,10 @@ describe('cloud sign-in guard', () => {
   })
 
   const workspaceDestination = encodeURIComponent(
-    '/?workspace=team-a&workspace_open=1'
+    '/?workspace=team-a&workspace_open=1',
   )
   const userCheckDestination = encodeURIComponent(
-    `/cloud/user-check?previousFullPath=${encodeURIComponent(workspaceDestination)}`
+    `/cloud/user-check?previousFullPath=${encodeURIComponent(workspaceDestination)}`,
   )
   const desktopLaunch =
     '/cloud/user-check?workspace=team-a&desktop_open_cloud=1'
@@ -81,7 +82,7 @@ describe('cloud sign-in guard', () => {
     expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
     expect(router.currentRoute.value.query).toEqual({
       desktopLaunch: '1',
-      previousFullPath: userCheckDestination
+      previousFullPath: userCheckDestination,
     })
   })
 
@@ -92,7 +93,7 @@ describe('cloud sign-in guard', () => {
 
     expect(router.currentRoute.value.name).toBe('cloud-user-check')
     expect(router.currentRoute.value.query).toEqual({
-      previousFullPath: workspaceDestination
+      previousFullPath: workspaceDestination,
     })
   })
 
@@ -102,7 +103,7 @@ describe('cloud sign-in guard', () => {
       const router = await launchRouterForDesktopAccount('desktop-user')
       const account = new Promise<string | null>(() => {})
       vi.stubGlobal('__comfyDesktop2', {
-        Auth: { getCloudLaunchAccount: () => account }
+        Auth: { getCloudLaunchAccount: () => account },
       })
 
       const navigation = router.push(desktopLaunch)
@@ -111,7 +112,7 @@ describe('cloud sign-in guard', () => {
       expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
       expect(router.currentRoute.value.query).toEqual({
         desktopLaunch: '1',
-        previousFullPath: userCheckDestination
+        previousFullPath: userCheckDestination,
       })
       await navigation
     } finally {
@@ -151,17 +152,33 @@ describe('cloud sign-in guard', () => {
       expect(router.currentRoute.value.name).toBe('cloud-login')
       expect(reportError).toHaveBeenCalledWith(
         error,
-        expect.objectContaining({ errorType: 'cloud_sign_in_check_failed' })
+        expect.objectContaining({ errorType: 'cloud_sign_in_check_failed' }),
       )
-    }
+    },
   )
+
+  it('redacts the invite token in the page view and keeps the rest of the query', async () => {
+    vi.mocked(cloudSignIn).mockResolvedValue('signed_out')
+    useAuthStore().isInitialized = true
+    const router = await createAppRouter()
+
+    await router.push('/?invite=abc&utm_source=google')
+
+    expect(window.location.search).toContain('abc')
+    expect(useTelemetry()?.trackPageView).toHaveBeenCalledExactlyOnceWith(
+      document.title,
+      {
+        path: 'http://localhost:3000/cloud/login?previousFullPath=%252F%253Finvite%253D[redacted]%2526utm_source%253Dgoogle',
+      },
+    )
+  })
 
   it('keeps the workspace picker path available after account choice', async () => {
     vi.mocked(cloudSignIn).mockResolvedValue('signed_in')
     useAuthStore().isInitialized = true
     useAuthStore().currentUser = fromPartial<User>({ uid: 'cloud-user' })
     vi.stubGlobal('__comfyDesktop2', {
-      Auth: { getCloudLaunchAccount: async () => 'desktop-user' }
+      Auth: { getCloudLaunchAccount: async () => 'desktop-user' },
     })
     const router = await createAppRouter()
 
@@ -169,7 +186,7 @@ describe('cloud sign-in guard', () => {
 
     expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
     expect(router.currentRoute.value.query.previousFullPath).toBe(
-      encodeURIComponent('/?workspace=team-a&workspace_open=1')
+      encodeURIComponent('/?workspace=team-a&workspace_open=1'),
     )
   })
 
@@ -182,24 +199,24 @@ describe('cloud sign-in guard', () => {
 
     expect(router.currentRoute.value.name).toBe('cloud-login')
     expect(router.currentRoute.value.query.previousFullPath).toBe(
-      userCheckDestination
+      userCheckDestination,
     )
   })
 
   it.for([
     {
       path: '/?workspace=team-a&workspace_open=1',
-      previousFullPath: workspaceDestination
+      previousFullPath: workspaceDestination,
     },
     { path: '/cloud/login', previousFullPath: undefined },
     {
       path: `/cloud/login?previousFullPath=${encodeURIComponent(workspaceDestination)}`,
-      previousFullPath: workspaceDestination
+      previousFullPath: workspaceDestination,
     },
     {
       path: `/cloud/user-check?previousFullPath=${encodeURIComponent(workspaceDestination)}`,
-      previousFullPath: userCheckDestination
-    }
+      previousFullPath: userCheckDestination,
+    },
   ])(
     'keeps the downstream destination when Cloud auth times out on $path',
     async ({ path, previousFullPath }) => {
@@ -213,12 +230,12 @@ describe('cloud sign-in guard', () => {
 
         expect(router.currentRoute.value.name).toBe('cloud-auth-timeout')
         expect(router.currentRoute.value.query.previousFullPath).toBe(
-          previousFullPath
+          previousFullPath,
         )
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it('keeps a newer recovery page open when the previous route times out', async () => {
@@ -249,29 +266,29 @@ describe('cloud sign-in guard', () => {
           name,
           query: {
             switchAccount: 'true',
-            previousFullPath: workspaceDestination
-          }
+            previousFullPath: workspaceDestination,
+          },
         })
         await vi.advanceTimersByTimeAsync(17_000)
         await navigation
 
         expect(router.currentRoute.value.name).toBe(name)
         expect(router.currentRoute.value.query.previousFullPath).toBe(
-          workspaceDestination
+          workspaceDestination,
         )
         expect(cloudSignIn).not.toHaveBeenCalled()
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it.for([
     { path: '/cloud/account-deleted', name: 'cloud-account-deleted' },
     {
       path: '/cloud/sorry-contact-support',
-      name: 'cloud-sorry-contact-support'
-    }
+      name: 'cloud-sorry-contact-support',
+    },
   ])(
     'shows the static public route $path while auth initializes',
     async ({ path, name }) => {
@@ -287,7 +304,7 @@ describe('cloud sign-in guard', () => {
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it('keeps OAuth consent reachable when Firebase initialization times out', async () => {
@@ -299,7 +316,7 @@ describe('cloud sign-in guard', () => {
       const requestId = '550e8400-e29b-41d4-a716-446655440000'
       const navigation = router.push({
         name: 'cloud-oauth-consent',
-        query: { oauth_request_id: requestId }
+        query: { oauth_request_id: requestId },
       })
       await vi.advanceTimersByTimeAsync(17_000)
       await navigation
@@ -315,7 +332,7 @@ describe('cloud sign-in guard', () => {
     vi.mocked(cloudSignIn).mockResolvedValue('signed_out')
     vi.mocked(useCurrentUser).mockReturnValue({
       ...useCurrentUser(),
-      isLoggedIn: computed(() => false)
+      isLoggedIn: computed(() => false),
     })
     useAuthStore().isInitialized = true
     const copy = document.createElement('div')
@@ -344,8 +361,8 @@ describe('cloud sign-in guard', () => {
       routeName: 'cloud-user-check',
       readSurveyStatus: async () => {
         throw new Error('Survey status unavailable')
-      }
-    }
+      },
+    },
   ])(
     'keeps the Open Cloud destination when redirecting to $routeName',
     async ({ routeName, readSurveyStatus }) => {
@@ -360,8 +377,8 @@ describe('cloud sign-in guard', () => {
 
       expect(router.currentRoute.value.name).toBe(routeName)
       expect(router.currentRoute.value.query.previousFullPath).toBe(
-        encodeURIComponent(destination)
+        encodeURIComponent(destination),
       )
-    }
+    },
   )
 })

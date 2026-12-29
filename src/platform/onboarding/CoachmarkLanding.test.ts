@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -10,7 +10,7 @@ import CoachmarkLanding from './CoachmarkLanding.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderLanding() {
@@ -20,9 +20,9 @@ function renderLanding() {
       message: 'A quick tour of the essentials.',
       primaryLabel: 'Start tutorial',
       skipLabel: 'Skip',
-      waitingForTarget: false
+      waitingForTarget: false,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -42,7 +42,7 @@ describe('CoachmarkLanding', () => {
     const user = userEvent.setup()
     const { emitted } = renderLanding()
     await user.click(
-      await screen.findByRole('button', { name: 'Start tutorial' })
+      await screen.findByRole('button', { name: 'Start tutorial' }),
     )
     expect(emitted().start).toHaveLength(1)
   })

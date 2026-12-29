@@ -17,7 +17,7 @@ function setup(initial: string[]) {
   const scope = effectScope()
   scopes.push(scope)
   const api = scope.run(() =>
-    usePaletteSwatchRow({ modelValue, container, onEditEnd })
+    usePaletteSwatchRow({ modelValue, container, onEditEnd }),
   )!
   return { modelValue, container, onEditEnd, ...api }
 }
@@ -52,18 +52,18 @@ describe('usePaletteSwatchRow', () => {
     {
       action: 'recoloring a swatch',
       run: (api: ReturnType<typeof setup>) => api.updateAt(1, '#c'),
-      key: ['color:1']
+      key: ['color:1'],
     },
     {
       action: 'removing a swatch',
       run: (api: ReturnType<typeof setup>) => api.remove(0),
-      key: []
+      key: [],
     },
     {
       action: 'adding a swatch',
       run: (api: ReturnType<typeof setup>) => api.addColor(),
-      key: []
-    }
+      key: [],
+    },
   ])('reports the end of an edit after $action', ({ run, key }) => {
     const api = setup(['#a', '#b'])
 
@@ -83,7 +83,7 @@ describe('usePaletteSwatchRow', () => {
   it('reorders via drag when the pointer crosses another swatch', () => {
     const { modelValue, container, onPointerDown, onEditEnd } = setup([
       '#a',
-      '#b'
+      '#b',
     ])
     for (const i of [0, 1]) {
       const swatch = document.createElement('div')
@@ -96,7 +96,7 @@ describe('usePaletteSwatchRow', () => {
 
     onPointerDown(0, { button: 0, clientX: 10, clientY: 10 } as PointerEvent)
     document.dispatchEvent(
-      new MouseEvent('pointermove', { clientX: 130, clientY: 10, buttons: 1 })
+      new MouseEvent('pointermove', { clientX: 130, clientY: 10, buttons: 1 }),
     )
     expect(modelValue.value).toEqual(['#b', '#a'])
     expect(onEditEnd).toHaveBeenCalledOnce()
@@ -115,7 +115,7 @@ describe('usePaletteSwatchRow', () => {
 
     onPointerDown(0, { button: 0, clientX: 10, clientY: 10 } as PointerEvent)
     document.dispatchEvent(
-      new MouseEvent('pointermove', { clientX: 130, clientY: 10, buttons: 0 })
+      new MouseEvent('pointermove', { clientX: 130, clientY: 10, buttons: 0 }),
     )
     expect(modelValue.value).toEqual(['#a', '#b'])
   })
@@ -127,7 +127,7 @@ describe('usePaletteSwatchRow', () => {
     container.value.appendChild(swatch)
     onPointerDown(0, { button: 2, clientX: 10, clientY: 10 } as PointerEvent)
     document.dispatchEvent(
-      new MouseEvent('pointermove', { clientX: 130, clientY: 10 })
+      new MouseEvent('pointermove', { clientX: 130, clientY: 10 }),
     )
     expect(modelValue.value).toEqual(['#a', '#b'])
   })

@@ -69,7 +69,7 @@
               'size-5',
               moreStatus === 'failed'
                 ? 'icon-[lucide--triangle-alert]'
-                : 'icon-[lucide--ellipsis]'
+                : 'icon-[lucide--ellipsis]',
             )
           "
         />
@@ -92,7 +92,7 @@ import {
   onMounted,
   ref,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -101,14 +101,14 @@ import AssetDetailsVideoThumb from '@/platform/assets/components/details/AssetDe
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import {
   getAssetInlineMediaUrl,
-  resolveMediaSrc
+  resolveMediaSrc,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { parseUrl } from '@/utils/urlSafety'
 
 const {
   assets,
   index,
-  moreStatus = 'idle'
+  moreStatus = 'idle',
 } = defineProps<{
   assets: readonly AssetItem[]
   index: number
@@ -125,8 +125,8 @@ const retryLabel = computed(() =>
   t(
     moreStatus === 'failed'
       ? 'assetDetails.loadMoreRetry'
-      : 'assetDetails.loadMoreLookFurther'
-  )
+      : 'assetDetails.loadMoreLookFurther',
+  ),
 )
 
 const strip = useTemplateRef('strip')
@@ -146,7 +146,7 @@ function measureEdges() {
   if (!el) return
   edges.value = {
     start: el.scrollLeft > 1,
-    end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
   }
 }
 
@@ -161,7 +161,7 @@ watch(
       ?.scrollIntoView({ block: 'nearest', inline: 'center' })
     measureEdges()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const VIDEO_POSTER_TIME = '#t=0.1'
@@ -216,7 +216,7 @@ function watchVideoThumbs() {
   if (!el) return
   nearView ??= new IntersectionObserver(trackNearView, {
     root: el,
-    rootMargin: NEAR_VIEW_MARGIN
+    rootMargin: NEAR_VIEW_MARGIN,
   })
   for (const thumb of watchedThumbs) {
     if (thumb.isConnected && thumb.dataset.videoThumb) continue
@@ -268,7 +268,7 @@ const thumbnails = computed(() =>
       thumbnail.kind !== 'image' &&
       !failedIds.value.has(item.id)
     return { item, thumbnail, videoId: loadsInView ? item.id : undefined }
-  })
+  }),
 )
 
 function forgetAssetsThatNoLongerLoadInView() {
@@ -286,13 +286,13 @@ onMounted(watchVideoThumbs)
 watch(
   () =>
     JSON.stringify(
-      thumbnails.value.map(({ item, videoId }) => [item.id, !!videoId])
+      thumbnails.value.map(({ item, videoId }) => [item.id, !!videoId]),
     ),
   () => {
     forgetAssetsThatNoLongerLoadInView()
     watchVideoThumbs()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 onBeforeUnmount(() => nearView?.disconnect())
 </script>

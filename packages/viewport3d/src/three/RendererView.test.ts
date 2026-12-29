@@ -34,7 +34,7 @@ function fakeRenderer() {
     setPixelRatio: vi.fn(),
     setClearColor: vi.fn(),
     forceContextLoss: vi.fn(),
-    dispose: vi.fn()
+    dispose: vi.fn(),
   })
 }
 
@@ -45,8 +45,8 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
     fromPartial<CanvasRenderingContext2D & GPUCanvasContext>({
       drawImage,
-      globalCompositeOperation: 'source-over'
-    })
+      globalCompositeOperation: 'source-over',
+    }),
   )
 })
 
@@ -108,7 +108,7 @@ describe('RendererView', () => {
     expect(view.renderer.outputColorSpace).toBe(THREE.LinearSRGBColorSpace)
     expect(view.renderer.setClearColor).toHaveBeenCalledWith(
       view.state.clearColor,
-      0.25
+      0.25,
     )
 
     view.dispose()
@@ -131,7 +131,7 @@ describe('RendererView', () => {
       0,
       0,
       400,
-      300
+      300,
     )
 
     view.dispose()
@@ -191,13 +191,13 @@ describe('RendererView', () => {
         10,
         20,
         100,
-        50
+        50,
       )
       expect(target.viewport.toArray()).toEqual([10, 20, 100, 50])
       expect(target.scissor.toArray()).toEqual([10, 20, 100, 50])
       expect(target.scissorTest).toBe(true)
       expect(view.getViewport(new THREE.Vector4()).toArray()).toEqual([
-        10, 20, 100, 50
+        10, 20, 100, 50,
       ])
 
       view.dispose()
@@ -225,7 +225,7 @@ describe('RendererView', () => {
       expect(quad.material.uniforms.tDiffuse.value).toBe(target.texture)
       expect(quad.material.uniforms.uvScale.value.toArray()).toEqual([0.5, 0.5])
       expect(
-        vi.mocked(view.renderer.render).mock.invocationCallOrder.at(-1)
+        vi.mocked(view.renderer.render).mock.invocationCallOrder.at(-1),
       ).toBeLessThan(drawImage.mock.invocationCallOrder.at(-1)!)
 
       view.dispose()

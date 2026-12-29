@@ -6,7 +6,7 @@ import { forEachNode } from '@/utils/graphTraversalUtil'
 
 function domWidgetsOf(node: LGraphNode): BaseDOMWidget[] {
   return (node.widgets ?? []).filter(
-    (w) => w instanceof DOMWidgetImpl || w instanceof ComponentWidgetImpl
+    (w) => w instanceof DOMWidgetImpl || w instanceof ComponentWidgetImpl,
   )
 }
 

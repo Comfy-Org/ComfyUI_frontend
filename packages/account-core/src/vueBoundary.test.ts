@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it } from 'vitest'
 
 const SRC_DIR = dirname(fileURLToPath(import.meta.url))
@@ -13,7 +14,7 @@ const VUE_DEPENDENCY = /^(vue|@vueuse\/|@vitejs\/plugin-vue)/
 
 const withoutComments = (source: string) =>
   source.replace(COMMENT_OR_STRING, (token) =>
-    token.startsWith('/') ? ' ' : token
+    token.startsWith('/') ? ' ' : token,
   )
 
 const importsVue = (source: string) => VUE_IMPORT.test(withoutComments(source))
@@ -42,7 +43,7 @@ describe('vue boundary', () => {
     ["import { cn } from '@vueuse-lookalike/core'", false],
     ["// import { ref } from 'vue'", false],
     ["/* import { ref } from 'vue' */", false],
-    ["// see https://comfy.org, then import 'vue'", false]
+    ["// see https://comfy.org, then import 'vue'", false],
   ] as const)('reads %s as a Vue import: %s', ([source, isVueImport]) => {
     expect(importsVue(source)).toBe(isVueImport)
   })
@@ -64,7 +65,7 @@ describe('vue boundary', () => {
       'dependencies',
       'devDependencies',
       'peerDependencies',
-      'optionalDependencies'
+      'optionalDependencies',
     ].flatMap((field) => Object.keys(manifest[field] ?? {}))
 
     expect(declared.filter((name) => VUE_DEPENDENCY.test(name))).toEqual([])
@@ -72,7 +73,7 @@ describe('vue boundary', () => {
 
   it('ships no view entry, so a host reaches the Vue layer through @comfyorg/account-ui', () => {
     const {
-      exports: entries
+      exports: entries,
     }: {
       exports: Record<string, string | Record<string, string>>
     } = JSON.parse(readFileSync(PACKAGE_JSON, 'utf8'))
@@ -80,9 +81,9 @@ describe('vue boundary', () => {
     expect(
       Object.values(entries)
         .flatMap((entry) =>
-          typeof entry === 'string' ? [entry] : Object.values(entry)
+          typeof entry === 'string' ? [entry] : Object.values(entry),
         )
-        .filter((file) => file.endsWith('.vue'))
+        .filter((file) => file.endsWith('.vue')),
     ).toEqual([])
   })
 })

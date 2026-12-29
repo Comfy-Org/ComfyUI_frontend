@@ -10,7 +10,7 @@ const zMarker = z.object({ uid: z.string(), at: z.number() })
 export function markInteractiveSignIn(uid: string): void {
   safeSessionStorage.setItem(
     STORAGE_KEY,
-    JSON.stringify({ uid, at: Date.now() })
+    JSON.stringify({ uid, at: Date.now() }),
   )
 }
 
@@ -38,7 +38,7 @@ export function hasPendingInteractiveSignIn(): boolean {
 /** Checks a fresh marker for this Firebase user. Recovery can keep it until confirmation. */
 export function takeInteractiveSignIn(
   uid: string,
-  { keepUntilConfirmed = false }: { keepUntilConfirmed?: boolean } = {}
+  { keepUntilConfirmed = false }: { keepUntilConfirmed?: boolean } = {},
 ): boolean {
   const marker = readFreshMarker()
   if (!keepUntilConfirmed) clearInteractiveSignIn()

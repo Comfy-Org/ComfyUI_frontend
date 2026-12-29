@@ -1,6 +1,6 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -11,7 +11,7 @@ import { api } from '@/scripts/api'
 
 import {
   getCoreEquivalent,
-  getInstalledCoreEquivalent
+  getInstalledCoreEquivalent,
 } from './coreEquivalentAllowlist'
 import { fetchNodeReplacements } from './nodeReplacementService'
 import type { NodeReplacement, NodeReplacementResponse } from './types'
@@ -27,7 +27,7 @@ function serializeForReplacement(node: LGraphNode) {
   } catch (error) {
     reportError(error, {
       surface: 'graph',
-      errorType: 'failure_serializing_installed_node_for_replacement'
+      errorType: 'failure_serializing_installed_node_for_replacement',
     })
     return null
   }
@@ -38,7 +38,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   const replacements = ref<NodeReplacementResponse>({})
   const isLoaded = ref(false)
   const isEnabled = computed(() =>
-    settingStore.get('Comfy.NodeReplacement.Enabled')
+    settingStore.get('Comfy.NodeReplacement.Enabled'),
   )
 
   async function load() {
@@ -68,14 +68,14 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   }
 
   function getMissingNodeReplacement(
-    node: Parameters<typeof getCoreEquivalent>[0]
+    node: Parameters<typeof getCoreEquivalent>[0],
   ) {
     return resolveMissingNodeReplacement(node.type, getCoreEquivalent(node))
   }
 
   function resolveMissingNodeReplacement(
     type: string,
-    candidate?: NodeReplacement | null
+    candidate?: NodeReplacement | null,
   ): NodeReplacement | null {
     if (!isEnabled.value) return null
     return (
@@ -99,7 +99,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     const local = getInstalledCoreEquivalent(
       node.type,
       source.python_module,
-      () => serializeForReplacement(node)
+      () => serializeForReplacement(node),
     )
     if (!local) return null
     return isCoreTarget(local.new_node_id) ? local : null
@@ -114,6 +114,6 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     getMissingNodeReplacement,
     resolveMissingNodeReplacement,
     getReplacementFor,
-    hasReplacement
+    hasReplacement,
   }
 })

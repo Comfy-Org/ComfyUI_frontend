@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-
 import type {
   AskUserResolution,
-  DeleteApprovalPart
+  DeleteApprovalPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 const { part, answering = false } = defineProps<{
@@ -23,7 +22,7 @@ const STATUS_TEXT: Record<AskUserResolution['status'], string> = {
   answered: 'agent.deleteApproval.answered',
   closed: 'agent.deleteApproval.closed',
   retired: 'agent.deleteApproval.retired',
-  unconfirmed: 'agent.deleteApproval.unconfirmed'
+  unconfirmed: 'agent.deleteApproval.unconfirmed',
 }
 
 const decision = computed(() => {

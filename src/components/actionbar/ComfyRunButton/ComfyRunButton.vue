@@ -8,13 +8,13 @@ import { defineAsyncComponent } from 'vue'
 import { isCloud } from '@/platform/distribution/types'
 
 const CloudRunButtonWrapper = defineAsyncComponent(
-  () => import('./CloudRunButtonWrapper.vue')
+  () => import('./CloudRunButtonWrapper.vue'),
 )
 const ComfyQueueButton = defineAsyncComponent(
-  () => import('@/platform/queue/components/run/ComfyQueueButton.vue')
+  () => import('@/platform/queue/components/run/ComfyQueueButton.vue'),
 )
 const LocalRunButtonWrapper = defineAsyncComponent(
-  () => import('@/platform/auth/components/LocalRunButtonWrapper.vue')
+  () => import('@/platform/auth/components/LocalRunButtonWrapper.vue'),
 )
 
 function selectRunButton() {

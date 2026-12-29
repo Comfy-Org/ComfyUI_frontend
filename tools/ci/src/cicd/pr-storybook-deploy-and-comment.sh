@@ -52,8 +52,8 @@ COMMENT_MARKER="<!-- STORYBOOK_BUILD_STATUS -->"
 
 # Install wrangler if not available (output to stderr for debugging)
 if ! command -v wrangler > /dev/null 2>&1; then
-    echo "Installing wrangler 4.147.0..." >&2
-    npm install -g wrangler@4.147.0 >&2 || {
+    echo "Installing wrangler v4..." >&2
+    npm install -g wrangler@4.173.1 >&2 || {
         echo "Failed to install wrangler" >&2
         echo "failed"
         return

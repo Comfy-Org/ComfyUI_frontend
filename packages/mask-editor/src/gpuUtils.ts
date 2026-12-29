@@ -1,7 +1,7 @@
 import type {
   Point2D,
   Point2D as Point,
-  Extents as DirtyRect
+  Extents as DirtyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 /**
@@ -13,7 +13,7 @@ import type {
 export function clampDirtyRect(
   rect: DirtyRect,
   canvasWidth: number,
-  canvasHeight: number
+  canvasHeight: number,
 ): { dx: number; dy: number; dw: number; dh: number } {
   const full = { dx: 0, dy: 0, dw: canvasWidth, dh: canvasHeight }
   if (rect.minX === Infinity || rect.maxX === -Infinity) return full
@@ -29,7 +29,7 @@ export function clampDirtyRect(
 export function buildStrokePoints(
   points: Point[],
   skipResampling: boolean,
-  stepSize: number
+  stepSize: number,
 ): (Point2D & { pressure: number })[] {
   if (skipResampling) {
     return points.map((p) => ({ x: p.x, y: p.y, pressure: 1.0 }))
@@ -40,14 +40,14 @@ export function buildStrokePoints(
     const p2 = points[i + 1]
     const steps = Math.max(
       1,
-      Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y) / stepSize)
+      Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y) / stepSize),
     )
     for (let s = 0; s <= steps; s++) {
       const t = s / steps
       result.push({
         x: p1.x + (p2.x - p1.x) * t,
         y: p1.y + (p2.y - p1.y) * t,
-        pressure: 1.0
+        pressure: 1.0,
       })
     }
   }

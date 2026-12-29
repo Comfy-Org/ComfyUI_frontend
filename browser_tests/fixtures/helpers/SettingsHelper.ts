@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test'
-
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { Page } from '@playwright/test'
 
 export class SettingsHelper {
   constructor(private readonly page: Page) {}
@@ -10,7 +9,7 @@ export class SettingsHelper {
       async ({ id, value }) => {
         await window.app!.extensionManager.setting.set(id, value)
       },
-      { id: settingId, value: settingValue }
+      { id: settingId, value: settingValue },
     )
     await nextFrame(this.page)
   }
@@ -27,7 +26,7 @@ export class SettingsHelper {
    * rather than persisted. Returns `undefined` for a setting never written.
    */
   async getPersistedSetting<T = unknown>(
-    settingId: string
+    settingId: string,
   ): Promise<T | undefined> {
     return (await this.page.evaluate(async (id) => {
       const persisted = await window.app!.api.getSettings()

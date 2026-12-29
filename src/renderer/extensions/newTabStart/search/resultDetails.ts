@@ -10,7 +10,7 @@ const GENERATION_BY_MEDIA: Record<string, DetailKey> = {
   image: 'imageGeneration',
   video: 'videoGeneration',
   audio: 'audioGeneration',
-  '3d': 'threeDGeneration'
+  '3d': 'threeDGeneration',
 }
 
 type OutputHints = {
@@ -38,17 +38,17 @@ interface FormatOptions {
 /** Model download size in the user's locale, such as "44.5 GB" or "320 MB". */
 export function formatDownloadSize(
   bytes: number,
-  { t, locale }: FormatOptions
+  { t, locale }: FormatOptions,
 ): string {
   if (bytes >= GIGABYTE) {
     const size = new Intl.NumberFormat(locale, {
       minimumFractionDigits: 1,
-      maximumFractionDigits: 1
+      maximumFractionDigits: 1,
     }).format(bytes / GIGABYTE)
     return t('newTabStart.sizeGigabytes', { size })
   }
   const size = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 0
+    maximumFractionDigits: 0,
   }).format(Math.max(1, Math.round(bytes / MEGABYTE)))
   return t('newTabStart.sizeMegabytes', { size })
 }
@@ -62,7 +62,7 @@ export interface ResultDetailPart {
 /** A template result's second line, in parts: what it makes, what is left to download, Partner. */
 export function templateResultDetailParts(
   template: TemplateInfo,
-  { downloadBytes, t, locale }: FormatOptions & { downloadBytes?: number }
+  { downloadBytes, t, locale }: FormatOptions & { downloadBytes?: number },
 ): ResultDetailPart[] {
   const generation = generationKey(template)
   const parts: ResultDetailPart[] = []
@@ -72,8 +72,8 @@ export function templateResultDetailParts(
     parts.push({
       kind: 'download',
       text: t('newTabStart.downloadSize', {
-        size: formatDownloadSize(downloadBytes, { t, locale })
-      })
+        size: formatDownloadSize(downloadBytes, { t, locale }),
+      }),
     })
   if (template.openSource === false)
     parts.push({ kind: 'partner', text: t('newTabStart.partner') })

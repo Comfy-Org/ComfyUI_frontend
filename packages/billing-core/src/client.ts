@@ -42,11 +42,11 @@ import type {
   TeamCreditStopSummary,
   TopupAutoTopUpSettings,
   TopupPurchase,
-  TopupQuoteResponse
+  TopupQuoteResponse,
 } from '@comfyorg/ingest-types'
 import {
   zRetentionAcceptance,
-  zRetentionFlowResponse
+  zRetentionFlowResponse,
 } from '@comfyorg/ingest-types/zod'
 import type { BillingTelemetryEvent } from '@comfyorg/account-core/billing'
 import type { AxiosInstance, AxiosRequestConfig } from 'axios'
@@ -83,7 +83,7 @@ export interface PreviewSubscribeOptions {
 function assertExclusivePaymentCredentials(options: SubscribeOptions): void {
   if (options.confirmationToken && options.savedPaymentMethodId) {
     throw new TypeError(
-      'confirmationToken and savedPaymentMethodId are mutually exclusive'
+      'confirmationToken and savedPaymentMethodId are mutually exclusive',
     )
   }
 }
@@ -134,7 +134,7 @@ const SERVED_TOP_UP_DENIALS: Record<BillingTopUpDenial, true> = {
   topup_purchases_paused: true,
   free_plan: true,
   no_subscription: true,
-  subscription_ended: true
+  subscription_ended: true,
 }
 
 function isBillingTopUpDenial(reason: string): reason is BillingTopUpDenial {
@@ -142,7 +142,7 @@ function isBillingTopUpDenial(reason: string): reason is BillingTopUpDenial {
 }
 
 export function parseBillingTopUpDenial(
-  reason: string | undefined
+  reason: string | undefined,
 ): BillingTopUpDenial | undefined {
   return reason !== undefined && isBillingTopUpDenial(reason)
     ? reason
@@ -189,7 +189,7 @@ export function createBillingApi({
   requestAuth,
   resolveUrl,
   handleError,
-  trackBillingEvent
+  trackBillingEvent,
 }: BillingApiOptions) {
   function handleAxiosError(error: unknown, operation: string): never {
     return handleError(error, operation)
@@ -217,7 +217,7 @@ export function createBillingApi({
       try {
         const response = await client.get<BillingStatusResponse>(
           resolveUrl('/billing/status'),
-          auth
+          auth,
         )
         return response.data
       } catch (err) {
@@ -229,7 +229,7 @@ export function createBillingApi({
       try {
         const response = await client.get<BillingBalanceResponse>(
           resolveUrl('/billing/balance'),
-          auth
+          auth,
         )
         return response.data
       } catch (err) {
@@ -237,13 +237,13 @@ export function createBillingApi({
       }
     },
     async getBillingCapabilities(
-      signal?: AbortSignal
+      signal?: AbortSignal,
     ): Promise<BillingCapabilitiesResponse> {
       const auth = await requestAuth()
       try {
         const response = await client.get<BillingCapabilitiesResponse>(
           resolveUrl('/billing/capabilities'),
-          { ...auth, timeout: 10_000, signal }
+          { ...auth, timeout: 10_000, signal },
         )
         return response.data
       } catch (err) {
@@ -255,7 +255,7 @@ export function createBillingApi({
       try {
         const response = await client.get<AutoReloadSettings>(
           resolveUrl('/billing/auto-reload'),
-          { ...auth, timeout: 10_000 }
+          { ...auth, timeout: 10_000 },
         )
         return response.data
       } catch (err) {
@@ -267,7 +267,7 @@ export function createBillingApi({
       try {
         const response = await client.get<BillingPlansResponse>(
           resolveUrl('/billing/plans'),
-          auth
+          auth,
         )
         return response.data
       } catch (err) {
@@ -279,7 +279,7 @@ export function createBillingApi({
       try {
         const response = await client.get<SavedPaymentMethod[]>(
           resolveUrl('/billing/payment-methods'),
-          auth
+          auth,
         )
         return response.data
       } catch (err) {
@@ -288,7 +288,7 @@ export function createBillingApi({
     },
     async previewSubscribe(
       planSlug: string,
-      options: PreviewSubscribeOptions = {}
+      options: PreviewSubscribeOptions = {},
     ): Promise<PreviewSubscribeResponse> {
       const auth = await requestAuth()
       try {
@@ -297,9 +297,9 @@ export function createBillingApi({
           {
             plan_slug: planSlug,
             team_credit_stop_id: options.teamCreditStopId,
-            promotion_code: options.promotionCode
+            promotion_code: options.promotionCode,
           } satisfies PreviewSubscribeRequest,
-          auth
+          auth,
         )
         return response.data
       } catch (err) {
@@ -308,7 +308,7 @@ export function createBillingApi({
     },
     async subscribe(
       planSlug: string,
-      options: SubscribeOptions = {}
+      options: SubscribeOptions = {},
     ): Promise<SubscribeResponse> {
       assertExclusivePaymentCredentials(options)
       const auth = await requestAuth()
@@ -316,7 +316,7 @@ export function createBillingApi({
         trackBillingEvent({
           operation: 'subscription_checkout',
           stage: 'request_sent',
-          outcome: 'pending'
+          outcome: 'pending',
         })
         const response = await client.post<SubscribeResponse>(
           resolveUrl('/billing/subscribe'),
@@ -332,16 +332,16 @@ export function createBillingApi({
             team_credit_stop_id: options.teamCreditStopId,
             billing_cycle: options.billingCycle,
             confirm_reactivation: options.confirmReactivation,
-            proration_at: options.prorationAt
+            proration_at: options.prorationAt,
           } satisfies SubscribeRequest,
-          auth
+          auth,
         )
         trackBillingEvent({
           operation: 'subscription_checkout',
           stage: 'checkout_received',
           outcome: 'pending',
           billing_op_id: response.data.billing_op_id,
-          checkout_status: response.data.status
+          checkout_status: response.data.status,
         })
         return response.data
       } catch (err) {
@@ -349,16 +349,16 @@ export function createBillingApi({
       }
     },
     async cancelSubscription(
-      idempotencyKey?: string
+      idempotencyKey?: string,
     ): Promise<CancelSubscriptionResponse> {
       const auth = await requestAuth()
       try {
         const response = await client.post<CancelSubscriptionResponse>(
           resolveUrl('/billing/subscription/cancel'),
           {
-            idempotency_key: idempotencyKey
+            idempotency_key: idempotencyKey,
           } satisfies CancelSubscriptionRequest,
-          auth
+          auth,
         )
         return response.data
       } catch (err) {
@@ -371,7 +371,7 @@ export function createBillingApi({
         const response = await client.post<unknown>(
           resolveUrl('/billing/retention/prepare'),
           {},
-          { ...auth, timeout: 5_000 }
+          { ...auth, timeout: 5_000 },
         )
         return zRetentionFlowResponse.parse(response.data)
       } catch (err) {
@@ -379,14 +379,14 @@ export function createBillingApi({
       }
     },
     async acceptRetentionOffer(
-      sessionId: string
+      sessionId: string,
     ): Promise<RetentionAcceptance> {
       const auth = await requestAuth()
       try {
         const response = await client.post<unknown>(
           resolveUrl('/billing/retention/accept'),
           { session_id: sessionId } satisfies RetentionAcceptRequest,
-          auth
+          auth,
         )
         return zRetentionAcceptance.parse(response.data)
       } catch (err) {
@@ -394,14 +394,14 @@ export function createBillingApi({
       }
     },
     async recordRetentionFlowEvent(
-      request: RetentionFlowEventRequest
+      request: RetentionFlowEventRequest,
     ): Promise<void> {
       const auth = await requestAuth()
       try {
         await client.post(
           resolveUrl('/billing/retention/events'),
           request,
-          auth
+          auth,
         )
       } catch (err) {
         handleAxiosError(err, 'recordRetentionFlowEvent')
@@ -413,7 +413,7 @@ export function createBillingApi({
         const response = await client.post<ResubscribeResponse>(
           resolveUrl('/billing/subscription/resubscribe'),
           { idempotency_key: idempotencyKey } satisfies ResubscribeRequest,
-          auth
+          auth,
         )
         return response.data
       } catch (err) {
@@ -421,16 +421,16 @@ export function createBillingApi({
       }
     },
     async revertScheduledChange(
-      idempotencyKey?: string
+      idempotencyKey?: string,
     ): Promise<RevertScheduledChangeResponse> {
       const auth = await requestAuth()
       try {
         const response = await client.post<RevertScheduledChangeResponse>(
           resolveUrl('/billing/subscription/revert-scheduled-change'),
           {
-            idempotency_key: idempotencyKey
+            idempotency_key: idempotencyKey,
           } satisfies RevertScheduledChangeRequest,
-          auth
+          auth,
         )
         return response.data
       } catch (err) {
@@ -439,7 +439,7 @@ export function createBillingApi({
     },
     async getPaymentPortalUrl(
       returnUrl?: string,
-      flowType?: PaymentPortalRequest['flow_type']
+      flowType?: PaymentPortalRequest['flow_type'],
     ): Promise<PaymentPortalResponse> {
       const auth = await requestAuth()
       try {
@@ -447,9 +447,9 @@ export function createBillingApi({
           resolveUrl('/billing/payment-portal'),
           {
             return_url: returnUrl,
-            flow_type: flowType
+            flow_type: flowType,
           } satisfies PaymentPortalRequest,
-          { ...auth, timeout: 30_000 }
+          { ...auth, timeout: 30_000 },
         )
         return response.data
       } catch (err) {
@@ -458,29 +458,29 @@ export function createBillingApi({
     },
     async createTopup(
       amountCents: number,
-      idempotencyKey?: string
+      idempotencyKey?: string,
     ): Promise<CreateTopupResponse> {
       const auth = await requestAuth()
       try {
         trackBillingEvent({
           operation: 'topup',
           stage: 'request_sent',
-          outcome: 'pending'
+          outcome: 'pending',
         })
         const response = await client.post<CreateTopupResponse>(
           resolveUrl('/billing/topup'),
           {
             amount_cents: amountCents,
-            idempotency_key: idempotencyKey
+            idempotency_key: idempotencyKey,
           } satisfies CreateTopupRequest,
-          auth
+          auth,
         )
         trackBillingEvent({
           operation: 'topup',
           stage: 'checkout_received',
           outcome: 'pending',
           billing_op_id: response.data.billing_op_id,
-          checkout_status: response.data.status
+          checkout_status: response.data.status,
         })
         return response.data
       } catch (err) {
@@ -491,7 +491,7 @@ export function createBillingApi({
       amountCents: number,
       returnUrl: string,
       signal?: AbortSignal,
-      autoTopUp?: TopupAutoTopUpSettings
+      autoTopUp?: TopupAutoTopUpSettings,
     ): Promise<CreateTopupCheckoutResponse> {
       const auth = await requestAuth()
       throwIfSignalAborted(signal)
@@ -502,9 +502,9 @@ export function createBillingApi({
             amount_cents: amountCents,
             return_url: returnUrl,
             idempotency_key: crypto.randomUUID(),
-            ...(autoTopUp === undefined ? {} : { auto_top_up: autoTopUp })
+            ...(autoTopUp === undefined ? {} : { auto_top_up: autoTopUp }),
           } satisfies CreateTopupCheckoutRequest,
-          { ...auth, signal }
+          { ...auth, signal },
         )
         return response.data
       } catch (err) {
@@ -514,7 +514,7 @@ export function createBillingApi({
     async createTopupPurchase(
       amountCents: number,
       signal?: AbortSignal,
-      autoTopUp?: TopupAutoTopUpSettings
+      autoTopUp?: TopupAutoTopUpSettings,
     ): Promise<TopupPurchase> {
       const auth = await requestAuth()
       throwIfSignalAborted(signal)
@@ -523,25 +523,43 @@ export function createBillingApi({
           resolveUrl('/billing/topup/purchases'),
           {
             amount_cents: amountCents,
-            ...(autoTopUp === undefined ? {} : { auto_top_up: autoTopUp })
+            ...(autoTopUp === undefined ? {} : { auto_top_up: autoTopUp }),
           } satisfies CreateTopupPurchaseRequest,
-          { ...auth, signal }
+          { ...auth, signal },
         )
         return response.data
       } catch (err) {
         handleAxiosError(err, 'createTopupPurchase')
       }
     },
+    async getTopupPurchase(
+      purchaseId: string,
+      signal?: AbortSignal,
+    ): Promise<TopupPurchase> {
+      const auth = await requestAuth()
+      throwIfSignalAborted(signal)
+      try {
+        const response = await client.get<TopupPurchase>(
+          resolveUrl(
+            `/billing/topup/purchases/${encodeURIComponent(purchaseId)}`,
+          ),
+          { ...auth, signal, timeout: 10_000 },
+        )
+        return response.data
+      } catch (err) {
+        handleAxiosError(err, 'getTopupPurchase')
+      }
+    },
     async quoteTopup(
       amountCents: number,
-      signal?: AbortSignal
+      signal?: AbortSignal,
     ): Promise<TopupQuoteResponse> {
       const auth = await requestAuth()
       try {
         const response = await client.post<TopupQuoteResponse>(
           resolveUrl('/billing/topup/quote'),
           { amount_cents: amountCents } satisfies CreateTopupQuoteRequest,
-          { ...auth, signal }
+          { ...auth, signal },
         )
         return response.data
       } catch (err) {
@@ -553,7 +571,7 @@ export function createBillingApi({
       try {
         const response = await client.get<HostedTopupCheckoutList>(
           resolveUrl('/billing/topup/checkouts'),
-          { ...auth, timeout: 10_000 }
+          { ...auth, timeout: 10_000 },
         )
         return response.data
       } catch (err) {
@@ -562,16 +580,16 @@ export function createBillingApi({
     },
     async getTopupCheckout(
       sessionId: string,
-      signal?: AbortSignal
+      signal?: AbortSignal,
     ): Promise<HostedTopupCheckout> {
       const auth = await requestAuth()
       throwIfSignalAborted(signal)
       try {
         const response = await client.get<HostedTopupCheckout>(
           resolveUrl(
-            `/billing/topup/checkouts/${encodeURIComponent(sessionId)}`
+            `/billing/topup/checkouts/${encodeURIComponent(sessionId)}`,
           ),
-          { ...auth, timeout: 10_000, signal }
+          { ...auth, timeout: 10_000, signal },
         )
         return response.data
       } catch (err) {
@@ -579,13 +597,13 @@ export function createBillingApi({
       }
     },
     async getBillingEvents(
-      params?: GetBillingEventsParams
+      params?: GetBillingEventsParams,
     ): Promise<BillingEventsResponse> {
       const auth = await requestAuth()
       try {
         const response = await client.get<BillingEventsResponse>(
           resolveUrl('/billing/events'),
-          { ...auth, params }
+          { ...auth, params },
         )
         return response.data
       } catch (err) {
@@ -599,7 +617,7 @@ export function createBillingApi({
         await client.post(
           resolveUrl(`/billing/ops/${encodeURIComponent(opId)}/cancel`),
           undefined,
-          { ...auth, timeout: 30_000, ...(signal && { signal }) }
+          { ...auth, timeout: 30_000, ...(signal && { signal }) },
         )
       } catch (err) {
         handleAxiosError(err, 'cancelBillingOp')
@@ -607,20 +625,20 @@ export function createBillingApi({
     },
     async getBillingOpStatus(
       opId: string,
-      signal?: AbortSignal
+      signal?: AbortSignal,
     ): Promise<BillingOpStatusResponse> {
       const auth = await billingReadAuth(signal)
       throwIfSignalAborted(signal)
       try {
         const response = await client.get<BillingOpStatusResponse>(
           resolveUrl(`/billing/ops/${encodeURIComponent(opId)}`),
-          { ...auth, timeout: 30_000, ...(signal && { signal }) }
+          { ...auth, timeout: 30_000, ...(signal && { signal }) },
         )
         return response.data
       } catch (err) {
         handleAxiosError(err, 'getBillingOpStatus')
       }
-    }
+    },
   }
 }
 

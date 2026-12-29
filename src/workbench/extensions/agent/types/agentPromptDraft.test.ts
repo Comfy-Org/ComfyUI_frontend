@@ -11,17 +11,17 @@ describe('hasAgentPromptDraftContent', () => {
     {
       name: 'only an attachment',
       draft: { text: '', attachments: [{} as ComposerAttachment] },
-      has: true
+      has: true,
     },
     {
       name: 'only a workflow reference',
       draft: {
         text: '',
-        workflowReferences: [{ id: 'wf-1', name: 'Street', textOffset: 0 }]
+        workflowReferences: [{ id: 'wf-1', name: 'Street', textOffset: 0 }],
       },
-      has: true
+      has: true,
     },
-    { name: 'nothing', draft: { text: '', attachments: [] }, has: false }
+    { name: 'nothing', draft: { text: '', attachments: [] }, has: false },
   ])('is $has for $name', ({ draft, has }) => {
     expect(hasAgentPromptDraftContent(draft)).toBe(has)
   })

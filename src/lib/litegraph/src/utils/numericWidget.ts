@@ -1,3 +1,9 @@
+import {
+  decimalPlaces,
+  roundToMultiple,
+  significantFractionDigits,
+} from '@/utils/mathUtil'
+
 /**
  * Coerces a numeric widget value for legacy canvas rendering.
  *
@@ -19,17 +25,10 @@ function positive(value: unknown): number | undefined {
     : undefined
 }
 
-/** The fewest decimal places that represent `value` exactly. */
-function decimalPlaces(value: number): number {
-  let digits = 0
-  while (digits < 20 && Number(value.toFixed(digits)) !== value) digits++
-  return digits
-}
-
 /** Decimal places a FLOAT spec implies: those of `round`, else of `step`, else of the 0.5 default step. */
 export function precisionFor({
   round,
-  step
+  step,
 }: {
   round?: unknown
   step?: unknown
@@ -43,51 +42,90 @@ export function precisionOption(value: unknown): number | undefined {
   return Math.min(Math.max(Math.trunc(value), 0), 100)
 }
 
-/** The smallest step `places` decimals can show, such as 0.01 for 2. */
-export function stepForPrecision(places: number): number {
-  return Number((10 ** -places).toFixed(places))
-}
+const SIGNIFICANT_DIGITS = 15
 
-/** Snaps `value` to the nearest multiple of `round`, without float error in the last decimal. */
-export function snapToRound(
+/** Snaps a value reached by stepping `step` to `round`, else to the decimals of `precision` and `step`. */
+export function snapSteppedValue(
   value: number,
-  round: number,
-  precision = decimalPlaces(round)
+  step: number | undefined,
+  { round, precision }: { round?: unknown; precision?: unknown },
 ): number {
-  return Number((Math.round(value / round) * round).toFixed(precision))
+  const declared = precisionOption(precision)
+  const grid = positive(round)
+  if (grid !== undefined)
+    return roundToMultiple(
+      value,
+      grid,
+      Math.max(declared ?? 0, decimalPlaces(grid)),
+    )
+  const stepSize = positive(step)
+  const stepPlaces =
+    stepSize === undefined
+      ? 0
+      : decimalPlaces(Number(stepSize.toPrecision(SIGNIFICANT_DIGITS)))
+  if (declared === undefined && stepPlaces === 0) return value
+  return Number(value.toFixed(Math.max(declared ?? 0, stepPlaces)))
 }
 
 const numberFormats = new Map<string, Intl.NumberFormat>()
 
-/** Intl options for `precision` decimals without -0, padded with trailing zeros unless `trimZeros`. */
+let negativeSignDisplay: boolean | undefined
+
+function supportsNegativeSignDisplay(): boolean {
+  if (negativeSignDisplay === undefined) {
+    try {
+      new Intl.NumberFormat('en-US', { signDisplay: 'negative' })
+      negativeSignDisplay = true
+    } catch {
+      negativeSignDisplay = false
+    }
+  }
+  return negativeSignDisplay
+}
+
+/** Intl options without -0 where supported that pad to `precision` unless `trimZeros`, and keep any further decimals `value` has. */
 export function numericFormatOptions(
   precision?: number,
-  { trimZeros = false } = {}
+  { trimZeros = false, value }: { trimZeros?: boolean; value?: number } = {},
 ): Intl.NumberFormatOptions {
   return {
     minimumFractionDigits: trimZeros ? undefined : precision,
-    maximumFractionDigits: precision,
-    signDisplay: 'negative'
+    maximumFractionDigits:
+      precision === undefined || value === undefined
+        ? precision
+        : Math.max(
+            precision,
+            significantFractionDigits(value, SIGNIFICANT_DIGITS),
+          ),
+    ...(supportsNegativeSignDisplay() && { signDisplay: 'negative' as const }),
   }
 }
 
-/** Formats to `precision` decimals (at most 3 when unset), padding to an explicit `precision` unless `trimZeros`. */
+/** Formats with at least `precision` decimals (at most 3 when unset), padding unless `trimZeros`. */
 export function formatNumericWidgetValue(
   value: unknown,
   precision?: number,
-  { locale = 'en-US', useGrouping = false, trimZeros = false } = {}
+  { locale = 'en-US', useGrouping = false, trimZeros = false } = {},
 ): string {
   const number = coerceNumericWidgetValue(value)
   if (!Number.isFinite(number)) return String(number)
-  const key = `${locale}|${precision}|${useGrouping}|${trimZeros}`
+  const options = numericFormatOptions(precision, { trimZeros, value: number })
+  const maximumFractionDigits = options.maximumFractionDigits ?? 3
+  const key = `${locale}|${precision}|${maximumFractionDigits}|${useGrouping}|${trimZeros}`
   let format = numberFormats.get(key)
   if (!format) {
     format = new Intl.NumberFormat(locale, {
-      ...numericFormatOptions(precision, { trimZeros }),
-      maximumFractionDigits: precision ?? 3,
-      useGrouping
+      ...options,
+      maximumFractionDigits,
+      useGrouping,
     })
     numberFormats.set(key, format)
   }
+  if (
+    number <= 0 &&
+    !supportsNegativeSignDisplay() &&
+    format.format(-number) === format.format(0)
+  )
+    return format.format(0)
   return format.format(number)
 }

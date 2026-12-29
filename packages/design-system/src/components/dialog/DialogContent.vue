@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
+import { useWindowSize } from '@vueuse/core'
 import type { DialogContentEmits, DialogContentProps } from 'reka-ui'
 import { DialogContent, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-import { useWindowSize } from '@vueuse/core'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import type { DialogContentSize, DialogContentSurface } from './dialog.variants'
 import { dialogContentVariants } from './dialog.variants'
@@ -76,7 +75,7 @@ function focusAutofocusTarget(event: Event) {
         customClass,
         maximized &&
           'top-2 left-2 size-auto max-h-none max-w-none sm:max-w-none',
-        pinnedTop !== undefined && 'translate-y-0'
+        pinnedTop !== undefined && 'translate-y-0',
       )
     "
     :style="
@@ -84,7 +83,7 @@ function focusAutofocusTarget(event: Event) {
         ? undefined
         : {
             top: `${pinnedTop}px`,
-            maxHeight: `calc(100dvh - ${pinnedTop + VIEWPORT_GUTTER_PX}px)`
+            maxHeight: `calc(100dvh - ${pinnedTop + VIEWPORT_GUTTER_PX}px)`,
           }
     "
     @open-auto-focus="focusAutofocusTarget"

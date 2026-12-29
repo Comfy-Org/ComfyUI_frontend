@@ -1,35 +1,34 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { describe, expect, it, vi } from 'vitest'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
 import {
   computeNextControlledValue,
-  isValueControlWidget
+  isValueControlWidget,
 } from './valueControl'
 
 const makeNumberWidget = (
   value: number,
-  options: Partial<IBaseWidget['options']> = {}
+  options: Partial<IBaseWidget['options']> = {},
 ): IBaseWidget =>
   ({
     type: 'number',
     name: 'seed',
     value,
-    options
+    options,
   }) as unknown as IBaseWidget
 
 const makeComboWidget = (
   value: string | number,
-  values: (string | number)[]
+  values: (string | number)[],
 ): IBaseWidget =>
   ({
     type: 'combo',
     name: 'choice',
     value,
-    options: { values }
+    options: { values },
   }) as unknown as IBaseWidget
 
 describe('isValueControlWidget', () => {
@@ -37,7 +36,7 @@ describe('isValueControlWidget', () => {
     const widget = {
       [IS_CONTROL_WIDGET]: true,
       beforeQueued: () => {},
-      afterQueued: () => {}
+      afterQueued: () => {},
     } as unknown as IBaseWidget
     expect(isValueControlWidget(widget)).toBe(true)
   })
@@ -45,14 +44,14 @@ describe('isValueControlWidget', () => {
   it('returns false when the marker symbol is missing', () => {
     const widget = {
       beforeQueued: () => {},
-      afterQueued: () => {}
+      afterQueued: () => {},
     } as unknown as IBaseWidget
     expect(isValueControlWidget(widget)).toBe(false)
   })
 
   it('returns false when lifecycle hooks are missing', () => {
     const widget = {
-      [IS_CONTROL_WIDGET]: true
+      [IS_CONTROL_WIDGET]: true,
     } as unknown as IBaseWidget
     expect(isValueControlWidget(widget)).toBe(false)
   })
@@ -61,7 +60,7 @@ describe('isValueControlWidget', () => {
 describe('computeNextControlledValue (number)', () => {
   it('returns undefined for fixed mode', () => {
     expect(
-      computeNextControlledValue(makeNumberWidget(5), 'fixed')
+      computeNextControlledValue(makeNumberWidget(5), 'fixed'),
     ).toBeUndefined()
   })
 
@@ -85,6 +84,23 @@ describe('computeNextControlledValue (number)', () => {
     expect(computeNextControlledValue(widget, 'decrement')).toBe(0)
   })
 
+  it.for([
+    { value: 0.2, round: 0.01, expected: 0.3 },
+    { value: 0.123456, round: 0.05, expected: 0.2 },
+  ])(
+    'snaps a float stepped from $value to the declared round $round',
+    ({ value, round, expected }) => {
+      const widget = makeNumberWidget(value, {
+        min: 0,
+        max: 10,
+        step2: 0.1,
+        round,
+        precision: 2,
+      })
+      expect(computeNextControlledValue(widget, 'increment')).toBe(expected)
+    },
+  )
+
   it('randomizes within range using a seeded random', () => {
     const widget = makeNumberWidget(0, { min: 10, max: 20, step2: 1 })
     vi.spyOn(Math, 'random').mockReturnValue(0.5)
@@ -96,7 +112,7 @@ describe('computeNextControlledValue (number)', () => {
       type: 'number',
       name: 'seed',
       value: 'not a number',
-      options: {}
+      options: {},
     } as unknown as IBaseWidget
     expect(computeNextControlledValue(widget, 'increment')).toBeUndefined()
   })
@@ -106,7 +122,7 @@ describe('computeNextControlledValue (combo)', () => {
   it.for([
     { vueNodes: true, caseInsensitive: true, expected: 'Beta.pt' },
     { vueNodes: true, caseInsensitive: false, expected: 'alpha.pt' },
-    { vueNodes: false, caseInsensitive: true, expected: 'alpha.pt' }
+    { vueNodes: false, caseInsensitive: true, expected: 'alpha.pt' },
   ])(
     'increments alpha.pt to $expected with Nodes 2.0 $vueNodes and case-insensitive sorting $caseInsensitive',
     ({ vueNodes, caseInsensitive, expected }) => {
@@ -117,11 +133,11 @@ describe('computeNextControlledValue (combo)', () => {
       const widget = makeComboWidget('alpha.pt', [
         'Beta.pt',
         'Zeta.pt',
-        'alpha.pt'
+        'alpha.pt',
       ])
 
       expect(computeNextControlledValue(widget, 'increment')).toBe(expected)
-    }
+    },
   )
 
   it('increments a zero-valued numeric combo to the next option', () => {
@@ -184,7 +200,7 @@ describe('computeNextControlledValue (combo)', () => {
   it('matches numeric combo filters against stringified options', () => {
     const widget = makeComboWidget(1, [1, 10, 20])
     const result = computeNextControlledValue(widget, 'increment', {
-      comboFilter: '1'
+      comboFilter: '1',
     })
 
     expect(result).toBe(10)
@@ -219,21 +235,21 @@ describe('computeNextControlledValue (combo)', () => {
   it('applies a substring filter', () => {
     const widget = makeComboWidget('apple', ['apple', 'banana', 'apricot'])
     expect(
-      computeNextControlledValue(widget, 'increment', { comboFilter: 'ap' })
+      computeNextControlledValue(widget, 'increment', { comboFilter: 'ap' }),
     ).toBe('apricot')
   })
 
   it('applies a regex filter when wrapped in slashes', () => {
     const widget = makeComboWidget('foo1', ['foo1', 'bar', 'foo2'])
     expect(
-      computeNextControlledValue(widget, 'increment', { comboFilter: '/foo/' })
+      computeNextControlledValue(widget, 'increment', { comboFilter: '/foo/' }),
     ).toBe('foo2')
   })
 
   it('returns undefined when the filter eliminates all values', () => {
     const widget = makeComboWidget('a', ['a', 'b'])
     expect(
-      computeNextControlledValue(widget, 'increment', { comboFilter: 'zzz' })
+      computeNextControlledValue(widget, 'increment', { comboFilter: 'zzz' }),
     ).toBeUndefined()
   })
 })

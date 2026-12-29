@@ -8,7 +8,7 @@ type PendingBackendDeployment = WorkspaceDeployment & {
 
 export const pendingBackendMocks = {
   listDeploymentsByProjectId: async (
-    projectId: string
+    projectId: string,
   ): Promise<PendingBackendDeployment[]> => {
     return [
       {
@@ -17,8 +17,8 @@ export const pendingBackendMocks = {
         deployment_id: 'dep-1',
         release_id: 'rel-1',
         status: 'ready',
-        project_id: projectId
-      }
+        project_id: projectId,
+      },
     ]
-  }
+  },
 }

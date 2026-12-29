@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { computed, nextTick, onMounted, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useSkillDraft } from '@/platform/skills/composables/useSkillDraft'
 import { useSkillPackForm } from '@/platform/skills/composables/useSkillPackForm'
@@ -16,7 +15,7 @@ const CONTROL_RUN = `${CONTROL_CHARACTERS.source}+`
 const CONTROL_RUNS = new RegExp(CONTROL_RUN, 'gu')
 const CONTROL_RUNS_AT_EDGES = new RegExp(
   `^${CONTROL_RUN}|${CONTROL_RUN}$`,
-  'gu'
+  'gu',
 )
 
 const { skill } = defineProps<{ skill: SkillPack }>()
@@ -36,7 +35,7 @@ const {
   fieldError,
   budgetError,
   bodyBytes,
-  handleSubmit
+  handleSubmit,
 } = useSkillPackForm({
   pack: () => skill,
   onSaved: (saved, submitted, mode) => {
@@ -47,13 +46,13 @@ const {
   onFailed: (outcome, mode) => {
     useTelemetry()?.trackAgentSkillSaved({ mode, outcome })
   },
-  onUnavailable: () => emit('close')
+  onUnavailable: () => emit('close'),
 })
 
 const draft = useSkillDraft({ pack: skill, form })
 
 const bodySizeLabel = computed(() =>
-  t('agent.skillSize', { bytes: bodyBytes.value })
+  t('agent.skillSize', { bytes: bodyBytes.value }),
 )
 
 function focusElement(id: string | undefined): void {
@@ -72,7 +71,7 @@ async function onSubmit(): Promise<void> {
   await nextTick()
   const serverRefused = fieldError.value || budgetError.value
   focusElement(
-    firstInvalidFieldId() ?? (serverRefused ? saveButtonId : undefined)
+    firstInvalidFieldId() ?? (serverRefused ? saveButtonId : undefined),
   )
 }
 
@@ -82,7 +81,7 @@ const description = computed({
     form.description = String(value ?? '')
       .replace(CONTROL_RUNS_AT_EDGES, '')
       .replace(CONTROL_RUNS, ' ')
-  }
+  },
 })
 
 function onDescriptionBeforeInput(event: InputEvent): void {

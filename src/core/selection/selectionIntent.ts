@@ -22,7 +22,7 @@ export interface ClickSelectionContext {
 
 function hasToggleModifier(modifiers: SelectionModifiers | undefined): boolean {
   return Boolean(
-    modifiers?.shiftKey || modifiers?.ctrlKey || modifiers?.metaKey
+    modifiers?.shiftKey || modifiers?.ctrlKey || modifiers?.metaKey,
   )
 }
 
@@ -32,7 +32,7 @@ export function resolveClickSelection({
   modifiers,
   multiSelect,
   selectOnly,
-  sticky
+  sticky,
 }: ClickSelectionContext): ClickSelectionIntent {
   const toggling = hasToggleModifier(modifiers)
   if (!hasItem) {
@@ -46,7 +46,7 @@ export function resolveClickSelection({
 }
 
 export function resolveMarqueeSelection(
-  modifiers: SelectionModifiers
+  modifiers: SelectionModifiers,
 ): MarqueeSelectionIntent {
   if (modifiers.shiftKey) return 'add'
   if (modifiers.altKey) return 'subtract'
@@ -56,7 +56,7 @@ export function resolveMarqueeSelection(
 export function applyMarqueeSelection<T>(
   intent: MarqueeSelectionIntent,
   current: Iterable<T>,
-  enclosed: ReadonlySet<T>
+  enclosed: ReadonlySet<T>,
 ): Set<T> {
   switch (intent) {
     case 'add':

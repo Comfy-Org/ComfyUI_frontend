@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 const CORRUPT_WORKFLOW = 'broken-not-json.json'
@@ -14,7 +14,7 @@ test.describe(
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.setupWorkflowsDirectory({
         [CORRUPT_WORKFLOW]: 'object-object-content.txt',
-        'healthy.json': 'default.json'
+        'healthy.json': 'default.json',
       })
       await comfyPage.workflow.reloadAndWaitForApp()
     })
@@ -24,7 +24,7 @@ test.describe(
     })
 
     test('tells the user it cannot be opened and offers to delete it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { page } = comfyPage
       const pageErrors: string[] = []
@@ -39,11 +39,11 @@ test.describe(
       await expect(toast).toContainText(CORRUPT_WORKFLOW)
       expect(
         pageErrors,
-        'the stored content must not escape as an unhandled SyntaxError'
+        'the stored content must not escape as an unhandled SyntaxError',
       ).toEqual([])
       await test.info().attach('unparseable-workflow-toast', {
         body: await toast.screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await toast.getByRole('button', { name: 'Delete' }).click()
@@ -54,7 +54,7 @@ test.describe(
     })
 
     test('leaves a healthy workflow in the same directory openable', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { workflowsTab } = comfyPage.menu
       await workflowsTab.open()
@@ -66,5 +66,5 @@ test.describe(
       await comfyPage.expectNodeCount(7)
       await expect(comfyPage.toast.withText(UNREADABLE_TOAST)).toBeHidden()
     })
-  }
+  },
 )

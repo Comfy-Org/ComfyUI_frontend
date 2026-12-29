@@ -4,7 +4,7 @@ import { computed, readonly, ref } from 'vue'
 import type { useConflictDetection as realUseConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import type {
   ConflictDetectionResult,
-  SystemEnvironment
+  SystemEnvironment,
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 
 type ConflictDetection = ReturnType<typeof realUseConflictDetection>
@@ -23,7 +23,7 @@ const conflictDetection: ConflictDetection = {
   bannedPackages: computed(() => []),
   securityPendingPackages: computed(() => []),
   runFullConflictAnalysis: vi.fn<ConflictDetection['runFullConflictAnalysis']>(
-    async () => ({ success: true, results: [] })
+    async () => ({ success: true, results: [] }),
   ),
   collectSystemEnvironment: vi.fn<
     ConflictDetection['collectSystemEnvironment']
@@ -36,10 +36,10 @@ const conflictDetection: ConflictDetection = {
     ConflictDetection['shouldShowConflictModalAfterUpdate']
   >(async () => false),
   checkNodeCompatibility: vi.fn<ConflictDetection['checkNodeCompatibility']>(
-    () => ({ hasConflict: false, conflicts: [] })
-  )
+    () => ({ hasConflict: false, conflicts: [] }),
+  ),
 }
 
 export const useConflictDetection = vi.fn<typeof realUseConflictDetection>(
-  () => conflictDetection
+  () => conflictDetection,
 )

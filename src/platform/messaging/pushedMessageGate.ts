@@ -1,9 +1,11 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { readonly, shallowRef, watch } from 'vue'
 import type { Ref, WatchSource } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { createUuidv4 } from '@/utils/uuid'
 
+import { lifecycleTelemetrySink } from './lifecycleTelemetry'
 import type { MessageEnvelope } from './messageArbiter'
 import { prepareMessageDelivery } from './messageDelivery'
 import type { DeliveryRequest, DeliveryResult } from './messageDelivery'
@@ -49,7 +51,7 @@ interface PushedMessageOptions {
 export function gatePushedMessage(
   wanted: WatchSource<string | null>,
   options: PushedMessageOptions,
-  deps: PushedMessageDeps
+  deps: PushedMessageDeps,
 ): PushedMessageGate {
   const allowed = shallowRef<string | null>(null)
   let run: PushedRun | null = null
@@ -74,7 +76,7 @@ export function gatePushedMessage(
       message: options.message(key),
       at,
       day: deps.today(),
-      budget: options.budget
+      budget: options.budget,
     }).then((result) => {
       if (!result.ready) return
       if (current.ended) {
@@ -98,7 +100,7 @@ export function gatePushedMessage(
       }
       if (key && !run) start(key)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -123,21 +125,26 @@ export function gatePushedMessage(
       stopWanted()
       if (run) end(run, 'stopped')
       run = null
-    }
+    },
   }
 }
 
-/** Production wiring: real locks and shared budget; events are not sent yet. */
+/** Production wiring: real locks, shared budget, lifecycle steps to telemetry. */
 export function defaultPushedMessageDeps(): PushedMessageDeps {
   return {
     locks: defaultSlotLocks(),
     store: createStorageBudgetStore(safeLocalStorage),
     tracker: createAttemptTracker(
       { installId: 'local' },
-      () => undefined,
-      createUuidv4
+      lifecycleTelemetrySink(() => {
+        const telemetry = useTelemetry()
+        return telemetry
+          ? (metadata) => telemetry.trackMessageLifecycleRecorded(metadata)
+          : undefined
+      }),
+      createUuidv4,
     ),
     today: () => localDay(),
-    now: () => Date.now()
+    now: () => Date.now(),
   }
 }

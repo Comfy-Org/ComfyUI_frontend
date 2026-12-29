@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 for (const mode of ['litegraph', 'vue'] as const) {
@@ -9,11 +9,11 @@ for (const mode of ['litegraph', 'vue'] as const) {
     { tag: mode === 'vue' ? ['@workflow', '@vue-nodes'] : ['@workflow'] },
     () => {
       test.use({
-        initialSettings: { 'Comfy.NodeSearchBoxImpl.FollowCursor': true }
+        initialSettings: { 'Comfy.NodeSearchBoxImpl.FollowCursor': true },
       })
 
       test('cancels the unplaced node and keeps later edits in that workflow', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const { searchBoxV2, workflow } = comfyPage
         const { topbar } = comfyPage.menu
@@ -34,8 +34,8 @@ for (const mode of ['litegraph', 'vue'] as const) {
           await expect
             .poll(() =>
               comfyPage.page.evaluate(
-                () => window.app!.canvas.state.ghostNodeId != null
-              )
+                () => window.app!.canvas.state.ghostNodeId != null,
+              ),
             )
             .toBe(true)
         })
@@ -56,6 +56,6 @@ for (const mode of ['litegraph', 'vue'] as const) {
           await expect.poll(() => workflow.getChangeCount()).toBe(0)
         })
       })
-    }
+    },
   )
 }

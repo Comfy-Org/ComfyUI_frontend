@@ -180,47 +180,46 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
 import { isEmbeddedWebView } from '@comfyorg/account-core/webviewDetection'
-
+import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
 import Button from '@comfyorg/design-system/button/Button'
 import Message from '@comfyorg/design-system/message/Message'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { computed, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
-import { useSocialSignIn } from '@/platform/auth/social/useSocialSignIn'
-import type {
-  SignInData,
-  SignUpData
-} from '@/platform/auth/signin/signInSchema'
 import {
   desktopHostReportsSignInFailures,
   isDesktopHostSessionActive,
-  requestDesktopHostSignIn
+  requestDesktopHostSignIn,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { isHostWhitelisted } from '@/platform/auth/signin/signInHostWhitelist'
+import type {
+  SignInData,
+  SignUpData,
+} from '@/platform/auth/signin/signInSchema'
+import { useSocialSignIn } from '@/platform/auth/social/useSocialSignIn'
 import { isCloud } from '@/platform/distribution/types'
+import { productLink } from '@/platform/links/productLink'
 import {
   platformLinkRel,
-  platformSurfaceLink
+  platformSurfaceLink,
 } from '@/platform/workspace/utils/platformLink'
-import { isHostWhitelisted } from '@/platform/auth/signin/signInHostWhitelist'
 import { normalizeHost } from '@/utils/loopbackHost'
 
 import ApiKeyForm from './forms/ApiKeyForm.vue'
 import SignInForm from './forms/SignInForm.vue'
 import SignUpForm from './forms/SignUpForm.vue'
-import { productLink } from '@/platform/links/productLink'
 
 const termsUrl = productLink(
   'https://comfy.org/terms-of-service/',
-  'sign_in_dialog'
+  'sign_in_dialog',
 )
 const privacyUrl = productLink(
   'https://comfy.org/privacy-policy/',
-  'sign_in_dialog'
+  'sign_in_dialog',
 )
 
 const { onSuccess } = defineProps<{
@@ -244,7 +243,7 @@ const signInWithDesktopHost = async () => {
   const toast = useToast()
   const continueInBrowser = toast.info(
     t('auth.desktopHost.continueInBrowser'),
-    { duration: 6000 }
+    { duration: 6000 },
   )
   const signedIn = await requestDesktopHostSignIn()
   toast.dismiss(continueInBrowser)
@@ -255,7 +254,7 @@ const signInWithDesktopHost = async () => {
   toast.error(t('auth.desktopHost.signInFailed'), { duration: 6000 })
 }
 const apiKeysUrl = computed(() =>
-  platformSurfaceLink('/profile/api-keys', 'sign-in-dialog')
+  platformSurfaceLink('/profile/api-keys', 'sign-in-dialog'),
 )
 
 const toggleState = () => {
@@ -265,7 +264,7 @@ const toggleState = () => {
 
 const { signInWithGoogle, signInWithGithub } = useSocialSignIn({
   isNewUser: () => !isSignIn.value,
-  onSignedIn: onSuccess
+  onSignedIn: onSuccess,
 })
 
 const signInWithEmail = async (values: SignInData) => {
@@ -281,7 +280,7 @@ const signUpWithEmail = async (values: SignUpData, turnstileToken?: string) => {
     await authActions.signUpWithEmail(
       values.email,
       values.password,
-      turnstileToken
+      turnstileToken,
     )
   ) {
     onSuccess()

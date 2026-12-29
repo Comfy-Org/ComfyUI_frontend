@@ -3,7 +3,7 @@ import {
   ScriptTarget,
   createSourceFile,
   getLeadingCommentRanges,
-  getTrailingCommentRanges
+  getTrailingCommentRanges,
 } from 'typescript'
 import type { Node } from 'typescript'
 
@@ -14,12 +14,12 @@ import type { ArchitectureException } from './schema'
 const DIRECTIVES = [
   {
     rule: 'comfy/no-restricted-paths',
-    pattern: /(?:eslint|oxlint)-disable(?:-next-line|-line)?\b/
+    pattern: /(?:eslint|oxlint)-disable(?:-next-line|-line)?\b/,
   },
   {
     rule: 'boundary-violation',
-    pattern: /fallow-ignore-(?:next-line|file)\b/
-  }
+    pattern: /fallow-ignore-(?:next-line|file)\b/,
+  },
 ]
 
 export interface Suppression {
@@ -37,17 +37,17 @@ function scriptKind(language: string): ScriptKind {
 
 function scriptBodies(
   filename: string,
-  source: string
+  source: string,
 ): Array<{ body: string; kind: ScriptKind }> {
   if (!filename.endsWith('.vue'))
     return [
-      { body: source, kind: scriptKind(filename.split('.').at(-1) ?? 'ts') }
+      { body: source, kind: scriptKind(filename.split('.').at(-1) ?? 'ts') },
     ]
   return [...source.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(
     ([, attributes = '', body]) => ({
       body,
-      kind: scriptKind(attributes.match(/\blang=["'](\w+)["']/)?.[1] ?? 'js')
-    })
+      kind: scriptKind(attributes.match(/\blang=["'](\w+)["']/)?.[1] ?? 'js'),
+    }),
   )
 }
 
@@ -59,7 +59,7 @@ function comments(filename: string, source: string): string[] {
       body,
       ScriptTarget.Latest,
       false,
-      kind
+      kind,
     )
     const ranges = new Map<number, number>()
     const collect = (found: ReturnType<typeof getLeadingCommentRanges>) => {
@@ -94,14 +94,14 @@ function suppressedRule(comment: string): string | undefined {
 
 export function findSuppressions(
   filename: string,
-  source: string
+  source: string,
 ): Suppression[] {
   const occurrences = new Map<string, number>()
   return comments(filename, source).flatMap((comment) => {
     const rule = suppressedRule(comment)
     if (!rule) return []
     const exceptionId = comment.match(
-      /architecture-exception:\s*(DDD-EX-\d{3})/
+      /architecture-exception:\s*(DDD-EX-\d{3})/,
     )?.[1]
     const base = exceptionId
       ? `named-suppression:${exceptionId}:${filename}:${rule}`
@@ -109,48 +109,48 @@ export function findSuppressions(
     const occurrence = (occurrences.get(base) ?? 0) + 1
     occurrences.set(base, occurrence)
     return [
-      { exceptionId, fingerprint: `${base}#${occurrence}`, source: filename }
+      { exceptionId, fingerprint: `${base}#${occurrence}`, source: filename },
     ]
   })
 }
 
 export function censusSuppressions(
   repositoryRoot: string,
-  sourceFiles: string[]
+  sourceFiles: string[],
 ): Outcome<Suppression[]> {
   const sources = sourceFiles.map((filename) => ({
     filename,
-    text: readText(repositoryRoot, filename)
+    text: readText(repositoryRoot, filename),
   }))
   const errors = sources.flatMap(({ text }) => (text.ok ? [] : text.errors))
   if (errors.length) return { ok: false, errors }
   return {
     ok: true,
     value: sources.flatMap(({ filename, text }) =>
-      text.ok ? findSuppressions(filename, text.value) : []
-    )
+      text.ok ? findSuppressions(filename, text.value) : [],
+    ),
   }
 }
 
 export function ledgerErrors(
   suppressions: Suppression[],
-  exceptions: ArchitectureException[]
+  exceptions: ArchitectureException[],
 ): string[] {
   const unowned = suppressions.flatMap(({ exceptionId, fingerprint }) => {
     const owners = exceptions.filter(({ exactFingerprints }) =>
-      exactFingerprints.includes(fingerprint)
+      exactFingerprints.includes(fingerprint),
     )
     if (owners.length > 1)
       return [
-        `${fingerprint} is listed by more than one exception: ${owners.map(({ id }) => id).join(', ')}`
+        `${fingerprint} is listed by more than one exception: ${owners.map(({ id }) => id).join(', ')}`,
       ]
     if (!owners.length)
       return [
-        `${fingerprint} is a new architecture suppression. Remove it, or have the owning team add it to one exception in exceptions.json.`
+        `${fingerprint} is a new architecture suppression. Remove it, or have the owning team add it to one exception in exceptions.json.`,
       ]
     if (exceptionId && owners[0].id !== exceptionId)
       return [
-        `${fingerprint} names ${exceptionId} but is listed by ${owners[0].id}`
+        `${fingerprint} names ${exceptionId} but is listed by ${owners[0].id}`,
       ]
     return []
   })
@@ -160,8 +160,8 @@ export function ledgerErrors(
       .filter((fingerprint) => !current.has(fingerprint))
       .map(
         (fingerprint) =>
-          `${id} lists ${fingerprint}, which no longer exists. Delete it from exceptions.json.`
-      )
+          `${id} lists ${fingerprint}, which no longer exists. Delete it from exceptions.json.`,
+      ),
   )
   return [...unowned, ...stale]
 }

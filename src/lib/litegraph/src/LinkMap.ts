@@ -12,7 +12,7 @@ export class LinkMap extends Map<LinkId, LLink> {
     private readonly find: (scope: GraphScope, id: LinkId) => LLink | undefined,
     private readonly revision: () => number,
     private readonly add: (link: LLink) => void,
-    private readonly remove: (id: LinkId) => boolean
+    private readonly remove: (id: LinkId) => boolean,
   ) {
     super()
   }
@@ -35,7 +35,7 @@ export class LinkMap extends Map<LinkId, LLink> {
 
   override forEach(
     callbackfn: (value: LLink, key: LinkId, map: Map<LinkId, LLink>) => void,
-    thisArg?: unknown
+    thisArg?: unknown,
   ): void {
     for (const [id, link] of this) callbackfn.call(thisArg, link, id, this)
   }
@@ -57,7 +57,7 @@ export class LinkMap extends Map<LinkId, LLink> {
   override set(id: LinkId, link: LLink): this {
     if (id !== link.id) {
       console.error(
-        `LiteGraph: refusing to register link ${link.id} under mismatched id ${id}`
+        `LiteGraph: refusing to register link ${link.id} under mismatched id ${id}`,
       )
       return this
     }

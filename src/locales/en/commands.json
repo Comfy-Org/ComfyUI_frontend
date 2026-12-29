@@ -44,8 +44,14 @@
   "Comfy_BrowseTemplates": {
     "label": "Browse Templates"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Convert Set/Get Nodes to Named Links"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Copy"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Canvas Cycle Link Visibility"
   },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Delete Selected Items"
@@ -88,6 +94,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "Select All"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Convert Outputs of Selected Nodes to Named Links"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Show Selected Links"

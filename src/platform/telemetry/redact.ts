@@ -1,13 +1,12 @@
-import { escapeRegExp } from 'es-toolkit'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { escapeRegExp } from 'es-toolkit'
 const MAX_REDACTION_DEPTH = 12
 const DEPTH_LIMIT_REDACTED = '[redacted at depth limit]'
 const SECRET_KEY_PATTERN =
   /(token|secret|password|passwd|credential|api[-_]?key|auth|bearer|session|cookie|private)/i
 export const REDACTED = '[redacted by the debug report]'
 export function sanitizeSecrets(
-  value: Readonly<Record<string, unknown>>
+  value: Readonly<Record<string, unknown>>,
 ): Record<string, unknown>
 export function sanitizeSecrets(value: unknown): unknown
 export function sanitizeSecrets(value: unknown): unknown {
@@ -16,14 +15,14 @@ export function sanitizeSecrets(value: unknown): unknown {
 function sanitizeReportValue(
   value: unknown,
   depth = 0,
-  includeContent = false
+  includeContent = false,
 ): unknown {
   if (depth > MAX_REDACTION_DEPTH) return DEPTH_LIMIT_REDACTED
   if (typeof value === 'string') return sanitizePrivateValue(value)
   if (value === null || typeof value !== 'object') return value
   if (Array.isArray(value)) {
     return value.map((item) =>
-      sanitizeReportValue(item, depth + 1, includeContent)
+      sanitizeReportValue(item, depth + 1, includeContent),
     )
   }
   return Object.fromEntries(
@@ -32,8 +31,8 @@ function sanitizeReportValue(
       SECRET_KEY_PATTERN.test(key) ||
       (includeContent && CONTENT_KEYS.has(normalizeKey(key)))
         ? REDACTED
-        : sanitizeReportValue(nested, depth + 1, includeContent)
-    ])
+        : sanitizeReportValue(nested, depth + 1, includeContent),
+    ]),
   )
 }
 export function sanitizeEventPayloads(value: unknown): unknown {
@@ -44,7 +43,7 @@ const PRIVATE_VALUE_PATTERN =
 const BEARER_VALUE_PATTERN = /^(\s*bearer\s+)\S+\s*$/i
 const SECRET_VALUE_PATTERN = new RegExp(
   String.raw`((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:(?:bearer|basic)\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[^\\])*(?:\2|\\?(?![\s\S]))|${escapeRegExp(REDACTED)}|[^\s,;'"][^\s,;]*)`,
-  'gi'
+  'gi',
 )
 function sanitizePrivateValue(value: string): string {
   if (PRIVATE_VALUE_PATTERN.test(value)) return REDACTED
@@ -57,31 +56,89 @@ function sanitizeSecretAssignments(value: string): string {
     .replace(
       SECRET_VALUE_PATTERN,
       (_match, prefix: string, quote: string | undefined) =>
-        `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}`
+        `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}`,
     )
 }
-const PRIVATE_DIAGNOSTIC_URL = /\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>]+/gi
+const PRIVATE_DIAGNOSTIC_URL =
+  /(?<![a-z\d+.-])(?=[a-z\d+.-]*?\b[a-z])[a-z\d+.-]+:\/\/[^\s"'<>]+/gi
 const AUTH_SCHEME_TOKEN = /\b(?:Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi
 const DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN = new RegExp(
   `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}|${AUTH_SCHEME_TOKEN.source}`,
-  'gi'
+  'gi',
 )
-const PRIVATE_DIAGNOSTIC_PATH =
-  /(["'])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n]*?\1|(^|[\s(=])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])(?:[^:\r\n"'<>),]+(?=:[ \t])|[^\s"'<>),]+)/gim
+const DIAGNOSTIC_PATH_START =
+  /(^|[\s(="'[])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])/gim
+
+function isDiagnosticPathDelimiter(value: string, i: number): boolean {
+  const char = value[i]
+  if (/["'<>),]/.test(char)) return true
+  if (char === ':') return /[ \t]/.test(value[i + 1] ?? '')
+  return char === ' ' && value[i + 1] === '/' && /\S/.test(value[i + 2] ?? '')
+}
+
+function diagnosticPathEnd(
+  value: string,
+  start: number,
+  prefix: string,
+): number {
+  if (prefix === '"' || prefix === "'") {
+    for (let i = start; i < value.length; i++) {
+      if (value[i] === prefix || /[\r\n]/.test(value[i])) return i
+    }
+    return value.trimEnd().length
+  }
+  return unquotedPathEnd(value, start, prefix === '[' ? 1 : 0)
+}
+
+function unquotedPathEnd(
+  value: string,
+  start: number,
+  initialDepth: number,
+): number {
+  let brackets = initialDepth
+  for (let i = start; i < value.length; i++) {
+    const char = value[i]
+    if (/[\r\n]/.test(char)) return i
+    if (char === '[') brackets++
+    if (char === ']') brackets = Math.max(0, brackets - 1)
+    if (brackets < initialDepth) return i
+    if (brackets === 0 && isDiagnosticPathDelimiter(value, i)) return i
+  }
+  return brackets > 0 ? value.length : value.trimEnd().length
+}
+
+function redactDiagnosticPaths(value: string): string {
+  const pattern = new RegExp(DIAGNOSTIC_PATH_START)
+  const parts: string[] = []
+  let offset = 0
+  for (let match = pattern.exec(value); match; match = pattern.exec(value)) {
+    const prefix = match[1]
+    if (
+      match[0] === prefix + '/' &&
+      prefix !== '"' &&
+      prefix !== "'" &&
+      !/\S/.test(value[pattern.lastIndex] ?? '')
+    )
+      continue
+    parts.push(value.slice(offset, match.index), prefix, REDACTED)
+    offset = diagnosticPathEnd(value, pattern.lastIndex, prefix)
+    pattern.lastIndex = offset
+  }
+  parts.push(value.slice(offset))
+  return parts.join('')
+}
 
 export function sanitizeDiagnosticText(value: string): string {
-  return value
+  const withoutSecrets = value
     .replace(BEARER_VALUE_PATTERN, `$1${REDACTED}`)
     .replace(
       DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN,
       (_match, prefix: string | undefined, quote: string | undefined) =>
-        prefix ? `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}` : REDACTED
+        prefix ? `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}` : REDACTED,
     )
-    .replace(
-      PRIVATE_DIAGNOSTIC_PATH,
-      (_match, quote: string | undefined, prefix: string | undefined) =>
-        quote ? `${quote}${REDACTED}${quote}` : `${prefix ?? ''}${REDACTED}`
-    )
+  return redactDiagnosticPaths(
+    withoutSecrets.replace(PREFIXED_SECRET, REDACTED),
+  )
 }
 
 export function sanitizeArgv(argv: readonly string[]): string {
@@ -124,7 +181,7 @@ const CONTENT_KEYS = new Set([
   'widgets_values_named',
   'signed_url',
   'node',
-  'workflow'
+  'workflow',
 ])
 const STRUCTURAL_STRING_KEYS = new Set([
   'actor',
@@ -167,7 +224,7 @@ const STRUCTURAL_STRING_KEYS = new Set([
   'type',
   'v',
   'visible_root_graph_id',
-  'workflow_id'
+  'workflow_id',
 ])
 const STRUCTURAL_VALUE = /^[A-Za-z0-9_.:@+/-]{0,64}$/
 const URL_LIKE = /\b(?:https?|wss?):\/\/[^\s"'<>]+/gi
@@ -212,18 +269,18 @@ function sanitizeObject(
   value: object,
   depth: number,
   ancestors: readonly object[],
-  key: string | undefined
+  key: string | undefined,
 ): unknown {
   const nextAncestors = [...ancestors, value]
   if (Array.isArray(value)) {
     return value.map((item) =>
-      sanitizeDetail(item, depth + 1, nextAncestors, key)
+      sanitizeDetail(item, depth + 1, nextAncestors, key),
     )
   }
   if (value instanceof Error) {
     return {
       name: sanitizeStringValue(value.name, 'name'),
-      message: summarizeString(value.message)
+      message: summarizeString(value.message),
     }
   }
   if (value instanceof Map) return `Map(${value.size})`
@@ -242,16 +299,16 @@ function sanitizeObject(
       }
       return [
         entryKey,
-        sanitizeDetail(item, depth + 1, nextAncestors, normalizedKey)
+        sanitizeDetail(item, depth + 1, nextAncestors, normalizedKey),
       ]
-    })
+    }),
   )
 }
 function sanitizeDetail(
   value: unknown,
   depth = 0,
   ancestors: readonly object[] = [],
-  key?: string
+  key?: string,
 ): unknown {
   if (depth > MAX_SANITIZE_DEPTH) return EVENT_REDACTED
   if (ArrayBuffer.isView(value)) {
@@ -271,7 +328,7 @@ export function sanitizeDevEventDetail(detail: unknown): unknown {
   } catch {
     reportError(new Error('Failed to sanitize CRDT dev event detail'), {
       surface: 'agent',
-      errorType: 'crdt_dev_event_sanitization_failed'
+      errorType: 'crdt_dev_event_sanitization_failed',
     })
     return EVENT_REDACTED
   }

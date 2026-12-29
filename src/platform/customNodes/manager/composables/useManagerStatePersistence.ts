@@ -1,11 +1,11 @@
-import type { ManagerState } from '@/platform/customNodes/manager/types/comfyManagerTypes'
-import {
-  ManagerTab,
-  SortableAlgoliaField
-} from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import type { ManagerState } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import {
+  ManagerTab,
+  SortableAlgoliaField,
+} from '@/platform/customNodes/manager/types/comfyManagerTypes'
 
 const STORAGE_KEY = 'Comfy.Manager.UI.State'
 
@@ -28,7 +28,7 @@ export const useManagerStatePersistence = () => {
       selectedTabId: ManagerTab.All,
       searchQuery: '',
       searchMode: 'packs',
-      sortField: SortableAlgoliaField.Downloads
+      sortField: SortableAlgoliaField.Downloads,
     }
   }
 
@@ -47,7 +47,7 @@ export const useManagerStatePersistence = () => {
     reportError(outcome.error, {
       surface: 'platform',
       errorType: 'error_persisting_manager_ui_state',
-      level: 'warning'
+      level: 'warning',
     })
   }
 
@@ -59,13 +59,13 @@ export const useManagerStatePersistence = () => {
       selectedTabId: ManagerTab.All,
       searchQuery: '',
       searchMode: 'packs',
-      sortField: SortableAlgoliaField.Downloads
+      sortField: SortableAlgoliaField.Downloads,
     })
   }
 
   return {
     loadStoredState,
     persistState,
-    reset
+    reset,
   }
 }

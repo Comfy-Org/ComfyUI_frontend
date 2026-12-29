@@ -8,7 +8,7 @@ export function standaloneEnv(
   options: Options,
   dataDir: string,
   token: string,
-  inherited: NodeJS.ProcessEnv = process.env
+  inherited: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
   const env = { ...inherited }
   for (const key of [
@@ -17,7 +17,7 @@ export function standaloneEnv(
     'AGENT_RUNNER_ENDPOINT',
     'DB_CONNECTION_STRING',
     'DOC_HOST_ENDPOINT',
-    'REDIS_URL'
+    'REDIS_URL',
   ]) {
     delete env[key]
   }
@@ -31,6 +31,6 @@ export function standaloneEnv(
     AGENT_STANDALONE: 'true',
     AGENT_TARGET: 'local',
     HEALTH_PORT: String(options.healthPort),
-    PORT: String(options.agentPort)
+    PORT: String(options.agentPort),
   }
 }

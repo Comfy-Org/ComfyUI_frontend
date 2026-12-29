@@ -26,14 +26,14 @@ describe('greeting draft ownership', () => {
     const composer = useAgentComposerStore()
     composer.setText('What can you help me with?')
     expect(
-      composer.prefillGreeting('What can you help me with?')
+      composer.prefillGreeting('What can you help me with?'),
     ).toBeUndefined()
     composer.setText('')
     composer.setWorkflowReferences([
-      { id: 'reference', name: 'Reference', textOffset: 0 }
+      { id: 'reference', name: 'Reference', textOffset: 0 },
     ])
     expect(
-      composer.prefillGreeting('What can you help me with?')
+      composer.prefillGreeting('What can you help me with?'),
     ).toBeUndefined()
     expect(composer.workflowReferences).toHaveLength(1)
   })

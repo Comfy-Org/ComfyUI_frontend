@@ -8,7 +8,7 @@ interface AudioPlaybackOptions {
 
 export function useAudioPlayback(
   audioRef: Ref<HTMLAudioElement | undefined>,
-  options: AudioPlaybackOptions = {}
+  options: AudioPlaybackOptions = {},
 ) {
   const isPlaying = ref(false)
   const audioElementKey = ref(0)
@@ -75,6 +75,6 @@ export function useAudioPlayback(
     resetAudioElement,
     getCurrentTime,
     getDuration,
-    playbackTimerInterval
+    playbackTimerInterval,
   }
 }

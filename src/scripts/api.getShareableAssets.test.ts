@@ -10,7 +10,7 @@ const asset: AssetInfo = {
   storage_url: '/models/model.safetensors',
   model: true,
   public: false,
-  in_library: true
+  in_library: true,
 }
 
 describe('api.getShareableAssets', () => {
@@ -18,24 +18,24 @@ describe('api.getShareableAssets', () => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(
       Response.json({
         assets: [{ ...asset, server_metadata: { private: true } }],
-        extra: 'ignored'
-      })
+        extra: 'ignored',
+      }),
     )
 
     await expect(api.getShareableAssets({})).resolves.toEqual({
-      assets: [asset]
+      assets: [asset],
     })
   })
 
   it.for([
     { assets: [{ ...asset, public: 'false' }] },
     { assets: [{ ...asset, in_library: undefined }] },
-    { assets: null }
+    { assets: null },
   ])('rejects malformed asset responses: %j', async (payload) => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(Response.json(payload))
 
     await expect(api.getShareableAssets({})).rejects.toMatchObject({
-      name: 'ZodError'
+      name: 'ZodError',
     })
   })
 })

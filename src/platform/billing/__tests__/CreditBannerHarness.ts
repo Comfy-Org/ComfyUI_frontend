@@ -10,8 +10,8 @@ export const CreditBannerHarness = defineComponent({
     suppressed: { type: Boolean, default: false },
     addCreditsVariant: {
       type: String as PropType<'secondary' | 'inverted'>,
-      default: 'secondary'
-    }
+      default: 'secondary',
+    },
   },
   setup(props) {
     const banner = useCreditBanner(() => props.suppressed)
@@ -23,7 +23,7 @@ export const CreditBannerHarness = defineComponent({
         loading: banner.isUpdatingPayment.value,
         addCreditsVariant: props.addCreditsVariant,
         onAction: banner.act,
-        onDismiss: banner.dismiss
+        onDismiss: banner.dismiss,
       })
-  }
+  },
 })

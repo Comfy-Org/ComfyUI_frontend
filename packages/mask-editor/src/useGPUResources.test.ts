@@ -6,8 +6,8 @@ import type { EffectScope } from 'vue'
 
 vi.mock<unknown>(import('typegpu'), () => ({
   tgpu: {
-    init: vi.fn().mockRejectedValue(new Error('WebGPU not supported'))
-  }
+    init: vi.fn().mockRejectedValue(new Error('WebGPU not supported')),
+  },
 }))
 
 const mockRenderer = vi.hoisted(() => ({
@@ -16,7 +16,7 @@ const mockRenderer = vi.hoisted(() => ({
   compositeStroke: vi.fn(),
   destroy: vi.fn(),
   prepareStroke: vi.fn(),
-  renderStrokeToAccumulator: vi.fn()
+  renderStrokeToAccumulator: vi.fn(),
 }))
 
 vi.mock<unknown>(import('./gpu/GPUBrushRenderer'), () => ({
@@ -25,8 +25,8 @@ vi.mock<unknown>(import('./gpu/GPUBrushRenderer'), () => ({
       constructor() {
         return mockRenderer
       }
-    }
-  )
+    },
+  ),
 }))
 
 let mockStore: ReturnType<typeof useMaskEditorStore>
@@ -160,7 +160,7 @@ describe('initGPUResources with pre-existing tgpuRoot', () => {
   it('returns early with a warning when canvas contexts are not ready', async () => {
     const { initGPUResources, hasRenderer } = setup()
     mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>({
-      device: {}
+      device: {},
     })
     await initGPUResources()
     expect(hasRenderer.value).toBe(false)
@@ -187,41 +187,41 @@ describe('gpuRender', () => {
       COPY_SRC: 0x0001,
       RENDER_ATTACHMENT: 0x0010,
       STORAGE_BINDING: 0x0008,
-      TEXTURE_BINDING: 0x0004
+      TEXTURE_BINDING: 0x0004,
     })
     Object.defineProperty(navigator, 'gpu', {
       configurable: true,
-      value: { getPreferredCanvasFormat: vi.fn(() => 'rgba8unorm') }
+      value: { getPreferredCanvasFormat: vi.fn(() => 'rgba8unorm') },
     })
 
     const imageData = fromPartial<ImageData>({
-      data: new Uint8ClampedArray(4 * 4 * 4)
+      data: new Uint8ClampedArray(4 * 4 * 4),
     })
     const context = fromPartial<CanvasRenderingContext2D>({
       getImageData: vi.fn(() => imageData),
-      putImageData: vi.fn()
+      putImageData: vi.fn(),
     })
     const gpuDevice = {
       createTexture: vi.fn(() => ({
         createView: vi.fn(),
-        destroy: vi.fn()
+        destroy: vi.fn(),
       })),
       queue: {
-        writeTexture: vi.fn()
-      }
+        writeTexture: vi.fn(),
+      },
     }
     mockStore.tgpuRoot = fromPartial<NonNullable<typeof mockStore.tgpuRoot>>({
-      device: gpuDevice
+      device: gpuDevice,
     })
     mockStore.maskCanvas = fromPartial<HTMLCanvasElement>({
       getContext: vi.fn().mockReturnValue(context),
       width: 4,
-      height: 4
+      height: 4,
     })
     mockStore.rgbCanvas = fromPartial<HTMLCanvasElement>({
       getContext: vi.fn().mockReturnValue(context),
       width: 4,
-      height: 4
+      height: 4,
     })
     mockStore.maskCtx = context
     mockStore.rgbCtx = context
@@ -232,7 +232,7 @@ describe('gpuRender', () => {
 
     expect(mockRenderer.renderStrokeToAccumulator).toHaveBeenCalledWith(
       expect.any(Array),
-      expect.objectContaining({ coverage: 1 })
+      expect.objectContaining({ coverage: 1 }),
     )
 
     mockRenderer.renderStrokeToAccumulator.mockClear()
@@ -240,7 +240,7 @@ describe('gpuRender', () => {
 
     expect(mockRenderer.renderStrokeToAccumulator).toHaveBeenCalledWith(
       expect.any(Array),
-      expect.objectContaining({ coverage: 1 })
+      expect.objectContaining({ coverage: 1 }),
     )
   })
 })

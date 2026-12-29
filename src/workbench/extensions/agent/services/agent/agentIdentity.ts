@@ -32,13 +32,15 @@ export type AgentIdentityState =
   | { status: 'rejected' }
 
 export interface ResolvedAgentIdentity {
-  reset(): void
+  /** `lookup: false` forgets the user without asking who the next one is. */
+  reset(options?: { lookup: boolean | (() => boolean) }): void
   state: Readonly<Ref<AgentIdentityState>>
   stop(): void
 }
 
 export function resolveAgentIdentity(
-  deps: AgentIdentityDeps
+  deps: AgentIdentityDeps,
+  { lookupInitially = true } = {},
 ): ResolvedAgentIdentity {
   const state = ref<AgentIdentityState>({ status: 'pending' })
   let inFlight = false
@@ -93,8 +95,8 @@ export function resolveAgentIdentity(
       deps.onFailure(
         new Error(
           `Agent identity lookup still failing after ${totalFailures} attempts; further failure reports suppressed`,
-          { cause: error }
-        )
+          { cause: error },
+        ),
       )
     }
     if (failures >= MAX_ATTEMPTS) {
@@ -131,11 +133,11 @@ export function resolveAgentIdentity(
   }
 
   const stopListening = deps.onSocketOpen(retryNow)
-  void attempt()
+  if (lookupInitially) void attempt()
 
   return {
     state: readonly(state),
-    reset() {
+    reset({ lookup } = { lookup: true }) {
       generation += 1
       state.value = { status: 'pending' }
       failures = 0
@@ -145,13 +147,18 @@ export function resolveAgentIdentity(
       exhausted = false
       inFlight = false
       cancelRetry()
-      void attempt()
+      if (typeof lookup === 'function') {
+        const resetGeneration = generation
+        queueMicrotask(() => {
+          if (resetGeneration === generation && lookup()) void attempt()
+        })
+      } else if (lookup) void attempt()
     },
     stop() {
       stopped = true
       generation += 1
       stopListening()
       cancelRetry()
-    }
+    },
   }
 }

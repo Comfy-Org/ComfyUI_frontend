@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import {
   WORD_STAGGER_MS,
-  splitWords
+  splitWords,
 } from '@/workbench/extensions/agent/utils/speechTiming'
 
 const { text, startMs } = defineProps<{

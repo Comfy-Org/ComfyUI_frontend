@@ -1,9 +1,9 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { describe, expect, it } from 'vitest'
 
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import {
   computeLegacyWidgetShadow,
-  diffNamedValuesShadow
+  diffNamedValuesShadow,
 } from './namedValuesShadowDiff'
 
 function makeWidget(name: string, serialize?: boolean): IBaseWidget {
@@ -21,7 +21,7 @@ describe('computeLegacyWidgetShadow', () => {
     const shadow = computeLegacyWidgetShadow(widgets, [30, 12345])
     expect(shadow).toEqual([
       { widgetIndex: 0, name: 'steps', value: 30 },
-      { widgetIndex: 1, name: 'seed', value: 12345 }
+      { widgetIndex: 1, name: 'seed', value: 12345 },
     ])
   })
 
@@ -29,12 +29,12 @@ describe('computeLegacyWidgetShadow', () => {
     const widgets = [
       makeWidget('steps'),
       makeWidget('action', false),
-      makeWidget('seed')
+      makeWidget('seed'),
     ]
     const shadow = computeLegacyWidgetShadow(widgets, [30, 12345])
     expect(shadow).toEqual([
       { widgetIndex: 0, name: 'steps', value: 30 },
-      { widgetIndex: 2, name: 'seed', value: 12345 }
+      { widgetIndex: 2, name: 'seed', value: 12345 },
     ])
   })
 
@@ -48,8 +48,8 @@ describe('computeLegacyWidgetShadow', () => {
     { label: 'a sparse array', values: [, 12345] },
     {
       label: 'an array-like without index 0',
-      values: { 1: 12345, length: 2 }
-    }
+      values: { 1: 12345, length: 2 },
+    },
   ])(
     'reads $label positionally with undefined holes, like configure()',
     ({ values }) => {
@@ -57,26 +57,26 @@ describe('computeLegacyWidgetShadow', () => {
       const shadow = computeLegacyWidgetShadow(widgets, values)
       expect(shadow).toEqual([
         { widgetIndex: 0, name: 'steps', value: undefined },
-        { widgetIndex: 1, name: 'seed', value: 12345 }
+        { widgetIndex: 1, name: 'seed', value: 12345 },
       ])
-    }
+    },
   )
 
   it('truncates a fractional array-like length, like configure()', () => {
     const widgets = [
       makeWidget('steps'),
       makeWidget('seed'),
-      makeWidget('prompt')
+      makeWidget('prompt'),
     ]
     const shadow = computeLegacyWidgetShadow(widgets, {
       0: 30,
       1: 12345,
       2: 'ignored',
-      length: 2.5
+      length: 2.5,
     })
     expect(shadow).toEqual([
       { widgetIndex: 0, name: 'steps', value: 30 },
-      { widgetIndex: 1, name: 'seed', value: 12345 }
+      { widgetIndex: 1, name: 'seed', value: 12345 },
     ])
   })
 
@@ -85,7 +85,7 @@ describe('computeLegacyWidgetShadow', () => {
     const shadow = computeLegacyWidgetShadow(widgets, [5, 7])
     expect(shadow).toEqual([
       { widgetIndex: 0, name: 'scale', value: 5 },
-      { widgetIndex: 1, name: 'scale', value: 7 }
+      { widgetIndex: 1, name: 'scale', value: 7 },
     ])
   })
 })
@@ -98,7 +98,7 @@ describe('diffNamedValuesShadow', () => {
   it('reports no mismatch when named and legacy agree', () => {
     const legacy = [
       { widgetIndex: 0, name: 'steps', value: 30 },
-      { widgetIndex: 1, name: 'seed', value: 12345 }
+      { widgetIndex: 1, name: 'seed', value: 12345 },
     ]
     const result = diffNamedValuesShadow({ steps: 30, seed: 12345 }, legacy)
     expect(result).toEqual({ mismatchWidgetCount: 0, checkedWidgetCount: 2 })
@@ -107,7 +107,7 @@ describe('diffNamedValuesShadow', () => {
   it('reports a genuine mismatch', () => {
     const legacy = [
       { widgetIndex: 0, name: 'steps', value: 30 },
-      { widgetIndex: 1, name: 'seed', value: 12345 }
+      { widgetIndex: 1, name: 'seed', value: 12345 },
     ]
     const result = diffNamedValuesShadow({ steps: 15, seed: 12345 }, legacy)
     expect(result).toEqual({ mismatchWidgetCount: 1, checkedWidgetCount: 2 })
@@ -116,7 +116,7 @@ describe('diffNamedValuesShadow', () => {
   it('counts a value the named map is missing entirely as a mismatch', () => {
     const legacy = [
       { widgetIndex: 0, name: 'steps', value: 30 },
-      { widgetIndex: 1, name: 'seed', value: 12345 }
+      { widgetIndex: 1, name: 'seed', value: 12345 },
     ]
     const result = diffNamedValuesShadow({ steps: 30 }, legacy)
     expect(result).toEqual({ mismatchWidgetCount: 1, checkedWidgetCount: 2 })

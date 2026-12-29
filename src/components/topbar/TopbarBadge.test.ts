@@ -10,29 +10,29 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: {}
-  }
+    en: {},
+  },
 })
 
 describe('TopbarBadge', () => {
   const exampleBadge: TopbarBadgeType = {
     text: 'Test Badge',
     label: 'BETA',
-    variant: 'info'
+    variant: 'info',
   }
 
   function renderTopbarBadge(
     badge: Partial<TopbarBadgeType> = {},
-    displayMode: 'full' | 'compact' | 'icon-only' = 'full'
+    displayMode: 'full' | 'compact' | 'icon-only' = 'full',
   ) {
     const result = render(TopbarBadge, {
       global: {
-        plugins: [i18n]
+        plugins: [i18n],
       },
       props: {
         badge: { ...exampleBadge, ...badge },
-        displayMode
-      }
+        displayMode,
+      },
     })
     return result
   }
@@ -43,9 +43,9 @@ describe('TopbarBadge', () => {
         {
           text: 'Comfy Cloud',
           label: 'BETA',
-          icon: 'pi pi-cloud'
+          icon: 'pi pi-cloud',
         },
-        'full'
+        'full',
       )
       expect(screen.getByTestId('badge-icon')).toHaveClass('pi-cloud')
       expect(screen.getByText('BETA')).toBeInTheDocument()
@@ -56,9 +56,9 @@ describe('TopbarBadge', () => {
       renderTopbarBadge(
         {
           text: 'Test',
-          label: 'NEW'
+          label: 'NEW',
         },
-        'full'
+        'full',
       )
       expect(screen.queryByTestId('badge-icon')).not.toBeInTheDocument()
       expect(screen.getByText('NEW')).toBeInTheDocument()
@@ -72,9 +72,9 @@ describe('TopbarBadge', () => {
         {
           text: 'Hidden Text',
           label: 'BETA',
-          icon: 'pi pi-cloud'
+          icon: 'pi pi-cloud',
         },
-        'compact'
+        'compact',
       )
       expect(screen.getByTestId('badge-icon')).toHaveClass('pi-cloud')
       expect(screen.getByText('BETA')).toBeInTheDocument()
@@ -91,18 +91,18 @@ describe('TopbarBadge', () => {
     it('includes its visible label in the trigger name', () => {
       renderTopbarBadge(
         { text: 'Hidden Text', label: 'BETA', icon: 'pi pi-cloud' },
-        'compact'
+        'compact',
       )
 
       expect(screen.getByRole('button', { name: 'BETA' })).toHaveAccessibleName(
-        'BETA'
+        'BETA',
       )
     })
 
     it('renders a fallback dot when its label is contained in the text', () => {
       renderTopbarBadge(
         { text: 'Preview Environment', label: 'PREVIEW', icon: undefined },
-        'compact'
+        'compact',
       )
 
       expect(screen.getByTestId('badge-dot')).toBeInTheDocument()
@@ -115,19 +115,19 @@ describe('TopbarBadge', () => {
         {
           text: 'Hidden Text',
           label: 'BETA',
-          icon: 'pi pi-cloud'
+          icon: 'pi pi-cloud',
         },
-        'icon-only'
+        'icon-only',
       )
       expect(screen.getByTestId('badge-icon')).toHaveClass('pi-cloud')
       expect(screen.queryByText('BETA')).not.toBeInTheDocument()
       expect(screen.queryByText('Hidden Text')).not.toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Hidden Text' })
+        screen.getByRole('button', { name: 'Hidden Text' }),
       ).toBeInTheDocument()
       expect(screen.getByTestId('badge-icon')).toHaveAttribute(
         'aria-hidden',
-        'true'
+        'true',
       )
     })
 
@@ -135,9 +135,9 @@ describe('TopbarBadge', () => {
       renderTopbarBadge(
         {
           text: 'Hidden Text',
-          label: 'NEW'
+          label: 'NEW',
         },
-        'icon-only'
+        'icon-only',
       )
       expect(screen.getByText('NEW')).toBeInTheDocument()
       expect(screen.queryByText('Hidden Text')).not.toBeInTheDocument()
@@ -150,9 +150,9 @@ describe('TopbarBadge', () => {
         {
           text: 'Error Message',
           label: 'ERROR',
-          variant: 'error'
+          variant: 'error',
         },
-        'full'
+        'full',
       )
       expect(screen.getByText('Error Message')).toHaveClass('text-destructive')
     })
@@ -162,9 +162,9 @@ describe('TopbarBadge', () => {
         {
           text: 'Warning Message',
           label: 'WARN',
-          variant: 'warning'
+          variant: 'warning',
         },
-        'full'
+        'full',
       )
       expect(screen.getByText('Warning Message')).toHaveClass('text-warning')
     })
@@ -173,12 +173,12 @@ describe('TopbarBadge', () => {
       renderTopbarBadge(
         {
           text: 'Error',
-          variant: 'error'
+          variant: 'error',
         },
-        'full'
+        'full',
       )
       expect(screen.getByTestId('badge-icon')).toHaveClass(
-        'icon-[lucide--circle-alert]'
+        'icon-[lucide--circle-alert]',
       )
     })
 
@@ -186,12 +186,12 @@ describe('TopbarBadge', () => {
       renderTopbarBadge(
         {
           text: 'Warning',
-          variant: 'warning'
+          variant: 'warning',
         },
-        'full'
+        'full',
       )
       expect(screen.getByTestId('badge-icon')).toHaveClass(
-        'icon-[lucide--triangle-alert]'
+        'icon-[lucide--triangle-alert]',
       )
     })
   })
@@ -200,7 +200,7 @@ describe('TopbarBadge', () => {
     it.for([
       ['WARN', 'Warning Message'],
       ['PREVIEW', 'Preview Environment'],
-      ['PREVIEW', '(PREVIEW) Environment']
+      ['PREVIEW', '(PREVIEW) Environment'],
     ])('drops %s beside its own text "%s"', ([label, text]) => {
       renderTopbarBadge({ text, label }, 'full')
 
@@ -217,12 +217,12 @@ describe('TopbarBadge', () => {
     it('drops the PREVIEW label in compact mode while keeping the warning icon', () => {
       renderTopbarBadge(
         { text: 'Preview Environment', label: 'PREVIEW', variant: 'warning' },
-        'compact'
+        'compact',
       )
 
       expect(screen.queryByText('PREVIEW')).not.toBeInTheDocument()
       expect(screen.getByTestId('badge-icon')).toHaveClass(
-        'icon-[lucide--triangle-alert]'
+        'icon-[lucide--triangle-alert]',
       )
     })
   })
@@ -232,9 +232,9 @@ describe('TopbarBadge', () => {
       renderTopbarBadge(
         {
           text: 'Simple Badge',
-          label: undefined
+          label: undefined,
         },
-        'full'
+        'full',
       )
       expect(screen.getByText('Simple Badge')).toBeInTheDocument()
       expect(screen.queryByText('BETA')).not.toBeInTheDocument()
@@ -246,13 +246,13 @@ describe('TopbarBadge', () => {
         {
           text: 'Custom',
           variant: 'error',
-          icon: 'pi pi-custom-icon'
+          icon: 'pi pi-custom-icon',
         },
-        'full'
+        'full',
       )
       expect(screen.getByTestId('badge-icon')).toHaveClass('pi-custom-icon')
       expect(screen.getByTestId('badge-icon')).not.toHaveClass(
-        'pi-exclamation-circle'
+        'pi-exclamation-circle',
       )
     })
   })

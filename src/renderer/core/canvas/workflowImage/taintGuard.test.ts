@@ -34,7 +34,7 @@ function setup() {
 
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     (() =>
-      new TaintTrackingContext()) as unknown as typeof HTMLCanvasElement.prototype.getContext
+      new TaintTrackingContext()) as unknown as typeof HTMLCanvasElement.prototype.getContext,
   )
   const output = new TaintTrackingContext()
   const ctx = output as unknown as CanvasRenderingContext2D
@@ -44,7 +44,7 @@ function setup() {
     ctx,
     guard: guardAgainstTaint(ctx),
     makePattern: (source: object) =>
-      new TaintTrackingContext().createPattern(source)
+      new TaintTrackingContext().createPattern(source),
   }
 }
 

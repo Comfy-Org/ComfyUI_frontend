@@ -7,7 +7,7 @@ import type { MaybeRefOrGetter } from 'vue'
  * the compositor directly instead of recompositing the page on each change.
  */
 export function useCompositedTransform(
-  target: MaybeRefOrGetter<HTMLElement | null | undefined>
+  target: MaybeRefOrGetter<HTMLElement | null | undefined>,
 ) {
   let animation: Animation | undefined
   let animatedElement: HTMLElement | undefined

@@ -5,7 +5,7 @@ import {
   readFile,
   rm,
   unlink,
-  writeFile
+  writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -77,7 +77,7 @@ async function readThreadId(path: string): Promise<string> {
   const threadId = (await readFile(resolve(path), 'utf8')).trim()
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      threadId
+      threadId,
     )
   )
     throw new TypeError('id file must contain one UUID')
@@ -96,10 +96,10 @@ async function fetchBundle(options: Options, output: string): Promise<void> {
         'X-Comfy-Replay-Support-Secret': secret,
         'X-Comfy-Workspace-ID': required(options, 'workspace'),
         'X-Comfy-Replay-Requester': required(options, 'requester'),
-        'X-Comfy-Replay-Reason': required(options, 'reason')
+        'X-Comfy-Replay-Reason': required(options, 'reason'),
       },
-      redirect: 'error'
-    }
+      redirect: 'error',
+    },
   )
   if (!response.ok)
     throw new TypeError(`replay fetch failed with HTTP ${response.status}`)
@@ -108,7 +108,7 @@ async function fetchBundle(options: Options, output: string): Promise<void> {
   if (!parsed.ok) throw new TypeError(parsed.detail)
   await writeFile(output, `${JSON.stringify(parsed.bundle)}\n`, {
     encoding: 'utf8',
-    mode: 0o600
+    mode: 0o600,
   })
   await chmod(output, 0o600)
 }
@@ -120,7 +120,7 @@ function playbackTimes(bundle: AgentReplayBundleV1): number[] {
 async function renderBundle(
   bundle: AgentReplayBundleV1,
   output: string,
-  speed: number
+  speed: number,
 ): Promise<void> {
   if (!Number.isFinite(speed) || speed <= 0 || speed > 100)
     throw new TypeError('--speed must be greater than 0 and at most 100')
@@ -133,7 +133,7 @@ async function renderBundle(
   const browser = await chromium.launch({ headless: true })
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
-    recordVideo: { dir: videoDirectory, size: { width: 1280, height: 720 } }
+    recordVideo: { dir: videoDirectory, size: { width: 1280, height: 720 } },
   })
   const page = await context.newPage()
   const video = page.video()
@@ -172,7 +172,7 @@ async function renderBundle(
       '+faststart',
       '-pix_fmt',
       'yuv420p',
-      resolve(output)
+      resolve(output),
     ])
     await chmod(resolve(output), 0o600)
   } catch (cause) {
@@ -193,8 +193,8 @@ async function inspect(options: Options): Promise<void> {
       fidelity: rendered.fidelity,
       reasons: bundle.fidelity.reasons,
       entries: bundle.entries.length,
-      duration_ms: rendered.durationMs
-    })}\n`
+      duration_ms: rendered.durationMs,
+    })}\n`,
   )
 }
 
@@ -207,7 +207,7 @@ async function execute({ command, options }: CliInput): Promise<void> {
     return renderBundle(
       bundle,
       resolve(required(options, 'output')),
-      Number(options.speed ?? '1')
+      Number(options.speed ?? '1'),
     )
   }
 
@@ -219,7 +219,7 @@ async function execute({ command, options }: CliInput): Promise<void> {
     const bundle = await loadBundle(bundlePath)
     await renderBundle(bundle, output, Number(options.speed ?? '1'))
     process.stdout.write(
-      `${JSON.stringify({ output, fidelity: renderAgentReplayDocument(bundle).fidelity })}\n`
+      `${JSON.stringify({ output, fidelity: renderAgentReplayDocument(bundle).fidelity })}\n`,
     )
   } finally {
     await unlink(bundlePath).catch(() => undefined)

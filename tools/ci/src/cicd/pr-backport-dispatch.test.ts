@@ -4,7 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,20 +17,20 @@ const workflowSchema = z.object({
   jobs: z.object({
     backport: z.object({
       steps: z.array(
-        z.object({ name: z.string().optional(), run: z.string().optional() })
-      )
-    })
-  })
+        z.object({ name: z.string().optional(), run: z.string().optional() }),
+      ),
+    }),
+  }),
 })
 
 const PR_NUMBER = '21829'
 
 function validateScript() {
   const workflow = workflowSchema.parse(
-    parse(readFileSync('.github/workflows/pr-backport.yaml', 'utf8'))
+    parse(readFileSync('.github/workflows/pr-backport.yaml', 'utf8')),
   )
   const step = workflow.jobs.backport.steps.find(
-    (step) => step.name === 'Validate inputs for manual triggers'
+    (step) => step.name === 'Validate inputs for manual triggers',
   )
   if (!step?.run) throw new Error('Missing manual trigger validation')
   return step.run.replaceAll('${{ inputs.pr_number }}', PR_NUMBER)
@@ -67,9 +67,9 @@ function runValidate(state: string, labels: string[]) {
     env: {
       PATH: `${dir}:${process.env.PATH}`,
       STUB_STATE: state,
-      STUB_LABELS: JSON.stringify(labels)
+      STUB_LABELS: JSON.stringify(labels),
     },
-    encoding: 'utf8'
+    encoding: 'utf8',
   })
 }
 

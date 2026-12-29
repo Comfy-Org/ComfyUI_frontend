@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { agentTurnLockTest as test } from '@e2e/fixtures/agentTurnLockFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import { expect } from '@playwright/test'
 
 test.use({ connectWebSocketToServer: false })
 
@@ -12,7 +11,7 @@ test.describe(
   () => {
     test('N6-05 N6-12: follows a duplicated workflow tab to its new-chat screen while a turn keeps running in the original tab', async ({
       turnLock,
-      page
+      page,
     }) => {
       const topbar = new Topbar(page)
       const commands = new CommandHelper(page)
@@ -38,10 +37,10 @@ test.describe(
         await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
         await expect(turnLock.stopButton).toBeVisible()
         await expect(turnLock.userBubbles).toHaveText([
-          'add an audio output node'
+          'add an audio output node',
         ])
         await expect(turnLock.workingRow).toBeVisible()
       })
     })
-  }
+  },
 )

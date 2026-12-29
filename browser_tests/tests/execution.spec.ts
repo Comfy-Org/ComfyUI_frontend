@@ -1,21 +1,20 @@
-import { mergeTests } from '@playwright/test'
-
 import type { NodeError } from '@comfyorg/api-client/types'
 import type { PromptOutputsSkippedNodeError } from '@comfyorg/ingest-types'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   cloudRelayedNodeErrors,
-  cloudValidationSummary
+  cloudValidationSummary,
 } from '@e2e/fixtures/data/cloudValidationRejection'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { jobsRouteFixture } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { screenshotRegion } from '@e2e/fixtures/utils/screenshotRegion'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture, jobsRouteFixture)
 
@@ -41,9 +40,9 @@ function buildPreviewAnyValidationError(): NodeError &
         type: 'required_input_missing',
         message: VALIDATION_ERROR_MESSAGE,
         details: '',
-        extra_info: { input_name: 'source' }
-      }
-    ]
+        extra_info: { input_name: 'source' },
+      },
+    ],
   }
 }
 
@@ -60,15 +59,15 @@ async function getValidationErrorMessage(comfyPage: ComfyPage) {
     (nodeId) =>
       window.app!.extensionManager.lastNodeErrors?.[nodeId]?.errors[0]
         ?.message ?? null,
-    VALIDATION_ERROR_NODE_ID
+    VALIDATION_ERROR_NODE_ID,
   )
 }
 
 test.describe('Execution', { tag: ['@smoke', '@workflow'] }, () => {
   test.use({
     initialSettings: {
-      'Comfy.RightSidePanel.ShowErrorsTab': true
-    }
+      'Comfy.RightSidePanel.ShowErrorsTab': true,
+    },
   })
 
   test(
@@ -80,7 +79,7 @@ test.describe('Execution', { tag: ['@smoke', '@workflow'] }, () => {
 
       await comfyPage.command.executeCommand('Comfy.QueuePrompt')
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await errorOverlay
@@ -89,12 +88,12 @@ test.describe('Execution', { tag: ['@smoke', '@workflow'] }, () => {
       await errorOverlay.waitFor({ state: 'hidden' })
       const region = await screenshotRegion(comfyPage.page, [
         ...(await comfyPage.nodeOps.getNodeRefsByType(
-          'CheckpointLoaderSimple'
+          'CheckpointLoaderSimple',
         )),
-        ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'))
+        ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')),
       ])
       await region.expectScreenshot('execution-error-unconnected-slot.png')
-    }
+    },
   )
 })
 
@@ -103,7 +102,7 @@ test.describe(
   { tag: ['@smoke', '@workflow'] },
   () => {
     test.use({
-      initialSettings: { 'Comfy.UseNewMenu': 'Disabled' }
+      initialSettings: { 'Comfy.UseNewMenu': 'Disabled' },
     })
 
     test('Execute to selected output nodes', async ({ comfyPage }) => {
@@ -134,26 +133,26 @@ test.describe(
         .poll(async () => (await output2.getWidget(0)).getValue())
         .toBe('')
     })
-  }
+  },
 )
 
 test.describe('Execution validation errors', { tag: '@workflow' }, () => {
   test.use({
     initialSettings: {
-      'Comfy.RightSidePanel.ShowErrorsTab': true
-    }
+      'Comfy.RightSidePanel.ShowErrorsTab': true,
+    },
   })
 
   test('preserves validation errors when another active root starts execution', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     await comfyPage.workflow.loadWorkflow('execution/partial_execution')
 
     const ws = await getWebSocket()
     const exec = new ExecutionHelper(comfyPage, ws)
     const nodeErrors = {
-      [VALIDATION_ERROR_NODE_ID]: buildPreviewAnyValidationError()
+      [VALIDATION_ERROR_NODE_ID]: buildPreviewAnyValidationError(),
     }
     let promptRequestBody: unknown
 
@@ -162,14 +161,14 @@ test.describe('Execution validation errors', { tag: '@workflow' }, () => {
       nodeErrors,
       onPromptRequest: (requestBody) => {
         promptRequestBody = requestBody
-      }
+      },
     })
     expectPartialExecutionRootNodes(promptRequestBody)
     await expect
       .poll(() => getValidationErrorMessage(comfyPage))
       .toBe(VALIDATION_ERROR_MESSAGE)
     const errorOverlay = comfyPage.page.getByTestId(
-      TestIds.dialogs.errorOverlay
+      TestIds.dialogs.errorOverlay,
     )
     await expect(errorOverlay).toBeVisible()
 
@@ -184,7 +183,7 @@ test.describe('Execution validation errors', { tag: '@workflow' }, () => {
 
   test('marks the outputs a run skipped as node errors', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     await comfyPage.workflow.loadWorkflow('execution/partial_execution')
 
@@ -192,18 +191,18 @@ test.describe('Execution validation errors', { tag: '@workflow' }, () => {
     const exec = new ExecutionHelper(comfyPage, ws)
     const jobId = await exec.run()
     exec.outputsSkipped(jobId, {
-      [VALIDATION_ERROR_NODE_ID]: buildPreviewAnyValidationError()
+      [VALIDATION_ERROR_NODE_ID]: buildPreviewAnyValidationError(),
     })
 
     await expect
       .poll(() => getValidationErrorMessage(comfyPage))
       .toBe(VALIDATION_ERROR_MESSAGE)
     const errorOverlay = comfyPage.page.getByTestId(
-      TestIds.dialogs.errorOverlay
+      TestIds.dialogs.errorOverlay,
     )
     await expect(errorOverlay).toBeVisible()
     await expect(errorOverlay).toContainText(
-      'Preview as Text is missing a required input: source'
+      'Preview as Text is missing a required input: source',
     )
   })
 
@@ -221,24 +220,24 @@ test.describe('Execution validation errors', { tag: '@workflow' }, () => {
         jobId,
         VALIDATION_ERROR_NODE_ID,
         cloudValidationSummary,
-        cloudRelayedNodeErrors
+        cloudRelayedNodeErrors,
       )
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await expect(errorOverlay).toContainText(
-        'Preview as Text is missing a required input: source'
+        'Preview as Text is missing a required input: source',
       )
-    }
+    },
   )
 
   for (const { name, nodeErrors, shown } of [
     {
       name: 'its relayed node errors',
       nodeErrors: cloudRelayedNodeErrors,
-      shown: 'Preview as Text is missing a required input: source'
+      shown: 'Preview as Text is missing a required input: source',
     },
     {
       name: 'the summary when its relayed errors break the contract',
@@ -249,13 +248,13 @@ test.describe('Execution validation errors', { tag: '@workflow' }, () => {
             {
               type: 'required_input_missing',
               message: VALIDATION_ERROR_MESSAGE,
-              extra_info: { input_name: 'source', received_value: ['a.png'] }
-            }
-          ]
-        }
+              extra_info: { input_name: 'source', received_value: ['a.png'] },
+            },
+          ],
+        },
       },
-      shown: 'Prompt validation failed'
-    }
+      shown: 'Prompt validation failed',
+    },
   ]) {
     test(
       `shows a validation rejection that ended during a disconnect from ${name}`,
@@ -268,7 +267,7 @@ test.describe('Execution validation errors', { tag: '@workflow' }, () => {
         const jobId = await exec.run()
         exec.executionStart(jobId)
         const errorOverlay = comfyPage.page.getByTestId(
-          TestIds.dialogs.errorOverlay
+          TestIds.dialogs.errorOverlay,
         )
         await expect(errorOverlay).toBeHidden()
 
@@ -282,14 +281,14 @@ test.describe('Execution validation errors', { tag: '@workflow' }, () => {
             exception_type: 'ValidationError',
             exception_message: cloudValidationSummary,
             traceback: [],
-            node_errors: nodeErrors
-          }
+            node_errors: nodeErrors,
+          },
         })
         await ws.close()
 
         await expect(errorOverlay).toBeVisible()
         await expect(errorOverlay).toContainText(shown)
-      }
+      },
     )
   }
 
@@ -310,20 +309,20 @@ test.describe('Execution validation errors', { tag: '@workflow' }, () => {
             {
               type: 'required_input_missing',
               message: VALIDATION_ERROR_MESSAGE,
-              extra_info: { input_name: 'source' }
-            }
-          ]
-        }
+              extra_info: { input_name: 'source' },
+            },
+          ],
+        },
       })
 
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       await expect(errorOverlay).toBeVisible()
       await expect(errorOverlay).toContainText(
-        'Preview as Text is missing a required input: source'
+        'Preview as Text is missing a required input: source',
       )
-    }
+    },
   )
 })
 
@@ -333,13 +332,13 @@ test.describe(
   () => {
     test.use({
       initialSettings: {
-        'Comfy.RightSidePanel.ShowErrorsTab': false
-      }
+        'Comfy.RightSidePanel.ShowErrorsTab': false,
+      },
     })
 
     test('explains the relayed node errors in the error dialog', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       await comfyPage.workflow.loadWorkflow('execution/partial_execution')
 
@@ -351,16 +350,16 @@ test.describe(
         jobId,
         VALIDATION_ERROR_NODE_ID,
         cloudValidationSummary,
-        cloudRelayedNodeErrors
+        cloudRelayedNodeErrors,
       )
 
       const errorDialog = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorDialog
+        TestIds.dialogs.errorDialog,
       )
       await expect(errorDialog).toBeVisible()
       await expect(errorDialog).toContainText(
-        'is missing a required input: source'
+        'is missing a required input: source',
       )
     })
-  }
+  },
 )

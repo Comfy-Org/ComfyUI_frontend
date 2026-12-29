@@ -5,22 +5,26 @@ import { useGraphMetadataStore } from './graphMetadataStore'
 
 type GraphIdOwner = { kind: 'root' } | { kind: 'subgraph'; rootGraphId: UUID }
 
+/** Whether a live root graph already holds `id`, so no other root may take it. */
+export function isRootGraphIdHeld(id: UUID): boolean {
+  return useGraphMetadataStore().hasRoot(id) || useEntityIdStore().has(id)
+}
+
 export function rekeyGraphId(
   previousId: UUID,
   nextId: UUID,
-  owner: GraphIdOwner
+  owner: GraphIdOwner,
 ): boolean {
   if (previousId === nextId) return true
 
   const metadata = useGraphMetadataStore()
   const entityIds = useEntityIdStore()
-  const metadataOccupied =
+  const occupied =
     owner.kind === 'root'
-      ? metadata.hasRoot(nextId)
+      ? isRootGraphIdHeld(nextId)
       : metadata.has(owner.rootGraphId, nextId)
-  const entityIdsOccupied = owner.kind === 'root' && entityIds.has(nextId)
 
-  if (metadataOccupied || entityIdsOccupied) {
+  if (occupied) {
     return false
   }
 

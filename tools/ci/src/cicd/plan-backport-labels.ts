@@ -9,17 +9,17 @@ import { planBackportLabels } from './backport-label'
 function main() {
   const { values } = parseArgs({
     options: {
-      prs: { type: 'string', default: 'prs.json' }
-    }
+      prs: { type: 'string', default: 'prs.json' },
+    },
   })
 
   const prs = JSON.parse(
-    readFileSync(values.prs, 'utf8')
+    readFileSync(values.prs, 'utf8'),
   ) as PullRequestSummary[]
 
   const numbers = planBackportLabels(prs)
   process.stderr.write(
-    `${prs.length} candidate PR(s); ${numbers.length} missing the backport label.\n`
+    `${prs.length} candidate PR(s); ${numbers.length} missing the backport label.\n`,
   )
   for (const number of numbers) {
     process.stderr.write(`  #${number}\n`)

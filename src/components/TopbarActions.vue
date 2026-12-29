@@ -46,21 +46,21 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref } from 'vue'
 
 import AgentEntryButton from '@/components/topbar/AgentEntryButton.vue'
-import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
-import LoginButton from '@/platform/auth/components/LoginButton.vue'
 import TopbarBadges from '@/components/topbar/TopbarBadges.vue'
-import TopbarSubscribeButton from '@/platform/billing/components/TopbarSubscribeButton.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAppMode } from '@/composables/useAppMode'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
+import LoginButton from '@/platform/auth/components/LoginButton.vue'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import TopbarSubscribeButton from '@/platform/billing/components/TopbarSubscribeButton.vue'
 import { isCloud, isNightly } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { openFeedbackDialog } from '@/platform/support/feedbackDialog'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
@@ -76,32 +76,32 @@ const { flags } = useFeatureFlags()
 const { isBuilderMode } = useAppMode()
 
 const isIntegratedTabBar = computed(
-  () => settingStore.get('Comfy.UI.TabBarLayout') !== 'Legacy'
+  () => settingStore.get('Comfy.UI.TabBarLayout') !== 'Legacy',
 )
 const isSignedIn = computed(() => isCloud || isLoggedIn.value)
 const isProfileInTopbar = computed(
-  () => !flags.billingNewUxEnabled || isBuilderMode.value
+  () => !flags.billingNewUxEnabled || isBuilderMode.value,
 )
 const showCurrentUser = computed(
-  () => isSignedIn.value && isProfileInTopbar.value
+  () => isSignedIn.value && isProfileInTopbar.value,
 )
 const showLoginButton = computed(
   () =>
     !isSignedIn.value &&
     isProfileInTopbar.value &&
-    api.serverFeatureFlagsSettled.value
+    api.serverFeatureFlagsSettled.value,
 )
 const comfyAgentNotReady = computed(() =>
   agentPanelStore.enabled ||
   agentPanelStore.onCustomDeployment ||
   agentPanelStore.comfyAgent?.state === 'ready'
     ? undefined
-    : agentPanelStore.comfyAgent
+    : agentPanelStore.comfyAgent,
 )
 const showAgentEntry = computed(
   () =>
     (agentPanelStore.enabled || comfyAgentNotReady.value !== undefined) &&
-    !(agentPanelStore.isVisible && isChecking.value)
+    !(agentPanelStore.isVisible && isChecking.value),
 )
 
 function openFeedback() {
@@ -115,7 +115,7 @@ async function onAgentEntryClick(): Promise<void> {
   try {
     if (agentPanelStore.isVisible) {
       useTelemetry()?.trackAgentEntryButtonClicked({
-        resulting_state: 'closed'
+        resulting_state: 'closed',
       })
       agentPanelStore.toggle()
       return
@@ -124,7 +124,7 @@ async function onAgentEntryClick(): Promise<void> {
     await withConsent('button_click', () => {
       if (!agentPanelStore.enabled) return
       useTelemetry()?.trackAgentEntryButtonClicked({
-        resulting_state: 'opened'
+        resulting_state: 'opened',
       })
       agentPanelStore.open()
     })

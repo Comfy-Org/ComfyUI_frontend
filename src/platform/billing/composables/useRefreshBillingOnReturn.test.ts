@@ -9,14 +9,14 @@ import { useRefreshBillingOnReturn } from '@/platform/billing/composables/useRef
 import { hostedBillingRoute } from '@/platform/billing/hostedBillingRoutes'
 import {
   disarmHostedBillingReturnRefresh,
-  openHostedBillingTab
+  openHostedBillingTab,
 } from '@/platform/billing/openHostedBillingTab'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -32,7 +32,7 @@ function heldRead() {
     () =>
       new Promise<void>((resolve) => {
         settles.push(resolve)
-      })
+      }),
   )
   const settle = async (index: number) => {
     settles[index]()
@@ -45,7 +45,7 @@ function heldRead() {
 function openBillingTab({
   isCloud = false,
   isInitialized = true,
-  includeCloud = false
+  includeCloud = false,
 } = {}) {
   distribution.isCloud = isCloud
   onTestFinished(() => {
@@ -58,7 +58,7 @@ function openBillingTab({
   billing.isInitialized.value = isInitialized
   vi.mocked(useBillingContext).mockReturnValue(billing)
   vi.mocked(useBillingCapabilities().refresh).mockImplementation(
-    capabilities.read
+    capabilities.read,
   )
   const scope = effectScope()
   scope.run(() => useRefreshBillingOnReturn({ includeCloud }))
@@ -77,7 +77,7 @@ function openBillingTab({
     readCapabilities: capabilities.read,
     settleAccount: account.settle,
     settleCapabilities: capabilities.settle,
-    close: () => scope.stop()
+    close: () => scope.stop(),
   }
 }
 
@@ -97,11 +97,11 @@ describe('useRefreshBillingOnReturn', () => {
     const { readAccount, readCapabilities } = openBillingTab()
     vi.mocked(hostedBillingRoute).mockReturnValue({
       kind: 'billing_web',
-      url: new URL('https://billing.example/v1/pricing')
+      url: new URL('https://billing.example/v1/pricing'),
     })
     vi.mocked(reserveBillingTab).mockReturnValue({
       navigate: vi.fn(),
-      close: vi.fn()
+      close: vi.fn(),
     })
     onTestFinished(disarmHostedBillingReturnRefresh)
     expect(openHostedBillingTab('pricing')).toBe(true)
@@ -129,7 +129,7 @@ describe('useRefreshBillingOnReturn', () => {
   it('re-reads plan, balance and capabilities once on a return to a Cloud tab that asked for it', () => {
     const { readAccount, readCapabilities } = openBillingTab({
       isCloud: true,
-      includeCloud: true
+      includeCloud: true,
     })
 
     leave()
@@ -144,7 +144,7 @@ describe('useRefreshBillingOnReturn', () => {
     const { readAccount, readCapabilities } = openBillingTab({
       isCloud: true,
       includeCloud: true,
-      isInitialized: false
+      isInitialized: false,
     })
 
     leave()
@@ -185,7 +185,7 @@ describe('useRefreshBillingOnReturn', () => {
 
   it('leaves the first load alone while billing has not initialized', () => {
     const { readAccount, readCapabilities } = openBillingTab({
-      isInitialized: false
+      isInitialized: false,
     })
 
     leave()

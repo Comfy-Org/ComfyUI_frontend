@@ -2,14 +2,13 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
+import type { NodeSelectionState } from '@/composables/graph/useSelectionState'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
-
 import { useThemeStore } from '@/platform/theme/themeStore'
 
 import type { MenuOption } from './menuOption'
 import { useNodeCustomization } from './useNodeCustomization'
 import { useSelectedNodeActions } from './useSelectedNodeActions'
-import type { NodeSelectionState } from '@/composables/graph/useSelectionState'
 
 export function useNodeMenuOptions() {
   const { t } = useI18n()
@@ -21,28 +20,28 @@ export function useNodeMenuOptions() {
     toggleNodeCollapse,
     toggleNodePin,
     toggleNodeBypass,
-    runBranch
+    runBranch,
   } = useSelectedNodeActions()
   const { areAllSelectedNodesInMode } = useSelectedLiteGraphItems()
 
   const shapeSubmenu = computed(() =>
     shapeOptions.map((shape) => ({
       label: shape.localizedName,
-      action: () => applyShape(shape)
-    }))
+      action: () => applyShape(shape),
+    })),
   )
 
   const colorSubmenu = computed(() => {
     return colorOptions.map((colorOption) => ({
       label: colorOption.localizedName,
       color: themeStore.toNodeColor(colorOption.value),
-      action: () => applyColor(colorOption)
+      action: () => applyColor(colorOption),
     }))
   })
 
   const getNodeVisualOptions = (
     states: NodeSelectionState,
-    bump: () => void
+    bump: () => void,
   ): MenuOption[] => [
     {
       id: 'collapse',
@@ -55,7 +54,7 @@ export function useNodeMenuOptions() {
       action: () => {
         toggleNodeCollapse()
         bump()
-      }
+      },
     },
     ...(states.collapsed || states.pinned
       ? []
@@ -64,8 +63,8 @@ export function useNodeMenuOptions() {
             id: 'fitHeight',
             label: t('contextMenu.Fit Height'),
             icon: 'icon-[lucide--fold-vertical]',
-            action: fitSelectedNodeHeights
-          } satisfies MenuOption
+            action: fitSelectedNodeHeights,
+          } satisfies MenuOption,
         ]),
     {
       id: 'shape',
@@ -74,7 +73,7 @@ export function useNodeMenuOptions() {
       hasSubmenu: true,
       submenu: shapeSubmenu.value,
       isShapePicker: true,
-      action: () => {}
+      action: () => {},
     },
     {
       id: 'color',
@@ -83,13 +82,13 @@ export function useNodeMenuOptions() {
       hasSubmenu: true,
       submenu: colorSubmenu.value,
       isColorPicker: true,
-      action: () => {}
-    }
+      action: () => {},
+    },
   ]
 
   const getPinOption = (
     states: NodeSelectionState,
-    bump: () => void
+    bump: () => void,
   ): MenuOption => ({
     id: 'pin',
     label: states.pinned ? t('contextMenu.Unpin') : t('contextMenu.Pin'),
@@ -97,7 +96,7 @@ export function useNodeMenuOptions() {
     action: () => {
       toggleNodePin()
       bump()
-    }
+    },
   })
 
   const getBypassOption = (bump: () => void): MenuOption => ({
@@ -110,21 +109,21 @@ export function useNodeMenuOptions() {
     action: () => {
       toggleNodeBypass()
       bump()
-    }
+    },
   })
 
   const getRunBranchOption = (): MenuOption => ({
     id: 'runBranch',
     label: t('contextMenu.Run Branch'),
     icon: 'icon-[lucide--play]',
-    action: runBranch
+    action: runBranch,
   })
 
   const getNodeInfoOption = (openNodeInfo: () => boolean): MenuOption => ({
     id: 'nodeInfo',
     label: t('contextMenu.Node Info'),
     icon: 'icon-[lucide--info]',
-    action: openNodeInfo
+    action: openNodeInfo,
   })
 
   return {
@@ -133,6 +132,6 @@ export function useNodeMenuOptions() {
     getPinOption,
     getBypassOption,
     getRunBranchOption,
-    colorSubmenu
+    colorSubmenu,
   }
 }

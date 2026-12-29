@@ -15,19 +15,20 @@ export type {
   BillingResult,
   BillingServerCode,
   BillingSession,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 export {
+  isPreviousOperationFailed,
   isPurchaseRefusal,
   matchesServerCode,
   PURCHASE_REFUSAL_SERVER_CODES,
-  unwrapServerCode
+  unwrapServerCode,
 } from './billingContracts'
 export type { SessionBillingTransportOptions } from './transport'
 export { createSessionBillingTransport } from './transport'
 export type {
   CredentialedBillingTransportOptions,
-  CredentialedWebSession
+  CredentialedWebSession,
 } from './credentialedTransport'
 export { createCredentialedBillingTransport } from './credentialedTransport'
 export type { BillingScope, BillingScopeSource } from './billingScope'
@@ -39,17 +40,17 @@ export type {
   CapabilitiesReaderOptions,
   CapabilitiesSnapshot,
   CapabilityRolloutDefaults,
-  CapabilityScope
+  CapabilityScope,
 } from './capabilities'
 export {
   CAPABILITIES_ROUTE,
   CAPABILITY_REVISION_HEADER,
   createCapabilitiesReader,
-  readCapabilityRevision
+  readCapabilityRevision,
 } from './capabilities'
 export type {
   CapabilityDenialReason,
-  CapabilityDenials
+  CapabilityDenials,
 } from './capabilityDenials'
 export { decodeCapabilityDenials } from './capabilityDenials'
 export type {
@@ -58,7 +59,7 @@ export type {
   CreditsReader,
   CreditsReaderOptions,
   CreditsScope,
-  CreditsSnapshot
+  CreditsSnapshot,
 } from './credits'
 export { CREDITS_ROUTE, createCreditsReader } from './credits'
 export type {
@@ -68,7 +69,7 @@ export type {
   BillingEventsReaderOptions,
   BillingEventsReadOptions,
   BillingEventsScope,
-  BillingEventsSnapshot
+  BillingEventsSnapshot,
 } from './events'
 export { BILLING_EVENTS_ROUTE, createBillingEventsReader } from './events'
 export type {
@@ -77,16 +78,16 @@ export type {
   PlansReader,
   PlansReaderOptions,
   PlansScope,
-  PlansSnapshot
+  PlansSnapshot,
 } from './plans'
 export { PLANS_ROUTE, createPlansReader } from './plans'
 export type {
   WorkspaceInvite,
-  WorkspaceInviteCommands
+  WorkspaceInviteCommands,
 } from './workspaceInvites'
 export {
   WORKSPACE_INVITES_ROUTE,
-  createWorkspaceInviteCommands
+  createWorkspaceInviteCommands,
 } from './workspaceInvites'
 export type {
   PaymentMethodsReadOptions,
@@ -94,11 +95,11 @@ export type {
   PaymentMethodsReaderOptions,
   PaymentMethodsScope,
   PaymentMethodsSnapshot,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from './paymentMethods'
 export {
   PAYMENT_METHODS_ROUTE,
-  createPaymentMethodsReader
+  createPaymentMethodsReader,
 } from './paymentMethods'
 export type {
   AutoReloadPreview,
@@ -111,14 +112,14 @@ export type {
   AutoTopUpScope,
   AutoTopUpSnapshot,
   PreviewAutoTopUpQuery,
-  SaveAutoTopUpInput
+  SaveAutoTopUpInput,
 } from './autoTopUp'
 export {
   AUTO_TOP_UP_PREVIEW_ROUTE,
   AUTO_TOP_UP_ROUTE,
   createAutoTopUpReader,
   previewAutoTopUp,
-  saveAutoTopUp
+  saveAutoTopUp,
 } from './autoTopUp'
 export type {
   BillingStatusData,
@@ -126,7 +127,7 @@ export type {
   BillingStatusReaderOptions,
   BillingStatusReadOptions,
   BillingStatusScope,
-  BillingStatusSnapshot
+  BillingStatusSnapshot,
 } from './status'
 export { BILLING_STATUS_ROUTE, createBillingStatusReader } from './status'
 export type {
@@ -150,7 +151,7 @@ export type {
   FailedBillingOperation,
   HostedBillingDestination,
   PendingBillingOperation,
-  SucceededBillingOperation
+  SucceededBillingOperation,
 } from './operationState'
 export {
   isBlockedOnCustomerPhase,
@@ -158,7 +159,7 @@ export {
   isGrantLanding,
   isTerminal,
   reduceBillingOperation,
-  validateActionUrl
+  validateActionUrl,
 } from './operationState'
 export {
   OPERATION_POLL_BUDGET,
@@ -169,18 +170,18 @@ export {
   isParkedOnCustomer,
   nextPollDelayMs,
   pendingOperationActionHold,
-  pollBudgetMs
+  pollBudgetMs,
 } from './operationPolicy'
 export type { CustomerActionHold } from './operationPolicy'
 export type {
   BillingOperationPointer,
   BillingOperationPointerStorage,
-  OperationPointerStore
+  OperationPointerStore,
 } from './operationPointer'
 export {
   OPERATION_POINTER_MAX_AGE_MS,
   createOperationPointerStore,
-  operationPointerKey
+  operationPointerKey,
 } from './operationPointer'
 export type { PresentationRoutingInput } from './presentation'
 export { selectBillingPresentation } from './presentation'
@@ -191,44 +192,44 @@ export type {
   BillingOperationTelemetryEvent,
   BillingRecoverOptions,
   IssuedBillingOperation,
-  PresentationSwitchOutcome
+  PresentationSwitchOutcome,
 } from './operationLifecycle'
 export {
   createBillingOperationLifecycle,
   failureCategoryFor,
-  operationRoute
+  operationRoute,
 } from './operationLifecycle'
 export type {
   OperationOutcomeRead,
-  OperationOutcomeReadOptions
+  OperationOutcomeReadOptions,
 } from './operationOutcome'
 export { operationOutcomeRoute, readOperationOutcome } from './operationOutcome'
 export {
   BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
-  BILLING_OPERATION_TELEMETRY_EVENT
+  BILLING_OPERATION_TELEMETRY_EVENT,
 } from '#/telemetry'
 export * from './telemetry/index'
 export type {
   AddCreditsAmount,
   AddCreditsAmountCheck,
   AddCreditsAmountError,
-  AddCreditsBounds
+  AddCreditsBounds,
 } from './addCredits/addCreditsAmount'
 export {
   ADD_CREDITS_DEFAULT_CENTS,
   ADD_CREDITS_FALLBACK_BOUNDS,
   ADD_CREDITS_PRESETS_CENTS,
   checkAddCreditsAmount,
-  initialAddCreditsAmount
+  initialAddCreditsAmount,
 } from './addCredits/addCreditsAmount'
 export type {
   AddCreditsRefusal,
-  AddCreditsWait
+  AddCreditsWait,
 } from './addCredits/addCreditsRefusal'
 export {
   addCreditsRefusalFor,
   addCreditsRefusalForDenial,
-  addCreditsWait
+  addCreditsWait,
 } from './addCredits/addCreditsRefusal'
 export type {
   AddCreditsAutoTopUpFacts,
@@ -240,7 +241,7 @@ export type {
   AutoTopUpFieldError,
   AutoTopUpFormInput,
   AutoTopUpFormValues,
-  AutoTopUpRules
+  AutoTopUpRules,
 } from './addCredits/addCreditsAutoTopUp'
 export {
   AUTO_TOP_UP_STARTING_LIMIT_CENTS,
@@ -254,7 +255,7 @@ export {
   parseAutoTopUpForm,
   smallestTopUpCents,
   startAutoTopUpForm,
-  validateAutoTopUp
+  validateAutoTopUp,
 } from './addCredits/addCreditsAutoTopUp'
 export type {
   AddCreditsAmountView,
@@ -263,34 +264,34 @@ export type {
   AddCreditsNotice,
   AddCreditsPendingTopup,
   AddCreditsState,
-  AutoTopUpActivationOutcome
+  AutoTopUpActivationOutcome,
 } from './addCredits/addCreditsDialog'
 export {
   addCreditsRefusalBlocks,
   reduceAddCredits,
   startAddCredits,
-  viewAddCreditsAmount
+  viewAddCreditsAmount,
 } from './addCredits/addCreditsDialog'
 export type {
   AddCreditsCopyKey,
   AddCreditsCopyParams,
   AddCreditsPlanLine,
-  AddCreditsTranslate
+  AddCreditsTranslate,
 } from './addCredits/addCreditsCopy'
 export {
   ADD_CREDITS_COPY,
   amountErrorCopyKey,
   translateAddCreditsDefault,
-  waitCopy
+  waitCopy,
 } from './addCredits/addCreditsCopy'
 export type {
   EmbeddedChallengeOutcome,
-  EmbeddedChallengePort
+  EmbeddedChallengePort,
 } from './challengeDriver'
 export { driveEmbeddedChallenge } from './challengeDriver'
 export {
   readBillingErrorCode,
-  readBillingErrorMessage
+  readBillingErrorMessage,
 } from './billingErrorBody'
 export type {
   BillingCommands,
@@ -307,7 +308,7 @@ export type {
   SubscriptionCommandOutcome,
   SubscriptionCommandResult,
   SubscriptionPreview,
-  TerminalBillingOperation
+  TerminalBillingOperation,
 } from './subscriptionCommands'
 export {
   CANCEL_SUBSCRIPTION_ROUTE,
@@ -315,25 +316,25 @@ export {
   PREVIEW_SUBSCRIBE_ROUTE,
   RESUBSCRIBE_ROUTE,
   SUBSCRIBE_ROUTE,
-  createBillingCommands
+  createBillingCommands,
 } from './subscriptionCommands'
 export type {
   HostPaymentStep,
   PaymentProjection,
   PaymentReasonKey,
-  PaymentStep
+  PaymentStep,
 } from './paymentProjection'
 export { awaitsHostedAction, projectPaymentStep } from './paymentProjection'
 export type {
   DeclineDetailKey,
   PaymentCopyKey,
-  PaymentCopyKeys
+  PaymentCopyKeys,
 } from './paymentCopy'
 export {
   DEFAULT_PAYMENT_COPY,
   createPaymentCopy,
   declineDetailKey,
-  paymentCopyKeys
+  paymentCopyKeys,
 } from './paymentCopy'
 export type {
   CarriedBalanceCheckoutBinding,
@@ -362,7 +363,7 @@ export type {
   TopupQuoteResult,
   TopupResult,
   TopupSucceeded,
-  TopupUnsettled
+  TopupUnsettled,
 } from './topup'
 export {
   INTERACTIVE_TOPUP_ROUTE,
@@ -370,56 +371,56 @@ export {
   TOPUP_PURCHASES_ROUTE,
   TOPUP_QUOTE_ROUTE,
   TOPUP_ROUTE,
-  createTopupCommand
+  createTopupCommand,
 } from './topup'
 export type {
   BalanceWatch,
   BalanceWatchOptions,
-  BalanceWatchOutcome
+  BalanceWatchOutcome,
 } from './balanceWatch'
 export {
   BALANCE_WATCH_LIFETIME_MS,
   BALANCE_WATCH_MAX_SCHEDULED_RUNS,
   BALANCE_WATCH_RETRY_GAPS_MS,
-  createBalanceWatch
+  createBalanceWatch,
 } from './balanceWatch'
 export type {
   PlanKind,
   PlanRowAction,
   PlanRowFacts,
-  PlanRowState
+  PlanRowState,
 } from './billingTab/planRow'
 export {
   CONTACT_SALES_URL,
   deriveBillingTabLoad,
   derivePlanRow,
   formatPlanDate,
-  planRowAction
+  planRowAction,
 } from './billingTab/planRow'
 export type {
   PlanCommandOutcome,
   PlanConfirmEvent,
   PlanConfirmState,
-  PlanLifecycleIntent
+  PlanLifecycleIntent,
 } from './billingTab/planLifecycle'
 export {
   PLAN_CONFIRM_CLOSED,
   reducePlanConfirm,
   resumeIntent,
-  stayIntent
+  stayIntent,
 } from './billingTab/planLifecycle'
 export type {
   AddCreditsEmphasisFacts,
   CreditsCardBalance,
   CreditsCardFacts,
   CreditsCardState,
-  PlanCreditsState
+  PlanCreditsState,
 } from './billingTab/creditsCard'
 export { addCreditsEmphasis, deriveCreditsCard } from './billingTab/creditsCard'
 export type {
   CreditsFlyoutFacts,
   CreditsFlyoutPlan,
-  CreditsFlyoutState
+  CreditsFlyoutState,
 } from './billingTab/creditsFlyout'
 export { deriveCreditsFlyout } from './billingTab/creditsFlyout'
 export type { PlanCheckoutBanner } from './billingTab/planCheckoutBanner'
@@ -428,16 +429,16 @@ export type {
   PlanNotStartedBanner,
   PlanNotStartedFacts,
   RecoveryPaymentPage,
-  SubscriptionPaymentRecovery
+  SubscriptionPaymentRecovery,
 } from './billingTab/planNotStartedBanner'
 export { planNotStartedBannerFor } from './billingTab/planNotStartedBanner'
 export type {
   TopupCheckoutBanner,
-  TopupCheckoutSnapshot
+  TopupCheckoutSnapshot,
 } from './billingTab/topupCheckoutBanner'
 export {
   selectTopupCheckoutBanner,
-  topupCheckoutBannerKey
+  topupCheckoutBannerKey,
 } from './billingTab/topupCheckoutBanner'
 export type {
   AutoTopUpCardFacts,
@@ -446,39 +447,39 @@ export type {
   AutoTopUpOffViewFacts,
   AutoTopUpSection,
   AutoTopUpSectionFacts,
-  AutoTopUpSetupFacts
+  AutoTopUpSetupFacts,
 } from './billingTab/autoTopUpCard'
 export {
   autoTopUpOffView,
   canSetUpAutoTopUp,
   isAutoTopUpNotAvailable,
   deriveAutoTopUpCard,
-  deriveAutoTopUpSection
+  deriveAutoTopUpSection,
 } from './billingTab/autoTopUpCard'
 export type {
   AutoTopUpBannerInput,
-  AutoTopUpBannerKind
+  AutoTopUpBannerKind,
 } from './billingTab/autoTopUpBanner'
 export { deriveAutoTopUpBanner } from './billingTab/autoTopUpBanner'
 export type {
   LocalCreditBannerInput,
-  LocalCreditBannerKind
+  LocalCreditBannerKind,
 } from './billingTab/creditBanner'
 export { deriveLocalCreditBanner } from './billingTab/creditBanner'
 export type {
   BillingStatusBannerAudience,
   BillingStatusBannerFacts,
   BillingStatusBannerKind,
-  EnterpriseEndingNotice
+  EnterpriseEndingNotice,
 } from './billingTab/billingStatusBanner'
 export { deriveBillingStatusBanner } from './billingTab/billingStatusBanner'
 export type {
   AddCreditsAvailability,
-  BillingTopUpDenial
+  BillingTopUpDenial,
 } from './billingTab/addCreditsAvailability'
 export {
   addCreditsAvailability,
-  isMemberTopUpDenial
+  isMemberTopUpDenial,
 } from './billingTab/addCreditsAvailability'
 export type { TopUpBound } from './topUpBounds'
 export { servedTopUpBound } from './topUpBounds'

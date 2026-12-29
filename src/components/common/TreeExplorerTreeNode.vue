@@ -4,7 +4,7 @@
     :class="
       cn(
         'tree-node flex w-full items-center justify-between rounded-sm',
-        canDrop && 'ring-1 ring-foreground ring-inset'
+        canDrop && 'ring-1 ring-foreground ring-inset',
       )
     "
     :data-testid="`tree-node-${node.key}`"
@@ -39,23 +39,22 @@
 
 <script setup lang="ts" generic="T">
 import { setCustomNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview'
+import Badge from '@comfyorg/design-system/badge/Badge'
+import EditableText from '@comfyorg/design-system/common/EditableText'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, inject, ref } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import EditableText from '@comfyorg/design-system/common/EditableText'
-import Badge from '@comfyorg/design-system/badge/Badge'
 import {
   usePragmaticDraggable,
-  usePragmaticDroppable
+  usePragmaticDroppable,
 } from '@/composables/usePragmaticDragAndDrop'
 import {
   InjectKeyExpandedKeys,
-  InjectKeyHandleEditLabelFunction
+  InjectKeyHandleEditLabelFunction,
 } from '@/types/treeExplorerTypes'
 import type {
   RenderedTreeExplorerNode,
-  TreeExplorerDragAndDropData
+  TreeExplorerDragAndDropData,
 } from '@/types/treeExplorerTypes'
 
 const { node } = defineProps<{
@@ -96,7 +95,7 @@ if (node.draggable) {
     getInitialData: () => {
       return {
         type: 'tree-explorer-node',
-        data: node
+        data: node,
       }
     },
     onDragStart: () => emit('dragStart', node),
@@ -107,10 +106,10 @@ if (node.draggable) {
             render: ({ container }) => {
               return node.renderDragPreview?.(container)
             },
-            nativeSetDragImage
+            nativeSetDragImage,
           })
         }
-      : undefined
+      : undefined,
   })
 }
 
@@ -134,7 +133,7 @@ if (node.droppable) {
     },
     onDragLeave: () => {
       canDrop.value = false
-    }
+    },
   })
 }
 </script>

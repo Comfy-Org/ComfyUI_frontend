@@ -1,18 +1,18 @@
 import type { CheckoutJourneyPhaseEvent } from '@comfyorg/account-core/billing'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import {
   bindOperationToCheckoutJourney,
   clearCheckoutJourney,
-  resolveCheckoutJourney
+  resolveCheckoutJourney,
 } from '@/platform/billing/utils/checkoutJourney'
 import type { CheckoutJourneyRecord } from '@/platform/billing/utils/checkoutJourney'
 
 import {
   handOffCheckoutJourney,
   reportCheckoutJourneyExit,
-  trackCheckoutJourneyPhase
+  trackCheckoutJourneyPhase,
 } from './checkoutJourneyTelemetry'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -23,7 +23,7 @@ function enterJourney(): CheckoutJourneyRecord {
     workspaceId: 'ws-1',
     entryFlow: 'topup',
     entrySource: 'settings_billing',
-    assignment: { status: 'unavailable' }
+    assignment: { status: 'unavailable' },
   })
   assert(resolved.status === 'active')
   return resolved.record
@@ -56,7 +56,7 @@ describe('reportCheckoutJourneyExit', () => {
       exit: 'dialog_close',
       lastPhase: 'entered',
       reach: (journey: CheckoutJourneyRecord) =>
-        trackCheckoutJourneyPhase(journey, ENTERED)
+        trackCheckoutJourneyPhase(journey, ENTERED),
     },
     { exit: 'dialog_close', lastPhase: 'preview_ready', reach: enterThenQuote },
     {
@@ -65,9 +65,9 @@ describe('reportCheckoutJourneyExit', () => {
       reach: (journey: CheckoutJourneyRecord) => {
         enterThenQuote(journey)
         trackCheckoutJourneyPhase(journey, SUBMITTED)
-      }
+      },
     },
-    { exit: 'page_exit', lastPhase: 'preview_ready', reach: enterThenQuote }
+    { exit: 'page_exit', lastPhase: 'preview_ready', reach: enterThenQuote },
   ] as const)(
     'reports a $exit after $lastPhase on a journey with no operation',
     ({ exit, lastPhase, reach }) => {
@@ -82,10 +82,10 @@ describe('reportCheckoutJourneyExit', () => {
           entry_flow: 'topup',
           phase: 'abandoned',
           last_phase: lastPhase,
-          exit
-        })
+          exit,
+        }),
       ])
-    }
+    },
   )
 
   it('reports nothing once an operation is bound to the journey', () => {
@@ -95,7 +95,7 @@ describe('reportCheckoutJourneyExit', () => {
     assert.exists(linked)
     trackCheckoutJourneyPhase(linked, {
       phase: 'operation_linked',
-      billing_op_id: 'op-1'
+      billing_op_id: 'op-1',
     })
 
     reportCheckoutJourneyExit('dialog_close')
@@ -112,7 +112,7 @@ describe('reportCheckoutJourneyExit', () => {
     reportCheckoutJourneyExit('page_exit')
 
     expect(abandonedEvents().map((event) => event.exit)).toEqual([
-      'dialog_close'
+      'dialog_close',
     ])
   })
 
@@ -127,7 +127,7 @@ describe('reportCheckoutJourneyExit', () => {
 
     expect(abandonedEvents().map((event) => event.last_phase)).toEqual([
       'entered',
-      'preview_ready'
+      'preview_ready',
     ])
   })
 

@@ -55,22 +55,22 @@
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
+import { useQueueProgress } from '@/platform/execution/composables/useQueueProgress'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import QueueOverlayActive from '@/platform/queue/components/QueueOverlayActive.vue'
 import QueueOverlayExpanded from '@/platform/queue/components/QueueOverlayExpanded.vue'
-import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import { useJobList } from '@/platform/queue/composables/useJobList'
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueClearHistoryDialog } from '@/platform/queue/composables/useQueueClearHistoryDialog'
-import { useQueueProgress } from '@/platform/execution/composables/useQueueProgress'
 import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
-import { useErrorHandling } from '@/composables/useErrorHandling'
-import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
-import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useExecutionStore } from '@/stores/executionStore'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 type OverlayState = 'hidden' | 'active' | 'expanded'
@@ -100,7 +100,7 @@ const {
   totalPercent,
   totalPercentFormatted,
   currentNodePercent,
-  currentNodePercentFormatted
+  currentNodePercentFormatted,
 } = useQueueProgress()
 const isHovered = ref(false)
 const isOverlayHovered = computed(() => isHovered.value || menuHovered)
@@ -112,7 +112,7 @@ const isExpanded = computed({
       internalExpanded.value = value
     }
     emit('update:expanded', value)
-  }
+  },
 })
 
 const runningCount = computed(() => queueStore.runningTasks.length)
@@ -120,7 +120,7 @@ const cancelableRunningJobIds = computed(() =>
   queueStore.runningTasks
     .filter((task) => canCancelJob(task.job))
     .map((task) => task.jobId)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0),
 )
 const queuedCount = computed(() => queueStore.pendingTasks.length)
 const isExecuting = computed(() => !executionStore.isIdle)
@@ -135,7 +135,7 @@ const overlayState = computed<OverlayState>(() => {
 const showBackground = computed(
   () =>
     overlayState.value === 'expanded' ||
-    (overlayState.value === 'active' && isOverlayHovered.value)
+    (overlayState.value === 'active' && isOverlayHovered.value),
 )
 
 const isVisible = computed(() => overlayState.value !== 'hidden')
@@ -143,7 +143,7 @@ const isVisible = computed(() => overlayState.value !== 'hidden')
 const containerClass = computed(() =>
   showBackground.value
     ? 'border-border bg-background shadow-md'
-    : 'border-transparent bg-transparent shadow-none'
+    : 'border-transparent bg-transparent shadow-none',
 )
 
 const bottomRowClass = computed(
@@ -152,17 +152,17 @@ const bottomRowClass = computed(
       overlayState.value === 'active' && isOverlayHovered.value
         ? 'opacity-100 pointer-events-auto'
         : 'opacity-0 pointer-events-none'
-    }`
+    }`,
 )
 const runningJobsLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.runningJobsLabel', {
-    count: n(runningCount.value)
-  })
+    count: n(runningCount.value),
+  }),
 )
 const queuedJobsLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.queuedJobsLabel', {
-    count: n(queuedCount.value)
-  })
+    count: n(queuedCount.value),
+  }),
 )
 const headerTitle = computed(() => {
   if (!hasActiveJob.value) {
@@ -179,7 +179,7 @@ const headerTitle = computed(() => {
 
   return t('sideToolbar.queueProgressOverlay.runningQueuedSummary', {
     running: runningJobsLabel.value,
-    queued: queuedJobsLabel.value
+    queued: queuedJobsLabel.value,
   })
 })
 
@@ -191,7 +191,7 @@ const {
   hasHeldJobs,
   filteredTasks,
   groupedJobItems,
-  currentNodeName
+  currentNodeName,
 } = useJobList()
 
 const displayedJobGroups = computed(() => groupedJobItems.value)
@@ -222,7 +222,7 @@ const onDeleteItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
 const {
   galleryActiveIndex,
   galleryItems,
-  onViewItem: openResultGallery
+  onViewItem: openResultGallery,
 } = useResultGallery(() => filteredTasks.value)
 
 const setExpanded = (expanded: boolean) => {
@@ -267,7 +267,7 @@ const inspectJobAsset = wrapWithErrorHandlingAsync(
     trackFeatureUsed()
     await openResultGallery(item)
     await focusAssetInSidebar(item, request)
-  }
+  },
 )
 
 const cancelQueuedWorkflows = wrapWithErrorHandlingAsync(async () => {

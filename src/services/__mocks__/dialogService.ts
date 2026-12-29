@@ -10,7 +10,7 @@ const dialog: ReturnType<DialogService['showLayoutDialog']> = {
   component: {},
   contentProps: {},
   dialogComponentProps: {},
-  priority: 1
+  priority: 1,
 }
 
 const dialogService = vi.mockObject<DialogService>(
@@ -21,9 +21,9 @@ const dialogService = vi.mockObject<DialogService>(
     showErrorDialog: () => {},
     confirm: async () => null,
     showLayoutDialog: () => dialog,
-    showSmallLayoutDialog: () => dialog
+    showSmallLayoutDialog: () => dialog,
   },
-  { spy: true }
+  { spy: true },
 )
 
 export const useDialogService = vi.fn(() => dialogService)

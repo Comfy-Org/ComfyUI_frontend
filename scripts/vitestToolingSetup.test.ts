@@ -9,7 +9,7 @@ it('does not install frontend state or fake timers', () => {
 it.for([
   'https://unit-test.invalid/string',
   new URL('http://unit-test.invalid/url'),
-  new Request('https://unit-test.invalid/request')
+  new Request('https://unit-test.invalid/request'),
 ])('blocks network access for %s', async (input) => {
   await expect(fetch(input)).rejects.toThrow('Blocked a real network request')
 })

@@ -22,10 +22,10 @@ vi.mock(import('@/platform/billing/api/billingApi'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/billing/billingTab'), () => ({
-  reserveBillingTab: vi.fn()
+  reserveBillingTab: vi.fn(),
 }))
 vi.mock(import('@/platform/billing/refreshOnReturn'), () => ({
-  registerRefreshOnReturn: vi.fn(() => () => {})
+  registerRefreshOnReturn: vi.fn(() => () => {}),
 }))
 
 const SIGNUP_OP = 'op-signup'
@@ -36,7 +36,7 @@ const PENDING_SIGNUP_OPERATION: Awaited<
   id: SIGNUP_OP,
   started_at: '2026-11-05T17:15:54Z',
   status: 'pending',
-  action_url: INVOICE_URL
+  action_url: INVOICE_URL,
 }
 
 const SECRET_ONLY_SIGNUP_OPERATION: Awaited<
@@ -46,16 +46,16 @@ const SECRET_ONLY_SIGNUP_OPERATION: Awaited<
   started_at: '2026-11-05T17:15:54Z',
   status: 'pending',
   payment_intent_client_secret: 'pi_signup_secret',
-  plan: { slug: 'creator-monthly', duration: 'MONTHLY', tier: 'CREATOR' }
+  plan: { slug: 'creator-monthly', duration: 'MONTHLY', tier: 'CREATOR' },
 }
 
 function serveBillingWebDestination() {
   useRemoteConfigStore().acceptConfig(
     {
       hosted_billing_destination: 'billing_web',
-      billing_web_url: 'https://billing.comfy.org'
+      billing_web_url: 'https://billing.comfy.org',
     },
-    false
+    false,
   )
 }
 
@@ -68,7 +68,7 @@ function trackedTab(): BillingTab & { opened: string[]; closed: boolean } {
     },
     close: () => {
       tab.closed = true
-    }
+    },
   }
   return tab
 }
@@ -77,7 +77,7 @@ function serveRecovery(served: boolean) {
   const context = useBillingContext()
   context.fetchStatusFresh = vi.fn(async () => true)
   context.subscriptionPaymentRecovery = computed(() =>
-    served ? { billing_op_id: SIGNUP_OP, reason: 'payment_required' } : null
+    served ? { billing_op_id: SIGNUP_OP, reason: 'payment_required' } : null,
   )
   vi.mocked(useBillingContext).mockReturnValue(context)
   return context
@@ -86,7 +86,7 @@ function serveRecovery(served: boolean) {
 function serveLiveRecovery() {
   const recovery = shallowRef<SubscriptionPaymentRecovery | null>({
     billing_op_id: SIGNUP_OP,
-    reason: 'payment_required'
+    reason: 'payment_required',
   })
   const context = useBillingContext()
   context.subscriptionPaymentRecovery = computed(() => recovery.value)
@@ -125,7 +125,7 @@ function deferNextOperationLookup() {
   vi.mocked(billingApi.getBillingOpStatus).mockReturnValueOnce(
     new Promise((resolve) => {
       settle = () => resolve(PENDING_SIGNUP_OPERATION)
-    })
+    }),
   )
   return () => settle()
 }
@@ -137,7 +137,7 @@ function toastKinds() {
 describe('useSubscriptionPaymentRecovery', () => {
   beforeEach(() => {
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(
-      PENDING_SIGNUP_OPERATION
+      PENDING_SIGNUP_OPERATION,
     )
   })
 
@@ -160,7 +160,7 @@ describe('useSubscriptionPaymentRecovery', () => {
     vi.mocked(reserveBillingTab).mockReturnValue(tab)
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       ...PENDING_SIGNUP_OPERATION,
-      action_url: 'http://invoice.stripe.example/i/signup'
+      action_url: 'http://invoice.stripe.example/i/signup',
     })
 
     const recovery = useSubscriptionPaymentRecovery()
@@ -188,7 +188,7 @@ describe('useSubscriptionPaymentRecovery', () => {
   it('disarms the return refresh once the server stops serving the recovery', async () => {
     const recovery = shallowRef<SubscriptionPaymentRecovery | null>({
       billing_op_id: SIGNUP_OP,
-      reason: 'payment_required'
+      reason: 'payment_required',
     })
     const context = useBillingContext()
     context.subscriptionPaymentRecovery = computed(() => recovery.value)
@@ -242,7 +242,7 @@ describe('useSubscriptionPaymentRecovery', () => {
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       id: SIGNUP_OP,
       started_at: '2026-11-05T17:15:54Z',
-      status: 'succeeded'
+      status: 'succeeded',
     })
 
     await useSubscriptionPaymentRecovery().finishPayment()
@@ -266,8 +266,8 @@ describe('useSubscriptionPaymentRecovery', () => {
     expect(reportError).toHaveBeenCalledWith(
       failure,
       expect.objectContaining({
-        errorType: 'error_reading_signup_payment_recovery_action'
-      })
+        errorType: 'error_reading_signup_payment_recovery_action',
+      }),
     )
     expect(toastKinds()).toEqual(['error'])
   })
@@ -288,7 +288,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       id: SIGNUP_OP,
       started_at: '2026-11-05T17:15:54Z',
       status: 'pending',
-      plan: { slug: 'creator-monthly', duration: 'MONTHLY', tier: 'CREATOR' }
+      plan: { slug: 'creator-monthly', duration: 'MONTHLY', tier: 'CREATOR' },
     })
 
     const { recoveryPlanTier } = useSubscriptionPaymentRecovery()
@@ -304,7 +304,7 @@ describe('useSubscriptionPaymentRecovery', () => {
 
     expect(recoveryPaymentPage.value).toEqual({ kind: 'loading' })
     await vi.waitFor(() =>
-      expect(recoveryPaymentPage.value).toEqual({ kind: 'hostedPage' })
+      expect(recoveryPaymentPage.value).toEqual({ kind: 'hostedPage' }),
     )
   })
 
@@ -313,7 +313,7 @@ describe('useSubscriptionPaymentRecovery', () => {
     serveBillingWebDestination()
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-signup' })
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(
-      SECRET_ONLY_SIGNUP_OPERATION
+      SECRET_ONLY_SIGNUP_OPERATION,
     )
 
     const { recoveryPaymentPage } = useSubscriptionPaymentRecovery()
@@ -322,8 +322,8 @@ describe('useSubscriptionPaymentRecovery', () => {
       expect(recoveryPaymentPage.value).toEqual({
         kind: 'clientSecretOnly',
         checkoutUrl:
-          'https://billing.comfy.org/v1/checkout?product=comfyui&return_to=comfyui_workspace&plan=creator-monthly&workspace=ws-signup&operation=op-signup'
-      })
+          'https://billing.comfy.org/v1/checkout?product=comfyui&return_to=comfyui_workspace&plan=creator-monthly&workspace=ws-signup&operation=op-signup',
+      }),
     )
   })
 
@@ -332,7 +332,7 @@ describe('useSubscriptionPaymentRecovery', () => {
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       ...PENDING_SIGNUP_OPERATION,
       id: 'different-operation',
-      cancelable: true
+      cancelable: true,
     })
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -345,7 +345,7 @@ describe('useSubscriptionPaymentRecovery', () => {
 
   it('polls the same cancellation through a missing read and keeps payment locked', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-cancel-poll'
+      activeWorkspaceId: 'ws-cancel-poll',
     })
     serveRecovery(true)
     const operation = { ...PENDING_SIGNUP_OPERATION, cancelable: true }
@@ -369,7 +369,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
       expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
         SIGNUP_OP,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
 
       await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs)
@@ -383,25 +383,25 @@ describe('useSubscriptionPaymentRecovery', () => {
 
   it('stops polling after unanswered reads and keeps payment locked across billing surfaces', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-cancel-unavailable'
+      activeWorkspaceId: 'ws-cancel-unavailable',
     })
     const billing = serveRecovery(true)
     billing.statusPaymentRecovery = billing.subscriptionPaymentRecovery
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       ...PENDING_SIGNUP_OPERATION,
-      cancelable: true
+      cancelable: true,
     })
     vi.mocked(billingApi.cancelBillingOp).mockResolvedValue(undefined)
     const scope = effectScope()
     onTestFinished(() => scope.stop())
     const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
     const billingSurface = scope.run(() =>
-      useSubscriptionPaymentRecovery('status')
+      useSubscriptionPaymentRecovery('status'),
     )!
     await nextTick()
     expect(billingSurface.recoveryPaymentPage.value.kind).toBe('hostedPage')
     vi.mocked(billingApi.getBillingOpStatus).mockRejectedValue(
-      new Error('temporarily unavailable')
+      new Error('temporarily unavailable'),
     )
 
     vi.useFakeTimers()
@@ -420,13 +420,13 @@ describe('useSubscriptionPaymentRecovery', () => {
 
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
         ...PENDING_SIGNUP_OPERATION,
-        status: 'failed'
+        status: 'failed',
       })
       await billingSurface.recheckCancellation()
       expect(billingSurface.canRecheckCancellation.value).toBe(false)
       expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
         SIGNUP_OP,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
     } finally {
       vi.useRealTimers()
@@ -437,17 +437,19 @@ describe('useSubscriptionPaymentRecovery', () => {
     'lets the user recheck when a cancellation %s hangs past the deadline',
     async (hangs) => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'ws-cancel-hung-' + hangs
+        activeWorkspaceId: 'ws-cancel-hung-' + hangs,
       })
       serveRecovery(true)
       vi.mocked(billingApi.getBillingOpStatus)
         .mockResolvedValueOnce({
           ...PENDING_SIGNUP_OPERATION,
-          cancelable: true
+          cancelable: true,
         })
         .mockReturnValue(new Promise(() => {}))
       vi.mocked(billingApi.cancelBillingOp).mockReturnValue(
-        hangs === 'request' ? new Promise(() => {}) : Promise.resolve(undefined)
+        hangs === 'request'
+          ? new Promise(() => {})
+          : Promise.resolve(undefined),
       )
       const scope = effectScope()
       onTestFinished(() => scope.stop())
@@ -468,17 +470,17 @@ describe('useSubscriptionPaymentRecovery', () => {
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it('allows another cancel after the poll limit if the exact payment is still cancelable', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-cancel-still-cancelable'
+      activeWorkspaceId: 'ws-cancel-still-cancelable',
     })
     serveRecovery(true)
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       ...PENDING_SIGNUP_OPERATION,
-      cancelable: true
+      cancelable: true,
     })
     vi.mocked(billingApi.cancelBillingOp).mockResolvedValue(undefined)
     const scope = effectScope()
@@ -497,7 +499,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
       expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
         SIGNUP_OP,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
     } finally {
       vi.useRealTimers()
@@ -508,7 +510,7 @@ describe('useSubscriptionPaymentRecovery', () => {
     'rechecks a refused cancel once and releases the shared lock (%s)',
     async (status) => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: `ws-cancel-refused-${status}`
+        activeWorkspaceId: `ws-cancel-refused-${status}`,
       })
       serveRecovery(true)
       const pending = { ...PENDING_SIGNUP_OPERATION, cancelable: true }
@@ -519,8 +521,8 @@ describe('useSubscriptionPaymentRecovery', () => {
         new WorkspaceApiError(
           'Payment is processing',
           status,
-          'PAYMENT_IN_FLIGHT'
-        )
+          'PAYMENT_IN_FLIGHT',
+        ),
       )
       const scope = effectScope()
       onTestFinished(() => scope.stop())
@@ -542,7 +544,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it.for(['workspace changes', 'dialog closes'] as const)(
@@ -554,7 +556,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       serveRecovery(true)
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
         ...PENDING_SIGNUP_OPERATION,
-        cancelable: true
+        cancelable: true,
       })
       vi.mocked(billingApi.cancelBillingOp).mockResolvedValue(undefined)
       const scope = effectScope()
@@ -588,23 +590,23 @@ describe('useSubscriptionPaymentRecovery', () => {
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it('keeps checkout locked when the dialog closes before the cancellation POST answers', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-cancel-posting'
+      activeWorkspaceId: 'ws-cancel-posting',
     })
     serveRecovery(true)
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       ...PENDING_SIGNUP_OPERATION,
-      cancelable: true
+      cancelable: true,
     })
     let completePost = () => {}
     vi.mocked(billingApi.cancelBillingOp).mockReturnValueOnce(
       new Promise((resolve) => {
         completePost = () => resolve(undefined)
-      })
+      }),
     )
     const original = effectScope()
     onTestFinished(() => original.stop())
@@ -627,7 +629,7 @@ describe('useSubscriptionPaymentRecovery', () => {
 
   it('discards a Finish payment read that started before cancellation', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-finish-races-cancel'
+      activeWorkspaceId: 'ws-finish-races-cancel',
     })
     serveRecovery(true)
     const tab = trackedTab()
@@ -644,7 +646,7 @@ describe('useSubscriptionPaymentRecovery', () => {
     const finish = recovery.finishPayment()
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       ...pending,
-      status: 'failed'
+      status: 'failed',
     })
 
     vi.useFakeTimers()
@@ -664,7 +666,7 @@ describe('useSubscriptionPaymentRecovery', () => {
 
   it('requires a successful workspace refresh before offering replacement checkout after cancellation', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-recheck-before-replace'
+      activeWorkspaceId: 'ws-recheck-before-replace',
     })
     const billing = serveRecovery(true)
     serveBillingWebDestination()
@@ -680,7 +682,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       ...pending,
       status: 'failed',
       retryable: true,
-      recovery_action: 'replace_payment_method'
+      recovery_action: 'replace_payment_method',
     })
     vi.mocked(billing.fetchStatusFresh!).mockResolvedValueOnce(false)
 
@@ -696,7 +698,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       expect(recovery.retryUrl.value).toContain(`operation=${SIGNUP_OP}`)
       expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
         SIGNUP_OP,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
     } finally {
       vi.useRealTimers()
@@ -705,13 +707,13 @@ describe('useSubscriptionPaymentRecovery', () => {
 
   it('keeps reconciling when a gateway error carries a refusal code', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-cancel-gateway'
+      activeWorkspaceId: 'ws-cancel-gateway',
     })
     serveRecovery(true)
     const pending = { ...PENDING_SIGNUP_OPERATION, cancelable: true }
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(pending)
     vi.mocked(billingApi.cancelBillingOp).mockRejectedValueOnce(
-      new WorkspaceApiError('Error from gateway', 502, 'PAYMENT_IN_FLIGHT')
+      new WorkspaceApiError('Error from gateway', 502, 'PAYMENT_IN_FLIGHT'),
     )
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -719,7 +721,7 @@ describe('useSubscriptionPaymentRecovery', () => {
     await nextTick()
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       ...pending,
-      cancelable: false
+      cancelable: false,
     })
 
     vi.useFakeTimers()
@@ -738,19 +740,19 @@ describe('useSubscriptionPaymentRecovery', () => {
 
   it('shares the verified cancel retry with a billing surface that opened during the POST', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-shared-cancel-retry'
+      activeWorkspaceId: 'ws-shared-cancel-retry',
     })
     const context = serveRecovery(true)
     context.statusPaymentRecovery = context.subscriptionPaymentRecovery
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
       ...PENDING_SIGNUP_OPERATION,
-      cancelable: true
+      cancelable: true,
     })
     let failPost = () => {}
     vi.mocked(billingApi.cancelBillingOp).mockReturnValueOnce(
       new Promise((_, reject) => {
         failPost = () => reject(new Error('request lost'))
-      })
+      }),
     )
     const pricing = effectScope()
     onTestFinished(() => pricing.stop())
@@ -763,7 +765,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       const billing = effectScope()
       onTestFinished(() => billing.stop())
       const second = billing.run(() =>
-        useSubscriptionPaymentRecovery('status')
+        useSubscriptionPaymentRecovery('status'),
       )!
       expect(second.isCanceling.value).toBe(true)
       failPost()
@@ -780,13 +782,13 @@ describe('useSubscriptionPaymentRecovery', () => {
 
   it('allows a safe cancel retry after an ambiguous request without reopening payment', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-cancel-retry'
+      activeWorkspaceId: 'ws-cancel-retry',
     })
     serveRecovery(true)
     const pending = { ...PENDING_SIGNUP_OPERATION, cancelable: true }
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(pending)
     vi.mocked(billingApi.cancelBillingOp).mockRejectedValueOnce(
-      new Error('request lost')
+      new Error('request lost'),
     )
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -806,7 +808,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       vi.mocked(billingApi.cancelBillingOp).mockResolvedValueOnce(undefined)
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValueOnce({
         ...pending,
-        status: 'failed'
+        status: 'failed',
       })
       const retry = recovery.cancelPayment()
       await vi.advanceTimersByTimeAsync(1500)
@@ -826,7 +828,7 @@ describe('useSubscriptionPaymentRecovery', () => {
       ...SECRET_ONLY_SIGNUP_OPERATION,
       status: 'failed',
       retryable: true,
-      recovery_action: 'replace_payment_method'
+      recovery_action: 'replace_payment_method',
     })
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -852,7 +854,7 @@ describe('useSubscriptionPaymentRecovery', () => {
   it('reads the payment page as unavailable when billing-web is not the hosted destination for a client-secret-only operation', async () => {
     serveRecovery(true)
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(
-      SECRET_ONLY_SIGNUP_OPERATION
+      SECRET_ONLY_SIGNUP_OPERATION,
     )
 
     const { recoveryPlanTier, recoveryPaymentPage } =
@@ -865,7 +867,7 @@ describe('useSubscriptionPaymentRecovery', () => {
   it('links billing-web checkout once billing-web becomes the hosted destination for the same client-secret-only operation', async () => {
     serveRecovery(true)
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(
-      SECRET_ONLY_SIGNUP_OPERATION
+      SECRET_ONLY_SIGNUP_OPERATION,
     )
 
     const { recoveryPlanTier, recoveryPaymentPage } =
@@ -874,7 +876,7 @@ describe('useSubscriptionPaymentRecovery', () => {
     serveBillingWebDestination()
 
     expect(recoveryPaymentPage.value).toMatchObject({
-      kind: 'clientSecretOnly'
+      kind: 'clientSecretOnly',
     })
     expect(billingApi.getBillingOpStatus).toHaveBeenCalledOnce()
   })
@@ -891,9 +893,9 @@ describe('useSubscriptionPaymentRecovery', () => {
       expect(reportError).toHaveBeenCalledWith(
         failure,
         expect.objectContaining({
-          errorType: 'error_reading_signup_payment_recovery_plan'
-        })
-      )
+          errorType: 'error_reading_signup_payment_recovery_plan',
+        }),
+      ),
     )
     expect(recoveryPlanTier.value).toBeNull()
     expect(recoveryPaymentPage.value).toEqual({ kind: 'unavailable' })
@@ -912,7 +914,7 @@ describe('useSubscriptionPaymentRecovery', () => {
 describe('useSubscriptionPaymentRecovery return refresh across pricing dialogs', () => {
   beforeEach(() => {
     vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue(
-      PENDING_SIGNUP_OPERATION
+      PENDING_SIGNUP_OPERATION,
     )
     vi.mocked(reserveBillingTab).mockImplementation(trackedTab)
   })
@@ -958,7 +960,7 @@ describe('useSubscriptionPaymentRecovery return refresh across pricing dialogs',
     const context = useBillingContext()
     context.statusPaymentRecovery = computed(() => ({
       billing_op_id: SIGNUP_OP,
-      reason: 'payment_required'
+      reason: 'payment_required',
     }))
     vi.mocked(useBillingContext).mockReturnValue(context)
     const armedReturnRefreshes = trackArmedReturnRefreshes()
@@ -982,13 +984,13 @@ describe('useSubscriptionPaymentRecovery return refresh across pricing dialogs',
     {
       settles: 'the closed dialog lookup',
       first: 'closed',
-      second: 'reopened'
+      second: 'reopened',
     },
     {
       settles: 'the reopened dialog lookup',
       first: 'reopened',
-      second: 'closed'
-    }
+      second: 'closed',
+    },
   ] as const)(
     'keeps one return refresh armed when $settles settles first across a reopen',
     async ({ first, second }) => {
@@ -1003,7 +1005,7 @@ describe('useSubscriptionPaymentRecovery return refresh across pricing dialogs',
       const reopenedPaying = reopened.finishPayment()
       const attempts = {
         closed: { settle: settleClosed, paying: closedPaying },
-        reopened: { settle: settleReopened, paying: reopenedPaying }
+        reopened: { settle: settleReopened, paying: reopenedPaying },
       }
 
       attempts[first].settle()
@@ -1013,6 +1015,6 @@ describe('useSubscriptionPaymentRecovery return refresh across pricing dialogs',
 
       expect(registerRefreshOnReturn).toHaveBeenCalledTimes(2)
       expect(armedReturnRefreshes()).toBe(1)
-    }
+    },
   )
 })

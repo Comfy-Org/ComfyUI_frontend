@@ -13,7 +13,7 @@ export const useOnboardingOverlayStore = defineStore(
     const sources = shallowRef(new Set<() => boolean>())
 
     const active = computed(() =>
-      [...sources.value].some((isActive) => isActive())
+      [...sources.value].some((isActive) => isActive()),
     )
 
     function registerSource(isActive: () => boolean): () => void {
@@ -33,5 +33,5 @@ export const useOnboardingOverlayStore = defineStore(
     }
 
     return { active, registerSource }
-  }
+  },
 )

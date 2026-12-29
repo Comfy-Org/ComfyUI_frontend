@@ -13,23 +13,23 @@ vi.mock(import('@/scripts/api'))
 const zPreviousBuildDraftFields = z.object({
   name: z.string(),
   description: z.string(),
-  body: z.string()
+  body: z.string(),
 })
 
 const zPreviousBuildDrafts = z.object({
   newSkill: zPreviousBuildDraftFields.nullable(),
-  edits: z.record(z.string(), zPreviousBuildDraftFields)
+  edits: z.record(z.string(), zPreviousBuildDraftFields),
 })
 
 const PORTRAIT = {
   name: 'portrait',
   description: 'Compose a portrait',
-  body: 'Keep the subject sharp'
+  body: 'Keep the subject sharp',
 }
 const LANDSCAPE = {
   name: 'landscape',
   description: 'Compose a wide landscape',
-  body: 'Use a wide lens'
+  body: 'Use a wide lens',
 }
 
 describe('skillDraftStore', () => {
@@ -53,18 +53,18 @@ describe('skillDraftStore', () => {
       JSON.stringify({
         newSkill: null,
         edits: {
-          'skill:portrait': { ...PORTRAIT, body: 'Edited in another window' }
-        }
-      })
+          'skill:portrait': { ...PORTRAIT, body: 'Edited in another window' },
+        },
+      }),
     )
 
     drafts.clearDraftIfUnchanged(scope, 'portrait', PORTRAIT)
 
     expect(drafts.editDraftFor('portrait')?.body).toBe(
-      'Edited in another window'
+      'Edited in another window',
     )
     expect(localStorage.getItem(StorageKeys.agentSkillDrafts(scope))).toContain(
-      'Edited in another window'
+      'Edited in another window',
     )
   })
 
@@ -77,7 +77,7 @@ describe('skillDraftStore', () => {
 
     expect(drafts.editDraftFor('portrait')).toBeUndefined()
     expect(
-      localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope))
+      localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope)),
     ).toBeNull()
   })
 
@@ -92,7 +92,7 @@ describe('skillDraftStore', () => {
 
     expect(drafts.editDraftFor('portrait')).toEqual(PORTRAIT)
     expect(console.warn).toHaveBeenCalledExactlyOnceWith(
-      'Failed to persist the skill draft'
+      'Failed to persist the skill draft',
     )
   })
 
@@ -108,7 +108,7 @@ describe('skillDraftStore', () => {
       skills.scope = scope
 
       expect(drafts.editDraftFor(name)).toEqual({ ...LANDSCAPE, name })
-    }
+    },
   )
 
   it.for(['__proto__', 'constructor', 'toString'])(
@@ -117,7 +117,7 @@ describe('skillDraftStore', () => {
       const drafts = useSkillDraftStore()
 
       expect(drafts.editDraftFor(name)).toBeUndefined()
-    }
+    },
   )
 
   it('removes the stored entry once the last draft is cleared', () => {
@@ -128,14 +128,14 @@ describe('skillDraftStore', () => {
 
     drafts.setDraft(skills.scope, 'portrait', null)
     expect(
-      localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope))
+      localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope)),
     ).not.toBeNull()
     drafts.setDraft(skills.scope, 'landscape', null)
 
     expect(drafts.editDraftFor('portrait')).toBeUndefined()
     expect(drafts.editDraftFor('landscape')).toBeUndefined()
     expect(
-      localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope))
+      localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope)),
     ).toBeNull()
   })
 
@@ -150,7 +150,7 @@ describe('skillDraftStore', () => {
     }
 
     expect(
-      localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope))
+      localStorage.getItem(StorageKeys.agentSkillDrafts(skills.scope)),
     ).toBeNull()
     expect(drafts.editDraftFor('portrait')).toBeUndefined()
   })
@@ -209,7 +209,7 @@ describe('skillDraftStore', () => {
     assert.exists(stored)
     expect(zPreviousBuildDrafts.parse(JSON.parse(stored))).toEqual({
       newSkill: null,
-      edits: { 'skill:portrait': PORTRAIT }
+      edits: { 'skill:portrait': PORTRAIT },
     })
   })
 
@@ -222,8 +222,8 @@ describe('skillDraftStore', () => {
       key,
       JSON.stringify({
         newSkill: null,
-        edits: { 'skill:landscape': LANDSCAPE }
-      })
+        edits: { 'skill:landscape': LANDSCAPE },
+      }),
     )
 
     drafts.setDraft(scope, 'portrait', PORTRAIT)
@@ -236,8 +236,8 @@ describe('skillDraftStore', () => {
       newSkill: null,
       edits: {
         'skill:landscape': LANDSCAPE,
-        'skill:portrait': PORTRAIT
-      }
+        'skill:portrait': PORTRAIT,
+      },
     })
   })
 
@@ -250,8 +250,8 @@ describe('skillDraftStore', () => {
       key,
       JSON.stringify({
         newSkill: null,
-        edits: { 'skill:landscape': LANDSCAPE }
-      })
+        edits: { 'skill:landscape': LANDSCAPE },
+      }),
     )
     const setItem = vi.spyOn(localStorage, 'setItem')
     const removeItem = vi.spyOn(localStorage, 'removeItem')
@@ -273,8 +273,8 @@ describe('skillDraftStore', () => {
       key,
       JSON.stringify({
         newSkill: { name: 'x', description: 'y', body: 'z' },
-        edits: { 'skill:portrait': PORTRAIT }
-      })
+        edits: { 'skill:portrait': PORTRAIT },
+      }),
     )
 
     skills.scope = 'another-account'
@@ -286,13 +286,13 @@ describe('skillDraftStore', () => {
     assert.exists(stored)
     expect(zPreviousBuildDrafts.parse(JSON.parse(stored))).toEqual({
       newSkill: null,
-      edits: { 'skill:portrait': PORTRAIT }
+      edits: { 'skill:portrait': PORTRAIT },
     })
   })
 
   it.for([
     ['text that is not JSON', 'not json'],
-    ['JSON of the wrong shape', JSON.stringify({ newSkill: 'x', edits: [] })]
+    ['JSON of the wrong shape', JSON.stringify({ newSkill: 'x', edits: [] })],
   ])('ignores stored data that is %s', ([, stored]) => {
     const skills = useSkillPacksStore()
     const drafts = useSkillDraftStore()

@@ -1,7 +1,7 @@
+import type { AgentPanelOpenedMetadata } from '@comfyorg/telemetry/types'
 import { storeToRefs } from 'pinia'
 import { onScopeDispose, ref, toRaw } from 'vue'
 
-import type { AgentPanelOpenedMetadata } from '@comfyorg/telemetry/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -20,7 +20,7 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
   async function open(
     prompt?: string | AgentPromptDraft,
     isStillWanted: () => boolean = () => true,
-    mode: 'prefill' | 'send' = 'prefill'
+    mode: 'prefill' | 'send' = 'prefill',
   ): Promise<boolean> {
     const askingTab = toRaw(useWorkflowStore().activeWorkflow)
     const draft = typeof prompt === 'string' ? { text: prompt } : prompt
@@ -50,7 +50,7 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
           handOff()
           opened = true
         },
-        { canShow: canOpen }
+        { canShow: canOpen },
       )
       return opened
     } finally {

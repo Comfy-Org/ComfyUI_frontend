@@ -3,7 +3,7 @@ import type {
   LLink,
   Reroute,
   SubgraphInputNode,
-  SubgraphOutputNode
+  SubgraphOutputNode,
 } from './entityRegistry'
 import type { LinkId } from './linkId'
 import type { NodeId } from './nodeId'

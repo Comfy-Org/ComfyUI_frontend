@@ -11,7 +11,7 @@ export function setProjectSwitching(active: boolean): void {
 
 export function markUnrecoveredDraftPaths(
   scope: string,
-  paths: Iterable<string>
+  paths: Iterable<string>,
 ): void {
   for (const path of paths) unrecoveredDraftPaths.add(`${scope}:${path}`)
 }
@@ -39,7 +39,7 @@ export function isUnrecoveredDraftPath(scope: string, path: string): boolean {
 export function applyRecoveryMarks(
   scope: string,
   judgedKeys: Iterable<string>,
-  failedKeys: ReadonlySet<string>
+  failedKeys: ReadonlySet<string>,
 ): void {
   for (const key of judgedKeys) {
     if (!failedKeys.has(key)) clearUnrecoveredDraftPath(scope, key)

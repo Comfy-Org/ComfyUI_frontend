@@ -14,7 +14,7 @@ export type { HostedBillingDestination }
  * customer to an origin that is not serving yet.
  */
 export function normalizeHostedBillingDestination(
-  value: unknown
+  value: unknown,
 ): HostedBillingDestination {
   return value === 'billing_web' ? 'billing_web' : 'stripe'
 }

@@ -4,7 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type {
   LGraph,
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
@@ -13,7 +13,7 @@ import { useApp } from '@/scripts/appInstance'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
-  blockForSignUp: vi.fn(() => true)
+  blockForSignUp: vi.fn(() => true),
 }))
 
 vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
@@ -32,7 +32,7 @@ function setUpScene(): Scene {
     canvas: canvasElement,
     read_only: false,
     graph: fromPartial<LGraph>({ getNodeOnPos: () => hit }),
-    convertEventToCanvasOffset: () => [0, 0]
+    convertEventToCanvasOffset: () => [0, 0],
   })
   vi.mocked(useApp).mockReturnValue(fromPartial({ canvas }))
   onTestFinished(installGuestViewOnly())
@@ -41,7 +41,7 @@ function setUpScene(): Scene {
     canvasElement,
     nodeUnderPointer: (node) => {
       hit = node
-    }
+    },
   }
 }
 
@@ -56,7 +56,7 @@ function element(html: string): HTMLElement {
 
 function pointer(
   type: 'pointerdown' | 'pointerup',
-  init: Partial<PointerEventInit> = {}
+  init: Partial<PointerEventInit> = {},
 ): PointerEvent {
   return new PointerEvent(type, {
     bubbles: true,
@@ -66,7 +66,7 @@ function pointer(
     pointerType: 'mouse',
     clientX: 10,
     clientY: 10,
-    ...init
+    ...init,
   })
 }
 
@@ -94,26 +94,26 @@ describe('installGuestViewOnly', () => {
         case: 'the canvas with the middle button',
         html: '',
         button: 1,
-        onCanvas: true
+        onCanvas: true,
       },
       {
         case: 'a zoom control',
         html: '<button data-testid="zoom-in-action" data-target>+</button>',
         button: 0,
-        onCanvas: false
+        onCanvas: false,
       },
       {
         case: 'a button in a dialog',
         html: '<div role="dialog"><button data-target>Keep exploring</button></div>',
         button: 0,
-        onCanvas: false
+        onCanvas: false,
       },
       {
         case: 'plain text in the page',
         html: '<p data-target>Blockout to Video</p>',
         button: 0,
-        onCanvas: false
-      }
+        onCanvas: false,
+      },
     ])('on $case goes through', ({ html, button, onCanvas }) => {
       const { canvasElement } = setUpScene()
       const target = onCanvas ? canvasElement : element(html)
@@ -125,21 +125,21 @@ describe('installGuestViewOnly', () => {
     it.for([
       {
         case: 'a node',
-        html: '<div data-node-id="4"><span data-target>Hero</span></div>'
+        html: '<div data-node-id="4"><span data-target>Hero</span></div>',
       },
       {
         case: 'a widget value',
-        html: '<div data-node-id="4"><div role="combobox" data-target>hero.png</div></div>'
+        html: '<div data-node-id="4"><div role="combobox" data-target>hero.png</div></div>',
       },
       { case: 'the Run button', html: '<button data-target>Run</button>' },
       {
         case: 'a sidebar tab',
-        html: '<div role="tab" data-target>Assets</div>'
+        html: '<div role="tab" data-target>Assets</div>',
       },
       {
         case: 'anything drawn as clickable',
-        html: '<div style="cursor: pointer" data-target>Unsaved Workflow</div>'
-      }
+        html: '<div style="cursor: pointer" data-target>Unsaved Workflow</div>',
+      },
     ])('on $case opens the sign-up dialog instead', ({ html }) => {
       setUpScene()
       const target = element(html)
@@ -160,7 +160,7 @@ describe('installGuestViewOnly', () => {
       const { canvasElement } = setUpScene()
 
       expect(
-        reaches(canvasElement, pointer('pointerdown', { button: 2 }))
+        reaches(canvasElement, pointer('pointerdown', { button: 2 })),
       ).toBe(false)
       expect(blockForSignUp).toHaveBeenCalledOnce()
     })
@@ -173,8 +173,8 @@ describe('installGuestViewOnly', () => {
       expect(
         reaches(
           target,
-          new MouseEvent('click', { bubbles: true, cancelable: true })
-        )
+          new MouseEvent('click', { bubbles: true, cancelable: true }),
+        ),
       ).toBe(false)
     })
   })
@@ -189,7 +189,7 @@ describe('installGuestViewOnly', () => {
       const down = reaches(canvasElement, pointer('pointerdown', touch))
       const up = reaches(
         canvasElement,
-        pointer('pointerup', { ...touch, clientX: 90, clientY: 140 })
+        pointer('pointerup', { ...touch, clientX: 90, clientY: 140 }),
       )
 
       expect([down, up]).toEqual([true, true])
@@ -212,11 +212,11 @@ describe('installGuestViewOnly', () => {
 
       canvasElement.dispatchEvent(pointer('pointerdown', touch))
       canvasElement.dispatchEvent(
-        pointer('pointerup', { ...touch, clientX: 90, clientY: 140 })
+        pointer('pointerup', { ...touch, clientX: 90, clientY: 140 }),
       )
       const second = reaches(
         canvasElement,
-        pointer('pointerdown', { ...touch, clientX: 12, clientY: 12 })
+        pointer('pointerdown', { ...touch, clientX: 12, clientY: 12 }),
       )
 
       expect(second).toBe(true)
@@ -238,7 +238,7 @@ describe('installGuestViewOnly', () => {
   describe('the keyboard', () => {
     it.for([
       { case: 'Ctrl+Z', key: 'z', ctrlKey: true, metaKey: false },
-      { case: 'Cmd+Shift+Z', key: 'z', ctrlKey: false, metaKey: true }
+      { case: 'Cmd+Shift+Z', key: 'z', ctrlKey: false, metaKey: true },
     ])('opens the sign-up dialog for $case', ({ key, ctrlKey, metaKey }) => {
       setUpScene()
       const event = new KeyboardEvent('keydown', {
@@ -247,7 +247,7 @@ describe('installGuestViewOnly', () => {
         metaKey,
         shiftKey: metaKey,
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
 
       expect(reaches(document.body, event)).toBe(false)
@@ -261,8 +261,8 @@ describe('installGuestViewOnly', () => {
       expect(
         reaches(
           field,
-          new KeyboardEvent('keydown', { key: 'a', bubbles: true })
-        )
+          new KeyboardEvent('keydown', { key: 'a', bubbles: true }),
+        ),
       ).toBe(false)
       expect(blockForSignUp).toHaveBeenCalledOnce()
     })
@@ -272,21 +272,21 @@ describe('installGuestViewOnly', () => {
       (key) => {
         setUpScene()
         const button = element(
-          '<div data-node-id="1"><button data-target>Add</button></div>'
+          '<div data-node-id="1"><button data-target>Add</button></div>',
         )
         const press = new KeyboardEvent('keydown', {
           key,
           bubbles: true,
-          cancelable: true
+          cancelable: true,
         })
 
         expect(reaches(button, press)).toBe(false)
         expect(press.defaultPrevented).toBe(true)
         expect(
-          reaches(button, new KeyboardEvent('keyup', { key, bubbles: true }))
+          reaches(button, new KeyboardEvent('keyup', { key, bubbles: true })),
         ).toBe(false)
         expect(blockForSignUp).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it('refuses the click a key press makes on a button outside the view controls', () => {
@@ -294,21 +294,21 @@ describe('installGuestViewOnly', () => {
       const button = element('<button data-target>Queue</button>')
 
       expect(
-        reaches(button, new MouseEvent('click', { bubbles: true, detail: 0 }))
+        reaches(button, new MouseEvent('click', { bubbles: true, detail: 0 })),
       ).toBe(false)
     })
 
     it('opens the sign-up dialog for arrow keys on a focused slider', () => {
       setUpScene()
       const slider = element(
-        '<div data-node-id="1"><div role="slider" tabindex="0" data-target></div></div>'
+        '<div data-node-id="1"><div role="slider" tabindex="0" data-target></div></div>',
       )
 
       expect(
         reaches(
           slider,
-          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
-        )
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+        ),
       ).toBe(false)
       expect(blockForSignUp).toHaveBeenCalledOnce()
     })
@@ -316,21 +316,21 @@ describe('installGuestViewOnly', () => {
     it('lets Tab move focus past a widget', () => {
       setUpScene()
       const button = element(
-        '<div data-node-id="1"><button data-target>Add</button></div>'
+        '<div data-node-id="1"><button data-target>Add</button></div>',
       )
 
       expect(
         reaches(
           button,
-          new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })
-        )
+          new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }),
+        ),
       ).toBe(true)
       expect(blockForSignUp).not.toHaveBeenCalled()
     })
 
     it.for([
       { case: 'text input', html: '<input readonly data-target>' },
-      { case: 'text area', html: '<textarea readonly data-target></textarea>' }
+      { case: 'text area', html: '<textarea readonly data-target></textarea>' },
     ])('lets Tab move focus out of a graph $case', ({ html }) => {
       setUpScene()
       const field = element(`<div data-node-id="1">${html}</div>`)
@@ -338,14 +338,14 @@ describe('installGuestViewOnly', () => {
       expect(
         reaches(
           field,
-          new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })
-        )
+          new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }),
+        ),
       ).toBe(true)
       expect(
         reaches(
           field,
-          new KeyboardEvent('keydown', { key: 'a', bubbles: true })
-        )
+          new KeyboardEvent('keydown', { key: 'a', bubbles: true }),
+        ),
       ).toBe(false)
       expect(blockForSignUp).toHaveBeenCalledOnce()
     })
@@ -353,17 +353,17 @@ describe('installGuestViewOnly', () => {
     it("lets the keyboard press the banner's buttons", () => {
       setUpScene()
       const button = element(
-        '<div data-testid="signed-out-preview-banner"><button data-target>Sign in to run</button></div>'
+        '<div data-testid="signed-out-preview-banner"><button data-target>Sign in to run</button></div>',
       )
 
       expect(
         reaches(
           button,
-          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
-        )
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+        ),
       ).toBe(true)
       expect(
-        reaches(button, new MouseEvent('click', { bubbles: true, detail: 0 }))
+        reaches(button, new MouseEvent('click', { bubbles: true, detail: 0 })),
       ).toBe(true)
       expect(blockForSignUp).not.toHaveBeenCalled()
     })
@@ -374,8 +374,8 @@ describe('installGuestViewOnly', () => {
       expect(
         reaches(
           document.body,
-          new KeyboardEvent('keydown', { key: '.', bubbles: true })
-        )
+          new KeyboardEvent('keydown', { key: '.', bubbles: true }),
+        ),
       ).toBe(true)
       expect(blockForSignUp).not.toHaveBeenCalled()
     })
@@ -390,7 +390,7 @@ describe('installGuestViewOnly', () => {
       expect(reaches(canvasElement, event)).toBe(false)
       expect(event.defaultPrevented).toBe(true)
       expect(blockForSignUp).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   describe('commands', () => {
@@ -414,7 +414,7 @@ describe('installGuestViewOnly', () => {
       const canvasElement = document.createElement('canvas')
       const canvas = fromPartial<LGraphCanvas>({
         canvas: canvasElement,
-        read_only: false
+        read_only: false,
       })
       vi.mocked(useApp).mockReturnValue(fromPartial({ canvas }))
       const uninstall = installGuestViewOnly()

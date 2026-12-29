@@ -1,26 +1,26 @@
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import {
+  graphScopeOf,
+  toOwningGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { getActivePinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { useLinkStore } from '@/stores/linkStore'
-import {
-  graphScopeOf,
-  toOwningGraphId
-} from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 
 import {
   registerLinkTopology,
   resolveLinkTopology,
-  unregisterLinkTopology
+  unregisterLinkTopology,
 } from './LLink'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from './subgraph/__fixtures__/subgraphHelpers'
 
 describe('LLink ↔ linkStore integration', () => {
@@ -32,7 +32,7 @@ describe('LLink ↔ linkStore integration', () => {
       UNASSIGNED_NODE_ID,
       -1,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     graph.addFloatingLink(link)
     const registeredState = link._state
@@ -53,13 +53,13 @@ describe('LLink ↔ linkStore integration', () => {
       UNASSIGNED_NODE_ID,
       -1,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
 
     graph.links.set(toLinkId(2), link)
 
     expect(console.error).toHaveBeenCalledWith(
-      'LiteGraph: refusing to register link 1 under mismatched id 2'
+      'LiteGraph: refusing to register link 1 under mismatched id 2',
     )
     expect(graph.links.size).toBe(0)
   })
@@ -82,7 +82,7 @@ describe('LLink ↔ linkStore integration', () => {
       toNodeId(1),
       0,
       toNodeId(2),
-      0
+      0,
     )
     const collision = new LLink(
       toLinkId(2),
@@ -90,7 +90,7 @@ describe('LLink ↔ linkStore integration', () => {
       toNodeId(3),
       0,
       toNodeId(2),
-      0
+      0,
     )
     useLinkStore().registerLink(graphScopeOf(graph), incumbent._state)
 
@@ -113,9 +113,9 @@ describe('LLink ↔ linkStore integration', () => {
     useLinkStore().registerLink(
       {
         ...graphScopeOf(graph),
-        owningGraphId: toOwningGraphId('sibling')
+        owningGraphId: toOwningGraphId('sibling'),
       },
-      new LLink(toLinkId(1), '*', toNodeId(10), 0, toNodeId(11), 0)._state
+      new LLink(toLinkId(1), '*', toNodeId(10), 0, toNodeId(11), 0)._state,
     )
 
     expect(outputNode.connect(0, inputNode, 0)).toBeNull()
@@ -181,7 +181,7 @@ describe('LLink ↔ linkStore integration', () => {
       UNASSIGNED_NODE_ID,
       -1,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     graph.addFloatingLink(link)
     const path = new Path2D()
@@ -202,7 +202,7 @@ describe('LLink ↔ linkStore integration', () => {
       _last_time: 30,
       path,
       _centreAngle: 0.5,
-      _dragging: true
+      _dragging: true,
     })
     expect(link.color).toBeNull()
   })
@@ -225,7 +225,7 @@ describe('LLink ↔ linkStore integration', () => {
       const topology = useLinkStore().getInputSlotLink(
         graphScopeOf(graph),
         target.id,
-        0
+        0,
       )
       if (topology) observedOrigins.push(String(topology.originNodeId))
     }
@@ -259,14 +259,14 @@ describe('LLink ↔ linkStore integration', () => {
 
     expect(
       useLinkStore().getInputSlotLink(graphScopeOf(graph), target.id, 0)
-        ?.originNodeId
+        ?.originNodeId,
     ).toBe(nested.id)
     expect(outerConnectionChange).not.toHaveBeenCalledWith(
       NodeSlotType.OUTPUT,
       0,
       true,
       expect.anything(),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -278,7 +278,7 @@ describe('LLink ↔ linkStore integration', () => {
       toNodeId(100),
       0,
       toNodeId(101),
-      0
+      0,
     )
     expect(graph._addLink(explicit)).toBe(true)
 
@@ -304,7 +304,7 @@ describe('LLink ↔ linkStore integration', () => {
     const link = a.connect(0, b, 0)!
     const store = useLinkStore()
     const parentId = computed(
-      () => store.getInputSlotLink(graphScopeOf(graph), b.id, 0)?.parentId
+      () => store.getInputSlotLink(graphScopeOf(graph), b.id, 0)?.parentId,
     )
     expect(parentId.value).toBeUndefined()
 
@@ -383,13 +383,13 @@ describe('LLink ↔ linkStore integration', () => {
 
     const store = useLinkStore()
     expect(
-      store.getInputSlotLink(graphScopeOf(subgraph), second.id, 0)?.id
+      store.getInputSlotLink(graphScopeOf(subgraph), second.id, 0)?.id,
     ).toBe(innerLink.id)
 
     rootGraph.remove(subgraphNode)
 
     expect(
-      store.isInputSlotConnected(graphScopeOf(subgraph), second.id, 0)
+      store.isInputSlotConnected(graphScopeOf(subgraph), second.id, 0),
     ).toBe(false)
   })
 
@@ -407,7 +407,7 @@ describe('LLink ↔ linkStore integration', () => {
 
     const store = useLinkStore()
     expect(
-      store.getInputSlotLink(graphScopeOf(subgraph), second.id, 0)?.id
+      store.getInputSlotLink(graphScopeOf(subgraph), second.id, 0)?.id,
     ).toBe(innerLink.id)
   })
 
@@ -429,10 +429,10 @@ describe('LLink ↔ linkStore integration', () => {
 
     const store = useLinkStore()
     expect(
-      store.isInputSlotConnected(graphScopeOf(subgraph), second.id, 0)
+      store.isInputSlotConnected(graphScopeOf(subgraph), second.id, 0),
     ).toBe(false)
     expect(store.getInputSlotLink(graphScopeOf(rootGraph), b.id, 0)?.id).toBe(
-      rootLink.id
+      rootLink.id,
     )
   })
 
@@ -469,7 +469,7 @@ describe('LLink ↔ linkStore integration', () => {
       a.id,
       0,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     graph.addFloatingLink(floating)
     const linkState = link._state
@@ -495,7 +495,7 @@ describe('LLink ↔ linkStore integration', () => {
       a.id,
       0,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     graph.addFloatingLink(floating)
     const graphId = graphScopeOf(graph)
@@ -524,7 +524,7 @@ describe('LLink ↔ linkStore integration', () => {
     const store = useLinkStore()
     store.updateEndpoints(graphScopeOf(graph), [
       { topology: first._state, patch: { targetSlot: 1 } },
-      { topology: second._state, patch: { targetSlot: 0 } }
+      { topology: second._state, patch: { targetSlot: 0 } },
     ])
 
     const graphId = graphScopeOf(graph)
@@ -549,17 +549,17 @@ describe('LLink ↔ linkStore integration', () => {
     const nodeId = b.id
     const topology = link._state
     expect(store.isInputSlotConnected(graphScopeOf(graph), nodeId, 0)).toBe(
-      true
+      true,
     )
 
     link.target_slot = 1
 
     expect(link._state).toBe(topology)
     expect(store.isInputSlotConnected(graphScopeOf(graph), nodeId, 0)).toBe(
-      false
+      false,
     )
     expect(store.isInputSlotConnected(graphScopeOf(graph), nodeId, 1)).toBe(
-      true
+      true,
     )
   })
 
@@ -583,7 +583,7 @@ describe('LLink ↔ linkStore integration', () => {
     }).not.toThrow()
     expect(console.error).toHaveBeenCalledWith(
       'Failed to update link endpoints',
-      expect.objectContaining({ code: 'occupied-target' })
+      expect.objectContaining({ code: 'occupied-target' }),
     )
     expect(first.target_slot).toBe(0)
   })
@@ -677,7 +677,7 @@ describe('LLink ↔ linkStore integration', () => {
         toNodeId(1),
         0,
         toNodeId(2),
-        0
+        0,
       )
       graph._addLink(link)
 
@@ -689,13 +689,13 @@ describe('LLink ↔ linkStore integration', () => {
     it('loads a workflow with array link and slot types into a cloneable graph', () => {
       const graph = loadWorkflowWithArrayTypes()
 
-      const serialised = structuredClone(graph.serialize())
-      expect(serialised.links[0][5]).toEqual(comboType)
-      expect(serialised.nodes.flatMap((node) => node.inputs ?? [])).toEqual(
-        expect.arrayContaining([expect.objectContaining({ type: comboType })])
+      const serialized = structuredClone(graph.serialize())
+      expect(serialized.links[0][5]).toEqual(comboType)
+      expect(serialized.nodes.flatMap((node) => node.inputs ?? [])).toEqual(
+        expect.arrayContaining([expect.objectContaining({ type: comboType })]),
       )
-      expect(serialised.nodes.flatMap((node) => node.outputs ?? [])).toEqual(
-        expect.arrayContaining([expect.objectContaining({ type: comboType })])
+      expect(serialized.nodes.flatMap((node) => node.outputs ?? [])).toEqual(
+        expect.arrayContaining([expect.objectContaining({ type: comboType })]),
       )
       expect(() => structuredClone(graph.asSerialisable())).not.toThrow()
     })
@@ -704,10 +704,10 @@ describe('LLink ↔ linkStore integration', () => {
       const graph = loadWorkflowWithArrayTypes()
       const [link] = graph.links.values()
 
-      const serialisedType = link.serialize()[5]
-      if (!Array.isArray(serialisedType))
+      const serializedType = link.serialize()[5]
+      if (!Array.isArray(serializedType))
         expect.unreachable('expected an array link type')
-      serialisedType.push('mutated')
+      serializedType.push('mutated')
 
       expect(link.type).toEqual(comboType)
     })

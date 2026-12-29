@@ -8,17 +8,17 @@ test.describe(
   { tag: ['@ui', '@widget'] },
   () => {
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test('replaces a checkpoint moved into a subfolder once Exact name is on', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       const movedCheckpoint = {
-        nodes: { 4: { widgets_values: ['portrait.safetensors'] } }
+        nodes: { 4: { widgets_values: ['portrait.safetensors'] } },
       }
 
       await test.step('Open a workflow whose checkpoint moved into a subfolder', async () => {
@@ -35,11 +35,11 @@ test.describe(
         await comfyPage.settingDialog.open()
         await comfyPage.settingDialog.searchBox.fill('Replace missing models')
         await expect(
-          comfyPage.settingDialog.contentArea.getByRole('combobox')
+          comfyPage.settingDialog.contentArea.getByRole('combobox'),
         ).toHaveCount(1)
         await comfyPage.settingDialog.selectSetting(
           'Comfy.ErrorSystem.AutoReplaceMissingModels',
-          'Exact name'
+          'Exact name',
         )
         await comfyPage.settingDialog.close()
       })
@@ -52,8 +52,8 @@ test.describe(
 
         await expect(
           comfyPage.toast.withText(
-            'portrait.safetensors → studio\\portrait.safetensors'
-          )
+            'portrait.safetensors → studio\\portrait.safetensors',
+          ),
         ).toBeVisible()
         await expect
           .poll(() => widget.getValue())
@@ -73,8 +73,8 @@ test.describe(
         await expect.poll(() => widget.getValue()).toBe('portrait.safetensors')
         await expect(
           comfyPage.toast.withText(
-            'portrait.safetensors → studio\\portrait.safetensors'
-          )
+            'portrait.safetensors → studio\\portrait.safetensors',
+          ),
         ).toHaveCount(1)
       })
 
@@ -92,5 +92,5 @@ test.describe(
           .toBe('studio\\portrait.safetensors')
       })
     })
-  }
+  },
 )

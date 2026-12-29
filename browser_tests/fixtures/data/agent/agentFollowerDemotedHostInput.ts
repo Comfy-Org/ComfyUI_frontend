@@ -1,5 +1,4 @@
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AGENT_SUBGRAPH_HOST_ID } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 
@@ -22,10 +21,10 @@ export const demotedHostCatalog: WidgetCatalog = {
         'cfg',
         'sampler_name',
         'scheduler',
-        'denoise'
-      ]
-    }
-  }
+        'denoise',
+      ],
+    },
+  },
 }
 
 /**
@@ -36,13 +35,13 @@ export const demotedHostCatalog: WidgetCatalog = {
 export function declaredHostSeed(): WorkflowJSON {
   const seed = structuredClone(subgraphWorkflow) as WorkflowJSON
   const host = seed.nodes.find(
-    ({ id }) => String(id) === String(AGENT_SUBGRAPH_HOST_ID)
+    ({ id }) => String(id) === String(AGENT_SUBGRAPH_HOST_ID),
   )
   if (!host)
     throw new Error(`asset has no subgraph host ${AGENT_SUBGRAPH_HOST_ID}`)
   Object.assign(host, {
     widgets_values: [demotedHostDocText, demotedHostDocSeed],
-    widgets_values_form: { order: ['text', 'seed'] }
+    widgets_values_form: { order: ['text', 'seed'] },
   })
   return seed
 }

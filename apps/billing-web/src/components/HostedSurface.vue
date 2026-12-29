@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type { BillingReturn } from '@comfyorg/billing-contract'
 import { buildReturnUrl } from '@comfyorg/billing-contract'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useHostedCopy } from '@/composables/useHostedCopy'
@@ -28,7 +27,7 @@ const title = computed(() => coded('title', entry.value?.intent))
 const workspaceLabel = computed(() =>
   session.value
     ? t('hosted.workspace.current', { name: session.value.workspace.name })
-    : undefined
+    : undefined,
 )
 
 const returnLink = computed(() => {
@@ -38,14 +37,14 @@ const returnLink = computed(() => {
     target: arrival.returnTo,
     environment: BILLING_WEB_ENV,
     workspace: billedWorkspace(),
-    ...returnResult
+    ...returnResult,
   })
   if (!url) return undefined
   return {
     href: url.href,
     label: t('hosted.returnTo', {
-      product: coded('product', arrival.product)
-    })
+      product: coded('product', arrival.product),
+    }),
   }
 })
 
