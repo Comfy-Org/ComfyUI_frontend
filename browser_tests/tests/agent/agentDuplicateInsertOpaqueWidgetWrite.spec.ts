@@ -720,12 +720,11 @@ test.describe(
       expect(prompts).toEqual([])
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26124#pullrequestreview-6524162531
-    test('FRONT-5482 stops PNG export when the workflow changes during filename entry', async ({
-      page,
-      getAgentSocket,
-      toast,
-    }) => {
+    async function preparePngExport(
+      page: Page,
+      getAgentSocket: () => Promise<WebSocketRoute>,
+      toast: ToastHelper,
+    ) {
       await page.clock.install()
       const { vueNodes, copyBNodeId, outboundFrames, socket } =
         await driveThroughDuplicateInsert(page, getAgentSocket)
@@ -748,20 +747,76 @@ test.describe(
       const topbar = new Topbar(page)
       const files: string[] = []
       page.on('download', (file) => files.push(file.suggestedFilename()))
-      await topbar.triggerTopbarCommand(['File', 'Export (Workflow Image)'])
-      await topbar.getSaveDialog().fill('original')
-      // Open a populated workflow while the filename is still pending.
-      await page
-        .locator('#comfy-file-input')
-        .setInputFiles('browser_tests/assets/default.json')
-      await expect(vueNodes.nodes).toHaveCount(7)
-      await topbar.getSaveDialog().press('Enter')
-      await expect
-        .soft(
-          toast.withText(enMessages.workflowService.imageExportWorkflowChanged),
-        )
-        .toBeVisible()
-      expect(files).toEqual([])
+      const importWorkflow = () =>
+        page
+          .locator('#comfy-file-input')
+          .setInputFiles('browser_tests/assets/default.json')
+      async function enterFilename() {
+        await topbar.triggerTopbarCommand(['File', 'Export (Workflow Image)'])
+        await topbar.getSaveDialog().fill('original')
+      }
+      async function expectCanceled() {
+        await expect(vueNodes.nodes).toHaveCount(7)
+        await topbar.getSaveDialog().press('Enter')
+        await expect
+          .soft(
+            toast.withText(
+              enMessages.workflowService.imageExportWorkflowChanged,
+            ),
+          )
+          .toBeVisible()
+        expect(files).toEqual([])
+      }
+      return { importWorkflow, enterFilename, expectCanceled }
+    }
+
+    test('FRONT-5482 stops PNG export when the workflow changes during filename entry', async ({
+      page,
+      getAgentSocket,
+      toast,
+    }) => {
+      const png = await preparePngExport(page, getAgentSocket, toast)
+      await png.enterFilename()
+      await png.importWorkflow()
+      await png.expectCanceled()
+    })
+
+    test('FRONT-5482 stops PNG export while the incoming canvas awaits workflow activation', async ({
+      page,
+      getAgentSocket,
+      toast,
+    }) => {
+      const png = await preparePngExport(page, getAgentSocket, toast)
+
+      await page.evaluate(() => {
+        const pause = (event: string) =>
+          new Promise<void>((resolve) => {
+            window.addEventListener(event, () => resolve(), { once: true })
+            document.body.setAttribute('data-export-phase', event)
+          })
+        window.app!.registerExtension({
+          name: 'e2e.pngExportDuringLoad',
+          beforeLoadGraph: () => pause('resumeLoad'),
+          afterConfigureGraph: () => pause('finishLoad'),
+        })
+      })
+      await png.importWorkflow()
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-export-phase',
+        'resumeLoad',
+      )
+      await png.enterFilename()
+
+      await page.evaluate(() => window.dispatchEvent(new Event('resumeLoad')))
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-export-phase',
+        'finishLoad',
+      )
+      try {
+        await png.expectCanceled()
+      } finally {
+        await page.evaluate(() => window.dispatchEvent(new Event('finishLoad')))
+      }
     })
 
     test('a second pending edit does not restart the offline export deadline', async ({

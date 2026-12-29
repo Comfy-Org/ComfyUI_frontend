@@ -280,6 +280,21 @@ describe('useWorkflowService', () => {
   })
 
   describe('workflow image export', () => {
+    it('skips PNG serialization and rendering while canvas ownership is invalidated', async () => {
+      const serialize = vi.spyOn(app.rootGraph, 'serialize')
+      const renderImage = vi.fn(async () => ({ ok: false as const }))
+      invalidateCanvasTracker()
+
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage,
+      })
+
+      expect(serialize).not.toHaveBeenCalled()
+      expect(renderImage).not.toHaveBeenCalled()
+      expect(downloadBlob).not.toHaveBeenCalled()
+    })
+
     it('embeds the workflow captured after the filename prompt', async () => {
       const node = new LGraphNode('Prompt')
       node.properties.text = 'before'
