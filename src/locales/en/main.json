@@ -1510,6 +1510,7 @@
     "resyncError": "Unable to resync logs after the backend reconnected. Reopen the console to retry."
   },
   "workflowService": {
+    "imageExportWorkflowChanged": "You switched workflows. Return to the original workflow and export the image again.",
     "pendingAgentExport": "Wait for Agent to confirm your edits, then export again.",
     "exportWorkflow": "Export Workflow",
     "enterFilename": "Enter the filename",

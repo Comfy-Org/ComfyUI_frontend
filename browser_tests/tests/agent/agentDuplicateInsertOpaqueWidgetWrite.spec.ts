@@ -720,6 +720,50 @@ test.describe(
       expect(prompts).toEqual([])
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26124#pullrequestreview-6524162531
+    test('FRONT-5482 stops PNG export when the workflow changes during filename entry', async ({
+      page,
+      getAgentSocket,
+      toast,
+    }) => {
+      await page.clock.install()
+      const { vueNodes, copyBNodeId, outboundFrames, socket } =
+        await driveThroughDuplicateInsert(page, getAgentSocket)
+      const seed = vueNodes
+        .getNodeLocator(copyBNodeId)
+        .getByRole('spinbutton', { name: 'seed', exact: true })
+      await seed.fill(String(EDITED_SEED_VALUE))
+      await seed.blur()
+      await expect
+        .poll(() =>
+          outboundFrames.some(
+            (frame) =>
+              frame.includes('"op":"set_widget"') &&
+              frame.includes(String(EDITED_SEED_VALUE)),
+          ),
+        )
+        .toBe(true)
+      await socket.close()
+      await page.clock.fastForward(31_000)
+      const topbar = new Topbar(page)
+      const files: string[] = []
+      page.on('download', (file) => files.push(file.suggestedFilename()))
+      await topbar.triggerTopbarCommand(['File', 'Export (Workflow Image)'])
+      await topbar.getSaveDialog().fill('original')
+      // Open a populated workflow while the filename is still pending.
+      await page
+        .locator('#comfy-file-input')
+        .setInputFiles('browser_tests/assets/default.json')
+      await expect(vueNodes.nodes).toHaveCount(7)
+      await topbar.getSaveDialog().press('Enter')
+      await expect
+        .soft(
+          toast.withText(enMessages.workflowService.imageExportWorkflowChanged),
+        )
+        .toBeVisible()
+      expect(files).toEqual([])
+    })
+
     test('a second pending edit does not restart the offline export deadline', async ({
       page,
       getAgentSocket,

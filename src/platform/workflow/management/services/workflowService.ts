@@ -558,6 +558,10 @@ export const useWorkflowService = () => {
     }
     const file = await promptFilename(`${filename}.png`, '.png')
     if (!file) return
+    if (workflowStore.activeWorkflow !== workflow) {
+      toast.warning(t('workflowService.imageExportWorkflowChanged'))
+      return
+    }
 
     let json = ''
     let render: WorkflowImageRender
