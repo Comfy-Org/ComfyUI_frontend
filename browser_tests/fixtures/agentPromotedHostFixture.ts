@@ -26,6 +26,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const PROMPT_ID = 10
 const EDITED_SEED = 7
+const CATCH_UP_SEED = 913
 const seed = agentSubgraphWidgetlessSinksWorkflow()
 
 function hostWidgets(page: Page) {
@@ -37,6 +38,30 @@ function hostWidgets(page: Page) {
       ).map(({ name, value }) => ({ name, value })),
     HOST_ID,
   )
+}
+
+function seedInput(page: Page) {
+  return new VueNodeHelpers(page)
+    .getNodeLocator(HOST_ID)
+    .getByRole('spinbutton', { name: 'seed', exact: true })
+}
+
+/** Writes a seed only the host document holds, so a reopened tab gets it from catch-up alone. */
+function writeSeedOnlyInDocument(doc: HostDoc) {
+  doc.apply([
+    {
+      op: 'set_widget',
+      node_id: AGENT_SUBGRAPH_HOST_ID,
+      widget: 'seed',
+      value: CATCH_UP_SEED,
+      old: EDITED_SEED,
+      promoted: {
+        instance_path: [HOST_ID],
+        value_index: 1,
+        host_widgets_values: [AGENT_SUBGRAPH_INITIAL_TEXT, EDITED_SEED],
+      },
+    },
+  ])
 }
 
 function savedHostValues(page: Page) {
@@ -108,6 +133,11 @@ async function openTabs(
   }
 }
 
+function savedHostValuesOf(saved: unknown) {
+  return (saved as typeof seed).nodes.find((n) => String(n.id) === HOST_ID)
+    ?.widgets_values
+}
+
 function savedWorkflow(page: Page) {
   return page.evaluate(
     () =>
@@ -146,15 +176,14 @@ async function editSeedAfter(
   await expect
     .poll(() => Promise.all(tabs.pages.map(hostWidgets)))
     .toEqual([before, before])
-  const input = new VueNodeHelpers(tabs.pages[0])
-    .getNodeLocator(HOST_ID)
-    .getByRole('spinbutton', { name: 'seed', exact: true })
+  const input = seedInput(tabs.pages[0])
   await input.fill(String(EDITED_SEED))
   await input.press('Enter')
   return {
     ...tabs,
     doc,
     after: promoted(EDITED_SEED),
+    caughtUp: promoted(CATCH_UP_SEED),
     docHostValues: () =>
       doc.projection().nodes.find((n) => String(n.id) === HOST_ID)
         ?.widgets_values,
@@ -176,4 +205,13 @@ export const promotedHostTest = agentTest.extend<{
     })
   },
 })
-export { EDITED_SEED, hostWidgets, savedHostValues, savedWorkflow }
+export {
+  CATCH_UP_SEED,
+  EDITED_SEED,
+  hostWidgets,
+  savedHostValues,
+  savedHostValuesOf,
+  savedWorkflow,
+  seedInput,
+  writeSeedOnlyInDocument,
+}
