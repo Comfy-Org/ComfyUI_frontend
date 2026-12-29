@@ -546,7 +546,10 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       await page.route('**/api.comfy.org/nodes/test-pack-a', (route) =>
         route.fulfill({ json: MOCK_PACK_A }),
       )
-      await page.route('**/v2/manager/queue/{task,start}', (route) =>
+      await page.route('**/v2/manager/queue/task', (route) =>
+        route.fulfill({ status: 200, body: '' }),
+      )
+      await page.route('**/v2/manager/queue/start', (route) =>
         route.fulfill({ status: 200, body: '' }),
       )
     })
@@ -567,7 +570,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
           name: enMessages.manager.tryUpdate,
           exact: true,
         })
-        .press('Enter')
+        .click()
 
       expect((await taskRequest).postDataJSON()).toMatchObject({
         kind: 'update',

@@ -220,11 +220,16 @@ export const useComfyManagerStore = defineStore('comfyManager', () => {
   const getPackId = (pack: ManagerPackInstalled) => pack.cnr_id || pack.aux_id
 
   const installedPacksById = computed(() => {
-    const packsById = Object.entries(installedPacks.value).map(
-      ([key, pack]) => [getPackId(pack) || key, pack] as const,
+    const [enabled, disabled] = partition(
+      Object.values(installedPacks.value),
+      (pack) => pack.enabled,
     )
-    const [enabled, disabled] = partition(packsById, ([, pack]) => pack.enabled)
-    return new Map([...disabled, ...enabled])
+    const packsById = new Map<NodePackId, ManagerPackInstalled>()
+    for (const pack of [...disabled, ...enabled]) {
+      const id = getPackId(pack)
+      if (id) packsById.set(id, pack)
+    }
+    return packsById
   })
 
   const isInstalledPackId = (packName: NodePackId | undefined): boolean =>

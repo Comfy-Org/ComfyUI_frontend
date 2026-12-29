@@ -1611,7 +1611,7 @@ describe('useComfyManagerStore', () => {
         desc: 'the enabled copy listed before a disabled one',
         installed: {
           'JLC-Flux2-ControlNet': clonedPack,
-          'jlc-flux2-controlnet': {
+          'jlc-flux2-controlnet@1_0_0': {
             ...clonedPack,
             ver: '1.0.0',
             enabled: false,
@@ -1622,12 +1622,33 @@ describe('useComfyManagerStore', () => {
     ])(
       'finds the installed version by $desc',
       async ({ installed, packId }) => {
+        vi.mocked(mockManagerService.listInstalledPacks).mockResolvedValue(
+          installed,
+        )
         const store = useComfyManagerStore()
-        await triggerPacksChange(installed, store)
+        await store.refreshInstalledList()
 
         expect(store.getInstalledPackVersion(packId)).toBe('1.1.0')
       },
     )
+
+    it('reports no installed version for a pack without any ID', async () => {
+      const store = useComfyManagerStore()
+      await triggerPacksChange(
+        {
+          'local-pack': {
+            ...clonedPack,
+            cnr_id: undefined,
+            aux_id: undefined,
+          },
+        },
+        store,
+      )
+      await nextTick()
+
+      expect(store.isPackInstalled('local-pack')).toBe(false)
+      expect(store.getInstalledPackVersion('local-pack')).toBeUndefined()
+    })
 
     it('sends the version change to the Manager', async () => {
       const store = useComfyManagerStore()
