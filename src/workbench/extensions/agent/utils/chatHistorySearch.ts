@@ -22,6 +22,8 @@ export interface ChatSearchResult<T extends ChatSearchable> {
 
 const FIELDS: readonly ChatSearchField[] = ['title', 'preview', 'workflowName']
 
+const MAX_QUERY_LENGTH = 2_048
+const MAX_QUERY_WORDS = 32
 const MAX_QUERY_WORD_LENGTH = 512
 
 function escapeRegExp(text: string): string {
@@ -56,7 +58,7 @@ type FieldRanges = ChatSearchResult<ChatSearchable>['ranges']
 
 function collectRanges(
   session: ChatSearchable,
-  matchers: readonly RegExp[]
+  matchers: readonly RegExp[],
 ): FieldRanges | undefined {
   const collected: FieldRanges = {}
   for (const matcher of matchers) {
@@ -74,7 +76,7 @@ function collectRanges(
 
 function matchSession<T extends ChatSearchable>(
   session: T,
-  matchers: readonly RegExp[]
+  matchers: readonly RegExp[],
 ): ChatSearchResult<T> | undefined {
   const collected = collectRanges(session, matchers)
   if (!collected) return undefined
@@ -92,12 +94,25 @@ function matchSession<T extends ChatSearchable>(
  */
 export function searchChatHistory<T extends ChatSearchable>(
   sessions: readonly T[],
-  query: string
+  query: string,
 ): ChatSearchResult<T>[] | null {
-  const words = query.split(/\s+/).filter(Boolean)
-  if (words.length === 0) return null
-  if (words.some((word) => word.length > MAX_QUERY_WORD_LENGTH)) return []
+  const trimmed = query.trim()
+  if (trimmed.length === 0) return null
+  if (trimmed.length > MAX_QUERY_LENGTH) return []
 
-  const matchers = words.map((word) => new RegExp(escapeRegExp(word), 'gi'))
+  const uniqueWords: string[] = []
+  const seen = new Set<string>()
+  for (const word of trimmed.split(/\s+/)) {
+    if (word.length > MAX_QUERY_WORD_LENGTH) return []
+    const normalized = word.toLowerCase()
+    if (seen.has(normalized)) continue
+    seen.add(normalized)
+    uniqueWords.push(word)
+    if (uniqueWords.length > MAX_QUERY_WORDS) return []
+  }
+
+  const matchers = uniqueWords.map(
+    (word) => new RegExp(escapeRegExp(word), 'gi'),
+  )
   return sessions.flatMap((session) => matchSession(session, matchers) ?? [])
 }

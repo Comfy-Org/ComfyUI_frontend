@@ -1,5 +1,4 @@
 export type ChatHistorySearchState = {
-  status: 'idle' | 'searching'
   text: string
 }
 
@@ -10,25 +9,24 @@ export type ChatHistorySearchEvent =
 export type ChatHistorySearchEffect = 'none' | 'leaveHistory'
 
 export const initialChatHistorySearchState: ChatHistorySearchState = {
-  status: 'idle',
-  text: ''
+  text: '',
 }
 
-function stateForText(text: string): ChatHistorySearchState {
-  return { status: text.trim() === '' ? 'idle' : 'searching', text }
+export function isSearchingChatHistory(state: ChatHistorySearchState): boolean {
+  return state.text.trim() !== ''
 }
 
 export function transitionChatHistorySearch(
   state: ChatHistorySearchState,
-  event: ChatHistorySearchEvent
+  event: ChatHistorySearchEvent,
 ): { state: ChatHistorySearchState; effect: ChatHistorySearchEffect } {
   switch (event.type) {
     case 'type':
-      return { state: stateForText(event.text), effect: 'none' }
+      return { state: { text: event.text }, effect: 'none' }
     case 'escape':
       return {
         state: initialChatHistorySearchState,
-        effect: state.text === '' ? 'leaveHistory' : 'none'
+        effect: state.text === '' ? 'leaveHistory' : 'none',
       }
   }
 }

@@ -191,6 +191,34 @@ describe('ChatHistoryScreen search match line', () => {
 
 const SCREEN_READER_ONLY = '.sr-only'
 
+function installResizeObserverStub() {
+  const observers = new Set<{
+    callback: ResizeObserverCallback
+    instance: ResizeObserver
+  }>()
+  const original = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class implements ResizeObserver {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+    observe() {
+      observers.add({ callback: this.callback, instance: this })
+    }
+    unobserve() {}
+    disconnect() {
+      for (const entry of observers) {
+        if (entry.instance === this) observers.delete(entry)
+      }
+    }
+  }
+  return {
+    triggerAll() {
+      for (const { callback, instance } of observers) callback([], instance)
+    },
+    restore() {
+      globalThis.ResizeObserver = original
+    },
+  }
+}
+
 describe('ChatHistoryScreen search workflow tail', () => {
   beforeEach(() => {
     i18n.global.locale.value = 'en'
@@ -240,5 +268,50 @@ describe('ChatHistoryScreen search workflow tail', () => {
     expect(within(row).getByText('Current chat')).toBeVisible()
     expect(within(row).getByText('Nov 10')).toBeVisible()
     expect(within(row).getByText(/^Por…/).textContent).toHaveLength(8)
+  })
+
+  it('keeps a visible Workflow match line for a workflow-only match on a current chat', async () => {
+    const user = userEvent.setup()
+    renderScreen([session({ id: 'a', title: 'Cats', workflowId: 'wf' })], {
+      activeSessionId: 'a',
+      workflowNameFor: () => LONG_WORKFLOW,
+    })
+
+    await search(user, 'copy')
+
+    const row = screen.getByRole('button', { name: 'Cats' })
+    expect(within(row).getByText(/^Workflow:/)).toBeVisible()
+    expect(marks(row)).toContain('copy')
+  })
+
+  it('shows a Workflow match line when the rendered workflow tail overflows its container', async () => {
+    const resizeObserver = installResizeObserverStub()
+    try {
+      const user = userEvent.setup()
+      renderScreen([session({ id: 'a', title: 'Cats', workflowId: 'wf' })], {
+        workflowNameFor: () => LONG_WORKFLOW,
+      })
+
+      await search(user, 'copy')
+
+      const row = screen.getByRole('button', { name: 'Cats' })
+      expect(within(row).queryByText(/^Workflow:/)).toBeNull()
+
+      const tail = within(row).getByTitle(LONG_WORKFLOW)
+      Object.defineProperty(tail, 'scrollWidth', {
+        configurable: true,
+        value: 160,
+      })
+      Object.defineProperty(tail, 'clientWidth', {
+        configurable: true,
+        value: 48,
+      })
+      resizeObserver.triggerAll()
+
+      expect(await within(row).findByText(/^Workflow:/)).toBeVisible()
+      expect(marks(row)).toContain('copy')
+    } finally {
+      resizeObserver.restore()
+    }
   })
 })

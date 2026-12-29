@@ -24,13 +24,13 @@ type FieldRanges = Partial<Record<ChatSearchField, ChatSearchRange[]>>
 
 function normalize(
   ranges: readonly ChatSearchRange[],
-  length: number
+  length: number,
 ): ChatSearchRange[] {
   const out: ChatSearchRange[] = []
   const sorted = ranges
     .map((r) => ({
       start: Math.max(0, r.start),
-      end: Math.min(length, r.end)
+      end: Math.min(length, r.end),
     }))
     .filter((r) => r.start < r.end)
     .sort((a, b) => a.start - b.start || a.end - b.end)
@@ -45,7 +45,7 @@ function normalize(
 /** Splits text into plain and highlighted segments; overlaps are merged. */
 export function splitByRanges(
   text: string,
-  ranges: readonly ChatSearchRange[]
+  ranges: readonly ChatSearchRange[],
 ): HighlightPart[] {
   if (!text) return []
   const parts: HighlightPart[] = []
@@ -67,7 +67,7 @@ export function splitByRanges(
 export function matchWindow(
   text: string,
   ranges: readonly ChatSearchRange[],
-  maxChars = MATCH_LINE_CHARS
+  maxChars = MATCH_LINE_CHARS,
 ): HighlightPart[] {
   const normalized = normalize(ranges, text.length)
   const first = normalized.at(0)
@@ -81,7 +81,7 @@ export function matchWindow(
     .filter((r) => r.start < to && r.end > from)
     .map((r) => ({
       start: Math.max(r.start, from) - from + prefix.length,
-      end: Math.min(r.end, to) - from + prefix.length
+      end: Math.min(r.end, to) - from + prefix.length,
     }))
   return splitByRanges(prefix + text.slice(from, to) + suffix, inside)
 }
@@ -107,6 +107,7 @@ export interface ChatRowPlan {
   previewParts?: HighlightPart[]
   workflowParts?: HighlightPart[]
   matchLine?: { field: ChatSearchField; parts: HighlightPart[] }
+  workflowMatchLine?: { field: 'workflowName'; parts: HighlightPart[] }
 }
 
 /** Plans a result row; one match line shows the first hidden match. */
@@ -116,7 +117,7 @@ export function planChatRow(input: ChatRowInput): ChatRowPlan {
   const lead = input.title.length - input.title.trimStart().length
   const titleRanges = (ranges.title ?? []).map((r) => ({
     start: r.start - lead,
-    end: r.end - lead
+    end: r.end - lead,
   }))
   const previewRanges = ranges.preview ?? []
   const workflowRanges = ranges.workflowName ?? []
@@ -130,29 +131,37 @@ export function planChatRow(input: ChatRowInput): ChatRowPlan {
   const hidden: Record<ChatSearchField, boolean> = {
     title: !fitsBudget(
       normalize(titleRanges, displayTitle.length),
-      DOCK_TITLE_CHARS
+      DOCK_TITLE_CHARS,
     ),
-    workflowName: workflowRanges.length > 0 && !tail?.visible,
-    preview: !fitsBudget(previewRanges, DOCK_PREVIEW_CHARS)
+    workflowName: workflowRanges.length > 0 && (current || !tail?.visible),
+    preview: !fitsBudget(previewRanges, DOCK_PREVIEW_CHARS),
   }
 
   const field = (['title', 'workflowName', 'preview'] as const).find(
-    (f) => hidden[f]
+    (f) => hidden[f],
   )
   const source = {
     title: [displayTitle, titleRanges],
     workflowName: [workflowName ?? '', workflowRanges],
-    preview: [preview ?? '', previewRanges]
+    preview: [preview ?? '', previewRanges],
   } as const
   const matchLine = field
     ? { field, parts: matchWindow(source[field][0], source[field][1]) }
     : undefined
+  const workflowMatchLine =
+    !matchLine && workflowName && workflowRanges.length > 0
+      ? {
+          field: 'workflowName' as const,
+          parts: matchWindow(workflowName, workflowRanges),
+        }
+      : undefined
 
   return {
     titleParts: splitByRanges(displayTitle, titleRanges),
     previewParts:
       preview && !matchLine ? splitByRanges(preview, previewRanges) : undefined,
     workflowParts: tail ? splitByRanges(tail.text, tail.ranges) : undefined,
-    matchLine
+    matchLine,
+    workflowMatchLine,
   }
 }

@@ -8,7 +8,7 @@ import {
   WORKFLOW_TAIL_MIN_CHARS,
   matchWindow,
   planChatRow,
-  splitByRanges
+  splitByRanges,
 } from './chatHistoryRowText'
 
 const matchedText = (parts: { text: string; highlighted: boolean }[]) =>
@@ -18,21 +18,21 @@ const joined = (parts: { text: string }[]) => parts.map((p) => p.text).join('')
 describe('splitByRanges', () => {
   it('returns one plain segment without ranges', () => {
     expect(splitByRanges('hello', [])).toEqual([
-      { text: 'hello', highlighted: false }
+      { text: 'hello', highlighted: false },
     ])
   })
 
   it('splits plain / matched / plain', () => {
     expect(splitByRanges('hello world', [{ start: 6, end: 11 }])).toEqual([
       { text: 'hello ', highlighted: false },
-      { text: 'world', highlighted: true }
+      { text: 'world', highlighted: true },
     ])
   })
 
   it('keeps adjacent ranges as separate matched segments in order', () => {
     const parts = splitByRanges('abcdef', [
       { start: 1, end: 3 },
-      { start: 3, end: 5 }
+      { start: 3, end: 5 },
     ])
     expect(joined(parts)).toBe('abcdef')
     expect(matchedText(parts).join('')).toBe('bcde')
@@ -41,7 +41,7 @@ describe('splitByRanges', () => {
   it('tolerates overlapping and unsorted ranges without duplicating text', () => {
     const parts = splitByRanges('abcdef', [
       { start: 3, end: 6 },
-      { start: 1, end: 4 }
+      { start: 1, end: 4 },
     ])
     expect(joined(parts)).toBe('abcdef')
     expect(matchedText(parts).join('')).toBe('bcdef')
@@ -51,7 +51,7 @@ describe('splitByRanges', () => {
     const parts = splitByRanges('abc', [
       { start: 1, end: 1 },
       { start: 2, end: 99 },
-      { start: 50, end: 60 }
+      { start: 50, end: 60 },
     ])
     expect(joined(parts)).toBe('abc')
     expect(matchedText(parts)).toEqual(['c'])
@@ -87,7 +87,7 @@ describe('matchWindow', () => {
 
   it('omits the leading ellipsis for a match at the start', () => {
     const parts = matchWindow(`NEEDLE${'b'.repeat(100)}`, [
-      { start: 0, end: 6 }
+      { start: 0, end: 6 },
     ])
     expect(joined(parts).startsWith('NEEDLE')).toBe(true)
     expect(joined(parts).endsWith('…')).toBe(true)
@@ -98,7 +98,7 @@ describe('planChatRow', () => {
   const base = {
     title: 'Weekly plan',
     ranges: {},
-    current: false
+    current: false,
   }
 
   it('has no match line and no highlights without ranges', () => {
@@ -110,7 +110,7 @@ describe('planChatRow', () => {
   it('highlights a visible title match without a match line', () => {
     const plan = planChatRow({
       ...base,
-      ranges: { title: [{ start: 7, end: 11 }] }
+      ranges: { title: [{ start: 7, end: 11 }] },
     })
     expect(matchedText(plan.titleParts)).toEqual(['plan'])
     expect(plan.matchLine).toBeUndefined()
@@ -121,7 +121,7 @@ describe('planChatRow', () => {
     const plan = planChatRow({
       ...base,
       title,
-      ranges: { title: [{ start: title.length - 6, end: title.length }] }
+      ranges: { title: [{ start: title.length - 6, end: title.length }] },
     })
     expect(plan.matchLine?.field).toBe('title')
     assert.exists(plan.matchLine)
@@ -134,8 +134,8 @@ describe('planChatRow', () => {
       ...base,
       title,
       ranges: {
-        title: [{ start: DOCK_TITLE_CHARS - 3, end: DOCK_TITLE_CHARS }]
-      }
+        title: [{ start: DOCK_TITLE_CHARS - 3, end: DOCK_TITLE_CHARS }],
+      },
     })
     expect(plan.matchLine).toBeUndefined()
   })
@@ -146,8 +146,8 @@ describe('planChatRow', () => {
       ...base,
       preview,
       ranges: {
-        preview: [{ start: preview.length - 6, end: preview.length }]
-      }
+        preview: [{ start: preview.length - 6, end: preview.length }],
+      },
     })
     expect(plan.matchLine?.field).toBe('preview')
     assert.exists(plan.matchLine)
@@ -159,7 +159,7 @@ describe('planChatRow', () => {
     const plan = planChatRow({
       ...base,
       preview: 'Help me plan the week',
-      ranges: { preview: [{ start: 8, end: 12 }] }
+      ranges: { preview: [{ start: 8, end: 12 }] },
     })
     assert.exists(plan.previewParts)
     expect(matchedText(plan.previewParts)).toEqual(['plan'])
@@ -170,7 +170,7 @@ describe('planChatRow', () => {
     const plan = planChatRow({
       ...base,
       workflowName: 'Portrait upscale',
-      ranges: { workflowName: [{ start: 0, end: 8 }] }
+      ranges: { workflowName: [{ start: 0, end: 8 }] },
     })
     assert.exists(plan.workflowParts)
     expect(matchedText(plan.workflowParts)).toEqual(['Portrait'])
@@ -190,7 +190,7 @@ describe('planChatRow', () => {
     const plan = planChatRow({
       ...base,
       current: true,
-      workflowName: 'Portrait upscale final (copy 2)'
+      workflowName: 'Portrait upscale final (copy 2)',
     })
     assert.exists(plan.workflowParts)
     expect(joined(plan.workflowParts)).toHaveLength(WORKFLOW_TAIL_MIN_CHARS)
@@ -202,7 +202,7 @@ describe('planChatRow', () => {
     const plan = planChatRow({
       ...base,
       workflowName: name,
-      ranges: { workflowName: [{ start, end: start + 4 }] }
+      ranges: { workflowName: [{ start, end: start + 4 }] },
     })
     assert.exists(plan.workflowParts)
     expect(matchedText(plan.workflowParts)).toEqual(['copy'])
@@ -214,15 +214,42 @@ describe('planChatRow', () => {
     const plan = planChatRow({
       ...base,
       workflowName: name,
-      ranges: { workflowName: [{ start: 0, end: name.length - 1 }] }
+      ranges: { workflowName: [{ start: 0, end: name.length - 1 }] },
     })
     expect(plan.matchLine?.field).toBe('workflowName')
+  })
+
+  it('keeps a Workflow match line when the current marker constrains the meta line', () => {
+    const name = 'Portrait upscale final (copy 2)'
+    const start = name.indexOf('copy')
+    const plan = planChatRow({
+      ...base,
+      current: true,
+      workflowName: name,
+      ranges: { workflowName: [{ start, end: start + 4 }] },
+    })
+    expect(plan.matchLine?.field).toBe('workflowName')
+    assert.exists(plan.matchLine)
+    expect(matchedText(plan.matchLine.parts)).toEqual(['copy'])
+  })
+
+  it('provides a workflowMatchLine fallback when a workflow match fits the character budget', () => {
+    const name = 'Portrait upscale'
+    const plan = planChatRow({
+      ...base,
+      workflowName: name,
+      ranges: { workflowName: [{ start: 0, end: 8 }] },
+    })
+    expect(plan.matchLine).toBeUndefined()
+    expect(plan.workflowMatchLine?.field).toBe('workflowName')
+    assert.exists(plan.workflowMatchLine)
+    expect(matchedText(plan.workflowMatchLine.parts)).toEqual(['Portrait'])
   })
 
   it('omits the tail without a workflow name', () => {
     expect(planChatRow({ ...base }).workflowParts).toBeUndefined()
     expect(planChatRow({ ...base, workflowName: '' }).workflowParts).toBe(
-      undefined
+      undefined,
     )
   })
 
@@ -231,7 +258,7 @@ describe('planChatRow', () => {
     const longPreview = `${'p'.repeat(DOCK_PREVIEW_CHARS)}needle`
     const cutWorkflow = 'needle'.repeat(6)
     const ranges = (text: string) => [
-      { start: text.length - 6, end: text.length }
+      { start: text.length - 6, end: text.length },
     ]
     const all = planChatRow({
       ...base,
@@ -241,8 +268,8 @@ describe('planChatRow', () => {
       ranges: {
         title: ranges(longTitle),
         preview: ranges(longPreview),
-        workflowName: [{ start: 0, end: cutWorkflow.length - 1 }]
-      }
+        workflowName: [{ start: 0, end: cutWorkflow.length - 1 }],
+      },
     })
     expect(all.matchLine?.field).toBe('title')
 
@@ -252,8 +279,8 @@ describe('planChatRow', () => {
       workflowName: cutWorkflow,
       ranges: {
         preview: ranges(longPreview),
-        workflowName: [{ start: 0, end: cutWorkflow.length - 1 }]
-      }
+        workflowName: [{ start: 0, end: cutWorkflow.length - 1 }],
+      },
     })
     expect(noTitle.matchLine?.field).toBe('workflowName')
   })
@@ -262,7 +289,7 @@ describe('planChatRow', () => {
     const plan = planChatRow({
       ...base,
       title: '  Weekly plan',
-      ranges: { title: [{ start: 9, end: 13 }] }
+      ranges: { title: [{ start: 9, end: 13 }] },
     })
     expect(joined(plan.titleParts)).toBe('Weekly plan')
     expect(matchedText(plan.titleParts)).toEqual(['plan'])

@@ -8,7 +8,8 @@ import { readablePreview } from '@/workbench/extensions/agent/utils/chatPreviewT
 import type { ChatHistorySearchEffect } from './chatHistorySearchState'
 import {
   initialChatHistorySearchState,
-  transitionChatHistorySearch
+  isSearchingChatHistory,
+  transitionChatHistorySearch,
 } from './chatHistorySearchState'
 
 export interface SearchableChatSession extends ChatSession {
@@ -33,9 +34,9 @@ export function useChatHistorySearch(options: ChatHistorySearchOptions) {
     set: (value: string) => {
       state.value = transitionChatHistorySearch(state.value, {
         type: 'type',
-        text: value
+        text: value,
       }).state
-    }
+    },
   })
 
   function searchable(session: ChatSession): SearchableChatSession {
@@ -44,15 +45,15 @@ export function useChatHistorySearch(options: ChatHistorySearchOptions) {
       ...session,
       preview: preview === readablePreview(session.title) ? undefined : preview,
       workflowName: options.workflowNameFor(session),
-      isCurrent: session.id === options.currentSessionId()
+      isCurrent: session.id === options.currentSessionId(),
     }
   }
 
   const results = computed<ChatHistorySearchResult[] | null>(() => {
-    if (state.value.status === 'idle') return null
+    if (!isSearchingChatHistory(state.value)) return null
     return searchChatHistory(
       options.sessions().map(searchable),
-      state.value.text
+      state.value.text,
     )
   })
 
@@ -60,7 +61,7 @@ export function useChatHistorySearch(options: ChatHistorySearchOptions) {
 
   function onEscape(): ChatHistorySearchEffect {
     const transition = transitionChatHistorySearch(state.value, {
-      type: 'escape'
+      type: 'escape',
     })
     state.value = transition.state
     return transition.effect

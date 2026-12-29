@@ -1,65 +1,61 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ChatHistorySearchState } from './chatHistorySearchState'
 import {
   initialChatHistorySearchState,
-  transitionChatHistorySearch
+  isSearchingChatHistory,
+  transitionChatHistorySearch,
 } from './chatHistorySearchState'
-
-const searching = (text: string): ChatHistorySearchState => ({
-  status: 'searching',
-  text
-})
 
 describe('chat history search transitions', () => {
   it('searches on non-empty text and returns to idle when it is emptied', () => {
     const typed = transitionChatHistorySearch(initialChatHistorySearchState, {
       type: 'type',
-      text: 'plan'
+      text: 'plan',
     })
     const emptied = transitionChatHistorySearch(typed.state, {
       type: 'type',
-      text: ''
+      text: '',
     })
 
-    expect(typed.state).toEqual(searching('plan'))
+    expect(typed.state).toEqual({ text: 'plan' })
+    expect(isSearchingChatHistory(typed.state)).toBe(true)
     expect(emptied.state).toEqual(initialChatHistorySearchState)
+    expect(isSearchingChatHistory(emptied.state)).toBe(false)
   })
 
   it('keeps whitespace-only text in the field but treats it as idle', () => {
-    const { state } = transitionChatHistorySearch(searching('plan'), {
-      type: 'type',
-      text: '   '
-    })
+    const { state } = transitionChatHistorySearch(
+      { text: 'plan' },
+      {
+        type: 'type',
+        text: '   ',
+      },
+    )
 
-    expect(state).toEqual({ status: 'idle', text: '   ' })
+    expect(state).toEqual({ text: '   ' })
+    expect(isSearchingChatHistory(state)).toBe(false)
   })
 
   it('clears non-empty text on Esc and stays in History', () => {
     expect(
-      transitionChatHistorySearch(searching('a'), { type: 'escape' })
+      transitionChatHistorySearch({ text: 'a' }, { type: 'escape' }),
     ).toEqual({ state: initialChatHistorySearchState, effect: 'none' })
   })
 
   it('clears whitespace-only text on Esc before leaving History', () => {
-    const idleWithSpaces: ChatHistorySearchState = {
-      status: 'idle',
-      text: '  '
-    }
-
     expect(
-      transitionChatHistorySearch(idleWithSpaces, { type: 'escape' })
+      transitionChatHistorySearch({ text: '  ' }, { type: 'escape' }),
     ).toEqual({ state: initialChatHistorySearchState, effect: 'none' })
   })
 
   it('leaves History on Esc when the field is empty', () => {
     expect(
       transitionChatHistorySearch(initialChatHistorySearchState, {
-        type: 'escape'
-      })
+        type: 'escape',
+      }),
     ).toEqual({
       state: initialChatHistorySearchState,
-      effect: 'leaveHistory'
+      effect: 'leaveHistory',
     })
   })
 })

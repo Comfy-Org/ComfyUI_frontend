@@ -12,7 +12,7 @@ interface Row {
 const row = (id: string, rest: Partial<Row> = {}): Row => ({
   id,
   title: `Chat ${id}`,
-  ...rest
+  ...rest,
 })
 
 function ids(results: ReturnType<typeof searchChatHistory<Row>>): string[] {
@@ -30,21 +30,21 @@ describe('searchChatHistory', () => {
     it('matches a title and reports its range', () => {
       const results = searchChatHistory(
         [row('a', { title: 'Portrait upscale' })],
-        'port'
+        'port',
       )
       expect(results).toEqual([
         {
           session: expect.objectContaining({ id: 'a' }),
           matchedFields: ['title'],
-          ranges: { title: [{ start: 0, end: 4 }] }
-        }
+          ranges: { title: [{ start: 0, end: 4 }] },
+        },
       ])
     })
 
     it('matches only the preview', () => {
       const results = searchChatHistory(
         [row('a', { title: 'Untitled', preview: 'make a sunset scene' })],
-        'sunset'
+        'sunset',
       )
       expect(results?.[0].matchedFields).toEqual(['preview'])
       expect(results?.[0].ranges).toEqual({ preview: [{ start: 7, end: 13 }] })
@@ -53,11 +53,11 @@ describe('searchChatHistory', () => {
     it('matches only the workflow name', () => {
       const results = searchChatHistory(
         [row('a', { title: 'Untitled', workflowName: 'Flux portrait v2' })],
-        'portrait'
+        'portrait',
       )
       expect(results?.[0].matchedFields).toEqual(['workflowName'])
       expect(results?.[0].ranges).toEqual({
-        workflowName: [{ start: 5, end: 13 }]
+        workflowName: [{ start: 5, end: 13 }],
       })
     })
 
@@ -67,15 +67,15 @@ describe('searchChatHistory', () => {
           row('a', {
             title: 'cat',
             preview: 'a cat photo',
-            workflowName: 'cat flow'
-          })
+            workflowName: 'cat flow',
+          }),
         ],
-        'cat'
+        'cat',
       )
       expect(results?.[0].matchedFields).toEqual([
         'title',
         'preview',
-        'workflowName'
+        'workflowName',
       ])
     })
 
@@ -84,7 +84,7 @@ describe('searchChatHistory', () => {
       expect(results?.[0].ranges.title).toEqual([
         { start: 0, end: 2 },
         { start: 3, end: 5 },
-        { start: 6, end: 8 }
+        { start: 6, end: 8 },
       ])
     })
 
@@ -97,17 +97,17 @@ describe('searchChatHistory', () => {
     it('is case-insensitive in both directions and keeps original indices', () => {
       const results = searchChatHistory(
         [row('a', { title: 'Hello WORLD' })],
-        'wOrLd'
+        'wOrLd',
       )
       expect(results?.[0].ranges.title).toEqual([{ start: 6, end: 11 }])
     })
 
     it('does not fold accents', () => {
       expect(searchChatHistory([row('a', { title: 'café' })], 'cafe')).toEqual(
-        []
+        [],
       )
       expect(searchChatHistory([row('a', { title: 'cafe' })], 'café')).toEqual(
-        []
+        [],
       )
     })
   })
@@ -117,7 +117,7 @@ describe('searchChatHistory', () => {
       const rows = [
         row('a', { title: 'red car' }),
         row('b', { title: 'red bike' }),
-        row('c', { title: 'blue car' })
+        row('c', { title: 'blue car' }),
       ]
       expect(ids(searchChatHistory(rows, '  red   car '))).toEqual(['a'])
     })
@@ -128,10 +128,10 @@ describe('searchChatHistory', () => {
           row('a', {
             title: 'Upscale',
             preview: 'portrait of a dog',
-            workflowName: 'Flux'
-          })
+            workflowName: 'Flux',
+          }),
         ],
-        'flux portrait'
+        'flux portrait',
       )
       expect(ids(results)).toEqual(['a'])
       expect(results?.[0].matchedFields).toEqual(['preview', 'workflowName'])
@@ -141,14 +141,14 @@ describe('searchChatHistory', () => {
       expect(
         searchChatHistory(
           [row('a', { title: 'red', preview: 'car' })],
-          'red bike'
-        )
+          'red bike',
+        ),
       ).toEqual([])
     })
 
     it('does not count a word as matched via a different word in the same field', () => {
       expect(
-        searchChatHistory([row('a', { title: 'red' })], 'red red')
+        searchChatHistory([row('a', { title: 'red' })], 'red red'),
       ).toEqual([expect.objectContaining({ matchedFields: ['title'] })])
     })
   })
@@ -157,7 +157,7 @@ describe('searchChatHistory', () => {
     it('merges overlapping ranges from different words', () => {
       const results = searchChatHistory(
         [row('a', { title: 'portrait' })],
-        'port rait ortra'
+        'port rait ortra',
       )
       expect(results?.[0].ranges.title).toEqual([{ start: 0, end: 8 }])
     })
@@ -165,7 +165,7 @@ describe('searchChatHistory', () => {
     it('merges adjacent ranges', () => {
       const results = searchChatHistory(
         [row('a', { title: 'foobar' })],
-        'foo bar'
+        'foo bar',
       )
       expect(results?.[0].ranges.title).toEqual([{ start: 0, end: 6 }])
     })
@@ -173,11 +173,11 @@ describe('searchChatHistory', () => {
     it('keeps separated ranges sorted and distinct', () => {
       const results = searchChatHistory(
         [row('a', { title: 'beta x alpha' })],
-        'alpha beta'
+        'alpha beta',
       )
       expect(results?.[0].ranges.title).toEqual([
         { start: 0, end: 4 },
-        { start: 7, end: 12 }
+        { start: 7, end: 12 },
       ])
     })
   })
@@ -186,7 +186,7 @@ describe('searchChatHistory', () => {
     it('treats regex metacharacters literally', () => {
       const rows = [
         row('a', { title: 'fix (bug) v1.2' }),
-        row('b', { title: 'fix bug v1x2' })
+        row('b', { title: 'fix bug v1x2' }),
       ]
       expect(ids(searchChatHistory(rows, '(bug)'))).toEqual(['a'])
       expect(ids(searchChatHistory(rows, '1.2'))).toEqual(['a'])
@@ -206,10 +206,10 @@ describe('searchChatHistory', () => {
     it('handles explicit undefined and empty strings', () => {
       const rows = [
         row('a', { title: '', preview: undefined, workflowName: '' }),
-        row('b', { title: 'x', preview: '', workflowName: undefined })
+        row('b', { title: 'x', preview: '', workflowName: undefined }),
       ]
       expect(searchChatHistory(rows, 'x')?.map((r) => r.session.id)).toEqual([
-        'b'
+        'b',
       ])
     })
   })
@@ -221,6 +221,70 @@ describe('searchChatHistory', () => {
       expect(() => searchChatHistory(rows, 'x'.repeat(60_000))).not.toThrow()
       expect(searchChatHistory(rows, 'x'.repeat(60_000))).toEqual([])
     })
+
+    it('case-insensitively deduplicates repeated words before scanning sessions', () => {
+      let fieldReads = 0
+      const tracked: Row = {
+        id: 'a',
+        get title() {
+          fieldReads += 1
+          return 'Portrait upscale'
+        },
+        get preview() {
+          fieldReads += 1
+          return 'Check portrait lighting'
+        },
+        get workflowName() {
+          fieldReads += 1
+          return 'Portrait flow'
+        },
+      }
+
+      const baseline = searchChatHistory([tracked], 'portrait')
+      const singleWordReads = fieldReads
+      fieldReads = 0
+
+      const repeated = searchChatHistory(
+        [tracked],
+        'Portrait portrait PORTRAIT '.repeat(20),
+      )
+
+      expect(repeated).toEqual(baseline)
+      expect(fieldReads).toBe(singleWordReads)
+    })
+
+    it('rejects queries over the distinct-token budget without scanning sessions', () => {
+      let fieldReads = 0
+      const tokens = Array.from({ length: 33 }, (_, i) => `tok${i}`)
+      const tracked: Row = {
+        id: 'a',
+        get title() {
+          fieldReads += 1
+          return tokens.join(' ')
+        },
+      }
+
+      expect(searchChatHistory([tracked], tokens.join(' '))).toEqual([])
+      expect(fieldReads).toBe(0)
+
+      expect(
+        ids(searchChatHistory([tracked], tokens.slice(0, 32).join(' '))),
+      ).toEqual(['a'])
+    })
+
+    it('rejects queries over the total character budget without scanning sessions', () => {
+      let fieldReads = 0
+      const tracked: Row = {
+        id: 'a',
+        get title() {
+          fieldReads += 1
+          return 'a'
+        },
+      }
+
+      expect(searchChatHistory([tracked], 'a '.repeat(2_000))).toEqual([])
+      expect(fieldReads).toBe(0)
+    })
   })
 
   describe('order and immutability', () => {
@@ -228,7 +292,7 @@ describe('searchChatHistory', () => {
       const rows = [
         row('c', { title: 'match' }),
         row('a', { title: 'no' }),
-        row('b', { title: 'a match' })
+        row('b', { title: 'a match' }),
       ]
       const results = searchChatHistory(rows, 'match')
       expect(ids(results)).toEqual(['c', 'b'])
