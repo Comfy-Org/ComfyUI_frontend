@@ -66,9 +66,13 @@ export function adoptPromotedWidgetValue(
   }
 
   if (hostWidget?.options.serialize === false) return
+  const retainedType = hostWidget
+    ? undefined
+    : unpackedInputTypes(host)[hostInput.name]
   targetNode.properties.unpackedInputTypes = {
     ...unpackedInputTypes(targetNode),
-    [targetInput.name]: String(hostInput.type),
+    [targetInput.name]:
+      typeof retainedType === 'string' ? retainedType : String(hostInput.type),
   }
   targetNode.properties.unpackedInputValues = {
     ...unpackedInputValues(targetNode),

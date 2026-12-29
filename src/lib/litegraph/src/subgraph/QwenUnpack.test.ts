@@ -38,6 +38,22 @@ async function addNode(
   return node
 }
 
+async function addSwitch(graph: LGraph) {
+  const template = { allowed_types: '*', template_id: 'branch' }
+  return addNode(
+    graph,
+    'TestSwitch',
+    {
+      required: { switch: ['BOOLEAN', { default: false }] },
+      optional: {
+        on_false: ['COMFY_MATCHTYPE_V3', { template }],
+        on_true: ['COMFY_MATCHTYPE_V3', { template }],
+      },
+    },
+    ['STRING'],
+  )
+}
+
 async function createPackedGraph() {
   const graph = useApp().createRootGraph()
   const subgraph = graph.createSubgraph(createTestSubgraphData())
@@ -67,19 +83,7 @@ async function createPackedGraph() {
     },
     ['STRING'],
   )
-  const template = { allowed_types: '*', template_id: 'branch' }
-  const branch = await addNode(
-    subgraph,
-    'TestSwitch',
-    {
-      required: { switch: ['BOOLEAN', { default: false }] },
-      optional: {
-        on_false: ['COMFY_MATCHTYPE_V3', { template }],
-        on_true: ['COMFY_MATCHTYPE_V3', { template }],
-      },
-    },
-    ['STRING'],
-  )
+  const branch = await addSwitch(subgraph)
   const sink = await addNode(
     graph,
     'TestSink',
@@ -160,7 +164,7 @@ it('keeps prompts, toggles and links on unpack and reload with autogrow images',
   expect((await graphToPrompt(graph)).output).toStrictEqual(output)
 })
 
-async function unpackOuterGraph() {
+async function unpackOuterGraph(destination: 'sink' | 'switch' = 'sink') {
   const graph = useApp().createRootGraph()
   const outer = graph.createSubgraph(createTestSubgraphData())
   const inner = graph.createSubgraph(createTestSubgraphData())
@@ -168,13 +172,21 @@ async function unpackOuterGraph() {
   graph.add(host)
   const nested = createTestSubgraphNode(inner, { parentGraph: outer })
   outer.add(nested)
-  const sink = await addNode(
-    inner,
-    'NestedSink',
-    { required: { text: ['STRING', { forceInput: true }] } },
-    [],
-  )
-  inner.addInput('message', 'STRING').connect(sink.inputs[0], sink)
+  if (destination === 'switch') {
+    const branch = await addSwitch(inner)
+    inner
+      .addInput('message', '*')
+      .connect(branch.findInputSlot('on_false', true), branch)
+    await addNode(graph, 'TestSource', {}, ['IMAGE', 'STRING'])
+  } else {
+    const sink = await addNode(
+      inner,
+      'NestedSink',
+      { required: { text: ['STRING', { forceInput: true }] } },
+      [],
+    )
+    inner.addInput('message', 'STRING').connect(sink.inputs[0], sink)
+  }
   const editor = await addNode(
     outer,
     'OuterEditor',
@@ -219,6 +231,19 @@ it('omits a retained string when a switch changes to images', async () => {
   const host = graph.nodes.find((node) => node.isSubgraphNode())
   assert.exists(host)
   expect(graph.unpackSubgraph(host)).toBe(true)
+  await expectSwitchPrompt(graph, 'test prompt')
+})
+
+it('preserves the prompt type across a nested wildcard input', async () => {
+  const graph = await unpackOuterGraph('switch')
+  reload(graph, (await graphToPrompt(graph)).workflow)
+  const nested = graph.nodes.find((node) => node.isSubgraphNode())
+  assert.exists(nested)
+  expect(graph.unpackSubgraph(nested)).toBe(true)
+  await expectSwitchPrompt(graph, 'nested prompt')
+})
+
+async function expectSwitchPrompt(graph: LGraph, prompt: string) {
   const branch = graph.nodes.find((node) => node.type === 'TestSwitch')
   const source = graph.nodes.find((node) => node.type === 'TestSource')
   assert.exists(branch)
@@ -231,5 +256,5 @@ it('omits a retained string when a switch changes to images', async () => {
   branch.disconnectInput('on_true')
   assert.exists(source.connect(1, branch, 'on_true'))
   const restored = await graphToPrompt(graph)
-  expect(restored.output[String(branch.id)].inputs.on_false).toBe('test prompt')
-})
+  expect(restored.output[String(branch.id)].inputs.on_false).toBe(prompt)
+}
