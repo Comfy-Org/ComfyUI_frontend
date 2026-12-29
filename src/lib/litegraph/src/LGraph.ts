@@ -2571,7 +2571,7 @@ export class LGraph
             targetSlot,
             link.target_slot,
           )
-          adoptPromotedWidgetValue(hostInput, interiorNode, index)
+          adoptPromotedWidgetValue(subgraphNode, hostInput, interiorNode, index)
         }
         continue
       }

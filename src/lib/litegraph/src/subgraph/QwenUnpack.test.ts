@@ -159,3 +159,77 @@ it('keeps prompts, toggles and links on unpack and reload with autogrow images',
   reload(graph, workflow)
   expect((await graphToPrompt(graph)).output).toStrictEqual(output)
 })
+
+async function unpackOuterGraph() {
+  const graph = useApp().createRootGraph()
+  const outer = graph.createSubgraph(createTestSubgraphData())
+  const inner = graph.createSubgraph(createTestSubgraphData())
+  const host = createTestSubgraphNode(outer)
+  graph.add(host)
+  const nested = createTestSubgraphNode(inner, { parentGraph: outer })
+  outer.add(nested)
+  const sink = await addNode(
+    inner,
+    'NestedSink',
+    { required: { text: ['STRING', { forceInput: true }] } },
+    [],
+  )
+  inner.addInput('message', 'STRING').connect(sink.inputs[0], sink)
+  const editor = await addNode(
+    outer,
+    'OuterEditor',
+    { required: { text: ['STRING', {}] } },
+    [],
+  )
+  const prompt = outer.addInput('prompt', 'STRING')
+  prompt.connect(nested.inputs[0], nested)
+  prompt.connect(editor.inputs[0], editor)
+  const widget = host.getWidgetFromSlot(host.inputs[0])
+  assert.exists(widget)
+  widget.value = 'nested prompt'
+  expect(graph.unpackSubgraph(host)).toBe(true)
+  return graph
+}
+
+async function nestedText(graph: LGraph) {
+  const { output } = await graphToPrompt(graph)
+  const sink = Object.values(output).find(
+    (node) => node.class_type === 'NestedSink',
+  )
+  assert.exists(sink)
+  return sink.inputs.text
+}
+
+it('exports a retained prompt through a nested host without a widget', async () => {
+  const graph = await unpackOuterGraph()
+  expect(await nestedText(graph)).toBe('nested prompt')
+})
+
+it('keeps the prompt when the remaining nested host is unpacked', async () => {
+  const graph = await unpackOuterGraph()
+  reload(graph, (await graphToPrompt(graph)).workflow)
+  const nested = graph.nodes.find((node) => node.isSubgraphNode())
+  assert.exists(nested)
+  expect(graph.unpackSubgraph(nested)).toBe(true)
+  expect(await nestedText(graph)).toBe('nested prompt')
+})
+
+it('omits a retained string when a switch changes to images', async () => {
+  const graph = await createPackedGraph()
+  const host = graph.nodes.find((node) => node.isSubgraphNode())
+  assert.exists(host)
+  expect(graph.unpackSubgraph(host)).toBe(true)
+  const branch = graph.nodes.find((node) => node.type === 'TestSwitch')
+  const source = graph.nodes.find((node) => node.type === 'TestSource')
+  assert.exists(branch)
+  assert.exists(source)
+  branch.disconnectInput(branch.findInputSlot('on_true'))
+  assert.exists(source.connect(0, branch, 'on_true'))
+  expect(branch.findInputSlot('on_false', true).type).toBe('IMAGE')
+  const { output } = await graphToPrompt(graph)
+  expect(output[String(branch.id)].inputs).not.toHaveProperty('on_false')
+  branch.disconnectInput('on_true')
+  assert.exists(source.connect(1, branch, 'on_true'))
+  const restored = await graphToPrompt(graph)
+  expect(restored.output[String(branch.id)].inputs.on_false).toBe('test prompt')
+})
