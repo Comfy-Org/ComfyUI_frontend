@@ -164,7 +164,9 @@ it('keeps prompts, toggles and links on unpack and reload with autogrow images',
   expect((await graphToPrompt(graph)).output).toStrictEqual(output)
 })
 
-async function unpackOuterGraph(destination: 'sink' | 'switch' = 'sink') {
+async function unpackOuterGraph(
+  destination: 'sink' | 'switch' | 'prompt-only' = 'sink',
+) {
   const graph = useApp().createRootGraph()
   const outer = graph.createSubgraph(createTestSubgraphData())
   const inner = graph.createSubgraph(createTestSubgraphData())
@@ -193,6 +195,11 @@ async function unpackOuterGraph(destination: 'sink' | 'switch' = 'sink') {
     { required: { text: ['STRING', {}] } },
     [],
   )
+  if (destination === 'prompt-only') {
+    const text = editor.getWidgetFromSlot(editor.inputs[0])
+    assert.exists(text)
+    text.serialize = false
+  }
   const prompt = outer.addInput('prompt', 'STRING')
   prompt.connect(nested.inputs[0], nested)
   prompt.connect(editor.inputs[0], editor)
@@ -215,6 +222,20 @@ async function nestedText(graph: LGraph) {
 it('exports a retained prompt through a nested host without a widget', async () => {
   const graph = await unpackOuterGraph()
   expect(await nestedText(graph)).toBe('nested prompt')
+})
+
+it('keeps prompt-only values out of the workflow across nested unpacks', async () => {
+  const graph = await unpackOuterGraph('prompt-only')
+  expect(await nestedText(graph)).toBe('nested prompt')
+  expect(JSON.stringify(graph.serialize())).not.toContain('nested prompt')
+  const nested = graph.nodes.find((node) => node.isSubgraphNode())
+  assert.exists(nested)
+  expect(graph.unpackSubgraph(nested)).toBe(true)
+  expect(await nestedText(graph)).toBe('nested prompt')
+  const { workflow } = await graphToPrompt(graph)
+  expect(JSON.stringify(workflow)).not.toContain('nested prompt')
+  reload(graph, workflow)
+  expect(await nestedText(graph)).toBeUndefined()
 })
 
 it('keeps the prompt when the remaining nested host is unpacked', async () => {
