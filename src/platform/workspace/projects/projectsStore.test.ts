@@ -542,7 +542,7 @@ describe('useProjectsStore when the caller may not run in the default project', 
     expect(store.isDefaultProjectRunRestricted).toBe(false)
   })
 
-  it('moves them on when their selected project leaves the list', async () => {
+  it('does not move them into another project when theirs leaves the list', async () => {
     const [defaultProject, studio] = restricted.projects
     const other = { ...studio, id: 'proj-other' }
     const store = await loadWith(restricted)
@@ -553,7 +553,8 @@ describe('useProjectsStore when the caller may not run in the default project', 
     })
     await store.load()
 
-    expect(currentProjectId()).toBe('proj-other')
+    expect(currentProjectId()).toBeUndefined()
+    expect(store.isDefaultProjectRunRestricted).toBe(true)
   })
 
   it('leaves them in a default project they opened themselves', async () => {
@@ -626,6 +627,23 @@ describe('useProjectsStore when the caller may not run in the default project', 
     await loading
 
     expect(currentProjectId()).toBeUndefined()
+  })
+
+  it('holds a later boot step only until the first deadline', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    vi.mocked(projectsApi.list).mockReturnValueOnce(new Promise(() => {}))
+    const store = useProjectsStore()
+    void store.load()
+    void store.settleBootProject()
+    await vi.advanceTimersByTimeAsync(BOOT_PROJECT_WAIT_MS - 1)
+    const continued = vi.fn()
+
+    void store.settleBootProject()?.then(continued)
+    expect(continued).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(continued).toHaveBeenCalledOnce()
   })
 
   it('leaves a member who may run in the default project where they are', async () => {

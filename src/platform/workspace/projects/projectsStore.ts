@@ -89,6 +89,7 @@ export const useProjectsStore = defineStore('projects', () => {
   let restoringProjectId: string | null = null
   let bootRestorePending = true
   let bootSelectionOpen = true
+  let bootSettling: Promise<void> | undefined
 
   function reset() {
     projects.value = []
@@ -211,13 +212,11 @@ export const useProjectsStore = defineStore('projects', () => {
     ) {
       return
     }
-    const previousId = currentProjectId()
-    if (!response.projects.some(({ id }) => id === previousId)) {
+    if (!response.projects.some(({ id }) => id === currentProjectId())) {
       setSelectedProjectId(undefined)
     }
-    // Otherwise only on landing: a later reload must not pull the user out of
-    // a default project they opened to view.
-    const lostSelection = previousId !== currentProjectId()
+    // Only on landing: a later move would carry open tabs into a project that
+    // other people can read.
     const choseDefault =
       workspaceId !== null &&
       safeSessionStorage.getItem(CHOSE_DEFAULT_KEY) === workspaceId
@@ -226,12 +225,12 @@ export const useProjectsStore = defineStore('projects', () => {
       bootSelectionOpen &&
       !choseDefault &&
       !hasDefaultProjectWorkflowLink()
-    if (!isBootLanding && !lostSelection) return
+    if (!isBootLanding) return
     if (!isDefaultProjectRunRestricted.value) return
     const target = runnableNamedProject.value
     if (!target) return
     // A boot selection, not a switch: nothing to reconcile.
-    if (isBootLanding) restoringProjectId = target.id
+    restoringProjectId = target.id
     setSelectedProjectId(target.id)
   }
 
@@ -309,21 +308,23 @@ export const useProjectsStore = defineStore('projects', () => {
    * Waits for the projects load that picks the boot project, and ends the boot
    * selection: an answer after this no longer moves the user. Undefined when
    * there is nothing to wait for, as in a personal workspace, which has no
-   * members to restrict.
+   * members to restrict. Every caller shares the first one's deadline.
    */
   function settleBootProject(): Promise<void> | undefined {
     if (!bootSelectionOpen) return undefined
+    if (bootSettling) return bootSettling
     const isPersonal = workspaceStore.activeWorkspace?.type === 'personal'
     if (isPersonal || !inFlightLoad) {
       bootSelectionOpen = false
       return undefined
     }
-    return Promise.race([
+    bootSettling = Promise.race([
       inFlightLoad,
       promiseTimeout(BOOT_PROJECT_WAIT_MS),
     ]).then(() => {
       bootSelectionOpen = false
     })
+    return bootSettling
   }
 
   async function settle(
