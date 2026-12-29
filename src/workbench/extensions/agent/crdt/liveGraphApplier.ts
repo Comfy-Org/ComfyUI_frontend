@@ -1003,6 +1003,20 @@ function matchedDocumentInputSlot(
   )
 }
 
+/** An interior record's input names; an unnamed input is `undefined`. */
+function recordInputNames(record: Record<string, unknown>): DocumentSlotNames {
+  const inputs = record.inputs
+  if (!Array.isArray(inputs)) return []
+  return inputs.map((input: unknown) =>
+    typeof input === 'object' &&
+    input !== null &&
+    'name' in input &&
+    typeof input.name === 'string'
+      ? input.name
+      : undefined,
+  )
+}
+
 function documentInputNames(docNode: DocNode): DocumentSlotNames {
   return (docNode.serialised.inputs ?? []).map((input, index) =>
     docNode.unnamedSlots?.includes(`inputs.${index}`) ? undefined : input.name,
@@ -2428,6 +2442,25 @@ export class LiveGraphApplier {
         evidenceOf,
       }),
     )
+    if (subgraph && doc)
+      this.bindPairedInteriors(subgraph, definitionId, doc, linksById)
+  }
+
+  private bindPairedInteriors(
+    subgraph: LGraph,
+    definitionId: string,
+    doc: Y.Doc,
+    linksById: ReadonlyMap<string, InteriorLink> | undefined,
+  ): void {
+    const names = readSubgraphInteriorSlotNames(doc).get(definitionId)
+    for (const [docId, liveId] of this.interiorIds.get(definitionId) ?? []) {
+      const node = subgraph.getNodeById(liveId)
+      if (!node) continue
+      ensureDocumentInputBinding(node, names?.get(docId)?.inputs, (linkId) => {
+        const link = linksById?.get(String(linkId))
+        return link?.target === docId ? link.targetSlot : undefined
+      })
+    }
   }
 
   private deleteNode(graph: LGraph, id: string): void {
@@ -3290,7 +3323,10 @@ export class LiveGraphApplier {
     )
       frame.recoveredAdditions = { interiorAdds, interiorLinkAdds }
     if (interiorAdds?.size || interiorLinkAdds?.size)
-      this.pairExistingInteriors(graph, doc, { interiorAdds, interiorLinkAdds })
+      this.pairExistingInteriors(graph, doc, {
+        interiorAdds,
+        interiorLinkAdds,
+      })
     if (interiorAdds?.size) {
       const docNodes = readSubgraphInteriorNodes(doc)
       const linkIndex = indexInteriorLinks(readSubgraphInteriorLinks(doc))
@@ -3553,6 +3589,7 @@ export class LiveGraphApplier {
     }
     if (widgets !== undefined)
       this.applyInteriorWidgets(node, widgets, 'all', mode)
+    bindDocumentInputs(node, recordInputNames(record))
   }
 
   /**
