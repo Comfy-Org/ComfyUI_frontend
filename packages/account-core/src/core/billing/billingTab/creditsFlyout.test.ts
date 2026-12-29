@@ -103,6 +103,39 @@ describe('deriveCreditsFlyout', () => {
     ).toEqual({ kind: 'noPlan', topUpCents: 0 })
   })
 
+  it.for([
+    { planKind: 'active' as const, kind: 'plan' },
+    { planKind: 'noPlan' as const, kind: 'noPlan' },
+  ])(
+    'shows the served split instead of the gross pools for $kind',
+    ({ planKind, kind }) => {
+      const state = deriveCreditsFlyout(
+        facts({
+          planKind,
+          balance: {
+            amountMicros: 957,
+            effectiveBalanceMicros: -42,
+            cloudCreditBalanceMicros: 259,
+            prepaidBalanceMicros: 698,
+            pendingChargesCents: 999,
+            spendableBalance: {
+              plan_cents: 0,
+              top_up_cents: 0,
+              uncovered_usage_cents: 42,
+            },
+          },
+        }),
+      )
+
+      expect(state).toMatchObject({
+        kind,
+        topUpCents: 0,
+        uncoveredUsageCents: 42,
+      })
+      expect(state).not.toHaveProperty('pendingChargesCents')
+    },
+  )
+
   it('stops both pools at 0 when overdrawn', () => {
     const state = deriveCreditsFlyout(
       facts({ balance: { ...active.balance!, effectiveBalanceMicros: -50 } }),

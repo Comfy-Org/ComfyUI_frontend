@@ -18,6 +18,7 @@ describe('resolveSentryUploadConfig', () => {
       authToken: 'token',
       org: 'comfy-org',
       project: ['cloud-frontend-staging', 'cloud-frontend-prod'],
+      release: { inject: false },
     })
   })
 

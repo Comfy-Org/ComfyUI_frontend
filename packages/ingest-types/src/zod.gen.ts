@@ -474,9 +474,19 @@ export const zAgentPostMessageRequest = z.object({
   content: z.string(),
   current_tab: z.string().optional(),
   current_tab_unbound: z.boolean().optional(),
+  diagnostics: z.string().optional(),
   draft: z
     .object({
       content: z.record(z.string(), z.unknown()).optional(),
+      doc_seq: z.coerce
+        .bigint()
+        .min(BigInt('-9223372036854775808'), {
+          error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+        })
+        .max(BigInt('9223372036854775807'), {
+          error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+        })
+        .optional(),
     })
     .optional(),
   model_selection: zAgentModelSelection.optional(),
@@ -1343,6 +1353,7 @@ export const zBillingAddressSkip = z.object({
 })
 
 export const zBillingAddressStatus = z.object({
+  skipped_reload_id: z.string().min(1).optional(),
   status: z.enum([
     'correction_required',
     'verified',
@@ -1818,6 +1829,7 @@ export const zBillingOpOutcomeResponse = z.object({
 
 export const zBillingProfileSessionRequest = z.object({
   return_url: z.string(),
+  skipped_reload_id: z.string().min(1).optional(),
   workspace_id: z.string(),
 })
 
@@ -3404,73 +3416,6 @@ export const zCreditValidity = z.object({
 })
 
 /**
- * Current credit balance and usage details for a workspace. Every amount here is CENTS of `currency`. The `*_micros` fields are a misnamed legacy set kept for wire compatibility; the `*_cents` fields beside them carry the identical values under honest names. `amount_micros` stays required and `amount_cents` is optional so existing strict clients are unaffected.
- */
-export const zBillingBalanceResponse = z.object({
-  amount_cents: z.number().optional(),
-  amount_micros: z.number(),
-  cloud_credit_balance_cents: z.number().optional(),
-  cloud_credit_balance_micros: z.number().optional(),
-  cloud_credit_display_balance_cents: z.number().optional(),
-  credit_validity: zCreditValidity.optional(),
-  currency: z.string(),
-  effective_balance_authoritative: z.boolean().optional(),
-  effective_balance_cents: z.number().optional(),
-  effective_balance_micros: z.number().optional(),
-  low_balance: z.boolean().optional(),
-  max_topup_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-    })
-    .optional(),
-  max_topup_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-    })
-    .optional(),
-  min_topup_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-    })
-    .optional(),
-  min_topup_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-    })
-    .optional(),
-  pending_charges_cents: z.number().optional(),
-  pending_charges_micros: z.number().optional(),
-  prepaid_balance_cents: z.number().optional(),
-  prepaid_balance_micros: z.number().optional(),
-  scoped_balance_cents: z.record(z.string(), z.number()).optional(),
-  suggested_topup_amount_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-    })
-    .nullish(),
-})
-
-/**
  * The workspace bound to the presented credential, plus how that credential authenticated. Same shape as Workspace with the caller's role and the auth method added, and without created_at (callers of this endpoint want identity, not provenance).
  */
 export const zCurrentWorkspaceResponse = z.object({
@@ -4534,7 +4479,7 @@ export const zHubWorkflowListResponse = z.object({
 })
 
 /**
- * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the saved workflow, every field is null, `pin` included, so a capture never reveals a workflow the caller cannot read. The fork ids are also null when not captured or not readable.
+ * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the linked saved workflow, or it has been deleted, every field is null, `pin` included. A job linked to no saved workflow returns only `pin: none`. So an all-null capture never says which workflow, nor whether it is hidden, deleted or (on the job detail) not recorded yet: show it as not available. The fork ids are also null when not captured or not readable.
  */
 export const zLineageCapture = z
   .object({
@@ -4542,6 +4487,8 @@ export const zLineageCapture = z
     forked_from_version_id: z.string().nullable(),
     forked_from_workflow_id: z.string().nullable(),
     pin: z.string().nullable(),
+    version: z.int().nullable(),
+    workflow_name: z.string().nullable(),
     workflow_version_id: z.string().nullable(),
   })
   .nullable()
@@ -4604,14 +4551,28 @@ export const zJobInputsResponse = z.object({
 export const zAssetLineageResponse = zJobInputsResponse.and(
   z.object({
     asset: z.object({
+      edit: z
+        .object({
+          claimed: z.boolean(),
+          via: z.string(),
+        })
+        .nullable(),
       hash: z.string().nullable(),
       id: z.uuid(),
+      sources: z.array(zLineageSource).nullable(),
+      sources_truncated: z.boolean(),
     }),
     capture: zLineageCapture,
     job: z
       .object({
         create_time: z.iso.datetime(),
         id: z.uuid(),
+        run_by: z
+          .object({
+            id: z.string(),
+            name: z.string(),
+          })
+          .nullable(),
         status: z.string(),
       })
       .nullable(),
@@ -4641,6 +4602,13 @@ export const zListAssetsResponse = z.object({
  */
 export const zMediaQueryError = z.object({
   error: z.string(),
+})
+
+/**
+ * Whether members who are not the owner or a Workspace admin may run in the workspace's default project.
+ */
+export const zMembersRunInDefaultProject = z.object({
+  allowed: z.boolean(),
 })
 
 /**
@@ -5315,6 +5283,7 @@ export const zProjectRole = z.enum(['viewer', 'editor', 'project_admin'])
  */
 export const zProject = z.object({
   can_cancel_runs: z.boolean(),
+  can_publish: z.boolean(),
   capabilities: zProjectCapabilities,
   create_time: z.iso.datetime(),
   created_by_user_id: z.string().optional(),
@@ -5335,6 +5304,9 @@ export const zProject = z.object({
  * The projects the caller can view, with the workspace's project quota.
  */
 export const zListProjectsResponse = z.object({
+  can_change_members_run_in_default_project: z.boolean(),
+  can_run_in_default_project: z.boolean(),
+  members_run_in_default_project: z.boolean(),
   projects: z.array(zProject),
   projects_in_use: z.boolean(),
   quota: zProjectQuota,
@@ -5479,6 +5451,7 @@ export const zJobDetailResponse = z.object({
   budget_hold: zJobBudgetHold.optional(),
   can_cancel: z.boolean().optional(),
   can_delete: z.boolean().optional(),
+  capture: zLineageCapture.optional(),
   create_time: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -6177,6 +6150,83 @@ export const zPromptPaymentRequired = z.object({
   denied_reason: z.string().optional(),
   error: z.unknown().optional(),
   error_type: z.string().optional(),
+})
+
+/**
+ * How the effective balance divides between Plan and Top-up credits once pending usage is taken out. Answers "what do the Plan and Top-up rows show, and how much usage is still uncovered". plan_cents + top_up_cents - uncovered_usage_cents equals the effective balance. Show each value as received: pending charges are already taken out of all three. Not the credits granted or held (those are the separate gross balances), and not whether a run may start. Fractional cents.
+ */
+export const zSpendableBalance = z.object({
+  plan_cents: z.number(),
+  top_up_cents: z.number(),
+  uncovered_usage_cents: z.number(),
+})
+
+/**
+ * Current credit balance and usage details for a workspace. Every amount here is CENTS of `currency`. The `*_micros` fields are a misnamed legacy set kept for wire compatibility; the `*_cents` fields beside them carry the identical values under honest names. `amount_micros` stays required and `amount_cents` is optional so existing strict clients are unaffected.
+ */
+export const zBillingBalanceResponse = z.object({
+  amount_cents: z.number().optional(),
+  amount_micros: z.number(),
+  cloud_credit_balance_cents: z.number().optional(),
+  cloud_credit_balance_micros: z.number().optional(),
+  cloud_credit_display_balance_cents: z.number().optional(),
+  credit_validity: zCreditValidity.optional(),
+  currency: z.string(),
+  effective_balance_authoritative: z.boolean().optional(),
+  effective_balance_cents: z.number().optional(),
+  effective_balance_micros: z.number().optional(),
+  low_balance: z.boolean().optional(),
+  max_topup_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    })
+    .optional(),
+  max_topup_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    })
+    .optional(),
+  min_topup_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    })
+    .optional(),
+  min_topup_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    })
+    .optional(),
+  pending_charges_cents: z.number().optional(),
+  pending_charges_micros: z.number().optional(),
+  prepaid_balance_cents: z.number().optional(),
+  prepaid_balance_micros: z.number().optional(),
+  scoped_balance_cents: z.record(z.string(), z.number()).optional(),
+  spendable_balance: zSpendableBalance.optional(),
+  suggested_topup_amount_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    })
+    .nullish(),
 })
 
 /**
@@ -6927,6 +6977,7 @@ export const zBillingStatusResponse = z.object({
   action_url: z.string().optional(),
   billing_rail: z.enum(['stripe']).optional(),
   billing_status: zBillingStatus.optional(),
+  blocked: z.boolean().optional(),
   cancel_at: z.iso.datetime().optional(),
   current_period_start: z.iso.datetime().optional(),
   ended_at: z.iso.datetime().nullable(),
@@ -8949,6 +9000,15 @@ export const zImportPublishedAssetsHeaders = z.object({
  */
 export const zImportPublishedAssetsResponse2 = zImportPublishedAssetsResponse
 
+export const zCreateLineageTraceExportBody = z.object({
+  asset_ids: z.array(z.uuid()).min(1).max(50),
+})
+
+/**
+ * Accepted - trace task queued
+ */
+export const zCreateLineageTraceExportResponse = zAssetDownloadResponse
+
 /**
  * Prune result
  */
@@ -9988,6 +10048,7 @@ export const zGetJobDetailPath = z.object({
 
 export const zGetJobDetailQuery = z.object({
   short_link: z.enum(['ephemeral_tool_chain', 'default']).optional(),
+  include_capture: z.boolean().optional().default(false),
 })
 
 /**
@@ -12138,6 +12199,18 @@ export const zCheckWorkspaceDeploymentCompatibilityPath = z.object({
  */
 export const zCheckWorkspaceDeploymentCompatibilityResponse =
   zDeploymentCompatibility
+
+export const zSetMembersRunInDefaultProjectBody = zMembersRunInDefaultProject
+
+export const zSetMembersRunInDefaultProjectPath = z.object({
+  id: z.string(),
+})
+
+/**
+ * The setting's value after the change
+ */
+export const zSetMembersRunInDefaultProjectResponse =
+  zMembersRunInDefaultProject
 
 /**
  * The credential's workspace

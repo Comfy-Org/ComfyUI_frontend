@@ -1,6 +1,6 @@
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import defaultWorkflow from '@e2e/assets/default.json' with { type: 'json' }
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DONE_EVENT,
@@ -20,7 +20,10 @@ type WorkflowLink = {
   targetSlot: number
 }
 
-function carriesLink(body: AgentPostMessageRequest, linkToFind: WorkflowLink) {
+function carriesLink(
+  body: ParsedAgentPostMessageRequest,
+  linkToFind: WorkflowLink,
+) {
   const links = body.draft?.content?.links
   if (!Array.isArray(links)) return null
   return links.some(

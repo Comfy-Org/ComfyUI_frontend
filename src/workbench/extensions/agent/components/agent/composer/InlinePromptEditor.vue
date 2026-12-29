@@ -39,6 +39,7 @@ import {
 import { sameComposerReferenceOrder } from '@/workbench/extensions/agent/utils/composerPrompt'
 
 import ComposerSkillReference from './ComposerSkillReference.vue'
+import { focusPromptView } from './focusPromptView'
 import InlineAssetReference from './InlineAssetReference.vue'
 import InlineErrorReference from './InlineErrorReference.vue'
 import {
@@ -164,24 +165,17 @@ function referenceClipboardText(node: Node): string {
     : assetReferenceText(name)
 }
 
-function findCatalogSkill(name: string): SkillReferenceMetadata | undefined {
-  if (!skillPacks.catalogConfirmed) return undefined
-  const pack = skillPacks.packs.find((item) => item.name === name)
-  if (pack) return pack
-  if (!builtinSkills.catalogConfirmed) return undefined
-  return builtinSkills.skills.find((item) => item.name === name)
-}
-
 function resolvePastedSkillDescription(): void {
-  if (!view || !skillPacks.enabled || !skillPacks.catalogConfirmed) return
+  if (!view || !skillPacks.enabled) return
   const transaction = view.state.tr
   view.state.doc.forEach((node, position) => {
     if (!node.attrs.resolvePastedName || node.attrs.scope !== skillPacks.scope)
       return
-    const skill = findCatalogSkill(node.attrs.name)
+    const skill = builtinSkills.resolveCatalogSkill(node.attrs.name)
     if (skill) {
       transaction.setNodeMarkup(position, undefined, {
         ...node.attrs,
+        name: skill.name,
         description: skill.description,
         resolvePastedName: false,
       })
@@ -219,11 +213,11 @@ function insertPastedContent(
     const leading = pastedSkillCommand(state.doc, state.selection.from, text)
     if (leading && !hasSkill && skillPacks.enabled) {
       const { name, suffix } = leading
-      const skill = findCatalogSkill(name)
+      const skill = builtinSkills.resolveCatalogSkill(name)
       if (!skill) void builtinSkills.ensureSkills()
       const description = skill?.description ?? ''
       const node = inlinePromptSchema.nodes.skill.create({
-        name,
+        name: skill?.name ?? name,
         description,
         scope: skillScope,
         resolvePastedName: !skill,
@@ -256,7 +250,6 @@ function insertPastedContent(
     )
       usedIds.add(node.attrs.id)
   })
-  // The default clipboard parser collapses whitespace in inline slices.
   const pasted = DOMParser.fromSchema(inlinePromptSchema).parseSlice(
     DOMPurify.sanitize(clipboard.getData('text/html'), {
       RETURN_DOM_FRAGMENT: true,
@@ -325,7 +318,7 @@ function assetReferenceView(
       const position = getPos()
       if (position === undefined) return
       editor.dispatch(deleteReference(editor.state, position, node))
-      editor.focus()
+      focusPromptView(editor)
     },
   })
   vnode.appContext = appContext ?? null
@@ -361,7 +354,7 @@ function errorReferenceView(
       const position = getPos()
       if (position === undefined) return
       editor.dispatch(deleteReference(editor.state, position, node))
-      editor.focus()
+      focusPromptView(editor)
     },
   })
   vnode.appContext = appContext ?? null
@@ -420,7 +413,7 @@ function nodeReferenceView(
     const position = getPos()
     if (position === undefined) return
     editor.dispatch(deleteReference(editor.state, position, node))
-    editor.focus()
+    focusPromptView(editor)
   }
   removeAnchor.append(remove)
   dom.append(id, removeAnchor)
@@ -442,7 +435,7 @@ function focusRequestedCaret(): void {
       .setSelection(TextSelection.create(view.state.doc, caret))
       .scrollIntoView(),
   )
-  view.focus()
+  focusPromptView(view)
   emit('caretRequestHandled')
 }
 
@@ -674,7 +667,7 @@ onMounted(() => {
           const position = getPos()
           if (position === undefined) return
           editor.dispatch(deleteReference(editor.state, position, node))
-          editor.focus()
+          focusPromptView(editor)
         }
         removeAnchor.append(remove)
         dom.append(open, removeAnchor)
@@ -707,7 +700,7 @@ watch(
         ),
       )
       if (caret !== undefined) {
-        view.focus()
+        focusPromptView(view)
         emit('caretRequestHandled')
       }
       emit('selectionChange')
@@ -754,6 +747,8 @@ watch(
     () => skillPacks.catalogConfirmed,
     () => skillPacks.packs,
     () => builtinSkills.catalogConfirmed,
+    () => builtinSkills.routesAvailable,
+    () => builtinSkills.loadFailed,
     () => builtinSkills.skills,
   ],
   resolvePastedSkillDescription,
@@ -822,7 +817,7 @@ function captureInsertion(from?: number, to?: number) {
           .setSelection(TextSelection.create(transaction.doc, afterChip + 1))
           .scrollIntoView(),
       )
-      view.focus()
+      focusPromptView(view)
     },
     cancel: () => insertions.delete(insertion),
   }
@@ -858,7 +853,7 @@ function selectSkill(
   for (const offset of previous.reverse())
     transaction.delete(offset, offset + 1)
   view.dispatch(transaction.scrollIntoView())
-  view.focus()
+  focusPromptView(view)
   return true
 }
 
@@ -867,13 +862,15 @@ defineExpose({
     view
       ? promptInsertionPoint(view.state.doc, view.state.selection.head)
       : { textOffset: 0, referenceIndex: 0 },
-  focus: () => view?.focus(),
+  focus: () => {
+    if (view) focusPromptView(view)
+  },
   focusAtEnd: () => {
     if (!view) return
     view.dispatch(
       view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)),
     )
-    view.focus()
+    focusPromptView(view)
   },
   selection,
   insertText,

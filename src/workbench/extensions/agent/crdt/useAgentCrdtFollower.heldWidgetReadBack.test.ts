@@ -1,6 +1,7 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { render } from '@testing-library/vue'
@@ -19,6 +20,8 @@ import { encodeBase64 } from './docFrameClient'
 import { mintWireOps } from './opEnvelope'
 import { RESULT_TIMEOUT_MS } from './opSender'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
+
+vi.mock(import('@comfyorg/telemetry'))
 
 const WORKFLOW_ID = 'wf-held-widget'
 const AGENT_ACTOR = 'agent:comfy'
@@ -192,6 +195,9 @@ describe('a held widget write whose ack lands after a turned-away remote value',
       live: widget.value,
       serialized: graph.serialize().nodes[0].widgets_values,
     }).toEqual({ live: 40, serialized: [40] })
+    expect(useTelemetry()?.trackAgentGraphProjection).toHaveBeenCalledWith(
+      expect.objectContaining({ op_id: opId, op_count: 1, stage: 'read_back' }),
+    )
   })
 
   it('leaves another workflow alone when the ack lands after the tab went inactive', async () => {
@@ -222,6 +228,7 @@ describe('a held widget write whose ack lands after a turned-away remote value',
     const { graph, widget, editThenHostAppliesLaterRemote, hostSets } =
       mountHeldEdit()
 
+    vi.mocked(useTelemetry()!.trackAgentGraphProjection).mockClear()
     await editThenHostAppliesLaterRemote(25, 40)
     vi.advanceTimersByTime(RESULT_TIMEOUT_MS)
     vi.advanceTimersByTime(RESULT_TIMEOUT_MS)
@@ -229,6 +236,9 @@ describe('a held widget write whose ack lands after a turned-away remote value',
       live: widget.value,
       serialized: graph.serialize().nodes[0].widgets_values,
     }).toEqual({ live: 25, serialized: [25] })
+    expect(useTelemetry()?.trackAgentGraphProjection).not.toHaveBeenCalledWith(
+      expect.objectContaining({ stage: 'read_back' }),
+    )
 
     hostSets(50)
     expect(widget.value).toBe(50)

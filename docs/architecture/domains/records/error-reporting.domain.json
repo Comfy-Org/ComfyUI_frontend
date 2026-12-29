@@ -40,6 +40,9 @@
       "path": "src/platform/telemetry/sentryBeforeSend.ts"
     },
     {
+      "path": "src/platform/telemetry/sentryRumSessionTag.ts"
+    },
+    {
       "path": "src/platform/telemetry/thirdPartyErrorNoise.ts"
     },
     {

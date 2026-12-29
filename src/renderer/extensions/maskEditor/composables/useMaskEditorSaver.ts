@@ -88,7 +88,7 @@ export function useMaskEditorSaver() {
     outputData: EditorOutputData,
     sourceRef: ImageRef,
   ): Promise<void> {
-    const actualMaskedRef = await uploadLayer(outputData.maskedImage)
+    const actualMaskedRef = await uploadLayer(outputData.maskedImage, sourceRef)
     const actualPaintRef = await uploadLayer(outputData.paintLayer)
     const actualPaintedRef = await uploadLayer(outputData.paintedImage)
     const actualPaintedMaskedRef = await uploadLayer(

@@ -122,7 +122,7 @@ describe('SwitchDeploymentCard', () => {
       }),
     ).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Run on' })).toHaveTextContent(
-      /^Acme Studio pipeline\s*Studio production\s*v4\s*Runs this workflow$/,
+      /^Studio production\s*Acme Studio pipeline\s*v4\s*Runs this workflow$/,
     )
     expect(
       screen.getByRole('link', { name: /Create on Platform/ }),
@@ -167,7 +167,7 @@ describe('SwitchDeploymentCard', () => {
     await user.click(screen.getByRole('button', { name: 'Switch' }))
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
-      'Acme Studio pipeline · Studio staging',
+      'Studio staging · Acme Studio pipeline',
     )
     expect(pick).toHaveBeenCalledWith('dep-staging')
   })

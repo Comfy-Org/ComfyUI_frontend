@@ -237,7 +237,20 @@ describe('layout follower bridge: stale-schema reseed', () => {
     expect(bridge.canReseed('wf-1')).toBe(true)
   })
 
-  it.for([undefined, 0, -1, 1.5])(
+  it('answers a refusal at sequence 0, when the host has no document yet', () => {
+    const transport = new TestTransport()
+    const bridge = new LayoutFollowerBridge(new DocFrameClient(transport))
+    bridge.subscribe('wf-1')
+    transport.receive('doc_subscribed', staleRefusal(0))
+
+    expect(bridge.reseed('wf-1', canvas)).toBe(true)
+
+    expect(transport.frames('doc_reseed')).toEqual([
+      { v: 1, workflow_id: 'wf-1', expected_seq: 0, workflow: canvas },
+    ])
+  })
+
+  it.for([undefined, -1, 1.5])(
     'does not arm reseed for an invalid expected sequence: %s',
     (expectedSeq) => {
       const transport = new TestTransport()

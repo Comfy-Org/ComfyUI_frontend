@@ -571,6 +571,16 @@ export default defineConfig({
         })
       },
     },
+    {
+      name: 'inject-frontend-commit',
+      transformIndexHtml: () => [
+        {
+          tag: 'script',
+          children: `globalThis.__COMFYUI_FRONTEND_COMMIT__=${JSON.stringify(GIT_COMMIT)}`,
+          injectTo: 'head-prepend',
+        },
+      ],
+    },
     // Exclude proprietary fonts from non-cloud builds
     {
       name: 'exclude-proprietary-fonts',
@@ -910,7 +920,9 @@ export default defineConfig({
     __COMFYUI_FRONTEND_VERSION__: JSON.stringify(
       process.env.npm_package_version,
     ),
-    __COMFYUI_FRONTEND_COMMIT__: JSON.stringify(GIT_COMMIT),
+    __COMFYUI_FRONTEND_COMMIT__: process.env.VITEST
+      ? JSON.stringify(GIT_COMMIT)
+      : 'globalThis.__COMFYUI_FRONTEND_COMMIT__',
     __SENTRY_DSN__: JSON.stringify(process.env.SENTRY_DSN || ''),
     __ALGOLIA_APP_ID__: JSON.stringify(process.env.ALGOLIA_APP_ID || ''),
     __ALGOLIA_API_KEY__: JSON.stringify(process.env.ALGOLIA_API_KEY || ''),

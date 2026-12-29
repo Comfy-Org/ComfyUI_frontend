@@ -52,7 +52,10 @@ const MARKER_NODE = {
   size: [260, 60],
 }
 
-function agentDraft(node: Record<string, unknown>): AgentDraftSnapshot {
+function agentDraft(
+  node: Record<string, unknown>,
+  extra: Record<string, unknown> = {},
+): AgentDraftSnapshot {
   return {
     version: 3,
     content: {
@@ -61,6 +64,7 @@ function agentDraft(node: Record<string, unknown>): AgentDraftSnapshot {
       last_link_id: 0,
       nodes: [node],
       links: [],
+      ...extra,
     },
   }
 }
@@ -86,6 +90,33 @@ const AGENT_DRAFTS = [
             directory: 'checkpoints',
           },
           { name: 'lantern_glow.safetensors', directory: 'loras' },
+        ],
+      },
+    }),
+  },
+  {
+    shape: 'subgraph slot ids that are not GUIDs',
+    draft: agentDraft(MARKER_NODE, {
+      definitions: {
+        subgraphs: [
+          {
+            id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
+            revision: 0,
+            name: 'Lantern glow',
+            version: 1,
+            state: {
+              lastGroupId: 0,
+              lastNodeId: 0,
+              lastLinkId: 0,
+              lastRerouteId: 0,
+            },
+            inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+            outputNode: { id: -20, bounding: [400, 0, 10, 10] },
+            inputs: [{ id: 'input_0', name: 'image', type: 'IMAGE' }],
+            outputs: [{ id: 'output_0', name: 'IMAGE', type: 'IMAGE' }],
+            nodes: [],
+            links: [],
+          },
         ],
       },
     }),

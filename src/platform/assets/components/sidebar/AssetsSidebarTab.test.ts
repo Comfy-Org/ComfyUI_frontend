@@ -164,16 +164,18 @@ const mediaLightboxStub = {
 
 const assetDetailsModalStub = {
   props: ['asset'],
-  emits: ['openControls', 'delete'],
+  emits: ['openControls', 'delete', 'close'],
   template: `<div data-testid="details-modal-asset">{{ asset?.name }}</div>
     <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>
-    <button v-if="asset" @click="$emit('delete', asset)">Delete</button>`,
+    <button v-if="asset" @click="$emit('delete', asset)">Delete</button>
+    <button v-if="asset" @click="$emit('close')">Close details</button>`,
 }
 
 function renderTab({
   realTemplate = false,
   realList = false,
   sortable = false,
+  searchable = false,
   realModal = false,
 } = {}) {
   return render(AssetsSidebarTab, {
@@ -195,7 +197,14 @@ function renderTab({
                 template:
                   "<button @click=\"$emit('update:sortBy', 'oldest')\">Oldest first</button>",
               }
-            : true,
+            : searchable
+              ? {
+                  props: ['searchQuery'],
+                  emits: ['update:searchQuery'],
+                  template:
+                    '<input aria-label="Search" :value="searchQuery" @input="$emit(\'update:searchQuery\', $event.target.value)" />',
+                }
+              : true,
         VirtualGrid: {
           props: ['items', 'canLoadMore', 'onLoadMore'],
           template: `
@@ -210,6 +219,13 @@ function renderTab({
         ...(realModal ? {} : { AssetDetailsModal: assetDetailsModalStub }),
       },
     },
+  })
+}
+
+function enableFlags(...keys: string[]) {
+  for (const key of keys) localStorage.setItem(`ff:${key}`, 'true')
+  onTestFinished(() => {
+    for (const key of keys) localStorage.removeItem(`ff:${key}`)
   })
 }
 
@@ -291,17 +307,35 @@ describe('AssetsSidebarTab folder navigation', () => {
       .map((item) => item.textContent.trim())
   }
 
-  async function deleteFirstOutputInsideFolder() {
+  type DeleteOutcome = Awaited<
+    ReturnType<
+      ReturnType<typeof useMediaAssetActions>['deleteAssetsWithOutcome']
+    >
+  >
+
+  async function deleteFirstOutputInsideFolder({
+    assetsEnabled = true,
+    outcome = 'success',
+  }: { assetsEnabled?: boolean; outcome?: DeleteOutcome } = {}) {
+    if (assetsEnabled) {
+      localStorage.setItem('ff:assets', 'true')
+      onTestFinished(() => localStorage.removeItem('ff:assets'))
+    }
     vi.mocked(resolveOutputAssetItems).mockResolvedValue([
       folderAsset,
       siblingOutput,
     ])
-    vi.mocked(useMediaAssetActions().deleteAssets).mockImplementation(
-      async () => {
-        useAssetsStore().outputAssets.items = [siblingOutput]
-        return true
-      },
-    )
+    vi.mocked(
+      useMediaAssetActions().deleteAssetsWithOutcome,
+    ).mockImplementationOnce(async (_, onDeleted) => {
+      if (outcome === 'success')
+        onDeleted?.(
+          new Set([
+            assetsEnabled ? folderAsset.id : folderAsset.user_metadata.jobId,
+          ]),
+        )
+      return outcome
+    })
     renderTab()
     await userEvent.click(
       screen.getByRole('button', { name: 'Enter output folder' }),
@@ -323,19 +357,177 @@ describe('AssetsSidebarTab folder navigation', () => {
     )
   }
 
-  it('deletes the chosen output from inside an open folder', async () => {
+  it('stops showing an output deleted from inside an open folder', async () => {
     await deleteFirstOutputInsideFolder()
 
-    expect(useMediaAssetActions().deleteAssets).toHaveBeenCalledExactlyOnceWith(
-      folderAsset,
+    expect(
+      useMediaAssetActions().deleteAssetsWithOutcome,
+    ).toHaveBeenCalledExactlyOnceWith([folderAsset], expect.any(Function))
+    await waitFor(() =>
+      expect(shownAssetNames()).toEqual(['multi-output-b.png']),
     )
   })
 
-  it.fails('stops showing an output deleted from inside an open folder', async () => {
-    await deleteFirstOutputInsideFolder()
+  async function startGroupDeleteAndFolderLoad() {
+    localStorage.setItem('ff:assets', 'true')
+    onTestFinished(() => localStorage.removeItem('ff:assets'))
+    let finishLoad!: (items: AssetItem[]) => void
+    vi.mocked(resolveOutputAssetItems).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishLoad = resolve
+      }),
+    )
+    let finishDelete!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finishDelete = resolve
+    })
+    const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
+    remove.mockImplementationOnce(async (_, onDeleted) => {
+      await pending
+      onDeleted?.(new Set([siblingOutput.id]))
+      return 'success'
+    })
+    renderTab()
+    const folder = screen.getByRole('button', { name: 'Enter output folder' })
+    await fireEvent.contextMenu(folder)
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.delete',
+      }),
+    )
+    expect(remove).toHaveBeenCalledOnce()
+    await userEvent.click(folder)
+    expect(resolveOutputAssetItems).toHaveBeenCalled()
+    return {
+      load: () => finishLoad([folderAsset, siblingOutput]),
+      remove: async () => {
+        finishDelete()
+        await pending
+      },
+    }
+  }
 
+  it('removes completed children when the folder loads before group deletion finishes', async () => {
+    const { load, remove } = await startGroupDeleteAndFolderLoad()
+    load()
+    await waitFor(() => expect(shownAssetNames()).toHaveLength(2))
+    await remove()
+    await waitFor(() => expect(shownAssetNames()).toEqual([folderAsset.name]))
+  })
+
+  it('removes completed children when the folder loads after group deletion finishes', async () => {
+    const { load, remove } = await startGroupDeleteAndFolderLoad()
+    await remove()
+    load()
+    await waitFor(() => expect(shownAssetNames()).toEqual([folderAsset.name]))
+  })
+
+  it('keeps a details deletion out of a late folder reload', async () => {
+    localStorage.setItem('ff:assets', 'true')
+    localStorage.setItem('ff:asset_management', 'true')
+    onTestFinished(() => {
+      localStorage.removeItem('ff:assets')
+      localStorage.removeItem('ff:asset_management')
+    })
+    const children = [folderAsset, siblingOutput]
+    let finishLoad!: (items: AssetItem[]) => void
+    vi.mocked(resolveOutputAssetItems)
+      .mockResolvedValueOnce(children)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishLoad = resolve
+        }),
+      )
+    let finishDelete!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finishDelete = resolve
+    })
+    const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
+    remove.mockImplementationOnce(async (_, onDeleted) => {
+      await pending
+      onDeleted?.(new Set([folderAsset.id]))
+      return 'success'
+    })
+    renderTab()
+    const enter = () =>
+      userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+    await enter()
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(remove).toHaveBeenCalledOnce()
+    await userEvent.click(screen.getByRole('button', { name: 'Close details' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to all assets' }),
+    )
+    await enter()
+    expect(resolveOutputAssetItems).toHaveBeenCalledTimes(2)
+    finishDelete()
+    await pending
+    await nextTick()
+    finishLoad(children)
+    await waitFor(() => expect(shownAssetNames()).toEqual([siblingOutput.name]))
+  })
+
+  it('keeps only the failed output after a partial bulk deletion', async () => {
+    localStorage.setItem('ff:assets', 'true')
+    onTestFinished(() => localStorage.removeItem('ff:assets'))
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      folderAsset,
+      siblingOutput,
+    ])
+    vi.mocked(useAssetSelection).mockReturnValueOnce({
+      ...useAssetSelection(),
+      isSelected: vi.fn(() => true),
+      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets),
+    })
+    const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
+    remove.mockImplementationOnce(async (_, onDeleted) => {
+      onDeleted?.(new Set([folderAsset.id]))
+      return 'warning'
+    })
+    renderTab()
+    const folder = screen.getByRole('button', { name: 'Enter output folder' })
+    await userEvent.click(folder)
+    await waitFor(() => expect(shownAssetNames()).toHaveLength(2))
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.selection.deleteSelectedAll',
+      }),
+    )
+    expect(remove).toHaveBeenCalledWith(
+      [folderAsset, siblingOutput],
+      expect.any(Function),
+    )
     await waitFor(() =>
       expect(shownAssetNames()).toEqual(['multi-output-b.png']),
+    )
+  })
+
+  it.for(['cancelled', 'error'] as const)(
+    'keeps the open folder unchanged when the delete outcome is %s',
+    async (outcome) => {
+      await deleteFirstOutputInsideFolder({ outcome })
+      await nextTick()
+
+      expect(shownAssetNames()).toEqual([
+        'multi-output.png',
+        'multi-output-b.png',
+      ])
+    },
+  )
+
+  it('leaves the folder when the delete removed the whole job', async () => {
+    await deleteFirstOutputInsideFolder({ assetsEnabled: false })
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Back to all assets' }),
+      ).not.toBeInTheDocument(),
     )
   })
 })
@@ -595,14 +787,255 @@ describe('AssetsSidebarTab tab panel', () => {
   })
 })
 
-describe('AssetsSidebarTab asset details modal', () => {
-  function enableFlags(...keys: string[]) {
-    for (const key of keys) localStorage.setItem(`ff:${key}`, 'true')
-    onTestFinished(() => {
-      for (const key of keys) localStorage.removeItem(`ff:${key}`)
-    })
+describe('AssetsSidebarTab deleting a job whose files are partly loaded', () => {
+  function jobCard(id: string, files: string[]): AssetItem {
+    return {
+      ...folderAsset,
+      id,
+      name: files[0],
+      user_metadata: {
+        jobId: id,
+        subfolder: '',
+        assetId: files[0],
+        outputCount: files.length,
+        allOutputs: files.map((filename) => ({ assetId: filename, filename })),
+      },
+    }
   }
 
+  const otherJob = jobCard('other-job', ['other.png'])
+  const partOfJob = jobCard('split-job', ['b.png'])
+  const wholeJob = jobCard('split-job', ['a.png', 'b.png'])
+
+  function listPages(loaded: AssetItem[], ...pages: (AssetItem[] | 'fails')[]) {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    Object.assign(outputAssets, { hasMore: true, items: loaded })
+    vi.mocked(outputAssets.loadMore).mockImplementation(async () => {
+      const page = pages.shift()
+      if (!page || page === 'fails') return false
+      Object.assign(outputAssets, { hasMore: pages.length > 0, items: page })
+      return true
+    })
+    return outputAssets
+  }
+
+  async function deleteFromMenu(name: string) {
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' }),
+    )
+    await userEvent.click(await screen.findByRole('menuitem', { name }))
+  }
+
+  const deleteCard = () => deleteFromMenu('mediaAsset.actions.delete')
+
+  it('deletes every file of the job from its card', async () => {
+    listPages([partOfJob], [wholeJob, otherJob])
+    renderTab()
+
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).toHaveBeenCalledExactlyOnceWith([wholeJob], expect.any(Function)),
+    )
+  })
+
+  it('keeps loading while the job reaches the end of each page', async () => {
+    const longerJob = jobCard('split-job', ['0.png', 'a.png', 'b.png'])
+    listPages([partOfJob], [wholeJob], [longerJob, otherJob])
+    renderTab()
+
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).toHaveBeenCalledExactlyOnceWith([longerJob], expect.any(Function)),
+    )
+  })
+
+  it('deletes every file of the job from a selection', async () => {
+    listPages([otherJob, partOfJob], [otherJob, wholeJob])
+    vi.mocked(useAssetSelection).mockReturnValueOnce({
+      ...useAssetSelection(),
+      isSelected: vi.fn(() => true),
+      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets),
+    })
+    renderTab()
+
+    await deleteFromMenu('mediaAsset.selection.deleteSelectedAll')
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).toHaveBeenCalledExactlyOnceWith(
+        [otherJob, wholeJob],
+        expect.any(Function),
+      ),
+    )
+  })
+
+  it('deletes every file of the job from the details modal', async () => {
+    const { loadMore } = listPages([partOfJob], 'fails', [wholeJob, otherJob])
+    renderTab()
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    await waitFor(() => expect(loadMore).toHaveBeenCalledOnce())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).toHaveBeenCalledExactlyOnceWith(wholeJob, expect.any(Function)),
+    )
+  })
+
+  it('deletes nothing when the rest of the job cannot be loaded', async () => {
+    listPages([partOfJob], 'fails')
+    renderTab()
+
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(useToast().error).toHaveBeenCalledWith(
+        'mediaAsset.assetDelete.error',
+      ),
+    )
+    expect(
+      useMediaAssetActions().deleteAssetsWithOutcome,
+    ).not.toHaveBeenCalled()
+  })
+
+  it('deletes nothing from a selection when the rest of a job cannot be loaded', async () => {
+    listPages([otherJob, partOfJob], 'fails')
+    vi.mocked(useAssetSelection).mockReturnValueOnce({
+      ...useAssetSelection(),
+      isSelected: vi.fn(() => true),
+      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets),
+    })
+    renderTab()
+
+    await deleteFromMenu('mediaAsset.selection.deleteSelectedAll')
+
+    await waitFor(() =>
+      expect(useToast().error).toHaveBeenCalledWith(
+        'mediaAsset.assetDelete.error',
+      ),
+    )
+    expect(
+      useMediaAssetActions().deleteAssetsWithOutcome,
+    ).not.toHaveBeenCalled()
+  })
+
+  it('deletes nothing from the details modal when the rest of the job cannot be loaded', async () => {
+    const { loadMore } = listPages([partOfJob], 'fails', 'fails')
+    renderTab()
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    await waitFor(() => expect(loadMore).toHaveBeenCalledOnce())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() =>
+      expect(useToast().error).toHaveBeenCalledWith(
+        'mediaAsset.assetDelete.error',
+      ),
+    )
+    expect(
+      useMediaAssetActions().deleteAssetsWithOutcome,
+    ).not.toHaveBeenCalled()
+  })
+
+  it('asks once when delete is clicked again while the job is loading', async () => {
+    const outputAssets = listPages([partOfJob])
+    let finishPage = () => {}
+    const pageLoaded = new Promise<boolean>((resolve) => {
+      finishPage = () => resolve(true)
+    })
+    vi.mocked(outputAssets.loadMore).mockReturnValue(pageLoaded)
+    renderTab()
+
+    await deleteCard()
+    await deleteCard()
+    Object.assign(outputAssets, { hasMore: false, items: [wholeJob] })
+    finishPage()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).toHaveBeenCalledExactlyOnceWith([wholeJob], expect.any(Function)),
+    )
+  })
+
+  it('deletes an imported file while a job page never finishes loading', async () => {
+    distribution.isCloud = true
+    enableFlags('asset_deletion_enabled')
+    const outputAssets = listPages([partOfJob])
+    vi.mocked(outputAssets.loadMore).mockReturnValue(new Promise(() => {}))
+    const importedFile = { ...folderAsset, id: 'imported', tags: ['input'] }
+    Object.assign(useAssetsStore(), {
+      inputAssets: mockPagedList<AssetItem>({ items: [importedFile] }),
+    })
+    renderTab()
+
+    await deleteCard()
+    await waitFor(() => expect(outputAssets.loadMore).toHaveBeenCalled())
+    await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).toHaveBeenCalledExactlyOnceWith([importedFile], expect.any(Function)),
+    )
+  })
+
+  it.for([
+    { result: 'loads', pageLoads: true, items: [wholeJob] },
+    { result: 'fails', pageLoads: false, items: [partOfJob] },
+  ])(
+    'stays silent when the page $result after the tab closed',
+    async ({ pageLoads, items }) => {
+      const outputAssets = listPages([partOfJob])
+      let finishPage = () => {}
+      vi.mocked(outputAssets.loadMore).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishPage = () => resolve(pageLoads)
+          }),
+      )
+      const { unmount } = renderTab()
+
+      await deleteCard()
+      unmount()
+      Object.assign(outputAssets, { hasMore: !pageLoads, items })
+      finishPage()
+      await new Promise((resolve) => setTimeout(resolve))
+
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).not.toHaveBeenCalled()
+      expect(useToast().error).not.toHaveBeenCalled()
+    },
+  )
+
+  it('loads no further page for a job followed by another one', async () => {
+    const { loadMore } = listPages([wholeJob, otherJob])
+    renderTab()
+
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).toHaveBeenCalledExactlyOnceWith([wholeJob], expect.any(Function)),
+    )
+    expect(loadMore).not.toHaveBeenCalled()
+  })
+})
+
+describe('AssetsSidebarTab asset details modal', () => {
   async function openFirstAsset(name: string) {
     useAssetsStore().outputAssets.items = [{ ...folderAsset, id: name, name }]
     renderTab()
@@ -721,6 +1154,200 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(
       requests.map((params) => [params.get('tags_any'), params.get('order')]),
     ).toEqual([['input', 'asc']])
+  })
+
+  describe('searching', () => {
+    const searchBox = () => screen.getByRole('textbox', { name: 'Search' })
+
+    function mockServer() {
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation(async () =>
+          Response.json({ assets: [], total: 0, has_more: false }),
+        )
+      const requests = () =>
+        fetchApi.mock.calls.map(([url]) => {
+          const { searchParams } = new URL(url, 'http://localhost')
+          return [
+            searchParams.get('tags_any'),
+            searchParams.get('name_contains'),
+          ]
+        })
+      return { fetchApi, requests }
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+    })
+
+    it('sends one trimmed request once typing pauses, and lists the store again as soon as the search is cleared', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer()
+      renderTab({ searchable: true })
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+
+      await fireEvent.update(searchBox(), 'c')
+      await vi.advanceTimersByTimeAsync(200)
+      await fireEvent.update(searchBox(), ' cat ')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(requests()).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(150)
+      expect(requests()).toEqual([['output,temp', 'cat']])
+      expect(screen.queryByText('multi-output.png')).not.toBeInTheDocument()
+
+      await fireEvent.update(searchBox(), '')
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+    })
+
+    it('drops the selection when a search starts and when it is cleared', async () => {
+      enableFlags('assets', 'asset_management')
+      mockServer()
+      renderTab({ searchable: true })
+      const { clearSelection } = vi
+        .mocked(useAssetSelection)
+        .mock.results.at(-1)!.value
+      vi.mocked(clearSelection).mockClear()
+
+      await fireEvent.update(searchBox(), 'cat')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(clearSelection).toHaveBeenCalledTimes(1)
+
+      await fireEvent.update(searchBox(), '')
+      expect(clearSelection).toHaveBeenCalledTimes(2)
+    })
+
+    it('closes an open context menu when the search changes', async () => {
+      enableFlags('assets', 'asset_management')
+      const job_id = '11111111-1111-4111-8111-111111111111'
+      useAssetsStore().outputAssets.items = [{ ...folderAsset, id: job_id }]
+      mockServer().fetchApi.mockImplementation(async () =>
+        Response.json({
+          assets: [{ ...folderAsset, name: 'found.png', job_id }],
+          total: 1,
+          has_more: false,
+        }),
+      )
+      renderTab({ searchable: true })
+      await fireEvent.update(searchBox(), 'multi')
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      expect(await screen.findByRole('menu')).toBeVisible()
+
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(await screen.findByText('found.png')).toBeVisible()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    })
+
+    it('sends nothing when a folder is opened before typing pauses', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer()
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([folderAsset])
+      renderTab({ searchable: true })
+
+      await fireEvent.update(searchBox(), 'multi')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(requests()).toEqual([])
+    })
+
+    it('sends nothing for a blank search', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer()
+      renderTab({ searchable: true })
+
+      await fireEvent.update(searchBox(), '   ')
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(requests()).toEqual([])
+    })
+
+    it.for([
+      { state: 'applied', typedFor: 400 },
+      { state: 'still waiting for typing to pause', typedFor: 100 },
+    ])(
+      'opens the other tab without a search that is $state',
+      async ({ typedFor }) => {
+        enableFlags('assets', 'asset_management')
+        const { fetchApi, requests } = mockServer()
+        const { inputAssets } = useAssetsStore()
+        const reload = vi
+          .spyOn(inputAssets, 'invalidate')
+          .mockResolvedValue(undefined)
+        renderTab({ searchable: true, realTemplate: true })
+        await fireEvent.update(searchBox(), 'cat')
+        await vi.advanceTimersByTimeAsync(typedFor)
+        fetchApi.mockClear()
+
+        await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+        await vi.advanceTimersByTimeAsync(400)
+
+        expect(searchBox()).toHaveValue('')
+        expect(requests().map(([, search]) => search)).not.toContain('cat')
+        expect(reload).toHaveBeenCalledOnce()
+      },
+    )
+
+    it('searches an open folder in the browser and drops the search when leaving it', async () => {
+      enableFlags('assets', 'asset_management')
+      const { fetchApi, requests } = mockServer()
+      fetchApi.mockImplementation(async () =>
+        Response.json({ assets: [folderAsset], total: 1, has_more: false }),
+      )
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        { ...folderAsset, id: 'cat', name: 'cat.png' },
+        { ...folderAsset, id: 'dog', name: 'dog.png' },
+      ])
+      renderTab({ searchable: true })
+      await fireEvent.update(searchBox(), 'multi')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(requests()).toEqual([['output,temp', 'multi']])
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      await fireEvent.update(searchBox(), 'dog')
+      await vi.advanceTimersByTimeAsync(400)
+      expect(screen.getByText('dog.png')).toBeVisible()
+      expect(screen.queryByText('cat.png')).not.toBeInTheDocument()
+      expect(requests()).toHaveLength(1)
+
+      await fireEvent.update(searchBox(), '')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Back to all assets' }),
+      )
+      await vi.advanceTimersByTimeAsync(400)
+      expect(requests()).toHaveLength(1)
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+    })
+
+    it.for([['assets'], ['asset_management']])(
+      'searches the loaded assets in the browser with only %s on',
+      async ([flag]) => {
+        enableFlags(flag)
+        const { requests } = mockServer()
+        useAssetsStore().outputAssets.items = [
+          folderAsset,
+          { ...folderAsset, id: 'forest', name: 'forest.png' },
+        ]
+        renderTab({ searchable: true })
+
+        await fireEvent.update(searchBox(), 'forrest')
+        await vi.advanceTimersByTimeAsync(400)
+
+        expect(screen.getByText('forest.png')).toBeVisible()
+        expect(screen.queryByText('multi-output.png')).not.toBeInTheDocument()
+        expect(requests().map(([, search]) => search)).not.toContain('forrest')
+      },
+    )
   })
 
   it('loads no further page from the modal when the browser sorts the loaded assets', async () => {
@@ -843,7 +1470,10 @@ describe('AssetsSidebarTab asset details modal', () => {
       ])
       vi.mocked(
         useMediaAssetActions().deleteAssetsWithOutcome,
-      ).mockResolvedValue(outcome)
+      ).mockImplementation(async (_, onDeleted) => {
+        if (outcome === 'success') onDeleted?.(new Set(['a']))
+        return outcome
+      })
       renderTab()
       await userEvent.click(
         screen.getByRole('button', { name: 'Enter output folder' }),
@@ -911,13 +1541,52 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(deleteAssets).toHaveBeenCalledOnce()
   })
 
-  it('keeps the lightbox when asset management is off', async () => {
+  it('keeps the lightbox when asset management and lineage are off', async () => {
+    distribution.isCloud = true
     enableFlags('assets')
 
     await openFirstAsset('photo.png')
 
     expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
     expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+  })
+
+  describe('with only lineage on', () => {
+    beforeEach(() => {
+      distribution.isCloud = true
+      enableFlags('assets', 'lineage_panel_enabled')
+    })
+
+    it.for([
+      'photo.png',
+      'clip.mp4',
+      'voice.flac',
+      'notes.txt',
+      'robot.glb',
+      'sky.exr',
+    ])('opens %s in the details modal', async (name) => {
+      await openFirstAsset(name)
+
+      expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(name)
+      expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+      expect(openHdrViewer).not.toHaveBeenCalled()
+    })
+
+    it('opens nothing for a file no viewer shows', async () => {
+      await openFirstAsset('archive.zip')
+
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+      expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+    })
+
+    it('loads the next page of the list from the modal', async () => {
+      const { outputAssets } = useAssetsStore()
+      outputAssets.hasMore = true
+
+      await openFirstAsset('photo.png')
+
+      await vi.waitFor(() => expect(outputAssets.loadMore).toHaveBeenCalled())
+    })
   })
 
   it('opens an HDR image in the details modal, and its viewer from Controls', async () => {
@@ -1270,8 +1939,8 @@ describe('AssetsSidebarTab project assets', () => {
   )
 
   it.for([
-    ['keeps', 'the parent drops off the page', undefined, true],
-    ['hides', 'the refreshed parent denies it', false, false],
+    ['keeps', 'the parent drops off the page', [], true],
+    ['hides', 'the refreshed parent denies it', [false], false],
   ] as const)(
     '%s Delete on a history folder child when %s',
     async ([, , refreshed, expected]) => {
@@ -1305,18 +1974,10 @@ describe('AssetsSidebarTab project assets', () => {
       )
       await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
 
-      assetsStore.outputAssets.items =
-        refreshed === undefined
-          ? []
-          : [
-              {
-                ...parent,
-                user_metadata: {
-                  ...parent.user_metadata,
-                  can_delete: refreshed,
-                },
-              },
-            ]
+      assetsStore.outputAssets.items = refreshed.map((canDelete) => ({
+        ...parent,
+        user_metadata: { ...parent.user_metadata, can_delete: canDelete },
+      }))
       await nextTick()
 
       await fireEvent.contextMenu(
@@ -1425,6 +2086,17 @@ describe('AssetsSidebarTab project assets', () => {
     ).toBeNull()
   })
 
+  async function selectTestProject(
+    response: Awaited<ReturnType<typeof projectsApi.list>> | null,
+    projectId: string | null,
+  ) {
+    if (!response || !projectId) return
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select(projectId)
+  }
+
   it.for([
     [
       'editor on own asset',
@@ -1472,12 +2144,7 @@ describe('AssetsSidebarTab project assets', () => {
   ] as const)(
     'gates single-asset context menu Delete by can_modify for %s',
     async ([, response, projectId, canModify, expected]) => {
-      if (response) {
-        vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
-        const projectsStore = useProjectsStore()
-        await projectsStore.load()
-        projectsStore.select(projectId)
-      }
+      await selectTestProject(response, projectId)
       useAssetsStore().outputAssets.items = [
         { ...folderAsset, can_modify: canModify },
       ]

@@ -9,6 +9,7 @@ export const PRESERVED_QUERY_NAMESPACES = {
   TOPUP: 'topup',
   SETTINGS: 'settings',
   ASSETS: 'assets',
+  ASSET: 'asset',
   DESKTOP_LOGIN: 'desktop_login',
   WORKSPACE: 'workspace',
   PROJECT: 'project',

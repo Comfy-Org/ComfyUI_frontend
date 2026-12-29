@@ -74,10 +74,14 @@ export class TaskNotFoundError extends Error {
 }
 
 function createTaskService() {
-  async function getTask(taskId: TaskId): Promise<TaskResult<TaskResponse>> {
+  async function getTask(
+    taskId: TaskId,
+    signal?: AbortSignal,
+  ): Promise<TaskResult<TaskResponse>> {
     try {
       const res = await api.fetchApi(
         `${TASKS_ENDPOINT}/${encodeURIComponent(taskId)}`,
+        { signal },
       )
 
       if (!res.ok) {

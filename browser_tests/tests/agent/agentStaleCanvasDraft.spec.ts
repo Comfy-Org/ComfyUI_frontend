@@ -1,4 +1,3 @@
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -18,6 +17,7 @@ import {
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
 
@@ -48,7 +48,7 @@ function titleWrite(nodeId: number, value: string): RecordedGraphOperation {
   return { op: 'set_node_field', node_id: nodeId, field: 'title', value }
 }
 
-function parsePost(body: string | null): AgentPostMessageRequest {
+function parsePost(body: string | null): ParsedAgentPostMessageRequest {
   const parsed: unknown = JSON.parse(body ?? '{}')
   return zAgentPostMessageRequest.parse(parsed)
 }
@@ -89,7 +89,7 @@ test.describe(
         const host = new HostDoc(WORKFLOW_ID, emptySeed, catalog)
         const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
         const panel = new AgentPanel(page)
-        const posts: AgentPostMessageRequest[] = []
+        const posts: ParsedAgentPostMessageRequest[] = []
 
         await page.route('**/api/object_info', (route) =>
           route.fulfill(jsonRoute(agentReplayNodeDefs)),

@@ -68,6 +68,53 @@ describe('api queuePrompt workflow_metadata', () => {
   })
 })
 
+describe('api queuePrompt cloud workflow ids', () => {
+  let fetchApiSpy: MockInstance<typeof api.fetchApi>
+
+  beforeEach(() => {
+    fetchApiSpy = vi.spyOn(api, 'fetchApi').mockResolvedValue(promptResponse())
+  })
+
+  async function postedBody(cloudWorkflow?: {
+    workflowId: string
+    workflowVersionId?: string
+  }) {
+    await api.queuePrompt(
+      0,
+      { output: {}, workflow: workflowWithId('graph-1') },
+      { cloudWorkflow },
+    )
+    const [, init] = fetchApiSpy.mock.calls[0]
+    if (typeof init?.body !== 'string')
+      throw new Error('Expected JSON request body')
+    return JSON.parse(init.body)
+  }
+
+  it('sends the workflow and version ids at the top level', async () => {
+    expect(
+      await postedBody({ workflowId: 'wf-1', workflowVersionId: 'ver-2' }),
+    ).toMatchObject({
+      workflow_id: 'wf-1',
+      workflow_version_id: 'ver-2',
+      workflow_metadata: { workflow_id: 'graph-1' },
+    })
+  })
+
+  it('sends only the workflow id when no version is loaded', async () => {
+    const body = await postedBody({ workflowId: 'wf-1' })
+
+    expect(body.workflow_id).toBe('wf-1')
+    expect(body).not.toHaveProperty('workflow_version_id')
+  })
+
+  it('sends neither id without a cloud workflow', async () => {
+    const body = await postedBody()
+
+    expect(body).not.toHaveProperty('workflow_id')
+    expect(body).not.toHaveProperty('workflow_version_id')
+  })
+})
+
 describe('api queuePrompt loaded release', () => {
   let fetchApiSpy: MockInstance<typeof api.fetchApi>
 
