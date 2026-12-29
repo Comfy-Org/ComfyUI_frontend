@@ -606,9 +606,16 @@ describe('Composer skills submenu groups', () => {
     ).toBeNull()
   })
 
-  it('uses a pointer cursor on skill menu items', async () => {
+  it('uses a pointer cursor on the Skills submenu trigger and skill menu items', async () => {
     mountComposer()
-    await openSkillsSubmenu()
+    await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
+    const skillsTrigger = await screen.findByRole('menuitem', {
+      name: 'Skills',
+    })
+    expect(skillsTrigger).toHaveClass('cursor-pointer')
+    expect(skillsTrigger).not.toHaveClass('cursor-default')
+
+    await userEvent.click(skillsTrigger)
 
     const back = await screen.findByRole('menuitem', { name: 'Back' })
     const userSkill = screen.getByRole('menuitem', { name: 'portrait' })
