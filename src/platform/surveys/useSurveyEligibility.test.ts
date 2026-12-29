@@ -73,6 +73,28 @@ describe('useSurveyEligibility', () => {
       expect(isEligible.value).toBe(false)
     })
 
+    it('is not eligible after the survey expires', () => {
+      setFeatureUsage('test-feature', 5)
+
+      const { isEligible } = useSurveyEligibility({
+        ...defaultConfig,
+        expiresAt: '2000-01-01T00:00:00Z',
+      })
+
+      expect(isEligible.value).toBe(false)
+    })
+
+    it('is eligible before the survey expires', () => {
+      setFeatureUsage('test-feature', 5)
+
+      const { isEligible } = useSurveyEligibility({
+        ...defaultConfig,
+        expiresAt: '2999-01-01T00:00:00Z',
+      })
+
+      expect(isEligible.value).toBe(true)
+    })
+
     it('is not eligible below threshold', () => {
       setFeatureUsage('test-feature', 2)
 

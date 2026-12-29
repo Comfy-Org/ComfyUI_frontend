@@ -107,6 +107,182 @@ describe('extensionStore', () => {
       expect(store.changedExtensionPaths).toEqual(['/extensions/b/'])
     })
 
+    it('keeps revision-scoped saved paths disabled after canonical discovery', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const contentPath = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const releasePath =
+        '/extensions/b@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [
+        contentPath,
+        releasePath,
+      ]
+      store.loadExtensionPaths(
+        [contentPath, '/extensions/b/'],
+        [contentPath, releasePath],
+      )
+
+      expect(store.extensionPaths).toEqual(['/extensions/a/', '/extensions/b/'])
+      expect(store.enabledByPath).toEqual({
+        '/extensions/a/': false,
+        '/extensions/b/': false,
+      })
+      expect(store.changedExtensionPaths).toEqual([])
+
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+      await store.setExtensionPathEnabled('/extensions/a/', true)
+
+      expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
+        releasePath,
+      ])
+      expect(api.storeSetting).toHaveBeenCalledWith(
+        'Comfy.Extension.DisabledPacks',
+        [releasePath],
+      )
+    })
+
+    it('saves active scoped aliases for frontend rollback', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const contentPath = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const releasePath =
+        '/extensions/a@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [
+        '/extensions/unrelated@v1-fedcba9876543210fedcba9876543210/',
+      ]
+      store.loadExtensionPaths([contentPath, releasePath], [])
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+
+      await store.setExtensionPathEnabled('/extensions/a/', false)
+
+      expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
+        '/extensions/unrelated@v1-fedcba9876543210fedcba9876543210/',
+        contentPath,
+        releasePath,
+      ])
+    })
+
+    it('refreshes a disabled pack to the active scoped alias', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const previousPath = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const currentPath = '/extensions/a@v1-fedcba9876543210fedcba9876543210/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [
+        '/extensions/a/',
+        previousPath,
+        '/extensions/unrelated/',
+      ]
+      store.loadExtensionPaths([currentPath], [previousPath])
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+
+      await store.refreshDisabledExtensionPathAliases()
+
+      expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
+        '/extensions/unrelated/',
+        currentPath,
+      ])
+      expect(api.storeSetting).toHaveBeenCalledWith(
+        'Comfy.Extension.DisabledPacks',
+        ['/extensions/unrelated/', currentPath],
+      )
+    })
+
+    it('does not rewrite an identical alias set in a different order', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const first = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const second = '/extensions/b@v1-fedcba9876543210fedcba9876543210/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [
+        second,
+        first,
+      ]
+      store.loadExtensionPaths([first, second], [second, first])
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+
+      expect(await store.refreshDisabledExtensionPathAliases()).toBe(
+        'unchanged',
+      )
+      expect(api.storeSetting).not.toHaveBeenCalled()
+    })
+
+    it('serializes alias refresh with an interactive path toggle', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const previous = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const current = '/extensions/a@v1-fedcba9876543210fedcba9876543210/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [previous]
+      store.loadExtensionPaths([current], [previous])
+      let finishWrite!: (response: Response) => void
+      vi.spyOn(api, 'storeSetting').mockImplementation(
+        () => new Promise((resolve) => (finishWrite = resolve)),
+      )
+
+      const refreshing = store.refreshDisabledExtensionPathAliases()
+      expect(store.isSavingExtensionPaths).toBe(true)
+      expect(
+        await store.setExtensionPathEnabled('/extensions/a/', true),
+      ).toBeUndefined()
+
+      await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledOnce())
+      finishWrite(new Response())
+      await refreshing
+      expect(store.isSavingExtensionPaths).toBe(false)
+      expect(api.storeSetting).toHaveBeenCalledOnce()
+    })
+
+    it('keeps a pack enabled after a rolled-back frontend removes its active alias', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const currentPath = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = []
+      store.loadExtensionPaths([currentPath], [])
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+
+      expect(await store.refreshDisabledExtensionPathAliases()).toBe(
+        'unchanged',
+      )
+      expect(store.enabledByPath).toEqual({ '/extensions/a/': true })
+      expect(api.storeSetting).not.toHaveBeenCalled()
+    })
+
+    it('removes canonical and scoped aliases together when enabling', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const contentPath = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const releasePath =
+        '/extensions/a@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [
+        '/extensions/a/',
+        contentPath,
+        releasePath,
+        '/extensions/unrelated/',
+      ]
+      store.loadExtensionPaths([`${contentPath}main.js`], [contentPath])
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+
+      await store.setExtensionPathEnabled('/extensions/a/', true)
+
+      expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
+        '/extensions/unrelated/',
+      ])
+    })
+
+    it('replaces stale aliases during a redundant direct disable', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const storedPath = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const currentPath = '/extensions/a@v1-fedcba9876543210fedcba9876543210/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [storedPath]
+      store.loadExtensionPaths([currentPath], [storedPath])
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+
+      await store.setExtensionPathEnabled('/extensions/a/', false)
+
+      expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
+        currentPath,
+      ])
+    })
+
     it('restores a refused extension path change before a successful retry', async () => {
       const settingStore = useSettingStore()
       const store = useExtensionStore()

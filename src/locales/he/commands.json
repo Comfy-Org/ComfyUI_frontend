@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "עיון בתבניות"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "המר צמתי Set/Get לקישורים בעלי שם"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "העתקה"
   },

@@ -93,6 +93,9 @@ export interface LoadGraphDataOptions {
   checkForRerouteMigration?: boolean
   openSource?: WorkflowOpenSource
   shareId?: string
+  searchId?: string
+  searchSessionId?: string
+  templateName?: string
   deferWarnings?: boolean
   opening?: WorkflowOpening
   skipAssetScans?: boolean

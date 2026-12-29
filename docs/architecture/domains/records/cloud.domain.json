@@ -74,7 +74,7 @@
       "checks": [
         "src/platform/auth/webSessionFlagOn.test.ts",
         "src/platform/auth/nonWebClientsStayOnTokens.test.ts",
-        "src/stores/bootstrapStore.test.ts"
+        "src/platform/bootstrap/bootstrapStore.test.ts"
       ]
     },
     {

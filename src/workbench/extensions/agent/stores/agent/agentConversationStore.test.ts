@@ -5,6 +5,7 @@ import { nextTick, watch } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type {
   AgentMessages,
   TurnId,
@@ -18,6 +19,7 @@ import type {
   AgentChatEvent,
   CanvasSyncEvidence,
 } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
+import { LATE_CANVAS_CONFIRMATION_MS } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { askIdOf } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
@@ -181,6 +183,111 @@ function messageTexts(
 }
 
 describe('useAgentConversationStore', () => {
+  describe('interrupted turns (FRONT-5470)', () => {
+    it('records every unsettled turn at teardown, one per thread', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.stashActiveTurn()
+      store.setThreadId('th-other')
+      store.hydrate([])
+      store.startTurn(T2)
+
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      store.dropBackgroundTurns('panel-teardown')
+
+      expect(store.interruptedTurnFor('th')?.turnId).toBe(T1)
+      expect(store.interruptedTurnFor('th-other')?.turnId).toBe(T2)
+    })
+
+    it('keeps an unresolved record when a later teardown records another thread', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      const first = store.interruptedTurnFor('th')
+
+      store.setThreadId('th-other')
+      store.hydrate([])
+      store.startTurn(T2)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+
+      expect(store.interruptedTurnFor('th')).toBe(first)
+      expect(store.interruptedTurnFor('th-other')?.turnId).toBe(T2)
+    })
+
+    it('releases a record only for its own turn or exact record', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      const held = store.interruptedTurnFor('th')
+      assert(held)
+
+      store.forgetInterruptedTurn('th', { turnId: T2 })
+      store.forgetInterruptedTurn('th', { record: { ...held } })
+      expect(store.interruptedTurnFor('th')).toBe(held)
+
+      store.forgetInterruptedTurn('th', { record: held })
+      expect(store.interruptedTurnFor('th')).toBeUndefined()
+    })
+
+    it("a release for one thread never releases another thread's record", () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.stashActiveTurn()
+      store.setThreadId('th-other')
+      store.hydrate([])
+      store.startTurn(T2)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      store.dropBackgroundTurns('panel-teardown')
+      const other = store.interruptedTurnFor('th-other')
+      const held = store.interruptedTurnFor('th')
+      assert(other && held)
+
+      store.forgetInterruptedTurn('th', { record: other })
+      store.forgetInterruptedTurn('th', { turnId: T2 })
+      expect(store.interruptedTurnFor('th')).toBe(held)
+      store.forgetInterruptedTurn('th', { record: held })
+      expect(store.interruptedTurnFor('th')).toBeUndefined()
+      expect(store.interruptedTurnFor('th-other')).toBe(other)
+    })
+
+    it('treats a held thread as busy for every send gate', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+
+      expect(store.isOriginBusy({ kind: 'thread', threadId: 'th' })).toBe(true)
+      expect(store.isOriginBusy({ kind: 'thread', threadId: 'th-other' })).toBe(
+        false,
+      )
+    })
+
+    it('releases the record when a live turn takes the thread, and on account change', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      store.startTurn(T2)
+      expect(store.interruptedTurnFor('th')).toBeUndefined()
+
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      expect(store.interruptedTurnFor('th')?.turnId).toBe(T2)
+      store.resetForAccountChange()
+      expect(store.interruptedTurnFor('th')).toBeUndefined()
+    })
+  })
   describe('reported turn credits', () => {
     const ROW_A = 'assistant-row-a' as TurnId
     const ROW_B = 'assistant-row-b' as TurnId
@@ -1487,6 +1594,31 @@ describe('useAgentConversationStore', () => {
 
     store.ingest(done('assistant-message-1'))
     expect(store.isStreaming).toBe(false)
+  })
+
+  it('awaits run approval only for a card on the active turn', () => {
+    const store = useAgentConversationStore()
+    store.startTurn(T1)
+    store.ingest(runApproval('t1', 'older-ask'))
+    expect(store.awaitsRunApproval).toBe(true)
+
+    store.startTurn(T2)
+    store.ingest(delta('t2', 'working'))
+
+    expect(store.awaitsRunApproval).toBe(false)
+  })
+
+  it('stops awaiting run approval while the card answer is in flight', () => {
+    const store = useAgentConversationStore()
+    store.startTurn(T1)
+    store.ingest(runApproval('t1', 'ask-1'))
+    expect(store.awaitsRunApproval).toBe(true)
+
+    store.setAskAnswering('ask-1', true)
+    expect(store.awaitsRunApproval).toBe(false)
+
+    store.setAskAnswering('ask-1', false)
+    expect(store.awaitsRunApproval).toBe(true)
   })
 
   describe('ask_user', () => {
@@ -3168,6 +3300,41 @@ describe('useAgentConversationStore', () => {
     function settledTool(store: ConversationStore) {
       return reconciledParts(store)?.find((part) => part.type === 'tool')
     }
+
+    it.for([
+      { stored: 'script', expected: true },
+      { stored: 'other-script', expected: undefined },
+    ])(
+      'keeps the received partial state only for the same call ID ($stored) on recovery',
+      ({ stored, expected }) => {
+        const store = useAgentConversationStore()
+        store.setThreadId('th')
+        store.hydrate(liveSnapshot())
+        store.ingest(
+          chat({
+            type: 'agent_tool_call',
+            data: {
+              thread_id: 'th',
+              message_id: SNAPSHOT_ROW_ID,
+              tool_call_id: 'script',
+              tool_name: 'run_script',
+              status: 'error',
+              error_code: 'edits_partial',
+            },
+          }),
+        )
+        store.settleTurn(verdictTurn, [
+          {
+            type: 'tool',
+            callId: stored,
+            name: 'run_script',
+            state: 'done',
+            ok: false,
+          },
+        ])
+        expect(settledTool(store)?.partialEdits).toBe(expected)
+      },
+    )
 
     it.for([
       { through: 'socket', settle: settleBySocket },
@@ -6947,6 +7114,550 @@ describe('useAgentConversationStore', () => {
       expect(store.recallKnownChat('th-active-tab')?.latestWorkflowId).toBe(
         'wf-beta',
       )
+    })
+  })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084: leaving a
+// conversation used to settle a tool call still waiting for its canvas
+// operation as unconfirmed, so the warning stayed after the operation landed.
+describe('a canvas confirmation held across leaving the conversation', () => {
+  const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
+
+  function heldTurn(store: ReturnType<typeof useAgentConversationStore>): void {
+    store.setCanvasSyncGate(() => 'awaiting')
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.ingest(
+      toolCall('t1', 'add_node', 'success', {
+        workflow_id: workflowId,
+        op_ids: ['op-add'],
+      }),
+    )
+    store.ingest(done('t1'))
+  }
+
+  function reopen(
+    store: ReturnType<typeof useAgentConversationStore>,
+    targetThreadId = 'th',
+  ): void {
+    const assistant = historyRow(2, 'assistant', 't1', 'Added it', 't1')
+    assistant.thread_id = targetThreadId
+    assistant.content = {
+      text: 'Added it',
+      tool_calls: [
+        {
+          id: 'audit-add',
+          tool_call_id: 'call-add_node',
+          tool_name: 'add_node',
+          status: 'success',
+        },
+      ],
+    }
+    const user = historyRow(1, 'user', 't1', 'Add a node')
+    user.thread_id = targetThreadId
+    store.setThreadId(targetThreadId)
+    store.hydrate([user, assistant])
+  }
+
+  const canvasConfirmed = (
+    store: ReturnType<typeof useAgentConversationStore>,
+  ) => {
+    const part = store.messages[0]?.parts.find((p) => p.type === 'tool')
+    return part?.type === 'tool' ? part.canvasConfirmed : 'missing'
+  }
+
+  it('confirms the operation when it lands after the conversation is reopened', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('does not confirm it on a different operation', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  it('does not touch a different conversation showing a turn with the same id', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store, 'other')
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  const inThread = (event: AgentChatEvent, owner: string): AgentChatEvent =>
+    chat({ ...event, data: { ...event.data, thread_id: owner } })
+
+  const toolOutcome = (
+    store: ReturnType<typeof useAgentConversationStore>,
+    callId: string,
+  ) => {
+    const part = store.messages
+      .flatMap((message) => message.parts)
+      .find((p) => p.type === 'tool' && p.callId === callId)
+    return part?.type === 'tool'
+      ? { state: part.state, canvasConfirmed: part.canvasConfirmed }
+      : 'missing'
+  }
+
+  it('keeps a live turn with the same id in another conversation when the parked operation lands', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.startTurn(T1)
+    store.ingest(inThread(delta('t1', 'Working on it'), 'other'))
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(store.messages).toHaveLength(1)
+    expect(store.messages[0].parts).toEqual([
+      expect.objectContaining({ type: 'text', text: 'Working on it' }),
+    ])
+    expect(store.messages[0].streaming).toBe(true)
+  })
+
+  it('still confirms the operation after another conversation parks a wait for the same turn id', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.startTurn(T1)
+    store.ingest(
+      inThread(
+        toolCall('t1', 'add_node', 'success', {
+          workflow_id: workflowId,
+          op_ids: ['op-other-thread'],
+        }),
+        'other',
+      ),
+    )
+    store.ingest(inThread(done('t1'), 'other'))
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('does not publish a deleted conversation into the one on screen', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store, 'other')
+    const shown = store.messages[0]
+    store.dropTurnsForThread('th')
+
+    expect(store.messages[0]).toBe(shown)
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  it('confirms the operation of a turn that finished while its conversation was in the background', () => {
+    const store = useAgentConversationStore()
+    store.setCanvasSyncGate(() => 'awaiting')
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'Add a node')
+    store.ingest(
+      toolCall('t1', 'add_node', 'success', {
+        workflow_id: workflowId,
+        op_ids: ['op-add'],
+      }),
+    )
+    store.stashActiveTurn()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.ingest(done('t1'))
+
+    store.setThreadId('th')
+    store.hydrate([])
+    store.resumeBackgroundTurn()
+    expect(canvasConfirmed(store)).toBeUndefined()
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('leaves unrelated tool calls as they were when the parked operation lands', () => {
+    const store = useAgentConversationStore()
+    store.setCanvasSyncGate(() => 'awaiting')
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.ingest(toolCall('t1', 'set_widget', 'success'))
+    store.ingest(
+      toolCall('t1', 'add_node', 'success', {
+        workflow_id: workflowId,
+        op_ids: ['op-add'],
+      }),
+    )
+    store.ingest(done('t1'))
+
+    store.reset()
+    const assistant = historyRow(2, 'assistant', 't1', 'Done', 't1')
+    assistant.content = {
+      text: 'Done',
+      tool_calls: [
+        {
+          id: 'audit-widget',
+          tool_call_id: 'call-set_widget',
+          tool_name: 'set_widget',
+          status: 'success',
+        },
+        {
+          id: 'audit-add',
+          tool_call_id: 'call-add_node',
+          tool_name: 'add_node',
+          status: 'success',
+        },
+      ],
+    }
+    store.setThreadId('th')
+    store.hydrate([historyRow(1, 'user', 't1', 'Edit it'), assistant])
+    const unrelatedBefore = toolOutcome(store, 'call-set_widget')
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(toolOutcome(store, 'call-add_node')).toEqual({
+      state: 'done',
+      canvasConfirmed: true,
+    })
+    expect(toolOutcome(store, 'call-set_widget')).toEqual(unrelatedBefore)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5064725177
+  // Server history carries no canvas verdict, so rebuilding the conversation
+  // from it must not drop a verdict the parked wait already settled.
+  it('keeps the confirmation when the conversation is rebuilt from history again', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+    expect(canvasConfirmed(store)).toBe(true)
+    reopen(store)
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('shows the confirmation when the operation landed while another conversation was open', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+    store.reset()
+    reopen(store)
+
+    expect(canvasConfirmed(store)).toBe(true)
+  })
+
+  it('keeps a not-confirmed verdict when the conversation is rebuilt from history', () => {
+    const store = useAgentConversationStore()
+    store.setCanvasSyncGate(() => 'awaiting')
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.ingest(
+      toolCall('t1', 'add_node', 'success', {
+        workflow_id: workflowId,
+        op_ids: ['op-add'],
+      }),
+    )
+    store.ingest(toolCall('t1', 'set_widget', 'success'))
+    store.ingest(done('t1'))
+
+    store.reset()
+    const assistant = historyRow(2, 'assistant', 't1', 'Done', 't1')
+    assistant.content = {
+      text: 'Done',
+      tool_calls: [
+        {
+          id: 'audit-add',
+          tool_call_id: 'call-add_node',
+          tool_name: 'add_node',
+          status: 'success',
+        },
+        {
+          id: 'audit-widget',
+          tool_call_id: 'call-set_widget',
+          tool_name: 'set_widget',
+          status: 'success',
+        },
+      ],
+    }
+    store.setThreadId('th')
+    store.hydrate([historyRow(1, 'user', 't1', 'Edit it'), assistant])
+
+    expect(toolOutcome(store, 'call-set_widget')).toEqual({
+      state: 'done',
+      canvasConfirmed: false,
+    })
+    expect(toolOutcome(store, 'call-add_node')).toEqual({
+      state: 'done',
+      canvasConfirmed: undefined,
+    })
+  })
+
+  it('does not carry the confirmation into another conversation with the same turn and call ids', () => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    store.setThreadId('other')
+    store.hydrate([])
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+    store.reset()
+    reopen(store, 'other')
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  it.for([
+    {
+      leave: 'deleting the conversation',
+      discard: (store: ReturnType<typeof useAgentConversationStore>) => {
+        store.dropTurnsForThread('th')
+      },
+    },
+    {
+      leave: 'changing account',
+      discard: (store: ReturnType<typeof useAgentConversationStore>) => {
+        store.resetForAccountChange()
+      },
+    },
+  ])('forgets a settled confirmation after $leave', ({ discard }) => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+    store.reset()
+    discard(store)
+    reopen(store)
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  it.for([
+    {
+      leave: 'deleting the conversation',
+      discard: (store: ReturnType<typeof useAgentConversationStore>) => {
+        store.dropTurnsForThread('th')
+      },
+    },
+    {
+      leave: 'changing account',
+      discard: (store: ReturnType<typeof useAgentConversationStore>) => {
+        store.resetForAccountChange()
+      },
+    },
+  ])('stops waiting after $leave', ({ discard }) => {
+    const store = useAgentConversationStore()
+    heldTurn(store)
+
+    store.reset()
+    discard(store)
+    reopen(store)
+    store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+    expect(canvasConfirmed(store)).toBeUndefined()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066221694
+  describe('when the operation lands after the wait timed out', () => {
+    function timedOutAfterReopen(
+      store: ReturnType<typeof useAgentConversationStore>,
+    ): void {
+      heldTurn(store)
+      store.reset()
+      reopen(store)
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+      expect(canvasConfirmed(store)).toBe(false)
+    }
+
+    it('confirms the call and keeps it on reopening', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      expect(canvasConfirmed(store)).toBe(true)
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(true)
+    })
+
+    it('confirms the call when it landed while another conversation was open', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.reset()
+      store.setThreadId('other')
+      store.hydrate([])
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      store.reset()
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(true)
+    })
+
+    it('keeps the warning when a different operation lands', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(false)
+    })
+
+    it('keeps the warning when the operation lands after the late window', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      vi.advanceTimersByTime(LATE_CANVAS_CONFIRMATION_MS)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(false)
+    })
+
+    it('does not confirm another conversation with the same turn and call ids', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.reset()
+      reopen(store, 'other')
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+      expect(canvasConfirmed(store)).toBeUndefined()
+    })
+
+    it('stops waiting after an account change', () => {
+      const store = useAgentConversationStore()
+      timedOutAfterReopen(store)
+
+      store.reset()
+      store.resetForAccountChange()
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBeUndefined()
+    })
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26118#discussion_r5066672938
+  describe('when the wait timed out while the conversation stayed open', () => {
+    const liveConfirmed = (
+      store: ReturnType<typeof useAgentConversationStore>,
+    ) => {
+      for (const message of store.messages)
+        for (const part of message.parts)
+          if (part.type === 'tool') return part.canvasConfirmed
+      return 'missing'
+    }
+
+    function timedOutInForeground(
+      store: ReturnType<typeof useAgentConversationStore>,
+    ): void {
+      heldTurn(store)
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+      expect(liveConfirmed(store)).toBe(false)
+    }
+
+    it('confirms the call when the operation lands after an unrelated update', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      expect(liveConfirmed(store)).toBe(false)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+      expect(liveConfirmed(store)).toBe(true)
+    })
+
+    it('confirms the call when the operation lands after leaving, and keeps it on reopening', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      store.reset()
+      store.setThreadId('other')
+      store.hydrate([])
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      store.reset()
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(true)
+    })
+
+    it('confirms the call when the conversation is left before any other update', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.reset()
+      reopen(store)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      expect(canvasConfirmed(store)).toBe(true)
+      store.reset()
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBe(true)
+    })
+
+    it('keeps the warning when only a different operation lands before leaving', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      store.reset()
+      reopen(store)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other-2']))
+
+      expect(liveConfirmed(store)).not.toBe(true)
+    })
+
+    it('keeps the warning when the operation lands after the late window', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      vi.advanceTimersByTime(LATE_CANVAS_CONFIRMATION_MS)
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+
+      expect(liveConfirmed(store)).toBe(false)
+    })
+
+    it('stops waiting after an account change', () => {
+      const store = useAgentConversationStore()
+      timedOutInForeground(store)
+
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-other']))
+      store.resetForAccountChange()
+      store.notifyCanvasCaughtUp(liveCanvasEvidence(workflowId, ['op-add']))
+      reopen(store)
+
+      expect(canvasConfirmed(store)).toBeUndefined()
     })
   })
 })

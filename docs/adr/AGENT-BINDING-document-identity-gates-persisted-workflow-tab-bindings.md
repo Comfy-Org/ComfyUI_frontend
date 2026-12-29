@@ -94,6 +94,33 @@ A persisted binding is keyed by tab path and proven by document identity.
   the record's (it claimed the record unloaded, then loaded another document)
   does not move it. A rename of a tab that does not own the
   record moves nothing, and a closed owner has already released its record.
+- A record follows its verified owner through Save As of a saved workflow.
+  That Save As opens the copy in a new tab (new path, new graph id, and a new
+  cloud id by name) and leaves the original tab open with its edits. The user
+  carries on in the copy, so `workflowService` announces the fork after the
+  copy is written and the record moves to the copy with `followsSaveAs`.
+  Without this the copy opens with a blank chat and the chat stays on the
+  original tab, which looks like an unsaved duplicate after a reload. While
+  the marker is set, the resolver does not treat the record as stale for
+  pointing the source's cloud id at a differently named tab, and the copy
+  still resolves under its own cloud id. The next send binds the copy's own
+  id, which replaces the record and clears the marker. The moved record only
+  places the chat: `chatWorkflowFor` and restoration follow it, while
+  `boundOrOpenWorkflowFor` (live document sync, run approval, agent job
+  ownership, agent tab activation) keeps resolving the source id to the
+  original tab by name, and a send uses the copy's own id or is refused as
+  ambiguous, never the carried source id. The panel's retained send target
+  moves to the copy with the record; moving only the record left the next
+  send from the copy targeting the original, and tab follow cannot correct
+  it because it returns early when the same chat is already open. While the
+  chat stays on that Save As pair, the target follows whichever side is
+  visible (back to the original, then to the copy again), and closing one
+  side moves a target left on it to the other. A turn already running keeps
+  its target until it settles, then the target follows the visible side.
+  Rejected: keeping the
+  chat on the original (the user is no longer looking at it), and retargeting
+  the server thread on Save As (no API for it today; FRONT-3405 tracks
+  server-owned workflow identity).
 
 The gate lives in the lookups, not only in the adoption watcher, because
 navigation consumers (`TabLinkCard`, `useAgentTargetNavigation`) resolve

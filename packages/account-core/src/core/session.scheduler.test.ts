@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   EXCHANGE_URL,
   NINETY_MINUTES_MS,
+  jsonResponse,
   manualIdentity,
   memoryStorage,
+  mintBody,
   mintResponse,
   testUser,
 } from './__fixtures__/sessionFakes'
@@ -18,6 +20,9 @@ import type {
   SessionSnapshot,
 } from './session'
 import { createSessionClient } from './session'
+
+const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000
+const LONGEST_TIMER_DELAY_MS = 2_147_483_647
 
 function makeClient(
   overrides: Partial<SessionClientOptions> = {},
@@ -162,6 +167,63 @@ describe('opt-in refresh scheduler', () => {
     expect(fetchImpl, 'no re-mint before the floor').toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1_100)
     expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not re-mint in a loop when the expiry is beyond the longest timer delay', async () => {
+    const expires_at = new Date(Date.now() + SIXTY_DAYS_MS).toISOString()
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      jsonResponse(200, mintBody({ token: 'long-jwt', expires_at })),
+    )
+    const identity = manualIdentity()
+    const client = makeClient({ fetchImpl }, identity.port)
+
+    identity.fire(testUser())
+    await vi.waitFor(() => {
+      expect(client.getToken()).toBe('long-jwt')
+    })
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(fetchImpl).toHaveBeenCalledOnce()
+
+    await vi.advanceTimersByTimeAsync(LONGEST_TIMER_DELAY_MS)
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a long-lived token until its expiry after retries are exhausted', async () => {
+    const outcomes: string[] = []
+    const expiresAt = Date.now() + SIXTY_DAYS_MS
+    const expires_at = new Date(expiresAt).toISOString()
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(async () =>
+        jsonResponse(200, mintBody({ token: 'long-jwt', expires_at })),
+      )
+      .mockImplementation(async () => new Response('{}', { status: 503 }))
+    const identity = manualIdentity()
+    const client = makeClient(
+      {
+        fetchImpl,
+        refreshScheduler: {
+          onScheduledOutcome: (report) => outcomes.push(report.outcome),
+        },
+      },
+      identity.port,
+    )
+
+    identity.fire(testUser())
+    await vi.waitFor(() => {
+      expect(client.getToken()).toBe('long-jwt')
+    })
+    await vi.advanceTimersByTimeAsync(expiresAt - Date.now() - 1000)
+
+    expect(outcomes.at(-1)).toBe('retries_exhausted')
+    expect(client.getToken()).toBe('long-jwt')
+
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(outcomes.at(-1)).toBe('expired')
+    expect(client.getSnapshot().phase).toBe('error')
   })
 
   it('stops scheduling on sign-out', async () => {
@@ -762,6 +824,30 @@ describe('cross-tab refresh coordination', () => {
       tab.published.map((credential) => credential.token),
       'the fallback mint is published so the rest of a leaderless cohort adopts instead of stampeding',
     ).toEqual(['jwt-1', 'jwt-2'])
+  })
+
+  it('a follower does not re-mint in a loop when jitter would exceed the longest timer delay', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const expires_at = new Date(Date.now() + SIXTY_DAYS_MS).toISOString()
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      jsonResponse(200, mintBody({ token: 'long-jwt', expires_at })),
+    )
+    const identity = manualIdentity()
+    const client = makeClient(
+      {
+        fetchImpl,
+        refreshScheduler: { crossTab: { port: fakeCrossTabPort().port } },
+      },
+      identity.port,
+    )
+
+    identity.fire(testUser())
+    await vi.waitFor(() => {
+      expect(client.getToken()).toBe('long-jwt')
+    })
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(fetchImpl).toHaveBeenCalledOnce()
   })
 
   it('a promoted follower retakes the schedule without jitter', async () => {

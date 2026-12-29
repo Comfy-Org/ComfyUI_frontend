@@ -499,7 +499,7 @@ export class LayoutFollowerBridge extends EventTarget {
       subscribed.workflowId !== this.reseedBlockedUntilConfirmedWorkflowId &&
       !subscribed.ok &&
       subscribed.code === STALE_SCHEMA_RESEED_REQUIRED &&
-      subscribed.expectedSeq
+      subscribed.expectedSeq !== undefined
         ? {
             workflowId: subscribed.workflowId,
             expectedSeq: subscribed.expectedSeq,

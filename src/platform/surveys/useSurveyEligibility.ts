@@ -4,6 +4,7 @@ import { computed, toValue } from 'vue'
 import { isCloud, isDesktop, isNightly } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
+import { isSurveyActive } from './surveyActivity'
 import { useFeatureUsageTracker } from './useFeatureUsageTracker'
 
 export interface FeatureSurveyConfig {
@@ -13,6 +14,12 @@ export interface FeatureSurveyConfig {
   triggerThreshold?: number
   delayMs?: number
   enabled?: boolean
+  /**
+   * UTC date-time (ending in `Z`) after which the survey stops showing and
+   * stops counting usage, e.g. `'2027-03-31T00:00:00Z'`. Any other format, or
+   * an impossible date, counts as already expired. Omit for no time limit.
+   */
+  expiresAt?: string
   /**
    * How the survey is presented.
    * - `floating` (default): auto-popup in the lower-right once eligible.
@@ -49,7 +56,7 @@ export function useSurveyEligibility(
   const delayMs = computed(
     () => resolvedConfig.value.delayMs ?? DEFAULT_DELAY_MS,
   )
-  const isSurveyEnabled = computed(() => resolvedConfig.value.enabled ?? true)
+  const isSurveyEnabled = computed(() => isSurveyActive(resolvedConfig.value))
 
   const isNightlyLocalhost = computed(() => isNightly && !isCloud && !isDesktop)
 

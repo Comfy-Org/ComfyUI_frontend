@@ -1039,6 +1039,20 @@ describe('WidgetSelectDefault', () => {
       expect(onUpdate).toHaveBeenCalledWith('alpine')
     })
 
+    it('wraps arrow navigation between the first and last options', async () => {
+      const { user } = renderComponent(
+        createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo']),
+        'alpha',
+      )
+
+      await openDropdown(user)
+      await expectHighlightedOption('alpha')
+      await user.keyboard('{ArrowUp}')
+      await expectHighlightedOption('echo')
+      await user.keyboard('{ArrowDown}')
+      await expectHighlightedOption('alpha')
+    })
+
     it('does not emit a blank value when Escape closes the dropdown', async () => {
       const { onUpdate, user } = renderComponent(
         createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo']),

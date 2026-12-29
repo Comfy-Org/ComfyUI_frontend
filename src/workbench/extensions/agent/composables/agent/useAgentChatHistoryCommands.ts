@@ -263,7 +263,12 @@ export function useAgentChatHistoryCommands({
         (agentPanelStore.isRetainedTarget(workflow)
           ? (session.boundWorkflowId() ?? undefined)
           : undefined)
-      if (deletedWorkflowId === undefined) return
+      if (
+        deletedWorkflowId === undefined ||
+        (bindingStore.followsSaveAs(deletedWorkflowId) &&
+          bindingStore.tabPathFor(deletedWorkflowId) === workflow.path)
+      )
+        return
       after(() => {
         workflowIds.forgetCloudWorkflowId(deletedWorkflowId)
         bindingStore.unbindWorkflow(deletedWorkflowId)

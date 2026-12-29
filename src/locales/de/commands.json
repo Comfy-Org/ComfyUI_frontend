@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "Vorlagen durchsuchen"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Set/Get-Nodes in benannte Verbindungen umwandeln"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Kopieren"
   },

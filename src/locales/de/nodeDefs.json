@@ -2018,7 +2018,7 @@
     "inputs": {
       "draft_task_id": {
         "name": "draft_task_id",
-        "tooltip": "Der Output draft_task_id eines Seedance-2.5-Node, der mit dem Modell Seedance 2.5 Draft ausgeführt wurde, oder eine eingefügte Entwurfs-Task-ID. Setzen Sie die Seed-Steuerung dieses Node auf „fest“, da der nächste Durchlauf sonst einen neuen Entwurf erzeugt, anstatt den von Ihnen überprüften wiederzuverwenden. Ein Entwurf kann 7 Tage nach seiner Erstellung gerendert werden."
+        "tooltip": "Die Ausgabe draft_task_id eines Seedance-Node-Laufs mit dem Modell Seedance 2.5 Draft oder eine eingefügte Entwurfs-Task-ID. Setzen Sie die Seed-Steuerung dieses Nodes auf „fixed“, andernfalls erzeugt der nächste Lauf einen neuen Entwurf, anstatt den von Ihnen geprüften wiederzuverwenden. Ein Entwurf kann bis zu 7 Tage nach seiner Erstellung gerendert werden."
       },
       "resolution": {
         "name": "Auflösung",
@@ -2036,8 +2036,8 @@
     }
   },
   "ByteDance2FirstLastFrameNode": {
-    "description": "Generiert mit Seedance 2.5 oder 2.0 ein Video aus einem Bild des ersten Frames und einem optionalen Bild des letzten Frames.",
-    "display_name": "ByteDance Seedance 2.5: Video aus erstem und letztem Frame",
+    "description": "Generieren Sie mit Seedance 2.6, 2.5 oder 2.0 ein Video aus einem Bild für das erste Frame und optional einem Bild für das letzte Frame.",
+    "display_name": "ByteDance Seedance 2.6 Erstes-letztes-Frame zu Video",
     "inputs": {
       "control_after_generate": {
         "name": "Steuerung nach dem Generieren"
@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "Seedance 2.5 für das neueste Modell, Videos bis zu 30 Sekunden sowie 4K- und mp4/mov-Ausgabe; Seedance 2.5 Draft für eine schnelle 480p-Vorschau, deren draft_task_id das 1080p- oder 4K-Endergebnis im Node Seedance 2.5 Draft to Final Video rendert; Seedance 2.5 Flash für 480p- und 720p-Videos bis zu 30 Sekunden; Seedance 2.0 für maximale Qualität und 4K; Fast zur Geschwindigkeitsoptimierung; Mini für die schnellste, kostengünstigste Generierung."
+        "tooltip": "Seedance 2.6 für das neueste Modell und Videos von 720p bis 4k mit bis zu 30 Sekunden; Seedance 2.5 für Videos von 480p bis 4k mit bis zu 30 Sekunden; Seedance 2.5 Draft für eine schnelle 480p-Vorschau, deren draft_task_id das 1080p- oder 4k-Endergebnis im Node „Seedance 2.5 Draft to Final Video“ rendert; Seedance 2.5 Flash für 480p- und 720p-Videos mit bis zu 30 Sekunden; Seedance 2.0 für maximale Qualität und 4k; Fast für Geschwindigkeitsoptimierung; Mini für die schnellste und kostengünstigste Generierung."
       },
       "model_duration": {
         "name": "Dauer"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "Modell",
-        "tooltip": "Seedance 2.5 für das neueste Modell, Videos bis zu 30 Sekunden sowie 4K- und mp4/mov-Ausgabe; Seedance 2.5 Draft für eine schnelle 480p-Vorschau, deren draft_task_id das 1080p- oder 4K-Endergebnis im Node Seedance 2.5 Draft to Final Video rendert; Seedance 2.5 Flash für 480p- und 720p-Videos bis zu 30 Sekunden; Seedance 2.0 für maximale Qualität und 4K; Fast zur Geschwindigkeitsoptimierung; Mini für die schnellste, kostengünstigste Generierung."
+        "tooltip": "Seedance 2.6 für das neueste Modell und Videos von 720p bis 4k mit bis zu 30 Sekunden; Seedance 2.5 für Videos von 480p bis 4k mit bis zu 30 Sekunden; Seedance 2.5 Draft für eine schnelle 480p-Vorschau, deren draft_task_id das 1080p- oder 4k-Endergebnis im Node „Seedance 2.5 Draft to Final Video“ rendert; Seedance 2.5 Flash für 480p- und 720p-Videos mit bis zu 30 Sekunden; Seedance 2.0 für maximale Qualität und 4k; Fast für Geschwindigkeitsoptimierung; Mini für die schnellste und kostengünstigste Generierung."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2150,15 +2150,15 @@
     }
   },
   "ByteDance2ReferenceNodeV2": {
-    "description": "Generieren, bearbeiten oder erweitern Sie Videos mit Seedance 2.5 oder 2.0 anhand von Referenzbildern, Videos und Audio. Unterstützt multimodale Referenzen, Videobearbeitung und Videoerweiterung.",
-    "display_name": "ByteDance Seedance 2.5 Referenz zu Video",
+    "description": "Generieren, bearbeiten oder erweitern Sie Videos mit Seedance 2.6, 2.5 oder 2.0 unter Verwendung von Referenzbildern, Videos und Audio. Unterstützt multimodale Referenzen, Videobearbeitung und Videoerweiterung.",
+    "display_name": "ByteDance Seedance 2.6 Referenz zu Video",
     "inputs": {
       "control_after_generate": {
         "name": "Steuerung nach Generierung"
       },
       "model": {
         "name": "Modell",
-        "tooltip": "Seedance 2.5 für das neueste Modell, Videos bis zu 30 Sekunden sowie 4K- und mp4/mov-Ausgabe; Seedance 2.5 Draft für eine schnelle 480p-Vorschau, deren draft_task_id das 1080p- oder 4K-Endergebnis im Node Seedance 2.5 Draft to Final Video rendert; Seedance 2.5 Flash für 480p- und 720p-Videos bis zu 30 Sekunden; Seedance 2.0 für maximale Qualität und 4K; Fast zur Geschwindigkeitsoptimierung; Mini für die schnellste, kostengünstigste Generierung."
+        "tooltip": "Seedance 2.6 für das neueste Modell und Videos von 720p bis 4k mit bis zu 30 Sekunden; Seedance 2.5 für Videos von 480p bis 4k mit bis zu 30 Sekunden; Seedance 2.5 Draft für eine schnelle 480p-Vorschau, deren draft_task_id das 1080p- oder 4k-Endergebnis im Node „Seedance 2.5 Draft to Final Video“ rendert; Seedance 2.5 Flash für 480p- und 720p-Videos mit bis zu 30 Sekunden; Seedance 2.0 für maximale Qualität und 4k; Fast für Geschwindigkeitsoptimierung; Mini für die schnellste und kostengünstigste Generierung."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2207,15 +2207,15 @@
     }
   },
   "ByteDance2TextToVideoNode": {
-    "description": "Generieren Sie Videos mit Seedance-2.5- oder -2.0-Modellen basierend auf einem Text-Prompt.",
-    "display_name": "ByteDance Seedance 2.5 Text zu Video",
+    "description": "Generieren Sie mit den Modellen Seedance 2.6, 2.5 oder 2.0 anhand eines Text-Prompts ein Video.",
+    "display_name": "ByteDance Seedance 2.6 Text zu Video",
     "inputs": {
       "control_after_generate": {
         "name": "Steuerung nach Generierung"
       },
       "model": {
         "name": "Modell",
-        "tooltip": "Seedance 2.5 für das neueste Modell, Videos bis zu 30 Sekunden sowie 4K- und mp4/mov-Ausgabe; Seedance 2.5 Draft für eine schnelle 480p-Vorschau, deren draft_task_id das 1080p- oder 4K-Endergebnis im Node Seedance 2.5 Draft to Final Video rendert; Seedance 2.5 Flash für 480p- und 720p-Videos bis zu 30 Sekunden; Seedance 2.0 für maximale Qualität und 4K; Fast zur Geschwindigkeitsoptimierung; Mini für die schnellste, kostengünstigste Generierung."
+        "tooltip": "Seedance 2.6 für das neueste Modell und Videos von 720p bis 4k mit bis zu 30 Sekunden; Seedance 2.5 für Videos von 480p bis 4k mit bis zu 30 Sekunden; Seedance 2.5 Draft für eine schnelle 480p-Vorschau, deren draft_task_id das 1080p- oder 4k-Endergebnis im Node „Seedance 2.5 Draft to Final Video“ rendert; Seedance 2.5 Flash für 480p- und 720p-Videos mit bis zu 30 Sekunden; Seedance 2.0 für maximale Qualität und 4k; Fast für Geschwindigkeitsoptimierung; Mini für die schnellste und kostengünstigste Generierung."
       },
       "model_duration": {
         "name": "Dauer"
@@ -2408,6 +2408,115 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToMesh": {
+    "description": "Wandeln Sie Fotos eines Objekts mit ByteDance Seed3D 3.0 in ein untexturiertes 3D-Mesh um, für den 3D-Druck oder als Basismodell. Die Vorderansicht ist erforderlich; eine Rückansicht korrigiert die Seite, die die Vorderansicht nicht zeigen kann.",
+    "display_name": "ByteDance Seed3D 3.0: Bild(er) zu Mesh",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "Feine Oberflächenreliefs beginnen bei high. Modelle mit low und medium sind etwa 2 Einheiten groß, Modelle mit high und höher etwa 1."
+      },
+      "geometry_quality_face_count": {
+        "name": "face_count"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "image_bottom"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToModel": {
+    "description": "Wandeln Sie Fotos eines Objekts mit ByteDance Seed3D 3.0 in ein texturiertes 3D-Modell um. Die Vorderansicht ist erforderlich; eine Rückansicht korrigiert die Seite, die die Vorderansicht nicht zeigen kann.",
+    "display_name": "ByteDance Seed3D 3.0: Bild(er) zu Modell",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "Feine Oberflächenreliefs beginnen bei high. Modelle mit low und medium sind etwa 2 Einheiten groß, Modelle mit high und höher etwa 1."
+      },
+      "geometry_quality_face_count": {
+        "name": "Flächenanzahl"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "unteres Bild"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      },
+      "texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D-Modell",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Grundfarbe",
+        "tooltip": null
+      },
+      "2": {
+        "name": "Metallisch",
+        "tooltip": null
+      },
+      "3": {
+        "name": "Rauheit",
         "tooltip": null
       }
     }
@@ -4332,6 +4441,15 @@
       },
       "conditioning_to": {
         "name": "conditioning_to"
+      }
+    }
+  },
+  "ConditioningEmpty": {
+    "description": "Konditionierung ohne Prompt für Modelle, die keinen verwenden. Benötigt keinen Text-Encoder.",
+    "display_name": "Leere Konditionierung",
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -8291,7 +8409,7 @@
       },
       "threshold": {
         "name": "threshold",
-        "tooltip": "`result` ist true, wenn die Bewertung mindestens diesem Wert entspricht. Saubere, scharfe Bilder erreichen etwa 7 bis 8, stark beschädigte etwa 3 bis 5."
+        "tooltip": "`result` ist wahr, wenn der Score mindestens diesem Wert entspricht. Saubere, scharfe Bilder erreichen etwa 7 bis 8,5, stark beschädigte etwa 2 bis 5."
       },
       "video": {
         "name": "Video",
@@ -8334,7 +8452,7 @@
       },
       "threshold": {
         "name": "Schwellenwert",
-        "tooltip": "Die Antwort lautet „Ja“, wenn die Wahrscheinlichkeit für „Ja“ mindestens diesem Wert entspricht. Eindeutige Ja-Antworten erreichen einen Score von etwa 0,85 bis 0,92; 0,9 oder mehr weist daher viele davon zurück."
+        "tooltip": "Die Antwort lautet „Ja“, wenn die Wahrscheinlichkeit für „Ja“ mindestens diesem Wert entspricht. Eindeutige Ja-Antworten erreichen mit gemini-decision-2 etwa 0,97 bis 0,99 und mit gemini-decision-1 etwa 0,85 bis 0,92."
       },
       "video": {
         "name": "Video",
@@ -12637,6 +12755,25 @@
       }
     }
   },
+  "KandinskyImageSRScheduler": {
+    "description": "Sigmas für Kandinsky ImageSR, das in einem einzelnen Euler-Schritt sampelt. Kreativität legt das Start-Sigma fest. Skalieren Sie das Bild mit bikubischer Interpolation um den Skalierungsfaktor hoch, teilen Sie es mit {'%'} Überlappung in Kacheln von 1024x1024 oder größer auf, kodieren Sie sie mit dem FLUX.1 VAE und führen Sie die dekodierten Kacheln mit derselben Überlappung zusammen. Größere Kacheln erzielen leicht höhere Scores und benötigen mehr VRAM.",
+    "display_name": "Kandinsky ImageSR-Scheduler",
+    "inputs": {
+      "creativity": {
+        "name": "Kreativität",
+        "tooltip": "Höhere Werte generieren mehr neue Details. Dezimalwerte interpolieren zwischen den Referenzstufen."
+      },
+      "scale": {
+        "name": "Skalierung",
+        "tooltip": "Der Faktor, um den das Bild hochskaliert wurde; für alles Größere 4. Werte zwischen 1, 2 und 4 interpolieren zwischen den Referenzstufen."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "KarrasScheduler": {
     "display_name": "KarrasScheduler",
     "inputs": {
@@ -15834,11 +15971,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "Extrahieren Sie eine Graustufen-Alpha-Matte (Weiß ist Vordergrund), die dem Eingabevideo Frame für Frame entspricht. Verwenden Sie Get Video Components und Image To Mask, um sie in eine mask umzuwandeln. Audio wird nicht beibehalten.",
+    "description": "Extrahiert eine Graustufen-Alpha-Matte (Weiß ist Vordergrund), die dem Eingabevideo Bild für Bild entspricht. Optionale Masken wählen aus, für welches Motiv eine Matte erstellt wird. Verwenden Sie Get Video Components und Image To Mask, um die Matte in eine mask umzuwandeln. Audio wird nicht beibehalten.",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "Steuerung nach Generierung"
+      },
+      "mask_count": {
+        "name": "Maskenanzahl",
+        "tooltip": "Wie viele Motivmasken gesendet werden sollen. Mit 0 erstellt LTX eine Matte für das Hauptmotiv. Beginnen Sie mit einer mask bei Frame 0; mehr über den Clip verteilte Masken sorgen dafür, dass ein schnelles Motiv nachverfolgt wird."
       },
       "seed": {
         "name": "Seed",
@@ -15846,7 +15987,7 @@
       },
       "video": {
         "name": "Video",
-        "tooltip": "Bis zu 10 Sekunden, maximal 3840x2160 in jeder Ausrichtung."
+        "tooltip": "In jeder Ausrichtung maximal 3840x2160, die kurze Seite mindestens 480. Bis zu 3072 Frames bei 1080p, 2800 Frames bei 1440p und 720 Frames bei 4K."
       }
     },
     "outputs": {
@@ -15874,6 +16015,40 @@
       "video": {
         "name": "Video",
         "tooltip": "Die grobe Komposition: das bereits über dem Filmmaterial platzierte Element. 20 bis 60 fps, bis zu 20 Sekunden, mindestens 448x256 und höchstens 3840x2176, in beliebiger Ausrichtung. Bis zu 761 Frames bei 1080p, 417 Frames bei 1440p und 185 Frames bei 4K."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "Rendert ein 3D-Layout, etwa ein Clay-Render oder einen Viewport-Playblast, im Look eines Referenzbilds. Das Layout bestimmt Kamera, Bewegung und Timing; das Look-Bild wird zum ersten Frame. Größe, Framerate, Frameanzahl und Audio bleiben erhalten.",
+    "display_name": "LTX-Video-Layout zum Rendern",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "keyframes": {
+        "name": "Keyframes",
+        "tooltip": "Wie viele weitere gerenderte Layout-Frames am Clip fixiert werden sollen."
+      },
+      "look": {
+        "name": "Look",
+        "tooltip": "Der erste Frame des Layouts, im finalen Look gerendert, z. B. mit einem Bildbearbeitungsmodell. Er wird mittig auf das Video zugeschnitten. Ein Look, der eine andere Szene zeigt, ersetzt den Inhalt des Layouts."
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Beschreiben Sie das Rendering. Das Look-Bild steuert das Ergebnis, daher funktioniert der Standardwert, wenn es zum Layout passt. Hier benannte Objekte können erscheinen, auch wenn das Layout keine enthält."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Seed, der bestimmt, ob der Node erneut ausgeführt werden soll; die tatsächlichen Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      },
+      "video": {
+        "name": "Video",
+        "tooltip": "Das Layout. 20 bis 60 fps, bis zu 385 Frames, lange Seite höchstens 1920, kurze Seite mindestens 512."
       }
     },
     "outputs": {
@@ -17866,6 +18041,96 @@
       },
       "model_seed": {
         "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoApi": {
+    "description": "Generiert mit dem Muse-Video-Modell von Meta ein Video mit Audio aus einem Text-Prompt, optional angeleitet durch Referenzbilder und Audio.",
+    "display_name": "Meta Muse Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Zu verwendendes Modell."
+      },
+      "model_duration": {
+        "name": "Dauer"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "model_seed": {
+        "name": "Seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoEditApi": {
+    "description": "Bearbeitet vorhandene Videos oder folgt ihnen anhand eines Text-Prompts mit Metas Muse-Video-Modell.",
+    "display_name": "Meta Muse Video Edit",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach der Generierung"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Zu verwendendes Modell."
+      },
+      "model_duration": {
+        "name": "Dauer"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "model_seed": {
+        "name": "Seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoExtendApi": {
+    "description": "Erweitert ein vorhandenes Video anhand eines Text-Prompts mit Metas Muse-Video-Modell.",
+    "display_name": "Meta Muse Video Extend",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach der Generierung"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Zu verwendendes Modell."
+      },
+      "model_duration": {
+        "name": "Dauer"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "model_seed": {
+        "name": "Seed"
       }
     },
     "outputs": {
@@ -21724,6 +21989,61 @@
       }
     }
   },
+  "MossImageNode": {
+    "description": "Generiert mit MOSS Image aus einem Prompt ein Bild, optional mit Bounding Boxes zur Platzierung von Objekten und Text.",
+    "display_name": "MOSS Image",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "bounding_boxes": {
+        "name": "bounding_boxes",
+        "tooltip": "Optionale Rahmen aus Create Bounding Boxes, die Objekte oder Text im Bild platzieren. Die Positionen beziehen sich auf die Canvas; geben Sie daher das Seitenverhältnis des Bildes an."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach der Generierung"
+      },
+      "guidance_scale": {
+        "name": "Guidance-Skala",
+        "tooltip": "Wie genau dem Prompt gefolgt werden soll. MOSS empfiehlt 3 bis 6, bei kurzen Prompts höher."
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "SFT rendert Text zuverlässiger. Base ist das Modell vor dem Fine-Tuning und hat ein anderes Erscheinungsbild."
+      },
+      "negative_prompt": {
+        "name": "Negativer Prompt",
+        "tooltip": "Was weniger gezeigt werden soll. Hat bei einer Guidance-Skala von 1 keine Auswirkung."
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Was generiert werden soll. Beschreiben Sie hier bei Bounding Boxes die gesamte Szene und den Stil. Prompt und Boxes funktionieren zusammen am besten mit weniger als 10.000 Zeichen."
+      },
+      "prompt_enhance": {
+        "name": "Prompt verbessern",
+        "tooltip": "Lassen Sie MOSS den Prompt mit mehr Details umschreiben, was besonders bei kurzen Prompts hilft. Die Ergebnisse variieren dann auch mit demselben Seed. Wird nicht verwendet oder berechnet, wenn Bounding Boxes verbunden sind."
+      },
+      "resolution": {
+        "name": "Auflösung"
+      },
+      "seed": {
+        "name": "Seed"
+      },
+      "steps": {
+        "name": "Schritte",
+        "tooltip": "Weniger Schritte sind schneller, aber weniger detailliert. MOSS empfiehlt mindestens 50."
+      },
+      "watermark": {
+        "name": "Wasserzeichen",
+        "tooltip": "Ob dem Bild ein Wasserzeichen „KI-generiert“ hinzugefügt werden soll."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MultiGPU_WorkUnits": {
     "description": "Bereitet das Modell darauf vor, das Sampling durch Aufteilung der Arbeitseinheiten zu beschleunigen.\n\nSollte nach Nodes platziert werden, die das Modellobjekt selbst ändern, etwa Compile- oder Attention-Switch-Nodes.\n\nAbgesehen von diesen Ausnahmen kann dieser Node in beliebiger Reihenfolge platziert werden.",
     "display_name": "MultiGPU cfg-Aufteilung",
@@ -24272,6 +24592,76 @@
       }
     }
   },
+  "QuiverIconsNode": {
+    "description": "Generieren Sie mit Quiver AI ein abgestimmtes Set von Icon-SVGs anhand einer gemeinsamen Stilvorgabe.",
+    "display_name": "Quiver-Icon-Set",
+    "inputs": {
+      "colors": {
+        "name": "Farben",
+        "tooltip": "Durch Kommas getrennte Hex-Farben, aus denen das Set gezeichnet werden soll, etwa #0f172a, #f97316. Leer lassen, damit das Modell auswählt."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach der Generierung"
+      },
+      "fill_style": {
+        "name": "fill_style",
+        "tooltip": "Ob die Icons als Konturen oder als gefüllte Formen gezeichnet werden."
+      },
+      "height": {
+        "name": "Höhe",
+        "tooltip": "Höhe der Ausgabe-SVG-Canvas (viewBox) in Benutzereinheiten. Legen Sie sowohl Breite als auch Höhe fest, um Ausgabegröße und Seitenverhältnis zu steuern; lassen Sie einen der Werte auf 0, damit das Modell auswählt, was üblicherweise eine quadratische Canvas ergibt."
+      },
+      "line_cap": {
+        "name": "line_cap",
+        "tooltip": "Wie offene Linienenden gezeichnet werden."
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell zum Zeichnen des Sets. Telos berücksichtigt Strukturen stärker und bewahrt bei komplexen Icons Details besser, bei ungefähr gleichem Preis."
+      },
+      "save_style": {
+        "name": "save_style",
+        "tooltip": "Fordern Sie Quiver auf, den Stil dieses Durchlaufs zu speichern und seine ID zurückzugeben, damit spätere Durchläufe das Set erweitern können. Vorbehaltlich der Speicherrichtlinie Ihrer Quiver-Organisation."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Seed, um zu bestimmen, ob der Node erneut ausgeführt werden soll; die tatsächlichen Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      },
+      "stroke_width": {
+        "name": "stroke_width",
+        "tooltip": "Exakte Strichstärke für jede Kontur in Benutzereinheiten. Bei 0 wählt das Modell."
+      },
+      "style_prompt": {
+        "name": "style_prompt",
+        "tooltip": "Das Erscheinungsbild, das alle Icons im Set teilen, etwa Strichstärke, Linienenden, Ecken, Farbe und Detailgrad."
+      },
+      "style_ref": {
+        "name": "style_ref",
+        "tooltip": "Eine gespeicherte Stil-ID aus einem früheren Durchlauf, um neue Motive in genau diesem Stil zu zeichnen. Hat Vorrang vor dem Style-Prompt, Referenzbildern und den unten stehenden Stil-Widgets."
+      },
+      "style_reference_images": {
+        "name": "style_reference_images",
+        "tooltip": "Bis zu 14 vorhandene Icons, deren Stil übernommen wird."
+      },
+      "subjects": {
+        "name": "Motive",
+        "tooltip": "Ein Icon-Motiv pro Zeile, bis zu 9. Die Motive müssen sich voneinander unterscheiden; leere Zeilen werden ignoriert."
+      },
+      "width": {
+        "name": "Breite",
+        "tooltip": "Breite der Ausgabe-SVG-Canvas (viewBox) in Benutzereinheiten. Legen Sie sowohl Breite als auch Höhe fest, um Ausgabegröße und Seitenverhältnis zu steuern; lassen Sie einen der Werte auf 0, damit das Modell auswählt, was üblicherweise eine quadratische Canvas ergibt."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "Ein SVG pro Motiv in der Reihenfolge, in der die Motive aufgeführt wurden."
+      },
+      "1": {
+        "name": "style_ref",
+        "tooltip": "Die gespeicherte Stil-ID, wenn save_style eine angefordert hat und Quiver sie gespeichert hat. Geben Sie sie wieder in style_ref ein, um Motive im selben Stil hinzuzufügen."
+      }
+    }
+  },
   "QuiverImageToSVGNode": {
     "description": "Vektorisiert ein Rasterbild mit Quiver AI in SVG.",
     "display_name": "Quiver Bild zu SVG (Legacy)",
@@ -26190,6 +26580,10 @@
       "0": {
         "name": "model_file",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
       }
     }
   },
@@ -26267,6 +26661,53 @@
       "0": {
         "name": "model_file",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_PolyGen": {
+    "description": "Erstellen Sie ein sauberes Low-Poly-Modell aus Bildern, Text, einer Rodin-Aufgabe oder einem vorhandenen 3D-Modell.",
+    "display_name": "Rodin 3D Smart Low-Poly",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Wird nicht an Rodin gesendet. Ändern Sie ihn, um mit denselben Eingaben erneut auszuführen."
+      },
+      "source": {
+        "name": "Quelle"
+      },
+      "source_face_count": {
+        "name": "face_count"
+      },
+      "source_geometry_file_format": {
+        "name": "geometry_file_format"
+      },
+      "source_material": {
+        "name": "Material"
+      },
+      "source_mesh_mode": {
+        "name": "mesh_mode"
+      },
+      "source_resolution": {
+        "name": "Auflösung"
+      },
+      "source_texture_mode": {
+        "name": "texture_mode"
+      },
+      "source_uhd_texture": {
+        "name": "uhd_texture"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
+        "tooltip": null
       }
     }
   },
@@ -26294,6 +26735,44 @@
       },
       "1": {
         "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_Rigging": {
+    "description": "Fügt einem 3D-Charakter oder einer Kreatur ein Skelett und Skin-Weighte hinzu, mit einer optionalen Standardanimation.",
+    "display_name": "Rodin 3D-Rigging",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Eine GLB-, FBX-, OBJ-, STL- oder USDZ-Datei eines einzelnen Charakters, aufrecht stehend und nach vorn gerichtet: +Y oben und +Z vorn oder bei STL +Z oben und -Y vorn. Verbinden Sie entweder diese oder rodin_task_id."
+      },
+      "rodin_task_id": {
+        "name": "rodin_task_id",
+        "tooltip": "Task-ID von einem Rodin-Gen-2.5-Node. Verbinden Sie entweder diesen oder model_3d."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Wird nicht an Rodin gesendet. Ändern Sie ihn, um mit denselben Eingaben erneut auszuführen."
+      },
+      "skeleton": {
+        "name": "Skelett",
+        "tooltip": "auto wählt das passendste Skelett aus. Wählen Sie selbst eines aus, um eine Animation hinzuzufügen."
+      },
+      "skeleton_export_format": {
+        "name": "export_format"
+      },
+      "skinning_method": {
+        "name": "skinning_method",
+        "tooltip": "Wie die Oberfläche den Knochen folgt. Probieren Sie die andere Methode aus, wenn Teile gedehnt werden oder reißen."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
         "tooltip": null
       }
     }
@@ -29741,7 +30220,7 @@
       },
       "generate_type": {
         "name": "Generierungstyp",
-        "tooltip": "Geometrie gibt nur ein untexturiertes Mesh als GLB zurück."
+        "tooltip": "Geometry gibt ein untexturiertes Mesh nur als GLB zurück, das anschließend auch der OBJ-Ausgang enthält."
       },
       "generate_type_bake_lighting": {
         "name": "Beleuchtung einbacken"
@@ -29809,7 +30288,7 @@
       },
       "generate_type": {
         "name": "Generierungstyp",
-        "tooltip": "Geometrie gibt ein untexturiertes Mesh nur als GLB zurück."
+        "tooltip": "Geometry gibt ein untexturiertes Mesh nur als GLB zurück, das anschließend auch der OBJ-Ausgang enthält."
       },
       "generate_type_bake_lighting": {
         "name": "Beleuchtung einbrennen"
@@ -31617,7 +32096,7 @@
       },
       "quad": {
         "name": "Quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Ausgang und der GLB-Ausgang bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31657,11 +32136,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Nur befüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -31698,7 +32177,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Ausgang und der GLB-Ausgang bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31730,11 +32209,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur belegt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -31854,7 +32333,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Ausgang und der GLB-Ausgang bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31890,11 +32369,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Nur gefüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32116,11 +32595,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Wird nur befüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32176,11 +32655,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur ausgefüllt, wenn quad aktiviert ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32239,11 +32718,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur ausgefüllt, wenn quad aktiviert ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32281,11 +32760,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Gefüllt, wenn out_format glb ist."
+        "tooltip": "Das Modell im Format out_format. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Gefüllt, wenn out_format fbx ist."
+        "tooltip": "Das Modell im Format out_format. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32310,7 +32789,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Output. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Output und der GLB-Output bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       }
     },
     "outputs": {
@@ -32324,11 +32803,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Nur gefüllt, wenn quad aktiviert ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32385,11 +32864,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Wird befüllt, wenn out_format glb ist."
+        "tooltip": "Das Modell im Format out_format. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Wird befüllt, wenn out_format fbx ist."
+        "tooltip": "Das Modell im Format out_format. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32481,11 +32960,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn das Quellmodell FBX ist."
+        "tooltip": "Das Modell im Format des Quellmodells: FBX für eine FBX-Quelle wie ein Quad-Mesh, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur ausgefüllt, wenn das Quellmodell FBX ist, z. B. ein Quad-Mesh."
+        "tooltip": "Das Modell im Format des Quellmodells: FBX für eine FBX-Quelle wie ein Quad-Mesh, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "UV-Atlas",
@@ -32624,7 +33103,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher wird das Ergebnis am FBX-Output bereitgestellt und der GLB-Output bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32661,11 +33140,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Wird nur befüllt, wenn quad aktiviert ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32705,7 +33184,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Ausgang und der GLB-Ausgang bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32734,11 +33213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur belegt, wenn quad aktiviert ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32797,11 +33276,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn die Quelle ein Quad-Mesh oder ein FBX-Import ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX für Quad-Meshes und FBX-Importe, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Tripo gibt FBX für Quad-Meshes und FBX-Importe zurück; andernfalls leer."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX für Quad-Meshes und FBX-Importe, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32852,11 +33331,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn die Quelle ein Quad-Mesh oder ein FBX-Import ist."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX für Quad-Meshes und FBX-Importe, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Tripo gibt FBX für Quad-Meshes und FBX-Importe zurück; andernfalls leer."
+        "tooltip": "Das von Tripo zurückgegebene Modell: FBX für Quad-Meshes und FBX-Importe, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -37010,6 +37489,35 @@
     "outputs": {
       "0": {
         "name": "mesh",
+        "tooltip": null
+      }
+    }
+  },
+  "YuE2EncodeAceMusicFlashAudioCodes": {
+    "description": "Kodiert Audio-Codes aus ACE Music Flash Generate Music mit dem YuE2-Textencoder. Verbinden Sie seconds mit Empty YuE2 Latent Audio.",
+    "display_name": "YuE2 ACE Music Flash Audio-Codes kodieren",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "CLIP aus dem YuE2-Checkpoint."
+      },
+      "conditioning": {
+        "name": "Konditionierung",
+        "tooltip": "Konditionierung aus ACE Music Flash Generate Music."
+      },
+      "lyrics": {
+        "name": "Liedtext"
+      },
+      "style": {
+        "name": "Stil"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "Sekunden",
         "tooltip": null
       }
     }

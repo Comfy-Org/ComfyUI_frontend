@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "テンプレートを参照"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Set/Getノードを名前付きリンクに変換"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "コピー"
   },

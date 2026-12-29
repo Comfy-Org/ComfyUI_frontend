@@ -27,7 +27,9 @@ import { useRoute, useRouter } from 'vue-router'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   getSurveyCompletedStatus,
   getUserCloudStatus,
@@ -73,6 +75,15 @@ const {
           ? desktopLoginApprovalRoute()
           : destination(),
       )
+      return
+    }
+
+    await useAuthStore().awaitUnifiedMint()
+    if (useWorkspaceAuthStore().accountScheduledForDeletion) {
+      await useAuthActions().logout({
+        signInPath: router.resolve({ name: 'cloud-account-deleted' }).href,
+        continueToSignInOnError: true,
+      })
       return
     }
 

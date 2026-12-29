@@ -68,7 +68,9 @@
       @action="actOnCreditBanner"
       @dismiss="dismissCreditBanner"
     />
-    <BillingAddressCorrectionBanner />
+    <BillingAddressCorrectionBanner
+      :shown-skipped-reload-id="shownAddressSkipId"
+    />
     <section class="flex flex-col gap-3" data-testid="billing-plan-section">
       <h2 class="m-0 text-base font-medium text-foreground">
         {{ $t('workspacePanel.billingTab.credits.plan') }}
@@ -371,6 +373,7 @@ const {
   isUpdatingPayment: isUpdatingCreditPayment,
   act: actOnCreditBanner,
   dismiss: dismissCreditBanner,
+  shownAddressSkipId,
 } = useCreditBanner(suppressCreditBanner)
 const { state: planRow } = useBillingPlanRow()
 const planRowCopy = usePlanRowCopy()

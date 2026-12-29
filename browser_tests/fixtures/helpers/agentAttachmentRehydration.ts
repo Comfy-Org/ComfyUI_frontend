@@ -1,9 +1,7 @@
 import type { MediaKind } from '@comfyorg/assets-core/media'
-import type {
-  AgentMessage,
-  AgentPostMessageRequest,
-} from '@comfyorg/ingest-types'
+import type { AgentMessage } from '@comfyorg/ingest-types'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
@@ -50,7 +48,7 @@ export async function dropLibraryAsset(
 }
 
 export function resolvedImageRefs(
-  posted: AgentPostMessageRequest,
+  posted: ParsedAgentPostMessageRequest,
 ): Record<string, unknown> {
   return {
     text: posted.content,
@@ -65,8 +63,8 @@ export function resolvedImageRefs(
 
 export async function serveHistory(
   page: Page,
-  requests: AgentPostMessageRequest[],
-  content: (posted: AgentPostMessageRequest) => Record<string, unknown>,
+  requests: ParsedAgentPostMessageRequest[],
+  content: (posted: ParsedAgentPostMessageRequest) => Record<string, unknown>,
 ): Promise<void> {
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()

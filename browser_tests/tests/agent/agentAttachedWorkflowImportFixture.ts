@@ -1,10 +1,6 @@
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type {
-  AgentPostMessageRequest,
-  AgentRunMode,
-  UploadImageResponse,
-} from '@comfyorg/ingest-types'
+import type { AgentRunMode, UploadImageResponse } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -18,6 +14,7 @@ import {
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { expect } from '@playwright/test'
@@ -133,7 +130,7 @@ class AgentAttachedWorkflowImportFixture {
   public readonly attachedSourceNode: Locator
   public readonly attachmentName = `${IMPORTED_NAME}.json`
   public readonly expectedRequest: Pick<
-    AgentPostMessageRequest,
+    ParsedAgentPostMessageRequest,
     'workflow_id' | 'attachments'
   > = {
     workflow_id: CURRENT_WORKFLOW_ID,
@@ -145,7 +142,7 @@ class AgentAttachedWorkflowImportFixture {
   public readonly userRequest = USER_REQUEST
 
   private readonly hostSocket: AgentFollowerHostSocket
-  private postedTurnValue: AgentPostMessageRequest | Error | undefined
+  private postedTurnValue: ParsedAgentPostMessageRequest | Error | undefined
   private turnAcceptance: Promise<void> | undefined
 
   constructor(private readonly page: Page) {
@@ -252,7 +249,7 @@ class AgentAttachedWorkflowImportFixture {
     await this.agentPanel.sendMessage(USER_REQUEST)
   }
 
-  async postedTurn(): Promise<AgentPostMessageRequest> {
+  async postedTurn(): Promise<ParsedAgentPostMessageRequest> {
     await expect.poll(() => this.postedTurnValue).toBeDefined()
     if (this.postedTurnValue === undefined)
       throw new Error('The attached-workflow turn was not posted')
