@@ -9,11 +9,13 @@ import { defineComponent, nextTick } from 'vue'
 import { i18n } from '@/i18n'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/management/services/workflowService'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   getAccountStorageScope,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
@@ -2494,6 +2496,52 @@ describe('restoring a chat target on Desktop/Local', () => {
       expect(panel.selectedWorkflow?.path ?? null).toBe(selectedPath)
       expect(panel.targetUnavailable).toBe(unavailable)
       expect(bindings.workflowIdFor(saved.path)).toBe(boundId)
+    },
+  )
+
+  const savedPath = 'workflows/saved.json'
+  it.for([
+    {
+      id: 'graph-a',
+      committed: 'wf-saved',
+      openPath: savedPath,
+      closedPath: undefined,
+    },
+    {
+      id: 'graph-b',
+      committed: null,
+      openPath: undefined,
+      closedPath: savedPath,
+    },
+  ])(
+    'verifies an unloaded background tab on restore and close (loads $id)',
+    async ({ id, committed, openPath, closedPath }, { onTestFinished }) => {
+      const path = savedPath
+      const key = StorageKeys.agentWorkflowTabBindings(getAccountStorageScope())
+      const record = { tabPath: path, graphId: 'graph-a' }
+      localStorage.setItem(
+        key,
+        JSON.stringify({ 'wf-saved': { ...record, confirmedAt: Date.now() } }),
+      )
+      const { selection, workflows, bindings, panel } = setup()
+      const saved = new ComfyWorkflow({ path, modified: 1, size: 1 })
+      workflows.attachWorkflow(saved)
+      workflows.openWorkflowsInBackground({ right: [path] })
+      await nextTick()
+      expect(saved.isLoaded).toBe(false)
+      const read = vi
+        .spyOn(api, 'getUserData')
+        .mockResolvedValue(new Response(JSON.stringify({ ...blankGraph, id })))
+      onTestFinished(() => {
+        read.mockRestore()
+      })
+      const result = await selection.restoreTarget('wf-saved', () => true)
+      expect(result.committedWorkflowId).toBe(committed)
+      expect(panel.targetUnavailable).toBe(committed === null)
+      expect(bindings.tabPathFor('wf-saved')).toBe(openPath)
+      await workflows.closeWorkflow(saved)
+      await nextTick()
+      expect(bindings.tabPathFor('wf-saved')).toBe(closedPath)
     },
   )
 

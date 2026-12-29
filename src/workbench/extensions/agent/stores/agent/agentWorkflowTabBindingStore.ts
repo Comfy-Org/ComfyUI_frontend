@@ -324,8 +324,9 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       )
       return (
         occupant !== undefined &&
-        !isVerifiedOwner(workflowId, occupant) &&
-        !claimable(workflowId, record, occupant)
+        (isVerifiedOwner(workflowId, occupant)
+          ? holdsOtherDocument(occupant, record.graphId)
+          : !claimable(workflowId, record, occupant))
       )
     }
 
@@ -656,6 +657,18 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           )
           .join('\n'),
       () => {
+        // Background tabs can be adopted before their document is known.
+        // Revoke ownership while the id is still available. Closing a saved
+        // tab unloads it before releaseClosedTab runs.
+        for (const tab of workflows.openWorkflows) {
+          const id = recordIdFor(tab.path)
+          if (
+            id !== undefined &&
+            isVerifiedOwner(id, tab) &&
+            holdsOtherDocument(tab, tabByWorkflow.value[id].graphId)
+          )
+            boundInstances.delete(id)
+        }
         dropReplacedSaveAsSources()
         workflows.openWorkflows.forEach(restoreSaveAsSource)
       },
