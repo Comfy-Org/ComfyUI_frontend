@@ -134,6 +134,53 @@ describe('draft_release rate limit recovery', () => {
   )
 })
 
+function evaluateJobCondition(
+  condition: string,
+  shouldRelease: boolean,
+): boolean {
+  const tokens =
+    condition
+      .trim()
+      .replace(/^\$\{\{([\s\S]*)\}\}$/, '$1')
+      .replaceAll(
+        "needs.build.outputs.should_release == 'true'",
+        String(shouldRelease),
+      )
+      .replaceAll('success()', 'true')
+      .match(/&&|\|\||[!()]|true|false|[^\s!()]+/g) ?? []
+  let position = 0
+  const primary = (): boolean => {
+    const token = tokens[position++]
+    if (token === '!') return !primary()
+    if (token === '(') {
+      const value = disjunction()
+      if (tokens[position++] !== ')')
+        throw new Error(`Unbalanced job condition: ${condition}`)
+      return value
+    }
+    if (token === 'true' || token === 'false') return token === 'true'
+    throw new Error(`Unsupported term in job condition: ${token}`)
+  }
+  const conjunction = (): boolean => {
+    const left = primary()
+    if (tokens[position] !== '&&') return left
+    position++
+    const right = conjunction()
+    return left && right
+  }
+  const disjunction = (): boolean => {
+    const left = conjunction()
+    if (tokens[position] !== '||') return left
+    position++
+    const right = disjunction()
+    return left || right
+  }
+  const value = disjunction()
+  if (position !== tokens.length)
+    throw new Error(`Unparsed job condition: ${condition}`)
+  return value
+}
+
 function runVersionChangeGuard(
   prevPackageJson: Record<string, unknown>,
   nextPackageJson: Record<string, unknown>,
@@ -237,14 +284,32 @@ describe('release-draft-create merge_commit_sha provenance & version guard', () 
     expect(downstreamJobs).not.toHaveLength(0)
     expect(
       downstreamJobs
-        .filter(
-          ([, job]) =>
-            ![job.needs].flat().includes('build') ||
-            !job.if?.includes("needs.build.outputs.should_release == 'true'"),
-        )
+        .filter(([, job]) => ![job.needs].flat().includes('build'))
         .map(([name]) => name),
     ).toEqual([])
   })
+
+  it.for([true, false])(
+    'evaluates every downstream job condition to should_release=%s',
+    (shouldRelease) => {
+      const downstreamJobs = Object.entries(workflow.jobs).filter(
+        ([name]) => name !== 'build',
+      )
+
+      expect(
+        Object.fromEntries(
+          downstreamJobs.map(([name, job]) => [
+            name,
+            evaluateJobCondition(job.if ?? 'true', shouldRelease),
+          ]),
+        ),
+      ).toEqual(
+        Object.fromEntries(
+          downstreamJobs.map(([name]) => [name, shouldRelease]),
+        ),
+      )
+    },
+  )
 
   it.for([
     {
