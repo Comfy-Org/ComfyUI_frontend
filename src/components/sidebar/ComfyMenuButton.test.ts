@@ -33,6 +33,7 @@ async function openMenu({ vueNodesEnabled = false } = {}) {
   vi.mocked(settingStore.setInBackground).mockImplementation((key, value) => {
     if (key === 'Comfy.VueNodes.Enabled') enabled.value = Boolean(value)
   })
+  vi.mocked(settingStore.set).mockResolvedValue({ status: 'saved' })
 
   render(ComfyMenuButton, {
     global: {
