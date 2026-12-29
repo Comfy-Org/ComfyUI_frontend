@@ -10,6 +10,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
+      assetLineage: { export: { title: 'Export history' } },
       mediaAsset: {
         selection: {
           deselectAll: 'Deselect all',
@@ -23,7 +24,11 @@ const i18n = createI18n({
 })
 
 function renderBar(
-  props: { count: number; showDelete?: boolean } = { count: 2 },
+  props: {
+    count: number
+    showDelete?: boolean
+    showExportHistory?: boolean
+  } = { count: 2 },
 ) {
   return render(MediaAssetSelectionBar, {
     props,
@@ -53,6 +58,28 @@ describe('MediaAssetSelectionBar', () => {
     const { emitted } = renderBar({ count: 2 })
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(emitted().delete).toHaveLength(1)
+  })
+
+  it('offers no history export unless it is turned on', () => {
+    renderBar()
+    expect(
+      screen.queryByRole('button', { name: 'Export history' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('puts Export history between Download and Delete', async () => {
+    const { emitted } = renderBar({ count: 2, showExportHistory: true })
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Deselect all', 'Download', 'Export history', 'Delete'])
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Export history' }),
+    )
+    expect(emitted().exportHistory).toHaveLength(1)
   })
 
   it('hides the delete button when showDelete is false', () => {

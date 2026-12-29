@@ -411,6 +411,8 @@ export class AssetsSidebarTab extends SidebarTab {
   public readonly deselectAllButton: Locator
   public readonly deleteSelectedButton: Locator
   public readonly downloadSelectedButton: Locator
+  public readonly exportHistoryButton: Locator
+  public readonly exportHistoryPanel: Locator
 
   // --- Folder view ---
   public readonly backToAssetsButton: Locator
@@ -472,6 +474,12 @@ export class AssetsSidebarTab extends SidebarTab {
     this.deselectAllButton = page.getByTestId('assets-deselect-selected')
     this.deleteSelectedButton = page.getByTestId('assets-delete-selected')
     this.downloadSelectedButton = page.getByTestId('assets-download-selected')
+    this.exportHistoryButton = this.selectionFooter.getByRole('button', {
+      name: 'Export history',
+    })
+    this.exportHistoryPanel = page
+      .getByTestId('toast-panel')
+      .filter({ hasText: 'Exporting history' })
     this.backToAssetsButton = page.getByRole('button', {
       name: 'Back to all assets',
     })

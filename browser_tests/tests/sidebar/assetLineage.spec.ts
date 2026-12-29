@@ -2,6 +2,8 @@ import { assetLineageFixture as test } from '@e2e/fixtures/assetLineageFixture'
 import {
   EXPORT_FILE_NAME,
   GENERATED_FILE,
+  OTHER_RUN_FILE,
+  SECOND_OUTPUT,
   SOURCE_FILE,
 } from '@e2e/fixtures/data/assetLineage'
 import { expect } from '@playwright/test'
@@ -23,6 +25,18 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
     await expect(assetDetails.generationDetails).toBeHidden()
     await expect(assetDetails.sources).toBeHidden()
     await expect(assetDetails.exportHistoryButton).toBeHidden()
+    expect(lineage.lineageRequests).toEqual([])
+  })
+
+  test('stays out of the selection bar while the lineage flag is off', async ({
+    lineage,
+  }) => {
+    await lineage.boot({ lineagePanelEnabled: false })
+
+    const assetsTab = await lineage.selectGeneratedFile()
+
+    await expect(assetsTab.downloadSelectedButton).toBeVisible()
+    await expect(assetsTab.exportHistoryButton).toBeHidden()
     expect(lineage.lineageRequests).toEqual([])
   })
 
@@ -134,6 +148,92 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
         "You've reached the hourly export limit. Try again in 30 minutes.",
       )
       await expect(assetDetails.confirmExportButton).toBeEnabled()
+    })
+
+    test('exports every file behind the selected cards and keeps the selection', async ({
+      assetDetails,
+      lineage,
+      page,
+      toast,
+    }) => {
+      await lineage.addSecondOutput()
+      await lineage.mockExport()
+      const assetsTab = await lineage.selectGeneratedFile()
+      await expect(assetsTab.selectionCountButton).toHaveText('2 selected')
+
+      await assetsTab.exportHistoryButton.click()
+      await expect(assetDetails.exportDialog).toContainText(
+        'Download the history of these 2 files as one ZIP to keep or share.',
+      )
+      const downloading = page.waitForEvent('download')
+      await assetDetails.confirmExportButton.click()
+
+      await expect(assetDetails.exportDialog).toBeHidden()
+      await expect(assetsTab.exportHistoryPanel).toContainText(
+        'History of 2 files',
+      )
+      expect((await downloading).suggestedFilename()).toBe(EXPORT_FILE_NAME)
+      expect(
+        lineage.exportRequests.map(({ asset_ids }) => [...asset_ids].sort()),
+      ).toEqual([[GENERATED_FILE.id, SECOND_OUTPUT.id]])
+      await expect(toast.toastSuccesses).toContainText('History downloaded')
+      await expect(assetsTab.exportHistoryPanel).toBeHidden()
+      await expect(assetsTab.selectionCountButton).toHaveText('2 selected')
+    })
+
+    test('starts another export while one is still running', async ({
+      assetDetails,
+      lineage,
+    }) => {
+      await lineage.addOtherRun()
+      await lineage.keepExportsRunning()
+      const assetsTab = await lineage.selectGeneratedFile()
+      await assetsTab.exportHistoryButton.click()
+      await assetDetails.confirmExportButton.click()
+      await expect(assetsTab.exportHistoryPanel).toContainText(
+        'Preparing the ZIP for 1 file…',
+      )
+
+      await assetsTab.getAssetCardByName('harbor-night').click()
+      await assetsTab.exportHistoryButton.click()
+      await assetDetails.confirmExportButton.click()
+
+      await expect(assetsTab.exportHistoryPanel).toContainText(
+        'Preparing 2 ZIPs…',
+      )
+      expect(lineage.exportRequests).toEqual([
+        { asset_ids: [GENERATED_FILE.id] },
+        { asset_ids: [OTHER_RUN_FILE.id] },
+      ])
+    })
+
+    test('keeps Cancel export out of keyboard reach while the panel is folded', async ({
+      assetDetails,
+      lineage,
+      page,
+    }) => {
+      await lineage.keepExportsRunning()
+      const assetsTab = await lineage.selectGeneratedFile()
+      await assetsTab.exportHistoryButton.click()
+      await assetDetails.confirmExportButton.click()
+      const panel = assetsTab.exportHistoryPanel
+      const cancel = panel.getByRole('button', { name: 'Cancel export' })
+      const fold = panel.getByRole('button', { name: 'Collapse' })
+      const unfold = panel.getByRole('button', { name: 'Expand' })
+
+      await fold.press('Enter')
+      await expect(unfold).toBeFocused()
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Preparing the ZIP' }),
+      ).toHaveText('Preparing the ZIP for 1 file…')
+      await page.keyboard.press('Shift+Tab')
+      await expect(unfold).not.toBeFocused()
+      await expect(cancel).not.toBeFocused()
+
+      await unfold.press('Enter')
+      await expect(fold).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(cancel).toBeFocused()
     })
   })
 })

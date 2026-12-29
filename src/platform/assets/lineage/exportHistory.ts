@@ -3,7 +3,9 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { delay } from 'es-toolkit'
 import { z } from 'zod'
 
+import { t } from '@/i18n'
 import { startHistoryExport } from '@/platform/assets/lineage/assetLineageApi'
+import { retryWaitText } from '@/platform/assets/lineage/retryWaitText'
 import {
   resolveExportDownload,
   saveAttachmentInBackground,
@@ -11,13 +13,18 @@ import {
 import type { TaskId } from '@/platform/tasks/services/taskService'
 import { taskService } from '@/platform/tasks/services/taskService'
 
+type FinishedExport = { status: 'downloaded' | 'failed' | 'canceled' }
+
 type HistoryExport =
-  | { status: 'downloaded' | 'failed' | 'canceled' }
+  | FinishedExport
   | { status: 'limited'; retryAfterSeconds: number }
 
 type FinishedTask =
   | { ok: true; task: TaskResponse }
   | { ok: false; error: Error }
+
+/** The most files one export request may name. */
+export const MAX_HISTORY_EXPORT_FILES = 50
 
 const POLL_INTERVAL_MS = 2_000
 const MAX_FAILED_POLLS_IN_A_ROW = 5
@@ -49,7 +56,7 @@ async function waitForTask(
   return undefined
 }
 
-function reportFailure(error: Error): HistoryExport {
+function reportFailure(error: Error): FinishedExport {
   reportError(error, {
     surface: 'assets',
     errorType: 'error_exporting_asset_history',
@@ -57,18 +64,13 @@ function reportFailure(error: Error): HistoryExport {
   return { status: 'failed' }
 }
 
-/** Builds the ZIP of one file's history on the server, then downloads it. */
-export async function exportHistory(
-  assetId: string,
+/** Waits for a queued history ZIP, then downloads it. */
+export async function finishHistoryExport(
+  taskId: TaskId,
   signal: AbortSignal,
-): Promise<HistoryExport> {
+): Promise<FinishedExport> {
   const isCanceled = () => signal.aborted
-  const started = await startHistoryExport(assetId, signal)
-  if (isCanceled()) return { status: 'canceled' }
-  if (started.status === 'limited') return started
-  if (started.status !== 'ok') return { status: 'failed' }
-
-  const finished = await waitForTask(started.data.task_id, signal)
+  const finished = await waitForTask(taskId, signal)
   if (!finished || isCanceled()) return { status: 'canceled' }
   if (!finished.ok) return reportFailure(finished.error)
 
@@ -85,4 +87,29 @@ export async function exportHistory(
   if (!download.ok) return reportFailure(download.error)
   saveAttachmentInBackground(download.url)
   return { status: 'downloaded' }
+}
+
+/** Builds one ZIP of these files' history on the server, then downloads it. */
+export async function exportHistory(
+  assetIds: string[],
+  signal: AbortSignal,
+): Promise<HistoryExport> {
+  const started = await startHistoryExport(assetIds, signal)
+  if (signal.aborted) return { status: 'canceled' }
+  if (started.status === 'limited') return started
+  if (started.status !== 'ok') return { status: 'failed' }
+  return finishHistoryExport(started.data.task_id, signal)
+}
+
+/** What to tell the user when an export was refused or failed. */
+export function exportFailureText({
+  retryAfterSeconds,
+}: {
+  status: string
+  retryAfterSeconds?: number
+}): string {
+  if (retryAfterSeconds === undefined) return t('assetLineage.export.failed')
+  const limit = t('assetLineage.export.limited')
+  if (retryAfterSeconds <= 0) return limit
+  return `${limit} ${retryWaitText(retryAfterSeconds)}`
 }
