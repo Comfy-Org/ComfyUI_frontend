@@ -96,6 +96,7 @@ const devLogState = vi.hoisted(() => ({
 }))
 
 vi.mock<unknown>(import('./layoutFollowerBridge'), () => ({
+  isLiveAgentUpdate: () => false,
   LayoutFollowerBridge: class {
     constructor() {
       const bridge = new bridgeState.FakeBridge()
@@ -138,12 +139,14 @@ vi.mock(import('./crdtLog'), () => ({
 
 const heldState = vi.hoisted(() => ({
   take: vi.fn<(workflowId: string) => unknown[]>(() => []),
+  peek: vi.fn<(workflowId: string) => unknown[]>(() => []),
   record: vi.fn(),
   forgetAll: vi.fn(),
 }))
 
 vi.mock<unknown>(import('./heldHumanOps'), () => ({
   takeHeldHumanOpsAtLoad: heldState.take,
+  peekHeldHumanOpsAtLoad: heldState.peek,
   recordHeldHumanOps: heldState.record,
   forgetHeldHumanOpsRecorder: vi.fn(),
   forgetAllHeldHumanOps: heldState.forgetAll,
@@ -240,6 +243,8 @@ beforeEach(() => {
   devLogState.recordDevEvent.mockClear()
   heldState.take.mockReset()
   heldState.take.mockReturnValue([])
+  heldState.peek.mockReset()
+  heldState.peek.mockReturnValue([])
   heldState.record.mockClear()
   heldState.forgetAll.mockClear()
   projectionState.noteLocalWrites.mockClear()
@@ -320,7 +325,9 @@ describe('R-73 cross-workflow pending operations', () => {
 
     await enqueue([deleteNode('a-after-ack')])
     expect(clientState.sent).toHaveLength(1)
-    expect(clientState.sent[0].ops[0]).toMatchObject({ node_id: 'a-after-ack' })
+    expect(clientState.sent[0].ops[0]).toMatchObject({
+      node_id: 'a-after-ack',
+    })
   })
 
   it('keeps an edit made after returning, before the ack, when an older pre-lineage edit was parked', async () => {
@@ -806,6 +813,77 @@ describe('a held edit across a reload of the same tab', () => {
       [expect.objectContaining({ op_id: 'held-delete-op' })],
       0,
     )
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079 (review of 2026-12-29, item 1)
+  it("neither holds nor resends another signed-in user's stored deletion", () => {
+    const actor = 'human:user-a:tab-before-reload'
+    const otherDelete = { ...heldDelete, actor, stamp: [4, actor] }
+    heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [otherDelete] }])
+    mountFollower('wf-a', { userId: ref<string | null>('user-b') })
+    projectionState.holdRestoredDeletes.mockClear()
+    ackResubscribe('wf-a', 7)
+
+    expect(projectionState.holdRestoredDeletes).not.toHaveBeenCalled()
+    expect(clientState.sent).toHaveLength(0)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079 (review of 2026-12-29, item 3)
+  describe('a frame projected before the subscribe ack', () => {
+    const ownDelete = {
+      ...heldDelete,
+      actor: 'human:anonymous:tab-before-reload',
+    }
+    const frame = (): void => {
+      bridge().dispatchEvent(
+        new CustomEvent('doc_update', {
+          detail: { workflowId: 'wf-a', seq: 3, catchUp: true },
+        }),
+      )
+    }
+
+    it('finds the stored deletion already held', () => {
+      heldState.peek.mockReturnValue([{ lineageSeq: 7, ops: [ownDelete] }])
+      mountFollower('wf-a')
+      projectionState.holdRestoredDeletes.mockClear()
+      frame()
+
+      expect(projectionState.holdRestoredDeletes).toHaveBeenCalledWith(
+        [ownDelete],
+        'wf-a',
+      )
+      expect(
+        projectionState.holdRestoredDeletes.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        projectionState.applyFrame.mock.invocationCallOrder.at(-1)!,
+      )
+    })
+
+    it('lifts the provisional hold when the ack names another lineage', () => {
+      heldState.peek.mockReturnValue([{ lineageSeq: 7, ops: [ownDelete] }])
+      heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [ownDelete] }])
+      mountFollower('wf-a')
+      frame()
+      projectionState.liftRestoredDeletes.mockClear()
+      ackResubscribe('wf-a', 9)
+
+      expect(projectionState.liftRestoredDeletes).toHaveBeenCalledWith(
+        'wf-a',
+        [expect.objectContaining({ op_id: 'held-delete-op' })],
+        0,
+      )
+    })
+
+    it('keeps the hold when the ack confirms the stored lineage', () => {
+      heldState.peek.mockReturnValue([{ lineageSeq: 7, ops: [ownDelete] }])
+      heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [ownDelete] }])
+      mountFollower('wf-a')
+      frame()
+      projectionState.liftRestoredDeletes.mockClear()
+      ackResubscribe('wf-a', 7)
+
+      expect(projectionState.liftRestoredDeletes).not.toHaveBeenCalled()
+    })
   })
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288734

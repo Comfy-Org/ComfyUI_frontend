@@ -74,6 +74,7 @@ import type { GraphOperation } from './graphOperations'
 import {
   forgetAllHeldHumanOps,
   forgetHeldHumanOpsRecorder,
+  peekHeldHumanOpsAtLoad,
   recordHeldHumanOps,
   takeHeldHumanOpsAtLoad,
 } from './heldHumanOps'
@@ -1209,6 +1210,43 @@ function startAgentCrdtFollower(
     return held
   }
   const recordHeldOps = (): void => recordHeldHumanOps(tabId, heldHumanOps())
+  const ownUserOps = (ops: readonly Op[]): Op[] => {
+    // Another signed-in user's stored ops are never this user's to hold or
+    // resend: the sender would refuse them and the hold would never lift.
+    const actor = ownActor()
+    const user = actor.slice(0, actor.lastIndexOf(':'))
+    return ops.filter(
+      (op) => op.actor.slice(0, op.actor.lastIndexOf(':')) === user,
+    )
+  }
+  // A frame projected before the subscribe ack must not rebuild what a stored
+  // deletion removed, yet the lineage is only confirmed by the ack. Holds
+  // placed ahead of it are provisional: the ack keeps those of its lineage
+  // and lifts the rest.
+  const provisionalHolds = new Map<string, Op[]>()
+  const holdStoredDeletesBeforeAck = (workflowId: string): void => {
+    if (confirmedWorkflowId === workflowId || provisionalHolds.has(workflowId))
+      return
+    const ops = ownUserOps(
+      peekHeldHumanOpsAtLoad(workflowId).flatMap((entry) => entry.ops),
+    )
+    if (ops.length === 0) return
+    provisionalHolds.set(workflowId, ops)
+    projection.holdRestoredDeletes(ops, workflowId)
+  }
+  const releaseProvisionalHolds = (
+    workflowId: string,
+    keep: readonly Op[] = [],
+  ): void => {
+    const held = provisionalHolds.get(workflowId)
+    if (!held) return
+    provisionalHolds.delete(workflowId)
+    const kept = new Set(keep.map((op) => op.op_id))
+    const dropped = held.filter((op) => !kept.has(op.op_id))
+    if (dropped.length === 0) return
+    projection.liftRestoredDeletes(workflowId, dropped, 0)
+    drainLiftedDeletes(workflowId)
+  }
   const restoreHeldOps = (
     workflowId: string | null,
     acknowledged: { workflowId?: string; lineageSeq?: number },
@@ -1216,11 +1254,16 @@ function startAgentCrdtFollower(
     if (workflowId === null || acknowledged.workflowId !== workflowId) return
     const entries = takeHeldHumanOpsAtLoad(workflowId)
     const lineageSeq = acknowledged.lineageSeq
-    if (lineageSeq === undefined) return
-    const ops = entries
-      .filter((entry) => entry.lineageSeq === lineageSeq)
-      .flatMap((entry) => entry.ops)
-    if (ops.length === 0) return
+    const ops =
+      lineageSeq === undefined
+        ? []
+        : ownUserOps(
+            entries
+              .filter((entry) => entry.lineageSeq === lineageSeq)
+              .flatMap((entry) => entry.ops),
+          )
+    releaseProvisionalHolds(workflowId, ops)
+    if (ops.length === 0 || lineageSeq === undefined) return
     admittedLineages.note(ops, lineageSeq)
     // Held like any local write until its echo or rejection, so a frame from
     // another actor arriving before the resend does not overwrite it.
@@ -1452,6 +1495,15 @@ function startAgentCrdtFollower(
       for (const sender of senders.values()) sender.abortForIdentityChange()
       for (const workflowId of heldSenders.keys()) releaseHeldSender(workflowId)
       unresolvedEdits.clear()
+      // Retained restored deletions have left their sender; the previous
+      // user's replay state is cleared next, so lift their holds first.
+      const retained = [...unacknowledgedOps]
+      for (const [workflowId, ops] of retained) {
+        projection.liftRestoredDeletes(workflowId, ops, 0)
+        drainLiftedDeletes(workflowId)
+      }
+      for (const workflowId of [...provisionalHolds.keys()])
+        releaseProvisionalHolds(workflowId)
       forgetUnacknowledgedOps(null)
       forgetAllHeldHumanOps()
       workflowsWithUnsentIntent.clear()
@@ -1604,6 +1656,7 @@ function startAgentCrdtFollower(
       incrementOutcome('skipped')
       return { applied: false, nodes }
     }
+    holdStoredDeletesBeforeAck(update.workflowId)
     const outcome = projection.applyFrame(update)
     incrementOutcome(outcome.applied ? 'applied' : 'skipped')
     if (outcome.applied && !update.catchUp) incrementOutcome('appliedLive')
@@ -1685,6 +1738,8 @@ function startAgentCrdtFollower(
   function answerRefusedSubscription(
     detail: Parameters<typeof handleRejectedSubscription>[0],
   ): void {
+    const refused = subscribedWorkflowId.value
+    if (refused !== null) releaseProvisionalHolds(refused)
     if (!reconnectForCredential(detail?.code))
       handleRejectedSubscription(detail)
   }

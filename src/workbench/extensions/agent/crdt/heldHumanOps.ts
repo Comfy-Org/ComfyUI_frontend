@@ -180,3 +180,13 @@ export function takeHeldHumanOpsAtLoad(
   writeStored()
   return held
 }
+
+/**
+ * What earlier pages held for `workflowId`, left in place for the ack that
+ * will take it. Lets a frame projected before that ack honour the holds.
+ */
+export function peekHeldHumanOpsAtLoad(
+  workflowId: string,
+): readonly HeldHumanOps[] {
+  return loadOnce().get(workflowId) ?? []
+}
