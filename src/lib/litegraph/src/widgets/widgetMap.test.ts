@@ -103,7 +103,9 @@ describe('toConcreteWidget', () => {
 
     expect(result).toBe(widget)
     expect(result).toBeInstanceOf(LegacyWidget)
-    expect(toConcreteWidget(result, node, false)).toBeUndefined()
+    expect(
+      toConcreteWidget(result, node, { wrapLegacyWidgets: false }),
+    ).toBeUndefined()
   })
 
   it('adopts an unknown legacy widget without options', () => {

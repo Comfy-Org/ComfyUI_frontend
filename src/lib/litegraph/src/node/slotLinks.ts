@@ -144,8 +144,10 @@ export function finalizeInputLinkRemoval(
   input: INodeInputSlot,
   slot: number,
   link: LLink,
-  keepReroutes: boolean,
-  keepFloatingReroute?: RerouteId,
+  {
+    keepReroutes,
+    keepFloatingReroute,
+  }: { keepReroutes: boolean; keepFloatingReroute?: RerouteId },
 ): void {
   const graph = node.graph
   if (!graph) return
@@ -207,8 +209,13 @@ export function replaceNodeInputs(
   node: LGraphNode,
   previous: InputLayoutSnapshot,
   finalInputs: readonly INodeInputSlot[],
-  assignments: ReadonlyMap<INodeInputSlot, LLink> = previous.links,
-  keepReroutes = false,
+  {
+    assignments = previous.links,
+    keepReroutes = false,
+  }: {
+    assignments?: ReadonlyMap<INodeInputSlot, LLink>
+    keepReroutes?: boolean
+  } = {},
 ): InputReplacementResult {
   if (
     node.inputs.length !== previous.inputs.length ||
@@ -254,13 +261,9 @@ export function replaceNodeInputs(
     }
     node.inputs.splice(0, node.inputs.length, ...finalInputs)
     for (const { link, slot } of [...removals].reverse()) {
-      finalizeInputLinkRemoval(
-        node,
-        previous.inputs[slot],
-        slot,
-        link,
+      finalizeInputLinkRemoval(node, previous.inputs[slot], slot, link, {
         keepReroutes,
-      )
+      })
     }
   } else if (finalAssignments.length) {
     throw new Error('Cannot assign input links to a node without a graph')

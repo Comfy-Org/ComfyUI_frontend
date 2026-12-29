@@ -177,29 +177,25 @@ function adoptConcreteWidget<C extends BaseWidget>(
   return adopted
 }
 
-/**
- * Convert a widget POJO to a proper widget instance.
- * @param widget The POJO to convert.
- * @param node The node the widget belongs to.
- * @param wrapLegacyWidgets Whether to wrap legacy widgets in a `LegacyWidget` instance.
- * @returns A concrete widget instance.
- */
+/** Converts a widget POJO to a widget instance; `wrapLegacyWidgets: false` returns undefined for legacy widgets. */
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets?: true,
+  options?: { wrapLegacyWidgets?: true },
 ): WidgetTypeMap[TWidget['type']]
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets: false,
+  options: { wrapLegacyWidgets: false },
 ): WidgetTypeMap[TWidget['type']] | undefined
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets = true,
+  { wrapLegacyWidgets = true }: { wrapLegacyWidgets?: boolean } = {},
 ): WidgetTypeMap[TWidget['type']] | undefined {
-  const concrete = instantiateConcreteWidget(widget, node, wrapLegacyWidgets)
+  const concrete = instantiateConcreteWidget(widget, node, {
+    wrapLegacyWidgets,
+  })
   return concrete && wrapLegacyWidgets
     ? adoptConcreteWidget(widget, concrete)
     : concrete
@@ -208,12 +204,11 @@ export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
 function instantiateConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
-  wrapLegacyWidgets: boolean,
+  { wrapLegacyWidgets }: { wrapLegacyWidgets: boolean },
 ): WidgetTypeMap[TWidget['type']] | undefined {
   if (widget instanceof LegacyWidget && !wrapLegacyWidgets) return undefined
   if (widget instanceof BaseWidget) return widget
 
-  // Assertion: TypeScript has no concept of "all strings except X"
   type RemoveBaseWidgetType<T> = T extends { type: TWidgetType } ? T : never
   const narrowedWidget = widget as RemoveBaseWidgetType<TWidget>
 

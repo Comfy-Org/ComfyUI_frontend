@@ -179,13 +179,9 @@ export function dynamicGroupWidget(
           : []
       }),
     )
-    const result = replaceNodeInputs(
-      node,
-      previous,
-      inputs,
-      previous.links,
-      true,
-    )
+    const result = replaceNodeInputs(node, previous, inputs, {
+      keepReroutes: true,
+    })
     if (!result.ok) return false
     for (const link of node.graph?.floatingLinks.values() ?? []) {
       if (link.target_id !== node.id) continue
@@ -301,7 +297,7 @@ export function dynamicGroupWidget(
         (added) => !previous.inputs.some((input) => input.name === added.name),
       ),
     ]
-    const result = replaceNodeInputs(node, previous, inputs, previous.links)
+    const result = replaceNodeInputs(node, previous, inputs)
     if (!result.ok) {
       for (const widget of (node.widgets?.slice(start) ?? []).reverse())
         node.removeWidget(widget)

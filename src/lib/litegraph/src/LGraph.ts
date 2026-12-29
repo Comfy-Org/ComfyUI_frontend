@@ -782,7 +782,11 @@ export class LGraph
    */
   constructor(o?: ISerialisedGraph | SerialisableGraph) {
     const linkStore = useLinkStore()
-    function findLink(scope: GraphScope, id: LinkId, floating: boolean) {
+    function findLink(
+      scope: GraphScope,
+      id: LinkId,
+      { floating }: { floating: boolean },
+    ) {
       const topology = linkStore.getTopology(scope.rootGraphId, id)
       if (
         topology?.graphId !== scope.owningGraphId ||
@@ -802,7 +806,7 @@ export class LGraph
           .filter((topology) => !isFloatingTopology(topology))
           .map(resolveLinkTopology)
           .filter((link): link is LLink => link !== undefined),
-      (scope, id) => findLink(scope, id, false),
+      (scope, id) => findLink(scope, id, { floating: false }),
       linkStore.getRevision,
       (link) => this._addLink(link),
       (id) => this._removeLink(id),
@@ -824,7 +828,7 @@ export class LGraph
           .filter(isFloatingTopology)
           .map(resolveLinkTopology)
           .filter((link): link is LLink => link !== undefined),
-      (scope, id) => findLink(scope, id, true),
+      (scope, id) => findLink(scope, id, { floating: true }),
       linkStore.getRevision,
       (link) => this.addFloatingLink(link),
       (id) => {

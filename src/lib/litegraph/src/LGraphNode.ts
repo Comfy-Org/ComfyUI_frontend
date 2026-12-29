@@ -376,7 +376,7 @@ function configureCanonicalField(
   target: Partial<Record<NodeCanonicalField, unknown>>,
   key: NodeCanonicalField,
   incoming: unknown,
-  owned: boolean,
+  { owned }: { owned: boolean },
 ): void {
   if (incoming == null) return
   if (typeof incoming !== 'object') {
@@ -448,6 +448,13 @@ interface FindFreeSlotOptions {
   typesNotAccepted?: ISlotType[]
   /** If true, the slot itself is returned instead of the index.  Default: false */
   returnObj?: boolean
+}
+
+interface SlotTypeSearch {
+  isInput: boolean
+  returnObj?: boolean
+  preferFreeSlot?: boolean
+  doNotUseOccupied?: boolean
 }
 
 interface DrawSlotsOptions {
@@ -1458,7 +1465,7 @@ export class LGraphNode
         continue
       }
 
-      configureCanonicalField(this, j, info[j], owned)
+      configureCanonicalField(this, j, info[j], { owned })
     }
 
     if (!info.title) {
@@ -2334,13 +2341,9 @@ export class LGraphNode
       const previous = captureInputLayout(this)
       const nextInputs = [...previous.inputs]
       nextInputs.splice(slot, 1)
-      const result = replaceNodeInputs(
-        this,
-        previous,
-        nextInputs,
-        previous.links,
-        true,
-      )
+      const result = replaceNodeInputs(this, previous, nextInputs, {
+        keepReroutes: true,
+      })
       if (!result.ok) return
       for (const floatingLink of graph.floatingLinks.values()) {
         if (
@@ -2934,7 +2937,7 @@ export class LGraphNode
     optsIn?: FindFreeSlotOptions & { returnObj?: true },
   ): INodeInputSlot | -1
   findInputSlotFree(optsIn?: FindFreeSlotOptions) {
-    return this._findFreeSlot(this.inputs, true, optsIn)
+    return this._findFreeSlot(this.inputs, { ...optsIn, isInput: true })
   }
 
   /**
@@ -2949,24 +2952,18 @@ export class LGraphNode
     optsIn?: FindFreeSlotOptions & { returnObj?: true },
   ): INodeOutputSlot | -1
   findOutputSlotFree(optsIn?: FindFreeSlotOptions) {
-    return this._findFreeSlot(this.outputs, false, optsIn)
+    return this._findFreeSlot(this.outputs, { ...optsIn, isInput: false })
   }
 
-  /**
-   * Finds the next free slot
-   * @param slots The slots to search, i.e. this.inputs or this.outputs
-   * @param isInput Whether {@link slots} are inputs (`true`) or outputs (`false`)
-   */
   private _findFreeSlot<TSlot extends INodeInputSlot | INodeOutputSlot>(
     slots: TSlot[],
-    isInput: boolean,
-    options?: FindFreeSlotOptions,
+    { isInput, ...options }: FindFreeSlotOptions & { isInput: boolean },
   ): TSlot | number {
     const defaults = {
       returnObj: false,
       typesNotAccepted: [],
     }
-    const opts = Object.assign(defaults, options || {})
+    const opts = Object.assign(defaults, options)
     const length = slots.length
     if (!(length > 0)) return -1
 
@@ -3002,14 +2999,12 @@ export class LGraphNode
     preferFreeSlot?: boolean,
     doNotUseOccupied?: boolean,
   ) {
-    return this._findSlotByType(
-      this.inputs,
-      true,
-      type,
+    return this._findSlotByType(this.inputs, type, {
+      isInput: true,
       returnObj,
       preferFreeSlot,
       doNotUseOccupied,
-    )
+    })
   }
 
   /**
@@ -3033,14 +3028,12 @@ export class LGraphNode
     preferFreeSlot?: boolean,
     doNotUseOccupied?: boolean,
   ) {
-    return this._findSlotByType(
-      this.outputs,
-      false,
-      type,
+    return this._findSlotByType(this.outputs, type, {
+      isInput: false,
       returnObj,
       preferFreeSlot,
       doNotUseOccupied,
-    )
+    })
   }
 
   /**
@@ -3080,53 +3073,31 @@ export class LGraphNode
     doNotUseOccupied?: boolean,
   ): number | INodeOutputSlot | INodeInputSlot {
     return input
-      ? this._findSlotByType(
-          this.inputs,
-          true,
-          type,
+      ? this._findSlotByType(this.inputs, type, {
+          isInput: true,
           returnObj,
           preferFreeSlot,
           doNotUseOccupied,
-        )
-      : this._findSlotByType(
-          this.outputs,
-          false,
-          type,
+        })
+      : this._findSlotByType(this.outputs, type, {
+          isInput: false,
           returnObj,
           preferFreeSlot,
           doNotUseOccupied,
-        )
+        })
   }
 
-  /**
-   * Finds a matching slot from those provided, returning the slot itself or its index in {@link slots}.
-   * @param slots Slots to search (this.inputs or this.outputs)
-   * @param isInput Whether {@link slots} are inputs (`true`) or outputs (`false`)
-   * @param type Type of slot to look for
-   * @param returnObj If true, returns the slot itself.  Otherwise, the index.
-   * @param preferFreeSlot Prefer a free slot, but if none are found, fall back to an occupied slot.
-   * @param doNotUseOccupied Do not fall back to occupied slots.
-   * @see {findSlotByType}
-   * @see {findOutputSlotByType}
-   * @see {findInputSlotByType}
-   * @returns If a match is found, the slot if returnObj is true, otherwise the index.  If no matches are found, -1
-   */
   private _findSlotByType<TSlot extends INodeInputSlot | INodeOutputSlot>(
     slots: TSlot[],
-    isInput: boolean,
     type: ISlotType,
-    returnObj?: boolean,
-    preferFreeSlot?: boolean,
-    doNotUseOccupied?: boolean,
+    { isInput, returnObj, preferFreeSlot, doNotUseOccupied }: SlotTypeSearch,
   ): TSlot | number {
     const length = slots.length
     if (!length) return -1
 
-    // Empty string and * match anything (type:  0)
     if (type == '' || type == '*') type = 0
     const sourceTypes = String(type).toLowerCase().split(',')
 
-    // Run the search
     let occupiedSlot: number | TSlot | null = null
     for (let i = 0; i < length; ++i) {
       const slot: TSlot | undefined = slots[i]
@@ -3136,7 +3107,6 @@ export class LGraphNode
           : String(slot.type).toLowerCase().split(',')
 
       for (const sourceType of sourceTypes) {
-        // TODO: Remove _event_ entirely.
         const source = sourceType == '_event_' ? LiteGraph.EVENT : sourceType
 
         for (const destType of destTypes) {
@@ -3147,7 +3117,6 @@ export class LGraphNode
               preferFreeSlot &&
               (isInput ? this.isInputConnected(i) : this.isOutputConnected(i))
             ) {
-              // In case we can't find a free slot.
               occupiedSlot ??= returnObj ? slot : i
               continue
             }
@@ -4098,7 +4067,9 @@ export class LGraphNode
       if (widget.connectionSuppressed) {
         if (showText) {
           ctx.globalAlpha *= 0.5
-          toConcreteWidget(widget, this, false)?.drawSuppressedRowLabel(ctx, {
+          toConcreteWidget(widget, this, {
+            wrapLegacyWidgets: false,
+          })?.drawSuppressedRowLabel(ctx, {
             width,
           })
           ctx.globalAlpha = editorAlpha
@@ -4120,7 +4091,9 @@ export class LGraphNode
       if (typeof widget.draw === 'function') {
         widget.draw(ctx, this, width, y, H, lowQuality)
       } else {
-        legacyValue(toConcreteWidget(widget, this, false))?.drawWidget(ctx, {
+        legacyValue(
+          toConcreteWidget(widget, this, { wrapLegacyWidgets: false }),
+        )?.drawWidget(ctx, {
           width,
           showText,
         })
@@ -4144,13 +4117,8 @@ export class LGraphNode
 
   private _measureSlot(
     slot: NodeInputSlot | NodeOutputSlot,
-    slotIndex: number,
-    isInput: boolean,
+    pos: Readonly<Point>,
   ): void {
-    const pos = isInput
-      ? this.getInputPos(slotIndex)
-      : this.getOutputPos(slotIndex)
-
     slot.boundingRect[0] = pos[0] - LiteGraph.NODE_SLOT_HEIGHT * 0.5
     slot.boundingRect[1] = pos[1] - LiteGraph.NODE_SLOT_HEIGHT * 0.5
     slot.boundingRect[2] = slot.isWidgetInputSlot
@@ -4167,11 +4135,11 @@ export class LGraphNode
       if (this.widgets?.length && isWidgetInputSlot(slot)) continue
       if (isHiddenAutogrowGroupInput(this, slot)) continue
 
-      this._measureSlot(slot, slotIndex, true)
+      this._measureSlot(slot, this.getInputPos(slotIndex))
       slots.push(slot)
     }
     for (const [slotIndex, slot] of this._concreteOutputs.entries()) {
-      this._measureSlot(slot, slotIndex, false)
+      this._measureSlot(slot, this.getOutputPos(slotIndex))
       slots.push(slot)
     }
 
@@ -4320,7 +4288,7 @@ export class LGraphNode
       const x = offset
       const y = widget.y + offset
       if (slot.pos?.[0] !== x || slot.pos[1] !== y) slot.pos = [x, y]
-      this._measureSlot(slot, i, true)
+      this._measureSlot(slot, this.getInputPos(i))
     }
   }
 

@@ -316,6 +316,13 @@ interface HasShowSearchCallback {
   ) => HTMLDivElement | void
 }
 
+interface LinkSegmentsStyle {
+  startDirection?: LinkDirection
+  endDirection?: LinkDirection
+  disabled?: boolean
+  startsAtBadge?: boolean
+}
+
 interface ICloseable {
   close(): void
 }
@@ -2565,7 +2572,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         ioNode.onPointerDown(e, pointer, linkConnector)
         pointer.onClick ??= () => this.processSelect(ioNode, e)
         pointer.onDragStart ??= () =>
-          this._startDraggingItems(ioNode, pointer, true)
+          this._startDraggingItems(ioNode, pointer, { sticky: true })
         pointer.onDragEnd ??= (eUp) => this._processDraggedItems(eUp)
         return
       }
@@ -2576,7 +2583,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           pointer.onClick = () => this.processSelect(reroute, e)
           if (!e.shiftKey) {
             pointer.onDragStart = (pointer) =>
-              this._startDraggingItems(reroute, pointer, true)
+              this._startDraggingItems(reroute, pointer, { sticky: true })
             pointer.onDragEnd = (e) => this._processDraggedItems(e)
           }
         }
@@ -2667,7 +2674,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         pointer.onClick = () => this.processSelect(group, e)
         pointer.onDragStart = (pointer) => {
           group.recomputeInsideNodes()
-          this._startDraggingItems(group, pointer, true)
+          this._startDraggingItems(group, pointer, { sticky: true })
         }
         pointer.onDragEnd = (e) => this._processDraggedItems(e)
         pressGroup(target.group)
@@ -2998,7 +3005,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       pointer.onDragStart = (pointer) =>
-        this._startDraggingItems(node, pointer, true)
+        this._startDraggingItems(node, pointer, { sticky: true })
       pointer.onDragEnd = (e) => this._processDraggedItems(e)
     }
 
@@ -3023,7 +3030,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const x = pos[0] - node.pos[0]
     const y = pos[1] - node.pos[1]
 
-    const widgetInstance = toConcreteWidget(widget, node, false)
+    const widgetInstance = toConcreteWidget(widget, node, {
+      wrapLegacyWidgets: false,
+    })
     if (widgetInstance) {
       pointer.onClick = () =>
         widgetInstance.onClick({
@@ -3546,18 +3555,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return underPointer
   }
 
-  /**
-   * Start dragging an item, optionally including all other selected items.
-   *
-   * ** This function sets the {@link CanvasPointer.finally}() callback. **
-   * @param item The item that the drag event started on
-   * @param pointer The pointer event that initiated the drag, e.g. pointerdown
-   * @param sticky If `true`, the item is added to the selection - see {@link processSelect}
-   */
   private _startDraggingItems(
     item: Positionable,
     pointer: CanvasPointer,
-    sticky = false,
+    { sticky = false }: { sticky?: boolean } = {},
   ): void {
     this.emitBeforeChange()
     this.graph?.beforeChange()
@@ -5560,10 +5561,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           visibleReroutes,
           renderedRerouteSegments,
           now,
-          startDirection,
-          endDirection,
-          false,
-          hiddenLayout !== undefined,
+          {
+            startDirection,
+            endDirection,
+            startsAtBadge: hiddenLayout !== undefined,
+          },
         )
       }
 
@@ -5758,9 +5760,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           visibleReroutes,
           renderedRerouteSegments,
           now,
-          LinkDirection.CENTER,
-          endDirection,
-          true,
+          {
+            startDirection: LinkDirection.CENTER,
+            endDirection,
+            disabled: true,
+          },
         )
       } else {
         const node = graph.getNodeById(link.origin_id)
@@ -5781,9 +5785,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           visibleReroutes,
           renderedRerouteSegments,
           now,
-          startDirection,
-          LinkDirection.CENTER,
-          true,
+          {
+            startDirection,
+            endDirection: LinkDirection.CENTER,
+            disabled: true,
+          },
         )
       }
     }
@@ -5848,15 +5854,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     visibleReroutes: Reroute[],
     renderedRerouteSegments: Set<Reroute>,
     now: number,
-    startDirection?: LinkDirection,
-    endDirection?: LinkDirection,
-    disabled: boolean = false,
-    startsAtBadge: boolean = false,
+    {
+      startDirection,
+      endDirection,
+      disabled = false,
+      startsAtBadge = false,
+    }: LinkSegmentsStyle = {},
   ) {
     const { graph, renderedPaths } = this
     if (!graph) return
 
-    // Get all points this link passes through
     const reroutes = LLink.getReroutes(graph, link)
     const points: [Point, ...Point[], Point] = [
       startPos,
@@ -5864,7 +5871,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       endPos,
     ]
 
-    // Bounding box of all points (bezier overshoot on long links will be cut)
     const pointsX = points.map((x) => x[0])
     const pointsY = points.map((x) => x[1])
     link_bounding[0] = Math.min(...pointsX)
@@ -5872,13 +5878,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     link_bounding[2] = Math.max(...pointsX) - link_bounding[0]
     link_bounding[3] = Math.max(...pointsY) - link_bounding[1]
 
-    // skip links outside of the visible area of the canvas
     if (!overlapBounding(link_bounding, margin_area)) return
 
     const start_dir = startDirection || LinkDirection.RIGHT
     const end_dir = endDirection || LinkDirection.LEFT
 
-    // Has reroutes
     if (reroutes.length) {
       let startControl: Point | undefined
 
@@ -5902,7 +5906,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const rerouteStartPos = prevReroute?.pos ?? startPos
           reroute.calculateAngle(this.last_draw_time, graph, rerouteStartPos)
 
-          // Skip the first segment if it is being dragged
           if (!reroute._dragging) {
             this.renderLink(
               ctx,
@@ -5925,10 +5928,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
 
         if (!startControl && reroutes.at(-1)?.floating?.slotType === 'input') {
-          // Floating link connected to an input
           startControl = [0, 0]
         } else {
-          // Calculate start control for the next iter control point
           const nextPos = reroutes[j + 1]?.pos ?? endPos
           const dist = Math.min(
             Reroute.maxSplineOffset,
@@ -5938,13 +5939,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // Skip the last segment if it is being dragged
       if (link._dragging) return
 
-      // Use runtime fallback; TypeScript cannot evaluate this correctly.
       const segmentStartPos = points.at(-2) ?? startPos
 
-      // Render final link segment
       this.renderLink(
         ctx,
         segmentStartPos,
@@ -5957,7 +5955,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         end_dir,
         { startControl, disabled },
       )
-      // Skip normal render when link is being dragged
     } else if (!link._dragging) {
       this.renderLink(
         ctx,
@@ -5973,7 +5970,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
     renderedPaths.add(link)
 
-    // event triggered rendered on top
     if (link._last_time && now - link._last_time < 1000) {
       const f = 2.0 - (now - link._last_time) * 0.002
       const tmp = ctx.globalAlpha
