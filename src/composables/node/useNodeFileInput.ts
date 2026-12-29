@@ -1,5 +1,6 @@
-import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { partition } from 'es-toolkit'
+
+import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 interface FileInputOptions {
@@ -18,7 +19,7 @@ export function useNodeFileInput(node: LGraphNode, options: FileInputOptions) {
     accept,
     allow_batch = false,
     fileFilter = () => true,
-    onSelect
+    onSelect,
   } = options
 
   let fileInput: HTMLInputElement | null = document.createElement('input')
@@ -45,6 +46,6 @@ export function useNodeFileInput(node: LGraphNode, options: FileInputOptions) {
   })
 
   return {
-    openFileSelection: () => fileInput?.click()
+    openFileSelection: () => fileInput?.click(),
   }
 }

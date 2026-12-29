@@ -28,13 +28,13 @@ export const BILLING_INTENTS = [
   'subscription',
   'payment-methods',
   'invoices',
-  'result'
+  'result',
 ] as const
 
 export type BillingIntent = (typeof BILLING_INTENTS)[number]
 
 export function isBillingIntent(
-  value: string | null | undefined
+  value: string | null | undefined,
 ): value is BillingIntent {
   return BILLING_INTENTS.some((intent) => intent === value)
 }
@@ -49,13 +49,13 @@ export const BILLING_PRODUCTS = [
   'comfyui',
   'platform',
   'workshop',
-  'models'
+  'models',
 ] as const
 
 export type BillingProduct = (typeof BILLING_PRODUCTS)[number]
 
 export function isBillingProduct(
-  value: string | null | undefined
+  value: string | null | undefined,
 ): value is BillingProduct {
   return BILLING_PRODUCTS.some((product) => product === value)
 }
@@ -79,13 +79,13 @@ export const BILLING_SOURCES = [
   'upload_model_upgrade',
   'team_upgrade_resume',
   'free_tier_quota',
-  'agent_paywall'
+  'agent_paywall',
 ] as const
 
 export type BillingSource = (typeof BILLING_SOURCES)[number]
 
 export function isBillingSource(
-  value: string | null | undefined
+  value: string | null | undefined,
 ): value is BillingSource {
   return BILLING_SOURCES.some((source) => source === value)
 }

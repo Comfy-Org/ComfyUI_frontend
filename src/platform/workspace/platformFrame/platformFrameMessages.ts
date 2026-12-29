@@ -55,7 +55,7 @@ function strings(data: Fields, ...keys: string[]): boolean {
 
 function counts(data: Fields, ...keys: string[]): boolean {
   return keys.every(
-    (key) => typeof data[key] === 'number' && Number.isFinite(data[key])
+    (key) => typeof data[key] === 'number' && Number.isFinite(data[key]),
   )
 }
 
@@ -79,8 +79,8 @@ function namedModels(models: unknown): { models?: string[] } {
       models
         .filter((name): name is string => typeof name === 'string')
         .map((name) => name.trim())
-        .filter(Boolean)
-    )
+        .filter(Boolean),
+    ),
   ]
   return names.length > 0 ? { models: names } : {}
 }
@@ -102,7 +102,7 @@ function readBuildStarted(data: Fields): FrameMessage | null {
     deploymentId: String(data.deploymentId),
     deploymentName: String(data.deploymentName),
     ...namedBuild(data.buildName),
-    ...namedModels(data.models)
+    ...namedModels(data.models),
   }
 }
 
@@ -121,7 +121,7 @@ function readBuildProgress(data: Fields): FrameMessage | null {
     releaseId: String(data.releaseId),
     step: Number(data.step),
     of: Number(data.of),
-    label: String(data.label)
+    label: String(data.label),
   }
 }
 
@@ -132,7 +132,7 @@ function readRelease(data: Fields): FrameMessage | null {
     return {
       type,
       releaseId: String(data.releaseId),
-      reason: String(data.reason)
+      reason: String(data.reason),
     }
   }
   if (!strings(data, 'releaseId', 'deploymentId')) return null

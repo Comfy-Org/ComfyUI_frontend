@@ -10,15 +10,15 @@ describe('a web return event', () => {
       operation: 'web_return',
       stage: 'clicked',
       outcome: 'pending',
-      control: 'success_close'
+      control: 'success_close',
     } satisfies BillingTelemetryEvent
 
     expect(getBillingTelemetryEventName(event)).toBe(
-      'billing.web_return.clicked'
+      'billing.web_return.clicked',
     )
     expect(getBillingWebTelemetryEventPayload(event)).toStrictEqual({
       ...event,
-      billing_surface: 'billing_web'
+      billing_surface: 'billing_web',
     })
   })
 })

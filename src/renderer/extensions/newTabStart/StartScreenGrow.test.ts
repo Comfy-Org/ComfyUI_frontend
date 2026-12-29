@@ -14,7 +14,9 @@ vi.mock(import('@vueuse/core'), { spy: true })
 
 function resizeTo(height: number): void {
   observer.onResize?.([
-    { borderBoxSize: [{ blockSize: height }] } as unknown as ResizeObserverEntry
+    {
+      borderBoxSize: [{ blockSize: height }],
+    } as unknown as ResizeObserverEntry,
   ])
 }
 
@@ -27,7 +29,7 @@ async function settle(): Promise<void> {
 
 function fireTransition(
   type: 'transitionend' | 'transitioncancel',
-  propertyName = 'height'
+  propertyName = 'height',
 ): void {
   const event = new Event(type)
   Object.defineProperty(event, 'propertyName', { value: propertyName })
@@ -40,10 +42,10 @@ beforeEach(() => {
     (_target, callback) => {
       observer.onResize = (entries) => callback(entries, {} as ResizeObserver)
       return { stop: () => {}, isSupported: computed(() => true) }
-    }
+    },
   )
   vi.mocked(VueUse.usePreferredReducedMotion).mockImplementation(() =>
-    computed(() => observer.motion)
+    computed(() => observer.motion),
   )
 })
 
@@ -70,7 +72,7 @@ describe('StartScreenGrow', () => {
       await nextTick()
       expect(grow()).not.toHaveClass('overflow-hidden')
       expect(grow().style.height).toBe('')
-    }
+    },
   )
 
   it('never clips under reduced motion', async () => {

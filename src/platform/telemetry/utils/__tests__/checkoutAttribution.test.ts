@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   captureCheckoutAttributionFromSearch,
-  getCheckoutAttribution
+  getCheckoutAttribution,
 } from '@/platform/telemetry/utils/checkoutAttribution'
 
 describe('getCheckoutAttribution', () => {
   beforeEach(() => {
     window.__CONFIG__ = {
       ...window.__CONFIG__,
-      ga_measurement_id: undefined
+      ga_measurement_id: undefined,
     }
     window.gtag = undefined
     window.ire = undefined
@@ -20,29 +20,29 @@ describe('getCheckoutAttribution', () => {
   it('reads GA identity and URL attribution, and prefers generated click id', async () => {
     window.__CONFIG__ = {
       ...window.__CONFIG__,
-      ga_measurement_id: 'G-TEST123'
+      ga_measurement_id: 'G-TEST123',
     }
     const gtagSpy = vi.fn(
       (
         _command: 'get',
         _targetId: string,
         fieldName: GtagGetFieldName,
-        callback: (value: GtagGetFieldValueMap[GtagGetFieldName]) => void
+        callback: (value: GtagGetFieldValueMap[GtagGetFieldName]) => void,
       ) => {
         const valueByField = {
           client_id: '123.456',
           session_id: '1700000000',
-          session_number: '2'
+          session_number: '2',
         }
         callback(valueByField[fieldName])
-      }
+      },
     )
     window.gtag = gtagSpy as Partial<Window['gtag']> as Window['gtag']
 
     window.history.pushState(
       {},
       '',
-      '/?gclid=gclid-123&utm_source=impact&im_ref=url-click-id'
+      '/?gclid=gclid-123&utm_source=impact&im_ref=url-click-id',
     )
     const mockIreCall = vi.fn()
     window.ire = (...args: unknown[]) => {
@@ -61,51 +61,51 @@ describe('getCheckoutAttribution', () => {
       ga_session_number: '2',
       gclid: 'gclid-123',
       utm_source: 'impact',
-      im_ref: 'generated-click-id'
+      im_ref: 'generated-click-id',
     })
     expect(mockIreCall).toHaveBeenCalledWith(
       'generateClickId',
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(gtagSpy).toHaveBeenCalledWith(
       'get',
       'G-TEST123',
       'client_id',
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(gtagSpy).toHaveBeenCalledWith(
       'get',
       'G-TEST123',
       'session_id',
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(gtagSpy).toHaveBeenCalledWith(
       'get',
       'G-TEST123',
       'session_number',
-      expect.any(Function)
+      expect.any(Function),
     )
   })
 
   it('stringifies numeric GA values from gtag', async () => {
     window.__CONFIG__ = {
       ...window.__CONFIG__,
-      ga_measurement_id: 'G-TEST123'
+      ga_measurement_id: 'G-TEST123',
     }
     const gtagSpy = vi.fn(
       (
         _command: 'get',
         _targetId: string,
         fieldName: GtagGetFieldName,
-        callback: (value: GtagGetFieldValueMap[GtagGetFieldName]) => void
+        callback: (value: GtagGetFieldValueMap[GtagGetFieldName]) => void,
       ) => {
         const valueByField = {
           client_id: '123.456',
           session_id: 1700000000,
-          session_number: 2
+          session_number: 2,
         }
         callback(valueByField[fieldName])
-      }
+      },
     )
     window.gtag = gtagSpy as Partial<Window['gtag']> as Window['gtag']
 
@@ -114,13 +114,13 @@ describe('getCheckoutAttribution', () => {
     expect(attribution).toMatchObject({
       ga_client_id: '123.456',
       ga_session_id: '1700000000',
-      ga_session_number: '2'
+      ga_session_number: '2',
     })
     expect(gtagSpy).toHaveBeenCalledWith(
       'get',
       'G-TEST123',
       'session_number',
-      expect.any(Function)
+      expect.any(Function),
     )
   })
 
@@ -128,14 +128,14 @@ describe('getCheckoutAttribution', () => {
     window.history.pushState(
       {},
       '',
-      '/?utm_campaign=launch&im_ref=fallback-from-url'
+      '/?utm_campaign=launch&im_ref=fallback-from-url',
     )
 
     const attribution = await getCheckoutAttribution()
 
     expect(attribution).toMatchObject({
       utm_campaign: 'launch',
-      im_ref: 'fallback-from-url'
+      im_ref: 'fallback-from-url',
     })
   })
 
@@ -146,7 +146,7 @@ describe('getCheckoutAttribution', () => {
 
     expect(attribution).toMatchObject({
       utm_source: 'impact',
-      utm_medium: 'affiliate'
+      utm_medium: 'affiliate',
     })
     expect(attribution.im_ref).toBeUndefined()
   })
@@ -166,7 +166,7 @@ describe('getCheckoutAttribution', () => {
     window.history.pushState(
       {},
       '',
-      '/?gclid=gclid-123&utm_source=impact&utm_campaign=spring-launch'
+      '/?gclid=gclid-123&utm_source=impact&utm_campaign=spring-launch',
     )
 
     await getCheckoutAttribution()
@@ -177,13 +177,13 @@ describe('getCheckoutAttribution', () => {
     expect(attribution).toMatchObject({
       gclid: 'gclid-123',
       utm_source: 'impact',
-      utm_campaign: 'spring-launch'
+      utm_campaign: 'spring-launch',
     })
   })
 
   it('stores attribution from page-view capture for later checkout', async () => {
     captureCheckoutAttributionFromSearch(
-      '?gbraid=gbraid-123&utm_medium=affiliate'
+      '?gbraid=gbraid-123&utm_medium=affiliate',
     )
     window.history.pushState({}, '', '/pricing')
 
@@ -191,7 +191,7 @@ describe('getCheckoutAttribution', () => {
 
     expect(attribution).toMatchObject({
       gbraid: 'gbraid-123',
-      utm_medium: 'affiliate'
+      utm_medium: 'affiliate',
     })
   })
 
@@ -202,7 +202,7 @@ describe('getCheckoutAttribution', () => {
     const attribution = await getCheckoutAttribution()
 
     expect(attribution).toMatchObject({
-      im_ref: 'impact-123'
+      im_ref: 'impact-123',
     })
   })
 
@@ -210,8 +210,8 @@ describe('getCheckoutAttribution', () => {
     window.localStorage.setItem(
       'comfy_checkout_attribution',
       JSON.stringify({
-        im_ref: 'impact-123'
-      })
+        im_ref: 'impact-123',
+      }),
     )
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
 
@@ -230,7 +230,7 @@ describe('getCheckoutAttribution', () => {
 
   it('captures Rewardful referral from window.Rewardful', async () => {
     window.Rewardful = {
-      referral: 'rwd-abc-123'
+      referral: 'rwd-abc-123',
     }
 
     const attribution = await getCheckoutAttribution()
@@ -256,7 +256,7 @@ describe('getCheckoutAttribution', () => {
     expect(window.rewardful).toHaveBeenCalledWith('ready', expect.any(Function))
 
     window.Rewardful = {
-      referral: 'rwd-ready-123'
+      referral: 'rwd-ready-123',
     }
     readyCallback?.()
 
@@ -288,10 +288,10 @@ describe('getCheckoutAttribution', () => {
     window.history.pushState(
       {},
       '',
-      '/?im_ref=impact-url-id&utm_source=affiliate'
+      '/?im_ref=impact-url-id&utm_source=affiliate',
     )
     window.Rewardful = {
-      referral: 'rwd-xyz-789'
+      referral: 'rwd-xyz-789',
     }
 
     const attribution = await getCheckoutAttribution()
@@ -299,7 +299,7 @@ describe('getCheckoutAttribution', () => {
     expect(attribution).toMatchObject({
       im_ref: 'impact-url-id',
       utm_source: 'affiliate',
-      rewardful_referral: 'rwd-xyz-789'
+      rewardful_referral: 'rwd-xyz-789',
     })
   })
 })

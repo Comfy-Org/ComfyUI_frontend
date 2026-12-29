@@ -6,7 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,7 +30,7 @@ function fixture(version = '0.0.28') {
     execFileSync('git', args, {
       cwd: repo,
       encoding: 'utf8',
-      stdio: 'pipe'
+      stdio: 'pipe',
     }).trim()
   git('init', '--initial-branch=main')
   git('config', 'user.name', 'Test')
@@ -42,16 +42,16 @@ function fixture(version = '0.0.28') {
   git('remote', 'add', 'origin', remote)
   cpSync(
     join(import.meta.dirname, 'publish.sh'),
-    join(repo, 'tools/ci-container/publish.sh')
+    join(repo, 'tools/ci-container/publish.sh'),
   )
   writeFileSync(join(repo, 'tools/ci-container/VERSION'), version)
   writeFileSync(
     join(repo, 'tools/ci-container/Dockerfile'),
-    'ARG COMFYUI_VERSION=v0.30.0\nFROM mcr.microsoft.com/playwright:v1.63.0-noble\n'
+    'ARG COMFYUI_VERSION=v0.30.0\nFROM mcr.microsoft.com/playwright:v1.63.0-noble\n',
   )
   writeFileSync(
     join(repo, 'tools/ci-container/validate.sh'),
-    'test "${FAIL_POINT:-}" != validate\n'
+    'test "${FAIL_POINT:-}" != validate\n',
   )
   git('add', '.')
   git('commit', '-m', 'fixture')
@@ -60,8 +60,8 @@ function fixture(version = '0.0.28') {
   writeFileSync(
     join(state, 'versions.json'),
     JSON.stringify([
-      [{ name: 'old', metadata: { container: { tags: ['0.0.27'] } } }]
-    ])
+      [{ name: 'old', metadata: { container: { tags: ['0.0.27'] } } }],
+    ]),
   )
   writeFileSync(join(state, 'aliases.json'), '{}')
   writeFileSync(join(state, 'builds'), '0')
@@ -78,7 +78,7 @@ case "$*" in
   *) exit 90 ;;
 esac
 `,
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
   writeFileSync(
     join(bin, 'curl'),
@@ -104,7 +104,7 @@ else
   echo 404
 fi
 `,
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
   writeFileSync(
     join(bin, 'docker'),
@@ -134,7 +134,7 @@ case "$1" in
   *) exit 91 ;;
 esac
 `,
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
   return {
     git,
@@ -151,8 +151,8 @@ esac
           DIGEST: digest,
           GH_TOKEN: 'test',
           GITHUB_ACTOR: 'test',
-          ...env
-        }
+          ...env,
+        },
       })
     },
     tags() {
@@ -160,7 +160,7 @@ esac
     },
     [Symbol.dispose]() {
       rmSync(root, { recursive: true, force: true })
-    }
+    },
   }
 }
 
@@ -169,7 +169,7 @@ describe('CI container publication', () => {
     ['', 0],
     ['push', 1],
     ['pull', 1],
-    ['alias', 1]
+    ['alias', 1],
   ] satisfies [string, number][])(
     'converges after interruption at %s even with stale package metadata',
     ([failure, status]) => {
@@ -180,23 +180,23 @@ describe('CI container publication', () => {
       const recovered = release.run()
       expect(recovered).toMatchObject({ status: 0 })
       expect(readFileSync(join(release.state, 'builds'), 'utf8').trim()).toBe(
-        '1'
+        '1',
       )
       expect(
-        JSON.parse(readFileSync(join(release.state, 'aliases.json'), 'utf8'))
+        JSON.parse(readFileSync(join(release.state, 'aliases.json'), 'utf8')),
       ).toEqual({
         main: digest,
         latest: digest,
         '0': digest,
         '0.0': digest,
         'comfyui-v0.30.0': digest,
-        'playwright-v1.63.0': digest
+        'playwright-v1.63.0': digest,
       })
       expect(
-        release.git('for-each-ref', '--format=%(contents)', sourceTag)
+        release.git('for-each-ref', '--format=%(contents)', sourceTag),
       ).toBe(`${image}@${digest}`)
       expect(release.tags()).toContain(`${release.revision}\t${sourceTag}^{}`)
-    }
+    },
   )
 
   it.for([
@@ -205,7 +205,7 @@ describe('CI container publication', () => {
     { FAIL_POINT: 'registry' },
     { FAIL_POINT: 'token' },
     { REGISTRY_STATUS: '503' },
-    { FAIL_POINT: 'validate' }
+    { FAIL_POINT: 'validate' },
   ] satisfies Record<string, string>[])(
     'does not publish when preconditions or candidate validation fail: %j',
     (env) => {
@@ -213,7 +213,7 @@ describe('CI container publication', () => {
       expect(release.run(env).status).not.toBe(0)
       expect(release.tags()).toBe('')
       expect(existsSync(join(release.state, 'image.json'))).toBe(false)
-    }
+    },
   )
 
   it.for(['0.0.26', '00.0.28', '0.0.28-rc.1'])(
@@ -222,7 +222,7 @@ describe('CI container publication', () => {
       using release = fixture(version)
       expect(release.run().status).not.toBe(0)
       expect(readFileSync(join(release.state, 'builds'), 'utf8')).toBe('0')
-    }
+    },
   )
 
   it('does not claim an existing version from another source revision', () => {
@@ -233,7 +233,7 @@ describe('CI container publication', () => {
 
     const result = release.run()
     expect(result.stderr).toContain(
-      'Published image does not match the release source'
+      'Published image does not match the release source',
     )
     expect(result.status).not.toBe(0)
     expect(release.tags()).toBe('')
@@ -267,14 +267,14 @@ describe('CI container publication', () => {
       '-a',
       sourceTag.replace('refs/tags/', ''),
       '-m',
-      `${image}@${digest}`
+      `${image}@${digest}`,
     )
     release.git('push', 'origin', sourceTag)
 
     const result = release.run()
     expect(result.status).not.toBe(0)
     expect(result.stderr).toContain(
-      'Source tag exists but its image is missing'
+      'Source tag exists but its image is missing',
     )
     expect(readFileSync(join(release.state, 'builds'), 'utf8')).toBe('0')
   })

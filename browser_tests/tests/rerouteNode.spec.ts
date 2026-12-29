@@ -1,8 +1,9 @@
-import { expect } from '@playwright/test'
+import assert from 'node:assert/strict'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { getMiddlePoint } from '@e2e/fixtures/utils/litegraphUtils'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 const INSERTED_NODE_COUNT = 3
 
@@ -14,7 +15,7 @@ test.describe('Reroute Node', { tag: ['@screenshot', '@node'] }, () => {
   test('loads from inserted workflow', async ({ comfyPage }) => {
     const workflowName = 'single_connected_reroute_node'
     await comfyPage.workflow.setupWorkflowsDirectory({
-      [`${workflowName}.json`]: `links/${workflowName}.json`
+      [`${workflowName}.json`]: `links/${workflowName}.json`,
     })
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
 
@@ -23,7 +24,7 @@ test.describe('Reroute Node', { tag: ['@screenshot', '@node'] }, () => {
     await workflowsTab.getPersistedItem(workflowName).click({ button: 'right' })
     const insertButton = comfyPage.page.getByRole('menuitem', {
       name: 'Insert',
-      exact: true
+      exact: true,
     })
     await insertButton.click()
 
@@ -35,7 +36,7 @@ test.describe('Reroute Node', { tag: ['@screenshot', '@node'] }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'reroute_inserted.png'
+      'reroute_inserted.png',
     )
   })
 })
@@ -47,8 +48,8 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
-        'LiteGraph.Reroute.SplineOffset': 80
-      }
+        'LiteGraph.Reroute.SplineOffset': 80,
+      },
     })
 
     test('loads from workflow', async ({ comfyPage }) => {
@@ -56,12 +57,12 @@ test.describe(
       await expectRegionScreenshot(
         comfyPage.page,
         await comfyPage.nodeOps.getAllNodeRefs(),
-        'native_reroute.png'
+        'native_reroute.png',
       )
     })
 
     test('@2x @0.5x Can add reroute by alt clicking on link', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const loadCheckpointNode = (
         await comfyPage.nodeOps.getNodeRefsByTitle('Load Checkpoint')
@@ -74,7 +75,7 @@ test.describe(
       const slot2 = await clipEncodeNode.getInputByName('clip')
       const middlePoint = getMiddlePoint(
         await slot1.getPosition(),
-        await slot2.getPosition()
+        await slot2.getPosition(),
       )
 
       await comfyPage.page.keyboard.down('Alt')
@@ -84,12 +85,12 @@ test.describe(
       await expectRegionScreenshot(
         comfyPage.page,
         [loadCheckpointNode, clipEncodeNode, middlePoint],
-        'native_reroute_alt_click.png'
+        'native_reroute_alt_click.png',
       )
     })
 
     test('Can add reroute by clicking middle of link context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const loadCheckpointNode = (
         await comfyPage.nodeOps.getNodeRefsByTitle('Load Checkpoint')
@@ -102,7 +103,7 @@ test.describe(
       const slot2 = await clipEncodeNode.getInputByName('clip')
       const middlePoint = getMiddlePoint(
         await slot1.getPosition(),
-        await slot2.getPosition()
+        await slot2.getPosition(),
       )
 
       await comfyPage.page.mouse.click(middlePoint.x, middlePoint.y)
@@ -111,16 +112,16 @@ test.describe(
       await expectRegionScreenshot(
         comfyPage.page,
         [loadCheckpointNode, clipEncodeNode, middlePoint],
-        'native_reroute_context_menu.png'
+        'native_reroute_context_menu.png',
       )
     })
 
     test('Can delete link that is connected to two reroutes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // https://github.com/Comfy-Org/ComfyUI_frontend/issues/4695
       await comfyPage.workflow.loadWorkflow(
-        'reroute/single-native-reroute-default-workflow'
+        'reroute/single-native-reroute-default-workflow',
       )
 
       const checkpointNode = await comfyPage.nodeOps.getNodeRefById(4)
@@ -144,7 +145,7 @@ test.describe(
         return null
       })
       const pos = await middlePoint.jsonValue()
-      if (!pos) throw new Error('Rendered midpoint for link 5 was not found')
+      assert(pos, 'Rendered midpoint for link 5 was not found')
 
       // Click the middle point of the link to open the context menu.
       await comfyPage.page.mouse.click(pos.x, pos.y)
@@ -156,13 +157,13 @@ test.describe(
         .poll(async () => ({
           checkpointClipOutputLinks: await checkpointClipOutput.getLinkCount(),
           positiveClipInputLinks: await positiveClipInput.getLinkCount(),
-          negativeClipInputLinks: await negativeClipInput.getLinkCount()
+          negativeClipInputLinks: await negativeClipInput.getLinkCount(),
         }))
         .toEqual({
           checkpointClipOutputLinks: 1,
           positiveClipInputLinks: 1,
-          negativeClipInputLinks: 0
+          negativeClipInputLinks: 0,
         })
     })
-  }
+  },
 )

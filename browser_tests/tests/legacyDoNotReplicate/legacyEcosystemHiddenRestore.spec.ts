@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -12,21 +12,21 @@ test.describe(
     })
 
     test('restores visibility from a captured origHidden value', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const steps = comfyPage.vueNodes.getWidgetByName('KSampler', 'steps')
 
       await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === 'steps'
+          (candidate) => candidate.name === 'steps',
         )
         if (!widget) throw new Error('KSampler steps widget not found')
 
         const legacyWidget = Object.assign(widget, {
-          origHidden: widget.hidden ?? false
+          origHidden: widget.hidden ?? false,
         })
         legacyWidget.hidden = true
       })
@@ -35,10 +35,10 @@ test.describe(
 
       const hidden = await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === 'steps'
+          (candidate) => candidate.name === 'steps',
         )
         if (!widget) throw new Error('KSampler steps widget not found')
 
@@ -56,16 +56,16 @@ test.describe(
     })
 
     test('keeps widget.hidden false while its associated input is connected', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const steps = comfyPage.vueNodes.getWidgetByName('KSampler', 'steps')
 
       const connectedHidden = await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === 'steps'
+          (candidate) => candidate.name === 'steps',
         )
         if (!node || !widget) throw new Error('KSampler steps widget not found')
         if (node.isSubgraphNode())
@@ -76,7 +76,7 @@ test.describe(
         window.app!.graph.add(producer)
 
         const input = node.addInput('steps', 'INT', {
-          widget: { name: widget.name }
+          widget: { name: widget.name },
         })
         const inputIndex = node.inputs.indexOf(input)
         const capturedValue = widget.hidden ?? false
@@ -85,23 +85,23 @@ test.describe(
 
         return {
           capturedValue,
-          hidden: widget.hidden
+          hidden: widget.hidden,
         }
       })
       await comfyPage.nextFrame()
 
       expect(connectedHidden).toEqual({
         capturedValue: false,
-        hidden: false
+        hidden: false,
       })
       await expect(steps).toBeVisible()
 
       const restoredHidden = await comfyPage.page.evaluate((capturedValue) => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === 'steps'
+          (candidate) => candidate.name === 'steps',
         )
         if (!node || !widget) throw new Error('KSampler steps widget not found')
 
@@ -116,20 +116,20 @@ test.describe(
     })
 
     test('toggles multiple widgets without dropping their serialized values', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const steps = comfyPage.vueNodes.getWidgetByName('KSampler', 'steps')
       const cfg = comfyPage.vueNodes.getWidgetByName('KSampler', 'cfg')
 
       await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         if (!node) throw new Error('KSampler node not found')
 
         for (const name of ['steps', 'cfg']) {
           const widget = node.widgets?.find(
-            (candidate) => candidate.name === name
+            (candidate) => candidate.name === name,
           )
           if (!widget) throw new Error(`KSampler ${name} widget not found`)
           const show = false
@@ -144,23 +144,23 @@ test.describe(
         .poll(() =>
           comfyPage.page.evaluate(() => {
             const node = window.app!.graph.nodes.find(
-              (candidate) => candidate.type === 'KSampler'
+              (candidate) => candidate.type === 'KSampler',
             )
             const values = node?.serialize().widgets_values_named
             return { steps: values?.steps, cfg: values?.cfg }
-          })
+          }),
         )
         .toEqual({ steps: 20, cfg: 8 })
 
       await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         if (!node) throw new Error('KSampler node not found')
 
         for (const name of ['steps', 'cfg']) {
           const widget = node.widgets?.find(
-            (candidate) => candidate.name === name
+            (candidate) => candidate.name === name,
           )
           if (!widget) throw new Error(`KSampler ${name} widget not found`)
           const show = true
@@ -174,16 +174,16 @@ test.describe(
     })
 
     test('reacts to options.hidden being set and cleared', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const steps = comfyPage.vueNodes.getWidgetByName('KSampler', 'steps')
 
       await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === 'steps'
+          (candidate) => candidate.name === 'steps',
         )
         if (!widget) throw new Error('KSampler steps widget not found')
         widget.options.hidden = true
@@ -193,10 +193,10 @@ test.describe(
 
       await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'KSampler'
+          (candidate) => candidate.type === 'KSampler',
         )
         const widget = node?.widgets?.find(
-          (candidate) => candidate.name === 'steps'
+          (candidate) => candidate.name === 'steps',
         )
         if (!widget) throw new Error('KSampler steps widget not found')
         widget.options.hidden = false
@@ -205,5 +205,5 @@ test.describe(
 
       await expect(steps).toBeVisible()
     })
-  }
+  },
 )

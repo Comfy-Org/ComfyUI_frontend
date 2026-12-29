@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const RESPONDED_PREFIX = 'Comfy.AgentConsent.IntroductionResponded'
@@ -33,7 +33,7 @@ export const useAgentConsentIntroductionStore = defineStore(
       return (
         safeLocalStorage.setItem(
           `${RESPONDED_PREFIX}.${scope.value}`,
-          'true'
+          'true',
         ) === 'ok'
       )
     }
@@ -51,7 +51,7 @@ export const useAgentConsentIntroductionStore = defineStore(
       hasResponded,
       markResponded,
       canRecordResponse,
-      isContinuingSignIn
+      isContinuingSignIn,
     }
-  }
+  },
 )

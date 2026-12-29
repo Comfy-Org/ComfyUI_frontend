@@ -2,7 +2,7 @@ export type {
   GetFeaturesResponse,
   GetModelsInFolderResponse,
   PromptRequest,
-  PromptResponse
+  PromptResponse,
 } from './generated'
 export { zGetModelsInFolderResponse } from './generated/zod.gen'
 

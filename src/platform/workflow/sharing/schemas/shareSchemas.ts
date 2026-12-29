@@ -6,7 +6,7 @@ const zComfyHubProfile = zHubProfile
   .extend({
     name: zHubProfile.shape.display_name,
     coverImageUrl: z.string().nullish(),
-    profilePictureUrl: zHubProfile.shape.avatar_url.nullish()
+    profilePictureUrl: zHubProfile.shape.avatar_url.nullish(),
   })
 
 export type ComfyHubProfile = z.infer<typeof zComfyHubProfile>
@@ -16,7 +16,7 @@ export const zPublishRecordResponse = z.object({
   share_id: z.string().nullable(),
   listed: z.boolean(),
   publish_time: z.string().nullable(),
-  assets: z.array(zAssetInfo).optional()
+  assets: z.array(zAssetInfo).optional(),
 })
 
 /**
@@ -37,7 +37,7 @@ export const zSharedWorkflowResponse = z.object({
   listed: z.boolean(),
   publish_time: z.string().nullable(),
   workflow_json: z.record(z.string(), z.unknown()),
-  assets: z.array(zAssetInfo)
+  assets: z.array(zAssetInfo),
 })
 
 export const zHubProfileResponse = z.preprocess((data) => {
@@ -49,7 +49,7 @@ export const zHubProfileResponse = z.preprocess((data) => {
     description: d.description,
     coverImageUrl: d.coverImageUrl ?? d.cover_image_url,
     profilePictureUrl:
-      d.profilePictureUrl ?? d.profile_picture_url ?? d.avatar_url
+      d.profilePictureUrl ?? d.profile_picture_url ?? d.avatar_url,
   }
 }, zComfyHubProfile)
 
@@ -57,26 +57,26 @@ export const zHubAssetUploadUrlResponse = z
   .object({
     upload_url: z.string(),
     public_url: z.string(),
-    token: z.string()
+    token: z.string(),
   })
   .transform((response) => ({
     uploadUrl: response.upload_url,
     publicUrl: response.public_url,
-    token: response.token
+    token: response.token,
   }))
 
 export const zHubWorkflowPublishResponse = z.object({
   share_id: z.string(),
   workflow_id: z.string(),
-  thumbnail_type: z.enum(['image', 'video', 'image_comparison']).optional()
+  thumbnail_type: z.enum(['image', 'video', 'image_comparison']).optional(),
 })
 
 const zHubLabelInfo = z.object({
   name: z.string(),
   display_name: z.string(),
-  type: z.enum(['tag', 'model', 'custom_node'])
+  type: z.enum(['tag', 'model', 'custom_node']),
 })
 
 export const zHubLabelListResponse = z.object({
-  labels: z.array(zHubLabelInfo)
+  labels: z.array(zHubLabelInfo),
 })

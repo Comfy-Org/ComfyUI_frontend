@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef } from 'vue'
-
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { computed, reactive, ref, shallowRef } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-import { computedSectionDataList } from './widgetSections'
-import type { NodeWidgetsListList } from './widgetSections'
-import { searchWidgetsAndNodes } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { searchWidgetsAndNodes } from './widgetSearch'
+import { computedSectionDataList } from './widgetSections'
+import type { NodeWidgetsListList } from './widgetSections'
 
 const canvasStore = useCanvasStore()
 
 const nodes = computed(
-  (): LGraphNode[] => (canvasStore.canvas?.graph?.nodes ?? []) as LGraphNode[]
+  (): LGraphNode[] => (canvasStore.canvas?.graph?.nodes ?? []) as LGraphNode[],
 )
 
 const searchQuery = ref('')
@@ -24,7 +23,7 @@ const searchQuery = ref('')
 const { widgetsSectionDataList } = computedSectionDataList(nodes)
 
 const searchedWidgetsSectionDataList = shallowRef<NodeWidgetsListList>(
-  widgetsSectionDataList.value
+  widgetsSectionDataList.value,
 )
 const isSearching = ref(false)
 
@@ -42,14 +41,14 @@ function setSectionCollapsed(nodeId: NodeId, collapsed: boolean) {
 const isAllCollapsed = computed({
   get() {
     return searchedWidgetsSectionDataList.value.every(({ node }) =>
-      isSectionCollapsed(node.id)
+      isSectionCollapsed(node.id),
     )
   },
   set(collapse: boolean) {
     for (const { node } of widgetsSectionDataList.value) {
       setSectionCollapsed(node.id, collapse)
     }
-  }
+  },
 })
 
 async function searcher(query: string) {

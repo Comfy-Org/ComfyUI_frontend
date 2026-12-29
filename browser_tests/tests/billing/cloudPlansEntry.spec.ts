@@ -1,19 +1,18 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import {
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import {
   DEFAULT_TEAM_MEMBERS,
   ENDED_STANDARD_BILLING_STATUS,
-  PERSONAL_BILLING_STATUS
+  PERSONAL_BILLING_STATUS,
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expectPlatformPlansOpened } from '@e2e/fixtures/utils/platformPlans'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const PERSONAL = workspace('personal', 'owner')
@@ -22,7 +21,7 @@ const FREE_STATUS = {
   is_active: true,
   has_funds: false,
   subscription_status: undefined,
-  subscription_state: 'never_subscribed'
+  subscription_state: 'never_subscribed',
 } as const
 
 async function arrangePlansEntry(page: Page, ended = false) {
@@ -31,7 +30,7 @@ async function arrangePlansEntry(page: Page, ended = false) {
     DEFAULT_TEAM_MEMBERS,
     PERSONAL,
     ended ? ENDED_STANDARD_BILLING_STATUS : FREE_STATUS,
-    { can_run_workflows: !ended }
+    { can_run_workflows: !ended },
   )
   await page.route('**/api/features', (route) =>
     route.fulfill(
@@ -39,9 +38,9 @@ async function arrangePlansEntry(page: Page, ended = false) {
         subscription_required: true,
         billing_new_ux_enabled: true,
         unified_billing_settings: true,
-        free_tier_balance: { remaining: 5, allowance: 5, used: 0 }
-      })
-    )
+        free_tier_balance: { remaining: 5, allowance: 5, used: 0 },
+      }),
+    ),
   )
   return billing
 }
@@ -56,26 +55,26 @@ test.describe('Cloud Plans entry points', { tag: '@cloud' }, () => {
       await waitForCloudApp(page)
 
       const plans = await expectPlatformPlansOpened(page, () =>
-        page.getByRole('button', { name: 'Upgrade', exact: true }).click()
+        page.getByRole('button', { name: 'Upgrade', exact: true }).click(),
       )
       expect(new URL(plans.url()).searchParams.get('workspace')).toBe(
-        PERSONAL.id
+        PERSONAL.id,
       )
-    }
+    },
   )
 
   for (const entry of ['Subscribe', 'Choose a plan'] as const) {
     test(`opens Platform Plans from Billing’s ${entry} link`, async ({
-      page
+      page,
     }) => {
       const billing = await arrangePlansEntry(page, entry === 'Choose a plan')
       const content = await billing.openPlanAndCreditsSettings('Billing')
 
       const plans = await expectPlatformPlansOpened(page, () =>
-        content.getByRole('link', { name: entry, exact: true }).last().click()
+        content.getByRole('link', { name: entry, exact: true }).last().click(),
       )
       expect(new URL(plans.url()).searchParams.get('workspace')).toBe(
-        PERSONAL.id
+        PERSONAL.id,
       )
     })
   }
@@ -97,11 +96,11 @@ test.describe('Cloud Plans entry points', { tag: '@cloud' }, () => {
       const link = dialog.getByRole('link', { name: 'Open Plans page' })
       const plans = await expectPlatformPlansOpened(page, () => link.click())
       expect(new URL(plans.url()).searchParams.get('workspace')).toBe(
-        PERSONAL.id
+        PERSONAL.id,
       )
       await expect(
-        page.getByRole('heading', { name: 'Choose a Plan' })
+        page.getByRole('heading', { name: 'Choose a Plan' }),
       ).toBeHidden()
-    }
+    },
   )
 })

@@ -10,7 +10,7 @@ import {
   deploymentStatusTone,
   useBootDeploymentFullLabel,
   useBootDeploymentLabel,
-  useDeploymentLabels
+  useDeploymentLabels,
 } from './useDeploymentLabels'
 
 const deployment: WorkspaceDeployment = {
@@ -20,7 +20,7 @@ const deployment: WorkspaceDeployment = {
   release_version: 2,
   status: 'ready',
   can_start: false,
-  created_at: '2026-10-01T00:00:00Z'
+  created_at: '2026-10-01T00:00:00Z',
 }
 
 function mountLabels() {
@@ -30,7 +30,7 @@ function mountLabels() {
       setup() {
         labels = useDeploymentLabels()
       },
-      template: '<div />'
+      template: '<div />',
     },
     {
       global: {
@@ -39,11 +39,11 @@ function mountLabels() {
             legacy: false,
             locale: 'en',
             escapeParameter: true,
-            messages: { en: enMessages }
-          })
-        ]
-      }
-    }
+            messages: { en: enMessages },
+          }),
+        ],
+      },
+    },
   )
   assert.exists(labels)
   return labels
@@ -54,48 +54,48 @@ describe('deployment labels', () => {
     {
       name: 'named',
       fields: { deployment_name: 'production' },
-      title: 'Studio Build',
-      deploymentName: 'production',
-      full: 'Studio Build · production'
+      title: 'production',
+      deploymentName: 'Studio Build',
+      full: 'production · Studio Build',
     },
     {
       name: 'unnamed',
       fields: {},
       title: 'Studio Build',
       deploymentName: 'dep-12345678',
-      full: 'Studio Build · dep-12345678'
+      full: 'Studio Build · dep-12345678',
     },
     {
       name: 'empty name',
       fields: { deployment_name: '' },
       title: 'Studio Build',
       deploymentName: 'dep-12345678',
-      full: 'Studio Build · dep-12345678'
+      full: 'Studio Build · dep-12345678',
     },
     {
       name: 'named without Build',
       fields: { deployment_name: 'staging', build_name: undefined },
       title: 'staging',
       deploymentName: 'dep-12345678',
-      full: 'staging · dep-12345678'
+      full: 'staging · dep-12345678',
     },
     {
       name: 'unnamed without Build',
       fields: { build_name: undefined },
       title: 'Deployment dep-12345678',
       deploymentName: null,
-      full: 'Deployment dep-12345678'
+      full: 'Deployment dep-12345678',
     },
     {
       name: 'punctuation',
       fields: {
         deployment_name: "Studio's R&D/Prod",
-        build_name: "Artist's R&D"
+        build_name: "Artist's R&D",
       },
-      title: "Artist's R&D",
-      deploymentName: "Studio's R&D/Prod",
-      full: "Artist's R&D · Studio's R&D/Prod"
-    }
+      title: "Studio's R&D/Prod",
+      deploymentName: "Artist's R&D",
+      full: "Studio's R&D/Prod · Artist's R&D",
+    },
   ] satisfies {
     name: string
     fields: Partial<WorkspaceDeployment>
@@ -103,16 +103,16 @@ describe('deployment labels', () => {
     deploymentName: string | null
     full: string
   }[])(
-    'names a $name deployment by its Build first, then its own name',
+    'names a $name deployment by its own name first, then its Build',
     ({ fields, title, deploymentName, full }) => {
       const labels = mountLabels()
       const row = { ...deployment, ...fields }
       expect(labels.deploymentRowLabels(row)).toMatchObject({
         title,
-        name: deploymentName
+        name: deploymentName,
       })
       expect(labels.deploymentFullLabel(row)).toBe(full)
-    }
+    },
   )
 
   it.for([
@@ -124,7 +124,7 @@ describe('deployment labels', () => {
     { status: 'stopping', fields: {}, detail: 'Stopping' },
     { status: 'stopped', fields: {}, detail: 'Stopped' },
     { status: 'failed', fields: {}, detail: 'Failed' },
-    { status: 'unhealthy', fields: {}, detail: 'Not ready' }
+    { status: 'unhealthy', fields: {}, detail: 'Not ready' },
   ] satisfies {
     status: WorkspaceDeployment['status']
     fields: Partial<WorkspaceDeployment>
@@ -134,27 +134,27 @@ describe('deployment labels', () => {
     ({ status, fields, detail }) => {
       const labels = mountLabels()
       expect(
-        labels.deploymentRowLabels({ ...deployment, ...fields, status }).detail
+        labels.deploymentRowLabels({ ...deployment, ...fields, status }).detail,
       ).toBe(detail)
-    }
+    },
   )
 
   it.for([
     {
       status: 'ready',
       fields: {},
-      tooltip: 'Studio Build · production · v2'
+      tooltip: 'production · Studio Build · v2',
     },
     {
       status: 'ready',
       fields: { release_version: undefined },
-      tooltip: 'Studio Build · production'
+      tooltip: 'production · Studio Build',
     },
     {
       status: 'stopped',
       fields: {},
-      tooltip: 'Studio Build · production · Stopped'
-    }
+      tooltip: 'production · Studio Build · Stopped',
+    },
   ] satisfies {
     status: WorkspaceDeployment['status']
     fields: Partial<WorkspaceDeployment>
@@ -168,10 +168,10 @@ describe('deployment labels', () => {
           ...deployment,
           deployment_name: 'production',
           ...fields,
-          status
-        }).tooltip
+          status,
+        }).tooltip,
       ).toBe(tooltip)
-    }
+    },
   )
 
   it('labels the Comfy Cloud row by its name alone', () => {
@@ -181,7 +181,7 @@ describe('deployment labels', () => {
       title: 'Comfy Cloud',
       name: null,
       detail: null,
-      tooltip: 'Comfy Cloud'
+      tooltip: 'Comfy Cloud',
     })
   })
 
@@ -193,12 +193,12 @@ describe('deployment labels', () => {
     { status: 'failed', tone: 'failed' },
     { status: 'stopping', tone: 'stopped' },
     { status: 'stopped', tone: 'stopped' },
-    { status: 'unhealthy', tone: 'stopped' }
+    { status: 'unhealthy', tone: 'stopped' },
   ] as const)(
     'gives a $status deployment the $tone dot',
     ({ status, tone }) => {
       expect(deploymentStatusTone(status)).toBe(tone)
-    }
+    },
   )
 
   it('follows a listing refresh for the current and default names while the boot labels keep the deployment the page booted on', () => {
@@ -213,22 +213,22 @@ describe('deployment labels', () => {
       gonePickedDeploymentId: null,
       pickRequired: false,
       goneDefaultDeploymentId: null,
-      buildsVisible: true
+      buildsVisible: true,
     }
     store.bootDeployment = named
     const labels = mountLabels()
     const bootLabel = useBootDeploymentLabel()
     const bootFullLabel = useBootDeploymentFullLabel()
-    expect(labels.currentLabel.value).toBe('Studio Build · production')
-    expect(labels.defaultTitle.value).toBe('Studio Build')
+    expect(labels.currentLabel.value).toBe('production · Studio Build')
+    expect(labels.defaultTitle.value).toBe('production')
     expect(bootLabel.value).toBe('production')
-    expect(bootFullLabel.value).toBe('Studio Build · production')
+    expect(bootFullLabel.value).toBe('production · Studio Build')
 
     const renamed = { ...named, deployment_name: 'Studio production' }
     store.state = { ...store.state, deployments: [renamed] }
-    expect(labels.currentLabel.value).toBe('Studio Build · Studio production')
-    expect(labels.defaultTitle.value).toBe('Studio Build')
-    expect(bootFullLabel.value).toBe('Studio Build · production')
+    expect(labels.currentLabel.value).toBe('Studio production · Studio Build')
+    expect(labels.defaultTitle.value).toBe('Studio production')
+    expect(bootFullLabel.value).toBe('production · Studio Build')
   })
 
   it.for([
@@ -236,20 +236,20 @@ describe('deployment labels', () => {
       booted: 'on no deployment',
       boot: null,
       refused: false,
-      label: 'Comfy Cloud'
+      label: 'Comfy Cloud',
     },
     {
       booted: 'outside the rollout',
       boot: undefined,
       refused: true,
-      label: 'Comfy Cloud'
+      label: 'Comfy Cloud',
     },
     {
       booted: 'before the listing answers',
       boot: undefined,
       refused: false,
-      label: undefined
-    }
+      label: undefined,
+    },
   ] as const)(
     'names where a page booted $booted: $label',
     ({ boot, refused, label }) => {
@@ -257,6 +257,6 @@ describe('deployment labels', () => {
       store.bootDeployment = boot
       store.listingRefused = refused
       expect(useBootDeploymentFullLabel().value).toBe(label)
-    }
+    },
   )
 })

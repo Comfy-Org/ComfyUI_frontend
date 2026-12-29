@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Yeniden yönlendirme eğri ofseti",
-    "tooltip": "Yeniden yönlendirme merkez noktasından bezier kontrol noktası ofseti"
+    "tooltip": "Yeniden yönlendirme merkez noktasına göre Bézier kontrol noktası ofseti"
   },
   "pysssss_SnapToGrid": {
     "name": "Her zaman ızgaraya yapıştır",

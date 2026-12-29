@@ -1,8 +1,8 @@
-import type { CompatibilityModel } from '@comfyorg/ingest-types'
+import type { MissingCompatibilityModel } from '@comfyorg/ingest-types'
 
 export interface CloudWorkflowGaps {
   nodePacks: string[]
-  models: CompatibilityModel[]
+  models: MissingCompatibilityModel[]
 }
 
 export interface UncheckedModelInput {
@@ -51,7 +51,7 @@ export type CloudWorkflowCheckEvent =
 
 export function reduceCloudWorkflowCheck(
   state: CloudWorkflowCheckState,
-  event: CloudWorkflowCheckEvent
+  event: CloudWorkflowCheckEvent,
 ): CloudWorkflowCheckState {
   switch (event.type) {
     case 'invalidated':

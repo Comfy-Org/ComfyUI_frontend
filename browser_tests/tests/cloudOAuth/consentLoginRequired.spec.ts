@@ -1,7 +1,7 @@
 import { OAUTH_REQUEST_ID } from '@e2e/fixtures/data/oauthConsent'
 import {
   expect,
-  oauthConsentFixture as test
+  oauthConsentFixture as test,
 } from '@e2e/fixtures/oauthConsentFixture'
 
 test.describe(
@@ -10,7 +10,7 @@ test.describe(
   () => {
     test('Sign in again opens sign-in for the same request without signing out', async ({
       page,
-      oauthConsent
+      oauthConsent,
     }) => {
       await oauthConsent.open()
 
@@ -30,5 +30,5 @@ test.describe(
       expect(oauthConsent.sessionDeletes).toEqual([])
       expect(await oauthConsent.persistedFirebaseUsers()).toHaveLength(1)
     })
-  }
+  },
 )

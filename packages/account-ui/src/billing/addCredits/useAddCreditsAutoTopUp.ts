@@ -1,18 +1,17 @@
-import { computed, shallowRef, toValue } from 'vue'
-import type { MaybeRefOrGetter } from 'vue'
-
 import type {
   AddCreditsAutoTopUpOffer,
   AutoTopUpActivation,
-  AutoTopUpFormInput
+  AutoTopUpFormInput,
 } from '@comfyorg/account-core/billing'
 import {
   autoTopUpActivationFor,
   autoTopUpTargetFor,
   parseAutoTopUpForm,
   startAutoTopUpForm,
-  validateAutoTopUp
+  validateAutoTopUp,
 } from '@comfyorg/account-core/billing'
+import { computed, shallowRef, toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
 import { centsToCredits } from '#/billing/tab/creditsCardCopy'
 
@@ -28,25 +27,25 @@ export type AutoTopUpEdit = {
 
 export function useAddCreditsAutoTopUp(
   offer: MaybeRefOrGetter<AddCreditsAutoTopUpOffer>,
-  amountCents: MaybeRefOrGetter<number | undefined>
+  amountCents: MaybeRefOrGetter<number | undefined>,
 ) {
   const checked = shallowRef(false)
   const edits = shallowRef<Partial<AutoTopUpFormInput>>({})
 
   const creditsPicked = computed(() =>
-    centsToCredits(toValue(amountCents) ?? 0)
+    centsToCredits(toValue(amountCents) ?? 0),
   )
 
   const input = computed<AutoTopUpFormInput>(() => {
     const merged = {
       ...startAutoTopUpForm(creditsPicked.value),
-      ...edits.value
+      ...edits.value,
     }
     return edits.value.target !== undefined
       ? merged
       : {
           ...merged,
-          target: autoTopUpTargetFor(merged.threshold, creditsPicked.value)
+          target: autoTopUpTargetFor(merged.threshold, creditsPicked.value),
         }
   })
 
@@ -60,7 +59,7 @@ export function useAddCreditsAutoTopUp(
   const errors = computed(() =>
     rules.value && checked.value
       ? validateAutoTopUp(values.value, rules.value)
-      : {}
+      : {},
   )
 
   const request = computed<AddCreditsAutoTopUpRequest>(() => {

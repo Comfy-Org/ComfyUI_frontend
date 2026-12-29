@@ -12,7 +12,7 @@ interface NumberWidgetOptions {
 export function useNumberStepCalculation(
   optionsArg: MaybeRefOrGetter<NumberWidgetOptions | undefined>,
   precisionArg: MaybeRefOrGetter<number | undefined>,
-  returnUndefinedForDefault = false
+  returnUndefinedForDefault = false,
 ) {
   return computed(() => {
     const options = toValue(optionsArg)

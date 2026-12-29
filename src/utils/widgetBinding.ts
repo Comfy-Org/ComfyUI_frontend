@@ -5,7 +5,7 @@ export interface WidgetValueBinding {
 
 export function matchesWidgetName(
   name: string,
-  selector: string | RegExp
+  selector: string | RegExp,
 ): boolean {
   return (
     name !== '' &&

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   AGENT_LOW_ALLOWANCE_CENTS,
-  isAgentAllowanceLow
+  isAgentAllowanceLow,
 } from './agentLowAllowance'
 
 describe('isAgentAllowanceLow', () => {

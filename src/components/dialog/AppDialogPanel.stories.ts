@@ -1,7 +1,6 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import AppDialogPanel from './AppDialogPanel.vue'
 
@@ -25,8 +24,8 @@ const meta: Meta<typeof AppDialogPanel> = {
           <Button variant="destructive" size="lg">Leave</Button>
         </template>
       </AppDialogPanel>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -51,8 +50,8 @@ export const AllSizes: Story = {
           </template>
         </AppDialogPanel>
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const CustomBody: Story = {
@@ -68,6 +67,6 @@ export const CustomBody: Story = {
           <div class="p-6">Access and permissions</div>
         </div>
       </AppDialogPanel>
-    `
-  })
+    `,
+  }),
 }

@@ -1,17 +1,17 @@
+import { buildSessionPsdBlob } from '@comfyorg/layer-editor/export/psdExport'
+import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
+import { useLayerEditorSession } from '@comfyorg/layer-editor/vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { downloadBlob } from '@/base/common/downloadUtil'
-import { loadCompositorSession } from '@/renderer/extensions/layerEditor/compositor/compositorSession'
-import { buildSessionPsdBlob } from '@comfyorg/layer-editor/export/psdExport'
-import { psdExportFilename } from '@/renderer/extensions/layerEditor/composables/useLayerEditorExport'
-import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
-import { useLayerEditorSession } from '@comfyorg/layer-editor/vue'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useToast } from '@/components/ui/toast/toastStore'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { psdExportFilename } from '@/renderer/extensions/layerEditor/composables/useLayerEditorExport'
+import { loadCompositorSession } from '@/renderer/extensions/layerEditor/compositor/compositorSession'
 
 export function useCompositorPsdDownload(
-  createSession: () => LayerEditorSession = () => useLayerEditorSession()
+  createSession: () => LayerEditorSession = () => useLayerEditorSession(),
 ) {
   const { t } = useI18n()
   const toast = useToast()
@@ -26,17 +26,17 @@ export function useCompositorPsdDownload(
       if (!session.glOk.value) {
         console.error('[Compositor] WebGL compositor unavailable')
         toast.error(t('g.error'), {
-          description: t('layerEditor.webglUnavailable')
+          description: t('layerEditor.webglUnavailable'),
         })
         return
       }
       const failed = await loadCompositorSession(session, node, (i) =>
-        t('layerEditor.layerN', { n: i + 1 })
+        t('layerEditor.layerN', { n: i + 1 }),
       )
       if (failed > 0) {
         console.error(`[Compositor] ${failed} layer(s) failed to load`)
         toast.error(t('g.error'), {
-          description: t('layerEditor.exportPsdFailed')
+          description: t('layerEditor.exportPsdFailed'),
         })
         return
       }
@@ -48,7 +48,7 @@ export function useCompositorPsdDownload(
         description:
           session && !session.glOk.value
             ? t('layerEditor.webglUnavailable')
-            : t('layerEditor.exportPsdFailed')
+            : t('layerEditor.exportPsdFailed'),
       })
     } finally {
       session?.dispose()

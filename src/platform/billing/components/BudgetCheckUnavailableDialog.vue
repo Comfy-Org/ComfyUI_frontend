@@ -32,7 +32,7 @@
         {{
           waitSeconds > 0
             ? t('subscription.plansLink.budgetRefused.unavailable.tryAgainIn', {
-                seconds: waitSeconds
+                seconds: waitSeconds,
               })
             : t('subscription.plansLink.budgetRefused.unavailable.tryAgain')
         }}
@@ -42,12 +42,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useNow } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import Button from '@comfyorg/design-system/button/Button'
 
 const { availableAt, onTryAgain, onClose } = defineProps<{
   availableAt: number
@@ -59,7 +59,7 @@ const { t } = useI18n()
 
 const now = useNow({ interval: 1000 })
 const waitSeconds = computed(() =>
-  Math.max(0, Math.ceil((availableAt - now.value.getTime()) / 1000))
+  Math.max(0, Math.ceil((availableAt - now.value.getTime()) / 1000)),
 )
 
 function tryAgain() {

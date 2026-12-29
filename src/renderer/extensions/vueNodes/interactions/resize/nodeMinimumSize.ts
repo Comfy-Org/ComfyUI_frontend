@@ -10,7 +10,7 @@ interface MinimumMeasurement {
 function minContentHeight(
   element: HTMLElement,
   width: number,
-  { scale, rowSlack }: MinimumMeasurement
+  { scale, rowSlack }: MinimumMeasurement,
 ) {
   const savedWidth = element.style.getPropertyValue('--node-width')
   const savedHeight = element.style.getPropertyValue('--node-height')
@@ -25,13 +25,13 @@ function minContentHeight(
 export function measureNodeMinimum(
   element: HTMLElement,
   width: number,
-  measurement: MinimumMeasurement
+  measurement: MinimumMeasurement,
 ): Size2D {
   const minWidth =
     parseFloat(element.style.getPropertyValue('--min-node-width') || '0') ||
     MIN_NODE_WIDTH
   return {
     width: minWidth,
-    height: minContentHeight(element, Math.max(width, minWidth), measurement)
+    height: minContentHeight(element, Math.max(width, minWidth), measurement),
   }
 }

@@ -7,7 +7,7 @@ import {
   MIN_PITCH,
   pointToDistance,
   pointToPitchAngle,
-  pointToYawAngle
+  pointToYawAngle,
 } from './orbitDragMath'
 
 const TARGET = { x: 0, y: 0, z: 0 }
@@ -28,13 +28,13 @@ describe('pointToYawAngle', () => {
 
   it('returns 180 (or -180) when the point sits on -Z', () => {
     expect(
-      Math.abs(pointToYawAngle({ x: 0, y: 0, z: -5 }, TARGET))
+      Math.abs(pointToYawAngle({ x: 0, y: 0, z: -5 }, TARGET)),
     ).toBeCloseTo(180)
   })
 
   it('is invariant to the y component of the point and target', () => {
     expect(
-      pointToYawAngle({ x: 3, y: 99, z: 4 }, { x: 0, y: -7, z: 0 })
+      pointToYawAngle({ x: 3, y: 99, z: 4 }, { x: 0, y: -7, z: 0 }),
     ).toBeCloseTo(pointToYawAngle({ x: 3, y: 0, z: 4 }, TARGET))
   })
 
@@ -42,8 +42,8 @@ describe('pointToYawAngle', () => {
     expect(
       pointToYawAngle(
         { x: SHIFTED_TARGET.x, y: 0, z: SHIFTED_TARGET.z + 5 },
-        SHIFTED_TARGET
-      )
+        SHIFTED_TARGET,
+      ),
     ).toBeCloseTo(0)
   })
 })
@@ -69,13 +69,13 @@ describe('pointToPitchAngle', () => {
 
   it('clamps to MAX_PITCH past the upper pole', () => {
     expect(pointToPitchAngle({ x: 0, y: 100, z: 0.001 }, TARGET, 0)).toBe(
-      MAX_PITCH
+      MAX_PITCH,
     )
   })
 
   it('clamps to MIN_PITCH past the lower pole', () => {
     expect(pointToPitchAngle({ x: 0, y: -100, z: 0.001 }, TARGET, 0)).toBe(
-      MIN_PITCH
+      MIN_PITCH,
     )
   })
 })
@@ -95,13 +95,13 @@ describe('pointToDistance', () => {
 
   it('clamps to MIN_DISTANCE when the projection goes behind the target', () => {
     expect(pointToDistance({ x: 0, y: 0, z: -10 }, TARGET, 0, 0)).toBe(
-      MIN_DISTANCE
+      MIN_DISTANCE,
     )
   })
 
   it('clamps to MAX_DISTANCE when the projection overshoots', () => {
     expect(pointToDistance({ x: 0, y: 0, z: 99999 }, TARGET, 0, 0)).toBe(
-      MAX_DISTANCE
+      MAX_DISTANCE,
     )
   })
 })
@@ -118,7 +118,7 @@ describe('point coinciding with the target', () => {
 
   it('yields MIN_DISTANCE instead of collapsing to 0', () => {
     expect(pointToDistance(SHIFTED_TARGET, SHIFTED_TARGET, 0, 0)).toBe(
-      MIN_DISTANCE
+      MIN_DISTANCE,
     )
   })
 })

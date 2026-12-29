@@ -5,7 +5,7 @@ import {
   handoffTab,
   notePayment,
   readHandoffState,
-  writeHandoffState
+  writeHandoffState,
 } from '@/handoff/handoffTab'
 import type { PaymentEvent } from '@/handoff/paymentTrace'
 
@@ -20,8 +20,8 @@ const live: HandoffState = {
     userId: 'user-1',
     email: 'a@example.com',
     workspace: { id: 'ws-1', name: 'Studio', type: 'team' },
-    role: 'owner'
-  }
+    role: 'owner',
+  },
 }
 
 const HANDOFF_KEY = 'comfy.billing-web.handoff.v1'
@@ -40,7 +40,7 @@ function memoryStorage(): TabStorage & { block: () => void } {
     removeItem: (key) => void open().delete(key),
     block: () => {
       blocked = true
-    }
+    },
   }
 }
 
@@ -60,8 +60,8 @@ function pointAt(storage: TabStorage, pointer: Record<string, unknown>) {
       operationId: 'op-1',
       presentation: 'embedded',
       attemptStartedAt: NOW,
-      ...pointer
-    })
+      ...pointer,
+    }),
   )
 }
 
@@ -70,19 +70,19 @@ const REFUSED: PaymentEvent = { type: 'start_refused' }
 const UNANSWERED: PaymentEvent = { type: 'start_unanswered' }
 const accepted = (operationId: string): PaymentEvent => ({
   type: 'start_accepted',
-  operationId
+  operationId,
 })
 const succeeded = (operationId: string): PaymentEvent => ({
   type: 'payment_succeeded',
-  operationId
+  operationId,
 })
 const failed = (operationId: string): PaymentEvent => ({
   type: 'payment_failed',
-  operationId
+  operationId,
 })
 const parked = (operationId: string): PaymentEvent => ({
   type: 'payment_parked',
-  operationId
+  operationId,
 })
 
 function learn(storage: TabStorage, ...events: PaymentEvent[]) {
@@ -95,7 +95,7 @@ const completed = (reference: string): HandoffState => ({
   kind: 'ended',
   ending: 'completed',
   workspace: 'Studio',
-  reference
+  reference,
 })
 const checking = (reference: string): HandoffState => ({
   kind: 'ended',
@@ -103,7 +103,7 @@ const checking = (reference: string): HandoffState => ({
   reference,
   workspace: 'Studio',
   token: 'comfy-scoped-session-1',
-  since: AFTER_EXPIRY
+  since: AFTER_EXPIRY,
 })
 
 describe('createHandoffBillingSession', () => {
@@ -116,8 +116,8 @@ describe('createHandoffBillingSession', () => {
         token: 'comfy-scoped-session-1',
         uid: 'user-1',
         workspace: { id: 'ws-1' },
-        role: 'owner'
-      }
+        role: 'owner',
+      },
     })
     expect(session.getSnapshot().phase).toBe('authenticated')
   })
@@ -130,33 +130,33 @@ describe('createHandoffBillingSession', () => {
     {
       name: 'a session that started no payment',
       arrange: () => {},
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a payment request still waiting for its answer',
       arrange: (storage) => learn(storage, SENT),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a payment request that never got an answer',
       arrange: (storage) => learn(storage, SENT, UNANSWERED),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a payment request Cloud refused',
       arrange: (storage) => learn(storage, SENT, REFUSED),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a payment Cloud accepted whose operation the tab has not stored yet',
       arrange: (storage) => learn(storage, SENT, accepted('op-1')),
-      ended: checking('op-1')
+      ended: checking('op-1'),
     },
     {
       name: 'an accepted payment after an earlier request went unanswered',
       arrange: (storage) =>
         learn(storage, SENT, UNANSWERED, SENT, accepted('op-2')),
-      ended: checking('op-2')
+      ended: checking('op-2'),
     },
     {
       name: 'an accepted payment while an earlier payment fails',
@@ -167,15 +167,15 @@ describe('createHandoffBillingSession', () => {
           accepted('op-1'),
           SENT,
           accepted('op-2'),
-          failed('op-1')
+          failed('op-1'),
         ),
-      ended: checking('op-2')
+      ended: checking('op-2'),
     },
     {
       name: 'an accepted payment whose operation then failed',
       arrange: (storage) =>
         learn(storage, SENT, accepted('op-1'), failed('op-1')),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a payment this tab started and has not seen settle',
@@ -183,7 +183,7 @@ describe('createHandoffBillingSession', () => {
         learn(storage, SENT, accepted('op-1'))
         pointAt(storage, { kind: 'topup' })
       },
-      ended: checking('op-1')
+      ended: checking('op-1'),
     },
     {
       name: 'a payment the server parked for reconciliation',
@@ -192,10 +192,10 @@ describe('createHandoffBillingSession', () => {
         pointAt(storage, {
           kind: 'subscription',
           settled: 'reconciliation_needed',
-          awaited: true
+          awaited: true,
         })
       },
-      ended: checking('op-1')
+      ended: checking('op-1'),
     },
     {
       name: 'a parked payment a later, declined attempt replaced',
@@ -207,9 +207,9 @@ describe('createHandoffBillingSession', () => {
           parked('op-1'),
           SENT,
           accepted('op-2'),
-          failed('op-2')
+          failed('op-2'),
         ),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a parked payment whose pointer a later cancellation took',
@@ -217,7 +217,7 @@ describe('createHandoffBillingSession', () => {
         learn(storage, SENT, accepted('op-1'), parked('op-1'))
         pointAt(storage, { kind: 'cancel', operationId: 'op-2' })
       },
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a payment that succeeded',
@@ -225,13 +225,13 @@ describe('createHandoffBillingSession', () => {
         learn(storage, SENT, accepted('op-1'), succeeded('op-1'))
         pointAt(storage, { kind: 'topup', settled: 'succeeded' })
       },
-      ended: completed('op-1')
+      ended: completed('op-1'),
     },
     {
       name: 'a succeeded payment only the pointer still records',
       arrange: (storage) =>
         pointAt(storage, { kind: 'subscription', settled: 'succeeded' }),
-      ended: completed('op-1')
+      ended: completed('op-1'),
     },
     {
       name: 'a payment that succeeded before a later attempt was declined',
@@ -243,9 +243,9 @@ describe('createHandoffBillingSession', () => {
           succeeded('op-1'),
           SENT,
           accepted('op-2'),
-          failed('op-2')
+          failed('op-2'),
         ),
-      ended: completed('op-1')
+      ended: completed('op-1'),
     },
     {
       name: 'a payment that succeeded before a later request went unanswered',
@@ -256,17 +256,17 @@ describe('createHandoffBillingSession', () => {
           accepted('op-1'),
           succeeded('op-1'),
           SENT,
-          UNANSWERED
+          UNANSWERED,
         )
         pointAt(storage, { kind: 'topup', settled: 'succeeded' })
       },
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'the same succeeded payment read again after a request went unanswered',
       arrange: (storage) =>
         learn(storage, succeeded('op-1'), SENT, UNANSWERED, succeeded('op-1')),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'an unanswered request followed by a payment that succeeded',
@@ -277,25 +277,25 @@ describe('createHandoffBillingSession', () => {
           UNANSWERED,
           SENT,
           accepted('op-2'),
-          succeeded('op-2')
+          succeeded('op-2'),
         ),
-      ended: completed('op-2')
+      ended: completed('op-2'),
     },
     {
       name: 'an unanswered request followed by an attempt Cloud refused',
       arrange: (storage) => learn(storage, SENT, UNANSWERED, SENT, REFUSED),
-      ended: UNCONFIRMED
+      ended: UNCONFIRMED,
     },
     {
       name: 'a cancellation this tab sent, which is not a payment',
       arrange: (storage) =>
         pointAt(storage, { kind: 'cancel', settled: 'succeeded' }),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a cancellation still settling, which is not a payment',
       arrange: (storage) => pointAt(storage, { kind: 'cancel' }),
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a kept subscription, which charges nothing',
@@ -303,11 +303,11 @@ describe('createHandoffBillingSession', () => {
         learn(
           storage,
           { type: 'subscription_kept', operationId: 'op-1' },
-          succeeded('op-1')
+          succeeded('op-1'),
         )
         pointAt(storage, { kind: 'subscription', settled: 'succeeded' })
       },
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'a kept subscription still settling, which charges nothing',
@@ -315,13 +315,13 @@ describe('createHandoffBillingSession', () => {
         learn(storage, { type: 'subscription_kept', operationId: 'op-1' })
         pointAt(storage, { kind: 'subscription', awaited: true })
       },
-      ended: LINK
+      ended: LINK,
     },
     {
       name: 'storage that no longer holds the session',
       arrange: (storage) => storage.removeItem(HANDOFF_KEY),
-      ended: UNCONFIRMED
-    }
+      ended: UNCONFIRMED,
+    },
   ])(
     'ends on $name as $ended.ending, and the end survives a reload',
     async ({ arrange, ended }) => {
@@ -331,13 +331,13 @@ describe('createHandoffBillingSession', () => {
 
       await expect(session.ensureFresh()).resolves.toEqual({
         status: 'error',
-        code: 'NOT_AUTHENTICATED'
+        code: 'NOT_AUTHENTICATED',
       })
 
       expect(handoffTab.value).toEqual(ended)
       expect(readHandoffState(storage)).toEqual(ended)
       expect(session.getSnapshot().phase).toBe('signed-out')
-    }
+    },
   )
 
   it('ends as unconfirmed when storage can no longer be read, never as an unused link', async () => {
@@ -357,15 +357,15 @@ describe('createHandoffBillingSession', () => {
 
     await expect(session.remint()).resolves.toEqual({
       status: 'error',
-      code: 'NOT_AUTHENTICATED'
+      code: 'NOT_AUTHENTICATED',
     })
 
     expect(handoffTab.value).toEqual({
       kind: 'ended',
-      ending: 'link_unavailable'
+      ending: 'link_unavailable',
     })
     expect(listener).toHaveBeenCalledWith(
-      expect.objectContaining({ phase: 'signed-out' })
+      expect.objectContaining({ phase: 'signed-out' }),
     )
   })
 
@@ -377,7 +377,7 @@ describe('createHandoffBillingSession', () => {
 
     expect(handoffTab.value).toEqual({
       kind: 'ended',
-      ending: 'link_unavailable'
+      ending: 'link_unavailable',
     })
   })
 })
@@ -397,11 +397,11 @@ describe('endHandoffAtExpiry', () => {
 
     expect(handoffTab.value).toEqual({
       kind: 'ended',
-      ending: 'link_unavailable'
+      ending: 'link_unavailable',
     })
     expect(readHandoffState(storage)).toEqual({
       kind: 'ended',
-      ending: 'link_unavailable'
+      ending: 'link_unavailable',
     })
   })
 
@@ -427,12 +427,12 @@ describe('notePayment', () => {
     expect(handoffTab.value).toEqual({
       ...live,
       paid: 'op-1',
-      unanswered: 'sent'
+      unanswered: 'sent',
     })
     expect(readHandoffState(storage)).toEqual({
       ...live,
       paid: 'op-1',
-      unanswered: 'lost'
+      unanswered: 'lost',
     })
   })
 
@@ -442,7 +442,7 @@ describe('notePayment', () => {
       ...storage,
       setItem: () => {
         throw new DOMException('full', 'QuotaExceededError')
-      }
+      },
     }
 
     notePayment(unwritable, SENT)

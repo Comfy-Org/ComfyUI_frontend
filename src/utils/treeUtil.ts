@@ -2,16 +2,16 @@ import type { TreeNode } from '@/types/treeExplorerTypes'
 
 export function buildTree<T>(
   items: T[],
-  key: (item: T) => string[]
+  key: (item: T) => string[],
 ): TreeNode<T> {
   const root: TreeNode<T> = {
     key: 'root',
     label: 'root',
-    children: []
+    children: [],
   }
 
   const map: Record<string, TreeNode<T>> = {
-    root: root
+    root: root,
   }
 
   for (const item of items) {
@@ -29,7 +29,7 @@ export function buildTree<T>(
           key: id,
           label: k,
           leaf: false,
-          children: []
+          children: [],
         }
         map[id] = node
         parent.children?.push(node)
@@ -78,13 +78,13 @@ export function flattenTree<T>(tree: TreeNode<T>): T[] {
 export function sortedTree<T>(
   node: TreeNode<T>,
   {
-    groupLeaf = false
+    groupLeaf = false,
   }: {
     groupLeaf?: boolean
-  } = {}
+  } = {},
 ): TreeNode<T> {
   const newNode: TreeNode<T> = {
-    ...node
+    ...node,
   }
 
   if (node.children) {
@@ -95,23 +95,23 @@ export function sortedTree<T>(
 
       // Sort folders and files separately by label
       const sortedFolders = folders.sort((a, b) =>
-        a.label.localeCompare(b.label)
+        a.label.localeCompare(b.label),
       )
       const sortedFiles = files.sort((a, b) => a.label.localeCompare(b.label))
 
       // Recursively sort folder children
       newNode.children = [
         ...sortedFolders.map((folder) =>
-          sortedTree(folder, { groupLeaf: true })
+          sortedTree(folder, { groupLeaf: true }),
         ),
-        ...sortedFiles
+        ...sortedFiles,
       ]
     } else {
       const sortedChildren = [...node.children].sort((a, b) =>
-        a.label.localeCompare(b.label)
+        a.label.localeCompare(b.label),
       )
       newNode.children = sortedChildren.map((child) =>
-        sortedTree(child, { groupLeaf: false })
+        sortedTree(child, { groupLeaf: false }),
       )
     }
   }
@@ -121,7 +121,7 @@ export function sortedTree<T>(
 
 export const findNodeByKey = <T extends TreeNode>(
   root: T,
-  key: string
+  key: string,
 ): T | null => {
   if (root.key === key) {
     return root

@@ -8,7 +8,7 @@ import type { KnownTurnSnapshot } from './agentKnownChat'
 import {
   alignKnownChatHistory,
   latestWorkflowIdOf,
-  pruneSettledLocalTurns
+  pruneSettledLocalTurns,
 } from './agentKnownChat'
 
 function userRow(
@@ -16,7 +16,7 @@ function userRow(
   turnId: string,
   text: string,
   id = `u-${seq}`,
-  clientMessageId?: string
+  clientMessageId?: string,
 ): AgentMessages[number] {
   return {
     id,
@@ -27,8 +27,8 @@ function userRow(
     turn_id: turnId,
     content: {
       text,
-      ...(clientMessageId ? { client_message_id: clientMessageId } : {})
-    }
+      ...(clientMessageId ? { client_message_id: clientMessageId } : {}),
+    },
   }
 }
 
@@ -37,7 +37,7 @@ function assistantRow(
   turnId: string,
   id: string,
   status: AgentMessages[number]['status'] = 'complete',
-  workflowId?: string
+  workflowId?: string,
 ): AgentMessages[number] {
   return {
     id,
@@ -47,20 +47,20 @@ function assistantRow(
     status,
     turn_id: turnId,
     ...(workflowId ? { workflow_id: workflowId } : {}),
-    content: { text: '' }
+    content: { text: '' },
   }
 }
 
 function localTurn(
   turnId: string,
   userText: string,
-  clientMessageId?: string
+  clientMessageId?: string,
 ): KnownTurnSnapshot {
   return {
     turnId: toTurnId(turnId),
     clientMessageId,
     userText,
-    message: createAssistantMessage(toTurnId(turnId))
+    message: createAssistantMessage(toTurnId(turnId)),
   }
 }
 
@@ -68,12 +68,12 @@ describe('alignKnownChatHistory', () => {
   it('aligns user and assistant rows by strict assistant id and client_message_id', () => {
     const history: AgentMessages = [
       userRow(1, 'srv-turn-1', 'hi', 'u-1', 'cm-1'),
-      assistantRow(2, 'srv-turn-1', 'msg-1', 'complete', 'wf-1')
+      assistantRow(2, 'srv-turn-1', 'msg-1', 'complete', 'wf-1'),
     ]
     const result = alignKnownChatHistory(
       history,
       [],
-      [localTurn('msg-1', 'hi', 'cm-1')]
+      [localTurn('msg-1', 'hi', 'cm-1')],
     )
     assert(result.status === 'aligned')
     expect(result.history.map((r) => r.turn_id)).toEqual(['msg-1', 'msg-1'])
@@ -83,10 +83,10 @@ describe('alignKnownChatHistory', () => {
   it('rejects unowned streaming turns when no local turns exist', () => {
     const history: AgentMessages = [
       userRow(1, 'srv-1', 'hi'),
-      assistantRow(2, 'srv-1', 'msg-other', 'streaming')
+      assistantRow(2, 'srv-1', 'msg-other', 'streaming'),
     ]
     expect(alignKnownChatHistory(history, [], [])).toEqual({
-      status: 'unowned-streaming'
+      status: 'unowned-streaming',
     })
   })
 
@@ -95,10 +95,10 @@ describe('alignKnownChatHistory', () => {
       userRow(1, 'srv-1', 'hi', 'u-1', 'cm-1'),
       assistantRow(2, 'srv-1', 'msg-1', 'complete'),
       userRow(3, 'srv-2', 'other device'),
-      assistantRow(4, 'srv-2', 'msg-other', 'streaming')
+      assistantRow(4, 'srv-2', 'msg-other', 'streaming'),
     ]
     expect(
-      alignKnownChatHistory(history, [], [localTurn('msg-1', 'hi', 'cm-1')])
+      alignKnownChatHistory(history, [], [localTurn('msg-1', 'hi', 'cm-1')]),
     ).toEqual({ status: 'unowned-streaming' })
   })
 
@@ -106,12 +106,12 @@ describe('alignKnownChatHistory', () => {
     const history: AgentMessages = [
       userRow(1, 'srv-turn-1', 'run'),
       assistantRow(2, 'srv-turn-1', 'msg-1', 'complete'),
-      assistantRow(3, 'srv-turn-1', 'row-stream-3', 'streaming')
+      assistantRow(3, 'srv-turn-1', 'row-stream-3', 'streaming'),
     ]
     const result = alignKnownChatHistory(
       history,
       [],
-      [localTurn('msg-1', 'run')]
+      [localTurn('msg-1', 'run')],
     )
     assert(result.status === 'aligned')
     expect(result.settledServerTurns.size).toBe(0)
@@ -120,17 +120,17 @@ describe('alignKnownChatHistory', () => {
   it('returns ambiguous when a multi-row turn only exposes a newer streaming row without the anchor', () => {
     const history: AgentMessages = [
       userRow(1, 'srv-turn-1', 'run'),
-      assistantRow(2, 'srv-turn-1', 'row-stream-only', 'streaming')
+      assistantRow(2, 'srv-turn-1', 'row-stream-only', 'streaming'),
     ]
     expect(
-      alignKnownChatHistory(history, [], [localTurn('msg-1', 'run')])
+      alignKnownChatHistory(history, [], [localTurn('msg-1', 'run')]),
     ).toEqual({ status: 'ambiguous' })
   })
 
   it('returns ambiguous on un-keyed user-only rows instead of guessing by text', () => {
     const history: AgentMessages = [userRow(1, 'srv-turn-1', 'hi')]
     expect(
-      alignKnownChatHistory(history, [], [localTurn('msg-1', 'hi')])
+      alignKnownChatHistory(history, [], [localTurn('msg-1', 'hi')]),
     ).toEqual({ status: 'ambiguous' })
   })
 
@@ -138,45 +138,45 @@ describe('alignKnownChatHistory', () => {
     const history: AgentMessages = [
       userRow(1, 'srv-1', 'hi', 'u-1', 'cm-1'),
       assistantRow(2, 'srv-1', 'msg-1', 'complete'),
-      userRow(3, 'srv-2', 'hi', 'u-2', 'cm-2')
+      userRow(3, 'srv-2', 'hi', 'u-2', 'cm-2'),
     ]
     const result = alignKnownChatHistory(
       history,
       [],
-      [localTurn('msg-1', 'hi', 'cm-1'), localTurn('msg-2', 'hi', 'cm-2')]
+      [localTurn('msg-1', 'hi', 'cm-1'), localTurn('msg-2', 'hi', 'cm-2')],
     )
     assert(result.status === 'aligned')
     expect(result.history.map((r) => r.turn_id)).toEqual([
       'msg-1',
       'msg-1',
-      'msg-2'
+      'msg-2',
     ])
   })
 
   it('returns ambiguous if server turn ids conflict across local turns', () => {
     const history: AgentMessages = [
       userRow(1, 'srv-shared', 'hi', 'u-1', 'cm-1'),
-      assistantRow(2, 'srv-shared', 'msg-2', 'complete')
+      assistantRow(2, 'srv-shared', 'msg-2', 'complete'),
     ]
     expect(
       alignKnownChatHistory(
         history,
         [],
-        [localTurn('msg-1', 'hi', 'cm-1'), localTurn('msg-2', 'hi', 'cm-2')]
-      )
+        [localTurn('msg-1', 'hi', 'cm-1'), localTurn('msg-2', 'hi', 'cm-2')],
+      ),
     ).toEqual({ status: 'ambiguous' })
   })
 
   it('prunes only locally settled turns and finds latest workflow id', () => {
     const turns = [localTurn('msg-1', 'a'), localTurn('msg-2', 'b')]
     expect(pruneSettledLocalTurns(turns, new Set([toTurnId('msg-1')]))).toEqual(
-      [turns[1]]
+      [turns[1]],
     )
     expect(
       latestWorkflowIdOf([
         assistantRow(1, 't1', 'm1', 'complete', 'wf-1'),
-        assistantRow(2, 't2', 'm2', 'complete', 'wf-2')
-      ])
+        assistantRow(2, 't2', 'm2', 'complete', 'wf-2'),
+      ]),
     ).toBe('wf-2')
   })
 })

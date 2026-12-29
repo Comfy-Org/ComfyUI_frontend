@@ -4,7 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,11 +22,11 @@ interface Workflow {
 }
 
 const workflow = parse(
-  readFileSync('.github/workflows/backport-auto-merge.yaml', 'utf8')
+  readFileSync('.github/workflows/backport-auto-merge.yaml', 'utf8'),
 ) as Workflow
 const mergeScript =
   workflow.jobs?.merge?.steps?.find(
-    (step) => step.name === 'Merge eligible backport PRs'
+    (step) => step.name === 'Merge eligible backport PRs',
   )?.run ?? ''
 
 const HEAD = 'b'.repeat(40)
@@ -40,7 +40,7 @@ const UNAUTHORIZED_BASES = [
   'core/1.58',
   'core/1.590',
   'release/1.59',
-  'main'
+  'main',
 ]
 
 const fakeGh = `#!/usr/bin/env bash
@@ -87,8 +87,8 @@ function runMerge(
     baseRefName = 'core/1.59',
     activeTargets = AUTHORIZED_BASES.join(' '),
     permissionFail = false,
-    reviewsFail = false
-  } = {}
+    reviewsFail = false,
+  } = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'backport-auto-merge-'))
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }))
@@ -106,8 +106,8 @@ function runMerge(
       baseRefName,
       reviewDecision: 'APPROVED',
       mergeStateStatus: 'CLEAN',
-      headRefOid: HEAD
-    })
+      headRefOid: HEAD,
+    }),
   )
   writeFileSync(
     join(directory, 'reviews.json'),
@@ -122,10 +122,10 @@ function runMerge(
           user: { login },
           author_association,
           permission,
-          ...review
-        })
-      )
-    )
+          ...review,
+        }),
+      ),
+    ),
   )
   const result = spawnSync('bash', ['-c', mergeScript], {
     encoding: 'utf8',
@@ -141,8 +141,8 @@ function runMerge(
       GH_REPO: 'Comfy-Org/ComfyUI_frontend',
       MERGE_TOKEN: 'merge-token',
       PATH: `${directory}:${process.env.PATH}`,
-      READ_TOKEN: 'read-token'
-    }
+      READ_TOKEN: 'read-token',
+    },
   })
   const merges = readFileSync(calls, 'utf8')
     .split('\n')
@@ -154,7 +154,7 @@ describe('backport auto-merge', () => {
   it('does not merge without a viable-target decision', () => {
     const { result, merges } = runMerge(
       [{ state: 'APPROVED', commit_id: HEAD }],
-      { activeTargets: '' }
+      { activeTargets: '' },
     )
 
     expect(result.status).toBe(0)
@@ -163,7 +163,7 @@ describe('backport auto-merge', () => {
 
   it('merges a ready backport approved at its current head', () => {
     const { result, merges } = runMerge([
-      { state: 'APPROVED', commit_id: HEAD }
+      { state: 'APPROVED', commit_id: HEAD },
     ])
 
     expect(result.stderr).toBe('')
@@ -176,11 +176,11 @@ describe('backport auto-merge', () => {
     'merges an approved backport to %s',
     (baseRefName) => {
       const { merges } = runMerge([{ state: 'APPROVED', commit_id: HEAD }], {
-        baseRefName
+        baseRefName,
       })
 
       expect(merges).toHaveLength(1)
-    }
+    },
   )
 
   it.for(UNAUTHORIZED_BASES)(
@@ -188,12 +188,12 @@ describe('backport auto-merge', () => {
     (baseRefName) => {
       const { result, merges } = runMerge(
         [{ state: 'APPROVED', commit_id: HEAD }],
-        { baseRefName }
+        { baseRefName },
       )
 
       expect(merges).toHaveLength(0)
       expect(result.stdout).toContain('not an active release branch')
-    }
+    },
   )
 
   it('does not merge when the only approval is on an older commit', () => {
@@ -213,8 +213,8 @@ describe('backport auto-merge', () => {
         commit_id: HEAD,
         login: 'outsider',
         author_association: 'NONE',
-        permission: 'read'
-      }
+        permission: 'read',
+      },
     ])
 
     expect(merges).toHaveLength(0)
@@ -225,7 +225,7 @@ describe('backport auto-merge', () => {
       { state: 'APPROVED', commit_id: HEAD, login: 'first' },
       { state: 'DISMISSED', commit_id: HEAD, login: 'first' },
       { state: 'COMMENTED', commit_id: HEAD, login: 'first' },
-      { state: 'APPROVED', commit_id: OLD, login: 'second' }
+      { state: 'APPROVED', commit_id: OLD, login: 'second' },
     ])
 
     expect(merges).toHaveLength(0)
@@ -243,7 +243,7 @@ describe('backport auto-merge', () => {
   it('reports a failed permission lookup and rejects that reviewer', () => {
     const { result, merges } = runMerge(
       [{ state: 'APPROVED', commit_id: HEAD }],
-      { permissionFail: true }
+      { permissionFail: true },
     )
 
     expect(result.status).toBe(0)
@@ -259,8 +259,8 @@ describe('backport auto-merge', () => {
         state: 'APPROVED',
         commit_id: HEAD,
         login: 'reader',
-        permission: 'read'
-      }
+        permission: 'read',
+      },
     ])
 
     expect(merges).toHaveLength(0)
@@ -270,7 +270,7 @@ describe('backport auto-merge', () => {
     const { merges } = runMerge([
       { state: 'APPROVED', commit_id: OLD, login: 'maintainer' },
       { state: 'APPROVED', commit_id: HEAD, login: 'reviewer' },
-      { state: 'CHANGES_REQUESTED', commit_id: HEAD, login: 'reviewer' }
+      { state: 'CHANGES_REQUESTED', commit_id: HEAD, login: 'reviewer' },
     ])
 
     expect(merges).toHaveLength(0)
@@ -279,7 +279,7 @@ describe('backport auto-merge', () => {
   it('keeps an approval when the same reviewer later comments', () => {
     const { merges } = runMerge([
       { state: 'APPROVED', commit_id: HEAD },
-      { state: 'COMMENTED', commit_id: HEAD }
+      { state: 'COMMENTED', commit_id: HEAD },
     ])
 
     expect(merges).toHaveLength(1)

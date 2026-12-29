@@ -33,9 +33,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
 import SelectItem from '@comfyorg/design-system/select/SelectItem'
@@ -43,11 +40,13 @@ import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import Slider from '@comfyorg/design-system/slider/Slider'
 import type { CameraType } from '@comfyorg/viewport3d/load3d/interfaces'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 const cameras = [
   { title: t('load3d.cameraType.perspective'), value: 'perspective' },
-  { title: t('load3d.cameraType.orthographic'), value: 'orthographic' }
+  { title: t('load3d.cameraType.orthographic'), value: 'orthographic' },
 ]
 
 const cameraType = defineModel<CameraType>('cameraType')

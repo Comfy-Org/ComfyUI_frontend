@@ -1,7 +1,6 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { emitGraphRestored, onGraphRestored } from './graphRestore'
 import type { GraphRestore } from './graphRestore'
@@ -15,13 +14,13 @@ describe('emitGraphRestored', () => {
       workflow: fromPartial({}),
       graph: fromPartial({}),
       previous: fromPartial({ nodes: [] }),
-      next: fromPartial({ nodes: [] })
+      next: fromPartial({ nodes: [] }),
     }
     const received: GraphRestore[] = []
     onTestFinished(
       onGraphRestored(() => {
         throw failure
-      })
+      }),
     )
     onTestFinished(onGraphRestored((event) => received.push(event)))
 
@@ -30,7 +29,7 @@ describe('emitGraphRestored', () => {
     expect(received).toEqual([restore])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       surface: 'graph',
-      errorType: 'error_notifying_graph_restore_listener'
+      errorType: 'error_notifying_graph_restore_listener',
     })
   })
 })

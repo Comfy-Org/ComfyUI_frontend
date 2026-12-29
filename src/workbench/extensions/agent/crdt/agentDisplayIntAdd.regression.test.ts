@@ -1,4 +1,10 @@
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { render } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -6,15 +12,8 @@ import { defineComponent, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
-import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
-import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { attachDocOpMinter } from './docOpMinter'
@@ -24,7 +23,7 @@ const DISPLAY_INT = 'Display Int (rgthree)'
 const WORKFLOW_ID = 'wf-pm-2003'
 
 const CATALOG: WidgetCatalog = {
-  types: { [DISPLAY_INT]: { widget_order: [] } }
+  types: { [DISPLAY_INT]: { widget_order: [] } },
 }
 
 const DISPLAY_INT_DEF: ComfyNodeDefV1 = {
@@ -37,7 +36,7 @@ const DISPLAY_INT_DEF: ComfyNodeDefV1 = {
   output: [],
   output_name: [],
   output_is_list: [],
-  output_node: true
+  output_node: true,
 }
 
 class DisplayIntWithClientOnlyOutputWidget extends LGraphNode {
@@ -82,12 +81,12 @@ function connectAgentHeldWorkflow() {
       setup() {
         follower = useAgentCrdtFollower(ref<string | null>(WORKFLOW_ID), {
           transport: agentSocket.transport,
-          getGraph: () => graph
+          getGraph: () => graph,
         })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [getActivePinia()!] } }
+    { global: { plugins: [getActivePinia()!] } },
   )
   onTestFinished(() => view.unmount())
   host.initialSync().forEach(deliver)
@@ -107,7 +106,7 @@ function connectAgentHeldWorkflow() {
     docHasSubgraphDefinition: (definitionId) =>
       follower.docHasSubgraphDefinition(definitionId),
     onWidgetWriteRefused: (nodeId, widgetName) =>
-      follower.notifyWidgetWriteRefused(nodeId, widgetName)
+      follower.notifyWidgetWriteRefused(nodeId, widgetName),
   })
   onTestFinished(() => minter.detach())
 
@@ -123,7 +122,7 @@ function connectAgentHeldWorkflow() {
     const framesBefore = agentSocket.send.mock.calls.length
     graph.add(node)
     await vi.waitFor(() =>
-      expect(agentSocket.send.mock.calls.length).toBeGreaterThan(framesBefore)
+      expect(agentSocket.send.mock.calls.length).toBeGreaterThan(framesBefore),
     )
     return agentSocket.send.mock.calls
       .slice(framesBefore)
@@ -156,12 +155,12 @@ function openInAnotherTab(host: HostDoc) {
       setup() {
         useAgentCrdtFollower(ref<string | null>(WORKFLOW_ID), {
           transport: agentSocket.transport,
-          getGraph: () => graph
+          getGraph: () => graph,
         })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [getActivePinia()!] } }
+    { global: { plugins: [getActivePinia()!] } },
   )
   onTestFinished(() => view.unmount())
   host
@@ -179,7 +178,7 @@ describe('PM-2003: a human adds Display Int (rgthree) while the agent holds the 
   it('sends the node with its own widget form, because the catalog cannot describe the client-only output widget', async () => {
     LiteGraph.registerNodeType(
       DISPLAY_INT,
-      DisplayIntWithClientOnlyOutputWidget
+      DisplayIntWithClientOnlyOutputWidget,
     )
     const { humanAdds } = connectAgentHeldWorkflow()
 
@@ -190,16 +189,16 @@ describe('PM-2003: a human adds Display Int (rgthree) while the agent holds the 
         op: 'add_node',
         node: expect.objectContaining({
           widgets_values: { output: '' },
-          widgets_values_form: { order: ['output'] }
-        })
-      })
+          widgets_values_form: { order: ['output'] },
+        }),
+      }),
     ])
   })
 
   it('keeps a node whose class carries a client-only output widget on the canvas and in the document, with no rejection toast', async () => {
     LiteGraph.registerNodeType(
       DISPLAY_INT,
-      DisplayIntWithClientOnlyOutputWidget
+      DisplayIntWithClientOnlyOutputWidget,
     )
     const { graph, host, humanAdds } = connectAgentHeldWorkflow()
     const node = new DisplayIntWithClientOnlyOutputWidget()
@@ -212,19 +211,19 @@ describe('PM-2003: a human adds Display Int (rgthree) while the agent holds the 
       onCanvas: graph.getNodeById(node.id)?.type,
       inDocument: host.projection().nodes.map((n) => ({
         type: n.type,
-        widgets_values: n.widgets_values
-      }))
+        widgets_values: n.widgets_values,
+      })),
     }).toEqual({
       toasts: [],
       onCanvas: DISPLAY_INT,
-      inDocument: [{ type: DISPLAY_INT, widgets_values: { output: '' } }]
+      inDocument: [{ type: DISPLAY_INT, widgets_values: { output: '' } }],
     })
   })
 
   it('FRONT-3704 known gap: refuses a human write to a widget mounted after add_node, because the form is fixed at add time', async () => {
     LiteGraph.registerNodeType(
       DISPLAY_INT,
-      DisplayIntWithClientOnlyOutputWidget
+      DisplayIntWithClientOnlyOutputWidget,
     )
     const { host, humanAdds, humanWrites } = connectAgentHeldWorkflow()
     const node = new DisplayIntWithClientOnlyOutputWidget()
@@ -236,11 +235,11 @@ describe('PM-2003: a human adds Display Int (rgthree) while the agent holds the 
     })
 
     expect(sent).toEqual([
-      expect.objectContaining({ op: 'set_widget', widget: 'late' })
+      expect.objectContaining({ op: 'set_widget', widget: 'late' }),
     ])
     expect(verdict).toMatchObject({
       ok: false,
-      failed: { code: 'unknown_widget' }
+      failed: { code: 'unknown_widget' },
     })
     expect(host.projection().nodes[0].widgets_values).toEqual({ output: '' })
   })
@@ -248,7 +247,7 @@ describe('PM-2003: a human adds Display Int (rgthree) while the agent holds the 
   it('lands an agent write to the declared widget on the canvas', async () => {
     LiteGraph.registerNodeType(
       DISPLAY_INT,
-      DisplayIntWithClientOnlyOutputWidget
+      DisplayIntWithClientOnlyOutputWidget,
     )
     const { graph, host, deliver, humanAdds } = connectAgentHeldWorkflow()
     const node = new DisplayIntWithClientOnlyOutputWidget()
@@ -256,34 +255,34 @@ describe('PM-2003: a human adds Display Int (rgthree) while the agent holds the 
 
     deliver(
       host.apply([
-        { op: 'set_widget', node_id: node.id, widget: 'output', value: '42' }
-      ])
+        { op: 'set_widget', node_id: node.id, widget: 'output', value: '42' },
+      ]),
     )
 
     await vi.waitFor(() =>
       expect(
         graph.getNodeById(node.id)?.widgets?.find((w) => w.name === 'output')
-          ?.value
-      ).toBe('42')
+          ?.value,
+      ).toBe('42'),
     )
   })
 
   it('opens the declared node in another tab without leaking the document-internal form onto it', async () => {
     LiteGraph.registerNodeType(
       DISPLAY_INT,
-      DisplayIntWithClientOnlyOutputWidget
+      DisplayIntWithClientOnlyOutputWidget,
     )
     const { host, humanAdds } = connectAgentHeldWorkflow()
     const node = new DisplayIntWithClientOnlyOutputWidget()
     await humanAdds(node)
     host.apply([
-      { op: 'set_widget', node_id: node.id, widget: 'output', value: '42' }
+      { op: 'set_widget', node_id: node.id, widget: 'output', value: '42' },
     ])
 
     const otherTab = openInAnotherTab(host)
 
     await vi.waitFor(() =>
-      expect(otherTab.getNodeById(node.id)?.type).toBe(DISPLAY_INT)
+      expect(otherTab.getNodeById(node.id)?.type).toBe(DISPLAY_INT),
     )
     const reopened = otherTab.getNodeById(node.id)!
     expect(reopened.widgets?.find((w) => w.name === 'output')?.value).toBe('42')
@@ -302,18 +301,18 @@ describe('PM-2003: a human adds Display Int (rgthree) while the agent holds the 
       expect.objectContaining({
         op: 'add_node',
         node: expect.not.objectContaining({
-          widgets_values_form: expect.anything()
-        })
-      })
+          widgets_values_form: expect.anything(),
+        }),
+      }),
     ])
     expect({
       toasts: toastDescriptions(),
       onCanvas: graph.getNodeById(node.id)?.type,
-      inDocument: host.projection().nodes.map((n) => n.type)
+      inDocument: host.projection().nodes.map((n) => n.type),
     }).toEqual({
       toasts: [],
       onCanvas: DISPLAY_INT,
-      inDocument: [DISPLAY_INT]
+      inDocument: [DISPLAY_INT],
     })
   })
 })

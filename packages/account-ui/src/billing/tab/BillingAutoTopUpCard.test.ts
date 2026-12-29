@@ -1,41 +1,45 @@
+import type {
+  AutoTopUpCardAction,
+  AutoTopUpCardState,
+  AutoTopUpOffView,
+  AutoTopUpOffViewFacts,
+} from '@comfyorg/account-core/billing'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-
-import type {
-  AutoTopUpCardAction,
-  AutoTopUpCardState,
-  AutoTopUpOffView,
-  AutoTopUpOffViewFacts
-} from '@comfyorg/account-core/billing'
-
-import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 import { autoTopUpCardCopy } from './__fixtures__/autoTopUpCopy'
-import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
+import {
+  loaded,
+  notConfiguredSettings,
+  skippedOverLimitSettings,
+} from './__fixtures__/autoTopUpSettings'
+import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 
 const RULE = 'Tops up to 6,275 credits when below 1,000 credits.'
 const OPEN = 'icon-[lucide--arrow-up-right]'
 const VARIANT_FILL = {
   inverted: 'bg-foreground',
-  secondary: 'bg-secondary'
+  secondary: 'bg-secondary',
 } as const
 const OFF: AutoTopUpCardState = {
   kind: 'loaded',
-  settings: notConfiguredSettings
+  settings: notConfiguredSettings,
 }
 
 function renderCard(
   state: AutoTopUpCardState,
   {
     offView = 'off',
-    setup = null
+    setup = null,
+    limitIncludesTax,
   }: {
     offView?: AutoTopUpOffView
     setup?: AutoTopUpOffViewFacts['setup']
-  } = {}
+    limitIncludesTax?: boolean
+  } = {},
 ) {
   const onAction = vi.fn()
   const onRetry = vi.fn()
@@ -48,10 +52,11 @@ function renderCard(
           setup,
           copy: autoTopUpCardCopy,
           locale: 'en',
+          limitIncludesTax,
           onAction,
-          onRetry
-        })
-    }
+          onRetry,
+        }),
+    },
   })
   return { onAction, onRetry }
 }
@@ -82,7 +87,7 @@ describe('BillingAutoTopUpCard', () => {
       label: 'Manage',
       action: 'manage',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'off',
@@ -92,7 +97,7 @@ describe('BillingAutoTopUpCard', () => {
       label: 'Turn on',
       action: 'turn_on',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'on hold',
@@ -100,12 +105,12 @@ describe('BillingAutoTopUpCard', () => {
       status: 'On hold',
       lines: [
         RULE,
-        'No default payment method. Set one to resume auto top-up.'
+        'No default payment method. Set one to resume auto top-up.',
       ],
       label: 'Update payment',
       action: 'update_payment',
       variant: 'inverted',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'paused by budget',
@@ -115,61 +120,61 @@ describe('BillingAutoTopUpCard', () => {
       label: 'Manage',
       action: 'manage',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'paused by the remainder without a reset date',
       state: loaded({
         status: 'paused_by_budget',
         paused_by_budget_remainder: true,
-        cycle_resets_at: null
+        cycle_resets_at: null,
       }),
       status: 'Limit reached',
       lines: [RULE, 'Next top-up would go over your monthly limit.'],
       label: 'Manage',
       action: 'manage',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'failed',
       state: loaded({ status: 'failed' }),
       status: 'Failed',
       lines: [
-        "Your charge didn't go through. Update your payment method or add credits manually."
+        "Your charge didn't go through. Update your payment method or add credits manually.",
       ],
       label: 'Update payment',
       action: 'update_payment',
       variant: 'inverted',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'turned off after consecutive declines',
       state: loaded({
         status: 'failed',
-        disabled_reason: 'consecutive_declines'
+        disabled_reason: 'consecutive_declines',
       }),
       status: 'Turned off',
       lines: [
-        'Turned off after 3 declined charges. Update your payment method, then turn it back on.'
+        'Turned off after 3 declined charges. Update your payment method, then turn it back on.',
       ],
       label: 'Update payment',
       action: 'update_payment',
       variant: 'inverted',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'maximum reached',
       state: loaded({
         status: 'paused_by_budget',
-        monthly_budget_is_default: true
+        monthly_budget_is_default: true,
       }),
       status: 'Maximum reached',
       lines: [RULE, 'Monthly maximum reached. Resets November 28.'],
       label: 'Manage',
       action: 'manage',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'off without a payment method',
@@ -180,7 +185,7 @@ describe('BillingAutoTopUpCard', () => {
       label: 'Add payment method',
       action: 'update_payment',
       variant: 'secondary',
-      icon: OPEN
+      icon: OPEN,
     },
     {
       case: 'off without a default payment method',
@@ -188,13 +193,13 @@ describe('BillingAutoTopUpCard', () => {
       offView: 'noDefaultPaymentMethod',
       status: 'Off',
       lines: [
-        'Auto top-up needs a default payment method. Set one to turn it on.'
+        'Auto top-up needs a default payment method. Set one to turn it on.',
       ],
       label: 'Update payment',
       action: 'update_payment',
       variant: 'secondary',
-      icon: OPEN
-    }
+      icon: OPEN,
+    },
   ])(
     'renders $case and emits $action',
     async ({
@@ -210,7 +215,7 @@ describe('BillingAutoTopUpCard', () => {
       const { onAction } = renderCard(state, { offView })
 
       expect(
-        screen.getByTestId('billing-auto-top-up-status').textContent.trim()
+        screen.getByTestId('billing-auto-top-up-status').textContent.trim(),
       ).toBe(status)
       expect(lines()).toEqual(expected.lines)
       const button = screen.getByRole('button', { name: label })
@@ -220,7 +225,7 @@ describe('BillingAutoTopUpCard', () => {
       await userEvent.click(button)
 
       expect(onAction).toHaveBeenCalledExactlyOnceWith(action)
-    }
+    },
   )
 
   it('explains the monthly limit in a tooltip', () => {
@@ -228,9 +233,117 @@ describe('BillingAutoTopUpCard', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Counts only auto top-up charges. Resets November 28.'
-      })
+        name: 'Counts only auto top-up charges. Resets November 28.',
+      }),
     ).toBeTruthy()
+  })
+
+  describe('when the monthly limit includes tax', () => {
+    it.for<{ case: string; state: AutoTopUpCardState; lines: string[] }>([
+      {
+        case: 'an existing enrollment',
+        state: loaded(),
+        lines: [RULE, 'Monthly limit: $50 of $200 used'],
+      },
+      {
+        case: 'a new enrollment',
+        state: OFF,
+        lines: ['Refills credits when your balance runs low.'],
+      },
+      {
+        case: 'a skipped reload over the limit',
+        state: loaded({
+          status: 'paused_by_budget',
+          paused_by_budget: true,
+          paused_by_budget_remainder: true,
+        }),
+        lines: [
+          RULE,
+          'Next top-up would go over your monthly limit. Resumes November 28.',
+        ],
+      },
+    ])('adds no card line for $case', ({ state, lines: expected }) => {
+      renderCard(state, { limitIncludesTax: true })
+
+      expect(lines()).toEqual(expected)
+    })
+
+    it('keeps a single usage line when a smaller reload can still fit', () => {
+      renderCard(
+        loaded({
+          ...skippedOverLimitSettings,
+          status: 'on',
+          paused_by_budget: false,
+          paused_by_budget_remainder: false,
+          reload_amount_cents: 1527,
+          reload_credits: 3220,
+          target_credits: 4220,
+        }),
+        { limitIncludesTax: true },
+      )
+
+      expect(lines()).toEqual([
+        'Tops up to 4,220 credits when below 1,000 credits.',
+        'Monthly limit: $178.28 of $200 used',
+      ])
+    })
+
+    it('shows the current spend and limit after a tax-inclusive reload is blocked', () => {
+      renderCard(loaded(skippedOverLimitSettings), { limitIncludesTax: true })
+
+      expect(lines()).toEqual([
+        'Tops up to 5,219 credits when below 1,000 credits.',
+        'Next top-up would go over your monthly limit. Resumes November 28.',
+        'Monthly limit: $178.28 of $200.00 used',
+      ])
+    })
+
+    it.for([
+      {
+        name: 'tax notices disabled',
+        settings: skippedOverLimitSettings,
+        limitIncludesTax: false,
+      },
+      {
+        name: 'no served budget',
+        settings: { ...skippedOverLimitSettings, monthly_budget_cents: null },
+        limitIncludesTax: true,
+      },
+      {
+        name: 'the workspace maximum',
+        settings: {
+          ...skippedOverLimitSettings,
+          monthly_budget_is_default: true,
+        },
+        limitIncludesTax: true,
+      },
+      {
+        name: 'a different skip',
+        settings: {
+          ...skippedOverLimitSettings,
+          last_skipped_reload: {
+            id: 'skip_no_address',
+            skipped_at: '2026-11-20T08:00:00Z',
+            reason: 'billing_address_missing' as const,
+            action: null,
+          },
+        },
+        limitIncludesTax: true,
+      },
+    ])('omits monthly usage with $name', ({ settings, limitIncludesTax }) => {
+      renderCard(loaded(settings), { limitIncludesTax })
+      expect(screen.queryByText(/^Monthly limit:/)).toBeNull()
+    })
+
+    it('counts tax in the monthly limit tooltip', () => {
+      renderCard(loaded(), { limitIncludesTax: true })
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Counts only auto top-up charges, including tax. Resets November 28.',
+        }),
+      ).toBeTruthy()
+    })
   })
 
   it('renders a placeholder and no action while loading', () => {
@@ -245,7 +358,7 @@ describe('BillingAutoTopUpCard', () => {
     const { onRetry } = renderCard({ kind: 'unavailable' })
 
     expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load auto top-up."
+      "Couldn't load auto top-up.",
     )
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
@@ -255,7 +368,7 @@ describe('BillingAutoTopUpCard', () => {
   it.for([
     { state: 'unavailable', reason: 'billing_rail_not_supported' },
     { state: 'frozen', reason: 'billing_paused' },
-    { state: 'frozen', reason: 'payment_past_due' }
+    { state: 'frozen', reason: 'payment_past_due' },
   ] as const)('renders nothing when setup is $state for $reason', (setup) => {
     renderCard(loaded({ status: 'on' }), { setup })
 
@@ -271,11 +384,11 @@ describe('BillingAutoTopUpCard', () => {
         copy: autoTopUpCardCopy,
         locale: 'en',
         variants: { failed: 'destructive' },
-        classes: { root: 'host-root' }
+        classes: { root: 'host-root' },
       },
       slots: {
-        action: `<template #action="{ label, variant, action }"><a :href="'/billing#' + action" :data-variant="variant">{{ label }}</a></template>`
-      }
+        action: `<template #action="{ label, variant, action }"><a :href="'/billing#' + action" :data-variant="variant">{{ label }}</a></template>`,
+      },
     })
 
     const link = screen.getByRole('link', { name: 'Update payment' })
@@ -283,7 +396,7 @@ describe('BillingAutoTopUpCard', () => {
     expect(link.dataset.variant).toBe('destructive')
     expect(screen.queryByRole('button', { name: 'Update payment' })).toBeNull()
     expect(screen.getByTestId('billing-auto-top-up-card').className).toContain(
-      'host-root'
+      'host-root',
     )
   })
 
@@ -296,8 +409,8 @@ describe('BillingAutoTopUpCard', () => {
         copy: autoTopUpCardCopy,
         locale: 'en',
         actionHref: 'https://billing.test/profile/billing',
-        actionHidden: true
-      }
+        actionHidden: true,
+      },
     })
 
     expect(screen.getByTestId('billing-auto-top-up-status')).toBeTruthy()
@@ -315,8 +428,8 @@ describe('BillingAutoTopUpCard', () => {
         copy: autoTopUpCardCopy,
         locale: 'en',
         actionHref: 'https://billing.test/profile/billing',
-        onAction
-      }
+        onAction,
+      },
     })
 
     const link = screen.getByRole('link', { name: 'Update payment' })
@@ -324,7 +437,7 @@ describe('BillingAutoTopUpCard', () => {
     await userEvent.click(link)
 
     expect(link.getAttribute('href')).toBe(
-      'https://billing.test/profile/billing'
+      'https://billing.test/profile/billing',
     )
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.dataset.variant).toBe('inverted')
@@ -339,11 +452,11 @@ describe('BillingAutoTopUpCard', () => {
         offView: 'off',
         setup: null,
         copy: autoTopUpCardCopy,
-        locale: 'en'
+        locale: 'en',
       },
       slots: {
-        retry: `<template #retry="{ label }"><a href="#retry">{{ label }}</a></template>`
-      }
+        retry: `<template #retry="{ label }"><a href="#retry">{{ label }}</a></template>`,
+      },
     })
 
     expect(screen.getByRole('link', { name: 'Try again' })).toBeTruthy()

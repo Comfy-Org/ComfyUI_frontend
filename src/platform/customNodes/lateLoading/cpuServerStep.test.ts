@@ -1,10 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { WorkspaceDeploymentCpuServer } from '@/platform/workspace/api/workspaceApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import type { WorkspaceDeploymentCpuServer } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -24,7 +24,7 @@ function answers(
       vi.mocked(workspaceApi.getDeploymentCpuServer).mockRejectedValueOnce(step)
     else
       vi.mocked(workspaceApi.getDeploymentCpuServer).mockResolvedValueOnce({
-        cpu_server: step
+        cpu_server: step,
       })
   }
 }
@@ -35,7 +35,7 @@ function cpuServerUnknown() {
     502,
     'cpu_server_unknown',
     undefined,
-    'getDeploymentCpuServer'
+    'getDeploymentCpuServer',
   )
 }
 
@@ -55,7 +55,7 @@ async function signIn() {
     userEmail: computed(() => null),
     isApiKeyLogin: computed(() => true),
     isLoggedIn: computed(() => true),
-    resolvedUserInfo: computed(() => null)
+    resolvedUserInfo: computed(() => null),
   }))
   await useTeamWorkspaceStore().initialize()
 }
@@ -72,7 +72,7 @@ describe('askCpuServer', () => {
 
     await expect(askCpuServer()).resolves.toEqual({ answer: 'building' })
     expect(workspaceApi.getDeploymentCpuServer).toHaveBeenCalledWith(
-      'workspace-1'
+      'workspace-1',
     )
   })
 
@@ -91,7 +91,7 @@ describe('askCpuServer', () => {
 
     await expect(askCpuServer()).resolves.toEqual({
       answer: 'unknown',
-      error: failure
+      error: failure,
     })
   })
 
@@ -102,7 +102,7 @@ describe('askCpuServer', () => {
 
     await expect(askCpuServer()).resolves.toEqual({
       answer: 'unknown',
-      error: failure
+      error: failure,
     })
   })
 
@@ -112,7 +112,7 @@ describe('askCpuServer', () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockReturnValueOnce(
       new Promise((resolve) => {
         answer = resolve
-      })
+      }),
     )
     const asked = askCpuServer()
 
@@ -130,7 +130,7 @@ describe('isBeingSetUp', () => {
     ['building', true],
     ['created', false],
     ['none', false],
-    ['unknown', false]
+    ['unknown', false],
   ] as const)('%s: %s', ([answer, expected]) => {
     expect(isBeingSetUp({ answer })).toBe(expected)
   })
@@ -141,7 +141,7 @@ describe('watchCpuServer', () => {
 
   function watch(
     firstReading: Promise<CpuServerReading> = askCpuServer(),
-    owner = new AbortController()
+    owner = new AbortController(),
   ) {
     const watch = watchCpuServer(firstReading, owner.signal)
     started.push({ owner, watch })
@@ -215,13 +215,13 @@ describe('watchCpuServer', () => {
     expect(reportError).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(
       failure,
-      expect.objectContaining({ errorType: 'cpu_server_step_read_failed' })
+      expect.objectContaining({ errorType: 'cpu_server_step_read_failed' }),
     )
   })
 
   it('stops naming a step after half an hour', async () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockResolvedValue({
-      cpu_server: 'building'
+      cpu_server: 'building',
     })
     const { watch: following } = watch()
 
@@ -235,8 +235,8 @@ describe('watchCpuServer', () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockImplementation(
       () =>
         new Promise((answer) =>
-          setTimeout(() => answer({ cpu_server: 'building' }), 15_000)
-        )
+          setTimeout(() => answer({ cpu_server: 'building' }), 15_000),
+        ),
     )
     const { watch: following, settled } = watch()
 
@@ -250,7 +250,7 @@ describe('watchCpuServer', () => {
 
   it('stops asking and names no step once its owner aborts', async () => {
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockResolvedValue({
-      cpu_server: 'building'
+      cpu_server: 'building',
     })
     const { owner, watch: following } = watch()
     await vi.advanceTimersByTimeAsync(0)
@@ -280,7 +280,7 @@ describe('watchCpuServer', () => {
     answers('building')
     const later = pendingReading()
     vi.mocked(workspaceApi.getDeploymentCpuServer).mockReturnValueOnce(
-      later.reading.then(() => ({ cpu_server: 'created' }))
+      later.reading.then(() => ({ cpu_server: 'created' })),
     )
     const { owner, watch: following, settled } = watch()
     await vi.advanceTimersByTimeAsync(5_000)

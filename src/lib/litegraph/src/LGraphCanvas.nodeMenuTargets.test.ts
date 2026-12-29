@@ -9,7 +9,7 @@ vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 
 function clickSubmenuEntry(menu: ContextMenu, label: string) {
   const entry = [
-    ...(menu.current_submenu?.root.querySelectorAll('.litemenu-entry') ?? [])
+    ...(menu.current_submenu?.root.querySelectorAll('.litemenu-entry') ?? []),
   ].find((element) => element.textContent.trim() === label)
   entry?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
 }
@@ -23,30 +23,30 @@ describe.for([
         {},
         event,
         menu,
-        node
+        node,
       )
       clickSubmenuEntry(menu, 'red')
     },
     applied: (node: LGraphNode) =>
-      node.color === LGraphCanvas.node_colors.red.color
-  }
+      node.color === LGraphCanvas.node_colors.red.color,
+  },
 ])('LGraphCanvas native node menu $action', ({ run, applied }) => {
   it.for([
     {
       name: 'the whole selection when it holds several nodes',
       selected: ['A', 'B'],
-      expected: [true, true, false]
+      expected: [true, true, false],
     },
     {
       name: 'only the menu node when one other node is selected',
       selected: ['C'],
-      expected: [true, false, false]
+      expected: [true, false, false],
     },
     {
       name: 'only the menu node when nothing is selected',
       selected: [],
-      expected: [true, false, false]
-    }
+      expected: [true, false, false],
+    },
   ])('applies to $name', ({ selected, expected }) => {
     const graph = new LGraph()
     const canvas = createCanvas(graph)
@@ -58,7 +58,7 @@ describe.for([
     const nodes = [
       addNode(graph, 'A', 0, 0),
       addNode(graph, 'B', 200, 0),
-      addNode(graph, 'C', 400, 0)
+      addNode(graph, 'C', 400, 0),
     ]
     canvas.selectNodes(nodes.filter((node) => selected.includes(node.title)))
 

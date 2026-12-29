@@ -103,20 +103,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { useToast } from '@/components/ui/toast/toastStore'
-import { createToastId } from '@/types/toastId'
-
-import { downloadFile } from '@/base/common/downloadUtil'
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuItemContent from '@comfyorg/design-system/menu/MenuItemContent'
 import Slider from '@comfyorg/design-system/slider/Slider'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+import { downloadFile } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { createToastId } from '@/types/toastId'
 import { formatTime } from '@/utils/formatUtil'
 import { reloadFailedMedia } from '@/utils/mediaReloadUtil'
 
@@ -190,11 +187,11 @@ function showPlaybackError(error: unknown) {
   reportError(error, {
     errorType: 'error_playing_audio',
     surface: 'graph',
-    level: 'warning'
+    level: 'warning',
   })
   toast.error(t('g.error'), {
     id: playbackErrorToastId,
-    description: t('g.audioPlaybackFailed')
+    description: t('g.audioPlaybackFailed'),
   })
 }
 
@@ -251,7 +248,7 @@ const toPlaybackError = (error: MediaError | null | undefined) =>
   new Error(
     `Audio playback failed (MediaError ${error?.code ?? 'unknown'}): ${
       error?.message || 'no message'
-    }`
+    }`,
   )
 
 const handleError = () => {
@@ -294,25 +291,25 @@ const menuItems = computed(() => [
         {
           value: '0.5',
           label: t('g.halfSpeed'),
-          command: () => setPlaybackSpeed(0.5)
+          command: () => setPlaybackSpeed(0.5),
         },
         {
           value: '1',
           label: t('g.1x'),
-          command: () => setPlaybackSpeed(1)
+          command: () => setPlaybackSpeed(1),
         },
         {
           value: '2',
           label: t('g.2x'),
-          command: () => setPlaybackSpeed(2)
-        }
-      ]
-    }
+          command: () => setPlaybackSpeed(2),
+        },
+      ],
+    },
   },
   {
     label: t('g.volume'),
-    key: 'volume'
-  }
+    key: 'volume',
+  },
 ])
 
 watch(modelValue, () => {

@@ -32,7 +32,7 @@
     }
   ],
   "adrs": [
-    "docs/adr/RELEASES-CHANGELOG-0012-cloud-release-notes-follow-the-comfyui-version.md"
+    "docs/adr/RELEASES-CHANGELOG-cloud-release-notes-follow-the-comfyui-version.md"
   ],
   "compatibilityPromises": [
     "Release seen and dismissed setting ids keep their persisted names.",

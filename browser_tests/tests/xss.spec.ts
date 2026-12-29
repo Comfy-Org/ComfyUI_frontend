@@ -1,10 +1,10 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import {
   addNodeWithDisplayName,
-  routeObjectInfoFromSetupApi
+  routeObjectInfoFromSetupApi,
 } from '@e2e/fixtures/utils/objectInfo'
 
 const INJECTED_NODE_TYPE = 'HtmlEscapingProbeNode'
@@ -19,7 +19,7 @@ test('Is not vulnerable to xss in the subgraph type', async ({ comfyPage }) => {
   await comfyPage.contextMenu.clickMenuEntry('Properties Panel')
   await expect(
     comfyPage.page.locator('.litegraph.dialog'),
-    'the node properties panel opens'
+    'the node properties panel opens',
   ).toBeVisible()
   await expect(comfyPage.page.getByText('XSS E1')).toBeHidden()
 })
@@ -46,7 +46,7 @@ test(
     const unrouteObjectInfo = await routeObjectInfoFromSetupApi(
       comfyPage.page,
       (objectInfo) =>
-        addNodeWithDisplayName(objectInfo, INJECTED_NODE_TYPE, HTML_PAYLOAD)
+        addNodeWithDisplayName(objectInfo, INJECTED_NODE_TYPE, HTML_PAYLOAD),
     )
 
     try {
@@ -69,10 +69,10 @@ test(
       // Catches the payload executing anywhere on the page, not just inside
       // the result row.
       expect(
-        await comfyPage.page.evaluate((flag) => flag in window, XSS_FLAG)
+        await comfyPage.page.evaluate((flag) => flag in window, XSS_FLAG),
       ).toBe(false)
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 )

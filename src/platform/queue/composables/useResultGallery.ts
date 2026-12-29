@@ -1,14 +1,14 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { ref, shallowRef } from 'vue'
 
 import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
-import { openHdrViewer } from '@/services/hdrViewerService'
 import {
   findActiveIndex,
-  getOutputsForTask
+  getOutputsForTask,
 } from '@/platform/queue/services/jobOutputCache'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { openHdrViewer } from '@/services/hdrViewerService'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 
 /**
@@ -46,13 +46,13 @@ export function useResultGallery(getFilteredTasks: () => TaskItemImpl[]) {
     galleryItems.value = items
     galleryActiveIndex.value = findActiveIndex(
       items,
-      previewOutput ? resultItemUrl(previewOutput) : undefined
+      previewOutput ? resultItemUrl(previewOutput) : undefined,
     )
   }
 
   return {
     galleryActiveIndex,
     galleryItems,
-    onViewItem
+    onViewItem,
   }
 }

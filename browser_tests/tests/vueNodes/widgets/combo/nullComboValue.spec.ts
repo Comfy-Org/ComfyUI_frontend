@@ -1,10 +1,10 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import {
   routeObjectInfoFromSetupApi,
-  setComboInputOptions
+  setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
 
 const test = comfyPageFixture.extend({
@@ -16,8 +16,8 @@ const test = comfyPageFixture.extend({
           objectInfo,
           'CheckpointLoaderSimple',
           'ckpt_name',
-          []
-        )
+          [],
+        ),
     )
 
     try {
@@ -25,7 +25,7 @@ const test = comfyPageFixture.extend({
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 test.describe(
@@ -35,13 +35,13 @@ test.describe(
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('inputs/checkpoint_loader', {
         nodes: {
-          4: { widgets_values: [null] }
-        }
+          4: { widgets_values: [null] },
+        },
       })
     })
 
     test('loading a workflow with an unset combo value does not display "null"', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const checkpointCombo = comfyPage.vueNodes
         .getNodeByTitle('Load Checkpoint')
@@ -49,5 +49,5 @@ test.describe(
 
       await expect(checkpointCombo).toHaveText('')
     })
-  }
+  },
 )

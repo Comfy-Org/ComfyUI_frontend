@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   AGENT_REPLAY_BUNDLE_VERSION,
-  parseAgentReplayBundle
+  parseAgentReplayBundle,
 } from './agentReplayBundle'
 
 const completeBundle = () => ({
@@ -18,8 +18,8 @@ const completeBundle = () => ({
     {
       workflow_id: 'workflow-1',
       workflow: { nodes: [], links: [] },
-      initial_doc_seq: 0
-    }
+      initial_doc_seq: 0,
+    },
   ],
   node_definitions: {},
   entries: [
@@ -28,11 +28,11 @@ const completeBundle = () => ({
       at_ms: 20,
       workflow_id: 'workflow-1',
       seq: 1,
-      frame: { type: 'doc_update' }
-    }
+      frame: { type: 'doc_update' },
+    },
   ],
   final_graph_digests: { 'workflow-1': 'a'.repeat(64) },
-  fidelity: { complete: true, level: 'full', reasons: [] }
+  fidelity: { complete: true, level: 'full', reasons: [] },
 })
 
 describe('parseAgentReplayBundle complete bundles', () => {
@@ -47,8 +47,8 @@ describe('parseAgentReplayBundle basic validation', () => {
     expect(
       parseAgentReplayBundle({
         ...completeBundle(),
-        schema_version: 'agent-replay-bundle.v2'
-      })
+        schema_version: 'agent-replay-bundle.v2',
+      }),
     ).toMatchObject({ ok: false, reason: 'unsupported_version' })
   })
 
@@ -56,8 +56,8 @@ describe('parseAgentReplayBundle basic validation', () => {
     expect(
       parseAgentReplayBundle({
         ...completeBundle(),
-        schema_version: { toString: 1 }
-      })
+        schema_version: { toString: 1 },
+      }),
     ).toMatchObject({ ok: false, reason: 'invalid_bundle' })
   })
 
@@ -65,7 +65,7 @@ describe('parseAgentReplayBundle basic validation', () => {
     const missingDigests = { ...completeBundle(), final_graph_digests: {} }
     expect(parseAgentReplayBundle(missingDigests)).toMatchObject({
       ok: false,
-      reason: 'invalid_bundle'
+      reason: 'invalid_bundle',
     })
     expect(
       parseAgentReplayBundle({
@@ -73,9 +73,9 @@ describe('parseAgentReplayBundle basic validation', () => {
         fidelity: {
           complete: false,
           level: 'degraded',
-          reasons: ['final digest unavailable']
-        }
-      })
+          reasons: ['final digest unavailable'],
+        },
+      }),
     ).toMatchObject({ ok: true })
   })
 
@@ -84,7 +84,7 @@ describe('parseAgentReplayBundle basic validation', () => {
     input.fidelity = { complete: false, level: 'degraded', reasons: [] }
     expect(parseAgentReplayBundle(input)).toMatchObject({
       ok: false,
-      reason: 'invalid_bundle'
+      reason: 'invalid_bundle',
     })
   })
 
@@ -95,9 +95,9 @@ describe('parseAgentReplayBundle basic validation', () => {
         fidelity: {
           complete: true,
           level: 'full',
-          reasons: ['missing node definitions']
-        }
-      })
+          reasons: ['missing node definitions'],
+        },
+      }),
     ).toMatchObject({ ok: false, reason: 'invalid_bundle' })
   })
 
@@ -106,7 +106,7 @@ describe('parseAgentReplayBundle basic validation', () => {
     input.entries[0].workflow_id = 'missing'
     expect(parseAgentReplayBundle(input)).toMatchObject({
       ok: false,
-      reason: 'invalid_bundle'
+      reason: 'invalid_bundle',
     })
   })
 
@@ -115,7 +115,7 @@ describe('parseAgentReplayBundle basic validation', () => {
     input.entries = []
     expect(parseAgentReplayBundle(input)).toMatchObject({
       ok: false,
-      reason: 'invalid_bundle'
+      reason: 'invalid_bundle',
     })
   })
 
@@ -130,16 +130,16 @@ describe('parseAgentReplayBundle basic validation', () => {
           event: {
             type: 'agent_message',
             role: 'user',
-            content: { text: 'Hi' }
-          }
-        }
+            content: { text: 'Hi' },
+          },
+        },
       ],
       final_graph_digests: {},
       fidelity: {
         complete: false,
         level: 'degraded',
-        reasons: ['historical_workflow_baseline_unavailable']
-      }
+        reasons: ['historical_workflow_baseline_unavailable'],
+      },
     }
     expect(parseAgentReplayBundle(input)).toEqual({ ok: true, bundle: input })
   })
@@ -156,12 +156,12 @@ describe('parseAgentReplayBundle basic validation', () => {
             event: {
               type: 'agent_message',
               role: 'user',
-              content: { text: 'Hi' }
-            }
-          }
+              content: { text: 'Hi' },
+            },
+          },
         ],
-        final_graph_digests: {}
-      })
+        final_graph_digests: {},
+      }),
     ).toMatchObject({ ok: false, reason: 'invalid_bundle' })
   })
 })
@@ -174,11 +174,11 @@ describe('parseAgentReplayBundle workflow validation', () => {
       at_ms: 5,
       workflow_id: 'workflow-1',
       seq: 2,
-      frame: { type: 'doc_update' }
+      frame: { type: 'doc_update' },
     })
     expect(parseAgentReplayBundle(input)).toMatchObject({
       ok: false,
-      reason: 'invalid_bundle'
+      reason: 'invalid_bundle',
     })
   })
 
@@ -187,7 +187,7 @@ describe('parseAgentReplayBundle workflow validation', () => {
     input.workflows.push({ ...input.workflows[0] })
     expect(parseAgentReplayBundle(input)).toMatchObject({
       ok: false,
-      reason: 'invalid_bundle'
+      reason: 'invalid_bundle',
     })
   })
 
@@ -197,7 +197,7 @@ describe('parseAgentReplayBundle workflow validation', () => {
     input.entries[0].seq = 5
     expect(parseAgentReplayBundle(input)).toMatchObject({
       ok: false,
-      reason: 'invalid_bundle'
+      reason: 'invalid_bundle',
     })
     input.entries[0].seq = 6
     expect(parseAgentReplayBundle(input)).toMatchObject({ ok: true })
@@ -210,11 +210,11 @@ describe('parseAgentReplayBundle workflow validation', () => {
       at_ms: 30,
       workflow_id: 'workflow-1',
       seq: 1,
-      frame: { type: 'doc_update' }
+      frame: { type: 'doc_update' },
     })
     expect(parseAgentReplayBundle(input)).toMatchObject({
       ok: false,
-      reason: 'invalid_bundle'
+      reason: 'invalid_bundle',
     })
   })
 
@@ -223,14 +223,14 @@ describe('parseAgentReplayBundle workflow validation', () => {
     input.workflows.push({
       workflow_id: 'workflow-2',
       workflow: { nodes: [], links: [] },
-      initial_doc_seq: 0
+      initial_doc_seq: 0,
     })
     input.entries.push({
       kind: 'doc_frame',
       at_ms: 30,
       workflow_id: 'workflow-2',
       seq: 1,
-      frame: { type: 'doc_update' }
+      frame: { type: 'doc_update' },
     })
     ;(input.final_graph_digests as Record<string, string>)['workflow-2'] =
       'b'.repeat(64)

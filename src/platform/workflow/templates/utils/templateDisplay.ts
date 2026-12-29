@@ -1,7 +1,7 @@
 import type {
   LogoInfo,
   TemplateInfo,
-  TemplateTypeFilter
+  TemplateTypeFilter,
 } from '@comfyorg/api-client/templateTypes'
 
 /**
@@ -23,7 +23,7 @@ export function isAppTemplate(template: TemplateInfo): boolean {
 
 export function filterTemplatesByType<T extends TemplateInfo>(
   templates: T[],
-  type: TemplateTypeFilter
+  type: TemplateTypeFilter,
 ): T[] {
   if (type === 'all') return templates
   const wantApp = type === 'apps'
@@ -32,13 +32,13 @@ export function filterTemplatesByType<T extends TemplateInfo>(
 
 const iconFiles = import.meta.glob(
   '../../../../../packages/design-system/src/icons/*.svg',
-  { query: '?raw' }
+  { query: '?raw' },
 )
 
 const AVAILABLE_ICON_SLUGS = new Set(
   Object.keys(iconFiles).map(
-    (path) => path.split('/').pop()?.replace('.svg', '') ?? ''
-  )
+    (path) => path.split('/').pop()?.replace('.svg', '') ?? '',
+  ),
 )
 
 /** Provider names whose slug does not fall out of the name itself. */
@@ -46,7 +46,7 @@ const PROVIDER_ICON_ALIASES: Record<string, string> = {
   'black forest labs': 'bfl',
   google: 'gemini',
   lightricks: 'ltxv',
-  stability: 'stability-ai'
+  stability: 'stability-ai',
 }
 
 function toSlug(provider: string): string {
@@ -78,7 +78,7 @@ const MAX_VISIBLE_PROVIDERS = 5
 
 export function getProviderBadges(
   logo: LogoInfo,
-  getLogoUrl: (provider: string) => string
+  getLogoUrl: (provider: string) => string,
 ): ProviderBadges | null {
   const providers = Array.isArray(logo.provider)
     ? logo.provider
@@ -87,7 +87,7 @@ export function getProviderBadges(
     .map((provider) => ({
       provider,
       iconClass: getProviderIconClass(provider),
-      logoUrl: getLogoUrl(provider)
+      logoUrl: getLogoUrl(provider),
     }))
     .filter((badge) => badge.iconClass !== null || badge.logoUrl !== '')
 
@@ -97,7 +97,7 @@ export function getProviderBadges(
     visible: badges.slice(0, MAX_VISIBLE_PROVIDERS),
     extraProviders: badges
       .slice(MAX_VISIBLE_PROVIDERS)
-      .map((badge) => badge.provider)
+      .map((badge) => badge.provider),
   }
 }
 
@@ -113,6 +113,6 @@ export function getTemplateTags(template: TemplateInfo): TemplateTags {
   const tags = template.tags ?? []
   return {
     visible: tags.slice(0, MAX_VISIBLE_TAGS),
-    hidden: tags.slice(MAX_VISIBLE_TAGS)
+    hidden: tags.slice(MAX_VISIBLE_TAGS),
   }
 }

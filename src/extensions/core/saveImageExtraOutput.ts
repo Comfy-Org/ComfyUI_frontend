@@ -1,9 +1,9 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { applyTextReplacements } from '@/utils/searchAndReplace'
 
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
+import { applyTextReplacements } from '@/utils/searchAndReplace'
 
 const saveNodeTypes = new Set([
   'SaveImage',
@@ -25,7 +25,7 @@ const saveNodeTypes = new Set([
   'VAESave',
   'ModelSave',
   'LoraSave',
-  'SaveLatent'
+  'SaveLatent',
 ])
 
 // Use widget values and dates in output filenames
@@ -34,7 +34,7 @@ export const saveImageExtraOutputExtension: ComfyExtension = {
   name: 'Comfy.SaveImageExtraOutput',
   async beforeRegisterNodeDef(
     nodeType: typeof LGraphNode,
-    nodeData: ComfyNodeDef
+    nodeData: ComfyNodeDef,
   ) {
     if (saveNodeTypes.has(nodeData.name)) {
       const onNodeCreated = nodeType.prototype.onNodeCreated
@@ -67,5 +67,5 @@ export const saveImageExtraOutputExtension: ComfyExtension = {
         return r
       }
     }
-  }
+  },
 }

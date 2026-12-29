@@ -1,20 +1,21 @@
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { isForeignExecutionNoise } from '@e2e/fixtures/customNode/consoleErrorLedger'
+import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import {
   customNodeSuiteSettings,
   drainBackendToIdle,
   runWithCollectedCleanup,
   submittedPromptCount,
-  trackSubmittedPrompts
+  trackSubmittedPrompts,
 } from '@e2e/fixtures/utils/customNodeSuite'
-import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import { expectNoVisibleErrors } from '@e2e/fixtures/utils/errorSurfaces'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
@@ -22,7 +23,7 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 // model files a scoped test backend does not have, which rightly trips the
 // error surfaces this suite asserts are clean.
 const smokeWorkflowInput: unknown = JSON.parse(
-  readFileSync(resolve(assetPath('customNodes/core_smoke.json')), 'utf-8')
+  readFileSync(resolve(assetPath('customNodes/core_smoke.json')), 'utf-8'),
 )
 
 test.use({ initialSettings: customNodeSuiteSettings })
@@ -38,29 +39,29 @@ test.afterEach(async ({ comfyPage }) => {
   await runWithCollectedCleanup(async () => {
     expect(
       await submittedPromptCount(comfyPage.page),
-      'core smoke submitted a prompt'
+      'core smoke submitted a prompt',
     ).toBe(0)
   }, [
     async () => {
       expect(
         await drainBackendToIdle(comfyPage.page, 10_000),
-        'smoke test left test-owned backend work running'
+        'smoke test left test-owned backend work running',
       ).toBe(0)
-    }
+    },
   ])
 })
 
 test.describe('smoke: core workflow @custom-nodes', () => {
   test('starts without onboarding and with a blank graph', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await expect(
       comfyPage.templatesDialog.root.filter({
-        has: comfyPage.page.getByTestId('template-filter-bar')
-      })
+        has: comfyPage.page.getByTestId('template-filter-bar'),
+      }),
     ).toBeHidden()
     await expect(
-      comfyPage.page.getByTestId('getting-started-blank')
+      comfyPage.page.getByTestId('getting-started-blank'),
     ).toBeHidden()
     expect(await comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
   })
@@ -73,15 +74,14 @@ test.describe('smoke: core workflow @custom-nodes', () => {
         const validationErrors: string[] = []
         const smokeWorkflow = await validateComfyWorkflow(
           smokeWorkflowInput,
-          (error) => validationErrors.push(error)
+          (error) => validationErrors.push(error),
         )
         expect(validationErrors, 'core smoke fixture schema errors').toEqual([])
         expect(
           smokeWorkflow,
-          'core smoke fixture must be a valid workflow'
+          'core smoke fixture must be a valid workflow',
         ).not.toBeNull()
-        if (!smokeWorkflow)
-          throw new Error('core smoke fixture validation failed')
+        assert(smokeWorkflow, 'core smoke fixture validation failed')
         const consoleErrors = collectConsoleErrors(comfyPage.page)
         await comfyPage.workflow.loadGraphData(smokeWorkflow)
         await comfyPage.nextFrame()
@@ -92,15 +92,15 @@ test.describe('smoke: core workflow @custom-nodes', () => {
         // error here is a prior tier's async stray (isForeignExecutionNoise).
         expect(
           consoleErrors.errors.filter(
-            (error) => !isForeignExecutionNoise(error)
+            (error) => !isForeignExecutionNoise(error),
           ),
-          `console errors (VueNodes=${vueNodesEnabled})`
+          `console errors (VueNodes=${vueNodesEnabled})`,
         ).toEqual([])
         await expectNoVisibleErrors(
           comfyPage.page,
-          `VueNodes=${vueNodesEnabled}`
+          `VueNodes=${vueNodesEnabled}`,
         )
-      }
+      },
     )
   }
 })

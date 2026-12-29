@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Button from '@comfyorg/design-system/button/Button'
+import { toOwningGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { watchDebounced } from '@vueuse/core'
 import {
   computed,
@@ -8,33 +14,27 @@ import {
   provide,
   ref,
   shallowRef,
-  watchEffect
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
+import { useSetWidgetValue } from '@/composables/graph/widgetValue'
+import { getStableWidgetRenderKey } from '@/core/graph/subgraph/widgetRenderKey'
 import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { GetNodeParentGroupKey } from '@/renderer/extensions/propertiesPanel/parentGroup'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { DraggableList } from '@/scripts/ui/draggableList'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { cn } from '@comfyorg/tailwind-utils'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
 import { getWidgetDefaultValue } from '@/utils/widgetUtil'
 import type { WidgetValue } from '@/utils/widgetUtil'
 
-import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
-import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
-
-import { GetNodeParentGroupKey } from '@/renderer/extensions/propertiesPanel/parentGroup'
-import { useSetWidgetValue } from '@/composables/graph/widgetValue'
 import WidgetItem from './WidgetItem.vue'
-import { getStableWidgetRenderKey } from '@/core/graph/subgraph/widgetRenderKey'
 
 const {
   label,
@@ -46,7 +46,7 @@ const {
   showNodeName = false,
   host,
   enableEmptyState = false,
-  tooltip
+  tooltip,
 } = defineProps<{
   label?: string
   host?: SubgraphNode
@@ -107,7 +107,7 @@ function setDraggableState() {
 watchDebounced(
   [localWidgets, () => isDraggable, collapse],
   () => setDraggableState(),
-  { debounce: 100 }
+  { debounce: 100 },
 )
 onMounted(setDraggableState)
 onBeforeUnmount(() => draggableList.value?.dispose())
@@ -128,7 +128,7 @@ const getNodeParentGroup = inject(GetNodeParentGroupKey, null)
 const isEmpty = computed(() => localWidgets.value.length === 0)
 
 const displayLabel = computed(
-  () => label ?? (node ? node.title : t('rightSidePanel.inputs'))
+  () => label ?? (node ? node.title : t('rightSidePanel.inputs')),
 )
 
 const targetNode = computed<LGraphNode | null>(() => {
@@ -137,24 +137,40 @@ const targetNode = computed<LGraphNode | null>(() => {
 
   const firstNodeId = localWidgets.value[0].node.id
   const allSameNode = localWidgets.value.every(
-    ({ node }) => node.id === firstNodeId
+    ({ node }) => node.id === firstNodeId,
   )
 
   return allSameNode ? localWidgets.value[0].node : null
 })
 
+const errorTarget = computed(() => {
+  const node = targetNode.value
+  const graph = node?.graph
+  if (!node || !graph) return null
+  return {
+    node,
+    graph,
+    diagnostics: executionErrorStore.diagnosticsFor(graph.rootGraph),
+  }
+})
+
 const hasDirectError = computed(() => {
-  if (!targetNode.value) return false
-  return executionErrorStore.activeGraphErrorNodeIds.has(
-    String(targetNode.value.id)
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.diagnostics
+      .errorNodeIdsIn(toOwningGraphId(target.graph.id))
+      .has(String(target.node.id))
   )
 })
 
 const hasContainerInternalError = computed(() => {
-  if (!targetNode.value) return false
-  if (!(targetNode.value instanceof SubgraphNode)) return false
-
-  return executionErrorStore.isContainerWithInternalError(targetNode.value)
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.node instanceof SubgraphNode &&
+    target.diagnostics.isContainerWithInternalError(target.node)
+  )
 })
 
 const nodeHasError = computed(() => {
@@ -166,7 +182,7 @@ const nodeHasError = computed(() => {
 const showSeeError = computed(
   () =>
     nodeHasError.value &&
-    useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
+    useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab'),
 )
 
 const parentGroup = computed<LGraphGroup | null>(() => {
@@ -175,7 +191,7 @@ const parentGroup = computed<LGraphGroup | null>(() => {
 })
 
 const canShowLocateButton = computed(
-  () => showLocateButton && targetNode.value !== null
+  () => showLocateButton && targetNode.value !== null,
 )
 
 function handleLocateNode() {
@@ -183,7 +199,7 @@ function handleLocateNode() {
 
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'right_side_panel_locate_node_clicked',
-    element_group: 'right_side_panel_nodes'
+    element_group: 'right_side_panel_nodes',
   })
 
   const graphNode = canvasStore.canvas.graph?.getNodeById(targetNode.value.id)
@@ -203,7 +219,7 @@ function navigateToErrorTab() {
 function handleResetAllWidgets() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'right_side_panel_reset_all_parameters_clicked',
-    element_group: 'right_side_panel_nodes'
+    element_group: 'right_side_panel_nodes',
   })
 
   for (const { widget, node: widgetNode } of widgetsProp) {
@@ -218,7 +234,7 @@ function handleResetAllWidgets() {
 function handleWidgetValueUpdate(
   widgetNode: LGraphNode,
   widget: IBaseWidget,
-  newValue: WidgetValue
+  newValue: WidgetValue,
 ) {
   if (newValue === undefined) return
   setWidgetValue(widgetNode, widget, newValue)
@@ -227,14 +243,14 @@ function handleWidgetValueUpdate(
 function handleWidgetReset(
   widgetNode: LGraphNode,
   widget: IBaseWidget,
-  newValue: WidgetValue
+  newValue: WidgetValue,
 ) {
   setWidgetValue(widgetNode, widget, newValue)
 }
 
 defineExpose({
   widgetsContainer,
-  rootElement
+  rootElement,
 })
 </script>
 

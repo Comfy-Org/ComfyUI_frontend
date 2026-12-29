@@ -1,18 +1,17 @@
-import { expect, mergeTests } from '@playwright/test'
 import type { BillingStatusResponse } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { FreeTierQuota } from '@e2e/fixtures/components/FreeTierQuota'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
 
 const wstest = mergeTests(test, webSocketFixture)
 
 test.describe('Free Tier Quota', { tag: ['@cloud', '@vue-nodes'] }, () => {
   test.beforeEach(async ({ page }) => {
     const features = {
-      free_tier_balance: { allowance: 5, remaining: 3, used: 0 }
+      free_tier_balance: { allowance: 5, remaining: 3, used: 0 },
     }
     await page.route('**/api/features', (r) => r.fulfill(jsonRoute(features)))
     await page.route('**/api/billing/status', (r) =>
@@ -26,9 +25,9 @@ test.describe('Free Tier Quota', { tag: ['@cloud', '@vue-nodes'] }, () => {
           occupied_seats: 1,
           next_charge: null,
           scheduled_change: null,
-          team_credit_stop: null
-        } satisfies BillingStatusResponse)
-      )
+          team_credit_stop: null,
+        } satisfies BillingStatusResponse),
+      ),
     )
   })
 

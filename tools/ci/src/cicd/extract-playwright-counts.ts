@@ -6,7 +6,7 @@ import type {
   JSONReport,
   JSONReportSpec,
   JSONReportSuite,
-  JSONReportTest
+  JSONReportTest,
 } from '@playwright/test/reporter'
 
 type ReportConfig = Partial<
@@ -121,7 +121,7 @@ function specFailure(
   spec: Spec,
   suite: Suite,
   suitePath: string[],
-  context: FailureContext
+  context: FailureContext,
 ): FailedTest[] {
   const file = spec.file || suite.file
   if (!file || !failedUnexpectedly(spec)) return []
@@ -130,8 +130,8 @@ function specFailure(
     {
       name: clamp(markdownSafe(name), MAX_FAILURE_NAME_CHARS),
       file: linkedPath(file, context),
-      reportUrl: linkedReport(spec.id, context)
-    }
+      reportUrl: linkedReport(spec.id, context),
+    },
   ]
 }
 
@@ -152,21 +152,23 @@ function withinCommentBudget(failures: FailedTest[]): FailedTest[] {
 function extractFailedTests(
   reportData: FullReportData,
   baseUrl?: string,
-  testRoot?: string
+  testRoot?: string,
 ): FailedTest[] {
   const context: FailureContext = {
     config: reportData.config,
     reportLinkBase: baseUrl?.startsWith('https://') ? baseUrl : undefined,
-    testRoot: callerTestRoot(testRoot)
+    testRoot: callerTestRoot(testRoot),
   }
 
   function processSuite(suite: Suite, parentPath: string[]): FailedTest[] {
     const suitePath = suite.title ? [...parentPath, suite.title] : parentPath
     return [
       ...(suite.specs ?? []).flatMap((spec) =>
-        specFailure(spec, suite, suitePath, context)
+        specFailure(spec, suite, suitePath, context),
       ),
-      ...(suite.suites ?? []).flatMap((child) => processSuite(child, suitePath))
+      ...(suite.suites ?? []).flatMap((child) =>
+        processSuite(child, suitePath),
+      ),
     ]
   }
 
@@ -187,14 +189,14 @@ function countsFromStats(stats: TestStats): TestCounts {
     flaky,
     skipped,
     total: passed + failed + flaky + skipped,
-    failures: []
+    failures: [],
   }
 }
 
 function safeFailures(
   reportData: FullReportData,
   baseUrl?: string,
-  testRoot?: string
+  testRoot?: string,
 ): FailedTest[] {
   try {
     return extractFailedTests(reportData, baseUrl, testRoot)
@@ -207,12 +209,12 @@ function safeFailures(
 function countsFromJsonReport(
   reportDir: string,
   baseUrl?: string,
-  testRoot?: string
+  testRoot?: string,
 ): TestCounts | null {
   const jsonReportFile = path.join(reportDir, 'report.json')
   if (!fs.existsSync(jsonReportFile)) return null
   const reportJson: FullReportData = JSON.parse(
-    fs.readFileSync(jsonReportFile, 'utf-8')
+    fs.readFileSync(jsonReportFile, 'utf-8'),
   )
   if (!reportJson.stats) return null
   const counts = countsFromStats(reportJson.stats)
@@ -232,7 +234,7 @@ function parseEmbeddedStats(json: string): TestCounts | null {
 
 function countsFromEmbeddedReport(content: string): TestCounts | null {
   const base64 = content.match(
-    /window\.playwrightReportBase64\s*=\s*["']([^"']+)["']/
+    /window\.playwrightReportBase64\s*=\s*["']([^"']+)["']/,
   )
   const fromBase64 = base64
     ? parseEmbeddedStats(Buffer.from(base64[1], 'base64').toString('utf-8'))
@@ -244,7 +246,7 @@ function countsFromEmbeddedReport(content: string): TestCounts | null {
 
 function countsFromRenderedStats(content: string): TestCounts | null {
   const match = content.match(
-    /(\d+)\s+passed[^0-9]*(\d+)\s+failed[^0-9]*(\d+)\s+flaky[^0-9]*(\d+)\s+skipped/i
+    /(\d+)\s+passed[^0-9]*(\d+)\s+failed[^0-9]*(\d+)\s+flaky[^0-9]*(\d+)\s+skipped/i,
   )
   if (!match) return null
   const [expected, unexpected, flaky, skipped] = match
@@ -255,7 +257,7 @@ function countsFromRenderedStats(content: string): TestCounts | null {
 
 function summaryCount(content: string, outcome: string): number {
   const match = content.match(
-    new RegExp(`(\\d+)\\s+(?:tests?|specs?)\\s+${outcome}`, 'i')
+    new RegExp(`(\\d+)\\s+(?:tests?|specs?)\\s+${outcome}`, 'i'),
   )
   return match ? toCount(Number(match[1])) : 0
 }
@@ -265,11 +267,11 @@ function countsFromSummaryText(content: string): TestCounts {
     expected: summaryCount(content, 'passed'),
     unexpected: summaryCount(content, 'failed'),
     flaky: summaryCount(content, 'flaky'),
-    skipped: summaryCount(content, 'skipped')
+    skipped: summaryCount(content, 'skipped'),
   })
   return {
     ...counts,
-    total: summaryCount(content, '(?:total|ran)') || counts.total
+    total: summaryCount(content, '(?:total|ran)') || counts.total,
   }
 }
 
@@ -287,7 +289,7 @@ function countsFromHtmlReport(reportDir: string): TestCounts | null {
 function extractTestCounts(
   reportDir: string,
   baseUrl?: string,
-  testRoot?: string
+  testRoot?: string,
 ): TestCounts {
   try {
     return (
@@ -307,7 +309,7 @@ const testRoot = process.argv[4]
 
 if (!reportDir) {
   console.error(
-    'Usage: extract-playwright-counts.ts <report-directory> [base-url] [test-root]'
+    'Usage: extract-playwright-counts.ts <report-directory> [base-url] [test-root]',
   )
   process.exit(1)
 }

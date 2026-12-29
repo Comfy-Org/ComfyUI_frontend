@@ -273,7 +273,7 @@ For detailed instructions and code examples, see [packages/design-system/src/ico
 
 ## Working with litegraph.js
 
-Since Aug 5, 2025, litegraph.js is now integrated directly into this repository. It was merged using git subtree to preserve the complete commit history ([PR #4667](https://github.com/Comfy-Org/ComfyUI_frontend/pull/4667), [ADR](docs/adr/DEPS-LITEGRAPH-0001-integrate-litegraph-into-the-frontend.md)).
+Since Aug 5, 2025, litegraph.js is now integrated directly into this repository. It was merged using git subtree to preserve the complete commit history ([PR #4667](https://github.com/Comfy-Org/ComfyUI_frontend/pull/4667), [ADR](docs/adr/DEPS-LITEGRAPH-integrate-litegraph-into-the-frontend.md)).
 
 ### Important Notes
 
@@ -297,7 +297,9 @@ The original litegraph repository (https://github.com/Comfy-Org/litegraph.js) is
    - `refactor:` for code refactoring
    - `test:` for test additions/changes
    - `chore:` for maintenance tasks
-5. **Draft PRs**: Mark as Draft if not ready for review
+5. **Draft PRs**: Mark as Draft if not ready for review. Same-repo PRs,
+   drafts included, get a [static preview](docs/pr-static-previews.md) on
+   testcloud; fork PRs do not
 6. **Assign Reviewer**: When ready, set one person as `Assignee` — they'll
    receive a Slack notification. Use git blame and context to pick someone
    relevant.

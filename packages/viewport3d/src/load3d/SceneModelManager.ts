@@ -11,7 +11,7 @@ import type {
   EventManagerInterface,
   MaterialMode,
   ModelManagerInterface,
-  UpDirection
+  UpDirection,
 } from './interfaces'
 import { materialTextures } from './materialTextures'
 import { QuadWireframeManager } from './quadWireframe/QuadWireframeManager'
@@ -19,7 +19,7 @@ import { QuadWireframeManager } from './quadWireframe/QuadWireframeManager'
 type ResourceRenderable = THREE.Mesh | THREE.Points | THREE.Line
 
 function isResourceRenderable(
-  object: THREE.Object3D
+  object: THREE.Object3D,
 ): object is ResourceRenderable {
   return (
     object instanceof THREE.Mesh ||
@@ -48,7 +48,7 @@ function releaseOrDispose(resource: SharedResource): void {
 export function disposeObject3D(
   object: THREE.Object3D,
   preservedMaterials: THREE.Material | ReadonlySet<THREE.Material>,
-  preservedTextures: ReadonlySet<THREE.Texture> = new Set()
+  preservedTextures: ReadonlySet<THREE.Texture> = new Set(),
 ): void {
   const preserved =
     preservedMaterials instanceof THREE.Material
@@ -139,7 +139,7 @@ export class SceneModelManager implements ModelManagerInterface {
       this.wireframeMaterial,
       this.depthMaterial,
       this.clayMaterial,
-      this.occluderMaterial
+      this.occluderMaterial,
     ])
   }
 
@@ -158,7 +158,7 @@ export class SceneModelManager implements ModelManagerInterface {
     getDefaultCameraPose: () => {
       size: THREE.Vector3
       center: THREE.Vector3
-    } | null = () => null
+    } | null = () => null,
   ) {
     this.scene = scene
     this.viewState = viewState
@@ -177,14 +177,14 @@ export class SceneModelManager implements ModelManagerInterface {
       side: THREE.DoubleSide,
       normalScale: new THREE.Vector2(1, 1),
       transparent: false,
-      opacity: 1.0
+      opacity: 1.0,
     })
 
     this.wireframeMaterial = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       wireframe: true,
       transparent: false,
-      opacity: 1.0
+      opacity: 1.0,
     })
 
     this.occluderMaterial = new THREE.MeshBasicMaterial({
@@ -192,16 +192,17 @@ export class SceneModelManager implements ModelManagerInterface {
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1
+      polygonOffsetUnits: 1,
     })
 
     this.depthMaterial = new THREE.MeshDepthMaterial({
       depthPacking: THREE.BasicDepthPacking,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
     })
     this.depthMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.cameraType = {
-        value: this.activeCamera instanceof THREE.OrthographicCamera ? 1.0 : 0.0
+        value:
+          this.activeCamera instanceof THREE.OrthographicCamera ? 1.0 : 0.0,
       }
 
       shader.fragmentShader = `
@@ -219,7 +220,7 @@ export class SceneModelManager implements ModelManagerInterface {
                     depth = pow(depth, 0.6);
                   }
                   gl_FragColor = vec4(vec3(depth), opacity);
-                `
+                `,
       )
     }
     this.depthMaterial.customProgramCacheKey = () => {
@@ -235,7 +236,7 @@ export class SceneModelManager implements ModelManagerInterface {
       metalness: 0.0,
       roughness: 0.9,
       flatShading: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
     })
   }
 
@@ -258,7 +259,7 @@ export class SceneModelManager implements ModelManagerInterface {
       metalness: 0.1,
       roughness: 0.8,
       flatShading: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
     })
   }
 
@@ -284,7 +285,7 @@ export class SceneModelManager implements ModelManagerInterface {
       disposeObject3D(
         oldModel,
         this.preservedMaterials,
-        this.appliedTexturesToPreserve()
+        this.appliedTexturesToPreserve(),
       )
       this.disposeModelViaAdapter(oldModel)
       this.scene.remove(oldModel)
@@ -317,7 +318,7 @@ export class SceneModelManager implements ModelManagerInterface {
       this.originalModel,
       mode,
       this.standardMaterial,
-      this.originalMaterials
+      this.originalMaterials,
     )
     newModel.name = 'MainModel'
 
@@ -400,7 +401,7 @@ export class SceneModelManager implements ModelManagerInterface {
                   map: this.appliedTexture,
                   metalness: 0.1,
                   roughness: 0.8,
-                  side: THREE.DoubleSide
+                  side: THREE.DoubleSide,
                 })
               } else {
                 child.material = this.standardMaterial
@@ -483,7 +484,7 @@ export class SceneModelManager implements ModelManagerInterface {
       disposeObject3D(
         obj,
         this.preservedMaterials,
-        this.appliedTexturesToPreserve()
+        this.appliedTexturesToPreserve(),
       )
       this.disposeModelViaAdapter(obj)
     })

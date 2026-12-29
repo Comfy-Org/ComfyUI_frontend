@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 const mockRegistryApiClient = vi.hoisted(() => ({
   get: vi.fn(),
-  post: vi.fn()
+  post: vi.fn(),
 }))
 
 vi.mock<unknown>(import('axios'), () => ({
   default: {
     create: vi.fn(() => mockRegistryApiClient),
-    isAxiosError: vi.fn(() => false)
-  }
+    isAxiosError: vi.fn(() => false),
+  },
 }))
 
 import { useComfyRegistryService } from '@/services/comfyRegistryService'
@@ -19,12 +19,12 @@ describe('useComfyRegistryService', () => {
     { case: 'null', nodeName: null },
     { case: 'undefined', nodeName: undefined },
     { case: 'an empty string', nodeName: '' },
-    { case: 'the string "undefined"', nodeName: 'undefined' }
+    { case: 'the string "undefined"', nodeName: 'undefined' },
   ])('does not query for node name $case', async ({ nodeName }) => {
     const result = await Reflect.apply(
       useComfyRegistryService().inferPackFromNodeName,
       undefined,
-      [nodeName]
+      [nodeName],
     )
 
     expect(result).toBeNull()
@@ -41,7 +41,7 @@ describe('useComfyRegistryService', () => {
     expect(result).toEqual(expected)
     expect(mockRegistryApiClient.get).toHaveBeenCalledExactlyOnceWith(
       '/comfy-nodes/KSampler/node',
-      { signal: undefined }
+      { signal: undefined },
     )
   })
 })

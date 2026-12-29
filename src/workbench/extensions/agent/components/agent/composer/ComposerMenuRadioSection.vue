@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { DropdownMenuLabel } from 'reka-ui'
-
 import MenuItemContent from '@comfyorg/design-system/menu/MenuItemContent'
 import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
 import { cn } from '@comfyorg/tailwind-utils'
+import { DropdownMenuLabel } from 'reka-ui'
 
 export interface ComposerRadioMenuEntry {
   readonly value: string
@@ -38,7 +37,7 @@ const { label, entries, disabled } = defineProps<{
     :class="
       cn(
         'items-start [&>i]:mt-0.5',
-        entry.isSavingOption && 'data-disabled:opacity-100'
+        entry.isSavingOption && 'data-disabled:opacity-100',
       )
     "
     @select.prevent

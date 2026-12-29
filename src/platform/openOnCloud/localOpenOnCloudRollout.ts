@@ -2,7 +2,7 @@ import {
   awaitWithAbort,
   combineAbortSignals,
   createTimeoutSignal,
-  throwIfAborted
+  throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
 import { zGetFeaturesResponse } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -16,7 +16,7 @@ import { getBuildTimeComfyCloudBaseUrl } from '@/config/comfyApi'
 const zOpenOnCloudRollout = zGetFeaturesResponse.pick({
   open_on_cloud_enabled: true,
   open_on_cloud_use_local_agent_enabled: true,
-  open_on_cloud_model_upload_enabled: true
+  open_on_cloud_model_upload_enabled: true,
 })
 
 type OpenOnCloudRollout = z.infer<typeof zOpenOnCloudRollout>
@@ -54,7 +54,7 @@ export const localOpenOnCloudRollout = readonly(rollout)
 function reportRolloutReadFailure(
   cause: unknown,
   kind: RolloutFailureKind,
-  httpStatus?: number
+  httpStatus?: number,
 ): void {
   reportError(cause, {
     errorType: ['error_loading_open_on_cloud_rollout', kind, httpStatus]
@@ -66,13 +66,13 @@ function reportRolloutReadFailure(
     tags: {
       outcome: 'degraded',
       failureKind: kind,
-      ...(httpStatus !== undefined ? { httpStatus } : {})
-    }
+      ...(httpStatus !== undefined ? { httpStatus } : {}),
+    },
   })
 }
 
 async function parseRolloutResponse(
-  response: Response
+  response: Response,
 ): Promise<RolloutAttempt> {
   try {
     const served = zOpenOnCloudRollout.safeParse(await response.json())
@@ -81,14 +81,14 @@ async function parseRolloutResponse(
       ok: false,
       retryable: false,
       cause: served.error,
-      kind: 'parse'
+      kind: 'parse',
     }
   } catch (cause) {
     return {
       ok: false,
       retryable: !(cause instanceof SyntaxError),
       cause,
-      kind: 'parse'
+      kind: 'parse',
     }
   }
 }
@@ -96,12 +96,12 @@ async function parseRolloutResponse(
 async function requestRollout(
   endpoint: URL,
   getToken: RolloutSession['getToken'],
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<RolloutAttempt | undefined> {
   try {
     const requestSignal = combineAbortSignals([
       signal,
-      createTimeoutSignal(5_000)
+      createTimeoutSignal(5_000),
     ])
     throwIfAborted(requestSignal)
     const token = await (getToken && awaitWithAbort(getToken(), requestSignal))
@@ -111,7 +111,7 @@ async function requestRollout(
         ok: false,
         retryable: true,
         cause: new Error('Cloud rollout credential unavailable'),
-        kind: 'credential'
+        kind: 'credential',
       }
     let response: Response
     try {
@@ -120,7 +120,7 @@ async function requestRollout(
         credentials: 'omit',
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         redirect: 'error',
-        signal: requestSignal
+        signal: requestSignal,
       })
     } catch (cause) {
       return { ok: false, retryable: true, cause, kind: 'network' }
@@ -131,7 +131,7 @@ async function requestRollout(
         retryable: response.status === 429 || response.status >= 500,
         cause: new Error(`Cloud features HTTP ${response.status}`),
         kind: 'http',
-        httpStatus: response.status
+        httpStatus: response.status,
       }
     return await parseRolloutResponse(response)
   } catch (cause) {
@@ -142,7 +142,7 @@ async function requestRollout(
 async function requestRolloutWithRetry(
   endpoint: URL,
   getToken: RolloutSession['getToken'],
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<RolloutAttempt | undefined> {
   let result = await requestRollout(endpoint, getToken, signal)
   for (const delayMs of [1_000, 1_000]) {
@@ -156,7 +156,7 @@ async function requestRolloutWithRetry(
 async function fetchRollout(
   getToken: RolloutSession['getToken'],
   signal: AbortSignal,
-  retry: boolean
+  retry: boolean,
 ): Promise<RolloutAttempt | undefined> {
   try {
     const endpoint = new URL('/api/features', getBuildTimeComfyCloudBaseUrl())
@@ -164,7 +164,7 @@ async function fetchRollout(
     return await (retry ? requestRolloutWithRetry : requestRollout)(
       endpoint,
       getToken,
-      signal
+      signal,
     )
   } catch (cause) {
     return { ok: false, retryable: false, cause, kind: 'unknown' }
@@ -173,7 +173,7 @@ async function fetchRollout(
 
 function isRepeatedCredentialFailure(
   session: RolloutSession,
-  kind: RolloutFailureKind
+  kind: RolloutFailureKind,
 ): boolean {
   if (kind !== 'credential') return false
   const repeated = session.credentialFailureReported
@@ -183,7 +183,7 @@ function isRepeatedCredentialFailure(
 
 async function readRollout(
   session: RolloutSession,
-  retry: boolean
+  retry: boolean,
 ): Promise<boolean> {
   const { getToken, signal } = session
   const request = ++session.latestRequest
@@ -228,13 +228,13 @@ export function bindLocalOpenOnCloudGrant() {
       if (session.revalidation) await session.revalidation
       else if (refresh || !hasModelUploadGrant()) await revalidate()
       return hasModelUploadGrant()
-    }
+    },
   }
 }
 
 export function startLocalOpenOnCloudRollout(
   getUserId: () => string | undefined,
-  getToken: () => Promise<string | undefined>
+  getToken: () => Promise<string | undefined>,
 ): () => void {
   const stop = watch(
     getUserId,
@@ -246,12 +246,12 @@ export function startLocalOpenOnCloudRollout(
         signal: controller.signal,
         latestRequest: 0,
         startupRetryPending: false,
-        credentialFailureReported: false
+        credentialFailureReported: false,
       }
       rollout.value = undefined
       void readRollout(currentSession, true)
     },
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
   const stopRecovery = useEventListener(window, ['online', 'focus'], () => {
     const session = currentSession

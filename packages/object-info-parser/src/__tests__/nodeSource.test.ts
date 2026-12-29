@@ -4,7 +4,7 @@ import {
   NodeSourceType,
   getNodeSource,
   isCustomNode,
-  isEssentialNode
+  isEssentialNode,
 } from '#/classifiers/nodeSource'
 import type { NodeSource } from '#/classifiers/nodeSource'
 
@@ -15,7 +15,7 @@ describe('getNodeSource', () => {
       type: NodeSourceType.Unknown,
       className: 'comfy-unknown',
       displayText: 'Unknown',
-      badgeText: '?'
+      badgeText: '?',
     })
   })
 
@@ -25,7 +25,7 @@ describe('getNodeSource', () => {
       type: NodeSourceType.Core,
       className: 'comfy-core',
       displayText: 'Comfy Core',
-      badgeText: '🦊'
+      badgeText: '🦊',
     })
   })
 
@@ -35,7 +35,7 @@ describe('getNodeSource', () => {
       type: NodeSourceType.Core,
       className: 'comfy-core',
       displayText: 'Comfy Core',
-      badgeText: '🦊'
+      badgeText: '🦊',
     })
   })
 
@@ -45,7 +45,7 @@ describe('getNodeSource', () => {
       type: NodeSourceType.Core,
       className: 'comfy-core',
       displayText: 'Comfy Core',
-      badgeText: '🦊'
+      badgeText: '🦊',
     })
   })
 
@@ -55,7 +55,7 @@ describe('getNodeSource', () => {
       type: NodeSourceType.CustomNodes,
       className: 'comfy-custom-nodes',
       displayText: 'Example',
-      badgeText: 'Example'
+      badgeText: 'Example',
     })
   })
 
@@ -65,7 +65,7 @@ describe('getNodeSource', () => {
       type: NodeSourceType.CustomNodes,
       className: 'comfy-custom-nodes',
       displayText: 'Example',
-      badgeText: 'Example'
+      badgeText: 'Example',
     })
   })
 
@@ -75,7 +75,7 @@ describe('getNodeSource', () => {
       type: NodeSourceType.Unknown,
       className: 'comfy-unknown',
       displayText: 'Unknown',
-      badgeText: '?'
+      badgeText: '?',
     })
   })
 
@@ -89,7 +89,7 @@ describe('getNodeSource', () => {
     it('should identify essentials nodes from custom_nodes module', () => {
       const result = getNodeSource(
         'custom_nodes.ComfyUI-Example@1.0.0',
-        'Video'
+        'Video',
       )
       expect(result.type).toBe(NodeSourceType.Essentials)
       expect(result.className).toBe('comfy-essentials')
@@ -109,7 +109,7 @@ describe('getNodeSource', () => {
         type: NodeSourceType.Blueprint,
         className: 'blueprint',
         displayText: 'Blueprint',
-        badgeText: 'bp'
+        badgeText: 'bp',
       })
     })
   })
@@ -121,8 +121,8 @@ function makeNode(type: NodeSourceType): { nodeSource: NodeSource } {
       type,
       className: '',
       displayText: '',
-      badgeText: ''
-    }
+      badgeText: '',
+    },
   }
 }
 
@@ -135,7 +135,7 @@ describe('isEssentialNode', () => {
     NodeSourceType.Core,
     NodeSourceType.CustomNodes,
     NodeSourceType.Blueprint,
-    NodeSourceType.Unknown
+    NodeSourceType.Unknown,
   ])('returns false for %s nodes', (type) => {
     expect(isEssentialNode(makeNode(type))).toBe(false)
   })
@@ -150,7 +150,7 @@ describe('isCustomNode', () => {
     NodeSourceType.Core,
     NodeSourceType.Essentials,
     NodeSourceType.Unknown,
-    NodeSourceType.Blueprint
+    NodeSourceType.Blueprint,
   ])('returns false for %s nodes', (type) => {
     expect(isCustomNode(makeNode(type))).toBe(false)
   })

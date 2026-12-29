@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Réacheminement décalage de spline",
-    "tooltip": "Le point de contrôle de Bézier est décalé par rapport au point central de réacheminement"
+    "tooltip": "Le décalage du point de contrôle de Bézier par rapport au point central du reroutage"
   },
   "pysssss_SnapToGrid": {
     "name": "Toujours aligner sur la grille",

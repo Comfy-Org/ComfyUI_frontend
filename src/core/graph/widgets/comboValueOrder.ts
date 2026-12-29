@@ -7,7 +7,7 @@ const FILENAME = /\.[a-z][a-z0-9]{0,15}$/i
  */
 export function sortFilenamesCaseInsensitive<T>(
   values: readonly T[],
-  name: (value: T) => string = String
+  name: (value: T) => string = String,
 ): T[] {
   const isFile = values.map((value) => FILENAME.test(name(value)))
   const start = isFile.indexOf(true)
@@ -23,7 +23,7 @@ export function sortFilenamesCaseInsensitive<T>(
         ...values
           .slice(start, end)
           .sort((a, b) => compareLowercase(name(a), name(b))),
-        ...values.slice(end)
+        ...values.slice(end),
       ]
     : [...values]
 }

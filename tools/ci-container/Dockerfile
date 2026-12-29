@@ -35,10 +35,10 @@ RUN apt-get update && \
       fonts-dejavu-core fonts-noto-core fonts-noto-cjk fonts-ubuntu && \
     rm -rf /var/lib/apt/lists/*
 
-ARG NODE_VERSION=26.10.0
+ARG NODE_VERSION=26.15.1
 RUN case "$(dpkg --print-architecture)" in \
-      amd64) arch=x64; sha256=cb5c9ce9c80d7b8821e3a258543c71b939138cf17c74d5cc44bbe85d6dbc5ad8 ;; \
-      arm64) arch=arm64; sha256=423a41bff8e2a2fa15e702fefe2919ef95823b2378744daccb8439302534b44f ;; \
+      amd64) arch=x64; sha256=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd ;; \
+      arm64) arch=arm64; sha256=445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5 ;; \
       *) echo 'Unsupported Node architecture' >&2; exit 1 ;; \
     esac && \
     curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${arch}.tar.gz" \

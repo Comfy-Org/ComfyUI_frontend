@@ -3,17 +3,16 @@ import type {
   AgentTurnAccepted,
   GetModelFoldersResponse,
   WorkflowListResponse,
-  WorkflowResponse
+  WorkflowResponse,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-import { expect } from '@playwright/test'
-import type { Locator, WebSocketRoute } from '@playwright/test'
-
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Locator, WebSocketRoute } from '@playwright/test'
 
 const ORIGINAL = 'Landscape Study'
 const TARGET = 'Portrait Study'
@@ -29,7 +28,7 @@ function listedWorkflow(id: string, name: string): WorkflowResponse {
     created_at: SAVED_AT,
     created_by: 'e2e-user',
     updated_at: SAVED_AT,
-    latest_version: 1
+    latest_version: 1,
   }
 }
 
@@ -85,11 +84,11 @@ export const sendDuringPagingTest = workflowSelectionTest.extend<{
     })
     const modelFolders: GetModelFoldersResponse = []
     await page.route('**/api/experiment/models', (route) =>
-      route.fulfill(jsonRoute(modelFolders))
+      route.fulfill(jsonRoute(modelFolders)),
     )
     const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
     await page.route('**/api/agent/run-mode', (route) =>
-      route.fulfill(jsonRoute(runMode))
+      route.fulfill(jsonRoute(runMode)),
     )
     let reply = ''
     const postedWorkflowIds: (string | undefined)[] = []
@@ -97,7 +96,7 @@ export const sendDuringPagingTest = workflowSelectionTest.extend<{
       const request = route.request()
       if (request.method() !== 'POST') return route.fallback()
       const { workflow_id } = zAgentPostMessageRequest.parse(
-        request.postDataJSON()
+        request.postDataJSON(),
       )
       postedWorkflowIds.push(workflow_id)
       reply =
@@ -105,7 +104,7 @@ export const sendDuringPagingTest = workflowSelectionTest.extend<{
       const accepted: AgentTurnAccepted & { workflow_id: string } = {
         thread_id: THREAD_ID,
         message_id: MESSAGE_ID,
-        workflow_id: workflow_id ?? originalId
+        workflow_id: workflow_id ?? originalId,
       }
       return route.fulfill({ ...jsonRoute(accepted), status: 202 })
     })
@@ -115,7 +114,7 @@ export const sendDuringPagingTest = workflowSelectionTest.extend<{
     let firstPageServed = false
     await page.route('**/api/workflows?*', async (route) => {
       const isNextPage = new URL(route.request().url()).searchParams.has(
-        'offset'
+        'offset',
       )
       if (isNextPage) {
         await nextPage.promise
@@ -127,14 +126,14 @@ export const sendDuringPagingTest = workflowSelectionTest.extend<{
       const listed: WorkflowListResponse = {
         data: [
           listedWorkflow(originalId, ORIGINAL),
-          ...(isNextPage ? [listedWorkflow(targetId, TARGET)] : [])
+          ...(isNextPage ? [listedWorkflow(targetId, TARGET)] : []),
         ],
         pagination: {
           offset: 0,
           limit: 100,
           total: 2,
-          has_more: !isNextPage
-        }
+          has_more: !isNextPage,
+        },
       }
       return route.fulfill(jsonRoute(listed))
     })
@@ -155,17 +154,17 @@ export const sendDuringPagingTest = workflowSelectionTest.extend<{
         (threadId) =>
           Object.entries(localStorage).some(
             ([key, value]) =>
-              key.startsWith('Comfy.Agent.ThreadId:') && value === threadId
+              key.startsWith('Comfy.Agent.ThreadId:') && value === threadId,
           ),
-        THREAD_ID
+        THREAD_ID,
       )
       if (!socket) throw new Error('Agent WebSocket was not connected')
       const ids = { message_id: MESSAGE_ID, thread_id: THREAD_ID }
       socket.send(
         JSON.stringify({
           type: 'agent_message_delta',
-          data: { ...ids, delta: reply }
-        })
+          data: { ...ids, delta: reply },
+        }),
       )
       socket.send(JSON.stringify({ type: 'agent_message_done', data: ids }))
       await panel.expectTurnSettled()
@@ -188,9 +187,9 @@ export const sendDuringPagingTest = workflowSelectionTest.extend<{
       nextPage,
       releaseRestart,
       openWhilePaging,
-      expectReplyOnlyOnTarget
+      expectReplyOnlyOnTarget,
     })
     nextPage.release()
     releaseRestart.release()
-  }
+  },
 })

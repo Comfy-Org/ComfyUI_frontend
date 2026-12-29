@@ -29,5 +29,5 @@ export const agentExecutionTest = agentTest.extend<{
     await execution.install()
     await harness.bindAndAwaitFirstTurn()
     await use({ harness, execution })
-  }
+  },
 })

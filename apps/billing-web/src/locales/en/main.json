@@ -181,12 +181,16 @@
     "paymentMethod": "Payment method",
     "payAndSubscribe": "Pay and subscribe",
     "methodChoice": "Choose how you would like to pay.",
+    "updateAddress": "Update",
     "billingAddress": "Billing address",
     "alipayRenewalNote": "Alipay renews this plan automatically each period until you cancel.",
     "unavailable": "The payment form isn't available right now. Please try again later.",
     "fullPage": {
       "logo": "Comfy",
       "payForCredits": "Pay",
+      "taxAtCheckout": "Shown at checkout",
+      "totalPlusTax": "{amount} + tax",
+      "reviewTopupTax": "You'll review tax and the final total on Stripe before paying.",
       "hostedMethods": {
         "or": "or",
         "pay": "Pay with WeChat Pay or Alipay",
@@ -323,6 +327,8 @@
         },
         "autoTopUp": {
           "pending": "Turning on auto top-up…",
+          "unconfirmed": "Your credits were added. We couldn't confirm whether auto top-up turned on. Check your settings in Billing.",
+          "consentChanged": "Your credits were added. We didn't turn on auto top-up because the settings, card, or spending limit changed during checkout.",
           "failed": "Your credits were added, but auto top-up couldn't be turned on.",
           "openBilling": "Turn it on in Billing settings"
         },
@@ -367,6 +373,11 @@
           "body": "Your payment went through and you should receive your credits or subscription soon. You won't be charged again.",
           "codeLabel": "If nothing has changed after 24 hours, contact support with this code:"
         },
+        "credit_support": {
+          "title": "Payment received",
+          "body": "Contact support to finish adding your credits. Don’t pay again.",
+          "codeLabel": "Include this reference when you contact support"
+        },
         "unconfirmed": {
           "title": "We couldn't confirm your payment",
           "body": "Your payment may or may not have gone through. Don't pay again yet, you could be charged twice.",
@@ -404,6 +415,7 @@
           "title": "Couldn't load your checkout",
           "body": {
             "capabilities": "We couldn't check whether this workspace can check out, so checkout can't open yet. Try again, or contact support if this keeps happening.",
+            "tax_address": "This plan change needs a billing address to calculate tax. Nothing has been charged. Try again to refresh your quote.",
             "quote": "We couldn't load your quote. Nothing has been charged. Try again, or contact support if this keeps happening.",
             "recheck": "We couldn't check your recent payments, so checkout can't open yet. Try again, or contact support if this keeps happening."
           },
@@ -413,6 +425,11 @@
       "summary": {
         "label": "Order summary",
         "subtotal": "Subtotal",
+        "tax": "Tax",
+        "taxPending": "Pending tax calculation",
+        "taxUnavailable": "We couldn’t calculate tax for this billing address. Check the address and try again.",
+        "taxAddressRequired": "This plan change needs a billing address to calculate tax. Retry to refresh your quote.",
+        "taxRetry": "Retry",
         "balance": {
           "label": "Account balance",
           "subline": "Credit already on your account"
@@ -494,7 +511,13 @@
       },
       "autoTopUp": {
         "title": "Auto top-up turns on with this payment",
+        "review": "Review auto top-up",
+        "authorize": "I authorize automatic charges under these terms after this payment.",
+        "saveCard": "We’ll save the card you pay with as your default and use it for auto top-ups. The monthly limit is {max}, including tax. Turn off auto top-up anytime in Billing.",
+        "existingCard": "We’ll charge your existing default card for auto top-ups. The monthly limit is {max}, including tax. Turn off auto top-up anytime in Billing.",
         "rule": "When your balance drops below {threshold} credits, we buy enough to bring it back to {target} credits.",
+        "workspaceMaximum": "the current workspace maximum of {amount}",
+        "originalWorkspaceMaximum": "the original workspace maximum of {amount}",
         "consentDefaultCard": "Top-ups are charged to your default card, {card}, up to {max} a month. Turn this off anytime in Billing.",
         "consentNoCard": "Top-ups are charged to the card you pay with, up to {max} a month. Turn this off anytime in Billing.",
         "consentDefaultCardNoLimit": "Top-ups are charged to your default card, {card}, up to the monthly maximum. Turn this off anytime in Billing.",
@@ -502,6 +525,7 @@
         "consentEitherCard": "Top-ups are charged to your default card, or to the card you pay with if you have none, up to {max} a month. Turn this off anytime in Billing.",
         "consentEitherCardNoLimit": "Top-ups are charged to your default card, or to the card you pay with if you have none, up to the monthly maximum. Turn this off anytime in Billing.",
         "card": "{brand} ···· {last4}",
+        "reviewTerms": "Review auto top-up terms",
         "hostedNote": "You'll pay on Stripe's secure checkout next."
       }
     },
@@ -516,6 +540,7 @@
       "pendingInviteCount": "{count} of these people already have a pending invite. They'll be skipped.",
       "seatLimitExceeded": "This workspace is capped at {max} members. Remove {overage} to continue.",
       "invitedMessage": "An invite was sent to {emails} | Invites were sent to {emails}",
+      "alreadyInvitedOrMember": "{emails} is already a member or has a pending invite. | {emails} are already members or have pending invites.",
       "failedCount": "Couldn't send {count} invite. Try again. | Couldn't send {count} invites. Try again."
     }
   },
@@ -579,7 +604,8 @@
       "PURCHASE_SUPERSEDED": "A newer purchase replaced this one, so nothing was charged here. Use the page you opened last, or start Add credits again in Comfy.",
       "PURCHASE_EXPIRED": "This purchase expired, so nothing was charged here. Start Add credits again in Comfy.",
       "PURCHASE_NOT_FOUND": "This purchase belongs to another account, so nothing was charged here. Start Add credits again in Comfy.",
-      "PURCHASE_NOT_PAYABLE_HERE": "This page can’t take this purchase’s payment, so nothing was charged here. Start Add credits again in Comfy."
+      "PURCHASE_NOT_PAYABLE_HERE": "This page can’t take this purchase’s payment, so nothing was charged here. Start Add credits again in Comfy.",
+      "PREVIOUS_OPERATION_FAILED": "Your payment didn’t go through, so nothing was charged. Please try again."
     },
     "tier": {
       "unknown": "Plan",

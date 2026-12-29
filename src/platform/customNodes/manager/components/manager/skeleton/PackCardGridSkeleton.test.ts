@@ -1,9 +1,9 @@
-import { getActivePinia } from 'pinia'
 import { render } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { createI18n } from 'vue-i18n'
 import type { ComponentProps } from 'vue-component-type-helpers'
+import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
@@ -11,14 +11,14 @@ import GridSkeleton from './GridSkeleton.vue'
 
 describe('GridSkeleton', () => {
   function renderComponent({
-    props = {}
+    props = {},
   }: {
     props?: Partial<ComponentProps<typeof GridSkeleton>>
   } = {}) {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
 
     return render(GridSkeleton, {
@@ -27,18 +27,18 @@ describe('GridSkeleton', () => {
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fill, minmax(19rem, 1fr))',
           padding: '0.5rem',
-          gap: '1.5rem'
+          gap: '1.5rem',
         },
-        ...props
+        ...props,
       },
       global: {
         plugins: [getActivePinia()!, i18n],
         stubs: {
           PackCardSkeleton: {
-            template: '<div data-testid="pack-card-skeleton" />'
-          }
-        }
-      }
+            template: '<div data-testid="pack-card-skeleton" />',
+          },
+        },
+      },
     })
   }
 
@@ -53,18 +53,18 @@ describe('GridSkeleton', () => {
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fill, minmax(15rem, 1fr))',
       padding: '1rem',
-      gap: '1rem'
+      gap: '1rem',
     }
 
     const { container } = renderComponent({
-      props: { gridStyle: customGridStyle }
+      props: { gridStyle: customGridStyle },
     })
 
     // oxlint-disable-next-line testing-library/no-node-access
     const gridElement = container.firstElementChild as HTMLElement
     expect(gridElement.style.display).toBe('grid')
     expect(gridElement.style.gridTemplateColumns).toBe(
-      'repeat(auto-fill, minmax(15rem, 1fr))'
+      'repeat(auto-fill, minmax(15rem, 1fr))',
     )
     expect(gridElement.style.padding).toBe('1rem')
     expect(gridElement.style.gap).toBe('1rem')
@@ -73,14 +73,14 @@ describe('GridSkeleton', () => {
   it('renders the specified number of skeleton cards', async () => {
     const cardCount = 5
     const { container } = renderComponent({
-      props: { skeletonCardCount: cardCount }
+      props: { skeletonCardCount: cardCount },
     })
 
     await nextTick()
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const skeletonCards = container.querySelectorAll(
-      '[data-testid="pack-card-skeleton"]'
+      '[data-testid="pack-card-skeleton"]',
     )
     expect(skeletonCards).toHaveLength(5)
   })

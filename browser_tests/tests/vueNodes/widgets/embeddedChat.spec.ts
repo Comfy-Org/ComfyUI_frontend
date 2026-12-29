@@ -1,4 +1,5 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import { EmbeddedChat } from '@e2e/fixtures/components/EmbeddedChat'
 import { conversationFilename } from '@e2e/fixtures/data/embeddedChat'
 import { embeddedChatFixture as test } from '@e2e/fixtures/embeddedChatFixture'
 
@@ -12,20 +13,10 @@ test.describe(
 
     test('streams a reply, continues the conversation, and restores it after reload', async ({
       comfyPage,
-      chatServer
+      chatServer,
     }) => {
-      const chat = comfyPage.page.getByRole('region', {
-        name: 'Chat',
-        exact: true
-      })
-      const conversation = chat.getByRole('log', { name: 'Conversation' })
-      const entries = conversation.getByRole('article')
-      const message = chat.getByRole('textbox', {
-        name: 'Message',
-        exact: true
-      })
-      const send = chat.getByRole('button', { name: 'Send', exact: true })
-      const status = chat.getByRole('status')
+      const chat = new EmbeddedChat(comfyPage.page)
+      const { conversation, entries, message, send, status } = chat
       const firstPrompt = 'Remember this code: ORCHID-42.'
       const firstReply = 'I will remember your code.'
       const secondPrompt = 'What code did I ask you to remember?'
@@ -34,7 +25,7 @@ test.describe(
         `You ${firstPrompt}`,
         `Assistant ${firstReply}`,
         `You ${secondPrompt}`,
-        `Assistant ${secondReply}`
+        `Assistant ${secondReply}`,
       ]
 
       await test.step('Send a message and see a streamed reply before it finishes', async () => {
@@ -43,19 +34,20 @@ test.describe(
         await message.fill(firstPrompt)
         await send.click()
         await expect(
-          conversation.getByText(firstPrompt, { exact: true })
+          conversation.getByText(firstPrompt, { exact: true }),
         ).toBeVisible()
         chatServer.stream('I will remember')
         await expect(entries).toHaveText(
           [`You ${firstPrompt}`, 'Assistant I will remember'],
-          { useInnerText: true }
+          { useInnerText: true },
         )
         await expect(status).toHaveText('Running…')
 
         chatServer.finish(() => firstReply)
         await expect(entries).toHaveText(transcript.slice(0, 2), {
-          useInnerText: true
+          useInnerText: true,
         })
+        await chat.expectPromptRightAligned(firstPrompt, firstReply)
         await expect(status).toHaveText('One run = one turn')
       })
 
@@ -63,7 +55,7 @@ test.describe(
         await message.fill(secondPrompt)
         await send.click()
         await expect(
-          conversation.getByText(secondPrompt, { exact: true })
+          conversation.getByText(secondPrompt, { exact: true }),
         ).toBeVisible()
         chatServer.finish((history) => {
           const previous = history.find((entry) => entry.kind === 'user')
@@ -71,6 +63,7 @@ test.describe(
           return code ? `Your code was ${code}.` : 'I do not know your code.'
         })
         await expect(entries).toHaveText(transcript, { useInnerText: true })
+        await chat.expectPromptRightAligned(secondPrompt, secondReply)
         await expect(status).toHaveText('One run = one turn')
       })
 
@@ -84,34 +77,35 @@ test.describe(
               url.searchParams.get('filename') === conversationFilename
             )
           }),
-          comfyPage.workflow.reloadAndWaitForApp()
+          comfyPage.workflow.reloadAndWaitForApp(),
         ])
         await expect(conversation).toBeVisible()
         await expect(entries).toHaveText(transcript, { useInnerText: true })
+        await chat.expectPromptRightAligned(firstPrompt, firstReply)
         await expect(message).toHaveValue('')
       })
     })
 
     test('keeps the draft retryable when the server never received Send', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { page } = comfyPage
       await page.route('**/api/prompt', (route) => route.abort('failed'), {
-        times: 1
+        times: 1,
       })
       await page.route('**/api/chat/waiting?**', (route) =>
-        route.fulfill({ json: [] })
+        route.fulfill({ json: [] }),
       )
       await page.route(/\/api\/jobs\/[^/?]+$/, (route) =>
-        route.fulfill({ status: 404 })
+        route.fulfill({ status: 404 }),
       )
       await page.route(/\/api\/jobs\/[^/?]+\/cancel$/, (route) =>
-        route.fulfill({ json: { cancelled: false } })
+        route.fulfill({ json: { cancelled: false } }),
       )
       const chat = page.getByRole('region', { name: 'Chat', exact: true })
       const message = chat.getByRole('textbox', {
         name: 'Message',
-        exact: true
+        exact: true,
       })
       const send = chat.getByRole('button', { name: 'Send', exact: true })
       const stop = chat.getByRole('button', { name: 'Stop', exact: true })
@@ -137,14 +131,14 @@ test.describe(
 
     test('keeps the draft and live reply across workflow tabs', async ({
       comfyPage,
-      chatServer
+      chatServer,
     }) => {
       const { workflow, page } = comfyPage
       const chatTab = await comfyPage.menu.topbar.getActiveTabName()
       const chat = page.getByRole('region', { name: 'Chat', exact: true })
       const message = chat.getByRole('textbox', {
         name: 'Message',
-        exact: true
+        exact: true,
       })
       const status = chat.getByRole('status')
 
@@ -163,7 +157,7 @@ test.describe(
       await test.step('Receive a partial reply while the Chat tab is unmounted', async () => {
         await chat.getByRole('button', { name: 'Send', exact: true }).click()
         await expect(chat.getByRole('log')).toContainText(
-          'What happens while I am away?'
+          'What happens while I am away?',
         )
         await workflow.switchToTab(blankTab)
         await expect(chat).toHaveCount(0)
@@ -173,10 +167,10 @@ test.describe(
         await expect(status).toHaveText('Running…')
         chatServer.finish(() => 'I kept working while you were away.')
         await expect(chat.getByRole('log')).toContainText(
-          'I kept working while you were away.'
+          'I kept working while you were away.',
         )
         await expect(status).toHaveText('One run = one turn')
       })
     })
-  }
+  },
 )

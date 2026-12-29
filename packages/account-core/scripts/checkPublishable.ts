@@ -20,7 +20,7 @@ function main(): void {
   try {
     const { manifest, files, violations } = packPublishable(
       resolve(target),
-      destination
+      destination,
     )
     if (violations.length > 0) {
       const annotate = process.env.GITHUB_ACTIONS === 'true'
@@ -29,7 +29,7 @@ function main(): void {
       return
     }
     process.stdout.write(
-      `${manifest.name}: ${files.length} packed files are publishable\n`
+      `${manifest.name}: ${files.length} packed files are publishable\n`,
     )
   } finally {
     rmSync(destination, { recursive: true, force: true })

@@ -1,10 +1,8 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetResolver'))
 
@@ -19,7 +17,7 @@ vi.mock<unknown>(import('@/platform/assets/types/outputAssetMetadata'), () => ({
       return metadata
     }
     return null
-  }
+  },
 }))
 
 import { useOutputStacks } from './useOutputStacks'
@@ -28,16 +26,16 @@ const arbAssetId = fc.stringMatching(/^[a-z0-9]{4,12}$/)
 
 function arbAssetList(
   minLength = 0,
-  maxLength = 20
+  maxLength = 20,
 ): fc.Arbitrary<AssetItem[]> {
   return fc.uniqueArray(arbAssetId, { minLength, maxLength }).map((ids) =>
     ids.map((id): AssetItem =>
       fromPartial({
         id,
         name: `${id}.png`,
-        tags: ['output']
-      })
-    )
+        tags: ['output'],
+      }),
+    ),
   )
 }
 
@@ -49,7 +47,7 @@ describe('useOutputStacks properties', () => {
         const { assetItems } = useOutputStacks({ assets: assetsRef })
 
         expect(assetItems.value.length).toBe(assets.length)
-      })
+      }),
     )
   })
 
@@ -63,7 +61,7 @@ describe('useOutputStacks properties', () => {
         for (const item of assetItems.value) {
           expect(inputIds.has(item.asset.id)).toBe(true)
         }
-      })
+      }),
     )
   })
 
@@ -75,7 +73,7 @@ describe('useOutputStacks properties', () => {
 
         const ids = assetItems.value.map((item) => item.id)
         expect(new Set(ids).size).toBe(ids.length)
-      })
+      }),
     )
   })
 
@@ -84,11 +82,11 @@ describe('useOutputStacks properties', () => {
       fc.property(arbAssetList(0, 30), (assets) => {
         const assetsRef = ref(assets)
         const { assetItems, selectableAssets } = useOutputStacks({
-          assets: assetsRef
+          assets: assetsRef,
         })
 
         expect(selectableAssets.value.length).toBe(assetItems.value.length)
-      })
+      }),
     )
   })
 
@@ -101,7 +99,7 @@ describe('useOutputStacks properties', () => {
         for (const item of assetItems.value) {
           expect(item.isChild).toBeUndefined()
         }
-      })
+      }),
     )
   })
 
@@ -114,7 +112,7 @@ describe('useOutputStacks properties', () => {
         for (const asset of assets) {
           expect(isStackExpanded(asset)).toBe(false)
         }
-      })
+      }),
     )
   })
 
@@ -131,8 +129,8 @@ describe('useOutputStacks properties', () => {
 
           assetsRef.value = assetsB
           expect(assetItems.value.length).toBe(assetsB.length)
-        }
-      )
+        },
+      ),
     )
   })
 })

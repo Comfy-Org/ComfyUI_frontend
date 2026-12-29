@@ -3,12 +3,12 @@ import { readFile } from 'node:fs/promises'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('API workflow export download', { tag: ['@workflow'] }, () => {
   test('downloads a non-empty API workflow with executable node schema', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting('Comfy.DevMode', true)
     await comfyPage.workflow.loadWorkflow('default')
@@ -28,7 +28,7 @@ test.describe('API workflow export download', { tag: ['@workflow'] }, () => {
     const parsed: unknown = JSON.parse(contents)
     const isApiWorkflow = await comfyPage.page.evaluate(
       (data) => window.app!.isApiJson(data),
-      parsed
+      parsed,
     )
     expect(isApiWorkflow).toBe(true)
     const workflow = parsed as ComfyApiWorkflow
@@ -37,8 +37,8 @@ test.describe('API workflow export download', { tag: ['@workflow'] }, () => {
       expect(node).toEqual(
         expect.objectContaining({
           class_type: expect.any(String),
-          inputs: expect.any(Object)
-        })
+          inputs: expect.any(Object),
+        }),
       )
     }
   })

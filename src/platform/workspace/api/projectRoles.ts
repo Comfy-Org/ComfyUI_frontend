@@ -3,5 +3,5 @@ import type { ProjectRole } from '@comfyorg/ingest-types'
 export const projectRoles = {
   viewer: 'viewer',
   editor: 'editor',
-  admin: 'project_admin'
+  admin: 'project_admin',
 } as const satisfies Record<string, ProjectRole>

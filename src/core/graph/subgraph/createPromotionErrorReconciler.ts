@@ -6,7 +6,7 @@ import type {
   LGraphNode,
   Subgraph,
   SubgraphEventMap,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 
 interface PromotionErrorReconcilerHandlers {
@@ -17,7 +17,7 @@ interface PromotionErrorReconcilerHandlers {
   /** Removes the host-keyed candidate for a widget that is being demoted. */
   removeHostWidgetCandidate: (
     subgraphNode: SubgraphNode,
-    widgetName: string
+    widgetName: string,
   ) => void
 }
 
@@ -40,7 +40,7 @@ interface Subscription {
 export function createPromotionErrorReconciler({
   dropOutOfScope,
   rescanHost,
-  removeHostWidgetCandidate
+  removeHostWidgetCandidate,
 }: PromotionErrorReconcilerHandlers): PromotionErrorReconciler {
   const subscriptions = new Map<Subgraph, Subscription>()
   /** Hosts already counted, since onNodeAdded is replayed for existing nodes. */
@@ -56,7 +56,7 @@ export function createPromotionErrorReconciler({
 
   const subscribe = (subgraph: Subgraph): (() => void) => {
     const onDemoted = (
-      event: CustomEvent<SubgraphEventMap['widget-demoted']>
+      event: CustomEvent<SubgraphEventMap['widget-demoted']>,
     ) => {
       const { subgraphNode, widget } = event.detail
       // Fires before the widget leaves the host input, so the scope filter
@@ -65,7 +65,7 @@ export function createPromotionErrorReconciler({
       reconcile(subgraphNode)
     }
     const onPromoted = (
-      event: CustomEvent<SubgraphEventMap['widget-promoted']>
+      event: CustomEvent<SubgraphEventMap['widget-promoted']>,
     ) => {
       reconcile(event.detail.subgraphNode)
     }
@@ -87,7 +87,7 @@ export function createPromotionErrorReconciler({
 
     subscriptions.set(subgraph, {
       unsubscribe: subscribe(subgraph),
-      hostCount: 1
+      hostCount: 1,
     })
     for (const node of subgraph.nodes) attachNode(node)
   }

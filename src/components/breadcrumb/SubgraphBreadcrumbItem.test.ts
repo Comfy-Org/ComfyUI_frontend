@@ -5,25 +5,28 @@ import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import SubgraphBreadcrumbItem from './SubgraphBreadcrumbItem.vue'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
-vi.mock<unknown>(import('@/composables/useWorkflowActionsMenu'), () => ({
-  useWorkflowActionsMenu: () => ({ menuItems: [] })
-}))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
+vi.mock<unknown>(
+  import('@/platform/workflow/management/composables/useWorkflowActionsMenu'),
+  () => ({
+    useWorkflowActionsMenu: () => ({ menuItems: [] }),
+  }),
+)
 vi.mock<unknown>(import('@/scripts/appInstance'), () => ({
-  useApp: () => ({ rootGraph: { nodes: [] } })
+  useApp: () => ({ rootGraph: { nodes: [] } }),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { breadcrumbsMenu: { blueprint: 'Blueprint' } } }
+  messages: { en: { breadcrumbsMenu: { blueprint: 'Blueprint' } } },
 })
 
 describe('SubgraphBreadcrumbItem', () => {
@@ -34,18 +37,18 @@ describe('SubgraphBreadcrumbItem', () => {
       filename: 'foo',
       suffix: 'json',
       isPersisted: true,
-      isTemporary: false
+      isTemporary: false,
     })
     useWorkflowStore().activeWorkflow = workflow
 
     render(SubgraphBreadcrumbItem, {
       props: {
         item: { key: 'root', label: 'foo' },
-        isActive: true
+        isActive: true,
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const trigger = screen.getByTestId('subgraph-breadcrumb-item-root')
@@ -56,7 +59,7 @@ describe('SubgraphBreadcrumbItem', () => {
 
     expect(useWorkflowService().renameWorkflow).toHaveBeenCalledWith(
       workflow,
-      'workflows/sub/bar.json'
+      'workflows/sub/bar.json',
     )
   })
 })

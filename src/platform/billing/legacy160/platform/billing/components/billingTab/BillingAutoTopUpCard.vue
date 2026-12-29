@@ -28,7 +28,7 @@
       :class="
         cn(
           'flex items-center justify-between gap-4 rounded-xl border px-5 py-4',
-          view.status.border
+          view.status.border,
         )
       "
     >
@@ -41,7 +41,7 @@
             :class="
               cn(
                 'flex items-center gap-1 text-xs font-normal',
-                view.status.text
+                view.status.text,
               )
             "
             data-testid="billing-auto-top-up-status"
@@ -79,23 +79,23 @@
 
 <script setup lang="ts">
 import type { AutoTopUpCardAction } from '@comfyorg/account-core/billing'
+import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { zAutoReloadSettings } from '@comfyorg/ingest-types/zod'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computedAsync } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { formatCredits, formatUsdFromCents } from '@/base/credits/comfyCredits'
-import Button from '@comfyorg/design-system/button/Button'
-import BillingInfoTip from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingInfoTip.vue'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import type { AutoReloadSettings } from '@comfyorg/billing-core'
-import { zAutoReloadSettings } from '@comfyorg/ingest-types/zod'
-import { formatPlanDate } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
-import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
-import { useAutoTopUpCardViewed } from '@/platform/billing/composables/useAutoTopUpCardViewed'
 import { reportSavedPaymentMethodsReadFailure } from '@/platform/billing/composables/reportSavedPaymentMethodsReadFailure'
+import { useAutoTopUpCardViewed } from '@/platform/billing/composables/useAutoTopUpCardViewed'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
+import BillingInfoTip from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingInfoTip.vue'
+import { formatPlanDate } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
+import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
 import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 
@@ -114,28 +114,28 @@ interface Line {
 
 const NEUTRAL = {
   border: 'border-border',
-  text: 'text-muted-foreground'
+  text: 'text-muted-foreground',
 } as const
 
 const OPEN = 'icon-[lucide--arrow-up-right]'
 
 const DANGER = {
   border: 'border-destructive',
-  text: 'text-destructive'
+  text: 'text-destructive',
 } as const
 
 const MANAGE = {
   id: 'manage',
   label: 'workspacePanel.billingTab.autoTopUp.actions.manage',
   variant: 'secondary',
-  icon: OPEN
+  icon: OPEN,
 } as const
 
 const UPDATE_PAYMENT = {
   id: 'update_payment',
   label: 'workspacePanel.billingTab.autoTopUp.actions.updatePayment',
   variant: 'inverted',
-  icon: OPEN
+  icon: OPEN,
 } as const
 
 const STATUS = {
@@ -143,13 +143,13 @@ const STATUS = {
     ...DANGER,
     label: 'workspacePanel.billingTab.autoTopUp.status.failed',
     dot: 'bg-destructive',
-    action: UPDATE_PAYMENT
+    action: UPDATE_PAYMENT,
   },
   turnedOff: {
     ...DANGER,
     label: 'workspacePanel.billingTab.autoTopUp.status.turnedOff',
     dot: 'bg-destructive',
-    action: UPDATE_PAYMENT
+    action: UPDATE_PAYMENT,
   },
   off: {
     ...NEUTRAL,
@@ -159,26 +159,26 @@ const STATUS = {
       id: 'turn_on',
       label: 'workspacePanel.billingTab.autoTopUp.actions.turnOn',
       variant: 'secondary',
-      icon: OPEN
-    }
+      icon: OPEN,
+    },
   },
   on_hold: {
     ...NEUTRAL,
     label: 'workspacePanel.billingTab.autoTopUp.status.onHold',
     dot: 'bg-warning',
-    action: UPDATE_PAYMENT
+    action: UPDATE_PAYMENT,
   },
   paused_by_budget: {
     ...NEUTRAL,
     label: 'workspacePanel.billingTab.autoTopUp.status.limitReached',
     dot: 'bg-warning',
-    action: MANAGE
+    action: MANAGE,
   },
   maximumReached: {
     ...NEUTRAL,
     label: 'workspacePanel.billingTab.autoTopUp.status.maximumReached',
     dot: 'bg-warning-background',
-    action: MANAGE
+    action: MANAGE,
   },
   noPaymentMethod: {
     ...NEUTRAL,
@@ -188,21 +188,21 @@ const STATUS = {
       ...UPDATE_PAYMENT,
       label: 'workspacePanel.billingTab.autoTopUp.actions.addPaymentMethod',
       variant: 'secondary',
-      icon: OPEN
-    }
+      icon: OPEN,
+    },
   },
   noDefaultPaymentMethod: {
     ...NEUTRAL,
     label: 'workspacePanel.billingTab.autoTopUp.status.off',
     dot: 'bg-muted-foreground',
-    action: { ...UPDATE_PAYMENT, variant: 'secondary', icon: OPEN }
+    action: { ...UPDATE_PAYMENT, variant: 'secondary', icon: OPEN },
   },
   on: {
     ...NEUTRAL,
     label: 'workspacePanel.billingTab.autoTopUp.status.on',
     dot: 'bg-success',
-    action: MANAGE
-  }
+    action: MANAGE,
+  },
 } as const satisfies Record<
   ViewKey,
   {
@@ -240,8 +240,8 @@ function usd(cents: number) {
     numberOptions: {
       style: 'currency',
       currency: 'USD',
-      minimumFractionDigits: cents % 100 === 0 ? 0 : 2
-    }
+      minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    },
   })
 }
 
@@ -249,7 +249,7 @@ function credits(value: number) {
   return formatCredits({
     value,
     locale: locale.value,
-    numberOptions: { maximumFractionDigits: 0 }
+    numberOptions: { maximumFractionDigits: 0 },
   })
 }
 
@@ -261,13 +261,13 @@ function limitTooltip(resetsAt: string | null) {
   return resetsAt === null
     ? t('workspacePanel.billingTab.autoTopUp.limitTooltipNoDate')
     : t('workspacePanel.billingTab.autoTopUp.limitTooltip', {
-        date: day(resetsAt)
+        date: day(resetsAt),
       })
 }
 
 function ruleLines({
   target_credits: targetCredits,
-  threshold_credits: thresholdCredits
+  threshold_credits: thresholdCredits,
 }: AutoReloadSettings): Line[] {
   if (targetCredits === null) return []
   if (thresholdCredits === null) return []
@@ -275,9 +275,9 @@ function ruleLines({
     {
       text: t('workspacePanel.billingTab.autoTopUp.rule', {
         target: credits(targetCredits),
-        threshold: credits(thresholdCredits)
-      })
-    }
+        threshold: credits(thresholdCredits),
+      }),
+    },
   ]
 }
 
@@ -287,67 +287,67 @@ function limitLines(settings: AutoReloadSettings): Line[] {
     {
       text: t('workspacePanel.billingTab.autoTopUp.limit', {
         spent: usd(settings.spent_this_cycle_cents),
-        limit: usd(settings.monthly_budget_cents)
+        limit: usd(settings.monthly_budget_cents),
       }),
-      tooltip: limitTooltip(settings.cycle_resets_at)
-    }
+      tooltip: limitTooltip(settings.cycle_resets_at),
+    },
   ]
 }
 
 const BUDGET_COPY = {
   paused: {
     dated: 'workspacePanel.billingTab.autoTopUp.paused',
-    undated: 'workspacePanel.billingTab.autoTopUp.pausedNoDate'
+    undated: 'workspacePanel.billingTab.autoTopUp.pausedNoDate',
   },
   pausedByRemainder: {
     dated: 'workspacePanel.billingTab.autoTopUp.pausedByRemainder',
-    undated: 'workspacePanel.billingTab.autoTopUp.pausedByRemainderNoDate'
+    undated: 'workspacePanel.billingTab.autoTopUp.pausedByRemainderNoDate',
   },
   maximumReached: {
     dated: 'workspacePanel.billingTab.autoTopUp.maximumReached',
-    undated: 'workspacePanel.billingTab.autoTopUp.maximumReachedNoDate'
-  }
+    undated: 'workspacePanel.billingTab.autoTopUp.maximumReachedNoDate',
+  },
 } as const
 
 function budgetLine(
   copy: keyof typeof BUDGET_COPY,
-  { cycle_resets_at: resetsAt }: AutoReloadSettings
+  { cycle_resets_at: resetsAt }: AutoReloadSettings,
 ): Line {
   const { dated, undated } = BUDGET_COPY[copy]
   return {
     text: resetsAt === null ? t(undated) : t(dated, { date: day(resetsAt) }),
-    tooltip: limitTooltip(resetsAt)
+    tooltip: limitTooltip(resetsAt),
   }
 }
 
 const LINES: Record<ViewKey, (settings: AutoReloadSettings) => Line[]> = {
   failed: () => [{ text: t('workspacePanel.billingTab.autoTopUp.failed') }],
   turnedOff: () => [
-    { text: t('workspacePanel.billingTab.autoTopUp.turnedOff') }
+    { text: t('workspacePanel.billingTab.autoTopUp.turnedOff') },
   ],
   off: () => [{ text: t('workspacePanel.billingTab.autoTopUp.off') }],
   noPaymentMethod: () => [
-    { text: t('workspacePanel.billingTab.autoTopUp.noPaymentMethod') }
+    { text: t('workspacePanel.billingTab.autoTopUp.noPaymentMethod') },
   ],
   noDefaultPaymentMethod: () => [
-    { text: t('workspacePanel.billingTab.autoTopUp.noDefaultPaymentMethod') }
+    { text: t('workspacePanel.billingTab.autoTopUp.noDefaultPaymentMethod') },
   ],
   on_hold: (settings) => [
     ...ruleLines(settings),
-    { text: t('workspacePanel.billingTab.autoTopUp.onHold') }
+    { text: t('workspacePanel.billingTab.autoTopUp.onHold') },
   ],
   paused_by_budget: (settings) => [
     ...ruleLines(settings),
     budgetLine(
       settings.paused_by_budget_remainder ? 'pausedByRemainder' : 'paused',
-      settings
-    )
+      settings,
+    ),
   ],
   maximumReached: (settings) => [
     ...ruleLines(settings),
-    budgetLine('maximumReached', settings)
+    budgetLine('maximumReached', settings),
   ],
-  on: (settings) => [...ruleLines(settings), ...limitLines(settings)]
+  on: (settings) => [...ruleLines(settings), ...limitLines(settings)],
 }
 
 function isStatus(status: string): status is Status {
@@ -357,13 +357,13 @@ function isStatus(status: string): status is Status {
 const needsDefaultPaymentMethod = computed(
   () =>
     autoTopUpSetup.value?.state === 'frozen' &&
-    autoTopUpSetup.value.reason === 'default_payment_method_missing'
+    autoTopUpSetup.value.reason === 'default_payment_method_missing',
 )
 
 const offSettings = computed(() =>
   state.value.kind === 'loaded' && state.value.settings.status === 'off'
     ? state.value.settings
-    : null
+    : null,
 )
 
 const savedPaymentMethodsRead = computedAsync(async () => {
@@ -375,7 +375,7 @@ const savedPaymentMethodsRead = computedAsync(async () => {
   }
   reportSavedPaymentMethodsReadFailure(
     result.code,
-    'auto_top_up_payment_methods_read_failed'
+    'auto_top_up_payment_methods_read_failed',
   )
   return null
 }, null)
@@ -421,6 +421,6 @@ const action = computed(() => view.value?.status.action.id ?? 'turn_on')
 
 const { button, open } = usePlatformBillingLink(
   () => platformAutoTopUpPath(action.value),
-  () => ({ target: 'auto_top_up', action: action.value })
+  () => ({ target: 'auto_top_up', action: action.value }),
 )
 </script>

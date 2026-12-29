@@ -7,7 +7,7 @@ const VertexOutput = d.struct({
   localUV: d.location(0, d.vec2f),
   color: d.location(1, d.vec3f),
   opacity: d.location(2, d.f32),
-  hardness: d.location(3, d.f32)
+  hardness: d.location(3, d.f32),
 })
 
 const brushVertexTemplate = `
@@ -42,8 +42,8 @@ export const brushVertex = tgpu.resolve({
   template: brushVertexTemplate,
   externals: {
     BrushUniforms,
-    VertexOutput
-  }
+    VertexOutput,
+  },
 })
 
 const brushFragmentTemplate = `
@@ -79,8 +79,8 @@ export const brushFragment = tgpu.resolve({
   template: brushFragmentTemplate,
   externals: {
     VertexOutput,
-    BrushUniforms
-  }
+    BrushUniforms,
+  },
 })
 
 const blitShaderTemplate = `
@@ -102,7 +102,7 @@ const blitShaderTemplate = `
 
 export const blitShader = tgpu.resolve({
   template: blitShaderTemplate,
-  externals: {}
+  externals: {},
 })
 
 const compositeShaderTemplate = `
@@ -126,8 +126,8 @@ const compositeShaderTemplate = `
 export const compositeShader = tgpu.resolve({
   template: compositeShaderTemplate,
   externals: {
-    BrushUniforms
-  }
+    BrushUniforms,
+  },
 })
 
 const readbackShaderTemplate = `
@@ -167,5 +167,5 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
 export const readbackShader = tgpu.resolve({
   template: readbackShaderTemplate,
-  externals: {}
+  externals: {},
 })

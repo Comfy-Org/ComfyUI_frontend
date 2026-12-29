@@ -107,7 +107,7 @@
         :alt="
           t('g.viewImageOfTotal', {
             index: currentIndex + 1,
-            total: items.length
+            total: items.length,
           })
         "
         draggable="false"
@@ -249,7 +249,7 @@
         :aria-label="
           $t('g.viewImageOfTotal', {
             index: index + 1,
-            total: displayUrls.length
+            total: displayUrls.length,
           })
         "
         @click="setCurrentIndex(index)"
@@ -259,12 +259,20 @@
 </template>
 
 <script setup lang="ts">
+import { isHdrResult } from '@comfyorg/api-client/results/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import {
   computedAsync,
   useElementSize,
+  useEventListener,
   useObjectUrl,
   useTimeoutFn,
-  whenever
+  whenever,
 } from '@vueuse/core'
 import {
   computed,
@@ -273,39 +281,32 @@ import {
   ref,
   useTemplateRef,
   watch,
-  watchEffect
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { downloadFile } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
-import Button from '@comfyorg/design-system/button/Button'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
-import { openHdrViewer } from '@/services/hdrViewerService'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { getGridThumbnailUrl } from '@/utils/imageUtil'
-import { resolveNode } from '@/utils/litegraphUtil'
-import { isHdrResult } from '@comfyorg/api-client/results/resultItem'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import {
   DISPLAY_MAX_EDGE,
-  useImagePreviewStore
+  useImagePreviewStore,
 } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
+import { api } from '@/scripts/api'
+import { openHdrViewer } from '@/services/hdrViewerService'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { getGridThumbnailUrl } from '@/utils/imageUtil'
+import { resolveNode } from '@/utils/litegraphUtil'
+import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
+
 import {
   IMAGE_PREVIEW_CONTENT_MIN_HEIGHT,
-  imageGridColumns
+  imageGridColumns,
 } from './imagePreviewLayout'
-
 import { useVisibleRunImage } from './useVisibleRunImage'
 
 const PRELOAD_MIN_SCALE = 1
@@ -331,7 +332,7 @@ const {
   reportNodeImage,
   releaseNodeImage,
   rememberImageSize,
-  previewFor
+  previewFor,
 } = imagePreviewStore
 const settingStore = useSettingStore()
 const { hasMultipleOutputs, showOutputsExportDialog } = useNodeOutputsExport()
@@ -344,7 +345,7 @@ function defaultViewMode(items: readonly unknown[]): ViewMode {
 }
 
 const { width: gridWidth, height: gridHeight } = useElementSize(
-  useTemplateRef('gridEl')
+  useTemplateRef('gridEl'),
 )
 
 const currentIndex = ref(0)
@@ -355,6 +356,8 @@ const imageError = ref(false)
 const showLoader = ref(false)
 const imageAspectRatio = ref(1)
 const failedHdrPreviews = ref<boolean[]>([])
+const retryAttempt = ref(0)
+const reportedFailureKeys = new Set<string>()
 
 const { start: startDelayedLoader, stop: stopDelayedLoader } = useTimeoutFn(
   () => {
@@ -362,37 +365,37 @@ const { start: startDelayedLoader, stop: stopDelayedLoader } = useTimeoutFn(
   },
   250,
   // Make sure it doesnt run on component mount
-  { immediate: false }
+  { immediate: false },
 )
 
 const displayUrls = computed(() =>
-  items.map((item) => resultItemPreviewUrl(item, { fullRes: true }))
+  items.map((item) => resultItemPreviewUrl(item, { fullRes: true })),
 )
 const imageKeys = computed(() =>
   items.map(
-    (item, index) => `${resultItemUrl(item)}\n${displayUrls.value[index]}`
-  )
+    (item, index) => `${resultItemUrl(item)}\n${displayUrls.value[index]}`,
+  ),
 )
 const gridUrls = computed(() =>
-  items.map((item) => getGridThumbnailUrl(resultItemPreviewUrl(item)))
+  items.map((item) => getGridThumbnailUrl(resultItemPreviewUrl(item))),
 )
 const currentItem = computed<AugmentedResultItem | undefined>(
-  () => items[currentIndex.value]
+  () => items[currentIndex.value],
 )
 const isHdr = computed(
-  () => currentItem.value !== undefined && isHdrResult(currentItem.value)
+  () => currentItem.value !== undefined && isHdrResult(currentItem.value),
 )
 const hasMultipleImages = computed(() => items.length > 1)
 const downscaleEnabled = computed(() =>
-  settingStore.get('Comfy.Node.DownscaleImagePreviews')
+  settingStore.get('Comfy.Node.DownscaleImagePreviews'),
 )
 const currentImageUrl = computed(
-  () => displayUrls.value[currentIndex.value] ?? ''
+  () => displayUrls.value[currentIndex.value] ?? '',
 )
 const budgetPreview = computed(() =>
   nodeId === undefined || !soleImage || hasMultipleImages.value
     ? 'copy'
-    : previewFor(nodeId, currentImageUrl.value)
+    : previewFor(nodeId, currentImageUrl.value),
 )
 const showFullResolution = computed(() => {
   if (!downscaleEnabled.value) return true
@@ -403,13 +406,14 @@ const currentImageKey = computed(() => imageKeys.value[currentIndex.value])
 const loadedOriginal = ref<string>()
 const awaitingOriginal = computed(
   () =>
-    showFullResolution.value && loadedOriginal.value !== currentImageKey.value
+    showFullResolution.value && loadedOriginal.value !== currentImageKey.value,
 )
 const awaitingBudget = computed(
-  () => !isHdr.value && budgetPreview.value === 'pending'
+  () => !isHdr.value && budgetPreview.value === 'pending',
 )
 let lastDisplayImage: Awaited<ReturnType<typeof getDisplayImage>> | undefined
 const displayImage = computedAsync(async () => {
+  void retryAttempt.value
   const source = currentImageUrl.value
   if (viewMode.value !== 'gallery' || !source || isHdr.value) return undefined
   if (!showFullResolution.value) {
@@ -427,13 +431,13 @@ const displayImage = computedAsync(async () => {
 const currentDisplayImage = computed(() =>
   displayImage.value?.source === currentImageUrl.value
     ? displayImage.value
-    : undefined
+    : undefined,
 )
 const displayImageUrl = useObjectUrl(() => currentDisplayImage.value?.blob)
 const displayCopySrc = computed(() =>
   currentDisplayImage.value?.blob
     ? displayImageUrl.value
-    : currentDisplayImage.value?.source
+    : currentDisplayImage.value?.source,
 )
 const mainImageSrc = computed(() => {
   if (isHdr.value) return currentImageUrl.value
@@ -447,7 +451,7 @@ const mainImageSrc = computed(() => {
   )
 })
 const isDownscaled = computed(
-  () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value
+  () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value,
 )
 whenever(isDownscaled, () => {
   loadedOriginal.value = undefined
@@ -458,14 +462,14 @@ watch(
       showFullResolution.value && isDownscaled.value
         ? currentImageKey.value
         : undefined,
-    downscaleEnabled
+    downscaleEnabled,
   ],
   async ([key]) => {
     if (!key) return
     const decoded = await decodeImage(currentImageUrl.value)
     if (decoded && showFullResolution.value && currentImageKey.value === key)
       loadedOriginal.value = key
-  }
+  },
 )
 
 watchEffect((onCleanup) => {
@@ -488,7 +492,7 @@ async function decodeImage(url: string): Promise<boolean> {
   image.src = url
   return image.decode().then(
     () => true,
-    () => false
+    () => false,
   )
 }
 const canExportOutputs = computed(() => {
@@ -500,8 +504,8 @@ const gridCols = computed(() =>
     count: items.length,
     width: gridWidth.value,
     height: gridHeight.value,
-    aspectRatio: imageAspectRatio.value
-  })
+    aspectRatio: imageAspectRatio.value,
+  }),
 )
 
 const { camera } = useTransformState()
@@ -515,7 +519,7 @@ const preloadUrls = computed(() => {
       ? items
       : [
           items[(currentIndex.value + 1) % count],
-          items[(currentIndex.value - 1 + count) % count]
+          items[(currentIndex.value - 1 + count) % count],
         ]
   return candidates
     .filter((item) => !isHdrResult(item))
@@ -526,7 +530,7 @@ watch(
   (urls) => {
     for (const url of urls) void getDisplayImage(url, DISPLAY_MAX_EDGE)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -545,8 +549,12 @@ watch(
     failedHdrPreviews.value = []
     if (newUrls.length > 0) startDelayedLoader()
   },
-  { immediate: true }
+  { immediate: true },
 )
+
+watch(mainImageSrc, (src, previousSrc) => {
+  if (src && src !== previousSrc) imageError.value = false
+})
 
 watch(
   [showFullResolution, mainImageSrc],
@@ -554,7 +562,7 @@ watch(
     if (fullRes === previousFullRes) return
     imageError.value = false
     if (src !== previousSrc) startDelayedLoader()
-  }
+  },
 )
 
 let isUnmounted = false
@@ -571,7 +579,7 @@ function handleImageLoad(event: Event) {
     void observeRunImage(img, image, () =>
       viewMode.value === 'gallery' && currentIndex.value === index
         ? items[index]
-        : undefined
+        : undefined,
     )
   }
   if (img.getAttribute('src') === currentImageUrl.value)
@@ -581,7 +589,7 @@ function handleImageLoad(event: Event) {
   imageError.value = false
   const { width, height } = currentDisplayImage.value?.originalSize ?? {
     width: img.naturalWidth,
-    height: img.naturalHeight
+    height: img.naturalHeight,
   }
   if (width && height) {
     actualDimensions.value = `${width} x ${height}`
@@ -599,7 +607,7 @@ function updateAspectRatio(event: Event, index: number) {
   const image = items[index]
   if (img.getAttribute('src') === gridUrls.value[index]) {
     void observeRunImage(img, image, () =>
-      viewMode.value === 'grid' ? items[index] : undefined
+      viewMode.value === 'grid' ? items[index] : undefined,
     )
   }
   if (index !== 0) return
@@ -625,9 +633,27 @@ async function handleImageError(failedUrl: string) {
   imageError.value = true
   actualDimensions.value = null
 
+  const failureKey = currentImageKey.value
+  if (reportedFailureKeys.has(failureKey)) return
+  reportedFailureKeys.add(failureKey)
   const metadata = await describeImageLoadFailure(failedUrl)
   useTelemetry()?.trackImageLoadFailed(metadata)
 }
+
+/**
+ * A failed preview otherwise stays failed until its URL changes, even after
+ * the file becomes available: a Save Image output fetched while the network
+ * was down, or a Load Image input that was missing until it was uploaded
+ * under the same name (FRONT-4617). Retry when either can have changed.
+ */
+function retryFailedImage() {
+  if (!imageError.value) return
+  imageError.value = false
+  retryAttempt.value++
+  startDelayedLoader()
+}
+useEventListener(window, 'online', retryFailedImage)
+useEventListener(api, 'execution_success', retryFailedImage)
 
 function handleEditMask() {
   if (!nodeId) return
@@ -650,11 +676,11 @@ function handleDownload() {
     downloadFile(
       resultItemUrl(items[currentIndex.value]),
       undefined,
-      'node_preview'
+      'node_preview',
     )
   } catch {
     toast.error(t('g.error'), {
-      description: t('g.failedToDownloadImage')
+      description: t('g.failedToDownloadImage'),
     })
   }
 }
@@ -688,7 +714,7 @@ function getNavigationDotClass(index: number) {
     'size-2 cursor-pointer rounded-full border-0 p-0 transition-all duration-200',
     index === currentIndex.value
       ? 'bg-foreground'
-      : 'bg-foreground/50 hover:bg-foreground/80'
+      : 'bg-foreground/50 hover:bg-foreground/80',
   )
 }
 
@@ -709,13 +735,13 @@ function handleKeyDown(event: KeyboardEvent) {
     case 'ArrowLeft':
       event.preventDefault()
       setCurrentIndex(
-        currentIndex.value > 0 ? currentIndex.value - 1 : items.length - 1
+        currentIndex.value > 0 ? currentIndex.value - 1 : items.length - 1,
       )
       break
     case 'ArrowRight':
       event.preventDefault()
       setCurrentIndex(
-        currentIndex.value < items.length - 1 ? currentIndex.value + 1 : 0
+        currentIndex.value < items.length - 1 ? currentIndex.value + 1 : 0,
       )
       break
     case 'Home':

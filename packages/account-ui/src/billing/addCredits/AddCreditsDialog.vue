@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex max-h-[calc(100dvh-2rem)] min-h-0 w-[min(400px,95vw)] flex-col rounded-2xl border bg-background text-sm text-foreground shadow-md',
-        ui.root
+        ui.root,
       )
     "
     data-testid="add-credits-dialog"
@@ -25,7 +25,7 @@
         :class="
           cn(
             buttonVariants({ variant: 'muted-textonly', size: 'icon' }),
-            ui.close
+            ui.close,
           )
         "
         :aria-label="translate('close')"
@@ -41,7 +41,7 @@
       :reissues="
         state.step === 'checkout_blocked' && state.checkoutUrl === undefined
       "
-      :can-reissue="canTopUp"
+      :can-reissue="dialog.canReopen.value"
       :translate
       :ui
       @follow="dialog.followBlockedLink"
@@ -71,6 +71,7 @@
           v-model:checked="autoTopUpFields.checked.value"
           :rules="autoTopUpOffer.rules"
           :default-card="autoTopUpOffer.defaultCard"
+          :limit-includes-tax="autoTopUpOffer.limitIncludesTax ?? false"
           :input="autoTopUpFields.input.value"
           :values="autoTopUpFields.values.value"
           :errors="autoTopUpFields.errors.value"
@@ -107,8 +108,11 @@
       v-else-if="state.step === 'checkout_opened'"
       :amount-cents="state.amountCents"
       :credits="openedCredits"
+      :tax-at-checkout="taxAddedAtCheckout(dialog.openedQuote.value)"
       :refusal="state.refusal"
-      :can-reopen="canTopUp && !addCreditsRefusalBlocks(state.refusal)"
+      :can-reopen="
+        dialog.canReopen.value && !addCreditsRefusalBlocks(state.refusal)
+      "
       :support-url
       :translate
       :format
@@ -137,16 +141,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import type { Component } from 'vue'
-
 import type {
   AddCreditsAutoTopUpOffer,
   AddCreditsBounds,
   AddCreditsPendingTopup,
   AddCreditsPlanLine,
   AddCreditsTranslate,
-  CapabilityDenialReason
+  CapabilityDenialReason,
 } from '@comfyorg/account-core/billing'
 import {
   ADD_CREDITS_DEFAULT_CENTS,
@@ -154,25 +155,27 @@ import {
   addCreditsRefusalBlocks,
   addCreditsRefusalForDenial,
   initialAddCreditsAmount,
-  translateAddCreditsDefault
+  translateAddCreditsDefault,
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, watch } from 'vue'
+import type { Component } from 'vue'
 
 import AddCreditsAmountStep from './AddCreditsAmountStep.vue'
 import AddCreditsAutoTopUpCard from './AddCreditsAutoTopUpCard.vue'
-import AddCreditsAutoTopUpResultStep from './AddCreditsAutoTopUpResultStep.vue'
 import AddCreditsAutoTopUpOfferStep from './AddCreditsAutoTopUpOfferStep.vue'
+import AddCreditsAutoTopUpResultStep from './AddCreditsAutoTopUpResultStep.vue'
 import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
 import AddCreditsBlockedStep from './AddCreditsBlockedStep.vue'
 import AddCreditsOpenedStep from './AddCreditsOpenedStep.vue'
 import type {
   AddCreditsBillingLinkTarget,
-  AddCreditsUi
+  AddCreditsUi,
 } from './addCreditsPresentation'
-import { addCreditsFormat } from './addCreditsPresentation'
-import type { AddCreditsPorts } from './useAddCreditsDialog'
+import { addCreditsFormat, taxAddedAtCheckout } from './addCreditsPresentation'
 import { useAddCreditsAutoTopUp } from './useAddCreditsAutoTopUp'
+import type { AddCreditsPorts } from './useAddCreditsDialog'
 import { useAddCreditsDialog } from './useAddCreditsDialog'
 
 const {
@@ -196,7 +199,7 @@ const {
   locale,
   translate = translateAddCreditsDefault,
   titleAs = 'h2',
-  ui = {}
+  ui = {},
 } = defineProps<{
   ports: AddCreditsPorts
   canTopUp: boolean
@@ -234,7 +237,7 @@ const emit = defineEmits<{
 }>()
 
 function linkTo<Url extends string | undefined>(
-  url: Url
+  url: Url,
 ): Url | AddCreditsBillingLinkTarget {
   return url && hostOpensBilling ? true : url
 }
@@ -257,7 +260,7 @@ function declineAutoTopUp() {
 
 const bounds = computed<AddCreditsBounds>(() => ({
   minCents: minTopupCents ?? ADD_CREDITS_FALLBACK_BOUNDS.minCents,
-  maxCents: maxTopupCents ?? ADD_CREDITS_FALLBACK_BOUNDS.maxCents
+  maxCents: maxTopupCents ?? ADD_CREDITS_FALLBACK_BOUNDS.maxCents,
 }))
 
 const autoTopUpOffer = computed<AddCreditsAutoTopUpOffer>(() => {
@@ -269,14 +272,14 @@ const autoTopUpOffer = computed<AddCreditsAutoTopUpOffer>(() => {
 
 const autoTopUpFields = useAddCreditsAutoTopUp(
   autoTopUpOffer,
-  () => dialog.pickedCents.value
+  () => dialog.pickedCents.value,
 )
 
 const openingAmountCents = computed(() =>
   Math.min(
     suggestedTopupCents ?? ADD_CREDITS_DEFAULT_CENTS,
-    bounds.value.maxCents
-  )
+    bounds.value.maxCents,
+  ),
 )
 let amountEditedByUser = false
 
@@ -290,9 +293,9 @@ const dialog = useAddCreditsDialog({
     bounds: bounds.value,
     canTopUp,
     canTopUpRefusal: addCreditsRefusalForDenial(topUpDenial),
-    ...(pendingTopup === undefined ? {} : { pendingTopup })
+    ...(pendingTopup === undefined ? {} : { pendingTopup }),
   }),
-  onLanded: () => emit('close')
+  onLanded: () => emit('close'),
 })
 const state = dialog.state
 
@@ -321,21 +324,26 @@ const autoTopUpResult = computed(() => {
     return { unconfirmed: true, linkUrl: billingLink.value }
   if (current.step === 'auto_top_up_failed')
     return {
-      linkUrl: linkTo(autoTopUpSetupHidden ? undefined : current.setupUrl)
+      consentChanged: current.consentChanged,
+      linkUrl: linkTo(
+        autoTopUpSetupHidden || current.consentChanged
+          ? undefined
+          : current.setupUrl,
+      ),
     }
   return undefined
 })
 const offerSetupUrl = computed(() =>
   state.value.step === 'auto_top_up_offer' && !autoTopUpSetupHidden
     ? state.value.setupUrl
-    : undefined
+    : undefined,
 )
 
 watch(
   () => state.value.step === 'auto_top_up_offer' && autoTopUpSetupHidden,
   (withdrawn) => {
     if (withdrawn) emit('close')
-  }
+  },
 )
 
 const format = computed(() => addCreditsFormat(locale))
@@ -358,14 +366,14 @@ const title = computed(() => {
   }
   if (state.value.step === 'checkout_opened') {
     return translate(
-      opensIn === 'browser' ? 'opened.titleBrowser' : 'opened.title'
+      opensIn === 'browser' ? 'opened.titleBrowser' : 'opened.title',
     )
   }
   return translate(blockedUrl.value === null ? 'title' : 'blocked.title')
 })
 
 const openedCredits = computed(() => {
-  const quote = dialog.quote.value
+  const quote = dialog.openedQuote.value
   return quote?.status === 'ok' ? format.value.count(quote.credits) : '—'
 })
 </script>

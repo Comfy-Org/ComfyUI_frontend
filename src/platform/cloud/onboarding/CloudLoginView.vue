@@ -1,6 +1,7 @@
 <template>
   <div class="flex w-full flex-col">
     <h1
+      data-testid="cloud-login-title"
       class="mt-8 mb-0 text-2xl/snug font-light tracking-tighter text-primary-comfy-canvas sm:text-3xl/snug lg:text-4xl/snug xl:text-5xl/snug 2xl:text-6xl/snug"
     >
       {{ t('auth.login.title') }}
@@ -73,6 +74,7 @@
         <button
           type="button"
           :class="CLOUD_AUTH_LINK_BUTTON_CLASS"
+          data-testid="cloud-login-email"
           @click="switchToEmailForm"
         >
           {{ t('auth.login.useEmailInstead') }}
@@ -99,18 +101,18 @@
 </template>
 
 <script setup lang="ts">
+import { readSsoError } from '@comfyorg/account-core/sso'
+import { ssoFailureReason } from '@comfyorg/account-core/telemetry'
+import Button from '@comfyorg/design-system/button/Button'
+import Message from '@comfyorg/design-system/message/Message'
 import { omit } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { readSsoError } from '@comfyorg/account-core/sso'
-import { ssoFailureReason } from '@comfyorg/account-core/telemetry'
-
-import Button from '@comfyorg/design-system/button/Button'
-import Message from '@comfyorg/design-system/message/Message'
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import type { SignInData } from '@/platform/auth/signin/signInSchema'
 import { trackSsoSignInFailed } from '@/platform/auth/sso/ssoTelemetry'
 import CloudSignInForm from '@/platform/cloud/onboarding/components/CloudSignInForm.vue'
 import CloudSocialAuthButtons from '@/platform/cloud/onboarding/components/CloudSocialAuthButtons.vue'
@@ -121,7 +123,6 @@ import { useSsoSignIn } from '@/platform/cloud/onboarding/composables/useSsoSign
 import { CLOUD_AUTH_LINK_BUTTON_CLASS } from '@/platform/cloud/onboarding/constants/authClasses'
 import { SSO_ERROR_MESSAGE_KEY } from '@/platform/cloud/onboarding/sso/ssoErrorMessages'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import type { SignInData } from '@/platform/auth/signin/signInSchema'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -151,15 +152,15 @@ const {
   switchToSsoForm,
   switchToSocialLogin,
   signInWithGoogle,
-  signInWithGithub
+  signInWithGithub,
 } = useCloudAuthPage({
   successSummary: 'Login Completed',
-  defaultRedirect: () => ({ name: 'cloud-user-check' })
+  defaultRedirect: () => ({ name: 'cloud-user-check' }),
 })
 
 const ssoError = readSsoError(route.query.sso_error)
 const ssoErrorKey = computed(
-  () => flags.ssoEnabled && ssoError && SSO_ERROR_MESSAGE_KEY[ssoError]
+  () => flags.ssoEnabled && ssoError && SSO_ERROR_MESSAGE_KEY[ssoError],
 )
 
 if (flags.ssoEnabled && ssoError) {
@@ -172,7 +173,7 @@ const signInWithEmail = async (values: SignInData) => {
   if (flags.ssoEnabled && (await trySso(values.email, 'email-sign-in'))) return
   const credential = await authActions.signInWithEmail(
     values.email,
-    values.password
+    values.password,
   )
   if (credential) await onAuthSuccess(credential)
 }

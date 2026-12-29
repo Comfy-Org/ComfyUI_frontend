@@ -11,14 +11,14 @@ import { describe, expect, it } from 'vitest'
  */
 function firebaseAuthBrowserBuild(): string {
   const fromFirebase = createRequire(
-    createRequire(import.meta.url).resolve('firebase/package.json')
+    createRequire(import.meta.url).resolve('firebase/package.json'),
   )
   const dist = join(
     dirname(fromFirebase.resolve('@firebase/auth/package.json')),
-    'dist/esm2017'
+    'dist/esm2017',
   )
   const bundle = readdirSync(dist).find((file) =>
-    /^index-[\w]+\.js$/.test(file)
+    /^index-[\w]+\.js$/.test(file),
   )
   if (!bundle) throw new Error(`no Firebase Auth browser bundle in ${dist}`)
   return readFileSync(join(dist, bundle), 'utf8')
@@ -34,10 +34,10 @@ describe('Firebase Auth internals the popup watch relies on', () => {
 
   it('opens the popup with the provider object signInWithPopup was given', () => {
     expect(source).toMatch(
-      /new PopupOperation\(authInternal, "signInViaPopup"[^,]*, provider, resolverInternal\)/
+      /new PopupOperation\(authInternal, "signInViaPopup"[^,]*, provider, resolverInternal\)/,
     )
     expect(source).toContain(
-      'this.resolver._openPopup(this.auth, this.provider'
+      'this.resolver._openPopup(this.auth, this.provider',
     )
   })
 })

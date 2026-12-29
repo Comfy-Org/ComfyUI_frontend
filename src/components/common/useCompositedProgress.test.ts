@@ -10,7 +10,7 @@ vi.mock(import('@vueuse/core'), { spy: true })
 
 const reducedMotion = ref(false)
 const motionPreference = computed(() =>
-  reducedMotion.value ? 'reduce' : 'no-preference'
+  reducedMotion.value ? 'reduce' : 'no-preference',
 )
 
 const KEYFRAMES = [{ translate: '-100%' }, { translate: '0%' }]
@@ -46,7 +46,7 @@ describe('useCompositedProgress', () => {
     showProgress(element, 0.35, KEYFRAMES)
 
     expect(scrubbedAnimations(element)).toEqual([
-      { playState: 'paused', currentTime: 350 }
+      { playState: 'paused', currentTime: 350 },
     ])
     expect(element.style.translate).toBe('')
   })
@@ -64,7 +64,7 @@ describe('useCompositedProgress', () => {
 
     await vi.advanceTimersByTimeAsync(300)
     expect(scrubbedAnimations(element)).toEqual([
-      { playState: 'paused', currentTime: 800 }
+      { playState: 'paused', currentTime: 800 },
     ])
     expect(element.getAttribute('style')).toBeNull()
   })
@@ -103,15 +103,15 @@ describe('useCompositedProgress', () => {
   it.for([
     {
       name: 'OS reduced motion',
-      setEnabled: (enabled: boolean) => (reducedMotion.value = enabled)
+      setEnabled: (enabled: boolean) => (reducedMotion.value = enabled),
     },
     {
       name: 'Disable animations',
       setEnabled: (enabled: boolean) => {
         useSettingStore().settingValues['Comfy.Appearance.DisableAnimations'] =
           enabled
-      }
-    }
+      },
+    },
   ])(
     'jumps to the target when $name turns on partway through easing',
     async ({ setEnabled }) => {
@@ -133,7 +133,7 @@ describe('useCompositedProgress', () => {
       setEnabled(false)
       await nextTick()
       expect(scrubbedTime(element)).toBe(800)
-    }
+    },
   )
 
   it('keeps the shown progress when motion returns in the same tick as an update', async () => {
@@ -179,7 +179,7 @@ describe('useCompositedProgress', () => {
 
     expect(scrubbedAnimations(first)).toEqual([])
     expect(scrubbedAnimations(second)).toEqual([
-      { playState: 'paused', currentTime: 500 }
+      { playState: 'paused', currentTime: 500 },
     ])
   })
 

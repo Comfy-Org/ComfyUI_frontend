@@ -1,21 +1,16 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page, Request, Route } from '@playwright/test'
 import type {
   BillingBalanceResponse,
   BillingOpStatusResponse,
-  BillingStatusResponse
+  BillingStatusResponse,
 } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import {
   cloudAppExpect,
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import {
   CLOUD_SELF_EMAIL,
-  CloudAuthHelper
+  CloudAuthHelper,
 } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -25,9 +20,13 @@ import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Locator, Page, Request, Route } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const RAILS_ON = {
-  billing_control_enabled: true
+  billing_control_enabled: true,
 } satisfies RemoteConfig
 
 const PENDING_OPERATION_ID = 'op-e2e-idle-tab'
@@ -46,13 +45,13 @@ const ACTIVE_STATUS = {
   scheduled_change: null,
   next_charge: null,
   plan_slug: 'pro-monthly',
-  renewal_date: '2099-02-20T10:00:00Z'
+  renewal_date: '2099-02-20T10:00:00Z',
 } satisfies BillingStatusResponse
 
 const STATUS_WITH_PENDING_TOPUP = {
   ...ACTIVE_STATUS,
   pending_billing_op_id: PENDING_OPERATION_ID,
-  pending_billing_op_type: 'topup'
+  pending_billing_op_type: 'topup',
 } satisfies BillingStatusResponse
 
 /** Renders as 12,660 total credits, the figure `creditsTile.spec.ts` proves. */
@@ -61,7 +60,7 @@ const FIRST_SESSION_BALANCE = {
   currency: 'usd',
   effective_balance_micros: 6_000,
   cloud_credit_balance_micros: 5_000,
-  prepaid_balance_micros: 1_000
+  prepaid_balance_micros: 1_000,
 } satisfies BillingBalanceResponse
 const FIRST_SESSION_TOTAL = '12,660'
 
@@ -70,7 +69,7 @@ const SECOND_SESSION_BALANCE = {
   currency: 'usd',
   effective_balance_micros: 3_000,
   cloud_credit_balance_micros: 2_000,
-  prepaid_balance_micros: 1_000
+  prepaid_balance_micros: 1_000,
 } satisfies BillingBalanceResponse
 const SECOND_SESSION_TOTAL = '6,330'
 
@@ -78,7 +77,7 @@ const SECOND_SESSION_TOTAL = '6,330'
 const PENDING_TOPUP = {
   id: PENDING_OPERATION_ID,
   status: 'pending',
-  started_at: '2026-09-20T00:00:00Z'
+  started_at: '2026-09-20T00:00:00Z',
 } satisfies BillingOpStatusResponse
 
 interface BillingServer {
@@ -108,7 +107,7 @@ interface BootOptions {
 async function bootWithRailsOn(
   page: Page,
   server: BillingServer,
-  { pollHoldMs = 0 }: BootOptions = {}
+  { pollHoldMs = 0 }: BootOptions = {},
 ): Promise<BillingWire> {
   const ws = workspace('personal', 'owner')
   const reads: Request[] = []
@@ -117,7 +116,7 @@ async function bootWithRailsOn(
 
   await mockCloudBoot(page, {
     features: RAILS_ON,
-    settings: { 'Comfy.TutorialCompleted': true }
+    settings: { 'Comfy.TutorialCompleted': true },
   })
   await mockBilling(page, { workspaceId: ws.id })
   await mockWorkspace(page, ws, [])
@@ -145,7 +144,7 @@ async function bootWithRailsOn(
       } finally {
         pollsInFlight--
       }
-    }
+    },
   )
 
   // The billing gate reads before `window.app` exists, so the handshake half
@@ -157,7 +156,7 @@ async function bootWithRailsOn(
 
 function readsOf(reads: Request[], route: string): Request[] {
   return reads.filter((request) =>
-    new URL(request.url()).pathname.endsWith(route)
+    new URL(request.url()).pathname.endsWith(route),
   )
 }
 
@@ -205,7 +204,7 @@ async function recordTotalCreditStates(page: Page) {
         label = [...document.querySelectorAll('div')].find(
           (el) =>
             el.childElementCount === 0 &&
-            el.textContent.trim() === 'Total credits'
+            el.textContent.trim() === 'Total credits',
         )
       }
       const tile = label?.parentElement
@@ -221,7 +220,7 @@ async function recordTotalCreditStates(page: Page) {
     new MutationObserver(record).observe(document, {
       subtree: true,
       childList: true,
-      characterData: true
+      characterData: true,
     })
   })
 }
@@ -229,7 +228,7 @@ async function recordTotalCreditStates(page: Page) {
 function totalCreditStates(page: Page): Promise<string[]> {
   return page.evaluate(() => [
     ...(window as unknown as { __totalCreditStates: string[] })
-      .__totalCreditStates
+      .__totalCreditStates,
   ])
 }
 
@@ -242,7 +241,7 @@ async function signOut(page: Page) {
   await page.route('**/cloud/login', (route) =>
     route.request().resourceType() === 'document'
       ? route.fulfill({ status: 200, contentType: 'text/html', body: html })
-      : route.fallback()
+      : route.fallback(),
   )
   await page.getByTestId(TestIds.user.currentUserButton).click()
   await page.getByTestId('logout-menu-item').click()
@@ -255,7 +254,7 @@ async function signInWithEmail(page: Page) {
   await page.route('**/customers', (route) =>
     route.request().method() === 'POST'
       ? route.fulfill({ status: 201, json: { id: 'test-customer-e2e' } })
-      : route.fallback()
+      : route.fallback(),
   )
   await page.getByRole('button', { name: 'Use email instead' }).click()
   await page.getByLabel('Email').fill(CLOUD_SELF_EMAIL)
@@ -272,11 +271,11 @@ async function setTabVisibility(page: Page, visibility: 'hidden' | 'visible') {
   await page.evaluate((next) => {
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
-      get: () => next
+      get: () => next,
     })
     Object.defineProperty(document, 'hidden', {
       configurable: true,
-      get: () => next === 'hidden'
+      get: () => next === 'hidden',
     })
     document.dispatchEvent(new Event('visibilitychange'))
     window.dispatchEvent(new Event(next === 'visible' ? 'focus' : 'blur'))
@@ -285,12 +284,12 @@ async function setTabVisibility(page: Page, visibility: 'hidden' | 'visible') {
 
 test.describe('Billing SDK rails across a session', { tag: '@cloud' }, () => {
   test('issues the first status and balance reads of a load on the SDK transport', async ({
-    page
+    page,
   }) => {
     const wire = await bootWithRailsOn(page, {
       status: ACTIVE_STATUS,
       balance: FIRST_SESSION_BALANCE,
-      balanceGate: null
+      balanceGate: null,
     })
 
     await page.goto(APP_URL)
@@ -306,20 +305,20 @@ test.describe('Billing SDK rails across a session', { tag: '@cloud' }, () => {
     expect(
       [
         readsOf(wire.reads, '/api/billing/status')[0],
-        readsOf(wire.reads, '/api/billing/balance')[0]
-      ].map(billingClient)
+        readsOf(wire.reads, '/api/billing/balance')[0],
+      ].map(billingClient),
     ).toEqual(['sdk', 'sdk'])
     expect(wire.reads.map(billingClient)).not.toContain('legacy')
   })
 
   test('never shows the balance as 0 or blank across five reloads', async ({
-    page
+    page,
   }) => {
     test.setTimeout(120_000)
     const server: BillingServer = {
       status: ACTIVE_STATUS,
       balance: FIRST_SESSION_BALANCE,
-      balanceGate: null
+      balanceGate: null,
     }
     const wire = await bootWithRailsOn(page, server)
     await recordTotalCreditStates(page)
@@ -340,7 +339,7 @@ test.describe('Billing SDK rails across a session', { tag: '@cloud' }, () => {
         await expect(content.getByText(FIRST_SESSION_TOTAL)).toBeVisible()
         const states = await totalCreditStates(page)
         expect(new Set(states)).toEqual(
-          new Set(['loading', FIRST_SESSION_TOTAL])
+          new Set(['loading', FIRST_SESSION_TOTAL]),
         )
         expect(states.at(-1)).toBe(FIRST_SESSION_TOTAL)
       })
@@ -349,13 +348,13 @@ test.describe('Billing SDK rails across a session', { tag: '@cloud' }, () => {
   })
 
   test('reads the new session on the SDK transport after signing out and back in', async ({
-    page
+    page,
   }) => {
     test.setTimeout(90_000)
     const server: BillingServer = {
       status: ACTIVE_STATUS,
       balance: FIRST_SESSION_BALANCE,
-      balanceGate: null
+      balanceGate: null,
     }
     const wire = await bootWithRailsOn(page, server)
     await recordTotalCreditStates(page)
@@ -381,7 +380,7 @@ test.describe('Billing SDK rails across a session', { tag: '@cloud' }, () => {
 
     await expect(content.getByText(SECOND_SESSION_TOTAL)).toBeVisible()
     const statesAfterSignIn = (await totalCreditStates(page)).slice(
-      statesBeforeSignIn
+      statesBeforeSignIn,
     )
     expect(statesAfterSignIn).not.toContain(FIRST_SESSION_TOTAL)
     expect(statesAfterSignIn.at(-1)).toBe(SECOND_SESSION_TOTAL)
@@ -393,7 +392,7 @@ test.describe('Billing SDK rails across a session', { tag: '@cloud' }, () => {
   })
 
   test('keeps one poller for a pending operation while the tab idles hidden', async ({
-    page
+    page,
   }) => {
     test.setTimeout(120_000)
     const wire = await bootWithRailsOn(
@@ -401,9 +400,9 @@ test.describe('Billing SDK rails across a session', { tag: '@cloud' }, () => {
       {
         status: STATUS_WITH_PENDING_TOPUP,
         balance: FIRST_SESSION_BALANCE,
-        balanceGate: null
+        balanceGate: null,
       },
-      { pollHoldMs: 500 }
+      { pollHoldMs: 500 },
     )
 
     await page.goto(APP_URL)
@@ -427,10 +426,10 @@ test.describe('Billing SDK rails across a session', { tag: '@cloud' }, () => {
     }
 
     expect(wire.polls.map((poll) => poll.inFlightAtStart)).toEqual(
-      wire.polls.map(() => 0)
+      wire.polls.map(() => 0),
     )
     expect(
-      wire.polls.map((poll) => poll.request).map(billingClient)
+      wire.polls.map((poll) => poll.request).map(billingClient),
     ).not.toContain('legacy')
   })
 })

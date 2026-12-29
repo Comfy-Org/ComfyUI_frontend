@@ -1,8 +1,9 @@
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { t } from '@/i18n'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import { fixBadLinks } from '@/utils/linkFixer'
 
 interface ValidationResult {
@@ -14,7 +15,7 @@ export function useWorkflowValidation() {
 
   function tryFixLinks(
     graphData: ComfyWorkflowJSON,
-    options: { silent?: boolean } = {}
+    options: { silent?: boolean } = {},
   ) {
     const { silent = false } = options
 
@@ -27,13 +28,13 @@ export function useWorkflowValidation() {
       logger: {
         log: (...args: unknown[]) => {
           logs.push(args.join(' '))
-        }
-      }
+        },
+      },
     })
 
     if (!silent && logs.length > 0) {
       toast.warning(t('toastMessages.workflowValidationTitle'), {
-        description: logs.join('\n')
+        description: logs.join('\n'),
       })
     }
 
@@ -43,8 +44,8 @@ export function useWorkflowValidation() {
         toast.success(t('toastMessages.workflowLinksFixedTitle'), {
           description: t('toastMessages.workflowLinksFixed', {
             patched: linkValidation.patched,
-            deleted: linkValidation.deleted
-          })
+            deleted: linkValidation.deleted,
+          }),
         })
       }
     }
@@ -59,7 +60,7 @@ export function useWorkflowValidation() {
     graphData: ComfyWorkflowJSON,
     options: {
       silent?: boolean
-    } = {}
+    } = {},
   ): Promise<ValidationResult> {
     const { silent = false } = options
 
@@ -72,13 +73,13 @@ export function useWorkflowValidation() {
         if (!silent) {
           toast.warning(err)
         }
-      }
+      },
     )
 
     if (validatedGraphData) {
       try {
         validatedData = tryFixLinks(validatedGraphData, {
-          silent
+          silent,
         }) as ComfyWorkflowJSON
       } catch (err) {
         // Link fixer itself is throwing an error
@@ -87,11 +88,11 @@ export function useWorkflowValidation() {
     }
 
     return {
-      graphData: validatedData
+      graphData: validatedData,
     }
   }
 
   return {
-    validateWorkflow
+    validateWorkflow,
   }
 }

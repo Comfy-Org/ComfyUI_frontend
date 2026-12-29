@@ -13,21 +13,21 @@ export const versionStatusFilters: Record<
   installable: [
     'NodeVersionStatusActive',
     'NodeVersionStatusFlagged',
-    'NodeVersionStatusPending'
-  ]
+    'NodeVersionStatusPending',
+  ],
 }
 
 export function getLatestVersion(
   versions: NodeVersion[],
-  statuses: NodeVersionStatus[]
+  statuses: NodeVersionStatus[],
 ) {
   const candidates = versions.filter(
-    (version) => version.status && statuses.includes(version.status)
+    (version) => version.status && statuses.includes(version.status),
   )
   const latest = maxSatisfying(
     candidates.map((version) => version.version ?? ''),
     '*',
-    { includePrerelease: true }
+    { includePrerelease: true },
   )
   return candidates.find((version) => version.version === latest)
 }

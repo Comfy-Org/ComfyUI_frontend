@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 import { computed, ref, toRefs } from 'vue'
 
@@ -20,20 +20,20 @@ const meta: Meta<StoryArgs> = {
     min: { control: 'number' },
     max: { control: 'number' },
     step: { control: 'number' },
-    disabled: { control: 'boolean' }
+    disabled: { control: 'boolean' },
   },
   args: {
     min: 0,
     max: 100,
     step: 1,
-    disabled: false
+    disabled: false,
   },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-72"><story /></div>'
-    })
-  ]
+      template: '<div class="w-72"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -53,8 +53,8 @@ export const Default: Story = {
         <Slider v-model="value" :min :max :step :disabled class="flex-1" />
         <span class="w-14 shrink-0 text-right text-xs text-foreground">{{ display }}</span>
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const Disabled: Story = {
@@ -72,6 +72,6 @@ export const Disabled: Story = {
         <Slider v-model="value" :min :max :step :disabled class="flex-1" />
         <span class="w-14 shrink-0 text-right text-xs text-foreground">{{ display }}</span>
       </div>
-    `
-  })
+    `,
+  }),
 }

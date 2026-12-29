@@ -6,7 +6,7 @@ function createApi() {
   return new ComfyApi({
     isCloud: true,
     featureFlagOverride: () => undefined,
-    onFreeMemory: () => {}
+    onFreeMemory: () => {},
   })
 }
 
@@ -16,8 +16,8 @@ function blueprintIndex() {
   return Object.fromEntries(
     Array.from({ length: BLUEPRINT_COUNT }, (_, i) => [
       `bp-${i}`,
-      { name: `Blueprint ${i}`, info: { node_pack: 'comfy-core' } }
-    ])
+      { name: `Blueprint ${i}`, info: { node_pack: 'comfy-core' } },
+    ]),
   )
 }
 
@@ -39,7 +39,7 @@ describe('ComfyApi.getGlobalSubgraphs', () => {
 
     const subgraphs = await api.getGlobalSubgraphs()
     const contents = Promise.all(
-      Object.values(subgraphs).map((subgraph) => subgraph.data)
+      Object.values(subgraphs).map((subgraph) => subgraph.data),
     )
 
     for (let answered = 0; answered < BLUEPRINT_COUNT; answered++) {
@@ -50,7 +50,7 @@ describe('ComfyApi.getGlobalSubgraphs', () => {
     const data = await contents
     expect(data).toHaveLength(BLUEPRINT_COUNT)
     expect(data[BLUEPRINT_COUNT - 1]).toBe(
-      `{"id":"/global_subgraphs/bp-${BLUEPRINT_COUNT - 1}"}`
+      `{"id":"/global_subgraphs/bp-${BLUEPRINT_COUNT - 1}"}`,
     )
     expect(maxInFlight).toBeGreaterThan(1)
     expect(maxInFlight).toBeLessThanOrEqual(6)
@@ -62,7 +62,7 @@ describe('ComfyApi.getGlobalSubgraphs', () => {
       const controller = new AbortController()
       setTimeout(
         () => controller.abort(new DOMException('timeout', 'TimeoutError')),
-        ms
+        ms,
       )
       return controller.signal
     })
@@ -78,24 +78,24 @@ describe('ComfyApi.getGlobalSubgraphs', () => {
           const stalledBody = new ReadableStream({
             start(controller) {
               signal?.addEventListener('abort', () =>
-                controller.error(signal.reason)
+                controller.error(signal.reason),
               )
-            }
+            },
           })
           return new Response(stalledBody, { status: 200 })
-        }
+        },
       )
 
       const subgraphs = await api.getGlobalSubgraphs()
       const results = Promise.allSettled(
-        Object.values(subgraphs).map((subgraph) => subgraph.data)
+        Object.values(subgraphs).map((subgraph) => subgraph.data),
       )
       await vi.advanceTimersByTimeAsync(60_000)
 
       const settled = await results
       expect(settled.filter((r) => r.status === 'rejected')).toHaveLength(6)
       expect(settled.filter((r) => r.status === 'fulfilled')).toHaveLength(
-        BLUEPRINT_COUNT - 6
+        BLUEPRINT_COUNT - 6,
       )
     } finally {
       vi.useRealTimers()
@@ -113,12 +113,12 @@ describe('ComfyApi.getGlobalSubgraphs', () => {
 
     const subgraphs = await api.getGlobalSubgraphs()
     const results = await Promise.allSettled(
-      Object.values(subgraphs).map((subgraph) => subgraph.data)
+      Object.values(subgraphs).map((subgraph) => subgraph.data),
     )
 
     expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1)
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(
-      BLUEPRINT_COUNT - 1
+      BLUEPRINT_COUNT - 1,
     )
   })
 })

@@ -56,7 +56,7 @@ describe('useFeatureUsageTracker', () => {
     onTestFinished(() => scope.stop())
     const [writer, reader] = scope.run(() => [
       useFeatureUsageTracker(featureId),
-      useFeatureUsageTracker(featureId)
+      useFeatureUsageTracker(featureId),
     ])!
 
     writer.trackUsage()
@@ -127,7 +127,7 @@ describe('useFeatureUsageTracker', () => {
 
   it('does not interrupt callers when storage is unavailable', () => {
     const { trackUsage, useCount } = useFeatureUsageTracker(
-      'unavailable-storage'
+      'unavailable-storage',
     )
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('Storage quota exceeded', 'QuotaExceededError')
@@ -257,8 +257,8 @@ describe('useFeatureUsageTracker', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        'existing-feature': { useCount: 5, firstUsed: 1000, lastUsed: 2000 }
-      })
+        'existing-feature': { useCount: 5, firstUsed: 1000, lastUsed: 2000 },
+      }),
     )
 
     const { useCount } = useFeatureUsageTracker('existing-feature')

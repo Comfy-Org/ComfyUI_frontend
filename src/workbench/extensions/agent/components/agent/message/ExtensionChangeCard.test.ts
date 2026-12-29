@@ -15,10 +15,10 @@ function renderCard(part: Partial<ExtensionChangePart>) {
         pack: 'comfy-cushions',
         agentCreated: false,
         restartRequired: true,
-        ...part
-      }
+        ...part,
+      },
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -27,18 +27,18 @@ describe('ExtensionChangeCard', () => {
     {
       action: 'disabled',
       pack: "Alice's A&B-pack",
-      text: "Turned off the node pack Alice's A&B-pack"
+      text: "Turned off the node pack Alice's A&B-pack",
     },
     {
       action: 'enabled',
       pack: 'comfy-cushions',
-      text: 'Turned on the node pack comfy-cushions'
+      text: 'Turned on the node pack comfy-cushions',
     },
     {
       action: 'removed',
       pack: 'comfy-cushions',
-      text: 'Removed the node pack comfy-cushions'
-    }
+      text: 'Removed the node pack comfy-cushions',
+    },
   ] as const)('names the pack it $action', ({ action, pack, text }) => {
     renderCard({ action, pack })
 
@@ -48,7 +48,7 @@ describe('ExtensionChangeCard', () => {
   it('says a restart is needed only when it is', () => {
     const { unmount } = renderCard({ restartRequired: true })
     expect(screen.getByRole('status')).toHaveTextContent(
-      'This takes effect after ComfyUI restarts.'
+      'This takes effect after ComfyUI restarts.',
     )
     unmount()
 

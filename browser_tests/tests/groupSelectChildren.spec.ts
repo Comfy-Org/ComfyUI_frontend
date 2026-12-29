@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
+import { expect } from '@playwright/test'
 
 /**
  * Returns {selectedNodeCount, selectedGroupCount, selectedItemCount}
@@ -20,18 +19,18 @@ async function getSelectionCounts(comfyPage: ComfyPage) {
     return {
       selectedNodeCount,
       selectedGroupCount,
-      selectedItemCount: canvas.selectedItems.size
+      selectedItemCount: canvas.selectedItems.size,
     }
   })
 }
 
 test.describe('Group Select Children', { tag: ['@canvas', '@node'] }, () => {
   test('Setting enabled: clicking outer group selects nested group and inner node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting(
       'LiteGraph.Group.SelectChildrenOnClick',
-      true
+      true,
     )
     await comfyPage.workflow.loadWorkflow('groups/nested-groups-1-inner-node')
 
@@ -45,16 +44,16 @@ test.describe('Group Select Children', { tag: ['@canvas', '@node'] }, () => {
       .toMatchObject({
         selectedItemCount: 3,
         selectedGroupCount: 2,
-        selectedNodeCount: 1
+        selectedNodeCount: 1,
       })
   })
 
   test('Setting disabled: clicking outer group selects only the group', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting(
       'LiteGraph.Group.SelectChildrenOnClick',
-      false
+      false,
     )
     await comfyPage.workflow.loadWorkflow('groups/nested-groups-1-inner-node')
 
@@ -67,16 +66,16 @@ test.describe('Group Select Children', { tag: ['@canvas', '@node'] }, () => {
       .toMatchObject({
         selectedItemCount: 1,
         selectedGroupCount: 1,
-        selectedNodeCount: 0
+        selectedNodeCount: 0,
       })
   })
 
   test('Deselecting outer group deselects all children', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting(
       'LiteGraph.Group.SelectChildrenOnClick',
-      true
+      true,
     )
     await comfyPage.workflow.loadWorkflow('groups/nested-groups-1-inner-node')
 

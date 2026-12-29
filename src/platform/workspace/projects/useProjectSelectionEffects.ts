@@ -7,10 +7,11 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   reconcileProjectDeploymentOnSwitch,
-  snapshotDeploymentPick
+  snapshotDeploymentPick,
 } from '@/platform/workspace/projects/reconcileProjectDeployment'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
+import { useExecutionStore } from '@/stores/executionStore'
 
 /** Loads projects and reacts to project selection changes by reloading lists and reconnecting `/ws`. */
 export function useProjectSelectionEffects(): void {
@@ -22,7 +23,7 @@ export function useProjectSelectionEffects(): void {
     (workspaceId) => {
       if (workspaceId) void projectsStore.load()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watch(
@@ -30,6 +31,7 @@ export function useProjectSelectionEffects(): void {
     ([workspaceId, projectId], [previousWorkspaceId, previousProjectId]) => {
       if (!workspaceId || workspaceId !== previousWorkspaceId) return
       if (projectId === previousProjectId) return
+      useExecutionStore().forgetAllJobs()
       void api.reconnectSocket()
       void useWorkflowStore().syncWorkflows()
       void useAssetsStore().invalidateAll()
@@ -38,8 +40,8 @@ export function useProjectSelectionEffects(): void {
       void reconcileProjectDeploymentOnSwitch(
         workspaceId,
         projectId,
-        snapshotDeploymentPick()
+        snapshotDeploymentPick(),
       )
-    }
+    },
   )
 }

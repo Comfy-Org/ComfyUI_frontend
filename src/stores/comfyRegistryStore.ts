@@ -32,7 +32,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
 
   let getPacksByIdController: AbortController | null = null
   const getPacksByIdCache = new QuickLRU<NodePack['id'], NodePack>({
-    maxSize: PACK_BY_ID_CACHE_SIZE
+    maxSize: PACK_BY_ID_CACHE_SIZE,
   })
 
   /**
@@ -40,7 +40,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
    */
   const listAllPacks = useCachedRequest<ListPacksParams, ListPacksResult>(
     registryService.listAllPacks,
-    { maxSize: PACK_LIST_CACHE_SIZE }
+    { maxSize: PACK_LIST_CACHE_SIZE },
   )
 
   /**
@@ -51,7 +51,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
       if (!params) return null
       return registryService.getPackById(params)
     },
-    { maxSize: PACK_BY_ID_CACHE_SIZE }
+    { maxSize: PACK_BY_ID_CACHE_SIZE },
   )
 
   const getPackByVersion = useCachedRequest<
@@ -60,7 +60,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
   >(
     ({ nodeId, versionId }, signal) =>
       registryService.getPackByVersion(nodeId, versionId, signal),
-    { maxSize: PACK_BY_ID_CACHE_SIZE }
+    { maxSize: PACK_BY_ID_CACHE_SIZE },
   )
 
   /**
@@ -68,7 +68,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
    */
   const getPacksByIds = async (ids: NodePack['id'][]): Promise<NodePack[]> => {
     const [cachedPacksIds, uncachedPacksIds] = partition(ids, (id) =>
-      getPacksByIdCache.has(id)
+      getPacksByIdCache.has(id),
     )
 
     const resolvedPacks = cachedPacksIds
@@ -80,10 +80,10 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
       const uncachedPacks = await registryService.listAllPacks(
         {
           node_id: uncachedPacksIds.filter(
-            (id): id is string => id !== undefined
-          )
+            (id): id is string => id !== undefined,
+          ),
         },
-        getPacksByIdController.signal
+        getPacksByIdController.signal,
       )
 
       const { nodes = [] } = uncachedPacks ?? {}
@@ -148,7 +148,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     getPackByVersion,
     getPacksByIds: {
       call: getPacksByIds,
-      cancel: () => getPacksByIdController?.abort()
+      cancel: () => getPacksByIdController?.abort(),
     },
     getNodeDefs,
     search,
@@ -158,6 +158,6 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     cancelRequests,
 
     isLoading: registryService.isLoading,
-    error: registryService.error
+    error: registryService.error,
   }
 })

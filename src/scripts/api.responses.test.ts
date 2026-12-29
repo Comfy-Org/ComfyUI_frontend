@@ -1,12 +1,12 @@
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
-import type { WorkflowApiAssetsResponse } from '@comfyorg/ingest-types'
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import type {
   PromptFailureResponse,
-  PromptResponse
+  PromptResponse,
 } from '@comfyorg/api-client/types'
-import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { WorkflowApiAssetsResponse } from '@comfyorg/ingest-types'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 
@@ -17,8 +17,8 @@ describe('ComfyApi response boundaries', () => {
       error: {
         type: 'prompt_outputs_failed_validation',
         message: 'Prompt outputs failed validation',
-        details: ''
-      }
+        details: '',
+      },
     } satisfies PromptFailureResponse
 
     expectTypeOf(success).toExtend<PromptResponse>()
@@ -29,8 +29,8 @@ describe('ComfyApi response boundaries', () => {
   it('formats prompt failures without a nested error', () => {
     expect(
       new PromptExecutionError({
-        message: 'Gateway rejected prompt'
-      }).toString()
+        message: 'Gateway rejected prompt',
+      }).toString(),
     ).toBe('Gateway rejected prompt')
   })
 
@@ -40,9 +40,9 @@ describe('ComfyApi response boundaries', () => {
       error: {
         type: 'prompt_outputs_failed_validation',
         message: 'Prompt outputs failed validation',
-        details: ''
+        details: '',
       },
-      expected: 'Prompt outputs failed validation'
+      expected: 'Prompt outputs failed validation',
     },
     {
       name: 'details',
@@ -50,11 +50,11 @@ describe('ComfyApi response boundaries', () => {
         type: 'invalid_prompt',
         message: 'Invalid prompt',
         details:
-          'Cannot execute because a node is missing the class_type property.'
+          'Cannot execute because a node is missing the class_type property.',
       },
       expected:
-        'Invalid prompt: Cannot execute because a node is missing the class_type property.'
-    }
+        'Invalid prompt: Cannot execute because a node is missing the class_type property.',
+    },
   ])('formats a prompt-level error with $name', ({ error, expected }) => {
     expect(new PromptExecutionError({ error }).toString()).toBe(expected)
   })
@@ -64,31 +64,31 @@ describe('ComfyApi response boundaries', () => {
       name: 'omits details, as the cloud contract allows',
       reason: {
         type: 'unknown_node_class',
-        message: "this deployment's build does not contain SomeCustomNode."
+        message: "this deployment's build does not contain SomeCustomNode.",
       },
       expected:
         '\nSomeCustomNode:\n    - ' +
-        "this deployment's build does not contain SomeCustomNode."
+        "this deployment's build does not contain SomeCustomNode.",
     },
     {
       name: 'sends empty details, as core ComfyUI does',
       reason: {
         type: 'prompt_no_outputs',
         message: 'Prompt has no outputs',
-        details: ''
+        details: '',
       },
-      expected: '\nSomeCustomNode:\n    - Prompt has no outputs'
+      expected: '\nSomeCustomNode:\n    - Prompt has no outputs',
     },
     {
       name: 'sends details',
       reason: {
         type: 'value_not_in_list',
         message: 'Value not in list',
-        details: 'ckpt_name: missing.safetensors'
+        details: 'ckpt_name: missing.safetensors',
       },
       expected:
-        '\nSomeCustomNode:\n    - Value not in list: ckpt_name: missing.safetensors'
-    }
+        '\nSomeCustomNode:\n    - Value not in list: ckpt_name: missing.safetensors',
+    },
   ])('formats a node error that $name', ({ reason, expected }) => {
     expect(
       new PromptExecutionError({
@@ -96,10 +96,10 @@ describe('ComfyApi response boundaries', () => {
           '12': {
             class_type: 'SomeCustomNode',
             errors: [reason],
-            dependent_outputs: []
-          }
-        }
-      }).toString()
+            dependent_outputs: [],
+          },
+        },
+      }).toString(),
     ).toBe(expected)
   })
 
@@ -107,12 +107,12 @@ describe('ComfyApi response boundaries', () => {
     { name: 'null response', payload: null },
     { name: 'missing data', payload: {} },
     { name: 'non-string data', payload: { data: 17 } },
-    { name: 'empty data', payload: { data: '' } }
+    { name: 'empty data', payload: { data: '' } },
   ])('rejects $name with the endpoint error', async ({ payload }) => {
     vi.mocked(global.fetch).mockResolvedValue(Response.json(payload))
 
     await expect(api.getGlobalSubgraphData('blueprint-17')).rejects.toThrow(
-      "Global subgraph 'blueprint-17' returned empty data"
+      "Global subgraph 'blueprint-17' returned empty data",
     )
   })
 
@@ -126,9 +126,9 @@ describe('ComfyApi response boundaries', () => {
           name: 'preview.png',
           preview_url: '/preview.png',
           public: false,
-          storage_url: '/assets/preview.png'
-        }
-      ]
+          storage_url: '/assets/preview.png',
+        },
+      ],
     }
     vi.mocked(global.fetch).mockResolvedValue(Response.json(response))
 
@@ -145,14 +145,14 @@ describe('ComfyApi response boundaries', () => {
             name: 'preview.png',
             preview_url: '/preview.png',
             public: false,
-            storage_url: '/assets/preview.png'
-          }
-        ]
-      })
+            storage_url: '/assets/preview.png',
+          },
+        ],
+      }),
     )
 
     await expect(api.getShareableAssets({})).rejects.toMatchObject({
-      name: 'ZodError'
+      name: 'ZodError',
     })
   })
 
@@ -160,15 +160,15 @@ describe('ComfyApi response boundaries', () => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(
       new Response(JSON.stringify({ error_type: 'budget_check_unavailable' }), {
         status: 503,
-        headers: { 'Retry-After': '1' }
-      })
+        headers: { 'Retry-After': '1' },
+      }),
     )
 
     await expect(
       api.queuePrompt(0, {
         output: {},
-        workflow: zComfyWorkflow.parse(new LGraph().serialize())
-      })
+        workflow: zComfyWorkflow.parse(new LGraph().serialize()),
+      }),
     ).rejects.toMatchObject({ status: 503, retryAfter: '1' })
   })
 })

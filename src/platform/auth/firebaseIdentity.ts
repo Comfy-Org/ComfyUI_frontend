@@ -1,18 +1,19 @@
+import { createFirebaseIdentity } from '@comfyorg/account-core/firebase'
+import type { FirebaseOptions } from 'firebase/app'
 import {
   browserLocalPersistence,
   browserSessionPersistence,
-  indexedDBLocalPersistence
+  indexedDBLocalPersistence,
 } from 'firebase/auth'
 
-import { createFirebaseIdentity } from '@comfyorg/account-core/firebase'
-
+import { SafeStorage } from '@/base/storage/safeStorage'
 import { getFirebaseConfig } from '@/platform/auth/config/firebase'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 class FirebaseBeforeRemoteConfigError extends Error {
   constructor() {
     super(
-      'Firebase resolved before remote config loaded: initialize() belongs after the startup/remote-config phase'
+      'Firebase resolved before remote config loaded: initialize() belongs after the startup/remote-config phase',
     )
     this.name = 'FirebaseBeforeRemoteConfigError'
   }
@@ -25,21 +26,44 @@ function loadedFirebaseConfig() {
   return getFirebaseConfig()
 }
 
-/**
- * `[DEFAULT]` keeps the session key persisted sign-ins and the e2e seed are
- * stored under. Firebase reads an existing user from every listed persistence
- * in order and migrates it into the first available one, so a session that
- * vuefire's IndexedDB default persisted (the e2e seed too) is restored and
- * settles in localStorage, where `setPersistence(auth, browserLocalPersistence)`
- * used to move it.
- */
+const AUTH_RECORD_ROOM = 16 * 1024
+const AUTH_ROOM_PROBE_KEY = '__comfy_auth_room_probe__'
+const APP_NAME = '[DEFAULT]'
+
+const localStorageFirst = [
+  browserLocalPersistence,
+  indexedDBLocalPersistence,
+  browserSessionPersistence,
+]
+const indexedDBFirst = [
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+]
+
+function localStorageHasRoomForAuth(storage: SafeStorage): boolean {
+  if (
+    storage.setItem(AUTH_ROOM_PROBE_KEY, 'x'.repeat(AUTH_RECORD_ROOM)) !== 'ok'
+  ) {
+    return false
+  }
+  storage.removeItem(AUTH_ROOM_PROBE_KEY)
+  return true
+}
+
+function authPersistenceFor({ apiKey }: FirebaseOptions) {
+  const storage = new SafeStorage(['localStorage'])
+  if (!storage.isPersistent) return localStorageFirst
+  const userKey = `firebase:authUser:${apiKey}:${APP_NAME}`
+  if (storage.getItem(userKey) !== null) return localStorageFirst
+  return localStorageHasRoomForAuth(storage)
+    ? localStorageFirst
+    : indexedDBFirst
+}
+
 export const firebaseIdentity = createFirebaseIdentity({
   options: loadedFirebaseConfig,
-  appName: '[DEFAULT]',
-  persistence: [
-    browserLocalPersistence,
-    indexedDBLocalPersistence,
-    browserSessionPersistence
-  ],
-  watchPopupSignIn: true
+  appName: APP_NAME,
+  persistenceFor: authPersistenceFor,
+  watchPopupSignIn: true,
 })

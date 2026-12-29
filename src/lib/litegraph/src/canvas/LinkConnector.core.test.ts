@@ -1,3 +1,8 @@
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { ConnectingLink } from '@comfyorg/graph-model/slots'
 // oxlint-disable no-empty-pattern
 import { test as baseTest, describe, expect, vi } from 'vitest'
 
@@ -5,7 +10,7 @@ import type {
   MovingInputLink,
   RerouteId,
   LinkNetwork,
-  ISlotType
+  ISlotType,
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
@@ -14,20 +19,14 @@ import {
   Reroute,
   LinkConnector,
   ToInputRenderLink,
-  LinkDirection
+  LinkDirection,
 } from '@/lib/litegraph/src/litegraph'
-import type { ConnectingLink } from '@comfyorg/graph-model/slots'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import {
-  createMockNodeInputSlot,
-  createMockNodeOutputSlot
-} from '@/utils/__tests__/litegraphTestUtils'
-
 import { registerLinkTopology } from '@/lib/litegraph/src/LLink'
 import { registerRerouteChain } from '@/lib/litegraph/src/Reroute'
+import {
+  createMockNodeInputSlot,
+  createMockNodeOutputSlot,
+} from '@/utils/__tests__/litegraphTestUtils'
 
 interface TestContext {
   network: LinkNetwork & {
@@ -42,7 +41,7 @@ interface TestContext {
     id: number,
     sourceId: number,
     targetId: number,
-    slotType?: ISlotType
+    slotType?: ISlotType,
   ) => LLink
 }
 
@@ -69,13 +68,13 @@ const test = baseTest.extend<TestContext>({
       _removeReroute: (id: RerouteId) => void reroutes.delete(id),
       add: (node: LGraphNode) => graph.add(node),
       rootGraph: graph,
-      id: graph.id
+      id: graph.id,
     })
   },
 
   setConnectingLinks: async (
     {},
-    use: (mock: (value: ConnectingLink[]) => void) => Promise<void>
+    use: (mock: (value: ConnectingLink[]) => void) => Promise<void>,
   ) => {
     const mock = vi.fn()
     await use(mock)
@@ -99,14 +98,14 @@ const test = baseTest.extend<TestContext>({
         id: number,
         sourceId: number,
         targetId: number,
-        slotType: ISlotType = 'number'
+        slotType: ISlotType = 'number',
       ): LLink => {
         const link = new LLink(toLinkId(id), slotType, sourceId, 0, targetId, 0)
         network.links.set(link.id, link)
         return link
-      }
+      },
     )
-  }
+  },
 })
 
 describe('LinkConnector', () => {
@@ -114,7 +113,7 @@ describe('LinkConnector', () => {
     expect(connector.state).toEqual({
       connectingTo: undefined,
       multi: false,
-      draggingExistingLinks: false
+      draggingExistingLinks: false,
     })
     expect(connector.renderLinks).toEqual([])
     expect(connector.inputLinks).toEqual([])
@@ -126,7 +125,7 @@ describe('LinkConnector', () => {
     test('should handle moving input links', ({
       network,
       connector,
-      createTestNode
+      createTestNode,
     }) => {
       const sourceNode = createTestNode(1)
       const targetNode = createTestNode(2)
@@ -148,14 +147,14 @@ describe('LinkConnector', () => {
 
     test('should not move input link if already connecting', ({
       connector,
-      network
+      network,
     }) => {
       connector.state.connectingTo = 'input'
 
       connector.moveInputLink(
         network,
         new LGraphNode('mock'),
-        createMockNodeInputSlot({ link: toLinkId(1) })
+        createMockNodeInputSlot({ link: toLinkId(1) }),
       )
 
       expect(console.error).toHaveBeenCalledWith('Already dragging links.')
@@ -167,7 +166,7 @@ describe('LinkConnector', () => {
     test('should handle moving output links', ({
       network,
       connector,
-      createTestNode
+      createTestNode,
     }) => {
       const sourceNode = createTestNode(1)
       const targetNode = createTestNode(2)
@@ -190,14 +189,14 @@ describe('LinkConnector', () => {
 
     test('should not move output link if already connecting', ({
       connector,
-      network
+      network,
     }) => {
       connector.state.connectingTo = 'output'
 
       connector.moveOutputLink(
         network,
         new LGraphNode('mock'),
-        createMockNodeOutputSlot({ links: [toLinkId(1)] })
+        createMockNodeOutputSlot({ links: [toLinkId(1)] }),
       )
 
       expect(console.error).toHaveBeenCalledWith('Already dragging links.')
@@ -209,7 +208,7 @@ describe('LinkConnector', () => {
     test('should handle dragging new link from output', ({
       network,
       connector,
-      createTestNode
+      createTestNode,
     }) => {
       const sourceNode = createTestNode(1)
       const slotType: ISlotType = 'number'
@@ -225,7 +224,7 @@ describe('LinkConnector', () => {
     test('should handle dragging new link from input', ({
       network,
       connector,
-      createTestNode
+      createTestNode,
     }) => {
       const targetNode = createTestNode(1)
       const slotType: ISlotType = 'number'
@@ -244,7 +243,7 @@ describe('LinkConnector', () => {
       network,
       connector,
       createTestNode,
-      createTestLink
+      createTestLink,
     }) => {
       const originNode = createTestNode(1)
       const targetNode = createTestNode(2)
@@ -296,7 +295,7 @@ describe('LinkConnector', () => {
       expect(connector.state).toEqual({
         connectingTo: undefined,
         multi: false,
-        draggingExistingLinks: false
+        draggingExistingLinks: false,
       })
       expect(connector.renderLinks).toEqual([])
       expect(connector.inputLinks).toEqual([])
@@ -310,7 +309,7 @@ describe('LinkConnector', () => {
   describe('Event Handling', () => {
     test('should handle event listeners until reset', ({
       connector,
-      createTestNode
+      createTestNode,
     }) => {
       const listener = vi.fn()
       connector.listenUntilReset('input-moved', listener)
@@ -323,7 +322,7 @@ describe('LinkConnector', () => {
         fromPos: [0, 0],
         fromDirection: LinkDirection.RIGHT,
         toType: 'input',
-        link: new LLink(toLinkId(1), 'number', 1, 0, 2, 0)
+        link: new LLink(toLinkId(1), 'number', 1, 0, 2, 0),
       } as MovingInputLink
 
       connector.events.dispatch('input-moved', mockRenderLink)

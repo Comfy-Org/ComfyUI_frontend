@@ -4,7 +4,7 @@ import {
   MISSING_CUSTOMER_MESSAGE,
   fetchWithCustomerRecovery,
   isCustomerEndpoint,
-  isMissingCustomerResponse
+  isMissingCustomerResponse,
 } from './customerRecovery'
 
 const BALANCE_URL = 'https://api.test/customers/balance'
@@ -12,7 +12,7 @@ const BALANCE_URL = 'https://api.test/customers/balance'
 function conflict(message = MISSING_CUSTOMER_MESSAGE): Response {
   return new Response(JSON.stringify({ message }), {
     status: 409,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -25,17 +25,19 @@ describe('isMissingCustomerResponse', () => {
     expect(await isMissingCustomerResponse(conflict())).toBe(true)
     expect(
       await isMissingCustomerResponse(conflict('Subscription already active')),
-      'a business conflict must not trigger provisioning or a blind retry'
+      'a business conflict must not trigger provisioning or a blind retry',
     ).toBe(false)
     expect(
-      await isMissingCustomerResponse(new Response('not json', { status: 409 }))
+      await isMissingCustomerResponse(
+        new Response('not json', { status: 409 }),
+      ),
     ).toBe(false)
     expect(
       await isMissingCustomerResponse(
         new Response(JSON.stringify({ message: MISSING_CUSTOMER_MESSAGE }), {
-          status: 404
-        })
-      )
+          status: 404,
+        }),
+      ),
     ).toBe(false)
   })
 
@@ -43,7 +45,7 @@ describe('isMissingCustomerResponse', () => {
     const response = conflict()
     await isMissingCustomerResponse(response)
     await expect(response.json()).resolves.toEqual({
-      message: MISSING_CUSTOMER_MESSAGE
+      message: MISSING_CUSTOMER_MESSAGE,
     })
   })
 })
@@ -53,7 +55,7 @@ describe('isCustomerEndpoint', () => {
     expect(isCustomerEndpoint('https://api.test/customers')).toBe(true)
     expect(isCustomerEndpoint(BALANCE_URL)).toBe(true)
     expect(isCustomerEndpoint('/customers/balance', 'https://api.test/')).toBe(
-      true
+      true,
     )
     expect(isCustomerEndpoint('https://api.test/customers-export')).toBe(false)
     expect(isCustomerEndpoint('https://api.test/workflows')).toBe(false)
@@ -71,7 +73,7 @@ describe('fetchWithCustomerRecovery', () => {
 
     const response = await fetchWithCustomerRecovery(BALANCE_URL, {
       request,
-      recoverMissingCustomer
+      recoverMissingCustomer,
     })
 
     expect(response.ok).toBe(true)
@@ -87,7 +89,7 @@ describe('fetchWithCustomerRecovery', () => {
       request,
       recoverMissingCustomer: async () => {
         throw new Error('customers endpoint down')
-      }
+      },
     })
 
     expect(response).toBe(original)
@@ -103,7 +105,7 @@ describe('fetchWithCustomerRecovery', () => {
 
     const response = await fetchWithCustomerRecovery(BALANCE_URL, {
       request,
-      recoverMissingCustomer: async () => {}
+      recoverMissingCustomer: async () => {},
     })
 
     expect(response).toBe(original)
@@ -114,13 +116,13 @@ describe('fetchWithCustomerRecovery', () => {
     [
       'a business 409',
       BALANCE_URL,
-      () => conflict('Subscription already active')
+      () => conflict('Subscription already active'),
     ],
     [
       'a 409 from a non-customer endpoint',
       'https://api.test/workflows',
-      () => conflict()
-    ]
+      () => conflict(),
+    ],
   ] as const)(
     'passes %s through without provisioning',
     async ([, url, respond]) => {
@@ -129,12 +131,12 @@ describe('fetchWithCustomerRecovery', () => {
 
       const response = await fetchWithCustomerRecovery(url, {
         request: async () => original,
-        recoverMissingCustomer
+        recoverMissingCustomer,
       })
 
       expect(response).toBe(original)
       expect(recoverMissingCustomer).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('neither provisions nor retries once the identity that started the request is gone', async () => {
@@ -144,13 +146,13 @@ describe('fetchWithCustomerRecovery', () => {
     const response = await fetchWithCustomerRecovery(BALANCE_URL, {
       request: async () => original,
       recoverMissingCustomer,
-      identityUnchanged: () => false
+      identityUnchanged: () => false,
     })
 
     expect(response).toBe(original)
     expect(
       recoverMissingCustomer,
-      'provisioning for a signed-out or switched account would create the wrong customer'
+      'provisioning for a signed-out or switched account would create the wrong customer',
     ).not.toHaveBeenCalled()
   })
 
@@ -164,7 +166,7 @@ describe('fetchWithCustomerRecovery', () => {
       recoverMissingCustomer: async () => {
         live = false
       },
-      identityUnchanged: () => live
+      identityUnchanged: () => live,
     })
 
     expect(response).toBe(original)

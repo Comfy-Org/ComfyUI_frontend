@@ -34,8 +34,8 @@ describe('SelectionResizeHandles', () => {
       new LGraphCanvas(
         createTestCanvasElement({ cssSize: [1000, 800] }),
         graph,
-        { skip_render: true }
-      )
+        { skip_render: true },
+      ),
     )
     canvas.selectItems(nodes)
     useCanvasStore().canvas = canvas
@@ -52,7 +52,7 @@ describe('SelectionResizeHandles', () => {
 
     const rightClick = new MouseEvent('contextmenu', {
       bubbles: true,
-      cancelable: true
+      cancelable: true,
     })
     handle.dispatchEvent(rightClick)
 
@@ -80,7 +80,7 @@ describe('SelectionResizeHandles', () => {
     const handle = await renderRightHandle()
     const pressOnCanvas = vi.fn()
     canvas.canvas.addEventListener('pointerdown', pressOnCanvas, {
-      capture: true
+      capture: true,
     })
     nodes[0].pin(true)
 
@@ -95,12 +95,12 @@ describe('SelectionResizeHandles', () => {
     await user.pointer({ keys: '[MouseLeft>]', target: handle })
     const pressOnCanvas = vi.fn()
     canvas.canvas.addEventListener('pointerdown', pressOnCanvas, {
-      capture: true
+      capture: true,
     })
 
     await user.pointer({
       keys: '[TouchA>]',
-      target: screen.getByRole('button', { name: 'Resize selection from top' })
+      target: screen.getByRole('button', { name: 'Resize selection from top' }),
     })
 
     expect(pressOnCanvas).not.toHaveBeenCalled()

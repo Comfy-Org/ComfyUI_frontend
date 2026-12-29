@@ -4,12 +4,12 @@ import { nextTick } from 'vue'
 import type {
   LGraph,
   Subgraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -24,8 +24,8 @@ vi.mock<unknown>(import('vue-router'), () => ({
   useRouter: () => ({
     push: vi.fn(),
     replace: vi.fn(),
-    options: { history: { state: {} } }
-  })
+    options: { history: { state: {} } },
+  }),
 }))
 vi.mock(import('@vueuse/router'), async () => {
   const { ref } = await import('vue')
@@ -44,12 +44,12 @@ async function showOnCanvas(root: LGraph) {
   stubCanvasGetContext()
   const canvas = new LGraphCanvas(document.createElement('canvas'), root, {
     skip_render: true,
-    skip_events: true
+    skip_events: true,
   })
   useCanvasStore().canvas = canvas
   vi.spyOn(app, 'canvasOrUndefined', 'get').mockReturnValue(canvas)
   canvas.canvas.addEventListener('litegraph:set-graph', () =>
-    useWorkflowStore().updateActiveGraph()
+    useWorkflowStore().updateActiveGraph(),
   )
   useSubgraphNavigationStore()
   await nextTick()
@@ -141,22 +141,22 @@ describe('subgraph navigation current host', () => {
   it.for([
     {
       name: 'deleted',
-      mutate: (root, host) => root.remove(host)
+      mutate: (root, host) => root.remove(host),
     },
     {
       name: 'moved to another graph',
       mutate: (root, host, other) => {
         root.remove(host)
         other.add(host)
-      }
+      },
     },
     {
       name: 'replaced with another target definition',
       mutate: (root, host, other) => {
         root.remove(host)
         root.add(createTestSubgraphNode(other, { id: host.id }))
-      }
-    }
+      },
+    },
   ] satisfies {
     name: string
     mutate: (root: LGraph, host: SubgraphNode, other: Subgraph) => void

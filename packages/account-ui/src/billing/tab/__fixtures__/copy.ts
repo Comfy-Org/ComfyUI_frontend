@@ -24,6 +24,6 @@ export const planRowCopy: PlanRowCopy = {
     manage: 'Manage',
     subscribe: 'Subscribe',
     choosePlan: 'Choose a plan',
-    contactSales: 'Contact sales'
-  }
+    contactSales: 'Contact sales',
+  },
 }

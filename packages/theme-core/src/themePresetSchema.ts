@@ -1,6 +1,5 @@
-import { z } from 'zod'
-
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import { z } from 'zod'
 
 const nodeSlotSchema = z.object({
   CLIP: z.string(),
@@ -18,7 +17,7 @@ const nodeSlotSchema = z.object({
   GUIDER: z.string(),
   SAMPLER: z.string(),
   SIGMAS: z.string(),
-  TAESD: z.string()
+  TAESD: z.string(),
 })
 
 const litegraphBaseSchema = z.object({
@@ -35,7 +34,7 @@ const litegraphBaseSchema = z.object({
     z.literal(RenderShape.BOX),
     z.literal(RenderShape.ROUND),
     z.literal(RenderShape.CARD),
-    z.string()
+    z.string(),
   ]),
   NODE_WIDGET_GAP: z.number(),
   NODE_LIGHTNESS: z.number().optional(),
@@ -53,7 +52,7 @@ const litegraphBaseSchema = z.object({
   EVENT_LINK_COLOR: z.string(),
   CONNECTING_LINK_COLOR: z.string(),
   BADGE_FG_COLOR: z.string(),
-  BADGE_BG_COLOR: z.string()
+  BADGE_BG_COLOR: z.string(),
 })
 
 export const comfyBaseSchema = z.object({
@@ -83,7 +82,7 @@ export const comfyBaseSchema = z.object({
   ['interface-floating-panel-shadow']: z.string().optional(),
   ['interface-panel-hover-surface']: z.string().optional(),
   ['interface-panel-selected-surface']: z.string().optional(),
-  ['interface-button-hover-surface']: z.string().optional()
+  ['interface-button-hover-surface']: z.string().optional(),
 })
 
 const pxLength = z.string().regex(/^-?\d+(\.\d+)?px$/)
@@ -92,7 +91,7 @@ const pxThemeTokenSchemas = {
   ['node-header-height']: pxLength,
   ['node-slot-inset']: pxLength,
   ['node-slot-block-margin-bottom']: pxLength,
-  ['node-socket-row-overlap']: pxLength
+  ['node-socket-row-overlap']: pxLength,
 }
 
 /** Theme tokens that layout code reads as numbers; each holds a px length. */
@@ -133,7 +132,7 @@ export const themeSchema = z
     ['chart-3']: z.string(),
     ['chart-4']: z.string(),
     ['chart-5']: z.string(),
-    ['shadow-color']: z.string()
+    ['shadow-color']: z.string(),
   })
   .partial()
 
@@ -141,14 +140,14 @@ const colorsSchema = z.object({
   node_slot: nodeSlotSchema,
   litegraph_base: litegraphBaseSchema,
   comfy_base: comfyBaseSchema,
-  theme: themeSchema.optional()
+  theme: themeSchema.optional(),
 })
 
 const partialColorsSchema = z.object({
   node_slot: nodeSlotSchema.partial(),
   litegraph_base: litegraphBaseSchema.partial(),
   comfy_base: comfyBaseSchema.partial(),
-  theme: themeSchema.optional()
+  theme: themeSchema.optional(),
 })
 
 export const themePresetSchema = z
@@ -158,7 +157,7 @@ export const themePresetSchema = z
     colors: partialColorsSchema,
     light_theme: z.boolean().optional(),
     stylesheet: z.string().optional(),
-    canvas_background_mode: z.enum(['tile', 'cover']).optional()
+    canvas_background_mode: z.enum(['tile', 'cover']).optional(),
   })
   .passthrough()
 

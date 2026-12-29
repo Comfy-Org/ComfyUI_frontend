@@ -1,3 +1,5 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 /**
  * Tests for NodeHeader subgraph functionality
  */
@@ -5,18 +7,15 @@ import { render, screen, fireEvent } from '@testing-library/vue'
 import type { Pinia } from 'pinia'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 const SUBGRAPH_ID = '00000000-0000-4000-8000-000000000002'
 const mockApp: {
@@ -27,7 +26,7 @@ const mockApp: {
 } = vi.hoisted(() => ({ nodeOutputs: {}, nodePreviewImages: {} }))
 // Mock dependencies
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: mockApp
+  app: mockApp,
 }))
 
 vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
@@ -39,9 +38,9 @@ vi.mock<unknown>(import('@/i18n'), () => ({
   t: vi.fn((key) => key),
   i18n: {
     global: {
-      t: vi.fn((key) => key)
-    }
-  }
+      t: vi.fn((key) => key),
+    },
+  },
 }))
 
 const i18n = createI18n({
@@ -49,7 +48,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 describe('Vue Node - Subgraph Functionality', () => {
@@ -64,8 +63,8 @@ describe('Vue Node - Subgraph Functionality', () => {
     vi.mocked(getNodeByLocatorId).mockReturnValue(
       createMockLGraphNode({
         isSubgraphNode: (): this is SubgraphNode => isSubgraph,
-        computeSize: (): [number, number] => [140, 26]
-      })
+        computeSize: (): [number, number] => [140, 26],
+      }),
     )
   }
 
@@ -83,7 +82,7 @@ describe('Vue Node - Subgraph Functionality', () => {
     flags: {},
     inputs: [],
     outputs: [],
-    properties: {}
+    properties: {},
   })
 
   const renderComponent = (props: { nodeData: NodeState }) => {
@@ -91,8 +90,8 @@ describe('Vue Node - Subgraph Functionality', () => {
     return render(LGraphNode, {
       props,
       global: {
-        plugins: [pinia, i18n]
-      }
+        plugins: [pinia, i18n],
+      },
     })
   }
 
@@ -100,7 +99,7 @@ describe('Vue Node - Subgraph Functionality', () => {
     await setupMocks(true) // isSubgraph = true
 
     renderComponent({
-      nodeData: createMockNodeData('test-node-1')
+      nodeData: createMockNodeData('test-node-1'),
     })
 
     await nextTick()
@@ -112,13 +111,13 @@ describe('Vue Node - Subgraph Functionality', () => {
     await setupMocks(false) // isSubgraph = false
 
     renderComponent({
-      nodeData: createMockNodeData('test-node-1')
+      nodeData: createMockNodeData('test-node-1'),
     })
 
     await nextTick()
 
     expect(
-      screen.queryByTestId('subgraph-enter-button')
+      screen.queryByTestId('subgraph-enter-button'),
     ).not.toBeInTheDocument()
   })
 
@@ -126,7 +125,7 @@ describe('Vue Node - Subgraph Functionality', () => {
     await setupMocks(true) // isSubgraph = true
 
     renderComponent({
-      nodeData: createMockNodeData('test-node-1', SUBGRAPH_ID)
+      nodeData: createMockNodeData('test-node-1', SUBGRAPH_ID),
     })
 
     await nextTick()
@@ -134,7 +133,7 @@ describe('Vue Node - Subgraph Functionality', () => {
     // Should call getNodeByLocatorId with correct locator ID
     expect(getNodeByLocatorId).toHaveBeenCalledWith(
       expect.anything(),
-      `${SUBGRAPH_ID}:test-node-1`
+      `${SUBGRAPH_ID}:test-node-1`,
     )
 
     expect(screen.getByTestId('subgraph-enter-button')).toBeInTheDocument()
@@ -144,7 +143,7 @@ describe('Vue Node - Subgraph Functionality', () => {
     await setupMocks(true) // isSubgraph = true
 
     const { container } = renderComponent({
-      nodeData: createMockNodeData('test-node-1')
+      nodeData: createMockNodeData('test-node-1'),
     })
 
     await nextTick()

@@ -12,12 +12,12 @@ const SCRIPT = join(import.meta.dirname, 'coverage-report.ts')
 const TRACEFILE = Array.from(
   { length: 3 },
   (_, index) =>
-    `SF:src/components/Component${index}.vue\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\n`
+    `SF:src/components/Component${index}.vue\nDA:1,1\nDA:2,0\nLF:2\nLH:1\nend_of_record\n`,
 ).join('')
 
 function render(
   metadata: Record<string, unknown> | string | null,
-  tracefile = TRACEFILE
+  tracefile = TRACEFILE,
 ): string {
   const dir = mkdtempSync(join(tmpdir(), 'coverage-report-'))
   const lcov = join(dir, 'coverage.lcov')
@@ -25,7 +25,7 @@ function render(
   if (metadata !== null) {
     writeFileSync(
       join(dir, 'coverage-metadata.json'),
-      typeof metadata === 'string' ? metadata : JSON.stringify(metadata)
+      typeof metadata === 'string' ? metadata : JSON.stringify(metadata),
     )
   }
   try {
@@ -35,7 +35,7 @@ function render(
     // stdout regardless would let a case pass on output the report never got.
     if (result.status !== 0) {
       throw new Error(
-        `coverage-report.ts exited ${result.status}: ${result.stderr}`
+        `coverage-report.ts exited ${result.status}: ${result.stderr}`,
       )
     }
     return result.stdout
@@ -54,7 +54,7 @@ describe('coverage-report shard banner', () => {
     expect(output.split('\n')[0]).toBe('## 🔬 E2E Coverage: 🟡 50.0% of lines')
     expect(output.split('<details>')[0]).not.toContain('| Metric |')
     expect(output).toMatch(
-      /<summary>Coverage totals<\/summary>\n\n\| Metric[\s\S]*\| Lines \| 3 \| 6 \| 50.0%[\s\S]*\n\n<\/details>/
+      /<summary>Coverage totals<\/summary>\n\n\| Metric[\s\S]*\| Lines \| 3 \| 6 \| 50.0%[\s\S]*\n\n<\/details>/,
     )
   })
 
@@ -67,7 +67,7 @@ describe('coverage-report shard banner', () => {
     expect(output).not.toContain('[!WARNING]')
     expect(output).toContain('cannot be confirmed comparable')
     expect(output.split('<details>')[0]).toContain(
-      'Fix the failing shards and re-run coverage'
+      'Fix the failing shards and re-run coverage',
     )
   })
 
@@ -90,7 +90,7 @@ describe('coverage-report shard banner', () => {
   it.for([
     ['absent metadata', null],
     ['malformed metadata', '{ truncated'],
-    ['an unverified merge', { complete: false }]
+    ['an unverified merge', { complete: false }],
   ] as const)('still reports the totals with %s', ([, metadata]) => {
     expect(render(metadata)).toContain('| Lines | 3 | 6 | 50.0%')
   })
@@ -101,7 +101,7 @@ describe('coverage-report line totals', () => {
     const output = render({ complete: true }, '')
 
     expect(output.split('\n')[0]).toBe(
-      '## 🔬 E2E Coverage: ⚠️ No line coverage recorded'
+      '## 🔬 E2E Coverage: ⚠️ No line coverage recorded',
     )
   })
 })

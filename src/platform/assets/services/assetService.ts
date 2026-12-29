@@ -1,23 +1,17 @@
-import type {
-  ImportPublishedAssetsRequest,
-  ListAssetsData
-} from '@comfyorg/ingest-types'
-import { partition, uniq } from 'es-toolkit'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { fromZodError } from 'zod-validation-error'
-import { z } from 'zod'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { st } from '@/i18n'
-import { ASSETS_SEED_FAST_COMPLETE_EVENT } from '@/platform/assets/constants/assetEvents'
-
+import {
+  getAssetCategories,
+  getAssetFilename,
+  isModelTypeCovered,
+  MODELS_TAG,
+  MISSING_TAG,
+} from '@comfyorg/assets-core/metadata'
 import {
   assetFilenameSchema,
   assetItemSchema,
   assetResponseSchema,
   assetUpdatedSchema,
   asyncUploadResponseSchema,
-  tagsOperationResultSchema
+  tagsOperationResultSchema,
 } from '@comfyorg/assets-core/schema'
 import type {
   AssetId,
@@ -28,22 +22,31 @@ import type {
   AssetUpdatePayload,
   AsyncUploadResponse,
   ModelFile,
-  TagsOperationResult
+  TagsOperationResult,
 } from '@comfyorg/assets-core/schema'
-import {
-  getAssetCategories,
-  getAssetFilename,
-  isModelTypeCovered,
-  MODELS_TAG,
-  MISSING_TAG
-} from '@comfyorg/assets-core/metadata'
+import type {
+  ImportPublishedAssetsRequest,
+  ListAssetsData,
+} from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { partition, uniq } from 'es-toolkit'
+import { z } from 'zod'
+import { fromZodError } from 'zod-validation-error'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { st } from '@/i18n'
+import { ASSETS_SEED_FAST_COMPLETE_EVENT } from '@/platform/assets/constants/assetEvents'
 import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
+import {
+  LOAD_VAE_NODE,
+  VAE_APPROX_FOLDER,
+} from '@/platform/assets/utils/loadVaeModels'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
+import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { api } from '@/scripts/api'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
 
 export interface PaginationOptions {
   limit?: number
@@ -66,9 +69,12 @@ export interface WorkspaceLibraryModels {
 
 interface AssetRequestOptions extends PaginationOptions {
   includeTags: string[]
+  anyTags?: string[]
   excludeTags?: string[]
   includePublic?: boolean
   workspaceLibrary?: boolean
+  /** Skips Cloud's count query, which makes the response `total` a lower bound. */
+  skipTotal?: boolean
   after?: string
   signal?: AbortSignal
 }
@@ -94,109 +100,109 @@ function getLocalizedErrorMessage(errorCode: string): string {
     FILE_TOO_LARGE: st('assetBrowser.errorFileTooLarge', 'File too large'),
     FORMAT_NOT_ALLOWED: st(
       'assetBrowser.errorFormatNotAllowed',
-      'Format not allowed'
+      'Format not allowed',
     ),
     UNSAFE_PICKLE_SCAN: st(
       'assetBrowser.errorUnsafePickleScan',
-      'Unsafe pickle scan'
+      'Unsafe pickle scan',
     ),
     UNSAFE_VIRUS_SCAN: st(
       'assetBrowser.errorUnsafeVirusScan',
-      'Unsafe virus scan'
+      'Unsafe virus scan',
     ),
     MODEL_TYPE_NOT_SUPPORTED: st(
       'assetBrowser.errorModelTypeNotSupported',
-      'Model type not supported'
+      'Model type not supported',
     ),
 
     // HTTP 400 - Bad Request
     INVALID_URL: st('assetBrowser.errorInvalidUrl', 'Please provide a URL.'),
     INVALID_URL_FORMAT: st(
       'assetBrowser.errorInvalidUrlFormat',
-      'The URL format is invalid. Please check and try again.'
+      'The URL format is invalid. Please check and try again.',
     ),
     UNSUPPORTED_SOURCE: st(
       'assetBrowser.errorUnsupportedSource',
-      'This URL is not supported. Only Hugging Face and Civitai URLs are allowed.'
+      'This URL is not supported. Only Hugging Face and Civitai URLs are allowed.',
     ),
 
     // HTTP 401 - Unauthorized
     UNAUTHORIZED: st(
       'assetBrowser.errorUnauthorized',
-      'Please sign in to continue.'
+      'Please sign in to continue.',
     ),
 
     // HTTP 422 - External Source Errors
     USER_TOKEN_INVALID: st(
       'assetBrowser.errorUserTokenInvalid',
-      'Your stored API token is invalid or expired. Please update your token in settings.'
+      'Your stored API token is invalid or expired. Please update your token in settings.',
     ),
     USER_TOKEN_ACCESS_DENIED: st(
       'assetBrowser.errorUserTokenAccessDenied',
-      'Your API token does not have access to this resource. Please check your token permissions.'
+      'Your API token does not have access to this resource. Please check your token permissions.',
     ),
     UNAUTHORIZED_SOURCE: st(
       'assetBrowser.errorUnauthorizedSource',
-      'This resource requires authentication. Please add your API token in settings.'
+      'This resource requires authentication. Please add your API token in settings.',
     ),
     ACCESS_FORBIDDEN: st(
       'assetBrowser.errorAccessForbidden',
-      'Access to this resource is forbidden.'
+      'Access to this resource is forbidden.',
     ),
     RESOURCE_NOT_FOUND: st(
       'assetBrowser.errorResourceNotFound',
-      'The file was not found. Please check the URL and try again.'
+      'The file was not found. Please check the URL and try again.',
     ),
     RATE_LIMITED: st(
       'assetBrowser.errorRateLimited',
-      'Too many requests. Please try again in a few minutes.'
+      'Too many requests. Please try again in a few minutes.',
     ),
     SOURCE_SERVER_ERROR: st(
       'assetBrowser.errorSourceServerError',
-      'The source server is experiencing issues. Please try again later.'
+      'The source server is experiencing issues. Please try again later.',
     ),
     NETWORK_TIMEOUT: st(
       'assetBrowser.errorNetworkTimeout',
-      'Request timed out. Please try again.'
+      'Request timed out. Please try again.',
     ),
     CONNECTION_REFUSED: st(
       'assetBrowser.errorConnectionRefused',
-      'Unable to connect to the source. Please try again later.'
+      'Unable to connect to the source. Please try again later.',
     ),
     INVALID_HOST: st(
       'assetBrowser.errorInvalidHost',
-      'The source URL hostname could not be resolved.'
+      'The source URL hostname could not be resolved.',
     ),
     NETWORK_ERROR: st(
       'assetBrowser.errorNetworkError',
-      'A network error occurred. Please check your connection and try again.'
+      'A network error occurred. Please check your connection and try again.',
     ),
     REQUEST_CANCELLED: st(
       'assetBrowser.errorRequestCancelled',
-      'Request was cancelled.'
+      'Request was cancelled.',
     ),
     DOWNLOAD_CANCELLED: st(
       'assetBrowser.errorDownloadCancelled',
-      'Download was cancelled.'
+      'Download was cancelled.',
     ),
     METADATA_FETCH_FAILED: st(
       'assetBrowser.errorMetadataFetchFailed',
-      'Failed to fetch file information from the source.'
+      'Failed to fetch file information from the source.',
     ),
     HTTP_ERROR: st(
       'assetBrowser.errorHttpError',
-      'An error occurred while fetching metadata.'
+      'An error occurred while fetching metadata.',
     ),
 
     // HTTP 500 - Internal Server Errors
     SERVICE_UNAVAILABLE: st(
       'assetBrowser.errorServiceUnavailable',
-      'Service temporarily unavailable. Please try again later.'
+      'Service temporarily unavailable. Please try again later.',
     ),
     INTERNAL_ERROR: st(
       'assetBrowser.errorInternalError',
-      'An unexpected error occurred. Please try again.'
-    )
+      'An unexpected error occurred. Please try again.',
+    ),
   }
   return (
     errorMessages[errorCode] ||
@@ -220,7 +226,7 @@ const DEFAULT_EXCLUDED_ASSET_TAGS = [MISSING_TAG]
 const EMPTY_PAGE: AssetResponse = { assets: [], total: 0, has_more: false }
 
 const uploadedAssetResponseSchema = assetItemSchema.extend({
-  created_new: z.boolean()
+  created_new: z.boolean(),
 })
 
 function normalizeAssetTags(tags: string[]): string[] {
@@ -242,7 +248,7 @@ function compareLoaderPaths(a: string, b: string): number {
     const bIsFile = i === bSegments.length - 1
     if (aIsFile !== bIsFile) return aIsFile ? 1 : -1
     const order = aSegments[i].localeCompare(bSegments[i], undefined, {
-      numeric: true
+      numeric: true,
     })
     if (order !== 0) return order
   }
@@ -265,7 +271,7 @@ function validateAssetResponse(data: unknown): AssetResponse {
 }
 
 function validateUploadedAssetResponse(
-  data: unknown
+  data: unknown,
 ): AssetItem & { created_new: boolean } {
   const result = uploadedAssetResponseSchema.safeParse(data)
   if (result.success) {
@@ -276,8 +282,8 @@ function validateUploadedAssetResponse(
   throw new Error(
     st(
       'assetBrowser.errorUploadFailed',
-      'Failed to upload asset. Please try again.'
-    )
+      'Failed to upload asset. Please try again.',
+    ),
   )
 }
 
@@ -318,17 +324,19 @@ function createAssetService() {
    */
   async function handleAssetRequest(
     options: AssetRequestOptions,
-    context: string
+    context: string,
   ): Promise<AssetResponse> {
     const {
       includeTags,
+      anyTags,
       excludeTags = DEFAULT_EXCLUDED_ASSET_TAGS,
       limit = DEFAULT_LIMIT,
       offset,
       after,
       includePublic,
       workspaceLibrary,
-      signal
+      skipTotal,
+      signal,
     } = options
     const normalizedIncludeTags = normalizeAssetTags(includeTags)
     const normalizedExcludeTags = normalizeAssetTags(excludeTags)
@@ -336,8 +344,9 @@ function createAssetService() {
     const queryParams = new URLSearchParams({
       include_tags: normalizedIncludeTags.join(','),
       limit: limit.toString(),
-      ...cappedTotalParams()
+      ...cappedTotalParams(),
     })
+    if (anyTags) queryParams.set('tags_any', anyTags.join(','))
     if (normalizedExcludeTags.length > 0) {
       queryParams.set('exclude_tags', normalizedExcludeTags.join(','))
     }
@@ -352,6 +361,9 @@ function createAssetService() {
     if (workspaceLibrary) {
       queryParams.set(WORKSPACE_LIBRARY_PARAM, 'true')
     }
+    if (skipTotal) {
+      queryParams.set('include_total', 'false')
+    }
 
     const url = `${ASSETS_ENDPOINT}?${queryParams.toString()}`
     const res = signal
@@ -359,7 +371,7 @@ function createAssetService() {
       : await api.fetchApi(url)
     if (!res.ok) {
       throw new Error(
-        `Unable to load ${context}: Server returned ${res.status}. Please try again.`
+        `Unable to load ${context}: Server returned ${res.status}. Please try again.`,
       )
     }
     const data = await res.json()
@@ -376,7 +388,7 @@ function createAssetService() {
    * no category tag are dropped with a warning rather than hidden silently.
    */
   async function buildModelBuckets(
-    modelTypeMode: boolean
+    modelTypeMode: boolean,
   ): Promise<Map<string, AssetItem[]>> {
     // Private-only, matching the legacy per-folder listing this walk
     // replaces: the local sidebar never surfaced public/community assets.
@@ -388,7 +400,7 @@ function createAssetService() {
 
       if (folders.length === 0) {
         console.warn(
-          `Asset ${asset.id} (${asset.name}) is tagged '${MODELS_TAG}' but has no model category; skipping.`
+          `Asset ${asset.id} (${asset.name}) is tagged '${MODELS_TAG}' but has no model category; skipping.`,
         )
         continue
       }
@@ -398,7 +410,7 @@ function createAssetService() {
       // and `name` is deprecated for path semantics.
       if (modelTypeMode && !asset.loader_path) {
         console.warn(
-          `Asset ${asset.id} (${asset.name}) has no loader_path; skipping.`
+          `Asset ${asset.id} (${asset.name}) has no loader_path; skipping.`,
         )
         continue
       }
@@ -409,7 +421,7 @@ function createAssetService() {
       const loaderValue = asset.loader_path ?? getAssetFilename(asset)
       if (!assetFilenameSchema.safeParse(loaderValue).success) {
         console.warn(
-          `Asset ${asset.id} (${asset.name}) has an unsafe loader path ('${loaderValue}'); skipping.`
+          `Asset ${asset.id} (${asset.name}) has an unsafe loader path ('${loaderValue}'); skipping.`,
         )
         continue
       }
@@ -425,8 +437,8 @@ function createAssetService() {
       bucket.sort((a, b) =>
         compareLoaderPaths(
           a.loader_path ?? getAssetFilename(a),
-          b.loader_path ?? getAssetFilename(b)
-        )
+          b.loader_path ?? getAssetFilename(b),
+        ),
       )
     }
 
@@ -478,8 +490,8 @@ function createAssetService() {
           (asset) =>
             !(modelTypeMode && isModelTypeCovered(asset)) &&
             asset.tags.some(
-              (tag) => tag === folder || tag.startsWith(`${folder}/`)
-            )
+              (tag) => tag === folder || tag.startsWith(`${folder}/`),
+            ),
         )
 
     return (assets ?? []).map((asset) => ({
@@ -497,7 +509,7 @@ function createAssetService() {
       // collide (/view_metadata searches roots in order without an index),
       // as are loader widget values; lifting this needs the backend to carry
       // root identity on assets.
-      pathIndex: 0
+      pathIndex: 0,
     }))
   }
 
@@ -512,11 +524,11 @@ function createAssetService() {
     const res = await api.fetchApi(ASSETS_SEED_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roots: ['models'] })
+      body: JSON.stringify({ roots: ['models'] }),
     })
     if (!res.ok && res.status !== 409) {
       throw new Error(
-        `Unable to start asset scan: Server returned ${res.status}`
+        `Unable to start asset scan: Server returned ${res.status}`,
       )
     }
   }
@@ -546,7 +558,7 @@ function createAssetService() {
    */
   function isAssetBrowserEligible(
     nodeType: string | undefined,
-    widgetName: string
+    widgetName: string,
   ): boolean {
     if (!nodeType || !widgetName) return false
     return useModelToNodeStore().isModelWidget(nodeType, widgetName)
@@ -571,7 +583,7 @@ function createAssetService() {
    */
   function shouldUseWidgetAssetPicker(
     nodeType: string | undefined,
-    widgetName: string
+    widgetName: string,
   ): boolean {
     return (
       isWidgetAssetPickerEnabled() &&
@@ -591,7 +603,7 @@ function createAssetService() {
    */
   async function getAssetsForNodeType(
     nodeType: string,
-    options: PaginationOptions = {}
+    options: PaginationOptions = {},
   ): Promise<AssetItem[]> {
     const data = await getAssetsPageForNodeType(nodeType, options)
 
@@ -605,14 +617,14 @@ function createAssetService() {
    *
    * Unlike {@link getAssetsForNodeType}, the full response envelope is
    * returned so callers can drive keyset cursor pagination from
-   * `next_cursor`/`has_more`.
+   * `next_cursor`/`has_more`. On Cloud `total` is only a lower bound.
    *
    * @param nodeType - The ComfyUI node type (e.g., 'CheckpointLoaderSimple')
    * @param options - Pagination options
    * @param options.limit - Maximum number of assets to return (default: 500)
    * @param options.offset - Number of assets to skip (ignored when `after` is set)
    * @param options.after - Keyset cursor from a prior response's `next_cursor`
-   * @param options.signal - Optional abort signal for cancelling the request
+   * @param options.signal - Optional abort signal for canceling the request
    * @returns Promise<AssetResponse> - Page of assets plus pagination metadata
    */
   async function getAssetsPageForNodeType(
@@ -621,8 +633,8 @@ function createAssetService() {
       limit = DEFAULT_LIMIT,
       offset = 0,
       after,
-      signal
-    }: AssetPaginationOptions = {}
+      signal,
+    }: AssetPaginationOptions = {},
   ): Promise<AssetResponse> {
     if (!nodeType || typeof nodeType !== 'string') {
       return EMPTY_PAGE
@@ -635,16 +647,19 @@ function createAssetService() {
       return EMPTY_PAGE
     }
 
+    const listsVideoTaes = nodeType === LOAD_VAE_NODE
     return await handleAssetRequest(
       {
-        includeTags: [MODELS_TAG, category],
+        includeTags: listsVideoTaes ? [MODELS_TAG] : [MODELS_TAG, category],
+        anyTags: listsVideoTaes ? [category, VAE_APPROX_FOLDER] : undefined,
         limit,
         offset,
         after,
         includePublic: true,
-        signal
+        skipTotal: true,
+        signal,
       },
-      `assets for ${nodeType}`
+      `assets for ${nodeType}`,
     )
   }
 
@@ -659,7 +674,7 @@ function createAssetService() {
     const res = await api.fetchApi(`${ASSETS_ENDPOINT}/${id}`)
     if (!res.ok) {
       throw new Error(
-        `Unable to load asset details for ${id}: Server returned ${res.status}. Please try again.`
+        `Unable to load asset details for ${id}: Server returned ${res.status}. Please try again.`,
       )
     }
     const data = await res.json()
@@ -679,7 +694,7 @@ function createAssetService() {
    * @param options - Pagination options
    * @param options.limit - Maximum number of assets to return (default: 500)
    * @param options.offset - Number of assets to skip (default: 0)
-   * @param options.signal - Optional abort signal for cancelling the request
+   * @param options.signal - Optional abort signal for canceling the request
    * @returns Promise<AssetItem[]> - Full asset objects filtered by tag, excluding missing assets
    */
   async function getAssetsByTag(
@@ -689,14 +704,14 @@ function createAssetService() {
       limit = DEFAULT_LIMIT,
       offset = 0,
       after,
-      signal
-    }: AssetPaginationOptions = {}
+      signal,
+    }: AssetPaginationOptions = {},
   ): Promise<AssetItem[]> {
     const data = await getAssetsPageByTag(tag, includePublic, {
       limit,
       offset,
       after,
-      signal
+      signal,
     })
 
     return data.assets
@@ -712,26 +727,26 @@ function createAssetService() {
       limit = DEFAULT_LIMIT,
       offset = 0,
       after,
-      signal
-    }: AssetPaginationOptions = {}
+      signal,
+    }: AssetPaginationOptions = {},
   ): Promise<AssetResponse> {
     return await handleAssetRequest(
       { includeTags: [tag], limit, offset, after, includePublic, signal },
-      `assets for tag ${tag}`
+      `assets for tag ${tag}`,
     )
   }
 
   async function getWorkspaceLibraryAssetsPage(
-    options: AssetPaginationOptions = {}
+    options: AssetPaginationOptions = {},
   ): Promise<AssetResponse> {
     return handleAssetRequest(
       {
         ...options,
         includeTags: [MODELS_TAG],
         includePublic: false,
-        workspaceLibrary: true
+        workspaceLibrary: true,
       },
-      'workspace library models'
+      'workspace library models',
     )
   }
 
@@ -748,7 +763,7 @@ function createAssetService() {
    * @param includePublic - Whether to include public assets (default: true)
    * @param options - Pagination options
    * @param options.limit - Page size for each request (default: 500)
-   * @param options.signal - Optional abort signal for cancelling requests
+   * @param options.signal - Optional abort signal for canceling requests
    * @returns Promise<AssetItem[]> - Full asset objects filtered by tag
    */
   async function getAllAssetsByTag(
@@ -756,22 +771,22 @@ function createAssetService() {
     includePublic: boolean = true,
     {
       limit = DEFAULT_LIMIT,
-      signal
-    }: Pick<AssetPaginationOptions, 'limit' | 'signal'> = {}
+      signal,
+    }: Pick<AssetPaginationOptions, 'limit' | 'signal'> = {},
   ): Promise<AssetItem[]> {
     return walkAssetPages(`tag '${tag}'`, signal, (after) =>
       getAssetsPageByTag(tag, includePublic, {
         limit: limit > 0 ? limit : DEFAULT_LIMIT,
         after,
-        signal
-      })
+        signal,
+      }),
     )
   }
 
   async function walkAssetPages(
     label: string,
     signal: AbortSignal | undefined,
-    fetchPage: (after: string | undefined) => Promise<AssetResponse>
+    fetchPage: (after: string | undefined) => Promise<AssetResponse>,
   ): Promise<AssetItem[]> {
     const assets: AssetItem[] = []
     let after: string | undefined
@@ -781,7 +796,7 @@ function createAssetService() {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
       if (batchCount++ >= MAX_PAGINATION_BATCHES) {
         console.warn(
-          `Paginated walk for ${label} hit the ${MAX_PAGINATION_BATCHES}-batch backstop; returning a truncated listing.`
+          `Paginated walk for ${label} hit the ${MAX_PAGINATION_BATCHES}-batch backstop; returning a truncated listing.`,
         )
         return assets
       }
@@ -807,7 +822,7 @@ function createAssetService() {
    * Lists the unique loader names in one folder of the workspace library, the ones this deployment's Build runs apart from the ones its model rules block.
    */
   async function getWorkspaceLibraryModels(
-    folder: string
+    folder: string,
   ): Promise<WorkspaceLibraryModels> {
     const assets = await walkAssetPages(
       `workspace library folder '${folder}'`,
@@ -819,14 +834,14 @@ function createAssetService() {
             includePublic: false,
             workspaceLibrary: true,
             limit: DEFAULT_LIMIT,
-            after
+            after,
           },
-          `workspace library models in ${folder}`
-        )
+          `workspace library models in ${folder}`,
+        ),
     )
     const [blocked, runnable] = partition(
       assets,
-      (asset) => asset.blocked_by_model_policy === true
+      (asset) => asset.blocked_by_model_policy === true,
     )
     return { names: loaderNames(runnable), blocked: loaderNames(blocked) }
   }
@@ -835,18 +850,18 @@ function createAssetService() {
     return uniq(
       assets
         .map((asset) => asset.loader_path ?? getAssetFilename(asset))
-        .filter((name) => assetFilenameSchema.safeParse(name).success)
+        .filter((name) => assetFilenameSchema.safeParse(name).success),
     )
   }
 
   async function deleteAsset(id: AssetId): Promise<void> {
     const res = await api.fetchApi(`${ASSETS_ENDPOINT}/${id}`, {
-      method: 'DELETE'
+      method: 'DELETE',
     })
 
     if (!res.ok && res.status !== 404) {
       throw new Error(
-        `Unable to delete asset ${id}: Server returned ${res.status}`
+        `Unable to delete asset ${id}: Server returned ${res.status}`,
       )
     }
     notifyAssetsChanged()
@@ -877,19 +892,19 @@ function createAssetService() {
    */
   async function updateAsset(
     id: AssetId,
-    newData: AssetUpdatePayload
+    newData: AssetUpdatePayload,
   ): Promise<AssetUpdated> {
     const res = await api.fetchApi(`${ASSETS_ENDPOINT}/${id}`, {
       method: 'PUT',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify(newData)
+      body: JSON.stringify(newData),
     })
 
     if (!res.ok) {
       throw new Error(
-        `Unable to update asset ${id}: Server returned ${res.status}`
+        `Unable to update asset ${id}: Server returned ${res.status}`,
       )
     }
 
@@ -899,7 +914,7 @@ function createAssetService() {
     }
 
     throw new Error(
-      `Unable to update asset ${id}: Invalid response - ${newAsset.error}`
+      `Unable to update asset ${id}: Invalid response - ${newAsset.error}`,
     )
   }
 
@@ -913,7 +928,7 @@ function createAssetService() {
   async function getAssetMetadata(url: string): Promise<AssetMetadata> {
     const encodedUrl = encodeURIComponent(url)
     const res = await api.fetchApi(
-      `${ASSETS_ENDPOINT}/remote-metadata?url=${encodedUrl}`
+      `${ASSETS_ENDPOINT}/remote-metadata?url=${encodedUrl}`,
     )
 
     if (!res.ok) {
@@ -925,8 +940,8 @@ function createAssetService() {
     if (data.validation?.is_valid === false) {
       throw new Error(
         getLocalizedErrorMessage(
-          data.validation.errors?.[0]?.code || 'UNKNOWN_ERROR'
-        )
+          data.validation.errors?.[0]?.code || 'UNKNOWN_ERROR',
+        ),
       )
     }
 
@@ -955,17 +970,17 @@ function createAssetService() {
     const res = await api.fetchApi(ASSETS_ENDPOINT, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify(params)
+      body: JSON.stringify(params),
     })
 
     if (!res.ok) {
       throw new Error(
         st(
           'assetBrowser.errorUploadFailed',
-          'Failed to upload asset. Please try again.'
-        )
+          'Failed to upload asset. Please try again.',
+        ),
       )
     }
 
@@ -981,6 +996,7 @@ function createAssetService() {
    * @param params.name - Display name (determines extension)
    * @param params.tags - Optional freeform tags
    * @param params.user_metadata - Optional custom metadata object
+   * @param params.inDefaultProject - Create the asset in the Default project instead of the selected one
    * @returns Promise<AssetItem & { created_new: boolean }> - Asset object with created_new flag
    * @throws Error if upload fails
    */
@@ -989,11 +1005,12 @@ function createAssetService() {
     name: string
     tags?: string[]
     user_metadata?: Record<string, unknown>
+    inDefaultProject?: boolean
   }): Promise<AssetItem & { created_new: boolean }> {
     // Validate that data is a data URL
     if (!params.data || !params.data.startsWith('data:')) {
       throw new Error(
-        'Invalid data URL: expected a string starting with "data:"'
+        'Invalid data URL: expected a string starting with "data:"',
       )
     }
 
@@ -1014,12 +1031,13 @@ function createAssetService() {
 
     const res = await api.fetchApi(ASSETS_ENDPOINT, {
       method: 'POST',
-      body: formData
+      body: formData,
+      omitProject: params.inDefaultProject,
     })
 
     if (!res.ok) {
       throw new Error(
-        `Failed to upload asset from base64: ${res.status} ${res.statusText}`
+        `Failed to upload asset from base64: ${res.status} ${res.statusText}`,
       )
     }
 
@@ -1035,17 +1053,17 @@ function createAssetService() {
    */
   async function addAssetTags(
     id: string,
-    tags: string[]
+    tags: string[],
   ): Promise<TagsOperationResult> {
     const res = await api.fetchApi(`${ASSETS_ENDPOINT}/${id}/tags`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tags })
+      body: JSON.stringify({ tags }),
     })
 
     if (!res.ok) {
       throw new Error(
-        `Unable to add tags to asset ${id}: Server returned ${res.status}`
+        `Unable to add tags to asset ${id}: Server returned ${res.status}`,
       )
     }
     notifyAssetsChanged()
@@ -1066,17 +1084,17 @@ function createAssetService() {
    */
   async function removeAssetTags(
     id: string,
-    tags: string[]
+    tags: string[],
   ): Promise<TagsOperationResult> {
     const res = await api.fetchApi(`${ASSETS_ENDPOINT}/${id}/tags`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tags })
+      body: JSON.stringify({ tags }),
     })
 
     if (!res.ok) {
       throw new Error(
-        `Unable to remove tags from asset ${id}: Server returned ${res.status}`
+        `Unable to remove tags from asset ${id}: Server returned ${res.status}`,
       )
     }
     notifyAssetsChanged()
@@ -1110,15 +1128,15 @@ function createAssetService() {
     const res = await api.fetchApi(ASSETS_DOWNLOAD_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+      body: JSON.stringify(params),
     })
 
     if (!res.ok) {
       throw new Error(
         st(
           'assetBrowser.errorUploadFailed',
-          'Failed to upload asset. Please try again.'
-        )
+          'Failed to upload asset. Please try again.',
+        ),
       )
     }
 
@@ -1127,14 +1145,14 @@ function createAssetService() {
     if (res.status === 202) {
       const result = asyncUploadResponseSchema.safeParse({
         type: 'async',
-        task: data
+        task: data,
       })
       if (!result.success) {
         throw new Error(
           st(
             'assetBrowser.errorUploadFailed',
-            'Failed to parse async upload response. Please try again.'
-          )
+            'Failed to parse async upload response. Please try again.',
+          ),
         )
       }
       if (
@@ -1148,14 +1166,14 @@ function createAssetService() {
 
     const result = asyncUploadResponseSchema.safeParse({
       type: 'sync',
-      asset: data
+      asset: data,
     })
     if (!result.success) {
       throw new Error(
         st(
           'assetBrowser.errorUploadFailed',
-          'Failed to parse sync upload response. Please try again.'
-        )
+          'Failed to parse sync upload response. Please try again.',
+        ),
       )
     }
     notifyAssetsChanged()
@@ -1163,19 +1181,19 @@ function createAssetService() {
   }
 
   async function importPublishedAssets(
-    body: ImportPublishedAssetsRequest
+    body: ImportPublishedAssetsRequest,
   ): Promise<{ ok: true } | { ok: false; status: number | null }> {
     let response: Response
     try {
       response = await api.fetchApi('/assets/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
       })
     } catch (error) {
       reportError(error, {
         errorType: 'failure_importing_published_assets',
-        surface: 'assets'
+        surface: 'assets',
       })
       return { ok: false, status: null }
     }
@@ -1183,12 +1201,12 @@ function createAssetService() {
   }
 
   async function createAssetExport(
-    params: AssetExportOptions
+    params: AssetExportOptions,
   ): Promise<{ task_id: string; status: string; message?: string }> {
     const res = await api.fetchApi(ASSETS_EXPORT_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+      body: JSON.stringify(params),
     })
 
     if (!res.ok) {
@@ -1199,7 +1217,7 @@ function createAssetService() {
   }
 
   async function getExportDownloadUrl(
-    exportName: string
+    exportName: string,
   ): Promise<{ url: string; expires_at?: string }> {
     const res = await api.fetchApi(`/assets/exports/${exportName}`)
 
@@ -1237,7 +1255,7 @@ function createAssetService() {
     uploadAssetAsync,
     importPublishedAssets,
     createAssetExport,
-    getExportDownloadUrl
+    getExportDownloadUrl,
   }
 }
 

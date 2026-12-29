@@ -1,8 +1,3 @@
-import { addBreadcrumb, setContext, setUser } from '@sentry/vue'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
 import type {
   AuthMetadata,
   ExecutionErrorMetadata,
@@ -10,9 +5,13 @@ import type {
   ExecutionSuccessMetadata,
   NodeAddedMetadata,
   ShellLayoutMetadata,
-  TelemetryProvider
+  TelemetryProvider,
 } from '@comfyorg/telemetry/types'
+import { addBreadcrumb, setContext, setUser } from '@sentry/vue'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 export class SentryTelemetryProvider implements TelemetryProvider {
   private shellLayout: ShellLayoutMetadata | null = null
@@ -36,7 +35,7 @@ export class SentryTelemetryProvider implements TelemetryProvider {
       category: 'fetch.status_retry',
       message: metadata.outcome,
       level: metadata.outcome === 'recovered' ? 'info' : 'warning',
-      data: { ...metadata }
+      data: { ...metadata },
     })
   }
 
@@ -45,7 +44,7 @@ export class SentryTelemetryProvider implements TelemetryProvider {
       category: 'workflow',
       message: 'node_added',
       level: 'info',
-      data: { node_type, source }
+      data: { node_type, source },
     })
   }
 
@@ -53,7 +52,7 @@ export class SentryTelemetryProvider implements TelemetryProvider {
     addBreadcrumb({
       category: 'workflow.execution',
       message: 'started',
-      level: 'info'
+      level: 'info',
     })
     setContext('Workflow Execution', { status: 'running' })
     this.updateAppContext()
@@ -65,11 +64,11 @@ export class SentryTelemetryProvider implements TelemetryProvider {
       category: 'workflow.execution',
       message: 'failed',
       level: 'error',
-      data
+      data,
     })
     setContext('Workflow Execution', {
       status: 'failure',
-      ...data
+      ...data,
     })
     this.updateAppContext()
   }
@@ -78,7 +77,7 @@ export class SentryTelemetryProvider implements TelemetryProvider {
     addBreadcrumb({
       category: 'workflow.execution',
       message: 'succeeded',
-      level: 'info'
+      level: 'info',
     })
     setContext('Workflow Execution', { status: 'success' })
     this.updateAppContext()
@@ -109,7 +108,7 @@ export class SentryTelemetryProvider implements TelemetryProvider {
       subgraph_count,
       total_node_count,
       has_api_nodes,
-      has_toolkit_nodes
+      has_toolkit_nodes,
     } = getExecutionContext()
     const activeWorkflow = useWorkflowStore().activeWorkflow
 
@@ -123,7 +122,7 @@ export class SentryTelemetryProvider implements TelemetryProvider {
       subgraph_count,
       total_node_count,
       has_api_nodes,
-      has_toolkit_nodes
+      has_toolkit_nodes,
     })
   }
 }

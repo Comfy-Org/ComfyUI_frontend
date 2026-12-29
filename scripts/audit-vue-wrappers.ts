@@ -15,7 +15,7 @@ const candidates: {
 
 function reportWrappers(node: AST.VElement, file: string, source: string) {
   const children = node.children.filter(
-    (child) => child.type !== 'VText' || child.value.trim()
+    (child) => child.type !== 'VText' || child.value.trim(),
   )
   const [child] = children
   if (
@@ -24,14 +24,14 @@ function reportWrappers(node: AST.VElement, file: string, source: string) {
     child.type === 'VElement'
   ) {
     const attributes = node.startTag.attributes.map(({ key }) =>
-      source.slice(...key.range)
+      source.slice(...key.range),
     )
     candidates.push({
       file,
       line: node.loc.start.line,
       wrapper: node.rawName,
       child: child.rawName,
-      attributes
+      attributes,
     })
   }
   for (const child of children) {
@@ -46,9 +46,9 @@ const files = execFileSync(
     'ls-files',
     '-z',
     '--',
-    ...(paths.length ? paths : ['src/renderer/extensions/vueNodes'])
+    ...(paths.length ? paths : ['src/renderer/extensions/vueNodes']),
   ],
-  { encoding: 'utf8' }
+  { encoding: 'utf8' },
 )
 
 for (const file of files.split('\0').filter((file) => file.endsWith('.vue'))) {
@@ -59,12 +59,12 @@ for (const file of files.split('\0').filter((file) => file.endsWith('.vue'))) {
 
 if (json) {
   process.stdout.write(
-    `${JSON.stringify({ schemaVersion: 1, candidates }, null, 2)}\n`
+    `${JSON.stringify({ schemaVersion: 1, candidates }, null, 2)}\n`,
   )
 } else {
   for (const { file, line, wrapper, child, attributes } of candidates) {
     process.stdout.write(
-      `${file}:${line}\t<${wrapper}> > <${child}>\t${attributes.join(' ')}\n`
+      `${file}:${line}\t<${wrapper}> > <${child}>\t${attributes.join(' ')}\n`,
     )
   }
 }

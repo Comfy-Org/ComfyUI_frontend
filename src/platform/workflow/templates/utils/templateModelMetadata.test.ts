@@ -1,18 +1,19 @@
-import { describe, expect, it, vi } from 'vitest'
+import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { ModelMetadataFetchOutcome } from '@/platform/workflowErrors/missingModel/missingModelDownload'
-import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
+
 import { resolveTemplateModelMetadata } from './templateModelMetadata'
 
 const mocks = vi.hoisted(() => ({
-  fetchModelMetadataWithStatus: vi.fn()
+  fetchModelMetadataWithStatus: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/workflowErrors/missingModel/missingModelDownload'),
   () => ({
-    fetchModelMetadataWithStatus: mocks.fetchModelMetadataWithStatus
-  })
+    fetchModelMetadataWithStatus: mocks.fetchModelMetadataWithStatus,
+  }),
 )
 
 function model(name: string, url = `https://example.com/${name}`): ModelFile {
@@ -22,7 +23,7 @@ function model(name: string, url = `https://example.com/${name}`): ModelFile {
 function metadataOutcome(
   fileSize: number | null,
   gatedRepoUrl: string | null = null,
-  resolution: ModelMetadataFetchOutcome['resolution'] = 'resolved'
+  resolution: ModelMetadataFetchOutcome['resolution'] = 'resolved',
 ): ModelMetadataFetchOutcome {
   return { metadata: { fileSize, gatedRepoUrl }, resolution }
 }
@@ -30,7 +31,7 @@ function metadataOutcome(
 function metadataEntry(
   model: ModelFile,
   fileSize: number | null,
-  gatedRepoUrl: string | null = null
+  gatedRepoUrl: string | null = null,
 ) {
   return { model, fileSize, gatedRepoUrl }
 }
@@ -51,7 +52,7 @@ describe('resolveTemplateModelMetadata', () => {
     mocks.fetchModelMetadataWithStatus.mockImplementation(async (url: string) =>
       url === shared.url
         ? metadataOutcome(1024)
-        : metadataOutcome(null, 'https://huggingface.co/org/gated-model')
+        : metadataOutcome(null, 'https://huggingface.co/org/gated-model'),
     )
 
     const result = await resolveTemplateModelMetadata([shared, unique, shared])
@@ -62,19 +63,17 @@ describe('resolveTemplateModelMetadata', () => {
       entries: [
         metadataEntry(shared, 1024),
         metadataEntry(unique, null, 'https://huggingface.co/org/gated-model'),
-        metadataEntry(shared, 1024)
-      ]
+        metadataEntry(shared, 1024),
+      ],
     })
-    if (result.status !== 'completed') {
-      throw new Error('Expected completed metadata')
-    }
+    assert(result.status === 'completed', 'Expected completed metadata')
     expect(result.entries[0]?.model).toBe(shared)
     expect(result.entries[2]?.model).toBe(shared)
   })
 
   it('starts at most six unique metadata requests at once', async () => {
     const models = Array.from({ length: 7 }, (_, index) =>
-      model(`model-${index}.safetensors`)
+      model(`model-${index}.safetensors`),
     )
     const pendingByUrl = new Map<
       string,
@@ -92,8 +91,8 @@ describe('resolveTemplateModelMetadata', () => {
     expect(mocks.fetchModelMetadataWithStatus).toHaveBeenCalledTimes(6)
     expect(
       mocks.fetchModelMetadataWithStatus.mock.calls.some(
-        ([url]) => url === models[6].url
-      )
+        ([url]) => url === models[6].url,
+      ),
     ).toBe(false)
 
     pendingByUrl.get(models[0].url)?.resolve(metadataOutcome(100))
@@ -107,8 +106,8 @@ describe('resolveTemplateModelMetadata', () => {
     await expect(result).resolves.toMatchObject({
       status: 'completed',
       entries: expect.arrayContaining([
-        expect.objectContaining({ model: models[6] })
-      ])
+        expect.objectContaining({ model: models[6] }),
+      ]),
     })
   })
 
@@ -122,18 +121,18 @@ describe('resolveTemplateModelMetadata', () => {
           return metadataOutcome(null, null, 'failed')
         }
         return metadataOutcome(url === first.url ? 100 : 300)
-      }
+      },
     )
 
     await expect(
-      resolveTemplateModelMetadata([first, failed, last])
+      resolveTemplateModelMetadata([first, failed, last]),
     ).resolves.toEqual({
       status: 'completed',
       entries: [
         metadataEntry(first, 100),
         metadataEntry(failed, null, null),
-        metadataEntry(last, 300)
-      ]
+        metadataEntry(last, 300),
+      ],
     })
     expect(mocks.fetchModelMetadataWithStatus).toHaveBeenCalledTimes(3)
   })
@@ -141,7 +140,7 @@ describe('resolveTemplateModelMetadata', () => {
   it('does not fetch metadata for an empty batch', async () => {
     await expect(resolveTemplateModelMetadata([])).resolves.toEqual({
       status: 'completed',
-      entries: []
+      entries: [],
     })
     expect(mocks.fetchModelMetadataWithStatus).not.toHaveBeenCalled()
   })
@@ -152,8 +151,8 @@ describe('resolveTemplateModelMetadata', () => {
 
     await expect(
       resolveTemplateModelMetadata([model('aborted.safetensors')], {
-        signal: controller.signal
-      })
+        signal: controller.signal,
+      }),
     ).resolves.toEqual({ status: 'aborted' })
     expect(mocks.fetchModelMetadataWithStatus).not.toHaveBeenCalled()
   })
@@ -161,13 +160,13 @@ describe('resolveTemplateModelMetadata', () => {
   it('settles promptly when aborted even if metadata never settles', async () => {
     const controller = new AbortController()
     mocks.fetchModelMetadataWithStatus.mockReturnValueOnce(
-      new Promise<ModelMetadataFetchOutcome>(() => {})
+      new Promise<ModelMetadataFetchOutcome>(() => {}),
     )
     const result = resolveTemplateModelMetadata(
       [model('pending.safetensors')],
       {
-        signal: controller.signal
-      }
+        signal: controller.signal,
+      },
     )
 
     expect(mocks.fetchModelMetadataWithStatus).toHaveBeenCalledOnce()
@@ -181,7 +180,7 @@ describe('resolveTemplateModelMetadata', () => {
       () => {
         expect(outcome).toEqual({ status: 'aborted' })
       },
-      { interval: 5, timeout: 100 }
+      { interval: 5, timeout: 100 },
     )
   })
 
@@ -193,7 +192,7 @@ describe('resolveTemplateModelMetadata', () => {
         (_url: string, options?: { signal?: AbortSignal }) => {
           requestSignal = options?.signal
           return new Promise<ModelMetadataFetchOutcome>(() => {})
-        }
+        },
       )
       const timedOut = model('timed-out.safetensors')
       const result = resolveTemplateModelMetadata([timedOut])
@@ -207,7 +206,7 @@ describe('resolveTemplateModelMetadata', () => {
       expect(requestSignal?.aborted).toBe(true)
       await expect(result).resolves.toEqual({
         status: 'completed',
-        entries: [metadataEntry(timedOut, null, null)]
+        entries: [metadataEntry(timedOut, null, null)],
       })
     } finally {
       vi.useRealTimers()

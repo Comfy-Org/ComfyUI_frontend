@@ -9,7 +9,7 @@ beforeEach(() => {
     'Comfy.Minimap.ShowLinks': false,
     'Comfy.Minimap.ShowGroups': true,
     'Comfy.Minimap.RenderBypassState': false,
-    'Comfy.Minimap.RenderErrorState': true
+    'Comfy.Minimap.RenderErrorState': true,
   }
 })
 
@@ -51,10 +51,10 @@ describe('useMinimapSettings', () => {
     expect(settings.showLinks.value).toBe(false)
 
     expect(useSettingStore().get).toHaveBeenCalledWith(
-      'Comfy.Minimap.NodeColors'
+      'Comfy.Minimap.NodeColors',
     )
     expect(useSettingStore().get).toHaveBeenCalledWith(
-      'Comfy.Minimap.ShowLinks'
+      'Comfy.Minimap.ShowLinks',
     )
   })
 })

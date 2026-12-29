@@ -1,10 +1,10 @@
 import {
   CREDITS_PER_USD as ACCOUNT_CORE_CREDITS_PER_USD,
-  creditsToCents as accountCoreCreditsToCents
+  creditsToCents as accountCoreCreditsToCents,
 } from '@comfyorg/account-core/billing'
 import {
   CREDITS_PER_USD as SHARED_CREDITS_PER_USD,
-  creditsToCents as sharedCreditsToCents
+  creditsToCents as sharedCreditsToCents,
 } from '@comfyorg/shared-frontend-utils/creditsUtil'
 import { describe, expect, it } from 'vitest'
 
@@ -17,8 +17,8 @@ describe('credits rate parity between account-core and shared utils', () => {
     'prices %i credits at the same whole cents in both packages',
     (credits) => {
       expect(Math.round(accountCoreCreditsToCents(credits))).toBe(
-        sharedCreditsToCents(credits)
+        sharedCreditsToCents(credits),
       )
-    }
+    },
   )
 })

@@ -24,6 +24,6 @@
       "checks": ["src/services/litegraphService.lateRegistration.test.ts"]
     }
   ],
-  "adrs": ["docs/adr/ECS-0008-entity-component-system.md"],
+  "adrs": ["docs/adr/ECS-entity-component-system.md"],
   "deepImports": "inventory"
 }

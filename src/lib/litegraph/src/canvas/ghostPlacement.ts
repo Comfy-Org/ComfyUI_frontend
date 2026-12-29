@@ -1,5 +1,5 @@
 interface GhostPlacementHost {
-  finalizeGhostPlacement(cancelled: boolean): void
+  finalizeGhostPlacement(canceled: boolean): void
 }
 
 export function cancelGhostPlacement(canvas: GhostPlacementHost): void {

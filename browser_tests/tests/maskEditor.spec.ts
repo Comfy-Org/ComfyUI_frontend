@@ -1,11 +1,10 @@
-import type { Locator } from '@playwright/test'
-import { expect, mergeTests } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { maskEditorTest as test } from '@e2e/fixtures/helpers/MaskEditorHelper'
-import { webSocketFixture } from '@e2e/fixtures/ws'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import type { Locator } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
 
 const wstest = mergeTests(test, webSocketFixture)
 
@@ -26,7 +25,7 @@ function getMinimumToolIconContrast(dialog: Locator): Promise<number> {
           red: channels[0] ?? 0,
           green: channels[1] ?? 0,
           blue: channels[2] ?? 0,
-          alpha: channels[3] ?? 1
+          alpha: channels[3] ?? 1,
         }
       }
 
@@ -48,7 +47,7 @@ function getMinimumToolIconContrast(dialog: Locator): Promise<number> {
             (foreground.blue * foreground.alpha +
               background.blue * background.alpha * (1 - foreground.alpha)) /
             alpha,
-          alpha
+          alpha,
         }
       }
 
@@ -69,14 +68,14 @@ function getMinimumToolIconContrast(dialog: Locator): Promise<number> {
         let current: Element | null = element
         while (current) {
           backgrounds.push(
-            parseColor(getComputedStyle(current).backgroundColor)
+            parseColor(getComputedStyle(current).backgroundColor),
           )
           current = current.parentElement
         }
 
         return backgrounds.reduceRight(
           (background, foreground) => composite(foreground, background),
-          { red: 255, green: 255, blue: 255, alpha: 1 }
+          { red: 255, green: 255, blue: 255, alpha: 1 },
         )
       }
 
@@ -90,14 +89,14 @@ function getMinimumToolIconContrast(dialog: Locator): Promise<number> {
           const background = effectiveBackground(button)
           const foreground = composite(
             parseColor(getComputedStyle(icon).fill),
-            background
+            background,
           )
           const foregroundLuminance = luminance(foreground)
           const backgroundLuminance = luminance(background)
           const lighter = Math.max(foregroundLuminance, backgroundLuminance)
           const darker = Math.min(foregroundLuminance, backgroundLuminance)
           return (lighter + 0.05) / (darker + 0.05)
-        })
+        }),
       )
     })
 }
@@ -121,7 +120,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       await expect(dialog).toBeVisible()
 
       await expect(
-        dialog.getByRole('heading', { name: 'Mask Editor' })
+        dialog.getByRole('heading', { name: 'Mask Editor' }),
       ).toBeVisible()
 
       const canvasContainer = dialog.locator('#maskEditorCanvasContainer')
@@ -137,7 +136,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       await expect(dialog.getByTestId('brush-cursor')).toHaveCSS('opacity', '0')
 
       await expectElementScreenshot(dialog, 'mask-editor-dialog-open.png')
-    }
+    },
   )
 
   test(
@@ -165,18 +164,18 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       const dialog = maskEditor.dialog
       await expect(dialog).toBeVisible()
       await expect(
-        dialog.getByRole('heading', { name: 'Mask Editor' })
+        dialog.getByRole('heading', { name: 'Mask Editor' }),
       ).toBeVisible()
       await dialog.getByTestId('pointer-zone').hover()
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.page.mouse.move(-1, -1)
       await expect(dialog.getByTestId('brush-cursor')).toHaveCSS('opacity', '0')
 
       await expectElementScreenshot(
         dialog,
         'mask-editor-dialog-from-context-menu.png',
-        { maxDiffPixels: 25 }
+        { maxDiffPixels: 25 },
       )
-    }
+    },
   )
 
   test('draws a brush stroke on the mask canvas', async ({ maskEditor }) => {
@@ -202,7 +201,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
           return {
             left: container.style.left,
-            top: container.style.top
+            top: container.style.top,
           }
         })
       const canvasPositionBefore = await getCanvasPosition()
@@ -210,11 +209,11 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       await comfyMouse.middleDragFromCenter(
         pointerZone,
         { x: 140, y: 90 },
-        { steps: 10 }
+        { steps: 10 },
       )
 
       await expect.poll(getCanvasPosition).not.toEqual(canvasPositionBefore)
-    }
+    },
   )
 
   test('undo reverts a brush stroke', async ({ maskEditor }) => {
@@ -271,7 +270,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
   test('maximize fills the viewport and restore returns to the framed size', async ({
     comfyPage,
-    maskEditor
+    maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
     const viewportWidth = await comfyPage.page.evaluate(() => window.innerWidth)
@@ -305,7 +304,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
   test('keyboard shortcut Ctrl+Z triggers undo', async ({
     comfyPage,
-    maskEditor
+    maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
 
@@ -332,10 +331,10 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
       // First tool (MaskPen) should be selected by default
       const selectedTool = dialog.locator(
-        '.maskEditor_toolPanelContainerSelected'
+        '.maskEditor_toolPanelContainerSelected',
       )
       await expect(selectedTool).toHaveCount(1)
-    }
+    },
   )
 
   test(
@@ -353,11 +352,11 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
         await comfyPage.settings.setSetting(
           'Comfy.ColorPalette',
-          alternateTheme
+          alternateTheme,
         )
         await expect
           .poll(() =>
-            comfyPage.settings.getSetting<string>('Comfy.ColorPalette')
+            comfyPage.settings.getSetting<string>('Comfy.ColorPalette'),
           )
           .toBe(alternateTheme)
         await expect
@@ -366,11 +365,11 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       } finally {
         await comfyPage.settings.setSetting('Comfy.ColorPalette', initialTheme)
       }
-    }
+    },
   )
 
   test('switching tools updates the selected indicator', async ({
-    maskEditor
+    maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
 
@@ -382,7 +381,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
     // The third tool should now be selected
     const selectedTool = dialog.locator(
-      '.maskEditor_toolPanelContainerSelected'
+      '.maskEditor_toolPanelContainerSelected',
     )
     await expect(selectedTool).toHaveCount(1)
 
@@ -391,7 +390,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
   })
 
   test('brush settings panel is visible with thickness controls', async ({
-    maskEditor
+    maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
 
@@ -408,7 +407,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
   test('save uploads all layers and closes dialog', async ({
     comfyPage,
-    maskEditor
+    maskEditor,
   }) => {
     const dialog = await maskEditor.openDialog()
 
@@ -422,8 +421,8 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
         body: JSON.stringify({
           name: `test-image-${imageUploadCount}.png`,
           subfolder: 'clipspace',
-          type: 'input'
-        })
+          type: 'input',
+        }),
       })
     })
 
@@ -437,7 +436,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     // through the unified /upload/image endpoint.
     expect(
       imageUploadCount,
-      'save should upload all four layers via /upload/image'
+      'save should upload all four layers via /upload/image',
     ).toBe(4)
   })
 
@@ -445,7 +444,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     const dialog = await maskEditor.openDialog()
 
     await comfyPage.page.route('**/upload/image', (route) =>
-      route.fulfill({ status: 500 })
+      route.fulfill({ status: 500 }),
     )
 
     const saveButton = dialog.getByRole('button', { name: 'Save' })
@@ -476,7 +475,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       await expect
         .poll(() => maskEditor.pollMaskPixelCount())
         .toBeLessThan(pixelsAfterDraw!.nonTransparentPixels)
-    }
+    },
   )
 })
 
@@ -492,13 +491,13 @@ wstest(
     async function getNodeOutput() {
       return await comfyPage.page.evaluate(
         (nodeId) => graph!.getNodeById(nodeId)!.images?.[0]?.filename,
-        toNodeId(1)
+        toNodeId(1),
       )
     }
 
     const jobId = await executionHelper.run()
     executionHelper.executed(jobId, '1', {
-      images: [{ filename: 'test1.png' }]
+      images: [{ filename: 'test1.png' }],
     })
     await comfyPage.page.evaluate(() => app!.canvas.setDirty(true))
     await expect.poll(getNodeOutput).toBe('test1.png')
@@ -519,5 +518,5 @@ wstest(
     // incorrectly reference the non-existant test1.png
     // This causes the mask editor to throw in setup and not display
     await expect(maskEditor.dialog).toBeVisible()
-  }
+  },
 )

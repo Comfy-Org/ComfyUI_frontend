@@ -1,17 +1,18 @@
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
+
+import { withLegacyCommentFallback } from '@/scripts/metadata/legacyComment'
 import { ComfyMetadataTags } from '@/types/metadataTypes'
 import type {
   ComfyMetadata,
   EbmlElementRange,
   EbmlTagPosition,
   TextRange,
-  VInt
+  VInt,
 } from '@/types/metadataTypes'
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
-import { withLegacyCommentFallback } from '@/scripts/metadata/legacyComment'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 const WEBM_SIGNATURE = [0x1a, 0x45, 0xdf, 0xa3]
@@ -19,17 +20,17 @@ const MAX_READ_BYTES = 2 * 1024 * 1024
 const EBML_ID = {
   SIMPLE_TAG: new Uint8Array([0x67, 0xc8]),
   TAG_NAME: new Uint8Array([0x45, 0xa3]),
-  TAG_VALUE: new Uint8Array([0x44, 0x87])
+  TAG_VALUE: new Uint8Array([0x44, 0x87]),
 }
 const ASCII = {
   OPEN_BRACE: 0x7b,
   NULL: 0,
   PRINTABLE_MIN: 32,
-  PRINTABLE_MAX: 126
+  PRINTABLE_MAX: 126,
 }
 const MASK = {
   MSB: 0x80,
-  ALL_BITS_SET: -1
+  ALL_BITS_SET: -1,
 }
 
 const hasWebmSignature = (data: Uint8Array): boolean =>
@@ -52,14 +53,14 @@ const readVint = (data: Uint8Array, pos: number): VInt | null => {
 
   return {
     value: calculateVintValue(data, pos, length),
-    length
+    length,
   }
 }
 
 const calculateVintValue = (
   data: Uint8Array,
   pos: number,
-  length: number
+  length: number,
 ): number => {
   let value = data[pos] & (0xff >> length)
 
@@ -90,7 +91,7 @@ const matchesId = (data: Uint8Array, pos: number, id: Uint8Array): boolean => {
 
 const findNextTag = (
   data: Uint8Array,
-  pos: number
+  pos: number,
 ): { tagEnd: number; contents: EbmlTagPosition | null } | null => {
   if (!matchesId(data, pos, EBML_ID.SIMPLE_TAG)) return null
 
@@ -107,7 +108,7 @@ const findNextTag = (
 const extractTagContents = (
   data: Uint8Array,
   start: number,
-  end: number
+  end: number,
 ): EbmlTagPosition | null => {
   const nameInfo = findElementsInTag(data, start, end, EBML_ID.TAG_NAME)
   const valueInfo = findElementsInTag(data, start, end, EBML_ID.TAG_VALUE)
@@ -116,7 +117,7 @@ const extractTagContents = (
 
   return {
     name: nameInfo,
-    value: valueInfo
+    value: valueInfo,
   }
 }
 
@@ -124,7 +125,7 @@ const findElementsInTag = (
   data: Uint8Array,
   start: number,
   end: number,
-  id: Uint8Array
+  id: Uint8Array,
 ): EbmlElementRange | null => {
   for (let pos = start; pos < end - 1;) {
     if (matchesId(data, pos, id)) {
@@ -143,7 +144,7 @@ const findElementsInTag = (
 const processTagContents = (
   data: Uint8Array,
   contents: EbmlTagPosition,
-  meta: ComfyMetadata
+  meta: ComfyMetadata,
 ) => {
   try {
     const name = extractEbmlTagName(data, contents.name.pos, contents.name.len)
@@ -153,7 +154,7 @@ const processTagContents = (
       data,
       name,
       contents.value.pos,
-      contents.value.len
+      contents.value.len,
     )
     if (value !== null) {
       meta[name.toLowerCase()] = value
@@ -167,7 +168,7 @@ const extractEbmlTagValue = (
   data: Uint8Array,
   name: string,
   pos: number,
-  len: number
+  len: number,
 ): string | ComfyWorkflowJSON | ComfyApiWorkflow | null => {
   if (
     name === ComfyMetadataTags.PROMPT ||
@@ -182,7 +183,7 @@ const extractEbmlTagValue = (
 const extractEbmlTagName = (
   data: Uint8Array,
   start: number,
-  length: number
+  length: number,
 ): string | null => {
   if (length <= 0) return null
 
@@ -197,7 +198,7 @@ const extractEbmlTagName = (
 const findReadableTextRange = (
   data: Uint8Array,
   start: number,
-  length: number
+  length: number,
 ): TextRange | null => {
   const isPrintableAscii = (byte: number) =>
     byte >= ASCII.PRINTABLE_MIN && byte <= ASCII.PRINTABLE_MAX
@@ -220,7 +221,7 @@ const findReadableTextRange = (
 const readJson = (
   data: Uint8Array,
   start: number,
-  length: number
+  length: number,
 ): ComfyWorkflowJSON | ComfyApiWorkflow | null => {
   if (length <= 0) return null
 
@@ -236,20 +237,20 @@ const readJson = (
 const decodeJsonText = (
   data: Uint8Array,
   start: number,
-  end: number
+  end: number,
 ): string => {
   return new TextDecoder().decode(data.subarray(start, end))
 }
 
 const parseJsonText = (
-  jsonText: string
+  jsonText: string,
 ): ComfyWorkflowJSON | ComfyApiWorkflow | null => {
   const jsonEndPos = findJsonEnd(jsonText)
   if (jsonEndPos === null) return null
 
   try {
     return parseJsonWithNonFinite<ComfyWorkflowJSON | ComfyApiWorkflow>(
-      jsonText.substring(0, jsonEndPos)
+      jsonText.substring(0, jsonEndPos),
     )
   } catch {
     return null
@@ -259,7 +260,7 @@ const parseJsonText = (
 const findNullTerminator = (
   data: Uint8Array,
   start: number,
-  maxLength: number
+  maxLength: number,
 ): number => {
   const end = Math.min(start + maxLength, data.length)
 
@@ -273,7 +274,7 @@ const findNullTerminator = (
 const findJsonStart = (
   data: Uint8Array,
   start: number,
-  length: number
+  length: number,
 ): number | null => {
   for (let pos = start; pos < start + length; pos++) {
     if (data[pos] === ASCII.OPEN_BRACE) return pos
@@ -298,7 +299,7 @@ const findJsonEnd = (text: string): number | null => {
 const ebmlToString = (
   data: Uint8Array,
   start: number,
-  length: number
+  length: number,
 ): string => {
   if (length <= 0) return ''
 

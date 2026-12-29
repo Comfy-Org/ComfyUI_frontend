@@ -1,8 +1,9 @@
+import { sanitizeDiagnosticText } from '@/platform/telemetry/redact'
 import type {
   AgentErrorCategory,
   AgentErrorContext,
   AgentErrorContextScope,
-  AgentErrorProblem
+  AgentErrorProblem,
 } from '@/platform/workflowErrors/agentErrorContext'
 import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
@@ -12,14 +13,15 @@ const CATEGORY_LABELS: Record<AgentErrorCategory, string> = {
   missing_node: 'Missing node',
   validation: 'Validation error',
   execution_failure: 'Execution failure',
+  execution_warning: 'Execution warning',
   search_no_results: 'No search results',
-  download_failure: 'Download failure'
+  download_failure: 'Download failure',
 }
 
 const SCOPE_NOTES: Record<AgentErrorContextScope, string> = {
   single: 'a single problem',
   card: "one issue card's group of problems",
-  all: 'all problems currently listed in the Issues panel'
+  all: 'all problems currently listed in the Issues panel',
 }
 
 const MAX_PROBLEM_DETAILS_LENGTH = 1500
@@ -64,7 +66,7 @@ function formatProblemRef(problem: AgentErrorProblem): string | undefined {
     catalog_id: problem.catalogId || undefined,
     job_id: problem.jobId || undefined,
     node_id: problem.nodeId || undefined,
-    node_type: problem.nodeType?.slice(0, MAX_LINE_LENGTH) || undefined
+    node_type: problem.nodeType?.slice(0, MAX_LINE_LENGTH) || undefined,
   }
   return `   Ref: ${dataText(JSON.stringify(ref))}`
 }
@@ -75,27 +77,37 @@ function truncateDetails(details: string): string {
   return `${trimmed.slice(0, MAX_PROBLEM_DETAILS_LENGTH)}… (truncated)`
 }
 
+function inlineDiagnostic(value: string): string {
+  if (value.length <= MAX_ATTACHED_PROBLEMS_LENGTH)
+    return sanitizeDiagnosticText(value)
+  const prefix = value.slice(0, MAX_ATTACHED_PROBLEMS_LENGTH)
+  const end = prefix.lastIndexOf('\n')
+  return (
+    sanitizeDiagnosticText(end < 0 ? '' : prefix.slice(0, end)) +
+    '… (truncated)'
+  )
+}
+
 function formatProblem(
   problem: AgentErrorProblem,
   index: number,
-  reportAttached: boolean
+  reportAttached: boolean,
 ): string {
   const reference = formatNodeReference(problem)
   const heading = `${index + 1}. [${CATEGORY_LABELS[problem.category]}]${
     reference ? ` ${reference}` : ''
   }`
-  const message = singleLine(problem.message)
+  const message = singleLine(inlineDiagnostic(problem.message))
   const ref = formatProblemRef(problem)
   if (reportAttached && problem.category === 'execution_failure') {
     return `${heading}: ${message}${ref ? ` ${ref.trimStart()}` : ''}`
   }
   const lines = [heading, `   ${message}`]
   if (ref) lines.push(ref)
-  if (problem.details?.trim()) {
-    const details = dataText(truncateDetails(problem.details)).replaceAll(
-      '\n',
-      '\n   '
-    )
+  if (problem.details?.slice(0, MAX_ATTACHED_PROBLEMS_LENGTH).trim()) {
+    const details = dataText(
+      truncateDetails(inlineDiagnostic(problem.details)),
+    ).replaceAll('\n', '\n   ')
     lines.push(`   Details: ${details}`)
   }
   return lines.join('\n')
@@ -103,7 +115,7 @@ function formatProblem(
 
 function formatProblemList(
   entries: readonly AgentErrorProblem[],
-  reportAttached: boolean
+  reportAttached: boolean,
 ) {
   const problems: string[] = []
   const omitted: AgentErrorProblem[] = []
@@ -140,13 +152,13 @@ export interface FormatAgentErrorContextOptions {
 export function formatAgentErrorContext(
   context: AgentErrorContext,
   userText = '',
-  { reportAttached = false }: FormatAgentErrorContextOptions = {}
+  { reportAttached = false }: FormatAgentErrorContextOptions = {},
 ): string {
   const header: string[] = [
     (context.entryPoint && ENTRY_POINTS[context.entryPoint].intro) ??
       `I need help with ${context.count} workflow ${
         context.count === 1 ? 'issue' : 'issues'
-      } (${SCOPE_NOTES[context.scope ?? 'all']}).`
+      } (${SCOPE_NOTES[context.scope ?? 'all']}).`,
   ]
   const workflowLine = context.workflowName?.trim()
     ? [`Workflow: ${singleLine(context.workflowName)}`]
@@ -154,7 +166,7 @@ export function formatAgentErrorContext(
 
   const { problems, omitted, hasRef } = formatProblemList(
     context.problems,
-    reportAttached
+    reportAttached,
   )
   const reportCoversOmitted =
     reportAttached &&
@@ -168,12 +180,12 @@ export function formatAgentErrorContext(
     ...problems,
     ...(omitted.length > 0
       ? [
-          `${omitted.length} more problems not listed${reportCoversOmitted ? ' (see attached report)' : ''}`
+          `${omitted.length} more problems not listed${reportCoversOmitted ? ' (see attached report)' : ''}`,
         ]
       : []),
     FENCE,
     '',
-    hasRef ? `${GUIDANCE} ${REF_GUIDANCE}` : GUIDANCE
+    hasRef ? `${GUIDANCE} ${REF_GUIDANCE}` : GUIDANCE,
   ].join('\n')
 
   return userText ? `${userText}\n\n${block}` : block

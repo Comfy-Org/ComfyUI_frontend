@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -8,7 +8,7 @@ test.describe(
   { tag: ['@vue-nodes', '@node'] },
   () => {
     test('a title button added by an extension renders in the header and reaches onTitleButtonClick', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.evaluate(() => {
         window.app!.registerExtension({
@@ -19,18 +19,18 @@ test.describe(
               name: 'help',
               text: '?',
               label: 'Show help',
-              iconClass: 'icon-[lucide--circle-help]'
+              iconClass: 'icon-[lucide--circle-help]',
             })
             node.addTitleButton({ name: 'canvas-only', text: '!' })
             node.onTitleButtonClick = (button) => {
               node.title = `Clicked ${button.name}`
             }
-          }
+          },
         })
       })
       await comfyPage.nodeOps.addNode('ImageScale', undefined, {
         x: 300,
-        y: 600
+        y: 600,
       })
 
       const node = await comfyPage.vueNodes.getFixtureByTitle('Upscale Image')
@@ -42,7 +42,7 @@ test.describe(
         await expect(
           comfyPage.vueNodes
             .getNodeByTitle('KSampler')
-            .getByTestId('node-title-button')
+            .getByTestId('node-title-button'),
         ).toHaveCount(0)
       })
 
@@ -63,13 +63,13 @@ test.describe(
               name: 'pin',
               text: 'P',
               label: 'Pin preview',
-              iconClass: 'icon-[lucide--pin]'
+              iconClass: 'icon-[lucide--pin]',
             })
         })
         await expect(
-          node.root.getByRole('button', { name: 'Pin preview' })
+          node.root.getByRole('button', { name: 'Pin preview' }),
         ).toBeVisible()
       })
     })
-  }
+  },
 )

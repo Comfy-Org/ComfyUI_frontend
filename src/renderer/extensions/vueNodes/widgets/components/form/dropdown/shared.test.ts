@@ -8,7 +8,7 @@ function createItem(name: string, label?: string): FormDropdownItem {
     id: name,
     preview_url: '',
     name,
-    label
+    label,
   }
 }
 
@@ -16,7 +16,7 @@ describe('defaultSearcher', () => {
   const items: FormDropdownItem[] = [
     createItem('apple.png'),
     createItem('banana.jpg'),
-    createItem('cherry.gif')
+    createItem('cherry.gif'),
   ]
 
   it('returns all items when query is empty', async () => {
@@ -56,7 +56,7 @@ describe('defaultSearcher', () => {
     const itemsWithLabels = [
       createItem('model_v1.safetensors', 'My Cool Model'),
       createItem('lora_v2.safetensors', 'Style Transfer LoRA'),
-      createItem('checkpoint.ckpt', 'Realistic Vision')
+      createItem('checkpoint.ckpt', 'Realistic Vision'),
     ]
     const result = await defaultSearcher('cool', itemsWithLabels)
     expect(result).toHaveLength(1)
@@ -71,7 +71,7 @@ describe('defaultSearcher', () => {
 
   it('matches when word is in name or label', async () => {
     const itemsWithLabels = [
-      createItem('sd_v15.safetensors', 'Stable Diffusion 1.5')
+      createItem('sd_v15.safetensors', 'Stable Diffusion 1.5'),
     ]
     const result = await defaultSearcher('stable', itemsWithLabels)
     expect(result).toHaveLength(1)
@@ -80,7 +80,7 @@ describe('defaultSearcher', () => {
   it('matches a word typed without the punctuation in the name', async () => {
     const result = await defaultSearcher('Qwen35', [
       createItem('qwen_3.5_vl.safetensors'),
-      createItem('qwen_2.5_vl.safetensors')
+      createItem('qwen_2.5_vl.safetensors'),
     ])
     expect(result.map((item) => item.name)).toEqual(['qwen_3.5_vl.safetensors'])
   })
@@ -112,7 +112,7 @@ describe('getDefaultSortOptions', () => {
       const items = [
         createItem('cherry'),
         createItem('apple'),
-        createItem('banana')
+        createItem('banana'),
       ]
       const result = azSorter({ items })
       expect(result.map((i) => i.name)).toEqual(['apple', 'banana', 'cherry'])
@@ -122,13 +122,13 @@ describe('getDefaultSortOptions', () => {
       const items = [
         createItem('file_c.png', 'Cherry'),
         createItem('file_a.png', 'Apple'),
-        createItem('file_b.png', 'Banana')
+        createItem('file_b.png', 'Banana'),
       ]
       const result = azSorter({ items })
       expect(result.map((i) => i.name)).toEqual([
         'file_a.png',
         'file_b.png',
-        'file_c.png'
+        'file_c.png',
       ])
     })
 
@@ -137,14 +137,14 @@ describe('getDefaultSortOptions', () => {
         createItem('img_10.png'),
         createItem('img_2.png'),
         createItem('img_1.png'),
-        createItem('img_20.png')
+        createItem('img_20.png'),
       ]
       const result = azSorter({ items })
       expect(result.map((i) => i.name)).toEqual([
         'img_1.png',
         'img_2.png',
         'img_10.png',
-        'img_20.png'
+        'img_20.png',
       ])
     })
 
@@ -152,7 +152,7 @@ describe('getDefaultSortOptions', () => {
       const items = [
         createItem('Banana'),
         createItem('apple'),
-        createItem('CHERRY')
+        createItem('CHERRY'),
       ]
       const result = azSorter({ items })
       expect(result.map((i) => i.name)).toEqual(['apple', 'Banana', 'CHERRY'])
@@ -162,14 +162,14 @@ describe('getDefaultSortOptions', () => {
       const items = [
         createItem('z_file.png', 'Alpha'),
         createItem('a_file.png'),
-        createItem('m_file.png', 'Beta')
+        createItem('m_file.png', 'Beta'),
       ]
       const result = azSorter({ items })
       // 'a_file.png' (no label, uses name), 'Alpha', 'Beta'
       expect(result.map((i) => i.name)).toEqual([
         'a_file.png',
         'z_file.png',
-        'm_file.png'
+        'm_file.png',
       ])
     })
 

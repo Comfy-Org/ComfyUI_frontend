@@ -15,7 +15,7 @@
       inline &&
       cn(
         INLINE,
-        'cursor-pointer appearance-none border-none bg-transparent p-0 font-[inherit]'
+        'cursor-pointer appearance-none border-none bg-transparent p-0 font-[inherit]',
       )
     "
   >
@@ -31,7 +31,7 @@ import type { AddCreditsBillingLinkTarget } from './addCreditsPresentation'
 const {
   to,
   rel = 'noopener',
-  inline = false
+  inline = false,
 } = defineProps<{
   to: AddCreditsBillingLinkTarget
   rel?: string

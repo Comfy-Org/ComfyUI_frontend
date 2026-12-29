@@ -1,11 +1,11 @@
+import type {
+  TurnstileApi,
+  TurnstileRenderOptions,
+} from '@comfyorg/account-core/turnstileScript'
 import { render, screen } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
-import type {
-  TurnstileApi,
-  TurnstileRenderOptions
-} from '@comfyorg/account-core/turnstileScript'
 import TurnstileWidget from './TurnstileWidget.vue'
 
 /** A controllable Cloudflare Turnstile global whose render() captures options. */
@@ -17,7 +17,7 @@ function fakeTurnstile() {
       return 'widget-id'
     }),
     reset: vi.fn(),
-    remove: vi.fn()
+    remove: vi.fn(),
   }
   return { api, options: () => captured! }
 }
@@ -31,7 +31,7 @@ const flush = async () => {
 const baseProps = {
   siteKey: 'site-key',
   expiredMessage: 'Challenge expired',
-  failedMessage: 'Verification failed'
+  failedMessage: 'Verification failed',
 }
 
 afterEach(() => {
@@ -42,14 +42,14 @@ describe('TurnstileWidget', () => {
   it('resets and removes through the API the loader resolved, not a global', async () => {
     const { api, options } = fakeTurnstile()
     const { unmount } = render(TurnstileWidget, {
-      props: { ...baseProps, loader: async () => api }
+      props: { ...baseProps, loader: async () => api },
     })
     await flush()
 
     options()['expired-callback']?.()
     expect(
       api.reset,
-      'a loader that never publishes window.turnstile is a supported input; the widget must still retry'
+      'a loader that never publishes window.turnstile is a supported input; the widget must still retry',
     ).toHaveBeenCalledWith('widget-id')
 
     unmount()
@@ -60,7 +60,7 @@ describe('TurnstileWidget', () => {
     const { api, options } = fakeTurnstile()
     window.turnstile = api
     render(TurnstileWidget, {
-      props: { ...baseProps, theme: 'light', loader: async () => api }
+      props: { ...baseProps, theme: 'light', loader: async () => api },
     })
     await flush()
 
@@ -73,7 +73,7 @@ describe('TurnstileWidget', () => {
     const { api, options } = fakeTurnstile()
     window.turnstile = api
     const { emitted } = render(TurnstileWidget, {
-      props: { ...baseProps, loader: async () => api }
+      props: { ...baseProps, loader: async () => api },
     })
     await flush()
 
@@ -86,7 +86,7 @@ describe('TurnstileWidget', () => {
     const { api, options } = fakeTurnstile()
     window.turnstile = api
     const { emitted } = render(TurnstileWidget, {
-      props: { ...baseProps, loader: async () => api }
+      props: { ...baseProps, loader: async () => api },
     })
     await flush()
     // The load timeout fires first, marking the widget unavailable.
@@ -99,7 +99,7 @@ describe('TurnstileWidget', () => {
     expect(emitted('update:token').at(-1)).toEqual(['late-token'])
     expect(
       emitted('update:unavailable').at(-1),
-      'a slow-but-valid Turnstile must un-block signup, not leave it stuck'
+      'a slow-but-valid Turnstile must un-block signup, not leave it stuck',
     ).toEqual([false])
   })
 
@@ -107,7 +107,7 @@ describe('TurnstileWidget', () => {
     const { api, options } = fakeTurnstile()
     window.turnstile = api
     const { emitted } = render(TurnstileWidget, {
-      props: { ...baseProps, loader: async () => api }
+      props: { ...baseProps, loader: async () => api },
     })
     await flush()
     options().callback?.('token-abc')
@@ -124,7 +124,7 @@ describe('TurnstileWidget', () => {
     const { api, options } = fakeTurnstile()
     window.turnstile = api
     const { emitted } = render(TurnstileWidget, {
-      props: { ...baseProps, loader: async () => api }
+      props: { ...baseProps, loader: async () => api },
     })
     await flush()
 
@@ -133,7 +133,7 @@ describe('TurnstileWidget', () => {
 
     expect(emitted('update:unavailable').at(-1)).toEqual([true])
     expect(screen.getByRole('alert').textContent).toContain(
-      'Verification failed'
+      'Verification failed',
     )
   })
 
@@ -143,8 +143,8 @@ describe('TurnstileWidget', () => {
         ...baseProps,
         loader: async () => {
           throw new Error('blocked')
-        }
-      }
+        },
+      },
     })
     await flush()
 
@@ -155,7 +155,7 @@ describe('TurnstileWidget', () => {
     const { api } = fakeTurnstile()
     window.turnstile = api
     const { emitted } = render(TurnstileWidget, {
-      props: { ...baseProps, loader: async () => api }
+      props: { ...baseProps, loader: async () => api },
     })
     await flush()
 
@@ -178,9 +178,9 @@ describe('TurnstileWidget', () => {
             ref: widgetRef,
             'onUpdate:unavailable': (value: boolean) => {
               unavailableUpdates.push(value)
-            }
+            },
           })
-      }
+      },
     })
     render(Host)
     await flush()
@@ -199,7 +199,7 @@ describe('TurnstileWidget', () => {
   it('falls back if a post-solve expiry is not followed by a fresh token within the load timeout', async () => {
     const { api, options } = fakeTurnstile()
     const { emitted } = render(TurnstileWidget, {
-      props: { ...baseProps, loader: async () => api }
+      props: { ...baseProps, loader: async () => api },
     })
     await flush()
     options()['error-callback']?.()
@@ -215,7 +215,7 @@ describe('TurnstileWidget', () => {
 
     expect(
       emitted('update:unavailable').at(-1),
-      'submit must be unblocked again, not stuck behind a challenge that never resolves'
+      'submit must be unblocked again, not stuck behind a challenge that never resolves',
     ).toEqual([true])
   })
 
@@ -233,9 +233,9 @@ describe('TurnstileWidget', () => {
             ref: widgetRef,
             'onUpdate:token': (value: string) => {
               tokenUpdates.push(value)
-            }
+            },
           })
-      }
+      },
     })
     render(Host)
     await flush()
@@ -250,7 +250,7 @@ describe('TurnstileWidget', () => {
     const { api } = fakeTurnstile()
     window.turnstile = api
     const { unmount } = render(TurnstileWidget, {
-      props: { ...baseProps, loader: async () => api }
+      props: { ...baseProps, loader: async () => api },
     })
     await flush()
 

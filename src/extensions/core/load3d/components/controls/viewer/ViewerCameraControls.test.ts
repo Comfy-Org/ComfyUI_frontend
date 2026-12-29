@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/vue'
+import type { CameraType } from '@comfyorg/viewport3d/load3d/interfaces'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import ViewerCameraControls from '@/extensions/core/load3d/components/controls/viewer/ViewerCameraControls.vue'
-import type { CameraType } from '@comfyorg/viewport3d/load3d/interfaces'
 
 const i18n = createI18n({
   legacy: false,
@@ -17,11 +17,11 @@ const i18n = createI18n({
         viewer: { cameraType: 'Camera type' },
         cameraType: {
           perspective: 'Perspective',
-          orthographic: 'Orthographic'
-        }
-      }
-    }
-  }
+          orthographic: 'Orthographic',
+        },
+      },
+    },
+  },
 })
 
 function renderComponent(initial: { type?: CameraType; fov?: number } = {}) {
@@ -37,9 +37,9 @@ function renderComponent(initial: { type?: CameraType; fov?: number } = {}) {
       fov: fov.value,
       'onUpdate:fov': (v: number | undefined) => {
         if (v !== undefined) fov.value = v
-      }
+      },
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 
   return { ...utils, cameraType, fov, user: userEvent.setup() }
@@ -53,7 +53,7 @@ describe('ViewerCameraControls', () => {
 
     expect(options.map((option) => option.textContent)).toEqual([
       'Perspective',
-      'Orthographic'
+      'Orthographic',
     ])
   })
 
@@ -92,7 +92,7 @@ describe('ViewerCameraControls', () => {
 
     await user.click(screen.getByRole('combobox'))
     await user.click(
-      await screen.findByRole('option', { name: 'Orthographic' })
+      await screen.findByRole('option', { name: 'Orthographic' }),
     )
 
     expect(cameraType.value).toBe('orthographic')

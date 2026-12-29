@@ -29,12 +29,12 @@ interface WorkflowHandoff extends HandedWorkflow {
 function workflowHandoffUrl(
   nonce: string,
   surface: PlatformLinkSurface,
-  correlationId?: string
+  correlationId?: string,
 ): string {
   return platformSurfaceLink(
     `/profile/builds/new?step=import&handoff=${encodeURIComponent(nonce)}`,
     surface,
-    correlationId
+    correlationId,
   )
 }
 
@@ -55,7 +55,7 @@ export function answerWorkflowHandoff({
   wizard,
   platformOrigin,
   filename,
-  workflow
+  workflow,
 }: WorkflowHandoff): () => void {
   function onMessage(event: MessageEvent) {
     if (event.source !== wizard) return
@@ -63,7 +63,7 @@ export function answerWorkflowHandoff({
     if (!asksFor(event.data, nonce)) return
     wizard.postMessage(
       { type: HANDOFF_WORKFLOW, nonce, filename, workflow },
-      platformOrigin
+      platformOrigin,
     )
   }
   function stop() {
@@ -122,16 +122,16 @@ export function captureOpenWorkflow(): HandedWorkflow | null {
     open?.changeTracker.prepareForSave()
     if (!open?.activeState) return null
     const workflow = withoutLongNamedCopies(
-      JSON.parse(JSON.stringify(open.activeState))
+      JSON.parse(JSON.stringify(open.activeState)),
     )
     return {
       filename: handoffFileName(open.filename.replace(/\.json$/i, '')),
-      workflow
+      workflow,
     }
   } catch (error) {
     reportError(error, {
       errorType: 'error_capturing_workflow_for_platform',
-      surface: 'platform'
+      surface: 'platform',
     })
     return null
   }
@@ -157,21 +157,21 @@ function openWizardTab(url: string): Window | null {
 /** Opens Platform's build wizard with this tab as its opener and hands it the open workflow; false when it opened nothing, so the caller's plain link must do the opening. */
 export function openPlatformWithWorkflow(
   surface: PlatformLinkSurface,
-  correlationId?: string
+  correlationId?: string,
 ): boolean {
   if (handsPopupsToSystemBrowser()) return false
   const handed = captureOpenWorkflow()
   if (!handed) return false
   const nonce = createUuidv4()
   const wizard = openWizardTab(
-    workflowHandoffUrl(nonce, surface, correlationId)
+    workflowHandoffUrl(nonce, surface, correlationId),
   )
   if (!wizard || wizard.closed) return false
   answerWorkflowHandoff({
     ...handed,
     nonce,
     wizard,
-    platformOrigin: new URL(getComfyPlatformBaseUrl()).origin
+    platformOrigin: new URL(getComfyPlatformBaseUrl()).origin,
   })
   return true
 }
@@ -184,7 +184,7 @@ export function asksForItsOwnTab(event: MouseEvent): boolean {
 export function handOverWorkflowOnClick(
   event: MouseEvent,
   surface: PlatformLinkSurface,
-  correlationId?: string
+  correlationId?: string,
 ): boolean {
   if (
     asksForItsOwnTab(event) ||

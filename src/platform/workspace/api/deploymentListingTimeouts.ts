@@ -23,7 +23,7 @@ export const DEPLOYMENT_LISTING_BACKSTOP_MS =
  * longer than `DEPLOYMENT_LISTING_BACKSTOP_MS` for them.
  */
 export const DEPLOYMENT_LISTING_RETRY_DELAYS_MS: readonly number[] = [
-  1_000, 2_000
+  1_000, 2_000,
 ]
 
 /** How long the boot waits for the listing when this browser has no deployment hint or link. */

@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { FAR_VIDEO, test } from '@e2e/fixtures/assetDetailsVideoThumbsFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Asset details filmstrip video thumbnails',
@@ -8,10 +7,10 @@ test.describe(
   () => {
     test('asks for a video only once its thumbnail scrolls into view', async ({
       comfyPage,
-      requestedVideos
+      requestedVideos,
     }) => {
       await comfyPage.featureFlags.setServerFlagsPersistent({
-        asset_management: true
+        asset_management: true,
       })
       const tab = comfyPage.menu.assetsTab
       await tab.open()
@@ -20,7 +19,7 @@ test.describe(
       const modal = comfyPage.page.getByTestId('asset-details-modal')
       const filmstrip = modal.getByRole('list', { name: 'Assets in this list' })
       await expect(
-        filmstrip.getByTestId('asset-details-thumb-video').first()
+        filmstrip.getByTestId('asset-details-thumb-video').first(),
       ).toBeVisible()
       expect(requestedVideos().has(FAR_VIDEO)).toBe(false)
 
@@ -28,9 +27,9 @@ test.describe(
       await farThumb.scrollIntoViewIfNeeded()
 
       await expect(
-        farThumb.getByTestId('asset-details-thumb-video')
+        farThumb.getByTestId('asset-details-thumb-video'),
       ).toBeVisible()
       await expect.poll(() => requestedVideos().has(FAR_VIDEO)).toBe(true)
     })
-  }
+  },
 )

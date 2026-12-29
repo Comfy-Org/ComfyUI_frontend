@@ -1,10 +1,10 @@
 import {
   NODE_MENU_SECTIONS,
-  isWidgetItems
+  isWidgetItems,
 } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import type {
   NodeMenuItemId,
-  NodeMenuLayout
+  NodeMenuLayout,
 } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 
 import type { MenuOption } from './menuOption'
@@ -12,7 +12,7 @@ import type { MenuOption } from './menuOption'
 export function buildStructuredMenu(
   options: MenuOption[],
   extensionsLabel: string,
-  layout: NodeMenuLayout = NODE_MENU_SECTIONS
+  layout: NodeMenuLayout = NODE_MENU_SECTIONS,
 ): MenuOption[] {
   const core = new Map<NodeMenuItemId, MenuOption>()
   const extensions: MenuOption[] = []
@@ -24,7 +24,7 @@ export function buildStructuredMenu(
 
   const { delete: deleteIds, ...sections } = layout
   const widgetItems = [...core.values()].filter((option) =>
-    option.id?.startsWith('widget:')
+    option.id?.startsWith('widget:'),
   )
   const itemsFor = (entries: NodeMenuLayout[string]) =>
     entries.flatMap((entry) => {
@@ -39,15 +39,15 @@ export function buildStructuredMenu(
           {
             label: extensionsLabel,
             type: 'category',
-            disabled: true
+            disabled: true,
           } satisfies MenuOption,
-          ...extensions
+          ...extensions,
         ]
       : [],
-    itemsFor(deleteIds)
+    itemsFor(deleteIds),
   ].filter((group) => group.length)
 
   return groups.flatMap((group, index) =>
-    index ? [{ type: 'divider' }, ...group] : group
+    index ? [{ type: 'divider' }, ...group] : group,
   )
 }

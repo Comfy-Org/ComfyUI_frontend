@@ -7,7 +7,7 @@ export function useCanvasTransform() {
   const rotateCanvas = (
     ctx: CanvasRenderingContext2D,
     canvas: HTMLCanvasElement,
-    clockwise: boolean
+    clockwise: boolean,
   ): ImageData => {
     const width = canvas.width
     const height = canvas.height
@@ -46,7 +46,7 @@ export function useCanvasTransform() {
   const mirrorCanvas = (
     ctx: CanvasRenderingContext2D,
     canvas: HTMLCanvasElement,
-    horizontal: boolean
+    horizontal: boolean,
   ): ImageData => {
     const width = canvas.width
     const height = canvas.height
@@ -83,7 +83,7 @@ export function useCanvasTransform() {
 
   const recreateGPUTextures = async (
     width: number,
-    height: number
+    height: number,
   ): Promise<void> => {
     if (
       !store.tgpuRoot ||
@@ -103,10 +103,10 @@ export function useCanvasTransform() {
     const rgbImageData = store.rgbCtx.getImageData(0, 0, width, height)
 
     const maskData = new Uint8ClampedArray(
-      new ArrayBuffer(maskImageData.data.length)
+      new ArrayBuffer(maskImageData.data.length),
     )
     const rgbData = new Uint8ClampedArray(
-      new ArrayBuffer(rgbImageData.data.length)
+      new ArrayBuffer(rgbImageData.data.length),
     )
 
     maskData.set(maskImageData.data)
@@ -117,7 +117,7 @@ export function useCanvasTransform() {
       rgbData.buffer instanceof SharedArrayBuffer
     ) {
       console.error(
-        '[useCanvasTransform] SharedArrayBuffer detected, WebGPU writeTexture will fail'
+        '[useCanvasTransform] SharedArrayBuffer detected, WebGPU writeTexture will fail',
       )
       return
     }
@@ -273,6 +273,6 @@ export function useCanvasTransform() {
     rotateClockwise,
     rotateCounterclockwise,
     mirrorHorizontal,
-    mirrorVertical
+    mirrorVertical,
   }
 }

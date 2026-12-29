@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import { useDialogStore } from '@/stores/dialogStore'
+
 import PromptDialogContent from './PromptDialogContent.vue'
 
 type Props = ComponentProps<typeof PromptDialogContent>
@@ -14,7 +15,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 describe('PromptDialogContent', () => {
@@ -26,8 +27,8 @@ describe('PromptDialogContent', () => {
         message: 'Enter a name',
         defaultValue: '',
         onConfirm: vi.fn(),
-        ...props
-      } as Props
+        ...props,
+      } as Props,
     })
     return { user }
   }
@@ -72,7 +73,7 @@ describe('PromptDialogContent', () => {
 
   it('selects all text when the input is focused', async () => {
     renderComponent({ defaultValue: 'pre-filled text', onConfirm: vi.fn() })
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     const spy = vi.spyOn(input, 'setSelectionRange')
     await fireEvent.focus(input)
     expect(spy).toHaveBeenCalledWith(0, 'pre-filled text'.length)

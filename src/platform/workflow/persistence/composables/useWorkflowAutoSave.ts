@@ -1,7 +1,7 @@
 import { computed, onUnmounted, watch } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { api } from '@/scripts/api'
@@ -14,10 +14,10 @@ export function useWorkflowAutoSave() {
 
   // Use computed refs to cache autosave settings
   const autoSaveSetting = computed(() =>
-    settingStore.get('Comfy.Workflow.AutoSave')
+    settingStore.get('Comfy.Workflow.AutoSave'),
   )
   const autoSaveDelay = computed(() =>
-    settingStore.get('Comfy.Workflow.AutoSaveDelay')
+    settingStore.get('Comfy.Workflow.AutoSaveDelay'),
   )
 
   let autoSaveTimeout: NodeJS.Timeout | null = null
@@ -82,7 +82,7 @@ export function useWorkflowAutoSave() {
         scheduleAutoSave()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   // Listen for graph changes and schedule autosave when they occur

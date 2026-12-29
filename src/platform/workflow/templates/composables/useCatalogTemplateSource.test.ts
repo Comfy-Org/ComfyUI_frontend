@@ -4,7 +4,7 @@ import { computed } from 'vue'
 type FlagCallback = (
   flags: string[],
   variants: Record<string, unknown>,
-  context?: { errorsLoading?: boolean }
+  context?: { errorsLoading?: boolean },
 ) => void
 
 const mocks = vi.hoisted(() => ({
@@ -16,40 +16,40 @@ const mocks = vi.hoisted(() => ({
     >(),
   onFeatureFlags: vi.fn<(callback: FlagCallback) => void>(),
   reportError: vi.fn(),
-  trackCatalogTemplatesSessionStarted: vi.fn()
+  trackCatalogTemplatesSessionStarted: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
+  reportError: mocks.reportError,
 }))
 
 vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
   useTelemetry: () => ({
     trackCatalogTemplatesSessionStarted:
-      mocks.trackCatalogTemplatesSessionStarted
-  })
+      mocks.trackCatalogTemplatesSessionStarted,
+  }),
 }))
 
 vi.mock<unknown>(import('posthog-js'), () => ({
   default: {
     isFeatureEnabled: mocks.isFeatureEnabled,
-    onFeatureFlags: mocks.onFeatureFlags
-  }
+    onFeatureFlags: mocks.onFeatureFlags,
+  },
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mocks.isCloud
   },
-  isDesktop: false
+  isDesktop: false,
 }))
 
 vi.mock<unknown>(import('@/scripts/api'), () => ({
   api: {
     fileURL: (path: string) => path,
     getServerFeature: (name: string, fallback?: unknown) =>
-      mocks.serverFeatures[name] ?? fallback
-  }
+      mocks.serverFeatures[name] ?? fallback,
+  },
 }))
 
 function mockServerCatalog() {
@@ -65,7 +65,7 @@ async function loadSource() {
 function deliverFlag(enabled: boolean, context = { errorsLoading: false }) {
   mocks.isFeatureEnabled.mockImplementation(
     (key, options) =>
-      options?.fresh === true && key === 'catalog_templates_enabled' && enabled
+      options?.fresh === true && key === 'catalog_templates_enabled' && enabled,
   )
   for (const [callback] of mocks.onFeatureFlags.mock.calls) {
     callback([], {}, context)
@@ -84,26 +84,26 @@ describe('useCatalogTemplateSource', () => {
     {
       name: 'a failed delivery that says on',
       deliveries: [{ enabled: true, errorsLoading: true }],
-      expected: 'static'
+      expected: 'static',
     },
     {
       name: 'a delivery that says off',
       deliveries: [{ enabled: false, errorsLoading: false }],
-      expected: 'static'
+      expected: 'static',
     },
     {
       name: 'a delivery that says on',
       deliveries: [{ enabled: true, errorsLoading: false }],
-      expected: 'catalog'
+      expected: 'catalog',
     },
     {
       name: 'a good delivery that says on, then a failed one that says off',
       deliveries: [
         { enabled: true, errorsLoading: false },
-        { enabled: false, errorsLoading: true }
+        { enabled: false, errorsLoading: true },
       ],
-      expected: 'catalog'
-    }
+      expected: 'catalog',
+    },
   ])('uses $expected after $name', async ({ deliveries, expected }) => {
     const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
       await loadSource()
@@ -117,7 +117,7 @@ describe('useCatalogTemplateSource', () => {
 
   it.for([
     { flag: true, starts: 1 },
-    { flag: false, starts: 0 }
+    { flag: false, starts: 0 },
   ])(
     'marks the session start on the catalog $starts time(s) when the flag is $flag',
     async ({ flag, starts }) => {
@@ -130,9 +130,9 @@ describe('useCatalogTemplateSource', () => {
       useCatalogTemplateSource().source()
 
       expect(mocks.trackCatalogTemplatesSessionStarted).toHaveBeenCalledTimes(
-        starts
+        starts,
       )
-    }
+    },
   )
 
   it('uses the static list when PostHog replays a flag saved in an earlier session', async () => {
@@ -140,7 +140,7 @@ describe('useCatalogTemplateSource', () => {
       await loadSource()
     await watchCatalogTemplatesFlag()
     mocks.isFeatureEnabled.mockImplementation((_key, options) =>
-      options?.fresh ? undefined : true
+      options?.fresh ? undefined : true,
     )
     for (const [callback] of mocks.onFeatureFlags.mock.calls) {
       callback([], {})
@@ -228,7 +228,7 @@ describe('useCatalogTemplateSource', () => {
     expect(source()).toBe('static')
     expect(mocks.reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
-      expect.objectContaining({ tags: { reason: 'http', http_status: 503 } })
+      expect.objectContaining({ tags: { reason: 'http', http_status: 503 } }),
     )
   })
 

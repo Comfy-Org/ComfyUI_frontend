@@ -50,7 +50,7 @@ export function placeBitmap(
   docHeight: number,
   scratch?: HTMLCanvasElement,
   clipRect?: Rect | null,
-  noMip = false
+  noMip = false,
 ): HTMLCanvasElement | null {
   const canvas = scratch ?? document.createElement('canvas')
   const clip =
@@ -66,7 +66,7 @@ export function placeBitmap(
   if (!ctx) return null
   const scale = Math.max(
     transform.w / Math.max(1, bitmap.width),
-    transform.h / Math.max(1, bitmap.height)
+    transform.h / Math.max(1, bitmap.height),
   )
   const src = noMip ? bitmap : mipForScale(bitmap, scale)
   ctx.save()
@@ -87,7 +87,7 @@ export function placeBitmap(
     -transform.w / 2,
     -transform.h / 2,
     transform.w,
-    transform.h
+    transform.h,
   )
   ctx.restore()
   return canvas

@@ -13,7 +13,7 @@ function asset(id: string): AssetItem {
     name: `${id}.png`,
     tags: ['output'],
     created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z'
+    updated_at: '2026-01-01T00:00:00Z',
   }
 }
 
@@ -186,29 +186,29 @@ describe('useAssetDetails', () => {
         loaded: [a],
         direction: 1,
         lands: c,
-        name: 'next past the end stays'
+        name: 'next past the end stays',
       },
       {
         shown: c,
         loaded: [a],
         direction: -1,
         lands: a,
-        name: 'previous reaches the last item'
+        name: 'previous reaches the last item',
       },
       {
         shown: b,
         loaded: [a, c],
         direction: -1,
         lands: a,
-        name: 'previous goes to the item before'
+        name: 'previous goes to the item before',
       },
       {
         shown: b,
         loaded: [a, c],
         direction: 1,
         lands: c,
-        name: 'next goes to the item now in its place'
-      }
+        name: 'next goes to the item now in its place',
+      },
     ] as const)(
       'steps from the place the missing asset had: $name',
       async ({ shown, loaded, direction, lands }) => {
@@ -218,7 +218,7 @@ describe('useAssetDetails', () => {
         details.step(direction)
 
         expect(details.asset.value).toBe(lands)
-      }
+      },
     )
   })
 
@@ -320,7 +320,7 @@ describe('useAssetDetails', () => {
     function paged(
       count: number,
       shownPerLoadedPage: number[] = [],
-      hasMore = true
+      hasMore = true,
     ) {
       const list = shallowRef(assetsNamed('n', count))
       const remaining = [...shownPerLoadedPage]
@@ -329,7 +329,7 @@ describe('useAssetDetails', () => {
         if (added === undefined) return false
         list.value = [
           ...list.value,
-          ...assetsNamed(`p${remaining.length}-`, added)
+          ...assetsNamed(`p${remaining.length}-`, added),
         ]
         return true
       })
@@ -351,7 +351,7 @@ describe('useAssetDetails', () => {
       })
       const details = useAssetDetails(list, loading, {
         hasMore: ref(true),
-        loadMore
+        loadMore,
       })
       details.open(all[openAt])
       async function reload() {
@@ -371,7 +371,7 @@ describe('useAssetDetails', () => {
       const all = assetsNamed('n', 250)
       const { details, loadMore, reload } = reloadedToFirstPage(220, [
         all.slice(100, 200),
-        all.slice(200, 250)
+        all.slice(200, 250),
       ])
 
       await reload()
@@ -384,7 +384,7 @@ describe('useAssetDetails', () => {
     it('stops looking for a dropped asset once the list is past where it was', async () => {
       const { details, loadMore, reload } = reloadedToFirstPage(150, [
         assetsNamed('other', 100),
-        assetsNamed('further', 100)
+        assetsNamed('further', 100),
       ])
 
       await reload()
@@ -404,7 +404,7 @@ describe('useAssetDetails', () => {
 
     it.for([
       { after: 10, requests: 0 },
-      { after: 9, requests: 1 }
+      { after: 9, requests: 1 },
     ])(
       'loads $requests pages on moving to an asset with $after after it',
       async ({ after, requests }) => {
@@ -417,7 +417,7 @@ describe('useAssetDetails', () => {
         await flushPromises()
 
         expect(more.loadMore).toHaveBeenCalledTimes(requests)
-      }
+      },
     )
 
     it('keeps loading while a page leaves the open asset near the end', async () => {
@@ -521,7 +521,7 @@ describe('useAssetDetails', () => {
       loadMore.mockResolvedValue(false)
       const details = useAssetDetails(list, false, {
         hasMore: ref(true),
-        loadMore
+        loadMore,
       })
 
       details.open(list.value[4])
@@ -529,7 +529,7 @@ describe('useAssetDetails', () => {
       expect(details.moreStatus.value).toBe('failed')
       expect(reportError).toHaveBeenCalledWith(offline, {
         surface: 'assets',
-        errorType: 'failure_loading_more_asset_details'
+        errorType: 'failure_loading_more_asset_details',
       })
 
       details.step(1)
@@ -557,7 +557,7 @@ describe('useAssetDetails', () => {
       })
       const details = useAssetDetails(list, false, {
         hasMore: ref(true),
-        loadMore
+        loadMore,
       })
 
       details.open(list.value[29])
@@ -651,7 +651,7 @@ describe('useAssetDetails', () => {
       })
       const details = useAssetDetails(list, false, {
         hasMore: ref(true),
-        loadMore
+        loadMore,
       })
 
       details.open(list.value[29])
@@ -670,7 +670,7 @@ describe('useAssetDetails', () => {
       })
       const details = useAssetDetails(list, false, {
         hasMore: ref(true),
-        loadMore
+        loadMore,
       })
 
       details.open(list.value[28])
@@ -687,7 +687,7 @@ describe('useAssetDetails', () => {
       })
       const details = useAssetDetails(list, false, {
         hasMore: ref(true),
-        loadMore
+        loadMore,
       })
 
       details.open(list.value[29])
@@ -703,7 +703,7 @@ describe('useAssetDetails', () => {
         hasMore: ref(true),
         loadMore: () => {
           throw noList
-        }
+        },
       })
 
       details.open(list.value[4])
@@ -712,7 +712,7 @@ describe('useAssetDetails', () => {
       expect(details.moreStatus.value).toBe('failed')
       expect(reportError).toHaveBeenCalledWith(noList, {
         surface: 'assets',
-        errorType: 'failure_loading_more_asset_details'
+        errorType: 'failure_loading_more_asset_details',
       })
     })
 
@@ -741,7 +741,7 @@ describe('useAssetDetails', () => {
         })
       const details = useAssetDetails(list, false, {
         hasMore: ref(true),
-        loadMore
+        loadMore,
       })
 
       details.open(list.value[29])
@@ -774,7 +774,7 @@ describe('useAssetDetails', () => {
       const hasMore = ref(true)
       const details = useAssetDetails(list, false, {
         hasMore,
-        loadMore: () => arrived
+        loadMore: () => arrived,
       })
       details.open(list.value[4])
       await flushPromises()
@@ -796,7 +796,7 @@ describe('useAssetDetails', () => {
       const loadMore = vi.fn(() => arrived)
       const scope = effectScope()
       const details = scope.run(() =>
-        useAssetDetails(list, false, { hasMore: ref(true), loadMore })
+        useAssetDetails(list, false, { hasMore: ref(true), loadMore }),
       )
       details?.open(list.value[4])
       await flushPromises()

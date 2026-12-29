@@ -73,18 +73,18 @@ function facingGaps(items: AxisItem[]): Interval[] {
   return items.flatMap((a) => {
     const ahead = items.filter(
       (b) =>
-        b !== a && b.along.end > a.along.end && overlap(a.across, b.across) > 0
+        b !== a && b.along.end > a.along.end && overlap(a.across, b.across) > 0,
     )
     return ahead.flatMap((b) => {
       const gap = { start: a.along.end, end: b.along.start }
       if (lengthOf(gap) <= 0) return []
       const facing = {
         start: Math.max(a.across.start, b.across.start),
-        end: Math.min(a.across.end, b.across.end)
+        end: Math.min(a.across.end, b.across.end),
       }
       const interrupted = ahead.some(
         (c) =>
-          c !== b && overlap(c.across, facing) > 0 && overlap(c.along, gap) > 0
+          c !== b && overlap(c.across, facing) > 0 && overlap(c.along, gap) > 0,
       )
       return interrupted ? [] : [gap]
     })
@@ -93,7 +93,7 @@ function facingGaps(items: AxisItem[]): Interval[] {
 
 function elasticSlices(items: AxisItem[]): Interval[] {
   const cuts = [
-    ...new Set(items.flatMap(({ along }) => [along.start, along.end]))
+    ...new Set(items.flatMap(({ along }) => [along.start, along.end])),
   ].sort((a, b) => a - b)
   const moveOnly = items.filter(isMoveOnly).map(({ along }) => along)
   const resizable = items
@@ -106,7 +106,7 @@ function elasticSlices(items: AxisItem[]): Interval[] {
     .filter(
       (slice) =>
         resizable.some((zone) => covers(zone, slice)) &&
-        !rigid.some((zone) => covers(zone, slice))
+        !rigid.some((zone) => covers(zone, slice)),
     )
 }
 
@@ -143,7 +143,7 @@ function sharedScale(stretches: Stretch[], target: number): number {
   let floored = 0
   let free = sum(stretches.map(({ length }) => length))
   for (const { length, floor } of [...stretches].sort(
-    (a, b) => b.floor - a.floor
+    (a, b) => b.floor - a.floor,
   )) {
     const scale = (target - floored) / free
     if (scale >= floor) return scale
@@ -155,14 +155,14 @@ function sharedScale(stretches: Stretch[], target: number): number {
 
 function axisResizer(
   items: AxisItem[],
-  edge: RowEnd | undefined
+  edge: RowEnd | undefined,
 ): (delta: number) => Travel[] {
   if (!edge) return () => items.map(() => ({ shift: 0, growth: 0 }))
   const slices = elasticSlices(items)
   const lengths = slices.map(lengthOf)
   const runs = items.map(({ along }) => ({
     from: slices.filter((slice) => slice.end <= along.start).length,
-    to: slices.filter((slice) => slice.end <= along.end).length
+    to: slices.filter((slice) => slice.end <= along.end).length,
   }))
   const floors = floorsOf(
     lengths,
@@ -170,7 +170,7 @@ function axisResizer(
       if (minLength === undefined) return []
       const elastic = sum(lengths.slice(runs[i].from, runs[i].to))
       return [{ ...runs[i], kept: minLength - (lengthOf(along) - elastic) }]
-    })
+    }),
   )
   const stretches = lengths.map((length, i) => ({ length, floor: floors[i] }))
   const total = sum(lengths)
@@ -178,17 +178,17 @@ function axisResizer(
   return (delta) => {
     const scale = sharedScale(
       stretches,
-      total + (edge === 'end' ? delta : -delta)
+      total + (edge === 'end' ? delta : -delta),
     )
     const grown = runningTotals(
       stretches.map(
-        ({ length, floor }) => length * (Math.max(scale, floor) - 1)
-      )
+        ({ length, floor }) => length * (Math.max(scale, floor) - 1),
+      ),
     )
     const anchored = edge === 'end' ? 0 : grown[stretches.length]
     return runs.map(({ from, to }) => ({
       shift: grown[from] - anchored,
-      growth: grown[to] - grown[from]
+      growth: grown[to] - grown[from],
     }))
   }
 }
@@ -203,23 +203,23 @@ function intervalOf(start: number, length: number): Interval {
  */
 export function selectionResizer(
   boxes: SelectionBox[],
-  edges: SelectionResizeEdges
+  edges: SelectionResizeEdges,
 ): (delta: Point2D) => Bounds[] {
   const resizeColumns = axisResizer(
     boxes.map((box) => ({
       along: intervalOf(box.x, box.width),
       across: intervalOf(box.y, box.height),
-      minLength: box.moveOnly ? undefined : box.minWidth
+      minLength: box.moveOnly ? undefined : box.minWidth,
     })),
-    edges.x
+    edges.x,
   )
   const resizeRows = axisResizer(
     boxes.map((box) => ({
       along: intervalOf(box.y, box.height),
       across: intervalOf(box.x, box.width),
-      minLength: box.moveOnly ? undefined : box.minHeight
+      minLength: box.moveOnly ? undefined : box.minHeight,
     })),
-    edges.y
+    edges.y,
   )
 
   return (delta) => {
@@ -229,7 +229,7 @@ export function selectionResizer(
       x: box.x + columns[i].shift,
       y: box.y + rows[i].shift,
       width: box.width + columns[i].growth,
-      height: box.height + rows[i].growth
+      height: box.height + rows[i].growth,
     }))
   }
 }

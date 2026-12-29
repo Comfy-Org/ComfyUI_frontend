@@ -5,7 +5,7 @@ import {
   PREVIEW_HEIGHT,
   PREVIEW_WIDTH,
   fitCameraAspect,
-  renderInsetPreview
+  renderInsetPreview,
 } from './subjectCameraPreview'
 
 function makeRenderer() {
@@ -15,7 +15,7 @@ function makeRenderer() {
     setScissorTest: vi.fn(),
     setClearColor: vi.fn(),
     clear: vi.fn(),
-    render: vi.fn()
+    render: vi.fn(),
   }
 }
 
@@ -50,7 +50,7 @@ describe('renderInsetPreview', () => {
       canvas: { width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT },
       scene: new THREE.Scene(),
       camera: new THREE.PerspectiveCamera(),
-      hidden: []
+      hidden: [],
     })
     expect(renderer.render).not.toHaveBeenCalled()
   })
@@ -63,7 +63,7 @@ describe('renderInsetPreview', () => {
       isVisible: () => item.visible,
       setVisible: (v: boolean) => {
         item.visible = v
-      }
+      },
     })
     renderer.render.mockImplementation(() => {
       expect(visibleItem.visible).toBe(false)
@@ -76,7 +76,7 @@ describe('renderInsetPreview', () => {
       canvas: { width: 800, height: 600 },
       scene: new THREE.Scene(),
       camera: new THREE.PerspectiveCamera(),
-      hidden: [wrap(visibleItem), wrap(hiddenItem)]
+      hidden: [wrap(visibleItem), wrap(hiddenItem)],
     })
 
     expect(renderer.render).toHaveBeenCalledOnce()
@@ -97,7 +97,7 @@ describe('renderInsetPreview', () => {
       canvas: { width: 800, height: 600 },
       scene: new THREE.Scene(),
       camera,
-      hidden: []
+      hidden: [],
     })
 
     expect(camera.aspect).toBe(1.5)
@@ -119,7 +119,7 @@ describe('renderInsetPreview', () => {
       hidden: [],
       layout: { width: 120, height: 120, marginRight: 10, marginBottom: 60 },
       borderColor: 0x112233,
-      backgroundColor: '#445566'
+      backgroundColor: '#445566',
     })
 
     expect(renderer.render).toHaveBeenCalledOnce()
@@ -138,12 +138,12 @@ describe('renderInsetPreview', () => {
       canvas: { width: 800, height: 600 },
       scene: new THREE.Scene(),
       camera,
-      hidden: []
+      hidden: [],
     })
 
     expect(renderer.render).toHaveBeenCalledOnce()
     expect([camera.left, camera.right, camera.top, camera.bottom]).toEqual([
-      -3, 3, 2, -2
+      -3, 3, 2, -2,
     ])
   })
 })

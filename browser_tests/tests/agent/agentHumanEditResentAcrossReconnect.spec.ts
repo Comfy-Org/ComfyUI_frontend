@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 const RENAMED_NODE_ID = '4'
@@ -18,14 +17,14 @@ test.describe(
         annotation: {
           type: 'regression',
           description:
-            'https://github.com/Comfy-Org/ComfyUI_frontend/pull/20883#discussion_r4330424181'
-        }
+            'https://github.com/Comfy-Org/ComfyUI_frontend/pull/20883#discussion_r4330424181',
+        },
       },
       async ({ agentConversation, page }) => {
         test.setTimeout(60_000)
         await agentConversation.runTurns()
         const sessionBefore = await page.evaluate(
-          () => window.app!.api.clientId
+          () => window.app!.api.clientId,
         )
         const framesBefore = agentConversation.humanOpFrames().length
         const outcomesBefore = agentConversation.humanOpOutcomes().length
@@ -37,21 +36,21 @@ test.describe(
         await expect(renamedNode).toContainText(NEW_TITLE)
         await expect
           .poll(() => agentConversation.humanOpFrames().length, {
-            message: 'the first send goes out on the old session'
+            message: 'the first send goes out on the old session',
           })
           .toBe(framesBefore + 1)
 
         await agentConversation.disconnectComfySocket()
         await expect
           .poll(() => page.evaluate(() => window.app!.api.clientId), {
-            message: 'the app is on a new session'
+            message: 'the app is on a new session',
           })
           .not.toBe(sessionBefore)
 
         await expect
           .poll(() => agentConversation.humanOpFrames().length, {
             message: 'the sender resends after its result timeout',
-            timeout: 20_000
+            timeout: 20_000,
           })
           .toBe(framesBefore + 2)
         const [sent, resent] = agentConversation
@@ -67,7 +66,7 @@ test.describe(
           .poll(() => agentConversation.hostNode(RENAMED_NODE_ID)?.title)
           .toBe(NEW_TITLE)
         await expect(renamedNode).toContainText(NEW_TITLE)
-      }
+      },
     )
-  }
+  },
 )

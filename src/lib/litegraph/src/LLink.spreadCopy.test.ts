@@ -1,10 +1,10 @@
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 // oxlint-disable no-misused-spread -- spreading an LLink is what these tests reproduce
 import { describe, expect, it } from 'vitest'
 
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 function connectedPair(parentId?: RerouteId) {
   const graph = new LGraph()
@@ -63,7 +63,7 @@ describe('plain-object copies of LLink (uncovered)', () => {
   it('rewires Custom-Scripts consumers from copied links (#15594)', () => {
     const { graph, source, consumers, inserted } = insertionScenario(2)
     const saved: Partial<LLink>[] = source.outputs[1].links!.map((id) => ({
-      ...graph.links[id]
+      ...graph.links[id],
     }))
 
     source.disconnectOutput(1)
@@ -77,10 +77,10 @@ describe('plain-object copies of LLink (uncovered)', () => {
     }
 
     expect(inserted.getOutputNodes(0)?.map((node) => node.id) ?? []).toEqual(
-      consumers.map((consumer) => consumer.id)
+      consumers.map((consumer) => consumer.id),
     )
     expect(consumers.every((consumer) => consumer.isInputConnected(0))).toBe(
-      true
+      true,
     )
   })
 })

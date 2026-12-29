@@ -1,15 +1,15 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useResizeObserver } from '@vueuse/core'
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { useDialogStore } from '@/stores/dialogStore'
 
-import ChatTranscriptMessage from './ChatTranscriptMessage.vue'
 import type { ChatController } from './chatSessionStore'
+import ChatTranscriptMessage from './ChatTranscriptMessage.vue'
 
 const { session } = defineProps<{
   session: ChatController
@@ -26,7 +26,7 @@ const {
   filename,
   send,
   stop,
-  reset
+  reset,
 } = session
 const transcript = useTemplateRef<HTMLElement>('transcript')
 const content = useTemplateRef<HTMLElement>('content')
@@ -57,8 +57,8 @@ function confirmReset() {
       promptText: t(
         'chat.resetMessage',
         { filename: name },
-        { escapeParameter: false }
-      )
+        { escapeParameter: false },
+      ),
     },
     footerProps: {
       cancelText: t('g.cancel'),
@@ -68,8 +68,8 @@ function confirmReset() {
       onConfirm: () => {
         dialogStore.closeDialog(dialog)
         if (name === filename()) void reset()
-      }
-    }
+      },
+    },
   })
 }
 

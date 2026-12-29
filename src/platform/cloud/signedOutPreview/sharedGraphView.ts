@@ -41,22 +41,22 @@ function visibleCanvasArea(canvasEl: HTMLCanvasElement): Area {
   const canvas = canvasEl.getBoundingClientRect()
   const left = Math.max(
     canvas.left,
-    rectOf('.side-tool-bar-container')?.right ?? 0
+    rectOf('.side-tool-bar-container')?.right ?? 0,
   )
   const top = Math.max(
     canvas.top,
     rectOf('.workflow-tabs-container')?.bottom ?? 0,
-    rectOf('.actionbar-container')?.bottom ?? 0
+    rectOf('.actionbar-container')?.bottom ?? 0,
   )
   const bottom = Math.min(
     canvas.bottom - ZOOM_BAR_HEIGHT,
-    rectOf('.minimap-main-container')?.top ?? Infinity
+    rectOf('.minimap-main-container')?.top ?? Infinity,
   )
   return {
     left: left - canvas.left + PAD,
     top: top - canvas.top + PAD,
     right: canvas.right - canvas.left - PAD,
-    bottom: bottom - canvas.top - PAD
+    bottom: bottom - canvas.top - PAD,
   }
 }
 
@@ -70,9 +70,9 @@ function boundsOf(rects: readonly Rect[]): Bounds {
       Math.min(ax, x),
       Math.min(ay, y),
       Math.max(bx, x + w),
-      Math.max(by, y + h)
+      Math.max(by, y + h),
     ],
-    [Infinity, Infinity, -Infinity, -Infinity]
+    [Infinity, Infinity, -Infinity, -Infinity],
   )
 }
 
@@ -91,7 +91,7 @@ function withWholeGroups(graph: PlacedGraph, bounds: Bounds): Bounds {
 function savedViewShowsAll(
   view: GraphView,
   [x0, y0, x1, y1]: Bounds,
-  area: Area
+  area: Area,
 ): boolean {
   const { scale, offset } = view
   return (
@@ -107,7 +107,7 @@ function savedViewShowsAll(
 function fitScale(
   [x0, y0, x1, y1]: Bounds,
   width: number,
-  height: number
+  height: number,
 ): number {
   const widthFit = width / (x1 - x0)
   const fit = Math.min(widthFit, height / (y1 - y0))
@@ -120,7 +120,7 @@ function fitScale(
 export function sharedGraphView(
   graph: PlacedGraph,
   canvasEl: HTMLCanvasElement,
-  saved: GraphView | undefined
+  saved: GraphView | undefined,
 ): GraphView | undefined {
   const working = graph.nodes.filter((node) => !NOTE_TYPES.has(node.type))
   if (!working.length) return undefined
@@ -135,7 +135,7 @@ export function sharedGraphView(
     (node) =>
       NOTE_TYPES.has(node.type) &&
       node.boundingRect[0] >= spanLeft &&
-      node.boundingRect[0] + node.boundingRect[2] <= spanRight
+      node.boundingRect[0] + node.boundingRect[2] <= spanRight,
   )
   const leftToRight = [...working, ...notesInSpan]
     .map(rectOfItem)
@@ -145,13 +145,13 @@ export function sharedGraphView(
       rights[index] = Math.max(x + w, rights[index + 1] ?? -Infinity)
       return rights
     },
-    []
+    [],
   )
   const firstFitting = leftToRight.findIndex(
-    ([x0], start) => (rightFrom[start] - x0) * MIN_SCALE <= width
+    ([x0], start) => (rightFrom[start] - x0) * MIN_SCALE <= width,
   )
   const shown = leftToRight.slice(
-    firstFitting === -1 ? leftToRight.length - 1 : firstFitting
+    firstFitting === -1 ? leftToRight.length - 1 : firstFitting,
   )
   const bounds = withWholeGroups(graph, boundsOf(shown))
   const [x0, y0, x1, y1] = bounds

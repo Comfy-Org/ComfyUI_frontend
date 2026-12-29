@@ -16,8 +16,8 @@ describe('useToast', () => {
         duration: Number.POSITIVE_INFINITY,
         id,
         kind: 'error',
-        title: 'Save failed'
-      })
+        title: 'Save failed',
+      }),
     ])
 
     toast.dismiss(id)
@@ -32,7 +32,7 @@ describe('useToast', () => {
     toast.error('Upload failed', { id })
 
     expect(toast.toasts).toEqual([
-      expect.objectContaining({ id, kind: 'error', title: 'Upload failed' })
+      expect.objectContaining({ id, kind: 'error', title: 'Upload failed' }),
     ])
   })
 
@@ -50,8 +50,8 @@ describe('useToast', () => {
         id,
         instance: before.instance,
         title: 'Starting... 3 s',
-        description: 'Waiting'
-      })
+        description: 'Waiting',
+      }),
     ])
   })
 

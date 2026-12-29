@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type {
   SplitterResizeHandleEmits,
-  SplitterResizeHandleProps
+  SplitterResizeHandleProps,
 } from 'reka-ui'
 import { SplitterResizeHandle, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { class: className, ...restProps } = defineProps<
   SplitterResizeHandleProps & { class?: HTMLAttributes['class'] }
@@ -26,7 +25,7 @@ const forwarded = useForwardPropsEmits(restProps, emit)
         'focus-visible:ring-1 focus-visible:ring-ring',
         'data-[orientation=vertical]:h-px data-[orientation=vertical]:w-full',
         'data-[orientation=vertical]:after:inset-x-0 data-[orientation=vertical]:after:top-1/2 data-[orientation=vertical]:after:h-2.75 data-[orientation=vertical]:after:w-full data-[orientation=vertical]:after:translate-x-0 data-[orientation=vertical]:after:-translate-y-1/2 pointer-coarse:data-[orientation=vertical]:after:h-7.75',
-        className
+        className,
       )
     "
   >

@@ -26,7 +26,7 @@ const frameStyle = computed(() => {
   const { width, height } = natural.value
   return {
     aspectRatio: `${width} / ${height}`,
-    width: `min(100%, calc(${maxHeight} * ${width / height}))`
+    width: `min(100%, calc(${maxHeight} * ${width / height}))`,
   }
 })
 </script>

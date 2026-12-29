@@ -1,28 +1,28 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Position } from '@e2e/fixtures/types'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 type NodeSnapshot = { id: NodeId } & Position
 
 async function getAllNodePositions(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<NodeSnapshot[]> {
   return comfyPage.page.evaluate(() =>
     window.app!.graph.nodes.map((n) => ({
       id: n.id,
       x: n.pos[0],
-      y: n.pos[1]
-    }))
+      y: n.pos[1],
+    })),
   )
 }
 
 async function getNodePosition(
   comfyPage: ComfyPage,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): Promise<Position | undefined> {
   return comfyPage.page.evaluate((targetNodeId) => {
     const node = window.app!.graph.nodes.find((n) => n.id === targetNodeId)
@@ -30,7 +30,7 @@ async function getNodePosition(
 
     return {
       x: node.pos[0],
-      y: node.pos[1]
+      y: node.pos[1],
     }
   }, nodeId)
 }
@@ -38,7 +38,7 @@ async function getNodePosition(
 async function expectNodePositionStable(
   comfyPage: ComfyPage,
   initial: NodeSnapshot,
-  mode: string
+  mode: string,
 ) {
   await expect
     .poll(
@@ -46,7 +46,7 @@ async function expectNodePositionStable(
         const current = await getNodePosition(comfyPage, initial.id)
         return current?.x ?? Number.NaN
       },
-      { message: `node ${initial.id} x drifted in ${mode} mode` }
+      { message: `node ${initial.id} x drifted in ${mode} mode` },
     )
     .toBeCloseTo(initial.x, 1)
 
@@ -56,7 +56,7 @@ async function expectNodePositionStable(
         const current = await getNodePosition(comfyPage, initial.id)
         return current?.y ?? Number.NaN
       },
-      { message: `node ${initial.id} y drifted in ${mode} mode` }
+      { message: `node ${initial.id} y drifted in ${mode} mode` },
     )
     .toBeCloseTo(initial.y, 1)
 }
@@ -66,7 +66,7 @@ test.describe(
   { tag: ['@node', '@canvas', '@vue-nodes'] },
   () => {
     test('node positions do not drift when toggling between Vue and LiteGraph renderers', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const TOGGLE_COUNT = 5
 
@@ -81,7 +81,7 @@ test.describe(
           await expectNodePositionStable(
             comfyPage,
             initial,
-            `Vue toggle ${i + 1}`
+            `Vue toggle ${i + 1}`,
           )
         }
 
@@ -91,10 +91,10 @@ test.describe(
           await expectNodePositionStable(
             comfyPage,
             initial,
-            `LiteGraph toggle ${i + 1}`
+            `LiteGraph toggle ${i + 1}`,
           )
         }
       }
     })
-  }
+  },
 )

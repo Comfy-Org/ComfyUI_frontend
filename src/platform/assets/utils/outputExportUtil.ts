@@ -1,6 +1,6 @@
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { CreateAssetExportData } from '@comfyorg/ingest-types'
 
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 
 type AssetExportRequest = CreateAssetExportData['body']
@@ -8,13 +8,13 @@ type AssetExportRequest = CreateAssetExportData['body']
 export type DownloadableOutput = ResultItem & { filename: string }
 
 export function isDownloadableOutput(
-  item: ResultItem | null | undefined
+  item: ResultItem | null | undefined,
 ): item is DownloadableOutput {
   return !!item?.filename
 }
 
 export function buildOutputsExportRequest(
-  outputs: DownloadableOutput[]
+  outputs: DownloadableOutput[],
 ): AssetExportRequest | undefined {
   const assetIds = outputs.map((output) => output.id)
   if (assetIds.length === 0 || !assetIds.every((id): id is string => !!id)) {
@@ -26,12 +26,12 @@ export function buildOutputsExportRequest(
 export function outputFileUrl({
   filename,
   subfolder,
-  type
+  type,
 }: DownloadableOutput): string {
   const params = new URLSearchParams({
     filename,
     subfolder: subfolder ?? '',
-    type: type ?? 'output'
+    type: type ?? 'output',
   })
   return api.apiURL(`/view?${params}`)
 }

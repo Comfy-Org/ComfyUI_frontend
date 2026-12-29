@@ -6,7 +6,7 @@
 
 import {
   getMediaTypeFromFilename,
-  isHdrImageFilename
+  isHdrImageFilename,
 } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 /**

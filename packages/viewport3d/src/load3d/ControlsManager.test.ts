@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ControlsManager } from './ControlsManager'
 
 const { mockOrbitControls } = vi.hoisted(() => ({
-  mockOrbitControls: vi.fn()
+  mockOrbitControls: vi.fn(),
 }))
 
 vi.mock(import('three/examples/jsm/controls/OrbitControls'), () => {

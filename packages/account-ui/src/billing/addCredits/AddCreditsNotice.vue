@@ -7,7 +7,7 @@
         copy.tone === 'warning'
           ? 'border-warning/60 bg-warning/10'
           : 'border-border',
-        noticeClass
+        noticeClass,
       )
     "
     data-testid="add-credits-notice"
@@ -17,7 +17,7 @@
       :class="
         cn(
           'mt-0.5 icon-[lucide--circle-alert]',
-          copy.tone === 'warning' ? 'text-warning' : 'text-muted-foreground'
+          copy.tone === 'warning' ? 'text-warning' : 'text-muted-foreground',
         )
       "
       aria-hidden="true"

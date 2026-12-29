@@ -1,8 +1,6 @@
-import type { Page } from '@playwright/test'
-
 import type { WorkflowSidebarFileResponse } from '@comfyorg/ingest-types'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Page } from '@playwright/test'
 
 interface SavedWorkflowPathSource {
   savedName: () => string | undefined
@@ -13,7 +11,7 @@ interface SavedWorkflowPathSource {
 export async function mockAgentSavedWorkflowSidebarFile(
   page: Page,
   workflowId: string,
-  saved: SavedWorkflowPathSource
+  saved: SavedWorkflowPathSource,
 ): Promise<void> {
   await page.route(`**/api/workflows/${workflowId}/sidebar-file`, (route) => {
     const savedName = saved.savedName()
@@ -21,7 +19,7 @@ export async function mockAgentSavedWorkflowSidebarFile(
     const sidebarFile: WorkflowSidebarFileResponse = {
       path: `workflows/${savedName}.json`,
       modified: Date.now(),
-      size: saved.savedContent()?.length ?? 0
+      size: saved.savedContent()?.length ?? 0,
     }
     return route.fulfill(jsonRoute(sidebarFile))
   })

@@ -1,12 +1,12 @@
-import { runWhenGlobalIdle } from '@/base/common/async'
-import type { SlotTypeDefaultNodeOpts } from '@/lib/litegraph/src/LiteGraphGlobal'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { collectRegistrableSlotTypes } from '@/extensions/core/slotDefaultTypes'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import type { ComfyExtension } from '@/types/comfy'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { runWhenGlobalIdle } from '@/base/common/async'
+import { collectRegistrableSlotTypes } from '@/extensions/core/slotDefaultTypes'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { SlotTypeDefaultNodeOpts } from '@/lib/litegraph/src/LiteGraphGlobal'
 import { useApp } from '@/scripts/appInstance'
+import type { ComfyExtension } from '@/types/comfy'
 
 interface SlotDefaultsExtension extends ComfyExtension {
   suggestionsNumber: { value: number } | null
@@ -28,9 +28,9 @@ function snapshotSlotSpecs(nodeData: ComfyNodeDef): ComfyNodeDef {
     input: input && {
       ...input,
       required: input.required && { ...input.required },
-      optional: input.optional && { ...input.optional }
+      optional: input.optional && { ...input.optional },
     },
-    output: Array.isArray(output) ? [...output] : output
+    output: Array.isArray(output) ? [...output] : output,
   }
 }
 
@@ -44,7 +44,7 @@ function registerPendingSlotTypes(extension: SlotDefaultsExtension) {
       reportError(cause, {
         errorType: 'error_registering_slot_defaults',
         surface: 'graph',
-        context: { nodeType: nodeData.name }
+        context: { nodeType: nodeData.name },
       })
     }
   }
@@ -53,7 +53,7 @@ function registerPendingSlotTypes(extension: SlotDefaultsExtension) {
 
 function registerSlotTypes(
   extension: SlotDefaultsExtension,
-  nodeData: ComfyNodeDef
+  nodeData: ComfyNodeDef,
 ) {
   const nodeId = nodeData.name
   const { inputTypes, outputTypes } = collectRegistrableSlotTypes(nodeData)
@@ -106,12 +106,12 @@ export const slotDefaultsExtension: SlotDefaultsExtension = {
       attrs: {
         min: 1,
         max: 100,
-        step: 1
+        step: 1,
       },
       defaultValue: 5,
       onChange: (newVal) => {
         this.setDefaults(newVal)
-      }
+      },
     })
   },
   slot_types_default_out: {},
@@ -140,8 +140,8 @@ export const slotDefaultsExtension: SlotDefaultsExtension = {
     } catch (cause) {
       reportError(cause, {
         errorType: 'error_setting_slot_defaults',
-        surface: 'graph'
+        surface: 'graph',
       })
     }
-  }
+  },
 }

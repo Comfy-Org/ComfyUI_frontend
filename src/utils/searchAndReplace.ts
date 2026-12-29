@@ -4,7 +4,7 @@ import { collectAllNodes } from '@/utils/graphTraversalUtil'
 
 export function applyTextReplacements(
   graph: LGraph | Subgraph,
-  value: string
+  value: string,
 ): string {
   const allNodes = collectAllNodes(graph)
 
@@ -23,7 +23,7 @@ export function applyTextReplacements(
     }
 
     let nodes = allNodes.filter(
-      (n) => n.properties['Node name for S&R'] === split[0]
+      (n) => n.properties['Node name for S&R'] === split[0],
     )
     if (!nodes.length) {
       nodes = allNodes.filter((n) => n.title === split[0])
@@ -48,7 +48,7 @@ export function applyTextReplacements(
     return ((widget.value ?? '') + '').replaceAll(
       // oxlint-disable-next-line no-control-regex
       /[/?<>\\:*|"\x00-\x1F\x7F]/g,
-      '_'
+      '_',
     )
   })
 }

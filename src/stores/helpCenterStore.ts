@@ -20,6 +20,6 @@ export const useHelpCenterStore = defineStore('helpCenter', () => {
     isVisible,
     toggle,
     show,
-    hide
+    hide,
   }
 })

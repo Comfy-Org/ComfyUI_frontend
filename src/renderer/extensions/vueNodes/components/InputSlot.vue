@@ -17,9 +17,9 @@
         {
           'lg-slot--connected': props.connected,
           'lg-slot--compatible': isCompatible,
-          'opacity-40': shouldDim
+          'opacity-40': shouldDim,
         },
-        props.socketless && 'pointer-events-none invisible'
+        props.socketless && 'pointer-events-none invisible',
       )
     "
     @pointerenter="revealLinks"
@@ -32,10 +32,11 @@
         cn(
           'w-3 -translate-x-1/2',
           hasError &&
-            'before:pointer-events-none before:absolute before:size-4 before:rounded-full before:ring-2 before:ring-destructive before:ring-offset-0'
+            'before:pointer-events-none before:absolute before:size-4 before:rounded-full before:ring-2 before:ring-destructive before:ring-offset-0',
         )
       "
       :slot-data
+      :connected
       @click="onClick"
       @dblclick="onDoubleClick"
       @pointerdown="onPointerDown"
@@ -49,6 +50,7 @@
         is-editing
         :model-value="label"
         @cancel="isEditing = false"
+        @dblclick.stop
         @edit="onEditLabel"
       />
       <span
@@ -57,10 +59,11 @@
         :class="
           cn(
             'block h-full min-w-0 content-center truncate',
-            hasError && 'font-medium text-destructive'
+            hasError && 'font-medium text-destructive',
           )
         "
-        @dblclick="isEditing = true"
+        @click="stopRepeatClick"
+        @dblclick.stop="isEditing = true"
       >
         {{ label }}
       </span>
@@ -69,22 +72,22 @@
 </template>
 
 <script setup lang="ts">
+import EditableText from '@comfyorg/design-system/common/EditableText'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onErrorCaptured, ref } from 'vue'
 
-import EditableText from '@comfyorg/design-system/common/EditableText'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { activeSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
 import { useSlotContextMenu } from '@/renderer/extensions/vueNodes/composables/useSlotContextMenu'
 import { useSlotLinkInteraction } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
 import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import SlotConnectionDot from './SlotConnectionDot.vue'
 
@@ -108,21 +111,21 @@ const hasNoLabel = computed(
   () =>
     !props.slotData.label &&
     !props.slotData.localized_name &&
-    props.slotData.name === ''
+    props.slotData.name === '',
 )
 const effectiveDotOnly = computed(() => props.dotOnly || hasNoLabel.value)
 const label = computed(
   () =>
     props.slotData.label ||
     props.slotData.localized_name ||
-    (props.slotData.name ?? `Input ${props.index}`)
+    (props.slotData.name ?? `Input ${props.index}`),
 )
 const accessibleName = computed(
   () =>
     props.slotData.label ||
     props.slotData.localized_name ||
     props.slotData.name ||
-    undefined
+    undefined,
 )
 const renderError = ref<string | null>(null)
 const { toastErrorHandler } = useErrorHandling()
@@ -133,13 +136,13 @@ const tooltipText = computed(() => getInputSlotTooltip(props.slotData))
 const { onContextMenu } = useSlotContextMenu({
   nodeId: props.nodeId,
   index: props.index,
-  direction: 'input'
+  direction: 'input',
 })
 
 const { revealLinks, unrevealLinks } = useSlotLinkReveal({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'input'
+  type: 'input',
 })
 
 onErrorCaptured((error) => {
@@ -151,7 +154,7 @@ onErrorCaptured((error) => {
 
 const { state: dragState } = useSlotLinkDragUIState()
 const slotKey = computed(() =>
-  props.nodeId ? getSlotKey(props.nodeId, props.index, true) : undefined
+  props.nodeId ? getSlotKey(props.nodeId, props.index, true) : undefined,
 )
 const dragCompatible = computed(() => {
   if (!slotKey.value) return undefined
@@ -166,10 +169,15 @@ const shouldDim = computed(() => dragCompatible.value === false)
 const { onClick, onDoubleClick, onPointerDown } = useSlotLinkInteraction({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'input'
+  type: 'input',
 })
 
 const isEditing = ref(false)
+
+function stopRepeatClick(event: MouseEvent) {
+  if (event.detail > 1) event.stopPropagation()
+}
+
 function onEditLabel(val: string) {
   const canvas = useCanvasStore().getCanvas()
   isEditing.value = false

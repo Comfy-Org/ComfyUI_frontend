@@ -1,5 +1,4 @@
 import { expect } from '@playwright/test'
-
 import type { Page } from '@playwright/test'
 
 const landmarkTitles = [
@@ -7,7 +6,7 @@ const landmarkTitles = [
   'Middle Pipeline Landmark',
   'CPU Output Branch Landmark',
   'CPU Output Input',
-  'CPU Output Landmark'
+  'CPU Output Landmark',
 ]
 
 export async function expectLargeWorkflowLandmarkTitlesPainted(page: Page) {
@@ -21,13 +20,13 @@ export async function expectLargeWorkflowLandmarkTitlesPainted(page: Page) {
         nodes: canvas.graph!.nodes.map((node) => [
           node.id,
           node.pos,
-          node.size
+          node.size,
         ]),
         groups: canvas.graph!.groups.map((group) => [
           group.title,
           group.pos,
-          group.size
-        ])
+          group.size,
+        ]),
       })
     const initialGeometry = snapshotGeometry()
     const snapshotPixels = (context: CanvasRenderingContext2D) =>
@@ -35,7 +34,7 @@ export async function expectLargeWorkflowLandmarkTitlesPainted(page: Page) {
     const countChangedPixels = (
       before: Uint8ClampedArray,
       after: Uint8ClampedArray,
-      bounds: { left: number; top: number; right: number; bottom: number }
+      bounds: { left: number; top: number; right: number; bottom: number },
     ) => {
       const left = Math.max(0, Math.floor(bounds.left))
       const top = Math.max(0, Math.floor(bounds.top))
@@ -66,7 +65,7 @@ export async function expectLargeWorkflowLandmarkTitlesPainted(page: Page) {
           canvas.centerOnNode(node)
         } else {
           const group = canvas.graph!.groups.find(
-            (group) => group.title === title
+            (group) => group.title === title,
           )
           if (!group) throw new Error(`Landmark ${title} not found`)
           const dpi = window.devicePixelRatio || 1
@@ -88,7 +87,7 @@ export async function expectLargeWorkflowLandmarkTitlesPainted(page: Page) {
           text,
           x,
           y,
-          maxWidth
+          maxWidth,
         ) {
           if (text !== title) {
             fillText.call(this, text, x, y, maxWidth)
@@ -99,18 +98,18 @@ export async function expectLargeWorkflowLandmarkTitlesPainted(page: Page) {
           const corners = [
             transform.transformPoint({
               x: x - metrics.actualBoundingBoxLeft,
-              y: y - metrics.actualBoundingBoxAscent
+              y: y - metrics.actualBoundingBoxAscent,
             }),
             transform.transformPoint({
               x: x + metrics.actualBoundingBoxRight,
-              y: y + metrics.actualBoundingBoxDescent
-            })
+              y: y + metrics.actualBoundingBoxDescent,
+            }),
           ]
           labelBounds = {
             left: Math.min(...corners.map(({ x }) => x)) - 1,
             top: Math.min(...corners.map(({ y }) => y)) - 1,
             right: Math.max(...corners.map(({ x }) => x)) + 1,
-            bottom: Math.max(...corners.map(({ y }) => y)) + 1
+            bottom: Math.max(...corners.map(({ y }) => y)) + 1,
           }
         }
         canvas.draw(true, true)
@@ -126,7 +125,7 @@ export async function expectLargeWorkflowLandmarkTitlesPainted(page: Page) {
           changedPixels: countChangedPixels(painted, suppressed, labelBounds),
           unstablePixels:
             countChangedPixels(painted, unchanged, labelBounds) +
-            countChangedPixels(painted, restored, labelBounds)
+            countChangedPixels(painted, restored, labelBounds),
         })
       }
     } finally {
@@ -146,7 +145,7 @@ export async function expectLargeWorkflowLandmarkTitlesPainted(page: Page) {
 
   expect(evidence.map(({ title }) => title)).toEqual(landmarkTitles)
   expect(evidence.map(({ unstablePixels }) => unstablePixels)).toEqual([
-    0, 0, 0, 0, 0
+    0, 0, 0, 0, 0,
   ])
   expect(evidence.every(({ changedPixels }) => changedPixels > 0)).toBe(true)
   return evidence

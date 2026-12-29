@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Desplazamiento de spline de reenrutamiento",
-    "tooltip": "El punto de control bézier desplazado desde el punto central de reenrutamiento"
+    "tooltip": "El desplazamiento del punto de control de Bézier desde el punto central de redirección"
   },
   "pysssss_SnapToGrid": {
     "name": "Siempre ajustar a la cuadrícula",

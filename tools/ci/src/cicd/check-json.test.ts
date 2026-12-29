@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { z } from 'zod'
@@ -12,15 +13,15 @@ const SCRIPT = path.join(import.meta.dirname, 'check-json.sh')
 const GIT_ENV = {
   ...process.env,
   GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null'
+  GIT_CONFIG_SYSTEM: '/dev/null',
 }
 
 async function checkTrackedJson(
   contents: string,
   {
     command = `bash "${SCRIPT}"`,
-    scriptDirectories = ['tools/ci/src/cicd']
-  } = {}
+    scriptDirectories = ['tools/ci/src/cicd'],
+  } = {},
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-json-'))
   try {
@@ -35,7 +36,7 @@ async function checkTrackedJson(
     fs.writeFileSync(path.join(dir, 'fixture.json'), contents)
     await execFileAsync('git', ['add', 'fixture.json', ...scriptDirectories], {
       cwd: dir,
-      env: GIT_ENV
+      env: GIT_ENV,
     })
     return await new Promise<{ status: number; stderr: string }>(
       (resolve, reject) => {
@@ -47,9 +48,9 @@ async function checkTrackedJson(
             const status = error ? error.code : 0
             if (typeof status === 'number') resolve({ status, stderr })
             else reject(error)
-          }
+          },
         )
-      }
+      },
     )
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
@@ -62,8 +63,8 @@ describe('check-json.sh', () => {
     { layout: 'workspace', scriptDirectories: ['tools/ci/src/cicd'] },
     {
       layout: 'mixed',
-      scriptDirectories: ['scripts/cicd', 'tools/ci/src/cicd']
-    }
+      scriptDirectories: ['scripts/cicd', 'tools/ci/src/cicd'],
+    },
   ])(
     'checks translations when the selected branch uses the $layout layout',
     async ({ scriptDirectories }) => {
@@ -72,42 +73,42 @@ describe('check-json.sh', () => {
           jobs: z.object({
             'update-locales': z.object({
               steps: z.array(
-                z.object({ name: z.string(), run: z.string().optional() })
-              )
-            })
-          })
+                z.object({ name: z.string(), run: z.string().optional() }),
+              ),
+            }),
+          }),
         })
         .parse(
           parse(
-            fs.readFileSync('.github/workflows/i18n-update-core.yaml', 'utf8')
-          )
+            fs.readFileSync('.github/workflows/i18n-update-core.yaml', 'utf8'),
+          ),
         )
       const command = z.string().parse(
         workflow.jobs['update-locales'].steps
           .find((step) => step.name === 'Commit updated locales')
           ?.run?.split('\n')
-          .find((line) => line.includes('check-json.sh'))
+          .find((line) => line.includes('check-json.sh')),
       )
       expect(
         await checkTrackedJson('{"translated":"value"}', {
           command,
-          scriptDirectories
-        })
+          scriptDirectories,
+        }),
       ).toMatchObject({ status: 0 })
-    }
+    },
   )
 
   it.for(['null', 'false', '0', '{"a":1}', '[]'])(
     'accepts the valid JSON value %s',
     async (contents) => {
       expect(await checkTrackedJson(contents)).toMatchObject({ status: 0 })
-    }
+    },
   )
 
   it.for(['{bad', '', '   \n', '{"a":1} true'])(
     'rejects %j: malformed, or not exactly one JSON value',
     async (contents) => {
       expect(await checkTrackedJson(contents)).toMatchObject({ status: 1 })
-    }
+    },
   )
 })

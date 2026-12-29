@@ -16,7 +16,7 @@ const mockToolManager = {
   handlePointerDown: vi.fn().mockResolvedValue(undefined),
   handlePointerMove: vi.fn().mockResolvedValue(undefined),
   handlePointerUp: vi.fn().mockResolvedValue(undefined),
-  updateCursor: vi.fn()
+  updateCursor: vi.fn(),
 }
 
 const mockPanZoom = {
@@ -24,19 +24,19 @@ const mockPanZoom = {
   handleTouchMove: vi.fn().mockResolvedValue(undefined),
   handleTouchEnd: vi.fn(),
   zoom: vi.fn().mockResolvedValue(undefined),
-  updateCursorPosition: vi.fn()
+  updateCursorPosition: vi.fn(),
 }
 
 const renderZone = () =>
   render(PointerZone, {
     props: {
       toolManager: mockToolManager as unknown as ToolManager,
-      panZoom: mockPanZoom as unknown as PanZoom
-    }
+      panZoom: mockPanZoom as unknown as PanZoom,
+    },
   })
 
 const getZone = (): HTMLDivElement =>
-  screen.getByTestId('pointer-zone') as HTMLDivElement
+  screen.getByTestId<HTMLDivElement>('pointer-zone')
 
 describe('PointerZone', () => {
   beforeEach(() => {
@@ -54,7 +54,7 @@ describe('PointerZone', () => {
     it.for([
       ['pointerdown', 'handlePointerDown'],
       ['pointermove', 'handlePointerMove'],
-      ['pointerup', 'handlePointerUp']
+      ['pointerup', 'handlePointerUp'],
     ] as const)(
       'should forward %s to toolManager.%s',
       async ([eventName, handlerName]) => {
@@ -65,7 +65,7 @@ describe('PointerZone', () => {
         await nextTick()
 
         expect(mockToolManager[handlerName]).toHaveBeenCalledTimes(1)
-      }
+      },
     )
 
     it('should hide brush and clear cursor on pointerleave', () => {
@@ -94,7 +94,7 @@ describe('PointerZone', () => {
     it.for([
       ['touchstart', 'handleTouchStart'],
       ['touchmove', 'handleTouchMove'],
-      ['touchend', 'handleTouchEnd']
+      ['touchend', 'handleTouchEnd'],
     ] as const)(
       'should forward %s to panZoom.%s',
       async ([eventName, handlerName]) => {
@@ -105,7 +105,7 @@ describe('PointerZone', () => {
         await nextTick()
 
         expect(mockPanZoom[handlerName]).toHaveBeenCalledTimes(1)
-      }
+      },
     )
   })
 
@@ -126,7 +126,7 @@ describe('PointerZone', () => {
       expect(mockPanZoom.zoom).toHaveBeenCalledTimes(1)
       expect(mockPanZoom.updateCursorPosition).toHaveBeenCalledWith({
         x: 123,
-        y: 45
+        y: 45,
       })
     })
 
@@ -138,7 +138,7 @@ describe('PointerZone', () => {
         bubbles: true,
         cancelable: true,
         deltaY: -1,
-        ctrlKey: true
+        ctrlKey: true,
       })
       zone.dispatchEvent(event)
 
@@ -177,7 +177,7 @@ describe('PointerZone', () => {
 
       const event = new Event('contextmenu', {
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       zone.dispatchEvent(event)
 

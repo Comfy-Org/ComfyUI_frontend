@@ -1,25 +1,24 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial, fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { promoteWidget } from '@/core/graph/subgraph/promotionUtils'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetActions from './WidgetActions.vue'
 
 vi.mock(import('@/core/graph/subgraph/promotionUtils'), () => ({
-  promoteWidget: vi.fn()
+  promoteWidget: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -33,35 +32,35 @@ const i18n = createI18n({
     en: {
       g: {
         rename: 'Rename',
-        enterNewName: 'Enter new name'
+        enterNewName: 'Enter new name',
       },
       rightSidePanel: {
         showInput: 'Show input',
         addFavorite: 'Favorite',
         removeFavorite: 'Unfavorite',
-        resetToDefault: 'Reset to default'
-      }
-    }
-  }
+        resetToDefault: 'Reset to default',
+      },
+    },
+  },
 })
 
 describe('WidgetActions', () => {
   beforeEach(() => {
     useCanvasStore().canvas = fromPartial({ setDirty: vi.fn() })
     vi.mocked(useFavoritedWidgetsStore().toggleFavorite).mockImplementation(
-      () => {}
+      () => {},
     )
     vi.mocked(useFavoritedWidgetsStore().isFavorited).mockReturnValue(false)
     vi.mocked(useNodeDefStore().getInputSpecForWidget).mockReturnValue({
       name: 'test_widget',
       type: 'INT',
-      default: 42
+      default: 42,
     })
   })
 
   function createMockWidget(
     value: number = 100,
-    callback?: () => void
+    callback?: () => void,
   ): IBaseWidget {
     return {
       name: 'test_widget',
@@ -70,7 +69,7 @@ describe('WidgetActions', () => {
       label: 'Test Widget',
       options: {},
       y: 0,
-      callback
+      callback,
     }
   }
 
@@ -81,14 +80,14 @@ describe('WidgetActions', () => {
       rootGraph: { id: 'graph-test' },
       computeSize: vi.fn(),
       size: [200, 100],
-      isSubgraphNode: () => false
+      isSubgraphNode: () => false,
     })
   }
 
   async function renderWidgetActions(
     widget: IBaseWidget,
     node: LGraphNode,
-    extraProps: Record<string, unknown> = {}
+    extraProps: Record<string, unknown> = {},
   ) {
     const user = userEvent.setup()
     const onResetToDefault = vi.fn()
@@ -98,11 +97,11 @@ describe('WidgetActions', () => {
         node,
         label: 'Test Widget',
         onResetToDefault,
-        ...extraProps
+        ...extraProps,
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
     await user.click(screen.getByTestId('widget-actions-menu-button'))
     await screen.findByRole('menu')
@@ -138,7 +137,7 @@ describe('WidgetActions', () => {
 
     expect(screen.getByRole('menuitem', { name: /Reset/ })).toHaveAttribute(
       'aria-disabled',
-      'true'
+      'true',
     )
   })
 
@@ -148,7 +147,7 @@ describe('WidgetActions', () => {
     useWidgetValueStore().registerWidget(id, {
       type: 'number',
       value: null,
-      options: {}
+      options: {},
     })
     const widget = { ...createMockWidget(42), widgetId: id } as IBaseWidget
 
@@ -156,14 +155,14 @@ describe('WidgetActions', () => {
 
     expect(screen.getByRole('menuitem', { name: /Reset/ })).not.toHaveAttribute(
       'aria-disabled',
-      'true'
+      'true',
     )
   })
 
   it('does not show reset button when no default value exists', async () => {
     vi.mocked(useNodeDefStore().getInputSpecForWidget).mockReturnValue({
       name: 'test_widget',
-      type: 'CUSTOM'
+      type: 'CUSTOM',
     })
 
     const widget = createMockWidget(100)
@@ -172,14 +171,14 @@ describe('WidgetActions', () => {
     await renderWidgetActions(widget, node)
 
     expect(
-      screen.queryByRole('menuitem', { name: /Reset/ })
+      screen.queryByRole('menuitem', { name: /Reset/ }),
     ).not.toBeInTheDocument()
   })
 
   it('uses fallback default for INT type without explicit default', async () => {
     vi.mocked(useNodeDefStore().getInputSpecForWidget).mockReturnValue({
       name: 'test_widget',
-      type: 'INT'
+      type: 'INT',
     })
 
     const widget = createMockWidget(100)
@@ -196,7 +195,7 @@ describe('WidgetActions', () => {
     vi.mocked(useNodeDefStore().getInputSpecForWidget).mockReturnValue({
       name: 'test_widget',
       type: 'COMBO',
-      options: ['option1', 'option2', 'option3']
+      options: ['option1', 'option2', 'option3'],
     })
 
     const widget = createMockWidget(100)
@@ -220,16 +219,16 @@ describe('WidgetActions', () => {
     await user.click(screen.getByRole('menuitem', { name: /Favorite/ }))
 
     expect(
-      useTelemetry()?.trackWidgetFavoriteToggled
+      useTelemetry()?.trackWidgetFavoriteToggled,
     ).toHaveBeenCalledExactlyOnceWith({
       node_type: 'TestNode',
       widget_name: 'test_widget',
       widget_type: 'number',
       is_favorited: true,
-      source: 'right_side_panel'
+      source: 'right_side_panel',
     })
     expect(
-      useFavoritedWidgetsStore().toggleFavorite
+      useFavoritedWidgetsStore().toggleFavorite,
     ).toHaveBeenCalledExactlyOnceWith(node, 'test_widget')
   })
 
@@ -244,13 +243,13 @@ describe('WidgetActions', () => {
     await user.click(screen.getByRole('menuitem', { name: /Unfavorite/ }))
 
     expect(
-      useTelemetry()?.trackWidgetFavoriteToggled
+      useTelemetry()?.trackWidgetFavoriteToggled,
     ).toHaveBeenCalledExactlyOnceWith({
       node_type: 'TestNode',
       widget_name: 'test_widget',
       widget_type: 'number',
       is_favorited: false,
-      source: 'right_side_panel'
+      source: 'right_side_panel',
     })
   })
 
@@ -270,7 +269,7 @@ describe('WidgetActions', () => {
     await renderWidgetActions(createMockWidget(), createMockNode())
 
     expect(
-      screen.queryByRole('menuitem', { name: /Show input/ })
+      screen.queryByRole('menuitem', { name: /Show input/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -284,14 +283,14 @@ describe('WidgetActions', () => {
       getSlotFromWidget: (candidate: IBaseWidget) =>
         candidate.name === 'test_widget'
           ? { widgetId: 'graph-test:1:test_widget' }
-          : undefined
+          : undefined,
     })
     const host = fromAny<SubgraphNode, unknown>({ id: 2 })
 
     await renderWidgetActions(widget, node, { host })
 
     expect(
-      screen.queryByRole('menuitem', { name: /Show input/ })
+      screen.queryByRole('menuitem', { name: /Show input/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -306,7 +305,7 @@ describe('WidgetActions', () => {
 
     expect(useFavoritedWidgetsStore().toggleFavorite).toHaveBeenCalledWith(
       node,
-      'test_widget'
+      'test_widget',
     )
   })
 })

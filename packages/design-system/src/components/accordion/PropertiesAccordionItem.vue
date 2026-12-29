@@ -1,12 +1,10 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
-
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 const {
   disabled,
@@ -15,7 +13,7 @@ const {
   tooltip,
   size = 'default',
   variant = 'default',
-  class: className
+  class: className,
 } = defineProps<{
   disabled?: boolean
   label?: string
@@ -37,7 +35,7 @@ const isExpanded = computed(() => !isCollapse.value && !disabled)
       cn(
         'flex flex-col bg-background',
         variant === 'card' && 'border-t bg-card',
-        className
+        className,
       )
     "
   >
@@ -53,7 +51,7 @@ const isExpanded = computed(() => !isCollapse.value && !disabled)
                 cn(
                   'group flex w-full items-center justify-between border-0 bg-transparent pr-3 pl-4 text-left ring-0 outline-0 disabled:text-muted-foreground',
                   size === 'lg' ? 'min-h-16' : 'min-h-12',
-                  !disabled && 'cursor-pointer'
+                  !disabled && 'cursor-pointer',
                 )
               "
               :disabled="disabled"
@@ -65,7 +63,7 @@ const isExpanded = computed(() => !isCollapse.value && !disabled)
                     'line-clamp-2 flex-1 font-semibold',
                     variant === 'card'
                       ? 'text-xs uppercase select-none'
-                      : 'text-sm'
+                      : 'text-sm',
                   )
                 "
               >
@@ -79,7 +77,7 @@ const isExpanded = computed(() => !isCollapse.value && !disabled)
                   cn(
                     'icon-[lucide--chevron-up] text-muted-foreground transition-all group-hover:text-foreground group-focus:text-foreground [.group:has(.subbutton:hover)_&]:text-muted-foreground',
                     isCollapse && '-rotate-180',
-                    disabled && 'opacity-0'
+                    disabled && 'opacity-0',
                   )
                 "
               />

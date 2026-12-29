@@ -1,6 +1,6 @@
 import type {
   ExecutedWsMessage,
-  ExecutionErrorWsMessage
+  ExecutionErrorWsMessage,
 } from '@comfyorg/api-client/executionTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { WorkflowQueueIntent } from '@comfyorg/telemetry/types'
@@ -12,17 +12,17 @@ export interface LegacyQueueApp {
     clean?: boolean,
     restore_view?: boolean,
     workflow?: string | null,
-    options?: { initiator?: 'user' }
+    options?: { initiator?: 'user' },
   ): Promise<unknown>
   queuePrompt(
     number: number,
     batchCount?: number,
-    options?: { intent?: WorkflowQueueIntent }
+    options?: { intent?: WorkflowQueueIntent },
   ): Promise<boolean>
 }
 
 export interface LegacyQueueHost {
   restoreOutputs(
-    outputs: Partial<Record<string, ExecutedWsMessage['output']>>
+    outputs: Partial<Record<string, ExecutedWsMessage['output']>>,
   ): void
 }

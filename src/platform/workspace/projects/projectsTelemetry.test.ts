@@ -7,6 +7,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   countBucket,
   trackCopyOpened,
+  trackCreateBlockedShown,
   trackManageProjectClicked,
   trackOwnerNoticeViewed,
   trackProjectActionRefused,
@@ -14,12 +15,14 @@ import {
   trackProjectCreated,
   trackProjectSwitched,
   trackProjectSwitcherOpened,
+  trackProjectUpdated,
   trackRunTargetFallbackApplied,
   trackRunTargetRepicked,
   trackRunTargetUnavailable,
   trackUnsavedDialogResolved,
+  trackUpgradeClicked,
   trackWorkflowCopied,
-  trackWorkflowDeleted
+  trackWorkflowDeleted,
 } from './projectsTelemetry'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -48,7 +51,7 @@ describe('countBucket', () => {
     [6, '6-20'],
     [20, '6-20'],
     [21, '21+'],
-    [100, '21+']
+    [100, '21+'],
   ] as const)('maps %i to %s', ([count, expected]) => {
     expect(countBucket(count)).toBe(expected)
   })
@@ -62,9 +65,9 @@ describe('projects telemetry events', () => {
       {
         name: 'projects:switcher_opened',
         properties: {
-          project_count_bucket: '2-5'
-        }
-      }
+          project_count_bucket: '2-5',
+        },
+      },
     ])
   })
 
@@ -73,7 +76,7 @@ describe('projects telemetry events', () => {
       to_default: false,
       from_default: true,
       had_unsaved: true,
-      outcome: 'switched'
+      outcome: 'switched',
     })
 
     expect(sent()).toEqual([
@@ -83,9 +86,9 @@ describe('projects telemetry events', () => {
           to_default: false,
           from_default: true,
           had_unsaved: true,
-          outcome: 'switched'
-        }
-      }
+          outcome: 'switched',
+        },
+      },
     ])
   })
 
@@ -97,9 +100,9 @@ describe('projects telemetry events', () => {
         name: 'projects:unsaved_dialog_resolved',
         properties: {
           choice: 'save_and_switch',
-          unsaved_count_bucket: '2-5'
-        }
-      }
+          unsaved_count_bucket: '2-5',
+        },
+      },
     ])
   })
 
@@ -107,7 +110,7 @@ describe('projects telemetry events', () => {
     trackProjectCreated({
       outcome: 'succeeded',
       nameLeftDefault: true,
-      memberCount: 7
+      memberCount: 7,
     })
 
     expect(sent()).toEqual([
@@ -116,9 +119,68 @@ describe('projects telemetry events', () => {
         properties: {
           outcome: 'succeeded',
           name_left_default: true,
-          member_count_bucket: '6-20'
-        }
-      }
+          member_count_bucket: '6-20',
+        },
+      },
+    ])
+  })
+
+  it('adds the failure kind to a failed projects:project_created', () => {
+    trackProjectCreated({
+      outcome: 'failed',
+      nameLeftDefault: false,
+      memberCount: 0,
+      failureKind: 'limit_reached',
+    })
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:project_created',
+        properties: {
+          outcome: 'failed',
+          name_left_default: false,
+          member_count_bucket: '0',
+          failure_kind: 'limit_reached',
+        },
+      },
+    ])
+  })
+
+  it('sends projects:project_updated with outcome and optional failure kind', () => {
+    trackProjectUpdated({ outcome: 'succeeded' })
+    trackProjectUpdated({ outcome: 'failed', failureKind: 'name_taken' })
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:project_updated',
+        properties: { outcome: 'succeeded' },
+      },
+      {
+        name: 'projects:project_updated',
+        properties: { outcome: 'failed', failure_kind: 'name_taken' },
+      },
+    ])
+  })
+
+  it('sends projects:create_blocked_shown with the reason', () => {
+    trackCreateBlockedShown('frozen')
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:create_blocked_shown',
+        properties: { reason: 'frozen' },
+      },
+    ])
+  })
+
+  it('sends projects:upgrade_clicked with the surface and whether plans opened', () => {
+    trackUpgradeClicked('limit_notice', 'unavailable')
+
+    expect(sent()).toEqual([
+      {
+        name: 'projects:upgrade_clicked',
+        properties: { surface: 'limit_notice', outcome: 'unavailable' },
+      },
     ])
   })
 
@@ -127,15 +189,15 @@ describe('projects telemetry events', () => {
 
     expect(sent()).toEqual([
       {
-        name: 'projects:manage_project_clicked'
-      }
+        name: 'projects:manage_project_clicked',
+      },
     ])
   })
 
   it('sends projects:workflow_copied with outcome and destination default flag', () => {
     trackWorkflowCopied({
       outcome: 'failed',
-      destinationIsDefault: true
+      destinationIsDefault: true,
     })
 
     expect(sent()).toEqual([
@@ -143,9 +205,9 @@ describe('projects telemetry events', () => {
         name: 'projects:workflow_copied',
         properties: {
           outcome: 'failed',
-          destination_is_default: true
-        }
-      }
+          destination_is_default: true,
+        },
+      },
     ])
   })
 
@@ -156,9 +218,9 @@ describe('projects telemetry events', () => {
       {
         name: 'projects:copy_opened',
         properties: {
-          outcome: 'not_found'
-        }
-      }
+          outcome: 'not_found',
+        },
+      },
     ])
   })
 
@@ -169,9 +231,9 @@ describe('projects telemetry events', () => {
       {
         name: 'projects:workflow_deleted',
         properties: {
-          restorable: true
-        }
-      }
+          restorable: true,
+        },
+      },
     ])
   })
 
@@ -182,8 +244,8 @@ describe('projects telemetry events', () => {
 
     expect(sent()).toEqual([
       {
-        name: 'projects:owner_notice_viewed'
-      }
+        name: 'projects:owner_notice_viewed',
+      },
     ])
   })
 
@@ -191,15 +253,15 @@ describe('projects telemetry events', () => {
     trackProjectActionRefused('project_frozen', 'project_form')
     trackProjectActionRefusedFromError(
       new WorkspaceApiError('Forbidden', 403, 'permission_denied'),
-      'workflows'
+      'workflows',
     )
     trackProjectActionRefusedFromError(
       new WorkspaceApiError('Not permitted', 400, 'deployment_not_permitted'),
-      'deployments'
+      'deployments',
     )
     trackProjectActionRefusedFromError(
       new WorkspaceApiError('Not found', 404, 'not_found'),
-      'workflows'
+      'workflows',
     )
     trackProjectActionRefusedFromError(new Error('network'), 'workflow_copy')
 
@@ -208,23 +270,23 @@ describe('projects telemetry events', () => {
         name: 'projects:action_refused',
         properties: {
           code: 'project_frozen',
-          surface: 'project_form'
-        }
+          surface: 'project_form',
+        },
       },
       {
         name: 'projects:action_refused',
         properties: {
           code: 'permission_denied',
-          surface: 'workflows'
-        }
+          surface: 'workflows',
+        },
       },
       {
         name: 'projects:action_refused',
         properties: {
           code: 'deployment_not_permitted',
-          surface: 'deployments'
-        }
-      }
+          surface: 'deployments',
+        },
+      },
     ])
   })
 
@@ -232,7 +294,7 @@ describe('projects telemetry events', () => {
     trackRunTargetRepicked({
       source: 'dialog',
       optionCount: 3,
-      outcome: 'picked'
+      outcome: 'picked',
     })
 
     expect(sent()).toEqual([
@@ -241,9 +303,9 @@ describe('projects telemetry events', () => {
         properties: {
           source: 'dialog',
           option_count_bucket: '2-5',
-          outcome: 'picked'
-        }
-      }
+          outcome: 'picked',
+        },
+      },
     ])
   })
 
@@ -259,8 +321,8 @@ describe('projects telemetry events', () => {
     expect(sent()).toEqual([
       {
         name: 'projects:run_target_unavailable_shown',
-        properties: { reason: 'nothing_allowed' }
-      }
+        properties: { reason: 'nothing_allowed' },
+      },
     ])
   })
 
@@ -272,18 +334,21 @@ describe('projects telemetry events', () => {
       to_default: false,
       from_default: true,
       had_unsaved: false,
-      outcome: 'switched'
+      outcome: 'switched',
     })
     trackUnsavedDialogResolved('stay', 1)
     trackProjectCreated({
       outcome: 'succeeded',
       nameLeftDefault: false,
-      memberCount: 0
+      memberCount: 0,
     })
+    trackProjectUpdated({ outcome: 'succeeded' })
+    trackCreateBlockedShown('limit_reached')
+    trackUpgradeClicked('blocked_dialog', 'opened')
     trackManageProjectClicked()
     trackWorkflowCopied({
       outcome: 'succeeded',
-      destinationIsDefault: false
+      destinationIsDefault: false,
     })
     trackCopyOpened('opened')
     trackWorkflowDeleted(true)
@@ -291,13 +356,13 @@ describe('projects telemetry events', () => {
     trackRunTargetRepicked({
       source: 'auto',
       optionCount: 1,
-      outcome: 'picked'
+      outcome: 'picked',
     })
     trackRunTargetFallbackApplied()
     trackRunTargetUnavailable('pick_gone')
     trackProjectActionRefusedFromError(
       new WorkspaceApiError('Frozen', 403, 'project_frozen'),
-      'workflows'
+      'workflows',
     )
 
     expect(sent()).toEqual([])

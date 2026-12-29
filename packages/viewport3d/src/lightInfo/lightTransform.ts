@@ -18,7 +18,7 @@ export function orbitPosition(
   target: Vec3,
   yawDeg: number,
   pitchDeg: number,
-  distance: number
+  distance: number,
 ): Vec3 {
   const yaw = yawDeg * DEG2RAD
   const pitch = pitchDeg * DEG2RAD
@@ -26,7 +26,7 @@ export function orbitPosition(
   return {
     x: target.x + distance * cosPitch * Math.sin(yaw),
     y: target.y + distance * Math.sin(pitch),
-    z: target.z + distance * cosPitch * Math.cos(yaw)
+    z: target.z + distance * cosPitch * Math.cos(yaw),
   }
 }
 
@@ -39,12 +39,12 @@ export function orbitAnglesFor(position: Vec3, target: Vec3): OrbitAngles {
   return {
     yaw: Math.atan2(dx, dz) * RAD2DEG,
     pitch: Math.atan2(dy, horizontal) * RAD2DEG,
-    distance
+    distance,
   }
 }
 
 export function orbitHandleState(
-  light: LightInfoEntry | null
+  light: LightInfoEntry | null,
 ): CameraInfoState {
   if (light?.type !== 'directional') {
     return { ...DEFAULT_CAMERA_INFO_STATE, mode: 'look_at' }
@@ -54,6 +54,6 @@ export function orbitHandleState(
     ...DEFAULT_CAMERA_INFO_STATE,
     mode: 'orbit',
     target,
-    orbit: orbitAnglesFor(light.position, target)
+    orbit: orbitAnglesFor(light.position, target),
   }
 }

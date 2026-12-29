@@ -1,19 +1,18 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { createSharedComposable } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   scanPartnerNodesInGraph,
-  usePartnerNodesInGraph
+  usePartnerNodesInGraph,
 } from '@/composables/node/usePartnerNodesInGraph'
+import type { PartnerNodeInfo } from '@/composables/node/usePartnerNodesInGraph'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import { isCloud } from '@/platform/distribution/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-
-import type { PartnerNodeInfo } from '@/composables/node/usePartnerNodesInGraph'
+import { isCloud } from '@/platform/distribution/types'
 
 type PartnerRunGate = 'sign-in' | 'none'
 type ApiKeyAuthStore = ReturnType<typeof useApiKeyAuthStore>
@@ -21,7 +20,7 @@ type ApiKeyAuthStore = ReturnType<typeof useApiKeyAuthStore>
 function reportGateBlocked(
   trigger: 'run-button' | 'auto-queue',
   partnerNodes: PartnerNodeInfo[],
-  apiKeyStore: ApiKeyAuthStore
+  apiKeyStore: ApiKeyAuthStore,
 ) {
   const hasFirebaseSession = firebaseIdentity.currentUser() !== null
   const hasStoredApiKey = Boolean(apiKeyStore.getApiKey())
@@ -35,9 +34,9 @@ function reportGateBlocked(
       trigger,
       hasFirebaseSession,
       hasStoredApiKey,
-      partnerNodeCount: partnerNodes.length
+      partnerNodeCount: partnerNodes.length,
     },
-    context: { partnerNodeTypes: partnerNodes.map((n) => n.nodeName) }
+    context: { partnerNodeTypes: partnerNodes.map((n) => n.nodeName) },
   })
 }
 
@@ -80,7 +79,7 @@ export const usePartnerNodesRunGate = createSharedComposable(() => {
   if (isCloud) {
     return {
       gate: computed<PartnerRunGate>(() => 'none'),
-      partnerNodes: computed<PartnerNodeInfo[]>(() => [])
+      partnerNodes: computed<PartnerNodeInfo[]>(() => []),
     }
   }
 
@@ -95,7 +94,7 @@ export const usePartnerNodesRunGate = createSharedComposable(() => {
     hasPartnerNodes.value &&
     !isLoggedIn.value
       ? 'sign-in'
-      : 'none'
+      : 'none',
   )
 
   watch(
@@ -104,7 +103,7 @@ export const usePartnerNodesRunGate = createSharedComposable(() => {
       if (value !== 'sign-in') return
       reportGateBlocked('run-button', partnerNodes.value, apiKeyStore)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return { gate, partnerNodes }

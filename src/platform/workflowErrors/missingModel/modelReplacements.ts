@@ -15,10 +15,10 @@ const QUANTIZATION_TAG = new RegExp(
       String.raw`w\d+a\d+`,
       String.raw`a\d+w\d+`,
       String.raw`[it]?q\d+(?:[_-](?:k|\d|xxs|xs|nl|s|m|l))*`,
-      String.raw`gptq|awq|bnb|svdq|convrot`
+      String.raw`gptq|awq|bnb|svdq|convrot`,
     ].join('|') +
     String.raw`)(?:[_-]?(?:mixed|scaled|quant(?:ized)?))*(?![a-z0-9])`,
-  'gi'
+  'gi',
 )
 
 interface ModelPath {
@@ -44,7 +44,7 @@ function parseModelPath(path: string): ModelPath {
     fileName,
     folder: parts.join('/'),
     variantKey: stemKey && stemKey + extension,
-    quantization: (stem.match(QUANTIZATION_TAG) ?? []).join(' ').toLowerCase()
+    quantization: (stem.match(QUANTIZATION_TAG) ?? []).join(' ').toLowerCase(),
   }
 }
 
@@ -58,30 +58,30 @@ function isSameFolderOrUnfoldered(a: ModelPath, b: ModelPath): boolean {
 
 function classifyReplacements(
   missingName: string,
-  options: readonly (string | number)[]
+  options: readonly (string | number)[],
 ) {
   const missing = parseModelPath(missingName)
   const others = [
     ...new Set(
       options.filter(
         (option): option is string =>
-          typeof option === 'string' && option !== missingName
-      )
-    )
+          typeof option === 'string' && option !== missingName,
+      ),
+    ),
   ].map((option) => ({ option, path: parseModelPath(option) }))
 
   const sameFileAnywhere = others.filter(({ path }) =>
-    equalsIgnoringCase(path.fileName, missing.fileName)
+    equalsIgnoringCase(path.fileName, missing.fileName),
   )
   const sameFile = sameFileAnywhere.filter(({ path }) =>
-    isSameFolderOrUnfoldered(missing, path)
+    isSameFolderOrUnfoldered(missing, path),
   )
   const sameModel = missing.variantKey
     ? others.filter(
         ({ path }) =>
           isSameFolderOrUnfoldered(missing, path) &&
           !equalsIgnoringCase(path.fileName, missing.fileName) &&
-          equalsIgnoringCase(path.variantKey, missing.variantKey)
+          equalsIgnoringCase(path.variantKey, missing.variantKey),
       )
     : []
   return { missing, sameFileAnywhere, sameFile, sameModel }
@@ -92,9 +92,9 @@ function automaticReplacement(
     missing,
     sameFileAnywhere,
     sameFile,
-    sameModel
+    sameModel,
   }: ReturnType<typeof classifyReplacements>,
-  mode: AutomaticModelReplacement
+  mode: AutomaticModelReplacement,
 ): string | undefined {
   if (mode !== 'Exact name' && mode !== 'Alternative quantization')
     return undefined
@@ -135,13 +135,13 @@ type ModelOptionResolution =
 export function resolveModelOption(
   value: string,
   options: readonly (string | number)[],
-  mode: AutomaticModelReplacement
+  mode: AutomaticModelReplacement,
 ): ModelOptionResolution {
   const listed = options.includes(value)
     ? value
     : options.find(
         (option): option is string =>
-          typeof option === 'string' && hasSameSeparatedPath(option, value)
+          typeof option === 'string' && hasSameSeparatedPath(option, value),
       )
   if (listed !== undefined) return { status: 'listed', option: listed }
   const classified = classifyReplacements(value, options)
@@ -151,6 +151,6 @@ export function resolveModelOption(
     status: 'missing',
     replacements: [...classified.sameFile, ...classified.sameModel]
       .map(({ option }) => option)
-      .slice(0, MAX_REPLACEMENTS)
+      .slice(0, MAX_REPLACEMENTS),
   }
 }

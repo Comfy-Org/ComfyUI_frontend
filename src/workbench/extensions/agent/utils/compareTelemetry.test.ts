@@ -7,11 +7,11 @@ import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair
 const telemetry = vi.hoisted(() => ({
   trackAgentCompareShown: vi.fn(),
   trackAgentCompareDragged: vi.fn(),
-  trackAgentCompareInspected: vi.fn()
+  trackAgentCompareInspected: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry'), () => ({
-  useTelemetry: () => fromPartial<TelemetryDispatcher>(telemetry)
+  useTelemetry: () => fromPartial<TelemetryDispatcher>(telemetry),
 }))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
@@ -26,8 +26,8 @@ const pair: ComparePair = {
     node_id: '9',
     filename: 'up_00001_.png',
     subfolder: '',
-    type: 'output'
-  }
+    type: 'output',
+  },
 }
 
 describe('comparison tile telemetry', () => {
@@ -38,7 +38,7 @@ describe('comparison tile telemetry', () => {
   it('counts distinct outputs of one node and deduplicates repeats across reload', async () => {
     const otherOutput: ComparePair = {
       ...pair,
-      after: { ...pair.after, filename: 'up_00002_.png' }
+      after: { ...pair.after, filename: 'up_00002_.png' },
     }
     const { trackCompareTile } = await import('./compareTelemetry')
     for (const output of [pair, otherOutput, pair]) {
@@ -54,11 +54,11 @@ describe('comparison tile telemetry', () => {
     const metadata = { kind: 'upscale', surface: 'chat' }
     expect(telemetry.trackAgentCompareShown.mock.calls).toEqual([
       [metadata],
-      [metadata]
+      [metadata],
     ])
     expect(telemetry.trackAgentCompareDragged.mock.calls).toEqual([
       [metadata],
-      [metadata]
+      [metadata],
     ])
   })
 })
@@ -68,14 +68,14 @@ describe('comparison inspection telemetry', () => {
     [1, '1'],
     [1.01, '2-4'],
     [4, '2-4'],
-    [4.01, '>4']
+    [4.01, '>4'],
   ] as const)('buckets a max zoom of %s as %s', async ([maxZoom, bucket]) => {
     telemetry.trackAgentCompareInspected.mockClear()
     const { trackCompareInspection } = await import('./compareTelemetry')
     trackCompareInspection(pair, maxZoom)
 
     expect(telemetry.trackAgentCompareInspected.mock.calls).toEqual([
-      [{ kind: 'upscale', surface: 'chat', max_zoom_bucket: bucket }]
+      [{ kind: 'upscale', surface: 'chat', max_zoom_bucket: bucket }],
     ])
   })
 })

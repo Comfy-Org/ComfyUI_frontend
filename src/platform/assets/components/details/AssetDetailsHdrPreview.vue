@@ -40,7 +40,7 @@ const zoomReady = computed(
   () =>
     !viewer.loading.value &&
     !viewer.error.value &&
-    viewer.pixelScale.value !== null
+    viewer.pixelScale.value !== null,
 )
 
 function onKey(key: string): boolean {
@@ -63,6 +63,6 @@ defineExpose({
   scale: computed(() => (viewer.fitted.value ? null : viewer.pixelScale.value)),
   fit: viewer.fitView,
   zoomTo: viewer.zoomToPixelScale,
-  onKey
+  onKey,
 })
 </script>

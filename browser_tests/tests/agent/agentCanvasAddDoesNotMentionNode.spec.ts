@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Canvas additions beside an empty Agent composer',
@@ -10,7 +9,7 @@ test.describe(
 
     test('does not auto-mention a node added on the canvas', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const { topbar } = comfyPage.menu
 
@@ -29,12 +28,12 @@ test.describe(
       await test.step('add a node through canvas search', async () => {
         await comfyPage.newTabStart.dismiss()
         await comfyPage.searchBoxV2.addNodeAndGetId('KSampler', {
-          position: { x: 400, y: 300 }
+          position: { x: 400, y: 300 },
         })
         await comfyPage.nextFrame()
 
         await expect(agentPanel.composer).toBeEmpty()
       })
     })
-  }
+  },
 )

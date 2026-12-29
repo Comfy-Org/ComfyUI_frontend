@@ -14,7 +14,7 @@ describe('splitter persistence', () => {
   it.for([
     { key: 'builder-splitter', sizes: [20, 56, 24], expected: [70, 30] },
     { key: 'builder-splitter-right', sizes: [28, 52, 20], expected: [35, 65] },
-    { key: 'builder-splitter', sizes: [100, 0, 0], expected: undefined }
+    { key: 'builder-splitter', sizes: [100, 0, 0], expected: undefined },
   ])('restores shipped $key sizes $sizes', ({ key, sizes, expected }) => {
     localStorage.setItem(key, JSON.stringify(sizes))
 
@@ -26,10 +26,10 @@ describe('splitter persistence', () => {
     const storage = new SafeStorage(['localStorage'])
 
     expect(() =>
-      saveSplitterSizes('linear-view-splitter', [25, 75], storage)
+      saveSplitterSizes('linear-view-splitter', [25, 75], storage),
     ).not.toThrow()
     expect(loadSplitterSizes('linear-view-splitter', 2, storage)).toEqual([
-      25, 75
+      25, 75,
     ])
   })
 
@@ -38,7 +38,7 @@ describe('splitter persistence', () => {
     { name: 'wrong panel count', stored: '[25,50,25]' },
     { name: 'non-number entry', stored: '[25,"75"]' },
     { name: 'negative entry', stored: '[-10,110]' },
-    { name: 'non-positive total', stored: '[0,0]' }
+    { name: 'non-positive total', stored: '[0,0]' },
   ])('rejects $name', ({ stored }) => {
     localStorage.setItem('splitter', stored)
 

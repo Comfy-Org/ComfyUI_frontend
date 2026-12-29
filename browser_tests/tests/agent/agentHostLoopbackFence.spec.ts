@@ -1,22 +1,21 @@
+import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
 import type { Page } from '@playwright/test'
 import { expect, mergeTests } from '@playwright/test'
-
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
-import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
 
 const test = mergeTests(agentTest, hostTelemetryFixture)
 
 const LOOPBACK_ONLY_BODY = JSON.stringify({
   error:
     'The agent only works when ComfyUI is opened on the computer it runs on, by a local address. Open http://127.0.0.1:8188 in a browser on that computer to use the agent.',
-  code: 'agent_loopback_only'
+  code: 'agent_loopback_only',
 })
 
 const REFUSED_FILE = {
   name: 'doc.pdf',
   type: 'application/pdf',
-  contents: '%PDF'
+  contents: '%PDF',
 }
 
 const WORKFLOW_FILE = {
@@ -36,15 +35,15 @@ const WORKFLOW_FILE = {
         mode: 0,
         inputs: [{ name: 'images', type: 'IMAGE', link: null }],
         outputs: [],
-        properties: {}
-      }
+        properties: {},
+      },
     ],
     links: [],
     groups: [],
     config: {},
     extra: {},
-    version: 0.4
-  })
+    version: 0.4,
+  }),
 }
 
 const graphNodeCount = (page: Page): Promise<number> =>
@@ -53,7 +52,7 @@ const graphNodeCount = (page: Page): Promise<number> =>
 const FENCED_ROUTES = [
   '**/api/agent/threads?*',
   '**/api/agent/run-mode',
-  '**/api/agent/identity'
+  '**/api/agent/identity',
 ] as const
 
 test.describe(
@@ -62,23 +61,23 @@ test.describe(
   () => {
     test('shows the host’s reason on open rather than its empty state', async ({
       hostErrorReports,
-      page
+      page,
     }) => {
       await bootAgentApp(page, true, {
         features: { enable_telemetry: true },
         beforeNavigate: async (page) => {
           for (const route of FENCED_ROUTES)
             await page.route(route, (r) =>
-              r.fulfill({ status: 403, body: LOOPBACK_ONLY_BODY })
+              r.fulfill({ status: 403, body: LOOPBACK_ONLY_BODY }),
             )
-        }
+        },
       })
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
 
       await expect(agentPanel.hostFenceNotice).toBeVisible()
       await expect(agentPanel.hostFenceNotice).toHaveText(
-        'The agent only works when ComfyUI is opened on the computer it runs on, by a local address. Open http://127.0.0.1:8188 in a browser on that computer to use the agent.'
+        'The agent only works when ComfyUI is opened on the computer it runs on, by a local address. Open http://127.0.0.1:8188 in a browser on that computer to use the agent.',
       )
       await expect(agentPanel.hostFenceNotice).toHaveAttribute('role', 'alert')
       await expect(agentPanel.chatControls).toHaveAttribute('inert', '')
@@ -95,30 +94,30 @@ test.describe(
         .poll(() =>
           hostErrorReports.find(
             ({ properties }) =>
-              properties.error_type === 'agent_thread_list_load_failed'
-          )
+              properties.error_type === 'agent_thread_list_load_failed',
+          ),
         )
         .toMatchObject({ properties: { request_status: 403 } })
       expect(
         hostErrorReports.filter(
           ({ properties }) =>
-            properties.error_type === 'agent_api_auth_rejected'
-        )
+            properties.error_type === 'agent_api_auth_rejected',
+        ),
       ).toHaveLength(0)
     })
 
     test('leaves a real auth failure out of that notice', async ({
       hostErrorReports,
-      page
+      page,
     }) => {
       await bootAgentApp(page, true, {
         features: { enable_telemetry: true },
         beforeNavigate: async (page) => {
           for (const route of FENCED_ROUTES)
             await page.route(route, (r) =>
-              r.fulfill({ status: 401, body: '{"error":"unauthorized"}' })
+              r.fulfill({ status: 401, body: '{"error":"unauthorized"}' }),
             )
-        }
+        },
       })
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -134,16 +133,16 @@ test.describe(
         .poll(() =>
           hostErrorReports.find(
             ({ properties }) =>
-              properties.error_type === 'agent_api_auth_rejected'
-          )
+              properties.error_type === 'agent_api_auth_rejected',
+          ),
         )
         .toMatchObject({
           properties: {
             error_type: 'agent_api_auth_rejected',
             surface: 'agent',
-            request_status: 401
-          }
+            request_status: 401,
+          },
         })
     })
-  }
+  },
 )

@@ -1,21 +1,20 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, describe, expect, it } from 'vitest'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import type { LGraph } from './LGraph'
-import type { LLink } from './LLink'
 import {
   collectingSeveredLinks,
   emitGraphIntent,
   onGraphIntent,
   withGraphIntentSource,
-  withGraphIntentSourceForRootGraph
+  withGraphIntentSourceForRootGraph,
 } from './graphIntents'
 import type { GraphIntent, GraphIntentEvent } from './graphIntents'
+import type { LGraph } from './LGraph'
+import type { LLink } from './LLink'
 
 const CLEAR: GraphIntent = { type: 'clear', graphId: 'g', nodeIds: [] }
 
@@ -50,7 +49,7 @@ describe('withGraphIntentSource', () => {
       'load',
       'agent-remote',
       'load',
-      'local'
+      'local',
     ])
   })
 
@@ -62,7 +61,7 @@ describe('withGraphIntentSource', () => {
     expect(() =>
       withGraphIntentSource('load', () => {
         throw failure
-      })
+      }),
     ).toThrow(failure)
     emitGraphIntent(CLEAR)
 
@@ -85,7 +84,7 @@ describe('withGraphIntentSourceForRootGraph', () => {
       graph,
       nodeId: toNodeId(1),
       field: 'title',
-      value: 'Renamed'
+      value: 'Renamed',
     }
   }
 
@@ -94,7 +93,7 @@ describe('withGraphIntentSourceForRootGraph', () => {
   const inScope: GraphIntent = {
     type: 'clear',
     graphId: 'disposed',
-    nodeIds: []
+    nodeIds: [],
   }
   const outOfScope = titleWrite(live)
 
@@ -113,7 +112,7 @@ describe('withGraphIntentSourceForRootGraph', () => {
       'load',
       'load',
       'load',
-      'local'
+      'local',
     ])
   })
 
@@ -132,7 +131,7 @@ describe('withGraphIntentSourceForRootGraph', () => {
     expect(events.map((event) => event.source)).toEqual([
       'load',
       'local',
-      'local'
+      'local',
     ])
   })
 
@@ -149,7 +148,7 @@ describe('withGraphIntentSourceForRootGraph', () => {
 
     expect(events.map((event) => event.source)).toEqual([
       'load',
-      'agent-remote'
+      'agent-remote',
     ])
   })
 
@@ -168,7 +167,7 @@ describe('withGraphIntentSourceForRootGraph', () => {
     expect(events.map((event) => event.source)).toEqual([
       'agent-remote',
       'agent-remote',
-      'load'
+      'load',
     ])
   })
 
@@ -192,7 +191,7 @@ describe('withGraphIntentSourceForRootGraph', () => {
       'load',
       'load',
       'local',
-      'load'
+      'load',
     ])
   })
 
@@ -204,7 +203,7 @@ describe('withGraphIntentSourceForRootGraph', () => {
     expect(() =>
       withGraphIntentSourceForRootGraph('load', disposed, () => {
         throw failure
-      })
+      }),
     ).toThrow(failure)
     emitGraphIntent(inScope)
 
@@ -218,7 +217,7 @@ describe('emitGraphIntent', () => {
     track(
       onGraphIntent(() => {
         throw failure
-      })
+      }),
     )
     const { events, detach } = listen()
     track(detach)
@@ -229,7 +228,7 @@ describe('emitGraphIntent', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       surface: 'graph',
       errorType: 'graph_intent_listener_failed',
-      context: { intent: 'clear', source: 'local' }
+      context: { intent: 'clear', source: 'local' },
     })
   })
 
@@ -248,10 +247,10 @@ describe('emitGraphIntent', () => {
 
     expect(severed).toEqual([toLinkId(1)])
     expect(
-      events.map((event) => [event.type, 'link' in event && event.link.id])
+      events.map((event) => [event.type, 'link' in event && event.link.id]),
     ).toEqual([
       ['connect', toLinkId(2)],
-      ['disconnect', toLinkId(3)]
+      ['disconnect', toLinkId(3)],
     ])
   })
 

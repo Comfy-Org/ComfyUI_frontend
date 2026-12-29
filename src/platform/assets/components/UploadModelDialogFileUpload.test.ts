@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/vue'
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import {
   afterEach,
   beforeEach,
@@ -7,7 +8,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -15,22 +16,20 @@ import { createI18n } from 'vue-i18n'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import koMessages from '@/locales/ko/main.json' with { type: 'json' }
-import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
-import { taskService } from '@/platform/tasks/services/taskService'
+import UploadModelDialog from '@/platform/assets/components/UploadModelDialog.vue'
 import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
 import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { taskService } from '@/platform/tasks/services/taskService'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useDialogStore } from '@/stores/dialogStore'
-
-import UploadModelDialog from '@/platform/assets/components/UploadModelDialog.vue'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/scripts/api'))
@@ -41,15 +40,15 @@ const i18n = createI18n({
   fallbackLocale: 'en',
   messages: { en: enMessages, ko: koMessages },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function renderDialog(
-  props: InstanceType<typeof UploadModelDialog>['$props'] = {}
+  props: InstanceType<typeof UploadModelDialog>['$props'] = {},
 ) {
   return render(UploadModelDialog, {
     props,
-    global: { plugins: [i18n], stubs: { VideoHelpDialog: true } }
+    global: { plugins: [i18n], stubs: { VideoHelpDialog: true } },
   })
 }
 
@@ -67,7 +66,7 @@ function pendingSends() {
     .spyOn(modelFileUploadApi, 'uploadModelFile')
     .mockImplementation(
       (_file, options) =>
-        new Promise((finish) => sends.push({ options, finish }))
+        new Promise((finish) => sends.push({ options, finish })),
     )
   return { sends, spy }
 }
@@ -81,7 +80,7 @@ function taskUpdate(status: AssetDownloadWsMessage['status'], error?: string) {
     bytes_downloaded: lora.size,
     progress: 1,
     status,
-    error
+    error,
   })
 }
 
@@ -89,7 +88,7 @@ const missingLora = {
   kind: 'missing-model-resolution' as const,
   missingModelName: 'my_style_v2.safetensors',
   requiredModelType: 'loras',
-  replacementTargets: []
+  replacementTargets: [],
 }
 
 function uploadsOn(folders = ['checkpoints', 'loras']) {
@@ -102,7 +101,7 @@ describe('UploadModelDialog file upload', () => {
   beforeEach(() => {
     vi.mocked(api.getModelFolders).mockResolvedValue([
       { name: 'loras', folders: [] },
-      { name: 'checkpoints', folders: [] }
+      { name: 'checkpoints', folders: [] },
     ])
   })
 
@@ -111,8 +110,8 @@ describe('UploadModelDialog file upload', () => {
 
     expect(
       screen.getByPlaceholderText(
-        enMessages.assetBrowser.genericLinkPlaceholder
-      )
+        enMessages.assetBrowser.genericLinkPlaceholder,
+      ),
     ).toBeInTheDocument()
     expect(screen.queryByText('Choose a file')).not.toBeInTheDocument()
   })
@@ -124,8 +123,8 @@ describe('UploadModelDialog file upload', () => {
     expect(screen.getByText('Choose a file')).toBeInTheDocument()
     expect(
       screen.getByPlaceholderText(
-        enMessages.assetBrowser.genericLinkPlaceholder
-      )
+        enMessages.assetBrowser.genericLinkPlaceholder,
+      ),
     ).toBeInTheDocument()
   })
 
@@ -143,12 +142,12 @@ describe('UploadModelDialog file upload', () => {
 
     await user.upload(
       screen.getByTestId('upload-model-file-input'),
-      new File(['0123456789'], 'my_style_v2.safetensors')
+      new File(['0123456789'], 'my_style_v2.safetensors'),
     )
 
     expect(screen.getByText('my_style_v2.safetensors')).toBeInTheDocument()
     expect(
-      screen.getByText(enMessages.assetBrowser.modelTypeSelectorLabel)
+      screen.getByText(enMessages.assetBrowser.modelTypeSelectorLabel),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Upload' })).toBeEnabled()
 
@@ -182,11 +181,11 @@ describe('UploadModelDialog file upload', () => {
 
     await user.upload(
       screen.getByTestId('upload-model-file-input'),
-      new File(['x'], 'notes.txt')
+      new File(['x'], 'notes.txt'),
     )
 
     expect(
-      screen.getByText('Only .safetensors files can be uploaded.')
+      screen.getByText('Only .safetensors files can be uploaded.'),
     ).toBeInTheDocument()
   })
 
@@ -204,10 +203,10 @@ describe('UploadModelDialog file upload', () => {
 
     await user.upload(
       screen.getByTestId('upload-model-file-input'),
-      new File(['0123456789'], 'my_style_v2.safetensors')
+      new File(['0123456789'], 'my_style_v2.safetensors'),
     )
     const picker = screen.getByRole('combobox', {
-      name: enMessages.assetBrowser.modelTypeSelectorLabel
+      name: enMessages.assetBrowser.modelTypeSelectorLabel,
     })
     expect(picker).toHaveTextContent('LoRA')
 
@@ -215,7 +214,7 @@ describe('UploadModelDialog file upload', () => {
     const options = await screen.findAllByRole('option')
     expect(options.map((option) => option.textContent.trim())).toEqual([
       'LoRA',
-      'vae'
+      'vae',
     ])
   })
 
@@ -230,17 +229,17 @@ describe('UploadModelDialog file upload', () => {
 
     await user.upload(
       screen.getByTestId('upload-model-file-input'),
-      new File(['0123456789'], 'my_style_v2.safetensors')
+      new File(['0123456789'], 'my_style_v2.safetensors'),
     )
     await user.click(screen.getByRole('button', { name: 'Upload' }))
 
     expect(
       await screen.findByText(
-        "Cloud can't store this model type yet. Choose another type."
-      )
+        "Cloud can't store this model type yet. Choose another type.",
+      ),
     ).toBeInTheDocument()
     const picker = screen.getByRole('combobox', {
-      name: enMessages.assetBrowser.modelTypeSelectorLabel
+      name: enMessages.assetBrowser.modelTypeSelectorLabel,
     })
     await user.click(picker)
     await user.click(await screen.findByRole('option', { name: 'vae' }))
@@ -248,7 +247,7 @@ describe('UploadModelDialog file upload', () => {
 
     expect(send).toHaveBeenLastCalledWith(
       expect.any(File),
-      expect.objectContaining({ tags: ['models', 'vae'] })
+      expect.objectContaining({ tags: ['models', 'vae'] }),
     )
   })
 
@@ -268,7 +267,7 @@ describe('UploadModelDialog file upload', () => {
       const upload = await startUpload()
       upload.sends[0].finish({ ok: true, taskId: TASK_ID })
       expect(
-        await screen.findByText(enMessages.assetBrowser.fileUpload.saving)
+        await screen.findByText(enMessages.assetBrowser.fileUpload.saving),
       ).toBeInTheDocument()
       return upload
     }
@@ -281,8 +280,8 @@ describe('UploadModelDialog file upload', () => {
       await vi.waitFor(() =>
         expect(screen.getByRole('progressbar')).toHaveAttribute(
           'aria-valuenow',
-          '50'
-        )
+          '50',
+        ),
       )
     })
 
@@ -298,19 +297,19 @@ describe('UploadModelDialog file upload', () => {
 
       sends[0].options.onReconnecting?.(true)
       await vi.waitFor(() =>
-        expect(status).toHaveTextContent('Reconnecting...')
+        expect(status).toHaveTextContent('Reconnecting...'),
       )
       expect(screen.getByRole('status')).toBe(status)
       expect(screen.getByRole('progressbar')).toHaveAttribute(
         'aria-valuenow',
-        '50'
+        '50',
       )
       expect(screen.queryByText('5 B/s · 1s left')).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
       expect(sends[0].options.signal.aborted).toBe(true)
       sends[0].finish({ ok: false, reason: 'cancelled' })
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Upload canceled.'
+        'Upload canceled.',
       )
     })
 
@@ -332,7 +331,7 @@ describe('UploadModelDialog file upload', () => {
       const { sends, user } = await startUpload()
       sends[0].finish({ ok: false, reason: 'sessionExpired' })
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'This upload expired. Try again to start a new upload.'
+        'This upload expired. Try again to start a new upload.',
       )
       await user.click(screen.getByRole('button', { name: 'Try again' }))
       expect(sends).toHaveLength(2)
@@ -357,9 +356,9 @@ describe('UploadModelDialog file upload', () => {
             filename: lora.name,
             modelType: 'loras',
             taskId: TASK_ID,
-            status: 'processing'
-          }
-        ]
+            status: 'processing',
+          },
+        ],
       ])
       taskUpdate('completed')
       await user.click(await screen.findByRole('button', { name: 'Finish' }))
@@ -370,7 +369,7 @@ describe('UploadModelDialog file upload', () => {
     it('says the upload was canceled when its library task is canceled, and still finishes if the task completes', async () => {
       vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       await savedToLibrary()
 
@@ -379,7 +378,7 @@ describe('UploadModelDialog file upload', () => {
       expect(await screen.findByText('Upload canceled.')).toBeInTheDocument()
       taskUpdate('completed')
       expect(
-        await screen.findByText(enMessages.assetBrowser.modelUploaded)
+        await screen.findByText(enMessages.assetBrowser.modelUploaded),
       ).toBeInTheDocument()
     })
 
@@ -398,14 +397,14 @@ describe('UploadModelDialog file upload', () => {
       await vi.waitFor(() => expect(sends).toHaveLength(2))
       expect(cancelTask).toHaveBeenCalledWith(TASK_ID)
       expect(cancelTask.mock.invocationCallOrder[0]).toBeLessThan(
-        spy.mock.invocationCallOrder[1]
+        spy.mock.invocationCallOrder[1],
       )
     })
 
     it('says it is stopping the earlier upload while that task cancels, with Cancel, and shows the upload once it stopped', async () => {
       vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       const { sends, user } = await savedToLibrary()
       taskUpdate('failed', 'Storage was busy.')
@@ -413,27 +412,27 @@ describe('UploadModelDialog file upload', () => {
       await user.click(await screen.findByRole('button', { name: 'Try again' }))
 
       expect(
-        await screen.findByText(enMessages.assetBrowser.fileUpload.stopping)
+        await screen.findByText(enMessages.assetBrowser.fileUpload.stopping),
       ).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
       expect(
-        screen.queryByText(`Uploading ${lora.name}`)
+        screen.queryByText(`Uploading ${lora.name}`),
       ).not.toBeInTheDocument()
 
       taskUpdate('cancelled')
       await vi.waitFor(() => expect(sends).toHaveLength(2))
       expect(
-        await screen.findByText(`Uploading ${lora.name}`)
+        await screen.findByText(`Uploading ${lora.name}`),
       ).toBeInTheDocument()
       expect(
-        screen.queryByText(enMessages.assetBrowser.fileUpload.stopping)
+        screen.queryByText(enMessages.assetBrowser.fileUpload.stopping),
       ).not.toBeInTheDocument()
     })
 
     it('sends nothing while a cancel from the progress list is pending, and finishes when the first task completes', async () => {
       vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
         ok: true,
-        value: 'cancelling'
+        value: 'cancelling',
       })
       const { sends, user } = await savedToLibrary()
       await useAssetDownloadStore().cancelDownload(TASK_ID)
@@ -442,7 +441,7 @@ describe('UploadModelDialog file upload', () => {
       taskUpdate('completed')
 
       expect(
-        await screen.findByText(enMessages.assetBrowser.modelUploaded)
+        await screen.findByText(enMessages.assetBrowser.modelUploaded),
       ).toBeInTheDocument()
       expect(sends).toHaveLength(1)
     })
@@ -450,20 +449,20 @@ describe('UploadModelDialog file upload', () => {
     it('says the earlier upload could not be confirmed stopped when its cancel request fails, and finishes if it completes', async () => {
       vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
         ok: false,
-        error: new Error('Server returned 500')
+        error: new Error('Server returned 500'),
       })
       const { sends, user } = await savedToLibrary()
       taskUpdate('failed', 'Storage was busy.')
 
       await user.click(await screen.findByRole('button', { name: 'Try again' }))
       expect(
-        await screen.findByText(enMessages.assetBrowser.fileUpload.notStopped)
+        await screen.findByText(enMessages.assetBrowser.fileUpload.notStopped),
       ).toBeInTheDocument()
       expect(screen.queryByText('Storage was busy.')).not.toBeInTheDocument()
       taskUpdate('completed')
 
       expect(
-        await screen.findByText(enMessages.assetBrowser.modelUploaded)
+        await screen.findByText(enMessages.assetBrowser.modelUploaded),
       ).toBeInTheDocument()
       expect(sends).toHaveLength(1)
     })
@@ -471,7 +470,7 @@ describe('UploadModelDialog file upload', () => {
     it('names the folder the model went to when the failed task finished after another type was picked', async () => {
       vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
         ok: true,
-        value: 'not-cancellable'
+        value: 'not-cancellable',
       })
       vi.spyOn(taskService, 'getTask').mockResolvedValue({
         ok: true,
@@ -482,26 +481,26 @@ describe('UploadModelDialog file upload', () => {
           payload: {},
           status: 'completed',
           create_time: '2026-10-29T00:00:00Z',
-          update_time: '2026-10-29T00:00:00Z'
-        }
+          update_time: '2026-10-29T00:00:00Z',
+        },
       })
       const { sends, user } = await savedToLibrary()
       taskUpdate('failed', 'Storage was busy.')
       await user.click(
         await screen.findByRole('combobox', {
-          name: enMessages.assetBrowser.modelTypeSelectorLabel
-        })
+          name: enMessages.assetBrowser.modelTypeSelectorLabel,
+        }),
       )
       await user.click(
-        await screen.findByRole('option', { name: 'Checkpoints' })
+        await screen.findByRole('option', { name: 'Checkpoints' }),
       )
 
       await user.click(screen.getByRole('button', { name: 'Try again' }))
 
       expect(
         await screen.findByText(
-          'Find it in the LoRA section of the models library.'
-        )
+          'Find it in the LoRA section of the models library.',
+        ),
       ).toBeInTheDocument()
       expect(sends).toHaveLength(1)
     })
@@ -509,7 +508,7 @@ describe('UploadModelDialog file upload', () => {
     it('shows the model imported, without a second upload, when the failed task finished after all', async () => {
       vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
         ok: true,
-        value: 'not-cancellable'
+        value: 'not-cancellable',
       })
       vi.spyOn(taskService, 'getTask').mockResolvedValue({
         ok: true,
@@ -520,8 +519,8 @@ describe('UploadModelDialog file upload', () => {
           payload: {},
           status: 'completed',
           create_time: '2026-10-29T00:00:00Z',
-          update_time: '2026-10-29T00:00:00Z'
-        }
+          update_time: '2026-10-29T00:00:00Z',
+        },
       })
       const { sends, user } = await savedToLibrary()
       taskUpdate('failed', 'Storage was busy.')
@@ -529,7 +528,7 @@ describe('UploadModelDialog file upload', () => {
       await user.click(await screen.findByRole('button', { name: 'Try again' }))
 
       expect(
-        await screen.findByText(enMessages.assetBrowser.modelUploaded)
+        await screen.findByText(enMessages.assetBrowser.modelUploaded),
       ).toBeInTheDocument()
       expect(sends).toHaveLength(1)
     })
@@ -542,7 +541,7 @@ class BucketRequest {
   range: string | null = null
   headers: Record<string, string> = {}
   upload: { onprogress: ((event: { loaded: number }) => void) | null } = {
-    onprogress: null
+    onprogress: null,
   }
   onload: (() => void) | null = null
   onerror: (() => void) | null = null
@@ -579,7 +578,7 @@ describe('model import with a dropped storage connection', () => {
     BucketRequest.sent = []
     vi.stubGlobal('XMLHttpRequest', BucketRequest)
     vi.mocked(api.getModelFolders).mockResolvedValue([
-      { name: 'loras', folders: [] }
+      { name: 'loras', folders: [] },
     ])
     vi.mocked(api.fetchApi)
       .mockResolvedValueOnce(
@@ -592,13 +591,13 @@ describe('model import with a dropped storage connection', () => {
             expires_at: '2026-11-13T17:00:00Z',
             max_size_bytes: 26_843_545_600,
             upload_mode: 'resumable',
-            chunk_size_bytes: 4
+            chunk_size_bytes: 4,
           },
-          { status: 201 }
-        )
+          { status: 201 },
+        ),
       )
       .mockResolvedValueOnce(
-        Response.json({ task_id: TASK_ID, status: 'created' }, { status: 202 })
+        Response.json({ task_id: TASK_ID, status: 'created' }, { status: 202 }),
       )
     uploadsOn()
     const user = userEvent.setup()
@@ -624,22 +623,22 @@ describe('model import with a dropped storage connection', () => {
     await vi.advanceTimersByTimeAsync(0)
     vi.useRealTimers()
     expect(
-      await screen.findByText('Saving to your library...')
+      await screen.findByText('Saving to your library...'),
     ).toBeInTheDocument()
     taskUpdate('completed')
     expect(
-      await screen.findByRole('button', { name: 'Finish' })
+      await screen.findByRole('button', { name: 'Finish' }),
     ).toBeInTheDocument()
   })
 })
 
 describe('UploadModelDialog file upload project availability helper', () => {
-  const HELPER_TEXT = enMessages.assetBrowser.modelAvailableInAllProjects
+  const HELPER_TEXT = enMessages.assetBrowser.modelPrivateToProject
 
   beforeEach(() => {
     vi.mocked(api.getModelFolders).mockResolvedValue([
       { name: 'loras', folders: [] },
-      { name: 'checkpoints', folders: [] }
+      { name: 'checkpoints', folders: [] },
     ])
   })
 
@@ -647,7 +646,7 @@ describe('UploadModelDialog file upload project availability helper', () => {
     setSelectedProjectId(undefined)
   })
 
-  it('shows the workspace availability helper under the type label when a non-default project is selected', async () => {
+  it('shows the availability helper under the type label when a project is selected', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -659,16 +658,16 @@ describe('UploadModelDialog file upload project availability helper', () => {
     await user.upload(screen.getByTestId('upload-model-file-input'), lora)
 
     const label = screen.getByText(
-      enMessages.assetBrowser.modelTypeSelectorLabel
+      enMessages.assetBrowser.modelTypeSelectorLabel,
     )
     const helper = screen.getByText(HELPER_TEXT)
     expect(helper).toBeInTheDocument()
     expect(
-      label.compareDocumentPosition(helper) & Node.DOCUMENT_POSITION_FOLLOWING
+      label.compareDocumentPosition(helper) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 
-  it('hides the workspace availability helper when the default project is selected', async () => {
+  it('shows the availability helper when the default project is selected', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -679,16 +678,16 @@ describe('UploadModelDialog file upload project availability helper', () => {
 
     await user.upload(screen.getByTestId('upload-model-file-input'), lora)
 
-    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+    expect(screen.getByText(HELPER_TEXT)).toBeInTheDocument()
   })
 
-  it('hides the workspace availability helper when projects are unavailable', async () => {
+  it('hides the availability helper when projects are unavailable', async () => {
     vi.spyOn(projectsApi, 'list').mockRejectedValue(
       new WorkspaceApiError(
         'projects not available',
         403,
-        'projects_not_available'
-      )
+        'projects_not_available',
+      ),
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -702,7 +701,7 @@ describe('UploadModelDialog file upload project availability helper', () => {
     expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
   })
 
-  it('hides the workspace availability helper for a deployment upload and shows it when switched to the library', async () => {
+  it('hides the availability helper for a deployment upload and shows it when switched to the library', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -713,8 +712,8 @@ describe('UploadModelDialog file upload project availability helper', () => {
         release_id: 'release-1',
         status: 'ready',
         can_start: false,
-        created_at: '2026-10-01T00:00:00Z'
-      }
+        created_at: '2026-10-01T00:00:00Z',
+      },
     })
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     uploadsOn()
@@ -727,14 +726,14 @@ describe('UploadModelDialog file upload project availability helper', () => {
 
     await user.click(
       screen.getByRole('radio', {
-        name: enMessages.assetBrowser.fileUpload.toLibrary
-      })
+        name: enMessages.assetBrowser.fileUpload.toLibrary,
+      }),
     )
 
     expect(screen.getByText(HELPER_TEXT)).toBeInTheDocument()
   })
 
-  it('hides the workspace availability helper for a deployment-only upload with no library folders', async () => {
+  it('hides the availability helper for a deployment-only upload with no library folders', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -745,8 +744,8 @@ describe('UploadModelDialog file upload project availability helper', () => {
         release_id: 'release-1',
         status: 'ready',
         can_start: false,
-        created_at: '2026-10-01T00:00:00Z'
-      }
+        created_at: '2026-10-01T00:00:00Z',
+      },
     })
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     uploadsOn([])
@@ -757,11 +756,11 @@ describe('UploadModelDialog file upload project availability helper', () => {
 
     expect(
       screen.queryByRole('radio', {
-        name: enMessages.assetBrowser.fileUpload.toLibrary
-      })
+        name: enMessages.assetBrowser.fileUpload.toLibrary,
+      }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByText(enMessages.assetBrowser.modelTypeSelectorLabel)
+      screen.getByText(enMessages.assetBrowser.modelTypeSelectorLabel),
     ).toBeInTheDocument()
     expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
   })

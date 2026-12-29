@@ -2,16 +2,16 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
-  ContextMenuDivElement,
-  IContextMenuValue
-} from '@/lib/litegraph/src/types/contextMenu'
-import type {
   LGraph,
   LGraphCanvas,
   LGraphGroup,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
+import type {
+  ContextMenuDivElement,
+  IContextMenuValue,
+} from '@/lib/litegraph/src/types/contextMenu'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
@@ -25,7 +25,7 @@ const graphChange = vi.fn()
 function makeNode(mode: LGraphEventMode): LGraphNode {
   return createMockLGraphNode({
     mode,
-    graph: fromPartial<LGraph>({ change: graphChange })
+    graph: fromPartial<LGraph>({ change: graphChange }),
   })
 }
 
@@ -34,24 +34,24 @@ function makeGroup(nodes: LGraphNode[]): LGraphGroup {
     nodes,
     children: new Set(),
     recomputeInsideNodes: vi.fn(),
-    resizeTo: vi.fn()
+    resizeTo: vi.fn(),
   })
 }
 
 function makeCanvas(
   group: LGraphGroup | null,
-  selectedItems: Set<unknown> = new Set()
+  selectedItems: Set<unknown> = new Set(),
 ): LGraphCanvas {
   return fromPartial<LGraphCanvas>({
     graph: fromPartial({
       getGroupOnPos: () => group,
       add: vi.fn(),
-      change: vi.fn()
+      change: vi.fn(),
     }),
     graph_mouse: [0, 0],
     selectedItems,
     selectNodes: vi.fn(),
-    canvas: fromPartial({ focus: vi.fn() })
+    canvas: fromPartial({ focus: vi.fn() }),
   })
 }
 
@@ -67,7 +67,7 @@ const BASE_GROUP_ITEMS: (string | null)[] = [
   'Add Selected Nodes To Group',
   null,
   'Fit Group To Nodes',
-  'Select Nodes'
+  'Select Nodes',
 ]
 
 beforeEach(() => {
@@ -98,17 +98,17 @@ describe('Comfy.GroupOptions canvas menu', () => {
     [
       'always',
       LGraphEventMode.ALWAYS,
-      ['Set Group Nodes to Never', 'Bypass Group Nodes']
+      ['Set Group Nodes to Never', 'Bypass Group Nodes'],
     ],
     [
       'never',
       LGraphEventMode.NEVER,
-      ['Set Group Nodes to Always', 'Bypass Group Nodes']
+      ['Set Group Nodes to Always', 'Bypass Group Nodes'],
     ],
     [
       'bypass',
       LGraphEventMode.BYPASS,
-      ['Set Group Nodes to Always', 'Set Group Nodes to Never']
+      ['Set Group Nodes to Always', 'Set Group Nodes to Never'],
     ],
     [
       'on trigger',
@@ -116,41 +116,41 @@ describe('Comfy.GroupOptions canvas menu', () => {
       [
         'Set Group Nodes to Always',
         'Set Group Nodes to Never',
-        'Bypass Group Nodes'
-      ]
-    ]
+        'Bypass Group Nodes',
+      ],
+    ],
   ])(
     'omits the current mode when every node is %s',
     ([, mode, expectedModeItems]) => {
       const group = makeGroup([makeNode(mode), makeNode(mode)])
       expect(labels(menuFor(makeCanvas(group)))).toEqual([
         ...BASE_GROUP_ITEMS,
-        ...expectedModeItems
+        ...expectedModeItems,
       ])
-    }
+    },
   )
 
   it('offers every mode when the nodes differ', () => {
     const group = makeGroup([
       makeNode(LGraphEventMode.ALWAYS),
-      makeNode(LGraphEventMode.NEVER)
+      makeNode(LGraphEventMode.NEVER),
     ])
     expect(labels(menuFor(makeCanvas(group)))).toEqual([
       ...BASE_GROUP_ITEMS,
       'Set Group Nodes to Always',
       'Set Group Nodes to Never',
-      'Bypass Group Nodes'
+      'Bypass Group Nodes',
     ])
   })
 
   it.for<[label: string, expected: LGraphEventMode]>([
     ['Set Group Nodes to Always', LGraphEventMode.ALWAYS],
     ['Set Group Nodes to Never', LGraphEventMode.NEVER],
-    ['Bypass Group Nodes', LGraphEventMode.BYPASS]
+    ['Bypass Group Nodes', LGraphEventMode.BYPASS],
   ])('applies %s to every node in the group', async ([label, expected]) => {
     const nodes = [
       makeNode(LGraphEventMode.ON_TRIGGER),
-      makeNode(LGraphEventMode.ON_TRIGGER)
+      makeNode(LGraphEventMode.ON_TRIGGER),
     ]
     const items = menuFor(makeCanvas(makeGroup(nodes)))
     const item = items.find((entry) => entry?.content === label)

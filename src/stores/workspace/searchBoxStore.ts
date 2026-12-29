@@ -1,9 +1,9 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { useMouse } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
@@ -17,11 +17,11 @@ export const useSearchBoxStore = defineStore('searchBox', () => {
   const { x, y } = useMouse({ type: 'client' })
 
   const useSearchBoxV2 = computed(
-    () => settingStore.get('Comfy.NodeSearchBoxImpl') === 'default'
+    () => settingStore.get('Comfy.NodeSearchBoxImpl') === 'default',
   )
 
   const newSearchBoxEnabled = computed(
-    () => settingStore.get('Comfy.NodeSearchBoxImpl') !== 'litegraph (legacy)'
+    () => settingStore.get('Comfy.NodeSearchBoxImpl') !== 'litegraph (legacy)',
   )
 
   const popoverRef = shallowRef<SearchBoxPopover | null>(null)
@@ -43,7 +43,7 @@ export const useSearchBoxStore = defineStore('searchBox', () => {
     if (!popoverRef.value) return
     const event = new PointerEvent('click', {
       clientX: x.value,
-      clientY: y.value
+      clientY: y.value,
     })
     const canvas: LGraphCanvas = canvasStore.getCanvas()
     canvas.adjustMouseEvent(event)
@@ -56,6 +56,6 @@ export const useSearchBoxStore = defineStore('searchBox', () => {
     setPopoverRef,
     showAt,
     toggleVisible,
-    visible
+    visible,
   }
 })

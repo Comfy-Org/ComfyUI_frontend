@@ -1,18 +1,30 @@
+import assert from 'node:assert/strict'
+
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
-
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
+import type { Rgb } from '@e2e/fixtures/utils/imagePixel'
 import {
   drawStroke,
   hasCanvasContent,
-  triggerSerialization
+  triggerSerialization,
+  uploadHasPaintedPixels,
 } from '@e2e/fixtures/utils/painter'
-import type { TestGraphAccess } from '@e2e/types/globals'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import type { TestGraphAccess } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+import type { Request } from '@playwright/test'
 
 const HIDDEN_PAINTER_WIDGET_NAMES = ['width', 'height', 'bg_color'] as const
 const HIDDEN_PAINTER_NUMBER_WIDGET_NAMES = ['width', 'height'] as const
+
+async function togglePainterCollapse(comfyPage: ComfyPage) {
+  await comfyPage.page.evaluate(() => {
+    const graph = window.graph as TestGraphAccess | undefined
+    graph?._nodes_by_id['1']?.collapse()
+  })
+}
 
 test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {
@@ -33,7 +45,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
 
     test('Does not render hidden standard widgets in Vue mode', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = comfyPage.vueNodes.getNodeLocator('1')
       await expect(node).toBeVisible()
@@ -44,7 +56,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await comfyPage.page.evaluate(() => {
         const painter = window.app!.graph.nodes.find(
-          (candidate) => candidate.type === 'Painter'
+          (candidate) => candidate.type === 'Painter',
         )
         if (!painter) throw new Error('Painter node not found')
         window.app!.canvas.selectNode(painter)
@@ -52,11 +64,11 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await comfyPage.actionbar.propertiesButton.click()
       const parameters = comfyPage.menu.propertiesPanel.root
       await expect(comfyPage.menu.propertiesPanel.panelTitle).toContainText(
-        'Painter'
+        'Painter',
       )
       for (const widgetName of HIDDEN_PAINTER_WIDGET_NAMES) {
         await expect(
-          parameters.getByLabel(widgetName, { exact: true })
+          parameters.getByLabel(widgetName, { exact: true }),
         ).toBeHidden()
       }
     })
@@ -74,20 +86,20 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await expect(painterWidget.locator('canvas')).toBeVisible()
       await expect(
-        painterWidget.getByRole('button', { name: 'Brush' })
+        painterWidget.getByRole('button', { name: 'Brush' }),
       ).toBeVisible()
       await expect(
-        painterWidget.getByRole('button', { name: 'Eraser' })
+        painterWidget.getByRole('button', { name: 'Eraser' }),
       ).toBeVisible()
       await expect(
-        painterWidget.getByTestId('painter-clear-button')
+        painterWidget.getByTestId('painter-clear-button'),
       ).toBeVisible()
       await expect(
-        painterWidget.locator('input[type="color"]').first()
+        painterWidget.locator('input[type="color"]').first(),
       ).toBeVisible()
 
       await expectElementScreenshot(node, 'painter-default-state.png')
-    }
+    },
   )
 
   test(
@@ -99,19 +111,19 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(canvas).toBeVisible()
 
       expect(await hasCanvasContent(canvas), 'canvas should start empty').toBe(
-        false
+        false,
       )
 
       await drawStroke(comfyPage.page, canvas)
 
       await expect
         .poll(() => hasCanvasContent(canvas), {
-          message: 'canvas should have content after stroke'
+          message: 'canvas should have content after stroke',
         })
         .toBe(true)
 
       await expectElementScreenshot(node, 'painter-after-stroke.png')
-    }
+    },
   )
 
   test.describe('Drawing', () => {
@@ -127,7 +139,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
         await expect
           .poll(() => hasCanvasContent(canvas), {
-            message: 'canvas must have content before erasing'
+            message: 'canvas must have content before erasing',
           })
           .toBe(true)
 
@@ -145,14 +157,14 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
                 const { data } = ctx.getImageData(cx - 5, cy - 5, 10, 10)
                 return data.every((v, i) => i % 4 !== 3 || v === 0)
               }),
-            { message: 'erased area should be transparent' }
+            { message: 'erased area should be transparent' },
           )
           .toBe(true)
-      }
+      },
     )
 
     test('Custom brush cursor follows mouse and hides on leave', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -163,21 +175,21 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(cursor).toBeHidden()
 
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas bounding box not found')
+      assert(box, 'Canvas bounding box not found')
 
       await comfyPage.page.mouse.move(
         box.x + box.width * 0.3,
-        box.y + box.height * 0.5
+        box.y + box.height * 0.5,
       )
       await expect(cursor).toBeVisible()
 
       const transform1 = await cursor.evaluate(
-        (el: HTMLElement) => el.style.transform
+        (el: HTMLElement) => el.style.transform,
       )
 
       await comfyPage.page.mouse.move(
         box.x + box.width * 0.7,
-        box.y + box.height * 0.5
+        box.y + box.height * 0.5,
       )
       await expect
         .poll(() => cursor.evaluate((el: HTMLElement) => el.style.transform))
@@ -188,28 +200,28 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
 
     test('Stroke ends cleanly when pointer up fires outside canvas', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
         .locator('.widget-expands')
       const canvas = painterWidget.locator('canvas')
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas bounding box not found')
+      assert(box, 'Canvas bounding box not found')
 
       await comfyPage.page.mouse.move(
         box.x + box.width * 0.3,
-        box.y + box.height * 0.5
+        box.y + box.height * 0.5,
       )
       await comfyPage.page.mouse.down()
       await comfyPage.page.mouse.move(
         box.x + box.width * 0.7,
         box.y + box.height * 0.5,
-        { steps: 10 }
+        { steps: 10 },
       )
       await comfyPage.page.mouse.move(
         box.x + box.width + 20,
-        box.y + box.height * 0.5
+        box.y + box.height * 0.5,
       )
       await comfyPage.page.mouse.up()
 
@@ -218,7 +230,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect
         .poll(() => hasCanvasContent(canvas), {
           message:
-            'canvas should have content after stroke with pointer up outside'
+            'canvas should have content after stroke with pointer up outside',
         })
         .toBe(true)
     })
@@ -226,7 +238,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
   test.describe('Tool selection', () => {
     test('Tool switching toggles brush-only controls', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -234,24 +246,24 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await expect(painterWidget.getByTestId('painter-color-row')).toBeVisible()
       await expect(
-        painterWidget.getByTestId('painter-hardness-row')
+        painterWidget.getByTestId('painter-hardness-row'),
       ).toBeVisible()
 
       await painterWidget.getByRole('button', { name: 'Eraser' }).click()
 
       await expect(
         painterWidget.getByTestId('painter-color-row'),
-        'color row should be hidden in eraser mode'
+        'color row should be hidden in eraser mode',
       ).toBeHidden()
       await expect(
-        painterWidget.getByTestId('painter-hardness-row')
+        painterWidget.getByTestId('painter-hardness-row'),
       ).toBeHidden()
 
       await painterWidget.getByRole('button', { name: 'Brush' }).click()
 
       await expect(painterWidget.getByTestId('painter-color-row')).toBeVisible()
       await expect(
-        painterWidget.getByTestId('painter-hardness-row')
+        painterWidget.getByTestId('painter-hardness-row'),
       ).toBeVisible()
     })
   })
@@ -276,7 +288,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
 
     test('Hardness slider updates the displayed value', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -296,7 +308,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
 
     test('Hardness slider accepts a click just above its track', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const hardnessRow = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -306,17 +318,17 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(hardnessDisplay).toHaveText('100%')
 
       const box = await track.boundingBox()
-      if (!box) throw new Error('Hardness slider has no bounds')
+      assert(box, 'Hardness slider has no bounds')
       await comfyPage.page.mouse.click(
         box.x + box.width / 4,
-        box.y + box.height / 2 - 6
+        box.y + box.height / 2 - 6,
       )
 
       await expect(hardnessDisplay).not.toHaveText('100%')
     })
 
     test('Color picker changes the color of drawn strokes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -353,13 +365,13 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
               }
               return false
             }),
-          { message: 'stroke should have red pixels' }
+          { message: 'stroke should have red pixels' },
         )
         .toBe(true)
     })
 
     test('Opacity setting produces semi-transparent strokes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -390,8 +402,9 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
               return false
             }),
           {
-            message: 'stroke should have semi-transparent pixels at 50% opacity'
-          }
+            message:
+              'stroke should have semi-transparent pixels at 50% opacity',
+          },
         )
         .toBe(true)
     })
@@ -416,7 +429,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
   test.describe('Canvas size controls', () => {
     test('Width and height sliders visible without connected input', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -424,11 +437,11 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await expect(painterWidget.getByTestId('painter-width-row')).toBeVisible()
       await expect(
-        painterWidget.getByTestId('painter-height-row')
+        painterWidget.getByTestId('painter-height-row'),
       ).toBeVisible()
 
       await expect(
-        painterWidget.getByTestId('painter-dimension-text')
+        painterWidget.getByTestId('painter-dimension-text'),
       ).toBeHidden()
     })
 
@@ -442,7 +455,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByRole('slider')
 
       const initialWidth = await canvas.evaluate(
-        (el: HTMLCanvasElement) => el.width
+        (el: HTMLCanvasElement) => el.width,
       )
       expect(initialWidth, 'canvas should start at default width').toBe(512)
 
@@ -456,7 +469,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
 
     test('Background color picker updates the canvas container', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -465,7 +478,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByTestId('painter-bg-color-row')
         .locator('input[type="color"]')
       const canvasContainer = painterWidget.getByTestId(
-        'painter-canvas-container'
+        'painter-canvas-container',
       )
 
       await bgColorInput.evaluate((el: HTMLInputElement) => {
@@ -475,7 +488,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await expect(canvasContainer).toHaveCSS(
         'background-color',
-        'rgb(255, 0, 0)'
+        'rgb(255, 0, 0)',
       )
     })
 
@@ -493,7 +506,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         await drawStroke(comfyPage.page, canvas)
         await expect
           .poll(() => hasCanvasContent(canvas), {
-            message: 'canvas must have content before resize'
+            message: 'canvas must have content before resize',
           })
           .toBe(true)
 
@@ -506,7 +519,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
         await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
         await expectElementScreenshot(node, 'painter-after-resize.png')
-      }
+      },
     )
   })
 
@@ -523,7 +536,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         await drawStroke(comfyPage.page, canvas)
         await expect
           .poll(() => hasCanvasContent(canvas), {
-            message: 'canvas must have content before clear'
+            message: 'canvas must have content before clear',
           })
           .toBe(true)
 
@@ -532,10 +545,10 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
         await expect
           .poll(() => hasCanvasContent(canvas), {
-            message: 'canvas should be clear after click'
+            message: 'canvas should be clear after click',
           })
           .toBe(false)
-      }
+      },
     )
 
     test('Clear on empty canvas is harmless', async ({ comfyPage }) => {
@@ -546,7 +559,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await expect
         .poll(() => hasCanvasContent(canvas), {
-          message: 'canvas should start empty'
+          message: 'canvas should start empty',
         })
         .toBe(false)
 
@@ -556,16 +569,38 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await expect
         .poll(() => hasCanvasContent(canvas), {
-          message: 'canvas should still be empty after clearing empty canvas'
+          message: 'canvas should still be empty after clearing empty canvas',
         })
         .toBe(false)
     })
   })
 
+  test('Drawing survives collapsing and expanding the node', async ({
+    comfyPage,
+  }) => {
+    const canvas = comfyPage.vueNodes
+      .getNodeLocator('1')
+      .locator('.widget-expands canvas')
+
+    await drawStroke(comfyPage.page, canvas)
+    await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
+
+    await togglePainterCollapse(comfyPage)
+    await expect(canvas).toBeHidden()
+    await togglePainterCollapse(comfyPage)
+    await expect(canvas).toBeVisible()
+
+    await expect
+      .poll(() => hasCanvasContent(canvas), {
+        message: 'the stroke should be back on the canvas after expanding',
+      })
+      .toBe(true)
+  })
+
   test.describe('Serialization', () => {
     test('Drawing triggers upload on serialization', async ({ comfyPage }) => {
       const mockUploadResponse: UploadImageResponse = {
-        name: 'painter-test.png'
+        name: 'painter-test.png',
       }
       let uploadCount = 0
 
@@ -574,7 +609,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(mockUploadResponse)
+          body: JSON.stringify(mockUploadResponse),
         })
       })
 
@@ -590,7 +625,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
 
     test('Empty canvas uploads a transparent placeholder on serialization', async ({
-      comfyPage
+      comfyPage,
     }) => {
       let uploadCount = 0
 
@@ -600,7 +635,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(mockResponse)
+          body: JSON.stringify(mockResponse),
         })
       })
 
@@ -608,8 +643,45 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       expect(
         uploadCount,
-        'empty canvas should upload a transparent PNG so the backend receives a valid asset reference (Painter.execute treats painter_alpha=0 as no-mask)'
+        'empty canvas should upload a transparent PNG so the backend receives a valid asset reference (Painter.execute treats painter_alpha=0 as no-mask)',
       ).toBe(1)
+    })
+
+    test('Drawing on a collapsed node uploads once on serialization', async ({
+      comfyPage,
+    }) => {
+      const uploads: Request[] = []
+
+      await comfyPage.page.route('**/upload/image', async (route) => {
+        uploads.push(route.request())
+        const mockResponse: UploadImageResponse = { name: 'painter-test.png' }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(mockResponse),
+        })
+      })
+
+      const canvas = comfyPage.vueNodes
+        .getNodeLocator('1')
+        .locator('.widget-expands canvas')
+
+      await drawStroke(comfyPage.page, canvas)
+      await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
+
+      await togglePainterCollapse(comfyPage)
+      await expect(canvas).toBeHidden()
+
+      await triggerSerialization(comfyPage.page)
+
+      expect(
+        uploads,
+        'the drawing should upload once while the node is collapsed',
+      ).toHaveLength(1)
+      expect(
+        await uploadHasPaintedPixels(comfyPage.page, uploads[0]),
+        'the uploaded image should contain the stroke drawn before collapsing',
+      ).toBe(true)
     })
 
     test('Upload failure shows error toast', async ({ comfyPage }) => {
@@ -657,7 +729,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
           await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(mockResponse)
+            body: JSON.stringify(mockResponse),
           })
         })
 
@@ -672,15 +744,15 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         await triggerSerialization(comfyPage.page)
         expect(
           uploadCount,
-          'second serialization without new drawing should not re-upload'
+          'second serialization without new drawing should not re-upload',
         ).toBe(1)
-      }
+      },
     )
   })
 
   test.describe('Settings persistence', () => {
     test('Tool selection is saved to node properties', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -697,13 +769,13 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
                 | string
                 | undefined
             }),
-          { message: 'painterTool property should update to eraser' }
+          { message: 'painterTool property should update to eraser' },
         )
         .toBe('eraser')
     })
 
     test('Brush size change is saved to node properties', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const sizeRow = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -713,7 +785,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await expect(
         sizeRow.getByTestId('painter-size-value'),
-        'brush size should start at default 20'
+        'brush size should start at default 20',
       ).toHaveText('20')
 
       await sizeSlider.focus()
@@ -730,14 +802,14 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
                 | number
                 | undefined
             }),
-          { message: 'painterBrushSize property should update to 30' }
+          { message: 'painterBrushSize property should update to 30' },
         )
         .toBe(30)
     })
   })
 
   test('Controls stack label above widget in compact mode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const painterWidget = comfyPage.vueNodes
       .getNodeLocator('1')
@@ -747,14 +819,14 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
     await expect(
       toolLabel,
-      'tool label should be visible in wide layout'
+      'tool label should be visible in wide layout',
     ).toBeVisible()
 
     const wideLabelBox = await toolLabel.boundingBox()
     const wideBrushBox = await brushButton.boundingBox()
     expect(
       wideLabelBox && wideBrushBox && wideLabelBox.x < wideBrushBox.x,
-      'label should sit to the left of the brush button in wide layout'
+      'label should sit to the left of the brush button in wide layout',
     ).toBe(true)
 
     await comfyPage.page.evaluate(() => {
@@ -768,7 +840,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
     await expect(
       toolLabel,
-      'tool label should remain visible in compact layout'
+      'tool label should remain visible in compact layout',
     ).toBeVisible()
 
     await expect
@@ -780,14 +852,15 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
           return labelBox.y + labelBox.height <= brushBox.y
         },
         {
-          message: 'label should stack above the brush button in compact layout'
-        }
+          message:
+            'label should stack above the brush button in compact layout',
+        },
       )
       .toBe(true)
   })
 
   test('Multiple sequential strokes at different positions all accumulate', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const canvas = comfyPage.vueNodes
       .getNodeLocator('1')
@@ -813,17 +886,17 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
     await expect
       .poll(() => hasContentAtRow(0.25), {
-        message: 'top stroke should be present'
+        message: 'top stroke should be present',
       })
       .toBe(true)
     await expect
       .poll(() => hasContentAtRow(0.5), {
-        message: 'middle stroke should be present'
+        message: 'middle stroke should be present',
       })
       .toBe(true)
     await expect
       .poll(() => hasContentAtRow(0.75), {
-        message: 'bottom stroke should be present'
+        message: 'bottom stroke should be present',
       })
       .toBe(true)
   })
@@ -839,7 +912,7 @@ test.describe(
     })
 
     test('Does not open editors for backend-hidden number widget rows in legacy LiteGraph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterNodes = await comfyPage.nodeOps.getNodeRefsByType('Painter')
       expect(painterNodes).toHaveLength(1)
@@ -849,26 +922,26 @@ test.describe(
       const widgetRowClientHeight = await comfyPage.page.evaluate(
         () =>
           (window.LiteGraph!.NODE_WIDGET_HEIGHT + 4) *
-          window.app!.canvas.ds.scale
+          window.app!.canvas.ds.scale,
       )
       const legacyPrompt = comfyPage.page.locator('.graphdialog')
       await expect(legacyPrompt).toBeHidden()
 
       for (const [
         index,
-        widgetName
+        widgetName,
       ] of HIDDEN_PAINTER_NUMBER_WIDGET_NAMES.entries()) {
         await test.step(`Click ${widgetName} row`, async () => {
           await comfyPage.page.mouse.click(
             maskWidgetClientPosition.x,
-            maskWidgetClientPosition.y + widgetRowClientHeight * (index + 1)
+            maskWidgetClientPosition.y + widgetRowClientHeight * (index + 1),
           )
           await comfyPage.nextFrame()
           await expect(legacyPrompt).toBeHidden()
         })
       }
     })
-  }
+  },
 )
 
 test.describe(
@@ -883,7 +956,7 @@ test.describe(
     })
 
     test('Width, height, and bg_color controls hide when input is connected', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painterWidget = comfyPage.vueNodes
         .getNodeLocator('1')
@@ -891,24 +964,24 @@ test.describe(
 
       await expect(
         painterWidget.getByTestId('painter-width-row'),
-        'width row should be hidden when input is connected'
+        'width row should be hidden when input is connected',
       ).toBeHidden()
       await expect(
         painterWidget.getByTestId('painter-height-row'),
-        'height row should be hidden when input is connected'
+        'height row should be hidden when input is connected',
       ).toBeHidden()
       await expect(
         painterWidget.getByTestId('painter-bg-color-row'),
-        'background color row should be hidden when input is connected'
+        'background color row should be hidden when input is connected',
       ).toBeHidden()
       await expect(
         painterWidget.getByTestId('painter-dimension-text'),
-        'dimension text should be visible when input is connected'
+        'dimension text should be visible when input is connected',
       ).toBeVisible()
     })
 
     test('Canvas resizes to match input image dimensions after execution', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.runButton.click()
 
@@ -916,44 +989,44 @@ test.describe(
       const img = node.locator('.widget-expands img')
       await expect(
         img,
-        'input image should appear after execution'
+        'input image should appear after execution',
       ).toBeVisible({
-        timeout: 30_000
+        timeout: 30_000,
       })
 
       await expect
         .poll(
           () =>
             img.evaluate(
-              (el: HTMLImageElement) => el.complete && el.naturalWidth > 0
+              (el: HTMLImageElement) => el.complete && el.naturalWidth > 0,
             ),
           {
             message: 'input image should be fully decoded',
-            timeout: 30_000
-          }
+            timeout: 30_000,
+          },
         )
         .toBe(true)
 
       const { nw, nh } = await img.evaluate((el: HTMLImageElement) => ({
         nw: el.naturalWidth,
-        nh: el.naturalHeight
+        nh: el.naturalHeight,
       }))
 
       const canvas = node.locator('.widget-expands canvas')
       await expect
         .poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width), {
-          message: 'canvas width should match input image natural width'
+          message: 'canvas width should match input image natural width',
         })
         .toBe(nw)
       await expect
         .poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.height), {
-          message: 'canvas height should match input image natural height'
+          message: 'canvas height should match input image natural height',
         })
         .toBe(nh)
     })
 
     test('Drawing over input image produces content on canvas', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.runButton.click()
 
@@ -961,17 +1034,17 @@ test.describe(
       const img = node.locator('.widget-expands img')
       await expect(
         img,
-        'input image should appear after execution'
+        'input image should appear after execution',
       ).toBeVisible({
-        timeout: 30_000
+        timeout: 30_000,
       })
       await expect
         .poll(
           () =>
             img.evaluate(
-              (el: HTMLImageElement) => el.complete && el.naturalWidth > 0
+              (el: HTMLImageElement) => el.complete && el.naturalWidth > 0,
             ),
-          { message: 'input image should be fully decoded', timeout: 30_000 }
+          { message: 'input image should be fully decoded', timeout: 30_000 },
         )
         .toBe(true)
 
@@ -980,14 +1053,14 @@ test.describe(
       await expect
         .poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width), {
           message: 'canvas should resize to match input image width',
-          timeout: 15_000
+          timeout: 15_000,
         })
         .toBe(nw)
 
       // Use dispatchEvent to bypass the LiteGraph canvas z-index overlay that
       // intercepts coordinate-based hit testing from page.mouse
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas bounding box not found')
+      assert(box, 'Canvas bounding box not found')
       const startX = box.x + box.width * 0.3
       const endX = box.x + box.width * 0.7
       const midY = box.y + box.height * 0.5
@@ -996,31 +1069,123 @@ test.describe(
         cancelable: true,
         pointerId: 1,
         button: 0,
-        isPrimary: true
+        isPrimary: true,
       }
       await canvas.dispatchEvent('pointerdown', {
         ...pointerOpts,
         clientX: startX,
-        clientY: midY
+        clientY: midY,
       })
       for (let i = 1; i <= 10; i++) {
         await canvas.dispatchEvent('pointermove', {
           ...pointerOpts,
           clientX: startX + (endX - startX) * (i / 10),
-          clientY: midY
+          clientY: midY,
         })
       }
       await canvas.dispatchEvent('pointerup', {
         ...pointerOpts,
         clientX: endX,
-        clientY: midY
+        clientY: midY,
       })
 
       await expect
         .poll(() => hasCanvasContent(canvas), {
-          message: 'drawing over input image should produce canvas content'
+          message: 'drawing over input image should produce canvas content',
         })
         .toBe(true)
     })
-  }
+  },
+)
+
+test.describe(
+  'Painter — input image behind an unrun filter',
+  { tag: ['@widget', '@vue-nodes'] },
+  () => {
+    test('Paint over an image seen through an unrun filter, then mute and unmute the filter', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.workflow.loadWorkflow('widgets/painter_through_filter')
+      const painterWidget = comfyPage.vueNodes
+        .getNodeLocator('1')
+        .locator('.widget-expands')
+      const inputImage = painterWidget.locator('img')
+      const canvas = painterWidget.getByTestId('painter-canvas')
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('2').locator('img')
+      const downstreamImage = comfyPage.vueNodes
+        .getNodeLocator('4')
+        .locator('img')
+      const strokeRow = 0.85
+      const isWhite = (pixel: Rgb) => pixel.every((channel) => channel > 239)
+      const expectDownstreamStroke = () =>
+        expect
+          .poll(
+            async () =>
+              isWhite(await imagePixel(downstreamImage, 0.5, strokeRow)),
+            { message: 'Crop Image after Painter shows the painted stroke' },
+          )
+          .toBe(true)
+
+      await test.step('Open the workflow without running it', async () => {
+        await expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, strokeRow),
+                await imagePixel(inputImage, 0.5, strokeRow),
+              ),
+            { message: 'Painter shows Load Image with its colours inverted' },
+          )
+          .toBe(true)
+        await expect(
+          painterWidget.getByTestId('painter-dimension-text'),
+        ).toHaveText('768 x 768')
+        await expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, strokeRow),
+                await imagePixel(downstreamImage, 0.5, strokeRow),
+              ),
+            { message: 'Crop Image after Painter shows the inverted image' },
+          )
+          .toBe(true)
+      })
+
+      await test.step('Draw a white stroke across the image', async () => {
+        await drawStroke(comfyPage.page, canvas, { yPct: strokeRow })
+        await expect
+          .poll(() => hasCanvasContent(canvas), {
+            message: 'stroke should land on the canvas',
+          })
+          .toBe(true)
+        await expectDownstreamStroke()
+      })
+
+      await test.step('Mute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.vueNodes.selectNode('3')
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(
+          inputImage,
+          'a muted node passes no image through',
+        ).toHaveCount(0)
+        await expect
+          .poll(() => hasCanvasContent(canvas), {
+            message: 'the stroke stays on the canvas',
+          })
+          .toBe(true)
+      })
+
+      await test.step('Unmute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(inputImage).toBeVisible()
+        await expect
+          .poll(() => hasCanvasContent(canvas), {
+            message: 'the stroke stays over the returning image',
+          })
+          .toBe(true)
+        await expectDownstreamStroke()
+      })
+    })
+  },
 )

@@ -103,7 +103,7 @@ function outputSlotName(rawName: unknown, index: number): string | null {
 
 function inputSlots(
   entries: Record<string, unknown> | undefined,
-  unknown: string[]
+  unknown: string[],
 ): NormalizedSlot[] {
   if (!entries) return []
   const slots: NormalizedSlot[] = []
@@ -136,7 +136,7 @@ function inputSlots(
 }
 
 export function normalizeNodeDefs(
-  defs: Record<string, RawNodeDef>
+  defs: Record<string, RawNodeDef>,
 ): NormalizedNode[] {
   return Object.entries(defs).map(([type, def]) => {
     const unknown: string[] = []
@@ -145,7 +145,7 @@ export function normalizeNodeDefs(
       pack: packOf(def.python_module),
       inputs: [
         ...inputSlots(def.input?.required, unknown),
-        ...inputSlots(def.input?.optional, unknown)
+        ...inputSlots(def.input?.optional, unknown),
       ],
       outputs: (def.output ?? []).flatMap((rawType, index) => {
         const slotType = slotTypeOf(rawType)
@@ -161,7 +161,7 @@ export function normalizeNodeDefs(
         const slot: NormalizedSlot = { name, type: slotType }
         if (slotType === 'COMBO') slot.comboOptions = rawType as unknown[]
         return [slot]
-      })
+      }),
     }
     if (unknown.length > 0) node.unknownSlots = unknown
     return node
@@ -182,7 +182,7 @@ export function isTypeCompatible(a: string, b: string): boolean {
   return typeA
     .split(',')
     .some((memberA) =>
-      typeB.split(',').some((memberB) => isTypeCompatible(memberA, memberB))
+      typeB.split(',').some((memberB) => isTypeCompatible(memberA, memberB)),
     )
 }
 
@@ -191,7 +191,7 @@ function slotRef(node: NormalizedNode, slot: NormalizedSlot): SlotRef {
     nodeType: node.type,
     pack: node.pack,
     slotName: slot.name,
-    slotType: slot.type
+    slotType: slot.type,
   }
 }
 
@@ -202,16 +202,16 @@ export function planPairs(
   all: NormalizedNode[],
   corpusTypes: string[],
   requiredPairKeys: string[] = [],
-  knownNodeTypes: ReadonlySet<string> = new Set(all.map((node) => node.type))
+  knownNodeTypes: ReadonlySet<string> = new Set(all.map((node) => node.type)),
 ): PairingPlan {
   const sorted = [...all].sort((a, b) => a.type.localeCompare(b.type))
   const pairable = (slot: NormalizedSlot) =>
     !isWildcard(slot.type) && slot.type !== 'COMBO'
   const producers: Array<SlotRef> = sorted.flatMap((node) =>
-    node.outputs.filter(pairable).map((slot) => slotRef(node, slot))
+    node.outputs.filter(pairable).map((slot) => slotRef(node, slot)),
   )
   const consumers: Array<SlotRef> = sorted.flatMap((node) =>
-    node.inputs.filter(pairable).map((slot) => slotRef(node, slot))
+    node.inputs.filter(pairable).map((slot) => slotRef(node, slot)),
   )
   // COMBO slots pair only on an identical option vocabulary; the string type
   // alone would let a checkpoint dropdown "connect" to a scheduler dropdown.
@@ -221,7 +221,7 @@ export function planPairs(
   // "value in options"). Values still compare as exact strings.
   const vocabOf = (slot: NormalizedSlot) =>
     JSON.stringify(
-      (slot.comboOptions ?? []).map((option) => JSON.stringify(option)).sort()
+      (slot.comboOptions ?? []).map((option) => JSON.stringify(option)).sort(),
     )
   // A combo whose option list is unknown (transformed defs without an
   // options array) must never pair - a blind match would wire dropdowns
@@ -229,16 +229,16 @@ export function planPairs(
   const comboProducers = sorted.flatMap((node) =>
     node.outputs
       .filter(
-        (slot) => slot.type === 'COMBO' && Array.isArray(slot.comboOptions)
+        (slot) => slot.type === 'COMBO' && Array.isArray(slot.comboOptions),
       )
-      .map((slot) => ({ ref: slotRef(node, slot), vocab: vocabOf(slot) }))
+      .map((slot) => ({ ref: slotRef(node, slot), vocab: vocabOf(slot) })),
   )
   const comboConsumers = sorted.flatMap((node) =>
     node.inputs
       .filter(
-        (slot) => slot.type === 'COMBO' && Array.isArray(slot.comboOptions)
+        (slot) => slot.type === 'COMBO' && Array.isArray(slot.comboOptions),
       )
-      .map((slot) => ({ ref: slotRef(node, slot), vocab: vocabOf(slot) }))
+      .map((slot) => ({ ref: slotRef(node, slot), vocab: vocabOf(slot) })),
   )
 
   const corpus = all.filter((node) => corpusTypes.includes(node.type))
@@ -249,8 +249,8 @@ export function planPairs(
     wildcards: [],
     combos: [],
     unknownShapes: corpus.flatMap((node) =>
-      (node.unknownSlots ?? []).map((slot) => `${node.type}.${slot}`)
-    )
+      (node.unknownSlots ?? []).map((slot) => `${node.type}.${slot}`),
+    ),
   }
   const seen = new Set<string>()
   const addPair = (producer: SlotRef, consumer: SlotRef) => {
@@ -269,7 +269,7 @@ export function planPairs(
       if (slot.type === 'COMBO') {
         const producer = Array.isArray(slot.comboOptions)
           ? comboProducers.find(
-              (candidate) => candidate.vocab === vocabOf(slot)
+              (candidate) => candidate.vocab === vocabOf(slot),
             )
           : undefined
         if (producer) addPair(producer.ref, slotRef(node, slot))
@@ -277,7 +277,7 @@ export function planPairs(
         continue
       }
       const producer = producers.find((candidate) =>
-        isTypeCompatible(candidate.slotType, slot.type)
+        isTypeCompatible(candidate.slotType, slot.type),
       )
       if (producer) addPair(producer, slotRef(node, slot))
       else plan.orphans.push({ ...slotRef(node, slot), dir: 'in' })
@@ -290,7 +290,7 @@ export function planPairs(
       if (slot.type === 'COMBO') {
         const consumer = Array.isArray(slot.comboOptions)
           ? comboConsumers.find(
-              (candidate) => candidate.vocab === vocabOf(slot)
+              (candidate) => candidate.vocab === vocabOf(slot),
             )
           : undefined
         if (consumer) addPair(slotRef(node, slot), consumer.ref)
@@ -298,7 +298,7 @@ export function planPairs(
         continue
       }
       const consumer = consumers.find((candidate) =>
-        isTypeCompatible(slot.type, candidate.slotType)
+        isTypeCompatible(slot.type, candidate.slotType),
       )
       if (consumer) addPair(slotRef(node, slot), consumer)
       else plan.orphans.push({ ...slotRef(node, slot), dir: 'out' })
@@ -328,14 +328,14 @@ export function planPairs(
     const consumerNode = all.find((node) => node.type === consumerSide[0])
     const unknownEndpoints = [
       !producerNode ? producerSide[0] : null,
-      !consumerNode ? consumerSide[0] : null
+      !consumerNode ? consumerSide[0] : null,
     ].filter(
       (nodeType): nodeType is string =>
-        nodeType !== null && !knownNodeTypes.has(nodeType)
+        nodeType !== null && !knownNodeTypes.has(nodeType),
     )
     if (unknownEndpoints.length > 0) {
       plan.requiredPairIssues.push(
-        `${key}: unknown node type(s): ${unknownEndpoints.join(', ')}`
+        `${key}: unknown node type(s): ${unknownEndpoints.join(', ')}`,
       )
       continue
     }
@@ -346,10 +346,10 @@ export function planPairs(
     )
       continue
     const producerSlot = producerNode.outputs.find(
-      (slot) => slot.name === producerSide[1]
+      (slot) => slot.name === producerSide[1],
     )
     const consumerSlot = consumerNode.inputs.find(
-      (slot) => slot.name === consumerSide[1]
+      (slot) => slot.name === consumerSide[1],
     )
     if (!producerSlot || !consumerSlot) {
       plan.requiredPairIssues.push(`${key}: declared slot is no longer present`)
@@ -365,13 +365,13 @@ export function planPairs(
         : isTypeCompatible(producerSlot.type, consumerSlot.type)
     if (!compatible) {
       plan.requiredPairIssues.push(
-        `${key}: declared slot types are incompatible`
+        `${key}: declared slot types are incompatible`,
       )
       continue
     }
     addPair(
       slotRef(producerNode, producerSlot),
-      slotRef(consumerNode, consumerSlot)
+      slotRef(consumerNode, consumerSlot),
     )
   }
   return plan

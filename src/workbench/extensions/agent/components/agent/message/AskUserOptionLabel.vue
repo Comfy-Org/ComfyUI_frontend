@@ -5,7 +5,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 const {
   optionId,
   option,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   optionId: string
   option: AgentAskOption
@@ -19,7 +19,7 @@ const {
     :class="
       cn(
         'flex min-w-0 flex-1 cursor-pointer flex-col',
-        disabled && 'cursor-not-allowed opacity-50'
+        disabled && 'cursor-not-allowed opacity-50',
       )
     "
   >

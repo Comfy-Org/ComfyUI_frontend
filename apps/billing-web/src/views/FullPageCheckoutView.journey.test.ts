@@ -1,35 +1,34 @@
-import { datadogRum } from '@datadog/browser-rum'
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { nextTick, ref } from 'vue'
-import type { VNode } from 'vue'
-
 import type {
   PreviewSubscribeResult,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/account-core/billing'
 import { readBillingErrorCode } from '@comfyorg/account-core/billing'
 import type { AccountCredential } from '@comfyorg/account-core/session'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import { datadogRum } from '@datadog/browser-rum'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { nextTick, ref } from 'vue'
+import type { VNode } from 'vue'
 
 import {
   awaitPlanChangeCardChoice,
-  awaitServedPromotion
+  awaitServedPromotion,
 } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
 import type {
   FakeBillingClient,
-  FakeBillingClientOptions
+  FakeBillingClientOptions,
 } from '@/test/fakeBillingClient'
 import {
   createFakeBillingClient,
   hostedPendingOperation,
   pendingOperation,
   previewOf,
-  succeededOperation
+  succeededOperation,
 } from '@/test/fakeBillingClient'
 import FullPageCheckoutView from '@/views/FullPageCheckoutView.vue'
 
@@ -41,32 +40,32 @@ const CHECKOUT_PATH =
 vi.mock<unknown>(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test',
   CLOUD_BASE_URL: 'https://testcloud.comfy.org',
-  PLATFORM_BASE_URL: 'https://testplatform.comfy.org'
+  PLATFORM_BASE_URL: 'https://testplatform.comfy.org',
 }))
 
 vi.mock(import('@/config/stripeKey'), () => ({
   awaitBillingWebStripeKey: () => Promise.resolve('pk_test_example'),
-  useBillingWebStripeKey: () => ref('pk_test_example')
+  useBillingWebStripeKey: () => ref('pk_test_example'),
 }))
 
 vi.mock(import('@/session/stripeChallengePort'), () => ({
   createDeferredStripeChallengePort: () => ({
     handleNextAction: async () => ({}),
-    leavesPage: async () => false
-  })
+    leavesPage: async () => false,
+  }),
 }))
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
   boundWorkspaceId: () => undefined,
-  bindEntryWorkspace: () => false
+  bindEntryWorkspace: () => false,
 }))
 
 vi.mock(import('@/checkout/operationChannel'), () => ({
   createOperationChannel: () => ({
     publish: () => {},
     subscribe: () => () => {},
-    close: () => {}
-  })
+    close: () => {},
+  }),
 }))
 
 const SESSION: AccountCredential = {
@@ -75,7 +74,7 @@ const SESSION: AccountCredential = {
   expiresAt: Date.now() + 3_600_000,
   uid: 'uid-1',
   workspace: { id: 'ws-team', name: 'Acme Team', type: 'team' },
-  role: 'owner'
+  role: 'owner',
 }
 
 vi.mock(import('@/config/checkoutUi'), { spy: true })
@@ -87,14 +86,14 @@ vi.mock(import('@/session/billingWebSession'), async () => {
       phase: computed(() => 'authenticated' as const),
       user: computed(() => null),
       session: computed(() => SESSION),
-      failure: computed(() => undefined)
-    })
+      failure: computed(() => undefined),
+    }),
   }
 })
 
 /** The provider form is covered in its package; here it reports phases and hands back a token. */
 const form = vi.hoisted(() => ({
-  emit: (() => {}) as (event: string, ...payload: unknown[]) => void
+  emit: (() => {}) as (event: string, ...payload: unknown[]) => void,
 }))
 
 vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
@@ -107,17 +106,17 @@ vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
         _props: object,
         {
           emit,
-          slots
+          slots,
         }: {
           emit: (event: string, ...payload: unknown[]) => void
           slots: { submit?: (slotProps: Record<string, unknown>) => VNode[] }
-        }
+        },
       ) {
         form.emit = emit
         return () =>
           h('div', slots.submit?.({ disabled: false, loading: false }))
-      }
-    }
+      },
+    },
   }
 })
 
@@ -129,24 +128,24 @@ async function renderCheckout(
   options: FakeBillingClientOptions = {},
   arrange: (fake: FakeBillingClient) => void = () => {},
   path = CHECKOUT_PATH,
-  errorHandler?: (error: unknown) => void
+  errorHandler?: (error: unknown) => void,
 ) {
   recordBillingEntry(parseBillingEntry(path))
   const fake = createFakeBillingClient({
     preview: {
       status: 'ok',
-      value: previewOf({ quote_id: 'q_1', quote_version: 3 })
+      value: previewOf({ quote_id: 'q_1', quote_version: 3 }),
     },
     capabilities: { can_subscribe_self_serve: true },
-    ...options
+    ...options,
   })
   arrange(fake)
   render(FullPageCheckoutView, {
     global: {
       plugins: [createBillingI18n()],
       provide: { [BILLING_CLIENT_KEY]: fake.client },
-      ...(errorHandler === undefined ? {} : { config: { errorHandler } })
-    }
+      ...(errorHandler === undefined ? {} : { config: { errorHandler } }),
+    },
   })
   return fake
 }
@@ -163,7 +162,7 @@ function journey(): ReportedAction[] {
     .mock.calls.filter(([name]) => name.startsWith('billing.checkout.'))
     .map(([name, context]) => ({
       name,
-      ...Object.fromEntries(Object.entries(context ?? {}))
+      ...Object.fromEntries(Object.entries(context ?? {})),
     }))
 }
 
@@ -179,14 +178,14 @@ const VISA: SavedPaymentMethod = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: false
+  is_default: false,
 }
 
 const REFUSED_BY_THE_SERVER = {
   status: 'error',
   code: 'REQUEST_FAILED',
   httpStatus: 400,
-  serverCode: readBillingErrorCode({ code: 'INVALID_PLAN', message: 'no' })
+  serverCode: readBillingErrorCode({ code: 'INVALID_PLAN', message: 'no' }),
 } as const
 
 const vueErrors: unknown[] = []
@@ -205,7 +204,7 @@ describe('the full-page checkout journey', () => {
   beforeEach(() => {
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
   })
 
@@ -213,14 +212,14 @@ describe('the full-page checkout journey', () => {
     await renderCheckout(
       {},
       () => {},
-      `${CHECKOUT_PATH}&correlation_id=journey-7&source=agent_paywall`
+      `${CHECKOUT_PATH}&correlation_id=journey-7&source=agent_paywall`,
     )
 
     await waitFor(() =>
       expect(journeyNames()).toEqual([
         'billing.checkout.entered',
-        'billing.checkout.preview_ready'
-      ])
+        'billing.checkout.preview_ready',
+      ]),
     )
     const [entered, ready] = journey()
     expect(entered).toMatchObject({
@@ -231,13 +230,13 @@ describe('the full-page checkout journey', () => {
       entry_source: 'agent_paywall',
       payment_intent_source: 'agent_paywall',
       assignment_status: 'unavailable',
-      billing_surface: 'billing_web'
+      billing_surface: 'billing_web',
     })
     expect(ready).toMatchObject({
       phase: 'preview_ready',
       checkout_journey_id: 'journey-7',
       entry_flow: 'initial_subscription',
-      preview_revision: 'q_1:3'
+      preview_revision: 'q_1:3',
     })
   })
 
@@ -261,13 +260,13 @@ describe('the full-page checkout journey', () => {
       name: 'a workspace the server refuses names the bounded denial',
       options: {
         capabilities: {},
-        denials: { can_subscribe_self_serve: 'not_workspace_owner' }
+        denials: { can_subscribe_self_serve: 'not_workspace_owner' },
       },
       last: {
         phase: 'preview_failed',
         failure_category: 'api_rejected',
-        denial_reason: 'not_workspace_owner'
-      }
+        denial_reason: 'not_workspace_owner',
+      },
     },
     {
       name: 'a capabilities read that never got an answer fails as a network failure',
@@ -275,20 +274,34 @@ describe('the full-page checkout journey', () => {
       arrange: (fake) =>
         fake.readCapabilities.mockResolvedValue({
           status: 'error',
-          code: 'REQUEST_FAILED'
+          code: 'REQUEST_FAILED',
         }),
-      last: { phase: 'preview_failed', failure_category: 'network' }
+      last: { phase: 'preview_failed', failure_category: 'network' },
     },
     {
       name: 'a quote the server refuses fails with the checkout code',
       options: {
-        preview: { status: 'ok', value: previewOf({ allowed: false }) }
+        preview: { status: 'ok', value: previewOf({ allowed: false }) },
       },
       last: {
         phase: 'preview_failed',
         failure_category: 'api_rejected',
-        error_code: 'quote_not_allowed'
-      }
+        error_code: 'quote_not_allowed',
+      },
+    },
+    {
+      name: 'a taxed on-file upgrade reports an unavailable address form',
+      options: {
+        preview: {
+          status: 'ok',
+          value: previewOf({ transition_type: 'upgrade', automatic_tax: true }),
+        },
+      },
+      last: {
+        phase: 'preview_failed',
+        failure_category: 'validation',
+        error_code: 'tax_address_form_unavailable',
+      },
     },
     {
       name: 'a quote the server answered with an error fails as a rejection',
@@ -296,10 +309,10 @@ describe('the full-page checkout journey', () => {
         preview: {
           status: 'error',
           code: 'REQUEST_FAILED',
-          httpStatus: 503
-        }
+          httpStatus: 503,
+        },
       },
-      last: { phase: 'preview_failed', failure_category: 'api_rejected' }
+      last: { phase: 'preview_failed', failure_category: 'api_rejected' },
     },
     {
       name: 'a plan the catalog lacks fails as a rejection of the plan',
@@ -307,8 +320,8 @@ describe('the full-page checkout journey', () => {
       last: {
         phase: 'preview_failed',
         failure_category: 'api_rejected',
-        error_code: 'plan_unavailable'
-      }
+        error_code: 'plan_unavailable',
+      },
     },
     {
       name: 'a team plan named without its stop fails as an invalid link',
@@ -316,17 +329,17 @@ describe('the full-page checkout journey', () => {
         preview: {
           status: 'ok',
           value: previewOf({
-            new_plan: { ...previewOf().new_plan, tier: 'TEAM' }
-          })
-        }
+            new_plan: { ...previewOf().new_plan, tier: 'TEAM' },
+          }),
+        },
       },
       path: '/v1/checkout?product=comfyui&return_to=comfyui_workspace&plan=team_per_credit_monthly',
       last: {
         phase: 'preview_failed',
         failure_category: 'validation',
-        error_code: 'plan_unavailable'
-      }
-    }
+        error_code: 'plan_unavailable',
+      },
+    },
   ])('$name', async ({ options, arrange, path, last }) => {
     await renderCheckout(options, arrange, path)
 
@@ -334,10 +347,39 @@ describe('the full-page checkout journey', () => {
       expect(journeyNames()).toEqual([
         'billing.checkout.entered',
         'billing.checkout.preview_failed',
-        'billing.checkout.ended'
-      ])
+        'billing.checkout.ended',
+      ]),
     )
     expect(journey()[1]).toMatchObject(last)
+  })
+
+  it('reports a required address on a stale on-file upgrade without resubmitting', async () => {
+    const fake = await renderCheckout({
+      preview: {
+        status: 'ok',
+        value: previewOf({ transition_type: 'upgrade' }),
+      },
+      subscribe: { status: 'error', code: 'QUOTE_STALE' },
+    })
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade',
+    })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({ transition_type: 'upgrade', automatic_tax: true }),
+    })
+    await userEvent.click(confirm)
+    expect(await screen.findByTestId('checkout-ending-code')).toHaveTextContent(
+      'TAX_ADDRESS_FORM_UNAVAILABLE',
+    )
+    expect(journey()).toContainEqual(
+      expect.objectContaining({
+        phase: 'preview_failed',
+        failure_category: 'validation',
+        error_code: 'tax_address_form_unavailable',
+      }),
+    )
+    expect(fake.subscribe).toHaveBeenCalledOnce()
   })
 
   it.for<{
@@ -348,12 +390,12 @@ describe('the full-page checkout journey', () => {
     {
       name: 'the payment element mounting',
       phase: { phase: 'payment_element_ready', element: 'payment' },
-      reported: { phase: 'payment_element_ready', element: 'payment' }
+      reported: { phase: 'payment_element_ready', element: 'payment' },
     },
     {
       name: 'the address element mounting',
       phase: { phase: 'payment_element_ready', element: 'address' },
-      reported: { phase: 'payment_element_ready', element: 'address' }
+      reported: { phase: 'payment_element_ready', element: 'address' },
     },
     {
       name: 'the payment element failing to load',
@@ -361,41 +403,41 @@ describe('the full-page checkout journey', () => {
         phase: 'payment_element_failed',
         element: 'payment',
         element_phase: 'mount',
-        error_code: 'invalid_request_error'
+        error_code: 'invalid_request_error',
       },
       reported: {
         phase: 'payment_element_failed',
         element: 'payment',
         element_phase: 'mount',
-        error_code: 'invalid_request_error'
-      }
+        error_code: 'invalid_request_error',
+      },
     },
     {
       name: 'the form attempting to submit',
       phase: { phase: 'payment_submit_attempted' },
-      reported: { phase: 'payment_submit_attempted' }
+      reported: { phase: 'payment_submit_attempted' },
     },
     {
       name: 'the form failing to validate',
       phase: {
         phase: 'payment_submit_failed',
         submit_phase: 'validation',
-        error_code: 'incomplete_number'
+        error_code: 'incomplete_number',
       },
       reported: {
         phase: 'payment_submit_failed',
         submit_phase: 'validation',
-        error_code: 'incomplete_number'
-      }
+        error_code: 'incomplete_number',
+      },
     },
     {
       name: 'the form failing to mint a token',
       phase: { phase: 'payment_submit_failed', submit_phase: 'token_creation' },
       reported: {
         phase: 'payment_submit_failed',
-        submit_phase: 'token_creation'
-      }
-    }
+        submit_phase: 'token_creation',
+      },
+    },
   ])('reports $name as the cloud app does', async ({ phase, reported }) => {
     await renderCheckout()
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
@@ -407,7 +449,7 @@ describe('the full-page checkout journey', () => {
       name: `billing.checkout.${phase.phase}`,
       ...reported,
       ui_mode: 'full_page',
-      billing_surface: 'billing_web'
+      billing_surface: 'billing_web',
     })
   })
 
@@ -415,8 +457,8 @@ describe('the full-page checkout journey', () => {
     const fake = await renderCheckout({
       subscribe: {
         status: 'ok',
-        value: { phase: 'succeeded', operation: succeededOperation('op_9') }
-      }
+        value: { phase: 'succeeded', operation: succeededOperation('op_9') },
+      },
     })
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
 
@@ -434,8 +476,8 @@ describe('the full-page checkout journey', () => {
         'billing.checkout.method_selected',
         'billing.checkout.submitted',
         'billing.checkout.operation_linked',
-        'billing.checkout.ended'
-      ])
+        'billing.checkout.ended',
+      ]),
     )
     const [, , , , , submitted, linked] = journey()
     expect(submitted).not.toHaveProperty('billing_op_id')
@@ -457,13 +499,13 @@ describe('the full-page checkout journey', () => {
       'billing.checkout.preview_ready',
       'billing.checkout.payment_element_ready',
       'billing.checkout.method_selected',
-      'billing.checkout.submitted'
+      'billing.checkout.submitted',
     ])
   })
 
   it('reports no operation for one the checkout recovered rather than paid', async () => {
     await renderCheckout({
-      recover: { status: 'ok', value: pendingOperation('op_old') }
+      recover: { status: 'ok', value: pendingOperation('op_old') },
     })
 
     expect(await screen.findByTestId('checkout-waiting')).toBeInTheDocument()
@@ -481,43 +523,43 @@ describe('the full-page checkout journey', () => {
       name: 'a new card',
       options: {},
       choose: () => form.emit('confirm', 'ctoken_1', 'card'),
-      selected: { rail: 'new', method_kind: 'card' }
+      selected: { rail: 'new', method_kind: 'card' },
     },
     {
       name: 'a new Alipay account',
       options: {},
       choose: () => form.emit('confirm', 'ctoken_1', 'alipay'),
-      selected: { rail: 'new', method_kind: 'alipay' }
+      selected: { rail: 'new', method_kind: 'alipay' },
     },
     {
       name: 'a new method of any other type',
       options: {},
       choose: () => form.emit('confirm', 'ctoken_1', 'sepa_debit'),
-      selected: { rail: 'new', method_kind: 'other' }
+      selected: { rail: 'new', method_kind: 'other' },
     },
     {
       name: 'a saved card',
       options: { paymentMethods: { status: 'ok', value: [VISA] } },
       choose: () => userEvent.click(payButton()),
-      selected: { rail: 'saved', method_kind: 'card' }
+      selected: { rail: 'saved', method_kind: 'card' },
     },
     {
       name: 'the method on file for a plan change',
       options: {
         preview: {
           status: 'ok',
-          value: previewOf({ transition_type: 'upgrade' })
-        }
+          value: previewOf({ transition_type: 'upgrade' }),
+        },
       },
       choose: () => userEvent.click(confirmUpgradeButton()),
-      selected: { rail: 'on_file' }
-    }
+      selected: { rail: 'on_file' },
+    },
   ])(
     'reports $name as the method chosen, just before the submit',
     async ({ options, choose, selected }) => {
       await renderCheckout(options)
       await screen.findByText(
-        /Subscribe to Creator Plan|Upgrade to Creator Plan/
+        /Subscribe to Creator Plan|Upgrade to Creator Plan/,
       )
       reportPhase({ phase: 'payment_element_ready', element: 'payment' })
 
@@ -526,14 +568,14 @@ describe('the full-page checkout journey', () => {
       await waitFor(() =>
         expect(journeyNames().slice(-2)).toEqual([
           'billing.checkout.method_selected',
-          'billing.checkout.submitted'
-        ])
+          'billing.checkout.submitted',
+        ]),
       )
       expect(journey().at(-2)).toMatchObject({
         phase: 'method_selected',
-        ...selected
+        ...selected,
       })
-    }
+    },
   )
 
   it('reports a Pay the keep-subscription consent holds back, then the Pay that goes ahead', async () => {
@@ -544,8 +586,8 @@ describe('the full-page checkout journey', () => {
           transition_type: 'upgrade',
           requires_reactivation_confirmation: true,
           cost_next_period_cents: 10_000,
-          renewal_at: '2026-07-28T00:00:00.000Z'
-        })
+          renewal_at: '2026-07-28T00:00:00.000Z',
+        }),
       },
       status: {
         is_active: true,
@@ -555,11 +597,11 @@ describe('the full-page checkout journey', () => {
         scheduled_change: null,
         ended_at: null,
         team_credit_stop: null,
-        cancel_at: '2026-07-28T00:00:00.000Z'
-      }
+        cancel_at: '2026-07-28T00:00:00.000Z',
+      },
     })
     const box = await screen.findByRole('checkbox', {
-      name: 'Keep my subscription and renew it'
+      name: 'Keep my subscription and renew it',
     })
 
     await userEvent.click(confirmUpgradeButton())
@@ -567,7 +609,7 @@ describe('the full-page checkout journey', () => {
     expect(journeyNames().slice(2)).toEqual(['billing.checkout.pay_blocked'])
     expect(journey()[2]).toMatchObject({
       phase: 'pay_blocked',
-      reason: 'reactivation_unconfirmed'
+      reason: 'reactivation_unconfirmed',
     })
 
     await userEvent.click(box)
@@ -577,7 +619,7 @@ describe('the full-page checkout journey', () => {
     expect(journeyNames().slice(2)).toEqual([
       'billing.checkout.pay_blocked',
       'billing.checkout.method_selected',
-      'billing.checkout.submitted'
+      'billing.checkout.submitted',
     ])
   })
 })
@@ -586,7 +628,7 @@ const LAUNCH20_QUOTE = previewOf({
   quote_id: 'q_promo',
   amount_due_cents: 2240,
   promotion_code: 'LAUNCH20',
-  discounts: [{ kind: 'promotion', code: 'LAUNCH20', amount_off_cents: 560 }]
+  discounts: [{ kind: 'promotion', code: 'LAUNCH20', amount_off_cents: 560 }],
 })
 
 function refusedWith(serverCode: string): PreviewSubscribeResult {
@@ -594,14 +636,14 @@ function refusedWith(serverCode: string): PreviewSubscribeResult {
     status: 'error',
     code: 'REQUEST_FAILED',
     httpStatus: 400,
-    serverCode: readBillingErrorCode({ code: serverCode, message: 'refused' })
+    serverCode: readBillingErrorCode({ code: serverCode, message: 'refused' }),
   }
 }
 
 /** Answers a quote by the code it was asked for: none, LAUNCH20, or anything else. */
 function quotesByCode(
   fake: FakeBillingClient,
-  launch20: PreviewSubscribeResult = { status: 'ok', value: LAUNCH20_QUOTE }
+  launch20: PreviewSubscribeResult = { status: 'ok', value: LAUNCH20_QUOTE },
 ) {
   fake.previewSubscribe.mockImplementation(async ({ promotionCode }) => {
     if (promotionCode === undefined)
@@ -616,7 +658,7 @@ async function enterCode(code: string) {
   await userEvent.click(screen.getByRole('button', { name: 'Add promo code' }))
   await userEvent.type(
     screen.getByRole('textbox', { name: 'Promo code' }),
-    code
+    code,
   )
   await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
 }
@@ -628,7 +670,7 @@ describe('the full-page checkout promo journey', () => {
   beforeEach(() => {
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
   })
 
@@ -644,14 +686,14 @@ describe('the full-page checkout promo journey', () => {
       path: CHECKOUT_PATH,
       act: () => enterCode('launch20'),
       reported: ['promo'],
-      promo: { result: 'applied', prefilled: false }
+      promo: { result: 'applied', prefilled: false },
     },
     {
       name: 'a code the customer typed and the server refused',
       path: CHECKOUT_PATH,
       act: () => enterCode('NOPE'),
       reported: ['promo'],
-      promo: { result: 'rejected', prefilled: false }
+      promo: { result: 'rejected', prefilled: false },
     },
     {
       name: 'a code the link carried, applied by the Pay over it',
@@ -660,7 +702,7 @@ describe('the full-page checkout promo journey', () => {
         form.emit('confirm', 'ctoken_1', 'card')
       },
       reported: ['pay_blocked', 'promo'],
-      promo: { result: 'applied', prefilled: true }
+      promo: { result: 'applied', prefilled: true },
     },
     {
       name: 'a code the link carried, taken off after the server priced it in other letters',
@@ -668,11 +710,11 @@ describe('the full-page checkout promo journey', () => {
       act: async () => {
         form.emit('confirm', 'ctoken_1', 'card')
         await userEvent.click(
-          await screen.findByRole('button', { name: 'Remove LAUNCH20' })
+          await screen.findByRole('button', { name: 'Remove LAUNCH20' }),
         )
       },
       reported: ['pay_blocked', 'promo', 'promo'],
-      promo: { result: 'removed', prefilled: true }
+      promo: { result: 'removed', prefilled: true },
     },
     {
       name: 'a code the customer took off',
@@ -680,11 +722,11 @@ describe('the full-page checkout promo journey', () => {
       act: async () => {
         await enterCode('LAUNCH20')
         await userEvent.click(
-          await screen.findByRole('button', { name: 'Remove LAUNCH20' })
+          await screen.findByRole('button', { name: 'Remove LAUNCH20' }),
         )
       },
       reported: ['promo', 'promo'],
-      promo: { result: 'removed', prefilled: false }
+      promo: { result: 'removed', prefilled: false },
     },
     {
       name: 'an applied code Pay found lapsed',
@@ -692,7 +734,7 @@ describe('the full-page checkout promo journey', () => {
       act: async (fake) => {
         fake.subscribe.mockResolvedValueOnce({
           status: 'error',
-          code: 'QUOTE_STALE'
+          code: 'QUOTE_STALE',
         })
         await enterCode('LAUNCH20')
         await screen.findByText('−$5.60')
@@ -700,8 +742,8 @@ describe('the full-page checkout promo journey', () => {
         form.emit('confirm', 'ctoken_1', 'card')
       },
       reported: ['promo', 'method_selected', 'submitted', 'promo'],
-      promo: { result: 'expired', prefilled: false }
-    }
+      promo: { result: 'expired', prefilled: false },
+    },
   ])(
     'reports $name, never the code itself',
     async ({ path, act, reported, promo }) => {
@@ -713,19 +755,19 @@ describe('the full-page checkout promo journey', () => {
 
       await waitFor(() =>
         expect(journeyNames().slice(3)).toEqual(
-          reported.map((name) => `billing.checkout.${name}`)
-        )
+          reported.map((name) => `billing.checkout.${name}`),
+        ),
       )
       expect(journey().at(-1)).toMatchObject({ phase: 'promo', ...promo })
       expect(JSON.stringify(journey())).not.toMatch(/launch20|nope/i)
-    }
+    },
   )
 
   describe('with an auto-applying promotion served', () => {
     beforeEach(() => {
       vi.mocked(awaitServedPromotion).mockResolvedValue({
         promotionCode: 'BLACKFRIDAY26',
-        autoApply: true
+        autoApply: true,
       })
     })
 
@@ -742,11 +784,11 @@ describe('the full-page checkout promo journey', () => {
                   {
                     kind: 'promotion',
                     code: 'BLACKFRIDAY26',
-                    amount_off_cents: 560
-                  }
-                ]
-              })
-            }
+                    amount_off_cents: 560,
+                  },
+                ],
+              }),
+            },
       )
     }
 
@@ -754,7 +796,7 @@ describe('the full-page checkout promo journey', () => {
       await renderCheckout(
         {},
         quotesCampaign,
-        `${CHECKOUT_PATH}&promo=BLACKFRIDAY26`
+        `${CHECKOUT_PATH}&promo=BLACKFRIDAY26`,
       )
       await screen.findByText('−$5.60')
 
@@ -763,7 +805,7 @@ describe('the full-page checkout promo journey', () => {
         phase: 'promo',
         result: 'applied',
         prefilled: true,
-        auto_applied: true
+        auto_applied: true,
       })
       expect(JSON.stringify(journey())).not.toMatch(/blackfriday26/i)
     })
@@ -778,14 +820,14 @@ describe('the full-page checkout promo journey', () => {
       expect(journey().at(-1)).toMatchObject({
         phase: 'promo',
         result: 'applied',
-        auto_applied: false
+        auto_applied: false,
       })
     })
   })
 
   it('reports nothing for a code that no quote could judge', async () => {
     await renderCheckout({}, (fake) =>
-      quotesByCode(fake, { status: 'error', code: 'REQUEST_FAILED' })
+      quotesByCode(fake, { status: 'error', code: 'REQUEST_FAILED' }),
     )
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
 
@@ -800,7 +842,7 @@ describe('the full-page operation a Pay links', () => {
   beforeEach(() => {
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
   })
 
@@ -809,13 +851,13 @@ describe('the full-page operation a Pay links', () => {
 
   async function renderReady(
     options: FakeBillingClientOptions = {},
-    errorHandler?: (error: unknown) => void
+    errorHandler?: (error: unknown) => void,
   ) {
     const fake = await renderCheckout(
       options,
       () => {},
       CHECKOUT_PATH,
-      errorHandler
+      errorHandler,
     )
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -825,9 +867,9 @@ describe('the full-page operation a Pay links', () => {
   it.for<{ name: string; code: 'OPERATION_ALREADY_PENDING' | 'CONFLICT' }>([
     {
       name: 'a Pay refused because an operation is already pending',
-      code: 'OPERATION_ALREADY_PENDING'
+      code: 'OPERATION_ALREADY_PENDING',
     },
-    { name: 'a Pay refused as a conflict', code: 'CONFLICT' }
+    { name: 'a Pay refused as a conflict', code: 'CONFLICT' },
   ])(
     'does not link the operation the SDK surfaces after $name',
     async ({ code }) => {
@@ -847,10 +889,10 @@ describe('the full-page operation a Pay links', () => {
 
       expect(linked()).toHaveLength(0)
       expect(journey().at(-1)).toMatchObject({
-        name: 'billing.checkout.payment_submit_attempted'
+        name: 'billing.checkout.payment_submit_attempted',
       })
       expect(journey().at(-1)).not.toHaveProperty('billing_op_id')
-    }
+    },
   )
 
   it.for<{
@@ -863,16 +905,16 @@ describe('the full-page operation a Pay links', () => {
       fail: (fake) =>
         fake.subscribe.mockResolvedValueOnce({
           status: 'error',
-          code: 'REQUEST_FAILED'
+          code: 'REQUEST_FAILED',
         }),
-      settled: () => screen.findByRole('alert')
+      settled: () => screen.findByRole('alert'),
     },
     {
       name: 'a Pay whose command rejects',
       fail: (fake) =>
         fake.subscribe.mockRejectedValueOnce(new TypeError('Failed to fetch')),
-      settled: () => waitFor(() => expect(vueErrors).toHaveLength(1))
-    }
+      settled: () => waitFor(() => expect(vueErrors).toHaveLength(1)),
+    },
   ])(
     'does not link an operation that appears after $name',
     async ({ fail, settled }) => {
@@ -885,15 +927,15 @@ describe('the full-page operation a Pay links', () => {
       await nextTick()
 
       expect(linked()).toHaveLength(0)
-    }
+    },
   )
 
   it('links the operation a Pay issued once, with its id, whatever follows', async () => {
     const fake = await renderReady({
       subscribe: {
         status: 'ok',
-        value: { phase: 'succeeded', operation: succeededOperation('op_9') }
-      }
+        value: { phase: 'succeeded', operation: succeededOperation('op_9') },
+      },
     })
 
     form.emit('confirm', 'ctoken_1', 'card')
@@ -910,7 +952,7 @@ describe('the full-page checkout exits and endings', () => {
   beforeEach(() => {
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
     vi.spyOn(window.location, 'assign').mockImplementation(() => {})
   })
@@ -927,14 +969,14 @@ describe('the full-page checkout exits and endings', () => {
       name: 'the customer goes Back',
       leave: () =>
         userEvent.click(screen.getByRole('button', { name: 'Back' })),
-      exit: 'back'
-    }
+      exit: 'back',
+    },
   ])(
     'reports a checkout abandoned once, at its last phase, when $name',
     async ({ leave, exit }) => {
       await renderCheckout()
       await waitFor(() =>
-        expect(journeyNames()).toContain('billing.checkout.preview_ready')
+        expect(journeyNames()).toContain('billing.checkout.preview_ready'),
       )
 
       await leave()
@@ -945,10 +987,10 @@ describe('the full-page checkout exits and endings', () => {
           phase: 'abandoned',
           last_phase: 'preview_ready',
           exit,
-          billing_surface: 'billing_web'
-        })
+          billing_surface: 'billing_web',
+        }),
       ])
-    }
+    },
   )
 
   async function payWithAlipayHeld() {
@@ -967,7 +1009,7 @@ describe('the full-page checkout exits and endings', () => {
     leavePage()
 
     expect(exitsOf()).toEqual([
-      expect.objectContaining({ last_phase: 'submitted', exit: 'page_exit' })
+      expect.objectContaining({ last_phase: 'submitted', exit: 'page_exit' }),
     ])
   })
 
@@ -976,7 +1018,7 @@ describe('the full-page checkout exits and endings', () => {
     fake.publishOperation({
       ...pendingOperation('op_3ds'),
       authenticationState: 'requires_action',
-      challenge: { clientSecret: 'cs', status: 'in_progress' }
+      challenge: { clientSecret: 'cs', status: 'in_progress' },
     })
     await nextTick()
 
@@ -996,8 +1038,8 @@ describe('the full-page checkout exits and endings', () => {
     fake.publishOperation(hosted)
     await waitFor(() =>
       expect(window.location.assign).toHaveBeenCalledWith(
-        'https://pay.test/3ds'
-      )
+        'https://pay.test/3ds',
+      ),
     )
     leavePage()
     expect(exitsOf()).toEqual([])
@@ -1010,7 +1052,7 @@ describe('the full-page checkout exits and endings', () => {
     leavePage()
 
     expect(exitsOf()).toEqual([
-      expect.objectContaining({ phase: 'abandoned', exit: 'page_exit' })
+      expect.objectContaining({ phase: 'abandoned', exit: 'page_exit' }),
     ])
   })
 
@@ -1018,15 +1060,15 @@ describe('the full-page checkout exits and endings', () => {
     await renderCheckout({}, (fake) =>
       fake.readCapabilities.mockResolvedValueOnce({
         status: 'error',
-        code: 'REQUEST_FAILED'
-      })
+        code: 'REQUEST_FAILED',
+      }),
     )
     await waitFor(() =>
-      expect(journeyNames()).toContain('billing.checkout.ended')
+      expect(journeyNames()).toContain('billing.checkout.ended'),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() =>
-      expect(journeyNames()).toContain('billing.checkout.preview_ready')
+      expect(journeyNames()).toContain('billing.checkout.preview_ready'),
     )
 
     leavePage()
@@ -1034,8 +1076,8 @@ describe('the full-page checkout exits and endings', () => {
     expect(exitsOf()).toEqual([
       expect.objectContaining({
         last_phase: 'preview_ready',
-        exit: 'page_exit'
-      })
+        exit: 'page_exit',
+      }),
     ])
   })
 
@@ -1043,27 +1085,27 @@ describe('the full-page checkout exits and endings', () => {
     const fake = await renderCheckout({
       subscribe: {
         status: 'ok',
-        value: { phase: 'succeeded', operation: succeededOperation('op_9') }
-      }
+        value: { phase: 'succeeded', operation: succeededOperation('op_9') },
+      },
     })
     await screen.findByText('Subscribe to Creator Plan · Acme Team')
     reportPhase({ phase: 'payment_element_ready', element: 'payment' })
     form.emit('confirm', 'ctoken_1', 'card')
     await waitFor(() => expect(fake.subscribe).toHaveBeenCalled())
     await waitFor(() =>
-      expect(journeyNames()).toContain('billing.checkout.ended')
+      expect(journeyNames()).toContain('billing.checkout.ended'),
     )
 
     leavePage()
 
     expect(
-      journey().filter(({ name }) => name === 'billing.checkout.ended')
+      journey().filter(({ name }) => name === 'billing.checkout.ended'),
     ).toEqual([
       expect.objectContaining({
         phase: 'ended',
         ending_kind: 'success',
-        attribution: 'started'
-      })
+        attribution: 'started',
+      }),
     ])
     expect(exitsOf()).toEqual([])
   })
@@ -1071,14 +1113,14 @@ describe('the full-page checkout exits and endings', () => {
   it('reports an ending no payment reached without an attribution', async () => {
     await renderCheckout({
       capabilities: {},
-      denials: { can_subscribe_self_serve: 'not_workspace_owner' }
+      denials: { can_subscribe_self_serve: 'not_workspace_owner' },
     })
 
     await waitFor(() =>
-      expect(journeyNames()).toContain('billing.checkout.ended')
+      expect(journeyNames()).toContain('billing.checkout.ended'),
     )
     const [ended] = journey().filter(
-      ({ name }) => name === 'billing.checkout.ended'
+      ({ name }) => name === 'billing.checkout.ended',
     )
     expect(ended).toMatchObject({ ending_kind: 'refused' })
     expect(ended).not.toHaveProperty('attribution')

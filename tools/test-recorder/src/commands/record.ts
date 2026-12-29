@@ -1,6 +1,7 @@
-import { createInterface } from 'node:readline'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+
 import {
   text,
   autocomplete,
@@ -11,40 +12,41 @@ import {
   cancel,
   spinner,
   path,
-  select
+  select,
 } from '@clack/prompts'
 import pc from 'picocolors'
-import { runChecks } from './check'
-import {
-  runRecording,
-  findProjectRoot,
-  listWorkflows
-} from '../recorder/runner'
-import { transform, formatTransformSummary } from '../transform/engine'
-import { formatFile } from '../transform/format'
-import { openPr } from '../pr/openPr'
-import { isAlreadyExistsError } from '../cli/fsErrors'
-import { writeFileExclusive } from '../cli/exclusiveWrite'
-import { runCommand } from '../cli/run'
-import { detectAgentClis } from '../checks/agentCli'
+
 import { runAgentRefactor } from '../agent/refactor'
-import { stepHeader } from '../ui/steps'
-import { pass, fail, warn, alert, info, blank, box } from '../ui/logger'
+import { detectAgentClis } from '../checks/agentCli'
+import { writeFileExclusive } from '../cli/exclusiveWrite'
+import { isAlreadyExistsError } from '../cli/fsErrors'
+import { runCommand } from '../cli/run'
 import { toSlug } from '../cli/slug'
-import { TAG_REGISTRY } from '../tags'
-import { USE_CASES, useCaseById } from '../useCases'
-import { addWorkflow, WORKFLOW_ASSET_EXPLANATION } from '../workflows/add'
 import {
   customDistribution,
   DISTRIBUTIONS,
   normalizeBackendUrl,
-  resolveDistribution
+  resolveDistribution,
 } from '../devserver/distributions'
-import { ensureDevServer } from '../devserver/manager'
 import { fetchEnvInfo } from '../devserver/envInfo'
+import { ensureDevServer } from '../devserver/manager'
 import { discoverFlagKeys, parseFeatureFlagSpecs } from '../featureFlags'
-import type { RecordPrefill } from './recordPrefill'
+import { openPr } from '../pr/openPr'
+import {
+  runRecording,
+  findProjectRoot,
+  listWorkflows,
+} from '../recorder/runner'
+import { TAG_REGISTRY } from '../tags'
+import { transform, formatTransformSummary } from '../transform/engine'
+import { formatFile } from '../transform/format'
+import { pass, fail, warn, alert, info, blank, box } from '../ui/logger'
+import { stepHeader } from '../ui/steps'
+import { USE_CASES, useCaseById } from '../useCases'
+import { addWorkflow, WORKFLOW_ASSET_EXPLANATION } from '../workflows/add'
+import { runChecks } from './check'
 import { decidePrCheckout } from './prCheckout'
+import type { RecordPrefill } from './recordPrefill'
 
 const PASTE_SENTINEL = '.'
 const ADD_WORKFLOW_SENTINEL = '__add-workflow__'
@@ -94,26 +96,26 @@ function readMultiline(): Promise<{ code: string; stdinOpen: boolean }> {
  */
 async function offerAgentRefactor(
   specPath: string,
-  projectRoot: string
+  projectRoot: string,
 ): Promise<void> {
   const adapters = detectAgentClis()
   if (adapters.length === 0) {
     info([
       'No local coding-agent CLI found (claude, codex, gemini, amp, opencode) — skipping.',
-      'You can ask one manually to refactor the spec against docs/guidance/playwright.md.'
+      'You can ask one manually to refactor the spec against docs/guidance/playwright.md.',
     ])
     return
   }
 
   const adapter = adapters[0]
   const wantRefactor = await confirm({
-    message: `Ask ${adapter.label} to refactor this test against our Playwright conventions?`
+    message: `Ask ${adapter.label} to refactor this test against our Playwright conventions?`,
   })
   if (isCancel(wantRefactor) || !wantRefactor) return
 
   const s = spinner()
   s.start(
-    `${adapter.label} is reviewing the test — this can take up to 10 minutes`
+    `${adapter.label} is reviewing the test — this can take up to 10 minutes`,
   )
   const result = await runAgentRefactor({
     adapter,
@@ -122,9 +124,9 @@ async function offerAgentRefactor(
     onProgress: (elapsedMs) => {
       const seconds = Math.round(elapsedMs / 1000)
       s.message(
-        `${adapter.label} is still working (${seconds}s) — this can take up to 10 minutes, please leave this window open`
+        `${adapter.label} is still working (${seconds}s) — this can take up to 10 minutes, please leave this window open`,
       )
-    }
+    },
   })
 
   if (!result.ran) {
@@ -168,7 +170,7 @@ type PrDetailsLookup = { details: PrDetails } | { reason: string }
 
 function commandFailure(
   result: CommandResult,
-  label: string
+  label: string,
 ): Error | undefined {
   if (result.error) return new Error(`${label} failed: ${result.error.message}`)
   if (result.status !== 0) {
@@ -180,7 +182,7 @@ function commandFailure(
 function commandOutput(
   result: CommandResult,
   label: string,
-  required: boolean
+  required: boolean,
 ): string {
   const failure = commandFailure(result, label)
   if (failure) throw failure
@@ -196,18 +198,18 @@ function checkoutRevision(projectRoot: string): {
   const branch = commandOutput(
     runCommand('git', ['branch', '--show-current'], {
       cwd: projectRoot,
-      stdio: 'pipe'
+      stdio: 'pipe',
     }),
     'git branch --show-current',
-    false
+    false,
   )
   const head = commandOutput(
     runCommand('git', ['rev-parse', 'HEAD'], {
       cwd: projectRoot,
-      stdio: 'pipe'
+      stdio: 'pipe',
     }),
     'git rev-parse HEAD',
-    true
+    true,
   )
   return { branch, head }
 }
@@ -217,11 +219,11 @@ function checkoutIsDirty(projectRoot: string): boolean {
     commandOutput(
       runCommand('git', ['status', '--porcelain'], {
         cwd: projectRoot,
-        stdio: 'pipe'
+        stdio: 'pipe',
       }),
       'git status --porcelain',
-      false
-    )
+      false,
+    ),
   )
 }
 
@@ -239,7 +241,7 @@ function parsePrDetails(result: CommandResult): PrDetailsLookup {
     return {
       reason:
         result.error?.message ??
-        `gh pr view exited with status ${result.status}`
+        `gh pr view exited with status ${result.status}`,
     }
   }
   return parsePrDetailOutput(result.stdout?.toString().trim() ?? '')
@@ -255,9 +257,9 @@ function lookupPrDetails(pr: string, projectRoot: string): PrDetailsLookup {
       '--json',
       'headRefName,headRefOid,title,state',
       '-q',
-      '[.headRefName,.headRefOid,.title,.state] | @tsv'
+      '[.headRefName,.headRefOid,.title,.state] | @tsv',
     ],
-    { cwd: projectRoot, stdio: 'pipe' }
+    { cwd: projectRoot, stdio: 'pipe' },
   )
   return parsePrDetails(result)
 }
@@ -268,13 +270,13 @@ async function continueWithoutVerifiedPr(
   reason: string,
   allowExplicitFallback: boolean,
   requestedBranch = '',
-  requestedHead = ''
+  requestedHead = '',
 ): Promise<PrCheckoutOutcome> {
   if (!allowExplicitFallback) {
     throw new Error(`PR #${pr} checkout was not verified: ${reason}`)
   }
   const continueWithoutPr = await confirm({
-    message: `PR #${pr} could not be verified. Continue on the current checkout without it?`
+    message: `PR #${pr} could not be verified. Continue on the current checkout without it?`,
   })
   if (isCancel(continueWithoutPr) || !continueWithoutPr) {
     throw new Error(`PR #${pr} checkout was not verified: ${reason}`)
@@ -287,14 +289,14 @@ async function continueWithoutVerifiedPr(
     requestedHead,
     effectiveBranch: effectiveRevision.branch,
     effectiveHead: effectiveRevision.head,
-    mode: 'explicit-fallback'
+    mode: 'explicit-fallback',
   }
 }
 
 function checkoutAction(
   current: { branch: string; head: string },
   requested: PrDetails,
-  dirty: boolean
+  dirty: boolean,
 ): ReturnType<typeof decidePrCheckout> {
   if (current.branch !== requested.branch) {
     return decidePrCheckout(current.branch, requested.branch, dirty)
@@ -307,7 +309,7 @@ type PrSwitchResult = { outcome: PrCheckoutOutcome } | { reason: string }
 
 async function confirmPrSwitch(pr: string): Promise<boolean> {
   const shouldSwitch = await confirm({
-    message: `Switch to the code for PR #${pr}?`
+    message: `Switch to the code for PR #${pr}?`,
   })
   return !isCancel(shouldSwitch) && shouldSwitch
 }
@@ -315,7 +317,7 @@ async function confirmPrSwitch(pr: string): Promise<boolean> {
 function checkoutPr(pr: string, projectRoot: string): string | undefined {
   const checkout = runCommand('gh', ['pr', 'checkout', pr], {
     cwd: projectRoot,
-    stdio: 'pipe'
+    stdio: 'pipe',
   })
   if (checkout.error || checkout.status !== 0) {
     return (
@@ -328,14 +330,14 @@ function checkoutPr(pr: string, projectRoot: string): string | undefined {
 
 function verifyPrRevision(
   projectRoot: string,
-  details: PrDetails
+  details: PrDetails,
 ): { revision: { branch: string; head: string } } | { reason: string } {
   const revision = checkoutRevision(projectRoot)
   if (revision.branch !== details.branch || revision.head !== details.head) {
     return {
       reason:
         `effective checkout ${revision.branch || '(detached)'}@${revision.head || '(unknown)'} ` +
-        `does not match ${details.branch}@${details.head}`
+        `does not match ${details.branch}@${details.head}`,
     }
   }
   return { revision }
@@ -345,15 +347,15 @@ async function switchToPrCheckout(
   pr: string,
   projectRoot: string,
   currentBranch: string,
-  details: PrDetails
+  details: PrDetails,
 ): Promise<PrSwitchResult> {
   info([
     `This test plan targets PR #${pr} — '${details.title}'.`,
-    `Your checkout is on '${currentBranch}'. I can switch to the PR's code for you.`
+    `Your checkout is on '${currentBranch}'. I can switch to the PR's code for you.`,
   ])
   if (!(await confirmPrSwitch(pr))) {
     return {
-      reason: `switch to PR branch "${details.branch}" was not confirmed`
+      reason: `switch to PR branch "${details.branch}" was not confirmed`,
     }
   }
 
@@ -372,8 +374,8 @@ async function switchToPrCheckout(
       requestedHead: details.head,
       effectiveBranch: verification.revision.branch,
       effectiveHead: verification.revision.head,
-      mode: 'verified'
-    }
+      mode: 'verified',
+    },
   }
 }
 
@@ -381,7 +383,7 @@ async function verifyOrSwitchPrCheckout(
   pr: string,
   projectRoot: string,
   details: PrDetails,
-  allowExplicitFallback: boolean
+  allowExplicitFallback: boolean,
 ): Promise<PrCheckoutOutcome> {
   const current = checkoutRevision(projectRoot)
   if (current.branch === details.branch && current.head === details.head) {
@@ -391,7 +393,7 @@ async function verifyOrSwitchPrCheckout(
       requestedHead: details.head,
       effectiveBranch: current.branch,
       effectiveHead: current.head,
-      mode: 'verified'
+      mode: 'verified',
     }
   }
 
@@ -403,7 +405,7 @@ async function verifyOrSwitchPrCheckout(
       `checkout "${current.branch}" has unsaved changes; refusing to switch to "${details.branch}"`,
       allowExplicitFallback,
       details.branch,
-      details.head
+      details.head,
     )
   }
 
@@ -411,7 +413,7 @@ async function verifyOrSwitchPrCheckout(
     pr,
     projectRoot,
     current.branch,
-    details
+    details,
   )
   if ('reason' in result) {
     return continueWithoutVerifiedPr(
@@ -420,7 +422,7 @@ async function verifyOrSwitchPrCheckout(
       result.reason,
       allowExplicitFallback,
       details.branch,
-      details.head
+      details.head,
     )
   }
   return result.outcome
@@ -429,7 +431,7 @@ async function verifyOrSwitchPrCheckout(
 export async function preparePrCheckout(
   pr: string,
   projectRoot: string,
-  options: PrCheckoutOptions = {}
+  options: PrCheckoutOptions = {},
 ): Promise<PrCheckoutOutcome> {
   const allowExplicitFallback = options.allowExplicitFallback ?? false
   const lookup = lookupPrDetails(pr, projectRoot)
@@ -438,24 +440,24 @@ export async function preparePrCheckout(
       pr,
       projectRoot,
       lookup.reason,
-      allowExplicitFallback
+      allowExplicitFallback,
     )
   }
   return verifyOrSwitchPrCheckout(
     pr,
     projectRoot,
     lookup.details,
-    allowExplicitFallback
+    allowExplicitFallback,
   )
 }
 
 export async function runRecord(
-  prefill: RecordPrefill = { warnings: [] }
+  prefill: RecordPrefill = { warnings: [] },
 ): Promise<void> {
   if (!process.stdin.isTTY) {
     fail(
       'comfy-test record needs an interactive terminal',
-      'stdin is not a TTY, so the guided prompts below cannot be answered.'
+      'stdin is not a TTY, so the guided prompts below cannot be answered.',
     )
     info([
       'This command walks through several yes/no and text prompts, then',
@@ -467,7 +469,7 @@ export async function runRecord(
       '  comfy-test transform <file> [--name <n>] [--tags <a,b>] [--output <f>]',
       '  comfy-test pr <file.spec.ts>',
       '',
-      'Both of those work without a terminal attached.'
+      'Both of those work without a terminal attached.',
     ])
     process.exit(1)
   }
@@ -486,7 +488,7 @@ export async function runRecord(
     'maintainers happily tidy things up, and nothing here can break',
     'the product.',
     '',
-    'Full docs, if you want them: browser_tests/README.md'
+    'Full docs, if you want them: browser_tests/README.md',
   ])
   blank()
 
@@ -508,7 +510,7 @@ export async function runRecord(
       throw new Error(failure, { cause: error })
     }
     await preparePrCheckout(prefill.pr, root, {
-      allowExplicitFallback: process.stdin.isTTY
+      allowExplicitFallback: process.stdin.isTTY,
     })
   }
 
@@ -519,8 +521,8 @@ export async function runRecord(
       info:
         candidate.backendUrl && candidate.id !== 'local'
           ? await fetchEnvInfo(candidate.backendUrl)
-          : { ok: false as const }
-    }))
+          : { ok: false as const },
+    })),
   )
   const selectedDistribution = prefill.distribution
     ? prefill.distribution.id
@@ -533,28 +535,28 @@ export async function runRecord(
               label,
               hint: (() => {
                 const env = distributionInfo.find(
-                  (entry) => entry.id === id
+                  (entry) => entry.id === id,
                 )?.info
                 if (!env?.ok || !backendUrl) return hint
                 const host = new URL(backendUrl).host
                 const suffix = id === 'cloud' ? ' (default)' : ''
                 return `${host} — backend ${env.cloudVersion}${suffix}`
-              })()
+              })(),
             })),
             {
               value: CUSTOM_DISTRIBUTION_SENTINEL,
               label: 'Custom backend…',
-              hint: 'connect Vite to another backend URL'
-            }
+              hint: 'connect Vite to another backend URL',
+            },
           ],
-          initialValue: 'cloud'
-        })
+          initialValue: 'cloud',
+        }),
       )
   if (prefill.distribution) {
     printPrefill(
       'Distribution',
       prefill.distribution.id,
-      prefill.distributionSource ?? '--distribution'
+      prefill.distributionSource ?? '--distribution',
     )
   }
   let distribution =
@@ -566,7 +568,7 @@ export async function runRecord(
       validate: (value) => {
         const result = normalizeBackendUrl(value ?? '')
         return result.ok ? undefined : result.reason
-      }
+      },
     })
     if (isCancel(backendInput)) {
       cancel('Operation cancelled')
@@ -580,17 +582,17 @@ export async function runRecord(
 
   const branchResult = runCommand('git', ['branch', '--show-current'], {
     cwd: process.cwd(),
-    stdio: 'pipe'
+    stdio: 'pipe',
   })
   const branch = branchResult.stdout?.toString().trim() ?? ''
   info([
     `The app you're testing is your local checkout (branch ${branch || 'unknown'}). ` +
-      'The environment choice only picks which backend it talks to.'
+      'The environment choice only picks which backend it talks to.',
   ])
 
   stepHeader(2, 7, 'Environment Check')
   const { allPassed } = await runChecks(distribution, undefined, {
-    showHeader: false
+    showHeader: false,
   })
   if (!allPassed) {
     blank()
@@ -613,13 +615,13 @@ export async function runRecord(
   const install = runCommand('pnpm', ['install'], {
     cwd: projectRoot,
     stdio: 'pipe',
-    maxBuffer: Infinity
+    maxBuffer: Infinity,
   })
   if (install.error || install.status !== 0) {
     s.stop('Dependency installation failed')
     fail(
       'pnpm install failed',
-      install.error?.message ?? install.stderr?.toString() ?? ''
+      install.error?.message ?? install.stderr?.toString() ?? '',
     )
     process.exit(1)
   }
@@ -637,9 +639,9 @@ export async function runRecord(
           options: USE_CASES.map(({ id, label, hint }) => ({
             value: id,
             label,
-            hint
-          }))
-        })
+            hint,
+          })),
+        }),
       )
   if (prefill.useCase) {
     printPrefill('Use case', prefill.useCase.id, '--use-case')
@@ -653,7 +655,7 @@ export async function runRecord(
       pc.dim('"click node then press collapse"') +
       '.',
     'Your answer becomes both the filename and the test name, so specific',
-    'beats generic: "queuing a workflow with a missing model" over "test 1".'
+    'beats generic: "queuing a workflow with a missing model" over "test 1".',
   ])
   blank()
 
@@ -664,8 +666,8 @@ export async function runRecord(
         message: useCase.question,
         placeholder: useCase.placeholder,
         validate: (value) =>
-          toSlug(value ?? '') ? undefined : 'Use some letters or numbers.'
-      })
+          toSlug(value ?? '') ? undefined : 'Use some letters or numbers.',
+      }),
     )
   if (prefill.description) {
     printPrefill('Description', prefill.description, '--description')
@@ -678,8 +680,8 @@ export async function runRecord(
     ? true
     : answered(
         await confirm({
-          message: `Generated filename: ${slug}.spec.ts — looks good?`
-        })
+          message: `Generated filename: ${slug}.spec.ts — looks good?`,
+        }),
       )
   if (prefill.name) {
     slug = prefill.name
@@ -690,7 +692,7 @@ export async function runRecord(
       message: 'Enter a custom filename (without .spec.ts):',
       placeholder: slug,
       validate: (value) =>
-        toSlug(value ?? '') ? undefined : 'Use letters or numbers.'
+        toSlug(value ?? '') ? undefined : 'Use letters or numbers.',
     })
     if (isCancel(customName)) {
       cancel('Operation cancelled')
@@ -701,7 +703,7 @@ export async function runRecord(
 
   info([
     'Tags help others find and filter this test — pick whatever areas it',
-    "touches, or none if you're unsure. Full list: pnpm comfy-test tags"
+    "touches, or none if you're unsure. Full list: pnpm comfy-test tags",
   ])
   blank()
 
@@ -714,11 +716,11 @@ export async function runRecord(
         options: TAG_REGISTRY.map(({ tag, hint }) => ({
           value: tag,
           label: tag,
-          hint
+          hint,
         })),
         initialValues: [],
-        required: false
-      })
+        required: false,
+      }),
     )
   if (prefill.tags) {
     printPrefill('Tags', prefill.tags.join(', '), '--tags')
@@ -737,10 +739,10 @@ export async function runRecord(
     {
       value: ADD_WORKFLOW_SENTINEL,
       label: '(add from file…)',
-      hint: 'import a workflow JSON'
+      hint: 'import a workflow JSON',
     },
     ...common.map((wf) => ({ value: wf, label: wf, hint: 'standard graph' })),
-    ...rest.map((wf) => ({ value: wf, label: wf }))
+    ...rest.map((wf) => ({ value: wf, label: wf })),
   ]
 
   const validPrefillWorkflow =
@@ -758,14 +760,14 @@ export async function runRecord(
         message: `Start with a pre-loaded workflow? (${workflows.length} available)`,
         options: workflowOptions,
         initialValue: '',
-        maxItems: 12
-      })
+        maxItems: 12,
+      }),
     )
   if (validPrefillWorkflow !== undefined) {
     printPrefill(
       'Workflow',
       validPrefillWorkflow || '(empty canvas)',
-      '--workflow'
+      '--workflow',
     )
   }
 
@@ -779,7 +781,7 @@ export async function runRecord(
       validate: (value) =>
         value?.toLowerCase().endsWith('.json')
           ? undefined
-          : 'Select a .json file.'
+          : 'Select a .json file.',
     })
     if (isCancel(workflowPath)) {
       cancel('Operation cancelled')
@@ -792,7 +794,7 @@ export async function runRecord(
     } catch (error) {
       fail(
         'Could not add workflow; starting with an empty canvas instead.',
-        error instanceof Error ? error.message : String(error)
+        error instanceof Error ? error.message : String(error),
       )
       seedWorkflow = ''
     }
@@ -803,8 +805,8 @@ export async function runRecord(
     : answered(
         await confirm({
           message: 'Override feature flags for this test?',
-          initialValue: false
-        })
+          initialValue: false,
+        }),
       )
   if (prefill.featureFlags) {
     printPrefill(
@@ -812,7 +814,7 @@ export async function runRecord(
       Object.entries(prefill.featureFlags)
         .map(([key, value]) => `${key}:${JSON.stringify(value)}`)
         .join(', '),
-      '--feature-flags'
+      '--feature-flags',
     )
   }
 
@@ -823,7 +825,7 @@ export async function runRecord(
       const selected = await autocompleteMultiselect({
         message: 'Select feature flags to enable:',
         options: availableFlags.map((flag) => ({ value: flag, label: flag })),
-        required: false
+        required: false,
       })
       if (isCancel(selected)) {
         cancel('Operation cancelled')
@@ -834,7 +836,7 @@ export async function runRecord(
 
     const customFlags = await text({
       message: 'Custom flags (name:value, comma-separated, blank to skip)',
-      placeholder: 'asset_rename_enabled:false, custom_flag:12'
+      placeholder: 'asset_rename_enabled:false, custom_flag:12',
     })
     if (isCancel(customFlags)) {
       cancel('Operation cancelled')
@@ -842,7 +844,7 @@ export async function runRecord(
     }
     selectedFeatureFlags = [
       ...selectedFeatureFlags,
-      ...customFlags.split(',').map((flag) => flag.trim())
+      ...customFlags.split(',').map((flag) => flag.trim()),
     ]
   }
   const featureFlags =
@@ -857,13 +859,13 @@ export async function runRecord(
     const overwrite = answered(
       await confirm({
         message: `${slug}.spec.ts already exists. Overwrite it?`,
-        initialValue: false
-      })
+        initialValue: false,
+      }),
     )
     if (!overwrite) {
       fail(
         'Refusing to overwrite existing test',
-        `Choose a different name, or delete ${initialOutputPath} first.`
+        `Choose a different name, or delete ${initialOutputPath} first.`,
       )
       process.exit(1)
     }
@@ -878,20 +880,20 @@ export async function runRecord(
     (error: unknown) => {
       serverSpinner.stop('Dev server failed to start')
       throw error
-    }
+    },
   )
   serverSpinner.stop(
-    devServer.ownedByUs ? 'Dev server started' : 'Using running dev server'
+    devServer.ownedByUs ? 'Dev server started' : 'Using running dev server',
   )
   if (distribution.backendUrl && devServer.reused) {
     warn(
-      `Reusing running dev server — it may not point at ${distribution.backendUrl}`
+      `Reusing running dev server — it may not point at ${distribution.backendUrl}`,
     )
   }
   if (!distribution.needsLocalBackend && seedWorkflow) {
     warn(
       `Recording against ${distribution.label} can't pre-load workflows — ` +
-        `load "${seedWorkflow}" manually in the app once recording starts.`
+        `load "${seedWorkflow}" manually in the app once recording starts.`,
     )
   }
 
@@ -902,7 +904,7 @@ export async function runRecord(
       workflow: seedWorkflow || undefined,
       featureFlags,
       projectRoot,
-      distribution
+      distribution,
     })
   } finally {
     devServer.stop()
@@ -913,7 +915,7 @@ export async function runRecord(
   }
 
   const nameStillFits = await confirm({
-    message: `Before recording you called this "${testDescription}" — does that still match what you just did?`
+    message: `Before recording you called this "${testDescription}" — does that still match what you just did?`,
   })
   if (isCancel(nameStillFits)) {
     cancel('Operation cancelled')
@@ -924,7 +926,7 @@ export async function runRecord(
       message: 'No problem — what does the recording actually show?',
       placeholder: testDescription,
       validate: (value) =>
-        toSlug(value ?? '') ? undefined : 'Use some letters or numbers.'
+        toSlug(value ?? '') ? undefined : 'Use some letters or numbers.',
     })
     if (isCancel(newDescription)) {
       cancel('Operation cancelled')
@@ -949,7 +951,7 @@ export async function runRecord(
       'If you still have the generated code, paste it below. When you',
       'are done, type a single ' +
         pc.bold('.') +
-        ' on its own line and press Enter:'
+        ' on its own line and press Enter:',
     ])
     blank()
 
@@ -960,7 +962,7 @@ export async function runRecord(
       blank()
       info([
         'No code pasted. You can transform later with:',
-        pc.cyan(`  comfy-test transform <file>`)
+        pc.cyan(`  comfy-test transform <file>`),
       ])
       process.exit(0)
     }
@@ -971,7 +973,7 @@ export async function runRecord(
     testName: slug,
     tags: selectedTags,
     workflow: seedWorkflow || undefined,
-    featureFlags
+    featureFlags,
   })
 
   blank()
@@ -991,12 +993,12 @@ export async function runRecord(
       'it — the raw recording may linger in terminal or agent history.',
       '',
       'Tip: sign in BEFORE pressing Record. Nothing is captured until',
-      'you press Record in the floating toolbar.'
+      'you press Record in the floating toolbar.',
     ])
   }
 
   const hasNoAssertions = transformResult.warnings.some((w) =>
-    w.includes('No assertions')
+    w.includes('No assertions'),
   )
   if (hasNoAssertions) {
     alert('This test has no proof step', [
@@ -1008,7 +1010,7 @@ export async function runRecord(
       'Record in the floating toolbar. Or add a line like this to the',
       'file below:',
       '',
-      "  await expect(comfyPage.page.getByText('Queue')).toBeVisible()"
+      "  await expect(comfyPage.page.getByText('Queue')).toBeVisible()",
     ])
   }
 
@@ -1022,20 +1024,20 @@ export async function runRecord(
         `${outputPath} already exists, and stdin is closed so the overwrite ` +
           'prompt cannot be answered. Delete that file, or re-record and end ' +
           'the paste with a single "." line to stay interactive, or pass ' +
-          '--force to replace it.'
+          '--force to replace it.',
       )
       process.exit(1)
     }
     const overwrite = answered(
       await confirm({
         message: `${slug}.spec.ts already exists. Overwrite it?`,
-        initialValue: false
-      })
+        initialValue: false,
+      }),
     )
     if (!overwrite) {
       fail(
         'Refusing to overwrite existing test',
-        `Choose a different name, or delete ${outputPath} first.`
+        `Choose a different name, or delete ${outputPath} first.`,
       )
       process.exit(1)
     }
@@ -1047,7 +1049,7 @@ export async function runRecord(
     if (isAlreadyExistsError(error)) {
       fail(
         'Refusing to overwrite existing test',
-        `Choose a different name, or delete ${outputPath} first.`
+        `Choose a different name, or delete ${outputPath} first.`,
       )
       process.exit(1)
     }
@@ -1055,7 +1057,7 @@ export async function runRecord(
   }
   if (!formatFile(outputPath)) {
     info([
-      `Could not format ${outputPath} — run pnpm format before committing.`
+      `Could not format ${outputPath} — run pnpm format before committing.`,
     ])
   }
 
@@ -1075,7 +1077,7 @@ export async function runRecord(
       'Test saved. To open a PR for it, run:',
       pc.cyan(`  comfy-test pr ${outputPath}`),
       '',
-      'Next time, end the paste with a single "." line to stay interactive.'
+      'Next time, end the paste with a single "." line to stay interactive.',
     ])
     return
   }
@@ -1084,12 +1086,12 @@ export async function runRecord(
     'A pull request just shares your recording with the team — nothing',
     'goes live from it. Rough edges are expected and welcome: reviewers',
     'gladly polish contributions like this, and a recording that needs',
-    'cleanup is still far more valuable than no recording at all.'
+    'cleanup is still far more valuable than no recording at all.',
   ])
   blank()
 
   const wantPr = await confirm({
-    message: 'Create a Pull Request now?'
+    message: 'Create a Pull Request now?',
   })
   if (isCancel(wantPr)) {
     cancel('Operation cancelled')
@@ -1101,7 +1103,7 @@ export async function runRecord(
       testFilePath: outputPath,
       testName: slug,
       description: testDescription,
-      projectRoot
+      projectRoot,
     })
   } else {
     blank()

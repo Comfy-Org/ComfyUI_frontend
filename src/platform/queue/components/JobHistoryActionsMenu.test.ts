@@ -2,20 +2,20 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActionsMenu.vue'
 import { i18n } from '@/i18n'
+import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActionsMenu.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 const renderMenu = () =>
   render(JobHistoryActionsMenu, {
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
 describe('JobHistoryActionsMenu', () => {
@@ -25,8 +25,8 @@ describe('JobHistoryActionsMenu', () => {
     useSettingStore().$patch({
       settingValues: {
         'Comfy.Queue.QPOV2': true,
-        'Comfy.Queue.ShowRunProgressBar': true
-      }
+        'Comfy.Queue.ShowRunProgressBar': true,
+      },
     })
     vi.mocked(useSettingStore().set).mockResolvedValue({ status: 'saved' })
     vi.mocked(useSettingStore().setMany).mockResolvedValue(undefined)
@@ -39,13 +39,13 @@ describe('JobHistoryActionsMenu', () => {
 
     await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.click(
-      screen.getByRole('menuitemcheckbox', { name: 'Show run progress bar' })
+      screen.getByRole('menuitemcheckbox', { name: 'Show run progress bar' }),
     )
 
-    expect(useSettingStore().set).toHaveBeenCalledTimes(1)
-    expect(useSettingStore().set).toHaveBeenCalledWith(
+    expect(useSettingStore().setInBackground).toHaveBeenCalledTimes(1)
+    expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
       'Comfy.Queue.ShowRunProgressBar',
-      false
+      false,
     )
   })
 
@@ -57,14 +57,14 @@ describe('JobHistoryActionsMenu', () => {
 
     await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.click(
-      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' })
+      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' }),
     )
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(useSettingStore().set).toHaveBeenCalledTimes(1)
     expect(useSettingStore().set).toHaveBeenCalledWith(
       'Comfy.Queue.QPOV2',
-      true
+      true,
     )
     expect(useSettingStore().setMany).not.toHaveBeenCalled()
     expect(useSidebarTabStore().activeSidebarTabId).toBe('job-history')
@@ -77,13 +77,13 @@ describe('JobHistoryActionsMenu', () => {
     render(JobHistoryActionsMenu, {
       props: { onClearHistory: clearHistorySpy },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.click(
-      screen.getByRole('menuitem', { name: 'Clear job history' })
+      screen.getByRole('menuitem', { name: 'Clear job history' }),
     )
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()

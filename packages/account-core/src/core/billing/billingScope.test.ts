@@ -2,14 +2,15 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
+
 import type { BillingScope, BillingScopeSource } from './billingScope'
 import {
   createBillingScopeTracker,
-  sessionBillingScopeSource
+  sessionBillingScopeSource,
 } from './billingScope'
 
 function credential(
-  overrides: Partial<AccountCredential> = {}
+  overrides: Partial<AccountCredential> = {},
 ): AccountCredential {
   return {
     token: 'workspace-jwt',
@@ -18,7 +19,7 @@ function credential(
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
     permissions: ['workspace:read'],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -26,32 +27,32 @@ function authenticated(session: AccountCredential): SessionSnapshot {
   return {
     phase: 'authenticated',
     user: { uid: session.uid, getIdToken: async () => 'id-token' },
-    session
+    session,
   }
 }
 
 const PENDING: SessionSnapshot = {
   phase: 'pending',
   user: null,
-  session: undefined
+  session: undefined,
 }
 
 const SIGNED_OUT: SessionSnapshot = {
   phase: 'signed-out',
   user: null,
-  session: undefined
+  session: undefined,
 }
 
 const MINTING: SessionSnapshot = {
   phase: 'minting',
   user: { uid: 'uid-1', getIdToken: async () => 'id-token' },
-  session: undefined
+  session: undefined,
 }
 
 const PERSONAL_SCOPE: BillingScope = {
   userId: 'uid-1',
   workspaceId: 'ws-1',
-  role: 'owner'
+  role: 'owner',
 }
 
 function fakeSession(initial: SessionSnapshot) {
@@ -62,14 +63,14 @@ function fakeSession(initial: SessionSnapshot) {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
   }
   return {
     source: sessionBillingScopeSource(fake),
     moveTo(next: SessionSnapshot) {
       snapshot = next
       for (const listener of Array.from(listeners)) listener(snapshot)
-    }
+    },
   }
 }
 
@@ -82,14 +83,14 @@ function fakeScopeSource(initial: BillingScope | undefined) {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
   }
   return {
     source,
     moveTo(next: BillingScope | undefined) {
       scope = next
       for (const listener of Array.from(listeners)) listener()
-    }
+    },
   }
 }
 
@@ -101,7 +102,7 @@ describe('sessionBillingScopeSource', () => {
     [
       'is authenticated for a workspace',
       authenticated(credential()),
-      PERSONAL_SCOPE
+      PERSONAL_SCOPE,
     ],
     [
       'is authenticated as a team member',
@@ -109,22 +110,22 @@ describe('sessionBillingScopeSource', () => {
         credential({
           uid: 'uid-2',
           workspace: { id: 'ws-2', name: 'Team', type: 'team' },
-          role: 'member'
-        })
+          role: 'member',
+        }),
       ),
-      { userId: 'uid-2', workspaceId: 'ws-2', role: 'member' }
-    ]
+      { userId: 'uid-2', workspaceId: 'ws-2', role: 'member' },
+    ],
   ] as const)(
     'reports %s as %o',
     ([, snapshot, expected]: readonly [
       string,
       SessionSnapshot,
-      BillingScope | undefined
+      BillingScope | undefined,
     ]) => {
       const { source } = fakeSession(snapshot)
 
       expect(source.getScope()).toEqual(expected)
-    }
+    },
   )
 
   it('reports the scope the session moved to', () => {
@@ -132,14 +133,14 @@ describe('sessionBillingScopeSource', () => {
 
     moveTo(
       authenticated(
-        credential({ workspace: { id: 'ws-2', name: 'Team', type: 'team' } })
-      )
+        credential({ workspace: { id: 'ws-2', name: 'Team', type: 'team' } }),
+      ),
     )
 
     expect(source.getScope()).toEqual({
       userId: 'uid-1',
       workspaceId: 'ws-2',
-      role: 'owner'
+      role: 'owner',
     })
   })
 })
@@ -151,7 +152,7 @@ describe('createBillingScopeTracker', () => {
 
     expect(tracker.capture()).toEqual({
       scope: PERSONAL_SCOPE,
-      generation: 0
+      generation: 0,
     })
   })
 
@@ -178,7 +179,7 @@ describe('createBillingScopeTracker', () => {
     ['user', { ...PERSONAL_SCOPE, userId: 'uid-2' }],
     ['workspace', { ...PERSONAL_SCOPE, workspaceId: 'ws-2' }],
     ['role', { ...PERSONAL_SCOPE, role: 'member' }],
-    ['signed-out', undefined]
+    ['signed-out', undefined],
   ] as const)(
     'supersedes a capture when the %s changes',
     ([, next]: readonly [string, BillingScope | undefined]) => {
@@ -191,7 +192,7 @@ describe('createBillingScopeTracker', () => {
 
       expect(onChange).toHaveBeenCalledOnce()
       expect(captured !== undefined && tracker.isCurrent(captured)).toBe(false)
-    }
+    },
   )
 
   it('stops watching the source once disposed', () => {

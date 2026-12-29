@@ -53,27 +53,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import {
   TagsInputInput,
   TagsInputItem,
   TagsInputItemDelete,
-  TagsInputRoot
+  TagsInputRoot,
 } from 'reka-ui'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 import { getLinkTypeColor } from '@/utils/litegraphUtil'
 
 const { filters } = defineProps<{
-  filters: FuseFilterWithValue<ComfyNodeDefImpl, string>[]
+  filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[]
 }>()
 
 const searchQuery = defineModel<string>('searchQuery', { required: true })
 
 const emit = defineEmits<{
-  removeFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
+  removeFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
   navigateDown: []
   navigateUp: []
   selectCurrent: []
@@ -84,7 +84,7 @@ const inputRef = ref<HTMLInputElement>()
 
 const tagValues = computed(() => filters.map(filterKey))
 
-function filterKey(filter: FuseFilterWithValue<ComfyNodeDefImpl, string>) {
+function filterKey(filter: OptionFilterWithValue<ComfyNodeDefImpl, string>) {
   return `${filter.filterDef.id}:${filter.value}`
 }
 

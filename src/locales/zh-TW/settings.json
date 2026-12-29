@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "重導樣條偏移",
-    "tooltip": "貝茲控制點相對於重導中心點的偏移量"
+    "tooltip": "重新導向中心點的貝茲曲線控制點偏移量"
   },
   "pysssss_SnapToGrid": {
     "name": "總是對齊格線",

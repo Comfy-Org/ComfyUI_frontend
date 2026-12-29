@@ -9,9 +9,9 @@ vi.mock<unknown>(
     default: {
       name: 'BaseThumbnail',
       template: '<div class="base-thumbnail"><slot /></div>',
-      props: ['hoverZoom', 'isHovered']
-    }
-  })
+      props: ['hoverZoom', 'isHovered'],
+    },
+  }),
 )
 
 vi.mock<unknown>(import('@/components/common/LazyImage.vue'), () => ({
@@ -19,8 +19,8 @@ vi.mock<unknown>(import('@/components/common/LazyImage.vue'), () => ({
     name: 'LazyImage',
     template:
       '<img :src="src" :alt="alt" :class="imageClass" :style="imageStyle" draggable="false" />',
-    props: ['src', 'alt', 'imageClass', 'imageStyle']
-  }
+    props: ['src', 'alt', 'imageClass', 'imageStyle'],
+  },
 }))
 
 describe('DefaultThumbnail', () => {
@@ -30,8 +30,8 @@ describe('DefaultThumbnail', () => {
         src: '/test-image.jpg',
         alt: 'Test Image',
         hoverZoom: 5,
-        ...props
-      }
+        ...props,
+      },
     })
   }
 
@@ -45,36 +45,36 @@ describe('DefaultThumbnail', () => {
   it('applies scale transform when hovered', () => {
     renderThumbnail({
       isHovered: true,
-      hoverZoom: 10
+      hoverZoom: 10,
     })
     expect(screen.getByRole('img')).toHaveStyle({
-      transform: 'scale(1.1)'
+      transform: 'scale(1.1)',
     })
   })
 
   it('does not apply scale transform when not hovered', () => {
     renderThumbnail({
-      isHovered: false
+      isHovered: false,
     })
     expect(screen.getByRole('img')).not.toHaveStyle({
-      transform: 'scale(1.1)'
+      transform: 'scale(1.1)',
     })
   })
 
   it('applies video styling for video type', () => {
     renderThumbnail({
-      isVideo: true
+      isVideo: true,
     })
     expect(screen.getByRole('img')).toHaveClass(
       'w-full',
       'h-full',
-      'object-cover'
+      'object-cover',
     )
   })
 
   it('applies image styling for non-video type', () => {
     renderThumbnail({
-      isVideo: false
+      isVideo: false,
     })
     expect(screen.getByRole('img')).toHaveClass('max-w-full', 'object-contain')
   })
@@ -82,7 +82,7 @@ describe('DefaultThumbnail', () => {
   it('applies correct styling for webp images', () => {
     renderThumbnail({
       src: '/test-video.webp',
-      isVideo: true
+      isVideo: true,
     })
     expect(screen.getByRole('img')).toHaveClass('object-cover')
   })
@@ -98,7 +98,7 @@ describe('DefaultThumbnail', () => {
       'transform-gpu',
       'transition-transform',
       'duration-300',
-      'ease-out'
+      'ease-out',
     )
   })
 })

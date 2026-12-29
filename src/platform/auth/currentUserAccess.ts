@@ -1,6 +1,5 @@
-import type { ComputedRef } from 'vue'
-
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
+import type { ComputedRef } from 'vue'
 
 import { assert } from '@/base/assert'
 

@@ -28,29 +28,29 @@
 </template>
 
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
-import { onMounted, onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
-
+import Button from '@comfyorg/design-system/button/Button'
 import LayerEditorCanvas from '@comfyorg/layer-editor-ui/LayerEditorCanvas'
 import LayerEditorToolbar from '@comfyorg/layer-editor-ui/LayerEditorToolbar'
 import LayerPanel from '@comfyorg/layer-editor-ui/LayerPanel'
 import LayerPropertiesPanel from '@comfyorg/layer-editor-ui/LayerPropertiesPanel'
-import Button from '@comfyorg/design-system/button/Button'
+import {
+  isTextEditingTarget,
+  useLayerEditorSession,
+} from '@comfyorg/layer-editor/vue'
+import { useEventListener } from '@vueuse/core'
+import { onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useLayerEditorExport } from '@/renderer/extensions/layerEditor/composables/useLayerEditorExport'
 import {
   saveCompositorLayerState,
-  saveCompositorPreview
+  saveCompositorPreview,
 } from '@/renderer/extensions/layerEditor/compositor/compositorSave'
 import { loadCompositorSession } from '@/renderer/extensions/layerEditor/compositor/compositorSession'
 import { useCompositorAutoSave } from '@/renderer/extensions/layerEditor/compositor/useCompositorAutoSave'
-import {
-  isTextEditingTarget,
-  useLayerEditorSession
-} from '@comfyorg/layer-editor/vue'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 const { node, mode = 'images' } = defineProps<{
@@ -72,7 +72,7 @@ let closed = false
 function layerName(url: string, index: number): string {
   try {
     const filename = new URL(url, window.location.origin).searchParams.get(
-      'filename'
+      'filename',
     )
     if (filename) return filename.replace(/\.[^.]+$/, '')
   } catch {
@@ -101,7 +101,7 @@ function onRestore(): void {
 
 async function loadCompositorLayers(): Promise<number> {
   return loadCompositorSession(session, node, (i) =>
-    t('layerEditor.layerN', { n: i + 1 })
+    t('layerEditor.layerN', { n: i + 1 }),
   )
 }
 
@@ -123,12 +123,12 @@ function finalizeCompositorSession(): void {
         node.graph?.setDirtyCanvas(true)
       } else {
         useToast().error(t('g.error'), {
-          description: t('compositor.saveFailed')
+          description: t('compositor.saveFailed'),
         })
       }
     } else if (sessionHasEdits()) {
       useToast().error(t('g.error'), {
-        description: t('compositor.saveFailed')
+        description: t('compositor.saveFailed'),
       })
     }
   } finally {
@@ -144,7 +144,7 @@ onMounted(() => {
         if (closed) return
         if (failed > 0) {
           useToast().warning(t('layerEditor.title'), {
-            description: t('layerEditor.layersFailedToLoad', { count: failed })
+            description: t('layerEditor.layersFailedToLoad', { count: failed }),
           })
           return
         }
@@ -154,7 +154,7 @@ onMounted(() => {
         console.error('[Compositor] Loading layers failed:', err)
         if (closed) return
         useToast().error(t('g.error'), {
-          description: t('layerEditor.loadFailed')
+          description: t('layerEditor.loadFailed'),
         })
       })
     return
@@ -166,7 +166,7 @@ onMounted(() => {
     .then((failed) => {
       if (closed || failed === 0) return
       useToast().warning(t('layerEditor.title'), {
-        description: t('layerEditor.layersFailedToLoad', { count: failed })
+        description: t('layerEditor.layersFailedToLoad', { count: failed }),
       })
     })
     .catch((err) => console.error('[LayerEditor] Loading images failed:', err))

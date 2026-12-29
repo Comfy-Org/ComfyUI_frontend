@@ -9,7 +9,7 @@ import {
   measureProgress,
   measureSelectAll,
   measureZoom,
-  reportPerf
+  reportPerf,
 } from '@e2e/fixtures/helpers/PanZoomPerfHelper'
 import { createChainWorkflow } from '@e2e/fixtures/utils/chainWorkflow'
 
@@ -25,8 +25,8 @@ function defineLargeGraphTest(renderer: Renderer) {
         comfyPage,
         `${prefix}-load`,
         createChainWorkflow(NODE_COUNT),
-        renderer
-      )
+        renderer,
+      ),
     )
     await centerOnGraph(comfyPage)
     await comfyPage.expectNodeCount(NODE_COUNT)
@@ -36,15 +36,15 @@ function defineLargeGraphTest(renderer: Renderer) {
     reportPerf(`${prefix} zoom`, await measureZoom(comfyPage, `${prefix}-zoom`))
     reportPerf(
       `${prefix} progress`,
-      await measureProgress(comfyPage, `${prefix}-progress`, renderer)
+      await measureProgress(comfyPage, `${prefix}-progress`, renderer),
     )
     reportPerf(
       `${prefix} node drag`,
-      await measureNodeDrag(comfyPage, `${prefix}-node-drag`)
+      await measureNodeDrag(comfyPage, `${prefix}-node-drag`),
     )
     reportPerf(
       `${prefix} select all`,
-      await measureSelectAll(comfyPage, `${prefix}-select-all`)
+      await measureSelectAll(comfyPage, `${prefix}-select-all`),
     )
   })
 }

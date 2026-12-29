@@ -1,20 +1,19 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   JUST_READY_DEPLOYMENT_ID,
   STOPPED_BUILD_DEPLOYMENT_ID,
   STOPPED_BUILD_LISTING,
-  STOPPED_BUILD_RUNS_THE_PACK
+  STOPPED_BUILD_RUNS_THE_PACK,
 } from '@e2e/fixtures/data/deploymentListing'
 import {
   deploymentCompatibilityTest as test,
-  deploymentRecheckTest
+  deploymentRecheckTest,
 } from '@e2e/fixtures/deploymentCompatibilityFixture'
 import {
   MISSING_PACK_WORKFLOW,
-  bootCloudWithBuilds
+  bootCloudWithBuilds,
 } from '@e2e/fixtures/utils/customBuildOfferCloud'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Deployment browser compatibility',
@@ -22,12 +21,12 @@ test.describe(
   () => {
     test.use({
       initialLocalStorage: {
-        'Comfy.Workspace.LastWorkspaceId': 'ws-team'
-      }
+        'Comfy.Workspace.LastWorkspaceId': 'ws-team',
+      },
     })
 
     test('shows deployment choices without AbortSignal.timeout', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       const trigger = page.getByTestId('deployment-switcher-trigger')
@@ -36,10 +35,10 @@ test.describe(
       await trigger.click()
 
       await expect(
-        page.getByTestId('deployment-row-dep-legacy-browser')
+        page.getByTestId('deployment-row-dep-legacy-browser'),
       ).toContainText('Legacy Browser Studio')
     })
-  }
+  },
 )
 
 deploymentRecheckTest.describe(
@@ -48,8 +47,8 @@ deploymentRecheckTest.describe(
   () => {
     deploymentRecheckTest.use({
       initialLocalStorage: {
-        'Comfy.Workspace.LastWorkspaceId': 'ws-team'
-      }
+        'Comfy.Workspace.LastWorkspaceId': 'ws-team',
+      },
     })
 
     deploymentRecheckTest(
@@ -58,10 +57,10 @@ deploymentRecheckTest.describe(
         const page = comfyPage.page
         const trigger = page.getByTestId('deployment-switcher-trigger')
         const compatible = page.getByRole('group', {
-          name: 'Compatible builds'
+          name: 'Compatible builds',
         })
         const incompatible = page.getByRole('group', {
-          name: 'Incompatible builds'
+          name: 'Incompatible builds',
         })
         const rowTestId = `deployment-row-${JUST_READY_DEPLOYMENT_ID}`
 
@@ -73,29 +72,29 @@ deploymentRecheckTest.describe(
           'The deployment moves to the compatible list',
           async () => {
             await expect(compatible.getByTestId(rowTestId)).toBeVisible({
-              timeout: 15_000
+              timeout: 15_000,
             })
-          }
+          },
         )
 
         await deploymentRecheckTest.step(
           'The deployment is not under Incompatible builds',
           async () => {
             await expect(incompatible.getByTestId(rowTestId)).toHaveCount(0)
-          }
+          },
         )
 
         await deploymentRecheckTest.step(
           'The deployment does not say it could not be checked',
           async () => {
             await expect(page.getByTestId(rowTestId)).not.toContainText(
-              'Could not check'
+              'Could not check',
             )
-          }
+          },
         )
-      }
+      },
     )
-  }
+  },
 )
 
 comfyPageFixture.describe(
@@ -109,16 +108,16 @@ comfyPageFixture.describe(
         await bootCloudWithBuilds(
           page,
           STOPPED_BUILD_LISTING,
-          STOPPED_BUILD_RUNS_THE_PACK
+          STOPPED_BUILD_RUNS_THE_PACK,
         )
         await page.route('**/api/workspaces/*/deployment', (route) =>
-          route.fulfill({ status: 204 })
+          route.fulfill({ status: 204 }),
         )
 
         const dialog = page.getByTestId('switch-deployment-card')
         const runOn = dialog.getByRole('combobox', { name: 'Run on' })
         const stoppedOption = page.getByRole('option', {
-          name: /Stopped Pack Studio/
+          name: /Stopped Pack Studio/,
         })
 
         await comfyPageFixture.step('Load the workflow', async () => {
@@ -132,18 +131,18 @@ comfyPageFixture.describe(
           'Switch names the stopped build, and its option is not disabled',
           async () => {
             await expect(
-              dialog.getByRole('button', { name: 'Switch' })
+              dialog.getByRole('button', { name: 'Switch' }),
             ).toBeVisible()
             await expect(runOn).toContainText('Stopped Pack Studio')
             await runOn.click()
             await expect(stoppedOption).toBeVisible()
             await expect(stoppedOption).not.toHaveAttribute(
               'aria-disabled',
-              'true'
+              'true',
             )
             await stoppedOption.click()
             await expect(stoppedOption).toBeHidden()
-          }
+          },
         )
 
         await comfyPageFixture.step(
@@ -153,16 +152,16 @@ comfyPageFixture.describe(
               (request) =>
                 request.method() === 'PUT' &&
                 new URL(request.url()).pathname.endsWith(
-                  '/workspaces/ws-personal/deployment'
-                )
+                  '/workspaces/ws-personal/deployment',
+                ),
             )
             await dialog.getByRole('button', { name: 'Switch' }).click()
             expect((await pickRequest).postDataJSON()).toEqual({
-              deployment_id: STOPPED_BUILD_DEPLOYMENT_ID
+              deployment_id: STOPPED_BUILD_DEPLOYMENT_ID,
             })
-          }
+          },
         )
-      }
+      },
     )
-  }
+  },
 )

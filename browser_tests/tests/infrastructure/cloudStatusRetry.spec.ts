@@ -1,9 +1,6 @@
-import { expect } from '@playwright/test'
-import type { Request } from '@playwright/test'
-
 import {
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { DEFAULT_TEAM_MEMBERS } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
@@ -13,8 +10,10 @@ import {
   fetchThroughApp,
   fulfillUnavailable,
   recordFinishedCapabilityReads,
-  routeUnavailableGets
+  routeUnavailableGets,
 } from '@e2e/fixtures/utils/statusRetryRoutes'
+import { expect } from '@playwright/test'
+import type { Request } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -32,24 +31,24 @@ test.describe('Shared request status retry', { tag: '@cloud' }, () => {
     const capabilityReads = await routeUnavailableGets(
       page,
       CAPABILITIES_ROUTE,
-      1
+      1,
     )
 
     const content = await workspace.openPlanAndCreditsSettings()
 
     await expect(
-      content.getByRole('button', { name: 'Add credits' })
+      content.getByRole('button', { name: 'Add credits' }),
     ).toBeVisible()
     expect(capabilityReads.length).toBeGreaterThanOrEqual(2)
   })
 
   test('keeps credits locked when the billing read stays unavailable', async ({
-    page
+    page,
   }) => {
     const capabilityReads = await routeUnavailableGets(
       page,
       CAPABILITIES_ROUTE,
-      Number.POSITIVE_INFINITY
+      Number.POSITIVE_INFINITY,
     )
     const finishedReads = recordFinishedCapabilityReads(page)
 
@@ -58,24 +57,24 @@ test.describe('Shared request status retry', { tag: '@cloud' }, () => {
     await expect(content.getByText('Total credits')).toBeVisible()
     await expect
       .poll(() => finishedReads.length, {
-        message: 'the read gave up and handed its last 503 to the app'
+        message: 'the read gave up and handed its last 503 to the app',
       })
       .toBeGreaterThan(0)
     expect(capabilityReads.length).toBeGreaterThanOrEqual(3)
     await expect(
-      content.getByRole('button', { name: 'Add credits' })
+      content.getByRole('button', { name: 'Add credits' }),
     ).toHaveCount(0)
   })
 
   test('stops a read after three attempts and returns the last 503', async ({
-    page
+    page,
   }) => {
     await page.goto(APP_URL)
     await waitForCloudApp(page)
     const reads = await routeUnavailableGets(
       page,
       STATUS_RETRY_PROBE_ROUTE,
-      Number.POSITIVE_INFINITY
+      Number.POSITIVE_INFINITY,
     )
 
     const status = await fetchThroughApp(page, '/status-retry-probe', 'GET')
@@ -85,7 +84,7 @@ test.describe('Shared request status retry', { tag: '@cloud' }, () => {
   })
 
   test('returns the answer of a read that recovered on retry', async ({
-    page
+    page,
   }) => {
     await page.goto(APP_URL)
     await waitForCloudApp(page)
@@ -93,7 +92,7 @@ test.describe('Shared request status retry', { tag: '@cloud' }, () => {
       page,
       STATUS_RETRY_PROBE_ROUTE,
       1,
-      (route) => route.fulfill({ json: { ok: true } })
+      (route) => route.fulfill({ json: { ok: true } }),
     )
 
     const status = await fetchThroughApp(page, '/status-retry-probe', 'GET')

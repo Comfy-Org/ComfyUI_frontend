@@ -69,7 +69,7 @@ describe('useLazyPagination', () => {
 
   it('treats a plain array input identically to a ref input', async () => {
     const api = runInScope(() =>
-      useLazyPagination(buildItems(8), { itemsPerPage: 5 })
+      useLazyPagination(buildItems(8), { itemsPerPage: 5 }),
     )
     await nextTick()
 
@@ -83,7 +83,7 @@ describe('useLazyPagination', () => {
   it('ignores non-array inputs rather than throwing', async () => {
     const weird: unknown = { not: 'an-array' }
     const api = runInScope(() =>
-      useLazyPagination(weird as Item[], { itemsPerPage: 5 })
+      useLazyPagination(weird as Item[], { itemsPerPage: 5 }),
     )
     await nextTick()
 
@@ -152,7 +152,7 @@ describe('useLazyPagination', () => {
   it('honors a custom initialPage on reset', async () => {
     const items = ref(buildItems(30))
     const api = runInScope(() =>
-      useLazyPagination(items, { itemsPerPage: 10, initialPage: 3 })
+      useLazyPagination(items, { itemsPerPage: 10, initialPage: 3 }),
     )
     await nextTick()
     await api.loadNextPage()

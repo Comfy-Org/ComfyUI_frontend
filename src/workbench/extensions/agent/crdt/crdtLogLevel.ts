@@ -6,5 +6,5 @@ export const CRDT_LOG_LEVELS: readonly CrdtLogLevel[] = [
   'warn',
   'info',
   'debug',
-  'trace'
+  'trace',
 ]

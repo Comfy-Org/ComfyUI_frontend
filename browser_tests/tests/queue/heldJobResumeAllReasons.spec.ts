@@ -1,14 +1,13 @@
-import { expect, mergeTests } from '@playwright/test'
 import type { BudgetHeldJobsResumeResult } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import {
   createRouteMockJob,
   jobsRouteFixture,
-  routeMockJobTimestamp
+  routeMockJobTimestamp,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect, mergeTests } from '@playwright/test'
 
 function heldJob(id: string) {
   return createRouteMockJob({
@@ -19,18 +18,18 @@ function heldJob(id: string) {
     execution_end_time: null,
     preview_output: null,
     outputs_count: 0,
-    budget_hold: { can_resume: true, reason: 'user_budget_exhausted' }
+    budget_hold: { can_resume: true, reason: 'user_budget_exhausted' },
   })
 }
 
 const RESUMED_IDS = [
   '0b6c1e3a-4f2d-4c8e-9a71-5d2f8e6b3c01',
-  '0b6c1e3a-4f2d-4c8e-9a71-5d2f8e6b3c02'
+  '0b6c1e3a-4f2d-4c8e-9a71-5d2f8e6b3c02',
 ]
 const NO_SLOT_IDS = [
   '0b6c1e3a-4f2d-4c8e-9a71-5d2f8e6b3c03',
   '0b6c1e3a-4f2d-4c8e-9a71-5d2f8e6b3c04',
-  '0b6c1e3a-4f2d-4c8e-9a71-5d2f8e6b3c05'
+  '0b6c1e3a-4f2d-4c8e-9a71-5d2f8e6b3c05',
 ]
 const BUDGET_IDS = ['0b6c1e3a-4f2d-4c8e-9a71-5d2f8e6b3c06']
 
@@ -40,15 +39,15 @@ const PARTIAL_RESUME: BudgetHeldJobsResumeResult = {
   not_resumed: [
     ...NO_SLOT_IDS.map((job_id) => ({
       job_id,
-      reason: 'no_free_slot' as const
+      reason: 'no_free_slot' as const,
     })),
     ...BUDGET_IDS.map((job_id) => ({
       job_id,
       reason: 'budget_exceeded' as const,
       denied_reason: 'user_cap_exceeded',
-      budget: { scope_kind: 'user', resets_at: '2027-01-15T12:00:00Z' }
-    }))
-  ]
+      budget: { scope_kind: 'user', resets_at: '2027-01-15T12:00:00Z' },
+    })),
+  ],
 }
 
 const test = mergeTests(comfyPageFixture, jobsRouteFixture)
@@ -61,24 +60,24 @@ test.describe(
       timezoneId: 'UTC',
       initialSettings: {
         'Comfy.Minimap.Visible': false,
-        'Comfy.Queue.QPOV2': false
-      }
+        'Comfy.Queue.QPOV2': false,
+      },
     })
 
     test.beforeEach(async ({ page, jobsRoutes }) => {
       await new FeatureFlagHelper(page).mergeServerFeatures({
-        workspace_budgets_hard_caps_enabled: true
+        workspace_budgets_hard_caps_enabled: true,
       })
       await jobsRoutes.mockJobsScenario({ history: [], queue: [] })
       await jobsRoutes.mockJobsList({
         statuses: ['held_budget'],
-        jobs: [...RESUMED_IDS, ...NO_SLOT_IDS, ...BUDGET_IDS].map(heldJob)
+        jobs: [...RESUMED_IDS, ...NO_SLOT_IDS, ...BUDGET_IDS].map(heldJob),
       })
     })
 
     test('lists why the remaining jobs are still on hold', async ({
       comfyPage,
-      jobsRoutes
+      jobsRoutes,
     }) => {
       const { page } = comfyPage
       await page.route(
@@ -86,10 +85,10 @@ test.describe(
         async (route) => {
           await jobsRoutes.mockJobsList({
             statuses: ['held_budget'],
-            jobs: [...NO_SLOT_IDS, ...BUDGET_IDS].map(heldJob)
+            jobs: [...NO_SLOT_IDS, ...BUDGET_IDS].map(heldJob),
           })
           await route.fulfill({ json: PARTIAL_RESUME })
-        }
+        },
       )
 
       await page.getByTestId(TestIds.queue.overlayToggle).click()
@@ -99,8 +98,8 @@ test.describe(
       await expect(card).toContainText('2 jobs resumed. 4 are still on hold.')
       await expect(card).toContainText('Budget used up')
       await expect(card).toContainText(
-        'Too many jobs are running at once. Resume again when a running job finishes.'
+        'Too many jobs are running at once. Resume again when a running job finishes.',
       )
     })
-  }
+  },
 )

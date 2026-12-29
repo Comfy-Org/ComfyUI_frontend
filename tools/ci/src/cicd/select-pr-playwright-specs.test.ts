@@ -4,7 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -22,12 +22,12 @@ const select = (
   cwd: string,
   baseSha: string,
   headSha: string,
-  defaultBranchRef?: string
+  defaultBranchRef?: string,
 ) =>
   execFileSync('bash', [SCRIPT, baseSha, headSha], {
     cwd,
     encoding: 'utf8',
-    env: { ...process.env, DEFAULT_BRANCH_REF: defaultBranchRef ?? '' }
+    env: { ...process.env, DEFAULT_BRANCH_REF: defaultBranchRef ?? '' },
   }).trim()
 
 const writeSpec = (root: string, path: string, title: string) => {
@@ -64,14 +64,14 @@ describe('select-pr-playwright-specs.sh', () => {
   it('is called with the pull request head SHA by the video workflow', () => {
     const workflow = readFileSync(
       '.github/workflows/ci-playwright-videos.yaml',
-      'utf8'
+      'utf8',
     )
 
     expect(workflow).toContain(
-      'HEAD_SHA: ${{ github.event.pull_request.head.sha }}'
+      'HEAD_SHA: ${{ github.event.pull_request.head.sha }}',
     )
     expect(workflow).toContain(
-      'select-pr-playwright-specs.sh "$BASE_SHA" "$HEAD_SHA"'
+      'select-pr-playwright-specs.sh "$BASE_SHA" "$HEAD_SHA"',
     )
   })
 
@@ -89,7 +89,7 @@ describe('select-pr-playwright-specs.sh', () => {
       expect(git(root, 'cat-file', '-t', base)).toBe('commit')
       expect(git(root, 'cat-file', '-t', head)).toBe('commit')
       expect(select(root, base, head)).toBe(
-        'browser_tests/tests/pr/actual.spec.ts'
+        'browser_tests/tests/pr/actual.spec.ts',
       )
     })
   })
@@ -103,7 +103,7 @@ describe('select-pr-playwright-specs.sh', () => {
       const head = commitAll(root, 'strengthen the assertion')
 
       expect(select(root, base, head)).toBe(
-        'browser_tests/tests/pr/existing.spec.ts'
+        'browser_tests/tests/pr/existing.spec.ts',
       )
     })
   })
@@ -117,12 +117,12 @@ describe('select-pr-playwright-specs.sh', () => {
         root,
         'mv',
         'browser_tests/tests/pr/old.spec.ts',
-        'browser_tests/tests/pr/new.spec.ts'
+        'browser_tests/tests/pr/new.spec.ts',
       )
       const head = commitAll(root, 'move the spec')
 
       expect(select(root, base, head)).toBe(
-        'browser_tests/tests/pr/new.spec.ts'
+        'browser_tests/tests/pr/new.spec.ts',
       )
     })
   })
@@ -135,7 +135,7 @@ describe('select-pr-playwright-specs.sh', () => {
 
       // Without this the empty selection could equally mean an empty range.
       expect(git(root, 'diff', '--name-only', `${base}...${head}`)).toBe(
-        'src/thing.ts'
+        'src/thing.ts',
       )
       expect(select(root, base, head)).toBe('')
     })
@@ -160,11 +160,11 @@ describe('select-pr-playwright-specs.sh', () => {
       expect(select(root, base, head).split('\n')).toEqual([
         'browser_tests/tests/main/elsewhere.spec.ts',
         'browser_tests/tests/pr/mine.spec.ts',
-        'browser_tests/tests/pr/second.spec.ts'
+        'browser_tests/tests/pr/second.spec.ts',
       ])
       expect(select(root, base, head, 'main').split('\n')).toEqual([
         'browser_tests/tests/pr/mine.spec.ts',
-        'browser_tests/tests/pr/second.spec.ts'
+        'browser_tests/tests/pr/second.spec.ts',
       ])
     })
   })
@@ -179,7 +179,7 @@ describe('select-pr-playwright-specs.sh', () => {
       const head = commitAll(root, 'strengthen the assertion')
 
       expect(select(root, base, head, 'main')).toBe(
-        'browser_tests/tests/pr/existing.spec.ts'
+        'browser_tests/tests/pr/existing.spec.ts',
       )
     })
   })
@@ -204,7 +204,7 @@ describe('select-pr-playwright-specs.sh', () => {
 
       expect(
         select(root, base, head, 'main'),
-        'the branch tip would resurrect this spec; the default branch commit the head contains does not'
+        'the branch tip would resurrect this spec; the default branch commit the head contains does not',
       ).toBe('')
     })
   })
@@ -215,7 +215,7 @@ describe('select-pr-playwright-specs.sh', () => {
       const head = commitAll(root, 'PR spec')
 
       expect(select(root, base, head, 'origin/nonexistent')).toBe(
-        'browser_tests/tests/pr/actual.spec.ts'
+        'browser_tests/tests/pr/actual.spec.ts',
       )
     })
   })
@@ -228,21 +228,21 @@ describe('select-pr-playwright-specs.sh', () => {
             steps: z.array(
               z.object({
                 id: z.string().optional(),
-                env: z.record(z.string(), z.string()).optional()
-              })
-            )
-          })
-        })
+                env: z.record(z.string(), z.string()).optional(),
+              }),
+            ),
+          }),
+        }),
       })
       .parse(
         parse(
-          readFileSync('.github/workflows/ci-playwright-videos.yaml', 'utf8')
-        )
+          readFileSync('.github/workflows/ci-playwright-videos.yaml', 'utf8'),
+        ),
       )
     const detect = workflow.jobs.plan.steps.find((step) => step.id === 'detect')
 
     expect(detect?.env?.DEFAULT_BRANCH_REF).toBe(
-      'origin/${{ github.event.pull_request.base.repo.default_branch }}'
+      'origin/${{ github.event.pull_request.base.repo.default_branch }}',
     )
   })
 
@@ -260,7 +260,7 @@ describe('select-pr-playwright-specs.sh', () => {
 
       expect(failure?.status).toBeGreaterThan(0)
       expect(failure?.stderr).toContain(
-        `Required PR commit is not available: ${absent}`
+        `Required PR commit is not available: ${absent}`,
       )
     })
   })

@@ -19,20 +19,20 @@ describe('Comfy.CreateLightInfo extension', () => {
       label: 'grows a small light node to fit the editor',
       NodeClass: CreateLightInfoNode,
       size: [200, 100],
-      expected: [360, 580]
+      expected: [360, 580],
     },
     {
       label: 'keeps a light node that is already larger',
       NodeClass: CreateLightInfoNode,
       size: [500, 700],
-      expected: [500, 700]
+      expected: [500, 700],
     },
     {
       label: 'leaves other node types alone',
       NodeClass: OtherNode,
       size: [200, 100],
-      expected: [200, 100]
-    }
+      expected: [200, 100],
+    },
   ])('$label', ({ NodeClass, size, expected }) => {
     const { nodeCreated } = lightInfoExtension
     assert.exists(nodeCreated)

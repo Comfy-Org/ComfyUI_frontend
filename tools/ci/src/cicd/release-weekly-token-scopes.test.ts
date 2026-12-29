@@ -36,7 +36,7 @@ function stepNamed(name: string) {
 describe('weekly ComfyUI release PR refresh', () => {
   it('runs under PR_GH_TOKEN, which does not carry read:org', () => {
     expect(stepNamed('Create PR to ComfyUI').env.GH_TOKEN).toBe(
-      '${{ secrets.PR_GH_TOKEN }}'
+      '${{ secrets.PR_GH_TOKEN }}',
     )
   })
 
@@ -48,7 +48,7 @@ describe('weekly ComfyUI release PR refresh', () => {
     const { run } = stepNamed('Create PR to ComfyUI')
 
     expect(run).toMatch(
-      /gh-retry\.sh api[^\n]*--method PATCH[^\n]*repos\/Comfy-Org\/ComfyUI\/pulls\/\$\{?EXISTING_PR\}?/
+      /gh-retry\.sh api[^\n]*--method PATCH[^\n]*repos\/Comfy-Org\/ComfyUI\/pulls\/\$\{?EXISTING_PR\}?/,
     )
     expect(run).toMatch(/-f title=/)
     expect(run).toMatch(/-F body=@\.\.\/pr-body\.txt/)
@@ -58,7 +58,7 @@ describe('weekly ComfyUI release PR refresh', () => {
 describe('weekly ComfyUI release bump PR leaves draft', () => {
   it('marks the PR ready only once PyPI is confirmed and the bump was not skipped', () => {
     expect(stepNamed('Mark the bump PR ready for review').if).toBe(
-      "steps.create-pr.outputs.skipped != 'true' && needs.publish-pypi.outputs.pypi_confirmed == 'true'"
+      "steps.create-pr.outputs.skipped != 'true' && needs.publish-pypi.outputs.pypi_confirmed == 'true'",
     )
   })
 
@@ -72,7 +72,7 @@ describe('weekly ComfyUI release bump PR leaves draft', () => {
 
   it('runs under PR_GH_TOKEN', () => {
     expect(stepNamed('Mark the bump PR ready for review').env.GH_TOKEN).toBe(
-      '${{ secrets.PR_GH_TOKEN }}'
+      '${{ secrets.PR_GH_TOKEN }}',
     )
   })
 })

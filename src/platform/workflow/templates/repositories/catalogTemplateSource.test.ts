@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   fetchCatalogTemplateIndex,
-  fetchCatalogTemplatePage
+  fetchCatalogTemplatePage,
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 
 const page = {
@@ -20,9 +20,9 @@ const page = {
       thumbnailUrls: [],
       inputUrls: {},
       inputSha256: {},
-      category: { key: 'foundation-image', title: 'Image' }
-    }
-  ]
+      category: { key: 'foundation-image', title: 'Image' },
+    },
+  ],
 }
 
 const fullList = { snapshot_id: 'snap-1', logoUrls: {}, categories: [] }
@@ -33,8 +33,8 @@ function respond(status: number, body: unknown) {
   fetchMock.mockResolvedValue(
     new Response(JSON.stringify(body), {
       status,
-      headers: { 'content-type': 'application/json' }
-    })
+      headers: { 'content-type': 'application/json' },
+    }),
   )
 }
 
@@ -50,7 +50,7 @@ describe('catalogTemplateSource', () => {
     const result = await fetchCatalogTemplatePage(
       { q: 'flux', tag: ['Video', 'Image'], is_app: false, sort: 'relevance' },
       'ja',
-      new AbortController().signal
+      new AbortController().signal,
     )
 
     expect(result).toEqual({ ok: true, value: expect.objectContaining(page) })
@@ -63,7 +63,7 @@ describe('catalogTemplateSource', () => {
       ['sort', 'relevance'],
       ['surface', 'local_templates'],
       ['tag', 'Image'],
-      ['tag', 'Video']
+      ['tag', 'Video'],
     ])
     const init = fetchMock.mock.calls[0][1]
     expect(init?.credentials).toBe('omit')
@@ -73,19 +73,19 @@ describe('catalogTemplateSource', () => {
     {
       distribution: 'cloud',
       flags: { template_catalog: true },
-      expected: false
+      expected: false,
     },
     {
       distribution: 'localhost',
       flags: { template_catalog: true },
-      expected: true
+      expected: true,
     },
     {
       distribution: 'localhost',
       flags: { template_catalog: false },
-      expected: false
+      expected: false,
     },
-    { distribution: 'localhost', flags: {}, expected: undefined }
+    { distribution: 'localhost', flags: {}, expected: undefined },
   ])(
     'reads the server catalog flag as $expected on $distribution with $flags',
     async ({ distribution, flags, expected }) => {
@@ -97,7 +97,7 @@ describe('catalogTemplateSource', () => {
       api.serverFeatureFlagsSettled.value = true
 
       expect(source.serverHasTemplateCatalog()).toBe(expected)
-    }
+    },
   )
 
   it.for([
@@ -105,13 +105,13 @@ describe('catalogTemplateSource', () => {
     {
       name: 'refused',
       answer: async () => new Response(null, { status: 429 }),
-      ok: false
+      ok: false,
     },
     {
       name: 'unreachable',
       answer: async () => Promise.reject(new TypeError('offline')),
-      ok: false
-    }
+      ok: false,
+    },
   ])(
     'returns ok $ok for a refresh the server $name',
     async ({ answer, ok }) => {
@@ -119,7 +119,7 @@ describe('catalogTemplateSource', () => {
       const { refreshTemplateCatalog } = await import('./catalogTemplateSource')
 
       expect(await refreshTemplateCatalog()).toMatchObject({ ok })
-    }
+    },
   )
 
   describe('per distribution', () => {
@@ -129,14 +129,14 @@ describe('catalogTemplateSource', () => {
         os: 'win32',
         surface: 'cloud_templates',
         distributions: [],
-        usageSource: 'comfy-cloud'
+        usageSource: 'comfy-cloud',
       },
       {
         distribution: 'localhost',
         os: 'win32',
         surface: 'local_templates',
         distributions: ['local'],
-        usageSource: 'comfy-local'
+        usageSource: 'comfy-local',
       },
       {
         distribution: 'localhost',
@@ -144,22 +144,22 @@ describe('catalogTemplateSource', () => {
         desktopBridge: true,
         surface: 'local_templates',
         distributions: ['local'],
-        usageSource: 'comfy-desktop'
+        usageSource: 'comfy-desktop',
       },
       {
         distribution: 'desktop',
         os: 'win32',
         surface: 'local_templates',
         distributions: ['desktop', 'windows'],
-        usageSource: 'comfy-desktop'
+        usageSource: 'comfy-desktop',
       },
       {
         distribution: 'desktop',
         os: 'darwin',
         surface: 'local_templates',
         distributions: ['desktop', 'mac'],
-        usageSource: 'comfy-desktop'
-      }
+        usageSource: 'comfy-desktop',
+      },
     ])(
       'asks $distribution on $os (Desktop bridge: $desktopBridge) for its surface and distribution',
       async ({
@@ -168,7 +168,7 @@ describe('catalogTemplateSource', () => {
         desktopBridge,
         surface,
         distributions,
-        usageSource
+        usageSource,
       }) => {
         vi.stubGlobal('__DISTRIBUTION__', distribution)
         if (desktopBridge) vi.stubGlobal('__comfyDesktop2', {})
@@ -179,16 +179,16 @@ describe('catalogTemplateSource', () => {
         await source.fetchCatalogTemplatePage(
           { distribution: source.catalogDistribution(() => os) },
           'en',
-          new AbortController().signal
+          new AbortController().signal,
         )
 
         const url = requestedUrl()
         expect(url.searchParams.get('surface')).toBe(surface)
         expect(url.searchParams.getAll('distribution')).toEqual(distributions)
         expect(fetchMock.mock.calls[0][1]?.headers).toEqual({
-          'Comfy-Usage-Source': usageSource
+          'Comfy-Usage-Source': usageSource,
         })
-      }
+      },
     )
   })
 
@@ -197,18 +197,18 @@ describe('catalogTemplateSource', () => {
 
     const result = await fetchCatalogTemplateIndex(
       'en',
-      new AbortController().signal
+      new AbortController().signal,
     )
 
     expect(result).toEqual({
       ok: true,
       value: fullList,
-      origin: { source: 'catalog' }
+      origin: { source: 'catalog' },
     })
     expect([...requestedUrl().searchParams]).toEqual([
       ['locale', 'en'],
       ['surface', 'local_templates'],
-      ['view', 'full']
+      ['view', 'full'],
     ])
   })
 
@@ -222,28 +222,28 @@ describe('catalogTemplateSource', () => {
       headers: {
         'X-Comfy-Template-Source': 'cache',
         'X-Comfy-Template-Fetched-At': '1796000000',
-        'X-Catalog-Snapshot': 'snap-1'
+        'X-Catalog-Snapshot': 'snap-1',
       },
-      origin: { source: 'cache', fetchedAt: 1796000000, snapshotId: 'snap-1' }
+      origin: { source: 'cache', fetchedAt: 1796000000, snapshotId: 'snap-1' },
     },
     {
       name: 'an unknown source and no fetch time',
       headers: { 'X-Comfy-Template-Source': 'elsewhere' },
-      origin: { source: 'catalog' }
-    }
+      origin: { source: 'catalog' },
+    },
   ])(
     'reads where the full list came from for $name',
     async ({ headers, origin }) => {
       fetchMock.mockResolvedValue(
         new Response(JSON.stringify(fullList), {
-          headers: { 'content-type': 'application/json', ...headers }
-        })
+          headers: { 'content-type': 'application/json', ...headers },
+        }),
       )
 
       await expect(
-        fetchCatalogTemplateIndex('en', new AbortController().signal)
+        fetchCatalogTemplateIndex('en', new AbortController().signal),
       ).resolves.toEqual({ ok: true, value: fullList, origin })
-    }
+    },
   )
 
   it.for([
@@ -251,35 +251,35 @@ describe('catalogTemplateSource', () => {
       name: 'a 503',
       status: 503,
       body: { code: 'CATALOG_NOT_READY' },
-      failure: { reason: 'http', status: 503 }
+      failure: { reason: 'http', status: 503 },
     },
     {
       name: 'a 404',
       status: 404,
       body: {},
-      failure: { reason: 'http', status: 404 }
+      failure: { reason: 'http', status: 404 },
     },
     {
       name: 'an answer without items',
       status: 200,
       body: { snapshot_id: 's', total: 0 },
-      failure: { reason: 'parse' }
+      failure: { reason: 'parse' },
     },
     {
       name: 'an answer that is not JSON',
       status: 200,
       body: undefined,
-      failure: { reason: 'parse' }
-    }
+      failure: { reason: 'parse' },
+    },
   ])('reports $failure.reason for $name', async ({ status, body, failure }) => {
     fetchMock.mockResolvedValue(
       new Response(body === undefined ? '<html>' : JSON.stringify(body), {
-        status
-      })
+        status,
+      }),
     )
 
     await expect(
-      fetchCatalogTemplatePage({}, 'en', new AbortController().signal)
+      fetchCatalogTemplatePage({}, 'en', new AbortController().signal),
     ).resolves.toEqual({ ok: false, failure })
   })
 
@@ -287,7 +287,7 @@ describe('catalogTemplateSource', () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 
     await expect(
-      fetchCatalogTemplatePage({}, 'en', new AbortController().signal)
+      fetchCatalogTemplatePage({}, 'en', new AbortController().signal),
     ).resolves.toEqual({ ok: false, failure: { reason: 'offline' } })
   })
 
@@ -302,14 +302,14 @@ describe('catalogTemplateSource', () => {
     })
 
     await expect(
-      fetchCatalogTemplatePage({}, 'en', new AbortController().signal)
+      fetchCatalogTemplatePage({}, 'en', new AbortController().signal),
     ).resolves.toEqual({ ok: false, failure: { reason: 'timeout' } })
     expect(timeoutSpy).toHaveBeenCalledWith(5000)
   })
 
   it.for([
     { name: 'the caller stops it', stop: 'caller', reason: 'aborted' },
-    { name: 'the 5 s timeout ends it', stop: 'timeout', reason: 'timeout' }
+    { name: 'the 5 s timeout ends it', stop: 'timeout', reason: 'timeout' },
   ])(
     'reports $reason when $name during the body read',
     async ({ stop, reason }) => {
@@ -324,9 +324,9 @@ describe('catalogTemplateSource', () => {
       fetchMock.mockResolvedValue(response)
 
       await expect(
-        fetchCatalogTemplatePage({}, 'en', caller.signal)
+        fetchCatalogTemplatePage({}, 'en', caller.signal),
       ).resolves.toEqual({ ok: false, failure: { reason } })
-    }
+    },
   )
 
   it('reports aborted when the caller stops the request', async () => {
@@ -337,7 +337,7 @@ describe('catalogTemplateSource', () => {
     })
 
     await expect(
-      fetchCatalogTemplatePage({}, 'en', caller.signal)
+      fetchCatalogTemplatePage({}, 'en', caller.signal),
     ).resolves.toEqual({ ok: false, failure: { reason: 'aborted' } })
   })
 })

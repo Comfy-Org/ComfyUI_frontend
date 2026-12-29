@@ -1,39 +1,39 @@
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
-
+import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import {
   filterTemplatesByCategoryKey,
-  templateCategoryFilters
+  templateCategoryFilters,
 } from '@comfyorg/shared-frontend-utils/templateCategories'
+import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 import {
   buildCorpus,
-  runGoldenQuery
+  runGoldenQuery,
 } from '@comfyorg/shared-frontend-utils/templateSearchGolden'
 import type {
   CorpusTemplate,
   GoldenQuery,
-  IndexCategory
+  IndexCategory,
 } from '@comfyorg/shared-frontend-utils/templateSearchGolden'
-import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
-import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTemplateFiltering } from '@/platform/workflow/templates/composables/useTemplateFiltering'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(
   import('@/platform/telemetry/searchQuery/useSearchQueryTracking'),
-  () => ({ useSearchQueryTracking: vi.fn() })
+  () => ({ useSearchQueryTracking: vi.fn() }),
 )
 
 const NOW = Date.parse('2026-12-01T00:00:00Z')
 
 const DISTRIBUTIONS: readonly string[] = Object.values(
-  TemplateIncludeOnDistributionEnum
+  TemplateIncludeOnDistributionEnum,
 )
 
 function isDistribution(
-  value: string
+  value: string,
 ): value is TemplateIncludeOnDistributionEnum {
   return DISTRIBUTIONS.includes(value)
 }
@@ -48,8 +48,8 @@ function toTemplateInfo({
     mediaType: 'image',
     mediaSubtype: 'webp',
     ...(includeOnDistributions && {
-      includeOnDistributions: includeOnDistributions.filter(isDistribution)
-    })
+      includeOnDistributions: includeOnDistributions.filter(isDistribution),
+    }),
   }
 }
 
@@ -68,7 +68,7 @@ const index: IndexCategory[] = [
         tags: ['Image', 'Product'],
         usage: 40,
         date: '2026-11-20',
-        searchRank: 200
+        searchRank: 200,
       },
       {
         name: 'ads_video',
@@ -78,9 +78,9 @@ const index: IndexCategory[] = [
         tags: ['Video'],
         usage: 15,
         date: '2026-06-01',
-        isApp: true
-      }
-    ]
+        isApp: true,
+      },
+    ],
   },
   {
     moduleName: 'default',
@@ -95,7 +95,7 @@ const index: IndexCategory[] = [
         tags: ['Text to Image', 'Image'],
         usage: 900,
         date: '2025-01-01',
-        size: 12
+        size: 12,
       },
       {
         name: 'image_sdxl',
@@ -105,7 +105,7 @@ const index: IndexCategory[] = [
         tags: ['Text to Image'],
         usage: 300,
         date: '2024-03-01',
-        size: 6
+        size: 6,
       },
       {
         name: 'api_image_edit',
@@ -115,7 +115,7 @@ const index: IndexCategory[] = [
         tags: ['Image Edit', 'API'],
         usage: 500,
         date: '2026-10-01',
-        openSource: false
+        openSource: false,
       },
       {
         name: 'image_upscale',
@@ -126,9 +126,9 @@ const index: IndexCategory[] = [
         usage: 120,
         date: '2026-09-15',
         isApp: true,
-        size: 3
-      }
-    ]
+        size: 3,
+      },
+    ],
   },
   {
     moduleName: 'default',
@@ -143,7 +143,7 @@ const index: IndexCategory[] = [
         tags: ['Image to Video', 'Video'],
         usage: 700,
         date: '2026-08-01',
-        size: 28
+        size: 28,
       },
       {
         name: 'api_video_kling',
@@ -153,7 +153,7 @@ const index: IndexCategory[] = [
         tags: ['Text to Video', 'API'],
         usage: 650,
         date: '2026-11-01',
-        openSource: false
+        openSource: false,
       },
       {
         name: 'video_local_only',
@@ -162,10 +162,10 @@ const index: IndexCategory[] = [
         models: ['Wan'],
         tags: ['Video'],
         usage: 5,
-        includeOnDistributions: ['local']
-      }
-    ]
-  }
+        includeOnDistributions: ['local'],
+      },
+    ],
+  },
 ]
 
 const JAPANESE_TITLES: Record<string, string> = {
@@ -177,15 +177,15 @@ const JAPANESE_TITLES: Record<string, string> = {
   image_upscale: '画像を2倍にアップスケール',
   video_wan_i2v: 'Wan 画像から動画',
   api_video_kling: 'Kling 動画',
-  video_local_only: 'ローカル動画ツール'
+  video_local_only: 'ローカル動画ツール',
 }
 
 const japaneseIndex: IndexCategory[] = index.map((category) => ({
   ...category,
   templates: category.templates.map((template) => ({
     ...template,
-    title: JAPANESE_TITLES[template.name]
-  }))
+    title: JAPANESE_TITLES[template.name],
+  })),
 }))
 
 const corpus = buildCorpus(index, index)
@@ -198,7 +198,7 @@ const MODAL_SORT: Record<string, TemplateSortMode> = {
   popular: 'popular',
   newest: 'newest',
   alphabetical: 'alphabetical',
-  size: 'model-size-low-to-high'
+  size: 'model-size-low-to-high',
 }
 
 function goldenQuery(changes: Partial<GoldenQuery>): GoldenQuery {
@@ -208,25 +208,25 @@ function goldenQuery(changes: Partial<GoldenQuery>): GoldenQuery {
     tag: [],
     runs_on: [],
     sort: 'popular',
-    ...changes
+    ...changes,
   }
 }
 
 async function modalNames(
   query: GoldenQuery,
-  source: CorpusTemplate[] = corpus
+  source: CorpusTemplate[] = corpus,
 ): Promise<string[]> {
   const scope = filterTemplatesByCategoryKey(
     source,
     query.category,
-    filters
+    filters,
   ).filter(
     (template) =>
-      query.is_app === undefined || (template.isApp === true) === query.is_app
+      query.is_app === undefined || (template.isApp === true) === query.is_app,
   )
   const scopeEffects = effectScope()
   const filtering = scopeEffects.run(() =>
-    useTemplateFiltering(ref(scope.map(toTemplateInfo)))
+    useTemplateFiltering(ref(scope.map(toTemplateInfo))),
   )
   assert(filtering)
   filtering.searchQuery.value = query.q ?? ''
@@ -237,7 +237,7 @@ async function modalNames(
   filtering.sortSelection.value = MODAL_SORT[query.sort]
   await nextTick()
   const names = filtering.filteredTemplates.value.map(
-    (template) => template.name
+    (template) => template.name,
   )
   scopeEffects.stop()
   return names
@@ -252,7 +252,7 @@ describe('golden fixture pipeline', () => {
       'Comfy.Templates.SelectedModels': [],
       'Comfy.Templates.SelectedUseCases': [],
       'Comfy.Templates.SelectedRunsOn': [],
-      'Comfy.Templates.SortBy': 'newest'
+      'Comfy.Templates.SortBy': 'newest',
     }
     vi.spyOn(settingStore, 'set').mockResolvedValue({ status: 'saved' })
   })
@@ -278,12 +278,12 @@ describe('golden fixture pipeline', () => {
     goldenQuery({ q: 'i2v', sort: 'relevance' }),
     goldenQuery({ q: 'imge', sort: 'relevance' }),
     goldenQuery({ q: 'flux', category: 'foundation-image', sort: 'relevance' }),
-    goldenQuery({ q: 'image', model: ['Flux'], sort: 'recommended' })
+    goldenQuery({ q: 'image', model: ['Flux'], sort: 'recommended' }),
   ])('lists the same templates as the modal for %j', async (query) => {
     expect(await modalNames(query)).toEqual(
       runGoldenQuery(corpus, filters, query, NOW).map(
-        (template) => template.name
-      )
+        (template) => template.name,
+      ),
     )
   })
 
@@ -291,15 +291,15 @@ describe('golden fixture pipeline', () => {
     goldenQuery({ sort: 'alphabetical' }),
     goldenQuery({ q: '画像', sort: 'relevance' }),
     goldenQuery({ q: '動', sort: 'relevance' }),
-    goldenQuery({ q: '動画', category: 'foundation-video', sort: 'popular' })
+    goldenQuery({ q: '動画', category: 'foundation-video', sort: 'popular' }),
   ])(
     'lists the same templates as the modal for %j in Japanese',
     async (query) => {
       expect(await modalNames(query, japaneseCorpus)).toEqual(
         runGoldenQuery(japaneseCorpus, filters, query, NOW).map(
-          (template) => template.name
-        )
+          (template) => template.name,
+        ),
       )
-    }
+    },
   )
 })

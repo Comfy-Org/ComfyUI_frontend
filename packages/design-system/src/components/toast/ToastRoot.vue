@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { ToastRootEmits, ToastRootProps } from 'reka-ui'
 import { ToastRoot, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { class: className, ...restProps } = defineProps<
   ToastRootProps & { class?: HTMLAttributes['class'] }
@@ -19,7 +18,7 @@ const forwarded = useForwardPropsEmits(restProps, emits)
     :class="
       cn(
         'pointer-events-auto relative grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg border bg-background p-4 shadow-lg',
-        className
+        className,
       )
     "
   >

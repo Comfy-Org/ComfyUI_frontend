@@ -1,10 +1,10 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import {
   routeObjectInfoFromSetupApi,
-  setComboInputOptions
+  setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
 
 const test = comfyPageFixture.extend({
@@ -16,8 +16,8 @@ const test = comfyPageFixture.extend({
           objectInfo,
           'CheckpointLoaderSimple',
           'ckpt_name',
-          [6, 8, 10]
-        )
+          [6, 8, 10],
+        ),
     )
 
     try {
@@ -25,7 +25,7 @@ const test = comfyPageFixture.extend({
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 test.describe('Numeric combo stepping', { tag: ['@widget', '@canvas'] }, () => {
@@ -33,15 +33,15 @@ test.describe('Numeric combo stepping', { tag: ['@widget', '@canvas'] }, () => {
     await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', false)
     await comfyPage.workflow.loadWorkflow('inputs/checkpoint_loader', {
       nodes: {
-        4: { widgets_values: [8] }
-      }
+        4: { widgets_values: [8] },
+      },
     })
 
     const nodes = await comfyPage.nodeOps.getNodeRefsByType(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     expect(nodes, 'Workflow has one CheckpointLoaderSimple node').toHaveLength(
-      1
+      1,
     )
     const node = nodes[0]
     const widget = await node.getWidget(0)
@@ -55,10 +55,10 @@ test.describe('Numeric combo stepping', { tag: ['@widget', '@canvas'] }, () => {
         const [nodeX, nodeY, nodeWidth] = node.getBounding()
         return window.app!.canvasPosToClientPos([
           nodeX + nodeWidth - 20,
-          nodeY + window.LiteGraph!['NODE_TITLE_HEIGHT'] + widget.last_y! + 1
+          nodeY + window.LiteGraph!['NODE_TITLE_HEIGHT'] + widget.last_y! + 1,
         ])
       },
-      [node.id, 0] as const
+      [node.id, 0] as const,
     )
 
     await expect.poll(() => widget.getValue()).toBe(8)

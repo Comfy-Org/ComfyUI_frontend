@@ -1,14 +1,14 @@
-import { expect } from '@playwright/test'
-
+import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
+import { TARGET_ID } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 import {
   agentExecutionStoryTest as test,
   runToolCallFrame,
   settleStoryTurn,
-  startStoryTurn
+  startStoryTurn,
 } from '@e2e/tests/agent/agentExecutionStoryFixture'
-import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
-import { nextFrame } from '@e2e/fixtures/utils/timing'
-import { TARGET_ID } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
+import { expect } from '@playwright/test'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
@@ -17,11 +17,11 @@ test.describe(
   () => {
     test('stopping the agent cancels its turn but not the job it submitted', async ({
       rig: { harness, execution },
-      page
+      page,
     }) => {
       const jobId = 'agent-stop-survivor-run-1'
       const executingOutline = harness.targetNode.getByTestId(
-        'node-state-outline-overlay'
+        'node-state-outline-overlay',
       )
 
       await test.step('the agent is mid-run on a job it submitted server-side', async () => {
@@ -38,7 +38,7 @@ test.describe(
           page.waitForResponse('**/api/agent/threads/*/messages/*/cancel'),
           harness.panel
             .getByRole('button', { name: enMessages.agent.stop })
-            .click()
+            .click(),
         ])
         await settleStoryTurn(harness)
         await nextFrame(page)
@@ -55,5 +55,5 @@ test.describe(
         expect(execution.jobCancelRequests()).toEqual([])
       })
     })
-  }
+  },
 )

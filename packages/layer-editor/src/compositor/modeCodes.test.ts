@@ -6,7 +6,7 @@ import {
   BLEND_CODE,
   COMPOSITE_CODE,
   SPACE_CODE,
-  modeUniforms
+  modeUniforms,
 } from './modeCodes'
 
 describe('mode codes', () => {
@@ -23,10 +23,10 @@ describe('mode codes', () => {
 
   it('composite and space codes are unique', () => {
     expect(new Set(Object.values(COMPOSITE_CODE)).size).toBe(
-      Object.keys(COMPOSITE_CODE).length
+      Object.keys(COMPOSITE_CODE).length,
     )
     expect(new Set(Object.values(SPACE_CODE)).size).toBe(
-      Object.keys(SPACE_CODE).length
+      Object.keys(SPACE_CODE).length,
     )
   })
 
@@ -36,18 +36,18 @@ describe('mode codes', () => {
       composite: 1,
       blendSpace: 0,
       compositeSpace: 0,
-      legacy: false
+      legacy: false,
     })
   })
 
   it('encodes a legacy screen layer in perceptual space', () => {
     expect(
-      modeUniforms(resolveMode({ ...defaultMode('screen'), legacy: true }))
+      modeUniforms(resolveMode({ ...defaultMode('screen'), legacy: true })),
     ).toMatchObject({
       blend: 2,
       blendSpace: 1,
       compositeSpace: 1,
-      legacy: true
+      legacy: true,
     })
   })
 
@@ -77,7 +77,7 @@ describe('mode codes', () => {
     ['subtract', 22],
     ['divide', 23],
     ['grain-extract', 24],
-    ['grain-merge', 25]
+    ['grain-merge', 25],
   ])('sends %s to the shader branch %i', ([blend, code]) => {
     expect(
       modeUniforms({
@@ -85,8 +85,8 @@ describe('mode codes', () => {
         composite: 'union',
         blendSpace: 'linear',
         compositeSpace: 'linear',
-        legacy: false
-      }).blend
+        legacy: false,
+      }).blend,
     ).toBe(code)
   })
 
@@ -94,7 +94,7 @@ describe('mode codes', () => {
     ['union', 0],
     ['clip-to-backdrop', 1],
     ['clip-to-layer', 2],
-    ['intersection', 3]
+    ['intersection', 3],
   ])('sends the %s composite to the shader branch %i', ([composite, code]) => {
     expect(
       modeUniforms({
@@ -102,8 +102,8 @@ describe('mode codes', () => {
         composite,
         blendSpace: 'linear',
         compositeSpace: 'linear',
-        legacy: false
-      }).composite
+        legacy: false,
+      }).composite,
     ).toBe(code)
   })
 })

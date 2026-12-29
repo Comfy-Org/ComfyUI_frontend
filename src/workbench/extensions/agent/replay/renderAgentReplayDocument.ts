@@ -29,7 +29,7 @@ function objectString(value: unknown): string {
 
 function stringField(
   value: Record<string, unknown>,
-  field: string
+  field: string,
 ): string | undefined {
   const candidate = value[field]
   return typeof candidate === 'string' ? candidate : undefined
@@ -45,7 +45,7 @@ function eventBody(event: Record<string, unknown>): string {
 }
 
 function renderVisibleEvent(
-  entry: Extract<ReplayEntry, { kind: 'visible_event' }>
+  entry: Extract<ReplayEntry, { kind: 'visible_event' }>,
 ): string {
   const type = stringField(entry.event, 'type') ?? 'event'
   const role = stringField(entry.event, 'role')
@@ -77,7 +77,7 @@ function formatTime(milliseconds: number): string {
 }
 
 function classifyFidelity(
-  bundle: AgentReplayBundleV1
+  bundle: AgentReplayBundleV1,
 ): AgentReplayRenderFidelity {
   return bundle.workflows.length > 0 ? 'panel_only' : 'transcript_only'
 }
@@ -107,7 +107,7 @@ function replayStyle(): string {
 }
 
 export function renderAgentReplayDocument(
-  bundle: AgentReplayBundleV1
+  bundle: AgentReplayBundleV1,
 ): AgentReplayDocument {
   const fidelity = classifyFidelity(bundle)
   const durationMs = bundle.entries.at(-1)?.at_ms ?? 0

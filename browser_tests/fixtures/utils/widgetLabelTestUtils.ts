@@ -1,5 +1,5 @@
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 export const RENAMED_LABEL = 'Renamed Widget Label'
 const WIDGET_NAME = 'text'
@@ -19,7 +19,7 @@ export function renameFirstTextWidget(comfyPage: ComfyPage): Promise<NodeId> {
   return comfyPage.page.evaluate(
     ({ widgetName, label }) => {
       const node = window.app!.graph.nodes.find(
-        (n) => n.type === 'CLIPTextEncode'
+        (n) => n.type === 'CLIPTextEncode',
       )!
       const widget = node.widgets!.find((w) => w.name === widgetName)!
       const input = node.inputs.find((i) => i.widget?.name === widget.name)
@@ -29,43 +29,43 @@ export function renameFirstTextWidget(comfyPage: ComfyPage): Promise<NodeId> {
       input.label = label
       return node.id
     },
-    { widgetName: WIDGET_NAME, label: RENAMED_LABEL }
+    { widgetName: WIDGET_NAME, label: RENAMED_LABEL },
   )
 }
 
 export function countNodesWithRenamedLabel(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<number> {
   return comfyPage.page.evaluate(
     ({ widgetName, label }) =>
       window.app!.graph.nodes.filter(
         (n) =>
           n.type === 'CLIPTextEncode' &&
-          n.widgets?.find((w) => w.name === widgetName)?.label === label
+          n.widgets?.find((w) => w.name === widgetName)?.label === label,
       ).length,
-    { widgetName: WIDGET_NAME, label: RENAMED_LABEL }
+    { widgetName: WIDGET_NAME, label: RENAMED_LABEL },
   )
 }
 
 export function nodeExists(
   comfyPage: ComfyPage,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): Promise<boolean> {
   return comfyPage.page.evaluate(
     (id) => !!window.app!.graph.getNodeById(id),
-    nodeId
+    nodeId,
   )
 }
 
 export function labelForNode(
   comfyPage: ComfyPage,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): Promise<string | undefined> {
   return comfyPage.page.evaluate(
     ({ id, widgetName }) =>
       window
         .app!.graph.getNodeById(id)
         ?.widgets?.find((w) => w.name === widgetName)?.label,
-    { id: nodeId, widgetName: WIDGET_NAME }
+    { id: nodeId, widgetName: WIDGET_NAME },
   )
 }

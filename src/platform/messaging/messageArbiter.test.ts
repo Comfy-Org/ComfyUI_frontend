@@ -5,7 +5,7 @@ import type {
   ArbiterInput,
   ArbiterOutcome,
   MessageEnvelope,
-  MessageExposure
+  MessageExposure,
 } from './messageArbiter'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -13,7 +13,7 @@ const NOW = Date.UTC(2026, 10, 22, 12)
 
 function message(
   id: string,
-  overrides: Partial<MessageEnvelope> = {}
+  overrides: Partial<MessageEnvelope> = {},
 ): MessageEnvelope {
   return {
     id,
@@ -25,7 +25,7 @@ function message(
     endsAt: NOW + 30 * DAY,
     switchedOff: false,
     forUser: true,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -33,17 +33,17 @@ const M = {
   tour: message('ftux-tour', { class: 'onboarding', form: 'tour' }),
   major: message('release-2.0-dialog', {
     form: 'dialog',
-    replaces: 'whatsnew-v1.30'
+    replaces: 'whatsnew-v1.30',
   }),
   whatsnew: message('whatsnew-v1.30'),
   whatsnewAfter: message('whatsnew-after-update', { source: 'follow_up' }),
   agent: message('agent-onboarding', {
     class: 'onboarding',
     source: 'user_started',
-    endsAt: undefined
+    endsAt: undefined,
   }),
   nps: message('nps', { class: 'research' }),
-  promo: message('comfy-pro-promo', { class: 'promotion' })
+  promo: message('comfy-pro-promo', { class: 'promotion' }),
 }
 
 type Setup = Partial<Omit<ArbiterInput, 'user' | 'screen' | 'budget'>> & {
@@ -64,20 +64,20 @@ function input(setup: Setup): ArbiterInput {
       firstSession: false,
       signedUpAt: NOW - 90 * DAY,
       tester: false,
-      ...setup.user
+      ...setup.user,
     },
     screen: {
       dialogOpen: false,
       unresolvedError: false,
       onboardingRunning: false,
-      ...setup.screen
+      ...setup.screen,
     },
     budget: {
       pushedToday: false,
       testerPushToday: false,
       payAskToday: false,
-      ...setup.budget
-    }
+      ...setup.budget,
+    },
   }
 }
 
@@ -93,85 +93,85 @@ const PLAYBOOK_CASES: PolicyCase[] = [
     id: 'new-user-first-session',
     setup: {
       user: { firstSession: true, signedUpAt: NOW },
-      candidates: [M.tour, M.whatsnew, M.nps]
+      candidates: [M.tour, M.whatsnew, M.nps],
     },
     expect: { 'ftux-tour': 'show', 'whatsnew-v1.30': 'suppress', nps: 'defer' },
-    slot: 'ftux-tour'
+    slot: 'ftux-tour',
   },
   {
     id: 'survey-this-morning',
     setup: {
       lastShownAt: { research: NOW - DAY },
-      candidates: [M.whatsnew, M.nps]
+      candidates: [M.whatsnew, M.nps],
     },
     expect: { 'whatsnew-v1.30': 'show', nps: 'defer' },
-    slot: 'whatsnew-v1.30'
+    slot: 'whatsnew-v1.30',
   },
   {
     id: 'update-followup',
     setup: { budget: { pushedToday: true }, candidates: [M.whatsnewAfter] },
     expect: { 'whatsnew-after-update': 'show' },
-    slot: null
+    slot: null,
   },
   {
     id: 'update-followup-dialog',
     setup: {
       budget: { pushedToday: true },
       screen: { dialogOpen: true },
-      candidates: [M.whatsnewAfter]
+      candidates: [M.whatsnewAfter],
     },
     expect: { 'whatsnew-after-update': 'defer' },
-    slot: null
+    slot: null,
   },
   {
     id: 'user-working',
     setup: { moment: 'working', candidates: [M.whatsnew, M.nps] },
     expect: { 'whatsnew-v1.30': 'defer', nps: 'defer' },
-    slot: null
+    slot: null,
   },
   {
     id: 'run-fails',
     setup: {
       moment: 'break',
       screen: { unresolvedError: true },
-      candidates: [M.nps]
+      candidates: [M.nps],
     },
     expect: { nps: 'defer' },
-    slot: null
+    slot: null,
   },
   {
     id: 'out-of-credits-promo',
     setup: { budget: { payAskToday: true }, candidates: [M.promo] },
     expect: { 'comfy-pro-promo': 'defer' },
-    slot: null
+    slot: null,
   },
   {
     id: 'new-user-clicks-agent',
     setup: {
       user: { firstSession: true, signedUpAt: NOW },
-      candidates: [M.tour, M.agent]
+      candidates: [M.tour, M.agent],
     },
     expect: { 'ftux-tour': 'show', 'agent-onboarding': 'defer' },
-    slot: 'ftux-tour'
+    slot: 'ftux-tour',
   },
   {
     id: 'day-2-opens-agent',
     setup: {
       user: { signedUpAt: NOW - DAY },
-      candidates: [M.whatsnew, M.nps, M.agent]
+      candidates: [M.whatsnew, M.nps, M.agent],
     },
     expect: {
       'whatsnew-v1.30': 'displace',
       nps: 'defer',
-      'agent-onboarding': 'show'
+      'agent-onboarding': 'show',
     },
-    slot: null
+    slot: null,
   },
   {
     id: 'card-and-nps',
     setup: { candidates: [M.whatsnew, M.nps] },
     expect: { 'whatsnew-v1.30': 'show', nps: 'defer' },
-    slot: 'whatsnew-v1.30'
+    slot: 'whatsnew-v1.30',
   },
   {
     id: 'major-release-day',
@@ -179,10 +179,10 @@ const PLAYBOOK_CASES: PolicyCase[] = [
     expect: {
       'release-2.0-dialog': 'show',
       'whatsnew-v1.30': 'suppress',
-      nps: 'defer'
+      nps: 'defer',
     },
-    slot: 'release-2.0-dialog'
-  }
+    slot: 'release-2.0-dialog',
+  },
 ]
 
 const results = (setup: Setup) => {
@@ -190,8 +190,8 @@ const results = (setup: Setup) => {
   return {
     slot: pushedSlot,
     results: Object.fromEntries(
-      Object.entries(outcomes).map(([id, o]) => [id, o.result])
-    )
+      Object.entries(outcomes).map(([id, o]) => [id, o.result]),
+    ),
   }
 }
 
@@ -210,15 +210,15 @@ describe('decideMessages: runtime contract', () => {
     ['no end date', { endsAt: undefined }, 'missing_record'],
     ['kill switch on', { switchedOff: true }, 'turned_off'],
     ['end date passed', { endsAt: NOW - 1 }, 'ended'],
-    ['audience excludes the user', { forUser: false }, 'not_for_user']
+    ['audience excludes the user', { forUser: false }, 'not_for_user'],
   ] as const)(
     'suppresses a pushed message with %s, even if cached',
     ([, overrides, expected]) => {
       expect(reason({ candidates: [message('m', overrides)] }, 'm')).toEqual({
         result: 'suppress',
-        reason: expected
+        reason: expected,
       })
-    }
+    },
   )
 
   it('keeps a done message done across a text edit (same ID, new version)', () => {
@@ -226,10 +226,10 @@ describe('decideMessages: runtime contract', () => {
       reason(
         {
           exposure: { m: { done: true, showings: 1 } },
-          candidates: [message('m', { version: 2 })]
+          candidates: [message('m', { version: 2 })],
         },
-        'm'
-      )
+        'm',
+      ),
     ).toEqual({ result: 'suppress', reason: 'dismissed' })
   })
 
@@ -237,19 +237,19 @@ describe('decideMessages: runtime contract', () => {
     expect(
       results({
         exposure: { old: { done: true, showings: 1 } },
-        candidates: [message('old'), message('fix', { replaces: 'old' })]
-      })
+        candidates: [message('old'), message('fix', { replaces: 'old' })],
+      }),
     ).toEqual({ results: { old: 'suppress', fix: 'show' }, slot: 'fix' })
   })
 
   it('shows a correction even when its ID sorts after the one it replaces', () => {
     expect(
       results({
-        candidates: [message('a-old'), message('z-fix', { replaces: 'a-old' })]
-      })
+        candidates: [message('a-old'), message('z-fix', { replaces: 'a-old' })],
+      }),
     ).toEqual({
       results: { 'a-old': 'suppress', 'z-fix': 'show' },
-      slot: 'z-fix'
+      slot: 'z-fix',
     })
   })
 
@@ -257,42 +257,42 @@ describe('decideMessages: runtime contract', () => {
     ['critical', 'show'],
     ['recommended_update', 'show'],
     ['onboarding', 'show'],
-    ['announcement', 'defer']
+    ['announcement', 'defer'],
   ] as const)(
     'with the daily push used, a pushed %s message gets %s',
     ([cls, expected]) => {
       expect(
         results({
           budget: { pushedToday: true },
-          candidates: [message('m', { class: cls, form: 'card' })]
-        }).results
+          candidates: [message('m', { class: cls, form: 'card' })],
+        }).results,
       ).toEqual({ m: expected })
-    }
+    },
   )
 
   it('gives one result per ID when a candidate repeats', () => {
     expect(
-      results({ candidates: [message('m'), message('m', { version: 2 })] })
+      results({ candidates: [message('m'), message('m', { version: 2 })] }),
     ).toEqual({ results: { m: 'show' }, slot: 'm' })
   })
 
   it('keeps an outcome for an ID that is an object key', () => {
     expect(results({ candidates: [message('__proto__')] })).toEqual({
       results: { ['__proto__']: 'show' },
-      slot: '__proto__'
+      slot: '__proto__',
     })
   })
 
   it('returns a critical message after 3 showings, but not other messages', () => {
     const exposure = {
       sec: { done: false, showings: 3 },
-      m: { done: false, showings: 3 }
+      m: { done: false, showings: 3 },
     }
     expect(
       results({
         exposure,
-        candidates: [message('sec', { class: 'critical' }), message('m')]
-      })
+        candidates: [message('sec', { class: 'critical' }), message('m')],
+      }),
     ).toEqual({ results: { sec: 'show', m: 'suppress' }, slot: 'sec' })
   })
 
@@ -301,40 +301,40 @@ describe('decideMessages: runtime contract', () => {
       reason(
         {
           exposure: {
-            sec: { done: false, showings: 1, closedThisSession: true }
+            sec: { done: false, showings: 1, closedThisSession: true },
           },
-          candidates: [message('sec', { class: 'critical' })]
+          candidates: [message('sec', { class: 'critical' })],
         },
-        'sec'
-      )
+        'sec',
+      ),
     ).toEqual({ result: 'defer', reason: 'next_session' })
   })
 
   it('gives an opted-in tester one extra push for feedback only', () => {
     const feedback = message('nightly-survey', {
       class: 'research',
-      testerFeedback: true
+      testerFeedback: true,
     })
     const used = { pushedToday: true }
     expect(
       results({
         user: { tester: true },
         budget: used,
-        candidates: [feedback, M.promo]
-      })
+        candidates: [feedback, M.promo],
+      }),
     ).toEqual({
       results: { 'nightly-survey': 'show', 'comfy-pro-promo': 'defer' },
-      slot: 'nightly-survey'
+      slot: 'nightly-survey',
     })
     expect(
       results({
         user: { tester: true },
         budget: { ...used, testerPushToday: true },
-        candidates: [feedback]
-      }).results
+        candidates: [feedback],
+      }).results,
     ).toEqual({ 'nightly-survey': 'defer' })
     expect(results({ budget: used, candidates: [feedback] }).results).toEqual({
-      'nightly-survey': 'defer'
+      'nightly-survey': 'defer',
     })
   })
 
@@ -345,17 +345,17 @@ describe('decideMessages: runtime contract', () => {
     ['break', 'dialog', 'defer'],
     ['break', 'banner', 'defer'],
     ['session_start', 'dialog', 'show'],
-    ['session_start', 'banner', 'show']
+    ['session_start', 'banner', 'show'],
   ] as const)('at %s a pushed %s gets %s', ([moment, form, expected]) => {
     expect(
-      results({ moment, candidates: [message('m', { form })] }).results
+      results({ moment, candidates: [message('m', { form })] }).results,
     ).toEqual({ m: expected })
   })
 
   it('moves a message up in its last 3 days', () => {
     const ending = message('promo', {
       class: 'promotion',
-      endsAt: NOW + 2 * DAY
+      endsAt: NOW + 2 * DAY,
     })
     expect(results({ candidates: [M.whatsnew, ending] }).slot).toBe('promo')
   })
@@ -364,10 +364,10 @@ describe('decideMessages: runtime contract', () => {
     const boosted = (until: number) =>
       message('nps', { class: 'research', boostedUntil: until })
     expect(results({ candidates: [M.whatsnew, boosted(NOW + DAY)] }).slot).toBe(
-      'nps'
+      'nps',
     )
     expect(results({ candidates: [M.whatsnew, boosted(NOW - 1)] }).slot).toBe(
-      'whatsnew-v1.30'
+      'whatsnew-v1.30',
     )
   })
 
@@ -375,7 +375,7 @@ describe('decideMessages: runtime contract', () => {
     const snoozed = (until: number) =>
       results({
         exposure: { m: { done: false, showings: 1, snoozedUntil: until } },
-        candidates: [message('m')]
+        candidates: [message('m')],
       }).results
     expect(snoozed(NOW + DAY)).toEqual({ m: 'defer' })
     expect(snoozed(NOW - 1)).toEqual({ m: 'show' })
@@ -384,7 +384,7 @@ describe('decideMessages: runtime contract', () => {
   it('keeps a session-start dialog on screen when the user starts something', () => {
     expect(results({ candidates: [M.major, M.agent] })).toEqual({
       results: { 'release-2.0-dialog': 'show', 'agent-onboarding': 'show' },
-      slot: 'release-2.0-dialog'
+      slot: 'release-2.0-dialog',
     })
   })
 
@@ -420,7 +420,7 @@ describe('decideMessages: decision boundaries', () => {
     ['outside the audience', { forUser: false }, 'suppress'],
     ['not started', { startsAt: NOW + 1 }, 'defer'],
     ['ended', { endsAt: NOW }, 'suppress'],
-    ['missing its record', { owner: undefined }, 'suppress']
+    ['missing its record', { owner: undefined }, 'suppress'],
   ] as const)(
     'keeps the old message when the correction is %s',
     ([, overrides, correctionResult]) => {
@@ -428,14 +428,14 @@ describe('decideMessages: decision boundaries', () => {
         results({
           candidates: [
             message('old'),
-            message('fix', { replaces: 'old', ...overrides })
-          ]
-        })
+            message('fix', { replaces: 'old', ...overrides }),
+          ],
+        }),
       ).toEqual({
         results: { old: 'show', fix: correctionResult },
-        slot: 'old'
+        slot: 'old',
       })
-    }
+    },
   )
 
   it('shows a pushed message on its third showing and not its fourth', () => {
@@ -443,9 +443,9 @@ describe('decideMessages: decision boundaries', () => {
       reason(
         {
           exposure: { m: { done: false, showings } },
-          candidates: [message('m')]
+          candidates: [message('m')],
         },
-        'm'
+        'm',
       )
     expect(after(2)).toEqual(shown)
     expect(after(3)).toEqual({ result: 'suppress', reason: 'shown_out' })
@@ -456,9 +456,9 @@ describe('decideMessages: decision boundaries', () => {
       reason(
         {
           lastShownAt: { research: NOW - ago },
-          candidates: [message('nps', { class: 'research' })]
+          candidates: [message('nps', { class: 'research' })],
         },
-        'nps'
+        'nps',
       )
     expect(since(30 * DAY - 1)).toEqual({ result: 'defer', reason: 'cooldown' })
     expect(since(30 * DAY)).toEqual(shown)
@@ -468,8 +468,8 @@ describe('decideMessages: decision boundaries', () => {
     expect(
       reason(
         { lastShownAt: { announcement: NOW - 1 }, candidates: [message('m')] },
-        'm'
-      )
+        'm',
+      ),
     ).toEqual(shown)
   })
 
@@ -478,13 +478,13 @@ describe('decideMessages: decision boundaries', () => {
       reason(
         {
           user: { signedUpAt: NOW - ago },
-          candidates: [message('nps', { class: 'research' })]
+          candidates: [message('nps', { class: 'research' })],
         },
-        'nps'
+        'nps',
       )
     expect(signedUp(7 * DAY - 1)).toEqual({
       result: 'defer',
-      reason: 'too_early'
+      reason: 'too_early',
     })
     expect(signedUp(7 * DAY)).toEqual(shown)
   })
@@ -493,8 +493,8 @@ describe('decideMessages: decision boundaries', () => {
     expect(
       results({
         screen: { unresolvedError: true },
-        candidates: [message('sec', { class: 'critical' }), message('m')]
-      })
+        candidates: [message('sec', { class: 'critical' }), message('m')],
+      }),
     ).toEqual({ results: { sec: 'show', m: 'defer' }, slot: 'sec' })
   })
 
@@ -503,9 +503,9 @@ describe('decideMessages: decision boundaries', () => {
       reason(
         {
           screen: { onboardingRunning: true },
-          candidates: [message('m', overrides)]
+          candidates: [message('m', overrides)],
         },
-        'm'
+        'm',
       )
     expect(during({})).toEqual({ result: 'defer', reason: 'in_onboarding' })
     expect(during({ class: 'onboarding' })).toEqual(shown)
@@ -514,7 +514,7 @@ describe('decideMessages: decision boundaries', () => {
   it('shows a user-started message while the user is working', () => {
     expect(results({ moment: 'working', candidates: [M.agent] })).toEqual({
       results: { 'agent-onboarding': 'show' },
-      slot: null
+      slot: null,
     })
   })
 
@@ -527,17 +527,17 @@ describe('decideMessages: decision boundaries', () => {
 
   it('does not displace a critical message when the user starts something', () => {
     expect(
-      results({ candidates: [message('sec', { class: 'critical' }), M.agent] })
+      results({ candidates: [message('sec', { class: 'critical' }), M.agent] }),
     ).toEqual({
       results: { sec: 'show', 'agent-onboarding': 'show' },
-      slot: 'sec'
+      slot: 'sec',
     })
   })
 
   it('does not displace the slot for a follow-up message', () => {
     expect(results({ candidates: [M.whatsnew, M.whatsnewAfter] })).toEqual({
       results: { 'whatsnew-v1.30': 'show', 'whatsnew-after-update': 'show' },
-      slot: 'whatsnew-v1.30'
+      slot: 'whatsnew-v1.30',
     })
   })
 
@@ -546,9 +546,9 @@ describe('decideMessages: decision boundaries', () => {
       results({
         candidates: [
           message('promo', { class: 'promotion', boostedUntil: NOW + DAY }),
-          message('tour', { class: 'onboarding' })
-        ]
-      })
+          message('tour', { class: 'onboarding' }),
+        ],
+      }),
     ).toEqual({ results: { tour: 'show', promo: 'defer' }, slot: 'tour' })
   })
 
@@ -556,10 +556,10 @@ describe('decideMessages: decision boundaries', () => {
     const ending = (endsAt: number) =>
       message('promo', { class: 'promotion', endsAt })
     expect(
-      results({ candidates: [M.whatsnew, ending(NOW + 3 * DAY)] }).slot
+      results({ candidates: [M.whatsnew, ending(NOW + 3 * DAY)] }).slot,
     ).toBe('promo')
     expect(
-      results({ candidates: [M.whatsnew, ending(NOW + 3 * DAY + 1)] }).slot
+      results({ candidates: [M.whatsnew, ending(NOW + 3 * DAY + 1)] }).slot,
     ).toBe('whatsnew-v1.30')
   })
 
@@ -568,15 +568,15 @@ describe('decideMessages: decision boundaries', () => {
     const recent = message('z-new', { startsAt: NOW })
     expect(results({ candidates: [old, recent] })).toEqual({
       results: { 'a-old': 'suppress', 'z-new': 'show' },
-      slot: 'z-new'
+      slot: 'z-new',
     })
     expect(results({ candidates: [recent, old] })).toEqual({
       results: { 'a-old': 'suppress', 'z-new': 'show' },
-      slot: 'z-new'
+      slot: 'z-new',
     })
     expect(reason({ candidates: [old, recent] }, 'a-old')).toEqual({
       result: 'suppress',
-      reason: 'superseded'
+      reason: 'superseded',
     })
   })
 })
@@ -585,13 +585,13 @@ describe('mergeExposure', () => {
   const state = (s: Partial<MessageExposure>): MessageExposure => ({
     done: false,
     showings: 0,
-    ...s
+    ...s,
   })
 
   it.for([
     ['done on the install', state({ done: true }), state({}), true],
     ['done on the account', state({}), state({ done: true }), true],
-    ['done nowhere', state({}), state({}), false]
+    ['done nowhere', state({}), state({}), false],
   ] as const)('keeps done when %s', ([, install, account, done]) => {
     expect(mergeExposure(account, install).done).toBe(done)
   })
@@ -600,20 +600,20 @@ describe('mergeExposure', () => {
     expect(
       mergeExposure(
         state({ showings: 1, snoozedUntil: NOW + DAY }),
-        state({ showings: 2, snoozedUntil: NOW + 3 * DAY })
-      )
+        state({ showings: 2, snoozedUntil: NOW + 3 * DAY }),
+      ),
     ).toEqual({ done: false, showings: 2, snoozedUntil: NOW + 3 * DAY })
   })
 
   it('takes the install state when the account has none', () => {
     expect(mergeExposure(undefined, state({ showings: 2 }))).toEqual(
-      state({ showings: 2 })
+      state({ showings: 2 }),
     )
   })
 
   it.for([
     ['the install', state({ closedThisSession: true }), state({})],
-    ['the account', state({}), state({ closedThisSession: true })]
+    ['the account', state({}), state({ closedThisSession: true })],
   ] as const)('keeps a session close from %s', ([, install, account]) => {
     expect(mergeExposure(account, install).closedThisSession).toBe(true)
   })

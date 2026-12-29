@@ -3,25 +3,24 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
 import {
   createMockCanvas,
   createMockCanvasRenderingContext2D,
   createTestCanvasElement,
-  stubCanvasGetContext
+  stubCanvasGetContext,
 } from '@/utils/__tests__/canvasTestUtils'
-
-import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
 
 function createMockLGraphCanvas() {
   return createMockCanvas({
     canvas: {
       addEventListener: vi.fn(),
-      removeEventListener: vi.fn()
+      removeEventListener: vi.fn(),
     },
     ds: {
       offset: [0, 0],
-      scale: 1
-    }
+      scale: 1,
+    },
   })
 }
 
@@ -33,14 +32,14 @@ describe('TransformPane', () => {
       mockCanvas.ds.offset = [100, 50]
       render(TransformPane, {
         props: {
-          canvas: mockCanvas
-        }
+          canvas: mockCanvas,
+        },
       })
       await nextTick()
 
       const transformPane = screen.getByTestId('transform-pane')
       expect(transformPane.getAttribute('style')).toContain(
-        'transform: scale3d(2, 2, 2) translate3d(100px, 50px, 0)'
+        'transform: scale3d(2, 2, 2) translate3d(100px, 50px, 0)',
       )
     })
 
@@ -48,11 +47,11 @@ describe('TransformPane', () => {
       const mockCanvas = createMockLGraphCanvas()
       render(TransformPane, {
         props: {
-          canvas: mockCanvas
+          canvas: mockCanvas,
         },
         slots: {
-          default: '<div class="test-content">Test Node</div>'
-        }
+          default: '<div class="test-content">Test Node</div>',
+        },
       })
 
       expect(screen.getByText('Test Node')).toBeInTheDocument()
@@ -66,12 +65,12 @@ describe('TransformPane', () => {
       const canvas = new LGraphCanvas(
         createTestCanvasElement({ ctx }),
         new LGraph(),
-        { skip_render: true, skip_events: true }
+        { skip_render: true, skip_events: true },
       )
       render(TransformPane, {
         props: {
-          canvas
-        }
+          canvas,
+        },
       })
       await nextTick()
       const transformPane = screen.getByTestId('transform-pane')
@@ -80,26 +79,26 @@ describe('TransformPane', () => {
       canvas.ds.scale = 2
       await nextTick()
       expect(transformPane).toHaveStyle({
-        transform: 'scale3d(1, 1, 1) translate3d(0px, 0px, 0)'
+        transform: 'scale3d(1, 1, 1) translate3d(0px, 0px, 0)',
       })
 
       canvas.draw()
       await nextTick()
       expect(transformPane).toHaveStyle({
-        transform: 'scale3d(2, 2, 2) translate3d(37px, -19px, 0)'
+        transform: 'scale3d(2, 2, 2) translate3d(37px, -19px, 0)',
       })
 
       canvas.setCanvas(createTestCanvasElement({ ctx }), true)
       canvas.ds.offset = [-23, 41]
       await nextTick()
       expect(transformPane).toHaveStyle({
-        transform: 'scale3d(2, 2, 2) translate3d(37px, -19px, 0)'
+        transform: 'scale3d(2, 2, 2) translate3d(37px, -19px, 0)',
       })
 
       canvas.draw()
       await nextTick()
       expect(transformPane).toHaveStyle({
-        transform: 'scale3d(2, 2, 2) translate3d(-23px, 41px, 0)'
+        transform: 'scale3d(2, 2, 2) translate3d(-23px, 41px, 0)',
       })
     })
   })
@@ -109,8 +108,8 @@ describe('TransformPane', () => {
       const mockCanvas = createMockLGraphCanvas()
       render(TransformPane, {
         props: {
-          canvas: mockCanvas
-        }
+          canvas: mockCanvas,
+        },
       })
 
       await nextTick()
@@ -118,7 +117,7 @@ describe('TransformPane', () => {
       expect(mockCanvas.canvas.addEventListener).toHaveBeenCalledWith(
         'wheel',
         expect.any(Function),
-        expect.any(Object)
+        expect.any(Object),
       )
     })
 
@@ -126,8 +125,8 @@ describe('TransformPane', () => {
       const mockCanvas = createMockLGraphCanvas()
       const { unmount } = render(TransformPane, {
         props: {
-          canvas: mockCanvas
-        }
+          canvas: mockCanvas,
+        },
       })
 
       await nextTick()
@@ -136,7 +135,7 @@ describe('TransformPane', () => {
       expect(mockCanvas.canvas.removeEventListener).toHaveBeenCalledWith(
         'wheel',
         expect.any(Function),
-        expect.any(Object)
+        expect.any(Object),
       )
     })
   })
@@ -146,8 +145,8 @@ describe('TransformPane', () => {
       const mockCanvas = createMockLGraphCanvas()
       render(TransformPane, {
         props: {
-          canvas: mockCanvas
-        }
+          canvas: mockCanvas,
+        },
       })
 
       const transformPane = screen.getByTestId('transform-pane')
@@ -164,8 +163,8 @@ describe('TransformPane', () => {
     it('should handle null canvas gracefully', () => {
       render(TransformPane, {
         props: {
-          canvas: undefined
-        }
+          canvas: undefined,
+        },
       })
 
       expect(screen.getByTestId('transform-pane')).toBeInTheDocument()

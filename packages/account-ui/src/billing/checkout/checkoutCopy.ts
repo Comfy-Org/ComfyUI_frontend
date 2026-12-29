@@ -115,6 +115,7 @@ export interface CheckoutInviteCopy {
   readonly pendingInviteCount: (count: number) => string
   readonly seatLimitExceeded: (max: number, overage: number) => string
   readonly invitedMessage: (emails: string, count: number) => string
+  readonly alreadyInvitedOrMember: (emails: string, count: number) => string
   readonly failedCount: (count: number) => string
 }
 
@@ -128,7 +129,7 @@ export type CopySegment<Key extends string> =
  */
 export function splitPlaceholders<Key extends string>(
   text: string,
-  keys: readonly Key[]
+  keys: readonly Key[],
 ): CopySegment<Key>[] {
   const pattern = new RegExp(`\\{(${keys.join('|')})\\}`, 'g')
   const segments: CopySegment<Key>[] = []

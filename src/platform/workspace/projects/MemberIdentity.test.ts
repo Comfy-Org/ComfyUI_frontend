@@ -10,18 +10,18 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 describe('MemberIdentity', () => {
   it.for([
     ['ada lovelace', 'A'],
     ['😀 Smile', '😀'],
-    ['', '?']
+    ['', '?'],
   ])('shows %j with the initial %s', ([name, initial]) => {
     render(MemberIdentity, {
       props: { name, email: 'x@example.com' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByText(initial)).toBeInTheDocument()
@@ -40,7 +40,7 @@ describe('MemberIdentity', () => {
     renderIdentity({
       name: 'Ada Lovelace',
       email: 'ada@example.com',
-      you: true
+      you: true,
     })
 
     expect(screen.getByText('Ada Lovelace')).toHaveTextContent(/^Ada Lovelace$/)
@@ -52,13 +52,13 @@ describe('MemberIdentity', () => {
     async (text) => {
       const user = renderIdentity({
         name: 'Ada Lovelace',
-        email: 'ada@example.com'
+        email: 'ada@example.com',
       })
 
       await user.hover(screen.getByText(text))
 
       expect(await screen.findByTestId('tooltip-text')).toHaveTextContent(text)
-    }
+    },
   )
 
   it('shows the email line only when it differs from the name', () => {

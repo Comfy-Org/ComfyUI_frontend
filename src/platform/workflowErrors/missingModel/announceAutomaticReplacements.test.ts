@@ -7,7 +7,7 @@ import type { MissingModelCandidate } from '@/platform/workflowErrors/missingMod
 function rewritten(
   from: string,
   to: string,
-  replacedAutomatically?: boolean
+  replacedAutomatically?: boolean,
 ): MissingModelCandidate {
   return {
     nodeType: 'UNETLoader',
@@ -16,7 +16,7 @@ function rewritten(
     isMissing: false,
     name: to,
     rewrittenFrom: from,
-    replacedAutomatically
+    replacedAutomatically,
   }
 }
 
@@ -26,7 +26,7 @@ describe('announceAutomaticReplacements', () => {
       rewritten('a-fp8.safetensors', 'a-bf16.safetensors', true),
       rewritten('a-fp8.safetensors', 'a-bf16.safetensors', true),
       rewritten('x/b.safetensors', 'b.safetensors', true),
-      rewritten('SDXL/c.safetensors', 'SDXL\\c.safetensors')
+      rewritten('SDXL/c.safetensors', 'SDXL\\c.safetensors'),
     ])
 
     expect(useToast().toasts).toMatchObject([
@@ -34,14 +34,14 @@ describe('announceAutomaticReplacements', () => {
         kind: 'info',
         title: 'Replaced 2 missing models',
         description:
-          'a-fp8.safetensors → a-bf16.safetensors\nx/b.safetensors → b.safetensors'
-      }
+          'a-fp8.safetensors → a-bf16.safetensors\nx/b.safetensors → b.safetensors',
+      },
     ])
   })
 
   it('shows nothing when only separators were fixed', () => {
     announceAutomaticReplacements([
-      rewritten('SDXL/c.safetensors', 'SDXL\\c.safetensors')
+      rewritten('SDXL/c.safetensors', 'SDXL\\c.safetensors'),
     ])
 
     expect(useToast().toasts).toEqual([])

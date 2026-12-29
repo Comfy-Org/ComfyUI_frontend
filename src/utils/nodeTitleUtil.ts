@@ -12,7 +12,7 @@ type ResolveNodeDisplayNameOptions = {
 
 export function resolveNodeDisplayName(
   node: NodeTitleInfo | null | undefined,
-  options: ResolveNodeDisplayNameOptions
+  options: ResolveNodeDisplayNameOptions,
 ): string {
   if (!node) return options.emptyLabel
 

@@ -1,8 +1,8 @@
 import * as fs from 'fs'
 
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 import { comfyPageFixture as test } from '../browser_tests/fixtures/ComfyPage'
 import type { WidgetLabels } from './nodeDefLocaleSerializer'
@@ -14,7 +14,7 @@ const nodeDefsPath = './src/locales/en/nodeDefs.json'
 test('collect-i18n-node-defs', async ({ comfyPage }) => {
   await comfyPage.page.route('**/view**', async (route) => {
     await route.fulfill({
-      body: JSON.stringify({})
+      body: JSON.stringify({}),
     })
   })
 
@@ -34,7 +34,7 @@ test('collect-i18n-node-defs', async ({ comfyPage }) => {
     for (const nodeDef of nodeDefs) {
       const inputNames = Object.values(nodeDef.inputs).flatMap(
         (input): string[] =>
-          typeof input.name === 'string' ? [input.name] : input.name
+          typeof input.name === 'string' ? [input.name] : input.name,
       )
 
       if (!inputNames.length) continue
@@ -51,22 +51,22 @@ test('collect-i18n-node-defs', async ({ comfyPage }) => {
             return Object.fromEntries(
               node.widgets
                 .filter(
-                  (widget) => widget.name && !inputNames.includes(widget.name)
+                  (widget) => widget.name && !inputNames.includes(widget.name),
                 )
-                .map((widget) => [widget.name, widget.label])
+                .map((widget) => [widget.name, widget.label]),
             )
           },
           {
             nodeName: nodeDef.name,
             displayName: nodeDef.display_name,
-            inputNames
-          }
+            inputNames,
+          },
         )
 
         const runtimeWidgets = Object.fromEntries(
           Object.entries(widgetsMappings)
             .sort((a, b) => a[0].localeCompare(b[0]))
-            .map(([key, name]) => [key, { name }])
+            .map(([key, name]) => [key, { name }]),
         )
 
         if (Object.keys(runtimeWidgets).length > 0) {
@@ -74,7 +74,7 @@ test('collect-i18n-node-defs', async ({ comfyPage }) => {
         }
       } catch (error) {
         console.error(
-          `Failed to extract widgets from ${nodeDef.name}: ${error}`
+          `Failed to extract widgets from ${nodeDef.name}: ${error}`,
         )
       } finally {
         await comfyPage.nextFrame()
@@ -95,11 +95,11 @@ test('collect-i18n-node-defs', async ({ comfyPage }) => {
       {
         ...locale,
         dataTypes,
-        nodeCategories
+        nodeCategories,
       },
       null,
-      2
-    )
+      2,
+    ),
   )
 
   fs.writeFileSync(nodeDefsPath, JSON.stringify(nodeDefinitions, null, 2))

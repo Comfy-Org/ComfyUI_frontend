@@ -7,7 +7,7 @@ import type {
   DeductionFormat,
   DiscountRow,
   LedgerContext,
-  SummaryLedger
+  SummaryLedger,
 } from '@/checkout/summaryLedger'
 import { balanceRow, discountRow } from '@/checkout/summaryLedger'
 
@@ -27,7 +27,7 @@ const REASON_ROW = {
   promo_code: (format, reason) =>
     discountRow(format, reason.discount ?? {}, reason.amount_cents),
   subscription_discount: (format, reason) =>
-    discountRow(format, reason.discount ?? {}, reason.amount_cents)
+    discountRow(format, reason.discount ?? {}, reason.amount_cents),
 } satisfies Record<
   BillingChargeReason['kind'],
   (format: DeductionFormat, reason: BillingChargeReason) => DiscountRow
@@ -40,7 +40,7 @@ const REASON_ROW = {
  */
 export function successBreakdown(
   page: CheckoutPage,
-  { t, locale }: Pick<LedgerContext, 't' | 'locale'>
+  { t, locale }: Pick<LedgerContext, 't' | 'locale'>,
 ): SuccessBreakdown | undefined {
   if (page.kind !== 'terminal' || endingOf(page)?.kind !== 'success')
     return undefined
@@ -51,16 +51,16 @@ export function successBreakdown(
 
   const format: DeductionFormat = {
     t,
-    money: (cents) => formatQuoteMoney(cents, breakdown.currency, locale)
+    money: (cents) => formatQuoteMoney(cents, breakdown.currency, locale),
   }
   return {
     deductions: breakdown.reasons.map((reason) =>
-      REASON_ROW[reason.kind](format, reason)
+      REASON_ROW[reason.kind](format, reason),
     ),
     paidToday: {
       label: t(`${R}.paidToday`, {}),
       amount: format.money(breakdown.amount_charged_cents),
-      sublines: breakdown.prorated ? [t(`${R}.prorated`, {})] : []
-    }
+      sublines: breakdown.prorated ? [t(`${R}.prorated`, {})] : [],
+    },
   }
 }

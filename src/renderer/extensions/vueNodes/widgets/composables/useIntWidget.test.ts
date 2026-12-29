@@ -1,15 +1,15 @@
+import type { INumericWidget } from '@comfyorg/graph-model/widgets'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { INumericWidget } from '@comfyorg/graph-model/widgets'
 import {
   _for_testing,
-  useIntWidget
+  useIntWidget,
 } from '@/renderer/extensions/vueNodes/widgets/composables/useIntWidget'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/core/graph/widgets/valueControlWidgets'), () => ({
-  addValueControlWidget: vi.fn()
+  addValueControlWidget: vi.fn(),
 }))
 
 const { onValueChange } = _for_testing
@@ -26,7 +26,7 @@ describe('useIntWidget', () => {
       default: 0x45edf5,
       min: 0,
       max: 0xffffff,
-      display: 'color'
+      display: 'color',
     })
 
     expect(widget.type).toBe('color')
@@ -45,7 +45,7 @@ describe('useIntWidget', () => {
         name: 'test_widget',
         y: 0,
         options: {},
-        value: 0
+        value: 0,
       } as Partial<INumericWidget> as INumericWidget
     })
 

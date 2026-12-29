@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "重新路由样条偏移",
-    "tooltip": "贝塞尔控制点从重新路由中心点的偏移"
+    "tooltip": "相对于重路由中心点的贝塞尔控制点偏移量"
   },
   "pysssss_SnapToGrid": {
     "name": "始终吸附到网格",
