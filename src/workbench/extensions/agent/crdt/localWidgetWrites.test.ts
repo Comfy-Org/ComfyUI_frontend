@@ -21,6 +21,10 @@ function setInteriorWidget(
   }
 }
 
+function setTitle(value: string, field = 'title'): GraphOperation {
+  return { op: 'set_node_field', node_id: 7, field, value } as GraphOperation
+}
+
 const SAMPLER = { definitionId: 'def', nodeId: '7' }
 const resolveSampler = (path: readonly string[]) =>
   path.at(-1) === '7' ? SAMPLER : null
@@ -198,6 +202,20 @@ describe('LocalWidgetWrites', () => {
     expect(writes.notedDefinition(setWidget('hello'))).toBeUndefined()
   })
 
+  it('releases the writes of a deleted interior and only those', () => {
+    const writes = new LocalWidgetWrites()
+    const other = { definitionId: 'def', nodeId: '8' }
+    writes.note(
+      [setInteriorWidget(42), setInteriorWidget(43, ['3', '8'])],
+      (path) => (path.at(-1) === '8' ? other : resolveSampler(path)),
+    )
+    writes.releaseInterior(SAMPLER)
+    // A node later built under the same live id takes the document's value.
+    expect(writes.holdsInterior(SAMPLER, 'steps', 33)).toBe(false)
+    expect(writes.settle([setInteriorWidget(42)])).toEqual([])
+    expect(writes.holdsInterior(other, 'steps', 33)).toBe(true)
+  })
+
   it('forgets every register on clear', () => {
     const writes = new LocalWidgetWrites()
     writes.note([setWidget('hello'), setInteriorWidget(42)], resolveSampler)
@@ -205,5 +223,42 @@ describe('LocalWidgetWrites', () => {
     expect(writes.holds('7', 'text', 'agent')).toBe(false)
     expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(false)
     expect(writes.notedDefinition(setInteriorWidget(42))).toBeUndefined()
+  })
+
+  describe('node titles', () => {
+    it('holds a differing document title while a rename is out', () => {
+      const writes = new LocalWidgetWrites()
+      writes.note([setTitle('Mine')])
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(true)
+      expect(writes.holds('7', 'title', 'Theirs')).toBe(false)
+      expect(writes.holdsField('7', 'title', 'Mine')).toBe(false)
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(false)
+    })
+
+    it('settles on the rename and reports it as turned away', () => {
+      const writes = new LocalWidgetWrites()
+      writes.note([setTitle('Mine')])
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(true)
+      expect(writes.settle([setTitle('Mine')])).toEqual([setTitle('Mine')])
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(false)
+    })
+
+    it('settles against the document title', () => {
+      const writes = new LocalWidgetWrites()
+      writes.note([setTitle('Mine'), setWidget('hello')])
+      writes.settleAgainst(
+        () => 'hello',
+        undefined,
+        (nodeId, field) => (nodeId === '7' && field === 'title' ? 'Mine' : 0),
+      )
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(false)
+      expect(writes.holds('7', 'text', 'stale')).toBe(false)
+    })
+
+    it('does not hold the other node fields', () => {
+      const writes = new LocalWidgetWrites()
+      writes.note([setTitle('x', 'flags.collapsed')])
+      expect(writes.holdsField('7', 'flags.collapsed', true)).toBe(false)
+    })
   })
 })

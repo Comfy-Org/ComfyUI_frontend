@@ -259,6 +259,42 @@ test.describe('Node Help', { tag: ['@slow', '@ui'] }, () => {
       )
     })
 
+    test('resolves unquoted video in Node Help and preserves escaped markup', async ({
+      comfyPage,
+      page,
+    }) => {
+      await page.route('**/docs/KSampler/en.md', (route) =>
+        route.fulfill({
+          body: `Unquoted source
+
+<video src=out.webm controls></video>
+
+Quoted source
+
+<video src="control.webm" controls></video>
+
+<video src=view?filename=out.mp4></video>`,
+        }),
+      )
+      await page.route('**/docs/KSampler/*.webm', (route) =>
+        route.fulfill({ path: assetPath('video/video-preview-wide.webm') }),
+      )
+      await comfyPage.workflow.loadWorkflow('default')
+      const [node] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+      await selectNodeWithPan(comfyPage, node)
+      const panel = await openSelectionToolboxHelp(comfyPage)
+      await expect(
+        panel.getByText('<video src=view?filename=out.mp4>'),
+      ).toBeVisible()
+      await expect(panel.locator('video')).toHaveCount(2)
+      await expect(
+        panel.locator('video[src="/docs/KSampler/control.webm"]'),
+      ).toBeVisible()
+      await expect(
+        panel.locator('video[src="/docs/KSampler/out.webm"]'),
+      ).toBeVisible()
+    })
+
     test('Should render video elements with source tags in markdown', async ({
       comfyPage,
     }) => {

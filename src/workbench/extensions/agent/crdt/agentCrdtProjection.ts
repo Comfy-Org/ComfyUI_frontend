@@ -16,6 +16,7 @@ import { isLiveAgentUpdate } from './layoutFollowerBridge'
 import {
   LiveGraphApplier,
   readDocLink,
+  readDocNodeField,
   readDocWidgetValue,
 } from './liveGraphApplier'
 import type {
@@ -53,6 +54,7 @@ interface BoundTarget {
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
   unreportedCreatedNodeIds: NodeId[]
+  unreportedRecovered: RemoteApplyContext[]
   deferred: 'none' | 'catch-up' | 'stored' | 'mixed'
 }
 
@@ -60,6 +62,8 @@ interface FailedProjection {
   changes: FrameChanges
   context: RemoteApplyContext
   mode: ApplyMode
+  /** What a `replace` frame's first attempt set out to remove. */
+  replacementRemovals?: ApplyResult['replacementRemovals']
 }
 
 /**
@@ -88,12 +92,16 @@ interface ProjectedFrame {
   outcome: Extract<FrameOutcome, { applied: true }>
   settledInteriorLinks: ApplyResult['settledInteriorLinks']
   recoveredAdditions: ApplyResult['recoveredAdditions']
+  replacementRemovals: ApplyResult['replacementRemovals']
 }
 
-type RetryOutcome = Pick<
+export type RetryOutcome = Pick<
   Extract<FrameOutcome, { applied: true }>,
   'applied' | 'createdNodeIds' | 'failureCount'
->
+> & {
+  /** Contexts of the queued frames this retry projected cleanly, oldest first. */
+  recovered: readonly RemoteApplyContext[]
+}
 
 const EMPTY_DELTA: DocNodeDelta = { added: [], removed: [] }
 
@@ -224,17 +232,21 @@ export class AgentCrdtProjection {
   private readonly heldLinks = new Map<string, Map<string, HeldLinkTarget>>()
   private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
-  private readonly docInteriorId: DocInteriorId = (
-    definitionId,
-    liveId,
-    types,
-  ) => this.applier.docInteriorId(definitionId, liveId, types)
+  /** Interior pairing read against `doc`, so position and widgets count. */
+  private docInteriorIdIn(doc: Y.Doc): DocInteriorId {
+    return (definitionId, liveId, types) =>
+      this.applier.docInteriorId(definitionId, liveId, types, doc)
+  }
 
   constructor(
     private readonly getGraph: () => LGraph | null,
     deps: Omit<
       LiveGraphApplierDeps,
-      'getGraph' | 'holdsLocalWrite' | 'holdsLocalInteriorWrite'
+      | 'getGraph'
+      | 'holdsLocalWrite'
+      | 'holdsLocalField'
+      | 'holdsLocalInteriorWrite'
+      | 'releaseLocalInteriorWrites'
     > = {},
   ) {
     this.applier = new LiveGraphApplier({
@@ -249,6 +261,19 @@ export class AgentCrdtProjection {
           recordDevEvent('local_widget_write_held', {
             node_id: nodeId,
             name: widget,
+          })
+        }
+        return held ?? false
+      },
+      holdsLocalField: (nodeId, field, docValue) => {
+        const workflowId = this.projectingWorkflowId
+        const held =
+          workflowId !== null &&
+          this.localWrites.get(workflowId)?.holdsField(nodeId, field, docValue)
+        if (held) {
+          recordDevEvent('local_node_field_write_held', {
+            node_id: nodeId,
+            name: field,
           })
         }
         return held ?? false
@@ -269,6 +294,11 @@ export class AgentCrdtProjection {
           })
         }
         return held ?? false
+      },
+      releaseLocalInteriorWrites: (address) => {
+        const workflowId = this.projectingWorkflowId
+        if (workflowId === null) return
+        this.localWrites.get(workflowId)?.releaseInterior(address)
       },
       holdsLocalLink: (input) => {
         const workflowId = this.projectingWorkflowId
@@ -328,7 +358,7 @@ export class AgentCrdtProjection {
       workflowId,
       target,
       changesForRejectedOps(doc, missed, undefined, {
-        docInteriorId: this.docInteriorId,
+        docInteriorId: this.docInteriorIdIn(doc),
         notedDefinition: this.notedDefinition(workflowId),
       }),
       {
@@ -391,6 +421,7 @@ export class AgentCrdtProjection {
       reportedPendingNodes: new Map(),
       failedProjections: [],
       unreportedCreatedNodeIds: [],
+      unreportedRecovered: [],
       deferred: 'none',
     })
   }
@@ -473,32 +504,42 @@ export class AgentCrdtProjection {
     let failureCount = 0
     let completed = false
     const stillFailing: FailedProjection[] = []
+    const recovered = target.unreportedRecovered.splice(0)
     const queued = target.failedProjections.splice(0)
     let index = 0
     try {
       for (; index < queued.length; index++) {
         const failed = queued[index]
-        const { outcome, settledInteriorLinks } = this.project(
-          workflowId,
-          target,
-          changesAgainstDoc(target.follower.doc, failed.changes),
-          failed.context,
-          failed.mode,
-        )
+        const { outcome, settledInteriorLinks, replacementRemovals } =
+          this.project(
+            workflowId,
+            target,
+            changesAgainstDoc(target.follower.doc, failed.changes),
+            failed.context,
+            failed.mode,
+            failed.replacementRemovals,
+          )
         createdNodeIds.push(...outcome.createdNodeIds)
-        if (outcome.failureCount === 0) continue
+        if (outcome.failureCount === 0) {
+          recovered.push(failed.context)
+          continue
+        }
         failureCount += outcome.failureCount
         stillFailing.push({
           ...failed,
           changes: withoutSettledLinks(failed.changes, settledInteriorLinks),
+          replacementRemovals,
         })
       }
       completed = true
     } finally {
-      if (!completed) target.unreportedCreatedNodeIds.push(...createdNodeIds)
+      if (!completed) {
+        target.unreportedCreatedNodeIds.push(...createdNodeIds)
+        target.unreportedRecovered.push(...recovered)
+      }
       target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
-    return { applied: true, createdNodeIds, failureCount }
+    return { applied: true, createdNodeIds, failureCount, recovered }
   }
 
   /**
@@ -542,7 +583,7 @@ export class AgentCrdtProjection {
     const doc = target.follower.doc
     const rejected = changesForRejectedOps(doc, ops, ownsInput, {
       newer,
-      docInteriorId: this.docInteriorId,
+      docInteriorId: this.docInteriorIdIn(doc),
       notedDefinition: this.notedDefinition(workflowId),
     })
     const addressed = addressedLinkInputs(ops)
@@ -587,6 +628,7 @@ export class AgentCrdtProjection {
     if (target) {
       target.failedProjections.length = 0
       target.unreportedCreatedNodeIds.length = 0
+      target.unreportedRecovered.length = 0
       target.deferred = 'none'
     }
     this.replacedLineages.add(workflowId)
@@ -609,13 +651,15 @@ export class AgentCrdtProjection {
     const changes = target.collector.take()
     target.reportedPendingNodes.clear()
     target.deferred = 'none'
-    this.localWrites
-      .get(workflowId)
-      ?.settleAgainst(
-        (nodeId, widget) =>
-          readDocWidgetValue(target.follower.doc, nodeId, widget),
-        interiorWidgetReader(target.follower.doc, this.docInteriorId),
-      )
+    this.localWrites.get(workflowId)?.settleAgainst(
+      (nodeId, widget) =>
+        readDocWidgetValue(target.follower.doc, nodeId, widget),
+      interiorWidgetReader(
+        target.follower.doc,
+        this.docInteriorIdIn(target.follower.doc),
+      ),
+      (nodeId, field) => readDocNodeField(target.follower.doc, nodeId, field),
+    )
     return docNodeDelta(changes)
   }
 
@@ -634,13 +678,12 @@ export class AgentCrdtProjection {
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge',
   ): Extract<FrameOutcome, { applied: true }> {
-    const { outcome, settledInteriorLinks, recoveredAdditions } = this.project(
-      workflowId,
-      target,
-      changes,
-      context,
-      mode,
-    )
+    const {
+      outcome,
+      settledInteriorLinks,
+      recoveredAdditions,
+      replacementRemovals,
+    } = this.project(workflowId, target, changes, context, mode)
     if (outcome.failureCount > 0)
       target.failedProjections.push({
         changes: withoutSettledLinks(
@@ -649,6 +692,7 @@ export class AgentCrdtProjection {
         ),
         context,
         mode,
+        replacementRemovals,
       })
     return outcome
   }
@@ -659,6 +703,7 @@ export class AgentCrdtProjection {
     changes: FrameChanges,
     context: RemoteApplyContext,
     mode: ApplyMode,
+    retainedRemovals?: ApplyResult['replacementRemovals'],
   ): ProjectedFrame {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
@@ -668,6 +713,7 @@ export class AgentCrdtProjection {
       failureKinds,
       settledInteriorLinks,
       recoveredAdditions,
+      replacementRemovals,
     } = (() => {
       try {
         return this.applier.applyChanges(
@@ -676,6 +722,7 @@ export class AgentCrdtProjection {
           context,
           mode,
           target.follower.ownDeletions,
+          retainedRemovals,
         )
       } finally {
         this.projectingWorkflowId = previous
@@ -698,6 +745,7 @@ export class AgentCrdtProjection {
       },
       settledInteriorLinks,
       recoveredAdditions,
+      replacementRemovals,
     }
   }
 }

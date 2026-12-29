@@ -1,3 +1,4 @@
+import type { StatusWsMessage } from '@comfyorg/api-client/executionTypes'
 import type {
   Asset,
   AssetLineageResponse,
@@ -14,12 +15,15 @@ import {
   EXPORT_STARTED,
   GENERATED_FILE,
   GENERATED_FILE_JOB,
+  GENERATED_FILE_JOB_ROW,
   GENERATED_FILE_LINEAGE,
   HISTORY_UNAVAILABLE,
   SOURCE_FILE,
   SOURCE_FILE_LINEAGE,
 } from '@e2e/fixtures/data/assetLineage'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
+import { JobsRouteMocker } from '@e2e/fixtures/jobsRouteFixture'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { transparentPng } from '@e2e/fixtures/utils/viewFileMocks'
@@ -99,6 +103,36 @@ export class AssetLineageHelper {
     const assetsTab = new AssetsSidebarTab(this.page)
     await assetsTab.open()
     await assetsTab.getAssetCardByName('harbor-final').dblclick()
+  }
+
+  async openGeneratedFileFromJobHistory() {
+    await this.page.route('**/api/settings', (route) =>
+      route.fulfill(jsonRoute({ 'Comfy.Queue.QPOV2': true })),
+    )
+    await new JobsRouteMocker(this.page).mockJobsScenario({
+      history: [GENERATED_FILE_JOB_ROW],
+      queue: [],
+    })
+    await this.page.routeWebSocket(/\/ws/, (socket) => {
+      const status: StatusWsMessage = {
+        status: { exec_info: { queue_remaining: 0 } },
+      }
+      socket.send(JSON.stringify({ type: 'status', data: status }))
+    })
+    const started = this.waitForStartup()
+    await this.page.goto(APP_URL)
+    await started
+    await this.page
+      .getByTestId(TestIds.sidebar.toolbar)
+      .getByRole('button', { name: 'Job History', exact: true })
+      .click()
+    await this.page
+      .getByTestId(TestIds.queue.jobAssetsList)
+      .locator(`[data-job-id="${GENERATED_FILE_JOB_ROW.id}"]`)
+      .click({ button: 'right' })
+    await this.page
+      .getByRole('menuitem', { name: 'How it was made', exact: true })
+      .click()
   }
 
   async failHistoryOnce() {
