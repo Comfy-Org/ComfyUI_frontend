@@ -132,6 +132,42 @@ export function extensionValue<T>(value: T): T | null | undefined {
   return value
 }
 
+export type WidgetChangeHook = 'callback' | 'setProperty' | 'onWidgetChanged'
+
+function propagateHookFailure(
+  _hook: WidgetChangeHook,
+  _node: LGraphNode,
+  call: () => void,
+) {
+  call()
+}
+
+/** Reports a changed value as the canvas does; `runHook` decides what a failing extension hook does. */
+export function notifyWidgetValueChanged(
+  widget: IBaseWidget,
+  value: IBaseWidget['value'],
+  oldValue: unknown,
+  { e, node, canvas, pos }: WidgetValueOptions & { pos?: Point },
+  runHook = propagateHookFailure,
+): void {
+  const property = extensionValue(widget.options)?.property
+  if (property && node.properties[property] !== undefined) {
+    runHook('setProperty', node, () => node.setProperty(property, value))
+  }
+  runHook('callback', node, () =>
+    widget.callback?.(widget.value, canvas, node, pos, e),
+  )
+  runHook('onWidgetChanged', node, () =>
+    node.onWidgetChanged?.(
+      extensionValue(widget.name) ?? '',
+      value,
+      oldValue,
+      widget,
+    ),
+  )
+  if (node.graph) node.graph.incrementVersion()
+}
+
 export interface BaseWidget extends IBaseWidget {}
 
 export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
@@ -848,13 +884,11 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     if (v === oldValue || (isNumber && Number.isNaN(v))) return
 
     this.value = v
-    const property = extensionValue(this.options)?.property
-    if (property && node.properties[property] !== undefined) {
-      node.setProperty(property, v)
-    }
-    this.callback?.(this.value, canvas, node, canvas?.graph_mouse, e)
-
-    node.onWidgetChanged?.(extensionValue(this.name) ?? '', v, oldValue, this)
-    if (node.graph) node.graph.incrementVersion()
+    notifyWidgetValueChanged(this, v, oldValue, {
+      e,
+      node,
+      canvas,
+      pos: canvas?.graph_mouse,
+    })
   }
 }

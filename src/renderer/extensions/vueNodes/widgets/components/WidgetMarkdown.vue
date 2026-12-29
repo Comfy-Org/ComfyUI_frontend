@@ -13,6 +13,7 @@
       :aria-label="`${$t('g.edit')} ${widgetName(widgetId) || $t('g.markdown')} ${$t('g.content')}`"
       class="absolute inset-0 min-h-[60px] resize-none font-mono text-(length:--comfy-textarea-font-size)"
       data-capture-wheel="true"
+      @focus="editSession.start"
       @blur="handleBlur"
       @pointerdown.capture.stop
       @pointermove.capture.stop
@@ -28,7 +29,9 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { nextTick, ref } from 'vue'
 
+import { useWidgetEditSession } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetEditSession'
 import {
+  beginWidgetValueEdit,
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
@@ -44,6 +47,8 @@ const modelValue = defineModel<string>({ default: '' })
 const isEditing = ref(false)
 const textareaRef = ref<InstanceType<typeof Textarea>>()
 
+const editSession = useWidgetEditSession(() => beginWidgetValueEdit(widgetId))
+
 async function startEditing() {
   if (isEditing.value || widgetOptions(widgetId).read_only) return
 
@@ -55,5 +60,6 @@ async function startEditing() {
 
 function handleBlur() {
   isEditing.value = false
+  editSession.end()
 }
 </script>

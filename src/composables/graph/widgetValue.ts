@@ -7,6 +7,7 @@ import { omit } from 'es-toolkit'
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { reportWidgetWrite } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useLinkStore } from '@/stores/linkStore'
 import {
@@ -113,9 +114,10 @@ export function useSetWidgetValue() {
     widget: IBaseWidget,
     value: WidgetValue,
   ) {
+    const oldValue = widget.value
     if (widget.widgetId) widgetValueStore.setValue(widget.widgetId, value)
     widget.value = value
-    widget.callback?.(value)
+    reportWidgetWrite(widgetNode, widget, value, oldValue)
     clearWidgetErrors(widgetNode, widget, value)
     canvasStore.canvas?.setDirty(true, true)
   }

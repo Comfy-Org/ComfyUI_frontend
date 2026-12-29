@@ -5,6 +5,7 @@ import {
   createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, watchEffect } from 'vue'
 
@@ -15,7 +16,9 @@ import {
   createTestSubgraphNode,
   setupComplexPromotionFixture,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { registerLiveWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import {
+  beginWidgetValueEdit,
   setWidgetValue,
   widgetControl,
   widgetLinkedUpstream,
@@ -29,6 +32,16 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 vi.mock(import('@/scripts/app'))
+
+const BOX = {
+  x: 0,
+  y: 0,
+  width: 8,
+  height: 8,
+  metadata: { type: 'obj' as const, text: '', desc: '', palette: [] },
+}
+
+type LiveWidget = ReturnType<typeof registerLiveWidget>
 
 function nodeWithNumberWidget(graph: LGraph, title: string) {
   const node = new LGraphNode(title)
@@ -189,6 +202,8 @@ describe('widgetEntity', () => {
     const seed = node.widgets?.[0]
     assert.exists(seed)
     seed.linkedWidgets = [control]
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
     const id = widgetId(graph.id, node.id, 'steps')
 
     expect(widgetControl(id)?.value).toBe('fixed')
@@ -197,6 +212,12 @@ describe('widgetEntity', () => {
 
     expect(control.value).toBe('increment')
     expect(widgetControl(id)?.value).toBe('increment')
+    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'control_after_generate',
+      'increment',
+      'fixed',
+      control,
+    )
   })
 
   it('finds the control widget when the node joins the graph after its widgets are linked', () => {
@@ -236,7 +257,138 @@ describe('widgetEntity', () => {
 
     expect(widgetValue(id)).toBe(42)
     expect(steps.value).toBe(42)
-    expect(callback).toHaveBeenCalledWith(42, app.canvas, node)
+    expect(callback).toHaveBeenCalledWith(
+      42,
+      app.canvas,
+      node,
+      undefined,
+      undefined,
+    )
+  })
+
+  it('calls the callback on every write but reports only a changed value to the node', () => {
+    const callback = vi.fn()
+    const { id, reported } = registerLiveWidget(app, (node) =>
+      node.addWidget('boundingboxes', 'boxes', [BOX], callback),
+    )
+
+    setWidgetValue(id, [{ ...BOX }])
+    setWidgetValue(id, [{ ...BOX, width: 16 }])
+
+    expect(callback).toHaveBeenCalledTimes(2)
+    expect(reported()).toEqual([['boxes', [{ ...BOX, width: 16 }], [BOX]]])
+  })
+
+  it('contains failing extension hooks on writes, edits and commits, reporting each hook once per node', () => {
+    const { node, id, onWidgetChanged } = registerLiveWidget(app, (node) => {
+      node.properties.bound = 'a'
+      return node.addWidget(
+        'text',
+        'prompt',
+        'a',
+        () => {
+          throw new Error('callback')
+        },
+        { property: 'bound' },
+      )
+    })
+    node.onPropertyChanged = () => {
+      throw new Error('setProperty')
+    }
+    onWidgetChanged.mockImplementation(() => {
+      throw new Error('onWidgetChanged')
+    })
+
+    setWidgetValue(id, 'b')
+    const commitEdit = beginWidgetValueEdit(id)
+    setWidgetValue(id, 'c')
+    commitEdit()
+    setWidgetValue(id, 'd')
+
+    expect(onWidgetChanged).toHaveBeenCalledTimes(3)
+    expect(console.error).toHaveBeenCalledTimes(6)
+    expect(
+      vi
+        .mocked(reportError)
+        .mock.calls.map(([, options]) => options.context?.hook),
+    ).toEqual(['setProperty', 'callback', 'onWidgetChanged'])
+  })
+
+  it('holds a text edit’s report until each commit of each editor, then reports writes directly', () => {
+    const callback = vi.fn()
+    const { graph, id, reported } = registerLiveWidget(app, (node) =>
+      node.addWidget('text', 'prompt', 'a', callback),
+    )
+    const versionBefore = graph._version
+
+    const commitInline = beginWidgetValueEdit(id)
+    const commitDialog = beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    setWidgetValue(id, 'a')
+    commitDialog()
+    commitDialog()
+    expect(graph._version).toBe(versionBefore)
+    setWidgetValue(id, 'ab')
+    setWidgetValue(id, 'abc')
+    commitInline({ keepEditing: true })
+    setWidgetValue(id, 'abcd')
+    setWidgetValue(id, 'abcde')
+    commitInline()
+    setWidgetValue(id, 'x')
+
+    expect(callback).toHaveBeenCalledTimes(7)
+    expect(reported()).toEqual([
+      ['prompt', 'abc', 'a'],
+      ['prompt', 'abcde', 'abc'],
+      ['prompt', 'x', 'abcde'],
+    ])
+  })
+
+  it.for([
+    {
+      edit: 'outlives its node',
+      during: ({ id, graph, node }: LiveWidget) => {
+        setWidgetValue(id, 'ab')
+        graph.remove(node)
+      },
+    },
+    {
+      edit: 'had its value replaced by another writer',
+      during: ({ id, widget }: LiveWidget) => {
+        setWidgetValue(id, 'ab')
+        widget.value = 'remote'
+      },
+    },
+  ])('reports nothing when a committed text edit $edit', ({ during }) => {
+    const live = registerLiveWidget(app)
+
+    const commitEdit = beginWidgetValueEdit(live.id)
+    during(live)
+    commitEdit()
+
+    expect(live.onWidgetChanged).not.toHaveBeenCalled()
+  })
+
+  it('reports an edit to the widget that took its latest write when the node is replaced mid-edit', () => {
+    const { graph, node, id } = registerLiveWidget(app)
+
+    const commitEdit = beginWidgetValueEdit(id)
+    setWidgetValue(id, 'ab')
+    graph.remove(node)
+    const replacement = new LGraphNode('Target')
+    replacement.id = node.id
+    const after = replacement.addWidget('text', 'prompt', 'ab', () => {})
+    replacement.onWidgetChanged = vi.fn()
+    graph.add(replacement)
+    setWidgetValue(id, 'abc')
+    commitEdit()
+
+    expect(replacement.onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'prompt',
+      'abc',
+      'a',
+      after,
+    )
   })
 
   it('shows combo options a sibling widget callback replaced in place', async () => {

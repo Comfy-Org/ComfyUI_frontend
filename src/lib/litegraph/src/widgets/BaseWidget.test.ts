@@ -1,11 +1,13 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
 // oxlint-disable no-misused-spread -- spreading a widget is the compatibility contract under test
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   BaseWidget,
   extensionValue,
@@ -773,6 +775,42 @@ describe('BaseWidget.setValue', () => {
 
     expect(widget.value).toBe(7)
     expect(callbackValues).toEqual([7])
+  })
+
+  it('reports a change to the callback with the pointer, the node and the graph version, leaving a bound property the node never set unset', () => {
+    const widget = createTestWidget(node, {
+      options: { min: 0, max: 100, property: 'bound' },
+    })
+    const callbackPointers: unknown[] = []
+    widget.callback = (_value, _canvas, _node, pos, e) =>
+      callbackPointers.push([pos, e])
+    node.onWidgetChanged = vi.fn()
+    const versionBefore = node.graph!._version
+    const canvas = fromPartial<LGraphCanvas>({ graph_mouse: [3, 4] })
+    const e = fromPartial<CanvasPointerEvent>({})
+
+    widget.setValue(7, { e, node, canvas })
+
+    expect(node.properties).not.toHaveProperty('bound')
+    expect(callbackPointers).toEqual([[[3, 4], e]])
+    expect(node.onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'testWidget',
+      7,
+      42,
+      widget,
+    )
+    expect(node.graph!._version).toBeGreaterThan(versionBefore)
+  })
+
+  it('lets a failing hook throw out of setValue before the version bump, so its caller can roll back', () => {
+    const widget = createTestWidget(node)
+    node.onWidgetChanged = () => {
+      throw new Error('pack hook failed')
+    }
+    const versionBefore = node.graph!._version
+
+    expect(() => widget.setValue(7, { node })).toThrow('pack hook failed')
+    expect(node.graph!._version).toBe(versionBefore)
   })
 
   it('keeps the value and skips the callback when a number widget receives NaN', () => {

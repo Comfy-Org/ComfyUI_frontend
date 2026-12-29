@@ -9,9 +9,13 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { app } from '@/scripts/app'
 
 import WidgetMarkdown from './WidgetMarkdown.vue'
-import { registerTestWidget } from './widgetTestUtils'
+import { registerLiveWidget, registerTestWidget } from './widgetTestUtils'
+
+vi.mock(import('@/scripts/app'))
 
 // Mock the markdown renderer utility
 vi.mock(import('@/utils/markdownRendererUtil'), () => ({
@@ -264,6 +268,22 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const lastCall =
         onUpdateModelValue.mock.calls[onUpdateModelValue.mock.calls.length - 1]
       expect(lastCall).toEqual(['# Updated Content'])
+    })
+
+    it('reports an edit to the node once, when the editor closes', async () => {
+      const { id, reported } = registerLiveWidget(app)
+      const { container } = renderComponent(id, 'a', (value) =>
+        setWidgetValue(id, String(value)),
+      )
+
+      await dblClickToEdit(container)
+      const textarea = screen.getByRole('textbox')
+      await fireEvent.focus(textarea)
+      await fireEvent.update(textarea, 'ab')
+      await fireEvent.update(textarea, 'abc')
+      await blurTextarea()
+
+      expect(reported()).toEqual([['prompt', 'abc', 'a']])
     })
 
     it('renders updated HTML after value change and blur', async () => {

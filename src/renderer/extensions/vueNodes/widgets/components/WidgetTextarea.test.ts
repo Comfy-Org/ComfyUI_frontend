@@ -21,10 +21,11 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
 import { HideLayoutFieldKey } from '@/types/widgetTypes'
 
-import { registerTestWidget } from './widgetTestUtils'
+import { registerLiveWidget, registerTestWidget } from './widgetTestUtils'
 import WidgetTextarea from './WidgetTextarea.vue'
 
 vi.mock(import('@/scripts/app'))
@@ -653,4 +654,48 @@ describe('WidgetTextarea expand to editor', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
+})
+
+describe('WidgetTextarea edit reporting', () => {
+  it.for([
+    {
+      editor: 'inline',
+      edit: async () => {
+        await userEvent.type(screen.getByRole('textbox'), 'bc')
+        await userEvent.tab()
+      },
+    },
+    {
+      editor: 'dialog',
+      edit: async () => {
+        await userEvent.click(
+          screen.getByRole('button', { name: 'textEditor.expand' }),
+        )
+        const dialog = await screen.findByRole('dialog')
+        await userEvent.type(within(dialog).getByRole('textbox'), 'bc')
+        await userEvent.keyboard('{Escape}')
+      },
+    },
+  ])(
+    'reports $editor typing to the node once, when the edit ends',
+    async ({ edit }) => {
+      const { id, reported } = registerLiveWidget(app, (node) =>
+        node.addWidget('textarea', 'text', 'a', () => {}),
+      )
+      render(GlobalDialog, { global: { plugins: [i18n] } })
+      render(WidgetTextarea, {
+        props: {
+          widgetId: id,
+          modelValue: 'a',
+          'onUpdate:modelValue': (value: unknown) =>
+            setWidgetValue(id, String(value)),
+        },
+        global: { plugins: [i18n], mocks: { $t: (msg: string) => msg } },
+      })
+
+      await edit()
+
+      await waitFor(() => expect(reported()).toEqual([['text', 'abc', 'a']]))
+    },
+  )
 })

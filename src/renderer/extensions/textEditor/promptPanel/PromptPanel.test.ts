@@ -201,6 +201,29 @@ describe('PromptPanel', () => {
     expect(promptPanelStore.isActive).toBe(false)
   })
 
+  it('reports an edit in the focus view to the node once, when the view closes', async () => {
+    render(GlobalDialog, { global: { plugins: [i18n] } })
+    const { node } = renderOpenPanel()
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Expand to focus view' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+
+    await userEvent.type(within(dialog).getByRole('textbox'), ' x')
+    await userEvent.keyboard('{Escape}')
+
+    await waitFor(() =>
+      expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+        'text',
+        'a portrait x',
+        'a portrait',
+        expect.anything(),
+      ),
+    )
+  })
+
   it('opens a disabled prompt read-only in the focus view', async () => {
     render(GlobalDialog, { global: { plugins: [i18n] } })
     const { promptPanelStore } = renderOpenPanel()
