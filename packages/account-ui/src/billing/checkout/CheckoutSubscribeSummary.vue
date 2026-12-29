@@ -36,7 +36,7 @@
   </div>
 
   <div
-    v-if="totalDueToday"
+    v-if="totalDueToday || renewalTerms"
     :class="
       cn(
         'flex flex-col gap-2 border-t border-border/50 pt-8',
@@ -52,7 +52,10 @@
       <span>{{ row.label }}</span>
       <span class="tabular-nums">{{ row.amount }}</span>
     </div>
-    <div class="flex items-center justify-between text-base text-foreground">
+    <div
+      v-if="totalDueToday"
+      class="flex items-center justify-between text-base text-foreground"
+    >
       <span>
         {{ copy.totalDueToday }}
       </span>
@@ -161,7 +164,7 @@ const refillCredits = computed(() =>
 )
 
 const taxRows = computed(() => {
-  if (!tax || !previewData) return []
+  if (!tax || !previewData || !totalDueToday.value) return []
   const money = (cents: number) =>
     formatQuoteMoney(cents, previewData?.currency, locale)
   const amount =

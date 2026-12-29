@@ -87,6 +87,18 @@ describe('CheckoutSubscribeConfirm', () => {
     expect(screen.getByText('Renews at $25.00 on Jul 19, 2026.')).toBeTruthy()
   })
 
+  it('keeps dated renewal terms when the quote has no currency', () => {
+    const renewalTerms =
+      'Renews on July 19, 2026. Tax is calculated at renewal.'
+    renderConfirm({
+      previewData: exactPreview({ automatic_tax: true, currency: undefined }),
+      tax: { label: 'Tax', subtotal: 'Subtotal', renewalTerms },
+    })
+    expect(screen.getByText(renewalTerms)).toBeTruthy()
+    expect(screen.queryByText('Total due today')).toBeNull()
+    expect(screen.queryByText('Tax')).toBeNull()
+  })
+
   it.for([
     {
       name: 'a preliminary amount',
