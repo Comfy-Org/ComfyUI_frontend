@@ -92,3 +92,46 @@ test.describe('Agent reply image URLs', { tag: ['@cloud', '@ui'] }, () => {
     },
   )
 })
+
+const replyTest = test.extend<{
+  stageVideo: (markup: string) => Promise<void>
+}>({
+  stageVideo: async ({ agentPanel, getAgentSocket, postedMessages }, use) => {
+    await agentPanel.open()
+    const ws = await getAgentSocket()
+    await agentPanel.sendMessage('Show me the clip')
+    await expect.poll(() => postedMessages).toHaveLength(1)
+    ws.send(JSON.stringify(THINKING_EVENT))
+    await expect(agentPanel.root.getByText(THINKING_TEXT)).toBeVisible()
+    await use(async (markup) => {
+      ws.send(JSON.stringify(agentMessageDeltaEvent(`${markup}\n`)))
+    })
+  },
+})
+
+replyTest.describe('Reply video URLs', { tag: ['@cloud', '@ui'] }, () => {
+  replyTest.use({ connectWebSocketToServer: false })
+
+  replyTest(
+    'resolves an unquoted video source against the API',
+    async ({ stageVideo, agentPanel, page }) => {
+      await stageVideo('<video src=out.mp4></video>')
+      await expect(agentPanel.root.locator('video')).toHaveAttribute(
+        'src',
+        new URL('/api/out.mp4', page.url()).href,
+      )
+    },
+  )
+
+  replyTest(
+    'keeps an unquoted query string as visible text',
+    async ({ stageVideo, agentPanel }) => {
+      const markup = '<video src=view?filename=out.mp4></video>'
+      await stageVideo(markup)
+      await expect(
+        agentPanel.root.getByText('<video src=view?filename=out.mp4>'),
+      ).toBeVisible()
+      await expect(agentPanel.root.locator('video')).toHaveCount(0)
+    },
+  )
+})
