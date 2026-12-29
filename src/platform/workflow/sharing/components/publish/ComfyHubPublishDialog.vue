@@ -1,5 +1,6 @@
 <template>
   <BaseModalLayout
+    ref="layoutRef"
     :labels="modalLayoutLabels"
     :content-title="$t('comfyHubPublish.title')"
     content-padding="none"
@@ -17,7 +18,7 @@
       <ComfyHubPublishNav
         v-if="!needsSave"
         :current-step
-        @step-click="goToStep"
+        @step-click="onStepClick"
       />
     </template>
 
@@ -125,7 +126,13 @@ const {
   closeProfileCreationStep,
   applyPrefill,
 } = useComfyHubPublishWizard()
+const layoutRef = ref<InstanceType<typeof BaseModalLayout> | null>(null)
 const isPublishing = ref(false)
+
+function onStepClick(step: Parameters<typeof goToStep>[0]) {
+  goToStep(step)
+  layoutRef.value?.closeLeftPanel?.()
+}
 const isAlreadyPublished = ref(false)
 const needsSave = ref(false)
 const workflowName = ref('')

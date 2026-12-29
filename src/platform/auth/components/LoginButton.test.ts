@@ -55,4 +55,32 @@ describe('LoginButton', () => {
       await screen.findByText('Login to be able to use "API Nodes"'),
     ).toBeInTheDocument()
   })
+
+  it('opens the login popover for a mouse on touch-primary devices', async () => {
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          media: query,
+          matches: false,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    )
+    try {
+      const user = renderButton({ billingNewUxEnabled: false })
+      const button = screen.getByRole('button', { name: 'Login' })
+
+      await user.hover(button)
+
+      expect(
+        await screen.findByText('Login to be able to use "API Nodes"'),
+      ).toBeInTheDocument()
+    } finally {
+      matchMediaSpy.mockRestore()
+    }
+  })
 })

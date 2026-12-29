@@ -1,14 +1,15 @@
 <template>
-  <div class="color-picker-wrapper flex items-center gap-2">
+  <div class="color-picker-wrapper flex items-center gap-2 max-sm:w-full">
     <AppColorPicker
       :id="id"
       v-model="hexValue"
+      class="min-w-0 flex-1"
       :disabled="disabled"
       :aria-labelledby="ariaLabelledby"
     />
     <Input
       v-model="draftText"
-      class="w-28"
+      class="w-28 shrink-0 max-sm:w-24"
       :placeholder="label"
       :disabled="disabled"
       @blur="commitDraft"

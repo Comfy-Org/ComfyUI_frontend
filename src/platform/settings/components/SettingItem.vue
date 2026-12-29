@@ -9,7 +9,7 @@
       <Badge v-if="setting.id === 'Comfy.Locale'" severity="primary">
         <i class="icon-[lucide--languages]" />
       </Badge>
-      <Tooltip v-if="setting.experimental">
+      <Tooltip v-if="setting.experimental" open-on-click>
         <TooltipTrigger as-child>
           <Badge severity="primary">
             <template #icon>

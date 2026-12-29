@@ -2,6 +2,7 @@
   <!-- `manager-dialog` carries no styles; PackVersionBadge scopes its popover
        to it via closest(). Removing it silently widens that boundary. -->
   <BaseModalLayout
+    ref="layoutRef"
     v-model:right-panel-open="isRightPanelOpen"
     :labels="modalLayoutLabels"
     :content-title="$t('manager.discoverCommunityContent')"
@@ -15,7 +16,11 @@
       <h2 class="text-base text-foreground">{{ $t('manager.title') }}</h2>
     </template>
     <template #leftPanel>
-      <LeftSidePanel v-model="selectedNavId" :nav-items="navItems" />
+      <LeftSidePanel
+        :model-value="selectedNavId"
+        :nav-items="navItems"
+        @update:model-value="onSelectNav"
+      />
     </template>
 
     <template #header>
@@ -236,6 +241,7 @@ const { initialTab, initialPackId, onClose } = defineProps<{
 }>()
 
 const modalLayoutLabels = useModalLayoutLabels()
+const layoutRef = ref<InstanceType<typeof BaseModalLayout> | null>(null)
 
 const { t } = useI18n()
 const { buildDocsUrl } = useExternalLink()
@@ -345,6 +351,11 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => [
 
 const initialTabId = initialTab ?? initialState.selectedTabId ?? ManagerTab.All
 const selectedNavId = ref<string | null>(initialTabId)
+
+function onSelectNav(id: string | null) {
+  selectedNavId.value = id
+  layoutRef.value?.closeLeftPanel?.()
+}
 
 // Helper to find a nav item by id in the nested structure
 const findNavItemById = (

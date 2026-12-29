@@ -1,8 +1,8 @@
 <template>
-  <div class="flex items-center gap-2">
+  <div class="flex items-center gap-2 max-sm:w-full">
     <Slider
       :model-value="[modelValue]"
-      class="w-20"
+      class="w-20 max-sm:min-w-0 max-sm:flex-1"
       :min
       :max
       :step
@@ -16,7 +16,7 @@
     />
     <FormNumberField
       :model-value
-      class="w-32"
+      class="w-32 shrink-0"
       :format-options="{ maximumFractionDigits: 3 }"
       :min
       :max

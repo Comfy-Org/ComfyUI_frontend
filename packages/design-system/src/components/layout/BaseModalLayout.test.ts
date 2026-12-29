@@ -60,4 +60,29 @@ describe('BaseModalLayout close button', () => {
 
     expect(onClose).toHaveBeenCalledOnce()
   })
+
+  it('does not offer a left-panel drawer without a left-panel slot on mobile', () => {
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          media: query,
+          matches: false,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    )
+    try {
+      renderLayout()
+
+      expect(
+        screen.queryByRole('button', { name: 'Show left panel' }),
+      ).not.toBeInTheDocument()
+    } finally {
+      matchMediaSpy.mockRestore()
+    }
+  })
 })

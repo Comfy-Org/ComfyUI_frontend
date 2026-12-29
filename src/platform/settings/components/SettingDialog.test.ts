@@ -4,7 +4,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { i18n } from '@/i18n'
@@ -370,6 +370,54 @@ it('restores the collapsed header when switching sections', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Acme Team' }),
   ).toBeInTheDocument()
+})
+
+it('keeps the mobile navigation open while searching and closes it on selection', async () => {
+  const closeLeftPanel = vi.fn()
+  const LayoutStub = defineComponent({
+    setup(_, { expose }) {
+      expose({ closeLeftPanel })
+    },
+    template: `
+      <div>
+        <slot name="leftPanel" />
+        <div data-testid="modal-content"><slot name="content" /></div>
+      </div>
+    `,
+  })
+  const SearchInputStub = defineComponent({
+    props: { modelValue: { type: String, default: '' } },
+    emits: ['search', 'update:modelValue'],
+    template: `
+      <button type="button" @click="$emit('search', 'theme')">Run search</button>
+    `,
+  })
+  const user = userEvent.setup()
+  render(SettingDialog, {
+    props: { onClose: vi.fn() },
+    global: {
+      plugins: [i18n],
+      stubs: {
+        BaseModalLayout: LayoutStub,
+        SearchInput: SearchInputStub,
+        NavItem: { template: '<button><slot /></button>' },
+        NavTitle: true,
+        WorkspaceProfilePic: true,
+      },
+    },
+  })
+
+  await user.click(screen.getByRole('button', { name: 'Run search' }))
+
+  expect(searchMocks.handleSearch).toHaveBeenCalledWith(
+    'theme',
+    expect.anything(),
+  )
+  expect(closeLeftPanel).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: 'Workspace' }))
+
+  expect(closeLeftPanel).toHaveBeenCalledOnce()
 })
 
 it('reports a failed balance read from the Credits section once instead of leaving it unhandled', async () => {

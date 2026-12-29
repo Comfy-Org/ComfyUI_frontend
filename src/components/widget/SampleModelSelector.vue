@@ -1,11 +1,16 @@
 <template>
   <BaseModalLayout
+    ref="layoutRef"
     :labels="modalLayoutLabels"
     :content-title="$t('assetBrowser.checkpoints')"
     @close="onClose"
   >
     <template #leftPanel>
-      <LeftSidePanel v-model="selectedNavItem" :nav-items="tempNavigation">
+      <LeftSidePanel
+        :model-value="selectedNavItem"
+        :nav-items="tempNavigation"
+        @update:model-value="onSelectNavItem"
+      >
         <template #header-icon>
           <i class="icon-[lucide--puzzle] text-foreground" />
         </template>
@@ -205,6 +210,12 @@ const selectedProjects = ref([])
 const selectedSort = ref<string>('popular')
 
 const selectedNavItem = ref<string | null>('installed')
+const layoutRef = ref<InstanceType<typeof BaseModalLayout> | null>(null)
+
+function onSelectNavItem(id: string | null) {
+  selectedNavItem.value = id
+  layoutRef.value?.closeLeftPanel?.()
+}
 
 const gridStyle = computed(() => createGridStyle())
 </script>

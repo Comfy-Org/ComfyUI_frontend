@@ -1,23 +1,31 @@
 <template>
-  <div class="flex min-h-8 items-center gap-2">
-    <div class="flex grow items-center">
+  <div
+    class="flex min-h-8 items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
+  >
+    <div class="flex min-w-0 grow items-center gap-1">
       <span
         :id="`${props.id}-label`"
-        class="text-sm text-muted-foreground"
+        class="min-w-0 text-sm wrap-anywhere text-muted-foreground"
         :class="props.labelClass"
       >
         <slot name="name-prefix" />
         {{ props.item.name }}
-        <Tooltip v-if="props.item.tooltip">
-          <TooltipTrigger as-child>
-            <i class="icon-[lucide--info]" />
-          </TooltipTrigger>
-          <TooltipContent>{{ props.item.tooltip }}</TooltipContent>
-        </Tooltip>
         <slot name="name-suffix" />
       </span>
+      <Tooltip v-if="props.item.tooltip" open-on-click>
+        <TooltipTrigger as-child>
+          <button
+            type="button"
+            class="inline-flex size-11 shrink-0 items-center justify-center rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring sm:size-6"
+            :aria-label="props.item.tooltip"
+          >
+            <i class="icon-[lucide--info]" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{{ props.item.tooltip }}</TooltipContent>
+      </Tooltip>
     </div>
-    <div class="flex justify-end">
+    <div class="flex min-w-0 justify-end max-sm:w-full max-sm:justify-end">
       <component
         :is="markRaw(getFormComponent(props.item))"
         :id="props.id"
@@ -84,11 +92,11 @@ function getFormAttrs(item: FormItem) {
                 : { name: option.text, value: option.value ?? option.text },
             )
           : options
-      attrs['class'] = 'w-44'
+      attrs['class'] = 'w-44 max-sm:w-full'
       break
     }
     case 'text':
-      attrs['class'] = 'w-44'
+      attrs['class'] = 'w-44 max-sm:w-full'
       break
   }
   return attrs

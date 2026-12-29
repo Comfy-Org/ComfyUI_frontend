@@ -3,7 +3,7 @@
     v-model="modelValue"
     :name="id"
     orientation="horizontal"
-    class="gap-4"
+    class="gap-4 max-sm:flex-wrap"
   >
     <div
       v-for="option in normalizedOptions"
