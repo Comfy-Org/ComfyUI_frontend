@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick, ref, shallowRef } from 'vue'
 import type { EffectScope } from 'vue'
@@ -13,6 +14,10 @@ import {
   createMockCanvasRenderingContext2D,
   stubCanvasGetContext,
 } from '@/utils/__tests__/canvasTestUtils'
+
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn(),
+}))
 
 function image(url: string): PreviewValue {
   return { kind: 'image', urls: [url] }
@@ -336,7 +341,7 @@ describe('filtering off the main thread', () => {
     ],
     ['does not exist', undefined],
   ] as const)(
-    'filters on the main thread when a worker %s',
+    'filters on the main thread and reports it when a worker %s',
     async ([, WorkerStub]) => {
       const shown = stubCanvasPixels()
       vi.stubGlobal('Worker', WorkerStub)
@@ -345,6 +350,13 @@ describe('filtering off the main thread', () => {
       await settle()
 
       expect(shown.get(urls.value?.[0] ?? '')).toEqual([20, 40, 60, 255])
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'failure_filtering_preview_in_worker',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { outcome: 'degraded', filter: 'brightness' },
+      })
     },
   )
 })
