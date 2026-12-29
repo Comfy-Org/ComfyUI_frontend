@@ -2438,6 +2438,65 @@ describe('restoring a chat target on Desktop/Local', () => {
     expect(warnRestoreFailed).not.toHaveBeenCalled()
   })
 
+  it.for([
+    {
+      loadedId: 'graph-a',
+      committedWorkflowId: 'wf-saved',
+      selectedPath: 'workflows/saved.json',
+      unavailable: false,
+      boundId: 'wf-saved',
+    },
+    {
+      loadedId: 'graph-b',
+      committedWorkflowId: null,
+      selectedPath: null,
+      unavailable: true,
+      boundId: undefined,
+    },
+  ])(
+    'checks the document a closed bound tab loads before binding it (loads $loadedId)',
+    async ({
+      loadedId,
+      committedWorkflowId,
+      selectedPath,
+      unavailable,
+      boundId,
+    }) => {
+      localStorage.setItem(
+        StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+        JSON.stringify({
+          'wf-saved': {
+            tabPath: 'workflows/saved.json',
+            graphId: 'graph-a',
+            confirmedAt: Date.now(),
+          },
+        }),
+      )
+      const { selection, workflows, bindings, panel, getWorkflowSidebarFile } =
+        setup()
+      const saved = createMockLoadedWorkflow({
+        path: 'workflows/saved.json',
+        filename: 'saved',
+        isTemporary: false,
+      })
+      saved.load = vi.fn(async () => {
+        saved.activeState = { ...saved.activeState, id: loadedId }
+        return saved
+      })
+      workflows.attachWorkflow(saved)
+
+      expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId,
+      })
+
+      expect(getWorkflowSidebarFile).not.toHaveBeenCalled()
+      expect(panel.selectedWorkflow?.path ?? null).toBe(selectedPath)
+      expect(panel.targetUnavailable).toBe(unavailable)
+      expect(bindings.workflowIdFor(saved.path)).toBe(boundId)
+    },
+  )
+
   it('does not route an unbound chat to a same-named tab in another folder', async () => {
     const { selection, workflows, panel, current, getWorkflowSidebarFile } =
       setup()
