@@ -6,7 +6,7 @@ import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
 import { toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { withoutImageCompareCopies } from '@/platform/assets/stores/assetsStore'
+import { withoutInputCopies } from '@/platform/assets/stores/assetsStore'
 import { api } from '@/scripts/api'
 import type { PagedList } from '@/utils/pagedList'
 
@@ -59,7 +59,7 @@ export function useProjectOutputsRefresh(
         reportFailure(parsed.error)
         return
       }
-      const newest = withoutImageCompareCopies(parsed.data.assets).at(0)
+      const newest = withoutInputCopies(parsed.data.assets).at(0)
       if (!newest) return
       const list = outputs()
       const listed = toValue(list.items)

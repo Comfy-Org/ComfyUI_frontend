@@ -134,6 +134,7 @@ const zDownloadName = zGeneratedAgentToolCallData.shape.download
  * `started_at`/`finished_at` datetime) never gates the entry.
  */
 export const zPersistedToolCallSummary = zToolCallSummary.extend({
+  error_code: zToolCallSummary.shape.error_code.catch(undefined),
   id: z.string(),
   // `.nullish()`, matching `zSkillName` above: a Go pointer field serialized
   // without `omitempty` sends an explicit `null` rather than omitting the

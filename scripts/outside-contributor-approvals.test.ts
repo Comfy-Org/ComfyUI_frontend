@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import type {
+  ChangedFile,
   GateEvent,
   GitHubReader,
   Review,
 } from './outside-contributor-approvals'
 import {
+  createGitHubReader,
   describeVerdict,
   parseGateEvent,
   runGate,
@@ -46,6 +48,8 @@ function review(login: string, state = 'APPROVED', commit_id = HEAD): Review {
 interface FakePullRequest {
   author: string | null
   reviews?: Review[]
+  files?: ChangedFile[]
+  changedFiles?: number
 }
 
 function fakeGitHub(
@@ -56,14 +60,16 @@ function fakeGitHub(
 ): GitHubReader {
   return {
     pullRequest: (number) => {
-      const { author } = pullRequests[number]
+      const { author, files = [], changedFiles } = pullRequests[number]
       return {
         number,
         user: author === null ? null : account(author),
         head: { sha: HEAD },
+        changed_files: changedFiles ?? files.length,
       }
     },
     reviews: (number) => pullRequests[number].reviews ?? [],
+    files: (number) => pullRequests[number].files ?? [],
     access: (login) => {
       const role = ROLES[login]
       if (!role) throw new Error(`${login} is not a user`)
@@ -217,6 +223,88 @@ describe('pull request preview', () => {
     expect(verdicts.map(describeVerdict).join()).toContain(
       '1 of 2 approvals on the latest commit (owner)',
     )
+  })
+})
+
+describe('pull requests that change .github/', () => {
+  const workflow = { filename: '.github/workflows/ci.yaml' }
+  const source = { filename: 'src/main.ts' }
+
+  function isPullRequestBlocked(pullRequest: FakePullRequest): boolean {
+    return runGate(
+      { kind: 'pull-request', number: 1 },
+      fakeGitHub({ 1: pullRequest }),
+    ).blocked
+  }
+
+  it.for<[string, Partial<FakePullRequest>]>([
+    ['changes a file in .github/', { files: [source, workflow] }],
+    [
+      'moves a file out of .github/',
+      {
+        files: [
+          { filename: 'docs/ci.yaml', previous_filename: workflow.filename },
+        ],
+      },
+    ],
+    [
+      'has more files than GitHub lists',
+      {
+        files: [source],
+        changedFiles: 2,
+      },
+    ],
+    [
+      'has only one approval',
+      {
+        files: [workflow],
+        reviews: [review('owner')],
+      },
+    ],
+    [
+      'has a new commit after its approvals',
+      {
+        files: [workflow],
+        reviews: [
+          review('owner', 'APPROVED', OLD_HEAD),
+          review('member', 'APPROVED', OLD_HEAD),
+        ],
+      },
+    ],
+  ])('blocks an outside pull request that %s', ([, pullRequest]) => {
+    expect(isPullRequestBlocked({ author: 'outsider', ...pullRequest })).toBe(
+      true,
+    )
+  })
+
+  it.for<[string, FakePullRequest]>([
+    [
+      'an outside pull request with two approvals on the latest commit',
+      {
+        author: 'outsider',
+        files: [workflow],
+        reviews: [review('owner'), review('member')],
+      },
+    ],
+    ['a member pull request', { author: 'member', files: [workflow] }],
+    [
+      'an outside pull request that only has similar paths',
+      {
+        author: 'outsider',
+        files: [{ filename: 'docs/.github/a.md' }, { filename: '.githubber' }],
+      },
+    ],
+  ])('does not block %s', ([, pullRequest]) => {
+    expect(isPullRequestBlocked(pullRequest)).toBe(false)
+  })
+
+  it('reads every page of changed files', () => {
+    const pages = [Array.from({ length: 100 }, () => source), [workflow]]
+    const github = createGitHubReader('owner/repo', (...args) =>
+      JSON.stringify(args.includes('--paginate') ? pages : pages[0]),
+    )
+    expect(github.files(1)).toHaveLength(101)
+    expect(github.files(1)).toContainEqual(workflow)
   })
 })
 

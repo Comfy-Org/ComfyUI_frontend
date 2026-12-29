@@ -4,6 +4,7 @@ import { reduceBillingAddressCorrection } from './billingAddressCorrection'
 import type {
   BillingAddressCorrection,
   BillingAddressCorrectionEvent,
+  BillingAddressStatus,
 } from './billingAddressCorrection'
 
 const hidden: BillingAddressCorrection = { kind: 'hidden', workspaceId: 'ws-a' }
@@ -20,13 +21,18 @@ const corrected: BillingAddressCorrection = {
 }
 
 function read(
-  status: Extract<
-    BillingAddressCorrectionEvent,
-    { type: 'statusRead' }
-  >['status'],
+  status: BillingAddressStatus,
   workspaceId = 'ws-a',
 ): BillingAddressCorrectionEvent {
-  return { type: 'statusRead', workspaceId, status }
+  return { type: 'statusRead', workspaceId, read: { status } }
+}
+
+function skipRead(skippedReloadId: string): BillingAddressCorrectionEvent {
+  return {
+    type: 'statusRead',
+    workspaceId: 'ws-a',
+    read: { status: 'correction_required', skippedReloadId },
+  }
 }
 
 describe(reduceBillingAddressCorrection, () => {
@@ -39,6 +45,30 @@ describe(reduceBillingAddressCorrection, () => {
     {
       name: 'shows the banner for a confirmed correction',
       from: hidden,
+      event: read('correction_required'),
+      to: required,
+    },
+    {
+      name: 'keeps the skipped reload that authorizes the correction',
+      from: hidden,
+      event: skipRead('skip-1'),
+      to: { ...required, skippedReloadId: 'skip-1' },
+    },
+    {
+      name: 'takes a skipped reload served after a review',
+      from: required,
+      event: skipRead('skip-1'),
+      to: { ...required, skippedReloadId: 'skip-1' },
+    },
+    {
+      name: 'takes a newer skipped reload without forgetting the opened editor',
+      from: { ...opened, skippedReloadId: 'skip-1' },
+      event: skipRead('skip-2'),
+      to: { ...opened, skippedReloadId: 'skip-2' },
+    },
+    {
+      name: 'drops the skipped reload once a review takes over',
+      from: { ...required, skippedReloadId: 'skip-1' },
       event: read('correction_required'),
       to: required,
     },

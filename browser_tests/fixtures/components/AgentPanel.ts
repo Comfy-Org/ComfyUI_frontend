@@ -3,6 +3,7 @@ import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { DragDropHelper } from '@e2e/fixtures/helpers/DragDropHelper'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { imageColors } from '@e2e/fixtures/utils/agentAttachmentTwins'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
@@ -415,6 +416,35 @@ export class AgentPanel {
     ]).catch(() => 'ignored' as const)
   }
 
+  async removeAttachmentAt(index: number, name: string): Promise<void> {
+    const chip = this.attachmentChips.nth(index)
+    const count = await this.attachmentChips.count()
+    await chip.hover()
+    await chip
+      .getByRole('button', {
+        name: enMessages.agent.removeAsset.replace('{name}', name),
+      })
+      .click()
+    await expect(this.attachmentChips).toHaveCount(count - 1)
+  }
+
+  async expectAttachmentColors(colors: string[]): Promise<void> {
+    await expect(
+      this.attachmentChips.getByRole('status', {
+        name: enMessages.agent.uploading,
+      }),
+    ).toHaveCount(0)
+    await expect
+      .poll(() => imageColors(this.attachmentChips.locator('img')))
+      .toEqual(colors)
+  }
+
+  async expectReplyImageColors(colors: string[]): Promise<void> {
+    await expect
+      .poll(() => imageColors(this.root.getByTestId('reply-image-preview')))
+      .toEqual(colors)
+  }
+
   async removeAllAttachments(): Promise<void> {
     const removeName = new RegExp(
       `^${escapeRegExp(enMessages.agent.removeAsset.replace('{name}', ''))}`,
@@ -500,14 +530,15 @@ export class AgentPanel {
       throw new Error('Agent panel and resize handle must be visible')
     }
 
+    const handleSide = await this.resizeHandle.getAttribute('data-handle-side')
     const handleCenterX = handleBox.x + handleBox.width / 2
     const handleY = handleBox.y + 20
+    const delta = width - panelBox.width
+    const targetX =
+      handleSide === 'right' ? handleCenterX + delta : handleCenterX - delta
     await this.page.mouse.move(handleCenterX, handleY)
     await this.page.mouse.down()
-    await this.page.mouse.move(
-      handleCenterX - (width - panelBox.width),
-      handleY,
-    )
+    await this.page.mouse.move(targetX, handleY)
     await this.page.mouse.up()
     await expect(target).toHaveCSS('width', `${width}px`)
   }

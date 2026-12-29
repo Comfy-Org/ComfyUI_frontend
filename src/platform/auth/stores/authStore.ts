@@ -79,6 +79,9 @@ export interface SocialSignInOptions {
 /** `AuthStoreError.code` for a `/customers/*` call skipped because the account has no personal workspace. */
 export const NO_PERSONAL_WORKSPACE = 'no_personal_workspace'
 
+/** `AuthStoreError.code` when no user is signed in to supply an auth header or token. */
+export const NOT_AUTHENTICATED = 'not_authenticated'
+
 export class AuthStoreError extends Error {
   readonly status: number | undefined
   readonly code: string | undefined
@@ -583,10 +586,18 @@ export const useAuthStore = defineStore('auth', () => {
     getAccountWorkspaceAuthToken,
   )
 
+  // Signed in with no header is a transient token failure, not a session end.
+  const notAuthenticatedError = () =>
+    new AuthStoreError(
+      t('toastMessages.userNotAuthenticated'),
+      undefined,
+      currentUserIdentity() ? undefined : NOT_AUTHENTICATED,
+    )
+
   const getAuthHeaderOrThrow = async (): Promise<AuthHeader> => {
     const authHeader = await getAuthHeader()
     if (!authHeader) {
-      throw new AuthStoreError(t('toastMessages.userNotAuthenticated'))
+      throw notAuthenticatedError()
     }
     return authHeader
   }
@@ -594,7 +605,7 @@ export const useAuthStore = defineStore('auth', () => {
   const getFirebaseAuthHeaderOrThrow = async (): Promise<AuthHeader> => {
     const authHeader = await getFirebaseAuthHeader()
     if (!authHeader) {
-      throw new AuthStoreError(t('toastMessages.userNotAuthenticated'))
+      throw notAuthenticatedError()
     }
     return authHeader
   }
@@ -602,7 +613,7 @@ export const useAuthStore = defineStore('auth', () => {
   const getWorkspaceAuthHeaderOrThrow = async (): Promise<AuthHeader> => {
     const authHeader = await getWorkspaceAuthHeader()
     if (!authHeader) {
-      throw new AuthStoreError(t('toastMessages.userNotAuthenticated'))
+      throw notAuthenticatedError()
     }
     return authHeader
   }
@@ -610,7 +621,7 @@ export const useAuthStore = defineStore('auth', () => {
   const getWorkspaceAuthTokenOrThrow = async (): Promise<string> => {
     const token = await getWorkspaceAuthToken()
     if (!token) {
-      throw new AuthStoreError(t('toastMessages.userNotAuthenticated'))
+      throw notAuthenticatedError()
     }
     return token
   }
