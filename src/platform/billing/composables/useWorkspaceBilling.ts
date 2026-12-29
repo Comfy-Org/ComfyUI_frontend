@@ -110,6 +110,21 @@ function resumeModeFor(
   }
 }
 
+/**
+ * Whether the server has answered that this actor may not see the workspace
+ * balance. A denied capabilities read is an answer too: it carries no resolved
+ * snapshot, so gating on the snapshot alone read the balance anyway and threw
+ * its 403.
+ */
+function isBalanceHidden(
+  capabilities: ReturnType<typeof useBillingCapabilities>,
+): boolean {
+  return (
+    capabilities.snapshotAuthoritative.value &&
+    !capabilities.canViewWorkspaceUsage.value
+  )
+}
+
 function isBalanceRefused(err: unknown): boolean {
   return (
     err instanceof WorkspaceApiError &&
@@ -328,11 +343,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   )
 
   watch(
-    () => {
-      const capabilities = useBillingCapabilities()
-      if (!capabilities.hasResolvedCapabilities.value) return false
-      return !capabilities.canViewWorkspaceUsage.value
-    },
+    () => isBalanceHidden(useBillingCapabilities()),
     (hidden) => {
       if (!hidden) return
       latestBillingReadIds.balance++
@@ -457,13 +468,11 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       await capabilities.initialize()
       if (isStaleBillingRead('balance', requestId, workspaceId)) return
     }
-    if (capabilities.hasResolvedCapabilities.value) {
-      if (!capabilities.canViewWorkspaceUsage.value) {
-        balanceData.value = null
-        lastBalanceReadFailed.value = false
-        isLoading.value = false
-        return
-      }
+    if (isBalanceHidden(capabilities)) {
+      balanceData.value = null
+      lastBalanceReadFailed.value = false
+      isLoading.value = false
+      return
     }
     const rail: BillingReadRail | null = useBillingReadRail()
     isLoading.value = true
@@ -484,13 +493,10 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       if (isBalanceRefused(err)) {
         await capabilities.refresh()
         if (isStaleBillingRead('balance', requestId, workspaceId)) return
-        const refreshed = useBillingCapabilities()
-        if (refreshed.hasResolvedCapabilities.value) {
-          if (!refreshed.canViewWorkspaceUsage.value) {
-            balanceData.value = null
-            lastBalanceReadFailed.value = false
-            return
-          }
+        if (isBalanceHidden(useBillingCapabilities())) {
+          balanceData.value = null
+          lastBalanceReadFailed.value = false
+          return
         }
       }
       lastBalanceReadFailed.value = true
