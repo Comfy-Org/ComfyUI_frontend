@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import type {
+  BillingCapabilities,
+  SubscriptionCommandResult,
+} from '@comfyorg/account-core/billing'
+import { useBillingClient, useCheckout } from '@comfyorg/account-ui/billing'
 /**
  * Cancel and resubscribe, offered only when the server's capabilities say so
  * and run through the shared commands. Cancel is not a checkout, so it goes
@@ -9,23 +14,17 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type {
-  BillingCapabilities,
-  SubscriptionCommandResult
-} from '@comfyorg/account-core/billing'
-import { useBillingClient, useCheckout } from '@comfyorg/account-ui/billing'
-
 import { useHostedCopy } from '@/composables/useHostedCopy'
 import { awaitBillingWebStripeKey } from '@/config/stripeKey'
 import { useBillingEntry } from '@/entry/billingEntry'
 import { createDeferredStripeChallengePort } from '@/session/stripeChallengePort'
 import { createCancelFlowTelemetry } from '@/telemetry/cancelTelemetry'
-import type { CancelledPlan } from '@/telemetry/cancelTelemetry'
+import type { CanceledPlan } from '@/telemetry/cancelTelemetry'
 import { createResubscribeTelemetry } from '@/telemetry/resubscribeTelemetry'
 
 const { currentPlan } = defineProps<{
   /** The plan a cancel would end, for the cancel flow's telemetry. */
-  currentPlan?: CancelledPlan
+  currentPlan?: CanceledPlan
 }>()
 
 const emit = defineEmits<{
@@ -43,7 +42,7 @@ const checkout = useCheckout({
   openUrl: (url) => window.location.assign(url),
   navigationMode: 'redirect',
   // Deferred: reads the key at challenge time, not this setup's snapshot.
-  challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey)
+  challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey),
 })
 const { entry } = useBillingEntry()
 const resubscribeAttempts = createResubscribeTelemetry()
@@ -68,7 +67,7 @@ onMounted(() => void readCapabilities())
 
 async function settle(
   run: () => Promise<SubscriptionCommandResult>,
-  done: string
+  done: string,
 ) {
   busy.value = true
   notice.value = undefined
@@ -113,14 +112,14 @@ async function cancelSubscription() {
   confirmingCancel.value = false
   await settle(
     () => cancelFlow.confirm(() => commands.cancelSubscription()),
-    t('hosted.subscription.cancelled')
+    t('hosted.subscription.cancelled'),
   )
 }
 
 async function resubscribe() {
   await settle(
     () => resubscribeAttempts.run(entry.value, () => checkout.resubscribe()),
-    t('hosted.subscription.resubscribed')
+    t('hosted.subscription.resubscribed'),
   )
 }
 </script>
@@ -130,14 +129,10 @@ async function resubscribe() {
     v-if="allowed?.can_cancel || allowed?.can_reactivate"
     class="flex flex-col gap-3"
   >
-    <p v-if="notice" role="status" class="m-0 text-sm text-base-foreground">
+    <p v-if="notice" role="status" class="m-0 text-sm text-foreground">
       {{ notice }}
     </p>
-    <p
-      v-if="failure"
-      role="alert"
-      class="m-0 text-sm text-destructive-background"
-    >
+    <p v-if="failure" role="alert" class="m-0 text-sm text-destructive">
       {{ failure }}
     </p>
 
@@ -150,7 +145,7 @@ async function resubscribe() {
           ref="confirmCancelAction"
           type="button"
           :disabled="busy"
-          class="h-11 cursor-pointer rounded-lg bg-destructive-background px-5 font-semibold text-base-background disabled:cursor-not-allowed disabled:opacity-40"
+          class="h-11 cursor-pointer rounded-lg bg-destructive px-5 font-semibold text-background disabled:cursor-not-allowed disabled:opacity-40"
           @click="cancelSubscription"
         >
           {{ t('hosted.subscription.cancelConfirmAction') }}
@@ -158,7 +153,7 @@ async function resubscribe() {
         <button
           type="button"
           :disabled="busy"
-          class="h-11 cursor-pointer rounded-lg bg-secondary-background px-5 font-medium text-base-foreground disabled:cursor-not-allowed disabled:opacity-40"
+          class="h-11 cursor-pointer rounded-lg bg-secondary px-5 font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           @click="keepPlan"
         >
           {{ t('hosted.subscription.keepPlan') }}
@@ -172,7 +167,7 @@ async function resubscribe() {
         ref="cancelTrigger"
         type="button"
         :disabled="busy"
-        class="h-11 cursor-pointer rounded-lg bg-secondary-background px-5 font-medium text-base-foreground disabled:cursor-not-allowed disabled:opacity-40"
+        class="h-11 cursor-pointer rounded-lg bg-secondary px-5 font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-40"
         @click="askToCancel"
       >
         {{ t('hosted.subscription.cancel') }}
@@ -181,7 +176,7 @@ async function resubscribe() {
         v-if="allowed?.can_reactivate"
         type="button"
         :disabled="busy"
-        class="h-11 cursor-pointer rounded-lg bg-base-foreground px-5 font-semibold text-base-background disabled:cursor-not-allowed disabled:opacity-40"
+        class="h-11 cursor-pointer rounded-lg bg-foreground px-5 font-semibold text-background disabled:cursor-not-allowed disabled:opacity-40"
         @click="resubscribe"
       >
         {{ t('hosted.subscription.resubscribe') }}

@@ -1,27 +1,29 @@
 import type {
+  LGraph,
+  LGraphCanvas,
+  SubgraphInputNode,
+  SubgraphOutputNode,
+} from '@comfyorg/graph-model/entityRegistry'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+
+import type { ClickSelectionIntent } from '@/core/selection/selectionIntent'
+import type {
   SelectableKey,
-  SelectionCommand
+  SelectionCommand,
 } from '@/core/selection/selectionState'
 import {
   parseSelectableKey,
-  toSelectableKey
+  toSelectableKey,
 } from '@/core/selection/selectionState'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import type { Positionable } from '@/lib/litegraph/src/interfaces'
-import {
-  LGraphGroup,
-  LGraphNode,
-  Reroute,
-  Subgraph
-} from '@/lib/litegraph/src/litegraph'
-import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
-import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
-import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
 import { useSelectionStore } from '@/core/selection/selectionStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toNodeId } from '@/types/nodeId'
-import { toRerouteId } from '@/types/rerouteId'
+import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { Reroute } from '@/lib/litegraph/src/Reroute'
+import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
+import { isSubgraph } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
 
 type SelectableItem =
   | LGraphNode
@@ -41,7 +43,7 @@ export function selectableKeyOf(item: Positionable): SelectableKey | undefined {
 
 export function resolveSelectable(
   graph: LGraph,
-  key: SelectableKey
+  key: SelectableKey,
 ): Positionable | undefined {
   const { kind, id } = parseSelectableKey(key)
   switch (kind) {
@@ -52,42 +54,29 @@ export function resolveSelectable(
     case 'reroute':
       return graph.getReroute(toRerouteId(Number(id)))
     case 'io':
-      if (!(graph instanceof Subgraph)) return undefined
+      if (!isSubgraph(graph)) return undefined
       return [graph.inputNode, graph.outputNode].find(
-        (ioNode) => String(ioNode.id) === id
+        (ioNode) => String(ioNode.id) === id,
       )
   }
 }
 
-export function setCanvasItemSelected(
-  canvas: LGraphCanvas,
-  item: Positionable,
-  selected: boolean
-): void {
-  const key = selectableKeyOf(item)
-  if (!key) return
-  applyCanvasSelection(canvas, {
-    type: selected ? 'selection.add' : 'selection.remove',
-    key
-  })
-}
-
 interface PlannedSelectionChange {
   key: SelectableKey
-  node?: LGraphNode
+  item: Positionable
 }
 
 function planSelectionChange(
   keys: Set<SelectableKey>,
   changes: PlannedSelectionChange[],
   item: Positionable,
-  selected: boolean
+  selected: boolean,
 ): boolean {
   const key = selectableKeyOf(item)
   if (!key || keys.has(key) === selected) return false
   if (selected) keys.add(key)
   else keys.delete(key)
-  changes.push({ key, node: item instanceof LGraphNode ? item : undefined })
+  changes.push({ key, item })
   return true
 }
 
@@ -107,15 +96,15 @@ function groupDescendants(group: LGraphGroup): Positionable[] {
 
 function fireSelectionHooks(
   canvas: LGraphCanvas,
-  node: LGraphNode,
-  selected: boolean
+  item: Positionable,
+  selected: boolean,
 ): void {
   if (selected) {
-    node.onSelected?.()
-    canvas.onNodeSelected?.(node)
+    item.onSelected?.()
+    if (item instanceof LGraphNode) canvas.onNodeSelected?.(item)
   } else {
-    node.onDeselected?.()
-    canvas.onNodeDeselected?.(node)
+    item.onDeselected?.()
+    if (item instanceof LGraphNode) canvas.onNodeDeselected?.(item)
   }
 }
 
@@ -123,7 +112,7 @@ function canChangeSelection(
   canvas: LGraphCanvas,
   graph: LGraph,
   item: Positionable,
-  selected: boolean
+  selected: boolean,
 ): boolean {
   if (selected) {
     return (
@@ -143,7 +132,7 @@ function planGroupDescendantChanges(
   group: LGraphGroup,
   selected: boolean,
   keys: Set<SelectableKey>,
-  changes: PlannedSelectionChange[]
+  changes: PlannedSelectionChange[],
 ): void {
   for (const child of groupDescendants(group)) {
     if (!canChangeSelection(canvas, graph, child, selected)) continue
@@ -157,7 +146,7 @@ function collectSelectionChanges(
   items: Iterable<Positionable>,
   selected: boolean,
   selectGroupChildren: boolean,
-  keys: Set<SelectableKey>
+  keys: Set<SelectableKey>,
 ): PlannedSelectionChange[] {
   const changes: PlannedSelectionChange[] = []
   for (const item of items) {
@@ -175,12 +164,18 @@ function collectSelectionChanges(
 function hasSelectionHooks(
   canvas: LGraphCanvas,
   changes: PlannedSelectionChange[],
-  selected: boolean
+  selected: boolean,
 ): boolean {
-  return changes.some(({ node }) =>
+  return changes.some(({ item }) =>
     selected
-      ? Boolean(node?.onSelected || canvas.onNodeSelected)
-      : Boolean(node?.onDeselected || canvas.onNodeDeselected)
+      ? Boolean(
+          item.onSelected ||
+          (item instanceof LGraphNode && canvas.onNodeSelected),
+        )
+      : Boolean(
+          item.onDeselected ||
+          (item instanceof LGraphNode && canvas.onNodeDeselected),
+        ),
   )
 }
 
@@ -189,7 +184,7 @@ function applySelectionItemWithHooks(
   graph: LGraph,
   scope: ReturnType<typeof graphScopeOf>,
   item: Positionable,
-  selected: boolean
+  selected: boolean,
 ): boolean {
   if (canvas.graph !== graph) return false
   if (!canChangeSelection(canvas, graph, item, selected)) return false
@@ -201,11 +196,9 @@ function applySelectionItemWithHooks(
   if (selected && item instanceof LGraphGroup) item.recomputeInsideNodes()
   store.apply(scope, {
     type: selected ? 'selection.add' : 'selection.remove',
-    key
+    key,
   })
-  if (item instanceof LGraphNode) {
-    fireSelectionHooks(canvas, item, selected)
-  }
+  fireSelectionHooks(canvas, item, selected)
   return true
 }
 
@@ -215,7 +208,7 @@ function applySelectionWithHooks(
   scope: ReturnType<typeof graphScopeOf>,
   items: Positionable[],
   selected: boolean,
-  selectGroupChildren: boolean
+  selectGroupChildren: boolean,
 ): boolean {
   let changed = false
   for (const item of items) {
@@ -224,7 +217,7 @@ function applySelectionWithHooks(
       graph,
       scope,
       item,
-      selected
+      selected,
     )
     changed ||= itemChanged
     if (!itemChanged || !(item instanceof LGraphGroup) || !selectGroupChildren)
@@ -242,7 +235,7 @@ export function changeCanvasSelection(
   canvas: LGraphCanvas,
   items: Iterable<Positionable>,
   selected: boolean,
-  selectGroupChildren = canvas.groupSelectChildren
+  selectGroupChildren = canvas.groupSelectChildren,
 ): boolean {
   const { graph } = canvas
   if (!graph) return false
@@ -257,7 +250,7 @@ export function changeCanvasSelection(
     itemList,
     selected,
     selectGroupChildren,
-    keys
+    keys,
   )
   if (changes.length === 0) return false
 
@@ -272,13 +265,97 @@ export function changeCanvasSelection(
     scope,
     itemList,
     selected,
-    selectGroupChildren
+    selectGroupChildren,
   )
+}
+
+export function selectedCanvasNodes(canvas: LGraphCanvas): LGraphNode[] {
+  return [...canvas.selectedItems].filter((item) => item instanceof LGraphNode)
+}
+
+/** The nodes a node menu action applies to: the selection when it holds several nodes, else the menu's node. */
+export function menuActionNodes(
+  canvas: LGraphCanvas,
+  node: LGraphNode,
+): LGraphNode[] {
+  const selected = selectedCanvasNodes(canvas)
+  return selected.length > 1 ? selected : [node]
+}
+
+export function clearCanvasSelection(
+  canvas: LGraphCanvas,
+  keepSelected?: Positionable,
+): boolean {
+  if (!canvas.graph) return false
+
+  const selected = canvas.selectedItems
+  if (!selected.size) return false
+
+  const kept =
+    keepSelected &&
+    ownsSelectable(canvas, keepSelected) &&
+    selected.has(keepSelected)
+      ? keepSelected
+      : undefined
+  const deselected = [...selected].filter(
+    (item) => item !== kept && ownsSelectable(canvas, item),
+  )
+  const keptKey = kept && selectableKeyOf(kept)
+  applyCanvasSelection(
+    canvas,
+    keptKey
+      ? { type: 'selection.replace', keys: [keptKey] }
+      : { type: 'selection.clear' },
+  )
+  canvas.current_node = null
+
+  const changed = selected.size !== canvas.selectedItems.size
+  for (const item of deselected) item.onDeselected?.()
+  return changed
+}
+
+export function replaceCanvasSelection(
+  canvas: LGraphCanvas,
+  items: Iterable<Positionable>,
+  selectGroupChildren = canvas.groupSelectChildren,
+): boolean {
+  const desired = new Set(items)
+  const dropped = [...canvas.selectedItems].filter((item) => !desired.has(item))
+  const removed = changeCanvasSelection(canvas, dropped, false)
+  const added = changeCanvasSelection(
+    canvas,
+    desired,
+    true,
+    selectGroupChildren,
+  )
+  return removed || added
+}
+
+export function applyClickSelection(
+  canvas: LGraphCanvas,
+  intent: ClickSelectionIntent,
+  item?: Positionable,
+): boolean {
+  switch (intent) {
+    case 'none':
+      return false
+    case 'clear':
+      return clearCanvasSelection(canvas)
+    case 'replace': {
+      const cleared = clearCanvasSelection(canvas, item)
+      const selected = !!item && changeCanvasSelection(canvas, [item], true)
+      return cleared || selected
+    }
+    case 'add':
+      return !!item && changeCanvasSelection(canvas, [item], true)
+    case 'remove':
+      return !!item && changeCanvasSelection(canvas, [item], false)
+  }
 }
 
 export function applyCanvasSelection(
   canvas: LGraphCanvas,
-  command: SelectionCommand
+  command: SelectionCommand,
 ): void {
   applyGraphSelection(canvas.graph, command)
 }
@@ -294,7 +371,7 @@ export function clearGraphSelection(graph: LGraphCanvas['graph']): void {
 export function updateGraphSelection(
   graph: LGraph,
   item: Positionable,
-  selected: boolean
+  selected: boolean,
 ): boolean {
   const key = selectableKeyOf(item)
   if (!key || resolveSelectable(graph, key) !== item) return false
@@ -305,7 +382,7 @@ export function updateGraphSelection(
   if (wasSelected !== selected) {
     store.apply(scope, {
       type: selected ? 'selection.add' : 'selection.remove',
-      key
+      key,
     })
   }
   return wasSelected
@@ -313,7 +390,7 @@ export function updateGraphSelection(
 
 function applyGraphSelection(
   graph: LGraphCanvas['graph'],
-  command: SelectionCommand
+  command: SelectionCommand,
 ): void {
   if (!graph) return
   useSelectionStore().apply(graphScopeOf(graph), command)
@@ -321,7 +398,7 @@ function applyGraphSelection(
 
 export function isCanvasItemSelected(
   canvas: LGraphCanvas,
-  item: Positionable
+  item: Positionable,
 ): boolean {
   const { graph } = canvas
   const key = selectableKeyOf(item)
@@ -332,7 +409,7 @@ export function isCanvasItemSelected(
 
 export function ownsSelectable(
   canvas: LGraphCanvas,
-  item: Positionable
+  item: Positionable,
 ): boolean {
   const { graph } = canvas
   const key = selectableKeyOf(item)

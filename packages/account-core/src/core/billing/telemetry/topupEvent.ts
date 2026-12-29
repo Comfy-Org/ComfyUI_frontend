@@ -1,14 +1,16 @@
 import type { CreateTopupResponse } from '@comfyorg/ingest-types'
 
+import type { AddCreditsPlanLine } from '#/core/billing/addCredits/addCreditsCopy'
+
 import type {
   BillingCheckoutReceived,
   BillingFailed,
   BillingIntent,
   BillingRequestSent,
   BillingStarted,
-  BillingSucceeded
-} from './stages.js'
-import type { PaymentIntentSource } from './vocabulary.js'
+  BillingSucceeded,
+} from './stages'
+import type { PaymentIntentSource } from './vocabulary'
 
 /** The fixed amounts, in USD, a top-up dialog offers as one-click choices. */
 export const TOPUP_AMOUNT_PRESETS_USD = [10, 25, 50, 100] as const
@@ -19,7 +21,7 @@ export type TopupAmountPreset =
   | 'custom'
 
 export function getTopupAmountPreset(
-  pickedPresetUsd: number | null
+  pickedPresetUsd: number | null,
 ): TopupAmountPreset {
   const preset = TOPUP_AMOUNT_PRESETS_USD.find((usd) => usd === pickedPresetUsd)
   return preset === undefined ? 'custom' : `${preset}`
@@ -29,6 +31,10 @@ type TopupStarted = BillingStarted & {
   /** The amount being bought, in whole cents. */
   amount_cents?: number
   amount_preset?: TopupAmountPreset
+  /** The plan line shown before paying, or `none` when the dialog showed none. */
+  plan_line?: AddCreditsPlanLine | 'none'
+  /** The served quote's `hosted_checkout_required`: Stripe adds tax at checkout. Absent when no quote for this amount was read. */
+  hosted_checkout_required?: boolean
 }
 
 export type TopupBillingEvent = {

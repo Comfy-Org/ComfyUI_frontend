@@ -3,31 +3,26 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useToast } from '@/components/ui/toast/toastStore'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useFrontendVersionMismatchWarning } from '@/platform/updates/common/useFrontendVersionMismatchWarning'
 import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
 
 vi.mock(import('@/config'), () => ({
   default: {
     app_title: 'ComfyUI',
-    app_version: '1.0.0'
-  }
+    app_version: '1.0.0',
+  },
 }))
 
 vi.mock(import('@/scripts/app'))
 
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: {
-    getSettings: vi.fn(() => Promise.resolve({})),
-    storeSetting: vi.fn(() => Promise.resolve(undefined))
-  }
-}))
+vi.mock(import('@/scripts/api'))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function mountVersionWarning(
@@ -39,11 +34,11 @@ function mountVersionWarning(
       setup() {
         result = useFrontendVersionMismatchWarning(...options)
         return () => null
-      }
+      },
     },
     {
-      global: { plugins: [i18n] }
-    }
+      global: { plugins: [i18n] },
+    },
   )
 
   if (!result) throw new Error('Failed to mount version warning')
@@ -71,7 +66,7 @@ describe('useFrontendVersionMismatchWarning', () => {
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
       frontendVersion: '1.0.0',
-      requiredVersion: '2.0.0'
+      requiredVersion: '2.0.0',
     })
 
     mountVersionWarning({ immediate: true })
@@ -83,9 +78,9 @@ describe('useFrontendVersionMismatchWarning', () => {
       'Version Compatibility Warning',
       {
         description: expect.stringMatching(
-          /^Frontend version 1\.0\.0 is outdated.* Visit https:\/\/docs\.comfy\.org\//
-        )
-      }
+          /^Frontend version 1\.0\.0 is outdated.* Visit https:\/\/docs\.comfy\.org\//,
+        ),
+      },
     )
     // Should automatically dismiss the warning
     expect(dismissWarningSpy).toHaveBeenCalled()
@@ -99,7 +94,7 @@ describe('useFrontendVersionMismatchWarning', () => {
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
       frontendVersion: '1.0.0',
-      requiredVersion: '2.0.0'
+      requiredVersion: '2.0.0',
     })
 
     const result = mountVersionWarning({ immediate: false })
@@ -118,7 +113,7 @@ describe('useFrontendVersionMismatchWarning', () => {
 
     const mockDismissWarning = vi.fn()
     vi.spyOn(versionStore, 'dismissWarning').mockImplementation(
-      mockDismissWarning
+      mockDismissWarning,
     )
     vi.spyOn(versionStore, 'shouldShowWarning', 'get').mockReturnValue(true)
     vi.spyOn(versionStore, 'hasVersionMismatch', 'get').mockReturnValue(true)
@@ -136,12 +131,12 @@ describe('useFrontendVersionMismatchWarning', () => {
     const versionStore = useVersionCompatibilityStore()
     const shouldShowWarning = ref(false)
     vi.spyOn(versionStore, 'shouldShowWarning', 'get').mockImplementation(
-      () => shouldShowWarning.value
+      () => shouldShowWarning.value,
     )
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
       frontendVersion: '1.0.0',
-      requiredVersion: '2.0.0'
+      requiredVersion: '2.0.0',
     })
 
     const { unmount } = mountVersionWarning({ immediate: true })
@@ -171,7 +166,7 @@ describe('useFrontendVersionMismatchWarning', () => {
     vi.spyOn(versionStore, 'warningMessage', 'get').mockReturnValue({
       type: 'outdated',
       frontendVersion: '1.0.0',
-      requiredVersion: '2.0.0'
+      requiredVersion: '2.0.0',
     })
 
     const { showWarning } = mountVersionWarning()
@@ -193,13 +188,13 @@ describe('useFrontendVersionMismatchWarning', () => {
       {
         name: 'comfyui-workflow-templates',
         installedVersion: '0.9.0',
-        requiredVersion: '0.9.5'
+        requiredVersion: '0.9.5',
       },
       {
         name: 'comfyui-embedded-docs',
         installedVersion: '0.4.0',
-        requiredVersion: '0.5.0'
-      }
+        requiredVersion: '0.5.0',
+      },
     ])
 
     const { showWarning } = mountVersionWarning()
@@ -210,18 +205,18 @@ describe('useFrontendVersionMismatchWarning', () => {
         'Version Compatibility Warning',
         {
           description: expect.stringMatching(
-            /^Installed comfyui-workflow-templates version 0\.9\.0 /
-          )
-        }
+            /^Installed comfyui-workflow-templates version 0\.9\.0 /,
+          ),
+        },
       ],
       [
         'Version Compatibility Warning',
         {
           description: expect.stringMatching(
-            /^Installed comfyui-embedded-docs version 0\.4\.0 /
-          )
-        }
-      ]
+            /^Installed comfyui-embedded-docs version 0\.4\.0 /,
+          ),
+        },
+      ],
     ])
   })
 })

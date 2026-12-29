@@ -16,7 +16,7 @@ declare global {
 
 /** Queues animation frame callbacks until the returned release runs them. */
 export async function holdAnimationFrames(
-  page: Page
+  page: Page,
 ): Promise<() => Promise<void>> {
   await page.evaluate(() => {
     const requestFrame = window.requestAnimationFrame

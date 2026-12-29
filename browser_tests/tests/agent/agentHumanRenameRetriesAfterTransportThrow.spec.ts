@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest } from '@e2e/fixtures/agentConversationFixture'
 import {
   INJECTED_DOC_OPS_THROWS_ATTR,
-  throwOnFirstDocOpsSend
+  throwOnFirstDocOpsSend,
 } from '@e2e/fixtures/utils/throwOnFirstDocOpsSend'
+import { expect } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 const RENAMED_NODE_ID = '4'
@@ -18,8 +17,8 @@ const test = agentConversationTest.extend<{ throwFirstHumanOpsSend: void }>({
       await throwOnFirstDocOpsSend(page)
       await use()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 test.describe(
@@ -30,7 +29,7 @@ test.describe(
 
     test('keeps a renamed node after the first doc_ops send throws and the user switches tabs', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       await agentConversation.runTurns()
@@ -43,19 +42,19 @@ test.describe(
       await agentConversation.waitForHumanOps(1)
       await expect(page.locator('html')).toHaveAttribute(
         INJECTED_DOC_OPS_THROWS_ATTR,
-        '1'
+        '1',
       )
       expect(
         agentConversation
           .clientDocFrames()
-          .filter((frame) => frame.type === 'doc_ops')
+          .filter((frame) => frame.type === 'doc_ops'),
       ).toHaveLength(1)
 
       await agentConversation.switchAwayAndBack(
         READINESS_NODE_ID,
-        READINESS_WIDGET
+        READINESS_WIDGET,
       )
       await expect(renamedNode).toContainText(NEW_TITLE)
     })
-  }
+  },
 )

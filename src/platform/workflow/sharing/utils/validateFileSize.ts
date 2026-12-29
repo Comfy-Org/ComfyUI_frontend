@@ -1,5 +1,5 @@
-import { t } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 
 export const MAX_IMAGE_SIZE_MB = 10
 export const MAX_VIDEO_SIZE_MB = 50
@@ -11,8 +11,8 @@ export function isFileTooLarge(file: File, maxSizeMB: number): boolean {
   useToast().error(t('g.error'), {
     description: t('toastMessages.fileTooLarge', {
       size: fileSizeMB.toFixed(1),
-      maxSize: maxSizeMB
-    })
+      maxSize: maxSizeMB,
+    }),
   })
   return true
 }

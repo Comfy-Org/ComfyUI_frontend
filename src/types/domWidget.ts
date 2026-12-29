@@ -1,14 +1,10 @@
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
+import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { Component } from 'vue'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  IBaseWidget,
-  IWidgetOptions
-} from '@/lib/litegraph/src/types/widgets'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-
 export interface BaseDOMWidget<
-  V extends object | string = object | string
+  V extends object | string = object | string,
 > extends IBaseWidget<V, string, DOMWidgetOptions<V>> {
   // ICustomWidget properties
   type: string
@@ -32,7 +28,7 @@ export interface BaseDOMWidget<
  */
 export interface DOMWidget<
   T extends HTMLElement,
-  V extends object | string
+  V extends object | string,
 > extends BaseDOMWidget<V> {
   element: T
   /**
@@ -53,20 +49,11 @@ export interface DOMWidget<
 export type ComponentWidgetCustomProps = Record<string, unknown>
 
 /**
- * Standard props that are handled separately by DomWidget.vue and should be
- * omitted when defining custom props for component widgets
- */
-export type ComponentWidgetStandardProps =
-  | 'modelValue'
-  | 'widget'
-  | 'onUpdate:modelValue'
-
-/**
  * A DOM widget that wraps a Vue component as a litegraph widget.
  */
 export interface ComponentWidget<
   V extends object | string,
-  P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps
+  P extends ComponentWidgetCustomProps = ComponentWidgetCustomProps,
 > extends BaseDOMWidget<V> {
   readonly component: Component
   readonly inputSpec: InputSpec
@@ -74,8 +61,9 @@ export interface ComponentWidget<
 }
 
 export interface DOMWidgetOptions<
-  V extends object | string
+  V extends object | string,
 > extends IWidgetOptions {
+  vueNodeRenderer?: 'dom' | 'native'
   /**
    * Whether to render a placeholder rectangle when zoomed out.
    */

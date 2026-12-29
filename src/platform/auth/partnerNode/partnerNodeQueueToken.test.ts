@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
@@ -6,31 +7,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import type {
   DesktopHostAuthBridge,
-  DesktopHostAuthState
+  DesktopHostAuthState,
 } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
-import { reportError } from '@/platform/telemetry/reportError'
-import { useAuthStore } from '@/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
 vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/composables/useFeatureFlags'))
-vi.mock(import('@/platform/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn(),
 }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 const MINT_URL = /\/api\/auth\/token$/
@@ -40,7 +40,7 @@ const WORKSPACE_TOKEN = 'workspace-token'
 function signInFirebase(uid = 'user-a', idToken = 'firebase-id-token') {
   useAuthStore().currentUser = fromPartial<User>({
     uid,
-    getIdToken: async () => idToken
+    getIdToken: async () => idToken,
   })
 }
 
@@ -52,10 +52,11 @@ function respondWithPartnerNodeToken() {
     Response.json({
       token: 'partner-node-token',
       expires_at: new Date(Date.now() + 90 * 60 * 1000).toISOString(),
+      user_id: 'uid-1',
       workspace: { id: 'ws-a', name: 'Team', type: 'team' },
       role: 'owner',
-      permissions: []
-    })
+      permissions: [],
+    }),
   )
 }
 
@@ -76,7 +77,7 @@ describe('queueAuthToken', () => {
     respondWithPartnerNodeToken()
 
     await expect(queueAuthToken(WORKSPACE_TOKEN, 'ws-a')).resolves.toBe(
-      WORKSPACE_TOKEN
+      WORKSPACE_TOKEN,
     )
     expect(fetchRequests(MINT_URL)).toHaveLength(0)
   })
@@ -87,7 +88,7 @@ describe('queueAuthToken', () => {
     respondWithPartnerNodeToken()
 
     await expect(queueAuthToken(WORKSPACE_TOKEN, 'ws-a')).resolves.toBe(
-      'partner-node-token'
+      'partner-node-token',
     )
   })
 
@@ -97,13 +98,13 @@ describe('queueAuthToken', () => {
     respondToFetch(MINT_URL, () => new Response(null, { status: 503 }))
 
     await expect(queueAuthToken(WORKSPACE_TOKEN, 'ws-a')).resolves.toBe(
-      WORKSPACE_TOKEN
+      WORKSPACE_TOKEN,
     )
   })
 
   it.for([
     { name: 'without a workspace token', token: undefined, workspace: 'ws-a' },
-    { name: 'without a workspace', token: WORKSPACE_TOKEN, workspace: null }
+    { name: 'without a workspace', token: WORKSPACE_TOKEN, workspace: null },
   ])('passes the input through $name', async ({ token, workspace }) => {
     vi.mocked(useFeatureFlags().flags).partnerNodeTokenEnabled = true
     signInFirebase()
@@ -118,7 +119,7 @@ describe('queueAuthToken', () => {
     signInFirebase()
 
     await expect(queueAuthToken(WORKSPACE_TOKEN, 'ws-a')).resolves.toBe(
-      WORKSPACE_TOKEN
+      WORKSPACE_TOKEN,
     )
     expect(fetchRequests(MINT_URL)).toHaveLength(0)
   })
@@ -126,12 +127,16 @@ describe('queueAuthToken', () => {
   describe('with a host session', () => {
     const signedInAs = (
       userId: string,
-      workspaceId = 'ws-a'
+      workspaceId = 'ws-a',
     ): DesktopHostAuthState => ({ status: 'signed_in', userId, workspaceId })
 
-    async function startHostSession(state: DesktopHostAuthState) {
+    async function startHostSession(
+      state: DesktopHostAuthState,
+      desktop: Pick<DesktopHostAuthBridge, 'getPartnerNodeToken'> = {},
+    ) {
       const listeners = new Set<(next: DesktopHostAuthState) => void>()
       const bridge = fromPartial<DesktopHostAuthBridge>({
+        ...desktop,
         getState: async () => state,
         signOut: vi.fn(async () => ({ status: 'signed_out' }) as const),
         getWorkspaceToken: async (workspaceId: string) =>
@@ -141,7 +146,7 @@ describe('queueAuthToken', () => {
         onChanged: (listener: (next: DesktopHostAuthState) => void) => {
           listeners.add(listener)
           return () => listeners.delete(listener)
-        }
+        },
       })
       await startDesktopHostSession(bridge)
       return {
@@ -149,7 +154,7 @@ describe('queueAuthToken', () => {
         push: async (next: DesktopHostAuthState) => {
           listeners.forEach((listener) => listener(next))
           await nextTick()
-        }
+        },
       }
     }
 
@@ -163,14 +168,14 @@ describe('queueAuthToken', () => {
       respondWithPartnerNodeToken()
 
       await expect(queueAuthToken('host-token', 'ws-a')).resolves.toBe(
-        'partner-node-token'
+        'partner-node-token',
       )
 
       const [mint] = fetchRequests(MINT_URL)
       expect(mint.headers.get('Authorization')).toBe('Bearer host-oauth-token')
       expect(JSON.parse(String(mint.body))).toEqual({
         workspace_id: 'ws-a',
-        resource: 'partner-node'
+        resource: 'partner-node',
       })
     })
 
@@ -179,7 +184,7 @@ describe('queueAuthToken', () => {
         name: 'the mint fails',
         sessionWorkspace: 'ws-a',
         respond: () => new Response(null, { status: 403 }),
-        mints: 1
+        mints: 1,
       },
       {
         name: 'the minted token is for another workspace',
@@ -188,18 +193,19 @@ describe('queueAuthToken', () => {
           Response.json({
             token: 'partner-node-token',
             expires_at: new Date(Date.now() + 90 * 60 * 1000).toISOString(),
+            user_id: 'uid-1',
             workspace: { id: 'ws-b', name: 'Other', type: 'team' },
             role: 'owner',
-            permissions: []
+            permissions: [],
           }),
-        mints: 1
+        mints: 1,
       },
       {
         name: 'the host session is on another workspace',
         sessionWorkspace: 'ws-b',
         respond: () => new Response(null, { status: 500 }),
-        mints: 0
-      }
+        mints: 0,
+      },
     ])(
       'keeps the host token when $name',
       async ({ sessionWorkspace, respond, mints }) => {
@@ -207,11 +213,129 @@ describe('queueAuthToken', () => {
         respondToFetch(MINT_URL, respond)
 
         await expect(queueAuthToken('host-token', 'ws-a')).resolves.toBe(
-          'host-token'
+          'host-token',
         )
         expect(fetchRequests(MINT_URL)).toHaveLength(mints)
-      }
+      },
     )
+
+    describe('on a Desktop that mints the partner-node token itself', () => {
+      it('queues the token Desktop hands over and mints nothing', async () => {
+        const getPartnerNodeToken = vi.fn(
+          async () => 'desktop-partner-node-token',
+        )
+        await startHostSession(signedInAs('host-a'), { getPartnerNodeToken })
+        respondWithPartnerNodeToken()
+
+        await expect(queueAuthToken('host-token', 'ws-a')).resolves.toBe(
+          'desktop-partner-node-token',
+        )
+        expect(getPartnerNodeToken).toHaveBeenCalledExactlyOnceWith('ws-a')
+        expect(fetchRequests(MINT_URL)).toHaveLength(0)
+      })
+
+      it.for([
+        {
+          name: 'Desktop has no token',
+          getPartnerNodeToken: async () => null,
+        },
+        {
+          name: 'the bridge call fails',
+          getPartnerNodeToken: async () => {
+            throw new Error('ipc failed')
+          },
+        },
+      ])('mints as before when $name', async ({ getPartnerNodeToken }) => {
+        await startHostSession(signedInAs('host-a'), { getPartnerNodeToken })
+        respondWithPartnerNodeToken()
+
+        await expect(queueAuthToken('host-token', 'ws-a')).resolves.toBe(
+          'partner-node-token',
+        )
+        const [mint] = fetchRequests(MINT_URL)
+        expect(mint.headers.get('Authorization')).toBe(
+          'Bearer host-oauth-token',
+        )
+      })
+
+      it('does not queue a token that lands after another account signed in', async () => {
+        let handOver: (token: string) => void = () => {}
+        const { push } = await startHostSession(signedInAs('host-a'), {
+          getPartnerNodeToken: () =>
+            new Promise<string>((resolve) => {
+              handOver = resolve
+            }),
+        })
+        respondToFetch(MINT_URL, () => new Response(null, { status: 403 }))
+
+        const queued = queueAuthToken('host-token', 'ws-a')
+        await push(signedInAs('host-b'))
+        handOver('partner-node-token-of-host-a')
+
+        await expect(queued).resolves.toBe('host-token')
+      })
+
+      it('does not mint for the account that signed in during the lookup', async () => {
+        let handOver: (token: string | null) => void = () => {}
+        const { push } = await startHostSession(signedInAs('host-a'), {
+          getPartnerNodeToken: () =>
+            new Promise<string | null>((resolve) => {
+              handOver = resolve
+            }),
+        })
+        respondWithPartnerNodeToken()
+
+        const queued = queueAuthToken('host-token', 'ws-a')
+        await push(signedInAs('host-b'))
+        handOver(null)
+
+        await expect(queued).resolves.toBe('host-token')
+        expect(fetchRequests(MINT_URL)).toHaveLength(0)
+      })
+
+      it('queues the workspace token when the same account switches workspace during the mint', async () => {
+        let answerMint: (response: Response) => void = () => {}
+        const { push } = await startHostSession(signedInAs('host-a'), {
+          getPartnerNodeToken: async () => null,
+        })
+        respondToFetch(
+          MINT_URL,
+          () =>
+            new Promise<Response>((resolve) => {
+              answerMint = resolve
+            }),
+        )
+
+        const queued = queueAuthToken('host-token', 'ws-a')
+        await vi.waitFor(() => expect(fetchRequests(MINT_URL)).toHaveLength(1))
+        await push(signedInAs('host-a', 'ws-b'))
+        answerMint(
+          Response.json({
+            token: 'partner-node-token',
+            expires_at: new Date(Date.now() + 90 * 60 * 1000).toISOString(),
+            user_id: 'uid-1',
+            workspace: { id: 'ws-a', name: 'Team', type: 'team' },
+            role: 'owner',
+            permissions: [],
+          }),
+        )
+
+        await expect(queued).resolves.toBe('host-token')
+      })
+
+      it('does not ask Desktop with the flag off', async () => {
+        vi.mocked(useFeatureFlags().flags).partnerNodeTokenEnabled = false
+        const getPartnerNodeToken = vi.fn(
+          async () => 'desktop-partner-node-token',
+        )
+        await startHostSession(signedInAs('host-a'), { getPartnerNodeToken })
+
+        await expect(queueAuthToken('host-token', 'ws-a')).resolves.toBe(
+          'host-token',
+        )
+        expect(getPartnerNodeToken).not.toHaveBeenCalled()
+      })
+    })
 
     it('keeps the host token and mints nothing with the flag off', async () => {
       vi.mocked(useFeatureFlags().flags).partnerNodeTokenEnabled = false
@@ -219,14 +343,14 @@ describe('queueAuthToken', () => {
       respondWithPartnerNodeToken()
 
       await expect(queueAuthToken('host-token', 'ws-a')).resolves.toBe(
-        'host-token'
+        'host-token',
       )
       expect(fetchRequests(MINT_URL)).toHaveLength(0)
     })
 
     it.for([
       { name: 'host sign-out', next: { status: 'signed_out' } as const },
-      { name: 'a host account switch', next: signedInAs('host-b') }
+      { name: 'a host account switch', next: signedInAs('host-b') },
     ])('revokes the minted session on $name', async ({ next }) => {
       const host = await startHostSession(signedInAs('host-a'))
       respondWithPartnerNodeToken()
@@ -237,7 +361,7 @@ describe('queueAuthToken', () => {
       const revokes = fetchRequests(REVOKE_URL)
       expect(revokes).toHaveLength(1)
       expect(revokes[0].headers.get('Authorization')).toBe(
-        'Bearer partner-node-token'
+        'Bearer partner-node-token',
       )
     })
 
@@ -297,7 +421,7 @@ describe('sign-out', () => {
       getIdToken: async () => {
         signInFirebase('user-b', 'firebase-id-token-b')
         return 'firebase-id-token'
-      }
+      },
     })
 
     await useAuthStore().logout()
@@ -313,9 +437,10 @@ describe('sign-out', () => {
       return Response.json({
         token: `partner-node-${workspace_id}`,
         expires_at: new Date(Date.now() + 90 * 60 * 1000).toISOString(),
+        user_id: 'uid-1',
         workspace: { id: workspace_id, name: 'Team', type: 'team' },
         role: 'owner',
-        permissions: []
+        permissions: [],
       })
     })
 
@@ -336,12 +461,12 @@ describe('sign-out', () => {
   it.for([
     {
       name: 'refused',
-      respond: () => new Response(null, { status: 500 })
+      respond: () => new Response(null, { status: 500 }),
     },
     {
       name: 'unreachable',
-      respond: () => Promise.reject(new TypeError('offline'))
-    }
+      respond: () => Promise.reject(new TypeError('offline')),
+    },
   ])('signs out when the revoke is $name', async ({ respond }) => {
     vi.mocked(useFeatureFlags().flags).partnerNodeTokenEnabled = true
     signInFirebase()

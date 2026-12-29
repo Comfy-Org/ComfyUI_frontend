@@ -1,20 +1,23 @@
-import { getActivePinia } from 'pinia'
-import { render, screen } from '@testing-library/vue'
+import type { CanvasEventDetail } from '@comfyorg/graph-model/events'
+import type { Settings } from '@comfyorg/settings-core/types'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { fromPartial } from '@total-typescript/shoehorn'
 
-import { vRekaZIndex } from '@/components/dialog/vRekaZIndex'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type {
+  OptionFilter,
+  OptionFilterWithValue,
+} from '@/platform/searchRanking/rankedSearch'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@/platform/settings/types'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLitegraphService } from '@/services/litegraphService'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
-import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
 
 import NodeSearchBoxPopover from './NodeSearchBoxPopover.vue'
 
@@ -22,29 +25,24 @@ const coreSettingsById = Object.fromEntries(CORE_SETTINGS.map((s) => [s.id, s]))
 
 vi.mock(import('@/services/litegraphService'))
 
-type EmitAddFilter = (filter: FuseFilterWithValue<ComfyNodeDefImpl>) => void
+type EmitAddFilter = (filter: OptionFilterWithValue<ComfyNodeDefImpl>) => void
 type EmitAddNode = (nodeDef: ComfyNodeDefImpl, dragEvent?: MouseEvent) => void
 
 function createFilter(
   id: string,
-  value: string
-): FuseFilterWithValue<ComfyNodeDefImpl> {
+  value: string,
+): OptionFilterWithValue<ComfyNodeDefImpl> {
   return {
-    filterDef: { id } as FuseFilter<ComfyNodeDefImpl>,
-    value
+    filterDef: { id } as OptionFilter<ComfyNodeDefImpl>,
+    value,
   }
 }
-
-const OpenDialog = defineComponent({
-  directives: { rekaZIndex: vRekaZIndex },
-  template: '<div v-reka-z-index data-testid="open-dialog" />'
-})
 
 describe('NodeSearchBoxPopover', () => {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: {} }
+    messages: { en: {} },
   })
 
   function renderComponent(settings: Partial<Settings> = {}) {
@@ -55,7 +53,7 @@ describe('NodeSearchBoxPopover', () => {
     const NodeSearchBoxStub = defineComponent({
       name: 'NodeSearchBox',
       props: {
-        filters: { type: Array, default: () => [] }
+        filters: { type: Array, default: () => [] },
       },
       emits: ['addFilter', 'removeFilter', 'addNode'],
       setup(props, { emit }) {
@@ -67,20 +65,20 @@ describe('NodeSearchBoxPopover', () => {
           filterCount,
           addTestFilter: () =>
             emit('addFilter', createFilter('outputType', 'IMAGE')),
-          addTestNode: () => emit('addNode', { name: 'KSampler' })
+          addTestNode: () => emit('addNode', { name: 'KSampler' }),
         }
       },
       template: `
         <output aria-label="filter count">{{ filterCount }}</output>
         <button @click="addTestFilter">Add filter</button>
         <button @click="addTestNode">Add node</button>
-      `
+      `,
     })
 
     const NodeSearchContentStub = defineComponent({
       name: 'NodeSearchContent',
       props: {
-        filters: { type: Array, default: () => [] }
+        filters: { type: Array, default: () => [] },
       },
       emits: ['addFilter', 'removeFilter', 'addNode', 'hoverNode'],
       setup(_, { emit }) {
@@ -88,21 +86,12 @@ describe('NodeSearchBoxPopover', () => {
           emit('addNode', nodeDef, dragEvent)
         return {}
       },
-      template: '<div data-testid="search-content-v2"></div>'
+      template: '<div data-testid="search-content-v2"></div>',
     })
 
     const pinia = getActivePinia()!
     const settingStore = useSettingStore()
     settingStore.settingValues = settings
-    settingStore.settingsById = coreSettingsById
-    useSearchBoxStore().visible = false
-    useCanvasStore().canvas = fromPartial({
-      linkConnector: {
-        events: new EventTarget(),
-        reset: vi.fn()
-      },
-      setDirty: vi.fn()
-    })
 
     const result = render(NodeSearchBoxPopover, {
       global: {
@@ -114,14 +103,14 @@ describe('NodeSearchBoxPopover', () => {
           Dialog: { template: '<div><slot /></div>' },
           DialogPortal: { template: '<div><slot /></div>' },
           DialogOverlay: {
-            template: '<div data-testid="search-overlay" />'
+            template: '<div data-testid="search-overlay" />',
           },
           DialogContent: {
-            template: '<div data-testid="search-content"><slot /></div>'
+            template: '<div data-testid="search-content"><slot /></div>',
           },
-          DialogTitle: { template: '<h2><slot /></h2>' }
-        }
-      }
+          DialogTitle: { template: '<h2><slot /></h2>' },
+        },
+      },
     })
 
     return {
@@ -139,18 +128,28 @@ describe('NodeSearchBoxPopover', () => {
           throw new Error('NodeSearchContent stub did not mount')
         return emitAddNodeV2
       },
-      pinia
+      pinia,
     }
   }
 
   beforeEach(() => {
     vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(null)
+    useSettingStore().settingsById = coreSettingsById
+    useSearchBoxStore().visible = false
+    useCanvasStore().canvas = fromPartial({
+      linkConnector: {
+        events: new EventTarget(),
+        renderLinks: [],
+        reset: vi.fn(),
+      },
+      setDirty: vi.fn(),
+    })
   })
 
   describe('addFilter duplicate prevention', () => {
     it('should not add a duplicate filter with same id and value', async () => {
       const { emitAddFilter } = renderComponent({
-        'Comfy.NodeSearchBoxImpl': 'v1 (legacy)'
+        'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
       })
 
       emitAddFilter(createFilter('outputType', 'IMAGE'))
@@ -163,7 +162,7 @@ describe('NodeSearchBoxPopover', () => {
 
     it('should allow filters with same id but different values', async () => {
       const { emitAddFilter } = renderComponent({
-        'Comfy.NodeSearchBoxImpl': 'v1 (legacy)'
+        'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
       })
 
       emitAddFilter(createFilter('outputType', 'IMAGE'))
@@ -176,7 +175,7 @@ describe('NodeSearchBoxPopover', () => {
 
     it('should allow filters with different ids but same value', async () => {
       const { emitAddFilter } = renderComponent({
-        'Comfy.NodeSearchBoxImpl': 'v1 (legacy)'
+        'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
       })
 
       emitAddFilter(createFilter('outputType', 'IMAGE'))
@@ -192,12 +191,12 @@ describe('NodeSearchBoxPopover', () => {
     {
       closedBy: 'adding a node',
       close: (user: ReturnType<typeof userEvent.setup>) =>
-        user.click(screen.getByRole('button', { name: 'Add node' }))
+        user.click(screen.getByRole('button', { name: 'Add node' })),
     },
     {
       closedBy: 'the toggle command',
-      close: () => useSearchBoxStore().toggleVisible()
-    }
+      close: () => useSearchBoxStore().toggleVisible(),
+    },
   ])('clears filters after $closedBy closes the search', async ({ close }) => {
     const user = userEvent.setup()
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
@@ -205,10 +204,10 @@ describe('NodeSearchBoxPopover', () => {
       return 0
     })
     vi.mocked(useLitegraphService().addNodeOnGraph).mockReturnValue(
-      fromPartial({})
+      fromPartial({}),
     )
     const { pinia } = renderComponent({
-      'Comfy.NodeSearchBoxImpl': 'v1 (legacy)'
+      'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
     })
     const searchBoxStore = useSearchBoxStore(pinia)
 
@@ -224,22 +223,33 @@ describe('NodeSearchBoxPopover', () => {
     expect(screen.getByLabelText('filter count')).toHaveTextContent('0')
   })
 
-  it('opens above an already open dialog', async () => {
-    render(OpenDialog)
-    const dialogZIndex = Number(screen.getByTestId('open-dialog').style.zIndex)
-    const { pinia } = renderComponent({
-      'Comfy.NodeSearchBoxImpl': 'v1 (legacy)'
+  it('reopens above a later overlay using the dialog portal', async () => {
+    render(NodeSearchBoxPopover, {
+      global: {
+        plugins: [i18n, getActivePinia()!],
+        stubs: {
+          NodeSearchBox: true,
+          NodeSearchContent: true,
+          NodePreviewCard: true,
+        },
+      },
     })
+    const searchBoxStore = useSearchBoxStore()
+    searchBoxStore.visible = true
+    await screen.findByRole('dialog')
+    searchBoxStore.visible = false
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-    useSearchBoxStore(pinia).visible = true
-    await nextTick()
-
-    expect(
-      Number(screen.getByTestId('search-overlay').style.zIndex)
-    ).toBeGreaterThan(dialogZIndex)
-    expect(
-      Number(screen.getByTestId('search-content').style.zIndex)
-    ).toBeGreaterThan(dialogZIndex)
+    render({
+      template:
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
+    })
+    const dialog = screen.getByTestId('existing-overlay')
+    searchBoxStore.visible = true
+    const searchDialog = await screen.findByRole('dialog')
+    expect(dialog.compareDocumentPosition(searchDialog)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
   })
 
   describe('addNode ghost flag (FollowCursor setting)', () => {
@@ -247,7 +257,7 @@ describe('NodeSearchBoxPopover', () => {
 
     it('should default ghost to true when v2 search is active and FollowCursor is unset', async () => {
       const { emitAddNodeV2 } = renderComponent({
-        'Comfy.NodeSearchBoxImpl': 'default'
+        'Comfy.NodeSearchBoxImpl': 'default',
       })
       emitAddNodeV2(nodeDef)
       await nextTick()
@@ -255,14 +265,14 @@ describe('NodeSearchBoxPopover', () => {
       expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
         nodeDef,
         expect.objectContaining({ pos: expect.any(Array) }),
-        expect.objectContaining({ ghost: true })
+        expect.objectContaining({ ghost: true }),
       )
     })
 
     it('should pass ghost: true when v2 search is active and FollowCursor is enabled', async () => {
       const { emitAddNodeV2 } = renderComponent({
         'Comfy.NodeSearchBoxImpl': 'default',
-        'Comfy.NodeSearchBoxImpl.FollowCursor': true
+        'Comfy.NodeSearchBoxImpl.FollowCursor': true,
       })
       emitAddNodeV2(nodeDef)
       await nextTick()
@@ -270,14 +280,14 @@ describe('NodeSearchBoxPopover', () => {
       expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
         nodeDef,
         expect.objectContaining({ pos: expect.any(Array) }),
-        expect.objectContaining({ ghost: true })
+        expect.objectContaining({ ghost: true }),
       )
     })
 
     it('should pass ghost: false when v2 search is active but FollowCursor is disabled', async () => {
       const { emitAddNodeV2 } = renderComponent({
         'Comfy.NodeSearchBoxImpl': 'default',
-        'Comfy.NodeSearchBoxImpl.FollowCursor': false
+        'Comfy.NodeSearchBoxImpl.FollowCursor': false,
       })
       emitAddNodeV2(nodeDef)
       await nextTick()
@@ -285,14 +295,14 @@ describe('NodeSearchBoxPopover', () => {
       expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
         nodeDef,
         expect.objectContaining({ pos: expect.any(Array) }),
-        expect.objectContaining({ ghost: false })
+        expect.objectContaining({ ghost: false }),
       )
     })
 
     it('should pass ghost: false when v1 legacy search box is used', async () => {
       const { emitAddNodeV1 } = renderComponent({
         'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
-        'Comfy.NodeSearchBoxImpl.FollowCursor': true
+        'Comfy.NodeSearchBoxImpl.FollowCursor': true,
       })
       emitAddNodeV1(nodeDef)
       await nextTick()
@@ -300,14 +310,14 @@ describe('NodeSearchBoxPopover', () => {
       expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
         nodeDef,
         expect.objectContaining({ pos: expect.any(Array) }),
-        expect.objectContaining({ ghost: false })
+        expect.objectContaining({ ghost: false }),
       )
     })
 
     it('should pass ghost: false when litegraph legacy search box is used', async () => {
       const { emitAddNodeV1 } = renderComponent({
         'Comfy.NodeSearchBoxImpl': 'litegraph (legacy)',
-        'Comfy.NodeSearchBoxImpl.FollowCursor': true
+        'Comfy.NodeSearchBoxImpl.FollowCursor': true,
       })
       emitAddNodeV1(nodeDef)
       await nextTick()
@@ -315,7 +325,7 @@ describe('NodeSearchBoxPopover', () => {
       expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
         nodeDef,
         expect.objectContaining({ pos: expect.any(Array) }),
-        expect.objectContaining({ ghost: false })
+        expect.objectContaining({ ghost: false }),
       )
     })
 
@@ -323,7 +333,7 @@ describe('NodeSearchBoxPopover', () => {
       const dragEvent = new MouseEvent('mousedown')
       const { emitAddNodeV2 } = renderComponent({
         'Comfy.NodeSearchBoxImpl': 'default',
-        'Comfy.NodeSearchBoxImpl.FollowCursor': true
+        'Comfy.NodeSearchBoxImpl.FollowCursor': true,
       })
       emitAddNodeV2(nodeDef, dragEvent)
       await nextTick()
@@ -331,7 +341,63 @@ describe('NodeSearchBoxPopover', () => {
       expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
         nodeDef,
         expect.objectContaining({ pos: expect.any(Array) }),
-        expect.objectContaining({ ghost: true, dragEvent })
+        expect.objectContaining({ ghost: true, dragEvent }),
+      )
+    })
+
+    it('should position keyboard-selected ghosts at the opening click before any pointer movement', async () => {
+      const { emitAddNodeV2 } = renderComponent({
+        'Comfy.NodeSearchBoxImpl': 'default',
+        'Comfy.NodeSearchBoxImpl.FollowCursor': true,
+      })
+      document.dispatchEvent(
+        new CustomEvent<CanvasEventDetail>('litegraph:canvas', {
+          detail: {
+            subType: 'empty-double-click',
+            originalEvent: fromPartial({
+              clientX: 613,
+              clientY: 327,
+              canvasX: 513,
+              canvasY: 277,
+            }),
+          },
+        }),
+      )
+
+      emitAddNodeV2(nodeDef)
+      await nextTick()
+
+      expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
+        nodeDef,
+        expect.anything(),
+        expect.objectContaining({
+          ghost: true,
+          dragEvent: expect.objectContaining({ clientX: 613, clientY: 327 }),
+        }),
+      )
+    })
+
+    it('should position keyboard-selected ghosts at the current pointer', async () => {
+      const user = userEvent.setup()
+      const { emitAddNodeV2 } = renderComponent({
+        'Comfy.NodeSearchBoxImpl': 'default',
+        'Comfy.NodeSearchBoxImpl.FollowCursor': true,
+      })
+      await user.pointer({
+        target: screen.getByTestId('search-content-v2'),
+        coords: { x: 731, y: 284 },
+      })
+
+      emitAddNodeV2(nodeDef)
+      await nextTick()
+
+      expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
+        nodeDef,
+        expect.anything(),
+        expect.objectContaining({
+          ghost: true,
+          dragEvent: expect.objectContaining({ clientX: 731, clientY: 284 }),
+        }),
       )
     })
   })

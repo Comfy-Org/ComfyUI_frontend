@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
-import { openFeedbackDialog } from '../../feedback'
+import { openFeedbackDialog } from '@/workbench/extensions/agent/feedback'
 
 const { t } = useI18n()
 </script>

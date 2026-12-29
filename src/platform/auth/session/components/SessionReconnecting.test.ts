@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -11,7 +11,7 @@ import SessionReconnecting from './SessionReconnecting.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 describe('SessionReconnecting', () => {
@@ -29,7 +29,7 @@ describe('SessionReconnecting', () => {
     render(SessionReconnecting, { global: { plugins: [i18n] } })
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Reconnecting to your account'
+      'Reconnecting to your account',
     )
     await userEvent.click(screen.getByRole('button', { name: 'Retry now' }))
 

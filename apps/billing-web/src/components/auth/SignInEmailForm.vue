@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { createAuthSchemas } from '@comfyorg/account-core/signInSchemas'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { createAuthSchemas } from '@comfyorg/account-core/signInSchemas'
 
 import { CLOUD_FORGOT_PASSWORD_URL } from '@/config/env'
 
@@ -23,7 +22,7 @@ const emailTouched = ref(false)
 const passwordTouched = ref(false)
 
 const { signInSchema } = createAuthSchemas((key, params) =>
-  t(key, params ?? {})
+  t(key, params ?? {}),
 )
 
 type SignInField = 'email' | 'password'
@@ -31,7 +30,7 @@ type SignInField = 'email' | 'password'
 const issues = computed<Partial<Record<SignInField, string>>>(() => {
   const parsed = signInSchema.safeParse({
     email: email.value,
-    password: password.value
+    password: password.value,
   })
   if (parsed.success) return {}
   const collected: Partial<Record<SignInField, string>> = {}
@@ -44,14 +43,14 @@ const issues = computed<Partial<Record<SignInField, string>>>(() => {
 })
 
 const emailError = computed(() =>
-  emailTouched.value ? issues.value.email : undefined
+  emailTouched.value ? issues.value.email : undefined,
 )
 const passwordError = computed(() =>
-  passwordTouched.value ? issues.value.password : undefined
+  passwordTouched.value ? issues.value.password : undefined,
 )
 
 const fieldClass =
-  'h-11 w-full rounded-lg border border-interface-stroke bg-input-surface px-3 text-base-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-base-foreground focus-visible:outline-none aria-invalid:border-destructive-background'
+  'h-11 w-full rounded-lg border border-border bg-input px-3 text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-invalid:border-destructive'
 
 defineExpose({ focus: () => emailField.value?.focus() })
 
@@ -81,7 +80,7 @@ function submit(): void {
         :aria-invalid="Boolean(emailError)"
         @input="emailTouched = true"
       />
-      <small v-if="emailError" role="alert" class="text-destructive-background">
+      <small v-if="emailError" role="alert" class="text-destructive">
         {{ emailError }}
       </small>
     </div>
@@ -107,25 +106,16 @@ function submit(): void {
           :aria-label="
             revealed ? t('auth.password.hide') : t('auth.password.show')
           "
-          class="absolute right-2 flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-base-foreground focus-visible:ring-2 focus-visible:ring-base-foreground focus-visible:outline-none"
+          class="absolute right-2 flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           @click="revealed = !revealed"
         >
           <i
-            :class="
-              cn(
-                'size-4',
-                revealed ? 'icon-[lucide--eye-off]' : 'icon-[lucide--eye]'
-              )
-            "
+            :class="revealed ? 'icon-[lucide--eye-off]' : 'icon-[lucide--eye]'"
             aria-hidden="true"
           />
         </button>
       </div>
-      <small
-        v-if="passwordError"
-        role="alert"
-        class="text-destructive-background"
-      >
+      <small v-if="passwordError" role="alert" class="text-destructive">
         {{ passwordError }}
       </small>
       <a
@@ -140,7 +130,7 @@ function submit(): void {
       type="submit"
       :disabled="loading"
       :aria-busy="loading || undefined"
-      class="mt-1 h-12 w-full cursor-pointer rounded-lg bg-base-foreground px-5 font-semibold text-base-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-base-foreground focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+      class="mt-1 h-12 w-full cursor-pointer rounded-lg bg-foreground px-5 font-semibold text-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
     >
       {{ t('auth.signIn.submit') }}
     </button>

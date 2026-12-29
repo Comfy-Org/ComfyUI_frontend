@@ -1,11 +1,11 @@
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { MissingMediaCandidate } from '@/platform/missingMedia/types'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
 export function refreshDownloadedTemplateInputBindings(
   rootGraph: LGraph,
   candidates: readonly MissingMediaCandidate[],
-  completedInputNames: ReadonlySet<string>
+  completedInputNames: ReadonlySet<string>,
 ): void {
   const refreshedWidgets = new Set<string>()
 
@@ -17,7 +17,7 @@ export function refreshDownloadedTemplateInputBindings(
 
     const node = getNodeByExecutionId(rootGraph, String(candidate.nodeId))
     const widget = node?.widgets?.find(
-      ({ name }) => name === candidate.widgetName
+      ({ name }) => name === candidate.widgetName,
     )
     if (!node || widget?.value !== candidate.name || !widget.callback) continue
 

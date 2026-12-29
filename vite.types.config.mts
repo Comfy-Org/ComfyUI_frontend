@@ -1,6 +1,9 @@
 import { resolve } from 'path'
+
 import { defineConfig } from 'vite'
 import dts from 'vite-plugin-dts'
+
+import { createLitegraphDeclarationTransform } from './scripts/litegraphDeclarations'
 
 export default defineConfig({
   build: {
@@ -8,17 +11,22 @@ export default defineConfig({
       entry: resolve(__dirname, 'src/types/index.ts'),
       name: 'comfyui-frontend-types',
       formats: ['es'],
-      fileName: 'index'
+      fileName: 'index',
     },
     copyPublicDir: false,
-    minify: false
+    minify: false,
   },
 
   plugins: [
     dts({
       copyDtsFiles: true,
-      rollupTypes: true,
-      tsconfigPath: 'tsconfig.types.json'
-    })
-  ]
+      bundleTypes: true,
+      processor: 'vue',
+      tsconfigPath: 'tsconfig.types.json',
+      beforeWriteFile: createLitegraphDeclarationTransform(
+        resolve(__dirname, 'src/lib/litegraph/src'),
+        resolve(__dirname, 'packages/graph-model/src'),
+      ),
+    }),
+  ],
 })

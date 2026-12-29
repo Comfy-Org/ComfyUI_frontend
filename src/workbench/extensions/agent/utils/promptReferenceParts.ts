@@ -1,10 +1,10 @@
-import type { SkillReference } from '../types/skillReference'
-import type { WorkflowReference } from '../types/workflowReference'
+import type { SkillReference } from '@/workbench/extensions/agent/types/skillReference'
+import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 
 export function promptReferenceParts(
   text: string,
   workflows: WorkflowReference[],
-  skill?: SkillReference
+  skill?: SkillReference,
 ) {
   const references: (
     | { type: 'workflow'; reference: WorkflowReference }
@@ -13,7 +13,7 @@ export function promptReferenceParts(
   if (skill)
     references.splice(skill.workflowIndex ?? workflows.length, 0, {
       type: 'skill',
-      reference: skill
+      reference: skill,
     })
   references.sort((a, b) => a.reference.textOffset - b.reference.textOffset)
   const parts: (
@@ -24,7 +24,7 @@ export function promptReferenceParts(
   for (const item of references) {
     const next = Math.max(
       offset,
-      Math.min(text.length, item.reference.textOffset)
+      Math.min(text.length, item.reference.textOffset),
     )
     if (next > offset)
       parts.push({ type: 'text', text: text.slice(offset, next) })

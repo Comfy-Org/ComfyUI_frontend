@@ -1,24 +1,23 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { CloudNotification } from '@e2e/fixtures/components/CloudNotification'
+import { expect } from '@playwright/test'
 
 test.describe('Cloud notification dialog', { tag: '@ui' }, () => {
   test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
   test('Should display cloud notification and navigate to comfy.org on Explore', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page
       .context()
       .route('https://comfy.org/cloud/**', (route) =>
-        route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
       )
     const dialog = new CloudNotification(comfyPage.page)
     await dialog.open()
 
     await expect(
-      dialog.root.getByText('Run ComfyUI in the Cloud')
+      dialog.root.getByText('Run ComfyUI in the Cloud'),
     ).toBeVisible()
 
     const popupPromise = comfyPage.page.waitForEvent('popup')
@@ -31,7 +30,7 @@ test.describe('Cloud notification dialog', { tag: '@ui' }, () => {
   })
 
   test('Should close when Continue Locally is clicked', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = new CloudNotification(comfyPage.page)
     await dialog.open()

@@ -1,13 +1,12 @@
 <template>
-  <Teleport to="body">
+  <Teleport v-if="galleryVisible" to="body">
     <div
-      v-if="galleryVisible"
       ref="dialogRef"
       role="dialog"
       aria-modal="true"
       :aria-label="$t('g.gallery')"
       tabindex="-1"
-      class="fixed inset-0 z-9999 flex items-center justify-center bg-black/90 outline-none"
+      class="fixed inset-0 z-overlay flex items-center justify-center bg-black/90 outline-none"
       data-mask
       @mousedown="onMaskMouseDown"
       @mouseup="onMaskMouseUp"
@@ -52,6 +51,7 @@
               v-else-if="isVideoResult(activeItem)"
               :key="resultItemUrl(activeItem)"
               :result="activeItem"
+              :autoplay="autoplayVideo"
             />
             <ResultAudio
               v-else-if="isAudioResult(activeItem)"
@@ -81,18 +81,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-
-import ComfyImage from '@/components/common/ComfyImage.vue'
-import Button from '@/components/ui/button/Button.vue'
-import type { AugmentedResultItem } from '@/utils/resultItem'
-import { resultItemUrl } from '@/utils/resultItemUrl'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   isAudioResult,
   isImageResult,
   isTextResult,
-  isVideoResult
-} from '@/utils/resultItem'
+  isVideoResult,
+} from '@comfyorg/api-client/results/resultItem'
+import Button from '@comfyorg/design-system/button/Button'
+import { computed, nextTick, ref, watch } from 'vue'
+
+import ComfyImage from '@/components/common/ComfyImage.vue'
+import { resultItemUrl } from '@/utils/resultItemUrl'
 
 import ResultAudio from './ResultAudio.vue'
 import ResultText from './ResultText.vue'
@@ -105,6 +105,7 @@ const emit = defineEmits<{
 const props = defineProps<{
   allGalleryItems: AugmentedResultItem[]
   activeIndex: number
+  autoplayVideo?: boolean
 }>()
 
 /* Keeps the active video plus its neighbors buffered across gallery moves. */
@@ -125,7 +126,31 @@ watch(
       void nextTick(() => dialogRef.value?.focus())
     }
   },
-  { immediate: true }
+  { immediate: true },
+)
+
+const neighborImageUrls = computed(() => {
+  if (!galleryVisible.value || !hasMultiple.value) return []
+  const count = props.allGalleryItems.length
+  return [-1, 1]
+    .map(
+      (step) =>
+        props.allGalleryItems[(props.activeIndex + step + count) % count],
+    )
+    .filter(isImageResult)
+    .map(resultItemUrl)
+})
+
+watch(
+  neighborImageUrls,
+  (urls) => {
+    for (const url of urls) {
+      const image = new Image()
+      image.decoding = 'async'
+      image.src = url
+    }
+  },
+  { immediate: true },
 )
 
 function close() {
@@ -161,7 +186,7 @@ function handleKeyDown(event: KeyboardEvent) {
   const actions: Record<string, () => void> = {
     ArrowLeft: () => navigateImage(-1),
     ArrowRight: () => navigateImage(1),
-    Escape: () => close()
+    Escape: () => close(),
   }
 
   const action = actions[event.key]

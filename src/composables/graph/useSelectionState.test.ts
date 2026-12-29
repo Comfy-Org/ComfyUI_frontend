@@ -1,40 +1,40 @@
-import { toGroupId } from '@/types/groupId'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import type { Settings } from '@comfyorg/settings-core/types'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { useSelectionState } from '@/composables/graph/useSelectionState'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@/platform/settings/types'
-import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useRightSidePanelStore } from '@/stores/workspace/rightSidePanelStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import { isImageNode, isLGraphNode } from '@/utils/litegraphUtil'
-import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 import {
   createMockLGraphNode,
-  createMockPositionable
+  createMockPositionable,
 } from '@/utils/__tests__/litegraphTestUtils'
+import { isImageNode, isLGraphNode } from '@/utils/litegraphUtil'
+import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
   isLGraphNode: vi.fn(),
-  isImageNode: vi.fn()
+  isImageNode: vi.fn(),
 }))
 
 vi.mock(import('@/utils/nodeFilterUtil'), () => ({
-  filterOutputNodes: vi.fn()
+  filterOutputNodes: vi.fn(),
 }))
 
 // Mock comment/connection objects with additional properties
 const mockComment = {
   ...createMockPositionable({ id: toGroupId(999) }),
   type: 'comment',
-  isNode: false
+  isNode: false,
 }
 const mockConnection = {
   ...createMockPositionable({ id: toGroupId(1000) }),
   type: 'connection',
-  isNode: false
+  isNode: false,
 }
 
 function createMockNodeDef() {
@@ -48,7 +48,7 @@ function createMockNodeDef() {
     output_is_list: [],
     output_node: false,
     python_module: 'nodes',
-    description: ''
+    description: '',
   })
 }
 
@@ -65,7 +65,7 @@ function mockSettingValues(overrides: Partial<Settings> = {}) {
     'Comfy.UseNewMenu': 'Top',
     'Comfy.NodeLibrary.NewDesign': true,
     'Comfy.Load3D.3DViewerEnable': false,
-    ...overrides
+    ...overrides,
   }
 
   vi.mocked(settingStore.get).mockImplementation((key) => settingValues[key])
@@ -85,7 +85,7 @@ describe('useSelectionState', () => {
       return typedNode.type === 'ImageNode'
     })
     vi.mocked(filterOutputNodes).mockImplementation((nodes) =>
-      nodes.filter((n) => n.type === 'OutputNode')
+      nodes.filter((n) => n.type === 'OutputNode'),
     )
   })
 
@@ -137,13 +137,13 @@ describe('useSelectionState', () => {
     test('should detect bypassed nodes', () => {
       const bypassedNode = createMockLGraphNode({
         id: 4,
-        mode: LGraphEventMode.BYPASS
+        mode: LGraphEventMode.BYPASS,
       })
       setCanvasSelection([bypassedNode])
 
       const { selectedNodes } = useSelectionState()
       const isBypassed = selectedNodes.value.some(
-        (n) => n.mode === LGraphEventMode.BYPASS
+        (n) => n.mode === LGraphEventMode.BYPASS,
       )
       expect(isBypassed).toBe(true)
     })
@@ -152,17 +152,17 @@ describe('useSelectionState', () => {
       const pinnedNode = createMockLGraphNode({ id: 5, pinned: true })
       const collapsedNode = createMockLGraphNode({
         id: 6,
-        flags: { collapsed: true }
+        flags: { collapsed: true },
       })
       setCanvasSelection([pinnedNode, collapsedNode])
 
       const { selectedNodes } = useSelectionState()
       const isPinned = selectedNodes.value.some((n) => n.pinned)
       const isCollapsed = selectedNodes.value.some(
-        (n) => n.flags.collapsed === true
+        (n) => n.flags.collapsed === true,
       )
       const isBypassed = selectedNodes.value.some(
-        (n) => n.mode === LGraphEventMode.BYPASS
+        (n) => n.mode === LGraphEventMode.BYPASS,
       )
       expect(isPinned).toBe(true)
       expect(isCollapsed).toBe(true)
@@ -176,10 +176,10 @@ describe('useSelectionState', () => {
       const { selectedNodes } = useSelectionState()
       const isPinned = selectedNodes.value.some((n) => n.pinned)
       const isCollapsed = selectedNodes.value.some(
-        (n) => n.flags.collapsed === true
+        (n) => n.flags.collapsed === true,
       )
       const isBypassed = selectedNodes.value.some(
-        (n) => n.mode === LGraphEventMode.BYPASS
+        (n) => n.mode === LGraphEventMode.BYPASS,
       )
 
       expect(isPinned).toBe(true)
@@ -195,36 +195,36 @@ describe('useSelectionState', () => {
   })
 
   describe('Node Info', () => {
-    test('should open the right side info panel for a selected node', () => {
-      const rightSidePanelStore = useRightSidePanelStore()
+    test('should open the properties panel info tab for a selected node', () => {
+      const propertiesPanelStore = usePropertiesPanelStore()
       selectSingleNodeWithNodeDef(8)
 
       const { canOpenNodeInfo, openNodeInfo } = useSelectionState()
       expect(canOpenNodeInfo.value).toBe(true)
       openNodeInfo()
 
-      expect(rightSidePanelStore.openPanel).toHaveBeenCalledWith('info')
+      expect(propertiesPanelStore.openPanel).toHaveBeenCalledWith('info')
     })
 
-    test('should not open the right side panel for multiple selected nodes', () => {
-      const rightSidePanelStore = useRightSidePanelStore()
+    test('should not open the properties panel for multiple selected nodes', () => {
+      const propertiesPanelStore = usePropertiesPanelStore()
       setCanvasSelection([
         createMockLGraphNode({ id: 9, type: 'TestNode' }),
-        createMockLGraphNode({ id: 10, type: 'TestNode' })
+        createMockLGraphNode({ id: 10, type: 'TestNode' }),
       ])
 
       const { canOpenNodeInfo, openNodeInfo } = useSelectionState()
       expect(canOpenNodeInfo.value).toBe(false)
       openNodeInfo()
 
-      expect(rightSidePanelStore.openPanel).not.toHaveBeenCalled()
+      expect(propertiesPanelStore.openPanel).not.toHaveBeenCalled()
     })
 
-    test('should open the right side info panel when new menu uses the legacy node library', () => {
-      const rightSidePanelStore = useRightSidePanelStore()
+    test('should open the properties panel info tab when new menu uses the legacy node library', () => {
+      const propertiesPanelStore = usePropertiesPanelStore()
       mockSettingValues({
         'Comfy.UseNewMenu': 'Top',
-        'Comfy.NodeLibrary.NewDesign': false
+        'Comfy.NodeLibrary.NewDesign': false,
       })
       selectSingleNodeWithNodeDef(11)
 
@@ -234,15 +234,15 @@ describe('useSelectionState', () => {
       const didOpen = openNodeInfo()
 
       expect(didOpen).toBe(true)
-      expect(rightSidePanelStore.openPanel).toHaveBeenCalledWith('info')
+      expect(propertiesPanelStore.openPanel).toHaveBeenCalledWith('info')
     })
 
     test('should not open node info when legacy menu uses the new node library', () => {
-      const rightSidePanelStore = useRightSidePanelStore()
       mockSettingValues({
         'Comfy.UseNewMenu': 'Disabled',
-        'Comfy.NodeLibrary.NewDesign': true
+        'Comfy.NodeLibrary.NewDesign': true,
       })
+      const propertiesPanelStore = usePropertiesPanelStore()
       selectSingleNodeWithNodeDef(12)
 
       const { canOpenNodeInfo, openNodeInfo } = useSelectionState()
@@ -251,15 +251,15 @@ describe('useSelectionState', () => {
       const didOpen = openNodeInfo()
 
       expect(didOpen).toBe(false)
-      expect(rightSidePanelStore.openPanel).not.toHaveBeenCalled()
+      expect(propertiesPanelStore.openPanel).not.toHaveBeenCalled()
     })
 
     test('should not open node info when legacy menu uses the legacy node library', () => {
-      const rightSidePanelStore = useRightSidePanelStore()
       mockSettingValues({
         'Comfy.UseNewMenu': 'Disabled',
-        'Comfy.NodeLibrary.NewDesign': false
+        'Comfy.NodeLibrary.NewDesign': false,
       })
+      const propertiesPanelStore = usePropertiesPanelStore()
       selectSingleNodeWithNodeDef(13)
 
       const { canOpenNodeInfo, openNodeInfo } = useSelectionState()
@@ -268,7 +268,7 @@ describe('useSelectionState', () => {
       const didOpen = openNodeInfo()
 
       expect(didOpen).toBe(false)
-      expect(rightSidePanelStore.openPanel).not.toHaveBeenCalled()
+      expect(propertiesPanelStore.openPanel).not.toHaveBeenCalled()
     })
   })
 })

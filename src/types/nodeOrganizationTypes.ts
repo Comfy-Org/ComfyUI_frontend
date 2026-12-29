@@ -1,7 +1,7 @@
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type {
   RenderedTreeExplorerNode,
-  TreeNode
+  TreeNode,
 } from '@/types/treeExplorerTypes'
 
 export type GroupingStrategyId = 'category' | 'module' | 'source'
@@ -58,7 +58,7 @@ export const NODE_CATEGORY_LABELS: Record<NodeCategoryId, string> = {
   blueprints: 'sideToolbar.nodeLibraryTab.sections.subgraphBlueprints',
   comfyNodes: 'sideToolbar.nodeLibraryTab.sections.comfyNodes',
   extensions: 'sideToolbar.nodeLibraryTab.sections.extensions',
-  partnerNodes: 'sideToolbar.nodeLibraryTab.sections.partnerNodes'
+  partnerNodes: 'sideToolbar.nodeLibraryTab.sections.partnerNodes',
 }
 
 export interface NodeLibrarySection<T = unknown> {

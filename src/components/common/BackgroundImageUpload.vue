@@ -13,7 +13,13 @@
       :disabled="isUploading"
       @click="triggerFileInput"
     >
-      <i :class="isUploading ? 'pi pi-spin pi-spinner' : 'pi pi-upload'" />
+      <i
+        :class="
+          isUploading
+            ? 'icon-[lucide--loader-circle] animate-spin motion-reduce:animate-none'
+            : 'icon-[lucide--upload]'
+        "
+      />
     </Button>
     <Button
       :tooltip="$t('g.clear')"
@@ -23,7 +29,7 @@
       :disabled="!modelValue"
       @click="clearImage"
     >
-      <i class="pi pi-trash" />
+      <i class="icon-[lucide--trash-2]" />
     </Button>
     <input
       ref="fileInput"
@@ -36,15 +42,15 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
-import Input from '@/components/ui/input/Input.vue'
-import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { api } from '@/scripts/api'
-import { getErrorMessage } from '@/utils/errorUtil'
 
 const { t } = useI18n()
 
@@ -64,12 +70,12 @@ const uploadFile = async (file: File): Promise<string | null> => {
 
   const resp = await api.fetchApi('/upload/image', {
     method: 'POST',
-    body
+    body,
   })
 
   if (resp.status !== 200) {
     useToast().warning(
-      t('g.uploadFailed', { reason: `${resp.status} - ${resp.statusText}` })
+      t('g.uploadFailed', { reason: `${resp.status} - ${resp.statusText}` }),
     )
     return null
   }
@@ -91,7 +97,7 @@ const handleFileUpload = async (event: Event) => {
         const params = new URLSearchParams({
           filename: uploadedPath,
           type: 'input',
-          subfolder: 'backgrounds'
+          subfolder: 'backgrounds',
         })
         appendCloudResParam(params, file.name)
         modelValue.value = `/api/view?${params.toString()}`
@@ -99,8 +105,8 @@ const handleFileUpload = async (event: Event) => {
     } catch (error) {
       useToast().warning(
         t('g.uploadFailed', {
-          reason: getErrorMessage(error) ?? t('g.unknownError')
-        })
+          reason: getErrorMessage(error) ?? t('g.unknownError'),
+        }),
       )
     } finally {
       isUploading.value = false

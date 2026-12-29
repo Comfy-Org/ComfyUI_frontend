@@ -1,157 +1,74 @@
 {
   "id": "app-host",
   "capability": "App composition and startup",
-  "description": "Shared technical module for app composition and startup: entrypoints, router, i18n, bootstrap state, GraphView, configuration, and desktop host wiring. Feature implementations remain in their own records.",
+  "description": "Shared technical module for app composition and startup: entrypoints, router, i18n, GraphView, configuration, and desktop host wiring. Feature implementations remain in their own records.",
   "modules": [
     {
-      "path": "src/stores/bootstrapStore.ts",
-      "role": "application"
+      "path": "src/App.vue"
     },
     {
-      "path": "src/stores/bootstrapStore.test.ts",
-      "role": "application"
+      "path": "src/__mocks__/**"
     },
     {
-      "path": "src/config.ts",
-      "role": "domain"
+      "path": "src/bootstrap.ts"
     },
     {
-      "path": "src/constants/coreMenuCommands.ts",
-      "role": "domain"
+      "path": "src/components/graph/GraphCanvas.vue"
     },
     {
-      "path": "src/constants/splitterConstants.ts",
-      "role": "domain"
+      "path": "src/composables/useExternalLink.ts"
     },
     {
-      "path": "src/constants/uvMirrors.ts",
-      "role": "domain"
+      "path": "src/platform/links/**"
     },
     {
-      "path": "src/locales/localeConfig.ts",
-      "role": "domain"
+      "path": "src/composables/useUrlActionLoaders.ts"
     },
     {
-      "path": "src/vite-env.d.ts",
-      "role": "domain"
+      "path": "src/config.ts"
     },
     {
-      "path": "src/__mocks__/i18n.ts",
-      "role": "application"
+      "path": "src/config/comfyApi.ts"
     },
     {
-      "path": "src/i18n.catalog.test.ts",
-      "role": "application"
+      "path": "src/config/viteSeo.test.ts"
     },
     {
-      "path": "src/i18n.safeTranslation.test.ts",
-      "role": "application"
+      "path": "src/constants/**"
     },
     {
-      "path": "src/i18n.test.ts",
-      "role": "application"
+      "path": "src/extensions/core/electronAdapter.ts"
     },
     {
-      "path": "src/i18n.ts",
-      "role": "application"
+      "path": "src/i18n.ts"
     },
     {
-      "path": "src/config/comfyApi.test.ts",
-      "role": "infrastructure"
+      "path": "src/locales/**"
     },
     {
-      "path": "src/config/comfyApi.ts",
-      "role": "infrastructure"
+      "path": "src/main.ts"
     },
     {
-      "path": "src/config/viteSeo.test.ts",
-      "role": "infrastructure"
+      "path": "src/platform/distribution/types.ts"
     },
     {
-      "path": "src/bootstrap.ts",
-      "role": "integration"
+      "path": "src/router.ts"
     },
     {
-      "path": "src/extensions/core/electronAdapter.ts",
-      "role": "integration"
+      "path": "src/utils/electronMirrorCheck.ts"
     },
     {
-      "path": "src/main.ts",
-      "role": "integration"
+      "path": "src/utils/envUtil.ts"
     },
     {
-      "path": "src/router.ts",
-      "role": "integration"
+      "path": "src/views/**"
     },
     {
-      "path": "src/App.test.ts",
-      "role": "presentation"
-    },
-    {
-      "path": "src/App.vue",
-      "role": "presentation"
-    },
-    {
-      "path": "src/views/GraphView.test.ts",
-      "role": "presentation"
-    },
-    {
-      "path": "src/views/GraphView.vue",
-      "role": "presentation"
-    },
-    {
-      "path": "src/views/layouts/LayoutDefault.vue",
-      "role": "presentation"
-    },
-    {
-      "path": "src/views/templates/BaseViewTemplate.vue",
-      "role": "presentation"
-    },
-    {
-      "path": "src/components/graph/GraphCanvas.vue",
-      "role": "integration"
-    },
-    {
-      "path": "src/components/graph/GraphCanvas.test.ts",
-      "role": "integration"
-    },
-    {
-      "path": "src/composables/useUrlActionLoaders.ts",
-      "role": "integration"
-    },
-    {
-      "path": "src/composables/useUrlActionLoaders.test.ts",
-      "role": "integration"
-    },
-    {
-      "path": "src/platform/distribution/types.ts",
-      "role": "infrastructure"
-    },
-    {
-      "path": "src/utils/envUtil.ts",
-      "role": "infrastructure"
-    },
-    {
-      "path": "src/utils/electronMirrorCheck.ts",
-      "role": "infrastructure"
-    },
-    {
-      "path": "src/composables/useExternalLink.ts",
-      "role": "infrastructure"
-    },
-    {
-      "path": "src/composables/useExternalLink.test.ts",
-      "role": "infrastructure"
+      "path": "src/vite-env.d.ts"
     }
   ],
   "publicEntryPoints": [],
-  "allowedDependencies": [],
-  "allowedConsumers": [],
   "characterizationScenarios": [
-    {
-      "name": "Bootstrap loads i18n, waits for cloud auth with a bounded retry, and loads settings and workflows once",
-      "checks": ["src/stores/bootstrapStore.test.ts"]
-    },
     {
       "name": "Root app component and graph view wire reconnect handling, output refresh, and global providers",
       "checks": ["src/App.test.ts", "src/views/GraphView.test.ts"]
@@ -169,9 +86,9 @@
       "checks": ["src/config/comfyApi.test.ts", "src/config/viteSeo.test.ts"]
     }
   ],
-  "adrs": ["docs/adr/TELEMETRY-STARTUP-0030-production-startup-telemetry.md"],
+  "adrs": ["docs/adr/TELEMETRY-STARTUP-production-startup-telemetry.md"],
   "compatibilityPromises": [
-    "Inventory preserves existing exports and runtime behavior without granting public entry points or cross-module dependency permissions."
+    "Inventory preserves existing exports and runtime behavior without granting public entry points."
   ],
   "deepImports": "inventory"
 }

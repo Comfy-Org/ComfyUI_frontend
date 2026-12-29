@@ -1,13 +1,12 @@
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { expect } from '@playwright/test'
 
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import { PropertiesPanelHelper } from '@e2e/tests/propertiesPanel/PropertiesPanelHelper'
-
 test.describe('Properties panel - Widget actions menu', { tag: '@ui' }, () => {
-  let panel: PropertiesPanelHelper
+  let panel: PropertiesPanel
 
   test.beforeEach(async ({ comfyPage }) => {
-    panel = new PropertiesPanelHelper(comfyPage.page)
+    panel = new PropertiesPanel(comfyPage.page)
     await comfyPage.actionbar.propertiesButton.click()
     await expect(panel.root).toBeVisible()
     const node = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
@@ -37,8 +36,8 @@ test.describe('Properties panel - Widget actions menu', { tag: '@ui' }, () => {
       .poll(async () =>
         Math.abs(
           (await panel.widgetActionLabelLeft('Rename')) -
-            (await panel.widgetActionLabelLeft('Favorite'))
-        )
+            (await panel.widgetActionLabelLeft('Favorite')),
+        ),
       )
       .toBeLessThan(1)
   })

@@ -32,7 +32,7 @@ describe('createOpCoalescer over the op sender', () => {
     resultListener?.({
       ok: true,
       applied: sent[sent.length - 1].map((op) => op.op_id),
-      skipped: []
+      skipped: [],
     })
   }
 
@@ -56,7 +56,8 @@ describe('createOpCoalescer over the op sender', () => {
       tab: 'tab-1',
       actor: () => 'human:test-user:tab-1',
       baseVersion: () => 41,
-      onBatchSettled: (outcome) => settled.push(outcome)
+      observedCounter: () => undefined,
+      onBatchSettled: (outcome) => settled.push(outcome),
     })
     coalescer = createOpCoalescer(sender.admit, sender.flush)
   })

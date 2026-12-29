@@ -1,4 +1,4 @@
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 
 /** Guard against unbound allocation. */
 const UNIQUE_MESSAGE_LIMIT = 10_000
@@ -11,7 +11,7 @@ const sentWarnings: Set<string> = new Set()
  * @param source A reference object to include alongside the message, e.g. `this`.
  */
 export function warnDeprecated(message: string, source?: object): void {
-  if (!LiteGraph.alwaysRepeatWarnings) {
+  if (!litegraph().alwaysRepeatWarnings) {
     // Do not repeat
     if (sentWarnings.has(message)) return
 
@@ -21,7 +21,7 @@ export function warnDeprecated(message: string, source?: object): void {
     sentWarnings.add(message)
   }
 
-  for (const callback of LiteGraph.onDeprecationWarning) {
+  for (const callback of litegraph().onDeprecationWarning) {
     callback(message, source)
   }
 }
@@ -41,7 +41,7 @@ export function defineDeprecatedProperty<T>(
   target: T,
   deprecatedKey: string,
   currentKey: keyof T & string,
-  message: string
+  message: string,
 ): void {
   Object.defineProperty(target, deprecatedKey, {
     get() {
@@ -53,6 +53,6 @@ export function defineDeprecatedProperty<T>(
       this[currentKey] = value
     },
     configurable: true,
-    enumerable: false
+    enumerable: false,
   })
 }

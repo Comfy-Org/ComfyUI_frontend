@@ -1,15 +1,17 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
 import {
   getPromotedWidgetNames,
-  getPromotedWidgetCountByName
+  getPromotedWidgetCountByName,
 } from '@e2e/fixtures/utils/promotedWidgets'
+import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 const wstest = mergeTests(test, webSocketFixture)
 
 test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
@@ -24,7 +26,7 @@ test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
 
     await comfyPage.dragDrop.dragAndDropFile('image64x64.webp', {
       dropPosition: { x, y },
-      waitForUpload: true
+      waitForUpload: true,
     })
 
     const node = await comfyPage.vueNodes.getFixtureByTitle('Load Image')
@@ -35,7 +37,7 @@ test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
   }
 
   test('restores an image preview with Undo and removes it again with Redo', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = await loadImageOnNode(comfyPage)
     await node.title.click()
@@ -58,16 +60,14 @@ test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
     await comfyPage.page.getByLabel('Edit or mask image').click()
 
     await expect(
-      comfyPage.page.getByRole('heading', { name: 'Mask Editor' })
+      comfyPage.page.getByRole('heading', { name: 'Mask Editor' }),
     ).toBeVisible()
   })
 
   test('hides mask and download buttons when image is missing', async ({
-    comfyPage
+    comfyPage,
   }) => {
-    await comfyPage.workflow.loadWorkflow(
-      'widgets/load_image_widget_missing_file'
-    )
+    await comfyPage.workflow.loadWorkflow('missing/missing_media_single')
 
     const { imagePreview } =
       await comfyPage.vueNodes.getFixtureByTitle('Load Image')
@@ -89,7 +89,7 @@ test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
       'Open Image',
       'Copy Image',
       'Save Image',
-      'Open in Mask Editor'
+      'Open in Mask Editor',
     ])
   })
 
@@ -98,7 +98,7 @@ test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
     { tag: '@screenshot' },
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-multiple-promoted-previews'
+        'subgraphs/subgraph-with-multiple-promoted-previews',
       )
 
       const firstSubgraphNode = comfyPage.vueNodes.getNodeLocator('7')
@@ -116,18 +116,26 @@ test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
 
       await expect
         .poll(() =>
-          getPromotedWidgetCountByName(comfyPage, '7', '$$canvas-image-preview')
+          getPromotedWidgetCountByName(
+            comfyPage,
+            '7',
+            '$$canvas-image-preview',
+          ),
         )
         .toBe(2)
       await expect
         .poll(() =>
-          getPromotedWidgetCountByName(comfyPage, '8', '$$canvas-image-preview')
+          getPromotedWidgetCountByName(
+            comfyPage,
+            '8',
+            '$$canvas-image-preview',
+          ),
         )
         .toBe(1)
 
       await expect(firstSubgraphNode.locator('.lg-node-widgets')).toHaveCount(0)
       await expect(secondSubgraphNode.locator('.lg-node-widgets')).toHaveCount(
-        0
+        0,
       )
 
       await comfyPage.command.executeCommand('Comfy.Canvas.FitView')
@@ -144,10 +152,14 @@ test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
       await expect(firstPreviewImages.nth(1)).toBeVisible({ timeout: 30_000 })
       await expect(secondPreviewImages.first()).toBeVisible({ timeout: 30_000 })
 
-      await expect(comfyPage.canvas).toHaveScreenshot(
-        'vue-node-multiple-promoted-previews.png'
+      await comfyPage.settings.setSetting('Comfy.Minimap.Visible', false)
+      await fitToViewInstant(comfyPage, { zoom: 0.6 })
+      await expectRegionScreenshot(
+        comfyPage.page,
+        [firstSubgraphNode, secondSubgraphNode],
+        'vue-node-multiple-promoted-previews.png',
       )
-    }
+    },
   )
 
   wstest(
@@ -160,8 +172,7 @@ test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
       const subgraphNode = new VueNodeFixture(subgraphLocator)
 
       await test.step('Add node', async () => {
-        await comfyPage.menu.topbar.newWorkflowButton.click()
-        await comfyPage.nextFrame()
+        await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
 
         await comfyPage.searchBoxV2.addNode('Preview Image')
         await expect(previewImage.root).toBeVisible()
@@ -186,7 +197,7 @@ test.describe('Vue Nodes Image Preview', { tag: '@vue-nodes' }, () => {
       })
 
       await expect(subgraphNode.imagePreview.locator('img')).toHaveCount(1)
-    }
+    },
   )
 })
 
@@ -204,8 +215,7 @@ test.describe('Vue Nodes Batch Image Preview', { tag: '@vue-nodes' }, () => {
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
 
       await test.step('Add node', async () => {
-        await comfyPage.menu.topbar.newWorkflowButton.click()
-        await comfyPage.nextFrame()
+        await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
 
         await comfyPage.searchBoxV2.addNode('Preview Image')
         const previewImage = comfyPage.vueNodes.getNodeByTitle('Preview Image')
@@ -217,17 +227,23 @@ test.describe('Vue Nodes Batch Image Preview', { tag: '@vue-nodes' }, () => {
       await test.step('Inject multiple previews', async () => {
         const file = { filename: 'example.png', type: 'input' }
         const images = Array.from({ length: 100 }, () => file)
-        execution.executed('', '1', { images })
+        const jobId = await execution.run()
+        execution.executed(jobId, '1', { images })
         await expect(node.imageGrid.locator('img')).toHaveCount(100)
       })
 
       const { bottomRight } = node.resize
-      await expect.poll(() => countColumns(node.imageGrid)).toBe(10)
+      await expect.poll(() => countColumns(node.imageGrid)).toBeGreaterThan(1)
+      const initialColumns = await countColumns(node.imageGrid)
       await comfyMouse.dragElementBy(bottomRight, { x: 200 })
-      await expect.poll(() => countColumns(node.imageGrid)).toBeGreaterThan(10)
+      await expect
+        .poll(() => countColumns(node.imageGrid))
+        .toBeGreaterThan(initialColumns)
       await comfyMouse.dragElementBy(bottomRight, { x: -200, y: 200 })
-      await expect.poll(() => countColumns(node.imageGrid)).toBeLessThan(10)
-    }
+      await expect
+        .poll(() => countColumns(node.imageGrid))
+        .toBeLessThan(initialColumns)
+    },
   )
 
   wstest(
@@ -236,8 +252,7 @@ test.describe('Vue Nodes Batch Image Preview', { tag: '@vue-nodes' }, () => {
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
 
       await test.step('Add node', async () => {
-        await comfyPage.menu.topbar.newWorkflowButton.click()
-        await comfyPage.nextFrame()
+        await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
 
         await comfyPage.searchBoxV2.addNode('Preview Image')
         const previewImage = comfyPage.vueNodes.getNodeByTitle('Preview Image')
@@ -251,22 +266,192 @@ test.describe('Vue Nodes Batch Image Preview', { tag: '@vue-nodes' }, () => {
         const images = Array.from({ length: 4 }, (_, index) => ({
           filename: `grid-${index}.png`,
           subfolder: '',
-          type: 'output'
+          type: 'output',
         }))
-        execution.executed('', '1', { images })
+        const jobId = await execution.run()
+        execution.executed(jobId, '1', { images })
         await expect(gridImages).toHaveCount(4)
       })
 
-      // FE-741: small on-node grid cells must request a server re-encoded
-      // thumbnail (`preview=webp;75`, `;` may be percent-encoded) instead of
-      // downloading the full-resolution image, while still pointing at the
-      // real `/api/view` URL for that output. Verifies the full path: WS
-      // output -> nodeOutputStore.buildImageUrls -> getGridThumbnailUrl ->
-      // rendered grid `<img>`.
-      for (const cell of await gridImages.all()) {
-        await expect(cell).toHaveAttribute('src', /[?&]preview=webp(%3B|;)75/)
-        await expect(cell).toHaveAttribute('src', /[?&]filename=grid-\d+\.png/)
-      }
-    }
+      await expect
+        .poll(() =>
+          gridImages.evaluateAll((images: HTMLImageElement[]) =>
+            images.map((image) => {
+              const { searchParams } = new URL(image.src)
+              return {
+                filename: searchParams.get('filename'),
+                preview: searchParams.get('preview'),
+              }
+            }),
+          ),
+        )
+        .toEqual(
+          ['grid-0.png', 'grid-1.png', 'grid-2.png', 'grid-3.png'].map(
+            (filename) => ({ filename, preview: 'webp;75' }),
+          ),
+        )
+    },
   )
 })
+
+test.describe(
+  'Vue Nodes Image Preview — before running',
+  { tag: ['@vue-nodes', '@widget'] },
+  () => {
+    test('Preview Image shows an unrun filter’s result, then the executed one', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/preview_image_through_filter',
+      )
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const preview = comfyPage.vueNodes.getNodeLocator('3').locator('img')
+      const expectInvertedPreview = () =>
+        expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, 0.5),
+                await imagePixel(preview, 0.5, 0.5),
+              ),
+            {
+              message:
+                'Preview Image shows Load Image with its colours inverted',
+            },
+          )
+          .toBe(true)
+
+      await test.step('Open the workflow without running it', async () => {
+        await expectInvertedPreview()
+      })
+
+      await test.step('Mute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.vueNodes.selectNode('2')
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(
+          preview,
+          'a muted node passes nothing through',
+        ).toHaveCount(0)
+      })
+
+      await test.step('Unmute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.page.keyboard.press('Control+m')
+        await expectInvertedPreview()
+      })
+
+      await test.step('Run the workflow', async () => {
+        await comfyPage.runButton.click()
+        await expect(
+          preview,
+          'the executed image replaces the live preview',
+        ).toHaveAttribute('src', /\/view\?.*type=temp/, { timeout: 30_000 })
+        await expectInvertedPreview()
+      })
+    })
+
+    test('Preview Image shows an unrun rotation of the loaded image', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/preview_image_through_rotate',
+      )
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const preview = comfyPage.vueNodes.getNodeLocator('3').locator('img')
+      const naturalSize = (image: Locator) =>
+        image.evaluate(async (el: HTMLImageElement) => {
+          await el.decode()
+          return [el.naturalWidth, el.naturalHeight]
+        })
+
+      await expect(preview, 'the rotated image renders').toBeVisible()
+      const [width, height] = await naturalSize(loadedImage)
+      await expect
+        .poll(() => naturalSize(preview), {
+          message: 'a quarter turn swaps width and height',
+        })
+        .toEqual([height, width])
+      await expect
+        .poll(async () => imagePixel(preview, 0, 0), {
+          message: 'the top-left of the preview is the loaded bottom-left',
+        })
+        .toEqual(await imagePixel(loadedImage, 0, (height - 0.5) / height))
+    })
+
+    test('Preview Image shows an unrun crop of a filtered image as the crop changes', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/preview_image_through_crop',
+      )
+      await fitToViewInstant(comfyPage, { zoom: 0.85 })
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const crop = comfyPage.vueNodes.getNodeLocator('3')
+      const preview = comfyPage.vueNodes.getNodeLocator('4').locator('img')
+      const naturalSize = (image: Locator) =>
+        image.evaluate(async (el: HTMLImageElement) => {
+          await el.decode()
+          return [el.naturalWidth, el.naturalHeight]
+        })
+      const loadedPixel = async (x: number, y: number) => {
+        const [width, height] = await naturalSize(loadedImage)
+        return imagePixel(loadedImage, (x + 0.5) / width, (y + 0.5) / height)
+      }
+      const expectCroppedPreview = (region: {
+        x: number
+        y: number
+        width: number
+        height: number
+      }) =>
+        expect
+          .poll(
+            async () => {
+              const [width, height] = await naturalSize(preview)
+              const topLeft = await imagePixel(
+                preview,
+                0.5 / width,
+                0.5 / height,
+              )
+              return {
+                size: [width, height],
+                inverted: isInverted(
+                  await loadedPixel(region.x, region.y),
+                  topLeft,
+                ),
+              }
+            },
+            {
+              message: `Preview Image shows the inverted ${region.width}×${region.height} region at ${region.x},${region.y}`,
+            },
+          )
+          .toEqual({ size: [region.width, region.height], inverted: true })
+      const setCropField = async (field: 'x' | 'width', value: number) => {
+        const input = crop.getByTestId(`bounding-box-${field}`).locator('input')
+        await input.fill(String(value))
+        await input.press('Enter')
+      }
+
+      await test.step('Open the workflow without running it', async () => {
+        await expectCroppedPreview({ x: 40, y: 30, width: 120, height: 80 })
+      })
+
+      await test.step('Type a new Width into Crop Image', async () => {
+        await setCropField('width', 60)
+        await expectCroppedPreview({ x: 40, y: 30, width: 60, height: 80 })
+      })
+
+      await test.step('Type a new X into Crop Image', async () => {
+        await setCropField('x', 150)
+        await expectCroppedPreview({ x: 150, y: 30, width: 60, height: 80 })
+      })
+
+      await test.step('Run the workflow', async () => {
+        await comfyPage.runButton.click()
+        await expect(
+          preview,
+          'the executed image replaces the live preview',
+        ).toHaveAttribute('src', /\/view\?.*type=temp/, { timeout: 30_000 })
+        await expectCroppedPreview({ x: 150, y: 30, width: 60, height: 80 })
+      })
+    })
+  },
+)

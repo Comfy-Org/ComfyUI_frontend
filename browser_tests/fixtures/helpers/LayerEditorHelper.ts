@@ -1,10 +1,9 @@
-import type { Locator } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import type { Locator } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 class LayerEditorHelper {
   public readonly dialog: Locator
@@ -17,11 +16,11 @@ class LayerEditorHelper {
   constructor(private readonly comfyPage: ComfyPage) {
     const { page } = comfyPage
     this.dialog = page.getByRole('dialog').filter({
-      has: page.getByTestId('layer-panel-row')
+      has: page.getByTestId('layer-panel-row'),
     })
     this.layerRows = this.dialog.getByTestId('layer-panel-row')
     this.moveDownButton = this.dialog.getByRole('button', {
-      name: 'Move layer down'
+      name: 'Move layer down',
     })
     this.undoButton = this.dialog.getByRole('button', { name: 'Undo' })
     this.redoButton = this.dialog.getByRole('button', { name: 'Redo' })
@@ -33,12 +32,12 @@ class LayerEditorHelper {
     await mockViewFiles(comfyPage.page, {
       'layer-one.webp': {
         contentType: 'image/webp',
-        path: assetPath('image64x64.webp')
+        path: assetPath('image64x64.webp'),
       },
       'layer-two.webp': {
         contentType: 'image/webp',
-        path: assetPath('image32x32.webp')
-      }
+        path: assetPath('image32x32.webp'),
+      },
     })
     await comfyPage.workflow.loadWorkflow('default')
 
@@ -46,7 +45,7 @@ class LayerEditorHelper {
       await comfyPage.nodeOps.getNodeRefsByType('SaveImage')
     expect(
       saveImageNodes,
-      'Default workflow should have one Save Image node'
+      'Default workflow should have one Save Image node',
     ).toHaveLength(1)
     const nodeId = String(saveImageNodes[0].id)
 
@@ -54,8 +53,8 @@ class LayerEditorHelper {
       window.app!.nodeOutputs[id] = {
         images: [
           { filename: 'layer-one.webp', subfolder: '', type: 'output' },
-          { filename: 'layer-two.webp', subfolder: '', type: 'output' }
-        ]
+          { filename: 'layer-two.webp', subfolder: '', type: 'output' },
+        ],
       }
     }, nodeId)
 
@@ -83,5 +82,5 @@ export const layerEditorTest = comfyPageFixture.extend<{
     const layerEditor = new LayerEditorHelper(comfyPage)
     await layerEditor.open()
     await use(layerEditor)
-  }
+  },
 })

@@ -1,18 +1,22 @@
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import type { AccountUser } from '@comfyorg/account-core/session'
+import { ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { useSignInController } from '@/auth/useSignInController'
+import {
+  sessionClientPort,
+  useSignInController,
+} from '@/auth/useSignInController'
 import { bindEntryWorkspace } from '@/entry/workspaceBinding'
 
 const h = vi.hoisted(() => ({
   resolveIdentity: vi.fn<() => Promise<unknown>>(),
   ensureFresh: vi.fn(async () => ({ status: 'ok' as const })),
-  user: undefined as Ref<AccountUser | null> | undefined
+  user: undefined as Ref<AccountUser | null> | undefined,
 }))
 
 vi.mock<unknown>(import('@/config/firebase'), () => ({
-  resolveBillingWebIdentity: h.resolveIdentity
+  resolveBillingWebIdentity: h.resolveIdentity,
 }))
 
 vi.mock<unknown>(import('@/session/billingWebSession'), async () => {
@@ -22,17 +26,17 @@ vi.mock<unknown>(import('@/session/billingWebSession'), async () => {
     useBillingWebSession: () => ({
       user: h.user,
       phase: computed(() => 'pending'),
-      session: computed(() => undefined)
+      session: computed(() => undefined),
     }),
-    billingWebSessionClient: () => ({ ensureFresh: h.ensureFresh })
+    billingWebSessionClient: () => ({ ensureFresh: h.ensureFresh }),
   }
 })
 
 function makeIdentity(): FirebaseIdentity {
   return {
     signInWithGoogle: vi.fn(async () => ({
-      user: { uid: 'uid-1' }
-    }))
+      user: { uid: 'uid-1' },
+    })),
   } as unknown as FirebaseIdentity
 }
 
@@ -44,10 +48,27 @@ beforeEach(() => {
   sessionStorage.clear()
   h.resolveIdentity.mockReset()
   h.ensureFresh.mockClear()
-  if (h.user) h.user.value = null
+  h.user = ref<AccountUser | null>(null)
 })
 
 describe('useSignInController identity availability', () => {
+  it('reports the identity as resolving, not unavailable, until its resolution settles', async () => {
+    let resolve: (identity: unknown) => void = () => {}
+    h.resolveIdentity.mockReturnValue(
+      new Promise((settle) => {
+        resolve = settle
+      }),
+    )
+
+    const controller = useSignInController(() => undefined)
+    expect(controller.identityStatus.value).toBe('resolving')
+
+    resolve(undefined)
+    await vi.waitFor(() =>
+      expect(controller.identityStatus.value).toBe('unavailable'),
+    )
+  })
+
   it('recovers from a failed startup resolution without a reload', async () => {
     const workingIdentity = makeIdentity()
     h.resolveIdentity
@@ -55,11 +76,13 @@ describe('useSignInController identity availability', () => {
       .mockResolvedValueOnce(workingIdentity)
 
     const controller = useSignInController(() => undefined)
-    await vi.waitFor(() => expect(controller.available.value).toBe(false))
+    await vi.waitFor(() =>
+      expect(controller.identityStatus.value).toBe('unavailable'),
+    )
 
     await controller.retryAvailability()
 
-    expect(controller.available.value).toBe(true)
+    expect(controller.identityStatus.value).toBe('ready')
     await controller.signInWith('google')
     expect(workingIdentity.signInWithGoogle).toHaveBeenCalledOnce()
   })
@@ -68,7 +91,9 @@ describe('useSignInController identity availability', () => {
     h.resolveIdentity.mockResolvedValue(undefined)
 
     const controller = useSignInController(() => undefined)
-    await vi.waitFor(() => expect(controller.available.value).toBe(false))
+    await vi.waitFor(() =>
+      expect(controller.identityStatus.value).toBe('unavailable'),
+    )
 
     expect(h.resolveIdentity).toHaveBeenCalledOnce()
   })
@@ -88,7 +113,54 @@ describe('mint workspace targeting', () => {
 
     await vi.waitFor(() => expect(controller.state.value.step).toBe('signedIn'))
     expect(h.ensureFresh).toHaveBeenCalledWith(undefined, {
-      workspaceId: 'ws-b'
+      workspaceId: 'ws-b',
     })
+  })
+
+  it('re-establishes a binding that changes during an interactive mint', async () => {
+    let finishFirst!: (result: { status: 'ok' }) => void
+    h.ensureFresh
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishFirst = resolve)),
+      )
+      .mockResolvedValueOnce({ status: 'ok' })
+    bindEntryWorkspace('ws-a')
+    const user = (await makeIdentity().signInWithGoogle()).user
+    h.user!.value = user
+
+    const establishing = sessionClientPort().establish(user)
+    await vi.waitFor(() => expect(h.ensureFresh).toHaveBeenCalledOnce())
+    bindEntryWorkspace('ws-b')
+    finishFirst({ status: 'ok' })
+
+    await expect(establishing).resolves.toEqual({ status: 'ok' })
+    expect(h.ensureFresh).toHaveBeenNthCalledWith(1, user, {
+      workspaceId: 'ws-a',
+    })
+    expect(h.ensureFresh).toHaveBeenNthCalledWith(2, user, {
+      workspaceId: 'ws-b',
+    })
+  })
+
+  it('does not retry a rebound mint after the requested user signs out', async () => {
+    let finishFirst!: (result: { status: 'ok' }) => void
+    h.ensureFresh.mockImplementationOnce(
+      () => new Promise((resolve) => (finishFirst = resolve)),
+    )
+    bindEntryWorkspace('ws-a')
+    const user = (await makeIdentity().signInWithGoogle()).user
+    h.user!.value = user
+
+    const establishing = sessionClientPort().establish(user)
+    await vi.waitFor(() => expect(h.ensureFresh).toHaveBeenCalledOnce())
+    bindEntryWorkspace('ws-b')
+    h.user!.value = null
+    finishFirst({ status: 'ok' })
+
+    await expect(establishing).resolves.toEqual({
+      status: 'error',
+      code: 'NOT_AUTHENTICATED',
+    })
+    expect(h.ensureFresh).toHaveBeenCalledOnce()
   })
 })

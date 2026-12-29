@@ -1,18 +1,18 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import UrlInput from './UrlInput.vue'
-import type { ComponentProps } from 'vue-component-type-helpers'
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 describe('UrlInput', () => {
@@ -21,13 +21,13 @@ describe('UrlInput', () => {
       placeholder?: string
       disabled?: boolean
       'onUpdate:modelValue'?: (value: string) => void
-    }
+    },
   ) {
     const user = userEvent.setup()
 
     const result = render(UrlInput, {
       global: { plugins: [i18n] },
-      props
+      props,
     })
 
     return { ...result, user }
@@ -37,7 +37,7 @@ describe('UrlInput', () => {
     renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
-      disabled: true
+      disabled: true,
     })
 
     expect(screen.getByRole('textbox')).toBeDisabled()
@@ -48,7 +48,7 @@ describe('UrlInput', () => {
     const { user } = renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
-      'onUpdate:modelValue': onUpdate
+      'onUpdate:modelValue': onUpdate,
     })
 
     const input = screen.getByRole('textbox')
@@ -68,7 +68,7 @@ describe('UrlInput', () => {
       validateUrlFn: () =>
         new Promise(() => {
           // Never resolves, simulating perpetual loading state
-        })
+        }),
     })
 
     await rerender({ modelValue: 'https://test.com' })
@@ -76,10 +76,10 @@ describe('UrlInput', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: enMessages.g.validate })
+      screen.getByRole('button', { name: enMessages.g.validate }),
     ).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: enMessages.g.validate })
+      screen.getByRole('button', { name: enMessages.g.validate }),
     ).toHaveAttribute('data-validation-state', 'LOADING')
   })
 
@@ -87,7 +87,7 @@ describe('UrlInput', () => {
     const { rerender } = renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
-      validateUrlFn: () => Promise.resolve(true)
+      validateUrlFn: () => Promise.resolve(true),
     })
 
     await rerender({ modelValue: 'https://test.com' })
@@ -95,7 +95,7 @@ describe('UrlInput', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: enMessages.g.validate })
+      screen.getByRole('button', { name: enMessages.g.validate }),
     ).toHaveAttribute('data-validation-state', 'VALID')
   })
 
@@ -103,7 +103,7 @@ describe('UrlInput', () => {
     const { rerender } = renderComponent({
       modelValue: '',
       placeholder: 'Enter URL',
-      validateUrlFn: () => Promise.resolve(false)
+      validateUrlFn: () => Promise.resolve(false),
     })
 
     await rerender({ modelValue: 'https://test.com' })
@@ -111,21 +111,21 @@ describe('UrlInput', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: enMessages.g.validate })
+      screen.getByRole('button', { name: enMessages.g.validate }),
     ).toHaveAttribute('data-validation-state', 'INVALID')
   })
 
   it('validates on mount', async () => {
     renderComponent({
       modelValue: 'https://test.com',
-      validateUrlFn: () => Promise.resolve(true)
+      validateUrlFn: () => Promise.resolve(true),
     })
 
     await nextTick()
     await nextTick()
 
     expect(
-      screen.getByRole('button', { name: enMessages.g.validate })
+      screen.getByRole('button', { name: enMessages.g.validate }),
     ).toHaveAttribute('data-validation-state', 'VALID')
   })
 
@@ -136,7 +136,7 @@ describe('UrlInput', () => {
       validateUrlFn: () => {
         validationCount++
         return Promise.resolve(true)
-      }
+      },
     })
 
     // Wait for initial validation
@@ -144,7 +144,7 @@ describe('UrlInput', () => {
     await nextTick()
 
     await user.click(
-      screen.getByRole('button', { name: enMessages.g.validate })
+      screen.getByRole('button', { name: enMessages.g.validate }),
     )
     await nextTick()
     await nextTick()
@@ -160,14 +160,14 @@ describe('UrlInput', () => {
       validateUrlFn: () => {
         validationCount++
         return Promise.resolve(true)
-      }
+      },
     })
 
     await nextTick()
     await nextTick()
 
     const validationButton = screen.getByRole('button', {
-      name: enMessages.g.validate
+      name: enMessages.g.validate,
     })
     expect(validationButton).toBeDisabled()
 
@@ -185,7 +185,7 @@ describe('UrlInput', () => {
         return new Promise(() => {
           // Never resolves, simulating perpetual loading state
         })
-      }
+      },
     })
 
     await rerender({ modelValue: 'https://test.com' })
@@ -193,7 +193,7 @@ describe('UrlInput', () => {
     await nextTick()
 
     const validationButton = screen.getByRole('button', {
-      name: enMessages.g.validate
+      name: enMessages.g.validate,
     })
     await user.click(validationButton)
     await user.click(validationButton)
@@ -209,7 +209,7 @@ describe('UrlInput', () => {
     it('trims whitespace when user types', async () => {
       renderComponent({
         modelValue: '',
-        placeholder: 'Enter URL'
+        placeholder: 'Enter URL',
       })
 
       const input = screen.getByRole('textbox')
@@ -236,7 +236,7 @@ describe('UrlInput', () => {
     it('trims whitespace when value set externally', async () => {
       const { rerender } = renderComponent({
         modelValue: '  https://initial-value.com  ',
-        placeholder: 'Enter URL'
+        placeholder: 'Enter URL',
       })
 
       const input = screen.getByRole('textbox')

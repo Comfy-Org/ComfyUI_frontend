@@ -5,7 +5,7 @@ describe('PrimitiveFloat widget type bridging', () => {
     const properties: Record<string, unknown> = {}
     const options: Record<string, unknown> = {
       min: -Infinity,
-      max: Infinity
+      max: Infinity,
     }
     const widget = { type: 'number', options, value: 0, callback: undefined }
     return { properties, widget }
@@ -13,7 +13,7 @@ describe('PrimitiveFloat widget type bridging', () => {
 
   function applyFloatPropertyBridges(
     properties: Record<string, unknown>,
-    widget: { type: string; options: Record<string, unknown> }
+    widget: { type: string; options: Record<string, unknown> },
   ) {
     const DISPLAY_WIDGET_TYPES = new Set(['gradientslider', 'slider', 'knob'])
 
@@ -26,7 +26,7 @@ describe('PrimitiveFloat widget type bridging', () => {
       },
       set: (v: string) => {
         baseType = v
-      }
+      },
     })
 
     Object.defineProperty(widget.options, 'gradient_stops', {
@@ -34,7 +34,7 @@ describe('PrimitiveFloat widget type bridging', () => {
       get: () => properties.gradient_stops,
       set: (v) => {
         properties.gradient_stops = v
-      }
+      },
     })
   }
 
@@ -77,7 +77,7 @@ describe('PrimitiveFloat widget type bridging', () => {
 
     const stops = [
       { offset: 0, color: [255, 0, 0] },
-      { offset: 1, color: [0, 0, 255] }
+      { offset: 1, color: [0, 0, 255] },
     ]
     properties.gradient_stops = stops
     expect(widget.options.gradient_stops).toBe(stops)
@@ -89,7 +89,7 @@ describe('PrimitiveFloat widget type bridging', () => {
 
     const stops = [
       { offset: 0, color: [0, 255, 255] },
-      { offset: 1, color: [255, 0, 0] }
+      { offset: 1, color: [255, 0, 0] },
     ]
     properties.gradient_stops = stops
 
@@ -103,7 +103,7 @@ describe('PrimitiveFloat widget type bridging', () => {
 
     const stops = [
       { offset: 0, color: [0, 0, 0] },
-      { offset: 1, color: [255, 255, 255] }
+      { offset: 1, color: [255, 255, 255] },
     ]
     widget.options.gradient_stops = stops
     expect(properties.gradient_stops).toBe(stops)

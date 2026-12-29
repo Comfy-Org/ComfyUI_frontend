@@ -5,8 +5,8 @@
       :key="invite.id"
       :class="
         cn(
-          'grid w-full items-center border-b border-interface-stroke/30 p-2 last:border-0',
-          gridCols
+          'grid w-full items-center border-b border-border/30 p-2 last:border-0',
+          gridCols,
         )
       "
     >
@@ -16,17 +16,17 @@
         "
       >
         <div
-          class="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary-background"
+          class="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary"
         >
           <span class="text-sm text-muted-foreground">
             {{ getInviteInitial(invite.email) }}
           </span>
         </div>
-        <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <span class="text-sm text-base-foreground">
+        <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+          <span class="text-foreground">
             {{ getInviteDisplayName(invite.email) }}
           </span>
-          <span class="text-sm text-muted-foreground">
+          <span class="text-muted-foreground">
             {{ invite.email }}
           </span>
         </div>
@@ -38,16 +38,14 @@
         :class="
           cn(
             'text-sm',
-            isExpired(invite)
-              ? 'text-warning-background'
-              : 'text-muted-foreground'
+            isExpired(invite) ? 'text-warning' : 'text-muted-foreground',
           )
         "
       >
         {{
           isExpired(invite)
             ? $t('workspacePanel.members.expiredOn', {
-                date: formatDate(invite.expiryDate)
+                date: formatDate(invite.expiryDate),
               })
             : formatDate(invite.expiryDate)
         }}
@@ -72,7 +70,7 @@
       {{
         searchQuery.trim()
           ? $t('workspacePanel.members.noInvitesMatch', {
-              query: searchQuery.trim()
+              query: searchQuery.trim(),
             })
           : $t('workspacePanel.members.noInvites')
       }}
@@ -81,18 +79,18 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
-import Menu from '@/components/ui/menu/Menu.vue'
-import type { MenuItem } from '@/components/ui/menu/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { WorkspacePendingInvite } from '@/platform/workspace/stores/teamWorkspaceStore'
 import {
   buildInviteLink,
-  copyTextSilently
+  copyTextSilently,
 } from '@/platform/workspace/utils/inviteLinks'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const toast = useToast()
 
@@ -132,7 +130,7 @@ async function copyInviteLink(invite: WorkspacePendingInvite) {
   if (!invite.token) return
   if (await copyTextSilently(buildInviteLink(invite.token))) {
     toast.success(t('workspacePanel.inviteLinks.copiedToast'), {
-      duration: 3000
+      duration: 3000,
     })
   } else {
     toast.error(t('workspacePanel.inviteLinks.copyFailedToast'))
@@ -145,18 +143,18 @@ function getInviteMenuItems(invite: WorkspacePendingInvite): MenuItem[] {
       label: () => t('workspacePanel.members.actions.copyInviteLink'),
       icon: 'icon-[lucide--link]',
       visible: Boolean(invite.token),
-      command: () => copyInviteLink(invite)
+      command: () => copyInviteLink(invite),
     },
     {
       label: () => t('workspacePanel.members.actions.resendInvite'),
       icon: 'icon-[lucide--mail-plus]',
-      command: () => emit('resend', invite)
+      command: () => emit('resend', invite),
     },
     {
       label: () => t('workspacePanel.members.actions.cancelInvite'),
       icon: 'icon-[lucide--mail-x]',
-      command: () => emit('revoke', invite)
-    }
+      command: () => emit('revoke', invite),
+    },
   ]
 }
 </script>

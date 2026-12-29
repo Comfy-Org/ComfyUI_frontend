@@ -1,0 +1,343 @@
+<script setup lang="ts">
+import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
+import Button from '@comfyorg/design-system/button/Button'
+import { toOwningGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { watchDebounced } from '@vueuse/core'
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  watchEffect,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useSetWidgetValue } from '@/composables/graph/widgetValue'
+import { getStableWidgetRenderKey } from '@/core/graph/subgraph/widgetRenderKey'
+import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { GetNodeParentGroupKey } from '@/renderer/extensions/propertiesPanel/parentGroup'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { DraggableList } from '@/scripts/ui/draggableList'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
+import { getWidgetDefaultValue } from '@/utils/widgetUtil'
+import type { WidgetValue } from '@/utils/widgetUtil'
+
+import WidgetItem from './WidgetItem.vue'
+
+const {
+  label,
+  node,
+  widgets: widgetsProp,
+  showLocateButton = false,
+  isDraggable = false,
+  hiddenFavoriteIndicator = false,
+  showNodeName = false,
+  host,
+  enableEmptyState = false,
+  tooltip,
+} = defineProps<{
+  label?: string
+  host?: SubgraphNode
+  node?: LGraphNode
+  widgets: { widget: IBaseWidget; node: LGraphNode }[]
+  showLocateButton?: boolean
+  isDraggable?: boolean
+  hiddenFavoriteIndicator?: boolean
+  showNodeName?: boolean
+  /**
+   * Whether to show the empty state slot when there are no widgets.
+   */
+  enableEmptyState?: boolean
+  tooltip?: string
+}>()
+
+const collapse = defineModel<boolean>('collapse', { default: false })
+
+const emit = defineEmits<{
+  reorder: [event: { fromIndex: number; toIndex: number }]
+}>()
+
+const widgetsContainer = ref<HTMLElement>()
+const rootElement = ref<HTMLElement>()
+
+const localWidgets = shallowRef(widgetsProp)
+watchEffect(() => (localWidgets.value = widgetsProp))
+
+const draggableList = ref<DraggableList | undefined>()
+
+function setDraggableState() {
+  draggableList.value?.dispose()
+  draggableList.value = undefined
+
+  if (!isDraggable || collapse.value) return
+  const container = widgetsContainer.value
+  if (!container?.children?.length) return
+
+  const list = new DraggableList(container, '.draggable-item')
+
+  list.applyNewItemsOrder = function () {
+    if (!this.draggableItem) return
+    const { items, oldPosition } = this.getReorderedItems(this.draggableItem)
+
+    if (oldPosition === -1) {
+      console.error('[SectionWidgets] draggableItem not found in items')
+      return
+    }
+
+    const newPosition = items.indexOf(this.draggableItem)
+
+    emit('reorder', { fromIndex: oldPosition, toIndex: newPosition })
+  }
+
+  draggableList.value = list
+}
+
+watchDebounced(
+  [localWidgets, () => isDraggable, collapse],
+  () => setDraggableState(),
+  { debounce: 100 },
+)
+onMounted(setDraggableState)
+onBeforeUnmount(() => draggableList.value?.dispose())
+
+provide(HideLayoutFieldKey, true)
+provide(WidgetHeightKey, 'h-7')
+
+const canvasStore = useCanvasStore()
+const executionErrorStore = useExecutionErrorStore()
+const setWidgetValue = useSetWidgetValue()
+const propertiesPanelStore = usePropertiesPanelStore()
+const errorsTabRequestStore = useErrorsTabRequestStore()
+const nodeDefStore = useNodeDefStore()
+const { t } = useI18n()
+
+const getNodeParentGroup = inject(GetNodeParentGroupKey, null)
+
+const isEmpty = computed(() => localWidgets.value.length === 0)
+
+const displayLabel = computed(
+  () => label ?? (node ? node.title : t('rightSidePanel.inputs')),
+)
+
+const targetNode = computed<LGraphNode | null>(() => {
+  if (node) return node
+  if (isEmpty.value) return null
+
+  const firstNodeId = localWidgets.value[0].node.id
+  const allSameNode = localWidgets.value.every(
+    ({ node }) => node.id === firstNodeId,
+  )
+
+  return allSameNode ? localWidgets.value[0].node : null
+})
+
+const errorTarget = computed(() => {
+  const node = targetNode.value
+  const graph = node?.graph
+  if (!node || !graph) return null
+  return {
+    node,
+    graph,
+    diagnostics: executionErrorStore.diagnosticsFor(graph.rootGraph),
+  }
+})
+
+const hasDirectError = computed(() => {
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.diagnostics
+      .errorNodeIdsIn(toOwningGraphId(target.graph.id))
+      .has(String(target.node.id))
+  )
+})
+
+const hasContainerInternalError = computed(() => {
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.node instanceof SubgraphNode &&
+    target.diagnostics.isContainerWithInternalError(target.node)
+  )
+})
+
+const nodeHasError = computed(() => {
+  if (!targetNode.value) return false
+  if (canvasStore.selectedItems.length === 1) return false
+  return hasDirectError.value || hasContainerInternalError.value
+})
+
+const showSeeError = computed(
+  () =>
+    nodeHasError.value &&
+    useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab'),
+)
+
+const parentGroup = computed<LGraphGroup | null>(() => {
+  if (!targetNode.value || !getNodeParentGroup) return null
+  return getNodeParentGroup(targetNode.value)
+})
+
+const canShowLocateButton = computed(
+  () => showLocateButton && targetNode.value !== null,
+)
+
+function handleLocateNode() {
+  if (!targetNode.value || !canvasStore.canvas) return
+
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'right_side_panel_locate_node_clicked',
+    element_group: 'right_side_panel_nodes',
+  })
+
+  const graphNode = canvasStore.canvas.graph?.getNodeById(targetNode.value.id)
+  if (graphNode) {
+    canvasStore.canvas.animateToBounds(graphNode.boundingRect)
+  }
+}
+
+function navigateToErrorTab() {
+  if (!targetNode.value) return
+  if (!useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) return
+  if (propertiesPanelStore.openPanel('errors')) {
+    errorsTabRequestStore.focusNode(String(targetNode.value.id))
+  }
+}
+
+function handleResetAllWidgets() {
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'right_side_panel_reset_all_parameters_clicked',
+    element_group: 'right_side_panel_nodes',
+  })
+
+  for (const { widget, node: widgetNode } of widgetsProp) {
+    const spec = nodeDefStore.getInputSpecForWidget(widgetNode, widget.name)
+    const defaultValue = getWidgetDefaultValue(spec)
+    if (defaultValue !== undefined) {
+      setWidgetValue(widgetNode, widget, defaultValue)
+    }
+  }
+}
+
+function handleWidgetValueUpdate(
+  widgetNode: LGraphNode,
+  widget: IBaseWidget,
+  newValue: WidgetValue,
+) {
+  if (newValue === undefined) return
+  setWidgetValue(widgetNode, widget, newValue)
+}
+
+function handleWidgetReset(
+  widgetNode: LGraphNode,
+  widget: IBaseWidget,
+  newValue: WidgetValue,
+) {
+  setWidgetValue(widgetNode, widget, newValue)
+}
+
+defineExpose({
+  widgetsContainer,
+  rootElement,
+})
+</script>
+
+<template>
+  <div ref="rootElement">
+    <PropertiesAccordionItem
+      v-model:collapse="collapse"
+      :enable-empty-state
+      :disabled="isEmpty"
+      :tooltip
+      :size="showSeeError ? 'lg' : 'default'"
+    >
+      <template #label>
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span class="flex min-w-0 flex-1 items-center gap-2">
+            <i
+              v-if="nodeHasError"
+              class="icon-[comfy--circle-alert-filled] text-destructive"
+            />
+            <span :class="cn('truncate', nodeHasError && 'text-destructive')">
+              <slot name="label">
+                {{ displayLabel }}
+              </slot>
+            </span>
+            <span
+              v-if="parentGroup"
+              class="min-w-11 flex-1 truncate text-right text-xs text-muted-foreground"
+              :title="parentGroup.title"
+            >
+              {{ parentGroup.title }}
+            </span>
+          </span>
+          <Button
+            v-if="showSeeError"
+            variant="secondary"
+            size="sm"
+            class="h-8 shrink-0 rounded-lg text-sm"
+            @click.stop="navigateToErrorTab"
+          >
+            {{ t('rightSidePanel.seeError') }}
+          </Button>
+          <Button
+            v-if="!isEmpty"
+            variant="muted-textonly"
+            size="icon-sm"
+            class="subbutton size-8 shrink-0 hover:text-foreground"
+            :title="t('rightSidePanel.resetAllParameters')"
+            :aria-label="t('rightSidePanel.resetAllParameters')"
+            @click.stop="handleResetAllWidgets"
+          >
+            <i class="icon-[lucide--rotate-ccw]" />
+          </Button>
+          <Button
+            v-if="canShowLocateButton"
+            variant="muted-textonly"
+            size="icon-sm"
+            class="subbutton mr-3 size-8 shrink-0 hover:text-foreground"
+            :title="t('rightSidePanel.locateNode')"
+            :aria-label="t('rightSidePanel.locateNode')"
+            @click.stop="handleLocateNode"
+          >
+            <i class="icon-[lucide--locate]" />
+          </Button>
+        </div>
+      </template>
+
+      <template #empty><slot name="empty" /></template>
+
+      <div
+        ref="widgetsContainer"
+        data-testid="section-widgets-list"
+        :data-draggable-ready="draggableList ? 'true' : undefined"
+        class="relative space-y-2 rounded-lg px-4 pt-1"
+      >
+        <WidgetItem
+          v-for="{ widget, node } in localWidgets"
+          :key="getStableWidgetRenderKey(widget)"
+          :widget
+          :node
+          :is-draggable
+          :hidden-favorite-indicator
+          :show-node-name
+          :host
+          @update:widget-value="handleWidgetValueUpdate(node, widget, $event)"
+          @reset-to-default="handleWidgetReset(node, widget, $event)"
+        />
+      </div>
+    </PropertiesAccordionItem>
+  </div>
+</template>

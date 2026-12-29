@@ -9,14 +9,14 @@ export const mockSystemStats: SystemStatsResponse = {
     pytorch_version: '2.4.0+cu124',
     argv: ['main.py'],
     ram_total: 67108864000,
-    ram_free: 52428800000
+    ram_free: 52428800000,
   },
   devices: [
     {
       name: 'NVIDIA GeForce RTX 4090',
       type: 'cuda',
       vram_total: 25769803776,
-      vram_free: 23622320128
-    }
-  ]
+      vram_free: 23622320128,
+    },
+  ],
 }

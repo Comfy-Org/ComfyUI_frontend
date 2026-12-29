@@ -1,6 +1,6 @@
 <template>
   <div>
-    <MultiSelect
+    <AppMultiSelect
       v-model="selectedOptions"
       :options="options"
       show-search-box
@@ -9,25 +9,28 @@
     >
       <template v-if="inputSpec.multi_select?.chip" #value="{ selected }">
         <div class="flex min-w-0 gap-1 overflow-hidden">
-          <span
+          <Badge
             v-for="item in selected"
             :key="item.value"
-            class="truncate rounded-sm bg-secondary-background px-1.5 py-0.5 text-xs"
+            variant="square"
+            severity="secondary"
+            class="min-w-0 shrink"
           >
-            {{ item.name }}
-          </span>
+            <span class="truncate">{{ item.name }}</span>
+          </Badge>
         </div>
       </template>
-    </MultiSelect>
+    </AppMultiSelect>
   </div>
 </template>
 
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { computed } from 'vue'
 
-import MultiSelect from '@/components/ui/multi-select/MultiSelect.vue'
-import type { SelectOption } from '@/components/ui/select/types'
-import type { ComboInputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
+import AppMultiSelect from '@/components/common/AppMultiSelect.vue'
 import type { ComponentWidget } from '@/types/domWidget'
 
 const selectedItems = defineModel<string[]>({ required: true })
@@ -39,17 +42,17 @@ const inputSpec = widget.inputSpec as ComboInputSpec
 const options = computed<SelectOption[]>(() =>
   (inputSpec.options ?? []).map((value) => ({
     name: String(value),
-    value: String(value)
-  }))
+    value: String(value),
+  })),
 )
 const selectedOptions = computed({
   get: () =>
     options.value.filter(({ value }) =>
-      selectedItems.value.includes(String(value))
+      selectedItems.value.includes(String(value)),
     ),
   set: (value: SelectOption[]) => {
     selectedItems.value = value.map(({ value }) => String(value))
-  }
+  },
 })
 const placeholder = inputSpec.multi_select?.placeholder ?? 'Select items'
 </script>

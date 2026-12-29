@@ -10,10 +10,6 @@ on:
       PR_GH_TOKEN:
         required: false
 
-permissions:
-  contents: write
-  pull-requests: write
-
 env:
   LINT_CACHE_PATHS: |
     .eslintcache
@@ -22,12 +18,18 @@ env:
     node_modules/.cache/tsbuildinfo
     packages/*/node_modules/.cache/tsbuildinfo
 
+permissions:
+  contents: read
+
 jobs:
   lint:
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ !github.event.pull_request.head.repo.fork && github.head_ref || github.ref }}
           token: ${{ !github.event.pull_request.head.repo.fork && secrets.PR_GH_TOKEN || github.token }}
@@ -35,6 +37,7 @@ jobs:
           filter: blob:none
 
       - name: Setup frontend
+        id: setup
         uses: ./.github/actions/setup-frontend
         with:
           # The optional pnpm cache currently fails during runner cleanup on this PR.
@@ -49,7 +52,7 @@ jobs:
           path: ${{ env.LINT_CACHE_PATHS }}
 
       - name: Run ESLint with auto-fix
-        run: pnpm lint:fix:ci
+        run: pnpm lint:fix
 
       - name: Run Stylelint with auto-fix
         run: pnpm stylelint:fix
@@ -58,13 +61,19 @@ jobs:
         run: pnpm -r --include-workspace-root format
 
       - name: Verify architecture contracts
-        if: hashFiles('tools/architecture/src/cli.ts') != ''
-        run: pnpm architecture:check
+        id: architecture
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && hashFiles('tools/architecture/src/cli.ts') != '' }}
+        run: pnpm architecture:check --report "$RUNNER_TEMP/architecture-findings.md"
 
       - name: Check server facts on changed lines
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: pnpm lint:server-facts --base "$BASE_SHA"
+
+      - name: Check markdown references
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: pnpm markdown-references:check --base "$BASE_SHA"
 
       - name: Check for changes
         id: verify-changed-files
@@ -103,7 +112,7 @@ jobs:
       - name: Comment on PR about auto-fix
         if: steps.verify-changed-files.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             github.rest.issues.createComment({
@@ -120,11 +129,25 @@ jobs:
           cache-key: ${{ steps.lint-cache.outputs.cache-key }}
           path: ${{ env.LINT_CACHE_PATHS }}
 
+      - name: Explain architecture verdict
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/explain-check
+        with:
+          slug: architecture
+          title: Architecture
+          icon: '🏛️'
+          status: ${{ steps.architecture.outcome == 'skipped' && 'withheld' || steps.architecture.outcome == 'success' && 'pass' || 'fail' }}
+          details-file: ${{ runner.temp }}/architecture-findings.md
+          reproduce: pnpm architecture:check
+          docs: '[Frontend domain catalog](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}/docs/architecture/domains/README.md)'
+          pr-number: ${{ github.event.pull_request.number }}
+          token: ${{ github.token }}
+
   typecheck:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
@@ -150,7 +173,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
@@ -176,7 +199,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Blobless full history: pnpm locale:check fetches the English
           # source blobs recorded in src/locales/.source-manifest.json
@@ -188,3 +211,7 @@ jobs:
 
       - name: Verify knip, locale integrity and ADR naming
         uses: ./.github/actions/repo-checks
+
+      - name: Prevent untracked expected failures
+        continue-on-error: true
+        run: pnpm test:expected-failure-ratchet

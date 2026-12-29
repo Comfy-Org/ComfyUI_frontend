@@ -1,25 +1,19 @@
 import { render, screen } from '@testing-library/vue'
-import { createI18n } from 'vue-i18n'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { useAssetExportStore } from '@/stores/assetExportStore'
+import { useAssetExportStore } from '@/platform/assets/stores/assetExportStore'
 
 import AssetExportProgressDialog from './AssetExportProgressDialog.vue'
 
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: {
-    fetchApi: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn()
-  }
-}))
+vi.mock(import('@/scripts/api'))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderDialog() {
@@ -40,7 +34,7 @@ describe('AssetExportProgressDialog', () => {
     // task-type agnostic. Falling through to the pending branch would report a
     // finished export as still queued.
     expect(screen.queryByText('Pending')).toBeNull()
-    expect(screen.getAllByText('Cancelled')).not.toHaveLength(0)
+    expect(screen.getAllByText('Canceled')).not.toHaveLength(0)
     expect(screen.queryByText('All exports completed')).toBeNull()
   })
 
@@ -52,7 +46,7 @@ describe('AssetExportProgressDialog', () => {
     await nextTick()
 
     expect(
-      screen.getByText('All exports completed', { selector: 'span' })
+      screen.getByText('All exports completed', { selector: 'span' }),
     ).toBeVisible()
   })
 
@@ -71,7 +65,7 @@ describe('AssetExportProgressDialog announcements', () => {
   it.for([
     { status: 'running', announcement: 'Exporting Assets' },
     { status: 'failed', announcement: '1 export failed' },
-    { status: 'completed', announcement: 'All exports completed' }
+    { status: 'completed', announcement: 'All exports completed' },
   ] as const)(
     'announces "$announcement" when the export is $status',
     async ({ status, announcement }) => {
@@ -81,8 +75,8 @@ describe('AssetExportProgressDialog announcements', () => {
       await nextTick()
 
       expect(
-        screen.getByText(announcement, { selector: '[role="status"]' })
+        screen.getByText(announcement, { selector: '[role="status"]' }),
       ).toBeInTheDocument()
-    }
+    },
   )
 })

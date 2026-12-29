@@ -8,7 +8,7 @@ import {
   targetMounted,
   PLACEMENT_POLL_MS,
   unregisterCoachmark,
-  waitForTarget
+  waitForTarget,
 } from './coachmarkRegistry'
 import { laidOut, mountNode, movingTarget } from './fixtures/coachmarkTargets'
 
@@ -55,7 +55,7 @@ describe('targetMounted', () => {
     mountNode()
     expect(
       targetMounted('outputs'),
-      'the node mounts after the tour registers its target'
+      'the node mounts after the tour registers its target',
     ).toBe(true)
   })
 })
@@ -79,7 +79,7 @@ describe('waitForTarget', () => {
     registerCoachmark('app-run-button', laidOut())
     const signal = new AbortController().signal
     await expect(waitForTarget('app-run-button', signal, 1000)).resolves.toBe(
-      true
+      true,
     )
   })
 
@@ -119,7 +119,7 @@ describe('waitForTarget', () => {
     await runPoll()
     expect(
       resolved,
-      'the tour registers its canvas target before the node renders'
+      'the tour registers its canvas target before the node renders',
     ).toBe(true)
   })
 

@@ -17,29 +17,29 @@
       size="sm"
       :class="
         cn('absolute top-2 right-8 transition-opacity', {
-          'pointer-events-none opacity-0 select-none': !isHovered
+          'pointer-events-none opacity-0 select-none': !isHovered,
         })
       "
       :aria-label="tooltipText"
       @click="handleCopy"
     >
-      <i class="pi pi-copy" />
+      <i class="icon-[lucide--copy]" />
     </Button>
   </div>
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useElementHover, useEventListener } from '@vueuse/core'
 import type { IDisposable } from '@xterm/xterm'
 import type { Ref } from 'vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
 import { useTerminal } from '@/composables/bottomPanelTabs/useTerminal'
-import { electronAPI } from '@/utils/envUtil'
 import { isDesktop } from '@/platform/distribution/types'
-import { cn } from '@comfyorg/tailwind-utils'
+import { electronAPI } from '@/utils/envUtil'
 
 const { t } = useI18n()
 

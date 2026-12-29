@@ -1,6 +1,6 @@
 type PreloadFileType = 'js' | 'css' | 'font' | 'image' | 'unknown'
 
-interface PreloadErrorInfo {
+export interface PreloadErrorInfo {
   url: string | null
   fileType: PreloadFileType
   chunkName: string | null
@@ -21,7 +21,7 @@ const IMAGE_EXTENSIONS = new Set([
   'svg',
   'webp',
   'avif',
-  'ico'
+  'ico',
 ])
 
 function extractUrl(message: string): string | null {
@@ -64,14 +64,44 @@ function extractChunkName(url: string): string | null {
   return withoutHash || null
 }
 
-export function parsePreloadError(error: Error): PreloadErrorInfo {
-  const message = error.message || String(error)
+function describePayload(error: unknown): string {
+  try {
+    return String(error)
+  } catch {
+    return 'Unprintable preload error payload'
+  }
+}
+
+export function parsePreloadError(error: unknown): PreloadErrorInfo {
+  const message =
+    (error instanceof Error ? error.message : undefined) ||
+    describePayload(error)
   const url = extractUrl(message)
 
   return {
     url,
     fileType: url ? detectFileType(url) : 'unknown',
     chunkName: url ? extractChunkName(url) : null,
-    message
+    message,
+  }
+}
+
+const APP_CHUNK_PATH_RE = /(^|\/)assets\/[^/]+$/
+
+/** Returns whether the preload failure is a first-party bundled JS chunk. */
+export function isAppChunkLoadFailure(
+  info: PreloadErrorInfo,
+  pageUrl: string = window.location.href,
+): boolean {
+  if (info.url === null || info.fileType !== 'js') return false
+  try {
+    const url = new URL(info.url, pageUrl)
+    return (
+      url.origin === new URL(pageUrl).origin &&
+      APP_CHUNK_PATH_RE.test(url.pathname) &&
+      !url.pathname.includes('/extensions/')
+    )
+  } catch {
+    return false
   }
 }

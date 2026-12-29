@@ -1,6 +1,6 @@
 import type {
   WorkspaceDeployment,
-  WorkspaceDeploymentList
+  WorkspaceDeploymentList,
 } from '@/platform/workspace/api/workspaceApi'
 
 /**
@@ -24,12 +24,8 @@ interface DeploymentListing {
   pickSource: DeploymentPickSource | null
   /** The workspace's default deployment an owner set, or null. */
   defaultDeploymentId: string | null
-  /**
-   * This browser's own pick, when ingest found it gone (deleted, or no
-   * longer the workspace's) and cleared it. Only the listing that cleared
-   * it says so; the browser is on Comfy Cloud.
-   */
   gonePickedDeploymentId: string | null
+  pickRequired: boolean
   /**
    * The workspace's default deployment, when it is gone; then
    * `defaultDeploymentId` is null. Said on every listing until an owner
@@ -50,8 +46,8 @@ export type DeploymentPickState =
   /** Nothing has answered yet; the switcher is not shown. */
   | { phase: 'idle' }
   /**
-   * The account is outside the rollout, the session cannot pick, or the
-   * first listing failed (for example ingest without these routes).
+   * The account is outside the rollout, ingest has no deployment routes,
+   * the session cannot pick, or the first listing failed.
    */
   | { phase: 'hidden' }
   | ({ phase: 'ready' } & DeploymentListing)
@@ -70,7 +66,10 @@ export type DeploymentPickState =
 
 export type DeploymentPickEvent =
   | ({ type: 'loaded' } & DeploymentListing)
-  /** A 403: the account is outside the rollout, whatever was shown before. */
+  /**
+   * A 403 (the account is outside the rollout) or a 404 (ingest without
+   * these routes): hidden, whatever was shown before.
+   */
   | { type: 'loadRefused' }
   /** Any other failure: keep a listing already shown, else stay hidden. */
   | { type: 'loadFailed' }
@@ -83,12 +82,14 @@ export type DeploymentPickEvent =
    * answers, and end the switch.
    */
   | { type: 'defaultChanged'; defaultDeploymentId: string | null }
+  /** This browser dropped its own pick of the default and now follows it. */
+  | { type: 'followedInPlace' }
   /** Another workspace or account: nothing shown belongs to it. */
   | { type: 'workspaceChanged' }
 
 /** The `loaded` event for a listing from GET /api/workspaces/{id}/deployments. */
 export function loadedEvent(
-  listing: WorkspaceDeploymentList
+  listing: WorkspaceDeploymentList,
 ): DeploymentPickEvent {
   return {
     type: 'loaded',
@@ -97,8 +98,9 @@ export function loadedEvent(
     pickSource: listing.pick_source ?? null,
     defaultDeploymentId: listing.default_deployment_id ?? null,
     gonePickedDeploymentId: listing.gone_picked_deployment_id ?? null,
+    pickRequired: listing.pick_required,
     goneDefaultDeploymentId: listing.gone_default_deployment_id ?? null,
-    buildsVisible: listing.builds_visible
+    buildsVisible: listing.builds_visible,
   }
 }
 
@@ -110,14 +112,15 @@ function listingOf(source: DeploymentListing): DeploymentListing {
     pickSource: source.pickSource,
     defaultDeploymentId: source.defaultDeploymentId,
     gonePickedDeploymentId: source.gonePickedDeploymentId,
+    pickRequired: source.pickRequired,
     goneDefaultDeploymentId: source.goneDefaultDeploymentId,
-    buildsVisible: source.buildsVisible
+    buildsVisible: source.buildsVisible,
   }
 }
 
 export function reduceDeploymentPick(
   state: DeploymentPickState,
-  event: DeploymentPickEvent
+  event: DeploymentPickEvent,
 ): DeploymentPickState {
   switch (event.type) {
     case 'loaded':
@@ -138,7 +141,12 @@ export function reduceDeploymentPick(
       return endSwitch(state, (listing) => ({
         ...listing,
         defaultDeploymentId: event.defaultDeploymentId,
-        goneDefaultDeploymentId: null
+        goneDefaultDeploymentId: null,
+      }))
+    case 'followedInPlace':
+      return endSwitch(state, (listing) => ({
+        ...listing,
+        pickSource: 'workspace_default',
       }))
     case 'workspaceChanged':
       return { phase: 'idle' }
@@ -147,7 +155,7 @@ export function reduceDeploymentPick(
 
 function withListing(
   state: DeploymentPickState,
-  listing: DeploymentListing
+  listing: DeploymentListing,
 ): DeploymentPickState {
   if (state.phase !== 'switching') return { phase: 'ready', ...listing }
   return { phase: 'switching', target: state.target, ...listing }
@@ -155,7 +163,7 @@ function withListing(
 
 function startSwitch(
   state: DeploymentPickState,
-  target: string | null
+  target: string | null,
 ): DeploymentPickState {
   if (state.phase === 'switching') return state
   if (state.phase === 'ready') {
@@ -166,7 +174,7 @@ function startSwitch(
 
 function endSwitch(
   state: DeploymentPickState,
-  shown: (listing: DeploymentListing) => DeploymentListing
+  shown: (listing: DeploymentListing) => DeploymentListing,
 ): DeploymentPickState {
   if (state.phase !== 'switching') return state
   if (!('deployments' in state)) return { phase: state.previousPhase }
@@ -181,7 +189,7 @@ function endSwitch(
  */
 export function changeBetween(
   boot: WorkspaceDeployment | null,
-  now: WorkspaceDeployment | null
+  now: WorkspaceDeployment | null,
 ): 'release' | 'deployment' | null {
   if (releaseOf(boot) === releaseOf(now)) return null
   return deploymentOf(boot) === deploymentOf(now) ? 'release' : 'deployment'

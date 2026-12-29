@@ -1,12 +1,10 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useClipboard, watchDebounced } from '@vueuse/core'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
-import SanitizedHtml from '@/components/common/SanitizedHtml.vue'
-import Button from '@/components/ui/button/Button.vue'
 
 const { code, lang = 'text' } = defineProps<{
   code: string
@@ -21,38 +19,36 @@ const highlighted = ref<string | null>(null)
 watchDebounced(
   () => [code, lang] as const,
   async ([currentCode, currentLang], _prev, onCleanup) => {
-    let cancelled = false
+    let canceled = false
     onCleanup(() => {
-      cancelled = true
+      canceled = true
     })
     try {
       const { codeToHtml } = await import('shiki')
       const html = await codeToHtml(currentCode, {
         lang: currentLang,
         theme: 'github-dark',
-        colorReplacements: { '#24292e': 'transparent' }
+        colorReplacements: { '#24292e': 'transparent' },
       })
-      if (!cancelled) highlighted.value = html
+      if (!canceled) highlighted.value = html
     } catch {
-      if (!cancelled) highlighted.value = null
+      if (!canceled) highlighted.value = null
     }
   },
-  { immediate: true, debounce: 100 }
+  { immediate: true, debounce: 100 },
 )
 </script>
 
 <template>
-  <div
-    class="group relative my-2 overflow-hidden rounded-md border border-border-default"
-  >
+  <div class="group relative my-2 overflow-hidden rounded-md border">
     <div
-      class="flex items-center justify-between border-b border-border-default bg-secondary-background-hover px-3 py-1.5"
+      class="flex items-center justify-between border-b bg-accent px-3 py-1.5"
     >
       <span
         class="flex items-center gap-1.5 font-mono text-xs text-muted-foreground"
       >
-        <span class="icon-[lucide--file-code] size-3.5" />
-        <span class="text-base-foreground">{{ lang }}</span>
+        <i aria-hidden="true" class="icon-[lucide--file-code] size-3.5" />
+        <span class="text-foreground">{{ lang }}</span>
       </span>
       <Button
         type="button"
@@ -61,11 +57,12 @@ watchDebounced(
         class="gap-1 font-mono"
         @click="copy(code)"
       >
-        <span
+        <i
+          aria-hidden="true"
           :class="
             cn(
               'size-3.5',
-              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
             )
           "
         />
@@ -80,7 +77,7 @@ watchDebounced(
     />
     <pre
       v-else
-      class="overflow-x-auto p-4 font-mono text-sm text-base-foreground"
+      class="overflow-x-auto p-4 font-mono text-sm"
     ><code>{{ code }}</code></pre>
   </div>
 </template>

@@ -1,10 +1,6 @@
 <template>
-  <div
-    class="flex w-xl max-w-full flex-col overflow-hidden rounded-2xl border border-border-default bg-base-background shadow-lg"
-  >
-    <header
-      class="flex h-12 items-center justify-between gap-2 border-b border-border-default px-4"
-    >
+  <Card class="flex w-xl max-w-full flex-col shadow-lg">
+    <header class="flex h-12 items-center justify-between gap-2 border-b px-4">
       <div
         v-if="showPublishToHubTab"
         role="tablist"
@@ -26,15 +22,22 @@
           :class="tabButtonClass('publishToHub')"
           @click="handleDialogModeChange('publishToHub')"
         >
-          <i class="icon-[lucide--globe] size-4" aria-hidden="true" />
+          <i class="icon-[lucide--globe]" aria-hidden="true" />
           {{ $t('shareWorkflow.publishToHubTab') }}
         </Button>
       </div>
-      <div v-else class="select-none">
+      <DialogTitle
+        :class="
+          cn(
+            'm-0 text-sm font-normal select-none',
+            showPublishToHubTab && 'sr-only',
+          )
+        "
+      >
         {{ $t('shareWorkflow.shareLinkTab') }}
-      </div>
+      </DialogTitle>
       <Button size="icon" :aria-label="$t('g.close')" @click="onClose">
-        <i class="icon-[lucide--x] size-4" />
+        <i class="icon-[lucide--x]" />
       </Button>
     </header>
 
@@ -118,14 +121,11 @@
             :url="publishResult.shareUrl"
             :share-id="publishResult.shareId"
           />
-          <div class="flex flex-col gap-1">
-            <p
-              v-if="publishResult.publishedAt"
-              class="m-0 text-xs text-muted-foreground"
-            >
+          <div class="flex flex-col gap-1 text-xs text-muted-foreground">
+            <p v-if="publishResult.publishedAt" class="m-0">
               {{ $t('shareWorkflow.publishedOn', { date: formattedDate }) }}
             </p>
-            <p class="m-0 text-xs text-muted-foreground">
+            <p class="m-0">
               {{ $t('shareWorkflow.successDescription') }}
             </p>
           </div>
@@ -185,36 +185,38 @@
         />
       </div>
     </main>
-  </div>
+  </Card>
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Card from '@comfyorg/design-system/card/Card'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import Input from '@comfyorg/design-system/input/Input'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { vAutoAnimate } from '@formkit/auto-animate/vue'
 import { useAsyncState } from '@vueuse/core'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import ComfyHubPublishIntroPanel from '@/platform/workflow/sharing/components/profile/ComfyHubPublishIntroPanel.vue'
 import ShareAssetWarningBox from '@/platform/workflow/sharing/components/ShareAssetWarningBox.vue'
 import ShareUrlCopyField from '@/platform/workflow/sharing/components/ShareUrlCopyField.vue'
-import Button from '@/components/ui/button/Button.vue'
-import Input from '@/components/ui/input/Input.vue'
-import Skeleton from '@/components/ui/skeleton/Skeleton.vue'
 import { useComfyHubPublishDialog } from '@/platform/workflow/sharing/composables/useComfyHubPublishDialog'
+import { useShareFlowContext } from '@/platform/workflow/sharing/composables/useShareFlowContext'
+import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import type {
   WorkflowPublishResult,
-  WorkflowPublishStatus
+  WorkflowPublishStatus,
 } from '@/platform/workflow/sharing/types/shareTypes'
-import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useShareFlowContext } from '@/platform/workflow/sharing/composables/useShareFlowContext'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@/platform/telemetry'
-import { appendJsonExt } from '@/utils/formatUtil'
-import { getErrorMessage } from '@/utils/errorUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { onClose } = defineProps<{
   onClose: () => void
@@ -222,6 +224,7 @@ const { onClose } = defineProps<{
 
 const { t, locale } = useI18n()
 const toast = useToast()
+const { toastErrorHandler } = useErrorHandling()
 const { flags } = useFeatureFlags()
 const publishDialog = useComfyHubPublishDialog()
 const shareService = useWorkflowShareService()
@@ -234,7 +237,7 @@ type DialogMode = 'shareLink' | 'publishToHub'
 
 function resolveDialogStateFromStatus(
   status: WorkflowPublishStatus,
-  workflow: { lastModified: number }
+  workflow: { lastModified: number },
 ): { publishResult: WorkflowPublishResult | null; dialogState: DialogState } {
   if (!status.isPublished) return { publishResult: null, dialogState: 'ready' }
   const publishedAtMs = status.publishedAt.getTime()
@@ -243,9 +246,9 @@ function resolveDialogStateFromStatus(
     publishResult: {
       shareId: status.shareId,
       shareUrl: status.shareUrl,
-      publishedAt: status.publishedAt
+      publishedAt: status.publishedAt,
     },
-    dialogState: lastModifiedMs > publishedAtMs ? 'stale' : 'shared'
+    dialogState: lastModifiedMs > publishedAtMs ? 'stale' : 'shared',
   }
 }
 
@@ -266,7 +269,7 @@ function focusActiveNameInput() {
 }
 
 const isTemporary = computed(
-  () => workflowStore.activeWorkflow?.isTemporary ?? false
+  () => workflowStore.activeWorkflow?.isTemporary ?? false,
 )
 
 watch(dialogState, async (state) => {
@@ -279,7 +282,7 @@ watch(dialogState, async (state) => {
 const {
   state: assetInfo,
   isLoading: isLoadingAssets,
-  execute: reloadAssets
+  execute: reloadAssets,
 } = useAsyncState(() => shareService.getShareableAssets(), [])
 
 const requiresAcknowledgment = computed(() => assetInfo.value.length > 0)
@@ -291,12 +294,7 @@ function handleOpenPublishDialog() {
 }
 
 function tabButtonClass(mode: DialogMode) {
-  return cn(
-    'cursor-pointer border-none transition-colors',
-    dialogMode.value === mode
-      ? 'bg-secondary-background text-base-foreground'
-      : 'bg-transparent text-muted-foreground hover:bg-secondary-background-hover'
-  )
+  return dialogMode.value === mode ? '' : 'bg-transparent text-muted-foreground'
 }
 
 async function handleDialogModeChange(nextMode: DialogMode) {
@@ -320,7 +318,7 @@ const formattedDate = computed(() => {
   return publishResult.value.publishedAt.toLocaleDateString(locale.value, {
     year: 'numeric',
     month: 'long',
-    day: 'numeric'
+    day: 'numeric',
   })
 })
 
@@ -339,15 +337,6 @@ function stripJsonExtension(filename: string): string {
   return filename.replace(/\.json$/i, '')
 }
 
-function buildWorkflowPath(directory: string, filename: string): string {
-  const normalizedDirectory = directory.replace(/\/+$/, '')
-  const normalizedFilename = appendJsonExt(stripJsonExtension(filename))
-
-  return normalizedDirectory
-    ? `${normalizedDirectory}/${normalizedFilename}`
-    : normalizedFilename
-}
-
 async function refreshDialogState() {
   const workflow = workflowStore.activeWorkflow
 
@@ -355,11 +344,9 @@ async function refreshDialogState() {
     dialogState.value = 'unsaved'
     useTelemetry()?.trackShareFlow({
       step: 'save_prompted',
-      ...shareFlowContext.value
+      ...shareFlowContext.value,
     })
-    if (workflow) {
-      workflowName.value = stripJsonExtension(workflow.filename)
-    }
+    syncWorkflowName()
     return
   }
 
@@ -376,6 +363,13 @@ async function refreshDialogState() {
   }
 }
 
+function syncWorkflowName() {
+  const workflow = workflowStore.activeWorkflow
+  if (workflow) workflowName.value = stripJsonExtension(workflow.filename)
+}
+
+watch(() => workflowStore.activeWorkflow?.path, syncWorkflowName)
+
 onMounted(() => {
   void refreshDialogState()
 })
@@ -385,15 +379,12 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
     const workflow = workflowStore.activeWorkflow
     if (!workflow) return
 
-    if (workflow.isTemporary) {
-      const name = workflowName.value.trim()
-      if (!name) return
-      const newPath = buildWorkflowPath(workflow.directory, name)
-      await workflowService.renameWorkflow(workflow, newPath)
-      await workflowStore.saveWorkflow(workflow)
-    } else {
-      await workflowService.saveWorkflow(workflow)
-    }
+    const saved = workflow.isTemporary
+      ? await workflowService.saveWorkflowAs(workflow, {
+          filename: workflowName.value.trim(),
+        })
+      : await workflowService.saveWorkflow(workflow)
+    if (!saved) return
 
     acknowledged.value = false
     await reloadAssets()
@@ -403,19 +394,14 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
   undefined,
   {
     immediate: false,
-    onError: (error) => {
-      console.error('Failed to save workflow:', error)
-      toast.error(t('shareWorkflow.saveFailedTitle'), {
-        description: t('shareWorkflow.saveFailedDescription')
-      })
-    }
-  }
+    onError: toastErrorHandler,
+  },
 )
 
 const {
   state: publishResult,
   isLoading: isPublishing,
-  execute: handlePublish
+  execute: handlePublish,
 } = useAsyncState(
   async (): Promise<WorkflowPublishResult | null> => {
     const workflow = workflowStore.activeWorkflow
@@ -429,14 +415,18 @@ const {
 
     const result = await shareService.publishWorkflow(
       workflow.path,
-      publishableAssets
+      publishableAssets,
     )
+    if (!result.ok) {
+      toast.error(t('g.error'), { description: result.message })
+      return null
+    }
     dialogState.value = 'shared'
     acknowledged.value = false
     useTelemetry()?.trackShareFlow({
       step: 'link_created',
       ...shareFlowContext.value,
-      share_id: result.shareId
+      share_id: result.shareId,
     })
 
     return result
@@ -447,9 +437,9 @@ const {
     onError: (error) => {
       console.error('Failed to publish workflow:', error)
       toast.error(t('g.error'), {
-        description: getErrorMessage(error) ?? t('g.error')
+        description: getErrorMessage(error) ?? t('g.error'),
       })
-    }
-  }
+    },
+  },
 )
 </script>

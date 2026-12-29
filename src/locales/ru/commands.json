@@ -36,7 +36,7 @@
     "label": "Перезапустить"
   },
   "Comfy_3DViewer_Open3DViewer": {
-    "label": "Открыть 3D-просмотрщик (Бета) для выбранного узла"
+    "label": "Открыть 3D-просмотрщик (бета) для выбранного узла"
   },
   "Comfy_BrowseModelAssets": {
     "label": "Экспериментально: Просмотр ресурсов моделей"
@@ -44,14 +44,26 @@
   "Comfy_BrowseTemplates": {
     "label": "Просмотр шаблонов"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Преобразовать узлы Set/Get в именованные связи"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Копировать"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Переключать видимость связей на холсте"
   },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Удалить выбранные элементы"
   },
+  "Comfy_Canvas_DeleteSelectedLinks": {
+    "label": "Удалить выбранные связи"
+  },
   "Comfy_Canvas_FitView": {
     "label": "Подогнать вид к выбранным нодам"
+  },
+  "Comfy_Canvas_HideSelectedLinks": {
+    "label": "Скрыть выбранные связи"
   },
   "Comfy_Canvas_Lock": {
     "label": "Заблокировать холст"
@@ -83,6 +95,12 @@
   "Comfy_Canvas_SelectAll": {
     "label": "Выбрать все"
   },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Преобразовать выходы выбранных узлов в именованные связи"
+  },
+  "Comfy_Canvas_ShowSelectedLinks": {
+    "label": "Показать выбранные связи"
+  },
   "Comfy_Canvas_ToggleLinkVisibility": {
     "label": "Переключить видимость ссылки"
   },
@@ -97,6 +115,9 @@
   },
   "Comfy_Canvas_ToggleSelectedNodes_Collapse": {
     "label": "Свернуть/Развернуть выбранные ноды"
+  },
+  "Comfy_Canvas_ToggleSelectedNodes_Links": {
+    "label": "Скрыть/показать связи на выбранных узлах"
   },
   "Comfy_Canvas_ToggleSelectedNodes_Mute": {
     "label": "Отключить/Включить звук выбранных нод"
@@ -136,6 +157,9 @@
   },
   "Comfy_ExportWorkflowAPI": {
     "label": "Экспорт рабочего процесса (формат API)"
+  },
+  "Comfy_ExportWorkflowImage": {
+    "label": "Экспортировать изображение рабочего процесса"
   },
   "Comfy_Graph_ConvertToSubgraph": {
     "label": "Преобразовать выделенное в подграф"
@@ -229,6 +253,9 @@
   },
   "Comfy_NewBlankWorkflow": {
     "label": "Новый пустой рабочий процесс"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Перевести фокус на поиск на стартовом экране"
   },
   "Comfy_Onboarding_Replay": {
     "label": "Повторить ознакомление"

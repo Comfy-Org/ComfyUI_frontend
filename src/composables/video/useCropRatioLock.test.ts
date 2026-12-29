@@ -1,23 +1,42 @@
-import { describe, expect, it } from 'vitest'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-
-import type { Bounds } from '@/renderer/core/layout/types'
 
 import { useCropRatioLock } from './useCropRatioLock'
 
 function createLock(
   initial: Bounds,
-  source: { width: number; height: number } = { width: 1920, height: 1080 }
+  source: { width: number; height: number } = { width: 1920, height: 1080 },
 ) {
   const bounds = ref<Bounds>(initial)
+  const onEditEnd = vi.fn()
   const lock = useCropRatioLock(bounds, {
     sourceWidth: ref(source.width),
-    sourceHeight: ref(source.height)
+    sourceHeight: ref(source.height),
+    onEditEnd,
   })
-  return { bounds, ...lock }
+  return { bounds, onEditEnd, ...lock }
 }
 
 describe('useCropRatioLock', () => {
+  it.for([
+    { key: '1:1', source: { width: 1920, height: 1080 }, calls: 1 },
+    { key: 'custom', source: { width: 1920, height: 1080 }, calls: 0 },
+    { key: '1:1', source: { width: 0, height: 0 }, calls: 0 },
+  ])(
+    'reports $calls edit end(s) when $key is chosen on a $source.width-wide source',
+    ({ key, source, calls }) => {
+      const { selectedRatio, onEditEnd } = createLock(
+        { x: 0, y: 0, width: 600, height: 500 },
+        source,
+      )
+
+      selectedRatio.value = key
+
+      expect(onEditEnd).toHaveBeenCalledTimes(calls)
+    },
+  )
+
   it('exposes the preset keys including custom', () => {
     const { ratioKeys } = createLock({ x: 0, y: 0, width: 640, height: 360 })
 
@@ -31,7 +50,7 @@ describe('useCropRatioLock', () => {
       x: 100,
       y: 100,
       width: 600,
-      height: 500
+      height: 500,
     })
 
     selectedRatio.value = '1:1'
@@ -45,7 +64,7 @@ describe('useCropRatioLock', () => {
       x: 0,
       y: 900,
       width: 1000,
-      height: 100
+      height: 100,
     })
 
     selectedRatio.value = '1:1'
@@ -59,7 +78,7 @@ describe('useCropRatioLock', () => {
       x: 0,
       y: 1070,
       width: 100,
-      height: 10
+      height: 10,
     })
 
     selectedRatio.value = '1:1'
@@ -74,7 +93,7 @@ describe('useCropRatioLock', () => {
   it('rejects preset selection before source metadata is available', () => {
     const { bounds, selectedRatio, lockedRatio, canLockRatio } = createLock(
       { x: 0, y: 0, width: 0, height: 0 },
-      { width: 0, height: 0 }
+      { width: 0, height: 0 },
     )
 
     expect(canLockRatio.value).toBe(false)
@@ -91,7 +110,7 @@ describe('useCropRatioLock', () => {
       x: 0,
       y: 0,
       width: 0,
-      height: 0
+      height: 0,
     })
 
     isLockEnabled.value = true
@@ -105,7 +124,7 @@ describe('useCropRatioLock', () => {
       x: 0,
       y: 0,
       width: 800,
-      height: 400
+      height: 400,
     })
 
     isLockEnabled.value = true
@@ -119,7 +138,7 @@ describe('useCropRatioLock', () => {
       x: 0,
       y: 0,
       width: 640,
-      height: 360
+      height: 360,
     })
 
     isLockEnabled.value = true
@@ -132,7 +151,7 @@ describe('useCropRatioLock', () => {
       x: 0,
       y: 0,
       width: 640,
-      height: 360
+      height: 360,
     })
 
     expect(selectedRatio.value).toBe('custom')

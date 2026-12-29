@@ -1,33 +1,32 @@
+import type { FetchedAssetDownload } from '@/platform/assets/types/assetDownload'
 import {
   findOutputAsset,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 import { api } from '@/scripts/api'
+import { getFilenameDetails, getPathDetails } from '@/utils/formatUtil'
 
-import type { FetchedAssetDownload } from '@/platform/assets/composables/useAssetDownload'
 import type { ReplyAsset } from './replyAssets'
 
 function preserveExtension(name: string, filename: string): string {
-  const dot = filename.lastIndexOf('.')
-  return name.includes('.') || dot === -1
-    ? name
-    : `${name}${filename.slice(dot)}`
+  const { suffix } = getFilenameDetails(filename)
+  return name.includes('.') || suffix === null ? name : `${name}.${suffix}`
 }
 
 async function displayFilename(asset: ReplyAsset): Promise<string> {
   const fallback = preserveExtension(
     asset.label ?? asset.filename,
-    asset.filename
+    asset.filename,
   )
   if (!isAssetPreviewSupported()) return fallback
   const record = await findOutputAsset(asset.filename).catch(() => undefined)
-  const name = record?.name.split('/').pop()
+  const name = record && getPathDetails(record.name).fullFilename
   return name ? preserveExtension(name, asset.filename) : fallback
 }
 
 /** Authenticates only the exact same-origin API view route; every other URL is fetched without credentials. */
 export async function resolveReplyAssetDownload(
-  asset: ReplyAsset
+  asset: ReplyAsset,
 ): Promise<FetchedAssetDownload> {
   const candidate = new URL(asset.url, window.location.origin)
   const apiBase = new URL(api.apiURL(''), window.location.origin)
@@ -40,9 +39,10 @@ export async function resolveReplyAssetDownload(
       : asset.url,
     filename: await displayFilename(asset),
     fetch: trusted
-      ? (url: string) => api.fetchApi(url)
-      : (url: string) => fetch(url, { credentials: 'omit' }),
+      ? (url, onAuthCredential) => api.fetchApi(url, { onAuthCredential })
+      : (url) => fetch(url, { credentials: 'omit' }),
     mode: 'fetch',
-    preferResponseFilename: false
+    preferResponseFilename: false,
+    surface: 'agent_reply',
   }
 }

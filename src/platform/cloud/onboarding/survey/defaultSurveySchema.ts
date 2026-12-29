@@ -1,17 +1,17 @@
 import type {
   OnboardingSurvey,
-  OnboardingSurveyOption
+  OnboardingSurveyOption,
 } from '@/platform/remoteConfig/types'
 
 const optionsFor = (
   fieldId: string,
   values: string[],
-  icons: Record<string, string> = {}
+  icons: Record<string, string> = {},
 ): OnboardingSurveyOption[] =>
   values.map((value) => ({
     value,
     labelKey: `cloudOnboarding.survey.options.${fieldId}.${value}`,
-    ...(icons[value] ? { icon: icons[value] } : {})
+    ...(icons[value] ? { icon: icons[value] } : {}),
   }))
 
 export const defaultOnboardingSurvey: OnboardingSurvey = {
@@ -34,9 +34,9 @@ export const defaultOnboardingSurvey: OnboardingSurvey = {
           workflows: 'icon-[lucide--workflow]',
           apps_api: 'icon-[lucide--blocks]',
           exploring: 'icon-[lucide--compass]',
-          other: 'icon-[lucide--pencil]'
-        }
-      )
+          other: 'icon-[lucide--pencil]',
+        },
+      ),
     },
     {
       id: 'experience',
@@ -46,8 +46,8 @@ export const defaultOnboardingSurvey: OnboardingSurvey = {
       options: optionsFor('experience', ['new', 'some', 'pro'], {
         new: 'icon-[lucide--sprout]',
         some: 'icon-[lucide--map]',
-        pro: 'icon-[lucide--rocket]'
-      })
+        pro: 'icon-[lucide--rocket]',
+      }),
     },
     {
       id: 'focus',
@@ -55,7 +55,7 @@ export const defaultOnboardingSurvey: OnboardingSurvey = {
       labelKey: 'cloudSurvey_steps_focus',
       required: true,
       showWhen: { field: 'intent', equals: ['workflows', 'apps_api'] },
-      options: optionsFor('focus', ['custom_nodes', 'pipelines', 'products'])
+      options: optionsFor('focus', ['custom_nodes', 'pipelines', 'products']),
     },
     {
       id: 'source',
@@ -70,8 +70,8 @@ export const defaultOnboardingSurvey: OnboardingSurvey = {
         'friend',
         'search',
         'community',
-        'other'
-      ])
+        'other',
+      ]),
     },
     {
       id: 'source_social',
@@ -87,8 +87,8 @@ export const defaultOnboardingSurvey: OnboardingSurvey = {
         'instagram',
         'tiktok',
         'linkedin',
-        'discord'
-      ])
-    }
-  ]
+        'discord',
+      ]),
+    },
+  ],
 }

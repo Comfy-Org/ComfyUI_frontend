@@ -1,3 +1,4 @@
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import type { Component } from 'vue'
 import type { ComponentAttrs } from 'vue-component-type-helpers'
 
@@ -5,14 +6,13 @@ import type { ConfirmationDialogType } from '@/components/dialog/content/confirm
 import type {
   DowngradeToPersonalResult,
   SubscriptionDialogOptions,
-  TopUpCreditsDialogOptions
-} from '@/composables/billing/types'
-import type { PaymentIntentSource } from '@/platform/telemetry/types'
+  TopUpCreditsDialogOptions,
+} from '@/platform/billing/composables/types'
 import type { WorkspaceRole } from '@/platform/workspace/api/workspaceApi'
 import type {
   DialogComponentProps,
   DialogInstance,
-  ShowDialogOptions
+  ShowDialogOptions,
 } from '@/stores/dialogStore'
 
 interface BaseConfirmOptions {
@@ -39,11 +39,21 @@ export type ConfirmOptions = BaseConfirmOptions &
         type: 'dirtyClose'
         /** Override the deny button label. Defaults to `g.no`. */
         denyLabel?: string
+        /** Override the save button label. Defaults to `g.save`. */
+        confirmLabel?: string
       }
     | {
         /** Pre-configured dialog type */
-        type?: Exclude<ConfirmationDialogType, 'dirtyClose'>
+        type: 'discardClose'
         denyLabel?: never
+        /** Override the discard/close button label. Defaults to `g.close`. */
+        confirmLabel?: string
+      }
+    | {
+        /** Pre-configured dialog type */
+        type?: Exclude<ConfirmationDialogType, 'dirtyClose' | 'discardClose'>
+        denyLabel?: never
+        confirmLabel?: never
       }
   )
 
@@ -57,13 +67,14 @@ export interface ExecutionErrorDialogInput {
   node_id?: string | number | null
   node_type?: string | null
   traceback?: string[] | null
+  node_errors?: unknown
 }
 
 export interface CoreDialogService {
   showExecutionErrorDialog(executionError: ExecutionErrorDialogInput): void
   showErrorDialog(
     error: unknown,
-    options?: { title?: string; reportType?: string }
+    options?: { title?: string; reportType?: string },
   ): void
   prompt(options: {
     title: string
@@ -85,31 +96,26 @@ export interface CoreDialogService {
   showSmallLayoutDialog(
     options: Omit<ShowDialogOptions, 'dialogComponentProps'> & {
       dialogComponentProps?: Omit<DialogComponentProps, 'pt'>
-    }
+    },
   ): DialogInstance
 }
 
-/**
- * Dialog surface exposed to extensions via `app.extensionManager.dialog`.
- * Feature dialogs live in their own composables; `createExtensionDialogService`
- * assembles them so this module never imports the features it fronts.
- */
 export interface ExtensionDialogService extends CoreDialogService {
   showApiNodesSignInDialog(apiNodeNames: string[]): Promise<boolean>
   showSignInDialog(): Promise<boolean>
   showUpdatePasswordDialog(): Promise<DialogInstance>
   showTopUpCreditsDialog(
-    options?: TopUpCreditsDialogOptions
+    options?: TopUpCreditsDialogOptions,
   ): Promise<DialogInstance | undefined>
   showSubscriptionRequiredDialog(
-    options?: SubscriptionDialogOptions
+    options?: SubscriptionDialogOptions,
   ): Promise<void>
   showBillingComingSoonDialog(): DialogInstance
   showCancelSubscriptionDialog(
     cancelAt?: string,
     flowAlreadyOpened?: boolean,
     isScopeCurrent?: () => boolean,
-    flowAlreadyConfirmed?: boolean
+    flowAlreadyConfirmed?: boolean,
   ): Promise<DialogInstance | false>
   showCancelSubscriptionFlow(cancelAt?: string): Promise<void>
   showDowngradeToPersonalDialog(options: {
@@ -122,10 +128,10 @@ export interface ExtensionDialogService extends CoreDialogService {
     workspaceName?: string
   }): Promise<DialogInstance>
   showCreateWorkspaceDialog(
-    onConfirm?: (name: string) => void | Promise<void>
+    onConfirm?: (name: string) => void | Promise<void>,
   ): Promise<DialogInstance>
   showTeamWorkspacesDialog(
-    onConfirm?: (name: string) => void | Promise<void>
+    onConfirm?: (name: string) => void | Promise<void>,
   ): Promise<DialogInstance>
   showLeaveWorkspaceDialog(): Promise<DialogInstance>
   showEditWorkspaceDialog(): Promise<DialogInstance>

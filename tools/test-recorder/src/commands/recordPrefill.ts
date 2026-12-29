@@ -1,15 +1,15 @@
-import { parseTags } from '../cli/flags'
+import { isFlagOn, parseTags } from '../cli/flags'
+import { toSlug } from '../cli/slug'
 import {
   customDistribution,
   normalizeBackendUrl,
-  resolveDistribution
+  resolveDistribution,
 } from '../devserver/distributions'
 import type { Distribution } from '../devserver/distributions'
 import { parseFeatureFlagSpecs } from '../featureFlags'
 import { TAG_REGISTRY } from '../tags'
 import { useCaseById } from '../useCases'
 import type { UseCase } from '../useCases'
-import { toSlug } from '../cli/slug'
 
 export interface RecordPrefill {
   distribution?: Distribution
@@ -22,10 +22,11 @@ export interface RecordPrefill {
   name?: string
   warnings: string[]
   pr?: string
+  force?: boolean
 }
 
 export function resolveRecordPrefill(
-  flags: Record<string, string | undefined>
+  flags: Record<string, string | undefined>,
 ): RecordPrefill {
   const warnings: string[] = []
   let distribution: Distribution | undefined
@@ -83,6 +84,7 @@ export function resolveRecordPrefill(
     description: toSlug(description ?? '') ? description : undefined,
     name: toSlug(name ?? '') ? toSlug(name ?? '') : undefined,
     warnings,
-    pr: pr && /^\d+$/.test(pr) ? pr : undefined
+    pr: pr && /^\d+$/.test(pr) ? pr : undefined,
+    force: isFlagOn(flags.force, 'force'),
   }
 }

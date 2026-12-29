@@ -9,12 +9,12 @@ import {
   diffLocaleSources,
   pathKey,
   rebuildLocale,
-  serializeLocale
+  serializeLocale,
 } from './locale-tree'
 
 const preserve: TranslationPipelineConfig['existingCopy'] = {
   kind: 'preserve',
-  excludedKeyPrefixes: []
+  excludedKeyPrefixes: [],
 }
 
 function simulateGeneration({
@@ -22,17 +22,19 @@ function simulateGeneration({
   english,
   existing,
   excludedPaths = [],
-  policy = preserve
+  policy = preserve,
+  pluralFormCount,
 }: {
   previousEnglish: LocaleObject
   english: LocaleObject
   existing: LocaleObject
   excludedPaths?: string[][]
   policy?: TranslationPipelineConfig['existingCopy']
+  pluralFormCount?: number
 }): LocaleObject {
   const changes = diffLocaleSources(previousEnglish, english)
   const invalidated = new Set(
-    [...changes.added, ...changes.modified].map(pathKey)
+    [...changes.added, ...changes.modified].map(pathKey),
   )
   const { retained, omitted } = partitionLocale({
     sourceLeaves: collectLeaves(english),
@@ -40,7 +42,8 @@ function simulateGeneration({
     existing,
     modifiedKeys: new Set(changes.modified.map(pathKey)),
     policy,
-    excludedKeys: new Set(excludedPaths.map(pathKey))
+    excludedKeys: new Set(excludedPaths.map(pathKey)),
+    pluralFormCount,
   })
   const regenerated = collectPendingLeaves(english, existing, invalidated)
     .filter(({ path }) => !retained.has(pathKey(path)))
@@ -52,10 +55,10 @@ function simulateGeneration({
     new Map([
       ...retained,
       ...regenerated.map(
-        ({ path, value }) => [pathKey(path), `MT(${value})`] as const
-      )
+        ({ path, value }) => [pathKey(path), `MT(${value})`] as const,
+      ),
     ]),
-    omitted
+    omitted,
   )
 }
 
@@ -71,36 +74,36 @@ describe('locale retention', () => {
       previousEnglish: { title: 'Hello' },
       english: { title: 'Hello' },
       existing: { title: 'こんにちは' },
-      expected: { title: 'こんにちは' }
+      expected: { title: 'こんにちは' },
     },
     {
       label: 'intentional empty translation is retained',
       previousEnglish: { title: 'Hello' },
       english: { title: 'Hello' },
       existing: { title: '' },
-      expected: { title: '' }
+      expected: { title: '' },
     },
     {
       label: 'nonempty locale fragment for empty English is retained',
       previousEnglish: { suffix: '' },
       english: { suffix: '' },
       existing: { suffix: 'さん' },
-      expected: { suffix: 'さん' }
+      expected: { suffix: 'さん' },
     },
     {
       label: 'added English key keeps a translation that already exists',
       previousEnglish: {},
       english: { title: 'Hello' },
       existing: { title: 'こんにちは' },
-      expected: { title: 'こんにちは' }
+      expected: { title: 'こんにちは' },
     },
     {
       label: 'unchanged locale under changed English is regenerated',
       previousEnglish: { title: 'Old' },
       english: { title: 'New' },
       existing: { title: '古い' },
-      expected: { title: 'MT(New)' }
-    }
+      expected: { title: 'MT(New)' },
+    },
   ])('$label', ({ expected, ...input }) => {
     expect(simulateGeneration(input)).toEqual(expected)
   })
@@ -111,9 +114,73 @@ describe('locale retention', () => {
         previousEnglish: { title: 'Old', kept: 'Kept' },
         english: { title: 'New', kept: 'Kept' },
         existing: { title: '人が直した', kept: '保持' },
-        policy: { kind: 'regenerate' }
-      })
+        policy: { kind: 'regenerate' },
+      }),
     ).toEqual({ kept: '保持', title: 'MT(New)' })
+  })
+
+  describe('locale plural forms under regenerate', () => {
+    const english = { used: '{n} credit | {n} credits' }
+    const russian = {
+      used: '{n} кредит | {n} кредита | {n} кредитов | {n} кредита',
+    }
+    const regenerate = { kind: 'regenerate' } as const
+
+    it.for<{ label: string; previousEnglish: LocaleObject }>([
+      { label: 'an added key', previousEnglish: {} },
+      { label: 'an unchanged key', previousEnglish: english },
+    ])(
+      'keeps every plural form the locale needs for $label',
+      ({ previousEnglish }) => {
+        expect(
+          simulateGeneration({
+            previousEnglish,
+            english,
+            existing: russian,
+            policy: regenerate,
+            pluralFormCount: 4,
+          }),
+        ).toEqual(russian)
+      },
+    )
+
+    it('regenerates the forms when the English source changed', () => {
+      expect(
+        simulateGeneration({
+          previousEnglish: { used: '{n} point | {n} points' },
+          english,
+          existing: russian,
+          policy: regenerate,
+          pluralFormCount: 4,
+        }),
+      ).toEqual({ used: `MT(${english.used})` })
+    })
+
+    it.for<{ label: string; existing: LocaleObject; pluralFormCount?: number }>(
+      [
+        {
+          label: 'copy with the English form count',
+          existing: { used: '{n} кредит | {n} кредитов' },
+          pluralFormCount: 4,
+        },
+        { label: 'a locale without its own plural rule', existing: russian },
+        {
+          label: 'copy with a blank plural form',
+          existing: { used: '{n} кредит | {n} кредита |  | {n} кредита' },
+          pluralFormCount: 4,
+        },
+      ],
+    )('regenerates $label', ({ existing, pluralFormCount }) => {
+      expect(
+        simulateGeneration({
+          previousEnglish: {},
+          english,
+          existing,
+          policy: regenerate,
+          pluralFormCount,
+        }),
+      ).toEqual({ used: `MT(${english.used})` })
+    })
   })
 
   describe('excluded copy', () => {
@@ -121,7 +188,7 @@ describe('locale retention', () => {
     const changedEnglish = {
       previousEnglish: { tos: { body: 'Old terms' } },
       english: { tos: { body: 'New terms' } },
-      excludedPaths
+      excludedPaths,
     }
 
     it.for<{ label: string; existing: LocaleObject }>([
@@ -129,8 +196,8 @@ describe('locale retention', () => {
       { label: 'English duplicate', existing: { tos: { body: 'New terms' } } },
       {
         label: 'previous English duplicate',
-        existing: { tos: { body: 'Old terms' } }
-      }
+        existing: { tos: { body: 'Old terms' } },
+      },
     ])('omits $label copy for runtime fallback', ({ existing }) => {
       expect(simulateGeneration({ ...changedEnglish, existing })).toEqual({})
     })
@@ -141,8 +208,8 @@ describe('locale retention', () => {
           previousEnglish: { tos: { body: ['Old terms'] } },
           english: { tos: { body: ['New terms'] } },
           existing: { tos: { body: ['Old terms'] } },
-          excludedPaths
-        })
+          excludedPaths,
+        }),
       ).toEqual({})
     })
 
@@ -150,15 +217,15 @@ describe('locale retention', () => {
       { label: 'a translation', existing: { tos: { body: '旧規約' } } },
       {
         label: 'an intentional empty translation',
-        existing: { tos: { body: '' } }
-      }
+        existing: { tos: { body: '' } },
+      },
     ])('keeps $label after English changes', ({ existing }) => {
       expect(
         simulateGeneration({
           ...changedEnglish,
           previousEnglish: { tos: { body: '' } },
-          existing
-        })
+          existing,
+        }),
       ).toEqual(existing)
     })
 
@@ -167,8 +234,8 @@ describe('locale retention', () => {
         simulateGeneration({
           ...changedEnglish,
           english: {},
-          existing: { tos: { body: '旧規約' } }
-        })
+          existing: { tos: { body: '旧規約' } },
+        }),
       ).toEqual({})
     })
   })
@@ -179,11 +246,11 @@ describe('locale retention', () => {
       { b: 'ビー', a: { y: 'ワイ', z: 'ゼット' } },
       new Set(),
       new Map(),
-      new Set([pathKey(['tos', 'body'])])
+      new Set([pathKey(['tos', 'body'])]),
     )
 
     expect(serializeLocale(output)).toBe(
-      '{\n  "a": {\n    "y": "ワイ",\n    "z": "ゼット"\n  },\n  "b": "ビー",\n  "empty": {}\n}\n'
+      '{\n  "a": {\n    "y": "ワイ",\n    "z": "ゼット"\n  },\n  "b": "ビー",\n  "empty": {}\n}\n',
     )
   })
 })

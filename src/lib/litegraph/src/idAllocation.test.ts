@@ -1,7 +1,14 @@
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
   AGENT_RESERVED_BIT,
+  collectReservedGroupIds,
+  collectReservedLinkIds,
+  collectReservedNodeIds,
   createLGraphState,
   findNextAvailableId,
   isReservedBitRangeNodeId,
@@ -13,33 +20,90 @@ import {
   observeGroupId,
   observeLinkId,
   observeNodeId,
-  observeRerouteId
+  observeRerouteId,
 } from '@/lib/litegraph/src/idAllocation'
-import { toGroupId } from '@/types/groupId'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
-import { toRerouteId } from '@/types/rerouteId'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LLink,
+} from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 describe('idAllocation', () => {
+  it('treats null serialized groups, floating links and nodes as empty', () => {
+    const emptyGraph = new LGraph()
+
+    expect(collectReservedNodeIds(emptyGraph, null)).toEqual(new Set())
+    expect(collectReservedGroupIds(emptyGraph, null)).toEqual(new Set())
+    expect(collectReservedLinkIds(emptyGraph, null)).toEqual(new Set())
+  })
+
+  it('loads a workflow with subgraph definitions and null reservation arrays', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraphData()
+    const workflow = JSON.parse(
+      JSON.stringify({
+        ...graph.serialize(),
+        definitions: { subgraphs: [subgraph] },
+        groups: null,
+        floatingLinks: null,
+      }),
+    )
+
+    graph.configure(workflow)
+
+    expect(graph.subgraphs.get(subgraph.id)?.name).toBe(subgraph.name)
+  })
+
+  it('keeps ids from the root graph and its subgraphs when serialized arrays are null', () => {
+    const graph = new LGraph()
+    const definition = createTestSubgraphData()
+    graph.configure({
+      ...graph.serialize(),
+      definitions: { subgraphs: [definition] },
+    })
+    const subgraph = graph.subgraphs.get(definition.id)!
+    const node = new LGraphNode('existing node')
+    node.id = toNodeId(5)
+    subgraph.add(node)
+    graph.add(new LGraphGroup('existing group', toGroupId(6)))
+    graph.links.set(
+      toLinkId(7),
+      new LLink(
+        toLinkId(7),
+        '*',
+        UNASSIGNED_NODE_ID,
+        -1,
+        UNASSIGNED_NODE_ID,
+        -1,
+      ),
+    )
+
+    expect(collectReservedNodeIds(graph, null)).toEqual(new Set([node.id]))
+    expect(collectReservedGroupIds(graph, null)).toEqual(new Set([6]))
+    expect(collectReservedLinkIds(graph, null)).toEqual(new Set([7]))
+  })
+
   it('mints increasing ids for each entity kind', () => {
     const state = createLGraphState()
     const reservedIds = new Set<number>()
 
     expect([
       mintNodeId(state, 'sequential', reservedIds),
-      mintNodeId(state, 'sequential', reservedIds)
+      mintNodeId(state, 'sequential', reservedIds),
     ]).toEqual(['1', '2'])
     expect([
       mintGroupId(state, reservedIds),
-      mintGroupId(state, reservedIds)
+      mintGroupId(state, reservedIds),
     ]).toEqual([1, 2])
     expect([
       mintLinkId(state, reservedIds),
-      mintLinkId(state, reservedIds)
+      mintLinkId(state, reservedIds),
     ]).toEqual([1, 2])
     expect([
       mintRerouteId(state, reservedIds),
-      mintRerouteId(state, reservedIds)
+      mintRerouteId(state, reservedIds),
     ]).toEqual([1, 2])
   })
 
@@ -71,7 +135,7 @@ describe('idAllocation', () => {
       lastGroupId: 5,
       lastNodeId: 4,
       lastLinkId: 6,
-      lastRerouteId: 7
+      lastRerouteId: 7,
     })
   })
 
@@ -90,29 +154,29 @@ describe('idAllocation', () => {
       observe: (state: ReturnType<typeof createLGraphState>, value: number) =>
         observeNodeId(state, toNodeId(value)),
       mint: (state: ReturnType<typeof createLGraphState>) =>
-        mintNodeId(state, 'sequential', new Set())
+        mintNodeId(state, 'sequential', new Set()),
     },
     {
       name: 'group',
       observe: (state: ReturnType<typeof createLGraphState>, value: number) =>
         observeGroupId(state, toGroupId(value)),
       mint: (state: ReturnType<typeof createLGraphState>) =>
-        mintGroupId(state, new Set())
+        mintGroupId(state, new Set()),
     },
     {
       name: 'link',
       observe: (state: ReturnType<typeof createLGraphState>, value: number) =>
         observeLinkId(state, toLinkId(value)),
       mint: (state: ReturnType<typeof createLGraphState>) =>
-        mintLinkId(state, new Set())
+        mintLinkId(state, new Set()),
     },
     {
       name: 'reroute',
       observe: (state: ReturnType<typeof createLGraphState>, value: number) =>
         observeRerouteId(state, toRerouteId(value)),
       mint: (state: ReturnType<typeof createLGraphState>) =>
-        mintRerouteId(state, new Set())
-    }
+        mintRerouteId(state, new Set()),
+    },
   ])(
     'continues $name allocation above the former limit',
     ({ observe, mint }) => {
@@ -120,7 +184,7 @@ describe('idAllocation', () => {
       observe(state, 100_000_001)
 
       expect(Number(mint(state))).toBe(100_000_002)
-    }
+    },
   )
 
   it.for([
@@ -131,30 +195,30 @@ describe('idAllocation', () => {
       },
       mint: (
         state: ReturnType<typeof createLGraphState>,
-        reservedIds: ReadonlySet<number>
-      ) => mintNodeId(state, 'sequential', reservedIds)
+        reservedIds: ReadonlySet<number>,
+      ) => mintNodeId(state, 'sequential', reservedIds),
     },
     {
       name: 'group',
       setCounter: (state: ReturnType<typeof createLGraphState>) => {
         state.lastGroupId = Number.MAX_SAFE_INTEGER
       },
-      mint: mintGroupId
+      mint: mintGroupId,
     },
     {
       name: 'link',
       setCounter: (state: ReturnType<typeof createLGraphState>) => {
         state.lastLinkId = toLinkId(Number.MAX_SAFE_INTEGER)
       },
-      mint: mintLinkId
+      mint: mintLinkId,
     },
     {
       name: 'reroute',
       setCounter: (state: ReturnType<typeof createLGraphState>) => {
         state.lastRerouteId = toRerouteId(Number.MAX_SAFE_INTEGER)
       },
-      mint: mintRerouteId
-    }
+      mint: mintRerouteId,
+    },
   ])(
     'wraps $name allocation to an available safe ID',
     ({ setCounter, mint }) => {
@@ -162,7 +226,7 @@ describe('idAllocation', () => {
       setCounter(state)
 
       expect(Number(mint(state, new Set([1])))).toBe(2)
-    }
+    },
   )
 
   it('checks the candidate after the last reserved ID', () => {
@@ -195,7 +259,7 @@ describe('idAllocation', () => {
       collect: () => {
         collections++
         return new Set([99])
-      }
+      },
     }
 
     expect(mintGroupId(state, reservedIds)).toBe(2)
@@ -211,7 +275,7 @@ describe('idAllocation', () => {
     state.lastGroupId = 1
     const reservedIds = {
       has: (id: number) => id === 2,
-      collect: () => new Set([2])
+      collect: () => new Set([2]),
     }
 
     expect(mintGroupId(state, reservedIds)).toBe(3)
@@ -224,7 +288,7 @@ describe('idAllocation', () => {
         state.lastNodeId = Number.MAX_SAFE_INTEGER
       },
       mint: (state: ReturnType<typeof createLGraphState>) =>
-        Number(mintNodeId(state, 'sequential', new Set()))
+        Number(mintNodeId(state, 'sequential', new Set())),
     },
     {
       name: 'group',
@@ -232,7 +296,7 @@ describe('idAllocation', () => {
         state.lastGroupId = Number.MAX_SAFE_INTEGER
       },
       mint: (state: ReturnType<typeof createLGraphState>) =>
-        Number(mintGroupId(state, new Set()))
+        Number(mintGroupId(state, new Set())),
     },
     {
       name: 'link',
@@ -240,7 +304,7 @@ describe('idAllocation', () => {
         state.lastLinkId = toLinkId(Number.MAX_SAFE_INTEGER)
       },
       mint: (state: ReturnType<typeof createLGraphState>) =>
-        Number(mintLinkId(state, new Set()))
+        Number(mintLinkId(state, new Set())),
     },
     {
       name: 'reroute',
@@ -248,8 +312,8 @@ describe('idAllocation', () => {
         state.lastRerouteId = toRerouteId(Number.MAX_SAFE_INTEGER)
       },
       mint: (state: ReturnType<typeof createLGraphState>) =>
-        Number(mintRerouteId(state, new Set()))
-    }
+        Number(mintRerouteId(state, new Set())),
+    },
   ])('advances $name allocation after wrapping', ({ setCounter, mint }) => {
     const state = createLGraphState()
     setCounter(state)
@@ -261,8 +325,8 @@ describe('idAllocation', () => {
     expect(
       findNextAvailableId(
         new Set([Number.MAX_SAFE_INTEGER, 1]),
-        Number.MAX_SAFE_INTEGER
-      )
+        Number.MAX_SAFE_INTEGER,
+      ),
     ).toBe(2)
   })
 
@@ -271,28 +335,28 @@ describe('idAllocation', () => {
       { id: toNodeId(AGENT_RESERVED_BIT.toString()), name: 'the agent floor' },
       {
         id: toNodeId('2e12'),
-        name: 'an exponent-form integer above the floor'
+        name: 'an exponent-form integer above the floor',
       },
       {
         id: toNodeId('4398046511104.'),
-        name: 'a trailing decimal point with no fractional digits'
+        name: 'a trailing decimal point with no fractional digits',
       },
       {
         id: toNodeId('.4398046511104e13'),
-        name: 'a leading decimal point with an exponent'
+        name: 'a leading decimal point with an exponent',
       },
       {
         id: toNodeId('2.0e12'),
-        name: 'a decimal-mantissa exponent literal above the floor'
+        name: 'a decimal-mantissa exponent literal above the floor',
       },
       {
         id: toNodeId('20000000000000e-1'),
-        name: 'a negative-exponent literal above the floor'
+        name: 'a negative-exponent literal above the floor',
       },
       {
         id: toNodeId(Number.MAX_SAFE_INTEGER.toString()),
-        name: 'Number.MAX_SAFE_INTEGER, the last safe integer'
-      }
+        name: 'Number.MAX_SAFE_INTEGER, the last safe integer',
+      },
     ])('is true for $name', ({ id }) => {
       expect(isReservedBitRangeNodeId(id)).toBe(true)
     })
@@ -302,12 +366,12 @@ describe('idAllocation', () => {
       { id: toNodeId('57:3'), name: 'a subgraph-scoped address' },
       {
         id: toNodeId(`${AGENT_RESERVED_BIT.toString()}.0001`),
-        name: 'a fractional numeral that only coerces to the floor'
+        name: 'a fractional numeral that only coerces to the floor',
       },
       {
         id: toNodeId((BigInt(Number.MAX_SAFE_INTEGER) + 2n).toString()),
-        name: 'an unsafe integer two past Number.MAX_SAFE_INTEGER (9007199254740993), chosen because Number() rounds it down to 9007199254740992 and it still falls in the violating range'
-      }
+        name: 'an unsafe integer two past Number.MAX_SAFE_INTEGER (9007199254740993), chosen because Number() rounds it down to 9007199254740992 and it still falls in the violating range',
+      },
     ])('is false for $name', ({ id }) => {
       expect(isReservedBitRangeNodeId(id)).toBe(false)
     })

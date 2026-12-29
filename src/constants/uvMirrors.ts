@@ -24,5 +24,5 @@ export const PYTHON_MIRROR: UVMirror = {
   fallbackMirror:
     'https://python-standalone.org/mirror/astral-sh/python-build-standalone',
   validationPathSuffix:
-    '/20250115/cpython-3.10.16+20250115-aarch64-apple-darwin-debug-full.tar.zst.sha256'
+    '/20250115/cpython-3.10.16+20250115-aarch64-apple-darwin-debug-full.tar.zst.sha256',
 }

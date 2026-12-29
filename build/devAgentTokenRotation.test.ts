@@ -1,13 +1,14 @@
 // node:http rather than fetch: vitest.network.setup.ts blocks fetch to http(s).
 import { randomBytes } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import type { Server } from 'node:http'
+import type { IncomingMessage, Server } from 'node:http'
 import { createServer, request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+
 import { createServer as createViteServer } from 'vite'
 import type { ViteDevServer } from 'vite'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { createDevAgentConfig } from './devAgentConfig.ts'
 
@@ -19,15 +20,22 @@ function listeningPort(server: Pick<Server, 'address'> | null): number {
   return address.port
 }
 
+function sessionOf(req: IncomingMessage): string | undefined {
+  const session = req.headers['x-comfy-agent-session']
+  return typeof session === 'string' ? session : undefined
+}
+
 class FakeStandaloneAgent {
   private token = randomBytes(32).toString('hex')
   private readonly server: Server
+  readonly requestSessions: Array<string | undefined> = []
   readonly requestAuthorizations: Array<string | undefined> = []
-  readonly upgradeAuthorizations: Array<string | undefined> = []
+  readonly upgradeSessions: Array<string | undefined> = []
   private constructor() {
     this.server = createServer((req, res) => {
+      this.requestSessions.push(sessionOf(req))
       this.requestAuthorizations.push(req.headers.authorization)
-      if (!this.authorized(req.headers.authorization)) {
+      if (!this.authorized(sessionOf(req))) {
         res.statusCode = 401
         res.end('unauthorized')
         return
@@ -36,11 +44,11 @@ class FakeStandaloneAgent {
       res.end(JSON.stringify({ path: req.url }))
     })
     this.server.on('upgrade', (req, socket) => {
-      this.upgradeAuthorizations.push(req.headers.authorization)
+      this.upgradeSessions.push(sessionOf(req))
       socket.end(
-        this.authorized(req.headers.authorization)
+        this.authorized(sessionOf(req))
           ? 'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'
-          : 'HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'
+          : 'HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n',
       )
     })
   }
@@ -48,13 +56,13 @@ class FakeStandaloneAgent {
   static async start(): Promise<FakeStandaloneAgent> {
     const agent = new FakeStandaloneAgent()
     await new Promise<void>((done) =>
-      agent.server.listen(0, '127.0.0.1', () => done())
+      agent.server.listen(0, '127.0.0.1', () => done()),
     )
     return agent
   }
 
-  private authorized(header: string | undefined): boolean {
-    return header === `Bearer ${this.token}`
+  private authorized(session: string | undefined): boolean {
+    return session === this.token
   }
 
   get url(): string {
@@ -75,9 +83,9 @@ class FakeStandaloneAgent {
       JSON.stringify({
         port: listeningPort(this.server),
         token: this.token,
-        pid: process.pid
+        pid: process.pid,
       }),
-      { mode: 0o600 }
+      { mode: 0o600 },
     )
   }
 
@@ -88,7 +96,7 @@ class FakeStandaloneAgent {
 
 async function startDevServer(
   env: NodeJS.ProcessEnv,
-  root: string
+  root: string,
 ): Promise<ViteDevServer> {
   const { proxy } = createDevAgentConfig(env)
   if (!proxy) throw new Error('expected the agent proxy to be configured')
@@ -96,7 +104,7 @@ async function startDevServer(
     configFile: false,
     root,
     logLevel: 'silent',
-    server: { host: '127.0.0.1', port: 0, proxy: { '/api/agent': proxy } }
+    server: { host: '127.0.0.1', port: 0, proxy: { '/api/agent': proxy } },
   })
   await server.listen()
   return server
@@ -109,7 +117,7 @@ function devServerUrl(server: ViteDevServer): string {
 async function getThroughProxy(
   server: ViteDevServer,
   path: string,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
 ): Promise<number> {
   return new Promise((done, fail) => {
     const req = request(
@@ -118,7 +126,7 @@ async function getThroughProxy(
       (res) => {
         res.resume()
         res.on('end', () => done(res.statusCode ?? 0))
-      }
+      },
     )
     req.on('error', fail)
     req.end()
@@ -134,8 +142,8 @@ async function upgradeThroughProxy(server: ViteDevServer): Promise<number> {
         Origin: origin,
         Upgrade: 'websocket',
         'Sec-WebSocket-Key': randomBytes(16).toString('base64'),
-        'Sec-WebSocket-Version': '13'
-      }
+        'Sec-WebSocket-Version': '13',
+      },
     })
     req.on('upgrade', (_res, socket) => {
       socket.destroy()
@@ -159,8 +167,8 @@ async function rejectCrossOriginUpgrade(server: ViteDevServer): Promise<void> {
         'Sec-Fetch-Site': 'cross-site',
         Upgrade: 'websocket',
         'Sec-WebSocket-Key': randomBytes(16).toString('base64'),
-        'Sec-WebSocket-Version': '13'
-      }
+        'Sec-WebSocket-Version': '13',
+      },
     })
     req.on('upgrade', (_res, socket) => {
       socket.destroy()
@@ -205,9 +213,9 @@ describe('dev agent proxy across an agent restart', { timeout: 15_000 }, () => {
         ? { DEV_AGENT_URL: agent.url, DEV_AGENT_DATA_DIR: pairDataDir }
         : {
             DEV_AGENT_URL: agent.url,
-            DEV_AGENT_SESSION_TOKEN: agent.currentToken
+            DEV_AGENT_SESSION_TOKEN: agent.currentToken,
           },
-      resolve(import.meta.dirname, '..')
+      resolve(import.meta.dirname, '..'),
     )
     started.server = server
     return { agent, server, dataDir: pairDataDir }
@@ -225,23 +233,35 @@ describe('dev agent proxy across an agent restart', { timeout: 15_000 }, () => {
     expect(await upgradeThroughProxy(server)).toBe(101)
   })
 
-  it('does not forward an inbound credential while discovery is unavailable', async () => {
+  it('passes the signed-in user credential through beside the session', async () => {
+    const { agent, server } = await bringUpPair('discovery')
+
+    expect(
+      await getThroughProxy(server, '/api/agent/threads', {
+        Authorization: 'Bearer user-id-token',
+      }),
+    ).toBe(200)
+    expect(agent.requestAuthorizations).toEqual(['Bearer user-id-token'])
+    expect(agent.requestSessions).toEqual([agent.currentToken])
+  })
+
+  it('does not forward an inbound session while discovery is unavailable', async () => {
     const agent = await FakeStandaloneAgent.start()
     started.agent = agent
     ownedDataDir = await mkdtemp(join(tmpdir(), 'dev-agent-rotation-'))
     const server = await startDevServer(
       { DEV_AGENT_URL: agent.url, DEV_AGENT_DATA_DIR: ownedDataDir },
-      resolve(import.meta.dirname, '..')
+      resolve(import.meta.dirname, '..'),
     )
     started.server = server
 
     expect(
       await getThroughProxy(server, '/api/agent/threads', {
-        Authorization: `Bearer ${agent.currentToken}`,
-        'Sec-Fetch-Site': 'same-origin'
-      })
+        'X-Comfy-Agent-Session': agent.currentToken,
+        'Sec-Fetch-Site': 'same-origin',
+      }),
     ).toBe(401)
-    expect(agent.requestAuthorizations).toEqual([undefined])
+    expect(agent.requestSessions).toEqual([undefined])
   })
 
   it('keeps the credential off cross-origin requests after a rotation', async () => {
@@ -251,23 +271,19 @@ describe('dev agent proxy across an agent restart', { timeout: 15_000 }, () => {
 
     expect(
       await getThroughProxy(server, '/api/agent/threads', {
-        origin: 'http://evil.example.com'
-      })
+        origin: 'http://evil.example.com',
+      }),
     ).toBe(403)
 
     await rejectCrossOriginUpgrade(server)
-    expect(agent.upgradeAuthorizations).toEqual([
-      `Bearer ${agent.currentToken}`
-    ])
+    expect(agent.upgradeSessions).toEqual([agent.currentToken])
   })
 
   it('keeps a static credential off a cross-origin upgrade', async () => {
     const { agent, server } = await bringUpPair('static')
 
     await rejectCrossOriginUpgrade(server)
-    expect(agent.upgradeAuthorizations).toEqual([
-      `Bearer ${agent.currentToken}`
-    ])
+    expect(agent.upgradeSessions).toEqual([agent.currentToken])
   })
 
   it('rejects a request that declares itself cross-site', async () => {
@@ -275,21 +291,21 @@ describe('dev agent proxy across an agent restart', { timeout: 15_000 }, () => {
 
     expect(
       await getThroughProxy(server, '/api/agent/threads', {
-        'Sec-Fetch-Site': 'cross-site'
-      })
+        'Sec-Fetch-Site': 'cross-site',
+      }),
     ).toBe(403)
     expect(
       await getThroughProxy(server, '/api/agent/threads', {
-        'Sec-Fetch-Site': 'same-site'
-      })
+        'Sec-Fetch-Site': 'same-site',
+      }),
     ).toBe(403)
     expect(
       await getThroughProxy(server, '/api/agent/threads', {
         origin: devServerUrl(server),
-        'Sec-Fetch-Site': 'cross-site'
-      })
+        'Sec-Fetch-Site': 'cross-site',
+      }),
     ).toBe(403)
-    expect(agent.requestAuthorizations).toEqual([])
+    expect(agent.requestSessions).toEqual([])
   })
 
   it('serves a caller that sends no browser metadata at all', async () => {
@@ -298,13 +314,13 @@ describe('dev agent proxy across an agent restart', { timeout: 15_000 }, () => {
     expect(await getThroughProxy(server, '/api/agent/threads', {})).toBe(200)
     expect(
       await getThroughProxy(server, '/api/agent/threads', {
-        'Sec-Fetch-Site': 'same-origin'
-      })
+        'Sec-Fetch-Site': 'same-origin',
+      }),
     ).toBe(200)
     expect(
       await getThroughProxy(server, '/api/agent/threads', {
-        'Sec-Fetch-Site': 'none'
-      })
+        'Sec-Fetch-Site': 'none',
+      }),
     ).toBe(200)
   })
 })

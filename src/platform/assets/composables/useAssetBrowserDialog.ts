@@ -1,8 +1,11 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { Component } from 'vue'
 
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import type { AssetBrowserModalProps } from '@/platform/assets/types/assetBrowserModalProps'
-import { reportError } from '@/platform/telemetry/reportError'
+import type {
+  AssetBrowserModalProps,
+  AssetPickTarget,
+} from '@/platform/assets/types/assetBrowserModalProps'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -13,6 +16,8 @@ interface ShowOptions {
   inputName: string
   /** Current selected asset value */
   currentValue?: string
+  /** The node widget the browser picks a model for */
+  pickingFor?: AssetPickTarget
   onAssetSelected?: (asset: AssetItem) => void
 }
 
@@ -30,7 +35,7 @@ const DIALOG_KEY = 'global-asset-browser'
 let assetBrowserModalComponent: Component<AssetBrowserModalProps> | undefined
 
 export function registerAssetBrowserModalComponent(
-  component: Component<AssetBrowserModalProps>
+  component: Component<AssetBrowserModalProps>,
 ) {
   assetBrowserModalComponent = component
 }
@@ -45,15 +50,15 @@ export const useAssetBrowserDialog = () => {
         new Error('Asset browser modal component is not registered'),
         {
           errorType: 'failure_opening_asset_browser_modal',
-          surface: 'assets'
-        }
+          surface: 'assets',
+        },
       )
       return
     }
     dialogService.showLayoutDialog({
       key: DIALOG_KEY,
       component: assetBrowserModalComponent,
-      props
+      props,
     })
   }
 
@@ -69,8 +74,9 @@ export const useAssetBrowserDialog = () => {
 
     openModal({
       nodeType: props.nodeType,
+      pickingFor: props.pickingFor,
       onSelect: handleAssetSelected,
-      onClose: hide
+      onClose: hide,
     })
   }
 
@@ -85,7 +91,7 @@ export const useAssetBrowserDialog = () => {
       assetType: options.assetType,
       title: options.title,
       onSelect: handleAssetSelected,
-      onClose: hide
+      onClose: hide,
     })
   }
 

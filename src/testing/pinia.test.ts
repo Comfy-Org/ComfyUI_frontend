@@ -16,13 +16,13 @@ describe('test-owned Pinia', { tags: ['concurrent-safe'] }, () => {
       await Promise.resolve()
 
       expect(useStore(pinia).value).toBe(value)
-    }
+    },
   )
 
   test('disposes its own watchers even when another Pinia is active', ({
     pinia,
     expect,
-    onTestFinished
+    onTestFinished,
   }) => {
     const source = ref(0)
     const useStore = defineStore('fixture-watcher', () => {

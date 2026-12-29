@@ -1,7 +1,6 @@
-interface PointerPosition {
-  readonly x: number
-  readonly y: number
-}
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+
+type PointerPosition = Readonly<Point2D>
 
 function squaredDistance(a: PointerPosition, b: PointerPosition): number {
   const dx = a.x - b.x
@@ -12,7 +11,7 @@ function squaredDistance(a: PointerPosition, b: PointerPosition): number {
 export function exceedsClickThreshold(
   start: PointerPosition,
   end: PointerPosition,
-  threshold: number
+  threshold: number,
 ): boolean {
   return squaredDistance(start, end) > threshold * threshold
 }
@@ -29,7 +28,7 @@ export function useClickDragGuard(threshold: number = 5) {
     return exceedsClickThreshold(
       start,
       { x: e.clientX, y: e.clientY },
-      threshold
+      threshold,
     )
   }
 

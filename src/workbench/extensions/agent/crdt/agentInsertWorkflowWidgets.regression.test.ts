@@ -27,7 +27,7 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
-  WidgetCatalog
+  WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
@@ -35,7 +35,7 @@ import * as Y from 'yjs'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
@@ -52,12 +52,12 @@ class TestSaveImage extends LGraphNode {
 }
 
 const CATALOG: WidgetCatalog = {
-  types: { TestSaveImage: { widget_order: ['filename_prefix'] } }
+  types: { TestSaveImage: { widget_order: ['filename_prefix'] } },
 }
 
 function insertOp(
   workflow: InsertWorkflowOp['workflow'],
-  opId: string
+  opId: string,
 ): InsertWorkflowOp {
   return {
     op_id: opId.padEnd(32, '0'),
@@ -65,7 +65,7 @@ function insertOp(
     base_version: 1,
     stamp: [1, 'agent:test'],
     op: 'insert_workflow',
-    workflow
+    workflow,
   }
 }
 
@@ -86,7 +86,7 @@ function bindProjection(workflowId: string, graph: LGraph) {
       seq: ++seq,
       update,
       actor: 'agent:test',
-      opIds
+      opIds,
     }).applied
     return committed
   }
@@ -121,21 +121,21 @@ describe('insert_workflow materializes a node whose widgets actually render', ()
           {
             id: 5,
             type: 'TestSaveImage',
-            widgets_values: ['my_custom_prefix']
-          }
+            widgets_values: ['my_custom_prefix'],
+          },
         ],
-        links: []
+        links: [],
       },
-      'insert-widget-op'
+      'insert-widget-op',
     )
     const vector = Y.encodeStateVector(host)
     expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
     expect(deliver(Y.encodeStateAsUpdate(host, vector), [op.op_id])).toBe(true)
 
     const node = graph._nodes.find(
-      (candidate) => candidate.type === 'TestSaveImage'
+      (candidate) => candidate.type === 'TestSaveImage',
     )
     expect(node).toBeDefined()
     if (!node) return
@@ -168,42 +168,42 @@ describe('insert_workflow materializes a node whose widgets actually render', ()
     const opA = insertOp(
       {
         nodes: [{ id: 9, type: 'TestSaveImage', widgets_values: ['a'] }],
-        links: []
+        links: [],
       },
-      'insert-op-a'
+      'insert-op-a',
     )
     const opB = insertOp(
       {
         nodes: [{ id: 9, type: 'TestSaveImage', widgets_values: ['b'] }],
-        links: []
+        links: [],
       },
-      'insert-op-b'
+      'insert-op-b',
     )
 
     const vectorA = Y.encodeStateVector(host)
     expect(applyOps(host, [opA], CATALOG).outcomes[0]?.outcome).toBe('applied')
     expect(deliver(Y.encodeStateAsUpdate(host, vectorA), [opA.op_id])).toBe(
-      true
+      true,
     )
 
     const vectorB = Y.encodeStateVector(host)
     expect(applyOps(host, [opB], CATALOG).outcomes[0]?.outcome).toBe('applied')
     expect(deliver(Y.encodeStateAsUpdate(host, vectorB), [opB.op_id])).toBe(
-      true
+      true,
     )
 
     const saveImageNodes = graph._nodes.filter(
-      (n) => n.type === 'TestSaveImage'
+      (n) => n.type === 'TestSaveImage',
     )
     expect(saveImageNodes).toHaveLength(2)
     const [nodeA, nodeB] = saveImageNodes
     expect(nodeA.id).not.toBe(nodeB.id)
 
     expect(renderedWidgetNames(graph.rootGraph.id, String(nodeA.id))).toEqual([
-      'filename_prefix'
+      'filename_prefix',
     ])
     expect(renderedWidgetNames(graph.rootGraph.id, String(nodeB.id))).toEqual([
-      'filename_prefix'
+      'filename_prefix',
     ])
     expect(nodeA.widgets?.[0]?.value).toBe('a')
     expect(nodeB.widgets?.[0]?.value).toBe('b')

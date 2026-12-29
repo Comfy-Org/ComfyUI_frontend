@@ -1,4 +1,6 @@
 import type { TypedSchema, TypedSchemaError } from 'vee-validate'
+import { toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 import type { z } from 'zod'
 
 type IssuePath = readonly PropertyKey[]
@@ -12,7 +14,7 @@ function toFormPath(path: IssuePath): string {
 
 function flattenIssues(
   issues: readonly z.core.$ZodIssue[],
-  prefix: IssuePath = []
+  prefix: IssuePath = [],
 ): { path: string; message: string }[] {
   return issues.flatMap((issue) => {
     const issuePath = [...prefix, ...issue.path]
@@ -26,7 +28,7 @@ function flattenIssues(
 }
 
 function toTypedSchemaErrors(
-  issues: readonly z.core.$ZodIssue[]
+  issues: readonly z.core.$ZodIssue[],
 ): TypedSchemaError[] {
   const errorsByPath = new Map<string, string[]>()
   for (const { path, message } of flattenIssues(issues)) {
@@ -36,15 +38,15 @@ function toTypedSchemaErrors(
 }
 
 export function toTypedSchema<TSchema extends z.ZodType>(
-  schema: TSchema
+  schema: MaybeRefOrGetter<TSchema>,
 ): TypedSchema<z.input<TSchema>, z.output<TSchema>> {
   return {
     __type: 'VVTypedSchema',
     async parse(values) {
-      const result = await schema.safeParseAsync(values)
+      const result = await toValue(schema).safeParseAsync(values)
       return result.success
         ? { value: result.data, errors: [] }
         : { errors: toTypedSchemaErrors(result.error.issues) }
-    }
+    },
   }
 }

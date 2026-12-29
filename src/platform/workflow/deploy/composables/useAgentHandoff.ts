@@ -1,13 +1,16 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { downloadBlob } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { t } from '@/i18n'
 import type { Distribution } from '@/platform/distribution/types'
 import { DISTRIBUTION } from '@/platform/distribution/types'
-import { reportError } from '@/platform/telemetry/reportError'
+import { openAgentApp } from '@/platform/workflow/deploy/utils/agentApps'
+import type { AgentApp } from '@/platform/workflow/deploy/utils/agentApps'
 import {
   buildAgentHandoffDocument,
-  handoffFileName
+  handoffFileName,
 } from '@/platform/workflow/deploy/utils/agentHandoff'
 import { deriveBuildInputs } from '@/platform/workflow/deploy/utils/buildInputs'
 import type { BuildInputs } from '@/platform/workflow/deploy/utils/buildInputs'
@@ -50,8 +53,8 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
       inputs: deriveBuildInputs(
         graph,
         { name, fileName: handoffFileName(name) },
-        (nodeType) => loaders.get(nodeType) ?? []
-      )
+        (nodeType) => loaders.get(nodeType) ?? [],
+      ),
     }
   }
 
@@ -59,41 +62,57 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
     return snapshot().inputs
   }
 
-  async function copyBrief(): Promise<boolean> {
-    try {
-      const { graph, inputs } = snapshot()
-      const document = buildAgentHandoffDocument({
-        distribution,
-        inputs
-      })
-      if (!(await copyToClipboard(document, { toastOnSuccess: false }))) {
-        reportError(new Error('The clipboard refused the brief'), {
-          errorType: 'error_copying_deploy_agent_brief',
-          surface: 'platform'
-        })
-        return false
-      }
-      if (distribution !== 'desktop') {
+  function prepareHandoff() {
+    const { graph, inputs } = snapshot()
+    return {
+      brief: buildAgentHandoffDocument({ distribution, inputs }),
+      downloadWorkflow() {
+        if (distribution !== 'cloud') return
         downloadBlob(
           inputs.workflowFileName,
           new Blob([JSON.stringify(graph, null, 2)], {
-            type: 'application/json'
-          })
+            type: 'application/json',
+          }),
         )
+      },
+    }
+  }
+
+  function reportHandoffFailure(error: unknown, errorType: string) {
+    reportError(error, { errorType, surface: 'platform' })
+    toast.error(t('g.error'), {
+      description: t('deployToComfyApi.briefFailed'),
+      duration: 5000,
+    })
+  }
+
+  async function copyBrief(): Promise<boolean> {
+    try {
+      const { brief, downloadWorkflow } = prepareHandoff()
+      if (!(await copyToClipboard(brief, { toastOnSuccess: false }))) {
+        reportError(new Error('The clipboard refused the brief'), {
+          errorType: 'error_copying_deploy_agent_brief',
+          surface: 'platform',
+        })
+        return false
       }
+      downloadWorkflow()
       return true
     } catch (error) {
-      reportError(error, {
-        errorType: 'error_copying_deploy_agent_brief',
-        surface: 'platform'
-      })
-      toast.error(t('g.error'), {
-        description: t('deployToComfyApi.briefFailed'),
-        duration: 5000
-      })
+      reportHandoffFailure(error, 'error_copying_deploy_agent_brief')
       return false
     }
   }
 
-  return { captureInputs, copyBrief }
+  function openBriefIn(app: AgentApp): void {
+    try {
+      const { brief, downloadWorkflow } = prepareHandoff()
+      downloadWorkflow()
+      openAgentApp(app, brief)
+    } catch (error) {
+      reportHandoffFailure(error, 'error_opening_deploy_agent_brief')
+    }
+  }
+
+  return { captureInputs, copyBrief, openBriefIn }
 }

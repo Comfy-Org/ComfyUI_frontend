@@ -116,8 +116,6 @@ Representative evidence:
 - `browser_tests/tests/vueNodes/layout/rendererToggleGeometry.spec.ts`: slot and
   node geometry follows drag mutations across Vue-to-legacy round trips and
   repeated toggles.
-- `src/renderer/extensions/vueNodes/composables/useSlotElementTracking.test.ts`:
-  cached slot geometry reacts to root-scoped node layout movement.
 - `browser_tests/tests/vueNodes/layout/subgraphLayoutSync.spec.ts`: layout sync in
   an owned subgraph.
 - `browser_tests/tests/vueNodes/rerouteGeometry.spec.ts`: reroute geometry across
@@ -143,7 +141,7 @@ Representative evidence:
 - `src/core/graph/subgraph/migration/proxyWidgetMigration.test.ts` and
   `src/core/graph/subgraph/promotionUtils.test.ts`: migration and reorder
   preservation.
-- `src/components/rightSidePanel/parameters/WidgetActions.test.ts` and
+- `src/renderer/extensions/propertiesPanel/parameters/WidgetActions.test.ts` and
   `WidgetItem.test.ts`: user actions and linked-input state.
 - `browser_tests/tests/appModeBuilder.spec.ts` and
   `browser_tests/tests/vueNodes/widgets/widgetReactivity.spec.ts`: builder and
@@ -178,10 +176,10 @@ Representative evidence:
   unrelated links and disconnects removed links.
 - `src/lib/litegraph/src/LGraph.inputSlotRealign.test.ts`: rejected aliases and
   slot movement realign registered topology.
-- `src/platform/workflow/core/utils/workflowToClipboardItems.test.ts` and
+- `src/core/graph/clipboard/workflowToClipboardItems.test.ts` and
   `workflowToClipboardItems.integration.test.ts`: recursive conversion,
   flattening, and identity remapping without a temporary graph.
-- `src/platform/workflow/core/services/workflowService.insertWorkflow.test.ts`:
+- `src/platform/workflow/management/services/workflowService.insertWorkflow.test.ts`:
   direct insertion does not revert live widget edits or change widget rows in
   the live bucket; reroute geometry is passed through to the destination canvas.
 - `browser_tests/tests/copyPaste.spec.ts`: pinned-node paste lands at the cursor.
@@ -214,9 +212,9 @@ Representative evidence:
 
 - `src/composables/graph/useNodeErrorFlagSync.test.ts`: node flag projection and
   lifecycle cleanup.
-- `src/platform/missingMedia/missingMediaScan.promotedWidget.test.ts` and
+- `src/platform/workflowErrors/missingMedia/missingMediaScan.promotedWidget.test.ts` and
   `missingMediaStore.test.ts`: promoted source/host resolution and store state.
-- `src/platform/missingModel/missingModelStore.test.ts` and
+- `src/platform/workflowErrors/missingModel/missingModelStore.test.ts` and
   `missingModelScan.test.ts`: locator-scoped missing-model state.
 - `browser_tests/tests/propertiesPanel/errorsTabMissingMedia.spec.ts`,
   `errorsTabMissingModels.spec.ts`, and `errorsTabMissingNodes.spec.ts`:

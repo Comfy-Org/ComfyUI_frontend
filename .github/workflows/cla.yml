@@ -8,14 +8,15 @@ on:
   merge_group:
     types: [checks_requested]
 
-permissions:
-  actions: write
-  contents: read # 'read' is enough because signatures live in a REMOTE repo
-  pull-requests: write
-  statuses: write
+permissions: {}
 
 jobs:
   cla-assistant:
+    permissions:
+      actions: write
+      contents: read # 'read' is enough because signatures live in a REMOTE repo
+      pull-requests: write
+      statuses: write
     runs-on: ubuntu-latest
     steps:
       - name: CLA already verified before merge queue

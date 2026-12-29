@@ -1,12 +1,11 @@
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import type { WorkspaceStore } from '@e2e/types/globals'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
-import { TestIds } from '@e2e/fixtures/selectors'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import type { WorkspaceStore } from '@e2e/types/globals'
 
 type ChangeTrackerDebugState = {
   changeCount: number
@@ -22,7 +21,6 @@ async function getChangeTrackerDebugState(comfyPage: ComfyPage) {
   return await comfyPage.page.evaluate(() => {
     type ChangeTrackerClassLike = {
       graphEqual: (left: unknown, right: unknown) => boolean
-      isLoadingGraph: boolean
     }
 
     type ChangeTrackerLike = {
@@ -30,6 +28,7 @@ async function getChangeTrackerDebugState(comfyPage: ComfyPage) {
       activeState: unknown
       changeCount: number
       constructor: ChangeTrackerClassLike
+      isLoadingGraph: boolean
       redoQueue: unknown[]
       undoQueue: unknown[]
     }
@@ -48,19 +47,19 @@ async function getChangeTrackerDebugState(comfyPage: ComfyPage) {
     }
 
     const currentState = JSON.parse(
-      JSON.stringify(window.app!.rootGraph.serialize())
+      JSON.stringify(window.app!.rootGraph.serialize()),
     )
     return {
       changeCount: tracker.changeCount,
       graphMatchesActiveState: tracker.constructor.graphEqual(
         tracker.activeState,
-        currentState
+        currentState,
       ),
-      isLoadingGraph: tracker.constructor.isLoadingGraph,
+      isLoadingGraph: tracker.isLoadingGraph,
       isModified: workflow.isModified,
       redoQueueSize: tracker.redoQueue.length,
       restoringState: tracker._restoringState,
-      undoQueueSize: tracker.undoQueue.length
+      undoQueueSize: tracker.undoQueue.length,
     } satisfies ChangeTrackerDebugState
   })
 }
@@ -70,7 +69,7 @@ async function waitForChangeTrackerSettled(
   expected: Pick<
     ChangeTrackerDebugState,
     'isModified' | 'redoQueueSize' | 'undoQueueSize'
-  >
+  >,
 ) {
   // Visible node flags can flip before undo finishes loadGraphData() and
   // updates the tracker. Poll the tracker's own settled state so we do not
@@ -82,7 +81,7 @@ async function waitForChangeTrackerSettled(
       graphMatchesActiveState: true,
       isLoadingGraph: false,
       restoringState: false,
-      ...expected
+      ...expected,
     })
 }
 
@@ -144,7 +143,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       await waitForChangeTrackerSettled(comfyPage, {
         isModified: true,
         redoQueueSize: 1,
-        undoQueueSize: 1
+        undoQueueSize: 1,
       })
 
       await comfyPage.keyboard.undo()
@@ -152,13 +151,13 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       await waitForChangeTrackerSettled(comfyPage, {
         isModified: false,
         redoQueueSize: 2,
-        undoQueueSize: 0
+        undoQueueSize: 0,
       })
     })
   })
 
   test('A multi-operation chain survives undo-all then redo-all', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const snapshot = () =>
       comfyPage.page.evaluate(() => {
@@ -168,7 +167,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
             .map((node) => ({
               id: String(node.id),
               pos: [...node.pos],
-              type: node.type
+              type: node.type,
             }))
             .sort((left, right) => left.id.localeCompare(right.id)),
           links: [...graph.links.values()]
@@ -177,10 +176,10 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
                 String(link.origin_id),
                 link.origin_slot,
                 String(link.target_id),
-                link.target_slot
-              ].join(':')
+                link.target_slot,
+              ].join(':'),
             )
-            .sort()
+            .sort(),
         }
       })
 
@@ -189,12 +188,12 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
 
     const source = await comfyPage.nodeOps.addNode('EmptyImage', undefined, {
       x: 120,
-      y: 460
+      y: 460,
     })
     const target = await comfyPage.nodeOps.addNode(
       'ImageCompositeMasked',
       undefined,
-      { x: 620, y: 460 }
+      { x: 620, y: 460 },
     )
     await comfyPage.nextFrame()
 
@@ -204,7 +203,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     }, target.id)
     expect(
       destinationIndex,
-      'ImageCompositeMasked should expose a destination input'
+      'ImageCompositeMasked should expose a destination input',
     ).toBeGreaterThanOrEqual(0)
 
     await source.connectOutput(0, target, destinationIndex)
@@ -237,7 +236,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       .toMatchObject({
         changeCount: 0,
         isLoadingGraph: false,
-        restoringState: false
+        restoringState: false,
       })
 
     // Read the depth rather than assuming one entry per operation. How finely
@@ -257,7 +256,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
 
     const after = await snapshot()
     expect(after, 'the chain must actually have changed the graph').not.toEqual(
-      before
+      before,
     )
 
     // Settle on the queue sizes only. `waitForChangeTrackerSettled` also pins
@@ -265,7 +264,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     // establish — and which is not what this row is about.
     const waitForQueues = async (
       undoQueueSize: number,
-      redoQueueSize: number
+      redoQueueSize: number,
     ) => {
       await expect
         .poll(() => getChangeTrackerDebugState(comfyPage))
@@ -274,7 +273,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
           isLoadingGraph: false,
           redoQueueSize,
           restoringState: false,
-          undoQueueSize
+          undoQueueSize,
         })
     }
 
@@ -292,7 +291,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
   })
 
   test('Can group multiple change actions into a single transaction', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = (await comfyPage.nodeOps.getFirstNodeRef())!
     expect(node).toBeTruthy()
@@ -317,7 +316,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     await waitForChangeTrackerSettled(comfyPage, {
       isModified: false,
       redoQueueSize: 2,
-      undoQueueSize: 0
+      undoQueueSize: 0,
     })
 
     // Prevent clicks registering a double-click
@@ -337,7 +336,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     await waitForChangeTrackerSettled(comfyPage, {
       isModified: true,
       redoQueueSize: 0,
-      undoQueueSize: 1
+      undoQueueSize: 1,
     })
 
     // Ensure undo reverts both changes
@@ -347,12 +346,12 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     await waitForChangeTrackerSettled(comfyPage, {
       isModified: false,
       redoQueueSize: 1,
-      undoQueueSize: 0
+      undoQueueSize: 0,
     })
   })
 
   test('Can nest multiple change transactions without adding undo steps', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = (await comfyPage.nodeOps.getFirstNodeRef())!
     const bypassAndPin = async () => {
@@ -436,14 +435,14 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
             const ds = window.app!.canvas.ds
             return { scale: ds.scale, offset: [...ds.offset] }
           }),
-        { timeout: 2_000 }
+        { timeout: 2_000 },
       )
       .toEqual({
         scale: expect.closeTo(viewportBefore.scale, 2),
         offset: [
           expect.closeTo(viewportBefore.offset[0], 0),
-          expect.closeTo(viewportBefore.offset[1], 0)
-        ]
+          expect.closeTo(viewportBefore.offset[1], 0),
+        ],
       })
   })
 
@@ -460,7 +459,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       await comfyPage.vueNodes
         .getOutputSlotConnectionDot(String(samplerNode.id), 0)
         .dragTo(
-          comfyPage.vueNodes.getInputSlotConnectionDot(String(vaeNode.id), 0)
+          comfyPage.vueNodes.getInputSlotConnectionDot(String(vaeNode.id), 0),
         )
       await vaeInput.expectLinkCount(1)
       await comfyPage.canvasOps.clickEmptySpace()
@@ -476,16 +475,16 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
           isLoadingGraph: false,
           redoQueueSize: 0,
           restoringState: false,
-          undoQueueSize: 1
+          undoQueueSize: 1,
         })
 
       await comfyPage.canvas.click({
-        position: DefaultGraphPositions.emptyCanvasClick
+        position: DefaultGraphPositions.emptyCanvasClick,
       })
       await comfyPage.keyboard.undo()
 
       await vaeInput.expectLinkCount(0)
-    }
+    },
   )
 
   test(
@@ -495,13 +494,15 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       await comfyPage.settings.setSetting('Comfy.Canvas.SelectionToolbox', true)
 
       const node = await comfyPage.vueNodes.getFixtureByTitle('Empty Latent')
-      const width = comfyPage.vueNodes.getWidgetByName('Empty Latent', 'width')
-      const { input } = comfyPage.vueNodes.getInputNumberControls(width)
+      const input = comfyPage.vueNodes.getWidgetByName('Empty Latent', 'width')
 
       await input.fill('40')
       await node.title.click()
-      await comfyPage.page
-        .getByTestId(TestIds.selectionToolbox.convertSubgraph)
+      await comfyPage.selectionToolbox
+        .getByRole('button', {
+          name: 'Convert Selection to Subgraph',
+          exact: true,
+        })
         .click()
       await expect(input).toBeHidden()
 
@@ -509,7 +510,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       await expect(input).toHaveValue('40')
       await comfyPage.keyboard.undo()
       await expect(input).toHaveValue('512')
-    }
+    },
   )
 
   test(
@@ -528,12 +529,12 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
             const state = await getChangeTrackerDebugState(comfyPage)
             return {
               graphMatchesActiveState: state.graphMatchesActiveState,
-              undoQueueAdvanced: state.undoQueueSize > undoQueueSize
+              undoQueueAdvanced: state.undoQueueSize > undoQueueSize,
             }
           })
           .toEqual({
             graphMatchesActiveState: true,
-            undoQueueAdvanced: true
+            undoQueueAdvanced: true,
           })
       }
 
@@ -566,7 +567,7 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
         await expect
           .poll(
             () => comfyPage.subgraph.getActiveGraphId(),
-            'undo from deeply nested subgraph resolves immediate valid parent'
+            'undo from deeply nested subgraph resolves immediate valid parent',
           )
           .toBe(intermediateGraphId)
       })
@@ -576,9 +577,9 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       await expect
         .poll(
           () => comfyPage.subgraph.isInSubgraph(),
-          'Currently bugged: click after subgraph requires additional undo'
+          'Currently bugged: click after subgraph requires additional undo',
         )
         .toBe(false)
-    }
+    },
   )
 })
