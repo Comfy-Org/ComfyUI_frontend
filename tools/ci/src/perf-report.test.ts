@@ -243,7 +243,7 @@ describe('perf-report baseline comparison', () => {
       ],
     })
 
-    expect(output).toContain('⚠️ z=')
+    expect(heading(output)).toContain('2 regressions detected')
   })
 
   it('shows one next step when a scenario misses the FPS target and regresses', () => {
