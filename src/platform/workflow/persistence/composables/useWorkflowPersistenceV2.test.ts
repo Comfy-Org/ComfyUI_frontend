@@ -2212,14 +2212,11 @@ describe('useWorkflowPersistenceV2', () => {
     mountWorkflowPersistence()
     await nextTick()
 
-    // Save initial state, then edit workflow A so a 512ms debounced autosave is pending.
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.runAllTimersAsync()
     mocks.state.currentGraph = editedOriginalGraph
     apiEvents.dispatchEvent(new Event('graphChanged'))
 
-    // Simulate beforeLoadNewGraph() saving workflow A's edited draft and invalidating canvas ownership,
-    // followed by graph.configure() replacing rootGraph while workflow A is still active.
     draftStore.saveDraft(workflowA.path, JSON.stringify(editedOriginalGraph), {
       name: workflowA.key,
       isTemporary: true,
@@ -2236,7 +2233,6 @@ describe('useWorkflowPersistenceV2', () => {
       editedOriginalGraph,
     )
 
-    // Simulate bindToCanvas(workflowB): activeWorkflow updates before bindCanvasTracker.
     workflowStore.activeWorkflow = workflowB
     await nextTick()
     expect(draftStore.getDraft(workflowB.path)).toBeNull()
