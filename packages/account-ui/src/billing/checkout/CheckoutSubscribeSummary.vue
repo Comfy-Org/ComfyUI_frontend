@@ -36,7 +36,7 @@
   </div>
 
   <div
-    v-if="totalDueToday || renewalTerms"
+    v-if="showChargeDetails"
     :class="
       cn(
         'flex flex-col gap-2 border-t border-border/50 pt-8',
@@ -163,6 +163,12 @@ const refillCredits = computed(() =>
   ),
 )
 
+const totalDueToday = computed(
+  () =>
+    tax?.pending ??
+    (previewData ? formatAmountDueToday(previewData, locale) : ''),
+)
+
 const taxRows = computed(() => {
   if (!tax || !previewData || !totalDueToday.value) return []
   const money = (cents: number) =>
@@ -181,11 +187,6 @@ const taxRows = computed(() => {
     taxRow,
   ]
 })
-const totalDueToday = computed(
-  () =>
-    tax?.pending ??
-    (previewData ? formatAmountDueToday(previewData, locale) : ''),
-)
 
 const renewalTerms = computed(() => {
   if (!previewData || tax?.pending) return ''
@@ -202,6 +203,10 @@ const renewalTerms = computed(() => {
   })
   return copy.renewsAt(amount, date)
 })
+
+const showChargeDetails = computed(() =>
+  Boolean(totalDueToday.value || renewalTerms.value),
+)
 
 const discounts = computed(() =>
   (previewData?.discounts ?? []).map((discount) => ({

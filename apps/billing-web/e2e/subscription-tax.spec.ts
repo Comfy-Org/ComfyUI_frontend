@@ -18,6 +18,31 @@ function addressForCheckout(saved: boolean, embedded: boolean) {
   return saved || embedded ? savedAddress : undefined
 }
 
+function orderSummary(page: Page, embedded: boolean) {
+  return embedded
+    ? page.getByRole('main')
+    : page.getByRole('region', { name: 'Order summary' })
+}
+
+function quoteAmounts(
+  tax: number,
+  promo: string | undefined,
+  expired: boolean,
+) {
+  const discount = promo ? (expired ? 300 : 400) : 0
+  const amount = 2000 - discount + tax
+  return {
+    tax_cents: tax,
+    renewal_amount_cents: expired ? undefined : 2000 + tax,
+    cost_today_cents: amount,
+    amount_due_cents: amount,
+    promotion_code: promo,
+    discounts: promo
+      ? [{ kind: 'promotion', code: promo, amount_off_cents: discount }]
+      : [],
+  }
+}
+
 async function holdTaxQuote(page: Page) {
   let release: () => void = () => {}
   const gate = new Promise<void>((resolve) => {
@@ -165,8 +190,6 @@ for (const variant of ['full_page', 'embedded']) {
             }
           const promo = request.promotion_code
           const tax = address.state === 'CA' ? 173 : 0
-          const discount = promo ? (expired ? 300 : 400) : 0
-          const amount = 2000 - discount + tax
           return {
             body: {
               ...cloud.scenario.preview,
@@ -175,28 +198,13 @@ for (const variant of ['full_page', 'embedded']) {
                 : promo
                   ? 'quote_portland_discount'
                   : address.state,
-              tax_cents: tax,
-              renewal_amount_cents: expired ? undefined : 2000 + tax,
-              cost_today_cents: amount,
-              amount_due_cents: amount,
-              promotion_code: promo,
-              discounts: promo
-                ? [
-                    {
-                      kind: 'promotion',
-                      code: promo,
-                      amount_off_cents: discount,
-                    },
-                  ]
-                : [],
+              ...quoteAmounts(tax, promo, expired),
             },
           }
         })
         const releaseQuote = await holdTaxQuote(page)
         await signIn(entryPath('checkout', { plan }))
-        const summary = embedded
-          ? page.getByRole('main')
-          : page.getByRole('region', { name: 'Order summary' })
+        const summary = orderSummary(page, embedded)
         const pay = page.getByRole('button', { name: 'Pay and subscribe' })
         const postalCode = page.getByRole('textbox', {
           name: 'Billing postal code',
