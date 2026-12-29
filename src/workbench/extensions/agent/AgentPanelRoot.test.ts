@@ -3938,7 +3938,10 @@ describe('AgentPanelRoot attach flow', () => {
   })
 
   it('deduplicates an assets-panel item that needs fetching to identify its media type', async () => {
-    const data = assetPanelDrag('Recording.mp3', { name: 'recording' })
+    const data = assetPanelDrag('Recording.mp3', {
+      name: 'recording',
+      hash: 'stored-library.png',
+    })
     expect(
       JSON.parse(data.getData('application/x-comfy-asset-info')),
     ).toMatchObject({ media_kind: 'other' })
