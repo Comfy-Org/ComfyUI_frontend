@@ -1038,7 +1038,7 @@ export function definitionIo(
 }
 
 /** Input or output names `definition` declares, in document order. */
-export function ioNamesOf(
+function ioNamesOf(
   definition: Y.Map<unknown>,
   kind: 'inputs' | 'outputs',
 ): string[] {
