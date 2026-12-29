@@ -17,10 +17,10 @@ function headTailLayout(len: number, head: number, tail: number): Layout {
   return {
     pieces: [
       { from: 0, to: head },
-      { from: len - tail, to: len }
+      { from: len - tail, to: len },
     ],
     leading: false,
-    trailing: false
+    trailing: false,
   }
 }
 
@@ -31,7 +31,7 @@ function windowLayout(len: number, max: number, keep: ChatSearchRange) {
   return {
     pieces: [{ from, to: from + inner }],
     leading: true,
-    trailing: true
+    trailing: true,
   }
 }
 
@@ -84,7 +84,7 @@ export function middleTruncate(text: string, maxChars: number): string {
 export function middleTruncateWithRanges(
   text: string,
   maxChars: number,
-  ranges: readonly ChatSearchRange[]
+  ranges: readonly ChatSearchRange[],
 ): { text: string; ranges: ChatSearchRange[]; visible: boolean } {
   if (text.length <= maxChars) {
     return { text, ranges: ranges.map((r) => ({ ...r })), visible: true }
@@ -93,7 +93,7 @@ export function middleTruncateWithRanges(
     return {
       text: maxChars === 1 ? ELLIPSIS : '',
       ranges: [],
-      visible: ranges.length === 0
+      visible: ranges.length === 0,
     }
   }
 
@@ -110,7 +110,7 @@ export function middleTruncateWithRanges(
       if (start >= end) return
       mapped.push({
         start: starts[i] + start - piece.from,
-        end: starts[i] + end - piece.from
+        end: starts[i] + end - piece.from,
       })
       if (start === range.start && end === range.end) wholeShown = true
     })

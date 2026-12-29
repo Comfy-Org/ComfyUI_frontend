@@ -26,7 +26,7 @@ describe('middleTruncate', () => {
   it.for([
     [0, ''],
     [1, '…'],
-    [2, '…f']
+    [2, '…f'],
   ] as const)('handles a tiny budget of %i', ([max, expected]) => {
     expect(middleTruncate('abcdef', max)).toBe(expected)
   })
@@ -45,14 +45,14 @@ describe('middleTruncateWithRanges', () => {
     const out = shown({ start: 0, end: 3 })
     expect(out.visible).toBe(true)
     expect(out.ranges.map((r) => out.text.slice(r.start, r.end))).toEqual([
-      'abc'
+      'abc',
     ])
   })
 
   it.for([
     ['head', { start: 8, end: 10 }, 'ij'],
     ['middle', { start: 15, end: 18 }, 'pqr'],
-    ['tail', { start: 30, end: 34 }, '4567']
+    ['tail', { start: 30, end: 34 }, '4567'],
   ] as const)(
     'shifts the window so a match near the %s stays visible',
     ([, range, expected]) => {
@@ -60,9 +60,9 @@ describe('middleTruncateWithRanges', () => {
       expect(out.visible).toBe(true)
       expect(out.ranges).toHaveLength(1)
       expect(out.text.slice(out.ranges[0].start, out.ranges[0].end)).toBe(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it('keeps the ellipsis in the middle when the match is in the head or tail', () => {
@@ -81,7 +81,7 @@ describe('middleTruncateWithRanges', () => {
     expect(out).toEqual({
       text: 'short',
       ranges: [{ start: 1, end: 3 }],
-      visible: true
+      visible: true,
     })
   })
 

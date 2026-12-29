@@ -7,14 +7,14 @@ import { useChatHistorySearch } from './useChatHistorySearch'
 
 function session(
   id: string,
-  overrides: Partial<ChatSession> = {}
+  overrides: Partial<ChatSession> = {},
 ): ChatSession {
   return {
     id,
     title: `Chat ${id}`,
     updatedAt: 0,
     titleSource: 'server',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -23,7 +23,7 @@ function setup(
   options: {
     currentId?: string | null
     workflowNames?: Record<string, string>
-  } = {}
+  } = {},
 ) {
   const sessions = ref(initial)
   const currentId = ref(options.currentId ?? null)
@@ -31,7 +31,9 @@ function setup(
     sessions: () => sessions.value,
     currentSessionId: () => currentId.value,
     workflowNameFor: ({ workflowId }) =>
-      workflowId === undefined ? undefined : options.workflowNames?.[workflowId]
+      workflowId === undefined
+        ? undefined
+        : options.workflowNames?.[workflowId],
   })
   return { sessions, currentId, search }
 }
@@ -43,7 +45,7 @@ describe('useChatHistorySearch', () => {
   it('filters while typing and returns to no query when cleared', () => {
     const { search } = setup([
       session('a', { title: 'Plan the launch' }),
-      session('b', { title: 'Debug sampler' })
+      session('b', { title: 'Debug sampler' }),
     ])
 
     expect(search.results.value).toBeNull()
@@ -92,7 +94,7 @@ describe('useChatHistorySearch', () => {
   it('keeps results in input order', () => {
     const { search } = setup([
       session('new', { title: 'plan 2' }),
-      session('old', { title: 'plan 1' })
+      session('old', { title: 'plan 1' }),
     ])
 
     search.text.value = 'plan'
@@ -103,7 +105,7 @@ describe('useChatHistorySearch', () => {
   it('follows local renames and deletions while a query is active', () => {
     const { sessions, search } = setup([
       session('a', { title: 'Old name' }),
-      session('b', { title: 'Other' })
+      session('b', { title: 'Other' }),
     ])
     search.text.value = 'old'
     expect(ids(search)).toEqual(['a'])
@@ -121,8 +123,8 @@ describe('useChatHistorySearch', () => {
   it('shows and matches a workflow reference in the preview by its name', () => {
     const { search } = setup([
       session('a', {
-        preview: 'check [Portrait flow](workflow://file%3A9)\nplease'
-      })
+        preview: 'check [Portrait flow](workflow://file%3A9)\nplease',
+      }),
     ])
 
     search.text.value = 'workflow://'
@@ -130,7 +132,7 @@ describe('useChatHistorySearch', () => {
 
     search.text.value = 'portrait'
     expect(search.results.value?.[0].session.preview).toBe(
-      'check Portrait flow please'
+      'check Portrait flow please',
     )
   })
 
@@ -139,8 +141,8 @@ describe('useChatHistorySearch', () => {
       session('a', {
         title: 'Animate the portrait',
         titleSource: 'fallback',
-        preview: 'Animate  the portrait\n'
-      })
+        preview: 'Animate  the portrait\n',
+      }),
     ])
 
     search.text.value = 'portrait'
@@ -154,9 +156,9 @@ describe('useChatHistorySearch', () => {
       [
         session('a', { workflowId: 'w1' }),
         session('b', { workflowId: 'missing', title: 'Mentions Portrait' }),
-        session('c')
+        session('c'),
       ],
-      { workflowNames: { w1: 'Portrait upscale' } }
+      { workflowNames: { w1: 'Portrait upscale' } },
     )
 
     search.text.value = 'portrait'
@@ -170,21 +172,21 @@ describe('useChatHistorySearch', () => {
   it('includes a matching current chat flagged as current', () => {
     const { search } = setup(
       [session('a', { title: 'plan A' }), session('cur', { title: 'plan B' })],
-      { currentId: 'cur' }
+      { currentId: 'cur' },
     )
 
     search.text.value = 'plan'
 
     expect(search.results.value?.map((r) => r.session.isCurrent)).toEqual([
       false,
-      true
+      true,
     ])
   })
 
   it('omits a non-matching current chat', () => {
     const { search } = setup(
       [session('a', { title: 'plan A' }), session('cur', { title: 'other' })],
-      { currentId: 'cur' }
+      { currentId: 'cur' },
     )
 
     search.text.value = 'plan'
