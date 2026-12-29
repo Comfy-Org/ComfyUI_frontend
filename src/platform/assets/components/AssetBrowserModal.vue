@@ -204,13 +204,12 @@ const {
   updateFilters,
 } = useAssetBrowser(fetchedAssets)
 
-// Skip queries that settle while assets are still loading: their empty
-// result count is not a real zero-result search.
+const assetsSettled = () => !isStoreLoading.value && !loadError.value
 useSearchQueryTracking(
   'model_browser',
   searchQuery,
   filteredAssets,
-  () => !isStoreLoading.value,
+  assetsSettled,
 )
 
 const focusedAssetId = ref<string | null>(null)

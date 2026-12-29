@@ -249,13 +249,43 @@ describe('AssetBrowserModal', () => {
       trackSearchQuery.mockClear()
       askAgentPort.canAskAgent.value = false
       mockLoadingByKey.set('CheckpointLoaderSimple', true)
-      const user = userEvent.setup()
-      renderModal({ nodeType: 'CheckpointLoaderSimple' })
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      try {
+        const user = userEvent.setup({
+          advanceTimers: vi.advanceTimersByTime,
+        })
+        renderModal({ nodeType: 'CheckpointLoaderSimple' })
 
-      await user.type(screen.getByRole('combobox'), 'flux')
-      await new Promise((resolve) => setTimeout(resolve, 700))
+        await user.type(screen.getByRole('combobox'), 'flux')
+        await vi.advanceTimersByTimeAsync(500)
 
-      expect(trackSearchQuery).not.toHaveBeenCalled()
+        expect(trackSearchQuery).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('does not report a search after the asset list failed to load', async () => {
+      trackSearchQuery.mockClear()
+      askAgentPort.canAskAgent.value = false
+      vi.mocked(useAssetsStore().getError).mockReturnValue(
+        new Error('library unavailable'),
+      )
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      try {
+        const user = userEvent.setup({
+          advanceTimers: vi.advanceTimersByTime,
+        })
+        renderModal({ nodeType: 'CheckpointLoaderSimple' })
+
+        await user.type(screen.getByRole('combobox'), 'flux')
+        await vi.advanceTimersByTimeAsync(500)
+
+        expect(trackSearchQuery).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+        vi.mocked(useAssetsStore().getError).mockReturnValue(undefined)
+      }
     })
 
     it('offers the agent and asks about the query, closing the browser', async () => {

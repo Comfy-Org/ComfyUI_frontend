@@ -17,7 +17,7 @@ import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { useDeploymentModelsFrame } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useModelStore } from '@/stores/modelStore'
+import { ResourceState, useModelStore } from '@/stores/modelStore'
 import type { ComfyModelDef, ModelFolder } from '@/stores/modelStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import type { TreeExplorerNode } from '@/types/treeExplorerTypes'
@@ -234,9 +234,23 @@ describe('ModelLibrarySidebarTab', () => {
       expect(askRow()).toBeInTheDocument()
     })
 
+    function setFolderState(state: ResourceState) {
+      Object.assign(useModelStore(), {
+        modelFolders: [
+          fromPartial<ModelFolder>({
+            directory: 'checkpoints',
+            key: 'checkpoints/',
+            models: {},
+            state,
+          }),
+        ],
+      })
+    }
+
     it('reports the search with its result count', async () => {
       trackSearchQuery.mockClear()
       askAgentPort.canAskAgent.value = false
+      setFolderState(ResourceState.Loaded)
       await searchFor('juggernaut')
       await vi.advanceTimersByTimeAsync(500)
 
@@ -252,9 +266,7 @@ describe('ModelLibrarySidebarTab', () => {
     it('does not report a search that settles while models are loading', async () => {
       trackSearchQuery.mockClear()
       askAgentPort.canAskAgent.value = false
-      vi.mocked(useModelStore().loadModels).mockReturnValue(
-        new Promise(() => {}),
-      )
+      setFolderState(ResourceState.Loading)
       await searchFor('juggernaut')
       await vi.advanceTimersByTimeAsync(500)
 
