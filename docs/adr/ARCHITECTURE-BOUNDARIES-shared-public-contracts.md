@@ -1,4 +1,4 @@
-# ADR-ARCHITECTURE-BOUNDARIES-0049: Shared public contracts
+# ADR-ARCHITECTURE-BOUNDARIES-shared-public-contracts: Shared public contracts
 
 Date: 2026-10-26
 
