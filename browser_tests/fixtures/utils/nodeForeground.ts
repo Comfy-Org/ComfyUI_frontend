@@ -65,12 +65,12 @@ export function paintCovering(
 
 /**
  * Reads the overlay canvas pixel at a point of a node as `r,g,b,a`: inside its body corner or center,
- * one unit inside the top-left corner of its Vue frame, or the middle of its title band.
+ * one unit inside the top-left corner of its Vue frame, the middle of its title band, or ten units left of its body.
  */
 export function overlayPixelAt(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  where: 'corner' | 'center' | 'frameCorner' | 'titleBand',
+  where: 'corner' | 'center' | 'frameCorner' | 'titleBand' | 'beside',
 ) {
   return comfyPage.page.evaluate(
     ({ nodeId, where }) => {
@@ -89,6 +89,7 @@ export function overlayPixelAt(
           node.pos[0] + node.size[0] / 2,
           node.pos[1] - titleHeight / 2,
         ],
+        beside: [node.pos[0] - 10, node.pos[1] + node.size[1] / 2],
       }
       const graphPoint = points[where]
       const [x, y] = canvas.ds.convertOffsetToCanvas(graphPoint)

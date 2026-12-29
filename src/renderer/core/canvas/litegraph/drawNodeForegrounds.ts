@@ -57,16 +57,16 @@ function hideBehind(
   style: ForegroundStyle,
   radius: number,
 ) {
-  const [x, boundsTop, width, boundsHeight] = node.boundingRect
-  const top = readNodePosition(node)[1] - style.titleHeight
+  const [x, y] = readNodePosition(node)
+  const [width, height] = node.renderingSize
   ctx.globalCompositeOperation = 'destination-out'
   ctx.fillStyle = '#000'
   ctx.beginPath()
   ctx.roundRect(
     x,
-    top,
+    y - style.titleHeight,
     width,
-    boundsTop + boundsHeight - top,
+    height + style.titleHeight,
     vueFrameRadii(node.shape, radius),
   )
   ctx.fill()

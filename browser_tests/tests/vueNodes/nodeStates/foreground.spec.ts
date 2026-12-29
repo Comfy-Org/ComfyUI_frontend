@@ -96,11 +96,12 @@ test.describe(
           .toBe(CLEAR_PIXEL)
       })
 
-      await test.step('a headerless node still hides its title band', async () => {
+      await test.step('bounds widened by an extension do not widen the frame', async () => {
         await comfyPage.page.evaluate((target) => {
-          Object.assign(window.app!.graph.getNodeById(target)!.constructor, {
-            title_mode: window.LiteGraph!.NO_TITLE,
-          })
+          window.app!.graph.getNodeById(target)!.onBounding = (bounds) => {
+            bounds[0] -= 40
+            bounds[2] += 80
+          }
           window.app!.canvas.setDirty(true, true)
         }, target)
         await expect
@@ -108,16 +109,48 @@ test.describe(
             () =>
               comfyPage.page.evaluate((target) => {
                 const node = window.app!.graph.getNodeById(target)!
-                return node.boundingRect[1] - node.pos[1]
+                return node.boundingRect[0] - node.pos[0]
               }, target),
-            { message: 'the node is measured without a title' },
+            { message: 'the canvas measured the widened bounds' },
           )
-          .toBe(0)
-        expect(await overlayPixelAt(comfyPage, target, 'titleBand')).toBe(
-          CLEAR_PIXEL,
+          .toBe(-40)
+        await comfyPage.nextFrame()
+        expect(await overlayPixelAt(comfyPage, target, 'beside')).toBe(
+          FOREGROUND_MARKER,
         )
         expect(await overlayPixelAt(comfyPage, target, 'center')).toBe(
           CLEAR_PIXEL,
+        )
+      })
+
+      await test.step('a headerless node still hides its title band', async () => {
+        const headerless = await comfyPage.page.evaluate((target) => {
+          const graph = window.app!.graph
+          const replaced = graph.getNodeById(target)!
+          Object.assign(replaced.constructor, {
+            title_mode: window.LiteGraph!.NO_TITLE,
+          })
+          const node = window.LiteGraph!.createNode(replaced.type)!
+          node.pos = [replaced.pos[0], replaced.pos[1]]
+          graph.remove(replaced)
+          graph.add(node)
+          return node.id
+        }, target)
+        await paintCovering(comfyPage, painter, headerless)
+        await expect(
+          comfyPage.page.getByTestId(`node-body-${headerless}`),
+        ).toBeVisible()
+        await expect(
+          comfyPage.page.getByTestId(`node-header-${headerless}`),
+        ).toHaveCount(0)
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, headerless, 'center'))
+          .toBe(CLEAR_PIXEL)
+        expect(await overlayPixelAt(comfyPage, headerless, 'titleBand')).toBe(
+          CLEAR_PIXEL,
+        )
+        expect(await overlayPixelAt(comfyPage, headerless, 'beside')).toBe(
+          FOREGROUND_MARKER,
         )
       })
     })
