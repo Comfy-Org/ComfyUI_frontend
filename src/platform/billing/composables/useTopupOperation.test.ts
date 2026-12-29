@@ -438,40 +438,21 @@ describe('useTopupOperation', () => {
           ...rail,
           name: 'a busy then not-payable checkout',
           outcomes: [busy, notPayable, 'https://stripe/new'],
-          autoTopUp: undefined,
         },
         {
           ...rail,
           name: 'an unavailable checkout',
           outcomes: [unavailable, 'https://stripe/new'],
-          autoTopUp: undefined,
-        },
-        {
-          ...rail,
-          name: 'a busy checkout that turns on auto top-up',
-          outcomes: [busy, 'https://stripe/new'],
-          autoTopUp,
-        },
-        {
-          ...rail,
-          name: 'an unavailable checkout that turns on auto top-up',
-          outcomes: [unavailable, 'https://stripe/new'],
-          autoTopUp,
         },
       ]),
     )(
       'mints a fresh checkout after $name on the $rail rail',
-      async ({ flagOn, mint, outcomes, autoTopUp }) => {
+      async ({ flagOn, mint, outcomes }) => {
         flagState.billingSdkRailEnabled = flagOn
         const mintCheckout = mint(outcomes)
 
         const outcome = await settle(
-          useTopupOperation().createHostedCheckout(
-            1000,
-            returnUrl,
-            undefined,
-            autoTopUp,
-          ),
+          useTopupOperation().createHostedCheckout(1000, returnUrl),
         )
 
         expect(outcome).toEqual({ url: 'https://stripe/new' })
@@ -509,11 +490,19 @@ describe('useTopupOperation', () => {
       },
     )
 
-    it.for(rails)(
-      'refuses a not-payable checkout that turns on auto top-up at once on the $rail rail',
-      async ({ flagOn, mint }) => {
+    it.for(
+      rails.flatMap((rail) =>
+        [busy, notPayable, unavailable].map((refusal) => ({
+          ...rail,
+          refusal,
+          code: refusal.code,
+        })),
+      ),
+    )(
+      'sends a checkout that turns on auto top-up once after $code on the $rail rail',
+      async ({ flagOn, mint, refusal }) => {
         flagState.billingSdkRailEnabled = flagOn
-        const mintCheckout = mint([notPayable, 'https://stripe/new'])
+        const mintCheckout = mint([refusal, 'https://stripe/new'])
 
         const outcome = await settle(
           useTopupOperation().createHostedCheckout(
@@ -524,7 +513,7 @@ describe('useTopupOperation', () => {
           ),
         )
 
-        expect(outcome).toMatchObject({ error: notPayable })
+        expect(outcome).toMatchObject({ error: refusal })
         expect(mintCheckout).toHaveBeenCalledOnce()
       },
     )
