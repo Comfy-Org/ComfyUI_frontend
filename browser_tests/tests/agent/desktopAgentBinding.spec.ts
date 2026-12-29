@@ -13,6 +13,7 @@ import { desktopAgentConsentTest as test } from '@e2e/fixtures/desktopAgentConse
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
@@ -39,13 +40,15 @@ test.use({
     [THREAD_KEY]: THREAD_ID,
   },
 })
-for (const matches of [false, true]) {
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26179#discussion_r5086616359
+for (const scenario of ['different', 'matching', 'legacy reload']) {
+  const matches = scenario !== 'different'
+  const reload = scenario === 'legacy reload'
+  const expectedId = reload ? 'ad335be9-6418-49cd-8990-4ebfc6dbe47a' : original
   const afterClose = matches ? undefined : original
 
   test(
-    'restores an unloaded background tab with a ' +
-      (matches ? 'matching' : 'different') +
-      ' document',
+    'restores an unloaded background tab with a ' + scenario + ' document',
     { tag: ['@desktop', '@ui'] },
     async ({ page, agentPanel }) => {
       await page.route('**/api/workflows?*', (route) =>
@@ -86,7 +89,11 @@ for (const matches of [false, true]) {
         if (path !== PORTRAIT_PATH) return route.fallback()
         return route.fulfill(
           jsonRoute({
-            id: matches ? original : 'ad335be9-6418-49cd-8990-4ebfc6dbe47f',
+            id: reload
+              ? 'legacy-x'
+              : matches
+                ? original
+                : 'ad335be9-6418-49cd-8990-4ebfc6dbe47f',
             last_node_id: 0,
             last_link_id: 0,
             nodes: [],
@@ -127,8 +134,13 @@ for (const matches of [false, true]) {
         ],
         pagination: { offset: 0, limit: 100, total: 1, has_more: false },
       }
-      await page.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(threads)),
+      await page.route(
+        '**/api/agent/threads?*',
+        async (route) => {
+          await reloadBackgroundTab(page, reload, expectedId)
+          await route.fulfill(jsonRoute(threads))
+        },
+        { times: 1 },
       )
       await page.route('**/api/agent/threads/*/messages', (route) =>
         route.fulfill(jsonRoute(history)),
@@ -137,11 +149,22 @@ for (const matches of [false, true]) {
       const topbar = new Topbar(page)
       await expect(topbar.getActiveTab()).toContainText('Unsaved Workflow')
 
-      await page.evaluate(async (path) => {
-        const store = (window.app!.extensionManager as WorkspaceStore).workflow
-        await store.syncWorkflows()
-        store.openWorkflowsInBackground({ right: [path] })
-      }, PORTRAIT_PATH)
+      await page.evaluate(
+        async ({ path, reload, original }) => {
+          const store = (window.app!.extensionManager as WorkspaceStore)
+            .workflow
+          await store.syncWorkflows()
+          if (reload) {
+            const tab = await store.getWorkflowByPath(path)!.load()
+            tab.changeTracker.reset({
+              ...tab.changeTracker.activeState,
+              id: original,
+            })
+          }
+          store.openWorkflowsInBackground({ right: [path] })
+        },
+        { path: PORTRAIT_PATH, reload, original },
+      )
       await expect(topbar.getWorkflowTab('Portrait')).toBeVisible()
       await agentPanel.open()
       await expect(agentPanel.userMessageBubbles).toHaveText([
@@ -157,7 +180,7 @@ for (const matches of [false, true]) {
             JSON.parse(localStorage.getItem(key) ?? '{}')[id]?.graphId,
           [BINDING_KEY, TARGET_ID] as const,
         )
-      expect(await savedId()).toBe(original)
+      expect(await savedId()).toBe(expectedId)
       await topbar.closeWorkflowTab('Portrait')
       await expect(topbar.getWorkflowTab('Portrait')).toHaveCount(0)
       await expect.poll(savedId).toBe(afterClose)
@@ -182,3 +205,20 @@ test.describe('live workflow', () => {
     },
   )
 })
+
+async function reloadBackgroundTab(page: Page, reload: boolean, id: string) {
+  if (!reload) return
+  await page.evaluate(
+    async ({ path, id }) => {
+      const store = (window.app!.extensionManager as WorkspaceStore).workflow
+      const tab = store.getWorkflowByPath(path)!
+      tab.unload()
+      const fresh = await tab.load()
+      fresh.changeTracker.reset({
+        ...fresh.changeTracker.activeState,
+        id,
+      })
+    },
+    { path: PORTRAIT_PATH, id },
+  )
+}

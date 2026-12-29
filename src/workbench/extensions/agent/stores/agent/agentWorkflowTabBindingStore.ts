@@ -1,4 +1,8 @@
-import { areWorkflowIdsEquivalent } from '@comfyorg/graph-model/workflowId'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import {
+  areWorkflowIdsEquivalent,
+  getLegacyWorkflowId,
+} from '@comfyorg/graph-model/workflowId'
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowReactive, toRaw, watch } from 'vue'
@@ -171,7 +175,11 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     const boundInstances = shallowReactive(
       new Map<
         string,
-        { tab: ComfyWorkflow; tracker: ComfyWorkflow['changeTracker'] }
+        {
+          tab: ComfyWorkflow
+          tracker: ComfyWorkflow['changeTracker']
+          legacyContent?: string
+        }
       >(),
     )
     // Chat ownership moves to the copy. Document ownership stays with the
@@ -180,7 +188,14 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     // drop the persisted source while this window still holds the original.
     const saveAsSources = shallowReactive(new Map<string, HeldSaveAsSource>())
     const refusedInstances = shallowReactive(
-      new Map<string, { tab: ComfyWorkflow; reason: 'refused' | 'replaced' }>(),
+      new Map<
+        string,
+        {
+          tab: ComfyWorkflow
+          reason: 'refused' | 'replaced'
+          legacyContent?: string
+        }
+      >(),
     )
     // Document ids read from storage for restored tabs nobody has shown yet.
     // Loading such a tab would mark it as opened, and opening it would then
@@ -304,10 +319,16 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     }
 
     function rememberOwner(workflowId: string, tab: ComfyWorkflow): void {
+      const fileId = graphIdIn(tab.originalContent)
       refusedInstances.delete(workflowId)
       boundInstances.set(workflowId, {
         tab: toRaw(tab),
         tracker: toRaw(tab.changeTracker),
+        legacyContent:
+          !tab.isTemporary &&
+          (fileId === zeroUuid || getLegacyWorkflowId(fileId))
+            ? (tab.originalContent ?? undefined)
+            : undefined,
       })
     }
 
@@ -344,7 +365,16 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         return false
       if (record.graphId === null || graphId === undefined)
         return !tab.isTemporary
-      return areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
+      if (areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId))
+        return true
+      const owner = boundInstances.get(workflowId) ?? refusal
+      return (
+        owner?.tab === toRaw(tab) &&
+        owner.legacyContent !== undefined &&
+        owner.legacyContent === tab.originalContent &&
+        tab.content === tab.originalContent &&
+        tab.initialState?.id === graphId
+      )
     }
 
     function blockedByOccupant(
@@ -689,8 +719,13 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       if (id === undefined || ownsLoadedGraph(id, tab)) return
       if (claimable(id, tabByWorkflow.value[id], tab)) rememberOwner(id, tab)
       else if (isVerifiedOwner(id, tab)) {
+        const legacyContent = boundInstances.get(id)?.legacyContent
         boundInstances.delete(id)
-        refusedInstances.set(id, { tab: toRaw(tab), reason: 'replaced' })
+        refusedInstances.set(id, {
+          tab: toRaw(tab),
+          reason: 'replaced',
+          legacyContent,
+        })
       }
     }
 
