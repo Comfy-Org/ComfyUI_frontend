@@ -227,6 +227,7 @@ describe('AssetsSidebarListView', () => {
       expect(add).toHaveBeenCalledWith(
         JSON.stringify({
           filename: 'clip.mp4',
+          stored_name: 'clip.mp4',
           type: 'output',
           display_name: 'Clip',
           attachment_ref: 'clip.mp4',

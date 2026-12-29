@@ -166,10 +166,10 @@ describe('MediaAssetCard', () => {
         1,
         JSON.stringify({
           filename: 'a.png',
+          stored_name: 'a.png',
           subfolder: '',
           type: 'output',
           display_name: 'Display A',
-          // The agent composer resolves an attachment from these three.
           attachment_ref: 'a.png',
           media_kind: 'image',
           preview_url: 'http://localhost:3000/api/preview.png',
