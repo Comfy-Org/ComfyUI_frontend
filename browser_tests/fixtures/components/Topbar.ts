@@ -8,6 +8,7 @@ export class Topbar {
   private readonly menuTrigger: Locator
   readonly newWorkflowButton: Locator
   readonly workflowTabs: Locator
+  readonly tabBarDivider: Locator
   readonly tabStrip: Locator
   readonly tabs: Locator
   readonly integratedTabBarActions: Locator
@@ -21,6 +22,7 @@ export class Topbar {
     this.menuTrigger = page.getByTestId('comfy-menu-button')
     this.newWorkflowButton = page.locator('.new-blank-workflow-button')
     this.workflowTabs = page.getByTestId(TestIds.topbar.workflowTabs)
+    this.tabBarDivider = page.getByTestId(TestIds.topbar.tabBarDivider)
     this.tabStrip = this.workflowTabs.getByTestId(
       TestIds.topbar.workflowTabStrip,
     )
@@ -162,6 +164,25 @@ export class Topbar {
     return this._saveWorkflow(workflowName, 'Export (Workflow Image)')
   }
 
+  /**
+   * Submits the filename dialog for `command` without waiting for the save to
+   * be acknowledged, for tests that hold or fail the save request.
+   */
+  async submitSaveDialog(
+    workflowName: string,
+    command:
+      | 'Save'
+      | 'Save As'
+      | 'Export'
+      | 'Export (API)'
+      | 'Export (Workflow Image)' = 'Save',
+  ) {
+    await this.triggerTopbarCommand(['File', command])
+    await this.getSaveDialog().fill(workflowName)
+    await this.page.keyboard.press('Enter')
+    await this.getSaveDialog().waitFor({ state: 'hidden' })
+  }
+
   async _saveWorkflow(
     workflowName: string,
     command:
@@ -171,11 +192,7 @@ export class Topbar {
       | 'Export (API)'
       | 'Export (Workflow Image)',
   ) {
-    await this.triggerTopbarCommand(['File', command])
-    await this.getSaveDialog().fill(workflowName)
-    await this.page.keyboard.press('Enter')
-
-    await this.getSaveDialog().waitFor({ state: 'hidden' })
+    await this.submitSaveDialog(workflowName, command)
 
     if (
       command === 'Export' ||

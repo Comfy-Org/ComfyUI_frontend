@@ -1,13 +1,24 @@
 import type { Point2D, Vector3 } from '@comfyorg/shared-frontend-utils/geometry'
 import * as THREE from 'three'
+import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls'
 
-import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
-
+import {
+  advanceVirtualPointer,
+  clampScaleToStart,
+  uniformScaleFactor,
+} from './gizmoScale'
 import type { GizmoMode, Model3DTransform } from './interfaces'
 import type { PointerNdcSource } from './load3dViewport'
 
 const OFF_SCREEN_POINTER_NDC = { x: 10, y: 10 }
+
+interface ScaleDrag {
+  axis: string
+  startScale: THREE.Vector3
+  pressPx: Point2D
+  virtualPx: Point2D
+}
 
 export class GizmoManager {
   private transformControls: TransformControls | null = null
@@ -23,6 +34,8 @@ export class GizmoManager {
   private orbitControls: OrbitControls
   private onTransformChange?: () => void
   private getPointerNdc?: PointerNdcSource
+  private lastPointerPx: Point2D | null = null
+  private scaleDrag: ScaleDrag | null = null
 
   constructor(
     scene: THREE.Scene,
@@ -49,6 +62,16 @@ export class GizmoManager {
       if (!event.value && this.onTransformChange) {
         this.onTransformChange()
       }
+    })
+
+    this.transformControls.addEventListener('mouseDown', (event) => {
+      this.scaleDrag = event.mode === 'scale' ? this.beginScaleDrag() : null
+    })
+    this.transformControls.addEventListener('objectChange', () => {
+      this.applyScaleDrag()
+    })
+    this.transformControls.addEventListener('mouseUp', () => {
+      this.scaleDrag = null
     })
 
     this.installPointerNdcOverride()
@@ -79,13 +102,58 @@ export class GizmoManager {
       return
     }
     controls._getPointer = (event: PointerEvent) => {
+      const pointerPx = this.trackPointer(event)
       if (!this.getPointerNdc) return original.call(transformControls, event)
-      const ndc = this.getPointerNdc(event.clientX, event.clientY)
+      const ndc = this.getPointerNdc(pointerPx.x, pointerPx.y)
       if (!ndc || (!ndc.inside && !transformControls.dragging)) {
         return { ...OFF_SCREEN_POINTER_NDC, button: event.button }
       }
       return { x: ndc.x, y: ndc.y, button: event.button }
     }
+  }
+
+  private trackPointer(event: PointerEvent): Point2D {
+    const raw = { x: event.clientX, y: event.clientY }
+    const previous = this.lastPointerPx
+    this.lastPointerPx = raw
+    if (!this.transformControls?.dragging) this.scaleDrag = null
+    if (!this.scaleDrag || !previous) return raw
+    this.scaleDrag = {
+      ...this.scaleDrag,
+      virtualPx: advanceVirtualPointer(
+        this.scaleDrag.virtualPx,
+        { x: raw.x - previous.x, y: raw.y - previous.y },
+        Boolean(this.getPointerNdc) && event.shiftKey,
+      ),
+    }
+    return this.scaleDrag.virtualPx
+  }
+
+  private beginScaleDrag(): ScaleDrag | null {
+    const axis = this.transformControls?.axis
+    if (!axis || !this.targetObject || !this.lastPointerPx) return null
+    return {
+      axis,
+      startScale: this.targetObject.scale.clone(),
+      pressPx: this.lastPointerPx,
+      virtualPx: this.lastPointerPx,
+    }
+  }
+
+  private applyScaleDrag(): void {
+    const drag = this.scaleDrag
+    const object = this.targetObject
+    if (!drag || !object || !this.transformControls?.dragging) return
+    if (drag.axis === 'XYZ') {
+      const factor = uniformScaleFactor({
+        x: drag.virtualPx.x - drag.pressPx.x,
+        y: drag.virtualPx.y - drag.pressPx.y,
+      })
+      object.scale.copy(drag.startScale).multiplyScalar(factor)
+      return
+    }
+    const clamped = clampScaleToStart(object.scale, drag.startScale, drag.axis)
+    object.scale.set(clamped.x, clamped.y, clamped.z)
   }
 
   setupForModel(model: THREE.Object3D): void {

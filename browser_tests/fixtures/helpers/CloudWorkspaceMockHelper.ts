@@ -19,6 +19,7 @@ import {
   mockWorkspaceList,
   mockWorkspaceTokenMint,
 } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
 
 import type {
@@ -71,6 +72,19 @@ export class CloudWorkspaceMockHelper {
       .getByRole('button', { name: navLabel, exact: true })
       .click()
     return dialog.getByRole('main')
+  }
+
+  async expectAutoTopUpUsage(status: string, usage: string) {
+    const card = this.page
+      .getByTestId(TestIds.dialogs.settings)
+      .getByTestId('billing-auto-top-up-card')
+    const line = card.getByText(/^Monthly limit:/)
+
+    await expect(card.getByTestId('billing-auto-top-up-status')).toHaveText(
+      status,
+    )
+    await expect(line).toHaveText([usage])
+    await expect(line).toBeVisible()
   }
 
   async setup(

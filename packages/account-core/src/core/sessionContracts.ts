@@ -61,6 +61,7 @@ export type SessionResult =
       readonly httpStatus?: number
       /** The organization an `SSO_REQUIRED` refusal names, when ingest names one. */
       readonly organizationId?: string
+      readonly accountScheduledForDeletion?: true
       /**
        * Why a 2xx exchange produced no credential. Diagnostic only: every
        * reason keeps the TOKEN_EXCHANGE_FAILED code and its handling.

@@ -2018,7 +2018,7 @@
     "inputs": {
       "draft_task_id": {
         "name": "draft_task_id",
-        "tooltip": "פלט ה־draft_task_id של צומת Seedance 2.5 שהורץ עם מודל Seedance 2.5 Draft, או מזהה משימת טיוטה שהודבק. הגדר את בקרת ה־seed של צומת זה לקבוע, אחרת ההרצה הבאה תיצור טיוטה חדשה במקום להשתמש מחדש בזו שבדקת. ניתן לעבד טיוטה במשך 7 ימים לאחר יצירתה."
+        "tooltip": "פלט ה־draft_task_id של הרצת צומת Seedance עם מודל Seedance 2.5 Draft, או מזהה משימת טיוטה שהודבק. הגדירו את בקרת ה־seed של צומת זה לקבועה, אחרת ההרצה הבאה תיצור טיוטה חדשה במקום להשתמש מחדש בזו שבדקתם. ניתן לעבד טיוטה במשך 7 ימים ממועד יצירתה."
       },
       "resolution": {
         "name": "רזולוציה",
@@ -2036,8 +2036,8 @@
     }
   },
   "ByteDance2FirstLastFrameNode": {
-    "description": "יצירת וידאו באמצעות Seedance 2.0 מתמונה של הפריים הראשון ואופציונלית גם מהפריים האחרון.",
-    "display_name": "ByteDance Seedance 2.0 מהפריים הראשון-לאחרון לווידאו",
+    "description": "יצירת וידאו באמצעות Seedance 2.6, 2.5 או 2.0 מתמונת פריים ראשון ומתמונת פריים אחרון אופציונלית.",
+    "display_name": "ByteDance Seedance 2.6: פריים ראשון-אחרון לווידאו",
     "inputs": {
       "control_after_generate": {
         "name": "control after generate"
@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "Seedance 2.5 עבור המודל החדש ביותר, סרטונים באורך של עד 30 שניות ופלט 4k ו-mp4/mov; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב-480p, שבה draft_task_id מעבד את התוצאה הסופית ב-1080p או ב-4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו-720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול-4k; Fast לאופטימיזציית מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
+        "tooltip": "Seedance 2.6 עבור המודל החדש ביותר, סרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.5 עבור סרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב־480p, שה־draft_task_id שלה מעבד את הגרסה הסופית ב־1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו־720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול־4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
       },
       "model_duration": {
         "name": "duration"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "Seedance 2.5 עבור המודל החדש ביותר, סרטונים באורך של עד 30 שניות ופלט 4k ו-mp4/mov; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב-480p, שבה draft_task_id מעבד את התוצאה הסופית ב-1080p או ב-4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו-720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול-4k; Fast לאופטימיזציית מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
+        "tooltip": "Seedance 2.6 עבור המודל החדש ביותר, סרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.5 עבור סרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב־480p, שה־draft_task_id שלה מעבד את הגרסה הסופית ב־1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו־720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול־4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2150,15 +2150,15 @@
     }
   },
   "ByteDance2ReferenceNodeV2": {
-    "description": "יצירה, עריכה או הרחבה של וידאו באמצעות Seedance 2.5 או 2.0 עם תמונות, סרטונים ושמע להפניה. תומך בהפניה רב־אופנית, בעריכת וידאו ובהרחבת וידאו.",
-    "display_name": "ByteDance Seedance 2.5 הפניה לווידאו",
+    "description": "יצירה, עריכה או הארכה של וידאו באמצעות Seedance 2.6, 2.5 או 2.0, עם תמונות, סרטונים ושמע כחומרי עזר. תומך בחומרי עזר רב־אופניים, בעריכת וידאו ובהארכת וידאו.",
+    "display_name": "ByteDance Seedance 2.6: חומרי עזר לווידאו",
     "inputs": {
       "control_after_generate": {
         "name": "בקרה לאחר יצירה"
       },
       "model": {
         "name": "מודל",
-        "tooltip": "Seedance 2.5 עבור המודל החדש ביותר, סרטונים באורך של עד 30 שניות ופלט 4k ו-mp4/mov; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב-480p, שבה draft_task_id מעבד את התוצאה הסופית ב-1080p או ב-4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו-720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול-4k; Fast לאופטימיזציית מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
+        "tooltip": "Seedance 2.6 עבור המודל החדש ביותר, סרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.5 עבור סרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב־480p, שה־draft_task_id שלה מעבד את הגרסה הסופית ב־1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו־720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול־4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
       },
       "model_auto_downscale": {
         "name": "הקטנה אוטומטית"
@@ -2207,15 +2207,15 @@
     }
   },
   "ByteDance2TextToVideoNode": {
-    "description": "יצירת וידאו באמצעות מודלים של Seedance 2.0 על בסיס פרומפט טקסטואלי.",
-    "display_name": "ByteDance Seedance 2.0 טקסט לווידאו",
+    "description": "יצירת וידאו באמצעות המודלים Seedance 2.6, 2.5 או 2.0 על סמך פרומפט טקסטואלי.",
+    "display_name": "ByteDance Seedance 2.6: טקסט לווידאו",
     "inputs": {
       "control_after_generate": {
         "name": "שליטה לאחר יצירה"
       },
       "model": {
         "name": "מודל",
-        "tooltip": "Seedance 2.5 עבור המודל החדש ביותר, סרטונים באורך של עד 30 שניות ופלט 4k ו-mp4/mov; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב-480p, שבה draft_task_id מעבד את התוצאה הסופית ב-1080p או ב-4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו-720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול-4k; Fast לאופטימיזציית מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
+        "tooltip": "Seedance 2.6 עבור המודל החדש ביותר, סרטוני 720p עד 4k באורך של עד 30 שניות; Seedance 2.5 עבור סרטוני 480p עד 4k באורך של עד 30 שניות; Seedance 2.5 Draft לתצוגה מקדימה מהירה ב־480p, שה־draft_task_id שלה מעבד את הגרסה הסופית ב־1080p או 4k בצומת Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash עבור סרטוני 480p ו־720p באורך של עד 30 שניות; Seedance 2.0 לאיכות מרבית ול־4k; Fast למיטוב מהירות; Mini ליצירה המהירה ביותר ובעלות הנמוכה ביותר."
       },
       "model_duration": {
         "name": "משך"
@@ -2408,6 +2408,115 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToMesh": {
+    "description": "הפיכת תמונות של אובייקט יחיד לרשת תלת־ממדית ללא מרקם באמצעות ByteDance Seed3D 3.0, להדפסת תלת־ממד או כמודל בסיס. נדרשת תצוגה קדמית; תצוגה אחורית משלימה את הצד שהתצוגה הקדמית אינה יכולה להציג.",
+    "display_name": "ByteDance Seed3D 3.0: תמונות לרשת תלת־ממדית",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "פרטי תבליט עדינים על פני השטח מתחילים ברמת high. מודלים ברמות low ו־medium הם ברוחב של כ־2 יחידות, וברמת high ומעלה ברוחב של כ־1."
+      },
+      "geometry_quality_face_count": {
+        "name": "face_count"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "image_bottom"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "ה־seed קובע אם הצומת יופעל מחדש; התוצאות אינן דטרמיניסטיות ללא קשר ל־seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToModel": {
+    "description": "הפיכת תמונות של אובייקט יחיד למודל תלת־ממדי עם מרקם באמצעות ByteDance Seed3D 3.0. נדרשת תצוגה קדמית; תצוגה אחורית משלימה את הצד שהתצוגה הקדמית אינה יכולה להציג.",
+    "display_name": "ByteDance Seed3D 3.0: תמונות למודל",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "פרטי תבליט עדינים על פני השטח מתחילים ברמת high. מודלים ברמות low ו־medium הם ברוחב של כ־2 יחידות, וברמת high ומעלה ברוחב של כ־1."
+      },
+      "geometry_quality_face_count": {
+        "name": "מספר_פאות"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "תמונה_תחתונה"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "ה־seed קובע אם הצומת יופעל מחדש; התוצאות אינן דטרמיניסטיות ללא קשר ל־seed."
+      },
+      "texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "מודל_3D",
+        "tooltip": null
+      },
+      "1": {
+        "name": "צבע_בסיס",
+        "tooltip": null
+      },
+      "2": {
+        "name": "מתכתיות",
+        "tooltip": null
+      },
+      "3": {
+        "name": "חספוס",
         "tooltip": null
       }
     }
@@ -4332,6 +4441,15 @@
       },
       "conditioning_to": {
         "name": "התניה אל"
+      }
+    }
+  },
+  "ConditioningEmpty": {
+    "description": "התניה ללא פרומפט, עבור מודלים שאינם משתמשים בו. אין צורך במקודד טקסט.",
+    "display_name": "התניה ריקה",
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -8291,7 +8409,7 @@
       },
       "threshold": {
         "name": "סף",
-        "tooltip": "`result` הוא true כאשר הציון הוא לפחות ערך זה. תמונות נקיות וחדות מקבלות ציון של כ־7 עד 8, ותמונות פגומות מאוד מקבלות כ־3 עד 5."
+        "tooltip": "`result` הוא true כאשר הציון הוא לפחות ערך זה. תמונות נקיות וחדות מקבלות ציון של כ-7 עד 8.5, ותמונות פגומות מאוד מקבלות ציון של כ-2 עד 5."
       },
       "video": {
         "name": "וידאו",
@@ -8334,7 +8452,7 @@
       },
       "threshold": {
         "name": "סף",
-        "tooltip": "התשובה היא כן כאשר ההסתברות ל'כן' היא לפחות ערך זה. תשובות 'כן' ברורות מקבלות ציון של כ־0.85 עד 0.92, לכן 0.9 או יותר דוחה רבות מהן."
+        "tooltip": "התשובה היא yes כאשר ההסתברות ל-yes היא לפחות ערך זה. תשובות yes ברורות מקבלות ציון של כ-0.97 עד 0.99 עם gemini-decision-2, ושל כ-0.85 עד 0.92 עם gemini-decision-1."
       },
       "video": {
         "name": "וידאו",
@@ -12637,6 +12755,25 @@
       }
     }
   },
+  "KandinskyImageSRScheduler": {
+    "description": "ערכי sigma עבור Kandinsky ImageSR, הדוגם בצעד euler יחיד. היצירתיות קובעת את ערך ה-sigma ההתחלתי. הגדילו את התמונה באמצעות bicubic לפי קנה המידה, פצלו אותה לאריחים בגודל 1024x1024 או גדול יותר עם חפיפה של 25{'%'}, קודדו אותם באמצעות FLUX.1 VAE, ומזגו את האריחים המפוענחים באותה חפיפה. אריחים גדולים יותר מקבלים ציון מעט גבוה יותר ומשתמשים ביותר VRAM.",
+    "display_name": "מתזמן Kandinsky ImageSR",
+    "inputs": {
+      "creativity": {
+        "name": "יצירתיות",
+        "tooltip": "ערך גבוה יותר יוצר יותר פרטים חדשים. ערכים שבריים מבצעים אינטרפולציה בין רמות הייחוס."
+      },
+      "scale": {
+        "name": "קנה מידה",
+        "tooltip": "גורם ההגדלה של התמונה; 4 עבור כל גודל גדול יותר. ערכים בין 1, 2 ו-4 מבצעים אינטרפולציה בין רמות הייחוס."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "KarrasScheduler": {
     "display_name": "KarrasScheduler",
     "inputs": {
@@ -15834,11 +15971,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "חלץ matte אלפא בגווני אפור (לבן הוא החזית) התואם לסרטון הקלט פריים אחר פריים. השתמשו ב-Get Video Components וב-Image To Mask כדי להפוך אותו ל-mask. השמע אינו נשמר.",
+    "description": "חלצו מט אלפא בגווני אפור (לבן מייצג את החזית) התואם לווידאו הקלט פריים אחר פריים. מסכות אופציונליות בוחרות לאיזה נושא ליצור מט. השתמשו ב-Get Video Components וב-Image To Mask כדי להפוך את המט למסכה. השמע אינו נשמר.",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "בקרה לאחר יצירה"
+      },
+      "mask_count": {
+        "name": "מספר_מסכות",
+        "tooltip": "מספר מסכות הנושא לשליחה. עם 0, ‏LTX יוצר מט עבור הנושא הראשי. התחילו עם מסכה בפריים 0; מסכות נוספות הפזורות לאורך הקליפ שומרות על מעקב אחר נושא שנע במהירות."
       },
       "seed": {
         "name": "seed",
@@ -15846,7 +15987,7 @@
       },
       "video": {
         "name": "וידאו",
-        "tooltip": "עד 10 שניות, לכל היותר 3840x2160 בכל כיוון."
+        "tooltip": "לכל היותר 3840x2160 בכל כיוון, והצלע הקצרה היא לפחות 480. עד 3072 פריימים ב-1080p, 2800 פריימים ב-1440p ו-720 פריימים ב-4K."
       }
     },
     "outputs": {
@@ -15874,6 +16015,40 @@
       "video": {
         "name": "וידאו",
         "tooltip": "הקומפוזיט הגס: הרכיב שכבר הוצב מעל חומר הגלם. 20 עד 60 fps, עד 20 שניות, לפחות 448x256 ולכל היותר 3840x2176 בכל כיוון. עד 761 פריימים ב-1080p, ‏417 פריימים ב-1440p ו-185 פריימים ב-4K."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "רנדרו פריסת 3D, כגון רינדור חימר או playblast של viewport, במראה של תמונת ייחוס. הפריסה קובעת את המצלמה, התנועה והתזמון; תמונת המראה הופכת לפריים הראשון. שומר על הגודל, קצב הפריימים, מספר הפריימים והשמע.",
+    "display_name": "פריסת וידאו LTX לרינדור",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "keyframes": {
+        "name": "פריימים מרכזיים",
+        "tooltip": "כמה פריימים נוספים של הפריסה המרונדרת להצמיד לקליפ."
+      },
+      "look": {
+        "name": "מראה",
+        "tooltip": "הפריים הראשון של הפריסה, מרונדר במראה הסופי, למשל באמצעות מודל לעריכת תמונות. התמונה נחתכת מהמרכז כדי להתאים לווידאו. תמונת מראה המציגה סצנה אחרת מחליפה את תוכן הפריסה."
+      },
+      "prompt": {
+        "name": "פרומפט",
+        "tooltip": "תארו את הרינדור. תמונת המראה מכתיבה את התוצאה, לכן ברירת המחדל פועלת כאשר היא תואמת לפריסה. אובייקטים המוזכרים כאן יכולים להופיע גם אם אינם קיימים בפריסה."
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "זרע לקביעה אם הצומת אמור לרוץ שוב; התוצאות בפועל אינן דטרמיניסטיות ללא קשר לזרע."
+      },
+      "video": {
+        "name": "וידאו",
+        "tooltip": "הפריסה. 20 עד 60 fps, עד 385 פריימים, הצלע הארוכה לכל היותר 1920 והצלע הקצרה לפחות 512."
       }
     },
     "outputs": {
@@ -17866,6 +18041,96 @@
       },
       "model_seed": {
         "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoApi": {
+    "description": "יוצר וידאו עם שמע מפרומפט טקסט, עם אפשרות להנחיה באמצעות תמונות ושמע של ייחוס, באמצעות מודל Muse Video של Meta.",
+    "display_name": "Meta Muse Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "המודל שבו יש להשתמש."
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_ratio": {
+        "name": "יחס"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoEditApi": {
+    "description": "עורך סרטונים קיימים או פועל לפיהם בהנחיית פרומפט טקסטואלי באמצעות מודל Muse Video של Meta.",
+    "display_name": "עריכת וידאו Meta Muse",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "המודל שבו יש להשתמש."
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_ratio": {
+        "name": "יחס"
+      },
+      "model_seed": {
+        "name": "זרע"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoExtendApi": {
+    "description": "מרחיב סרטון קיים בהנחיית פרומפט טקסטואלי באמצעות מודל Muse Video של Meta.",
+    "display_name": "הרחבת וידאו Meta Muse",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "המודל שבו יש להשתמש."
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_ratio": {
+        "name": "יחס"
+      },
+      "model_seed": {
+        "name": "זרע"
       }
     },
     "outputs": {
@@ -21724,6 +21989,61 @@
       }
     }
   },
+  "MossImageNode": {
+    "description": "יוצר תמונה באמצעות MOSS Image מפרומפט, עם תיבות תוחמות אופציונליות למיקום אובייקטים וטקסט.",
+    "display_name": "תמונת MOSS",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "יחס_ממדים"
+      },
+      "bounding_boxes": {
+        "name": "bounding_boxes",
+        "tooltip": "תיבות אופציונליות מתוך Create Bounding Boxes, הממקמות אובייקטים או טקסט בתמונה. המיקומים יחסיים לקנבס, לכן יש לספק את יחס הממדים של התמונה."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "guidance_scale": {
+        "name": "סולם_הנחיה",
+        "tooltip": "מידת ההיצמדות לפרומפט. MOSS ממליצה על 3 עד 6, וערכים גבוהים יותר עבור פרומפטים קצרים."
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "SFT מרנדר טקסט באופן מהימן יותר. Base הוא המודל שלפני הכוונון העדין, ובעל מראה שונה."
+      },
+      "negative_prompt": {
+        "name": "פרומפט_שלילי",
+        "tooltip": "מה להציג פחות. אין לכך השפעה כאשר סולם ההנחיה הוא 1."
+      },
+      "prompt": {
+        "name": "פרומפט",
+        "tooltip": "מה ליצור. בעת שימוש בתיבות תוחמות, תארו כאן את הסצנה והסגנון הכלליים. הפרומפט והתיבות פועלים יחד בצורה מיטבית כאשר אורכם הכולל נמוך מ-10,000 תווים."
+      },
+      "prompt_enhance": {
+        "name": "שיפור_פרומפט",
+        "tooltip": "אפשרו ל-MOSS לנסח מחדש את הפרומפט בפירוט רב יותר, דבר שמועיל במיוחד לפרומפטים קצרים. התוצאות ישתנו גם עם אותו זרע. אינו בשימוש ואינו מחויב כאשר מחוברות תיבות תוחמות."
+      },
+      "resolution": {
+        "name": "רזולוציה"
+      },
+      "seed": {
+        "name": "זרע"
+      },
+      "steps": {
+        "name": "צעדים",
+        "tooltip": "פחות צעדים מהירים יותר אך מפורטים פחות. MOSS ממליצה על לפחות 50."
+      },
+      "watermark": {
+        "name": "סימן מים",
+        "tooltip": "האם להוסיף לתמונה סימן מים \"נוצר באמצעות AI\"."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MultiGPU_WorkUnits": {
     "description": "מכין את המודל להאצת דגימה באמצעות פיצול יחידות עבודה.\n\nיש למקם לאחר צמתים שמשנים את אובייקט המודל עצמו, כגון צומת קומפילציה או צומת החלפת קשב.\n\nמלבד חריגות אלו, ניתן למקם צומת זה בכל סדר.",
     "display_name": "פיצול תור CFG לריבוי GPU",
@@ -24272,6 +24592,76 @@
       }
     }
   },
+  "QuiverIconsNode": {
+    "description": "יצירת ערכה מתואמת של קובצי SVG לסמלים מתוך תיאור סגנון משותף אחד באמצעות Quiver AI.",
+    "display_name": "ערכת סמלים של Quiver",
+    "inputs": {
+      "colors": {
+        "name": "צבעים",
+        "tooltip": "צבעי הקסדצימליים מופרדים בפסיקים, שמהם יש לצייר את הערכה, כגון #0f172a, #f97316. השאר ריק כדי לאפשר למודל לבחור."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "fill_style": {
+        "name": "fill_style",
+        "tooltip": "האם הסמלים מצוירים כקווי מתאר או כצורות מלאות."
+      },
+      "height": {
+        "name": "גובה",
+        "tooltip": "גובה קנבס ה-SVG של הפלט (viewBox), ביחידות משתמש. יש להגדיר גם רוחב וגם גובה כדי לשלוט בגודל הפלט וביחס הממדים; השאר אחד מהם בערך 0 כדי לאפשר למודל לבחור, מה שבדרך כלל יוצר קנבס מרובע."
+      },
+      "line_cap": {
+        "name": "line_cap",
+        "tooltip": "אופן ציור קצוות קווים פתוחים."
+      },
+      "model": {
+        "name": "מודל",
+        "tooltip": "המודל המשמש לציור הערכה. Telos מבצע יותר הסקה לגבי מבנה ושומר טוב יותר על פרטים בסמלים מורכבים, במחיר דומה."
+      },
+      "save_style": {
+        "name": "save_style",
+        "tooltip": "בקשה מ-Quiver לשמור את סגנון ההרצה הזו ולהחזיר את המזהה שלו, כדי שהרצות מאוחרות יותר יוכלו להרחיב את הערכה. בכפוף למדיניות האחסון של ארגון Quiver שלך."
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "זרע לקביעה אם הצומת צריך לרוץ מחדש; התוצאות בפועל אינן דטרמיניסטיות ללא קשר לזרע."
+      },
+      "stroke_width": {
+        "name": "stroke_width",
+        "tooltip": "רוחב קו מדויק עבור כל קו מתאר, ביחידות משתמש. הערך 0 מאפשר למודל לבחור."
+      },
+      "style_prompt": {
+        "name": "style_prompt",
+        "tooltip": "המראה המשותף לכל סמל בערכה, כגון עובי הקו, קצוות הקווים, פינות, צבע וכמות הפרטים לשימוש."
+      },
+      "style_ref": {
+        "name": "style_ref",
+        "tooltip": "מזהה סגנון שמור מהרצה קודמת, לציור נושאים חדשים באותו סגנון. מקבל עדיפות על פני פרומפט הסגנון, תמונות הייחוס ופקדי הסגנון שלהלן."
+      },
+      "style_reference_images": {
+        "name": "style_reference_images",
+        "tooltip": "עד 14 סמלים קיימים שמהם ניתן להעתיק את הסגנון."
+      },
+      "subjects": {
+        "name": "נושאים",
+        "tooltip": "נושא אחד לכל סמל בכל שורה, עד 9. הנושאים חייבים להיות שונים זה מזה; שורות ריקות מתעלמים מהן."
+      },
+      "width": {
+        "name": "רוחב",
+        "tooltip": "רוחב קנבס ה-SVG של הפלט (viewBox), ביחידות משתמש. יש להגדיר גם רוחב וגם גובה כדי לשלוט בגודל הפלט וביחס הממדים; השאר אחד מהם בערך 0 כדי לאפשר למודל לבחור, מה שבדרך כלל יוצר קנבס מרובע."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "קובץ SVG אחד לכל נושא, בסדר שבו הנושאים פורטו."
+      },
+      "1": {
+        "name": "style_ref",
+        "tooltip": "מזהה הסגנון השמור, כאשר save_style ביקש מזהה ו-Quiver שמר אותו. הזן אותו בחזרה אל style_ref כדי להוסיף נושאים באותו סגנון."
+      }
+    }
+  },
   "QuiverImageToSVGNode": {
     "description": "המרת תמונה רסטרית ל-SVG באמצעות Quiver AI.",
     "display_name": "המרת תמונת Quiver ל-SVG (מדור קודם)",
@@ -26190,6 +26580,10 @@
       "0": {
         "name": "model_file",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
       }
     }
   },
@@ -26267,6 +26661,53 @@
       "0": {
         "name": "model_file",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_PolyGen": {
+    "description": "יצירת מודל נקי בעל מספר פוליגונים נמוך מתמונות, טקסט, משימת Rodin או מודל 3D קיים.",
+    "display_name": "Rodin 3D חכם בעל מספר פוליגונים נמוך",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "לא נשלח אל Rodin. שנה אותו כדי להפעיל שוב עם אותם קלטים."
+      },
+      "source": {
+        "name": "מקור"
+      },
+      "source_face_count": {
+        "name": "face_count"
+      },
+      "source_geometry_file_format": {
+        "name": "geometry_file_format"
+      },
+      "source_material": {
+        "name": "חומר"
+      },
+      "source_mesh_mode": {
+        "name": "mesh_mode"
+      },
+      "source_resolution": {
+        "name": "רזולוציה"
+      },
+      "source_texture_mode": {
+        "name": "texture_mode"
+      },
+      "source_uhd_texture": {
+        "name": "uhd_texture"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
+        "tooltip": null
       }
     }
   },
@@ -26294,6 +26735,44 @@
       },
       "1": {
         "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_Rigging": {
+    "description": "הוסף שלד ומשקלי עור לדמות או ליצור תלת־ממדיים, עם הנפשת מלאי אופציונלית.",
+    "display_name": "ריגינג Rodin 3D",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "קובץ GLB, FBX, OBJ, STL או USDZ של דמות אחת, העומדת זקופה ופונה קדימה: ‎+Y למעלה ו־+Z קדימה, או ‎+Z למעלה ו־-Y קדימה עבור STL. חבר אחד מבין זה או rodin_task_id."
+      },
+      "rodin_task_id": {
+        "name": "rodin_task_id",
+        "tooltip": "מזהה משימה מצומת Rodin Gen-2.5. חבר אחד מבין זה או model_3d."
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "לא נשלח אל Rodin. שנה אותו כדי להפעיל שוב עם אותם קלטים."
+      },
+      "skeleton": {
+        "name": "שלד",
+        "tooltip": "auto בוחר את השלד הקרוב ביותר. בחר שלד בעצמך כדי להוסיף הנפשה."
+      },
+      "skeleton_export_format": {
+        "name": "export_format"
+      },
+      "skinning_method": {
+        "name": "skinning_method",
+        "tooltip": "האופן שבו המשטח עוקב אחר העצמות. נסה את האפשרות השנייה אם חלקים נמתחים או נקרעים."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
         "tooltip": null
       }
     }
@@ -29741,7 +30220,7 @@
       },
       "generate_type": {
         "name": "generate_type",
-        "tooltip": "Geometry מחזיר רשת ללא מרקם בפורמט GLB בלבד."
+        "tooltip": "גאומטריה מחזירה רשת ללא מרקם כ־GLB בלבד, שגם פלט ה־OBJ נושא."
       },
       "generate_type_bake_lighting": {
         "name": "bake_lighting"
@@ -29809,7 +30288,7 @@
       },
       "generate_type": {
         "name": "סוג יצירה",
-        "tooltip": "גאומטריה מחזירה רשת ללא מרקם בפורמט GLB בלבד."
+        "tooltip": "גאומטריה מחזירה רשת ללא מרקם כ־GLB בלבד, שגם פלט ה־OBJ נושא."
       },
       "generate_type_bake_lighting": {
         "name": "אפיית תאורה"
@@ -31617,7 +32096,7 @@
       },
       "quad": {
         "name": "ריבוע",
-        "tooltip": "פלט רשת quad. ‏Tripo מספקת רשתות quad כ-FBX, לכן התוצאה מגיעה בפלט FBX ופלט GLB נשאר ריק."
+        "tooltip": "פלט רשת מרובעים. Tripo מספקת רשתות מרובעים כ־FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31657,11 +32136,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "ריק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש־Tripo החזירה אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו־FBX מכילים את אותו הקובץ."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "מתמלא רק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש־Tripo החזירה אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו־FBX מכילים את אותו הקובץ."
       }
     }
   },
@@ -31698,7 +32177,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "פלט רשת quad. ‏Tripo מספקת רשתות quad כ-FBX, לכן התוצאה מתקבלת בפלט FBX ופלט GLB נשאר ריק."
+        "tooltip": "פלט רשת מרובעים. Tripo מספקת רשתות מרובעים כ־FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31730,11 +32209,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ריק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש־Tripo החזירה אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו־FBX מכילים את אותו הקובץ."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "מאוכלס רק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש־Tripo החזירה אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו־FBX מכילים את אותו הקובץ."
       }
     }
   },
@@ -31854,7 +32333,7 @@
       },
       "quad": {
         "name": "ריבוע",
-        "tooltip": "פלט רשת quad. ‏Tripo מספקת רשתות quad כ-FBX, לכן התוצאה מגיעה בפלט FBX ופלט GLB נשאר ריק."
+        "tooltip": "פלט רשת מרובעים. Tripo מספקת רשתות מרובעים כ־FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31890,11 +32369,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "ריק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש־Tripo החזירה אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו־FBX מכילים את אותו הקובץ."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "מאוכלס רק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש־Tripo החזירה אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו־FBX מכילים את אותו הקובץ."
       }
     }
   },
@@ -32116,11 +32595,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ריק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש־Tripo החזירה אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו־FBX מכילים את אותו הקובץ."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "מאוכלס רק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש־Tripo החזירה אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו־FBX מכילים את אותו הקובץ."
       }
     }
   },
@@ -32176,11 +32655,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ריק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש־Tripo החזירה אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו־FBX מכילים את אותו הקובץ."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "מאוכלס רק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       }
     }
   },
@@ -32239,11 +32718,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ריק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "מאוכלס רק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       }
     }
   },
@@ -32281,11 +32760,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "מאוכלס כאשר out_format הוא glb."
+        "tooltip": "המודל בתבנית out_format. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "מאוכלס כאשר out_format הוא fbx."
+        "tooltip": "המודל בתבנית out_format. ‏GLB ו-FBX מכילים את אותו קובץ."
       }
     }
   },
@@ -32310,7 +32789,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "פלט רשת מרובעת. Tripo מספקת רשתות מרובעות כ-FBX, לכן התוצאה מגיעה בפלט FBX ופלט GLB נשאר ריק."
+        "tooltip": "פלט רשת quad. ‏Tripo מספקת רשתות quad כ-FBX."
       }
     },
     "outputs": {
@@ -32324,11 +32803,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "ריק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "מאוכלס רק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       }
     }
   },
@@ -32385,11 +32864,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "מאוכלס כאשר out_format הוא glb."
+        "tooltip": "המודל בתבנית out_format. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "מאוכלס כאשר out_format הוא fbx."
+        "tooltip": "המודל בתבנית out_format. ‏GLB ו-FBX מכילים את אותו קובץ."
       }
     }
   },
@@ -32481,11 +32960,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ריק כאשר מודל המקור הוא FBX."
+        "tooltip": "המודל בתבנית של מודל המקור: FBX עבור מקור FBX כגון רשת quad, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "מאוכלס רק כאשר מודל המקור הוא FBX, למשל רשת רבועים."
+        "tooltip": "המודל בתבנית של מודל המקור: FBX עבור מקור FBX כגון רשת quad, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "3": {
         "name": "אטלס UV",
@@ -32624,7 +33103,7 @@
       },
       "quad": {
         "name": "ריבוע",
-        "tooltip": "פלט רשת quad. ‏Tripo מספק רשתות quad כ-FBX, לכן התוצאה מתקבלת בפלט FBX ופלט GLB נשאר ריק."
+        "tooltip": "פלט רשת quad. ‏Tripo מספקת רשתות quad כ-FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32661,11 +33140,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "ריק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "מאוכלס רק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       }
     }
   },
@@ -32705,7 +33184,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "פלט רשת quad. ‏Tripo מספקת רשתות quad כ-FBX, לכן התוצאה מתקבלת בפלט FBX ופלט GLB נשאר ריק."
+        "tooltip": "פלט רשת quad. ‏Tripo מספקת רשתות quad כ-FBX."
       },
       "smart_low_poly": {
         "name": "low-poly חכם",
@@ -32734,11 +33213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ריק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "מתמלא רק כאשר quad מופעל."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX כאשר quad מופעל, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       }
     }
   },
@@ -32797,11 +33276,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "ריק כאשר המקור הוא רשת מרובעת או ייבוא FBX."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX עבור רשתות quad וייבואי FBX, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Tripo מחזיר FBX עבור רשתות מרובעות וייבואי FBX; אחרת ריק."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX עבור רשתות quad וייבואי FBX, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       }
     }
   },
@@ -32852,11 +33331,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ריק כאשר המקור הוא רשת מרובעת או ייבוא FBX."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX עבור רשתות quad וייבואי FBX, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Tripo מחזיר FBX עבור רשתות מרובעות וייבוא FBX; ריק אחרת."
+        "tooltip": "המודל כפי ש-Tripo החזיר אותו: FBX עבור רשתות quad וייבואי FBX, אחרת GLB. ‏GLB ו-FBX מכילים את אותו קובץ."
       }
     }
   },
@@ -37010,6 +37489,35 @@
     "outputs": {
       "0": {
         "name": "רשת",
+        "tooltip": null
+      }
+    }
+  },
+  "YuE2EncodeAceMusicFlashAudioCodes": {
+    "description": "מקודד קודי שמע מ-ACE Music Flash Generate Music באמצעות מקודד הטקסט YuE2. חברו את seconds אל Empty YuE2 Latent Audio.",
+    "display_name": "YuE2 קידוד קודי שמע של ACE Music Flash",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "CLIP מנקודת הביקורת של YuE2."
+      },
+      "conditioning": {
+        "name": "התניה",
+        "tooltip": "התניה מ-ACE Music Flash Generate Music."
+      },
+      "lyrics": {
+        "name": "מילות שיר"
+      },
+      "style": {
+        "name": "סגנון"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "שניות",
         "tooltip": null
       }
     }

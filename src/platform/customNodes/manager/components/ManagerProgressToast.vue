@@ -21,6 +21,8 @@ const { isRestarting, isRestartCompleted, applyChanges } = useApplyChanges()
 
 const isExpanded = ref(false)
 const activeTab = ref('installation')
+const failedCountAtRestart = ref(0)
+let toastSession = 0
 
 const tabs = computed(() => [
   {
@@ -45,6 +47,14 @@ const isInProgress = computed(
 const hasSuccessfulTasks = computed(
   () => comfyManagerStore.succeededTasksIds.length > 0,
 )
+const failedTasksMessage = computed(() => {
+  const count = comfyManagerStore.failedTasksIds.length
+  return t('manager.someTasksFailed', { count }, count)
+})
+const restartFailedTasksMessage = computed(() => {
+  const count = failedCountAtRestart.value
+  return t('manager.someTasksFailed', { count }, count)
+})
 
 const completedTasksCount = computed(
   () => Object.keys(comfyManagerStore.taskHistory).length,
@@ -64,7 +74,9 @@ const currentTaskName = computed(() => {
     return t('manager.restartingBackend')
   }
   if (isRestartCompleted.value) {
-    return t('manager.extensionsSuccessfullyInstalled')
+    return failedCountAtRestart.value
+      ? t('manager.restartCompleted')
+      : t('manager.extensionsSuccessfullyInstalled')
   }
   if (!comfyManagerStore.taskLogs.length)
     return t('manager.installingDependencies')
@@ -75,9 +87,17 @@ const currentTaskName = computed(() => {
 const announcement = computed(() => {
   if (comfyManagerStore.queueError && isInProgress.value)
     return t('manager.queueWaitingToContinue')
+  if (isRestartCompleted.value && failedCountAtRestart.value) {
+    const count = failedCountAtRestart.value
+    return t('manager.restartCompletedSomeTasksFailed', { count }, count)
+  }
   if (isRestarting.value || isRestartCompleted.value)
     return currentTaskName.value
   if (isInProgress.value) return t('manager.installingDependencies')
+  if (hasSuccessfulTasks.value && comfyManagerStore.failedTasksIds.length) {
+    const count = comfyManagerStore.failedTasksIds.length
+    return t('manager.restartToApplyChangesSomeTasksFailed', { count }, count)
+  }
   if (hasSuccessfulTasks.value) return t('manager.restartToApplyChanges')
   if (comfyManagerStore.failedTasksIds.length) return t('g.failed')
   return t('g.completed')
@@ -146,15 +166,35 @@ whenever(
 )
 whenever(() => !isExpanded.value, resetUserScrolling)
 
+// A task added after a restart starts a new batch: leave the restart-completed
+// state so its Apply Changes/completion copy does not apply to the new tasks.
+// failedCountAtRestart is kept so the retained failure snapshot still shows.
+whenever(
+  () => comfyManagerStore.taskLogs.length,
+  (length, previous) => {
+    if (previous !== undefined && length > previous) {
+      isRestartCompleted.value = false
+    }
+  },
+)
+
 function closeToast() {
+  toastSession++
   comfyManagerStore.resetTaskState()
   isRestartCompleted.value = false
   isExpanded.value = false
+  failedCountAtRestart.value = 0
 }
 
 async function handleRestart() {
+  failedCountAtRestart.value = comfyManagerStore.failedTasksIds.length
+  const session = toastSession
+  const closeUnlessTasksFailed = () => {
+    if (session !== toastSession || failedCountAtRestart.value) return
+    closeToast()
+  }
   try {
-    await applyChanges(closeToast)
+    await applyChanges(closeUnlessTasksFailed)
   } catch (err) {
     console.error('[ManagerProgressToast] Restart failed:', err)
   }
@@ -281,12 +321,20 @@ onBeforeUnmount(() => {
               <span>{{ currentTaskName }}</span>
             </template>
             <template v-else-if="isRestartCompleted">
-              <span class="mr-2">🎉</span>
+              <span class="mr-2">{{ failedCountAtRestart ? '✅' : '🎉' }}</span>
               <span>{{ currentTaskName }}</span>
+              <span v-if="failedCountAtRestart" class="ml-2 text-destructive">{{
+                restartFailedTasksMessage
+              }}</span>
             </template>
             <template v-else-if="hasSuccessfulTasks">
               <span class="mr-2">✅</span>
               <span>{{ t('manager.restartToApplyChanges') }}</span>
+              <span
+                v-if="comfyManagerStore.failedTasksIds.length"
+                class="ml-2 text-destructive"
+                >{{ failedTasksMessage }}</span
+              >
             </template>
             <span
               v-else-if="comfyManagerStore.failedTasksIds.length"
@@ -321,7 +369,7 @@ onBeforeUnmount(() => {
               {{ t('manager.applyChanges') }}
             </Button>
             <Button
-              v-if="!isRestartCompleted"
+              v-if="!isRestartCompleted || failedCountAtRestart"
               variant="muted-textonly"
               size="sm"
               class="rounded-full font-bold"

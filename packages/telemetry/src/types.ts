@@ -217,6 +217,8 @@ export interface AssetDownloadMetadata {
  * the ones absent from the data.
  */
 export interface BootstrapCompleteMetadata {
+  custom_load_mode?: 'deadline' | 'parallel'
+  custom_script_count_bucket?: '0' | '1-5' | '6-20' | '21+'
   total_ms: number
   outcome: 'completed' | 'failed' | 'timed_out'
   phase_count: number
@@ -384,6 +386,9 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
   trigger_source?: ExecutionTriggerSource
   view_mode: AppMode
   is_app_mode: boolean
+  is_app?: boolean
+  search_id?: string
+  search_session_id?: string
   dock_state: ActionbarDockState
   /** Whether the agent panel was open when the run was submitted. */
   agent_panel_open: boolean
@@ -395,6 +400,10 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
 export interface ExecutionContext {
   is_template: boolean
   workflow_name?: string
+  is_app?: boolean
+  is_app_mode?: boolean
+  search_id?: string
+  search_session_id?: string
   // Template metadata (only present when is_template = true)
   template_source?: string
   template_category?: string
@@ -415,10 +424,19 @@ export interface ExecutionContext {
   trigger_source?: ExecutionTriggerSource
 }
 
+export interface QueuedExecutionSnapshot {
+  workflow_name?: string
+  is_template: boolean
+  is_app: boolean
+  is_app_mode: boolean
+  search_id?: string
+  search_session_id?: string
+}
+
 /**
  * Execution error metadata
  */
-export interface ExecutionErrorMetadata {
+export interface ExecutionErrorMetadata extends Partial<QueuedExecutionSnapshot> {
   jobId: string
   nodeId?: string
   nodeType?: string
@@ -501,7 +519,7 @@ export type ExecutionOutcomeMetadata = ExecutionOutcomeBaseMetadata &
 /**
  * Execution success metadata
  */
-export interface ExecutionSuccessMetadata {
+export interface ExecutionSuccessMetadata extends Partial<QueuedExecutionSnapshot> {
   jobId: string
 }
 
@@ -527,6 +545,9 @@ export interface TemplateMetadata {
   template_license?: string
   template_catalog_source?: string
   template_catalog_version?: string
+  open_source?: WorkflowOpenSource
+  search_id?: string
+  search_session_id?: string
 }
 
 /**
@@ -563,9 +584,12 @@ export interface WorkflowImportMetadata {
     | 'file_button'
     | 'file_drop'
     | 'template'
+    | 'launcher_search'
     | 'shared_url'
     | 'unknown'
   share_id?: string
+  search_id?: string
+  search_session_id?: string
   /**
    * Kind of file that carried the workflow. Set only for `file_drop` opens.
    */
@@ -729,6 +753,8 @@ export interface SearchQueryMetadata {
  * Node added metadata. `source` indicates how the user initiated the add.
  * `file_drop` / `file_drop_alt`: a dropped media file added as a Load node
  * (`_alt` when Alt was held).
+ * `agent_live_turn`: a node the in-app Agent added to the open canvas during
+ * a live turn.
  * Bulk additions during workflow load are excluded — workflow_imported
  * already covers that.
  */
@@ -740,6 +766,7 @@ export type NodeAddSource =
   | 'file_drop'
   | 'file_drop_alt'
   | 'programmatic'
+  | 'agent_live_turn'
   | 'unknown'
 
 export interface NodeAddedMetadata {
@@ -1025,6 +1052,26 @@ export type ProjectUnsavedDialogChoice =
 
 export type ProjectMutationOutcome = 'succeeded' | 'failed'
 
+export type ProjectFailureKind =
+  | 'limit_reached'
+  | 'not_available'
+  | 'permission_denied'
+  | 'project_frozen'
+  | 'name_taken'
+  | 'invalid_request'
+  | 'not_workspace_member'
+  | 'not_found'
+  | 'unknown'
+
+export type ProjectCreateBlockedReason = 'limit_reached' | 'frozen'
+
+export type ProjectUpgradeSurface =
+  | 'blocked_dialog'
+  | 'limit_notice'
+  | 'frozen_notice'
+
+export type ProjectUpgradeOutcome = 'opened' | 'unavailable'
+
 export type ProjectCopyOpenOutcome =
   | 'opened'
   | 'stayed'
@@ -1077,6 +1124,27 @@ export type ProjectsTelemetryEvent =
         readonly outcome: ProjectMutationOutcome
         readonly name_left_default: boolean
         readonly member_count_bucket: ProjectCountBucket
+        readonly failure_kind?: ProjectFailureKind
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_UPDATED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly failure_kind?: ProjectFailureKind
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_CREATE_BLOCKED_SHOWN
+      readonly properties: {
+        readonly reason: ProjectCreateBlockedReason
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_UPGRADE_CLICKED
+      readonly properties: {
+        readonly surface: ProjectUpgradeSurface
+        readonly outcome: ProjectUpgradeOutcome
       }
     }
   | {
@@ -1130,6 +1198,38 @@ export type ProjectsTelemetryEvent =
       readonly properties: {
         readonly reason: ProjectRunTargetUnavailableReason
       }
+    }
+
+export type LineagePin = 'verified' | 'mismatch' | 'none' | 'unavailable'
+
+export type LineageExportOutcome = 'downloaded' | 'limited' | 'failed'
+
+export type LineageTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PANEL_OPENED
+      readonly properties: { readonly is_upload: boolean }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_INPUTS_VIEWED
+      readonly properties: {
+        readonly recorded: boolean
+        readonly ok_count: number
+        readonly ambiguous_count: number
+        readonly deleted_count: number
+        readonly external_count: number
+        readonly unavailable_count: number
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PIN_VIEWED
+      readonly properties: {
+        readonly pin: LineagePin
+        readonly has_version: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_EXPORT_CREATED
+      readonly properties: { readonly outcome: LineageExportOutcome }
     }
 
 /**
@@ -1210,7 +1310,10 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'model_search'
     | 'download_failure'
     | 'new_tab'
+  /** Sign-in state at open; `unknown` while auth is still starting. */
+  auth_state: AgentPanelAuthState
 }
+export type AgentPanelAuthState = 'signed_in' | 'signed_out' | 'unknown'
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
   | 'tour_active'
@@ -1242,6 +1345,7 @@ export type AgentConsentOfferExit =
   | 'card_already_seen'
   /** This launch is past the panel's automatic-open launches. */
   | 'activation_window_complete'
+  | 'host_declined'
   /** The first-run startup probe rejected. */
   | 'startup_probe_failed'
   /**
@@ -1742,6 +1846,7 @@ export type AgentGraphProjectionStage =
   | 'applied_deferred'
   | 'discarded'
   | 'reverted'
+  | 'read_back'
 
 /**
  * Projection telemetry for agent and actorless frames and for reverted human
@@ -1772,6 +1877,10 @@ export interface AgentGraphProjectionMetadata extends Record<string, unknown> {
    *   dashboard would read as applied work.
    * - `reverted` — the host rejected a human batch and the document state it
    *   claimed was put back on the canvas. The counts are that revert's.
+   * - `read_back` — the host acknowledged a human widget edit after a later
+   *   remote value for the same widget had been held back, so that value was
+   *   put on the canvas. `op_id` is the batch's first human op id. Counts how
+   *   often the held-edit repair runs; without it the repair is silent.
    */
   stage: AgentGraphProjectionStage
   added_count: number
@@ -1972,6 +2081,7 @@ export type AgentRequestErrorName =
   | 'TimeoutError'
   | 'AbortError'
   | 'TypeError'
+  | 'AuthStoreError'
   | 'other'
 
 export interface AgentErrorMetadata extends Record<string, unknown> {
@@ -2119,6 +2229,26 @@ export interface VersionUpdateSurfaceResolvedMetadata {
   surface: VersionUpdateSurface
   release_version: string
   action: VersionUpdateSurfaceAction
+}
+
+/**
+ * One pushed-message lifecycle step after eligibility (shown or an ending).
+ */
+export interface MessageLifecycleRecordedMetadata {
+  message_id: string
+  message_version: number
+  kind:
+    | 'shown'
+    | 'collision'
+    | 'deferred'
+    | 'suppressed'
+    | 'dismissed'
+    | 'actioned'
+    | 'completed'
+    | 'expired'
+    | 'displaced'
+  attempt_id: string
+  reason?: string
 }
 
 /**
@@ -2612,6 +2742,9 @@ export interface TelemetryProvider {
   trackVersionUpdateSurfaceResolved?(
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void
+  trackMessageLifecycleRecorded?(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void
 
   // Help center events
   trackHelpCenterOpened?(metadata: HelpCenterOpenedMetadata): void
@@ -2642,6 +2775,8 @@ export interface TelemetryProvider {
   trackCustomDeploymentEvent?(event: CustomDeploymentTelemetryEvent): void
 
   trackProjectsEvent?(event: ProjectsTelemetryEvent): void
+
+  trackLineageEvent?(event: LineageTelemetryEvent): void
 
   // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
@@ -2971,6 +3106,7 @@ export const TelemetryEvents = {
 
   VERSION_UPDATE_SURFACE_SHOWN: 'app:version_update_surface_shown',
   VERSION_UPDATE_SURFACE_RESOLVED: 'app:version_update_surface_resolved',
+  MESSAGE_LIFECYCLE_RECORDED: 'app:message_lifecycle_recorded',
 
   // Page View
   PAGE_VIEW: 'app:page_view',
@@ -3014,6 +3150,14 @@ export const TelemetryEvents = {
   PROJECTS_RUN_TARGET_FALLBACK_APPLIED: 'projects:run_target_fallback_applied',
   PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
     'projects:run_target_unavailable_shown',
+  PROJECTS_PROJECT_UPDATED: 'projects:project_updated',
+  PROJECTS_CREATE_BLOCKED_SHOWN: 'projects:create_blocked_shown',
+  PROJECTS_UPGRADE_CLICKED: 'projects:upgrade_clicked',
+
+  LINEAGE_PANEL_OPENED: 'lineage:panel_opened',
+  LINEAGE_INPUTS_VIEWED: 'lineage:inputs_viewed',
+  LINEAGE_PIN_VIEWED: 'lineage:pin_viewed',
+  LINEAGE_EXPORT_CREATED: 'lineage:export_created',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch',
 } as const
@@ -3104,6 +3248,7 @@ export type TelemetryEventProperties =
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
   | Exclude<ProjectsTelemetryEvent['properties'], undefined>
+  | LineageTelemetryEvent['properties']
   | WidgetFavoriteToggledMetadata
   | PromptEditorExposureMetadata
   | PromptEditorOpenedMetadata
@@ -3113,6 +3258,7 @@ export type TelemetryEventProperties =
   | LinkDedupDropMetadata
   | VersionUpdateSurfaceShownMetadata
   | VersionUpdateSurfaceResolvedMetadata
+  | MessageLifecycleRecordedMetadata
   | HelpCenterOpenedMetadata
   | HelpResourceClickedMetadata
   | HelpCenterClosedMetadata

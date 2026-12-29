@@ -22,6 +22,8 @@ import {
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
+import type { WorkflowLoadContext } from '@/platform/bootstrap/bootstrapTracer'
 import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -99,7 +101,6 @@ import {
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
@@ -107,13 +108,14 @@ import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
 import {
   getDefaultWorkflow,
   initDefaultWorkflow,
-} from '@/platform/workflow/core/services/defaultWorkflowService'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+} from '@/platform/workflow/management/services/defaultWorkflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
   ComfyWorkflow,
   useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import * as missingMediaPipeline from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
@@ -129,6 +131,10 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasResize } from '@/renderer/core/canvas/useCanvasResize'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
@@ -243,10 +249,13 @@ vi.mock(import('./pnginfo'), () => ({
 }))
 
 vi.mock(import('@/renderer/core/canvas/useCanvasResize'), { spy: true })
-vi.mock(import('@/platform/workflow/core/services/defaultWorkflowService'), {
-  spy: true,
-})
-vi.mock(import('@/platform/workflow/core/services/workflowService'), {
+vi.mock(
+  import('@/platform/workflow/management/services/defaultWorkflowService'),
+  {
+    spy: true,
+  },
+)
+vi.mock(import('@/platform/workflow/management/services/workflowService'), {
   spy: true,
 })
 
@@ -945,6 +954,36 @@ describe('ComfyApp', () => {
       )
     })
 
+    it('forwards search attribution and canonical templateName from loadGraphData into the activated workflow and queued snapshot', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'Display Title',
+        {
+          openSource: 'launcher_search',
+          searchId: 'search-load-1',
+          searchSessionId: 'session-load-1',
+          templateName: 'flux_canonical',
+          skipAssetScans: true,
+        },
+      )
+
+      expect(executionContextUtils.getQueuedExecutionSnapshot()).toEqual({
+        is_template: true,
+        workflow_name: 'flux_canonical',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-load-1',
+        search_session_id: 'session-load-1',
+      })
+    })
+
     it('reports a subgraph node whose definition only another workflow has as missing', async () => {
       const foreignSubgraphType = '00000000-0000-4000-8000-0000000003b1'
       const foreignDefinition = createTestSubgraphData({
@@ -1111,6 +1150,18 @@ describe('ComfyApp', () => {
       )
     })
 
+    function traceWorkflowLoads(): WorkflowLoadContext[] {
+      const traced: WorkflowLoadContext[] = []
+      vi.spyOn(bootstrapTracer, 'traceWorkflowVital').mockImplementation(
+        async (_vital, work, describe) => {
+          const result = await work()
+          traced.push(describe(result))
+          return result
+        },
+      )
+      return traced
+    }
+
     it('reports the load outcome explicitly: true on success', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -1121,6 +1172,7 @@ describe('ComfyApp', () => {
     })
 
     it('resolves false, not rejects, when graph configure fails', async () => {
+      const traced = traceWorkflowLoads()
       app.canvasElRef.value = document.createElement('canvas')
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -1136,7 +1188,6 @@ describe('ComfyApp', () => {
       ).resolves.toBe(false)
 
       expect(showDialog).toHaveBeenCalledOnce()
-      // The finally still repairs the URL even on the handled-failure path.
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
         7,
@@ -1145,6 +1196,7 @@ describe('ComfyApp', () => {
         'onGraphLoadError',
         expect.objectContaining({ message: 'bad workflow json' }),
       )
+      expect(traced).toEqual([{ outcome: 'failed' }])
     })
 
     it('keeps the graph contents and awaiting node types when post-configure node resizing fails', async () => {
@@ -1319,6 +1371,54 @@ describe('ComfyApp', () => {
       expect(owned.subgraphs.has(subgraph.id)).toBe(true)
       expect(active.subgraphs.has(subgraph.id)).toBe(false)
       expect(app.rootGraph).toBe(active)
+    })
+
+    it('describes each workflow load with the nodes of its root graph and subgraphs', async () => {
+      const traced = traceWorkflowLoads()
+      const nodeType = 'test/workflow-load-counted'
+      LiteGraph.registerNodeType(nodeType, class extends LGraphNode {})
+      onTestFinished(() => {
+        delete LiteGraph.registered_node_types[nodeType]
+      })
+      app.canvasElRef.value = document.createElement('canvas')
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/counted.json',
+          modified: 0,
+          size: 0,
+        }),
+      )
+      workflow.adoptGraph(new LGraph())
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      const subgraph = createTestSubgraph({
+        rootGraph: createTestRootGraph(),
+        nodeCount: 3,
+      })
+      const rootNode = (id: number) => ({
+        id,
+        type: nodeType,
+        pos: [0, 0],
+        size: [100, 50],
+        flags: {},
+        order: id,
+        mode: 0,
+        properties: {},
+      })
+      const data = zComfyWorkflow.parse({
+        ...createWorkflowGraphData(),
+        last_node_id: 2,
+        nodes: [rootNode(1), rootNode(2)],
+        definitions: { subgraphs: [subgraph.asSerialisable()] },
+      })
+      workflow.changeTracker = new ChangeTracker(workflow, data)
+
+      await app.loadGraphData(data, false, false, workflow)
+      await app.loadGraphData(data, true, false, null)
+
+      expect(traced).toEqual([
+        { outcome: 'loaded', node_count: 5 },
+        { outcome: 'loaded', node_count: 5 },
+      ])
     })
 
     it('hands both configure hooks the restored workflow and its graph during a background restore', async () => {
@@ -2374,10 +2474,7 @@ describe('ComfyApp', () => {
       const secondTracker = new ChangeTracker(secondWorkflow, other)
       secondWorkflow.changeTracker = secondTracker
       mockWorkflowService.afterLoadNewGraph.mockImplementation(
-        async (
-          workflow: string | ComfyWorkflow | null,
-          state: ComfyWorkflowJSON,
-        ) => {
+        async ({ value: workflow, workflowData: state }) => {
           assert(workflow instanceof ComfyWorkflow)
           workflow.changeTracker?.reset(state)
         },
@@ -3097,7 +3194,7 @@ describe('ComfyApp', () => {
 
       expect(mockWorkflowService.afterLoadNewGraph).toHaveBeenCalledOnce()
       expect(
-        mockWorkflowService.afterLoadNewGraph.mock.calls[0]?.[0],
+        mockWorkflowService.afterLoadNewGraph.mock.calls[0]?.[0]?.value,
       ).toBeNull()
       const imported = workflowStore.activeWorkflow
       assert.exists(imported)
@@ -3933,6 +4030,77 @@ describe('ComfyApp', () => {
         }),
       ).resolves.toBe(false)
       expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('sends the ids of the workflow that owns the submitted graph when a before-queue callback switches tabs', async () => {
+      const root = new LGraph()
+      const node = new LGraphNode('KSampler')
+      root.add(node)
+      const queued = prepareEmptyPromptQueue(app, root)
+      const other = new ComfyWorkflow({
+        path: 'workflows/other.json',
+        modified: 0,
+        size: 0,
+      })
+      onTestFinished(clearProjectWorkflowMeta)
+      setProjectWorkflowMeta(queued.instanceId, {
+        id: 'wf-queued',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-queued',
+      })
+      setProjectWorkflowMeta(other.instanceId, {
+        id: 'wf-other',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-other',
+      })
+      const widget = node.addWidget('number', 'seed', 0, () => {})
+      widget.beforeQueued = () => {
+        useWorkflowStore().activeWorkflow = markLoaded(other)
+      }
+      api.clientId = 'client-1'
+      onTestFinished(() => {
+        api.clientId = undefined
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0, 1, {
+        submission: {
+          promptId: 'job-1',
+          prepare: (output) => output,
+          settle: () => {},
+        },
+      })
+
+      expect(post.mock.lastCall?.[2]?.cloudWorkflow).toEqual({
+        workflowId: 'wf-queued',
+        workflowVersionId: 'ver-queued',
+      })
+    })
+
+    it('sends the current path of a saved workflow renamed while its prompt builds', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      const saved = new ComfyWorkflow({
+        path: 'workflows/before.json',
+        modified: 1,
+        size: 10,
+      })
+      useWorkflowStore().activeWorkflow = markLoaded(saved)
+      vi.mocked(app.graphToPrompt).mockImplementationOnce(async () => {
+        saved.updatePath('workflows/after.json')
+        return { output: {}, workflow: createWorkflowGraphData() }
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0)
+
+      expect(post.mock.lastCall?.[2]?.workflowPath).toBe('workflows/after.json')
     })
 
     it("applies a shared subgraph definition's before-queue control once per Run", async () => {
@@ -5256,11 +5424,15 @@ describe('ComfyApp', () => {
       resolveUpdate()
     })
 
-    it('attributes a queued job to the mode used when submission started', async () => {
+    it('attributes a queued job to the mode and search snapshot captured when submission started', async () => {
       prepareEmptyPromptQueue()
       const workflow = useWorkflowStore().activeWorkflow
       assert.exists(workflow, 'Expected an active workflow')
+      workflow.size = -1
       workflow.activeMode = 'graph'
+      workflow.searchId = 'search-initial'
+      workflow.searchSessionId = 'session-initial'
+      workflow.templateName = 'flux_initial'
 
       const registry = new TelemetryRegistry()
       registry.registerProvider({ trackExecutionOutcome: vi.fn() })
@@ -5286,6 +5458,9 @@ describe('ComfyApp', () => {
         await vi.waitFor(() => expect(app.graphToPrompt).toHaveBeenCalledOnce())
 
         workflow.activeMode = 'app'
+        workflow.searchId = 'search-mutated'
+        workflow.searchSessionId = 'session-mutated'
+        workflow.templateName = 'flux_mutated'
         finishPromptBuild()
         await expect(submission).resolves.toBe(true)
 
@@ -5295,10 +5470,107 @@ describe('ComfyApp', () => {
           workflowContext: {
             view_mode: 'graph',
           },
+          executionSnapshot: {
+            workflow_name: 'flux_initial',
+            is_template: true,
+            is_app: false,
+            is_app_mode: false,
+            search_id: 'search-initial',
+            search_session_id: 'session-initial',
+          },
         })
       } finally {
         setTelemetryRegistry(null)
       }
+    })
+
+    it('still registers job ownership when snapshot collection throws during queuePrompt', async () => {
+      prepareEmptyPromptQueue()
+      const workflow = useWorkflowStore().activeWorkflow
+      assert.exists(workflow, 'Expected an active workflow')
+      workflow.activeMode = 'graph'
+
+      vi.spyOn(
+        useWorkflowTemplatesStore(),
+        'isKnownTemplateName',
+      ).mockImplementation(() => {
+        throw new Error('template lookup unavailable')
+      })
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: 'job-1',
+      })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+
+      expect(useExecutionStore().queuedJobs['job-1']).toMatchObject({
+        workflow,
+        viewMode: 'graph',
+        isAppMode: false,
+      })
+      expect(
+        useExecutionStore().queuedJobs['job-1']?.executionSnapshot,
+      ).toBeNull()
+    })
+
+    it('defers execution_success until queuePrompt stores its snapshot and restores immediate emission after submission settles', async () => {
+      prepareEmptyPromptQueue()
+      const workflow = useWorkflowStore().activeWorkflow
+      assert.exists(workflow, 'Expected an active workflow')
+      workflow.size = -1
+      workflow.activeMode = 'graph'
+      workflow.searchId = 'search-race-1'
+      workflow.searchSessionId = 'session-race-1'
+      workflow.templateName = 'flux_race'
+
+      const trackExecutionSuccess = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackExecutionSuccess })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      const executionStore = useExecutionStore()
+      executionStore.bindExecutionEvents()
+      onTestFinished(() => executionStore.unbindExecutionEvents())
+      vi.mocked(api.dispatchCustomEvent).mockRestore()
+
+      vi.spyOn(api, 'queuePrompt').mockImplementation(async () => {
+        api.dispatchCustomEvent('execution_start', {
+          prompt_id: 'job-1',
+          timestamp: 0,
+        })
+        api.dispatchCustomEvent('execution_success', {
+          prompt_id: 'job-1',
+          timestamp: 0,
+        })
+        expect(trackExecutionSuccess).not.toHaveBeenCalled()
+        return { prompt_id: 'job-1' }
+      })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+
+      expect(trackExecutionSuccess).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-1',
+        workflow_name: 'flux_race',
+        is_template: true,
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-race-1',
+        search_session_id: 'session-race-1',
+      })
+
+      api.dispatchCustomEvent('execution_start', {
+        prompt_id: 'job-2',
+        timestamp: 0,
+      })
+      api.dispatchCustomEvent('execution_success', {
+        prompt_id: 'job-2',
+        timestamp: 0,
+      })
+
+      expect(trackExecutionSuccess).toHaveBeenCalledTimes(2)
+      expect(trackExecutionSuccess).toHaveBeenLastCalledWith({
+        jobId: 'job-2',
+      })
     })
 
     it('tracks a missing prompt acknowledgment as a submission failure', async () => {

@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { effectScope } from 'vue'
+
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import {
   formatEditedAgo,
   matchRecentWorkflows,
+  recentLabel,
+  useRecentWorkflows,
   workflowFolder,
 } from './recentWorkflows'
 
@@ -79,5 +86,73 @@ describe('workflowFolder', () => {
     { path: 'workflows/hero.json', folder: undefined },
   ])('reads $folder from $path', ({ path, folder }) => {
     expect(workflowFolder(path)).toBe(folder)
+  })
+})
+
+describe('useRecentWorkflows', () => {
+  const UNSAVED = -1
+
+  function addWorkflow(
+    path: string,
+    {
+      modified,
+      size = 1,
+      openIndex = -1,
+    }: {
+      modified: number
+      size?: number
+      openIndex?: number
+    },
+  ): ComfyWorkflow {
+    const workflow = new ComfyWorkflow({ path, modified, size })
+    useWorkflowStore().attachWorkflow(workflow, openIndex)
+    return workflow
+  }
+
+  function rows() {
+    const scope = effectScope()
+    const result = scope.run(() => useRecentWorkflows())!
+    const value = result.rows.value
+    scope.stop()
+    return value
+  }
+
+  it('lists saved workflows only, leaving unsaved tabs to the tab bar', () => {
+    addWorkflow('workflows/portrait.json', {
+      modified: NOW - HOUR,
+      openIndex: 0,
+    })
+    addWorkflow('workflows/Unsaved Workflow (4).json', {
+      modified: NOW,
+      size: UNSAVED,
+      openIndex: 1,
+    })
+    const active = addWorkflow('workflows/Unsaved Workflow (5).json', {
+      modified: NOW,
+      size: UNSAVED,
+      openIndex: 2,
+    })
+    addWorkflow('workflows/landscape.json', { modified: NOW - DAY })
+    useWorkflowStore().activeWorkflow = active as LoadedComfyWorkflow
+
+    expect(rows().map((row) => [row.name, row.open])).toEqual([
+      ['portrait', true],
+      ['landscape', false],
+    ])
+  })
+
+  it('keeps a saved workflow that happens to carry the default name', () => {
+    addWorkflow('workflows/Unsaved Workflow (2).json', { modified: NOW - DAY })
+
+    expect(rows().map((row) => row.name)).toEqual(['Unsaved Workflow (2)'])
+  })
+
+  it('labels an open saved workflow with its edit time', () => {
+    addWorkflow('workflows/portrait.json', {
+      modified: Date.now() - 2 * HOUR,
+      openIndex: 0,
+    })
+
+    expect(recentLabel(rows()[0])).toMatch(/·/)
   })
 })

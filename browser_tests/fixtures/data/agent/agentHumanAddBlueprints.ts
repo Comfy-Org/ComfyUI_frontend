@@ -244,6 +244,12 @@ type LinkTuple = [
   SerialisableLLink['type'],
 ]
 
+type IoNodeKey = 'inputNode' | 'outputNode'
+
+/** A definition as the Agent may write it: either IO node can be absent. */
+export type SparseIoSubgraph = Omit<ExportedSubgraph, IoNodeKey> &
+  Partial<Pick<ExportedSubgraph, IoNodeKey>>
+
 export type TupleLinkSubgraph = Omit<
   ExportedSubgraph,
   'links' | 'definitions'

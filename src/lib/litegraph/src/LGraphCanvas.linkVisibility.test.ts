@@ -168,6 +168,54 @@ describe('LGraphCanvas link visibility interactions', () => {
       void item.callback?.call(fromPartial({}))
     }
 
+    it('keeps the original slot entries above the link entries', () => {
+      const { canvas, source, menu } = createFanOut()
+      vi.spyOn(source, 'getSlotInPosition').mockReturnValue({
+        slot: 0,
+        output: source.outputs[0],
+        link_pos: [0, 0],
+      })
+
+      canvas.processContextMenu(source, event)
+
+      expect(
+        menu.mock.lastCall?.[0].map((option) =>
+          typeof option === 'object' && option ? option.content : option,
+        ),
+      ).toEqual([
+        'Disconnect Links',
+        'Rename Slot',
+        null,
+        'Go to a linked node',
+        'Hide Links',
+        'Name Output',
+        'Connect to Input',
+        'Make Setter',
+        'Remove Name',
+      ])
+    })
+
+    it('opens on the link entries without a separator when the slot has no original entries', () => {
+      const { graph, canvas, menu } = createFanOut()
+      const lone = new LGraphNode('Lone target')
+      lone.addInput('in', 'MODEL')
+      lone.inputs[0].nameLocked = true
+      graph.add(lone)
+      vi.spyOn(lone, 'getSlotInPosition').mockReturnValue({
+        slot: 0,
+        input: lone.inputs[0],
+        link_pos: [0, 0],
+      })
+
+      canvas.processContextMenu(lone, event)
+
+      expect(
+        menu.mock.lastCall?.[0].map((option) =>
+          typeof option === 'object' && option ? option.content : option,
+        ),
+      ).toEqual(['Connect to Named Output'])
+    })
+
     it('hides every link leaving an output slot', () => {
       const { canvas, source, link, sibling, menu, hiddenIds } = createFanOut()
 

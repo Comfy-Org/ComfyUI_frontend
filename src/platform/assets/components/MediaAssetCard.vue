@@ -267,6 +267,12 @@ const fileName = computed(() => {
   return getFilenameDetails(asset ? getAssetDisplayName(asset) : '').filename
 })
 
+// Video, audio and text cards load the file itself when the server sends no
+// preview (Cloud's asset list has none for them), the same URL Inspect uses.
+function loadsOwnFile(kind: MediaKind) {
+  return kind === 'video' || kind === 'audio' || kind === 'text'
+}
+
 // Adapt AssetItem to legacy AssetMeta format for existing components
 const adaptedAsset = computed(() => {
   if (!asset) return undefined
@@ -279,9 +285,7 @@ const adaptedAsset = computed(() => {
       fileKind.value === '3D'
         ? getAssetUrl(asset)
         : resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
-          (fileKind.value === 'video' || fileKind.value === 'audio'
-            ? getAssetInlineMediaUrl(asset)
-            : ''),
+          (loadsOwnFile(fileKind.value) ? getAssetInlineMediaUrl(asset) : ''),
     preview_url: asset.preview_url,
     preview_id: asset.preview_id,
     size: asset.size,

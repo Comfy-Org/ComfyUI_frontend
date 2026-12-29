@@ -85,10 +85,8 @@ import {
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
 import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
-import {
-  isHiddenAutogrowGroupInput,
-  setSubgraphInputDragType,
-} from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { setSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 import {
   applyLogicalCanvasStyle,
   applyViewport,
@@ -231,6 +229,7 @@ import { SubgraphInputNode } from './subgraph/SubgraphInputNode'
 import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
 import { SubgraphNode } from './subgraph/SubgraphNode'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
+import { prepareSubgraphRemoval } from './subgraph/subgraphRemovalViews'
 import { isSubgraphInput, isSubgraphOutput } from './subgraph/subgraphUtils'
 import type {
   IContextMenuOptions,
@@ -2836,7 +2835,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         const isInSlot =
           input instanceof NodeInputSlot
@@ -3107,7 +3106,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         if (
           isInRectangle(
@@ -4365,14 +4364,24 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.deselectAll()
   }
 
-  deleteSelected(): void {
+  deleteSelected(): boolean {
     const { graph } = this
     if (!graph) throw new NullGraphError()
+
+    const toDelete = [...this.selectedItems]
+    const nodes = toDelete.filter(
+      (item): item is LGraphNode =>
+        item instanceof LGraphNode && !item.block_delete,
+    )
+    if (
+      nodes.some((node) => node.ignore_remove) ||
+      !prepareSubgraphRemoval(graph, nodes)
+    )
+      return false
 
     this.emitBeforeChange()
     graph.beforeChange()
 
-    const toDelete = [...this.selectedItems]
     this.withSelectionNotificationsSuppressed(() => {
       for (const item of toDelete) {
         if (item instanceof LGraphNode) {
@@ -4396,6 +4405,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.setDirty(true)
     graph.afterChange()
     this.emitAfterChange()
+    return true
   }
 
   /**
@@ -7041,7 +7051,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         for (let iK = 0; iK < nSlots; iK++) {
           const opt = document.createElement('option')
           opt.value = aSlots[iK]
-          opt.innerHTML = aSlots[iK]
+          opt.textContent = aSlots[iK]
           selIn.append(opt)
           if (
             options.type_filter_in !== false &&
@@ -7067,7 +7077,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         for (const aSlot of aSlots) {
           const opt = document.createElement('option')
           opt.value = aSlot
-          opt.innerHTML = aSlot
+          opt.textContent = aSlot
           selOut.append(opt)
           if (
             options.type_filter_out !== false &&
@@ -7909,15 +7919,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       } else {
         const { graph } = node
         const slotMenu = getSlotMenuSource(this)
-        if (graph && slotMenu) {
-          menu_info.push(
-            ...slotMenu(graph, {
-              node,
-              slot: slot.slot,
-              direction: slot.output ? 'output' : 'input',
-            }),
-          )
-        }
+        const appEntries =
+          graph &&
+          slotMenu?.(graph, {
+            node,
+            slot: slot.slot,
+            direction: slot.output ? 'output' : 'input',
+          })
+        if (appEntries) menu_info.push(...appEntries.leading)
 
         const _slot = slot.input || slot.output
         if (!_slot)
@@ -7940,6 +7949,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         if (node.getExtraSlotMenuOptions) {
           menu_info.push(...node.getExtraSlotMenuOptions(slot))
+        }
+
+        if (appEntries?.trailing.length) {
+          if (menu_info.length) menu_info.push(null)
+          menu_info.push(...appEntries.trailing)
         }
       }
       options.title = String(

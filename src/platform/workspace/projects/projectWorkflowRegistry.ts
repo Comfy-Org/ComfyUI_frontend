@@ -7,6 +7,7 @@ export interface ProjectWorkflowMeta {
   delete_restorable?: boolean
   latestVersion: number
   loadedVersion?: number
+  versionId?: string
 }
 
 const WORKFLOWS_BASE_PATH = 'workflows/'
@@ -25,6 +26,14 @@ export function setProjectWorkflowMeta(
   meta: ProjectWorkflowMeta,
 ): void {
   metaByInstanceId.set(instanceId, meta)
+}
+
+/** The cloud workflow and loaded version ids a run of this workflow is queued from. */
+export function projectWorkflowRunIds(
+  workflow: { instanceId: string } | null,
+): { workflowId: string; workflowVersionId?: string } | undefined {
+  const meta = workflow ? metaByInstanceId.get(workflow.instanceId) : undefined
+  return meta && { workflowId: meta.id, workflowVersionId: meta.versionId }
 }
 
 export function getDeleteRestorableRevision(instanceId: string): number {

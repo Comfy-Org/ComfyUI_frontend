@@ -14,6 +14,8 @@ export const WORKSPACE_STORAGE_KEYS = {
 
 export const TOKEN_REFRESH_BUFFER_MS = 5 * 60 * 1000
 
+export const MAX_TIMER_DELAY_MS = 2 ** 31 - 1
+
 export const MAX_SCHEDULED_REFRESH_RETRIES = 3
 
 export const OPEN_CLOUD_PARAM = 'workspace_open'

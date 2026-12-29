@@ -207,4 +207,32 @@ describe('SearchInput', () => {
       expect(onUpdate).not.toHaveBeenCalled()
     })
   })
+
+  describe('focus', () => {
+    it('does not throw when the input renders no element', async () => {
+      render(SearchInput, {
+        global: {
+          stubs: {
+            ComboboxRoot: { template: '<div><slot /></div>' },
+            ComboboxAnchor: {
+              template:
+                '<div data-testid="anchor" @click="$emit(\'click\')"><slot /></div>',
+              emits: ['click'],
+            },
+            ComboboxInput: { template: '<template v-if="false" />' },
+          },
+        },
+        props: {
+          accessibleLabel: 'Search',
+          clearLabel: 'Clear',
+          modelValue: 'abc',
+        },
+      })
+
+      await userEvent.click(screen.getByTestId('anchor'))
+      await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+      expect(screen.queryByRole('textbox')).toBeNull()
+    })
+  })
 })

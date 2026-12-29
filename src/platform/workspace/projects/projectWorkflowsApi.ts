@@ -81,6 +81,25 @@ function handleWorkflowError(err: unknown, operation: string): Promise<never> {
   }
 }
 
+async function readById<T>(
+  id: string,
+  route: (idPath: string) => string,
+  operation: string,
+): Promise<T> {
+  const idPath = workflowPathId(id)
+  if (idPath === undefined) return invalidWorkflowId()
+  const auth = await requestAuth({ inSelectedProject: false })
+  try {
+    const response = await ingestApiClient.get<T>(
+      ingestApiUrl(route(idPath)),
+      auth,
+    )
+    return response.data
+  } catch (err) {
+    return handleWorkflowError(err, operation)
+  }
+}
+
 export const projectWorkflowsApi = {
   async list(): Promise<WorkflowResponse[]> {
     const auth = await requestAuth()
@@ -115,37 +134,29 @@ export const projectWorkflowsApi = {
     }
   },
 
-  async get(workflowId: string): Promise<WorkflowResponse> {
-    const idPath = workflowPathId(workflowId)
-    if (idPath === undefined) return invalidWorkflowId()
-    const auth = await requestAuth({ inSelectedProject: false })
-    try {
-      const response = await ingestApiClient.get<WorkflowResponse>(
-        ingestApiUrl(`/workflows/${idPath}`),
-        auth,
-      )
-      return response.data
-    } catch (err) {
-      return handleWorkflowError(err, 'getProjectWorkflow')
-    }
+  get(workflowId: string): Promise<WorkflowResponse> {
+    return readById(
+      workflowId,
+      (id) => `/workflows/${id}`,
+      'getProjectWorkflow',
+    )
   },
 
-  async getContent(
-    workflowId: string,
-  ): Promise<WorkflowVersionContentResponse> {
-    const idPath = workflowPathId(workflowId)
-    if (idPath === undefined) return invalidWorkflowId()
-    const auth = await requestAuth({ inSelectedProject: false })
-    try {
-      const response =
-        await ingestApiClient.get<WorkflowVersionContentResponse>(
-          ingestApiUrl(`/workflows/${idPath}/content`),
-          auth,
-        )
-      return response.data
-    } catch (err) {
-      return handleWorkflowError(err, 'getProjectWorkflowContent')
-    }
+  getContent(workflowId: string): Promise<WorkflowVersionContentResponse> {
+    return readById(
+      workflowId,
+      (id) => `/workflows/${id}/content`,
+      'getProjectWorkflowContent',
+    )
+  },
+
+  /** Reads one exact version by its own id, where `getContent` reads the latest. */
+  getVersion(versionId: string): Promise<WorkflowVersionContentResponse> {
+    return readById(
+      versionId,
+      (id) => `/workflow-versions/${id}/content`,
+      'getProjectWorkflowVersion',
+    )
   },
 
   async rename(

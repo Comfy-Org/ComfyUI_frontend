@@ -8,6 +8,7 @@ import {
 } from '@e2e/fixtures/jobsRouteFixture'
 import type { JobsScenario } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator } from '@playwright/test'
 import { expect, mergeTests } from '@playwright/test'
 
 const historyJobs: RawJobListItem[] = [
@@ -140,6 +141,50 @@ test.describe('Job history sidebar', { tag: '@ui' }, () => {
 
   test.describe('expanded history tab', () => {
     test.use({ initialSettings: { 'Comfy.Queue.QPOV2': true } })
+    for (const { name, open } of [
+      {
+        name: 'More',
+        open: async (row: Locator) => {
+          await row.hover()
+          await row.getByRole('button', { name: 'More', exact: true }).click()
+        },
+      },
+      {
+        name: 'right-click',
+        open: (row: Locator) => row.click({ button: 'right' }),
+      },
+    ]) {
+      test(`${name} suppresses details across history rows until dismissal`, async ({
+        comfyPage,
+      }) => {
+        await openJobHistorySidebar(comfyPage)
+        const row = jobRow(comfyPage)
+        const details = comfyPage.page.getByTestId(
+          TestIds.queue.jobDetailsPopover,
+        )
+        const action = comfyPage.page.getByRole('menuitem', {
+          name: 'Open as workflow in new tab',
+          exact: true,
+        })
+        await open(row('history-completed'))
+        await expect(action).toBeVisible()
+
+        const other = row('history-failed')
+        const position = { x: 12, y: 12 }
+        await other.hover({ position })
+        await expect(
+          details.waitFor({ state: 'visible', timeout: 1_500 }),
+        ).rejects.toThrow(/Timeout/)
+        await expect(action).toBeVisible()
+
+        await jobHistorySidebar(comfyPage)
+          .getByText('Job History', { exact: true })
+          .click()
+        await expect(action).toBeHidden()
+        await other.hover({ position })
+        await expect(details).toBeVisible()
+      })
+    }
 
     test('shows terminal and active job states', async ({ comfyPage }) => {
       await openJobHistorySidebar(comfyPage)

@@ -68,6 +68,26 @@ inert behind `unified_cloud_auth`:
    Rejected: reordering on the probe alone, or IndexedDB-first for everyone;
    both migrate live localStorage sessions, which signs other tabs out and
    splits sign-out across two stores.
+   Storage policy (FRONT-5384): localStorage stays the session store, and
+   the probe exception is the only path to IndexedDB. The Firebase user
+   record is 2-4 KB (ID token JWT, refresh token, provider and profile data),
+   which a full localStorage refuses. Keeping one store matters because
+   Firebase (`@firebase/auth` 1.10.8) binds each tab's cross-tab listener to
+   the store it picked at `initialize()`, and `setPersistence` swaps the store
+   without moving that listener. Any rule that lets two tabs pick different
+   stores splits the session: a tab still open after sign-out stays on
+   localStorage while a tab opened later picks IndexedDB, so signing in on
+   both writes two records and signing out in one leaves the other signed
+   in. The probe keeps that split to visitors whose localStorage is full.
+   Rejected: IndexedDB-first for every new sign-in with existing localStorage
+   sessions left in place (the split above, for every visitor with two
+   tabs); switching a signed-out tab to IndexedDB with `setPersistence`
+   (its listener stays on localStorage, so it misses sign-ins in other tabs).
+   Moving everyone to IndexedDB needs every open tab to re-initialize
+   together, a cross-tab protocol not worth building while the quota case
+   stays contained: revisit if QuotaExceeded on the Firebase user key
+   returns. Making room in draft storage (FRONT-2167) is the separate fix
+   for a filling localStorage.
 6. **Seam deletion (this slice).** `attachIdentity`, `AttachIdentityOptions`,
    and the `isAccountIdentity` runtime gate are removed. The `AccountIdentity`
    brand is a compile-time gate only: the package's Firebase entry and

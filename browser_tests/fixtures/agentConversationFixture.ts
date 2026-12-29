@@ -37,7 +37,10 @@ import {
   agentHumanAddBlueprint,
   agentNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
-import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type {
+  SparseIoSubgraph,
+  TupleLinkSubgraph,
+} from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
@@ -568,6 +571,18 @@ export class AgentConversationHarness {
       CANCEL_TIMEOUT,
       'the panel never cancelled the stopped turn',
     )
+  }
+
+  sendAssistantReply(threadId: string, messageId: string, delta: string): void {
+    const ids = { thread_id: threadId, message_id: messageId }
+    this.hostSocket.send({
+      type: 'agent_message_delta',
+      data: { ...ids, delta },
+    })
+    this.hostSocket.send({
+      type: 'agent_message_done',
+      data: { ...ids, usage: null },
+    })
   }
 
   async waitForTurnComplete(): Promise<void> {
@@ -1185,7 +1200,8 @@ export class AgentConversationHarness {
   pushNestedDefinition(
     definition:
       | ExportedSubgraph
-      | TupleLinkSubgraph = agentNestedSubgraphDefinition(),
+      | TupleLinkSubgraph
+      | SparseIoSubgraph = agentNestedSubgraphDefinition(),
   ): void {
     this.hostSocket.send(this.host.seedDefinition(definition))
   }

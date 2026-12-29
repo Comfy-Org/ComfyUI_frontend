@@ -637,7 +637,7 @@ overrides:
 patchedDependencies:
   '@total-typescript/shoehorn@0.1.2': 8860f8e380c137bc50b1976516d562675229ce1e5b436bb48c7daf65a3dbec15
   '@vue/runtime-core@3.5.44': 96939bed3a054e4223ed4fabb1dcb82c4c1885518a4dec1701aa7c756c68e08b
-  reka-ui@2.11.0: 32d4597f37db34e3f6e556c3af91298abae9a0c5bb9ea57cbc48e8bb0a433ce0
+  reka-ui@2.11.0: 851bfe5ce2d1afa7db96d80dc2bf165e7769216a253bf12099e215ec2a0d215d
 
 importers:
 
@@ -825,7 +825,7 @@ importers:
         version: 7.0.0
       reka-ui:
         specifier: 'catalog:'
-        version: 2.11.0(patch_hash=32d4597f37db34e3f6e556c3af91298abae9a0c5bb9ea57cbc48e8bb0a433ce0)(vue@3.5.44(typescript@6.0.3))
+        version: 2.11.0(patch_hash=851bfe5ce2d1afa7db96d80dc2bf165e7769216a253bf12099e215ec2a0d215d)(vue@3.5.44(typescript@6.0.3))
       semver:
         specifier: ^7.7.2
         version: 7.8.5
@@ -1159,7 +1159,7 @@ importers:
         version: 7.0.0
       reka-ui:
         specifier: 'catalog:'
-        version: 2.11.0(patch_hash=32d4597f37db34e3f6e556c3af91298abae9a0c5bb9ea57cbc48e8bb0a433ce0)(vue@3.5.44(typescript@6.0.3))
+        version: 2.11.0(patch_hash=851bfe5ce2d1afa7db96d80dc2bf165e7769216a253bf12099e215ec2a0d215d)(vue@3.5.44(typescript@6.0.3))
       vue:
         specifier: 'catalog:'
         version: 3.5.44(typescript@6.0.3)
@@ -1321,7 +1321,7 @@ importers:
         version: 21.0.4
       reka-ui:
         specifier: 'catalog:'
-        version: 2.11.0(patch_hash=32d4597f37db34e3f6e556c3af91298abae9a0c5bb9ea57cbc48e8bb0a433ce0)(vue@3.5.44(typescript@6.0.3))
+        version: 2.11.0(patch_hash=851bfe5ce2d1afa7db96d80dc2bf165e7769216a253bf12099e215ec2a0d215d)(vue@3.5.44(typescript@6.0.3))
       storybook:
         specifier: 'catalog:'
         version: 10.6.5(@types/react@19.3.0)(prettier@3.9.5)(react@19.3.1)
@@ -1551,7 +1551,7 @@ importers:
         version: 21.0.4
       reka-ui:
         specifier: 'catalog:'
-        version: 2.11.0(patch_hash=32d4597f37db34e3f6e556c3af91298abae9a0c5bb9ea57cbc48e8bb0a433ce0)(vue@3.5.44(typescript@6.0.3))
+        version: 2.11.0(patch_hash=851bfe5ce2d1afa7db96d80dc2bf165e7769216a253bf12099e215ec2a0d215d)(vue@3.5.44(typescript@6.0.3))
       storybook:
         specifier: 'catalog:'
         version: 10.6.5(@types/react@19.3.0)(prettier@3.9.5)(react@19.3.1)
@@ -1683,7 +1683,7 @@ importers:
         version: 14.4.0(vue@3.5.44(typescript@6.0.3))
       reka-ui:
         specifier: 'catalog:'
-        version: 2.11.0(patch_hash=32d4597f37db34e3f6e556c3af91298abae9a0c5bb9ea57cbc48e8bb0a433ce0)(vue@3.5.44(typescript@6.0.3))
+        version: 2.11.0(patch_hash=851bfe5ce2d1afa7db96d80dc2bf165e7769216a253bf12099e215ec2a0d215d)(vue@3.5.44(typescript@6.0.3))
       vue:
         specifier: 'catalog:'
         version: 3.5.44(typescript@6.0.3)
@@ -15498,7 +15498,7 @@ snapshots:
       gopd: 1.2.0
       set-function-name: 2.0.2
 
-  reka-ui@2.11.0(patch_hash=32d4597f37db34e3f6e556c3af91298abae9a0c5bb9ea57cbc48e8bb0a433ce0)(vue@3.5.44(typescript@6.0.3)):
+  reka-ui@2.11.0(patch_hash=851bfe5ce2d1afa7db96d80dc2bf165e7769216a253bf12099e215ec2a0d215d)(vue@3.5.44(typescript@6.0.3)):
     dependencies:
       '@floating-ui/vue': 2.0.1(vue@3.5.44(typescript@6.0.3))
       '@internationalized/date': 3.12.2

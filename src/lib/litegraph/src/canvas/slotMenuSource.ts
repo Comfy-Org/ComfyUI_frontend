@@ -11,14 +11,20 @@ export type SlotMenuTarget =
   | { node: SourceNode; slot: number; direction: 'output' }
   | { node: TargetNode; slot: number; direction: 'input' }
 
+/** App entries for a classic slot menu, placed above and below the slot's own Rename and Remove entries. */
+export interface SlotMenuSections {
+  leading: IContextMenuValue[]
+  trailing: IContextMenuValue[]
+}
+
 type SlotMenuSource = (
   graph: LGraph,
   target: SlotMenuTarget,
-) => IContextMenuValue[]
+) => SlotMenuSections
 
 const sources = new WeakMap<LGraphCanvas, SlotMenuSource>()
 
-/** Sets the entries the app puts at the top of a canvas's classic slot menus. */
+/** Sets the entries the app puts in a canvas's classic slot menus. */
 export function setSlotMenuSource(
   canvas: LGraphCanvas,
   source: SlotMenuSource,

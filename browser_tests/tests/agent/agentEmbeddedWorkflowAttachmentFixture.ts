@@ -1,11 +1,7 @@
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type {
-  AgentPostMessageRequest,
-  AgentRunMode,
-  UploadImageResponse,
-} from '@comfyorg/ingest-types'
+import type { AgentRunMode, UploadImageResponse } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import MARKER_WORKFLOW_ASSET from '@e2e/assets/agent/embedded-workflow-marker.json' with { type: 'json' }
@@ -21,6 +17,7 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { createWorkflowBearingPng } from '@e2e/fixtures/data/agent/workflowBearingPng'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { expect } from '@playwright/test'
@@ -136,7 +133,7 @@ class AgentEmbeddedWorkflowAttachmentFixture {
   public readonly userRequest = USER_REQUEST
 
   public readonly expectedRequest: Pick<
-    AgentPostMessageRequest,
+    ParsedAgentPostMessageRequest,
     'workflow_id' | 'attachments'
   > = {
     workflow_id: CURRENT_WORKFLOW_ID,
@@ -145,7 +142,7 @@ class AgentEmbeddedWorkflowAttachmentFixture {
 
   private readonly hostSocket: AgentFollowerHostSocket
   private readonly uploads: UploadedFile[] = []
-  private postedTurnValue: AgentPostMessageRequest | Error | undefined
+  private postedTurnValue: ParsedAgentPostMessageRequest | Error | undefined
 
   constructor(private readonly page: Page) {
     const host = new HostDoc(IMPORTED_WORKFLOW_ID, IMPORTED_RESULT, {
@@ -252,7 +249,7 @@ class AgentEmbeddedWorkflowAttachmentFixture {
     await this.agentPanel.sendMessage(USER_REQUEST)
   }
 
-  async postedTurn(): Promise<AgentPostMessageRequest> {
+  async postedTurn(): Promise<ParsedAgentPostMessageRequest> {
     await expect.poll(() => this.postedTurnValue).toBeDefined()
     if (this.postedTurnValue === undefined)
       throw new Error('The turn was not posted')

@@ -23,6 +23,7 @@ import type {
   UploadModelSuccess,
   UploadModelTypeMismatch,
 } from '@/platform/assets/types/modelImport'
+import { extraNodesListing } from '@/platform/assets/utils/loadVaeModels'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 interface WizardData {
@@ -241,18 +242,20 @@ export function useUploadModelWizard(
   async function refreshModelCaches(modelType = resolvedModelType.value) {
     if (!modelType) return
 
-    const providers = modelToNodeStore.getAllNodeProviders(modelType)
+    const nodeTypes = [
+      ...modelToNodeStore
+        .getAllNodeProviders(modelType)
+        .map((provider) => provider.nodeDef.name),
+      ...extraNodesListing(modelType),
+    ]
     const results = await Promise.allSettled(
-      providers.map((provider) =>
-        assetsStore.updateModelsForNodeType(provider.nodeDef.name),
+      nodeTypes.map((nodeType) =>
+        assetsStore.updateModelsForNodeType(nodeType),
       ),
     )
     results.forEach((result, index) => {
       if (result.status === 'rejected') {
-        console.error(
-          `Failed to refresh ${providers[index].nodeDef.name}:`,
-          result.reason,
-        )
+        console.error(`Failed to refresh ${nodeTypes[index]}:`, result.reason)
       }
     })
   }
