@@ -85,7 +85,7 @@ index c76d4c159fc68f160e315f049faa78e2b27ce5de..f10e4cfa12d90e1c64b4bd3864b4502e
  			(0, __vueuse_core.useEventListener)(window, "scroll", (event) => {
  				const target = event.target;
 -				if (target?.contains(rootContext.trigger.value)) rootContext.onClose();
-+				if (target instanceof Node && target.contains(rootContext.trigger.value)) rootContext.onClose();
++				if (typeof target?.contains === "function" && target.contains(rootContext.trigger.value)) rootContext.onClose();
  			}, { capture: true });
  			(0, __vueuse_core.useEventListener)(document, require_Tooltip_utils.TOOLTIP_OPEN, rootContext.onClose);
  		});
@@ -98,7 +98,7 @@ index 23c910a05689ebb114fb623edcddfd3c13a909ec..fa5f0c1601d34121ce623d084c0db158
  			useEventListener(window, "scroll", (event) => {
  				const target = event.target;
 -				if (target?.contains(rootContext.trigger.value)) rootContext.onClose();
-+				if (target instanceof Node && target.contains(rootContext.trigger.value)) rootContext.onClose();
++				if (typeof target?.contains === "function" && target.contains(rootContext.trigger.value)) rootContext.onClose();
  			}, { capture: true });
  			useEventListener(document, TOOLTIP_OPEN, rootContext.onClose);
  		});
