@@ -3717,11 +3717,6 @@
       "count": 2
     }
   },
-  "src/components/dialog/UnloadWindowConfirmDialog.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/components/dialog/dialogDismissGuards.ts": {
     "typescript/no-restricted-types": {
       "count": 4
@@ -3911,16 +3906,6 @@
       "count": 1
     }
   },
-  "src/components/sidebar/tabs/AppsSidebarTab.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/components/sidebar/tabs/BaseWorkflowsSidebarTab.test.ts": {
-    "typescript/no-restricted-types": {
-      "count": 3
-    }
-  },
   "src/components/sidebar/tabs/ModelLibrarySidebarTab.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 3
@@ -3971,31 +3956,6 @@
   "src/components/sidebar/tabs/queue/MediaLightbox.vue": {
     "typescript/no-restricted-types": {
       "count": 3
-    }
-  },
-  "src/components/topbar/WorkflowOverflowMenu.vue": {
-    "typescript/no-restricted-types": {
-      "count": 1
-    }
-  },
-  "src/components/topbar/WorkflowTab.vue": {
-    "typescript/no-restricted-types": {
-      "count": 1
-    }
-  },
-  "src/components/topbar/WorkflowTabPopover.vue": {
-    "typescript/no-restricted-types": {
-      "count": 1
-    }
-  },
-  "src/components/topbar/WorkflowTabs.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
-    }
-  },
-  "src/components/topbar/WorkflowTabs.vue": {
-    "typescript/no-restricted-types": {
-      "count": 1
     }
   },
   "src/components/videoEdit/VideoCropOverlay.test.ts": {
@@ -4327,16 +4287,6 @@
     }
   },
   "src/composables/useWidgetValueHistory.ts": {
-    "typescript/no-restricted-types": {
-      "count": 3
-    }
-  },
-  "src/composables/useWorkflowActionsMenu.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 7
-    }
-  },
-  "src/composables/useWorkflowActionsMenu.ts": {
     "typescript/no-restricted-types": {
       "count": 3
     }
@@ -6358,6 +6308,11 @@
   "src/platform/assets/utils/outputKeyUtil.ts": {
     "typescript/no-restricted-types": {
       "count": 4
+    }
+  },
+  "src/platform/assets/utils/workflowExtractionUtil.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
     }
   },
   "src/platform/auth/__tests__/stubAccountIdentityPort.ts": {
@@ -9098,42 +9053,6 @@
       "count": 1
     }
   },
-  "src/platform/workflow/core/services/defaultWorkflowService.ts": {
-    "typescript/no-restricted-types": {
-      "count": 5
-    }
-  },
-  "src/platform/workflow/core/services/workflowActionsService.ts": {
-    "typescript/no-restricted-types": {
-      "count": 2
-    }
-  },
-  "src/platform/workflow/core/services/workflowService.insertWorkflow.test.ts": {
-    "typescript/no-restricted-types": {
-      "count": 1
-    }
-  },
-  "src/platform/workflow/core/services/workflowService.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 4
-    },
-    "typescript/no-restricted-types": {
-      "count": 9
-    }
-  },
-  "src/platform/workflow/core/services/workflowService.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 3
-    },
-    "typescript/no-restricted-types": {
-      "count": 8
-    }
-  },
-  "src/platform/workflow/core/utils/pendingWarnings.ts": {
-    "typescript/no-restricted-types": {
-      "count": 3
-    }
-  },
   "src/platform/workflow/core/utils/stringifyWorkflowState.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -9154,9 +9073,95 @@
       "count": 1
     }
   },
+  "src/platform/workflow/management/components/UnloadWindowConfirmDialog.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "src/platform/workflow/management/components/sidebar/AppsSidebarTab.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/workflow/management/components/sidebar/BaseWorkflowsSidebarTab.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 3
+    }
+  },
+  "src/platform/workflow/management/components/tabs/WorkflowOverflowMenu.vue": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/workflow/management/components/tabs/WorkflowTab.vue": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/workflow/management/components/tabs/WorkflowTabPopover.vue": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/workflow/management/components/tabs/WorkflowTabs.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "src/platform/workflow/management/components/tabs/WorkflowTabs.vue": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/workflow/management/composables/useWorkflowActionsMenu.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 7
+    }
+  },
+  "src/platform/workflow/management/composables/useWorkflowActionsMenu.ts": {
+    "typescript/no-restricted-types": {
+      "count": 3
+    }
+  },
+  "src/platform/workflow/management/composables/useWorkflowDownload.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/platform/workflow/management/composables/useWorkflowLinkUrlLoader.ts": {
     "typescript/no-restricted-types": {
       "count": 6
+    }
+  },
+  "src/platform/workflow/management/services/defaultWorkflowService.ts": {
+    "typescript/no-restricted-types": {
+      "count": 5
+    }
+  },
+  "src/platform/workflow/management/services/workflowActionsService.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
+  "src/platform/workflow/management/services/workflowService.insertWorkflow.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/workflow/management/services/workflowService.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    },
+    "typescript/no-restricted-types": {
+      "count": 9
+    }
+  },
+  "src/platform/workflow/management/services/workflowService.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 3
+    },
+    "typescript/no-restricted-types": {
+      "count": 7
     }
   },
   "src/platform/workflow/management/stores/comfyWorkflow.ts": {
@@ -9168,6 +9173,14 @@
     }
   },
   "src/platform/workflow/management/stores/newTabStartStore.ts": {
+    "typescript/no-restricted-types": {
+      "count": 3
+    }
+  },
+  "src/platform/workflow/management/stores/userFile.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 3
+    },
     "typescript/no-restricted-types": {
       "count": 3
     }
@@ -9194,6 +9207,11 @@
   "src/platform/workflow/management/stores/workflowStoreTypes.ts": {
     "typescript/no-restricted-types": {
       "count": 7
+    }
+  },
+  "src/platform/workflow/management/utils/pendingWarnings.ts": {
+    "typescript/no-restricted-types": {
+      "count": 3
     }
   },
   "src/platform/workflow/management/viewedRootGraph.test.ts": {
@@ -9649,11 +9667,6 @@
   "src/platform/workflow/templates/utils/templateModelSetup.ts": {
     "typescript/no-restricted-types": {
       "count": 8
-    }
-  },
-  "src/platform/workflow/utils/workflowExtractionUtil.ts": {
-    "typescript/no-restricted-types": {
-      "count": 1
     }
   },
   "src/platform/workflow/validation/composables/useWorkflowValidation.ts": {
@@ -12361,14 +12374,6 @@
     },
     "typescript/no-restricted-types": {
       "count": 1
-    }
-  },
-  "src/stores/userFileStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 3
-    },
-    "typescript/no-restricted-types": {
-      "count": 3
     }
   },
   "src/stores/widgetHistoryStore.ts": {

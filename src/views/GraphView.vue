@@ -51,6 +51,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch,
   watchEffect,
@@ -62,7 +63,6 @@ import BuilderFooterToolbar from '@/components/builder/BuilderFooterToolbar.vue'
 import BuilderMenu from '@/components/builder/BuilderMenu.vue'
 import BuilderToolbar from '@/components/builder/BuilderToolbar.vue'
 import AppToaster from '@/components/common/AppToaster.vue'
-import UnloadWindowConfirmDialog from '@/components/dialog/UnloadWindowConfirmDialog.vue'
 import GraphCanvas from '@/components/graph/GraphCanvas.vue'
 import MenuHamburger from '@/components/MenuHamburger.vue'
 import { registerCoreBottomPanelTabs } from '@/composables/bottomPanelTabs/registerCoreBottomPanelTabs'
@@ -106,6 +106,8 @@ import { getShellLayoutSnapshot } from '@/platform/telemetry/utils/getShellLayou
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useFrontendVersionMismatchWarning } from '@/platform/updates/common/useFrontendVersionMismatchWarning'
 import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
+import { WorkflowThumbnailLookupKey } from '@/platform/workflow/management/components/tabs/workflowThumbnailLookup'
+import UnloadWindowConfirmDialog from '@/platform/workflow/management/components/UnloadWindowConfirmDialog.vue'
 import { startTemplateInputDownloadGraphSync } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 import { refreshDownloadedTemplateInputBindings } from '@/platform/workflow/templates/utils/refreshDownloadedTemplateInputBindings'
@@ -120,6 +122,7 @@ import PlatformFrameHost from '@/platform/workspace/platformFrame/PlatformFrameH
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useChromeZoomForwarding } from '@/renderer/core/canvas/useChromeZoomForwarding'
+import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
 import FirstRunTour from '@/renderer/extensions/firstRunTour/FirstRunTour.vue'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { api } from '@/scripts/api'
@@ -157,6 +160,8 @@ if (isCloud) {
     ),
   )
 }
+
+provide(WorkflowThumbnailLookupKey, useWorkflowThumbnail().getThumbnail)
 
 const settingStore = useSettingStore()
 const executionStore = useExecutionStore()
