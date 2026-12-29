@@ -42,12 +42,12 @@ export class VueNodeFixture {
     this.content = locator.locator('.lg-node-content')
     this.priceBadge = locator.getByTestId('node-badge-group-credits')
     this.focusOutline = locator.getByTestId('node-state-outline-overlay')
-    this.selectionOutline = locator.and(
-      locator.page().locator('.outline-foreground'),
-    )
-    this.executionOutline = locator.and(
-      locator.page().locator('.outline-primary'),
-    )
+    this.selectionOutline = locator
+      .and(locator.page().locator('.outline-foreground'))
+      .or(this.focusOutline.and(locator.page().locator('.border-foreground')))
+    this.executionOutline = locator
+      .and(locator.page().locator('.outline-primary'))
+      .or(this.focusOutline.and(locator.page().locator('.border-primary')))
     const bottomRight = locator.getByRole('button', { name: 'bottom-right' })
     this.resize = { bottomRight }
   }

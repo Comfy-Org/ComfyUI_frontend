@@ -122,28 +122,37 @@ test.describe(
       await expect(comfyPage.selectionToolbox).toBeVisible()
     })
 
-    test('live marquee outlines nodes as it reaches them and shows the toolbox on release', async ({
-      comfyPage,
-    }) => {
-      await comfyPage.settings.setSetting('Comfy.Graph.LiveSelection', true)
-      const handles = new SelectionResizeHandles(comfyPage.page)
-      const { from, to } = await marqueeCorners(
-        comfyPage.vueNodes.getNodeByTitle(/^Node [BC]$/),
-      )
+    test.describe('live selection', () => {
+      test.use({
+        initialSettings: {
+          'Comfy.Canvas.SelectionToolbox': true,
+          'Comfy.Canvas.NavigationMode': 'standard',
+          'Comfy.Graph.LiveSelection': true,
+        },
+      })
 
-      await comfyPage.page.keyboard.down('Control')
-      await comfyPage.page.mouse.move(from.x, from.y)
-      await comfyPage.page.mouse.down()
-      await comfyPage.page.mouse.move(to.x, to.y, { steps: 5 })
-      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(2)
-      await comfyPage.nextFrame()
-      await expect(comfyPage.selectionToolbox).toBeHidden()
-      await expect(handles.all).toHaveCount(0)
+      test('live marquee outlines nodes as it reaches them and shows the toolbox on release', async ({
+        comfyPage,
+      }) => {
+        const handles = new SelectionResizeHandles(comfyPage.page)
+        const { from, to } = await marqueeCorners(
+          comfyPage.vueNodes.getNodeByTitle(/^Node [BC]$/),
+        )
 
-      await comfyPage.page.mouse.up()
-      await comfyPage.page.keyboard.up('Control')
-      await expect(comfyPage.selectionToolbox).toBeVisible()
-      await expect(handles.all).not.toHaveCount(0)
+        await comfyPage.page.keyboard.down('Control')
+        await comfyPage.page.mouse.move(from.x, from.y)
+        await comfyPage.page.mouse.down()
+        await comfyPage.page.mouse.move(to.x, to.y, { steps: 5 })
+        await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(2)
+        await comfyPage.nextFrame()
+        await expect(comfyPage.selectionToolbox).toBeHidden()
+        await expect(handles.all).toHaveCount(0)
+
+        await comfyPage.page.mouse.up()
+        await comfyPage.page.keyboard.up('Control')
+        await expect(comfyPage.selectionToolbox).toBeVisible()
+        await expect(handles.all).not.toHaveCount(0)
+      })
     })
 
     test('shift-marquee adds enclosed nodes to the existing selection', async ({
