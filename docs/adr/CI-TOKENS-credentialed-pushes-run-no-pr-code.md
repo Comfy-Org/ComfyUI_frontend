@@ -56,9 +56,12 @@ The other M0 calls recorded in the same PR:
   not rejected: a same-repo PR author can already edit any workflow on their
   branch, so the realistic threat (PR code or a dependency reading the token)
   is closed by the in-workflow split. The move changes the event, ref and
-  metadata plumbing for both push jobs and is tracked as a follow-up. The
+  metadata plumbing for both push jobs, so it is a separate change: the
+  auto-fix push moves to a `workflow_run` workflow triggered by "CI: Tests
+  E2E" ([FRONT-5416](https://linear.app/comfyorg/issue/FRONT-5416)), accepting
+  that auto-fix then lands after the full E2E run instead of after lint. The
   auto-fix comment still posts from the `pull_request` workflow, as it did
-  before M0.
+  before M0, until that move.
 - **Keep the in-job push.** Rejected: it is the exposure M0 removes.
 - **Push with `github.token`.** Rejected: auto-fix commits would skip CI.
 
