@@ -14,6 +14,7 @@ import {
 } from '@/platform/billing/billingRefresh'
 import type { BillingRefreshScope } from '@/platform/billing/billingRefresh'
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
+import { useDeploymentRunEligibility } from '@/platform/billing/composables/useDeploymentRunEligibility'
 import type { WorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
@@ -179,8 +180,25 @@ function useBillingContextInternal(): BillingContext {
         freeTierQuota.freeTierExecutionPermitted.value),
   )
 
+  const canRunDeployment =
+    isCloud && import.meta.env.VITE_DEPLOYMENT_RUN_ELIGIBILITY === 'true'
+      ? useDeploymentRunEligibility(
+          () =>
+            isInitialized.value &&
+            isFreeTier.value &&
+            canAccessSubscriptionFeatures.value &&
+            remoteConfigStore.isAuthenticatedConfigLoaded &&
+            freeTierQuota.quotaEnabled.value &&
+            freeTierQuota.available.value === 0 &&
+            !freeTierQuota.hasInvalidNodes.value,
+        )
+      : null
+
   const showsSubscribeToRunPrompt = computed(
-    () => isInitialized.value && !canRunWorkflows.value,
+    () =>
+      isInitialized.value &&
+      !canRunWorkflows.value &&
+      !canRunDeployment?.value,
   )
 
   const isLegacyTeamPlan = computed(

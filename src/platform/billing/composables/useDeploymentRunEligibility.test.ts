@@ -1,0 +1,270 @@
+import type { WebSession } from '@comfyorg/account-core/webSession'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, effectScope } from 'vue'
+import type { EffectScope } from 'vue'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { billingApi } from '@/platform/billing/api/billingApi'
+import { runWorkflowsDenialFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import type { WorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
+import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import {
+  loadedEvent,
+  reduceDeploymentPick,
+} from '@/platform/workspace/deploymentPickState'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { graphCreditsBadges } from '@/systems/badgeSystem'
+
+vi.mock(import('firebase/auth'), { spy: true })
+vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/billing/api/billingApi'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
+vi.mock(import('@/platform/billing/composables/useWorkspaceBilling'))
+const cloud = vi.hoisted(() => ({ enabled: true }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return cloud.enabled
+  },
+}))
+vi.mock(import('@/scripts/app'))
+vi.mock(import('@/systems/badgeSystem'), { spy: true })
+
+const read = vi.mocked(billingApi.getBillingCapabilities)
+
+function answer() {
+  return {
+    ...fromPartial<BillingCapabilitiesResponse>({
+      resolved_for: { user_id: 'user-1', workspace_id: 'ws-1' },
+      capabilities: { can_run_workflows: false },
+      denied_reasons: { can_run_workflows: 'free_tier_exhausted' },
+      expires_at: new Date(Date.now() + 30_000).toISOString(),
+    }),
+    runnable_deployment_id: 'dep-1',
+  }
+}
+
+function signIn(id: string) {
+  useCloudWebSessionStore().state = {
+    phase: 'signed_in',
+    session: fromPartial<WebSession>({ user: { id } }),
+  }
+}
+
+function select(id: string | null, defaultId = 'dep-2') {
+  const store = useDeploymentPickStore()
+  store.state = reduceDeploymentPick(
+    store.state,
+    loadedEvent({
+      builds_visible: true,
+      pick_required: false,
+      picked_deployment_id: id ?? undefined,
+      pick_source: 'browser',
+      default_deployment_id: defaultId,
+      items: ['dep-1', 'dep-2'].map((deployment_id) => ({
+        deployment_id,
+        release_id: 'release',
+        created_at: '2026-01-01T00:00:00Z',
+        can_start: false,
+        status: 'ready',
+      })),
+    }),
+  )
+}
+
+function setAllowance(remaining: number) {
+  useRemoteConfigStore().acceptConfig(
+    { free_tier_balance: { allowance: 5, used: 5 - remaining, remaining } },
+    true,
+  )
+}
+
+function setSubscription(active: boolean) {
+  vi.mocked(useWorkspaceBilling).mockReturnValue(
+    fromPartial<WorkspaceBilling>({
+      initialize: async () => {},
+      subscription: computed(() =>
+        fromPartial<SubscriptionInfo>({ isActive: active, tier: 'FREE' }),
+      ),
+      canAccessSubscriptionFeatures: computed(() => active),
+    }),
+  )
+}
+
+describe('Run on a deployment after the ordinary allowance is exhausted', () => {
+  let scope: EffectScope
+
+  async function start() {
+    const billing = scope.run(useBillingContext)!
+    await billing.initialize()
+    await vi.advanceTimersByTimeAsync(0)
+    return billing
+  }
+
+  beforeEach(() => {
+    stubFirebaseAuthHarness()
+    scope = effectScope()
+    cloud.enabled = true
+    vi.stubEnv('VITE_DEPLOYMENT_RUN_ELIGIBILITY', 'true')
+    vi.mocked(useFeatureFlags().flags).customDeploymentsEditorEnabled = true
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-1',
+      activeWorkspace: { id: 'ws-1', type: 'personal', role: 'owner' },
+    })
+    signIn('user-1')
+    select('dep-1')
+    setSubscription(true)
+    setAllowance(0)
+    vi.mocked(graphCreditsBadges).mockReturnValue([])
+    useBillingCapabilities().runWorkflowsDenial =
+      runWorkflowsDenialFact('free_tier_exhausted')
+    read.mockResolvedValue(answer())
+  })
+
+  afterEach(() => {
+    scope.stop()
+    setSelectedProjectId(undefined)
+  })
+
+  it.for([false, true])(
+    'hides only the prompt at 5/5 used with the billing SDK enabled = %s',
+    async (enabled) => {
+      vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = enabled
+      const billing = await start()
+
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+      expect(billing.canRunWorkflows.value).toBe(false)
+      expect(read).toHaveBeenCalledOnce()
+
+      select(null)
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(read).toHaveBeenCalledTimes(2)
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    },
+  )
+
+  it('keeps ordinary Cloud at 5/5 on the subscription prompt', async () => {
+    select(null)
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('leaves remaining ordinary runs alone', async () => {
+    setAllowance(1)
+    expect((await start()).canRunWorkflows.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('defaults to the existing prompt without a build opt-in', async () => {
+    vi.stubEnv('VITE_DEPLOYMENT_RUN_ELIGIBILITY', undefined)
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('needs a signed-in web session even with a matching reply', async () => {
+    useCloudWebSessionStore().state = { phase: 'idle' }
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('leaves local execution alone with the build opt-in', async () => {
+    cloud.enabled = false
+    expect((await start()).canRunWorkflows.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('keeps workflows with partner charges on the prompt', async () => {
+    vi.mocked(graphCreditsBadges).mockReturnValue([
+      { nodeId: toNodeId(1), price: '$0.05/Run', title: 'Partner' },
+    ])
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('keeps inactive subscriptions blocked', async () => {
+    setSubscription(false)
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    { runnable_deployment_id: undefined },
+    { runnable_deployment_id: 'dep-2' },
+    { resolved_for: { user_id: 'user-2', workspace_id: 'ws-1' } },
+    { resolved_for: { user_id: 'user-1', workspace_id: 'ws-2' } },
+    { expires_at: 'invalid' },
+    { expires_at: '2000-01-01T00:00:00Z' },
+    { payment_recovery_available: true },
+    { denied_reasons: {} },
+    { denied_reasons: { can_run_workflows: 'manual_block' } },
+    { denied_reasons: { can_run_workflows: 'subscription_inactive' } },
+    { denied_reasons: { can_run_workflows: 'payment_past_due' } },
+    { denied_reasons: { can_run_workflows: 'workspace_cap_exceeded' } },
+    { denied_reasons: { can_run_workflows: 'user_cap_exceeded' } },
+    { denied_reasons: { can_run_workflows: 'project_cap_exceeded' } },
+    { denied_reasons: { can_run_workflows: 'no_funds' } },
+  ] as const)('keeps the prompt for %j', async (override) => {
+    read.mockResolvedValueOnce({ ...answer(), ...override })
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+  })
+
+  it('withdraws access at expiry and stays blocked on a failed read', async () => {
+    read.mockResolvedValueOnce(answer()).mockRejectedValue(new Error('offline'))
+    const billing = await start()
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops a current grant on a default change even with the same pick', async () => {
+    const billing = await start()
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+
+    select('dep-1', 'dep-1')
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+
+  it.for([
+    { change: 'project', move: () => setSelectedProjectId('another') },
+    { change: 'account', move: () => signIn('user-2') },
+    {
+      change: 'workspace',
+      move: () =>
+        Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' }),
+    },
+    { change: 'pick', move: () => select('dep-2') },
+    { change: 'default', move: () => select('dep-1', 'dep-1') },
+  ])('discards a late reply after a $change switch', async ({ move }) => {
+    let resolve!: (response: BillingCapabilitiesResponse) => void
+    read.mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done
+      }),
+    )
+    read.mockResolvedValue({ ...answer(), denied_reasons: {} })
+    const billing = await start()
+    move()
+    resolve(answer())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+})
