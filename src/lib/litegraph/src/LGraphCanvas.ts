@@ -13,6 +13,7 @@ import type {
   CanvasPointerEvent,
   CanvasPointerExtensions,
 } from '@comfyorg/graph-model/events'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import {
   CanvasItem,
   LGraphEventMode,
@@ -161,6 +162,7 @@ import {
   linkHideLabelScale,
   linkHideSnap,
 } from './canvas/linkHideTransition'
+import { addFloatingRerouteAtSlot } from './canvas/linkReroutePreference'
 import {
   clearRevealedLinks,
   clearRootLinkReveals,
@@ -229,6 +231,7 @@ import { SubgraphInputNode } from './subgraph/SubgraphInputNode'
 import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
 import { SubgraphNode } from './subgraph/SubgraphNode'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
+import { prepareSubgraphRemoval } from './subgraph/subgraphRemovalViews'
 import { isSubgraphInput, isSubgraphOutput } from './subgraph/subgraphUtils'
 import type {
   IContextMenuOptions,
@@ -419,21 +422,6 @@ const tmp_area = new Rectangle()
 const margin_area = new Rectangle()
 const link_bounding = new Rectangle()
 
-function addFloatingRerouteAtSlot(
-  canvas: LGraphCanvas,
-  node: LGraphNode,
-  slot: INodeInputSlot | INodeOutputSlot,
-  pos: Point,
-): void {
-  canvas.emitBeforeChange()
-  try {
-    node.connectFloatingReroute(pos, slot)
-    canvas.setDirty(false, true)
-  } finally {
-    canvas.emitAfterChange()
-  }
-}
-
 function searchBoxOutputSlotIndex(
   node: LGraphNode | SubgraphInputNode,
   slot: IShowSearchOptions['slot_from'],
@@ -550,6 +538,12 @@ function isDeselectAllOptions(
   value: Positionable | DeselectAllOptions | undefined,
 ): value is DeselectAllOptions {
   return value != null && !('boundingRect' in value)
+}
+
+function isWritableMouseOver(
+  value: unknown,
+): value is NonNullable<LGraphNode['mouseOver']> {
+  return typeof value === 'object' && value !== null && !Object.isFrozen(value)
 }
 
 function marqueeSelectsLinks(
@@ -3333,7 +3327,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         node.onMouseMove?.(e, [x - node.pos[0], y - node.pos[1]], this)
 
-        const { mouseOver } = node
+        let { mouseOver } = node
+        if (!isWritableMouseOver(mouseOver)) {
+          mouseOver = {}
+          node.mouseOver = mouseOver
+        }
         if (
           mouseOver.inputId !== inputId ||
           mouseOver.outputId !== outputId ||
@@ -4363,14 +4361,24 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.deselectAll()
   }
 
-  deleteSelected(): void {
+  deleteSelected(): boolean {
     const { graph } = this
     if (!graph) throw new NullGraphError()
+
+    const toDelete = [...this.selectedItems]
+    const nodes = toDelete.filter(
+      (item): item is LGraphNode =>
+        item instanceof LGraphNode && !item.block_delete,
+    )
+    if (
+      nodes.some((node) => node.ignore_remove) ||
+      !prepareSubgraphRemoval(graph, nodes)
+    )
+      return false
 
     this.emitBeforeChange()
     graph.beforeChange()
 
-    const toDelete = [...this.selectedItems]
     this.withSelectionNotificationsSuppressed(() => {
       for (const item of toDelete) {
         if (item instanceof LGraphNode) {
@@ -4394,6 +4402,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.setDirty(true)
     graph.afterChange()
     this.emitAfterChange()
+    return true
   }
 
   /**
@@ -7039,7 +7048,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         for (let iK = 0; iK < nSlots; iK++) {
           const opt = document.createElement('option')
           opt.value = aSlots[iK]
-          opt.innerHTML = aSlots[iK]
+          opt.textContent = aSlots[iK]
           selIn.append(opt)
           if (
             options.type_filter_in !== false &&
@@ -7065,7 +7074,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         for (const aSlot of aSlots) {
           const opt = document.createElement('option')
           opt.value = aSlot
-          opt.innerHTML = aSlot
+          opt.textContent = aSlot
           selOut.append(opt)
           if (
             options.type_filter_out !== false &&
@@ -7270,6 +7279,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const ctor = LiteGraph.registered_node_types[type]
           if (filter && ctor.filter != filter) return false
           if (
+            LiteGraph.prefer_link_reroutes &&
+            type === FrontendOnlyNodeType.Reroute
+          )
+            return false
+          if (
             (!options.show_all_if_empty || str) &&
             !type.toLowerCase().includes(str) &&
             (!ctor.title || !ctor.title.toLowerCase().includes(str))
@@ -7277,7 +7291,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             return false
           }
 
-          // filter by slot IN, OUT types
           if (options.do_type_filter && !opts.skipFilter) {
             const sType = type
 
@@ -7285,7 +7298,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
               typeof opts.inTypeOverride === 'string'
                 ? opts.inTypeOverride
                 : sIn?.value
-            // type is stored
             if (sV) {
               const doesInc =
                 LiteGraph.registered_slot_in_types[sV].nodes.includes(sType)
@@ -7295,7 +7307,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             sV = sOut?.value
             if (typeof opts.outTypeOverride === 'string')
               sV = opts.outTypeOverride
-            // type is stored
             if (sV) {
               const doesInc =
                 LiteGraph.registered_slot_out_types[sV].nodes.includes(sType)

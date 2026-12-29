@@ -8,8 +8,8 @@ import { computed, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useAppMode } from '@/composables/useAppMode'
+import { extractWorkflowFromAsset } from '@/platform/assets/utils/workflowExtractionUtil'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
-import { extractWorkflowFromAsset } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -44,7 +44,7 @@ vi.mock<unknown>(
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
-vi.mock(import('@/platform/workflow/utils/workflowExtractionUtil'), () => ({
+vi.mock(import('@/platform/assets/utils/workflowExtractionUtil'), () => ({
   extractWorkflowFromAsset: vi.fn(),
 }))
 

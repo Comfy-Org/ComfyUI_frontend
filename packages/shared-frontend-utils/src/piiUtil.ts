@@ -1,4 +1,4 @@
-import { stripUrlQuery } from './telemetry'
+import { redactInviteToken, stripUrlQuery } from './telemetry'
 
 const PII_KEYS = ['email', 'prompt', 'user_email', '$email'] as const
 
@@ -57,6 +57,30 @@ export function createPostHogUrlQueryScrub() {
     stripUrlQueries(event.properties)
     stripUrlQueries(event.$set)
     stripUrlQueries(event.$set_once)
+    return event
+  }
+}
+
+/** Hides the workspace invite token in every URL or query string directly in the bag. */
+export function redactInviteTokens(bag?: Record<string, unknown>): void {
+  if (!bag) return
+  for (const [key, value] of Object.entries(bag)) {
+    if (typeof value === 'string') bag[key] = redactInviteToken(value)
+  }
+}
+
+/**
+ * PostHog before_send hook that hides the workspace invite token in every URL
+ * an event carries and keeps the rest of the query for reports that filter on it.
+ */
+export function createPostHogInviteTokenScrub() {
+  return function beforeSend<E extends PostHogEventLike>(
+    event: E | null,
+  ): E | null {
+    if (!event) return null
+    redactInviteTokens(event.properties)
+    redactInviteTokens(event.$set)
+    redactInviteTokens(event.$set_once)
     return event
   }
 }
