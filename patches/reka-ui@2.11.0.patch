@@ -76,6 +76,32 @@ index 283fc9953b4ead4172ad277555a462b6ec8d0e29..432ad50239004263f779cc28c2e576f0
  			if (isTypingAhead && event.key === " ") return;
  			if (OPEN_KEYS.includes(event.key)) {
  				handleOpen();
+diff --git a/dist/Tooltip/TooltipContentImpl.cjs b/dist/Tooltip/TooltipContentImpl.cjs
+index c76d4c159fc68f160e315f049faa78e2b27ce5de..f10e4cfa12d90e1c64b4bd3864b4502e86fb0638 100644
+--- a/dist/Tooltip/TooltipContentImpl.cjs
++++ b/dist/Tooltip/TooltipContentImpl.cjs
+@@ -103,7 +103,7 @@ var TooltipContentImpl_vue_vue_type_script_setup_true_lang_default = /* @__PURE_
+ 		(0, vue.onMounted)(() => {
+ 			(0, __vueuse_core.useEventListener)(window, "scroll", (event) => {
+ 				const target = event.target;
+-				if (target?.contains(rootContext.trigger.value)) rootContext.onClose();
++				if (target instanceof Node && target.contains(rootContext.trigger.value)) rootContext.onClose();
+ 			}, { capture: true });
+ 			(0, __vueuse_core.useEventListener)(document, require_Tooltip_utils.TOOLTIP_OPEN, rootContext.onClose);
+ 		});
+diff --git a/dist/Tooltip/TooltipContentImpl.js b/dist/Tooltip/TooltipContentImpl.js
+index 23c910a05689ebb114fb623edcddfd3c13a909ec..fa5f0c1601d34121ce623d084c0db1583d35b9d6 100644
+--- a/dist/Tooltip/TooltipContentImpl.js
++++ b/dist/Tooltip/TooltipContentImpl.js
+@@ -102,7 +102,7 @@ var TooltipContentImpl_vue_vue_type_script_setup_true_lang_default = /* @__PURE_
+ 		onMounted(() => {
+ 			useEventListener(window, "scroll", (event) => {
+ 				const target = event.target;
+-				if (target?.contains(rootContext.trigger.value)) rootContext.onClose();
++				if (target instanceof Node && target.contains(rootContext.trigger.value)) rootContext.onClose();
+ 			}, { capture: true });
+ 			useEventListener(document, TOOLTIP_OPEN, rootContext.onClose);
+ 		});
 diff --git a/dist/utils/registry.cjs b/dist/utils/registry.cjs
 index 5aa999d2184c001155ad03956cbdbe0dff66a395..2d340719373f21c5cb073139932109bfaa41018a 100644
 --- a/dist/utils/registry.cjs
