@@ -4,8 +4,10 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 
 import { useThemeStore } from '@/platform/theme/themeStore'
+import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { clipToNodeShape } from '@/renderer/core/canvas/litegraph/clipToNodeShape'
 import { readNodePosition } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { vueNodeOpacity } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
@@ -17,13 +19,21 @@ interface ForegroundStyle {
   titleHeight: number
 }
 
+interface VueFrameStyle {
+  radius: number
+  collapsedHeight: number
+}
+
 const ROOT_FONT_SIZE_PX = 16
 
-function vueNodeRadius() {
-  const token =
-    useThemeStore().activeTheme.cssTokens['node-radius'] ?? '0.75rem'
-  const length = parseFloat(token) || 0
-  return token.endsWith('rem') ? length * ROOT_FONT_SIZE_PX : length
+function vueFrameStyle(): VueFrameStyle {
+  const tokens = useThemeStore().activeTheme.cssTokens
+  const radius = tokens['node-radius'] ?? '0.75rem'
+  const length = parseFloat(radius) || 0
+  return {
+    radius: radius.endsWith('rem') ? length * ROOT_FONT_SIZE_PX : length,
+    collapsedHeight: themePx(tokens, 'node-header-height'),
+  }
 }
 
 function vueFrameRadii(shape: RenderShape | undefined, radius: number) {
@@ -51,11 +61,25 @@ function renderedOpacity(node: LGraphNode, style: ForegroundStyle) {
   )
 }
 
+function frameMayBeVisible(
+  node: LGraphNode,
+  area: LGraphCanvas['visible_area'],
+  titleHeight: number,
+) {
+  const bounds = node.renderArea
+  return (
+    bounds[0] < area[0] + area[2] &&
+    bounds[0] + bounds[2] > area[0] &&
+    bounds[1] - titleHeight < area[1] + area[3] &&
+    bounds[1] + bounds[3] > area[1]
+  )
+}
+
 function hideBehind(
   ctx: CanvasRenderingContext2D,
   node: LGraphNode,
   style: ForegroundStyle,
-  radius: number,
+  frame: VueFrameStyle,
 ) {
   const [x, y] = readNodePosition(node)
   const [width, height] = node.renderingSize
@@ -66,8 +90,8 @@ function hideBehind(
     x,
     y - style.titleHeight,
     width,
-    height + style.titleHeight,
-    vueFrameRadii(node.shape, radius),
+    node.flags.collapsed ? frame.collapsedHeight : height + style.titleHeight,
+    vueFrameRadii(node.shape, frame.radius),
   )
   ctx.fill()
   ctx.beginPath()
@@ -133,16 +157,20 @@ export function drawNodeForegrounds(
   canvas: LGraphCanvas,
   style: ForegroundStyle,
 ): void {
-  if (!canvas.visible_nodes.some(hasForeground)) return
+  const { graph, visible_area: area } = canvas
+  if (!graph || !canvas.visible_nodes.some(hasForeground)) return
 
   const graphSpace = ctx.getTransform()
   const previousNode = canvas.current_node
-  const radius = vueNodeRadius()
+  const frame = vueFrameStyle()
+  const visible = new Set(canvas.visible_nodes)
   let drewBelow = false
-  for (const node of canvas.visible_nodes) {
+  for (const node of nodesInRenderOrder(graph)) {
+    const culled = !visible.has(node)
+    if (culled && !frameMayBeVisible(node, area, style.titleHeight)) continue
     ctx.setTransform(graphSpace)
-    if (drewBelow) hideBehind(ctx, node, style, radius)
-    if (!hasForeground(node)) continue
+    if (drewBelow) hideBehind(ctx, node, style, frame)
+    if (culled || !hasForeground(node)) continue
     drawForeground(ctx, canvas, node, style)
     drewBelow = true
   }

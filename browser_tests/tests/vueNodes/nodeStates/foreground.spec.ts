@@ -13,6 +13,7 @@ import {
   paintCovering,
   paintMarkers,
   screenPixelAt,
+  SECOND_MARKER,
 } from '@e2e/fixtures/utils/nodeForeground'
 
 test.describe(
@@ -38,6 +39,20 @@ test.describe(
         await expect
           .poll(() => screenPixelAt(comfyPage, painter))
           .toBe(FOREGROUND_MARKER)
+      })
+
+      await test.step('resizing the canvas repaints the marker', async () => {
+        const overlayWidth = () =>
+          comfyPage.page.evaluate(() => window.app!.canvas.overlayCanvas!.width)
+        const before = await overlayWidth()
+        await comfyPage.page.setViewportSize({ width: 1000, height: 600 })
+        await expect
+          .poll(overlayWidth, { message: 'the overlay bitmap was resized' })
+          .not.toBe(before)
+        await comfyPage.nextFrame()
+        expect(await overlayPixelAt(comfyPage, painter, 'corner')).toBe(
+          FOREGROUND_MARKER,
+        )
       })
 
       await test.step('a node stacked above hides the marker', async () => {
@@ -123,6 +138,31 @@ test.describe(
         )
       })
 
+      await test.step('a collapsed node hides only its compact header', async () => {
+        await comfyPage.page.evaluate(
+          ({ painter, target }) => {
+            const canvas = window.app!.canvas
+            const node = canvas.graph!.getNodeById(target)!
+            node.collapse(true)
+            canvas.graph!.getNodeById(painter)!.pos = [
+              node.pos[0] + 400,
+              node.pos[1],
+            ]
+            canvas.ds.scale = 2
+            canvas.ds.offset[0] = 50 - node.pos[0]
+            canvas.ds.offset[1] = 100 - node.pos[1]
+            canvas.setDirty(true, true)
+          },
+          { painter, target },
+        )
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, target, 'underCollapsedHeader'))
+          .toBe(FOREGROUND_MARKER)
+        expect(await overlayPixelAt(comfyPage, target, 'frameTop')).toBe(
+          CLEAR_PIXEL,
+        )
+      })
+
       await test.step('a headerless node still hides its title band', async () => {
         const headerless = await comfyPage.page.evaluate((target) => {
           const graph = window.app!.graph
@@ -136,21 +176,51 @@ test.describe(
           graph.add(node)
           return node.id
         }, target)
-        await paintCovering(comfyPage, painter, headerless)
+        await paintCovering(comfyPage, painter, headerless, '#00f')
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, headerless, 'beside'), {
+            message: 'the overlay shows the replacement paint',
+          })
+          .toBe(SECOND_MARKER)
         await expect(
           comfyPage.page.getByTestId(`node-body-${headerless}`),
         ).toBeVisible()
         await expect(
           comfyPage.page.getByTestId(`node-header-${headerless}`),
         ).toHaveCount(0)
-        await expect
-          .poll(() => overlayPixelAt(comfyPage, headerless, 'center'))
-          .toBe(CLEAR_PIXEL)
+        expect(await overlayPixelAt(comfyPage, headerless, 'center')).toBe(
+          CLEAR_PIXEL,
+        )
         expect(await overlayPixelAt(comfyPage, headerless, 'titleBand')).toBe(
           CLEAR_PIXEL,
         )
-        expect(await overlayPixelAt(comfyPage, headerless, 'beside')).toBe(
-          FOREGROUND_MARKER,
+
+        await comfyPage.page.evaluate((headerless) => {
+          const canvas = window.app!.canvas
+          const node = canvas.graph!.getNodeById(headerless)!
+          const area = canvas.visible_area
+          node.pos = [node.pos[0], area[1] + area[3] + 10]
+          canvas.setDirty(true, true)
+        }, headerless)
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, headerless, 'besideFrameTop'), {
+            message: 'the replacement paint follows the node offscreen',
+          })
+          .toBe(SECOND_MARKER)
+        await expect
+          .poll(
+            () =>
+              comfyPage.page.evaluate((headerless) => {
+                const canvas = window.app!.canvas
+                return canvas.visible_nodes.some(
+                  (node) => node.id === headerless,
+                )
+              }, headerless),
+            { message: 'the canvas culls the node body below the viewport' },
+          )
+          .toBe(false)
+        expect(await overlayPixelAt(comfyPage, headerless, 'frameTop')).toBe(
+          CLEAR_PIXEL,
         )
       })
     })

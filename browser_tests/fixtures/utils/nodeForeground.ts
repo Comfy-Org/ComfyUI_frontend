@@ -3,6 +3,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 export const FOREGROUND_MARKER = '255,0,0,255'
 export const CLEAR_PIXEL = '0,0,0,0'
+export const SECOND_MARKER = '0,0,255,255'
 
 export async function nodeIdOfType(comfyPage: ComfyPage, type: string) {
   const [ref] = await comfyPage.nodeOps.getNodeRefsByType(type)
@@ -36,20 +37,21 @@ export function paintMarkers(
   )
 }
 
-/** Makes `painter` fill a red rectangle 20 units larger than `target`'s whole Vue frame, title included. */
+/** Makes `painter` fill a rectangle, red unless `color` is given, 20 units larger than `target`'s whole Vue frame, title included. */
 export function paintCovering(
   comfyPage: ComfyPage,
   painter: NodeId,
   target: NodeId,
+  color = '#f00',
 ) {
   return comfyPage.page.evaluate(
-    ({ painter, target }) => {
+    ({ painter, target, color }) => {
       const graph = window.app!.graph
       const node = graph.getNodeById(painter)!
       const other = graph.getNodeById(target)!
       const titleHeight = window.LiteGraph!.NODE_TITLE_HEIGHT
       node.onDrawForeground = (ctx) => {
-        ctx.fillStyle = '#f00'
+        ctx.fillStyle = color
         ctx.fillRect(
           other.pos[0] - node.pos[0] - 20,
           other.pos[1] - node.pos[1] - titleHeight - 20,
@@ -59,18 +61,27 @@ export function paintCovering(
       }
       window.app!.canvas.setDirty(true, true)
     },
-    { painter, target },
+    { painter, target, color },
   )
 }
 
 /**
  * Reads the overlay canvas pixel at a point of a node as `r,g,b,a`: inside its body corner or center,
- * one unit inside the top-left corner of its Vue frame, the middle of its title band, or ten units left of its body.
+ * one unit inside the top-left corner of its Vue frame, the middle of its title band, ten units left of its body,
+ * five units below the top of its frame or ten units left of that, or one unit above its body.
  */
 export function overlayPixelAt(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  where: 'corner' | 'center' | 'frameCorner' | 'titleBand' | 'beside',
+  where:
+    | 'corner'
+    | 'center'
+    | 'frameCorner'
+    | 'titleBand'
+    | 'beside'
+    | 'frameTop'
+    | 'besideFrameTop'
+    | 'underCollapsedHeader',
 ) {
   return comfyPage.page.evaluate(
     ({ nodeId, where }) => {
@@ -90,6 +101,9 @@ export function overlayPixelAt(
           node.pos[1] - titleHeight / 2,
         ],
         beside: [node.pos[0] - 10, node.pos[1] + node.size[1] / 2],
+        frameTop: [node.pos[0] + 20, node.pos[1] - titleHeight + 5],
+        besideFrameTop: [node.pos[0] - 10, node.pos[1] - titleHeight + 5],
+        underCollapsedHeader: [node.pos[0] + 10, node.pos[1] - 1],
       }
       const graphPoint = points[where]
       const [x, y] = canvas.ds.convertOffsetToCanvas(graphPoint)
