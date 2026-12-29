@@ -542,10 +542,10 @@ describe('useImageCrop', () => {
     },
   ])('shows $name', async ({ upstream, expected }) => {
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue(upstream)
-    outputStore.nodeOutputs[String(cropNode.id)] = {
+    outputStore.setOutputsByLocatorId(createNodeLocatorId(null, cropNode.id), {
       images: [{ filename: 'cropped.png', type: 'temp' }],
       input_images: [{ filename: 'saved.png', type: 'temp' }],
-    }
+    })
 
     const vm = await mountHarness()
 
@@ -561,10 +561,13 @@ describe('useImageCrop', () => {
     })
 
     function runCrop() {
-      outputStore.nodeOutputs[String(cropNode.id)] = {
-        images: CROPPED,
-        input_images: [{ filename: 'saved.png', type: 'temp' }],
-      }
+      outputStore.setOutputsByLocatorId(
+        createNodeLocatorId(null, cropNode.id),
+        {
+          images: CROPPED,
+          input_images: [{ filename: 'saved.png', type: 'temp' }],
+        },
+      )
     }
 
     function connectOtherSource() {
@@ -586,8 +589,8 @@ describe('useImageCrop', () => {
         await flushTicks()
 
         expect(vm.imageUrl).toBeNull()
-        expect(outputStore.snapshotOutputs()).toEqual({
-          [String(cropNode.id)]: { images: CROPPED },
+        expect(outputStore.getNodeOutputs(cropNode)).toEqual({
+          images: CROPPED,
         })
       },
     )
