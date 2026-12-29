@@ -86,8 +86,12 @@ const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
 
+const hasShown = ref(false)
+
 const wantedVersion = computed(() =>
-  releaseStore.shouldShowToast && !isDismissed.value
+  releaseStore.shouldShowToast &&
+  !isDismissed.value &&
+  (isVisible || hasShown.value)
     ? (latestRelease.value?.version ?? null)
     : null,
 )
@@ -109,6 +113,7 @@ watch(
   shouldShow,
   async (visible) => {
     if (!visible) return
+    hasShown.value = true
     await nextTick()
     delivery.confirmShown()
   },
