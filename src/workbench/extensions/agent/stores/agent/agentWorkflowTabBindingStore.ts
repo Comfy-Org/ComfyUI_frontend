@@ -179,7 +179,9 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     // The expected document id stays with it, because another window may
     // drop the persisted source while this window still holds the original.
     const saveAsSources = shallowReactive(new Map<string, HeldSaveAsSource>())
-    const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    const refusedInstances = shallowReactive(
+      new Map<string, { tab: ComfyWorkflow; reason: 'refused' | 'replaced' }>(),
+    )
     // Document ids read from storage for restored tabs nobody has shown yet.
     // Loading such a tab would mark it as opened, and opening it would then
     // skip its missing node, model and media scans.
@@ -302,6 +304,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     }
 
     function rememberOwner(workflowId: string, tab: ComfyWorkflow): void {
+      refusedInstances.delete(workflowId)
       boundInstances.set(workflowId, {
         tab: toRaw(tab),
         tracker: toRaw(tab.changeTracker),
@@ -329,8 +332,16 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       record: PersistedBinding,
       tab: ComfyWorkflow,
     ): boolean {
-      if (refusedInstances.get(workflowId) === toRaw(tab)) return false
       const graphId = graphIdOf(tab)
+      const refusal = refusedInstances.get(workflowId)
+      if (
+        refusal?.tab === toRaw(tab) &&
+        (refusal.reason === 'refused' ||
+          !tab.isLoaded ||
+          record.graphId === null ||
+          graphId === undefined)
+      )
+        return false
       if (record.graphId === null || graphId === undefined)
         return !tab.isTemporary
       return areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
@@ -395,7 +406,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       failedGraphIdReads.delete(toRaw(tab))
       const workflowId = recordIdFor(path)
       if (workflowId === undefined) return
-      if (refusedInstances.get(workflowId) === toRaw(tab))
+      if (refusedInstances.get(workflowId)?.tab === toRaw(tab))
         refusedInstances.delete(workflowId)
       if (isVerifiedOwner(workflowId, tab)) unbind(path)
     }
@@ -405,7 +416,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       if (workflowId === undefined || boundInstances.has(workflowId)) return
       const record = tabByWorkflow.value[workflowId]
       if (!claimable(workflowId, record, tab)) {
-        refusedInstances.set(workflowId, toRaw(tab))
+        if (refusedInstances.get(workflowId)?.tab === toRaw(tab)) return
+        refusedInstances.set(workflowId, { tab: toRaw(tab), reason: 'refused' })
         return
       }
       rememberOwner(workflowId, tab)
@@ -604,7 +616,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
         if (sameDocument) return [{ workflowId, tab, path, record }]
         boundInstances.delete(workflowId)
-        refusedInstances.set(workflowId, toRaw(tab))
+        refusedInstances.set(workflowId, { tab: toRaw(tab), reason: 'refused' })
         return []
       })
       if (moves.length === 0) return
@@ -646,7 +658,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         if (workflowId === undefined || isVerifiedOwner(workflowId, tab))
           continue
         if (open.some((entry) => isVerifiedOwner(workflowId, entry.tab)))
-          refusedInstances.set(workflowId, toRaw(tab))
+          refusedInstances.set(workflowId, {
+            tab: toRaw(tab),
+            reason: 'refused',
+          })
         else unbindWorkflow(workflowId)
       }
     }
@@ -673,7 +688,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       const id = recordIdFor(tab.path)
       if (id === undefined || ownsLoadedGraph(id, tab)) return
       if (claimable(id, tabByWorkflow.value[id], tab)) rememberOwner(id, tab)
-      else if (isVerifiedOwner(id, tab)) boundInstances.delete(id)
+      else if (isVerifiedOwner(id, tab)) {
+        boundInstances.delete(id)
+        refusedInstances.set(id, { tab: toRaw(tab), reason: 'replaced' })
+      }
     }
 
     watch(

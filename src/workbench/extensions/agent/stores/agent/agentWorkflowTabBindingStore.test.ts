@@ -1547,6 +1547,11 @@ describe('agentWorkflowTabBindingStore', () => {
     await load(DRAFT_GRAPH_ID)
     bindings.bind('wf-saved', path)
     await load(OTHER_GRAPH_ID)
+    workflows.attachWorkflow(
+      savedTab('workflows/Other.json', OTHER_GRAPH_ID),
+      1,
+    )
+    await nextTick()
     expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
     await load(DRAFT_GRAPH_ID)
     expect(bindings.tabPathFor('wf-saved')).toBe(path)
