@@ -3591,10 +3591,38 @@ export class LiveGraphApplier {
     )
   }
 
+  /**
+   * Connects an interior node to a subgraph output the document names, when
+   * that output is free; a newer connection already there is left alone.
+   */
+  private buildInteriorOutputLink({
+    subgraph,
+    definitionId,
+    link,
+    slotNames,
+  }: InteriorLinkBuild): void {
+    const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
+    const output = subgraph.rootGraph.subgraphs
+      .get(definitionId)
+      ?.outputs.at(link.targetSlot)
+    if (!origin || !output || output.linkIds.length > 0) return
+    const originSlot = liveOutputSlot(
+      origin,
+      slotNames?.get(link.origin)?.outputs,
+      link.originSlot,
+    )
+    if (originSlot < 0) return
+    output.connect(origin.outputs[originSlot], origin)
+  }
+
   private buildInteriorLink(build: InteriorLinkBuild): void {
     const { subgraph, definitionId, link, slotNames } = build
     if (link.origin === String(SUBGRAPH_INPUT_ID)) {
       this.buildInteriorInputLink(build)
+      return
+    }
+    if (link.target === String(SUBGRAPH_OUTPUT_ID)) {
+      this.buildInteriorOutputLink(build)
       return
     }
     if (isInteriorIoEndpoint(link)) return

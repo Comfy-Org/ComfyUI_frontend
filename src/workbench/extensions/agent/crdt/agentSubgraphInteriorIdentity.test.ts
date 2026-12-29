@@ -81,9 +81,15 @@ const CATALOG: WidgetCatalog = {
 }
 
 /** A subgraph whose interior ids 7 and 8 collide with root nodes. */
-function workflow(types: [string, string] = ['prompt', 'prompt']) {
+function workflow(
+  types: [string, string] = ['prompt', 'prompt'],
+  wireSeedToOutput = false,
+) {
   const graph = new LGraph()
-  const subgraph = createTestSubgraph({ rootGraph: graph })
+  const subgraph = createTestSubgraph({
+    rootGraph: graph,
+    ...(wireSeedToOutput ? { outputs: [{ name: 'out', type: 'NUMBER' }] } : {}),
+  })
   graph.subgraphs.set(subgraph.id, subgraph)
   for (const [index, type] of types.entries()) {
     const node = LiteGraph.createNode(type)!
@@ -91,6 +97,10 @@ function workflow(types: [string, string] = ['prompt', 'prompt']) {
     node.pos = [100, 100 + index * 200]
     if (node.widgets?.[0]) node.widgets[0].value = index + 1
     subgraph.add(node)
+  }
+  if (wireSeedToOutput) {
+    const seed = subgraph.getNodeById(toNodeId(7))!
+    subgraph.outputs[0].connect(seed.outputs[0], seed)
   }
   graph.add(createTestSubgraphNode(subgraph, { id: 1 }))
   const serialized = graph.serialize()
@@ -105,10 +115,10 @@ function workflow(types: [string, string] = ['prompt', 'prompt']) {
   return serialized as unknown as WorkflowJSON
 }
 
-function start(types?: [string, string]) {
+function start(types?: [string, string], wireSeedToOutput = false) {
   const graph = new LGraph()
   onTestFinished(enableSubgraphNodeCreation(graph))
-  const hostDoc = mint(workflow(types), CATALOG)
+  const hostDoc = mint(workflow(types, wireSeedToOutput), CATALOG)
   const follower = new FollowerDoc()
   const projection = new AgentCrdtProjection(() => graph)
   projection.bind('workflow', follower)
@@ -521,6 +531,60 @@ describe('subgraph interior identity on reopen', () => {
     projection.rebuildLiftedDeletes('workflow', 4, [connect])
     expect(values(state)).toEqual([1, 2, 6, 9])
     expect(feeder()).toBe(toNodeId(62))
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5083871391
+  describe('a refused deletion of a seed wired to a subgraph output', () => {
+    const setup = () => {
+      const state = start(undefined, true)
+      const outputLinks = () => state.subgraph.outputs[0].linkIds
+      const seed = byValue(state, 1)
+      expect(outputLinks()).toHaveLength(1)
+      reopen(state)
+      state.subgraph.remove(seed)
+      expect(outputLinks()).toHaveLength(0)
+      const follower = new FollowerDoc()
+      const projection = new AgentCrdtProjection(() => state.graph)
+      projection.bind('workflow', follower)
+      const actor = 'human:anonymous:tab'
+      const deletes: Op[] = [
+        {
+          op: 'delete_node',
+          path: ['1'],
+          node_id: 7,
+          removed_links: [],
+          op_id: 'restored-delete',
+          actor,
+          base_version: 5,
+          stamp: [5, actor],
+        },
+      ]
+      projection.holdRestoredDeletes(deletes, 'workflow')
+      const update = Y.encodeStateAsUpdate(state.hostDoc)
+      follower.applyRemoteUpdate(update)
+      projection.applyFrame({ workflowId: 'workflow', seq: 2, update })
+      projection.liftRestoredDeletes('workflow', deletes, 2)
+      return { state, projection, outputLinks }
+    }
+
+    it('rebuilds the seed with its output link', () => {
+      const { state, projection, outputLinks } = setup()
+      projection.rebuildLiftedDeletes('workflow', 2)
+      expect(values(state)).toEqual([1, 2])
+      const link = state.subgraph.links.get(outputLinks()[0])
+      expect(link?.origin_id).toBe(byValue(state, 1).id)
+    })
+
+    it('leaves a newer connection on the output alone', () => {
+      const { state, projection, outputLinks } = setup()
+      const newer = byValue(state, 2)
+      state.subgraph.outputs[0].connect(newer.outputs[0], newer)
+      projection.rebuildLiftedDeletes('workflow', 2)
+      expect(values(state)).toEqual([1, 2])
+      expect(state.subgraph.links.get(outputLinks()[0])?.origin_id).toBe(
+        newer.id,
+      )
+    })
   })
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#pullrequestreview-6512879066
