@@ -123,7 +123,7 @@ function dispatchDragStart(
     metaKey: { value: init.metaKey ?? false, configurable: true },
   })
   const cardSelector = `[data-asset-id="${init.assetId ?? 'a'}"]`
-  // oxlint-disable-next-line testing-library/no-node-access -- the draggable card intentionally has no interactive role
+  // oxlint-disable-next-line testing-library/no-node-access
   container.querySelector(cardSelector)!.dispatchEvent(event)
   return { event, dataTransfer }
 }
