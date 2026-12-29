@@ -81,4 +81,35 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
     expect(items.subgraphs?.[0]?.inputs?.[0]).not.toHaveProperty('slot_index')
     expect(workflow).toEqual(before)
   })
+
+  it('drops legacy links with null id or slots and defaults a null type', () => {
+    const node = (id: number) => ({
+      id,
+      type: 'Test',
+      pos: [0, 0],
+      size: [140, 80],
+      flags: {},
+      order: 0,
+      mode: 0,
+      properties: {},
+    })
+    const workflow = fromAny<ISerialisedGraph, unknown>({
+      id: createUuidv4(),
+      version: 0.4,
+      nodes: [node(1), node(2)],
+      groups: [],
+      links: [
+        [null, 1, null, 2, null, null],
+        [7, 1, 0, 2, 0, null],
+        [8, 1, 0, 2, 1, 'MODEL'],
+      ],
+    })
+
+    const items = workflowToClipboardItems(workflow)
+
+    expect(items.links?.map(({ id, type }) => [id, type])).toEqual([
+      [7, '*'],
+      [8, 'MODEL'],
+    ])
+  })
 })
