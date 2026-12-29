@@ -104,7 +104,12 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
-import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
+import {
+  bindCanvasTracker,
+  canCaptureCanvas,
+  isCanvasCaptureBlocked,
+  isCanvasOwner,
+} from '@/platform/workflow/core/canvasTrackerOwnership'
 import { getDefaultWorkflow } from '@/platform/workflow/management/services/defaultWorkflowService'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -3499,6 +3504,115 @@ describe('ComfyApp', () => {
         ])
       },
     )
+
+    describe('in-place reload ownership recovery', () => {
+      async function setupActiveWorkflowWithNode(name: string) {
+        const graph = new LGraph()
+        Reflect.set(app, 'rootGraphInternal', graph)
+        Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+        const workflowStore = useRealWorkflowLifecycle()
+        await useRealWorkflowService()
+        await app.loadGraphData(createWorkflowGraphData(), true, false, name)
+        const activeWorkflow = workflowStore.activeWorkflow
+        assert(activeWorkflow !== null)
+        assert(activeWorkflow.graph === graph)
+        const tracker = activeWorkflow.changeTracker
+        graph.add(new LGraphNode('Original node'))
+        expect(isCanvasOwner(tracker)).toBe(true)
+        return { graph, workflowStore, activeWorkflow, tracker }
+      }
+
+      it('restores canvas ownership when a failed in-place reload restores the original graph', async () => {
+        const { graph, activeWorkflow, tracker } =
+          await setupActiveWorkflowWithNode('restore-owner')
+        vi.spyOn(graph, 'configure').mockImplementationOnce(() => {
+          throw new Error('configure failed')
+        })
+
+        const result = await app.loadGraphData(
+          createWorkflowGraphData(),
+          true,
+          false,
+          activeWorkflow,
+        )
+
+        expect(result).toBe(false)
+        expect(graph.nodes.map((node) => node.title)).toEqual(['Original node'])
+        expect(isCanvasOwner(tracker)).toBe(true)
+        expect(canCaptureCanvas(tracker)).toBe(true)
+        expect(isCanvasCaptureBlocked()).toBe(false)
+      })
+
+      it('keeps canvas ownership invalidated when restoring the snapshot also fails', async () => {
+        const { graph, activeWorkflow, tracker } =
+          await setupActiveWorkflowWithNode('restore-fails')
+        vi.spyOn(graph, 'configure')
+          .mockImplementationOnce(() => {
+            throw new Error('configure failed')
+          })
+          .mockImplementationOnce(() => {
+            throw new Error('snapshot restore failed')
+          })
+
+        const result = await app.loadGraphData(
+          createWorkflowGraphData(),
+          true,
+          false,
+          activeWorkflow,
+        )
+
+        expect(result).toBe(false)
+        expect(isCanvasOwner(tracker)).toBe(false)
+        expect(isCanvasCaptureBlocked()).toBe(true)
+      })
+
+      it('does not rebind ownership when another workflow becomes active before the reload fails', async () => {
+        const { graph, workflowStore, activeWorkflow, tracker } =
+          await setupActiveWorkflowWithNode('replaced-active')
+        const otherWorkflow = await workflowStore
+          .createNewTemporary('other-workflow.json', createWorkflowGraphData())
+          .load()
+        const otherTracker = otherWorkflow.changeTracker
+        vi.spyOn(graph, 'configure').mockImplementationOnce(() => {
+          workflowStore.activeWorkflow = otherWorkflow
+          bindCanvasTracker(otherTracker)
+          throw new Error('configure failed')
+        })
+
+        const result = await app.loadGraphData(
+          createWorkflowGraphData(),
+          true,
+          false,
+          activeWorkflow,
+        )
+
+        expect(result).toBe(false)
+        expect(isCanvasOwner(otherTracker)).toBe(true)
+        expect(isCanvasOwner(tracker)).toBe(false)
+      })
+
+      it('does not rebind ownership when the reload is no longer current when it fails', async () => {
+        const { graph, activeWorkflow, tracker } =
+          await setupActiveWorkflowWithNode('superseded-reload')
+        let current = true
+        vi.spyOn(graph, 'configure').mockImplementationOnce(() => {
+          current = false
+          throw new Error('configure failed')
+        })
+
+        const result = await app.loadGraphData(
+          createWorkflowGraphData(),
+          true,
+          false,
+          activeWorkflow,
+          { isCurrent: () => current },
+        )
+
+        expect(result).toBe(false)
+        expect(isCanvasOwner(tracker)).toBe(false)
+        expect(isCanvasCaptureBlocked()).toBe(true)
+      })
+    })
   })
 
   describe('nodeOutputs', () => {

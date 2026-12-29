@@ -111,6 +111,11 @@ import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
 import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
 import {
+  bindCanvasTracker,
+  canCaptureCanvas,
+  isCanvasCaptureBlocked,
+} from '@/platform/workflow/core/canvasTrackerOwnership'
+import {
   buildSubgraphExecutionPaths,
   collectSubgraphDefinitions,
   parseFlattenableSubgraphDefinitions,
@@ -1587,12 +1592,25 @@ export class ComfyApp implements IComfyApp {
     const configureContext = { graph, workflow: targetWorkflow }
     const contentsBeforeReload =
       clean && targetWorkflow?.graph === graph ? graph.serialize() : undefined
+    let invalidatedCanvasOwner: object | null = null
     const restoreContentsBeforeReload = () => {
       if (!contentsBeforeReload) return
       try {
         withGraphIntentSource('load', () =>
           graph.configure(contentsBeforeReload),
         )
+        if (
+          invalidatedCanvasOwner !== null &&
+          isCurrent?.() !== false &&
+          isCanvasCaptureBlocked() &&
+          targetWorkflow !== null &&
+          useWorkflowStore().isActive(targetWorkflow) &&
+          targetWorkflow.graph === graph &&
+          targetWorkflow.changeTracker === invalidatedCanvasOwner &&
+          this.rootGraphOrUndefined === graph
+        ) {
+          bindCanvasTracker(invalidatedCanvasOwner)
+        }
       } catch (error) {
         reportError(error, {
           surface: 'graph',
@@ -1614,8 +1632,18 @@ export class ComfyApp implements IComfyApp {
           graphData = resolved
         }
         if (!backgroundRestore) {
+          const tracker = targetWorkflow?.changeTracker ?? null
+          const canRestoreOwnership =
+            contentsBeforeReload !== undefined &&
+            targetWorkflow !== null &&
+            tracker !== null &&
+            useWorkflowStore().isActive(targetWorkflow) &&
+            canCaptureCanvas(tracker)
           const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
           replaceCanvas()
+          if (canRestoreOwnership && isCanvasCaptureBlocked()) {
+            invalidatedCanvasOwner = tracker
+          }
         }
         if (!skipAssetScans && (clean || graph === this.rootGraph)) {
           const scannedRootGraphId = toRootGraphId(graph.id)
