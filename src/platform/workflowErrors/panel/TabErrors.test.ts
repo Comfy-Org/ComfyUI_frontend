@@ -450,6 +450,43 @@ describe('TabErrors.vue', () => {
     })
   })
 
+  it('hands off from the card and footer when telemetry is unavailable', async () => {
+    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    vi.mocked(getNodeByExecutionId).mockReturnValue(
+      Object.assign(new LGraphNode('KSampler'), { id: toNodeId(10) }),
+    )
+    vi.mocked(useTelemetry).mockReturnValue(null)
+
+    const { user } = renderComponent((pinia) => {
+      useExecutionErrorStore(pinia).recordExecutionError(ROOT, {
+        prompt_id: 'abc',
+        node_id: '10',
+        node_type: 'KSampler',
+        executed: [],
+        exception_message: 'Out of memory',
+        exception_type: 'RuntimeError',
+        traceback: ['Line 1', 'Line 2'],
+        timestamp: Date.now(),
+      })
+    })
+
+    await user.click(screen.getByTestId('error-card-ask-agent'))
+    await user.click(screen.getByTestId('errors-footer-ask-agent'))
+
+    expect(askAgentMock.askAgentAboutIssues).toHaveBeenCalledTimes(2)
+    expect(askAgentMock.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
+      scope: 'card',
+      severity: 'error',
+      count: 1,
+      label: 'Execution failed',
+    })
+    expect(askAgentMock.askAgentAboutIssues.mock.calls[1][0]).toMatchObject({
+      scope: 'all',
+      label: 'All issues',
+      count: 1,
+    })
+  })
+
   it('keeps the footer on every issue while search narrows the list', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockImplementation((_, nodeId) =>
