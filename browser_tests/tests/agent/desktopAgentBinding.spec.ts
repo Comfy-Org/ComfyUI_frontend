@@ -2,9 +2,15 @@ import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
   AgentMessage,
   AgentThreadListResponse,
+  WorkflowListResponse,
 } from '@comfyorg/ingest-types'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import {
+  AGENT_NODE_IDS,
+  addLoadImageNode,
+} from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { desktopAgentConsentTest as test } from '@e2e/fixtures/desktopAgentConsentFixture'
+import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
 import { expect } from '@playwright/test'
@@ -18,7 +24,6 @@ const TARGET_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
 const THREAD_ID = '6f4b1e2a-7c3d-4e5f-8a9b-0c1d2e3f4a5b'
 const TURN_ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
 
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26167
 const original = 'ad335be9-6418-49cd-8990-4ebfc6dbe47e'
 test.use({
   desktopSignedIn: true,
@@ -57,7 +62,7 @@ for (const matches of [false, true]) {
               },
             ],
             pagination: { offset: 0, limit: 100, total: 1, has_more: false },
-          }),
+          } satisfies WorkflowListResponse),
         ),
       )
       const savedFile: UserDataFullInfo = {
@@ -155,7 +160,25 @@ for (const matches of [false, true]) {
       expect(await savedId()).toBe(original)
       await topbar.closeWorkflowTab('Portrait')
       await expect(topbar.getWorkflowTab('Portrait')).toHaveCount(0)
-      expect(await savedId()).toBe(afterClose)
+      await expect.poll(savedId).toBe(afterClose)
     },
   )
 }
+
+test.describe('live workflow', () => {
+  test.use({ initialLocalStorage: {}, desktopAutoOpenAgent: true })
+
+  test(
+    'shows the edit on the re-identified blank tab',
+    { tag: ['@desktop', '@ui', '@vue-nodes'] },
+    async ({ page }) => {
+      const agent = new AgentRemoteApplyHarness(page)
+      const [nodeId] = AGENT_NODE_IDS
+      await agent.setUp()
+      await agent.openAndTarget()
+      agent.applyOnHost([addLoadImageNode(nodeId, 0)])
+      await agent.sendPrompt('add a load image node')
+      await expect(agent.node(nodeId)).toBeVisible({ timeout: 15000 })
+    },
+  )
+})

@@ -2500,30 +2500,59 @@ describe('restoring a chat target on Desktop/Local', () => {
   )
 
   const savedPath = 'workflows/saved.json'
+  const listed = listing([{ id: 'wf-saved', name: 'saved' }])
+  const matching = {
+    id: 'graph-a',
+    committed: 'wf-saved',
+    openPath: savedPath,
+    closedPath: undefined,
+  }
+  const replacement = {
+    id: 'graph-b',
+    committed: null,
+    openPath: undefined,
+    closedPath: savedPath,
+  }
   it.for([
-    {
-      id: 'graph-a',
-      committed: 'wf-saved',
-      openPath: savedPath,
-      closedPath: undefined,
-    },
-    {
-      id: 'graph-b',
-      committed: null,
-      openPath: undefined,
-      closedPath: savedPath,
-    },
+    { ...matching, kind: 'saved', version: 1, rows: listed },
+    { ...replacement, kind: 'saved', version: 1, rows: listed },
+    { ...matching, kind: 'copy', version: 1, rows: listed },
+    { ...replacement, kind: 'copy', version: 1, rows: listed },
+    { ...matching, kind: 'draft', version: 0, rows: listing([]) },
+    { ...replacement, kind: 'draft', version: 0, rows: listing([]) },
   ])(
-    'verifies an unloaded background tab on restore and close (loads $id)',
-    async ({ id, committed, openPath, closedPath }, { onTestFinished }) => {
+    'verifies an unloaded $kind background tab on restore and close (loads $id)',
+    async (
+      { kind, version, rows, id, committed, openPath, closedPath },
+      { onTestFinished },
+    ) => {
       const path = savedPath
       const key = StorageKeys.agentWorkflowTabBindings(getAccountStorageScope())
-      const record = { tabPath: path, graphId: 'graph-a' }
+      const record = {
+        tabPath: path,
+        graphId: 'graph-a',
+        ...(kind === 'copy' && {
+          followsSaveAs: true,
+          saveAsSource: {
+            tabPath: 'workflows/source.json',
+            graphId: 'graph-source',
+          },
+        }),
+      }
       localStorage.setItem(
         key,
         JSON.stringify({ 'wf-saved': { ...record, confirmedAt: Date.now() } }),
       )
-      const { selection, workflows, bindings, panel } = setup()
+      const {
+        selection,
+        workflows,
+        bindings,
+        panel,
+        cloudRows,
+        listCloudWorkflows,
+      } = setup()
+      cloudRows.set('wf-saved', version)
+      listCloudWorkflows.mockResolvedValue(rows)
       const saved = new ComfyWorkflow({ path, modified: 1, size: 1 })
       workflows.attachWorkflow(saved)
       workflows.openWorkflowsInBackground({ right: [path] })

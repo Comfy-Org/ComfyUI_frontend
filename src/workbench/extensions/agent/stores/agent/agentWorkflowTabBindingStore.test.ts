@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick, toRaw } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/LGraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   setStorageAccountSubject,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { api } from '@/scripts/api'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 
 import { useAgentWorkflowTabBindingStore } from './agentWorkflowTabBindingStore'
@@ -1462,6 +1465,94 @@ describe('agentWorkflowTabBindingStore', () => {
         graphId: DRAFT_GRAPH_ID,
       },
     })
+  })
+
+  function openUnreadTab(path: string) {
+    const workflows = useWorkflowStore()
+    workflows.provideChangeTracker(ChangeTracker)
+    const bindings = useAgentWorkflowTabBindingStore()
+    workflows.attachWorkflow(
+      new ComfyWorkflow({ path, modified: 1, size: 1 }),
+      0,
+    )
+    const tab = workflows.getWorkflowByPath(path)!
+    const read = vi.spyOn(api, 'getUserData')
+    onTestFinished(() => {
+      read.mockRestore()
+    })
+    return { workflows, bindings, tab, read }
+  }
+
+  it('waits for the matching draft before deciding who owns a legacy file', async () => {
+    const path = 'workflows/Drafted.json'
+    seedBindings({
+      'wf-saved': {
+        tabPath: path,
+        graphId: DRAFT_GRAPH_ID,
+        confirmedAt: Date.now(),
+      },
+    })
+    useSettingStore().settingsById['Comfy.Workflow.Persist'] = {
+      id: 'Comfy.Workflow.Persist',
+      name: 'Persist workflow state',
+      type: 'boolean',
+      defaultValue: true,
+    }
+    useWorkflowDraftStoreV2().saveDraft(
+      path,
+      JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID }),
+      { name: 'Drafted.json', isTemporary: false },
+    )
+    const { workflows, bindings, tab, read } = openUnreadTab(path)
+    await nextTick()
+    read.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ...blankGraph, id: 'legacy-x' })),
+    )
+    await tab.load()
+    await nextTick()
+    expect(tab.activeState?.id).toBe(DRAFT_GRAPH_ID)
+    expect(bindings.tabPathFor('wf-saved')).toBe(path)
+    await workflows.closeWorkflow(tab)
+    await nextTick()
+    expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
+  })
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'keeps both lookups after the canvas re-identifies %s',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const { bindings, tab, read } = openUnreadTab(path)
+      read.mockResolvedValueOnce(
+        new Response(JSON.stringify({ ...blankGraph, id })),
+      )
+      const loaded = await tab.load()
+      loaded.changeTracker.reset({ ...blankGraph, id: DRAFT_GRAPH_ID })
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      expect(bindings.tabPathFor('wf-saved')).toBe(path)
+      expect(bindings.workflowIdFor(path)).toBe('wf-saved')
+    },
+  )
+
+  it('reclaims a reloaded document before close', async () => {
+    const path = 'workflows/Reloaded.json'
+    const { workflows, bindings, tab, read } = openUnreadTab(path)
+    async function load(id: string) {
+      read.mockResolvedValueOnce(
+        new Response(JSON.stringify({ ...blankGraph, id })),
+      )
+      await tab.load({ force: true })
+      await nextTick()
+    }
+    await load(DRAFT_GRAPH_ID)
+    bindings.bind('wf-saved', path)
+    await load(OTHER_GRAPH_ID)
+    expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
+    await load(DRAFT_GRAPH_ID)
+    expect(bindings.tabPathFor('wf-saved')).toBe(path)
+    await workflows.closeWorkflow(tab)
+    await nextTick()
+    expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
   })
 
   it('does not move a record when the renamed owner now holds another document', async () => {

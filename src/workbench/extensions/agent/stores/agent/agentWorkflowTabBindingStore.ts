@@ -168,7 +168,12 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     )
     tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
     const workflows = useWorkflowStore()
-    const boundInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    const boundInstances = shallowReactive(
+      new Map<
+        string,
+        { tab: ComfyWorkflow; tracker: ComfyWorkflow['changeTracker'] }
+      >(),
+    )
     // Chat ownership moves to the copy. Document ownership stays with the
     // original instance, even if it is renamed before the index catches up.
     // The expected document id stays with it, because another window may
@@ -296,8 +301,24 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return undefined
     }
 
+    function rememberOwner(workflowId: string, tab: ComfyWorkflow): void {
+      boundInstances.set(workflowId, {
+        tab: toRaw(tab),
+        tracker: toRaw(tab.changeTracker),
+      })
+    }
+
+    function ownsLoadedGraph(workflowId: string, tab: ComfyWorkflow): boolean {
+      const owner = boundInstances.get(workflowId)
+      return (
+        tab.changeTracker !== null &&
+        owner?.tab === toRaw(tab) &&
+        owner.tracker === toRaw(tab.changeTracker)
+      )
+    }
+
     function isVerifiedOwner(workflowId: string, tab: ComfyWorkflow): boolean {
-      return boundInstances.get(workflowId) === toRaw(tab)
+      return boundInstances.get(workflowId)?.tab === toRaw(tab)
     }
 
     // The document id is the proof. A saved workflow may still claim a record
@@ -324,9 +345,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       )
       return (
         occupant !== undefined &&
-        (isVerifiedOwner(workflowId, occupant)
-          ? holdsOtherDocument(occupant, record.graphId)
-          : !claimable(workflowId, record, occupant))
+        !ownsLoadedGraph(workflowId, occupant) &&
+        !claimable(workflowId, record, occupant)
       )
     }
 
@@ -388,7 +408,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         refusedInstances.set(workflowId, toRaw(tab))
         return
       }
-      boundInstances.set(workflowId, toRaw(tab))
+      rememberOwner(workflowId, tab)
       if (restamp)
         tabByWorkflow.value[workflowId] = { ...record, confirmedAt: Date.now() }
     }
@@ -602,7 +622,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         refusedInstances.delete(workflowId)
       }
       for (const { workflowId, tab, path, record } of moves) {
-        boundInstances.set(workflowId, toRaw(tab))
+        rememberOwner(workflowId, tab)
         next[workflowId] = {
           tabPath: path,
           graphId: graphIdOf(tab) ?? record.graphId,
@@ -648,27 +668,26 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       { immediate: true },
     )
 
+    function verifyLoadedOwner(tab: ComfyWorkflow): void {
+      if (!tab.isLoaded) return
+      const id = recordIdFor(tab.path)
+      if (id === undefined || ownsLoadedGraph(id, tab)) return
+      if (claimable(id, tabByWorkflow.value[id], tab)) rememberOwner(id, tab)
+      else if (isVerifiedOwner(id, tab)) boundInstances.delete(id)
+    }
+
     watch(
-      (): string =>
-        workflows.openWorkflows
-          .map(
-            (tab) =>
-              `${tab.path}\u0000${graphIdOf(tab) ?? ''}\u0000${documentIdOf(tab) ?? ''}`,
-          )
-          .join('\n'),
+      () =>
+        workflows.openWorkflows.map((tab) => [
+          tab.path,
+          tab.changeTracker,
+          tab.isLoaded,
+          tab.legacyId,
+          graphIdOf(tab),
+          documentIdOf(tab),
+        ]),
       () => {
-        // Background tabs can be adopted before their document is known.
-        // Revoke ownership while the id is still available. Closing a saved
-        // tab unloads it before releaseClosedTab runs.
-        for (const tab of workflows.openWorkflows) {
-          const id = recordIdFor(tab.path)
-          if (
-            id !== undefined &&
-            isVerifiedOwner(id, tab) &&
-            holdsOtherDocument(tab, tabByWorkflow.value[id].graphId)
-          )
-            boundInstances.delete(id)
-        }
+        workflows.openWorkflows.forEach(verifyLoadedOwner)
         dropReplacedSaveAsSources()
         workflows.openWorkflows.forEach(restoreSaveAsSource)
       },
@@ -706,7 +725,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           tab: toRaw(source),
           graphId: saveAsSource.graphId,
         })
-      boundInstances.set(workflowId, toRaw(target))
+      rememberOwner(workflowId, target)
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
         [workflowId]: {
@@ -724,7 +743,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         recordFor(copyId) !== undefined
       )
         return
-      boundInstances.set(copyId, toRaw(source))
+      rememberOwner(copyId, source)
       refusedInstances.delete(copyId)
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
@@ -801,7 +820,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           : undefined
       unbind(tabPath)
       refusedInstances.delete(workflowId)
-      if (workflow) boundInstances.set(workflowId, toRaw(workflow))
+      if (workflow) rememberOwner(workflowId, workflow)
       else boundInstances.delete(workflowId)
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
