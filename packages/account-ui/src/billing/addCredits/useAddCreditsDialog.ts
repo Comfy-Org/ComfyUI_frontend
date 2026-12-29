@@ -233,6 +233,12 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
       : view
   })
 
+  watch(
+    () => toValue(options.quoteScope),
+    () => dispatch({ type: 'checkout_scope_changed' }),
+    { flush: 'sync' },
+  )
+
   let quoteScope: AbortController | undefined
   watch(
     quoteKey,
@@ -334,6 +340,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     amountCents: number,
     request: AddCreditsAutoTopUpRequest,
   ) {
+    const requestWorkspace = toValue(options.quoteScope)
     const tab = ports.reserveTab()
     if (tab === null && ports.singleUseCheckout) {
       dispatch({ type: 'tab_blocked', amountCents })
@@ -357,7 +364,12 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
         status: 'error',
         refusal: { kind: 'checkout_failed' },
       }))
-    if (scope.signal.aborted) {
+    if (
+      scope.signal.aborted ||
+      (session.status === 'error' &&
+        session.refusal.kind === 'tax_classification_required' &&
+        requestWorkspace !== toValue(options.quoteScope))
+    ) {
       tab?.close()
       dispatch({ type: 'checkout_abandoned' })
       return
@@ -407,7 +419,6 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     amountView,
     pickedCents: computed(() => pickedView.value?.amountCents),
     quote,
-    /** The quote accepted at Continue, or the later quote read for the same workspace, amount and balance. */
     openedQuote: computed(() =>
       acceptedQuote.value?.status === 'ok'
         ? acceptedQuote.value

@@ -1158,6 +1158,39 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(useToast().error).not.toHaveBeenCalled()
     })
 
+    it('stops checkout recovery when the pending balance quote refuses tax classification', async () => {
+      refuseForNoPaymentMethod()
+      let refuseQuote: (error: Error) => void = () => {}
+      const quote = vi.spyOn(billingApi, 'quoteTopup').mockReturnValue(
+        new Promise<never>((_, reject) => {
+          refuseQuote = reject
+        }),
+      )
+      const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
+      renderWithBalance(NEGATIVE_BALANCE)
+      await waitFor(() => expect(quote).toHaveBeenCalled())
+      await clickAddCredits()
+      await userEvent.click(screen.getByRole('button', { name: 'Pay $114.00' }))
+      const proceed = await screen.findByRole('button', {
+        name: 'Continue to checkout',
+      })
+      expect(proceed).toBeEnabled()
+
+      refuseQuote(
+        new WorkspaceApiError(
+          'refused',
+          400,
+          'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+        ),
+      )
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(screen.queryByText(/Pay on a checkout page/)).toBeNull()
+      expect(proceed).toBeDisabled()
+      await userEvent.click(proceed)
+      expect(checkout).not.toHaveBeenCalled()
+    })
+
     it('offers Pay again once the user goes back to change the amount', async () => {
       refuseForNoPaymentMethod()
       await payAndGetRefused()

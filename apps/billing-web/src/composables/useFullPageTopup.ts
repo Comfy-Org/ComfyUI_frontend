@@ -397,9 +397,20 @@ export function useFullPageTopup() {
     return { ...purchaseRecovery(read, requiresNewPurchase), purchase }
   }
 
+  function showTaxRefusalForUnpaidEnd(code: string) {
+    if (
+      !taxClassificationRefused ||
+      (code !== 'PURCHASE_EXPIRED' && code !== 'PURCHASE_SUPERSEDED')
+    )
+      return false
+    page.value = { kind: 'refused', server: TAX_CLASSIFICATION_REFUSAL.server }
+    return true
+  }
+
   function endPurchase(code: string) {
     purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
+    if (showTaxRefusalForUnpaidEnd(code)) return
     if (page.value.kind !== 'capture' || hostedTax.value) {
       page.value = { kind: 'refused', server: { code } }
       return
@@ -623,7 +634,10 @@ export function useFullPageTopup() {
   }
 
   async function readCapture() {
-    if (taxClassificationRefused) return dispatch(TAX_CLASSIFICATION_REFUSAL)
+    if (taxClassificationRefused) {
+      await latest
+      return dispatch(TAX_CLASSIFICATION_REFUSAL)
+    }
     if (amountCents === undefined) return
     const saved = readSaved()
     const [allowed, quoted, inPage] = await Promise.all([
@@ -642,6 +656,14 @@ export function useFullPageTopup() {
       capabilityStop(allowed) ?? refusal ?? (await quoteEvent(quoted, saved))
     await latest
     refuseMismatchedRecovery()
+    if (
+      event === TAX_CLASSIFICATION_REFUSAL &&
+      page.value.kind === 'refused' &&
+      'server' in page.value
+    ) {
+      showTaxRefusalForUnpaidEnd(page.value.server.code)
+      return
+    }
     if (revisited(page.value)) return dispatch({ type: 'notAllowed' })
     if (event.type === 'quoted' && !purchaseHasPaymentPath())
       return dispatch({

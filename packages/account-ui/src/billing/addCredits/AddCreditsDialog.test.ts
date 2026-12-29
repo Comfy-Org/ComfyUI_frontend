@@ -772,6 +772,71 @@ describe('AddCreditsDialog checkout hand-off', () => {
     expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
   })
 
+  it('blocks the refused amount until a new workspace supplies its own quote', async () => {
+    const { ports, user, rerender } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    ports.refuse({ kind: 'tax_classification_required' })
+
+    await user.click(continueButton())
+
+    expect(notice()).toHaveTextContent(
+      "We can't determine this workspace's tax category",
+    )
+    expect(continueButton()).toBeDisabled()
+    expect(ports.tabs[0].closed).toBe(true)
+    await rerender({ quoteScope: 'workspace-b' })
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    expect(screen.queryByTestId('add-credits-notice')).not.toBeInTheDocument()
+  })
+
+  it('clears a reopen tax refusal only on a workspace change and still observes the first payment', async () => {
+    const { ports, user, rerender, emitted } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    await user.click(continueButton())
+    ports.refuse({ kind: 'tax_classification_required' })
+    await user.click(screen.getByTestId('add-credits-reopen'))
+
+    await rerender({ negativeBalanceCredits: 250 })
+    expect(notice()).toHaveTextContent(
+      "We can't determine this workspace's tax category",
+    )
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+
+    await rerender({ quoteScope: 'workspace-b' })
+    expect(screen.queryByTestId('add-credits-notice')).not.toBeInTheDocument()
+    expect(screen.getByTestId('add-credits-reopen')).toBeEnabled()
+    expect(ports.watchStopped).toBe(false)
+    ports.landed?.()
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
+  })
+
+  it('drops a late reopen tax refusal but honors one requested in the new workspace', async () => {
+    const { ports, user, rerender } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    await user.click(continueButton())
+    ports.checkoutAnswer = undefined
+    await user.click(screen.getByTestId('add-credits-reopen'))
+
+    await rerender({ quoteScope: 'workspace-b' })
+    ports.checkoutHeld?.({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    expect(await screen.findByTestId('add-credits-reopen')).toBeEnabled()
+    expect(screen.queryByTestId('add-credits-notice')).not.toBeInTheDocument()
+    expect(ports.tabs[1].closed).toBe(true)
+
+    ports.refuse({ kind: 'tax_classification_required' })
+    await user.click(screen.getByTestId('add-credits-reopen'))
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    expect(notice()).toHaveTextContent(
+      "We can't determine this workspace's tax category",
+    )
+  })
+
   it('offers a plain link to the session when the pop-up is blocked', async () => {
     const { ports, user } = renderDialog()
     ports.popupsBlocked = true

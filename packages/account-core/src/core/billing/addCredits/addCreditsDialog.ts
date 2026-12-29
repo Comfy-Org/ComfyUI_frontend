@@ -71,6 +71,7 @@ export type AddCreditsEvent =
   | { readonly type: 'tab_blocked'; readonly amountCents: number }
   | { readonly type: 'checkout_refused'; readonly refusal: AddCreditsRefusal }
   | { readonly type: 'checkout_abandoned' }
+  | { readonly type: 'checkout_scope_changed' }
   | { readonly type: 'blocked_link_followed' }
   | {
       readonly type: 'payment_landed'
@@ -191,6 +192,15 @@ const TRANSITIONS: { readonly [T in AddCreditsEvent['type']]: Transition<T> } =
       state.step === 'opening' ? backToOrigin(state, event.refusal) : state,
     checkout_abandoned: (state) =>
       state.step === 'opening' ? backToOrigin(state, undefined) : state,
+    checkout_scope_changed: (state) =>
+      state.step === 'checkout_opened' &&
+      state.refusal?.kind === 'tax_classification_required'
+        ? {
+            step: 'checkout_opened',
+            amount: state.amount,
+            amountCents: state.amountCents,
+          }
+        : state,
     blocked_link_followed: (state) =>
       state.step === 'checkout_blocked'
         ? {
@@ -222,6 +232,8 @@ export function reduceAddCredits(
       return TRANSITIONS.checkout_refused(state, event)
     case 'checkout_abandoned':
       return TRANSITIONS.checkout_abandoned(state, event)
+    case 'checkout_scope_changed':
+      return TRANSITIONS.checkout_scope_changed(state, event)
     case 'blocked_link_followed':
       return TRANSITIONS.blocked_link_followed(state, event)
     case 'payment_landed':

@@ -66,7 +66,7 @@
         </div>
       </div>
       <p
-        v-if="checkoutRecovery === 'refused'"
+        v-if="checkoutRecovery === 'refused' && !taxClassificationRequired"
         class="m-0 px-8 pt-4 text-sm text-muted-foreground"
       >
         {{ $t('credits.topUp.noPaymentMethodCheckoutHint') }}
@@ -737,7 +737,6 @@ const taxClassificationRequired = computed(
     (refusedTaxGeneration.value ===
       workspaceStore.workspaceTransitionGeneration ||
       ((step.value === 'amount' || step.value === 'confirm') &&
-        !checkoutRecovery.value &&
         balanceQuote.value?.key === balanceQuoteKey.value &&
         balanceQuote.value.refused)),
 )

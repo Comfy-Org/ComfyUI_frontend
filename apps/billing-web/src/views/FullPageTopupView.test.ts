@@ -1556,6 +1556,21 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
       reference: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
     },
     {
+      state: 'expired',
+      heading: 'Checkout not available',
+      reference: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+    },
+    {
+      state: 'superseded',
+      heading: 'Checkout not available',
+      reference: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+    },
+    {
+      state: 'reconciliation_needed',
+      heading: 'Payment received',
+      reference: 'tpp_1',
+    },
+    {
       state: 'processing',
       heading: "We couldn't confirm your payment",
       reference: undefined,
@@ -1591,6 +1606,26 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     },
   )
 
+  it.for(['expired', 'superseded'] as const)(
+    'directs an already %s purchase to support when the quote is refused',
+    async (state) => {
+      renderPurchase(purchaseRead(state), { topupQuote: refusal })
+
+      await expectSupportOnly()
+    },
+  )
+
+  it('keeps a missing purchase distinct from confirmed unpaid outcomes', async () => {
+    renderPurchase(purchaseRefused('PURCHASE_NOT_FOUND', 404), {
+      topupQuote: refusal,
+    })
+
+    expect(await screen.findByTestId('checkout-ending-code')).toHaveTextContent(
+      'PURCHASE_NOT_FOUND',
+    )
+    expect(screen.queryByText(/workspace's tax category/)).toBeNull()
+  })
+
   it.for([
     { state: 'processing', heading: "We couldn't confirm your payment" },
     { state: 'paid', heading: 'Already completed' },
@@ -1606,6 +1641,41 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
       ).toBeVisible()
       expect(fake.quoteTopup).toHaveBeenCalledOnce()
       expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    },
+  )
+
+  it.for([
+    {
+      state: 'paid',
+      operation: settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+      heading: 'Already completed',
+    },
+    {
+      state: 'processing',
+      operation: topupInFlight({
+        authenticationState: 'processing',
+        serverPhase: 'in_progress',
+      }),
+      heading: 'Payment in progress',
+    },
+  ] as const)(
+    'recovers a $state purchase before displaying a remembered refusal on retry',
+    async ({ state, operation, heading }) => {
+      const { fake, purchase } = renderPurchase(
+        { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 },
+        { topupQuote: refusal, recover: { status: 'ok', value: operation } },
+      )
+      const retry = await screen.findByRole('button', { name: 'Try again' })
+      purchase.read = purchaseRead(state, operation.id)
+
+      await userEvent.click(retry)
+
+      expect(
+        await screen.findByRole('heading', { name: heading }),
+      ).toBeVisible()
+      expect(screen.queryByText(/workspace's tax category/)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Pay' })).toBeNull()
+      expect(fake.quoteTopup).toHaveBeenCalledOnce()
     },
   )
 
