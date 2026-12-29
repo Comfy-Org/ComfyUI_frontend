@@ -38,6 +38,12 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 const FILES: Asset[] = [GENERATED_FILE, SOURCE_FILE]
 const FILES_OF_TWO_OUTPUT_RUN: Asset[] = [...FILES, SECOND_OUTPUT]
 
+const REST_OF_FULL_EXPORT: Asset[] = Array.from({ length: 49 }, (_, n) => ({
+  ...SECOND_OUTPUT,
+  id: `7c1f1c52-3b0e-4c39-9b8e-1d5f3f1f7a${String(n).padStart(2, '0')}`,
+  name: `harbor-${n}.png`,
+}))
+
 const LINEAGES: AssetLineageResponse[] = [
   GENERATED_FILE_LINEAGE,
   SOURCE_FILE_LINEAGE,
@@ -110,6 +116,13 @@ export class AssetLineageHelper {
   async addOtherRun() {
     await this.page.route('**/api/assets?**', (route) =>
       listFiles([...FILES, OTHER_RUN_FILE], route),
+    )
+  }
+
+  /** Lists one run of exactly as many files as an export takes, and one more file. */
+  async addFullExportAndOtherRun() {
+    await this.page.route('**/api/assets?**', (route) =>
+      listFiles([...FILES, ...REST_OF_FULL_EXPORT, OTHER_RUN_FILE], route),
     )
   }
 

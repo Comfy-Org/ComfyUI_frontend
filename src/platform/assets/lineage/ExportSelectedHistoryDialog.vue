@@ -19,7 +19,6 @@ import { MAX_HISTORY_EXPORT_FILES } from '@/platform/assets/lineage/exportHistor
 import ExportHistoryConfirm from '@/platform/assets/lineage/ExportHistoryConfirm.vue'
 import { useHistoryExportStore } from '@/platform/assets/lineage/historyExportStore'
 import { resolveSelectedFileIds } from '@/platform/assets/lineage/selectedFileIds'
-import { getTotalAssetOutputCount } from '@/platform/assets/utils/outputAssetCountUtil'
 
 const { assets } = defineProps<{ assets: AssetItem[] }>()
 
@@ -28,15 +27,11 @@ const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const historyExports = useHistoryExportStore()
 
-const selectedCount = getTotalAssetOutputCount(assets)
-const isOverLimit = selectedCount > MAX_HISTORY_EXPORT_FILES
 const assetIds = shallowRef<string[]>()
 const request = shallowRef<AbortController>()
 let isClosed = false
 
-const fileCount = computed(() =>
-  isOverLimit ? selectedCount : assetIds.value?.length,
-)
+const fileCount = computed(() => assetIds.value?.length)
 
 async function findFiles() {
   const ids = await resolveSelectedFileIds(assets).catch((error: unknown) => {
@@ -47,11 +42,19 @@ async function findFiles() {
     return undefined
   })
   if (isClosed) return
-  if (ids?.length) {
+  const extraFiles = (ids?.length ?? 0) - MAX_HISTORY_EXPORT_FILES
+  if (ids?.length && extraFiles <= 0) {
     assetIds.value = ids
     return
   }
-  useToast().error(t('assetLineage.export.failed'))
+  useToast().error(
+    extraFiles > 0
+      ? t('assetLineage.export.tooMany', {
+          max: MAX_HISTORY_EXPORT_FILES,
+          count: extraFiles,
+        })
+      : t('assetLineage.export.failed'),
+  )
   emit('close')
 }
 
@@ -75,6 +78,6 @@ function close() {
 
 onMounted(() => {
   historyExports.makeRoomForDialog()
-  if (!isOverLimit) void findFiles()
+  void findFiles()
 })
 </script>
