@@ -320,7 +320,7 @@ describe('ConversationView', () => {
       scrollTop = 500,
       turns = 1,
     } = {}) {
-      const { store } = mountHarness()
+      const { store, rerender } = mountHarness()
       for (let turn = 1; turn <= turns; turn++) {
         const id = `msg-${turn}`
         store.recordUser(toTurnId(id), 'make a cat')
@@ -351,7 +351,14 @@ describe('ConversationView', () => {
       dispatchResize()
       scrollTo.mockClear()
       const summaries = screen.getAllByRole('button', { name: /^worked/i })
-      return { store, scroll, geometry, scrollTo, summary: summaries[0] }
+      return {
+        store,
+        rerender,
+        scroll,
+        geometry,
+        scrollTo,
+        summary: summaries[0],
+      }
     }
 
     async function clickSummary(summary: HTMLElement) {
@@ -401,6 +408,24 @@ describe('ConversationView', () => {
 
       await finishAnimation()
       expect(scroll).not.toHaveClass('[overflow-anchor:none]')
+    })
+
+    it('keeps an overflowing trace anchored through a credits stop during expansion', async () => {
+      const { rerender, geometry, scroll, scrollTo, summary } =
+        await mountCompletedTurnAtEnd()
+      await clickSummary(summary)
+      geometry.trace = 200
+
+      await rerender({ creditsStopped: true })
+      await nextTick()
+      expect(scrollTo).not.toHaveBeenCalled()
+
+      await finishAnimation()
+      dispatchResize()
+
+      expect(scroll).not.toHaveClass('[overflow-anchor:none]')
+      expect(screen.getByRole('button', { name: 'Latest' })).toBeInTheDocument()
+      expect(scrollTo).not.toHaveBeenCalled()
     })
 
     it('does not follow new content while a toggled trace is still opening', async () => {
