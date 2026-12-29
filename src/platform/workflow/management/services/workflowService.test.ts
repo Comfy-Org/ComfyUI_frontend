@@ -827,7 +827,7 @@ describe('useWorkflowService', () => {
       useWorkflowService().beforeLoadNewGraph()
 
       expect(useToast().error).toHaveBeenCalledWith(
-        t('g.error'),
+        activeWorkflow.key,
         expect.objectContaining({
           description: t('toastMessages.failedToSaveDraft'),
         }),
@@ -853,7 +853,7 @@ describe('useWorkflowService', () => {
           error,
         )
         expect(useToast().error).toHaveBeenCalledWith(
-          t('g.error'),
+          activeWorkflow.key,
           expect.objectContaining({
             description: t('toastMessages.failedToSaveDraft'),
           }),
@@ -885,7 +885,7 @@ describe('useWorkflowService', () => {
           error,
         )
         expect(useToast().error).toHaveBeenCalledWith(
-          t('g.error'),
+          activeWorkflow.key,
           expect.objectContaining({
             description: t('toastMessages.failedToSaveDraft'),
           }),
