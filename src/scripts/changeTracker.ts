@@ -665,13 +665,17 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
 
     const canvasJson = JSON.stringify(graph.serialize())
-    if (this.isKnownEqualTo(canvasJson)) return true
+    if (this.isKnownEqualTo(canvasJson)) {
+      this.announceCapture(this.activeState, this.activeState)
+      return true
+    }
 
     const currentState = JSON.parse(canvasJson) as ComfyWorkflowJSON
     if (ChangeTracker.graphEqual(this.activeState, currentState)) {
       const active = this.activeStateJson()
       ChangeTracker.lastEqualJson =
         active === undefined ? undefined : { canvas: canvasJson, active }
+      this.announceCapture(this.activeState, this.activeState)
     } else {
       const previousState = this.activeState
       const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
@@ -693,8 +697,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
       ChangeTracker.lastEqualJson = { canvas: canvasJson, active: canvasJson }
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
       void this.squashState()
-    } else {
-      this.announceCapture(this.activeState, this.activeState)
     }
     return true
   }
