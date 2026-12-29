@@ -84,6 +84,19 @@ export function bindDocumentInputs(
 }
 
 /**
+ * Binds a node that already exists, such as one loaded from a saved file or
+ * rebuilt by an undo, when the document is first applied to it. A binding
+ * that still holds is kept, and nothing is bound while the live inputs do not
+ * line up with the document.
+ */
+export function ensureDocumentInputBinding(
+  node: LGraphNode,
+  documentNames: DocumentSlotNames | null | undefined,
+): void {
+  if (documentNames) documentInputBinding(node, documentNames)
+}
+
+/**
  * The live index of the input bound to a document input of a node with
  * unnamed document inputs; -1 when that input is gone, undefined when the
  * node has no binding. A bound input that is gone and carried a name unique

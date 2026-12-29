@@ -925,6 +925,309 @@ test.describe(
   },
 )
 
+function unlinkedSeed(
+  inputs: unknown[],
+): Pick<WorkflowJSON, 'nodes' | 'links'> {
+  return {
+    ...UNLINKED_MIXED_SEED,
+    nodes: UNLINKED_MIXED_SEED.nodes.map((node) =>
+      node.id === 2 ? { ...node, inputs } : node,
+    ),
+  }
+}
+
+/** Rebuilds the unlinked node 2 from catch-up and waits for that catch-up. */
+async function rebuildUnlinked(
+  agent: AgentConversationHarness,
+  page: Page,
+  inputCount: number,
+): Promise<{ saves: string[] }> {
+  test.setTimeout(180_000)
+  const saves: string[] = []
+  page.on('request', (request) => {
+    if (isWorkflowSave(request)) saves.push(request.postData() ?? '')
+  })
+  await agent.persistSavedWorkflow()
+  await agent.sendPrompt()
+  await agent.replayResponse()
+  await agent.waitForTurnComplete()
+  await agent.topbar.saveWorkflowAs(WORKFLOW_NAME)
+  await expect.poll(() => saves.length).toBeGreaterThan(0)
+  const original = saves.at(-1)!
+  agent.replaceInSavedWorkflow(original, withoutNode2(original))
+  await reopenUnlinked(agent, page)
+  await expect
+    .poll(() => canvas(page), { timeout: 15_000 })
+    .toEqual({
+      node2: true,
+      inputLinks: Array(inputCount).fill(null),
+      links: [],
+    })
+  agent.pushHostOps([CATCH_UP_BARRIER])
+  await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+  return { saves }
+}
+
+async function reopenUnlinked(
+  agent: AgentConversationHarness,
+  page: Page,
+): Promise<void> {
+  const before = agent.subscribeCount()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(agent.panel).toBeVisible({ timeout: 30_000 })
+  await agent.topbar.getWorkflowTab(WORKFLOW_NAME).click()
+  await agent.sendPrompt()
+  await expect
+    .poll(() => agent.subscribeCount(), { timeout: 30_000 })
+    .toBeGreaterThan(before)
+}
+
+/** The custom node drops its first input and, optionally, appends a blank one. */
+async function shiftInputs(page: Page, append: boolean): Promise<void> {
+  await page.evaluate((appendBlank) => {
+    const target = window.app!.graph.nodes.find(
+      (node) => Number(node.id) === 2,
+    )!
+    if (target.isSubgraphNode()) throw new Error('node 2 is a subgraph')
+    target.removeInput(0)
+    if (appendBlank) target.addInput('', '*')
+  }, append)
+}
+
+async function recordUndoStep(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    window.app!.extensionManager.workflow.activeWorkflow!.changeTracker.checkState(),
+  )
+}
+
+async function undoOnCanvas(page: Page): Promise<void> {
+  await page.locator('#graph-canvas').press('Control+KeyZ')
+}
+
+function hostLinksFrom90(agent: AgentConversationHarness): number[][] {
+  return agent
+    .hostLinks()
+    .filter((link) => Number(link[1]) === 90)
+    .map((link) => link.slice(1).map(Number))
+}
+
+function connectFrom90(page: Page, slot: number): Promise<void> {
+  return page.evaluate((targetSlot) => {
+    const graph = window.app!.graph
+    const target = graph.nodes.find((node) => Number(node.id) === 2)!
+    graph.nodes
+      .find((node) => Number(node.id) === 90)!
+      .connect(0, target, targetSlot)
+  }, slot)
+}
+
+const BARRIER_91 = {
+  ...CATCH_UP_BARRIER,
+  node_id: 91,
+  node: { ...CATCH_UP_BARRIER.node, id: 91, pos: [0, 450] as [number, number] },
+}
+
+test.describe(
+  'Agent canvas after a reopened or restored node shifts unlinked mixed inputs',
+  {
+    tag: ['@cloud', '@agent', '@vue-nodes'],
+    annotation: {
+      type: 'issue',
+      description:
+        'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5085307234',
+    },
+  },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: UNLINKED_MIXED_SEED,
+    })
+
+    const prepare = {
+      'a reopen of the saved workflow': async (
+        agent: AgentConversationHarness,
+        page: Page,
+      ) => {
+        const { saves } = await rebuildUnlinked(agent, page, 2)
+        await saveWorkflow(page, saves)
+        await reopenUnlinked(agent, page)
+        agent.pushHostOps([BARRIER_91])
+        await expect
+          .poll(() => canvasHasNode(page, 91), { timeout: 15_000 })
+          .toBe(true)
+      },
+      'an undo of an unrelated move': async (
+        agent: AgentConversationHarness,
+        page: Page,
+      ) => {
+        await rebuildUnlinked(agent, page, 2)
+        await recordUndoStep(page)
+        const node2 = await page.evaluateHandle(() =>
+          window.app!.graph.nodes.find((node) => Number(node.id) === 2),
+        )
+        await page.evaluate(() => {
+          const moved = window.app!.graph.nodes.find(
+            (node) => Number(node.id) === 90,
+          )!
+          moved.pos = [0, 600]
+        })
+        await recordUndoStep(page)
+        await undoOnCanvas(page)
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                window.app!.graph.nodes.find((node) => Number(node.id) === 90)
+                  ?.pos[1] ?? null,
+            ),
+          )
+          .toBe(300)
+        expect(
+          await page.evaluate(
+            (previous) =>
+              window.app!.graph.nodes.find((node) => Number(node.id) === 2) ===
+              previous,
+            node2,
+          ),
+        ).toBe(false)
+      },
+    }
+
+    for (const [label, before] of Object.entries(prepare)) {
+      test.describe(`after ${label}`, () => {
+        test('lands an agent cable for the second document input on the surviving input', async ({
+          agentConversation: agent,
+          page,
+        }) => {
+          await before(agent, page)
+          await shiftInputs(page, true)
+          await expect.poll(() => canvas(page)).toEqual(SURVIVOR_ONLY)
+          agent.pushHostOps([
+            {
+              op: 'connect',
+              link_id: REMOTE_LINK_ID,
+              from_node: 90,
+              from_slot: 0,
+              to_node: 2,
+              to_slot: 1,
+              link_type: 'LATENT',
+            },
+          ])
+          await expect
+            .poll(() => canvas(page))
+            .toEqual({
+              node2: true,
+              inputLinks: [REMOTE_LINK_ID, null],
+              links: [[REMOTE_LINK_ID, 90, 0, 2, 0]],
+            })
+          await expectInputRows(agent, [true, false])
+        })
+
+        test('sends a local cable on the surviving input to the second document input', async ({
+          agentConversation: agent,
+          page,
+        }) => {
+          await before(agent, page)
+          await shiftInputs(page, true)
+          await expect.poll(() => canvas(page)).toEqual(SURVIVOR_ONLY)
+          await connectFrom90(page, 0)
+          await expectInputRows(agent, [true, false])
+          await expect
+            .poll(() => hostLinksFrom90(agent))
+            .toEqual([[90, 0, 2, 1]])
+        })
+      })
+    }
+  },
+)
+
+const UNDO_CASES = [
+  {
+    title: 'an unnamed input and an input named empty, shifted by one',
+    inputs: [{ link: null }, { name: '', type: '*', link: null }],
+    append: true,
+    liveCount: 2,
+    liveSlot: 0,
+    documentSlot: 1,
+  },
+  {
+    title: 'a named input before them, removed',
+    inputs: [
+      { name: 'c', type: '*', link: null },
+      { link: null },
+      { name: '', type: '*', link: null },
+    ],
+    append: false,
+    liveCount: 2,
+    liveSlot: 1,
+    documentSlot: 2,
+  },
+]
+
+for (const {
+  title,
+  inputs,
+  append,
+  liveCount,
+  liveSlot,
+  documentSlot,
+} of UNDO_CASES) {
+  test.describe(
+    `Agent canvas undoes a local cable on a node with ${title}`,
+    {
+      tag: ['@cloud', '@agent', '@vue-nodes'],
+      annotation: {
+        type: 'issue',
+        description:
+          'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5085307231',
+      },
+    },
+    () => {
+      test.use({
+        conversationCase: 'agent-rec-text-only-answer',
+        extraNodeDefs: { [NODE_TYPE]: nodeDef },
+        humanOpsHost: 'apply',
+        seedGraph: unlinkedSeed(inputs),
+      })
+
+      test('removes the cable from the shared workflow and keeps it gone after a reset', async ({
+        agentConversation: agent,
+        page,
+      }) => {
+        await rebuildUnlinked(agent, page, inputs.length)
+        await shiftInputs(page, append)
+        const unlinked = Array<number | null>(liveCount).fill(null)
+        await expect
+          .poll(() => canvas(page))
+          .toEqual({ node2: true, inputLinks: unlinked, links: [] })
+        await recordUndoStep(page)
+
+        await connectFrom90(page, liveSlot)
+        await recordUndoStep(page)
+        await expect
+          .poll(() => hostLinksFrom90(agent))
+          .toEqual([[90, 0, 2, documentSlot]])
+
+        await undoOnCanvas(page)
+        await expect
+          .poll(() => canvas(page))
+          .toEqual({ node2: true, inputLinks: unlinked, links: [] })
+        await expect.poll(() => hostLinksFrom90(agent)).toEqual([])
+
+        const before = agent.subscribeCount()
+        agent.applyOpsOnHostUnsent([BARRIER_91])
+        agent.sendDocumentReset(agent.conversation.workflow.id)
+        await expect.poll(() => agent.subscribeCount()).toBeGreaterThan(before)
+        await expect.poll(() => canvasHasNode(page, 91)).toBe(true)
+        expect((await canvas(page)).links).toEqual([])
+        expect(hostLinksFrom90(agent)).toEqual([])
+      })
+    },
+  )
+}
+
 const CASES = [
   {
     title: 'an unnamed input followed by an input named empty',

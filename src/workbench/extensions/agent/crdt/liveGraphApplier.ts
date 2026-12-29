@@ -45,6 +45,7 @@ import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import {
   bindDocumentInputs,
+  ensureDocumentInputBinding,
   isNumberedBlankGrow,
   findLiveInputSlot,
   liveOutputSlot,
@@ -2624,6 +2625,7 @@ export class LiveGraphApplier {
     docNode: DocNode,
     mode: ApplyMode,
   ): void {
+    ensureDocumentInputBinding(live, documentInputNames(docNode))
     this.applyFields(live, docNode)
     if (docNode.widgetRecord) restoreWidgetRecord(live, docNode.widgetRecord)
     else this.applyWidgets(live, docNode.widgets, mode)

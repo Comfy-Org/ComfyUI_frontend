@@ -3400,6 +3400,62 @@ describe('attachDocOpMinter', () => {
     })
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5085307231
+  describe('an undo of a cable on a blank input after a custom node shifts its inputs', () => {
+    async function restoreThrough(change: () => void) {
+      const previous = await workflowJson(graph)
+      withGraphIntentSource('load', change)
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph),
+      })
+    }
+
+    function shiftedSinkWithCable() {
+      const documentInputs = [undefined, '']
+      const source = new TestSource()
+      const sink = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        graph.add(source)
+        graph.add(sink)
+      })
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? documentInputs : []
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(1)
+      withGraphIntentSource('load', () => {
+        sink.removeInput(0)
+        sink.addInput('', '*')
+        source.connect(0, sink, 0)
+      })
+      const linkId = sink.inputs[0].link!
+      deps.docGrowSlot = (nodeId, id) =>
+        String(nodeId) === String(sink.id) && id === String(linkId)
+          ? 1
+          : undefined
+      return { sink, linkId }
+    }
+
+    it('disconnects the document input that holds the link', async () => {
+      const { sink, linkId } = shiftedSinkWithCable()
+
+      await restoreThrough(() => sink.disconnectInput(0))
+      await afterFlush()
+
+      expect(minted).toContainEqual(
+        expect.objectContaining({
+          op: 'disconnect',
+          link_id: linkId,
+          to_slot: 1,
+        }),
+      )
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'disconnect', to_slot: 0 }),
+      )
+    })
+  })
+
   // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5060415796
   describe('a disconnect queued before a custom node shifts its unnamed inputs', () => {
     const DOCUMENT_INPUTS = [undefined, '']

@@ -31,6 +31,7 @@ import { toRaw } from 'vue'
 import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import type { DocumentSlotNames } from '@/core/graph/widgets/documentSlots'
 import {
+  ensureDocumentInputBinding,
   isNumberedBlankGrow,
   documentInputIndex,
   documentInputSlot,
@@ -120,7 +121,11 @@ export interface DocOpMinterDeps {
    * flight, or no document is subscribed).
    */
   docInputNames(nodeId: NodeId): readonly (string | undefined)[] | null
-  /** The document endpoint of a grow, once that exact link has arrived. */
+  /**
+   * The document input slot that link `linkId` enters on node `nodeId`, once
+   * that exact link has arrived; undefined when the document holds no such
+   * link into that node.
+   */
   docGrowSlot?(nodeId: NodeId, linkId: string): number | undefined
   /**
    * The bound document's value for a node's widget. The dynamic-combo
@@ -2037,6 +2042,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return addressRootLinkOperation(entry)
   }
 
+  function restoredDisconnectSlot(entry: PendingLinkOp): number | undefined {
+    if (entry.kind !== 'disconnect' || !entry.target.layout) return undefined
+    return deps.docGrowSlot?.(
+      entry.target.nodeId,
+      String(entry.operation.link_id),
+    )
+  }
+
   function addressRootLinkOperation(entry: PendingLinkOp): GraphOperation[] {
     const { target } = entry
     const docNames = deps.docInputNames(target.nodeId)
@@ -2044,6 +2057,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (confirmed !== undefined)
       return addressConfirmedBlank(entry, confirmed, docNames)
     if (entry.kind === 'disconnect') {
+      const restored = restoredDisconnectSlot(entry)
+      if (restored !== undefined)
+        return [{ ...entry.operation, to_slot: restored }]
       const slot = documentInputIndex(
         docNames,
         target.input,
@@ -2304,6 +2320,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function onRestore(restore: GraphRestore): void {
     if (!deps.isEnabled() || !deps.isBoundWorkflow(restore.workflow)) return
+    bindRestoredNodes(restore.graph)
     if (deps.isDocBound()) {
       mintRestore(restore)
       return
@@ -2317,6 +2334,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           }
         : { workflow: restore.workflow, operations }
     deps.onUnboundLocalIntent?.('held')
+  }
+
+  function bindRestoredNodes(graph: LGraph): void {
+    for (const node of graph.nodes)
+      ensureDocumentInputBinding(node, deps.docInputNames(node.id))
   }
 
   function restoreOperationsAtAccept(restore: GraphRestore): GraphOperation[] {

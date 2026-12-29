@@ -5,6 +5,7 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   bindDocumentInputs,
   documentInputIndex,
+  ensureDocumentInputBinding,
   liveOutputSlot,
   placeholderInputSlot,
 } from './documentSlots'
@@ -72,6 +73,50 @@ describe('bindDocumentInputs', () => {
     bindDocumentInputs(node, ['a'])
 
     expect(placeholderInputSlot(node, ['a'], 0)).toBeUndefined()
+  })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5085307234
+describe('ensureDocumentInputBinding', () => {
+  const DOCUMENT = [undefined, '']
+
+  function existingNode(): LGraphNode {
+    const node = new LGraphNode('sink')
+    node.addInput('', '*')
+    node.addInput('', '*')
+    return node
+  }
+
+  function shift(node: LGraphNode): void {
+    node.removeInput(0)
+    node.addInput('', '*')
+  }
+
+  it('binds an existing node so a later shift keeps the surviving input', () => {
+    const node = existingNode()
+    ensureDocumentInputBinding(node, DOCUMENT)
+    shift(node)
+
+    expect(placeholderInputSlot(node, DOCUMENT, 1)).toBe(0)
+    expect(documentInputIndex(DOCUMENT, node.inputs[0], 0, node)).toBe(1)
+  })
+
+  it('keeps a binding that still holds instead of rebinding the shifted layout', () => {
+    const node = existingNode()
+    ensureDocumentInputBinding(node, DOCUMENT)
+    shift(node)
+    ensureDocumentInputBinding(node, DOCUMENT)
+
+    expect(placeholderInputSlot(node, DOCUMENT, 1)).toBe(0)
+  })
+
+  it('binds nothing while the live inputs do not line up with the document', () => {
+    const node = new LGraphNode('sink')
+    node.addInput('a', '*')
+    ensureDocumentInputBinding(node, DOCUMENT)
+    ensureDocumentInputBinding(node, null)
+
+    expect(placeholderInputSlot(node, DOCUMENT, 1)).toBeUndefined()
   })
 })
 
