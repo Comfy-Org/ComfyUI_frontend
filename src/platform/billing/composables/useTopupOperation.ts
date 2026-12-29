@@ -26,9 +26,13 @@ const RETRYABLE_CHECKOUT_REFUSALS: ReadonlyArray<readonly [number, string]> = [
 
 const CHECKOUT_RETRY_DELAYS_MS = [1000, 2000]
 
-function isRetryableCheckoutRefusal(error: unknown): boolean {
+function isRetryableCheckoutRefusal(
+  error: unknown,
+  enrollsAutoTopUp: boolean,
+): boolean {
   return (
     error instanceof WorkspaceApiError &&
+    !(enrollsAutoTopUp && error.code === 'TOPUP_CHECKOUT_NOT_PAYABLE') &&
     RETRYABLE_CHECKOUT_REFUSALS.some(
       ([status, code]) => error.status === status && error.code === code,
     )
@@ -77,7 +81,8 @@ export function useTopupOperation() {
           autoTopUp,
         )
       } catch (error) {
-        if (!isRetryableCheckoutRefusal(error)) throw error
+        if (!isRetryableCheckoutRefusal(error, autoTopUp !== undefined))
+          throw error
         await delay(retryDelayMs, { signal })
       }
     }

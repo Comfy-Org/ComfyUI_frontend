@@ -3440,7 +3440,49 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(fake.createInteractiveTopup).toHaveBeenCalledTimes(2)
   })
 
-  it('says a newer purchase replaced this one when Cloud refuses a stale page’s Pay', async () => {
+  async function expectSupersededEnding() {
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {})
+    expect(
+      await screen.findByRole('heading', { name: 'Checkout not available' }),
+    ).toBeVisible()
+    expect(
+      screen.getByText(
+        'This purchase is no longer available. Check your payment status before starting Add credits again.',
+      ),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Pay' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Add credits' }))
+    expect(assign).toHaveBeenCalledExactlyOnceWith(
+      'https://testplatform.comfy.org/settings/billing?workspace=ws-team',
+    )
+  }
+
+  it('sends a superseded purchase link to Billing', async () => {
+    const { fake } = renderPurchase(purchaseRead('superseded'))
+
+    await expectSupersededEnding()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
+  it('sends a purchase superseded before the Stripe handoff to Billing', async () => {
+    const { fake, purchase } = renderPurchase(purchaseRead('open'), {
+      topupQuote: HOSTED_QUOTE,
+    })
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    const checkout = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout',
+    })
+    purchase.read = purchaseRead('superseded')
+
+    await userEvent.click(checkout)
+
+    await expectSupersededEnding()
+    expect(hosted).not.toHaveBeenCalled()
+  })
+
+  it('sends a stale page to Billing when Cloud refuses its Pay as superseded', async () => {
     const { fake, purchase } = renderPurchase(purchaseRead('open'))
     fake.createInteractiveTopup.mockResolvedValueOnce({
       status: 'error',
@@ -3456,9 +3498,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
 
     await userEvent.click(payButton())
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'A newer purchase replaced this one',
-    )
+    await expectSupersededEnding()
     expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
   })
 
