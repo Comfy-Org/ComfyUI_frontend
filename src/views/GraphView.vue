@@ -18,6 +18,14 @@
     <LinearView v-if="linearMode" />
     <StarterCreditBanner
       v-if="isCloud && !linearMode && !platformFrame.isShown && !isGuestPreview"
+      :ended="
+        api.getServerFeature<boolean>(
+          'deployment_ended_credit_banner',
+          false,
+        ) === true
+          ? $t('deploymentEndedCredit')
+          : undefined
+      "
     />
     <SignedOutPreviewBanner v-if="isGuestPreview && !linearMode" />
     <template v-if="isBuilderMode">
