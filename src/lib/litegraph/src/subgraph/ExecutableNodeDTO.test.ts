@@ -479,6 +479,7 @@ describe('Subgraph output whose inner link has no origin node', () => {
   })
   it('returns the promoted widget value for an unlinked pass-through input', () => {
     const subgraphNode = subgraphNodeWithInnerLink(SUBGRAPH_INPUT_ID)
+    subgraphNode.properties.unpackedInputValues = { in: 3 }
     const id = widgetId(subgraphNode.rootGraph.id, subgraphNode.id, 'in')
     useWidgetValueStore().registerWidget(id, {
       type: 'number',

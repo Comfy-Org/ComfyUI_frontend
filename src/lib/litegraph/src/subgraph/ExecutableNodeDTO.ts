@@ -12,7 +12,7 @@ import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
-  getHostWidget,
+  getHostInput,
   getUnpackedInputValue,
 } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
 import { InvalidLinkError } from '@/lib/litegraph/src/infrastructure/InvalidLinkError'
@@ -276,10 +276,9 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   }
 
   private _unlinkedHostInput(host: SubgraphNode, input: INodeInputSlot) {
-    const widget = getHostWidget(host, input)
-    if (widget?.options.serialize === false) return
-    const value = widget ? widget.value : getUnpackedInputValue(host, input)
-    return value === undefined ? undefined : this._widgetInput(value)
+    const source = getHostInput(host, input)
+    if (!source?.exportPrompt || source.value === undefined) return
+    return this._widgetInput(source.value)
   }
 
   private _resolveHostInput(

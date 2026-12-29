@@ -238,6 +238,98 @@ it('keeps prompt-only values out of the workflow across nested unpacks', async (
   expect(await nestedText(graph)).toBeUndefined()
 })
 
+async function createPromptOnlyGraph() {
+  const graph = useApp().createRootGraph()
+  const outer = graph.createSubgraph(createTestSubgraphData())
+  const inner = graph.createSubgraph(createTestSubgraphData())
+  const host = createTestSubgraphNode(outer)
+  graph.add(host)
+  const nested = createTestSubgraphNode(inner, { parentGraph: outer })
+  outer.add(nested)
+  const sink = await addNode(
+    inner,
+    'NestedSink',
+    { required: { text: ['STRING', { forceInput: true }] } },
+    [],
+  )
+  const target = await addNode(
+    inner,
+    'TwoFields',
+    { required: { text: ['STRING', {}], suffix: ['STRING', {}] } },
+    [],
+  )
+  const suffix = target.getWidgetFromSlot(target.inputs[1])
+  assert.exists(suffix)
+  suffix.value = 'saved suffix'
+  const editor = await addNode(
+    inner,
+    'TransientEditor',
+    { required: { text: ['STRING', {}] } },
+    [],
+  )
+  const text = editor.getWidgetFromSlot(editor.inputs[0])
+  assert.exists(text)
+  text.serialize = false
+  const prompt = inner.addInput('message', 'STRING')
+  prompt.connect(sink.inputs[0], sink)
+  prompt.connect(target.inputs[0], target)
+  prompt.connect(editor.inputs[0], editor)
+  const widget = nested.getWidgetFromSlot(nested.inputs[0])
+  assert.exists(widget)
+  widget.value = 'temporary text'
+  expect(outer.unpackSubgraph(nested)).toBe(true)
+  return { graph, host }
+}
+
+function fieldInputs(output: ComfyApiWorkflow) {
+  return Object.values(output).find((node) => node.class_type === 'TwoFields')
+    ?.inputs
+}
+
+it('keeps later widget values in place when reloading a prompt-only fan-out', async () => {
+  const { graph } = await createPromptOnlyGraph()
+  const { workflow, output } = await graphToPrompt(graph)
+  expect(fieldInputs(output)).toEqual({
+    text: 'temporary text',
+    suffix: 'saved suffix',
+  })
+  expect(JSON.stringify(workflow)).not.toContain('temporary text')
+  reload(graph, workflow)
+  const restored = await graphToPrompt(graph)
+  expect(fieldInputs(restored.output)).toEqual({
+    text: '',
+    suffix: 'saved suffix',
+  })
+})
+
+it('keeps prompt-only inputs live when unpacking the enclosing graph last', async () => {
+  const { graph, host } = await createPromptOnlyGraph()
+  expect(await nestedText(graph)).toBe('temporary text')
+  expect(graph.unpackSubgraph(host)).toBe(true)
+  expect(await nestedText(graph)).toBe('temporary text')
+  const { workflow, output } = await graphToPrompt(graph)
+  expect(fieldInputs(output)).toEqual({
+    text: 'temporary text',
+    suffix: 'saved suffix',
+  })
+  expect(JSON.stringify(workflow)).not.toContain('temporary text')
+  reload(graph, workflow)
+  expect(await nestedText(graph)).toBeUndefined()
+})
+
+it('lets a later widget edit replace the temporary prompt', async () => {
+  const { graph, host } = await createPromptOnlyGraph()
+  const target = host.subgraph.nodes.find((node) => node.type === 'TwoFields')
+  assert.exists(target)
+  const text = target.getWidgetFromSlot(target.inputs[0])
+  assert.exists(text)
+  text.value = 'edited'
+  const { workflow, output } = await graphToPrompt(graph)
+  expect(fieldInputs(output)?.text).toBe('edited')
+  reload(graph, workflow)
+  expect(fieldInputs((await graphToPrompt(graph)).output)?.text).toBe('edited')
+})
+
 it('keeps the prompt when the remaining nested host is unpacked', async () => {
   const graph = await unpackOuterGraph()
   reload(graph, (await graphToPrompt(graph)).workflow)

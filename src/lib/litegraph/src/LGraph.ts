@@ -79,7 +79,10 @@ import type {
   SerializedGraphDocument,
   SerializedSubgraphDocument,
 } from '@/core/graph/serialization/graphSerializer'
-import { adoptPromotedWidgetValue } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
+import {
+  adoptPromotedWidgetValue,
+  copyPromptOnlyInputs,
+} from '@/core/graph/subgraph/adoptPromotedWidgetValue'
 import {
   getAgreedLinkPresentation,
   transferLinkPresentation,
@@ -2507,6 +2510,11 @@ export class LGraph
       nodes: subgraphNode.subgraph.nodes,
       offset: [offsetX, offsetY],
     })
+    for (const [oldId, newId] of nodeIdMap) {
+      const source = subgraphNode.subgraph.getNodeById(oldId)
+      const target = this.getNodeById(newId)
+      if (source && target) copyPromptOnlyInputs(source, target)
+    }
     toSelect.push(...materializedNodes)
     const groups = structuredClone(
       [...subgraphNode.subgraph.groups].map((g) => g.serialize()),

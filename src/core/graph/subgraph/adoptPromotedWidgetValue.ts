@@ -2,14 +2,23 @@ import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import { isPlainObject } from 'es-toolkit'
+import { cloneDeep, isEqual, isPlainObject } from 'es-toolkit'
 
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
-type PromptOnlyInput = { value: WidgetValue; type: string }
+type PromptOnlyInput = {
+  value: WidgetValue
+  type: string
+  widget?: { name: string; initialValue: WidgetValue }
+}
 
 const promptOnlyInputs = new WeakMap<LGraphNode, Map<string, PromptOnlyInput>>()
+
+export function copyPromptOnlyInputs(source: LGraphNode, target: LGraphNode) {
+  const inputs = promptOnlyInputs.get(source)
+  if (inputs) promptOnlyInputs.set(target, new Map(inputs))
+}
 
 function unpackedInputValues(
   node: LGraphNode,
@@ -30,7 +39,15 @@ function retainedInput(
   const transient = promptOnlyInputs.get(node)?.get(name)
   const values = transient ? undefined : unpackedInputValues(node)
   if (!transient && (!values || !Object.hasOwn(values, name))) return
-  if (node.widgets?.some((widget) => widget.name === name)) return
+  const baseline = transient?.widget
+  const widget = node.widgets?.find((w) => w.name === (baseline?.name ?? name))
+  if (baseline) {
+    if (!widget || !isEqual(widget.value, baseline.initialValue)) {
+      promptOnlyInputs.get(node)?.delete(name)
+      return
+    }
+    if (widget.options.serialize === false) return
+  } else if (widget) return
   const originalType = transient?.type ?? unpackedInputTypes(node)[name]
   if (
     typeof originalType === 'string' &&
@@ -53,11 +70,23 @@ export function getUnpackedInputValue(
   return retainedInput(node, input)?.value
 }
 
-export function getHostWidget(host: LGraphNode, input: INodeInputSlot) {
+export function getHostInput(host: LGraphNode, input: INodeInputSlot) {
   const registered = input.widgetId
     ? useWidgetValueStore().getWidget(input.widgetId)
     : undefined
-  return registered ?? host.getWidgetFromSlot(input)
+  const widget = registered ?? host.getWidgetFromSlot(input)
+  const retained =
+    !widget || promptOnlyInputs.get(host)?.has(input.name)
+      ? retainedInput(host, input)
+      : undefined
+  const source = retained ?? widget
+  if (!source) return
+  return {
+    value: source.value,
+    type: retained?.type ?? String(input.type),
+    promptOnly: source.serialize === false,
+    exportPrompt: widget?.options.serialize !== false,
+  }
 }
 
 export function adoptPromotedWidgetValue(
@@ -66,31 +95,35 @@ export function adoptPromotedWidgetValue(
   targetNode: LGraphNode,
   targetSlot: number,
 ): void {
-  const hostWidget = getHostWidget(host, hostInput)
-  const retained = hostWidget ? undefined : retainedInput(host, hostInput)
-  const source = hostWidget ?? retained
-  const value = source?.value
+  const source = getHostInput(host, hostInput)
+  if (!source) return
+  const { value, type, promptOnly, exportPrompt } = source
   if (value === undefined || !isWidgetValue(value)) return
 
   if (targetSlot < 0 || targetSlot >= targetNode.inputs.length) return
   const targetInput = targetNode.inputs[targetSlot]
-  const promptOnly = source?.serialize === false
 
   const widget =
     targetNode.getWidgetFromSlot(targetInput) ??
     targetNode.widgets?.find((widget) => widget.name === targetInput.name)
-  if (widget) {
-    if (promptOnly) widget.serialize = false
+  if (widget && !promptOnly) {
+    promptOnlyInputs.get(targetNode)?.delete(targetInput.name)
     widget.value = value
     return
   }
 
-  if (hostWidget?.options.serialize === false) return
-  const type = retained?.type ?? String(hostInput.type)
+  if (!exportPrompt) return
   if (promptOnly) {
     const inputs =
       promptOnlyInputs.get(targetNode) ?? new Map<string, PromptOnlyInput>()
-    inputs.set(targetInput.name, { value, type })
+    inputs.set(targetInput.name, {
+      value,
+      type,
+      widget: widget && {
+        name: widget.name,
+        initialValue: cloneDeep(widget.value),
+      },
+    })
     promptOnlyInputs.set(targetNode, inputs)
     return
   }
