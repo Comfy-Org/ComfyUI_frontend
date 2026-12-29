@@ -212,6 +212,10 @@ async function unpackOuterGraph(
 
 async function nestedText(graph: LGraph) {
   const { output } = await graphToPrompt(graph)
+  return nestedTextFromOutput(output)
+}
+
+function nestedTextFromOutput(output: ComfyApiWorkflow) {
   const sink = Object.values(output).find(
     (node) => node.class_type === 'NestedSink',
   )
@@ -317,12 +321,49 @@ it('keeps prompt-only inputs live when unpacking the enclosing graph last', asyn
   expect(await nestedText(graph)).toBeUndefined()
 })
 
-it('lets a later widget edit replace the temporary prompt', async () => {
-  const { graph, host } = await createPromptOnlyGraph()
-  const target = host.subgraph.nodes.find((node) => node.type === 'TwoFields')
+function textWidget(graph: LGraph) {
+  const target = graph.nodes.find((node) => node.type === 'TwoFields')
   assert.exists(target)
   const text = target.getWidgetFromSlot(target.inputs[0])
   assert.exists(text)
+  return text
+}
+
+function editAndClearText(graph: LGraph) {
+  const text = textWidget(graph)
+  text.value = 'edited'
+  text.value = ''
+}
+
+async function expectOnlyEditedFieldCleared(graph: LGraph) {
+  const { output } = await graphToPrompt(graph)
+  expect(fieldInputs(output)).toEqual({ text: '', suffix: 'saved suffix' })
+  expect(nestedTextFromOutput(output)).toBe('temporary text')
+}
+
+it('respects a nested widget cleared before the first export', async () => {
+  const { graph, host } = await createPromptOnlyGraph()
+  editAndClearText(host.subgraph)
+  await expectOnlyEditedFieldCleared(graph)
+})
+
+it('keeps a cleared field empty when unpacking the enclosing graph', async () => {
+  const { graph, host } = await createPromptOnlyGraph()
+  editAndClearText(host.subgraph)
+  expect(graph.unpackSubgraph(host)).toBe(true)
+  await expectOnlyEditedFieldCleared(graph)
+})
+
+it('respects a field cleared after unpacking the enclosing graph', async () => {
+  const { graph, host } = await createPromptOnlyGraph()
+  expect(graph.unpackSubgraph(host)).toBe(true)
+  editAndClearText(graph)
+  await expectOnlyEditedFieldCleared(graph)
+})
+
+it('lets a later widget edit replace the temporary prompt', async () => {
+  const { graph, host } = await createPromptOnlyGraph()
+  const text = textWidget(host.subgraph)
   text.value = 'edited'
   const { workflow, output } = await graphToPrompt(graph)
   expect(fieldInputs(output)?.text).toBe('edited')
