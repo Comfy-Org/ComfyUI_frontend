@@ -100,6 +100,10 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
       groups: [],
       links: [
         [null, 1, null, 2, null, null],
+        [3, null, 0, 2, 0, 'MODEL'],
+        [4, 1, null, 2, 0, 'MODEL'],
+        [5, 1, 0, null, 0, 'MODEL'],
+        [6, 1, 0, 2, null, 'MODEL'],
         [7, 1, 0, 2, 0, null],
         [8, 1, 0, 2, 1, 'MODEL'],
       ],
