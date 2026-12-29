@@ -44,7 +44,7 @@ export function agentThreadSummary(
   }
 }
 
-export const SEARCHABLE_WORKFLOW_ID = 'wf-studio-copy'
+const SEARCHABLE_WORKFLOW_ID = 'wf-studio-copy'
 export const SEARCHABLE_WORKFLOW_NAME = 'Studio layout final (copy 2)'
 
 export const searchableWorkflowList = {
