@@ -42,8 +42,24 @@ type ProjectsLoadResult = 'loaded' | 'not_available' | 'failed' | 'superseded'
 /** How long boot waits for the projects list that picks a member's project. */
 export const BOOT_PROJECT_WAIT_MS = 2_000
 
-/** Holds the workspace whose default project the user last picked themselves. */
-const CHOSE_DEFAULT_KEY = 'Comfy.Projects.ChoseDefault'
+/** Holds the project this browser tab was last in, with its workspace. */
+const LAST_PROJECT_KEY = 'Comfy.Projects.Last'
+
+function lastProjectEntry(workspaceId: string, projectId: string): string {
+  return JSON.stringify([workspaceId, projectId])
+}
+
+function canQueueRunsIn({
+  is_default,
+  writable,
+  permissions,
+}: Project): boolean {
+  return (
+    !is_default &&
+    writable &&
+    satisfiesProjectPermission(permissions['project.queue'], 'write_own')
+  )
+}
 
 /** A `?workflowId=` link naming no project points into the default project. */
 function hasDefaultProjectWorkflowLink(): boolean {
@@ -128,13 +144,24 @@ export const useProjectsStore = defineStore('projects', () => {
 
   /** The named project a caller who may not run in the default one can run in. */
   const runnableNamedProject = computed(() =>
-    projects.value.find(
-      ({ is_default, writable, permissions }) =>
-        !is_default &&
-        writable &&
-        satisfiesProjectPermission(permissions['project.queue'], 'write_own'),
-    ),
+    projects.value.find(canQueueRunsIn),
   )
+
+  function rememberProject(workspaceId: string | null, projectId: string) {
+    if (!workspaceId) return
+    safeSessionStorage.setItem(
+      LAST_PROJECT_KEY,
+      lastProjectEntry(workspaceId, projectId),
+    )
+  }
+
+  function rememberedProject(workspaceId: string | null): Project | undefined {
+    if (!workspaceId) return undefined
+    const entry = safeSessionStorage.getItem(LAST_PROJECT_KEY)
+    return projects.value.find(
+      ({ id }) => lastProjectEntry(workspaceId, id) === entry,
+    )
+  }
 
   function requestSwitcherOpen(): void {
     switcherOpenAsks.value++
@@ -146,12 +173,7 @@ export const useProjectsStore = defineStore('projects', () => {
     if (!project) return
     restoringProjectId = null
     setSelectedProjectId(project.is_default ? undefined : project.id)
-    const workspaceId = workspaceStore.activeWorkspaceId
-    if (project.is_default && workspaceId) {
-      safeSessionStorage.setItem(CHOSE_DEFAULT_KEY, workspaceId)
-    } else {
-      safeSessionStorage.removeItem(CHOSE_DEFAULT_KEY)
-    }
+    rememberProject(workspaceStore.activeWorkspaceId, project.id)
   }
 
   function consumeRestoredProject(projectId: string | undefined): boolean {
@@ -217,18 +239,18 @@ export const useProjectsStore = defineStore('projects', () => {
     }
     // Only on landing: a later move would carry open tabs into a project that
     // other people can read.
-    const choseDefault =
-      workspaceId !== null &&
-      safeSessionStorage.getItem(CHOSE_DEFAULT_KEY) === workspaceId
+    const last = rememberedProject(workspaceId)
     const isBootLanding =
       canRestoreAtBoot &&
       bootSelectionOpen &&
-      !choseDefault &&
+      !last?.is_default &&
       !hasDefaultProjectWorkflowLink()
     if (!isBootLanding) return
     if (!isDefaultProjectRunRestricted.value) return
-    const target = runnableNamedProject.value
+    const target =
+      last && canQueueRunsIn(last) ? last : runnableNamedProject.value
     if (!target) return
+    rememberProject(workspaceId, target.id)
     // A boot selection, not a switch: nothing to reconcile.
     restoringProjectId = target.id
     setSelectedProjectId(target.id)

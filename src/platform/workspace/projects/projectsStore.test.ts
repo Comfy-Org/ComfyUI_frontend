@@ -529,6 +529,12 @@ describe('useProjectsStore when the caller may not run in the default project', 
     return store
   }
 
+  async function reloadWith(response: ListProjectsResponse) {
+    useProjectsStore().$dispose()
+    setSelectedProjectId(undefined)
+    return loadWith(response)
+  }
+
   it('starts them in their first writable named project', async () => {
     const [defaultProject, studio] = restricted.projects
     const frozen = { ...studio, id: 'proj-frozen', writable: false }
@@ -591,10 +597,52 @@ describe('useProjectsStore when the caller may not run in the default project', 
     const store = await loadWith(restricted)
     store.select('proj-default')
 
-    store.$dispose()
-    await loadWith(restricted)
+    await reloadWith(restricted)
 
     expect(currentProjectId()).toBeUndefined()
+  })
+
+  it('returns to the project they last picked after a reload', async () => {
+    const [, studio] = restricted.projects
+    const both = {
+      ...restricted,
+      projects: [...restricted.projects, { ...studio, id: 'proj-second' }],
+    }
+    const store = await loadWith(both)
+    store.select('proj-second')
+
+    await reloadWith(both)
+
+    expect(currentProjectId()).toBe('proj-second')
+  })
+
+  it('returns to the project they started in when another now comes first', async () => {
+    const [defaultProject, studio] = restricted.projects
+    await loadWith(restricted)
+
+    await reloadWith({
+      ...restricted,
+      projects: [defaultProject, { ...studio, id: 'proj-new' }, studio],
+    })
+
+    expect(currentProjectId()).toBe('proj-studio')
+  })
+
+  it('starts elsewhere when they can no longer run in their last project', async () => {
+    const [defaultProject, studio] = restricted.projects
+    const second = { ...studio, id: 'proj-second' }
+    const store = await loadWith({
+      ...restricted,
+      projects: [defaultProject, second, studio],
+    })
+    store.select('proj-second')
+
+    await reloadWith({
+      ...restricted,
+      projects: [defaultProject, { ...second, writable: false }, studio],
+    })
+
+    expect(currentProjectId()).toBe('proj-studio')
   })
 
   it.for([
