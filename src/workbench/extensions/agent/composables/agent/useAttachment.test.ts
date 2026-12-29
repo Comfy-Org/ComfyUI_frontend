@@ -1709,7 +1709,7 @@ describe('useAttachment', () => {
     expect(upload).not.toHaveBeenCalled()
   })
 
-  it('keeps a deferred file of an unaccepted type as an invalid chip under its resolved name', async () => {
+  it('keeps a deferred file of an unaccepted type as an invalid chip under its original label', async () => {
     const upload = vi.fn()
     const onError = vi.fn()
     const registry = chipRegistry()
@@ -1723,7 +1723,7 @@ describe('useAttachment', () => {
 
     expect(registry.chips).toMatchObject([
       {
-        name: 'scan.pdf',
+        name: 'My scan',
         uploading: false,
         validationError: 'unsupported-type',
       },
@@ -1745,12 +1745,12 @@ describe('useAttachment', () => {
     })
 
     await expect(
-      addDeferredFile(invalid.name, async () => invalid),
+      addDeferredFile('Beach clip', async () => invalid),
     ).resolves.toBe('failed')
     expect(onError).not.toHaveBeenCalled()
     expect(registry.chips).toMatchObject([
       {
-        name: 'renamed.mp4',
+        name: 'Beach clip',
         uploading: false,
         validationError: 'invalid-video',
       },
@@ -1765,14 +1765,14 @@ describe('useAttachment', () => {
     const { addDeferredFile } = useAttachment({ upload, onError, ...registry })
 
     await expect(
-      addDeferredFile('blank.png', async () => fileOfSize('blank.png', 0)),
+      addDeferredFile('Blank canvas', async () => fileOfSize('blank.png', 0)),
     ).resolves.toBe('failed')
 
     expect(registry.chips).toEqual([])
     expect(upload).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()
     expect(onError).toHaveBeenCalledExactlyOnceWith(
-      'blank.png is empty and could not be attached',
+      'Blank canvas is empty and could not be attached',
     )
   })
 
@@ -1789,12 +1789,25 @@ describe('useAttachment', () => {
     })
 
     await expect(
-      addDeferredFile('large.mp4', async () => oversized),
+      addDeferredFile('Long clip', async () => oversized),
     ).resolves.toBe('failed')
 
     expect(registry.chips).toEqual([])
     expect(upload).not.toHaveBeenCalled()
-    expect(onError).toHaveBeenCalledWith('large.mp4 is larger than 30 MB')
+    expect(onError).toHaveBeenCalledWith('Long clip is larger than 30 MB')
+  })
+
+  it('names a failed deferred upload by its staged label', async () => {
+    const registry = chipRegistry()
+    const onError = vi.fn()
+    const upload = vi.fn().mockRejectedValue(new Error('upload failed'))
+    const { addDeferredFile } = useAttachment({ upload, onError, ...registry })
+
+    await expect(
+      addDeferredFile('Holiday', async () => fileOfSize('photo.heic', 1024)),
+    ).resolves.toBe('failed')
+    expect(registry.chips).toEqual([])
+    expect(onError).toHaveBeenCalledWith('Holiday could not be uploaded')
   })
 
   it('removes the chip and surfaces the error when the upload fails', async () => {

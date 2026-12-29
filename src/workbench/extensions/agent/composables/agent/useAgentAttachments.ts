@@ -194,7 +194,7 @@ export function useAgentAttachments({
     const storedName = judgedName(asset)
     const verdict = storedName
       ? agentAttachRefVerdict(storedName)
-      : agentAttachVerdict(asset.name)
+      : agentAttachVerdict(asset.storedName ?? asset.name)
     if (verdict === 'rejected') {
       await attachment.addUnsupportedAsset(asset.name, sourceKey)
       return false

@@ -5468,6 +5468,32 @@ describe('AgentPanelRoot attach flow', () => {
     expect(useToast().toasts).toEqual([])
   })
 
+  it('checks the downloaded source before rejecting an extensionless stored asset labelled Recording.usdz', async () => {
+    const uploaded = stubUploadFetch()
+    const uri = `${location.origin}/api/view?filename=recording.mp3`
+    respondToFetch(uri, () => new Response('audio'))
+    renderWithSelectedTarget()
+    await nextTick()
+
+    dispatchDrag(screen.getByRole('textbox'), 'drop', {
+      types: ['application/x-comfy-asset-info', 'text/uri-list'],
+      getData: (type: string) =>
+        type === 'application/x-comfy-asset-info'
+          ? JSON.stringify({
+              filename: 'abcdef0123456789',
+              stored_name: 'recording',
+              display_name: 'Recording.usdz',
+              attachment_ref: 'abcdef0123456789',
+              media_kind: 'other',
+              type: 'input',
+            })
+          : uri,
+    })
+
+    await vi.waitFor(() => expect(uploaded).toEqual(['recording.mp3']))
+    expect(screen.getByRole('group', { name: 'Recording.usdz' })).toBeVisible()
+  })
+
   it.for([
     { source: 'scan.pdf', validationError: 'unsupported-type' },
     { source: 'clip.mp4', validationError: 'invalid-video' },
@@ -5490,14 +5516,14 @@ describe('AgentPanelRoot attach flow', () => {
 
       await vi.waitFor(() =>
         expect(useAgentComposerStore().attachments).toEqual([
-          expect.objectContaining({ name: source, validationError }),
+          expect.objectContaining({ name: 'preview.png', validationError }),
         ]),
       )
       expect(uploaded).toEqual([])
     },
   )
 
-  it('keeps a fetched asset of an unaccepted type as an invalid chip under its stored name', async () => {
+  it('keeps a fetched asset of an unaccepted type as an invalid chip under its original label', async () => {
     const uploads: File[] = []
     vi.mocked(fetch).mockImplementation(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -5530,7 +5556,7 @@ describe('AgentPanelRoot attach flow', () => {
 
     expect(
       await screen.findByRole('status', {
-        name: unsupportedTypeMessage('scan.pdf'),
+        name: unsupportedTypeMessage('My scan'),
       }),
     ).toBeVisible()
     expect(uploads).toEqual([])
