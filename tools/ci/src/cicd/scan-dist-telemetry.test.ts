@@ -24,7 +24,7 @@ describe('scanDistDirectory', () => {
       'index.html': '<!doctype html><html><title>ComfyUI</title></html>',
       'assets/app-123.js': 'export const ok = true;',
       'assets/links.js':
-        'const links = ["https://support.comfy.org", "https://checkout.comfy.org"];',
+        'const links = ["https://support.comfy.org", "https://checkout.comfy.org", "https://t.comfy.org.example"];',
       'assets/inter.woff2': 'font-bytes',
     })
 
