@@ -1758,6 +1758,10 @@ export class LiveGraphApplier {
     const graph = this.deps.getGraph()
     const link = readDocLink(doc, key)
     if (!graph || !link) return false
+    // Replaying either side of an id collision can remove the live wire:
+    // connectLink removes the requested id, and connect replaces the input.
+    const existing = graph.links.get(link.id)
+    if (existing && !this.matchesDocumentInput(doc, key, existing)) return true
     const target = graph.getNodeById(toNodeId(link.target))
     if (!target) return false
     const targetSlot = findLiveInputSlot(
@@ -1786,7 +1790,25 @@ export class LiveGraphApplier {
     }
     const docLinks = linksMap(doc)
     const occupantKey = String(occupant)
-    return !docLinks.has(occupantKey) && !removedKeys(docLinks).has(occupantKey)
+    if (docLinks.has(occupantKey))
+      return !this.matchesDocumentInput(doc, occupantKey, live)
+    return !removedKeys(docLinks).has(occupantKey)
+  }
+
+  private matchesDocumentInput(doc: Y.Doc, key: string, live: LLink): boolean {
+    const link = readDocLink(doc, key)
+    const target = this.deps.getGraph()?.getNodeById(live.target_id)
+    return (
+      !!link &&
+      !!target &&
+      toNodeId(link.target) === target.id &&
+      live.target_slot ===
+        findLiveInputSlot(
+          target,
+          readDocSlotNames(doc, link.target, 'inputs'),
+          link.targetSlot,
+        )
+    )
   }
 
   /** Applies the collected changes of one delivered frame to the live graph. */

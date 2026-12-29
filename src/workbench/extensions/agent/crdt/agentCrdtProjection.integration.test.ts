@@ -556,6 +556,38 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
   })
 
+  function graphWithReusedLinkId(previouslyConnected: boolean) {
+    const { graph, source, note } = buildLiveGraph()
+    const other = createRegisteredNode('TestNote', TestNote)
+    graph.add(other)
+    if (previouslyConnected) source.connect(0, other, 0)
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const id = note.getInputLink(0)!.id
+    note.disconnectInput(0)
+    if (previouslyConnected) other.disconnectInput(0)
+    expect(
+      source.connect(0, other, 0, undefined, { requestedId: id })?.id,
+    ).toBe(id)
+
+    return { projection, other, note, id }
+  }
+
+  it.for([false, true])(
+    'preserves a reused link id on another input (previously connected: %s)',
+    (previouslyConnected) => {
+      const { projection, other, note, id } =
+        graphWithReusedLinkId(previouslyConnected)
+      projection.reconcileLinks(WORKFLOW_ID)
+
+      expect(other.getInputLink(0)?.id).toBe(id)
+      expect(note.getInputLink(0)).toBeNull()
+    },
+  )
+
   // Same class, same input, but the live input holds a different connection
   // under the document link's id. That connection is live-only: the repair
   // must not replace it with the document's link.
