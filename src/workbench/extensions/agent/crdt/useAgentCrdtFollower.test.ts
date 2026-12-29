@@ -161,7 +161,10 @@ const projectionState = vi.hoisted(() => {
     applyFrame: vi.fn((_update: unknown): FrameOutcome => applied()),
     applyCollected: vi.fn((_workflowId: string): FrameOutcome => applied()),
     reconcileLinks: vi.fn(
-      (_workflowId: string, _ownsInput?: unknown): FrameOutcome => applied(),
+      (
+        _workflowId: string,
+        _ownsInput?: (nodeId: string, slot: number) => boolean,
+      ): FrameOutcome => applied(),
     ),
     retryFailed: vi.fn((_workflowId: string): RetryOutcome | null => null),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
@@ -607,6 +610,39 @@ describe('useAgentCrdtFollower', () => {
     projectionState.canvasAbsenceFromDocument.mockReturnValue('unconfirmed')
 
     expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('protects a disconnected input on reload until its acknowledged edit is integrated', async () => {
+    const graph = fromPartial<LGraph>({})
+    const { unmount, enqueue } = mountFollower('wf-1', true, () => graph)
+    retainAgentFollowerSessionsForPage(agentSocket.transport)
+    onTestFinished(destroyAgentFollowerSessions)
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    await nextTick()
+    enqueue([{ op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 }])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+    dispatchFrame('doc_ops_result', {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+    })
+
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+    const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
+    expect(owns?.('2', 0)).toBe(true)
+    expect(owns?.('2', 1)).toBe(false)
+
+    bridge().lastSequence = 42
+    dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 42 })
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
     unmount()
   })
 

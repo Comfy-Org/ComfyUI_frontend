@@ -973,8 +973,13 @@ function startAgentCrdtFollower(
       .filter((group) => group.workflowId === workflowId)
       .flatMap((group) => group.ops)
 
+  // The sender drops accepted edits before the document necessarily echoes them.
+  const acceptedInputs = new Map<string, Map<string, number>>()
   const pendingLinkInputs = (workflowId: string): OwnsLinkInput => {
     const inputs = addressedLinkInputs(pendingOpsOf(workflowId))
+    for (const [key, seq] of acceptedInputs.get(workflowId) ?? []) {
+      if (seq > bridge.lastSequence) inputs.add(key)
+    }
     return (nodeId, slot) => inputs.has(linkInputKey(nodeId, slot))
   }
 
@@ -1243,7 +1248,18 @@ function startAgentCrdtFollower(
     if (outcome.state === 'acknowledged') {
       resolveDroppedInputs(outcome, workflowId)
       if (!hasUnresolvedEdits(workflowId)) waitingEdits.acknowledged(workflowId)
-      noteAcknowledgedSeq(workflowId, outcome.result.seq)
+      const { seq, applied } = outcome.result
+      noteAcknowledgedSeq(workflowId, seq)
+      if (seq !== undefined) {
+        const accepted = new Set(applied)
+        const inputs = addressedLinkInputs(
+          outcome.ops.filter((op) => accepted.has(op.op_id)),
+        )
+        const held = acceptedInputs.get(workflowId) ?? new Map<string, number>()
+        for (const key of inputs)
+          held.set(key, Math.max(seq, held.get(key) ?? 0))
+        if (held.size) acceptedInputs.set(workflowId, held)
+      }
     } else {
       workflowsWithUnsyncedOps.add(workflowId)
       if (outcome.state === 'undeliverable')
@@ -1816,6 +1832,13 @@ function startAgentCrdtFollower(
       incrementOutcome('skipped')
       return
     }
+    const held = acceptedInputs.get(update.workflowId)
+    if (held) {
+      for (const [key, seq] of held) {
+        if (seq <= bridge.lastSequence) held.delete(key)
+      }
+      if (!held.size) acceptedInputs.delete(update.workflowId)
+    }
     lifecycle.onDocumentUpdate()
     agentWroteLast = isAgentFrame(update.actor)
     updatesApplied.value = bridge.follower.updatesApplied
@@ -1874,6 +1897,7 @@ function startAgentCrdtFollower(
         : undefined
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
+    acceptedInputs.delete(detail.workflowId)
     const retiredDropped = workflowsWithUnsentIntent.delete(detail.workflowId)
     forgetUnacknowledgedOps(detail.workflowId)
     if (unresolvedEdits.delete(detail.workflowId) || retiredDropped)
