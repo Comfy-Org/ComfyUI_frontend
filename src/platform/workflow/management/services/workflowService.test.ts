@@ -283,6 +283,10 @@ describe('useWorkflowService', () => {
     it('skips PNG serialization and rendering while canvas ownership is invalidated', async () => {
       const serialize = vi.spyOn(app.rootGraph, 'serialize')
       const renderImage = vi.fn(async () => ({ ok: false as const }))
+      vi.spyOn(useSettingStore(), 'get').mockImplementation(
+        (key) => key === 'Comfy.PromptFilename',
+      )
+      vi.mocked(useDialogService().prompt).mockResolvedValue('workflow.png')
       invalidateCanvasTracker()
 
       await useWorkflowService().exportWorkflowImage({
@@ -290,6 +294,10 @@ describe('useWorkflowService', () => {
         renderImage,
       })
 
+      expect(useDialogService().prompt).toHaveBeenCalledOnce()
+      expect(useToast().warning).toHaveBeenCalledWith(
+        t('workflowService.imageExportWorkflowChanged'),
+      )
       expect(serialize).not.toHaveBeenCalled()
       expect(renderImage).not.toHaveBeenCalled()
       expect(downloadBlob).not.toHaveBeenCalled()

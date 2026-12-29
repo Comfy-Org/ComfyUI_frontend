@@ -25,6 +25,7 @@ import {
   askResolved,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
 import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
+import { WorkflowImageExportHelper } from '@e2e/fixtures/helpers/WorkflowImageExportHelper'
 import {
   createRouteMockJob,
   JobsRouteMocker,
@@ -285,6 +286,37 @@ async function driveThroughDuplicateInsert(
     copyANodeId,
     copyBNodeId,
   }
+}
+
+async function holdOfflineSeedEdit(
+  page: Page,
+  getAgentSocket: () => Promise<WebSocketRoute>,
+) {
+  await page.clock.install()
+  const { vueNodes, copyBNodeId, outboundFrames, socket } =
+    await driveThroughDuplicateInsert(page, getAgentSocket)
+  const seed = vueNodes
+    .getNodeLocator(copyBNodeId)
+    .getByRole('spinbutton', { name: 'seed', exact: true })
+  await seed.fill(String(EDITED_SEED_VALUE))
+  await seed.blur()
+  await expect
+    .poll(() =>
+      outboundFrames.some(
+        (frame) =>
+          frame.includes('"op":"set_widget"') &&
+          frame.includes(String(EDITED_SEED_VALUE)),
+      ),
+    )
+    .toBe(true)
+  await socket.close()
+  return { vueNodes, seed }
+}
+
+function importDefaultWorkflow(page: Page) {
+  return page
+    .locator('#comfy-file-input')
+    .setInputFiles('browser_tests/assets/default.json')
 }
 
 interface WidgetEditHandles extends DuplicateInsertHandles {
@@ -720,65 +752,18 @@ test.describe(
       expect(prompts).toEqual([])
     })
 
-    async function preparePngExport(
-      page: Page,
-      getAgentSocket: () => Promise<WebSocketRoute>,
-      toast: ToastHelper,
-    ) {
-      await page.clock.install()
-      const { vueNodes, copyBNodeId, outboundFrames, socket } =
-        await driveThroughDuplicateInsert(page, getAgentSocket)
-      const seed = vueNodes
-        .getNodeLocator(copyBNodeId)
-        .getByRole('spinbutton', { name: 'seed', exact: true })
-      await seed.fill(String(EDITED_SEED_VALUE))
-      await seed.blur()
-      await expect
-        .poll(() =>
-          outboundFrames.some(
-            (frame) =>
-              frame.includes('"op":"set_widget"') &&
-              frame.includes(String(EDITED_SEED_VALUE)),
-          ),
-        )
-        .toBe(true)
-      await socket.close()
-      await page.clock.fastForward(31_000)
-      const topbar = new Topbar(page)
-      const files: string[] = []
-      page.on('download', (file) => files.push(file.suggestedFilename()))
-      const importWorkflow = () =>
-        page
-          .locator('#comfy-file-input')
-          .setInputFiles('browser_tests/assets/default.json')
-      async function enterFilename() {
-        await topbar.triggerTopbarCommand(['File', 'Export (Workflow Image)'])
-        await topbar.getSaveDialog().fill('original')
-      }
-      async function expectCanceled() {
-        await expect(vueNodes.nodes).toHaveCount(7)
-        await topbar.getSaveDialog().press('Enter')
-        await expect
-          .soft(
-            toast.withText(
-              enMessages.workflowService.imageExportWorkflowChanged,
-            ),
-          )
-          .toBeVisible()
-        expect(files).toEqual([])
-      }
-      return { importWorkflow, enterFilename, expectCanceled }
-    }
-
     test('FRONT-5482 stops PNG export when the workflow changes during filename entry', async ({
       page,
       getAgentSocket,
       toast,
     }) => {
-      const png = await preparePngExport(page, getAgentSocket, toast)
-      await png.enterFilename()
-      await png.importWorkflow()
-      await png.expectCanceled()
+      const { vueNodes } = await holdOfflineSeedEdit(page, getAgentSocket)
+      await page.clock.fastForward(31_000)
+      const png = new WorkflowImageExportHelper(page, toast)
+      await png.enterFilename('original')
+      await importDefaultWorkflow(page)
+      await expect(vueNodes.nodes).toHaveCount(7)
+      await png.confirmAndExpectWorkflowChangedCancel()
     })
 
     test('FRONT-5482 stops PNG export while the incoming canvas awaits workflow activation', async ({
@@ -786,7 +771,9 @@ test.describe(
       getAgentSocket,
       toast,
     }) => {
-      const png = await preparePngExport(page, getAgentSocket, toast)
+      const { vueNodes } = await holdOfflineSeedEdit(page, getAgentSocket)
+      await page.clock.fastForward(31_000)
+      const png = new WorkflowImageExportHelper(page, toast)
 
       await page.evaluate(() => {
         const pause = (event: string) =>
@@ -800,12 +787,12 @@ test.describe(
           afterConfigureGraph: () => pause('finishLoad'),
         })
       })
-      await png.importWorkflow()
+      await importDefaultWorkflow(page)
       await expect(page.locator('body')).toHaveAttribute(
         'data-export-phase',
         'resumeLoad',
       )
-      await png.enterFilename()
+      await png.enterFilename('original')
 
       await page.evaluate(() => window.dispatchEvent(new Event('resumeLoad')))
       await expect(page.locator('body')).toHaveAttribute(
@@ -813,7 +800,8 @@ test.describe(
         'finishLoad',
       )
       try {
-        await png.expectCanceled()
+        await expect(vueNodes.nodes).toHaveCount(7)
+        await png.confirmAndExpectWorkflowChangedCancel()
       } finally {
         await page.evaluate(() => window.dispatchEvent(new Event('finishLoad')))
       }
@@ -829,24 +817,7 @@ test.describe(
         description:
           'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26124#discussion_r5068589619',
       })
-      await page.clock.install()
-      const { vueNodes, copyBNodeId, outboundFrames, socket } =
-        await driveThroughDuplicateInsert(page, getAgentSocket)
-      const seed = vueNodes
-        .getNodeLocator(copyBNodeId)
-        .getByRole('spinbutton', { name: 'seed', exact: true })
-      await seed.fill(String(EDITED_SEED_VALUE))
-      await seed.blur()
-      await expect
-        .poll(() =>
-          outboundFrames.some(
-            (frame) =>
-              frame.includes('"op":"set_widget"') &&
-              frame.includes(String(EDITED_SEED_VALUE)),
-          ),
-        )
-        .toBe(true)
-      await socket.close()
+      const { seed } = await holdOfflineSeedEdit(page, getAgentSocket)
       await page.clock.fastForward(20_000)
       const nextSeed = String(EDITED_SEED_VALUE + 1)
       await seed.fill(nextSeed)
