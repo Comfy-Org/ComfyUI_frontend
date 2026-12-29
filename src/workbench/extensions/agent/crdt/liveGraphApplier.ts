@@ -93,6 +93,7 @@ import {
   resolveBoundaryInput,
   readDocPromotedWidgets,
   readInteriorNodeStamps,
+  readReaddedInteriors,
   readReaddedPositionalInteriors,
   readRemovedSubgraphInteriors,
   readSubgraphDefinitions,
@@ -4892,6 +4893,7 @@ interface DocInterior {
   widgets?: Record<string, unknown> | readonly unknown[]
   fixedValues?: boolean
   addedAt?: StampKey
+  readded?: boolean
 }
 
 function toDocInterior(node: ISerialisedNode): DocInterior {
@@ -4908,6 +4910,7 @@ function readDocInteriors(
   const fixed = doc
     ? readReaddedPositionalInteriors(doc, definitionId)
     : new Set<string>()
+  const readded = doc ? readReaddedInteriors(doc).get(definitionId) : undefined
   return [...docTypes].map(([id, type]) => {
     const record = records?.get(id)
     const widgets = record ? recordWidgets(record) : undefined
@@ -4922,6 +4925,7 @@ function readDocInteriors(
       widgets,
       fixedValues: fixed.has(id) && Array.isArray(widgets),
       addedAt: stampKeyOf(order),
+      readded: readded?.has(id) === true,
     }
   })
 }
@@ -5094,6 +5098,8 @@ function pairedWithoutProof(
 class InteriorPairing {
   private readonly mapping = new InteriorMapping()
   private readonly freedIds = new Set<string>()
+  /** A deleted interior whose id collides outside could be any renumbered node. */
+  private readonly removedMayBeRenumbered: boolean
 
   result(): InteriorMapping {
     const claimed = new Set(this.mapping.values())
@@ -5138,6 +5144,9 @@ class InteriorPairing {
       : new Set<string>()
     const docIds = new Set(docInteriors.map((interior) => interior.id))
     const liveIds = new Set(liveNodes.map((node) => String(node.id)))
+    this.removedMayBeRenumbered = [...(removed ?? [])].some(
+      (id) => takenElsewhere.has(id) || removedElsewhere?.has(id) === true,
+    )
     const formerIdsKnown =
       removed !== undefined &&
       [...removed].every((id) => docIds.has(id) || liveIds.has(id))
@@ -5153,7 +5162,8 @@ class InteriorPairing {
         this.freedIds.add(interior.id)
     const heldElsewhere = (interior: DocInterior, node: LGraphNode) =>
       removedElsewhere?.has(interior.id) === true &&
-      existedBeforeRemoval(interior, removedElsewhere.get(interior.id)) &&
+      (existedBeforeRemoval(interior, removedElsewhere.get(interior.id)) ||
+        this.restores(interior, node)) &&
       !liveIds.has(interior.id) &&
       !docIds.has(String(node.id))
     this.renumbered = (interior, node) =>
@@ -5182,6 +5192,26 @@ class InteriorPairing {
     this.lives = liveNodes.filter((node) => !claimed.has(node.id))
   }
 
+  /**
+   * A readded interior may be the undo of the seed LiteGraph renumbered into
+   * `node`, unless a deleted interior could have been renumbered there too.
+   */
+  private restores(interior: DocInterior, node: LGraphNode): boolean {
+    return (
+      interior.readded === true &&
+      !this.removedMayBeRenumbered &&
+      String(node.id) !== interior.id
+    )
+  }
+
+  private freed(interior: DocInterior, node: LGraphNode): boolean {
+    return (
+      this.freedIds.has(interior.id) &&
+      String(node.id) !== interior.id &&
+      !this.restores(interior, node)
+    )
+  }
+
   private ownedElsewhere(node: LGraphNode, id: string): boolean {
     const ids = this.evidenceOf(node)
     return ids.size > 0 && !ids.has(id)
@@ -5191,7 +5221,7 @@ class InteriorPairing {
   private open(interior: DocInterior): LGraphNode[] {
     return this.lives.filter(
       (node) =>
-        (!this.freedIds.has(interior.id) || String(node.id) === interior.id) &&
+        !this.freed(interior, node) &&
         !this.ownedElsewhere(node, interior.id) &&
         !contradictsValues(interior, node),
     )
@@ -5265,7 +5295,7 @@ class InteriorPairing {
   private contenders(node: LGraphNode, minimum: number): DocInterior[] {
     const docs = this.docs.filter(
       (doc) =>
-        (!this.freedIds.has(doc.id) || String(node.id) === doc.id) &&
+        !this.freed(doc, node) &&
         hasEvidence(doc, node, minimum, this.renumbered) &&
         !contradictsValues(doc, node),
     )
