@@ -1,10 +1,25 @@
-import type { Size2D as ImageDimensions } from '@comfyorg/shared-frontend-utils/geometry'
-import type { AssetItem, ModelBrowserAsset } from './schema'
 import { isCivitaiUrl } from '@comfyorg/shared-frontend-utils/formatUtil'
+import type { Size2D as ImageDimensions } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { AssetItem, ModelBrowserAsset } from './schema'
 export const MODELS_TAG = 'models'
 export const MISSING_TAG = 'missing'
 export const INPUT_TAG = 'input'
 export const OUTPUT_TAG = 'output'
+export const TEMP_TAG = 'temp'
+const RESERVED_CATEGORY_TAGS: ReadonlySet<string> = new Set([
+  INPUT_TAG,
+  OUTPUT_TAG,
+  TEMP_TAG,
+  MODELS_TAG,
+])
+/**
+ * Category tags the server owns. Cloud refuses to add or remove them
+ * (422 RESERVED_TAG), matching its case- and whitespace-insensitive check.
+ */
+export function isReservedCategoryTag(tag: string): boolean {
+  return RESERVED_CATEGORY_TAGS.has(tag.trim().toLowerCase())
+}
 function getStringProperty(asset: AssetItem, key: string): string | undefined {
   const userValue = asset.user_metadata?.[key]
   if (typeof userValue === 'string') return userValue
@@ -80,7 +95,9 @@ export const MODEL_TYPE_TAG_PREFIX = 'model_type:'
 export function getAssetModelType(asset: AssetItem): string | null {
   const typeTag = asset.tags.find(
     (tag) =>
-      tag && tag !== MODELS_TAG && !tag.startsWith(MODEL_TYPE_TAG_PREFIX),
+      tag &&
+      !isReservedCategoryTag(tag) &&
+      !tag.startsWith(MODEL_TYPE_TAG_PREFIX),
   )
   return typeTag ?? null
 }

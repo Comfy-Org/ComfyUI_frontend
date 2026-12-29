@@ -40,6 +40,17 @@ describe(parseNodeOutput, () => {
     expect(result[1].subfolder).toBe('sub')
   })
 
+  it.for([
+    { name: 'null', asset_id: null },
+    { name: 'a number', asset_id: 7 },
+  ])('keeps an item sent with $name as asset_id', ({ asset_id }) => {
+    const images = [{ filename: 'a.png', type: 'output', asset_id }]
+
+    expect(parseNodeOutput('1', { images })).toEqual([
+      expect.objectContaining({ filename: 'a.png', nodeId: '1' }),
+    ])
+  })
+
   it('flattens audio outputs', () => {
     const output = makeOutput({
       audio: [{ filename: 'sound.wav', subfolder: '', type: 'output' }],

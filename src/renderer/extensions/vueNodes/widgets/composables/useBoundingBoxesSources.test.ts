@@ -1,7 +1,7 @@
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, computed } from 'vue'
+import { effectScope, computed, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -194,7 +194,7 @@ describe('useBoundingBoxesSources', () => {
       expect(backgroundUrl.value).toBe(expected)
     })
 
-    it('only falls back to the saved background while its producer is connected', () => {
+    it('drops the saved background once another producer is connected', async () => {
       const { graph, target, image } = buildGraph()
       const other = new LGraphNode('VAEDecode')
       other.addOutput('IMAGE', 'IMAGE')
@@ -214,10 +214,12 @@ describe('useBoundingBoxesSources', () => {
       expect(backgroundUrl.value).toBe(saved)
 
       other.connect(0, target, 0)
+      await nextTick()
       expect(backgroundUrl.value).toBeUndefined()
 
       image.connect(0, target, 0)
-      expect(backgroundUrl.value).toBe(saved)
+      await nextTick()
+      expect(backgroundUrl.value).toBeUndefined()
     })
 
     it('keeps the same URL when an unrelated link changes', () => {

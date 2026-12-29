@@ -751,6 +751,33 @@ describe('fetchJobs', () => {
       expect(result?.outputs).toBeDefined()
     })
 
+    it.for([
+      { name: 'null', asset_id: null },
+      { name: 'a number', asset_id: 7 },
+    ])(
+      'keeps the outputs of a job whose custom node sent $name as asset_id',
+      async ({ asset_id }) => {
+        const item = { filename: 'a.png', subfolder: '', type: 'output' }
+        const media = [{ ...item, asset_id }]
+        const mockFetch = vi.fn().mockResolvedValue({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              ...createMockJob('job1', 'completed'),
+              outputs: { '1': { images: media, audio: media, video: media } },
+            }),
+        })
+
+        const result = await fetchJobDetail(mockFetch, 'job1')
+
+        expect(result?.outputs?.['1']).toEqual({
+          images: [item],
+          audio: [item],
+          video: [item],
+        })
+      },
+    )
+
     it('passes the abort signal to the request', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,

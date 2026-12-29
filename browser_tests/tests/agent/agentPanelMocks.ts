@@ -266,7 +266,7 @@ export function thinkingEvent(delta: string): AgentWsEvent {
 
 export const THINKING_EVENT = thinkingEvent(THINKING_TEXT)
 
-export const TOOL_CALL_EVENT: AgentWsEvent = {
+export const TOOL_CALL_EVENT = {
   type: 'agent_tool_call',
   data: {
     tool_call_id: 'call-set-widget',
@@ -276,7 +276,7 @@ export const TOOL_CALL_EVENT: AgentWsEvent = {
     message_id: TURN_ID,
     thread_id: THREAD_ID,
   },
-}
+} satisfies AgentWsEvent
 
 export const INTERMEDIATE_MESSAGE_EVENT: AgentWsEvent = {
   type: 'agent_message_delta',

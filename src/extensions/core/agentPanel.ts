@@ -14,6 +14,7 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isCloud } from '@/platform/distribution/types'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { rateLimitedReadReporting } from '@/platform/settings/globalSettingsApi'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -31,6 +32,7 @@ import {
   isAutomaticPanelOpensEndedEvent,
   onAutomaticPanelOpensEnded,
 } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
+import { hostAllowsAgentAutoOpen } from '@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'
 import {
   clearPendingSignInAccept,
   hasPendingSignInAccept,
@@ -342,6 +344,11 @@ export function registerAgentPanelExtension(): void {
           dropHold()
           return false
         }
+        if (!hostAllowsAgentAutoOpen()) {
+          reportOfferExit('host_declined', 'startup')
+          dropHold()
+          return false
+        }
         if (!launchInActivationWindow || startupOfferAnswered()) {
           reportOfferExit('activation_window_complete', 'startup')
           dropHold()
@@ -394,6 +401,7 @@ export function registerAgentPanelExtension(): void {
             if (decided && agentPanelStore.enabled) {
               activationOffered = true
               if (deferringFirstSession()) return
+              if (!hostAllowsAgentAutoOpen()) return
               if (claimAutomaticActivationVisit() && !agentPanelStore.isOpen)
                 agentPanelStore.open('activation')
             }
@@ -462,6 +470,7 @@ export function registerAgentPanelExtension(): void {
                 error,
                 'agent_consent_setting_load_failure',
               ),
+              ...rateLimitedReadReporting(error),
             })
           })
       }

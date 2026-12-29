@@ -25,7 +25,7 @@ import RunModePopover from './RunModePopover.vue'
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 const fetchApi = vi.mocked(api.fetchApi)
 const telemetryProvider = useTelemetry()

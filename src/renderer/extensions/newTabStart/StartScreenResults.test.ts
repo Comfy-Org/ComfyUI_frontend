@@ -29,7 +29,6 @@ const streetNight: RecentRow = {
   path: 'workflows/street-night.json',
   editedAt: Date.now(),
   open: true,
-  unsaved: true,
   workflow: {} as RecentRow['workflow'],
 }
 

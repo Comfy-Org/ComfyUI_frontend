@@ -12,6 +12,7 @@ import {
 } from './clipboardStorage'
 import { insertItems, serializeItems } from './graphTransfer'
 import type { InsertOptions, InsertResult } from './graphTransfer'
+import { dropLegacyClipboardNulls } from './legacyClipboardNulls'
 
 let currentCopy:
   | {
@@ -106,7 +107,7 @@ export function pasteFromCanvasClipboard(
     }
   }
 
-  const items = zClipboardItems.safeParse(payload)
+  const items = zClipboardItems.safeParse(dropLegacyClipboardNulls(payload))
   if (!items.success) {
     reportError(items.error, {
       errorType: 'error_reading_clipboard_storage',

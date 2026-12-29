@@ -16,7 +16,7 @@ import type {
 } from '@comfyorg/graph-model/nodeIdentification'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useTimeoutFn } from '@vueuse/core'
-import { groupBy, isEqual, mapKeys, mapValues, pickBy } from 'es-toolkit'
+import { groupBy, isEqual, mapKeys, mapValues, omit, pickBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowReadonly, toRaw } from 'vue'
 
@@ -670,7 +670,20 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return removeOutputsByLocatorId(nodeToNodeLocatorId(node))
   }
 
-  /** Both output layers, detached from the store. */
+  function removeNodeOutputEntry(node: LGraphNode, key: string) {
+    const nodeLocatorId = nodeToNodeLocatorId(node)
+    const outputs = outputLayers.value.shared[nodeLocatorId]
+    if (outputs && key in outputs) {
+      const remaining = omit(outputs, [key])
+      outputLayers.value.shared[nodeLocatorId] = remaining
+      useApp().nodeOutputs[nodeLocatorId] = cloneOutput(remaining)
+    }
+    const instances = outputLayers.value.instances[nodeLocatorId] ?? {}
+    for (const [executionId, output] of Object.entries(instances)) {
+      if (output && key in output) instances[executionId] = omit(output, [key])
+    }
+  }
+
   function snapshotOutputs(): NodeOutputLayers {
     return cloneLayers(toRaw(outputLayers.value))
   }
@@ -801,6 +814,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     discardPreviewsForWorkflow,
     removeNodeOutputs,
     removeNodeOutputsForNode,
+    removeNodeOutputEntry,
     snapshotOutputs,
     replaceOutputsFromLegacy,
     setOutputFromLegacy,

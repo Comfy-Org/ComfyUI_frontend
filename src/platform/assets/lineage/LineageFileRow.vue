@@ -6,7 +6,12 @@
       :label="t('assetLineage.unavailable')"
     />
     <div v-else-if="file.phase === 'failed'">
-      <Button variant="secondary" size="sm" @click="reload">
+      <Button
+        variant="secondary"
+        size="sm"
+        class="bg-white/7 text-white hover:bg-white/11"
+        @click="reload"
+      >
         {{ t('assetLineage.tryAgain') }}
       </Button>
     </div>
