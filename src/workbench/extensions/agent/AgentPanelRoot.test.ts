@@ -5438,6 +5438,33 @@ describe('AgentPanelRoot attach flow', () => {
     expect(useToast().toasts).toEqual([])
   })
 
+  it.for([
+    { source: 'scan.pdf', validationError: 'unsupported-type' },
+    { source: 'clip.mp4', validationError: 'invalid-video' },
+  ])(
+    'validates a legacy drop against $source despite PNG metadata',
+    async ({ source, validationError }) => {
+      const uploaded = stubUploadFetch()
+      renderWithSelectedTarget()
+      await nextTick()
+
+      dispatchDrag(screen.getByRole('textbox'), 'drop', {
+        types: ['application/x-comfy-asset-info', 'text/uri-list'],
+        getData: (type: string) =>
+          type === 'application/x-comfy-asset-info'
+            ? JSON.stringify({ filename: 'preview.png', type: 'input' })
+            : `${location.origin}/api/view?filename=${source}`,
+      })
+
+      await vi.waitFor(() =>
+        expect(useAgentComposerStore().attachments).toEqual([
+          expect.objectContaining({ name: source, validationError }),
+        ]),
+      )
+      expect(uploaded).toEqual([])
+    },
+  )
+
   it('keeps a fetched asset of an unaccepted type as an invalid chip under its stored name', async () => {
     const uploads: File[] = []
     vi.mocked(fetch).mockImplementation(

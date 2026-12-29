@@ -50,7 +50,7 @@ export function getDroppedAsset(
 
   return {
     name: name || fallbackName,
-    storedName: asset?.stored_name || asset?.filename || undefined,
+    storedName: asset?.stored_name || (ref && asset.filename) || undefined,
     uri,
     ref,
     kind: asset?.media_kind,
