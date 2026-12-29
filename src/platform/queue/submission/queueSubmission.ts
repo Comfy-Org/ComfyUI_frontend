@@ -647,6 +647,9 @@ export class QueueSubmission {
                 previewMethod,
                 promptId: submission?.promptId,
                 cloudWorkflow: queuedCloudWorkflow,
+                ...(!isCloud && {
+                  workflowInstanceId: queuedWorkflow.instanceId,
+                }),
                 workflowPath: isCloud
                   ? lineageWorkflowPath(queuedWorkflow)
                   : undefined,

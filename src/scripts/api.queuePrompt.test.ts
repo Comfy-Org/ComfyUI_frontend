@@ -61,6 +61,19 @@ describe('api queuePrompt workflow_metadata', () => {
     expect(await postedBody(id)).not.toHaveProperty('workflow_metadata')
   })
 
+  it('sends the originating tab instance with the workflow id when provided', async () => {
+    await api.queuePrompt(
+      0,
+      { output: {}, workflow: workflowWithId('graph-7') },
+      { workflowInstanceId: 'tab-1' },
+    )
+    const [, init] = fetchApiSpy.mock.calls[0]
+    expect(JSON.parse(String(init?.body)).workflow_metadata).toEqual({
+      workflow_id: 'graph-7',
+      workflow_instance_id: 'tab-1',
+    })
+  })
+
   it('still carries the graph under extra_pnginfo when the id is withheld', async () => {
     const body = await postedBody(zeroUuid)
 

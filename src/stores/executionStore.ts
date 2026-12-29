@@ -747,6 +747,14 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   }
 
+  function rememberWorkflowInstance(jobId: JobId, instanceId?: string) {
+    if (!instanceId || jobIdToWorkflowInstanceId.has(jobId)) return
+    const workflow = workflowStore.openWorkflows.find(
+      (workflow) => workflow.instanceId === instanceId,
+    )
+    if (workflow) ensureSessionWorkflowPath(jobId, workflow.path, instanceId)
+  }
+
   function ownershipByInstance(
     jobId: JobId,
     activeWorkflow: ComfyWorkflow,
@@ -916,6 +924,7 @@ export const useExecutionStore = defineStore('execution', () => {
 
   function handleExecutionStart(e: CustomEvent<ExecutionStartWsMessage>) {
     const jobId = e.detail.prompt_id
+    rememberWorkflowInstance(jobId, e.detail.workflow_instance_id)
     queuedJobs.value[jobId] ??= { nodes: {} }
     markNonPageSubmittedIfObservedIdle(jobId)
     clearInitializationByJobId(jobId)
@@ -1234,6 +1243,7 @@ export const useExecutionStore = defineStore('execution', () => {
   function handleProgressState(e: CustomEvent<ProgressStateWsMessage>) {
     const jobId = e.detail.prompt_id
     if (findRunningNode(e.detail.nodes)) {
+      rememberWorkflowInstance(jobId, e.detail.workflow_instance_id)
       rememberStampedWorkflowId(jobId, e.detail.workflow_id)
       activateIfIdle(jobId)
       activateOverForeignJob(jobId)

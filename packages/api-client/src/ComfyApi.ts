@@ -117,7 +117,8 @@ interface QueuePromptRequestBody {
   prompt_id?: string
   prompt: ComfyApiWorkflow
   partial_execution_targets?: NodeExecutionId[]
-  workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
+  workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'> &
+    Partial<Pick<PromptWorkflowMetadata, 'workflow_instance_id'>>
   workflow_id?: string
   workflow_version_id?: string
   workflow_path?: PromptRequest['workflow_path']
@@ -203,6 +204,7 @@ interface QueuePromptOptions {
   /** Cloud workflow entity and version the run was queued from. */
   cloudWorkflow?: { workflowId: string; workflowVersionId?: string }
   workflowPath?: string
+  workflowInstanceId?: string
 }
 
 /** Dictionary of Frontend-generated API calls */
@@ -1658,7 +1660,12 @@ export class ComfyApi extends EventTarget {
       }),
       ...(workflow.id &&
         workflow.id !== zeroUuid && {
-          workflow_metadata: { workflow_id: workflow.id },
+          workflow_metadata: {
+            workflow_id: workflow.id,
+            ...(options?.workflowInstanceId && {
+              workflow_instance_id: options.workflowInstanceId,
+            }),
+          },
         }),
       ...(options?.cloudWorkflow && {
         workflow_id: options.cloudWorkflow.workflowId,

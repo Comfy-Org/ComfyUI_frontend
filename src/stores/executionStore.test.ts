@@ -4207,6 +4207,53 @@ describe('useExecutionStore - frames from a background workflow', () => {
     },
   )
 
+  it('shows the active node when a backend batch queues the same workflow again', () => {
+    queueJob('job-first', visibleWorkflow)
+    fire('execution_start', { prompt_id: 'job-first', timestamp: 0 })
+    fireProgressState('job-first', '1')
+    expect(store.executingNodeIds).toEqual(['1'])
+    fire('execution_success', { prompt_id: 'job-first', timestamp: 0 })
+
+    store.recordJobIdsAtLoad([])
+    fire('execution_start', {
+      prompt_id: 'job-second',
+      timestamp: 0,
+      workflow_id: 'visible-graph',
+      workflow_instance_id: visibleWorkflow.instanceId,
+    })
+    fireProgressState('job-second', '1')
+
+    expect(store.activeJobId).toBe('job-second')
+    expect(store.nodeProgressStatesByJob['job-second']['1'].state).toBe(
+      'running',
+    )
+    expect(store.executingNodeIds).toEqual(['1'])
+  })
+
+  it('keeps re-queued progress off a different tab with the same graph id', () => {
+    const duplicate = fromPartial<LoadedComfyWorkflow>({
+      ...backgroundWorkflow,
+      activeState: visibleWorkflow.activeState,
+      initialState: visibleWorkflow.initialState,
+    })
+    Object.assign(useWorkflowStore(), {
+      openWorkflows: [visibleWorkflow, duplicate],
+    })
+    store.recordJobIdsAtLoad([])
+    fire('execution_start', {
+      prompt_id: 'job-second',
+      timestamp: 0,
+      workflow_id: 'visible-graph',
+      workflow_instance_id: duplicate.instanceId,
+    })
+    fireProgressState('job-second', '1')
+
+    expect(store.nodeProgressStatesByJob['job-second']['1'].state).toBe(
+      'running',
+    )
+    expect(store.executingNodeIds).toEqual([])
+  })
+
   it('drops a background progress frame still queued when its job ends', () => {
     fire('execution_start', { prompt_id: 'job-visible', timestamp: 0 })
     fire('execution_start', { prompt_id: 'job-background', timestamp: 0 })
