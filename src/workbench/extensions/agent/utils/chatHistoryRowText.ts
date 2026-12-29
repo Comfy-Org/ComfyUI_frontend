@@ -102,13 +102,24 @@ export interface ChatRowInput {
   current: boolean
 }
 
+interface ChatRowMatchLine {
+  field: ChatSearchField
+  parts: HighlightPart[]
+}
+
 export interface ChatRowPlan {
   titleParts: HighlightPart[]
   previewParts?: HighlightPart[]
   workflowParts?: HighlightPart[]
-  matchLine?: { field: ChatSearchField; parts: HighlightPart[] }
-  workflowMatchLine?: { field: 'workflowName'; parts: HighlightPart[] }
+  matchLine?: ChatRowMatchLine
+  fallbackMatchLines: Partial<Record<ChatSearchField, ChatRowMatchLine>>
 }
+
+const MATCH_LINE_PRIORITY: readonly ChatSearchField[] = [
+  'title',
+  'workflowName',
+  'preview',
+]
 
 function buildMatchLine(
   sources: Record<
@@ -116,26 +127,40 @@ function buildMatchLine(
     readonly [string, readonly ChatSearchRange[]]
   >,
   hidden: Record<ChatSearchField, boolean>,
-): ChatRowPlan['matchLine'] {
-  const field = (['title', 'workflowName', 'preview'] as const).find(
-    (candidate) => hidden[candidate],
-  )
+): ChatRowMatchLine | undefined {
+  const field = MATCH_LINE_PRIORITY.find((candidate) => hidden[candidate])
   if (!field) return undefined
   const [text, ranges] = sources[field]
   return { field, parts: matchWindow(text, ranges) }
 }
 
-function buildWorkflowFallback(
-  matchLine: ChatRowPlan['matchLine'],
-  workflowName: string | undefined,
-  workflowRanges: readonly ChatSearchRange[],
-): ChatRowPlan['workflowMatchLine'] {
-  if (matchLine || !workflowName || workflowRanges.length === 0)
-    return undefined
-  return {
-    field: 'workflowName',
-    parts: matchWindow(workflowName, workflowRanges),
+function buildFallbackMatchLines(
+  sources: Record<
+    ChatSearchField,
+    readonly [string, readonly ChatSearchRange[]]
+  >,
+  matchLine: ChatRowMatchLine | undefined,
+): Partial<Record<ChatSearchField, ChatRowMatchLine>> {
+  const fallbacks: Partial<Record<ChatSearchField, ChatRowMatchLine>> = {}
+  for (const field of MATCH_LINE_PRIORITY) {
+    const [text, ranges] = sources[field]
+    if (!text || ranges.length === 0 || matchLine?.field === field) continue
+    fallbacks[field] = { field, parts: matchWindow(text, ranges) }
   }
+  return fallbacks
+}
+
+/** Picks the highest-priority match line across planner budgets and DOM clipping. */
+export function resolveActiveMatchLine(
+  plan: ChatRowPlan,
+  clipped: Partial<Record<ChatSearchField, boolean>>,
+): ChatRowMatchLine | undefined {
+  for (const field of MATCH_LINE_PRIORITY) {
+    if (plan.matchLine?.field === field) return plan.matchLine
+    if (clipped[field] && plan.fallbackMatchLines[field])
+      return plan.fallbackMatchLines[field]
+  }
+  return plan.matchLine
 }
 
 /** Plans a result row; one match line shows the first hidden match. */
@@ -156,6 +181,14 @@ export function planChatRow(input: ChatRowInput): ChatRowPlan {
       ? middleTruncateWithRanges(workflowName, tailChars, workflowRanges)
       : undefined
 
+  const sources: Record<
+    ChatSearchField,
+    readonly [string, readonly ChatSearchRange[]]
+  > = {
+    title: [displayTitle, titleRanges],
+    workflowName: [workflowName ?? '', workflowRanges],
+    preview: [preview ?? '', previewRanges],
+  }
   const hidden: Record<ChatSearchField, boolean> = {
     title: !fitsBudget(
       normalize(titleRanges, displayTitle.length),
@@ -164,14 +197,7 @@ export function planChatRow(input: ChatRowInput): ChatRowPlan {
     workflowName: workflowRanges.length > 0 && (current || !tail?.visible),
     preview: !fitsBudget(previewRanges, DOCK_PREVIEW_CHARS),
   }
-  const matchLine = buildMatchLine(
-    {
-      title: [displayTitle, titleRanges],
-      workflowName: [workflowName ?? '', workflowRanges],
-      preview: [preview ?? '', previewRanges],
-    },
-    hidden,
-  )
+  const matchLine = buildMatchLine(sources, hidden)
 
   return {
     titleParts: splitByRanges(displayTitle, titleRanges),
@@ -179,10 +205,6 @@ export function planChatRow(input: ChatRowInput): ChatRowPlan {
       preview && !matchLine ? splitByRanges(preview, previewRanges) : undefined,
     workflowParts: tail ? splitByRanges(tail.text, tail.ranges) : undefined,
     matchLine,
-    workflowMatchLine: buildWorkflowFallback(
-      matchLine,
-      workflowName,
-      workflowRanges,
-    ),
+    fallbackMatchLines: buildFallbackMatchLines(sources, matchLine),
   }
 }

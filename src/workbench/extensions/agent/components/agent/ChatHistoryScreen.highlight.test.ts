@@ -314,4 +314,64 @@ describe('ChatHistoryScreen search workflow tail', () => {
       resizeObserver.restore()
     }
   })
+
+  it('shows a Title match line when CSS clips a title match inside the character budget', async () => {
+    const resizeObserver = installResizeObserverStub()
+    try {
+      const user = userEvent.setup()
+      const title = `${'W'.repeat(36)} needle`
+      renderScreen([session({ id: 'a', title })])
+
+      await search(user, 'needle')
+
+      const row = screen.getByRole('button', { name: title })
+      expect(within(row).queryByText(/^Title:/)).toBeNull()
+
+      const titleSpan = within(row).getByText(/^W{36}/)
+      Object.defineProperty(titleSpan, 'scrollWidth', {
+        configurable: true,
+        value: 420,
+      })
+      Object.defineProperty(titleSpan, 'clientWidth', {
+        configurable: true,
+        value: 260,
+      })
+      resizeObserver.triggerAll()
+
+      expect(await within(row).findByText(/^Title:/)).toBeVisible()
+      expect(marks(row)).toEqual(['needle', 'needle'])
+    } finally {
+      resizeObserver.restore()
+    }
+  })
+
+  it('shows a Message match line when CSS clips a preview match inside the character budget', async () => {
+    const resizeObserver = installResizeObserverStub()
+    try {
+      const user = userEvent.setup()
+      const preview = `${'W'.repeat(36)} needle`
+      renderScreen([session({ id: 'a', title: 'Short', preview })])
+
+      await search(user, 'needle')
+
+      const row = screen.getByRole('button', { name: 'Short' })
+      expect(within(row).queryByText(/^Message:/)).toBeNull()
+
+      const previewSpan = within(row).getByText(/^W{36}/)
+      Object.defineProperty(previewSpan, 'scrollWidth', {
+        configurable: true,
+        value: 420,
+      })
+      Object.defineProperty(previewSpan, 'clientWidth', {
+        configurable: true,
+        value: 260,
+      })
+      resizeObserver.triggerAll()
+
+      expect(await within(row).findByText(/^Message:/)).toBeVisible()
+      expect(marks(row)).toEqual(['needle'])
+    } finally {
+      resizeObserver.restore()
+    }
+  })
 })

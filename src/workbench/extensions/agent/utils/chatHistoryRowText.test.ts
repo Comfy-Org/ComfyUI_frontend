@@ -8,6 +8,7 @@ import {
   WORKFLOW_TAIL_MIN_CHARS,
   matchWindow,
   planChatRow,
+  resolveActiveMatchLine,
   splitByRanges,
 } from './chatHistoryRowText'
 
@@ -233,17 +234,37 @@ describe('planChatRow', () => {
     expect(matchedText(plan.matchLine.parts)).toEqual(['copy'])
   })
 
-  it('provides a workflowMatchLine fallback when a workflow match fits the character budget', () => {
-    const name = 'Portrait upscale'
+  it('provides fallback match lines for CSS-clipped fields in priority order', () => {
+    const title = `${'W'.repeat(36)} needle`
+    const preview = `${'W'.repeat(36)} needle`
+    const workflowName = 'Portrait needle'
     const plan = planChatRow({
       ...base,
-      workflowName: name,
-      ranges: { workflowName: [{ start: 0, end: 8 }] },
+      title,
+      preview,
+      workflowName,
+      ranges: {
+        title: [{ start: 37, end: 43 }],
+        preview: [{ start: 37, end: 43 }],
+        workflowName: [{ start: 9, end: 15 }],
+      },
     })
     expect(plan.matchLine).toBeUndefined()
-    expect(plan.workflowMatchLine?.field).toBe('workflowName')
-    assert.exists(plan.workflowMatchLine)
-    expect(matchedText(plan.workflowMatchLine.parts)).toEqual(['Portrait'])
+    expect(resolveActiveMatchLine(plan, {})).toBeUndefined()
+    expect(resolveActiveMatchLine(plan, { preview: true })?.field).toBe(
+      'preview',
+    )
+    expect(
+      resolveActiveMatchLine(plan, { workflowName: true, preview: true })
+        ?.field,
+    ).toBe('workflowName')
+    expect(
+      resolveActiveMatchLine(plan, {
+        title: true,
+        workflowName: true,
+        preview: true,
+      })?.field,
+    ).toBe('title')
   })
 
   it('omits the tail without a workflow name', () => {

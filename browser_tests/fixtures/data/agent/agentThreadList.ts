@@ -62,6 +62,9 @@ export const searchableWorkflowList = {
   },
 } satisfies z.infer<typeof zCloudWorkflowIndex>
 
+export const WIDE_CLIPPED_TITLE = `${'W'.repeat(36)} prism`
+const WIDE_CLIPPED_PREVIEW = `${'W'.repeat(36)} prism`
+
 export const searchableAgentThreads: AgentThreadSummary[] = [
   agentThreadSummary('t-plan', 'Weekly plan', {
     preview: 'Help me plan the week around the product launch',
@@ -73,6 +76,12 @@ export const searchableAgentThreads: AgentThreadSummary[] = [
   agentThreadSummary('t-animate', 'Animate image', {
     preview: 'Animate this image with a slow push in',
     workflow_id: SEARCHABLE_WORKFLOW_ID,
+  }),
+  agentThreadSummary('t-wide-title', WIDE_CLIPPED_TITLE, {
+    preview: 'Short summary',
+  }),
+  agentThreadSummary('t-wide-preview', 'Wide preview chat', {
+    preview: WIDE_CLIPPED_PREVIEW,
   }),
 ]
 

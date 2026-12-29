@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
-import { computed, useId } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ResolvedTabPrimaryStatus } from '@/platform/workflow/management/components/tabs/workflowTabStatus'
 import WorkflowTabStatus from '@/platform/workflow/management/components/tabs/WorkflowTabStatus.vue'
+import { isOverflowingMatch } from '@/workbench/extensions/agent/utils/chatHistoryRowOverflow'
 import { planChatRow } from '@/workbench/extensions/agent/utils/chatHistoryRowText'
 import type {
   ChatSearchField,
@@ -66,6 +68,22 @@ const titleParts = computed(() =>
     ? plan.value.titleParts
     : [{ text: displayTitle.value, highlighted: false }],
 )
+
+const titleEl = useTemplateRef<HTMLElement>('titleEl')
+const titleClipped = ref(false)
+
+function measureTitleOverflow(): void {
+  titleClipped.value = isOverflowingMatch(titleEl.value)
+}
+
+useResizeObserver(titleEl, measureTitleOverflow)
+watch(
+  titleParts,
+  () => {
+    void nextTick(measureTitleOverflow)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -112,7 +130,7 @@ const titleParts = computed(() =>
         v-if="plan && date !== undefined"
         class="flex min-w-0 flex-1 flex-col gap-0.5"
       >
-        <span class="truncate font-medium text-foreground"
+        <span ref="titleEl" class="truncate font-medium text-foreground"
           ><ChatHistoryHighlight :parts="titleParts"
         /></span>
         <ChatHistoryRowDetails
@@ -121,6 +139,7 @@ const titleParts = computed(() =>
           :date
           :workflow-name
           :current
+          :title-clipped
         />
       </span>
       <span v-else class="flex min-w-0 flex-1 flex-col">

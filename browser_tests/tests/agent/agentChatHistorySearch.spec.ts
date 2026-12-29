@@ -5,6 +5,7 @@ import {
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   SEARCHABLE_WORKFLOW_NAME,
+  WIDE_CLIPPED_TITLE,
   agentThreadPage,
   searchableAgentThreads,
   searchableWorkflowList,
@@ -122,6 +123,69 @@ test.describe('Agent chat history search', { tag: ['@cloud', '@ui'] }, () => {
         const [lineBox, markBox] = await Promise.all([
           matchLabel.locator('..').boundingBox(),
           matchHighlight.boundingBox(),
+        ])
+        return (
+          lineBox !== null &&
+          markBox !== null &&
+          markBox.width > 0 &&
+          markBox.x >= lineBox.x &&
+          markBox.x + markBox.width <= lineBox.x + lineBox.width + 1
+        )
+      })
+      .toBe(true)
+  })
+
+  test('shows visible Title and Message match lines when CSS clips wide matches inside the character budget', async ({
+    page,
+  }) => {
+    const agent = new AgentPanel(page)
+    const panel = await agent.openHistory(30_000)
+
+    await agent.historySearchField.fill('prism')
+
+    const titleRow = panel.getByRole('button', {
+      name: WIDE_CLIPPED_TITLE,
+      exact: true,
+    })
+    const titleMatchLabel = titleRow.getByText(
+      enMessages.agent.historyMatchTitle,
+    )
+    await expect(titleMatchLabel).toBeVisible()
+    const titleMatchHighlight = titleMatchLabel.locator('..').locator('mark')
+    await expect(titleMatchHighlight).toHaveText('prism')
+    await expect
+      .poll(async () => {
+        const [lineBox, markBox] = await Promise.all([
+          titleMatchLabel.locator('..').boundingBox(),
+          titleMatchHighlight.boundingBox(),
+        ])
+        return (
+          lineBox !== null &&
+          markBox !== null &&
+          markBox.width > 0 &&
+          markBox.x >= lineBox.x &&
+          markBox.x + markBox.width <= lineBox.x + lineBox.width + 1
+        )
+      })
+      .toBe(true)
+
+    const previewRow = panel.getByRole('button', {
+      name: 'Wide preview chat',
+      exact: true,
+    })
+    const previewMatchLabel = previewRow.getByText(
+      enMessages.agent.historyMatchMessage,
+    )
+    await expect(previewMatchLabel).toBeVisible()
+    const previewMatchHighlight = previewMatchLabel
+      .locator('..')
+      .locator('mark')
+    await expect(previewMatchHighlight).toHaveText('prism')
+    await expect
+      .poll(async () => {
+        const [lineBox, markBox] = await Promise.all([
+          previewMatchLabel.locator('..').boundingBox(),
+          previewMatchHighlight.boundingBox(),
         ])
         return (
           lineBox !== null &&

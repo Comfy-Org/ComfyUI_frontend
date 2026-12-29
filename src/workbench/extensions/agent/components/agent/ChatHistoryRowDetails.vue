@@ -3,42 +3,72 @@ import { useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { isOverflowingMatch } from '@/workbench/extensions/agent/utils/chatHistoryRowOverflow'
 import type { ChatRowPlan } from '@/workbench/extensions/agent/utils/chatHistoryRowText'
+import { resolveActiveMatchLine } from '@/workbench/extensions/agent/utils/chatHistoryRowText'
 
 import ChatHistoryHighlight from './ChatHistoryHighlight.vue'
 
-const { plan, date, workflowName, current } = defineProps<{
+const {
+  plan,
+  date,
+  workflowName,
+  current,
+  titleClipped = false,
+} = defineProps<{
   id: string
   plan: ChatRowPlan
   date: string
   workflowName?: string
   current: boolean
+  titleClipped?: boolean
 }>()
 const { t } = useI18n()
 
+const detailsRoot = useTemplateRef<HTMLElement>('detailsRoot')
+const previewEl = useTemplateRef<HTMLElement>('previewEl')
 const metaRow = useTemplateRef<HTMLElement>('metaRow')
 const workflowTail = useTemplateRef<HTMLElement>('workflowTail')
 const workflowTailClipped = ref(false)
+const previewClippedWidth = ref<number | null>(null)
 
-function measureWorkflowTail(): void {
-  const el = workflowTail.value
-  workflowTailClipped.value = el !== null && el.scrollWidth > el.clientWidth
+const previewClipped = computed(() => previewClippedWidth.value !== null)
+
+function measurePreview(): void {
+  const width = detailsRoot.value?.clientWidth ?? 0
+  if (previewClippedWidth.value !== null) {
+    if (width > previewClippedWidth.value) {
+      previewClippedWidth.value = null
+      void nextTick(measurePreview)
+    }
+    return
+  }
+  if (isOverflowingMatch(previewEl.value)) previewClippedWidth.value = width
 }
 
-useResizeObserver(metaRow, measureWorkflowTail)
-useResizeObserver(workflowTail, measureWorkflowTail)
+function measureOverflow(): void {
+  workflowTailClipped.value = isOverflowingMatch(workflowTail.value)
+  measurePreview()
+}
+
+useResizeObserver(detailsRoot, measureOverflow)
+useResizeObserver(metaRow, measureOverflow)
+useResizeObserver(workflowTail, measureOverflow)
 watch(
-  () => [plan.workflowParts, date, current],
+  () => [plan, date, current],
   () => {
-    void nextTick(measureWorkflowTail)
+    previewClippedWidth.value = null
+    void nextTick(measureOverflow)
   },
   { immediate: true },
 )
 
-const activeMatchLine = computed(
-  () =>
-    plan.matchLine ??
-    (workflowTailClipped.value ? plan.workflowMatchLine : undefined),
+const activeMatchLine = computed(() =>
+  resolveActiveMatchLine(plan, {
+    title: titleClipped,
+    workflowName: workflowTailClipped.value,
+    preview: previewClipped.value,
+  }),
 )
 
 const matchLabel = computed(() => {
@@ -50,7 +80,7 @@ const matchLabel = computed(() => {
 </script>
 
 <template>
-  <span :id class="flex min-w-0 flex-col gap-0.5">
+  <span :id ref="detailsRoot" class="flex min-w-0 flex-col gap-0.5">
     <span
       v-if="activeMatchLine"
       class="line-clamp-2 text-xs wrap-break-word whitespace-normal text-muted-foreground"
@@ -60,6 +90,7 @@ const matchLabel = computed(() => {
     </span>
     <span
       v-else-if="plan.previewParts"
+      ref="previewEl"
       class="truncate text-xs text-muted-foreground"
       ><ChatHistoryHighlight :parts="plan.previewParts"
     /></span>
