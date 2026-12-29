@@ -3513,6 +3513,11 @@
     "cancelFailed": "Failed to cancel subscription",
     "cancelTimeout": "Subscription cancellation timed out"
   },
+  "deploymentRun": {
+    "expired": "Your $10 starter credit expired",
+    "exhausted": "You've used your $10 starter credit",
+    "next": "Choose a Cloud plan or add credits to run this workflow again."
+  },
   "subscription": {
     "planNotAvailable": "This plan is not available",
     "previewLoadFailed": "Failed to load subscription preview",

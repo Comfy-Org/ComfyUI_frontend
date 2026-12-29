@@ -36,6 +36,10 @@ import {
   showOwnerBudgetRefusalDialog,
   trackMemberBudgetRefusalViewed,
 } from '@/platform/billing/budgetRefusalDialog'
+import {
+  runPaymentScope,
+  showRunPayment,
+} from '@/platform/billing/composables/starterRunPayment'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { isCloud } from '@/platform/distribution/types'
 import { lineageWorkflowPath } from '@/platform/queue/submission/lineageWorkflowPath'
@@ -660,6 +664,7 @@ export class QueueSubmission {
           }
           if (submission && !api.clientId) break
           if (projectChanged()) break
+          const paymentScope = isCloud ? runPaymentScope() : undefined
           const runSentAt = Date.now()
           const runProjectId = currentProjectId()
           const trackRefusal = trackDeploymentRunAttempt(executionWorkspaceId)
@@ -855,6 +860,8 @@ export class QueueSubmission {
                 }) ?? promptRefusalPrecondition(servedRefusal(error)))
               : undefined
             if (promptPrecondition) {
+              if (paymentScope && (await showRunPayment(paymentScope, error)))
+                break
               const opened = await useAccountPreconditionDialog().open(
                 promptPrecondition,
                 {

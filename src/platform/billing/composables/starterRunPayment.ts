@@ -1,0 +1,72 @@
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import { z } from 'zod'
+
+import StarterRunPayment from '@/platform/billing/components/StarterRunPayment.vue'
+import {
+  currentCreditScope,
+  fetchStarterCredit,
+  recordCreditMessage,
+} from '@/platform/billing/composables/useStarterCredit'
+import type { CreditMessage } from '@/platform/billing/composables/useStarterCredit'
+import { api } from '@/scripts/api'
+import { useDialogStore } from '@/stores/dialogStore'
+
+const refusal = z.union([
+  z.object({
+    type: z.literal('PAYMENT_REQUIRED'),
+    reason: z.literal('no_funds'),
+  }),
+  z.object({
+    type: z.literal('FREE_TIER_EXHAUSTED'),
+    reason: z.undefined(),
+    credits_locked: z.literal(false).optional(),
+  }),
+])
+
+export function runPaymentScope() {
+  if (api.getServerFeature<boolean>('deployment_run_payment', false) !== true)
+    return
+  return currentCreditScope()
+}
+
+export async function showRunPayment(
+  scope: ReturnType<typeof runPaymentScope>,
+  error: unknown,
+) {
+  if (
+    !scope ||
+    !(error instanceof PromptExecutionError) ||
+    error.status !== 402 ||
+    !refusal.safeParse(error.response.error).success
+  )
+    return false
+  if (scope.key !== runPaymentScope()?.key) return false
+  const offer = await fetchStarterCredit(scope.workspaceId)
+  if (
+    scope.key !== runPaymentScope()?.key ||
+    !offer ||
+    offer.remaining_cents ||
+    (offer.state !== 'expired' && offer.state !== 'exhausted')
+  )
+    return false
+  const notice: CreditMessage = {
+    userId: scope.userId,
+    offer,
+    message: 'run_payment',
+    reason: offer.state,
+  }
+  const dialogs = useDialogStore()
+  const key = 'deployment-run-payment'
+  recordCreditMessage(notice, 'eligible')
+  dialogs.showDialog({
+    key,
+    component: StarterRunPayment,
+    props: {
+      notice,
+      scopeKey: scope.key,
+      onClose: () => dialogs.closeDialog({ key }),
+    },
+    dialogComponentProps: { headless: true },
+  })
+  return true
+}
