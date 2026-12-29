@@ -258,6 +258,28 @@ describe('searchChatHistory', () => {
       expect(fieldReads).toBe(singleWordReads)
     })
 
+    it('deduplicates tokens using the same Unicode /iu case folding as matching', () => {
+      let fieldReads = 0
+      const tracked: Row = {
+        id: 'a',
+        get title() {
+          fieldReads += 1
+          return 'σ'
+        },
+      }
+
+      searchChatHistory([tracked], 'σ')
+      const singleReads = fieldReads
+      fieldReads = 0
+
+      expect(ids(searchChatHistory([tracked], 'σ ς Σ'))).toEqual(['a'])
+      expect(fieldReads).toBe(singleReads)
+
+      expect(
+        ids(searchChatHistory([row('a', { title: 'İ' })], 'İ i\u0307')),
+      ).toEqual([])
+    })
+
     it('rejects queries over the distinct-token budget without scanning sessions', () => {
       let fieldReads = 0
       const tokens = Array.from({ length: 33 }, (_, i) => `tok${i}`)

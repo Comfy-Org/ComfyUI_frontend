@@ -93,6 +93,23 @@ function matchSession<T extends ChatSearchable>(
   return { session, matchedFields, ranges }
 }
 
+function buildMatchers(trimmed: string): RegExp[] | undefined {
+  const matchers: RegExp[] = []
+  const exactMatchers: RegExp[] = []
+  const seen = new Set<string>()
+  for (const word of trimmed.split(/\s+/)) {
+    if (word.length > MAX_QUERY_WORD_LENGTH) return undefined
+    if (seen.has(word)) continue
+    seen.add(word)
+    if (exactMatchers.some((exact) => exact.test(word))) continue
+    if (matchers.length >= MAX_QUERY_WORDS) return undefined
+    const escaped = escapeRegExp(word)
+    exactMatchers.push(new RegExp(`^${escaped}$`, 'iu'))
+    matchers.push(new RegExp(escaped, 'giu'))
+  }
+  return matchers
+}
+
 /**
  * Case-insensitive substring search: every whitespace-separated word must
  * match the title, preview or workflow name. Returns `null` for a blank query.
@@ -105,19 +122,7 @@ export function searchChatHistory<T extends ChatSearchable>(
   if (trimmed.length === 0) return null
   if (trimmed.length > MAX_QUERY_LENGTH) return []
 
-  const uniqueWords: string[] = []
-  const seen = new Set<string>()
-  for (const word of trimmed.split(/\s+/)) {
-    if (word.length > MAX_QUERY_WORD_LENGTH) return []
-    const normalized = word.toLowerCase()
-    if (seen.has(normalized)) continue
-    seen.add(normalized)
-    uniqueWords.push(word)
-    if (uniqueWords.length > MAX_QUERY_WORDS) return []
-  }
-
-  const matchers = uniqueWords.map(
-    (word) => new RegExp(escapeRegExp(word), 'giu'),
-  )
+  const matchers = buildMatchers(trimmed)
+  if (!matchers) return []
   return sessions.flatMap((session) => matchSession(session, matchers) ?? [])
 }

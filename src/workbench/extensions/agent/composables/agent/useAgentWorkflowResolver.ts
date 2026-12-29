@@ -481,8 +481,16 @@ export function useAgentWorkflowResolver({
       : bound
   }
 
+  const indexedNameById = computed(() => {
+    const names = new Map<string, string | undefined>()
+    for (const { id, name } of cloudIndex.value) {
+      if (!names.has(id)) names.set(id, name)
+    }
+    return names
+  })
+
   function indexedNameFor(workflowId: string): string | undefined {
-    return cloudIndex.value.find(({ id }) => id === workflowId)?.name
+    return indexedNameById.value.get(workflowId)
   }
 
   function workflowNameFor(session: {

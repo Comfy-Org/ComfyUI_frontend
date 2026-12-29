@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 import { buildHistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
@@ -260,5 +262,115 @@ describe('ChatHistoryScreen keyboard path', () => {
       screen.getByRole('list', { name: 'Search results' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  describe('with the app keybinding handler attached', () => {
+    const executed: string[] = []
+    let detachKeybindings = () => {}
+
+    beforeEach(() => {
+      executed.length = 0
+      const commandStore = useCommandStore()
+      for (const id of [
+        'Workspace.ToggleSidebarTab.node-library',
+        'Comfy.Graph.ExitSubgraph',
+      ]) {
+        commandStore.registerCommand({
+          id,
+          function: () => {
+            executed.push(id)
+          },
+        })
+      }
+      const keybindingService = useKeybindingService()
+      keybindingService.registerCoreKeybindings()
+      const listener = (event: KeyboardEvent) => {
+        void keybindingService.keybindHandler(event)
+      }
+      window.addEventListener('keydown', listener)
+      detachKeybindings = () => window.removeEventListener('keydown', listener)
+    })
+
+    afterEach(() => {
+      detachKeybindings()
+    })
+
+    it('typing a character from a focused result updates the query without triggering global keybindings', async () => {
+      const user = userEvent.setup()
+      renderScreen()
+      await user.type(field(), 'pla')
+      await user.keyboard('{ArrowDown}')
+
+      await user.keyboard('ns')
+
+      expect(field()).toHaveFocus()
+      expect(field()).toHaveValue('plans')
+      expect(executed).toEqual([])
+    })
+
+    it('cancelling a result rename restores focus to search so the next Escape clears the query without running ExitSubgraph', async () => {
+      const user = userEvent.setup()
+      renderScreen()
+      await user.type(field(), 'plan')
+      await user.click(
+        screen.getAllByRole('button', { name: 'Chat options' })[1],
+      )
+      await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+      expect(screen.getByRole('textbox', { name: 'Rename' })).toHaveFocus()
+
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('textbox', { name: 'Rename' })).toBeNull()
+
+      await user.keyboard('{Escape}')
+      expect(field()).toHaveFocus()
+      expect(field()).toHaveValue('')
+      expect(executed).toEqual([])
+    })
+
+    it('removing the focused result on refresh restores focus to search so Escape clears the query without running ExitSubgraph', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderScreen()
+      await user.type(field(), 'plan')
+      await user.keyboard('{ArrowDown}')
+      expect(screen.getByRole('button', { name: 'Deploy plan' })).toHaveFocus()
+
+      await rerender({
+        groups: buildHistoryGroups({
+          sessions: [planToday, unrelated, planEarlier],
+          activeSessionId: null,
+          currentWorkflowId: null,
+          workflowsById: new Map(),
+          fallbackWorkflowName: 'Untitled workflow',
+        }),
+      })
+
+      await user.keyboard('{Escape}')
+      expect(field()).toHaveFocus()
+      expect(field()).toHaveValue('')
+      expect(executed).toEqual([])
+    })
+
+    it('removing the last matching result on refresh restores focus to search so Escape clears the query without running ExitSubgraph', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderScreen()
+      await user.type(field(), 'Deploy plan')
+      await user.keyboard('{ArrowDown}')
+      expect(screen.getByRole('button', { name: 'Deploy plan' })).toHaveFocus()
+
+      await rerender({
+        groups: buildHistoryGroups({
+          sessions: [unrelated],
+          activeSessionId: null,
+          currentWorkflowId: null,
+          workflowsById: new Map(),
+          fallbackWorkflowName: 'Untitled workflow',
+        }),
+      })
+
+      await user.keyboard('{Escape}')
+      expect(field()).toHaveFocus()
+      expect(field()).toHaveValue('')
+      expect(executed).toEqual([])
+    })
   })
 })

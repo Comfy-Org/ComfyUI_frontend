@@ -147,9 +147,24 @@ describe('ChatHistoryScreen search', () => {
     ).toEqual(['Weekly plan', 'Deploy plan', 'Old plan'])
   })
 
-  it('finds chats inside a collapsed workflow group and keeps the collapse state after clearing', async () => {
+  it('finds chats inside a collapsed workflow group beyond Recent and keeps the collapse state after clearing', async () => {
     const user = userEvent.setup()
+    const deepWorkflowChat = session({
+      id: 'deep-workflow',
+      title: 'Deep workflow chat',
+      workflowId: 'wf-1',
+      updatedAt: NOW - 20 * DAY,
+    })
+    const sixSessions = [
+      current,
+      session({ id: 'r-2', title: 'Recent 2', updatedAt: NOW - 1000 }),
+      session({ id: 'r-3', title: 'Recent 3', updatedAt: NOW - 2000 }),
+      session({ id: 'r-4', title: 'Recent 4', updatedAt: NOW - 3000 }),
+      session({ id: 'r-5', title: 'Recent 5', updatedAt: NOW - 4000 }),
+      deepWorkflowChat,
+    ]
     renderScreen({
+      groups: buildGroups(sixSessions),
       workflowNameFor: (s) =>
         s.workflowId === 'wf-1' ? 'Portrait flow' : undefined,
     })
@@ -160,9 +175,14 @@ describe('ChatHistoryScreen search', () => {
     })
     await user.click(portraitGroup)
     expect(portraitGroup).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.queryByRole('button', { name: 'Deep workflow chat' }),
+    ).toBeNull()
 
-    await search(user, 'weekly')
-    expect(screen.getByRole('button', { name: 'Weekly plan' })).toBeVisible()
+    await search(user, 'deep')
+    expect(
+      screen.getByRole('button', { name: 'Deep workflow chat' }),
+    ).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(
@@ -171,6 +191,9 @@ describe('ChatHistoryScreen search', () => {
         { name: 'Portrait flow' },
       ),
     ).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.queryByRole('button', { name: 'Deep workflow chat' }),
+    ).toBeNull()
   })
 
   it('announces the result count, then the no-results message, and nothing without a query', async () => {
@@ -283,6 +306,15 @@ describe('ChatHistoryScreen search', () => {
     expect(screen.getByText('No chats match "zzzq"')).toBeVisible()
     expect(screen.queryByText('No conversations yet')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Chat options' })).toBeNull()
+  })
+
+  it('renders quotes and angle brackets in no-results text without double-escaping', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+
+    await search(user, "Ryan's <draft>")
+
+    expect(screen.getByText('No chats match "Ryan\'s <draft>"')).toBeVisible()
   })
 
   it('opens a result through the same select event as a grouped row', async () => {

@@ -118,6 +118,24 @@ function focusField(): void {
   searchField.value?.focus()
 }
 
+function focusWithinResults(): boolean {
+  const active = document.activeElement
+  return active !== null && (resultsList.value?.contains(active) ?? false)
+}
+
+function restoreSearchFocus(): void {
+  void nextTick(() => {
+    if (search.results.value !== null && !focusWithinResults()) focusField()
+  })
+}
+
+function handOffPrintableKey(event: KeyboardEvent): void {
+  event.preventDefault()
+  event.stopPropagation()
+  search.text.value += event.key
+  focusField()
+}
+
 function resultButtons(): HTMLButtonElement[] {
   if (!search.results.value || !resultsList.value) return []
   return Array.from(
@@ -184,8 +202,16 @@ function onResultsKeydown(event: KeyboardEvent): void {
   if (!isResultButton(target)) return
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp')
     stepResultFocus(event, target)
-  else if (isPlainCharacterKey(event)) focusField()
+  else if (isPlainCharacterKey(event)) handOffPrintableKey(event)
 }
+
+watch(
+  searchRows,
+  (nextRows) => {
+    if (nextRows !== null && focusWithinResults()) restoreSearchFocus()
+  },
+  { flush: 'pre' },
+)
 
 const expandedOverrides = ref<ReadonlyMap<string, boolean>>(new Map())
 
@@ -298,15 +324,19 @@ function focusInput(el: Element | ComponentPublicInstance | null): void {
 }
 
 function cancelRename(): void {
+  const restore = activeRenameSection.value === 'results'
   renamingSessionId.value = null
+  if (restore) restoreSearchFocus()
 }
 
 function commitRename(section: HistorySection, session: ChatSession): void {
   if (!isRenaming(section, session.id)) return
+  const restore = section === 'results' && focusWithinResults()
   renamingSessionId.value = null
   const title = renameDraft.value.trim()
   if (title !== '' && title !== session.title.trim())
     emit('rename', session.id, title)
+  if (restore) restoreSearchFocus()
 }
 
 function onMenuCloseAutoFocus(event: Event): void {

@@ -452,7 +452,7 @@ describe('AgentPanel', () => {
       workflowName: 'Untitled workflow',
       isCurrent: true,
     }
-    render(AgentPanel, {
+    const { emitted } = render(AgentPanel, {
       props: {
         entries: [],
         sessionId: 'previous',
@@ -479,6 +479,7 @@ describe('AgentPanel', () => {
     await user.keyboard('{Escape}')
     expect(field).toHaveValue('')
     expect(screen.getByRole('heading', { name: 'Chat history' })).toBeVisible()
+    expect(emitted('stop')).toBeUndefined()
 
     await user.keyboard('{Escape}')
     await waitFor(() =>
@@ -486,6 +487,7 @@ describe('AgentPanel', () => {
         screen.queryByRole('heading', { name: 'Chat history' }),
       ).toBeNull(),
     )
+    expect(emitted('stop')).toBeUndefined()
   })
 
   it('keeps a failed opening in history and lets the user retry that row', async () => {

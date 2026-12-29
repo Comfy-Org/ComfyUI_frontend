@@ -93,6 +93,17 @@ describe('matchWindow', () => {
     expect(joined(parts).startsWith('NEEDLE')).toBe(true)
     expect(joined(parts).endsWith('…')).toBe(true)
   })
+
+  it('keeps window boundaries outside UTF-16 surrogate pairs', () => {
+    const prefix = `${'😀'.repeat(20)}x`
+    const text = `${prefix}needlex${'😀'.repeat(20)}`
+    const start = prefix.length
+    const parts = matchWindow(text, [{ start, end: start + 6 }])
+    const out = joined(parts)
+
+    expect(() => encodeURIComponent(out)).not.toThrow()
+    expect(matchedText(parts)).toEqual(['needle'])
+  })
 })
 
 describe('planChatRow', () => {

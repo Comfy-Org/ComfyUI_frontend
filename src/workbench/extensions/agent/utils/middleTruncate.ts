@@ -59,7 +59,8 @@ function layoutFor(len: number, max: number, keep?: ChatSearchRange): Layout {
   return windowLayout(len, max, keep)
 }
 
-function isSurrogateSplit(text: string, index: number): boolean {
+/** True when `index` falls between a UTF-16 high and low surrogate. */
+export function isSurrogateSplit(text: string, index: number): boolean {
   if (index <= 0 || index >= text.length) return false
   const prev = text.charCodeAt(index - 1)
   const curr = text.charCodeAt(index)

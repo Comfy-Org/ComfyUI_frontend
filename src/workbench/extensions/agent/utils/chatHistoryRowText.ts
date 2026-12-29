@@ -1,5 +1,5 @@
 import type { ChatSearchField, ChatSearchRange } from './chatHistorySearch'
-import { middleTruncateWithRanges } from './middleTruncate'
+import { isSurrogateSplit, middleTruncateWithRanges } from './middleTruncate'
 
 /** Title characters that fit on one line at the 420 px dock. */
 export const DOCK_TITLE_CHARS = 44
@@ -71,10 +71,12 @@ export function matchWindow(
 ): HighlightPart[] {
   const normalized = normalize(ranges, text.length)
   const first = normalized.at(0)
-  const from = first
+  const rawFrom = first
     ? Math.max(0, Math.min(first.start - MATCH_LINE_LEAD_CHARS, text.length))
     : 0
-  const to = Math.min(text.length, from + maxChars)
+  const rawTo = Math.min(text.length, rawFrom + maxChars)
+  const from = isSurrogateSplit(text, rawFrom) ? rawFrom + 1 : rawFrom
+  const to = Math.max(from, isSurrogateSplit(text, rawTo) ? rawTo - 1 : rawTo)
   const prefix = from > 0 ? ELLIPSIS : ''
   const suffix = to < text.length ? ELLIPSIS : ''
   const inside = normalized

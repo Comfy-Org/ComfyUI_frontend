@@ -14,7 +14,7 @@ const { t } = useI18n()
       v-if="count === 0"
       class="px-2 py-8 text-center text-sm text-muted-foreground"
     >
-      {{ t('agent.historyNoResults', { query }) }}
+      {{ t('agent.historyNoResults', { query }, { escapeParameter: false }) }}
     </p>
     <span v-else-if="count !== undefined" class="sr-only">{{
       t('agent.historySearchCount', { count }, count)
