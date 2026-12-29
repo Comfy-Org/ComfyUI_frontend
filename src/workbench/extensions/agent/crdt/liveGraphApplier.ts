@@ -102,6 +102,8 @@ import {
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets,
   removedKeys,
+  unbackedInputNames,
+  uniqueUnbackedNames,
 } from './agentSubgraphDefinitions'
 import type {
   DocItemId,
@@ -4252,8 +4254,18 @@ export class LiveGraphApplier {
     const declaredLive = new Set(
       node.subgraph.inputs.map((input) => input.name),
     )
+    const unbackedLive = uniqueUnbackedNames(node.subgraph.inputs)
+    const doc = this.frameDocs.at(-1)
+    const unbackedDoc = new Set(doc ? unbackedInputNames(doc, node.type) : [])
     const promotedLive = new Set(liveNames)
-    if (names.some((name) => !promotedLive.has(name) && declaredLive.has(name)))
+    const staleSlot = (name: string) =>
+      unbackedLive.has(name) && unbackedDoc.has(name)
+    if (
+      names.some(
+        (name) =>
+          !promotedLive.has(name) && declaredLive.has(name) && !staleSlot(name),
+      )
+    )
       return { refusal: 'extra_name_declared_live' }
     const indexByName = new Map(names.map((name, index) => [name, index]))
     const entries: [string, unknown][] = []

@@ -70,6 +70,7 @@ import {
   readDocWidgetValue,
 } from './liveGraphApplier'
 import { mintWireOps } from './opEnvelope'
+import { promotedHostInputs } from './promotedHostInputs'
 
 class TestSource extends LGraphNode {
   constructor() {
@@ -2856,6 +2857,180 @@ describe('attachDocOpMinter', () => {
     },
   )
 
+  describe('FRONT-5492: after a promoted interior is deleted', () => {
+    function deletePromotedInterior(
+      host: ReturnType<typeof createTestSubgraphNode>,
+      index = 0,
+    ): GraphOperation {
+      const input = host.subgraph.inputs[index]
+      const linkIds = [...input.linkIds]
+      const interior = host.subgraph.getLink(linkIds[0])?.target_id
+      assert.exists(interior)
+      const node = host.subgraph.getNodeById(interior)
+      assert.exists(node)
+      withGraphIntentSource('load', () => host.subgraph.remove(node))
+      expect(input.linkIds).toEqual([])
+      return {
+        op: 'delete_node',
+        path: [String(host.id)],
+        node_id: interior,
+        removed_links: linkIds,
+      }
+    }
+
+    it('refuses to skip a name shared with a linked declaration', async () => {
+      const { host, doc } = seedPromotedHost(['stale prompt', 'before'])
+      const deletion = deletePromotedInterior(host)
+      expect(applyMinted(doc, [deletion])).toEqual(['applied'])
+      withGraphIntentSource('load', () => {
+        host.subgraph.addInput('prefix', 'STRING')
+        const sink = new LGraphNode('Sink')
+        const target = sink.addInput('input', 'STRING')
+        host.subgraph.add(sink)
+        host.subgraph.inputs.at(-1)!.connect(target, sink)
+      })
+      await afterFlush()
+      minted.length = 0
+      host.widgets.find((widget) => widget.name === 'text')!.value = 'after'
+      await afterFlush()
+      expect(minted).toEqual([])
+      doc.destroy()
+    })
+
+    it('keeps the full document width when the last prompt was deleted', async () => {
+      const { host, doc } = seedPromotedHost(['before', 'stale prompt'])
+      const deletion = deletePromotedInterior(host, 1)
+      expect(applyMinted(doc, [deletion])).toEqual(['applied'])
+      await afterFlush()
+      minted.length = 0
+      host.widgets.find((widget) => widget.name === 'prefix')!.value = 'after'
+      await afterFlush()
+
+      expect(minted[0]).toMatchObject({
+        promoted: {
+          value_index: 0,
+          host_widgets_values: [undefined, undefined],
+        },
+      })
+      expect(applyMinted(doc, minted)).toEqual(['applied'])
+      expect(
+        project(doc, CATALOG).nodes.find(
+          (node) => String(node.id) === String(host.id),
+        )?.widgets_values,
+      ).toEqual(['after', 'stale prompt'])
+      doc.destroy()
+    })
+
+    it('addresses the document slot past the stale prompt both sides hold unbacked', async () => {
+      const { host, doc } = seedPromotedHost(['stale prompt', 'before'])
+      const deletion = deletePromotedInterior(host)
+      expect(applyMinted(doc, [deletion])).toEqual(['applied'])
+      await afterFlush()
+      expect(promotedHostInputs(host).map(({ input }) => input.name)).toEqual([
+        'text',
+      ])
+      minted.length = 0
+
+      host.widgets.find((widget) => widget.name === 'text')!.value = 'after'
+      await afterFlush()
+
+      expect(refusals).toEqual([])
+      expect(minted).toEqual([
+        expect.objectContaining({
+          widget: 'text',
+          value: 'after',
+          promoted: {
+            value_index: 1,
+            instance_path: [String(host.id)],
+            host_widgets_values: [undefined, undefined],
+          },
+        }),
+      ])
+      expect(applyMinted(doc, minted)).toEqual(['applied'])
+      expect(
+        project(doc, CATALOG).nodes.find(
+          (node) => String(node.id) === String(host.id),
+        )?.widgets_values,
+      ).toEqual(['stale prompt', 'after'])
+      doc.destroy()
+    })
+
+    it('refuses when the document still links the input the live host dropped', async () => {
+      const { host, doc } = seedPromotedHost(['kept prompt', 'before'])
+      deletePromotedInterior(host)
+      await afterFlush()
+      minted.length = 0
+
+      host.widgets.find((widget) => widget.name === 'text')!.value = 'after'
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_crdt_promoted_widget_order_drift',
+        }),
+      )
+      doc.destroy()
+    })
+
+    it.for([
+      {
+        name: 'an unrelated document input precedes the surviving widget',
+        unbackedNames: ['other'],
+        promotedNames: ['other', 'text'],
+      },
+      {
+        name: 'a second copy of the surviving widget makes its slot ambiguous',
+        unbackedNames: ['prefix'],
+        promotedNames: ['prefix', 'text', 'text'],
+        valueCount: 3,
+      },
+      {
+        name: 'the stale name is not unbacked in the document',
+        unbackedNames: [],
+        promotedNames: ['prefix', 'text'],
+      },
+      {
+        name: 'the array is not sized by the document names',
+        unbackedNames: ['prefix'],
+        promotedNames: ['prefix', 'text'],
+        valueCount: 3,
+      },
+      {
+        name: 'the live name is missing from the document names',
+        unbackedNames: ['prefix'],
+        promotedNames: ['prefix', 'other'],
+      },
+    ])(
+      'refuses when $name',
+      async ({ unbackedNames, promotedNames, valueCount = 2 }) => {
+        const { host, doc } = seedPromotedHost(['stale prompt', 'before'])
+        deletePromotedInterior(host)
+        await afterFlush()
+        minted.length = 0
+        docPromotedWidgets = () => ({
+          valueCount,
+          declaredNames: ['prefix', 'text'],
+          promotedNames,
+          unbackedNames,
+        })
+
+        host.widgets.find((widget) => widget.name === 'text')!.value = 'after'
+        await afterFlush()
+
+        expect(minted).toEqual([])
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_crdt_promoted_widget_order_drift',
+          }),
+        )
+        doc.destroy()
+      },
+    )
+  })
+
   it('drops a drifted host write without poisoning its same-tick batch', async () => {
     const source = new TestSource()
     withGraphIntentSource('load', () => graph.add(source))
@@ -3619,6 +3794,7 @@ describe('attachDocOpMinter', () => {
         'seed',
       ],
       promotedNames: ['text', 'seed'],
+      unbackedNames: [],
     })
     doc.destroy()
   })
@@ -3639,6 +3815,7 @@ describe('attachDocOpMinter', () => {
       valueCount: 2,
       declaredNames: [],
       promotedNames: undefined,
+      unbackedNames: [],
     })
     doc.destroy()
   })

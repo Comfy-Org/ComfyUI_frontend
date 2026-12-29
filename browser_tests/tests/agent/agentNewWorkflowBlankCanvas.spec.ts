@@ -1,4 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { DocResetFrame } from '@comfyorg/ingest-types'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -14,6 +15,7 @@ import {
   AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
   AGENT_SUBGRAPH_WORKFLOW_ID,
   agentSubgraphHostDoc,
+  agentSubgraphHostDocFor,
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -459,6 +461,128 @@ function addTextNode(page: Page, presetId?: number) {
     },
     presetId === undefined ? undefined : toNodeId(presetId),
   )
+}
+
+const HELD_TEXT = 'sent during adoption'
+
+/** Root nodes on the visible canvas whose first widget reads `text`. */
+function nodesWithText(page: Page, text: string) {
+  return page.evaluate(
+    (text) =>
+      window
+        .app!.rootGraph.nodes.filter(
+          (node) => node.widgets?.[0]?.value === text,
+        )
+        .map((node) => Number(node.id)),
+    text,
+  )
+}
+
+/**
+ * Drops the followed workflow's retained graph while it is in the
+ * background, so returning to it reloads the tab: the workflow becomes
+ * active before it adopts its new graph. With a retained graph the graph is
+ * presented first and the workflow is activated second.
+ */
+function releaseRetainedGraph(page: Page, path: string) {
+  return page.evaluate((path) => {
+    const store = (window.app!.extensionManager as WorkspaceStore).workflow
+    const workflow = store.getWorkflowByPath(path)
+    if (!workflow) throw new Error(`Missing workflow ${path}`)
+    workflow.releaseGraph()
+  }, path)
+}
+
+type ReturnOrder = 'graph ready first' | 'workflow active first'
+type AwayControl = 'none' | 'disconnect' | 'lineage reset'
+type AwayContext = {
+  socket: AgentFollowerHostSocket
+  hosts: { current: ReturnType<typeof agentSubgraphHostDoc> }
+}
+
+const ORIGINAL_PATH = `workflows/${ORIGINAL_NAME}.json`
+
+/** Ways the followed workflow's host changes while its tab is in the background. */
+const AWAY_CONTROLS: Record<AwayControl, (ctx: AwayContext) => Promise<void>> =
+  {
+    none: async () => {},
+    // The socket drops and reconnects; returning resubscribes from the
+    // follower's state vector, which already holds the edit.
+    disconnect: async ({ socket }) => {
+      const connections = socket.connectionCount()
+      await socket.disconnect()
+      await expect
+        .poll(() => socket.connectionCount(), { timeout: 15000 })
+        .toBeGreaterThan(connections)
+    },
+    // The host starts a new lineage that already contains the edit; the
+    // collected frame must not be applied on top of the reseeded document.
+    'lineage reset': async ({ socket, hosts }) => {
+      hosts.current = agentSubgraphHostDocFor(hosts.current.projection(), 2)
+      socket.addWorkflow(AGENT_SUBGRAPH_WORKFLOW_ID, hosts.current)
+      socket.send({
+        type: 'doc_reset',
+        data: {
+          v: 1,
+          workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+          seq: 1,
+          lineage_seq: 2,
+          actor: 'system:mint',
+        },
+      } satisfies DocResetFrame)
+      await socket.waitForDelivery()
+    },
+  }
+
+const PREPARE_RETURN: Record<ReturnOrder, (page: Page) => Promise<void>> = {
+  'graph ready first': async () => {},
+  'workflow active first': (page) => releaseRetainedGraph(page, ORIGINAL_PATH),
+}
+
+const HELD_EDIT_CASES = (
+  [
+    ['graph ready first', 'none'],
+    ['workflow active first', 'none'],
+    ['graph ready first', 'lineage reset'],
+    ['workflow active first', 'lineage reset'],
+    ['graph ready first', 'disconnect'],
+    ['workflow active first', 'disconnect'],
+  ] as Array<[ReturnOrder, AwayControl]>
+).map(([order, control]) => ({
+  order,
+  control,
+  title:
+    `shows an edit received before New Workflow adoption once on return, ${order}` +
+    (control === 'none' ? '' : `, after a ${control} while away`),
+}))
+
+/** Returns to the followed tab, checks the held edit is there once, then leaves again. */
+async function returnAndExpectHeldEditOnce(
+  page: Page,
+  topbar: Topbar,
+  nodes: VueNodeHelpers,
+  visit: string,
+) {
+  await test.step(`the ${visit} return shows the edit once`, async () => {
+    await showTab(topbar, ORIGINAL_NAME)
+    await expect
+      .poll(() => nodesWithText(page, HELD_TEXT))
+      .toEqual([AWAY_NODE_ID])
+    await expect(nodes.getNodeLocator(String(AWAY_NODE_ID))).toHaveCount(1)
+    await expect
+      .poll(() => rootTexts(page, [SAME_ID, AWAY_NODE_ID]))
+      .toEqual(['agent original', HELD_TEXT])
+    expect(await activeIdentity(page)).toEqual({
+      path: ORIGINAL_PATH,
+      temporary: false,
+    })
+  })
+
+  await test.step(`the new tab stays blank after the ${visit} return`, async () => {
+    await topbar.getTab(1).click()
+    await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+    await expect.poll(() => tabContents(page)).toEqual(BLANK)
+  })
 }
 
 test.describe(
@@ -995,6 +1119,41 @@ test.describe(
       await expect(text).toHaveValue('pending original')
       expect(originalText()).toBe('pending original')
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096#discussion_r5069274001
+    for (const { order, control, title } of HELD_EDIT_CASES) {
+      test(title, async ({ page, agentFlagEnabled }) => {
+        test.setTimeout(180_000)
+        const { host, socket, nodes, topbar } = await followWithSameIdNode(
+          page,
+          agentFlagEnabled,
+          new Map(),
+        )
+        const hosts = { current: host }
+        socket.answerSubscribesWith((stateVector) => [
+          hosts.current.subscribed(),
+          hosts.current.catchUp(stateVector),
+        ])
+
+        await test.step('the agent edit arrives while the new tab is held', async () => {
+          const release = await holdNewWorkflowBeforeAdoption(page, topbar)
+          socket.send(addNode(host, AWAY_NODE_ID, HELD_TEXT))
+          await socket.waitForDelivery()
+          await release()
+          await expect.poll(() => tabContents(page)).toEqual(BLANK)
+          expect(await nodesWithText(page, HELD_TEXT)).toEqual([])
+        })
+
+        await test.step(`while away: ${control}`, async () => {
+          await AWAY_CONTROLS[control]({ socket, hosts })
+          await expect.poll(() => tabContents(page)).toEqual(BLANK)
+          await PREPARE_RETURN[order](page)
+        })
+
+        await returnAndExpectHeldEditOnce(page, topbar, nodes, 'first')
+        await returnAndExpectHeldEditOnce(page, topbar, nodes, 'second')
+      })
+    }
 
     test('mints a bound same-id edit into the followed workflow', async ({
       page,

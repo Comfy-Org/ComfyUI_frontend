@@ -19,8 +19,9 @@ import { useI18n } from 'vue-i18n'
 import { z } from 'zod'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import { isCloud } from '@/platform/distribution/types'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+import type { OpenWorkflowFailure } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { CloudWorkflowRecord } from '@/workbench/extensions/agent/services/agent/agentRestClient'
@@ -482,6 +483,49 @@ export function useAgentWorkflowSelection({
     )
   }
 
+  // The sidebar-path lookup is Cloud-only; the Desktop/Local host answers 404.
+  // There the exact check is the binding: `tabPathFor` returns the path only
+  // while the tab at it holds the bound document. Name-only matches never pass.
+  function boundLocally(
+    workflowId: string,
+    target: ComfyWorkflow | null,
+  ): boolean {
+    return (
+      !isCloud &&
+      target !== null &&
+      bindingStore.tabPathFor(workflowId) === target.path
+    )
+  }
+
+  function exactCheckFor(
+    workflowId: string,
+    target: ComfyWorkflow | null,
+    skipExactPath: boolean,
+  ): 'none' | 'binding' | 'lookup' {
+    if (
+      skipExactPath ||
+      target?.isTemporary ||
+      followsSaveAsCopy(workflowId, target)
+    )
+      return 'none'
+    return boundLocally(workflowId, target) ? 'binding' : 'lookup'
+  }
+
+  // A closed tab passes the binding check by path alone. Once loaded, a
+  // different document at that path no longer holds the binding.
+  function bindingLostOnLoad(
+    workflowId: string,
+    target: ComfyWorkflow,
+  ): boolean {
+    if (boundLocally(workflowId, target)) return false
+    panelStore.markWorkflowTargetUnavailable({
+      cause: 'restore_gone',
+      workflow_id: workflowId,
+      startup_tab_restore_settled: workflowStore.tabsRestored,
+    })
+    return true
+  }
+
   async function startupTabsRestored(
     isCurrent: () => boolean,
   ): Promise<boolean> {
@@ -545,11 +589,8 @@ export function useAgentWorkflowSelection({
     skipExactPath = false,
   ): Promise<WorkflowRestoration> {
     try {
-      if (
-        !skipExactPath &&
-        !target?.isTemporary &&
-        !followsSaveAsCopy(workflowId, target)
-      ) {
+      const exactCheck = exactCheckFor(workflowId, target, skipExactPath)
+      if (exactCheck === 'lookup') {
         const exact = await exactPathRestoration(workflowId, isCurrent, source)
         if (exact.outcome === 'complete') return exact.restoration
         target = exact.target
@@ -579,6 +620,8 @@ export function useAgentWorkflowSelection({
         )
         return RESTORE_ABANDONED
       }
+      if (exactCheck === 'binding' && bindingLostOnLoad(workflowId, target))
+        return NOT_RESTORED
       commitWorkflowTarget(target, workflowId, 'restored')
       return { ready: true, committedWorkflowId: workflowId }
     } catch (error) {
