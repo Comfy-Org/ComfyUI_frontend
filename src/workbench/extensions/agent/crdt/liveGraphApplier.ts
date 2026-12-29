@@ -95,6 +95,7 @@ import {
   laterStampEntry,
   readInteriorNodeStampEntries,
   DocHistory,
+  readInteriorPresenceStarts,
   readReaddedInteriors,
   readReaddedPositionalInteriors,
   readRemovedSubgraphInteriors,
@@ -4894,6 +4895,8 @@ interface DocInterior {
   addedAt?: StampKey
   addedBy?: Y.ID
   readded?: boolean
+  /** The order stamp is a replacing add's, not the add that made it present. */
+  replaced?: boolean
 }
 
 /** A deletion's stamp and, when known, the document item that recorded it. */
@@ -4917,11 +4920,15 @@ function readDocInteriors(
     ? readReaddedPositionalInteriors(doc, definitionId)
     : new Set<string>()
   const readded = doc ? readReaddedInteriors(doc).get(definitionId) : undefined
+  const presence = doc
+    ? readInteriorPresenceStarts(doc, definitionId)
+    : undefined
   return [...docTypes].map(([id, type]) => {
     const record = records?.get(id)
     const widgets = record ? recordWidgets(record) : undefined
     const orderKey = JSON.stringify(['interior_node_order', definitionId, id])
     const order = stamps?.get(orderKey)
+    const start = presence?.get(id)
     return {
       id,
       type,
@@ -4930,8 +4937,9 @@ function readDocInteriors(
       widgets,
       fixedValues: fixed.has(id) && Array.isArray(widgets),
       addedAt: stampKeyOf(order),
-      addedBy: stamps?._map.get(orderKey)?.id,
-      readded: readded?.has(id) === true,
+      addedBy: start?.by ?? stamps?._map.get(orderKey)?.id,
+      readded: start ? start.afterDeletion : readded?.has(id) === true,
+      replaced: start?.replaced === true,
     }
   })
 }
@@ -5358,12 +5366,14 @@ function existedBeforeRemoval(
   removal: Removal | undefined,
 ): boolean {
   if (!interior.stamped || interior.readded) return true
+  const [a, b] = [interior.addedBy, removal?.by]
+  const addedLater = !!a && !!b && a.client === b.client && a.clock > b.clock
+  if (interior.replaced) return !addedLater
   const added = interior.addedAt?.[0]
   const removed = removal?.stamp?.[0]
   if (added === undefined || removed === undefined) return false
   if (added !== removed) return added < removed
-  const [a, b] = [interior.addedBy, removal?.by]
-  return !(a && b && a.client === b.client && a.clock > b.clock)
+  return !addedLater
 }
 
 function hasEvidence(

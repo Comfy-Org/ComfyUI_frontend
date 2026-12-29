@@ -342,6 +342,84 @@ function replayBatches(
   })
 }
 
+type TwoTabs = Awaited<ReturnType<typeof openTwoTabs>>
+
+/** Which sink the saved cable 40 ends on: the renumbered stale one or a built one. */
+type SavedFeed = 'stale' | 'built'
+
+/** What a tab would save: its sink count, the sink cable 40 feeds, and `extra`. */
+function savedSinks(page: Page, renumberedId: number) {
+  return page.evaluate((renumberedId) => {
+    const workflow = window.app!.rootGraph.serialize()
+    const definition = workflow.definitions!.subgraphs![0]
+    const fed = (definition.links ?? []).find((link) => link.id === 40)
+    const feeds = !fed
+      ? 'none'
+      : String(fed.target_id) === String(renumberedId)
+        ? 'stale'
+        : 'built'
+    return {
+      workflow,
+      state: {
+        sinks: definition.nodes!.filter((n) => n.type === 'AgentLatentSink')
+          .length,
+        feeds,
+        unrelated: workflow.extra?.unrelatedMetadata,
+      },
+    }
+  }, renumberedId)
+}
+
+/**
+ * Checks what each tab would save, then reopens both tabs on the first tab's
+ * saved workflow and checks the canvas and the saved state again. Returns the
+ * reopened tabs, or `fresh` when the arm does not reopen.
+ */
+async function reopenFromSave(
+  fresh: TwoTabs,
+  feed: SavedFeed | undefined,
+  {
+    open,
+    renumberedId,
+    sinks,
+    layout,
+    unrelated,
+  }: {
+    open: (saved: typeof seed) => Promise<TwoTabs>
+    renumberedId: number
+    sinks: (page: Page) => Promise<unknown>
+    layout: unknown[]
+    unrelated: unknown
+  },
+): Promise<TwoTabs> {
+  if (!feed) return fresh
+  const expected = { sinks: layout.length, feeds: feed, unrelated }
+  const saved = await Promise.all(
+    fresh.tabs.map(({ page }) => savedSinks(page, renumberedId)),
+  )
+  expect(saved.map(({ state }) => state)).toEqual([expected, expected])
+  await fresh.close()
+  const reopened = await open(saved[0].workflow as unknown as typeof seed)
+  await Promise.all(
+    reopened.tabs.map(({ page }) =>
+      expect.poll(() => sinks(page), { timeout: 15_000 }).toEqual(layout),
+    ),
+  )
+  const again = await Promise.all(
+    reopened.tabs.map(({ page }) => savedSinks(page, renumberedId)),
+  )
+  expect(again.map(({ state }) => state)).toEqual([expected, expected])
+  // Reopening this live serialization also reports the host's two saved widget
+  // values against its one promoted widget, in every arm of this fixture,
+  // independent of the sink. No other report may appear.
+  expect(
+    reopened.reports.filter(
+      (report) => !report.includes('agent_graph_host_widgets_mismatch'),
+    ),
+  ).toEqual([])
+  return reopened
+}
+
 function feedSink(host: HostDoc, sinkId: number, linkId: number): HostFrame {
   return host.apply([
     {
@@ -997,6 +1075,8 @@ test.describe(
       dropDeleter: SinkFrames
       deleteTwice: (batch: FixedBatch) => SinkStep
       addTwice: (batch: FixedBatch) => SinkStep
+      rootDeleteThenAddTwice: (batch: FixedBatch) => SinkStep
+      rootAddAroundDelete: (batch: FixedBatch) => SinkStep
     }
     const paired = (fed: boolean) => [
       { pos: round(UPPER_POS), stale: false, fed: false },
@@ -1007,7 +1087,7 @@ test.describe(
       { pos: round(LOWER_POS), stale: false, fed },
       { pos: round(LOWER_POS), stale: true, fed: false },
     ]
-    for (const { arm, steps, layout } of [
+    for (const { arm, steps, layout, savedFeed } of [
       {
         arm: 'last deleted it through a second instance',
         steps: (s: SinkSteps) => [...s.add, ...s.remove, ...s.tail],
@@ -1093,10 +1173,72 @@ test.describe(
         ],
         layout: paired,
       },
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264206
+      // A root node holds the id, and the batch deletes it and adds the sink,
+      // in either order, then adds the sink again. The repeat replaces the sink
+      // and rewrites its order stamp only when its op id orders after the first
+      // add's. Only the add that made the sink present decides the pairing.
+      {
+        arm: 'deleted a root node with its id, then added the sink twice, the second with a later op id',
+        steps: (s: SinkSteps) => [
+          s.rootBefore[0],
+          s.rootDeleteThenAddTwice({
+            ids: ['1'.repeat(32), '2'.repeat(32), '3'.repeat(32)],
+            outcomes: ['applied', 'applied', 'applied'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: keptApart,
+        savedFeed: 'built',
+      },
+      {
+        arm: 'deleted a root node with its id, then added the sink twice, the second with an earlier op id',
+        steps: (s: SinkSteps) => [
+          s.rootBefore[0],
+          s.rootDeleteThenAddTwice({
+            ids: ['2'.repeat(32), '3'.repeat(32), '1'.repeat(32)],
+            outcomes: ['applied', 'applied', 'lww-dropped'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: keptApart,
+        savedFeed: 'built',
+      },
+      {
+        arm: 'deleted a root node with its id between two adds of the sink, the second with a later op id',
+        steps: (s: SinkSteps) => [
+          s.rootBefore[0],
+          s.rootAddAroundDelete({
+            ids: ['1'.repeat(32), '2'.repeat(32), '3'.repeat(32)],
+            outcomes: ['applied', 'applied', 'applied'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: paired,
+        savedFeed: 'stale',
+      },
+      {
+        arm: 'deleted a root node with its id between two adds of the sink, the second with an earlier op id',
+        steps: (s: SinkSteps) => [
+          s.rootBefore[0],
+          s.rootAddAroundDelete({
+            ids: ['3'.repeat(32), '2'.repeat(32), '1'.repeat(32)],
+            outcomes: ['applied', 'applied', 'lww-dropped'],
+            removalWrittenLast: true,
+          }),
+          ...s.tail,
+        ],
+        layout: paired,
+        savedFeed: 'stale',
+      },
     ] as {
       arm: string
       steps: (s: SinkSteps) => SinkStep[]
       layout: typeof paired
+      savedFeed?: SavedFeed
     }[])
       test(`a renumbered sink is paired only when the other subgraph that held its id ${arm}`, async ({
         browser,
@@ -1136,6 +1278,8 @@ test.describe(
           return workflow
         }
         const saved = withOther(structuredClone(seed), [60, 61])
+        const UNRELATED = { note: 'kept across pairing and reopen' }
+        Object.assign(saved.extra, { unrelatedMetadata: UNRELATED })
         const definition = saved.definitions.subgraphs[0]
         const promptLinks = removeInterior(definition, PROMPT_ID)
         definition.nodes.find((n) => n.id === LOWER_ID)!.id = RENUMBERED_ID
@@ -1202,6 +1346,11 @@ test.describe(
             String(SINK_ID),
           ]),
         ] as const
+        const rootKeys = [
+          JSON.stringify(['node', String(SINK_ID)]),
+          stampKeys[1],
+        ] as const
+        const removeRoot = removeInstance(SINK_ID)
         const fixed: AppliedWireBatch[] = []
         applySteps(doc, [
           ...(frames as SinkFrames),
@@ -1239,6 +1388,26 @@ test.describe(
                   [added, removeOther('60'), structuredClone(added)],
                   batch,
                   stampKeys,
+                ),
+              )
+            },
+            rootDeleteThenAddTwice: (batch) => (host) => {
+              fixed.push(
+                applyFixedBatch(
+                  host,
+                  [removeRoot, added, structuredClone(added)],
+                  batch,
+                  rootKeys,
+                ),
+              )
+            },
+            rootAddAroundDelete: (batch) => (host) => {
+              fixed.push(
+                applyFixedBatch(
+                  host,
+                  [added, removeRoot, structuredClone(added)],
+                  batch,
+                  rootKeys,
                 ),
               )
             },
@@ -1286,6 +1455,14 @@ test.describe(
           await expectSinks(layout(false))
           fresh.broadcast(feedSink(doc, SINK_ID, 40))
           await expectSinks(layout(true))
+          fresh = await reopenFromSave(fresh, savedFeed, {
+            open: (reopened) =>
+              openTwoTabs(browser, agentFlagEnabled, doc, reopened),
+            renumberedId: RENUMBERED_ID,
+            sinks,
+            layout: layout(true),
+            unrelated: UNRELATED,
+          })
         } finally {
           await fresh.close()
         }

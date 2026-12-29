@@ -578,6 +578,81 @@ export class DocHistory {
   }
 
   /**
+   * Where node `id`'s current entry in `nodes` began to be present: the entry
+   * an add wrote after the latest deletion, earlier than any add that only
+   * replaced it. An add over a node that is still there writes a new entry and
+   * leaves no other trace, so the newest entry alone can name a replacement.
+   * A deletion between two entries is a write to one of the deletion stamps
+   * `keys` by an op other than the two adds.
+   *
+   * Undefined when the history cannot tell: an entry or a stamp write from
+   * another client, a write outside any op, or an older entry that may be the
+   * mint's on a client whose first op also wrote a deletion stamp.
+   */
+  presenceStart(
+    nodes: unknown,
+    id: string,
+    keys: readonly string[],
+  ): InteriorPresence | undefined {
+    if (!(nodes instanceof Y.Map)) return undefined
+    const current = nodes._map.get(id)
+    let newer = current
+    if (!newer || newer.deleted) return undefined
+    const client = newer.id.client
+    const deletions = this.stampWrites(client, keys)
+    if (!deletions) return undefined
+    for (let older = newer.left; older; older = older.left) {
+      if (older.parentSub !== id) continue
+      if (older.id.client !== client) return undefined
+      const olderEnd = older.id.clock + older.length - 1
+      const [olderOp, newerOp] = [
+        this.opOf(client, olderEnd),
+        this.opOf(client, newer.id.clock),
+      ]
+      if (olderOp === undefined || newerOp === undefined) return undefined
+      const newerStart = newer.id.clock
+      const between = deletions.filter(
+        (write) =>
+          write.clock > olderEnd &&
+          write.clock < newerStart &&
+          write.op !== newerOp,
+      )
+      if (
+        olderOp === 0 &&
+        between.some((write) => write.op === 0) &&
+        this.mintedBefore(client, this.ends.get(client)![0])
+      )
+        return undefined
+      if (between.some((write) => write.op !== olderOp))
+        return {
+          by: newer.id,
+          afterDeletion: true,
+          replaced: newer !== current,
+        }
+      newer = older
+    }
+    return { by: newer.id, afterDeletion: false, replaced: newer !== current }
+  }
+
+  /** Every write of `client` to `keys` with its op, or undefined if another client or no op wrote one. */
+  private stampWrites(
+    client: number,
+    keys: readonly string[],
+  ): { clock: number; op: number }[] | undefined {
+    if (!this.ends.has(client)) return undefined
+    const stamps = this.doc.getMap<unknown>('__stamps')
+    const result: { clock: number; op: number }[] = []
+    for (const key of keys)
+      for (const write of this.writes(stamps, key)) {
+        const op =
+          write.client === client ? this.opOf(client, write.clock) : undefined
+        if (op === undefined) return undefined
+        result.push({ clock: write.clock, op })
+      }
+    return result
+  }
+
+  /**
    * The write that recorded the deletion ending node `id`'s latest presence in
    * `nodes`, among the writes of `last`'s client to the deletion stamps
    * `keys`: the earliest one after that client's latest entry for `id`, made
@@ -716,6 +791,44 @@ function canonical(value: unknown): string {
 
 function codeUnitCompare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
+}
+
+/** Where an interior's current presence began, from {@link DocHistory.presenceStart}. */
+export interface InteriorPresence {
+  /** The entry the presence began with. */
+  by: Y.ID
+  /** Whether a deletion of the interior came before it. */
+  afterDeletion: boolean
+  /** Whether a later add replaced that entry while the interior was present. */
+  replaced: boolean
+}
+
+/**
+ * {@link DocHistory.presenceStart} for each current interior of
+ * `definitionId`, where the history can tell. The deletion stamps read are
+ * those whose path names that definition now, or names an instance that is
+ * gone; a path through another definition cannot delete this one's interior.
+ */
+export function readInteriorPresenceStarts(
+  doc: Y.Doc,
+  definitionId: string,
+): Map<string, InteriorPresence> {
+  const result = new Map<string, InteriorPresence>()
+  const nodes = findDefinitionInDoc(doc, definitionId)?.get('nodes')
+  if (!(nodes instanceof Y.Map)) return result
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  const keys = new Map<string, string[]>()
+  for (const [path, id] of readNodeStampTargets(doc)) {
+    const host = resolveHostDefinition(doc, interiorTypes, path)
+    if (typeof host === 'string' && host !== definitionId) continue
+    keys.set(id, [...(keys.get(id) ?? []), JSON.stringify(['node', path, id])])
+  }
+  const history = new DocHistory(doc)
+  for (const id of nodes.keys()) {
+    const start = history.presenceStart(nodes, id, keys.get(id) ?? [])
+    if (start) result.set(id, start)
+  }
+  return result
 }
 
 /** Interior ids the document deleted and then added again. */
