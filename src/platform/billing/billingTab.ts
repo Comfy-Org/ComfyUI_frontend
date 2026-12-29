@@ -44,10 +44,8 @@ export interface BillingTab {
 }
 
 /**
- * `window.open` that reports a refused open as `null`. Chrome can throw
- * ("The provided callback is no longer runnable") instead of returning `null`;
- * that throw is reported and returned as `'threw'`, which means blocked even on
- * Desktop, where a plain `null` still means the host opened it.
+ * `window.open` that reports a refused open as `null`: Chrome can throw
+ * ("The provided callback is no longer runnable") instead of returning `null`.
  */
 function tryOpen(url: string): Window | null | 'threw' {
   try {
