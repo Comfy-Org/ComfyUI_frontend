@@ -172,6 +172,12 @@ for (const { renderer, tag } of [
           await exportedClipFeed(),
           'exported CLIP after Repair',
         ).toEqual(['13', 1])
+        await softExpect(
+          comfyPage.toast.withText('Converted 5 Set/Get nodes to named links'),
+          'a toast reports the conversion and why Get_missing stayed',
+        ).toContainText(
+          'no Set node in its graph or in every graph that uses its subgraph (1)',
+        )
       })
 
       await test.step('The canvas menu drops the entry once nothing is left to convert', async () => {
@@ -329,3 +335,53 @@ for (const {
     },
   )
 }
+
+test(
+  'converts only the selected Set/Get node names from the node Repair menu',
+  { tag: ['@canvas', '@vue-nodes'] },
+  async ({ comfyPage, namedOutputs }) => {
+    await comfyPage.workflow.loadWorkflow('links/kjnodes_set_get')
+    await comfyPage.canvasOps.setOffset([0, -500])
+    const getVae = comfyPage.vueNodes.getNodeLocator(String(easyGetter))
+    await getVae.click()
+    await comfyPage.contextMenu.openFor(getVae)
+    await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
+    await comfyPage.contextMenu.clickMenuItemExact(
+      'Convert 2 Set/Get Nodes to Named Links',
+    )
+
+    await expect(getVae).toHaveCount(0)
+    await expect(
+      comfyPage.toast.withText('Converted 2 Set/Get nodes to named links'),
+    ).toBeVisible()
+    await expect
+      .poll(() => namedOutputs.getLinkInto(vaeDecode, 'vae'))
+      .toEqual({
+        originId: String(loader),
+        originSlot: vaeSlot,
+        presentation: { hidden: true, label: 'VAE' },
+      })
+    await expect
+      .poll(() => namedOutputs.getLinkInto(positive, 'clip'), {
+        message: 'the unselected CLIP pair stays',
+      })
+      .toMatchObject({ originId: String(getter) })
+  },
+)
+
+test(
+  'reports duplicate ancestor setters as the reason Repair left their names unchanged',
+  { tag: ['@canvas', '@subgraph', '@vue-nodes'] },
+  async ({ comfyPage }) => {
+    const { canvasOps, contextMenu } = comfyPage
+    await comfyPage.workflow.loadWorkflow('links/set_get_ambiguous_ancestor')
+    const { x, y } = await canvasOps.canvasPosToClientPos([550, 420])
+    await canvasOps.rightClick(x, y)
+    await contextMenu.waitForOpen()
+    await contextMenu.menuItem('Convert Set/Get Nodes to Named Links').click()
+
+    await expect(
+      comfyPage.toast.withText('Converted 2 Set/Get nodes to named links'),
+    ).toContainText('name set more than once (3)')
+  },
+)
