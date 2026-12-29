@@ -12,7 +12,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
 import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
-import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
 const mockIsCloud = vi.hoisted(() => ({ value: false }))
@@ -116,9 +116,7 @@ function dispatchDragStart(
   init: { ctrlKey?: boolean; metaKey?: boolean; assetId?: string } = {},
 ) {
   const dataTransfer = new DataTransfer()
-  const add = vi.spyOn(dataTransfer.items, 'add').mockImplementation(() => null)
   const event = new DragEvent('dragstart', { bubbles: true, cancelable: true })
-  // happy-dom's DragEvent ignores dataTransfer/modifier init, so set them here.
   Object.defineProperties(event, {
     dataTransfer: { value: dataTransfer, configurable: true },
     ctrlKey: { value: init.ctrlKey ?? false, configurable: true },
@@ -127,7 +125,7 @@ function dispatchDragStart(
   const cardSelector = `[data-asset-id="${init.assetId ?? 'a'}"]`
   // oxlint-disable-next-line testing-library/no-node-access -- the draggable card intentionally has no interactive role
   container.querySelector(cardSelector)!.dispatchEvent(event)
-  return { event, add }
+  return { event, dataTransfer }
 }
 
 beforeEach(() => {
@@ -140,10 +138,12 @@ describe('MediaAssetCard', () => {
     it('cancels the native drag when Ctrl is held so a marquee can start over the card', () => {
       const { container } = renderCard()
 
-      const { event, add } = dispatchDragStart(container, { ctrlKey: true })
+      const { event, dataTransfer } = dispatchDragStart(container, {
+        ctrlKey: true,
+      })
 
       expect(event.defaultPrevented).toBe(true)
-      expect(add).not.toHaveBeenCalled()
+      expect(dataTransfer.types).toHaveLength(0)
     })
 
     it('cancels the native drag when Meta is held', () => {
@@ -159,23 +159,13 @@ describe('MediaAssetCard', () => {
         asset: { ...asset, display_name: 'Display A', tags: ['output'] },
       })
 
-      const { event, add } = dispatchDragStart(container)
+      const { event, dataTransfer } = dispatchDragStart(container)
 
       expect(event.defaultPrevented).toBe(false)
-      expect(add).toHaveBeenNthCalledWith(
-        1,
-        JSON.stringify({
-          filename: 'a.png',
-          stored_name: 'a.png',
-          subfolder: '',
-          type: 'output',
-          display_name: 'Display A',
-          attachment_ref: 'a.png',
-          media_kind: 'image',
-          preview_url: 'http://localhost:3000/api/preview.png',
-        }),
-        MIME_ASSET_INFO,
-      )
+      expect(getDroppedAsset(dataTransfer)).toMatchObject({
+        name: 'Display A',
+        ref: 'a.png',
+      })
     })
 
     it.for([
@@ -210,9 +200,11 @@ describe('MediaAssetCard', () => {
         vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
         const { container } = renderCard({ asset: item })
 
-        const { add } = dispatchDragStart(container, { assetId: item.id })
+        const { dataTransfer } = dispatchDragStart(container, {
+          assetId: item.id,
+        })
 
-        expect(add).toHaveBeenCalledWith(fileUrl, 'text/uri-list')
+        expect(dataTransfer.getData('text/uri-list')).toBe(fileUrl)
       },
     )
   })

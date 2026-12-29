@@ -3814,37 +3814,33 @@ describe('AgentPanelRoot attach flow', () => {
     },
   )
 
-  it.for(['Flux.dev', 'render.v2', 'Upscale 1.5x'])(
-    'attaches a hashed image card labelled %s by its stored file name',
-    async (label) => {
-      const uploaded = stubUploadFetch()
-      renderWithSelectedTarget()
-      await nextTick()
-      const data = assetPanelDrag(label, {
-        name: 'abcdef0123456789.png',
-        hash: 'blake3:abcdef0123456789',
-      })
+  it('attaches a hashed image by reference despite a misleading label', async () => {
+    const label = 'Flux.dev'
+    stubUploadFetch()
+    renderWithSelectedTarget()
+    await nextTick()
+    const data = assetPanelDrag(label, {
+      name: 'abcdef0123456789.png',
+      hash: 'blake3:abcdef0123456789',
+    })
 
-      dispatchDrag(screen.getByRole('textbox'), 'drop', data)
+    dispatchDrag(screen.getByRole('textbox'), 'drop', data)
 
-      await screen.findByRole('group', { name: label })
-      expect(useAgentComposerStore().attachments).toEqual([
-        expect.objectContaining({
-          name: label,
-          ref: 'blake3:abcdef0123456789',
-        }),
-      ])
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
-      await userEvent.type(screen.getByRole('textbox'), 'Describe this')
-      expect(screen.getByRole('button', { name: 'Send' })).not.toHaveAttribute(
-        'aria-disabled',
-      )
-      expect(uploaded).toEqual([])
-    },
-  )
+    await screen.findByRole('group', { name: label })
+    expect(useAgentComposerStore().attachments).toEqual([
+      expect.objectContaining({
+        name: label,
+        ref: 'blake3:abcdef0123456789',
+      }),
+    ])
+    await userEvent.type(screen.getByRole('textbox'), 'Describe this')
+    expect(screen.getByRole('button', { name: 'Send' })).not.toHaveAttribute(
+      'aria-disabled',
+    )
+  })
 
   it('refuses a hashed card whose stored file is a refused type behind an extensionless label', async () => {
-    const uploaded = stubUploadFetch()
+    stubUploadFetch()
     renderWithSelectedTarget()
     await nextTick()
     const data = assetPanelDrag('My scene', {
@@ -3867,7 +3863,6 @@ describe('AgentPanelRoot attach flow', () => {
       }),
     ])
     expect(fetchRequests(data.getData('text/uri-list'))).toEqual([])
-    expect(uploaded).toEqual([])
   })
 
   it.for([

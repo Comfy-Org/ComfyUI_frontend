@@ -28,7 +28,7 @@ import {
   useAttachment,
 } from './useAttachment'
 
-function judgedName(asset: DroppedAsset): string | undefined {
+function getTypeSourceName(asset: DroppedAsset): string | undefined {
   return [asset.ref, asset.storedName].find(
     (name) => name && agentAttachRefVerdict(name) !== 'unknown',
   )
@@ -191,9 +191,9 @@ export function useAgentAttachments({
 
   async function stageDroppedAsset(asset: DroppedAsset): Promise<boolean> {
     const sourceKey = asset.ref ? `asset:${asset.ref}` : `uri:${asset.uri}`
-    const storedName = judgedName(asset)
-    const verdict = storedName
-      ? agentAttachRefVerdict(storedName)
+    const typeSourceName = getTypeSourceName(asset)
+    const verdict = typeSourceName
+      ? agentAttachRefVerdict(typeSourceName)
       : agentAttachVerdict(asset.storedName ?? asset.name)
     if (verdict === 'rejected') {
       await attachment.addUnsupportedAsset(asset.name, sourceKey)
@@ -213,12 +213,12 @@ export function useAgentAttachments({
       asset.name,
       (signal) =>
         fetchDroppedFile(
-          storedName
-            ? { ...asset, name: asset.storedName ?? storedName }
+          typeSourceName
+            ? { ...asset, name: asset.storedName ?? typeSourceName }
             : asset,
           {
             signal,
-            nameFromSource: !storedName,
+            nameFromSource: !typeSourceName,
             maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
           },
         ),
