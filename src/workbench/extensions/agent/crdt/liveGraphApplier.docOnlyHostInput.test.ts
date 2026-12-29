@@ -143,6 +143,15 @@ function applyHostArray(
   )
 }
 
+function setDocProxyWidgets(
+  minted: ReturnType<typeof mintHostDocWithExtraInput>,
+  proxyWidgets: string[][],
+) {
+  const docNode = nodesMap(minted.doc).get(String(HOST_ID))
+  if (!docNode) throw new Error('host was not seeded')
+  minted.doc.transact(() => docNode.set('properties', { proxyWidgets }))
+}
+
 function hostValue(host: SubgraphNode, name: string): unknown {
   return host.widgets.find((widget) => widget.name === name)?.value
 }
@@ -268,17 +277,11 @@ describe('LiveGraphApplier host value array with an input only the document prom
     vi.mocked(reportError).mockClear()
     const { graph, host } = buildHost()
     const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
-    const docNode = nodesMap(minted.doc).get(String(HOST_ID))
-    assert(docNode)
-    minted.doc.transact(() =>
-      docNode.set('properties', {
-        proxyWidgets: [
-          ['10', 'seed'],
-          ['10', 'control_after_generate'],
-          ['10', 'steps'],
-        ],
-      }),
-    )
+    setDocProxyWidgets(minted, [
+      ['999', 'seed'],
+      ['999', 'control_after_generate'],
+      ['999', 'steps'],
+    ])
 
     applyHostArray(graph, minted, [42, 'randomize', 35])
 
@@ -293,6 +296,7 @@ describe('LiveGraphApplier host value array with an input only the document prom
         errorType: 'agent_graph_host_widgets_mismatch',
         context: expect.objectContaining({
           docNamedRefusal: 'doc_names_length_differs',
+          proxyPairing: 'proxy_positions_differ',
           docValueKinds: ['number', 'control', 'number'],
           docProxyWidgetCount: 3,
         }),
@@ -425,5 +429,121 @@ describe('LiveGraphApplier host value array with an input only the document prom
       )
     expect(String(reported?.[0])).not.toContain('noise_seed')
     expect(JSON.stringify(reported?.[1])).not.toContain('noise_seed')
+  })
+})
+
+describe('LiveGraphApplier host value array paired by legacy proxyWidgets position', () => {
+  function mismatchReported() {
+    return vi
+      .mocked(reportError)
+      .mock.calls.some(
+        ([, options]) =>
+          options.errorType === 'agent_graph_host_widgets_mismatch',
+      )
+  }
+
+  it('places each live input at its proxyWidgets index when the array is longer than the promoted inputs', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host, interior } = buildHost()
+    const id = String(interior.id)
+    const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
+    setDocProxyWidgets(minted, [
+      [id, 'seed'],
+      [id, 'control_after_generate'],
+      [id, 'steps'],
+    ])
+
+    const outcome = applyHostArray(graph, minted, [42, 'randomize', 35])
+
+    expect(outcome).toMatchObject({ failureCount: 0 })
+    expect(hostValue(host, 'seed')).toBe(42)
+    expect(hostValue(host, 'steps')).toBe(35)
+    expect(mismatchReported()).toBe(false)
+  })
+
+  it('treats a short array as trailing holes, as workflow load does', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host, interior } = buildHost()
+    const id = String(interior.id)
+    const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
+    setDocProxyWidgets(minted, [
+      [id, 'seed'],
+      [id, 'control_after_generate'],
+      [id, 'steps'],
+      [id, '$$canvas-image-preview'],
+    ])
+
+    applyHostArray(graph, minted, [42, 'fixed', 35])
+
+    expect(hostValue(host, 'seed')).toBe(42)
+    expect(hostValue(host, 'steps')).toBe(35)
+    expect(mismatchReported()).toBe(false)
+  })
+
+  it('refuses with proxy_positions_differ when a live input has no proxyWidgets entry', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host, interior } = buildHost()
+    const id = String(interior.id)
+    const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
+    setDocProxyWidgets(minted, [
+      [id, 'seed'],
+      [id, 'control_after_generate'],
+      [id, 'cfg'],
+    ])
+
+    applyHostArray(graph, minted, [42, 'randomize', 35])
+
+    expect(hostValue(host, 'seed')).toBe(1)
+    expect(hostValue(host, 'steps')).toBe(20)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        errorType: 'agent_graph_host_widgets_mismatch',
+        context: expect.objectContaining({
+          proxyPairing: 'proxy_positions_differ',
+        }),
+      }),
+    )
+  })
+
+  it('refuses when two proxyWidgets entries name the same interior widget', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host, interior } = buildHost()
+    const id = String(interior.id)
+    const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
+    setDocProxyWidgets(minted, [
+      [id, 'seed'],
+      [id, 'seed'],
+      [id, 'steps'],
+    ])
+
+    applyHostArray(graph, minted, [42, 43, 35])
+
+    expect(hostValue(host, 'seed')).toBe(1)
+    expect(hostValue(host, 'steps')).toBe(20)
+    expect(mismatchReported()).toBe(true)
+  })
+
+  it('refuses an array longer than the proxyWidgets list', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host, interior } = buildHost()
+    const id = String(interior.id)
+    const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
+    setDocProxyWidgets(minted, [
+      [id, 'seed'],
+      [id, 'steps'],
+    ])
+
+    applyHostArray(graph, minted, [42, 35, 7])
+
+    expect(hostValue(host, 'seed')).toBe(1)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        context: expect.objectContaining({
+          proxyPairing: 'values_exceed_proxy_widgets',
+        }),
+      }),
+    )
   })
 })

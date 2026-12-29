@@ -121,6 +121,8 @@ import type { DeleteSet } from './followerDoc'
 import type { InteriorAddress } from './localWidgetWrites'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
+import type { ProxyHostPairing } from './proxyWidgetHostPairing'
+import { pairHostValuesByProxyWidgets } from './proxyWidgetHostPairing'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 export type NodeChange = 'add' | 'update' | 'delete'
@@ -4035,7 +4037,7 @@ export class LiveGraphApplier {
       Array.isArray(widgets) &&
       (!identityKept ||
         (widgets.length !== afterConfigurePromotedKeys.length &&
-          !this.docNamedHostEntries(node, widgets)))
+          !this.mappedHostEntries(node, widgets)))
     ) {
       this.reportHostWidgetDrift(
         node,
@@ -4092,6 +4094,7 @@ export class LiveGraphApplier {
           ? {}
           : {
               docNamedRefusal,
+              proxyPairing: this.proxyPairingRefusal(node, pairingWidgets),
               ...this.hostWidgetPairingShape(node, pairingWidgets),
             }),
       }),
@@ -4144,7 +4147,7 @@ export class LiveGraphApplier {
     const mappedByDocName =
       Array.isArray(widgets) && widgets.length !== promoted.length
     const entries = mappedByDocName
-      ? this.docNamedHostEntries(node, widgets)
+      ? this.mappedHostEntries(node, widgets)
       : hostWidgetEntries(promoted, widgets)
     if (!entries) {
       const count = Array.isArray(widgets) ? widgets.length : 0
@@ -4234,6 +4237,43 @@ export class LiveGraphApplier {
     return 'entries' in pairing ? pairing.entries : null
   }
 
+  /** Doc-named pairing first, then the legacy proxyWidgets positions workflow load uses. */
+  private mappedHostEntries(
+    node: LGraphNode,
+    widgets: readonly unknown[],
+  ): [string, unknown][] | null {
+    const named = this.docNamedHostEntries(node, widgets)
+    if (named) return named
+    const pairing = this.proxyHostPairing(node, widgets)
+    return 'entries' in pairing ? pairing.entries : null
+  }
+
+  private proxyHostPairing(
+    node: LGraphNode,
+    widgets: readonly unknown[],
+  ): ProxyHostPairing | { refusal: 'proxy_not_root_host' } {
+    const doc = this.frameDocs.at(-1)
+    const docNode =
+      doc && node.graph?.isRootGraph
+        ? nodesMap(doc).get(String(node.id))
+        : undefined
+    if (
+      !node.isSubgraphNode() ||
+      !(docNode instanceof Y.Map) ||
+      docNode.get('type') !== node.type
+    )
+      return { refusal: 'proxy_not_root_host' }
+    const properties = plain(docNode.get('properties'))
+    return pairHostValuesByProxyWidgets(
+      node,
+      promotedInputs(node),
+      isPlainObject(properties)
+        ? (properties as Record<string, unknown>).proxyWidgets
+        : undefined,
+      widgets,
+    )
+  }
+
   private docNamedHostPairing(
     node: LGraphNode,
     widgets: readonly unknown[],
@@ -4299,6 +4339,15 @@ export class LiveGraphApplier {
         node.subgraph.inputs.map((input) => input.name),
       ),
     }
+  }
+
+  private proxyPairingRefusal(
+    node: LGraphNode,
+    widgets: DocNode['widgets'] | null,
+  ): string {
+    if (!Array.isArray(widgets)) return 'not_array'
+    const pairing = this.proxyHostPairing(node, widgets)
+    return 'refusal' in pairing ? pairing.refusal : 'paired'
   }
 
   private docNamedRefusal(
