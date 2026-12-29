@@ -93,7 +93,6 @@ import {
   resolveBoundaryInput,
   readDocPromotedWidgets,
   readInteriorNodeStamps,
-  readReaddedInteriors,
   readReaddedPositionalInteriors,
   readRemovedSubgraphInteriors,
   readSubgraphDefinitions,
@@ -3329,6 +3328,7 @@ export class LiveGraphApplier {
     const linkIndex = indexInteriorLinks(docLinks)
     const removed = readRemovedSubgraphInteriors(doc)
     const stamps = doc.getMap<unknown>('__stamps')
+    const interiorStamps = readInteriorNodeStamps(doc)
     const dropNodes = new Map<string, Set<string>>()
     const dropLinks = new Map<string, Set<string>>()
     const definitions = new Set([
@@ -3352,11 +3352,12 @@ export class LiveGraphApplier {
         takenElsewhere: nodeIdsOutside(graph.rootGraph, definitionId),
         removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
         removedElsewhere: removedOutside(doc, removed, definitionId),
-        evidenceOf: (node) =>
+        evidenceOf: (node, pairs) =>
           linkedInteriors(subgraph, node, {
             linksById: linkIndex(definitionId),
             slotNames: undefined,
-            resolve: (docId) => subgraph.getNodeById(toNodeId(docId)) ?? null,
+            resolve: (docId) =>
+              subgraph.getNodeById(pairs.get(docId) ?? toNodeId(docId)) ?? null,
           }),
       })
       const held = heldRecoveries({
@@ -3366,6 +3367,8 @@ export class LiveGraphApplier {
         links: links?.get(definitionId),
         docLinks: docLinks.get(definitionId),
         stampOf,
+        nodeStampOf: (key) =>
+          stampKeyOf(interiorStamps.get(definitionId)?.get(key)),
         liveOf: (key) => liveNodeOf(subgraph, mapping.get(key)),
       })
       if (held.nodes.size) dropNodes.set(definitionId, held.nodes)
@@ -4889,7 +4892,6 @@ interface DocInterior {
   widgets?: Record<string, unknown> | readonly unknown[]
   fixedValues?: boolean
   addedAt?: StampKey
-  readded?: boolean
 }
 
 function toDocInterior(node: ISerialisedNode): DocInterior {
@@ -4906,7 +4908,6 @@ function readDocInteriors(
   const fixed = doc
     ? readReaddedPositionalInteriors(doc, definitionId)
     : new Set<string>()
-  const readded = doc ? readReaddedInteriors(doc).get(definitionId) : undefined
   return [...docTypes].map(([id, type]) => {
     const record = records?.get(id)
     const widgets = record ? recordWidgets(record) : undefined
@@ -4921,7 +4922,6 @@ function readDocInteriors(
       widgets,
       fixedValues: fixed.has(id) && Array.isArray(widgets),
       addedAt: stampKeyOf(order),
-      readded: readded?.has(id) === true,
     }
   })
 }
@@ -5010,7 +5010,10 @@ function pairInteriors(
   }: {
     trustOrder?: boolean
     /** The interiors whose document links a live node holds. */
-    evidenceOf?: (node: LGraphNode) => ReadonlySet<string>
+    evidenceOf?: (
+      node: LGraphNode,
+      pairs: ReadonlyMap<string, NodeId>,
+    ) => ReadonlySet<string>
   } = {},
 ): InteriorMapping {
   const pairing = new InteriorPairing(docInteriors, liveNodes, evidenceOf)
@@ -5090,6 +5093,7 @@ function pairedWithoutProof(
 
 class InteriorPairing {
   private readonly mapping = new InteriorMapping()
+  private readonly freedIds = new Set<string>()
 
   result(): InteriorMapping {
     const claimed = new Set(this.mapping.values())
@@ -5121,7 +5125,10 @@ class InteriorPairing {
   constructor(
     docInteriors: readonly DocInterior[],
     liveNodes: readonly LGraphNode[],
-    evidenceOf?: (node: LGraphNode) => ReadonlySet<string>,
+    evidenceOf?: (
+      node: LGraphNode,
+      pairs: ReadonlyMap<string, NodeId>,
+    ) => ReadonlySet<string>,
     removed?: ReadonlySet<string>,
     removedElsewhere?: ReadonlyMap<string, StampKey | undefined>,
   ) {
@@ -5134,6 +5141,16 @@ class InteriorPairing {
     const formerIdsKnown =
       removed !== undefined &&
       [...removed].every((id) => docIds.has(id) || liveIds.has(id))
+    // A replacement may copy both the position and saved values of a deleted
+    // seed. Only wiring or its own live id can identify it after id reuse.
+    for (const interior of docInteriors)
+      if (
+        !formerIdsKnown &&
+        removedElsewhere?.has(interior.id) &&
+        !takenElsewhere.has(interior.id) &&
+        !existedBeforeRemoval(interior, removedElsewhere.get(interior.id))
+      )
+        this.freedIds.add(interior.id)
     const heldElsewhere = (interior: DocInterior, node: LGraphNode) =>
       removedElsewhere?.has(interior.id) === true &&
       existedBeforeRemoval(interior, removedElsewhere.get(interior.id)) &&
@@ -5145,7 +5162,8 @@ class InteriorPairing {
       (formerIdsKnown &&
         !liveIds.has(interior.id) &&
         !docIds.has(String(node.id)))
-    this.evidenceOf = evidenceOf ?? (() => NO_LINK_EVIDENCE)
+    this.evidenceOf = (node) =>
+      evidenceOf?.(node, this.mapping) ?? NO_LINK_EVIDENCE
     const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
     this.docs = []
     for (const interior of docInteriors) {
@@ -5173,6 +5191,7 @@ class InteriorPairing {
   private open(interior: DocInterior): LGraphNode[] {
     return this.lives.filter(
       (node) =>
+        (!this.freedIds.has(interior.id) || String(node.id) === interior.id) &&
         !this.ownedElsewhere(node, interior.id) &&
         !contradictsValues(interior, node),
     )
@@ -5184,10 +5203,19 @@ class InteriorPairing {
    * evidence, unlike count or position.
    */
   pairByLinks(): void {
+    // Each proven endpoint may identify another link across a renumbered id.
+    let remaining: number
+    do {
+      remaining = this.docs.length
+      this.pairLinkedEndpoints()
+    } while (this.docs.length < remaining)
+  }
+
+  private pairLinkedEndpoints(): void {
     for (const interior of this.docs) {
       if (interior.type === undefined) continue
       const node = only(
-        this.open(interior).filter((live) => {
+        this.lives.filter((live) => {
           const ids = this.evidenceOf(live)
           return (
             live.type === interior.type &&
@@ -5237,6 +5265,7 @@ class InteriorPairing {
   private contenders(node: LGraphNode, minimum: number): DocInterior[] {
     const docs = this.docs.filter(
       (doc) =>
+        (!this.freedIds.has(doc.id) || String(node.id) === doc.id) &&
         hasEvidence(doc, node, minimum, this.renumbered) &&
         !contradictsValues(doc, node),
     )
@@ -5337,11 +5366,15 @@ function existedBeforeRemoval(
   interior: DocInterior,
   removal: StampKey | undefined,
 ): boolean {
-  if (!interior.stamped || interior.readded) return true
+  if (!interior.stamped) return true
   return (
     removal !== undefined &&
     interior.addedAt !== undefined &&
-    interior.addedAt[0] <= removal[0]
+    // Equal counters from independent actors can still represent a collision.
+    // Within one batch a freed id is no evidence of a prior collision.
+    (interior.addedAt[0] < removal[0] ||
+      (interior.addedAt[0] === removal[0] &&
+        interior.addedAt[1] !== removal[1]))
   )
 }
 
@@ -5422,6 +5455,7 @@ function mergeInteriorKeys(
 }
 
 interface HeldRecoveryInput {
+  nodeStampOf: (key: string) => StampKey | undefined
   subgraph: LGraph
   types: ReadonlyMap<string, string | undefined>
   nodes: ReadonlySet<string> | undefined
@@ -5443,6 +5477,7 @@ function heldRecoveries({
   links = new Set(),
   docLinks,
   stampOf,
+  nodeStampOf,
   liveOf,
 }: HeldRecoveryInput): {
   all: boolean
@@ -5459,7 +5494,8 @@ function heldRecoveries({
   const heldNodes = new Set(
     [...nodes].filter(
       (key) =>
-        seen.held.has(key) || seen.covers(stampOf('interior_node_order', key)),
+        seen.held.has(key) ||
+        seen.covers(stampOf('interior_node_order', key) ?? nodeStampOf(key)),
     ),
   )
   const touchesHeld = (link: InteriorLink | null | undefined) =>
@@ -5576,7 +5612,10 @@ interface RecoveredPairingInput {
   removed: ReadonlySet<string>
   removedElsewhere?: ReadonlyMap<string, StampKey | undefined>
   /** The interiors whose document links a live node holds. */
-  evidenceOf?: (node: LGraphNode) => ReadonlySet<string>
+  evidenceOf?: (
+    node: LGraphNode,
+    pairs: ReadonlyMap<string, NodeId>,
+  ) => ReadonlySet<string>
 }
 
 /**

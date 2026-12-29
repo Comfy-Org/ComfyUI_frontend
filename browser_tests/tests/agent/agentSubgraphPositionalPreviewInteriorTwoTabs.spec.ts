@@ -216,6 +216,53 @@ test.describe(
   'Agent positional saved values with a preview ahead across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930
+    test('a replacement using a freed root id gets its own saver without the stale preview', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const minted = structuredClone(seed)
+      const root = minted.nodes.find((n) => n.id === LOWER_ID)!
+      minted.nodes.push({ ...root, id: 50 })
+      minted.last_node_id = 50
+      const doc = agentSubgraphHostDocFor(minted, {
+        widgetCatalog: AGENT_EMPTY_WIDGET_CATALOG,
+      })
+      doc.apply([
+        {
+          op: 'delete_node',
+          path: [HOST_ID],
+          node_id: LOWER_ID,
+          removed_links: [],
+        },
+      ])
+      const replacement = addSaver(LOWER_ID)
+      Object.assign(replacement, { node_id: 50 })
+      Object.assign(replacement.node, { id: 50 })
+      doc.apply([
+        { op: 'delete_node', node_id: 50, removed_links: [] },
+        replacement,
+      ])
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, seed)
+      try {
+        const [upper, stale] = expected({})
+        await expectEveryTab(fresh.tabs, [
+          upper,
+          stale,
+          { ...stale, previewFirst: false },
+        ])
+        fresh.broadcast(feedSaver(doc, 50, 42))
+        await expectEveryTab(fresh.tabs, [
+          upper,
+          stale,
+          { ...stale, previewFirst: false, fedBySampler: true },
+        ])
+      } finally {
+        await fresh.close()
+      }
+    })
+
     for (const { label, host } of [
       { label: 'added by a peer', host: () => hostWithAddedSavers(LOWER_ID) },
       {

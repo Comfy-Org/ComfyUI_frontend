@@ -1379,3 +1379,196 @@ describe('subgraph interior identity on reopen', () => {
     })
   })
 })
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930
+function replacementScenario() {
+  const s = start(['prompt', 'sink'])
+  const stale = s.subgraph.nodes.find((n) => n.type === 'sink')!
+  mountPreview(stale)
+  apply(s, rootNode(50), 1)
+  apply(s, { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] }, 2)
+  const del = { op: 'delete_node' as const, node_id: 50, removed_links: [] }
+  const add = interiorSink(50, [...stale.pos])
+  return { s, stale, del, add }
+}
+
+function expectSeparateSink({
+  s,
+  stale,
+}: ReturnType<typeof replacementScenario>) {
+  const send = reopen(s)
+  apply(
+    s,
+    {
+      op: 'connect',
+      path: ['1'],
+      link_id: 40,
+      from_node: 7,
+      from_slot: 0,
+      to_node: 50,
+      to_slot: 0,
+      link_type: 'NUMBER',
+    },
+    7,
+  )
+  send()
+  expect(stale.inputs[0].link).toBeNull()
+  expect(
+    s.subgraph.nodes.some(
+      (n) => n !== stale && Number(n.inputs[0].link) === 40,
+    ),
+  ).toBe(true)
+  expect(s.subgraph.nodes.filter((n) => n.type === 'sink')).toHaveLength(2)
+}
+it('keeps a replacement separate when a root id is freed in the same batch', () => {
+  const scenario = replacementScenario()
+  const { s, del, add } = scenario
+  const ops: Op[] = [del, add].map((op, i): Op => ({
+    ...op,
+    actor: 'agent:peer',
+    base_version: 3,
+    stamp: [3, 'agent:peer'],
+    op_id: 'batch-' + i,
+  }))
+  expect(
+    applyOps(s.hostDoc, ops, s.catalog).outcomes.map((o) => o.outcome),
+  ).toEqual(['applied', 'applied'])
+  expectSeparateSink(scenario)
+})
+it('keeps a replacement separate after redo under a freed root id', () => {
+  const scenario = replacementScenario()
+  const { s, del, add } = scenario
+
+  apply(s, del, 3)
+  apply(s, add, 4)
+  apply(s, { ...del, path: ['1'] }, 5)
+  apply(s, add, 6)
+  expectSeparateSink(scenario)
+})
+
+it.for([60, 7])('keeps an edited readded sink wired to source %i', (source) => {
+  const s = start(['prompt', 'sink'], { positional: true })
+  const add: GraphOperation = {
+    op: 'add_node',
+    path: ['1'],
+    node_id: 50,
+    class_type: 'positional_sink',
+    pos: [500, 500],
+    node: {
+      id: 50,
+      type: 'positional_sink',
+      pos: [500, 500],
+      outputs: [],
+      inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+      widgets_values: [5],
+    },
+  }
+  apply(
+    s,
+    {
+      op: 'add_node',
+      path: ['1'],
+      node_id: 60,
+      class_type: 'prompt',
+      pos: [0, 0],
+      node: {
+        id: 60,
+        type: 'prompt',
+        pos: [0, 0],
+        inputs: [],
+        outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+        widgets_values: [1],
+      },
+    },
+    1,
+  )
+  apply(s, add, 2)
+  apply(
+    s,
+    { op: 'delete_node', path: ['1'], node_id: 50, removed_links: [] },
+    3,
+  )
+  apply(s, add, 4)
+  apply(
+    s,
+    {
+      op: 'connect',
+      path: ['1'],
+      link_id: 41,
+      from_node: source,
+      from_slot: 0,
+      to_node: 50,
+      to_slot: 0,
+      link_type: 'NUMBER',
+    },
+    5,
+  )
+  reopen(s)
+  const sink = s.subgraph.nodes.find((n) => n.type === 'positional_sink')!
+  expect(Number(sink.inputs[0].link)).toBe(41)
+  sink.widgets![0].value = 9
+  mountPreview(sink, 0)
+  reopen(s)
+  expect(
+    s.subgraph.nodes.filter((n) => n.type === 'positional_sink'),
+  ).toHaveLength(1)
+  expect(Number(sink.inputs[0].link)).toBe(41)
+  expect(sink.widgets![0].name).toBe('$$canvas-image-preview')
+})
+
+it('does not resurrect a locally deleted readded positional seed past a later held peer node', () => {
+  const state = start(['prompt', 'positional_sink'], {
+    positional: true,
+  })
+  const stale = state.subgraph.nodes.find((n) => n.type === 'positional_sink')!
+  apply(
+    state,
+    { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+    1,
+  )
+  apply(
+    state,
+    {
+      op: 'add_node',
+      path: ['1'],
+      node_id: 8,
+      class_type: 'positional_sink',
+      pos: [...stale.pos],
+      node: {
+        id: 8,
+        type: 'positional_sink',
+        pos: [...stale.pos],
+        inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+        outputs: [],
+        widgets_values: [2],
+      },
+    },
+    2,
+  )
+  apply(
+    state,
+    {
+      op: 'add_node',
+      path: ['1'],
+      node_id: 50,
+      class_type: 'sink',
+      pos: [600, 600],
+      node: {
+        id: 50,
+        type: 'sink',
+        pos: [600, 600],
+        inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+        outputs: [],
+      },
+    },
+    5,
+  )
+  reopen(state)
+  const held = state.subgraph.nodes.filter((n) => n.type === 'positional_sink')
+  expect(held).toHaveLength(1)
+  state.subgraph.remove(held[0])
+  reopen(state)
+  expect(
+    state.subgraph.nodes.filter((n) => n.type === 'positional_sink'),
+  ).toHaveLength(0)
+})
