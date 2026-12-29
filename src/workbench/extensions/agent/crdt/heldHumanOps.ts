@@ -32,17 +32,22 @@ function isStoredStamp(stamp: unknown): boolean {
   )
 }
 
+function isStoredPath(path: unknown): boolean {
+  return Array.isArray(path) && path.every((id) => typeof id === 'string')
+}
+
 /**
  * Whether `value` carries the whole envelope the sender measures and resends
  * by. An op missing any of it could not be resent, so it must not be held.
  */
 function isStoredOp(value: unknown): value is Op {
   if (typeof value !== 'object' || value === null) return false
-  const op = value as Partial<Record<keyof Op, unknown>>
+  const op = value as Partial<Record<keyof Op | 'path', unknown>>
   return (
     typeof op.op === 'string' &&
     typeof op.op_id === 'string' &&
     typeof op.actor === 'string' &&
+    (op.path === undefined || isStoredPath(op.path)) &&
     Number.isSafeInteger(op.base_version) &&
     isStoredStamp(op.stamp)
   )

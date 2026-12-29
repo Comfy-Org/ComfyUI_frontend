@@ -148,4 +148,24 @@ describe('heldHumanOps', () => {
     sessionStorage.setItem('Comfy.Agent.HeldHumanOps', stored)
     expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([])
   })
+
+  it('drops a stored op whose path is not an array of ids', async () => {
+    const before = await loadPage()
+    before.recordHeldHumanOps(
+      'tab-0',
+      new Map([
+        [
+          'wf-a',
+          [
+            {
+              lineageSeq: 3,
+              ops: [{ ...op('a1'), path: '1' } as unknown as Op],
+            },
+          ],
+        ],
+      ]),
+    )
+
+    expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([])
+  })
 })
