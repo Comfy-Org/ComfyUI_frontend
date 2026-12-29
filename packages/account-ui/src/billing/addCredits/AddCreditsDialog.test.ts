@@ -1012,6 +1012,38 @@ describe('AddCreditsDialog with a single-use checkout', () => {
 })
 
 describe('AddCreditsDialog refusals', () => {
+  it('moves focus to the refusal of a checkout the customer asked for', async () => {
+    const { ports, user } = renderDialog()
+    ports.refuse({ kind: 'checkout_failed' })
+
+    await user.click(continueButton())
+
+    expect(await screen.findByRole('alert')).toHaveFocus()
+  })
+
+  it('moves focus to a refusal that replaces the notice of an earlier top-up', async () => {
+    const { ports, user } = renderDialog({
+      pendingTopup: { kind: 'processing' },
+    })
+    ports.refuse({ kind: 'checkout_failed' })
+    expect(screen.getByRole('status')).toBeVisible()
+
+    await user.click(continueButton())
+
+    expect(await screen.findByRole('alert')).toHaveFocus()
+  })
+
+  it('keeps focus in the amount field when a refusal arrives while typing', async () => {
+    const { rerender, user } = renderDialog()
+    const amount = screen.getByTestId('add-credits-amount-input')
+    await user.type(amount, '30')
+
+    await rerender({ canTopUp: false })
+
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(amount).toHaveFocus()
+  })
+
   it('shows the above-limit notice without a numeric limit', async () => {
     const { ports, user } = renderDialog()
     ports.refuse({ kind: 'amount_above_max' })
