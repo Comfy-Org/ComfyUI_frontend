@@ -1079,6 +1079,7 @@ export type CustomDeploymentTelemetryEvent =
         stage: 'eligible' | 'shown' | 'dismissed' | 'clicked'
         destination?: 'plans' | 'top_up'
         event_id: string
+        timestamp: string
       }
     }
   | {

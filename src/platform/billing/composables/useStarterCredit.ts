@@ -11,7 +11,7 @@ import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdenti
 
 const offerSchema = z.object({
   workspace_id: z.string().min(1),
-  offer_ref: z.string().min(1),
+  offer_ref: z.string().regex(/^\S{1,256}$/),
   state: z.enum(['active', 'exhausted', 'expired']),
   scope: z.enum(['dev_platform', 'shared']),
   amount_cents: z.literal(1000).optional(),
@@ -100,6 +100,7 @@ export function recordCreditMessage(
       reason,
       stage,
       event_id,
+      timestamp: new Date().toISOString(),
       ...(destination && { destination }),
     },
   })
