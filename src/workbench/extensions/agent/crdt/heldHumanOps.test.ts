@@ -168,4 +168,42 @@ describe('heldHumanOps', () => {
 
     expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([])
   })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#pullrequestreview-6543670378
+  it.for([
+    { label: 'numeric', path: [1] },
+    { label: 'mixed', path: ['1', 2] },
+    { label: 'null', path: null },
+  ])('keeps a stored op with a $label path', async ({ path }) => {
+    const stored = { ...op('a1'), path } as unknown as Op
+    const before = await loadPage()
+    before.recordHeldHumanOps(
+      'tab-0',
+      new Map([['wf-a', [{ lineageSeq: 3, ops: [stored] }]]]),
+    )
+
+    expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([
+      { lineageSeq: 3, ops: [stored] },
+    ])
+  })
+
+  it('drops a stored op whose path holds a non-integer id', async () => {
+    const before = await loadPage()
+    before.recordHeldHumanOps(
+      'tab-0',
+      new Map([
+        [
+          'wf-a',
+          [
+            {
+              lineageSeq: 3,
+              ops: [{ ...op('a1'), path: [1.5] } as unknown as Op],
+            },
+          ],
+        ],
+      ]),
+    )
+
+    expect((await loadPage()).takeHeldHumanOpsAtLoad('wf-a')).toEqual([])
+  })
 })

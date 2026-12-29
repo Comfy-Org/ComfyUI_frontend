@@ -32,8 +32,13 @@ function isStoredStamp(stamp: unknown): boolean {
   )
 }
 
+/** No path (`undefined` or `null`), or a route of string or integer ids. */
 function isStoredPath(path: unknown): boolean {
-  return Array.isArray(path) && path.every((id) => typeof id === 'string')
+  if (path === undefined || path === null) return true
+  return (
+    Array.isArray(path) &&
+    path.every((id) => typeof id === 'string' || Number.isSafeInteger(id))
+  )
 }
 
 /**
@@ -47,7 +52,7 @@ function isStoredOp(value: unknown): value is Op {
     typeof op.op === 'string' &&
     typeof op.op_id === 'string' &&
     typeof op.actor === 'string' &&
-    (op.path === undefined || isStoredPath(op.path)) &&
+    isStoredPath(op.path) &&
     Number.isSafeInteger(op.base_version) &&
     isStoredStamp(op.stamp)
   )
