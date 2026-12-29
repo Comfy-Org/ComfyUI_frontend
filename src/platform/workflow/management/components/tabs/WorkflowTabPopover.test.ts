@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
+import { createI18n } from 'vue-i18n'
 
 import WorkflowTabPopover from './WorkflowTabPopover.vue'
+
+const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
 
 const longWorkflowFilename = [
   'client portrait final',
@@ -18,6 +21,7 @@ describe('WorkflowTabPopover', () => {
         open: true,
         workflowFilename: longWorkflowFilename,
       },
+      global: { plugins: [i18n] },
     })
 
     const name = await screen.findByText(longWorkflowFilename, {
