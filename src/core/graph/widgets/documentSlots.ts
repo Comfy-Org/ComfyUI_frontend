@@ -117,16 +117,21 @@ function uniqueNamedReplacement(
  * An input object captured when an edit fired is followed by identity, so a
  * layout change before the edit flushes cannot redirect it to whatever input
  * now sits at `liveSlot`; a captured bound input that is gone is refused.
- * Only a name without a captured object falls back to `liveSlot`.
+ * An input that is no longer live resolves against `layout`, the input list
+ * `liveSlot` indexes, when one is given. Only a name without either falls back
+ * to `liveSlot` in the node's current inputs.
  */
 export function documentInputIndex(
   documentNames: DocumentSlotNames | null,
   input: Pick<INodeInputSlot, 'name'> | undefined,
   liveSlot: number,
   node: LGraphNode | null | undefined,
+  layout?: readonly Pick<INodeInputSlot, 'name'>[],
 ): number | undefined {
   if (documentNames === null || input === undefined) return liveSlot
   const captured = node ? node.inputs.indexOf(input as INodeInputSlot) : -1
+  if (captured === -1 && layout)
+    return layoutInputIndex(documentNames, input.name, layout, liveSlot)
   const slot = captured === -1 ? liveSlot : captured
   if (node && input.name === '') {
     const bound = documentInputBinding(node, documentNames)
@@ -148,6 +153,21 @@ function boundInputIndex(
   // name stands in by the input now at its index.
   const standIn = isLive ? undefined : node.inputs[slot]
   const index = standIn ? bound.indexOf(standIn) : -1
+  return index === -1 ? undefined : index
+}
+
+function layoutInputIndex(
+  documentNames: DocumentSlotNames,
+  name: string,
+  layout: readonly Pick<INodeInputSlot, 'name'>[],
+  slot: number,
+): number | undefined {
+  if (layout[slot]?.name !== name) return undefined
+  if (alignsWithDocument(layout, documentNames)) return slot
+  const occurrence = layout
+    .slice(0, slot)
+    .filter((candidate) => candidate.name === name).length
+  const index = nthIndexOf(documentNames, name, occurrence)
   return index === -1 ? undefined : index
 }
 

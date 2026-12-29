@@ -81,6 +81,20 @@ class TestSource extends LGraphNode {
   }
 }
 
+function shrinkingSink(inputs: readonly string[]): LGraphNode {
+  const sink = new LGraphNode('Shrinking Sink')
+  inputs.forEach((name) => sink.addInput(name, 'IMAGE'))
+  return sink
+}
+
+function connectEach(
+  source: LGraphNode,
+  sink: LGraphNode,
+  slots: readonly number[],
+): void {
+  slots.forEach((slot) => source.connect(0, sink, slot))
+}
+
 class TestSink extends LGraphNode {
   constructor() {
     super('Test Sink')
@@ -1140,6 +1154,38 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual(expected.reported)
     })
 
+    it('reports a restored interior disconnect on shrunk inputs as unrepresentable, not as a slot the document lacks', async () => {
+      const { subgraph, host, source } = seedSubgraphInterior()
+      const sink = shrinkingSink([
+        'images.image1',
+        'images.image2',
+        'videos.video1',
+      ])
+      withGraphIntentSource('load', () => {
+        subgraph.add(sink)
+        connectEach(source, sink, [0, 1, 2])
+      })
+      docRoutesInterior = (hostId, definitionId) =>
+        hostId === host.id && definitionId === subgraph.id
+      const previous = await workflowJson(graph)
+      withGraphIntentSource('load', () => {
+        source.disconnectOutput(0)
+        sink.removeInput(1)
+      })
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph),
+      })
+      await afterFlush()
+
+      expect(minted.filter((op) => op.op === 'disconnect')).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_disconnect',
+      ])
+    })
+
     it('mints a restored interior node removal through the routable host', async () => {
       const { subgraph, host, sink } = seedSubgraphInterior()
       docRoutesInterior = (hostId, definitionId) =>
@@ -1537,6 +1583,70 @@ describe('attachDocOpMinter', () => {
         expect.objectContaining({ op: 'connect', to_slot: 1 }),
       ])
     })
+
+    it.for([
+      {
+        label: 'named inputs, an input ahead removed',
+        inputs: ['images.image1', 'images.image2', 'videos.video1', 'tail'],
+        document: ['images.image1', 'images.image2', 'videos.video1', 'tail'],
+        linked: [0, 1, 2],
+        removed: [1],
+      },
+      {
+        label: 'repeated names, an input between them removed',
+        inputs: ['dup', 'x', 'dup', 'tail'],
+        document: ['dup', 'x', 'dup', 'tail'],
+        linked: [0, 2],
+        removed: [1],
+      },
+      {
+        label: 'repeated names, the first of them removed',
+        inputs: ['dup', 'dup', 'tail'],
+        document: ['dup', 'dup', 'tail'],
+        linked: [1],
+        removed: [0],
+      },
+      {
+        label: 'unprimed unnamed and blank inputs, the unnamed one removed',
+        inputs: ['', '', 'z', 'tail'],
+        document: [undefined, '', 'z', 'tail'],
+        linked: [1, 2],
+        removed: [0],
+      },
+      {
+        label: 'an unchanged layout',
+        inputs: ['images.image1', 'images.image2', 'videos.video1', 'tail'],
+        document: ['images.image1', 'images.image2', 'videos.video1', 'tail'],
+        linked: [0, 1, 2],
+        removed: [],
+      },
+    ])(
+      'a restore that disconnects and shrinks the inputs addresses each removed link by its own document input: $label',
+      async ({ inputs, document, linked, removed }) => {
+        const source = new TestSource()
+        const sink = shrinkingSink(inputs)
+        withGraphIntentSource('load', () => {
+          graph.add(source)
+          graph.add(sink)
+          connectEach(source, sink, linked)
+        })
+        docInputNames = (nodeId) => (nodeId === sink.id ? document : null)
+
+        await restoreThrough(() => {
+          source.disconnectOutput(0)
+          removed.toReversed().forEach((slot) => sink.removeInput(slot))
+        })
+        await afterFlush()
+
+        const slots = minted.flatMap((op) =>
+          op.op === 'disconnect' && typeof op.to_slot === 'number'
+            ? [op.to_slot]
+            : [],
+        )
+        expect(slots.toSorted((a, b) => a - b)).toEqual(linked)
+        expect(reportedErrorTypes()).toEqual([])
+      },
+    )
 
     it('mints nothing for a link on a slot the document lacks, reporting once', async () => {
       const { source, sink } = seedReorderedSink()

@@ -276,6 +276,7 @@ interface LinkTarget {
 
 type DisconnectTarget = Omit<LinkTarget, 'input'> & {
   input: Pick<INodeInputSlot, 'name'> | undefined
+  layout?: readonly Pick<INodeInputSlot, 'name'>[]
 }
 
 type PendingLinkOp =
@@ -2048,6 +2049,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         target.input,
         target.liveSlot,
         target.node,
+        entry.target.layout,
       )
       if (slot !== undefined) return [{ ...entry.operation, to_slot: slot }]
     } else {
@@ -2396,6 +2398,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           node: target,
           input: serializedInput(before, link),
           liveSlot: link.target_slot,
+          layout: before.nodes.get(link.target_id)?.inputs,
         },
       })
     }
