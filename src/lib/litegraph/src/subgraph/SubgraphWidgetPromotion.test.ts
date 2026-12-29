@@ -10,7 +10,15 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { fromAny } from '@total-typescript/shoehorn'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import {
   appendQuarantine,
@@ -2449,6 +2457,55 @@ describe('SubgraphWidgetPromotion', () => {
           )
         },
       )
+
+      it('keeps a saved prompt over a legacy migration value on ordinary named load', () => {
+        const subgraph = createTestSubgraph({
+          inputs: [{ name: 'prompt', type: 'STRING' }],
+        })
+        const { node: interiorNode } = createNodeWithWidget(
+          'Interior',
+          'text',
+          'interior default',
+          'STRING',
+        )
+        subgraph.add(interiorNode)
+        subgraph.inputNode.slots[0].connect(
+          interiorNode.inputs[0],
+          interiorNode,
+        )
+
+        const original = LiteGraph.namedValuesRestore
+        onTestFinished(() => {
+          LiteGraph.namedValuesRestore = original
+        })
+        LiteGraph.namedValuesRestore = true
+
+        const host = createTestSubgraphNode(subgraph)
+        const saved = host.serialize()
+        host.configure({
+          ...saved,
+          widgets_values: ['edited prompt'],
+          widgets_values_named: { prompt: 'edited prompt' },
+          properties: {
+            ...saved.properties,
+            proxyWidgetErrorQuarantine: [
+              {
+                originalEntry: [
+                  '-1',
+                  'prompt',
+                ] satisfies SerializedProxyWidgetTuple,
+                reason: 'missingSourceNode',
+                hostValue: 'value at migration',
+                attemptedAtVersion: 1,
+              },
+            ],
+          },
+        })
+
+        expect(promotedWidgetStateByName(host, 'prompt').value).toBe(
+          'edited prompt',
+        )
+      })
 
       it('keeps an edit made after migration when the workflow is saved and reopened', () => {
         const subgraph = createTestSubgraph({

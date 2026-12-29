@@ -612,16 +612,20 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     this._stageHiddenInputNames(
       parseHiddenInputNames(info.properties?.[HIDDEN_INPUTS_PROPERTY]),
     )
+    if (
+      !options?.restoreNamed &&
+      info.widgets_values_named &&
+      LiteGraph.namedValuesRestore
+    )
+      return
+
     const { restoreNamed, named } = createWidgetRestorationState(
       info,
       nodeDefinition(this)?.fallbackWidgetsValuesNames,
       options,
     )
-    const keepLegacyPositional =
-      !options?.restoreNamed &&
-      (!info.widgets_values_named || !LiteGraph.namedValuesRestore)
     this._applyPromotedWidgetValues(
-      !restoreNamed || keepLegacyPositional ? info.widgets_values : undefined,
+      !restoreNamed || !options?.restoreNamed ? info.widgets_values : undefined,
       restoreNamed ? named : undefined,
       restoreNamed
         ? info.properties?.proxyWidgetErrorQuarantine

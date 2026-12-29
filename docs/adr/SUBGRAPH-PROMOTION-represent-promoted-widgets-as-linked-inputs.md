@@ -168,7 +168,9 @@ Valid legacy entries that cannot be repaired are persisted in
 promoted widgets or links and are not used for app-mode/favorites identity.
 On load, a legacy host entry (`-1`) can recover its saved value for an existing
 promoted input of the same name. That value, including `null`, takes precedence
-over a named or positional widget value for that input.
+over a named or positional widget value for that input when recovery runs.
+Ordinary loads using the global named-values setting and a saved named map skip
+recovery so a migration-time value cannot overwrite a later edit.
 
 Quarantine entries preserve enough information to avoid data loss and support
 future tooling:
