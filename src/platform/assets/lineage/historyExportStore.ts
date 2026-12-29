@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
@@ -23,6 +23,7 @@ const NOTICE_MS = 3000
 /** Exports of several files' history that keep running while the user works. */
 export const useHistoryExportStore = defineStore('historyExport', () => {
   const running = shallowRef<RunningExport[]>([])
+  const isPanelExpanded = ref(true)
   const toast = useToast()
   const failureToastId = createToastId()
 
@@ -71,6 +72,7 @@ export const useHistoryExportStore = defineStore('historyExport', () => {
       return false
     }
     const { task_id: taskId } = started.data
+    isPanelExpanded.value = true
     if (!find(taskId)) void follow(taskId, assetIds.length)
     return true
   }
@@ -83,5 +85,10 @@ export const useHistoryExportStore = defineStore('historyExport', () => {
     announceCanceled()
   }
 
-  return { running, start, cancel }
+  /** Folds the progress panel, which shows above dialogs, off their buttons. */
+  function makeRoomForDialog() {
+    isPanelExpanded.value = false
+  }
+
+  return { running, isPanelExpanded, start, cancel, makeRoomForDialog }
 })

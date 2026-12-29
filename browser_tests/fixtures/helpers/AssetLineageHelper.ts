@@ -1,6 +1,7 @@
 import type { StatusWsMessage } from '@comfyorg/api-client/executionTypes'
 import type {
   Asset,
+  AssetDownloadResponse,
   AssetLineageResponse,
   CreateLineageTraceExportData,
   ListAssetsResponse,
@@ -18,6 +19,7 @@ import {
   GENERATED_FILE_JOB_ROW,
   GENERATED_FILE_LINEAGE,
   HISTORY_UNAVAILABLE,
+  OTHER_RUN_FILE,
   SECOND_OUTPUT,
   SOURCE_FILE,
   SOURCE_FILE_LINEAGE,
@@ -102,6 +104,27 @@ export class AssetLineageHelper {
   async addSecondOutput() {
     await this.page.route('**/api/assets?**', (route) =>
       listFiles(FILES_OF_TWO_OUTPUT_RUN, route),
+    )
+  }
+
+  async addOtherRun() {
+    await this.page.route('**/api/assets?**', (route) =>
+      listFiles([...FILES, OTHER_RUN_FILE], route),
+    )
+  }
+
+  /** Accepts every export as its own task and never finishes one. */
+  async keepExportsRunning() {
+    await this.page.route('**/api/assets/lineage/export', (route) => {
+      this.exportRequests.push(route.request().postDataJSON())
+      const started: AssetDownloadResponse = {
+        ...EXPORT_STARTED,
+        task_id: crypto.randomUUID(),
+      }
+      return route.fulfill({ ...jsonRoute(started), status: 202 })
+    })
+    await this.page.route('**/api/tasks/*', (route) =>
+      route.fulfill(jsonRoute(EXPORT_RUNNING)),
     )
   }
 

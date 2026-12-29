@@ -2,6 +2,7 @@ import { assetLineageFixture as test } from '@e2e/fixtures/assetLineageFixture'
 import {
   EXPORT_FILE_NAME,
   GENERATED_FILE,
+  OTHER_RUN_FILE,
   SECOND_OUTPUT,
   SOURCE_FILE,
 } from '@e2e/fixtures/data/assetLineage'
@@ -178,6 +179,32 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
       await expect(toast.toastSuccesses).toContainText('History downloaded')
       await expect(assetsTab.exportHistoryPanel).toBeHidden()
       await expect(assetsTab.selectionCountButton).toHaveText('2 selected')
+    })
+
+    test('starts another export while one is still running', async ({
+      assetDetails,
+      lineage,
+    }) => {
+      await lineage.addOtherRun()
+      await lineage.keepExportsRunning()
+      const assetsTab = await lineage.selectGeneratedFile()
+      await assetsTab.exportHistoryButton.click()
+      await assetDetails.confirmExportButton.click()
+      await expect(assetsTab.exportHistoryPanel).toContainText(
+        'Preparing the ZIP for 1 file…',
+      )
+
+      await assetsTab.getAssetCardByName('harbor-night').click()
+      await assetsTab.exportHistoryButton.click()
+      await assetDetails.confirmExportButton.click()
+
+      await expect(assetsTab.exportHistoryPanel).toContainText(
+        'Preparing 2 ZIPs…',
+      )
+      expect(lineage.exportRequests).toEqual([
+        { asset_ids: [GENERATED_FILE.id] },
+        { asset_ids: [OTHER_RUN_FILE.id] },
+      ])
     })
   })
 })

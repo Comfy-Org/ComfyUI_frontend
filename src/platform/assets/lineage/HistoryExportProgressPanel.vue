@@ -74,7 +74,8 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
-import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
@@ -84,7 +85,7 @@ type RunningExports = ReturnType<typeof useHistoryExportStore>['running']
 
 const { t } = useI18n()
 const historyExports = useHistoryExportStore()
-const isExpanded = ref(true)
+const { isPanelExpanded: isExpanded } = storeToRefs(historyExports)
 
 const shownExports = computed<RunningExports>((lastShown) =>
   historyExports.running.length > 0

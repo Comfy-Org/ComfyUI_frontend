@@ -74,6 +74,7 @@ function close() {
 }
 
 onMounted(() => {
+  historyExports.makeRoomForDialog()
   if (!isOverLimit) void findFiles()
 })
 </script>

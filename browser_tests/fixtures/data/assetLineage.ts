@@ -49,6 +49,13 @@ export const SECOND_OUTPUT: Asset = {
   created_at: '2026-12-02T08:59:30Z',
 }
 
+export const OTHER_RUN_FILE: Asset = {
+  ...SECOND_OUTPUT,
+  id: '7c1f1c52-3b0e-4c39-9b8e-0d5f3f1f7a0a',
+  name: 'harbor-night.png',
+  job_id: '7c1f1c52-3b0e-4c39-9b8e-0d5f3f1f7a0b',
+}
+
 export const GENERATED_FILE_LINEAGE: AssetLineageResponse = {
   asset: {
     id: GENERATED_FILE.id,
