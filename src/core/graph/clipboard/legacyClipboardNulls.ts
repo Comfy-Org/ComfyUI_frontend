@@ -6,11 +6,7 @@ const LEGACY_NULLABLE_NODE_KEYS = [
   'bgcolor',
 ] as const
 
-/**
- * Drops legacy `null`s that the strict clipboard schema rejects, in place.
- * Older workflows store `slot_index: null` on slots; loading tolerates it, so
- * the nulls survive into later copies and saved workflows.
- */
+/** Drops legacy `null`s the strict clipboard schema rejects, in place. */
 export function dropLegacyNodeNulls<T extends readonly unknown[]>(nodes: T): T {
   for (const node of nodes) {
     if (!isRecord(node)) continue
