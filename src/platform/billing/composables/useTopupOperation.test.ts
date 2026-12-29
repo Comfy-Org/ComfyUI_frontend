@@ -1,5 +1,6 @@
 import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
+import type { TopupAutoTopUpSettings } from '@comfyorg/ingest-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
@@ -15,6 +16,10 @@ import {
 } from '@/platform/billing/sdk/billingSdkTestUtils'
 import type { HostedCheckoutSession } from '@/platform/billing/sdk/topupOperationView'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import {
+  ingestApiClient,
+  setIngestApiAuth,
+} from '@/platform/remote/ingest/ingestApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 vi.mock(import('firebase/auth'))
@@ -416,6 +421,11 @@ describe('useTopupOperation', () => {
       code: 'TOPUP_CHECKOUT_UNAVAILABLE',
     }
     const returnUrl = 'https://cloud.comfy.org/topup-return'
+    const autoTopUp: TopupAutoTopUpSettings = {
+      threshold_credits: 1000,
+      target_credits: 11_550,
+      monthly_budget_cents: null,
+    }
 
     const rails = [
       {
@@ -476,21 +486,40 @@ describe('useTopupOperation', () => {
           ...rail,
           name: 'a busy then not-payable checkout',
           outcomes: [busy, notPayable, 'https://stripe/new'],
+          autoTopUp: undefined,
         },
         {
           ...rail,
           name: 'an unavailable checkout',
           outcomes: [unavailable, 'https://stripe/new'],
+          autoTopUp: undefined,
+        },
+        {
+          ...rail,
+          name: 'a busy checkout that turns on auto top-up',
+          outcomes: [busy, 'https://stripe/new'],
+          autoTopUp,
+        },
+        {
+          ...rail,
+          name: 'an unavailable checkout that turns on auto top-up',
+          outcomes: [unavailable, 'https://stripe/new'],
+          autoTopUp,
         },
       ]),
     )(
       'mints a fresh checkout after $name on the $rail rail',
-      async ({ flagOn, mint, outcomes }) => {
+      async ({ flagOn, mint, outcomes, autoTopUp }) => {
         flagState.billingSdkRailEnabled = flagOn
         const mintCheckout = mint(outcomes)
 
         const outcome = await settle(
-          useTopupOperation().createHostedCheckout(1000, returnUrl),
+          useTopupOperation().createHostedCheckout(
+            1000,
+            returnUrl,
+            undefined,
+            autoTopUp,
+          ),
         )
 
         expect(outcome).toEqual({ url: 'https://stripe/new' })
@@ -527,6 +556,53 @@ describe('useTopupOperation', () => {
         expect(mintCheckout).toHaveBeenCalledTimes(attempts)
       },
     )
+
+    it.for(rails)(
+      'refuses a not-payable checkout that turns on auto top-up at once on the $rail rail',
+      async ({ flagOn, mint }) => {
+        flagState.billingSdkRailEnabled = flagOn
+        const mintCheckout = mint([notPayable, 'https://stripe/new'])
+
+        const outcome = await settle(
+          useTopupOperation().createHostedCheckout(
+            1000,
+            returnUrl,
+            undefined,
+            autoTopUp,
+          ),
+        )
+
+        expect(outcome).toMatchObject({ error: notPayable })
+        expect(mintCheckout).toHaveBeenCalledOnce()
+      },
+    )
+
+    it('retries a plain not-payable checkout with a fresh key on the legacy rail', async () => {
+      flagState.billingSdkRailEnabled = false
+      setIngestApiAuth({
+        getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
+        getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer token' }),
+        attachRetryInterceptor: () => {},
+      })
+      const post = vi
+        .spyOn(ingestApiClient, 'post')
+        .mockRejectedValueOnce(
+          new WorkspaceApiError('refused', notPayable.status, notPayable.code),
+        )
+        .mockResolvedValueOnce({ data: { checkout_url: 'https://stripe/new' } })
+
+      const outcome = await settle(
+        useTopupOperation().createHostedCheckout(1000, returnUrl),
+      )
+
+      expect(outcome).toEqual({ url: 'https://stripe/new' })
+      const keys = post.mock.calls.map(([, body]) => body)
+      expect(keys).toEqual([
+        expect.objectContaining({ idempotency_key: expect.any(String) }),
+        expect.objectContaining({ idempotency_key: expect.any(String) }),
+      ])
+      expect(keys[0]).not.toEqual(keys[1])
+    })
 
     it.for(rails)(
       'sends no retry once the scope aborts during the backoff on the $rail rail',

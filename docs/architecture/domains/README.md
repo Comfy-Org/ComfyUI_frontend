@@ -24,6 +24,14 @@ pnpm test:unit tools/architecture
 
 Owners come from `CODEOWNERS`; records do not repeat them.
 
+Omitted `publicExcludes` and `adrs` default to empty lists.
+`characterizationScenarios` and `compatibilityPromises` are optional; include
+them when they document behavior or commitments worth preserving.
+
+Pure formatting, math, and type-guard utilities belong to
+`shared-foundation`. Separate records are useful when they express distinct
+ownership or dependency constraints, not just different utility names.
+
 ## Module paths
 
 A module path is a file or a directory ending in `/**` under `src/` or
@@ -73,11 +81,22 @@ Records do not declare which domains they depend on or who may import them.
 other domain it imports, with the number of file-to-file imports, read from
 Fallow's module graph.
 
+List public files explicitly or declare a directory ending in `/**` in
+`publicEntryPoints`. A directory entry expands to source files owned by that
+domain. Tests, stories, mocks, fixtures, and files in private or internal
+directories are excluded. Use `publicExcludes` for additional files or
+directories that must remain private. More specific feature ownership still
+applies inside a shared directory.
+
 The pre-push hook and the `CI: Fallow` job run `fallow audit` with the
 `new-only` gate, so only newly introduced violations fail. Existing violations
 are inherited findings, and `pnpm exec fallow dead-code --boundary-violations`
 lists them. An empty `publicEntryPoints` list means the domain has no supported
-API yet. To add one, list a tested entry point, then migrate callers to it.
+API yet. To add one, declare the supported entry point, then migrate callers
+to it. Tests protect meaningful caller behavior and compatibility contracts;
+cataloging an existing API does not require a new test per file or trivial icon.
+Boundary tests must still distinguish allowed reuse from forbidden imports,
+including access to excluded or feature-owned files.
 
 Imports through `@comfyorg/*` reach package source only because each package
 export lists the package's own name as its first condition, pointing at `src`,

@@ -4671,6 +4671,11 @@
   },
   "projects": {
     "newProject": "New project",
+    "defaultRunRestricted": {
+      "message": "Your workspace admin only lets members run inside projects. Switch to one of your projects to run.",
+      "noProjectMessage": "Your workspace admin only lets members run inside projects. Ask them to add you to a project.",
+      "switchProject": "Switch project"
+    },
     "assetsVisibilityNotice": "Everyone with access to this project can see media uploaded or generated here.",
     "assetOpenError": "Couldn't open this item",
     "notFound": {
@@ -8085,7 +8090,7 @@
       "title": "Auto top-up is on",
       "summary": "Below {threshold} credits, tops up to {target}.",
       "limit": "Up to {limit} a month.",
-      "noLimit": "No monthly limit.",
+      "checkLimit": "Check your monthly limit in Billing.",
       "done": "Done"
     },
     "autoTopUpFailed": {

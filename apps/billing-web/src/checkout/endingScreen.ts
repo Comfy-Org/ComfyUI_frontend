@@ -34,15 +34,16 @@ type RefusalCopy =
   | 'sales_managed'
   | 'unfinished'
   | 'change_unnamed'
+  | 'purchase_superseded'
   | 'purchase_ended'
   | 'tax_classification_required'
   | 'unknown'
 
-const ENDED_PURCHASE_CODES: ReadonlySet<string> = new Set([
-  'PURCHASE_SUPERSEDED',
-  'PURCHASE_EXPIRED',
-  'PURCHASE_NOT_FOUND',
-  'PURCHASE_NOT_PAYABLE_HERE',
+const ENDED_PURCHASE_COPY: ReadonlyMap<string, RefusalCopy> = new Map([
+  ['PURCHASE_SUPERSEDED', 'purchase_superseded'],
+  ['PURCHASE_EXPIRED', 'purchase_ended'],
+  ['PURCHASE_NOT_FOUND', 'purchase_ended'],
+  ['PURCHASE_NOT_PAYABLE_HERE', 'purchase_ended'],
 ])
 
 const REFUSAL_COPY: Readonly<Record<CapabilityDenialReason, RefusalCopy>> = {
@@ -210,7 +211,7 @@ function refusedEnding(
     return {
       kind: 'refused',
       code,
-      copy: ENDED_PURCHASE_CODES.has(code) ? 'purchase_ended' : 'unknown',
+      copy: ENDED_PURCHASE_COPY.get(code) ?? 'unknown',
       ...(message === undefined ? {} : { serverMessage: message }),
     }
   }

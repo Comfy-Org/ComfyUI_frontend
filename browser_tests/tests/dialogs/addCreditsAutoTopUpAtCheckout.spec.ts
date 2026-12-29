@@ -55,11 +55,75 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
           })
         })
 
-        await expect(
-          dialog.root.getByTestId('add-credits-auto-top-up-on'),
-        ).toBeVisible()
+        const result = dialog.root.getByTestId('add-credits-auto-top-up-on')
+        await expect(result).toBeVisible()
+        await expect(result).toContainText('Up to $60,000 a month.')
       },
     )
+
+    test.describe('when Cloud refuses the first checkout as not payable', () => {
+      let checkoutKeys: (string | undefined)[]
+
+      test.beforeEach(async ({ page }) => {
+        checkoutKeys = []
+        const checkout = '**/api/billing/topup/checkout'
+        await page.route(checkout, (route) => {
+          checkoutKeys.push(route.request().headers()['idempotency-key'])
+          return route.fulfill({ json: AUTO_TOP_UP_CHECKOUT })
+        })
+        await page.route(
+          checkout,
+          (route) => {
+            checkoutKeys.push(route.request().headers()['idempotency-key'])
+            return route.fulfill({
+              status: 409,
+              json: {
+                code: 'TOPUP_CHECKOUT_NOT_PAYABLE',
+                message: 'start a new purchase',
+              },
+            })
+          },
+          { times: 1 },
+        )
+      })
+
+      test('sends a plain top-up again with a fresh key', async ({ page }) => {
+        const dialog = new TopUpCreditsDialog(page)
+        await dialog.openFromTopupLink()
+
+        await dialog.continueButton.click()
+
+        await expect(dialog.openedHeading).toBeVisible()
+        expect(checkoutKeys).toHaveLength(2)
+        expect(new Set(checkoutKeys).size).toBe(2)
+      })
+
+      test('sends an enrolling top-up again only when the buyer asks', async ({
+        page,
+      }) => {
+        const dialog = new TopUpCreditsDialog(page)
+        await dialog.openFromTopupLink()
+        await dialog.autoTopUpCheckbox.click()
+
+        await dialog.continueButton.click()
+
+        await expect(dialog.notice).toHaveAttribute(
+          'data-notice',
+          'checkout_failed',
+        )
+        await expect(dialog.notice).toContainText(
+          'Nothing was charged. Try again.',
+        )
+        await expect(dialog.autoTopUpCheckbox).toBeChecked()
+        expect(checkoutKeys).toHaveLength(1)
+
+        await dialog.continueButton.click()
+
+        await expect(dialog.openedHeading).toBeVisible()
+        expect(checkoutKeys).toHaveLength(2)
+        expect(new Set(checkoutKeys).size).toBe(2)
+      })
+    })
 
     test('keeps the amount buttons in place while auto top-up is toggled', async ({
       page,

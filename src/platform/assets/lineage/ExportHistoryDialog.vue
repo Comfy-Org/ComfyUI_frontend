@@ -46,9 +46,14 @@ function close() {
 
 async function start() {
   request = new AbortController()
+  const { signal } = request
   phase.value = 'exporting'
-  const outcome = await exportHistory([assetId], request.signal)
-  if (outcome.status === 'canceled') return
+  const outcome = await exportHistory([assetId], signal)
+  if (signal.aborted) return
+  if (outcome.status === 'canceled') {
+    phase.value = 'closed'
+    return
+  }
   trackLineageExportEnded(outcome.status)
   if (outcome.status === 'failed' || outcome.status === 'limited') {
     phase.value = 'asking'

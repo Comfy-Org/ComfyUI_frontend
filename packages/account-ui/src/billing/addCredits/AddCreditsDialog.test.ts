@@ -1596,10 +1596,14 @@ describe('AddCreditsDialog auto top-up with the purchase', () => {
   })
 
   it.for([
-    { budget: null, expected: 'No monthly limit.' },
     { budget: 200000, expected: 'Up to $2,000 a month.' },
+    { budget: 12345, expected: 'Up to $123.45 a month.' },
+    { budget: null, expected: 'Check your monthly limit in Billing.' },
+    { budget: 0, expected: 'Check your monthly limit in Billing.' },
+    { budget: -5000, expected: 'Check your monthly limit in Billing.' },
+    { budget: 1050.5, expected: 'Check your monthly limit in Billing.' },
   ])(
-    'shows the served auto top-up settings with $expected',
+    'shows a served monthly limit of $budget as $expected',
     async ({ budget, expected }) => {
       const { user, ports } = renderOffered()
       await user.click(checkbox())

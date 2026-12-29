@@ -409,7 +409,7 @@ export function useFullPageTopup() {
     return { ...purchaseRecovery(read, requiresNewPurchase), purchase }
   }
 
-  function showTaxRefusalForUnpaidEnd(code: string) {
+  function showTaxRefusalForEndedPurchase(code: string) {
     if (
       !taxClassificationRefused ||
       (code !== 'PURCHASE_EXPIRED' && code !== 'PURCHASE_SUPERSEDED')
@@ -422,8 +422,12 @@ export function useFullPageTopup() {
   function endPurchase(code: string) {
     purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
-    if (showTaxRefusalForUnpaidEnd(code)) return
-    if (page.value.kind !== 'capture' || hostedTax.value) {
+    if (showTaxRefusalForEndedPurchase(code)) return
+    if (
+      code === 'PURCHASE_SUPERSEDED' ||
+      page.value.kind !== 'capture' ||
+      hostedTax.value
+    ) {
       page.value = { kind: 'refused', server: { code } }
       return
     }
@@ -673,7 +677,7 @@ export function useFullPageTopup() {
       page.value.kind === 'refused' &&
       'server' in page.value
     ) {
-      showTaxRefusalForUnpaidEnd(page.value.server.code)
+      showTaxRefusalForEndedPurchase(page.value.server.code)
       return
     }
     if (revisited(page.value)) return dispatch({ type: 'notAllowed' })
