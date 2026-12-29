@@ -67,7 +67,9 @@ function renderScreen(
 }
 
 function field() {
-  return screen.getByRole('combobox', { name: 'Search chat history' })
+  return screen.getByRole<HTMLInputElement>('combobox', {
+    name: 'Search chat history',
+  })
 }
 
 describe('ChatHistoryScreen keyboard path', () => {
@@ -306,6 +308,67 @@ describe('ChatHistoryScreen keyboard path', () => {
       expect(field()).toHaveFocus()
       expect(field()).toHaveValue('plans')
       expect(executed).toEqual([])
+    })
+
+    it('typing a character from a focused result inserts at a mid-query caret and keeps the caret there', async () => {
+      const user = userEvent.setup()
+      renderScreen()
+      await user.type(field(), 'plan')
+      field().setSelectionRange(3, 3)
+      await user.keyboard('{ArrowDown}')
+
+      await user.keyboard('i')
+
+      expect(field()).toHaveFocus()
+      expect(field()).toHaveValue('plain')
+      expect(field().selectionStart).toBe(4)
+      expect(field().selectionEnd).toBe(4)
+      expect(executed).toEqual([])
+
+      await user.keyboard('x')
+      expect(field()).toHaveValue('plaixn')
+    })
+
+    it('typing a character from a focused result replaces the search field selection', async () => {
+      const user = userEvent.setup()
+      renderScreen()
+      await user.type(field(), 'plan')
+      field().setSelectionRange(3, 4)
+      await user.keyboard('{ArrowDown}')
+
+      await user.keyboard('y')
+
+      expect(field()).toHaveFocus()
+      expect(field()).toHaveValue('play')
+      expect(field().selectionStart).toBe(4)
+      expect(field().selectionEnd).toBe(4)
+      expect(executed).toEqual([])
+    })
+
+    it('does not steal focus when another control receives focus before deferred restore runs', async () => {
+      const user = userEvent.setup()
+      renderScreen()
+      await user.type(field(), 'plan')
+      await user.click(
+        screen.getAllByRole('button', { name: 'Chat options' })[1],
+      )
+      await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+      expect(screen.getByRole('textbox', { name: 'Rename' })).toHaveFocus()
+
+      const backButton = screen.getByRole('button', {
+        name: 'Back to previous chat',
+      })
+      window.addEventListener(
+        'keydown',
+        () => {
+          backButton.focus()
+        },
+        { once: true },
+      )
+
+      await user.keyboard('{Escape}')
+
+      expect(backButton).toHaveFocus()
     })
 
     it('cancelling a result rename restores focus to search so the next Escape clears the query without running ExitSubgraph', async () => {

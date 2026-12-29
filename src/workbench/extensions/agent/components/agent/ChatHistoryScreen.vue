@@ -112,7 +112,12 @@ const showWorkflowsSection = computed(
 
 const searchField =
   useTemplateRef<InstanceType<typeof SearchInput>>('searchField')
+const searchContainer = useTemplateRef<HTMLElement>('searchContainer')
 const resultsList = useTemplateRef<HTMLElement>('resultsList')
+
+function searchInputElement(): HTMLInputElement | null {
+  return searchContainer.value?.querySelector('input') ?? null
+}
 
 function focusField(): void {
   searchField.value?.focus()
@@ -123,17 +128,37 @@ function focusWithinResults(): boolean {
   return active !== null && (resultsList.value?.contains(active) ?? false)
 }
 
+function focusDroppedToDocument(): boolean {
+  const active = document.activeElement
+  return active === null || active === document.body
+}
+
 function restoreSearchFocus(): void {
   void nextTick(() => {
-    if (search.results.value !== null && !focusWithinResults()) focusField()
+    if (search.results.value !== null && focusDroppedToDocument()) focusField()
   })
 }
 
 function handOffPrintableKey(event: KeyboardEvent): void {
   event.preventDefault()
   event.stopPropagation()
-  search.text.value += event.key
+  const input = searchInputElement()
+  const current = search.text.value
+  const start = Math.min(
+    input?.selectionStart ?? current.length,
+    current.length,
+  )
+  const end = Math.max(
+    start,
+    Math.min(input?.selectionEnd ?? start, current.length),
+  )
+  const nextCaret = start + event.key.length
+  search.text.value = current.slice(0, start) + event.key + current.slice(end)
   focusField()
+  void nextTick(() => {
+    if (input && document.activeElement === input)
+      input.setSelectionRange(nextCaret, nextCaret)
+  })
 }
 
 function resultButtons(): HTMLButtonElement[] {
@@ -364,7 +389,7 @@ function onMenuCloseAutoFocus(event: Event): void {
       </h2>
     </div>
 
-    <div class="shrink-0 px-2 pb-1">
+    <div ref="searchContainer" class="shrink-0 px-2 pb-1">
       <SearchInput
         ref="searchField"
         v-model="search.text.value"
