@@ -58,14 +58,21 @@ echo "Waiting up to $((timeout_seconds / 60))m for ${PACKAGE}==${TARGET_VERSION}
 
 deadline=$(($(date +%s) + timeout_seconds))
 first_attempt=$((timeout_seconds > 0))
+final_attempt=0
 while true; do
   if installable; then
     echo "${PACKAGE}==${TARGET_VERSION} is installable."
     exit 0
   fi
   first_attempt=0
-  (($(remaining_seconds) > poll_seconds)) || break
-  sleep "$poll_seconds"
+  remaining=$(remaining_seconds)
+  ((remaining > 1 && !final_attempt)) || break
+  if ((remaining > poll_seconds)); then
+    sleep "$poll_seconds"
+  else
+    final_attempt=1
+    sleep "$((remaining / 2))"
+  fi
 done
 
 echo "::error::${PACKAGE}==${TARGET_VERSION} still not installable after $((timeout_seconds / 60))m (${timeout_seconds}s)."

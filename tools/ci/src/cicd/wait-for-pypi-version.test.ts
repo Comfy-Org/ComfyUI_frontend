@@ -230,7 +230,37 @@ describe('wait-for-pypi-version.sh', () => {
     expect(res.simpleCalls).toBe(2)
   })
 
-  it('does not probe again once the next poll would pass the deadline', () => {
+  it.for([
+    {
+      label: 'confirms a version published during',
+      simpleResponses: [
+        '<a href="/files/comfyui_frontend_package-1.62.0.tar.gz">old</a>',
+        '<a href="/files/comfyui_frontend_package-1.62.0.tar.gz">old</a>',
+        '<a href="/files/comfyui_frontend_package-1.62.1-py3-none-any.whl">new</a>',
+      ],
+      expected: { status: 0, simpleCalls: 3, sleeps: ['20', '5'] },
+    },
+    {
+      label: 'stops after',
+      simpleResponses: [
+        '<a href="/files/comfyui_frontend_package-1.62.0.tar.gz">old</a>',
+      ],
+      expected: { status: 1, simpleCalls: 3, sleeps: ['20', '5'] },
+    },
+  ])(
+    '$label one final probe when less than a poll interval is left',
+    ({ simpleResponses, expected }) => {
+      const { status, simpleCalls, sleeps } = runWait({
+        simpleResponses,
+        timeoutSeconds: 30,
+        pollSeconds: 20,
+      })
+
+      expect({ status, simpleCalls, sleeps }).toEqual(expected)
+    },
+  )
+
+  it('does not probe again when no time is left for a request', () => {
     const res = runWait({
       simpleResponses: [
         '<a href="/files/comfyui_frontend_package-1.62.0.tar.gz">old</a>',
