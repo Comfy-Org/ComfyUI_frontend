@@ -52,6 +52,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock<unknown>(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
   () => ({
@@ -357,6 +358,7 @@ describe('HelpCenterMenuContent ask agent item', () => {
     expect(useAgentPanelStore().isVisible).toBe(true)
     expect(telemetry.trackAgentPanelOpened).toHaveBeenCalledWith({
       source: 'help_center',
+      auth_state: 'signed_out',
     })
     expect(telemetry.trackHelpResourceClicked).toHaveBeenCalledWith({
       resource_type: 'agent',

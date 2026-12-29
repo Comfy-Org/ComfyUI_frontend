@@ -39,6 +39,7 @@ import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHisto
 
 import AgentCostNotice from './AgentCostNotice.vue'
 import AgentFeedbackCaption from './AgentFeedbackCaption.vue'
+import AgentNpsCard from './AgentNpsCard.vue'
 import AgentPanelChatControls from './AgentPanelChatControls.vue'
 import AgentSkillsScreen from './AgentSkillsScreen.vue'
 import AgentSyncRetryAlert from './AgentSyncRetryAlert.vue'
@@ -184,6 +185,7 @@ const emit = defineEmits<{
 
 const openingChat = computed(() => openingWorkflowName !== undefined)
 const boundToTab = computed(() => !workflowDetached && activeTab !== null)
+const turnInFlight = computed(() => streaming || submitting)
 
 const detachedChatUnavailable = computed(
   () => workflowDetached && sessionId !== null && !targetRestoring,
@@ -510,6 +512,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           :answering-ask-ids
           :retry-blocked
           :paywall-presentation
+          :credits-stopped="creditsExhausted"
           @edit-prompt="composerRef?.replaceDraft($event)"
           @feedback="(id, vote) => emit('feedback', id, vote)"
           @answer-ask="
@@ -590,6 +593,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             :limit="visibleOwnLimit"
             @dismiss="dismissOwnLimitWait"
           />
+          <AgentNpsCard :paused="turnInFlight" />
           <Composer
             ref="composerRef"
             :streaming

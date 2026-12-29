@@ -83,9 +83,9 @@ async function onToggleDockedJobHistory() {
   }
 }
 
-async function onToggleRunProgressBar() {
+function onToggleRunProgressBar() {
   trackFeatureUsed()
-  await settingStore.set(
+  settingStore.setInBackground(
     'Comfy.Queue.ShowRunProgressBar',
     !isRunProgressBarEnabled.value,
   )

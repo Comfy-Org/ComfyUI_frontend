@@ -73,7 +73,7 @@ function applyHostOp(host: Y.Doc, op: Op) {
 }
 
 type FrameClassification = Pick<ClassifiedDocUpdate, 'actor'> &
-  Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>
+  Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck' | 'opIds'>>
 
 function createRegisteredNode<T extends LGraphNode>(
   type: string,
@@ -618,6 +618,46 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
   })
 
+  it('reports which queued frames a retry recovered, once each', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const remove = graph.remove.bind(graph)
+    let sourceFailures = 2
+    vi.spyOn(graph, 'remove').mockImplementation((item) => {
+      if (item === source && sourceFailures-- > 0) throw new Error('refused')
+      if (item === note) throw new Error('stuck remove')
+      remove(item)
+    })
+    const live = { actor: 'agent:comfy:host', catchUp: false }
+
+    hostEdit(() => nodesMap(host).delete(String(source.id)), {
+      ...live,
+      opIds: ['op-delete-source'],
+    })
+    hostEdit(() => nodesMap(host).delete(String(note.id)), {
+      ...live,
+      opIds: ['op-delete-note'],
+    })
+
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 2,
+      recovered: [],
+    })
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 1,
+      recovered: [{ opIds: ['op-delete-source'], catchUp: false }],
+    })
+    expect(graph._nodes).toEqual([note])
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 1,
+      recovered: [],
+    })
+  })
+
   it.for([1, 2])(
     'keeps failed frames queued when retry %i throws',
     (throwAt) => {
@@ -699,6 +739,38 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       failureCount: 0,
     })
     expect(graph.getNodeById(later.id)).toBeFalsy()
+    expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
+  })
+
+  it('reports a frame recovered before a later retry in the pass throws', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    vi.spyOn(graph, 'remove').mockImplementation(() => {
+      throw new Error('remove failed')
+    })
+    hostEdit(() => nodesMap(host).delete(String(source.id)))
+    hostEdit(() => nodesMap(host).delete(String(note.id)))
+    vi.mocked(graph.remove).mockRestore()
+
+    const apply = LiveGraphApplier.prototype.applyChanges
+    let attempt = 0
+    vi.spyOn(LiveGraphApplier.prototype, 'applyChanges').mockImplementation(
+      function (this: LiveGraphApplier, ...args) {
+        if (++attempt === 2) throw new Error('retry threw')
+        return apply.apply(this, args)
+      },
+    )
+    expect(() => projection.retryFailed(WORKFLOW_ID)).toThrow('retry threw')
+    expect(graph.getNodeById(source.id)).toBeFalsy()
+
+    const outcome = projection.retryFailed(WORKFLOW_ID)
+    expect(outcome).toMatchObject({ failureCount: 0 })
+    expect(outcome?.recovered).toHaveLength(2)
+    expect(graph._nodes).toEqual([])
     expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
   })
 

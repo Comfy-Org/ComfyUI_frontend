@@ -1,5 +1,5 @@
 import { render } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -7,14 +7,18 @@ import type {
   NodeSelectionState,
   useSelectionState,
 } from '@/composables/graph/useSelectionState'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useNodeOutputDetailsStore } from '@/platform/assets/stores/nodeOutputDetailsStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useMoreOptionsMenu } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/composables/useFeatureFlags'))
 
 type SelectedItem = ReturnType<
   typeof useSelectionState
@@ -154,4 +158,60 @@ describe('useMoreOptionsMenu project permissions', () => {
       expect(hasRunBranch).toBe(expected)
     },
   )
+})
+
+describe('useMoreOptionsMenu "How it was made" option', () => {
+  class OutputNode extends LGraphNode {
+    static override nodeData = { output_node: true }
+  }
+  class PlainNode extends LGraphNode {
+    static override nodeData = { output_node: false }
+  }
+
+  function selectWithOutput(
+    nodes: LGraphNode[],
+    { flag = true, vueNodes = true, id = 'asset-1' } = {},
+  ) {
+    LiteGraph.vueNodesMode = vueNodes
+    onTestFinished(() => {
+      LiteGraph.vueNodesMode = false
+    })
+    Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: flag })
+    for (const node of nodes) {
+      useNodeOutputStore().nodeOutputs[node.id] = {
+        images: [{ filename: 'a.png', type: 'output', id }],
+      }
+    }
+    selectedItemsRef.value = nodes
+    return mountMoreOptionsMenu().menuOptions.value.find(
+      (option) => option.id === 'howItWasMade',
+    )
+  }
+
+  it.for([
+    ['Vue nodes', true],
+    ['canvas-drawn nodes', false],
+  ] as const)('opens the output from the menu of %s', ([, vueNodes]) => {
+    const open = vi
+      .spyOn(useNodeOutputDetailsStore(), 'open')
+      .mockResolvedValue()
+
+    const option = selectWithOutput([new OutputNode('Save')], { vueNodes })
+    option?.action?.()
+
+    expect(open).toHaveBeenCalledExactlyOnceWith('asset-1')
+  })
+
+  it.for([
+    ['the flag is off', () => [new OutputNode('Save')], { flag: false }],
+    ['the output has no asset', () => [new OutputNode('Save')], { id: '' }],
+    ['the node is not an output node', () => [new PlainNode('Load')], {}],
+    [
+      'several nodes are selected',
+      () => [new OutputNode('Save'), new OutputNode('Save')],
+      {},
+    ],
+  ] as const)('is absent when %s', ([, nodes, options]) => {
+    expect(selectWithOutput(nodes(), options)).toBeUndefined()
+  })
 })

@@ -165,6 +165,184 @@ describe('getWebpMetadata', () => {
     })
   })
 
+  it.for([
+    {
+      name: 'workflow and prompt objects in ImageDescription',
+      entries: [
+        {
+          tag: 0x010e,
+          value: JSON.stringify({
+            workflow: { nodes: [{ id: 1, pos: [80, 200] }] },
+            prompt: { '1': { class_type: 'EmptyImage', inputs: {} } },
+          }),
+        },
+      ],
+    },
+    {
+      name: 'object workflow beside an explicit prompt (AusBoss v2.27)',
+      entries: [
+        {
+          tag: 0x010e,
+          value: JSON.stringify({
+            workflow: { nodes: [{ id: 1, pos: [80, 200] }] },
+          }),
+        },
+        {
+          tag: 0x010f,
+          value: 'prompt:{"1":{"class_type":"EmptyImage","inputs":{}}}',
+        },
+      ],
+    },
+    {
+      name: 'JSON strings inside the metadata object',
+      entries: [
+        {
+          tag: 0x010e,
+          value: JSON.stringify({
+            workflow: '{"nodes":[{"id":1,"pos":[80,200]}]}',
+            prompt: '{"1":{"class_type":"EmptyImage","inputs":{}}}',
+          }),
+        },
+      ],
+    },
+  ])('reads $name', async ({ entries }) => {
+    const file = wrapInWebp([exifChunk(entries)])
+
+    expect(await getWebpMetadata(file)).toEqual({
+      workflow: '{"nodes":[{"id":1,"pos":[80,200]}]}',
+      prompt: '{"1":{"class_type":"EmptyImage","inputs":{}}}',
+    })
+  })
+
+  it.for(['workflow', 'Workflow'])(
+    'preserves an explicit %s over object metadata',
+    async (key) => {
+      const file = wrapInWebp([
+        exifChunk([
+          { tag: 0x010e, value: '{"workflow":{"nodes":[]}}' },
+          { tag: 0x010f, value: `${key}:{"nodes":[{"id":2}]}` },
+        ]),
+      ])
+
+      expect(await getWebpMetadata(file)).toEqual({
+        [key]: '{"nodes":[{"id":2}]}',
+      })
+    },
+  )
+
+  it.for(['prompt', 'Prompt'])(
+    'preserves an explicit %s over an object prompt',
+    async (key) => {
+      const explicit = '{"2":{"class_type":"PreviewImage","inputs":{}}}'
+      const file = wrapInWebp([
+        exifChunk([
+          {
+            tag: 0x010e,
+            value: '{"prompt":{"1":{"class_type":"EmptyImage","inputs":{}}}}',
+          },
+          { tag: 0x010f, value: `${key}:${explicit}` },
+        ]),
+      ])
+
+      expect(await getWebpMetadata(file)).toEqual({ [key]: explicit })
+    },
+  )
+
+  it.for([
+    { name: 'truncated object', value: '{"workflow":{"nodes":[' },
+    { name: 'array', value: '[1,2]' },
+    { name: 'scalar', value: '42' },
+    { name: 'null', value: 'null' },
+  ])(
+    'reads an explicit workflow beside a JSON-looking $name',
+    async ({ value }) => {
+      const file = wrapInWebp([
+        exifChunk([
+          { tag: 0x010e, value },
+          { tag: 0x010f, value: 'workflow:{"nodes":[{"id":2}]}' },
+        ]),
+      ])
+
+      const { workflow, Workflow, prompt, Prompt } = await getWebpMetadata(file)
+
+      expect({ workflow, Workflow, prompt, Prompt }).toEqual({
+        workflow: '{"nodes":[{"id":2}]}',
+      })
+    },
+  )
+
+  it.for([
+    {
+      name: 'a pretty-printed workflow string',
+      value: JSON.stringify({
+        workflow: JSON.stringify(
+          { nodes: [{ id: 1, pos: [80, 200] }] },
+          null,
+          2,
+        ),
+      }),
+      expected: { workflow: { nodes: [{ id: 1, pos: [80, 200] }] } },
+    },
+    {
+      name: 'non-finite numbers as null',
+      value:
+        '{"workflow":{"nodes":[{"id":1,"pos":[NaN,Infinity]}]},"prompt":{"1":{"class_type":"EmptyImage","inputs":{"v":NaN}}}}',
+      expected: {
+        workflow: { nodes: [{ id: 1, pos: [null, null] }] },
+        prompt: { '1': { class_type: 'EmptyImage', inputs: { v: null } } },
+      },
+    },
+  ])('reads $name from object metadata', async ({ value, expected }) => {
+    const file = wrapInWebp([exifChunk([{ tag: 0x010e, value }])])
+
+    const metadata = await getWebpMetadata(file)
+
+    expect(
+      Object.fromEntries(
+        Object.entries(metadata).map(([key, json]) => [key, JSON.parse(json)]),
+      ),
+    ).toEqual(expected)
+  })
+
+  it.for([
+    { prompt: { text: 'cat' } },
+    { prompt: ['cat', 'dog'] },
+    { prompt: {} },
+    { prompt: { '1': { class_type: 'EmptyImage' } } },
+    { workflow: 5 },
+    { workflow: {} },
+    { workflow: { name: 'txt2img', steps: ['load', 'sample'] } },
+    { workflow: { nodes: 'load' } },
+  ])('ignores metadata of another tool: %j', async (metadata) => {
+    const file = wrapInWebp([
+      exifChunk([{ tag: 0x010e, value: JSON.stringify(metadata) }]),
+    ])
+
+    const { workflow, prompt } = await getWebpMetadata(file)
+
+    expect({ workflow, prompt }).toEqual({})
+  })
+
+  it('keeps explicit tags and the other field when an embedded field cannot be serialized', async () => {
+    const stringify = JSON.stringify
+    vi.spyOn(JSON, 'stringify').mockImplementation((value, ...rest) => {
+      if (value?.nodes) throw new RangeError('Maximum call stack size exceeded')
+      return stringify(value, ...rest)
+    })
+    const file = wrapInWebp([
+      exifChunk([
+        { tag: 0x010e, value: '{"workflow":{"nodes":[]}}' },
+        { tag: 0x010f, value: 'Prompt:{"1":{}}' },
+      ]),
+    ])
+
+    expect(await getWebpMetadata(file)).toEqual({ Prompt: '{"1":{}}' })
+    expect(console.error).toHaveBeenCalledWith(
+      'Failed to serialize embedded workflow',
+      expect.any(RangeError),
+    )
+  })
+
   it('walks past odd-length preceding chunks (RIFF padding)', async () => {
     const file = wrapInWebp([
       { type: 'VP8 ', payload: new Uint8Array(3) },

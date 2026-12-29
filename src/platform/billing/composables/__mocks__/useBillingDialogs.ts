@@ -1,6 +1,9 @@
 import { vi } from 'vitest'
 
-import type { useBillingDialogs as realUseBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import type {
+  loadTopUpDialogs as realLoadTopUpDialogs,
+  useBillingDialogs as realUseBillingDialogs,
+} from '@/platform/billing/composables/useBillingDialogs'
 import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
 
 type BillingDialogs = ReturnType<typeof realUseBillingDialogs>
@@ -27,5 +30,11 @@ const billingDialogs = vi.mockObject<BillingDialogs>(
 )
 
 export const useBillingDialogs = vi.fn(() => billingDialogs)
+
+export const loadTopUpDialogs = vi.fn<typeof realLoadTopUpDialogs>(() => ({
+  memberDialog: Promise.resolve(null),
+  addCreditsDialog: Promise.resolve(null),
+  workspaceTopUpDialog: Promise.resolve(null),
+}))
 
 provideBillingDialogs(useBillingDialogs)

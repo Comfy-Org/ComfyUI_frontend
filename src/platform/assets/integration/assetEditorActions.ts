@@ -14,14 +14,14 @@ import { clearNodePreviewCacheForValues } from '@/platform/assets/integration/cl
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
 import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/integration/markDeletedAssetsAsMissingMedia'
 import { getAssetStoredFilename } from '@/platform/assets/utils/assetStoragePolicy'
-import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
-import { useWorkflowActionsService } from '@/platform/workflow/core/services/workflowActionsService'
-import type { WorkflowOpenResult } from '@/platform/workflow/core/services/workflowActionsService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   extractApiPromptFromAsset,
   extractWorkflowFromAsset,
-} from '@/platform/workflow/utils/workflowExtractionUtil'
+} from '@/platform/assets/utils/workflowExtractionUtil'
+import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
+import { useWorkflowActionsService } from '@/platform/workflow/management/services/workflowActionsService'
+import type { WorkflowOpenResult } from '@/platform/workflow/management/services/workflowActionsService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useLitegraphService } from '@/services/litegraphService'

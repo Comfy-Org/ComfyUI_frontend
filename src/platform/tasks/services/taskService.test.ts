@@ -31,7 +31,9 @@ describe('taskService.getTask', () => {
 
     await taskService.getTask('../task/123')
 
-    expect(api.fetchApi).toHaveBeenCalledWith('/tasks/..%2Ftask%2F123')
+    expect(api.fetchApi).toHaveBeenCalledWith('/tasks/..%2Ftask%2F123', {
+      signal: undefined,
+    })
   })
 
   it('returns malformed responses as failures', async () => {

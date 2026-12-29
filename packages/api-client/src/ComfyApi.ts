@@ -118,6 +118,8 @@ interface QueuePromptRequestBody {
   prompt: ComfyApiWorkflow
   partial_execution_targets?: NodeExecutionId[]
   workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
+  workflow_id?: string
+  workflow_version_id?: string
   workflow_path?: PromptRequest['workflow_path']
   extra_data: {
     extra_pnginfo: {
@@ -198,6 +200,8 @@ interface QueuePromptOptions {
    * 'default' uses the server's CLI setting and is not sent to backend.
    */
   previewMethod?: PreviewMethod
+  /** Cloud workflow entity and version the run was queued from. */
+  cloudWorkflow?: { workflowId: string; workflowVersionId?: string }
   workflowPath?: string
 }
 
@@ -506,6 +510,8 @@ export interface ComfyApiPorts {
     | undefined
   readonly onProjectNotFound?: (projectId: string) => void
   readonly socketPolicy?: ServerSocketPolicy
+  /** Sees every response `fetchApi` resolves with. */
+  readonly onResponse?: (response: Response) => void
 }
 
 export interface ServerSocketPolicy {
@@ -568,6 +574,8 @@ export class ComfyApi extends EventTarget {
    * identity always wins and superseded attempts never open a leaked socket.
    */
   private socketGeneration = 0
+  /** The status poll started when no socket could open; one per client. */
+  private queuePollTimer: ReturnType<typeof setInterval> | undefined
   private socketRetryDelayMs = 1_000
   private consecutiveFailedConnects = 0
   private lastServerCloseReason: string | undefined
@@ -934,6 +942,7 @@ export class ComfyApi extends EventTarget {
         )
     return response
       .then((res) => {
+        this.ports.onResponse?.(res)
         if (project && res.status === 404) {
           this.ports.onProjectNotFound?.(project.projectId)
         }
@@ -1094,17 +1103,32 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Poll status  for colab and other things that don't support websockets.
+   * One poll per client; it stops once the server refuses the credentials
+   * (401/403), since every later read would be refused the same way.
    */
   private _pollQueue() {
-    setInterval(async () => {
+    if (this.queuePollTimer !== undefined) return
+    // A tick still in flight when the poll stops must not dispatch after it.
+    const timer = setInterval(async () => {
+      const active = () => this.queuePollTimer === timer
       try {
         const resp = await this.fetchApi('/prompt')
+        if (!active()) return
+        if (resp.status === 401 || resp.status === 403) {
+          clearInterval(timer)
+          this.queuePollTimer = undefined
+          this.dispatchCustomEvent('status', null)
+          return
+        }
         const status = (await resp.json()) as StatusWsMessageStatus
+        if (!active()) return
         this.dispatchCustomEvent('status', status)
       } catch {
+        if (!active()) return
         this.dispatchCustomEvent('status', null)
       }
     }, 1000)
+    this.queuePollTimer = timer
   }
 
   /** False when the web session is on and no one is signed in to open it. */
@@ -1636,6 +1660,12 @@ export class ComfyApi extends EventTarget {
         workflow.id !== zeroUuid && {
           workflow_metadata: { workflow_id: workflow.id },
         }),
+      ...(options?.cloudWorkflow && {
+        workflow_id: options.cloudWorkflow.workflowId,
+        ...(options.cloudWorkflow.workflowVersionId && {
+          workflow_version_id: options.cloudWorkflow.workflowVersionId,
+        }),
+      }),
       ...(options?.workflowPath && { workflow_path: options.workflowPath }),
       extra_data: {
         auth_token_comfy_org: this.authToken,

@@ -68,6 +68,7 @@ interface Window {
     status: 'loading' | 'shown' | 'done'
     shareId?: string
     graphLoaded?: boolean
+    managed?: boolean
     admission?: Promise<Response>
     view?: { scale: number; offset: [number, number] }
     viewport?: [number, number]

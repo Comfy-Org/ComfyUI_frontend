@@ -202,6 +202,22 @@ describe('TelemetryRegistry', () => {
     expect(a.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith(event)
   })
 
+  it('dispatches a lineage event to every provider that records it', () => {
+    const a: TelemetryProvider = { trackLineageEvent: vi.fn() }
+    const b: TelemetryProvider = {}
+    const registry = new TelemetryRegistry()
+    registry.registerProvider(a)
+    registry.registerProvider(b)
+
+    const event = {
+      name: 'lineage:panel_opened',
+      properties: { is_upload: false },
+    } as const
+    registry.trackLineageEvent(event)
+
+    expect(a.trackLineageEvent).toHaveBeenCalledExactlyOnceWith(event)
+  })
+
   it('dispatches unified auth retry outcomes to supporting providers', () => {
     const trackUnifiedAuthRetry = vi.fn()
     const registry = new TelemetryRegistry()
@@ -431,6 +447,7 @@ describe('TelemetryRegistry', () => {
     } satisfies AgentMessageFeedbackMetadata
     const panelOpenedMetadata = {
       source: 'topbar_button',
+      auth_state: 'signed_out',
     } satisfies AgentPanelOpenedMetadata
     const panelClosedMetadata = {
       source: 'close_button',

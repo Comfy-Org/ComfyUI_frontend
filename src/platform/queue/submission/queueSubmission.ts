@@ -10,6 +10,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { normalizeExecutionTriggerSource } from '@comfyorg/telemetry/types'
 import type {
   ExecutionContext,
+  QueuedExecutionSnapshot,
   WorkflowExecutionContext,
   WorkflowExecutionIntent,
   WorkflowQueueIntent,
@@ -55,7 +56,10 @@ import {
   runImageOutput,
 } from '@/platform/telemetry/runImageOutput'
 import type { RunImageOutputAttempt } from '@/platform/telemetry/runImageOutput'
-import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import {
+  getExecutionContext,
+  getQueuedExecutionSnapshot,
+} from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
 import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
@@ -79,6 +83,7 @@ import {
   loadedReleaseId,
 } from '@/platform/workspace/loadedRelease'
 import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
+import { projectWorkflowRunIds } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
@@ -326,6 +331,7 @@ export class QueueSubmission {
     workflowQueueIntent?: WorkflowQueueIntent
     submission?: QueuePromptOptions['submission']
     imageRun?: RunImageOutputAttempt
+    executionSnapshot?: QueuedExecutionSnapshot | null
   })[] = []
   private nextQueueRequestId = 1
   private processingQueue = false
@@ -359,6 +365,19 @@ export class QueueSubmission {
       imageRun?.rejectSubmission()
       return false
     }
+    let executionSnapshot: QueuedExecutionSnapshot | null = null
+    try {
+      executionSnapshot = getQueuedExecutionSnapshot({
+        workflow: queueingWorkflow,
+        modeOverride: getWorkflowMode(queueingWorkflow),
+      })
+    } catch (error) {
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'warning_queued_execution_snapshot_failed',
+        level: 'warning',
+      })
+    }
     const requestId = this.nextQueueRequestId++
     this.queueItems.push({
       number,
@@ -373,6 +392,7 @@ export class QueueSubmission {
       queueingGraphGeneration: getGraphLoadGeneration(queueingGraph),
       queueingProjectId: currentProjectId(),
       imageRun,
+      executionSnapshot,
     })
     api.dispatchCustomEvent('promptQueueing', {
       requestId,
@@ -465,6 +485,7 @@ export class QueueSubmission {
           workflowQueueIntent,
           submission,
           imageRun,
+          executionSnapshot,
           ...queueingScope
         } = this.queueItems.pop()!
         activeSubmission = submission
@@ -491,11 +512,17 @@ export class QueueSubmission {
             stoppedOnWorkflowChange = true
             break
           }
+          const queuedWorkflow = useWorkspaceStore().workflow
+            .activeWorkflow as ComfyWorkflow
+          const queuedCloudWorkflow = projectWorkflowRunIds(queuedWorkflow)
           let executionContext: ExecutionContext | undefined
           let submissionAccepted = false
           if (telemetry) {
             try {
-              executionContext = getExecutionContext()
+              executionContext = getExecutionContext({
+                workflow: useWorkspaceStore().workflow.activeWorkflow,
+                graph: queueingGraph,
+              })
             } catch (error) {
               console.error(
                 '[Telemetry] Workflow context collection failed',
@@ -513,8 +540,6 @@ export class QueueSubmission {
             applyPromotedWidgetControl(node, 'beforeQueued')
           }
 
-          const queuedWorkflow = useWorkspaceStore().workflow
-            .activeWorkflow as ComfyWorkflow
           const queuedRootGraphId = toRootGraphId(queueingGraph.id)
           const queueingGraphKeepsId = () =>
             queueingGraph.id === queuedRootGraphId
@@ -602,6 +627,7 @@ export class QueueSubmission {
           if (projectChanged()) break
           const runSentAt = Date.now()
           const runProjectId = currentProjectId()
+          executionStore.beginQueueSubmission()
           try {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined
@@ -620,6 +646,7 @@ export class QueueSubmission {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
                 promptId: submission?.promptId,
+                cloudWorkflow: queuedCloudWorkflow,
                 workflowPath: isCloud
                   ? lineageWorkflowPath(queuedWorkflow)
                   : undefined,
@@ -664,9 +691,17 @@ export class QueueSubmission {
                   mode: queuedMode,
                   workflowContext,
                   workflowExecutionIntent,
+                  executionSnapshot,
                 })
+              } else if (submission?.promptId) {
+                executionStore.settlePendingExecutionTelemetry(
+                  submission.promptId,
+                )
               }
             } catch (error) {
+              if (res.prompt_id) {
+                executionStore.settlePendingExecutionTelemetry(res.prompt_id)
+              }
               console.warn('Failed to store queued job metadata', {
                 promptId: res.prompt_id,
                 error,
@@ -680,6 +715,11 @@ export class QueueSubmission {
               this.app.canvas.draw(true, true)
             }
           } catch (error: unknown) {
+            if (submission?.promptId) {
+              executionStore.settlePendingExecutionTelemetry(
+                submission.promptId,
+              )
+            }
             imageRun?.rejectSubmission()
             const outageRetryAfterSeconds = servedBudgetCheckOutage(error)
             const outcome =
@@ -870,6 +910,8 @@ export class QueueSubmission {
               this.app.canvas.draw(true, true)
             }
             break
+          } finally {
+            executionStore.endQueueSubmission()
           }
 
           queuedCount++
