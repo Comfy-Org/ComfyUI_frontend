@@ -60,7 +60,7 @@
         {{ totalDueToday }}
       </span>
     </div>
-    <span v-if="!tax?.pending" class="text-sm text-muted-foreground">
+    <span v-if="renewalTerms" class="text-sm text-muted-foreground">
       {{ renewalTerms }}
     </span>
   </div>
@@ -185,7 +185,8 @@ const totalDueToday = computed(
 )
 
 const renewalTerms = computed(() => {
-  if (!previewData) return ''
+  if (!previewData || tax?.pending) return ''
+  if (previewData.automatic_tax) return tax?.renewalTerms ?? ''
   const amount = formatRenewalAmount(previewData, locale)
   if (!amount) return ''
   const renewsAt = resolveRenewalDate(previewData)

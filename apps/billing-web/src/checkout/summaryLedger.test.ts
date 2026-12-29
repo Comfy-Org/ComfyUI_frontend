@@ -51,6 +51,57 @@ const JUNE_28_2027 = '2027-06-28T00:00:00.000Z'
 const PRICED_AT = '2026-07-10T09:30:00.000Z'
 
 describe('buildSummaryLedger', () => {
+  it.for([
+    {
+      name: 'zero tax today',
+      quote: { renewal_amount_cents: 2000, renewal_at: JULY_28 },
+      expected:
+        'Renews on July\u00A028,\u00A02026. Estimated total is $20.00. Tax may change. Cancel anytime.',
+    },
+    {
+      name: 'an annual estimate that already includes tax',
+      quote: {
+        new_plan: planOf('STANDARD', 'ANNUAL', 20_000),
+        tax_cents: 1725,
+        amount_due_cents: 21_725,
+        renewal_amount_cents: 21_725,
+        renewal_at: JUNE_28_2027,
+      },
+      expected:
+        'Renews on June\u00A028,\u00A02027. Estimated total is $217.25. Tax may change. Cancel anytime.',
+    },
+    {
+      name: 'a zero renewal estimate with no date',
+      quote: { renewal_amount_cents: 0 },
+      expected:
+        'Estimated renewal total is $0.00. Tax may change. Cancel anytime.',
+    },
+    {
+      name: 'a date without a renewal estimate',
+      quote: { renewal_at: JULY_28 },
+      expected:
+        'Renews on July\u00A028,\u00A02026. Tax is calculated at renewal. Cancel anytime.',
+    },
+    {
+      name: 'a renewal amount without a quoted currency',
+      quote: { renewal_amount_cents: 2173, currency: undefined },
+      expected: 'Tax is calculated at renewal. Cancel anytime.',
+    },
+    {
+      name: 'neither an estimate nor a date',
+      quote: {},
+      expected: 'Tax is calculated at renewal. Cancel anytime.',
+    },
+  ])('qualifies a taxed signup with $name', ({ quote, expected }) => {
+    const ledger = ledgerOf({
+      automatic_tax: true,
+      tax_cents: 0,
+      cost_next_period_cents: 2000,
+      ...quote,
+    })
+    expect(ledger.trailing).toEqual([expected])
+  })
+
   it('withholds a zero charge and the previous renewal while a new address is pending', () => {
     const quote = previewOf({
       transition_type: 'new_subscription',
@@ -76,6 +127,20 @@ describe('buildSummaryLedger', () => {
     expect(ledgerOf(quote).trailing).toContainEqual(
       expect.stringContaining("You won't be charged today."),
     )
+  })
+
+  it('explains the payment method for a free first period without promising a fixed future charge', () => {
+    const ledger = ledgerOf({
+      automatic_tax: true,
+      amount_due_cents: 0,
+      tax_cents: 0,
+      renewal_amount_cents: 2173,
+      renewal_at: JULY_28,
+    })
+    expect(ledger.trailing).toEqual([
+      'Renews on July\u00A028,\u00A02026. Estimated total is $21.73. Tax may change. Cancel anytime.',
+      "You won't be charged today. Your payment method will be used at renewal.",
+    ])
   })
 
   it.for([

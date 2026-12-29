@@ -87,6 +87,24 @@ describe('CheckoutSubscribeConfirm', () => {
     expect(screen.getByText('Renews at $25.00 on Jul 19, 2026.')).toBeTruthy()
   })
 
+  it.for([
+    {
+      name: 'a preliminary amount',
+      preview: exactPreview({ automatic_tax: true }),
+    },
+    {
+      name: 'a catalog fallback and an invalid date',
+      preview: legacyPreview({ automatic_tax: true, renewal_at: 'invalid' }),
+    },
+  ])(
+    'withholds a fixed renewal for $name when the host cannot quote tax',
+    ({ preview }) => {
+      renderConfirm({ previewData: preview })
+      expect(screen.getByText('Total due today')).toBeTruthy()
+      expect(screen.queryByText(/Renews at/)).toBeNull()
+    },
+  )
+
   it('prices a legacy preview from the server costs', () => {
     renderConfirm({ previewData: legacyPreview() })
     expect(screen.getByText('$20.00')).toBeTruthy()
