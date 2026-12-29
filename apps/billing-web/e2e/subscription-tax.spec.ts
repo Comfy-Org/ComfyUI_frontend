@@ -213,7 +213,9 @@ for (const variant of ['full_page', 'embedded']) {
           await enterAddress(page, saved, embedded, summary, pay, postalCode)
           await expect(pay).toBeDisabled()
           await expect(summary).toContainText('Pending tax calculation')
-          await expect(summary).not.toContainText(/Renews|Estimated total/)
+          await expect(summary).not.toContainText(
+            /Renews|Estimated (?:renewal )?total/,
+          )
         } finally {
           releaseQuote()
         }
@@ -242,7 +244,9 @@ for (const variant of ['full_page', 'embedded']) {
         await expect(pay).toBeDisabled()
         await expect(summary).not.toContainText('$21.73')
         await expect(summary).toContainText('Pending tax calculation')
-        await expect(summary).not.toContainText(/Renews|Estimated total/)
+        await expect(summary).not.toContainText(
+          /Renews|Estimated (?:renewal )?total/,
+        )
         await postalCode.fill('00000')
         await expect(page.getByRole('alert')).toContainText(
           'We couldn’t calculate tax',
@@ -299,8 +303,16 @@ for (const variant of ['full_page', 'embedded']) {
               'The price has updated',
             )
           await expect(summary).toContainText('Total due today$17.00')
-          await expect(summary).toContainText('Tax is calculated at renewal.')
-          await expect(summary).not.toContainText(/Renews at|Estimated total/)
+          const renewalDate = renewal.toLocaleDateString('en-US', {
+            dateStyle: 'long',
+            timeZone: 'UTC',
+          })
+          await expect(summary).toContainText(
+            `Renews on ${renewalDate}. Tax is calculated at renewal. Cancel anytime.`,
+          )
+          await expect(summary).not.toContainText(
+            /Renews at|Estimated (?:renewal )?total/,
+          )
           const payments = () =>
             cloud.requests.filter((r) => r.path === '/billing/subscribe')
           expect(payments()).toHaveLength(1)

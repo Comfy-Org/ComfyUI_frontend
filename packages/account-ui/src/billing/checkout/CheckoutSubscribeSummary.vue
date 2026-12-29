@@ -188,20 +188,29 @@ const taxRows = computed(() => {
   ]
 })
 
-const renewalTerms = computed(() => {
-  if (!previewData || tax?.pending) return ''
-  if (previewData.automatic_tax) return tax?.renewalTerms ?? ''
-  const amount = formatRenewalAmount(previewData, locale)
-  if (!amount) return ''
+const renewalDate = computed(() => {
+  if (!previewData) return undefined
   const renewsAt = resolveRenewalDate(previewData)
-  if (!renewsAt) return copy.renewsAtAmount(amount)
-  const date = new Date(renewsAt).toLocaleDateString(locale, {
+  if (!renewsAt) return undefined
+  const date = new Date(renewsAt)
+  if (Number.isNaN(date.getTime())) return undefined
+  return date.toLocaleDateString(locale, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     timeZone: 'UTC',
   })
-  return copy.renewsAt(amount, date)
+})
+
+const renewalTerms = computed(() => {
+  if (!previewData || tax?.pending) return ''
+  if (previewData.automatic_tax)
+    return tax?.renewalTerms ?? copy.renewalTaxTerms?.(renewalDate.value)
+  const amount = formatRenewalAmount(previewData, locale)
+  if (!amount) return ''
+  return renewalDate.value
+    ? copy.renewsAt(amount, renewalDate.value)
+    : copy.renewsAtAmount(amount)
 })
 
 const showChargeDetails = computed(() =>
