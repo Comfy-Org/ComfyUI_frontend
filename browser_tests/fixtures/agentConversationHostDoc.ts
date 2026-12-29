@@ -81,6 +81,14 @@ function fromBase64(value: string): Uint8Array {
 }
 
 // The doc host stand-in: the real library in-process, only the transport is local.
+/** One batch a host applied, with the exact wire ops that a replay resends. */
+export interface AppliedWireBatch {
+  frame: HostFrame
+  update: Uint8Array
+  outcomes: string[]
+  ops: ReturnType<typeof mintWireOps>
+}
+
 export class HostDoc {
   private readonly doc: Y.Doc
   private seq = 1
@@ -209,6 +217,52 @@ export class HostDoc {
   // the structural record and nothing reads the ops as typed before it runs.
   apply(operations: RecordedGraphOperation[]): HostFrame {
     return this.applyMinted(this.mint(operations))
+  }
+
+  /**
+   * Applies one batch whose op ids are fixed, so the order the applier's
+   * equal-counter tie-break gives them is chosen by the test. Accepts the
+   * applier's `no-op` and `lww-dropped` outcomes, which a host relays too.
+   */
+  applyWithOpIds(
+    operations: RecordedGraphOperation[],
+    opIds: readonly string[],
+  ): AppliedWireBatch {
+    return this.applyWireOps(
+      this.mint(operations).map((op, index) => ({
+        ...op,
+        op_id: opIds[index] ?? op.op_id,
+      })),
+    )
+  }
+
+  /**
+   * Applies already-minted wire ops as one batch, as a host does when a batch
+   * arrives again: a replayed op id is the applier's `no-op`.
+   */
+  applyWireOps(ops: ReturnType<typeof mintWireOps>): AppliedWireBatch {
+    const before = Y.encodeStateVector(this.doc)
+    const result = applyOps(this.doc, ops, this.catalog)
+    const outcomes = result.outcomes.map((o) => o.outcome)
+    if (outcomes.includes('rejected'))
+      throw new Error(`batch rejected: ${JSON.stringify(result.outcomes)}`)
+    this.seq += 1
+    const update = Y.encodeStateAsUpdate(this.doc, before)
+    return {
+      frame: this.updateFrame(
+        update,
+        HOST_ACTOR,
+        ops.map((op) => op.op_id),
+      ),
+      update,
+      outcomes,
+      ops,
+    }
+  }
+
+  /** The full document update, for delivering it to a fresh replica. */
+  fullUpdate(): Uint8Array {
+    return Y.encodeStateAsUpdate(this.doc)
   }
 
   private mint(operations: RecordedGraphOperation[]) {

@@ -92,7 +92,10 @@ import {
   readDocInteriorHostPromotedNames,
   resolveBoundaryInput,
   readDocPromotedWidgets,
-  readInteriorNodeStamps,
+  laterStampEntry,
+  readInteriorNodeStampEntries,
+  DocHistory,
+  readInteriorPresenceStarts,
   readReaddedInteriors,
   readReaddedPositionalInteriors,
   readRemovedSubgraphInteriors,
@@ -109,6 +112,7 @@ import type {
   DocItemId,
   BoundaryDeclarations,
   DocPromotedWidgets,
+  InteriorNodeStamp,
   InteriorLink,
   InteriorSlotNames,
   RemovedInteriors,
@@ -4889,7 +4893,16 @@ interface DocInterior {
   widgets?: Record<string, unknown> | readonly unknown[]
   fixedValues?: boolean
   addedAt?: StampKey
+  addedBy?: Y.ID
   readded?: boolean
+  /** The order stamp is a replacing add's, not the add that made it present. */
+  replaced?: boolean
+}
+
+/** A deletion's stamp and, when known, the document item that recorded it. */
+interface Removal {
+  stamp?: StampKey
+  by?: Y.ID
 }
 
 function toDocInterior(node: ISerialisedNode): DocInterior {
@@ -4907,12 +4920,15 @@ function readDocInteriors(
     ? readReaddedPositionalInteriors(doc, definitionId)
     : new Set<string>()
   const readded = doc ? readReaddedInteriors(doc).get(definitionId) : undefined
+  const presence = doc
+    ? readInteriorPresenceStarts(doc, definitionId)
+    : undefined
   return [...docTypes].map(([id, type]) => {
     const record = records?.get(id)
     const widgets = record ? recordWidgets(record) : undefined
-    const order = stamps?.get(
-      JSON.stringify(['interior_node_order', definitionId, id]),
-    )
+    const orderKey = JSON.stringify(['interior_node_order', definitionId, id])
+    const order = stamps?.get(orderKey)
+    const start = presence?.get(id)
     return {
       id,
       type,
@@ -4921,7 +4937,9 @@ function readDocInteriors(
       widgets,
       fixedValues: fixed.has(id) && Array.isArray(widgets),
       addedAt: stampKeyOf(order),
-      readded: readded?.has(id) === true,
+      addedBy: start?.by ?? stamps?._map.get(orderKey)?.id,
+      readded: start ? start.afterDeletion : readded?.has(id) === true,
+      replaced: start?.replaced === true,
     }
   })
 }
@@ -5123,7 +5141,7 @@ class InteriorPairing {
     liveNodes: readonly LGraphNode[],
     evidenceOf?: (node: LGraphNode) => ReadonlySet<string>,
     removed?: ReadonlySet<string>,
-    removedElsewhere?: ReadonlyMap<string, StampKey | undefined>,
+    removedElsewhere?: ReadonlyMap<string, Removal>,
   ) {
     const graph = liveNodes[0]?.graph
     const takenElsewhere = graph
@@ -5333,16 +5351,31 @@ class InteriorPairing {
   }
 }
 
+/**
+ * Whether `interior` was added before `removal`. Ops of one batch share a
+ * counter, so an equal counter is decided by the order the document recorded
+ * them in, when one writer recorded both.
+ */
 function existedBeforeRemoval(
   interior: DocInterior,
-  removal: StampKey | undefined,
+  removal: Removal | undefined,
 ): boolean {
   if (!interior.stamped || interior.readded) return true
-  return (
-    removal !== undefined &&
-    interior.addedAt !== undefined &&
-    interior.addedAt[0] <= removal[0]
-  )
+  if (interior.replaced) return !recordedAfter(interior, removal)
+  const added = interior.addedAt?.[0]
+  const removed = removal?.stamp?.[0]
+  if (added === undefined || removed === undefined) return false
+  if (added !== removed) return added < removed
+  return !recordedAfter(interior, removal)
+}
+
+/** Whether one writer recorded `interior`'s add after `removal`. */
+function recordedAfter(
+  interior: DocInterior,
+  removal: Removal | undefined,
+): boolean {
+  const [a, b] = [interior.addedBy, removal?.by]
+  return !!a && !!b && a.client === b.client && a.clock > b.clock
 }
 
 function hasEvidence(
@@ -5574,7 +5607,7 @@ interface RecoveredPairingInput {
   takenElsewhere: ReadonlySet<string>
   /** Interior ids the document recorded deleting from this definition. */
   removed: ReadonlySet<string>
-  removedElsewhere?: ReadonlyMap<string, StampKey | undefined>
+  removedElsewhere?: ReadonlyMap<string, Removal>
   /** The interiors whose document links a live node holds. */
   evidenceOf?: (node: LGraphNode) => ReadonlySet<string>
 }
@@ -5824,32 +5857,53 @@ function liveNodeOf(
     : (subgraph.getNodeById(liveId) ?? undefined)
 }
 
+/**
+ * The deletion stamp of each removed root node, attributed to the deletion
+ * that ended the node rather than a later redundant one.
+ */
+function readRootRemovalEntries(doc: Y.Doc): Map<string, InteriorNodeStamp> {
+  const stamps = doc.getMap<unknown>('__stamps')
+  const history = new DocHistory(doc)
+  const rootNodes = nodesMap(doc)
+  const entries = new Map<string, InteriorNodeStamp>()
+  for (const id of removedKeys(rootNodes)) {
+    const key = JSON.stringify(['node', id])
+    const last = stamps._map.get(key)?.id
+    const by = history.presenceEndingWrite(rootNodes, id, [key], last) ?? last
+    entries.set(id, { stamp: stamps.get(key), key, by })
+  }
+  return entries
+}
+
+/**
+ * The latest removal of each node id outside definition `definitionId`: a
+ * root deletion or another definition's interior deletion, whichever stamp is
+ * later. A stamp written through an instance that is gone or replaced counts
+ * for its interior id too, unless `definitionId` also removed that id and the
+ * stamp could be its own.
+ */
 function removedOutside(
   doc: Y.Doc,
   removed: ReadonlyMap<string, RemovedInteriors>,
   definitionId: string,
-): Map<string, StampKey | undefined> {
-  const stamps = doc.getMap<unknown>('__stamps')
-  const ids = new Map<string, StampKey | undefined>()
-  for (const id of removedKeys(nodesMap(doc)))
-    ids.set(id, stampKeyOf(stamps.get(JSON.stringify(['node', id]))))
-  const interiorStamps = readInteriorNodeStamps(doc)
+): Map<string, Removal> {
+  const latest = new Map<string, InteriorNodeStamp>()
+  const offer = (id: string, entry: InteriorNodeStamp | undefined) => {
+    if (entry) latest.set(id, laterStampEntry(latest.get(id), entry))
+  }
+  for (const [id, entry] of readRootRemovalEntries(doc)) offer(id, entry)
+  const { byDefinition, unattributed } = readInteriorNodeStampEntries(doc)
+  const own = removed.get(definitionId)?.nodes
   for (const [id, interiors] of removed)
     if (id !== definitionId)
       for (const node of interiors.nodes) {
-        const removal = stampKeyOf(interiorStamps.get(id)?.get(node))
-        if (!ids.has(node) || isLaterRemoval(removal, ids.get(node)))
-          ids.set(node, removal)
+        offer(node, byDefinition.get(id)?.get(node))
+        if (!own?.has(node)) offer(node, unattributed.get(node))
       }
+  const ids = new Map<string, Removal>()
+  for (const [id, entry] of latest)
+    ids.set(id, { stamp: stampKeyOf(entry.stamp), by: entry.by })
   return ids
-}
-
-function isLaterRemoval(
-  candidate: StampKey | undefined,
-  current: StampKey | undefined,
-): boolean {
-  if (candidate === undefined) return false
-  return current === undefined || safeCompareStamps(candidate, current) > 0
 }
 
 /** Ids of the workflow's nodes outside subgraph definition `definitionId`. */

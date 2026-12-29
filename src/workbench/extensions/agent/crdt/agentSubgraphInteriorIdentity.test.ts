@@ -219,9 +219,14 @@ function stamp(state: State, ...nodeIds: string[]) {
     )
 }
 
-function apply(state: State, payload: GraphOperation, version: number) {
+function apply(
+  state: State,
+  payload: GraphOperation,
+  version: number,
+  opId = `op-${version}`,
+) {
   const op: Op = {
-    op_id: `op-${version}`,
+    op_id: opId,
     actor: 'agent:peer',
     base_version: version,
     stamp: [version, 'agent:peer'],
@@ -657,6 +662,137 @@ describe('subgraph interior identity on reopen', () => {
       const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
       expect(sinks).toHaveLength(2)
       expect(sinks).toContain(stale)
+    },
+  )
+
+  it.for([
+    { label: 'a seed', stamped: [] },
+    { label: 'a stamped peer sink', stamped: ['8'] },
+  ])(
+    'builds a sink added in the same batch as the deletion of its root id at the position of $label',
+    ({ stamped }) => {
+      const state = start(['prompt', 'sink'])
+      const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!
+      stamp(state, ...stamped)
+      apply(state, rootNode(50), 1)
+      apply(
+        state,
+        { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+        2,
+      )
+      apply(state, { op: 'delete_node', node_id: 50, removed_links: [] }, 3)
+      apply(state, interiorSink(50, [...stale.pos]), 3, 'op-3-add')
+      reopen(state)
+      const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+      expect(sinks).toHaveLength(2)
+      expect(sinks).toContain(stale)
+    },
+  )
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264206
+  // A second add of the sink in the batch replaces it and rewrites its order
+  // stamp, and wins only when its op id orders after the first add's. The
+  // pairing must follow the add that made the sink present, either way.
+  describe.for([
+    { label: 'a seed', stamped: [] },
+    { label: 'a stamped peer sink', stamped: ['8'] },
+  ])('at the position of $label', ({ stamped }) => {
+    it.for([
+      {
+        order: 'after',
+        batch: ['remove', 'add'],
+        readd: 'op-3-c',
+        outcome: 'applied',
+        sinks: 2,
+      },
+      {
+        order: 'after',
+        batch: ['remove', 'add'],
+        readd: 'op-3-0',
+        outcome: 'lww-dropped',
+        sinks: 2,
+      },
+      {
+        order: 'before',
+        batch: ['add', 'remove'],
+        readd: 'op-3-c',
+        outcome: 'applied',
+        sinks: 1,
+      },
+      {
+        order: 'before',
+        batch: ['add', 'remove'],
+        readd: 'op-3-0',
+        outcome: 'lww-dropped',
+        sinks: 1,
+      },
+    ] as const)(
+      'pairs a sink added $order the deletion of its root id in its batch only when added before it, with a repeat add $outcome',
+      ({ batch, readd, outcome, sinks: count }) => {
+        const state = start(['prompt', 'sink'])
+        const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!
+        stamp(state, ...stamped)
+        apply(state, rootNode(50), 1)
+        apply(
+          state,
+          { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+          2,
+        )
+        const at = (payload: GraphOperation, op_id: string): Op => ({
+          op_id,
+          actor: 'agent:peer',
+          base_version: 3,
+          stamp: [3, 'agent:peer'],
+          ...payload,
+        })
+        const payloads: Record<(typeof batch)[number], GraphOperation> = {
+          remove: { op: 'delete_node', node_id: 50, removed_links: [] },
+          add: interiorSink(50, [...stale.pos]),
+        }
+        const result = applyOps(
+          state.hostDoc,
+          [
+            at(payloads[batch[0]], 'op-3-a'),
+            at(payloads[batch[1]], 'op-3-b'),
+            at(interiorSink(50, [...stale.pos]), readd),
+          ],
+          state.catalog,
+        )
+        expect(result.outcomes.map((o) => o.outcome)).toEqual([
+          'applied',
+          'applied',
+          outcome,
+        ])
+        reopen(state)
+        const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+        expect(sinks).toContain(stale)
+        expect(sinks).toHaveLength(count)
+      },
+    )
+  })
+
+  it.for([
+    { label: 'a seed', stamped: [] },
+    { label: 'a stamped peer sink', stamped: ['8'] },
+  ])(
+    'pairs a sink at the position of $label added before the deletion of its root id and replaced in a later batch',
+    ({ stamped }) => {
+      const state = start(['prompt', 'sink'])
+      const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!
+      stamp(state, ...stamped)
+      apply(state, rootNode(50), 1)
+      apply(
+        state,
+        { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+        2,
+      )
+      apply(state, interiorSink(50, [...stale.pos]), 3, 'op-3-add')
+      apply(state, { op: 'delete_node', node_id: 50, removed_links: [] }, 4)
+      apply(state, interiorSink(50, [...stale.pos]), 5)
+      reopen(state)
+      expect(state.subgraph.nodes.filter((n) => n.type === 'sink')).toEqual([
+        stale,
+      ])
     },
   )
 

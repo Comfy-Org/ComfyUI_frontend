@@ -1,8 +1,8 @@
 import {
   applyOps,
   mint,
-  nodesMap,
   NODE_INCARNATION_KEY,
+  nodesMap,
   OPAQUE_WIDGETS_KEY,
   WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
@@ -18,15 +18,17 @@ import * as Y from 'yjs'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import {
+  DocHistory,
   docAddsInteriorThroughHost,
   docFeedsInteriorInputFromIo,
   docHoldsInteriorNode,
   docRoutesInteriorThroughHost,
   readInteriorInputNames,
-  readInteriorNodeStamps,
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
   readBoundaryDeclarations,
+  readInteriorNodeStampEntries,
+  readInteriorNodeStamps,
   readSubgraphInteriorTypes,
   resolveBoundaryInput,
 } from './agentSubgraphDefinitions'
@@ -1146,6 +1148,127 @@ describe('interior node reads', () => {
   })
 })
 
+describe('readInteriorNodeStamps', () => {
+  it.for([
+    { label: 'the latest first', order: ['60', '61'] },
+    { label: 'the latest last', order: ['61', '60'] },
+  ])(
+    'keeps the latest stamp across instance paths visited with $label',
+    ({ order: [first, second] }) => {
+      const doc = new Y.Doc()
+      const instance = (id: string) => {
+        const node = new Y.Map<unknown>()
+        nodesMap(doc).set(id, node)
+        node.set('type', 'definition-e')
+      }
+      instance('60')
+      instance('61')
+      const stamps = doc.getMap<unknown>('__stamps')
+      const key = (path: string) => JSON.stringify(['node', [path], '50'])
+      stamps.set(key(first), [0, 'peer', 'old'])
+      stamps.set(key(second), [0, 'peer', 'old'])
+      stamps.set(key('60'), [40, 'peer', 'op-60'])
+      stamps.set(key('61'), [20, 'peer', 'op-61'])
+      expect(
+        readInteriorNodeStamps(doc).get('definition-e')?.get('50'),
+      ).toEqual([40, 'peer', 'op-60'])
+    },
+  )
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264207
+  const stampDoc = (
+    order: readonly string[],
+    stampFor: Record<string, unknown>,
+  ) => {
+    const doc = new Y.Doc()
+    for (const id of ['60', '61']) {
+      const node = new Y.Map<unknown>()
+      nodesMap(doc).set(id, node)
+      node.set('type', 'definition-e')
+    }
+    const stamps = doc.getMap<unknown>('__stamps')
+    for (const path of order)
+      stamps.set(JSON.stringify(['node', [path], '50']), stampFor[path])
+    return doc
+  }
+  const reopened = (doc: Y.Doc) => {
+    const copy = new Y.Doc()
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc))
+    return copy
+  }
+  const picked = (doc: Y.Doc) =>
+    readInteriorNodeStamps(doc).get('definition-e')?.get('50')
+  const OLDER: unknown = [20, 'peer', 'op-61']
+  const orders = [
+    { label: 'the malformed path first', order: ['60', '61'] },
+    { label: 'the malformed path last', order: ['61', '60'] },
+  ]
+
+  it.for(
+    [
+      { counter: 'fractional', stamp: [40.5, 'peer', 'op-60'] },
+      { counter: 'negative', stamp: [-40, 'peer', 'op-60'] },
+      { counter: 'unsafe', stamp: [2 ** 60, 'peer', 'op-60'] },
+      { counter: 'NaN', stamp: [Number.NaN, 'peer', 'op-60'] },
+      { counter: 'string', stamp: ['40', 'peer', 'op-60'] },
+    ].flatMap((malformed) =>
+      orders.map((order) => ({ ...malformed, ...order })),
+    ),
+  )(
+    'keeps an older well-formed stamp over a newer $counter counter visited with $label',
+    ({ stamp, order }) => {
+      const doc = stampDoc(order, { '60': stamp, '61': OLDER })
+      expect(picked(doc)).toEqual(OLDER)
+      expect(picked(reopened(doc))).toEqual(OLDER)
+    },
+  )
+
+  it('picks the same of two malformed stamps in either visit order', () => {
+    const stampFor = { '60': [40.5, 'peer', 'a'], '61': [-1, 'peer', 'b'] }
+    const [first, second] = orders.map(({ order }) =>
+      picked(stampDoc(order, stampFor)),
+    )
+    expect(first).toEqual(second)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264203
+  it.for([
+    {
+      label: 'whose root instance is gone',
+      change: (doc: Y.Doc) => nodesMap(doc).delete('60'),
+    },
+    {
+      label: 'written before its root instance was added again',
+      change: (doc: Y.Doc) =>
+        doc
+          .getMap<unknown>('__stamps')
+          .set(JSON.stringify(['node', '60']), [45, 'peer', 'readd-60']),
+    },
+  ])('keeps apart a stamp $label', ({ change }) => {
+    const doc = stampDoc(['60', '61'], {
+      '60': [40, 'peer', 'op-60'],
+      '61': OLDER,
+    })
+    change(doc)
+    const entries = readInteriorNodeStampEntries(doc)
+    expect(entries.byDefinition.get('definition-e')?.get('50')?.stamp).toEqual(
+      OLDER,
+    )
+    expect(entries.unattributed.get('50')?.stamp).toEqual([40, 'peer', 'op-60'])
+  })
+
+  it('attributes a stamp written in the batch that added its root instance', () => {
+    const doc = stampDoc(['60', '61'], {
+      '60': [40, 'peer', 'op-60'],
+      '61': OLDER,
+    })
+    doc
+      .getMap<unknown>('__stamps')
+      .set(JSON.stringify(['node', '60']), [40, 'peer', 'add-60'])
+    expect(picked(doc)).toEqual([40, 'peer', 'op-60'])
+  })
+})
+
 describe('resolveBoundaryInput', () => {
   const first = { id: 'a', name: 'value', type: 'INT' }
   const second = { ...first, id: 'b' }
@@ -1390,6 +1513,126 @@ describe('resolveBoundaryInput', () => {
     expect(
       resolve({ doc, definitionId: inner.id, index: 0, slots: [first] }),
     ).toBeUndefined()
+  })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264206
+describe('DocHistory.presenceEndingWrite', () => {
+  const ACTOR = 'human:test:tab'
+  const envelope = (opId: string, counter = 9) => ({
+    op_id: opId.repeat(32),
+    actor: ACTOR,
+    base_version: counter,
+    stamp: [counter, ACTOR] as [number, string],
+  })
+  const remove = (opId: string) => ({
+    op: 'delete_node' as const,
+    node_id: 50,
+    removed_links: [],
+    ...envelope(opId),
+  })
+  const add = (id: number, opId: string, counter = 9) => ({
+    op: 'add_node' as const,
+    node_id: id,
+    class_type: 'dummy',
+    pos: [0, 0],
+    node: { id, type: 'dummy', pos: [0, 0], widgets_values: [] },
+    ...envelope(opId, counter),
+  })
+  const KEY = JSON.stringify(['node', '50'])
+  const read = (doc: Y.Doc) => {
+    const last = doc.getMap<unknown>('__stamps')._map.get(KEY)?.id
+    const added = nodesMap(doc)._map.get('60')?.id
+    const ended = new DocHistory(doc).presenceEndingWrite(
+      nodesMap(doc),
+      '50',
+      [KEY],
+      last,
+    )
+    return { last, added, ended }
+  }
+
+  // The node is added by an op that is not the document's first, which is
+  // what lets the history tell that op from the mint.
+  const added50 = () => {
+    const doc = mint({ nodes: [], links: [] }, CATALOG)
+    applyOps(doc, [add(70, '7', 1)], CATALOG)
+    applyOps(doc, [add(50, '5', 2)], CATALOG)
+    return doc
+  }
+
+  it.for([
+    {
+      label: 'a later',
+      ids: ['1', '2', '3'],
+      repeat: 'no-op',
+      lastAfterAdd: true,
+    },
+    {
+      label: 'an earlier',
+      ids: ['2', '3', '1'],
+      repeat: 'lww-dropped',
+      lastAfterAdd: false,
+    },
+  ])(
+    'places a deletion repeated with $label op id where the first one ran',
+    ({ ids: [first, middle, again], repeat, lastAfterAdd }) => {
+      const doc = added50()
+      const prior = Y.encodeStateAsUpdate(doc)
+      const vector = Y.encodeStateVector(doc)
+      const result = applyOps(
+        doc,
+        [remove(first), add(60, middle), remove(again)],
+        CATALOG,
+      )
+      expect(outcomesOf(result)).toEqual(['applied', 'applied', repeat])
+      const { last, added, ended } = read(doc)
+      assert(last && added && ended)
+      expect(ended.clock).toBeLessThan(added.clock)
+      expect(last.clock > added.clock).toBe(lastAfterAdd)
+      const batch = Y.encodeStateAsUpdate(doc, vector)
+      // A replica gets the batch before or after the history, or twice.
+      const replicas = [
+        [Y.encodeStateAsUpdate(doc)],
+        [prior, batch],
+        [batch, prior],
+        [prior, batch, batch, prior],
+      ].map((updates) => {
+        const copy = new Y.Doc()
+        updates.forEach((update) => Y.applyUpdate(copy, update))
+        return read(copy)
+      })
+      expect(replicas).toEqual(replicas.map(() => read(doc)))
+      const replayed = applyOps(
+        doc,
+        [remove(first), add(60, middle), remove(again)],
+        CATALOG,
+      )
+      expect(outcomesOf(replayed)).toEqual(['no-op', 'no-op', 'no-op'])
+      expect(read(doc)).toEqual({ last, added, ended })
+    },
+  )
+
+  it("does not take an addition's own stamp for the deletion", () => {
+    const doc = added50()
+    applyOps(doc, [add(60, '2'), remove('3')], CATALOG)
+    const { added, ended } = read(doc)
+    assert(added && ended)
+    expect(ended.clock).toBeGreaterThan(added.clock)
+  })
+
+  it('takes the first op for the deletion of a minted node when nothing deletes it later', () => {
+    const doc = mint({ nodes: [{ id: 50, type: 'dummy' }], links: [] }, CATALOG)
+    applyOps(doc, [remove('1'), add(60, '2')], CATALOG)
+    const { added, ended } = read(doc)
+    assert(added && ended)
+    expect(ended.clock).toBeLessThan(added.clock)
+  })
+
+  it('cannot tell a minted node deleted twice from one the first op added', () => {
+    const doc = mint({ nodes: [{ id: 50, type: 'dummy' }], links: [] }, CATALOG)
+    applyOps(doc, [remove('1'), add(60, '2'), remove('3')], CATALOG)
+    expect(read(doc).ended).toBeUndefined()
   })
 })
 

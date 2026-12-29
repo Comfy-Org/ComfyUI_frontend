@@ -1,8 +1,8 @@
 import {
+  compareStampKeys,
   LEGACY_NODE_INCARNATION,
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
-  compareStampKeys,
   linksMap,
   nodesMap,
 } from '@comfyorg/comfy-multi-player'
@@ -437,26 +437,335 @@ function hasOpaqueValues(node: Y.Map<unknown>): boolean {
   return Array.isArray(values) && values.length > 0
 }
 
+/** A `["node", path, id]` stamp, its `__stamps` key and the item that wrote it. */
+export interface InteriorNodeStamp {
+  stamp: unknown
+  key: string
+  by?: Y.ID
+}
+
+/**
+ * Interior node stamps by resolved definition, and the stamps whose path no
+ * longer names that definition's current instance, by interior id.
+ */
+export interface InteriorNodeStampEntries {
+  byDefinition: Map<string, Map<string, InteriorNodeStamp>>
+  unattributed: Map<string, InteriorNodeStamp>
+}
+
 /** Latest `["node", path, id]` stamp per interior, by resolved definition; a deletion's for a deleted interior. */
 export function readInteriorNodeStamps(
   doc: Y.Doc,
 ): Map<string, Map<string, unknown>> {
   const result = new Map<string, Map<string, unknown>>()
-  const targets = readNodeStampTargets(doc)
-  if (targets.length === 0) return result
-  const interiorTypes = readSubgraphInteriorTypes(doc)
-  const stamps = doc.getMap<unknown>('__stamps')
-  for (const [path, id] of targets) {
-    const host = resolveHostDefinition(doc, interiorTypes, path)
-    if (typeof host !== 'string') continue
-    const byId = result.get(host) ?? new Map<string, unknown>()
-    const stamp = stamps.get(JSON.stringify(['node', path, id]))
-    if (!byId.has(id) || isLaterStamp(stamp, byId.get(id))) byId.set(id, stamp)
-    result.set(host, byId)
-  }
+  for (const [host, byId] of readInteriorNodeStampEntries(doc).byDefinition)
+    result.set(
+      host,
+      new Map([...byId].map(([id, entry]) => [id, entry.stamp] as const)),
+    )
   return result
 }
 
+/**
+ * {@link readInteriorNodeStamps} with each stamp's key and writing item. A
+ * stamp is attributed to the definition its path resolves to only when the
+ * root instance still exists and was not added after the stamp was written.
+ * Otherwise it went through an instance that is gone or was replaced, and it
+ * is kept apart in `unattributed`.
+ */
+export function readInteriorNodeStampEntries(
+  doc: Y.Doc,
+): InteriorNodeStampEntries {
+  const byDefinition = new Map<string, Map<string, InteriorNodeStamp>>()
+  const unattributed = new Map<string, InteriorNodeStamp>()
+  const targets = readNodeStampTargets(doc)
+  if (targets.length === 0) return { byDefinition, unattributed }
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  const stamps = doc.getMap<unknown>('__stamps')
+  const keys = new Map<string, Map<string, string[]>>()
+  for (const [path, id] of targets) {
+    const key = JSON.stringify(['node', path, id])
+    const entry: InteriorNodeStamp = {
+      stamp: stamps.get(key),
+      key,
+      by: stamps._map.get(key)?.id,
+    }
+    const host = resolveHostDefinition(doc, interiorTypes, path)
+    const rootAdded = stamps.get(JSON.stringify(['node', path[0]]))
+    if (typeof host !== 'string' || predatesRoot(entry.stamp, rootAdded)) {
+      unattributed.set(id, laterStampEntry(unattributed.get(id), entry))
+      continue
+    }
+    const byId = byDefinition.get(host) ?? new Map<string, InteriorNodeStamp>()
+    byId.set(id, laterStampEntry(byId.get(id), entry))
+    byDefinition.set(host, byId)
+    const keysById = keys.get(host) ?? new Map<string, string[]>()
+    keysById.set(id, [...(keysById.get(id) ?? []), key])
+    keys.set(host, keysById)
+  }
+  const history = new DocHistory(doc)
+  for (const [host, byId] of byDefinition) {
+    const nodes = findDefinitionInDoc(doc, host)?.get('nodes')
+    for (const [id, entry] of byId) {
+      const by = history.presenceEndingWrite(
+        nodes,
+        id,
+        keys.get(host)?.get(id) ?? [],
+        entry.by,
+      )
+      if (by) byId.set(id, { ...entry, by })
+    }
+  }
+  return { byDefinition, unattributed }
+}
+
+/** The `__applied` record `applyOps` writes last in each op's transaction. */
+const APPLIED_ROOT = '__applied'
+
+/**
+ * Where each applied op ends in the document history, per Yjs client.
+ * `applyOps` applies each op in its own transaction and records its `op_id`
+ * in `__applied` as that transaction's last write, so two writes of one client
+ * belong to the same op when no record lies between them.
+ */
+export class DocHistory {
+  private readonly ends = new Map<number, number[]>()
+
+  constructor(private readonly doc: Y.Doc) {
+    for (const item of doc.getMap<unknown>(APPLIED_ROOT)._map.values()) {
+      const list = this.ends.get(item.id.client) ?? []
+      list.push(item.id.clock)
+      this.ends.set(item.id.client, list)
+    }
+    for (const list of this.ends.values()) list.sort((a, b) => a - b)
+  }
+
+  /** The op that wrote `client`'s `clock`, or undefined outside any op. */
+  private opOf(client: number, clock: number): number | undefined {
+    const ends = this.ends.get(client)
+    if (!ends) return undefined
+    let [low, high] = [0, ends.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (ends[middle] < clock) low = middle + 1
+      else high = middle
+    }
+    return low < ends.length ? low : undefined
+  }
+
+  /** Every clock one entry of `map` at `key` was written at, newest first. */
+  private *writes(
+    map: Y.Map<unknown>,
+    key: string,
+  ): Generator<{ client: number; clock: number }> {
+    for (
+      let item: Y.Item | null | undefined = map._map.get(key);
+      item;
+      item = item.left
+    ) {
+      if (item.parentSub !== key) continue
+      for (let offset = item.length - 1; offset >= 0; offset -= 1)
+        yield { client: item.id.client, clock: item.id.clock + offset }
+    }
+  }
+
+  /** Whether `client` wrote the document's mint before its first op. */
+  private mintedBefore(client: number, firstEnd: number): boolean {
+    const meta = this.doc.getMap<unknown>('meta')
+    for (const write of this.writes(meta, 'schema_version'))
+      if (write.client === client && write.clock < firstEnd) return true
+    return false
+  }
+
+  /**
+   * Where node `id`'s current entry in `nodes` began to be present: the entry
+   * an add wrote after the latest deletion, earlier than any add that only
+   * replaced it. An add over a node that is still there writes a new entry and
+   * leaves no other trace, so the newest entry alone can name a replacement.
+   * A deletion between two entries is a write to one of the deletion stamps
+   * `keys` by an op other than the two adds.
+   *
+   * Undefined when the history cannot tell: an entry or a stamp write from
+   * another client, a write outside any op, or an older entry that may be the
+   * mint's on a client whose first op also wrote a deletion stamp.
+   */
+  presenceStart(
+    nodes: unknown,
+    id: string,
+    keys: readonly string[],
+  ): InteriorPresence | undefined {
+    if (!(nodes instanceof Y.Map)) return undefined
+    const current = nodes._map.get(id)
+    if (!current || current.deleted) return undefined
+    const client = current.id.client
+    const deletions = this.stampWrites(client, keys)
+    if (!deletions) return undefined
+    let newer = current
+    for (let older = newer.left; older; older = older.left) {
+      if (older.parentSub !== id) continue
+      const deleted = this.deletedBetween(client, older, newer, deletions)
+      if (deleted === undefined) return undefined
+      if (deleted)
+        return {
+          by: newer.id,
+          afterDeletion: true,
+          replaced: newer !== current,
+        }
+      newer = older
+    }
+    return { by: newer.id, afterDeletion: false, replaced: newer !== current }
+  }
+
+  /**
+   * Whether an op other than the two adds wrote one of `deletions` between
+   * `older` and `newer`, two entries of one node. Undefined when the history
+   * cannot tell: an entry from another client, a write outside any op, or an
+   * `older` that may be the mint's on a client whose first op also wrote a
+   * deletion stamp.
+   */
+  private deletedBetween(
+    client: number,
+    older: Y.Item,
+    newer: Y.Item,
+    deletions: readonly { clock: number; op: number }[],
+  ): boolean | undefined {
+    if (older.id.client !== client) return undefined
+    const olderEnd = older.id.clock + older.length - 1
+    const newerStart = newer.id.clock
+    const olderOp = this.opOf(client, olderEnd)
+    const newerOp = this.opOf(client, newerStart)
+    if (olderOp === undefined || newerOp === undefined) return undefined
+    const between = deletions.filter(
+      (write) =>
+        write.clock > olderEnd &&
+        write.clock < newerStart &&
+        write.op !== newerOp,
+    )
+    if (
+      olderOp === 0 &&
+      between.some((write) => write.op === 0) &&
+      this.mintedBefore(client, this.ends.get(client)![0])
+    )
+      return undefined
+    return between.some((write) => write.op !== olderOp)
+  }
+
+  /** Every write of `client` to `keys` with its op, or undefined if another client or no op wrote one. */
+  private stampWrites(
+    client: number,
+    keys: readonly string[],
+  ): { clock: number; op: number }[] | undefined {
+    if (!this.ends.has(client)) return undefined
+    const stamps = this.doc.getMap<unknown>('__stamps')
+    const result: { clock: number; op: number }[] = []
+    for (const key of keys)
+      for (const write of this.writes(stamps, key)) {
+        const op =
+          write.client === client ? this.opOf(client, write.clock) : undefined
+        if (op === undefined) return undefined
+        result.push({ clock: write.clock, op })
+      }
+    return result
+  }
+
+  /**
+   * The write that recorded the deletion ending node `id`'s latest presence in
+   * `nodes`, among the writes of `last`'s client to the deletion stamps
+   * `keys`: the earliest one after that client's latest entry for `id`, made
+   * by an op other than the one that wrote that entry. Deleting a node that is
+   * already gone rewrites its stamp and removes nothing, so the stamp's last
+   * writer can be a write the batch made after the deletion that counts.
+   *
+   * Undefined when the history cannot tell, which leaves the caller on the
+   * last writer: when that entry is another client's, or when it precedes the
+   * client's first op on a client that minted the document, since an entry the
+   * mint wrote and one the first op added look the same.
+   */
+  presenceEndingWrite(
+    nodes: unknown,
+    id: string,
+    keys: readonly string[],
+    last: Y.ID | undefined,
+  ): Y.ID | undefined {
+    const added = this.latestEntryEnd(nodes, id, last)
+    if (!added) return undefined
+    return this.pickEnding(added, this.deletionWritesAfter(added, keys))
+  }
+
+  /** The last clock of node `id`'s deleted entry, when `last`'s client wrote it. */
+  private latestEntryEnd(
+    nodes: unknown,
+    id: string,
+    last: Y.ID | undefined,
+  ): Y.ID | undefined {
+    if (!last || !(nodes instanceof Y.Map)) return undefined
+    const entry = nodes._map.get(id)
+    if (!entry?.deleted || entry.id.client !== last.client) return undefined
+    if (!this.ends.has(last.client)) return undefined
+    return Y.createID(last.client, entry.id.clock + entry.length - 1)
+  }
+
+  /** The earliest write per op of `added`'s client to `keys` after `added`. */
+  private deletionWritesAfter(
+    added: Y.ID,
+    keys: readonly string[],
+  ): Map<number, number> {
+    const stamps = this.doc.getMap<unknown>('__stamps')
+    const later = new Map<number, number>()
+    for (const key of keys)
+      for (const { client, clock } of this.writes(stamps, key)) {
+        const op =
+          client === added.client && clock > added.clock
+            ? this.opOf(client, clock)
+            : undefined
+        if (op !== undefined)
+          later.set(op, Math.min(later.get(op) ?? clock, clock))
+      }
+    return later
+  }
+
+  /** The deletion among `later` that ended the entry written at `added`. */
+  private pickEnding(
+    added: Y.ID,
+    later: Map<number, number>,
+  ): Y.ID | undefined {
+    const addedBy = this.opOf(added.client, added.clock)
+    if (this.mintOrFirstOp(added.client, addedBy, later)) {
+      const first = later.get(0)
+      return later.size === 1 && first !== undefined
+        ? Y.createID(added.client, first)
+        : undefined
+    }
+    later.delete(addedBy ?? -1)
+    if (later.size === 0) return undefined
+    return Y.createID(added.client, Math.min(...later.values()))
+  }
+
+  /**
+   * Whether the entry may be the mint's or the first op's: the first op
+   * wrote it or deleted it, on a client that minted the document before it.
+   */
+  private mintOrFirstOp(
+    client: number,
+    addedBy: number | undefined,
+    later: Map<number, number>,
+  ): boolean {
+    const firstEnd = this.ends.get(client)?.[0]
+    return (
+      addedBy === 0 &&
+      later.has(0) &&
+      firstEnd !== undefined &&
+      this.mintedBefore(client, firstEnd)
+    )
+  }
+}
+
+/** Whether `stamp` was written before the root instance's current addition. */
+function predatesRoot(stamp: unknown, rootAdded: unknown): boolean {
+  return isStampKey(stamp) && isStampKey(rootAdded) && stamp[0] < rootAdded[0]
+}
+
+/** A stamp the applier can order: a non-negative safe integer counter. */
 function isStampKey(value: unknown): value is StampKey {
   return (
     Array.isArray(value) &&
@@ -468,14 +777,74 @@ function isStampKey(value: unknown): value is StampKey {
   )
 }
 
-function isLaterStamp(candidate: unknown, current: unknown): boolean {
-  if (!isStampKey(candidate)) return false
-  if (!isStampKey(current)) return true
+/**
+ * The later of two stamp entries, a well-formed stamp over a malformed one.
+ * Entries the stamps cannot order are decided by their serialized stamp and
+ * then their key, so every client picks the same one in any visit order.
+ */
+export function laterStampEntry(
+  a: InteriorNodeStamp | undefined,
+  b: InteriorNodeStamp,
+): InteriorNodeStamp {
+  if (!a) return b
+  const [aValid, bValid] = [isStampKey(a.stamp), isStampKey(b.stamp)]
+  if (aValid !== bValid) return aValid ? a : b
+  const order =
+    (aValid && bValid
+      ? compareStampKeys(a.stamp as StampKey, b.stamp as StampKey)
+      : codeUnitCompare(canonical(a.stamp), canonical(b.stamp))) ||
+    codeUnitCompare(a.key, b.key)
+  return order >= 0 ? a : b
+}
+
+function canonical(value: unknown): string {
   try {
-    return compareStampKeys(candidate, current) > 0
+    return JSON.stringify([value])
   } catch {
-    return false
+    return ''
   }
+}
+
+function codeUnitCompare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+/** Where an interior's current presence began, from {@link DocHistory.presenceStart}. */
+export interface InteriorPresence {
+  /** The entry the presence began with. */
+  by: Y.ID
+  /** Whether a deletion of the interior came before it. */
+  afterDeletion: boolean
+  /** Whether a later add replaced that entry while the interior was present. */
+  replaced: boolean
+}
+
+/**
+ * {@link DocHistory.presenceStart} for each current interior of
+ * `definitionId`, where the history can tell. The deletion stamps read are
+ * those whose path names that definition now, or names an instance that is
+ * gone; a path through another definition cannot delete this one's interior.
+ */
+export function readInteriorPresenceStarts(
+  doc: Y.Doc,
+  definitionId: string,
+): Map<string, InteriorPresence> {
+  const result = new Map<string, InteriorPresence>()
+  const nodes = findDefinitionInDoc(doc, definitionId)?.get('nodes')
+  if (!(nodes instanceof Y.Map)) return result
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  const keys = new Map<string, string[]>()
+  for (const [path, id] of readNodeStampTargets(doc)) {
+    const host = resolveHostDefinition(doc, interiorTypes, path)
+    if (typeof host === 'string' && host !== definitionId) continue
+    keys.set(id, [...(keys.get(id) ?? []), JSON.stringify(['node', path, id])])
+  }
+  const history = new DocHistory(doc)
+  for (const id of nodes.keys()) {
+    const start = history.presenceStart(nodes, id, keys.get(id) ?? [])
+    if (start) result.set(id, start)
+  }
+  return result
 }
 
 /** Interior ids the document deleted and then added again. */

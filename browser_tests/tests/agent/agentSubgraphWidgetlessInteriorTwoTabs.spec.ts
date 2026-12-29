@@ -2,7 +2,11 @@
 // A reopened tab pairs stamped document interiors with its live nodes.
 // A saved ID collision can explain a renumbered sink, but matching position
 // alone must not transfer edits to a deleted sink.
-import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import type {
+  AppliedWireBatch,
+  HostDoc,
+  HostFrame,
+} from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
@@ -13,6 +17,7 @@ import {
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   AGENT_SUBGRAPH_HOST_ID,
+  AGENT_SUBGRAPH_INITIAL_SEED,
   AGENT_SUBGRAPH_INITIAL_TEXT,
   AGENT_SUBGRAPH_SINK_IDS,
   AGENT_SUBGRAPH_WORKFLOW_ID,
@@ -24,6 +29,7 @@ import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+import * as Y from 'yjs'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
@@ -247,6 +253,188 @@ function hostWithRestoredSink(id: number): HostDoc {
   ])
   host.apply([addSink(id)])
   return host
+}
+
+/** Applies each batch of `frames` as its own host frame, in order. */
+function applyFrames(
+  host: HostDoc,
+  frames: readonly Parameters<HostDoc['apply']>[0][],
+): void {
+  for (const ops of frames) host.apply(ops)
+}
+
+type SinkStep = Parameters<HostDoc['apply']>[0] | ((host: HostDoc) => void)
+
+/** Applies each step: a batch of ops as its own host frame, or a callback. */
+function applySteps(host: HostDoc, steps: readonly SinkStep[]): void {
+  for (const step of steps)
+    if (typeof step === 'function') step(host)
+    else host.apply(step)
+}
+
+interface FixedBatch {
+  ids: string[]
+  outcomes: string[]
+  /** Whether the deletion stamp's last writer comes after the add's order stamp. */
+  removalWrittenLast: boolean
+}
+
+/**
+ * Applies `ops` as one batch with fixed op ids, then reads the writers of the
+ * deletion stamp `removalKey` and the order stamp `orderKey` on two replicas
+ * that receive the batch after and before the rest of the history.
+ */
+function applyFixedBatch(
+  host: HostDoc,
+  ops: Parameters<HostDoc['apply']>[0],
+  batch: FixedBatch,
+  [removalKey, orderKey]: readonly [string, string],
+): AppliedWireBatch {
+  const prior = host.fullUpdate()
+  const applied = host.applyWithOpIds(ops, batch.ids)
+  const { update, outcomes } = applied
+  expect(outcomes).toEqual(batch.outcomes)
+  const replicas = [
+    [prior, update],
+    [update, prior],
+  ].map((updates) => {
+    const replica = new Y.Doc()
+    for (const next of updates) Y.applyUpdate(replica, next)
+    const stamps = replica.getMap<unknown>('__stamps')
+    return {
+      removal: stamps._map.get(removalKey)?.id,
+      order: stamps._map.get(orderKey)?.id,
+    }
+  })
+  expect(replicas[1]).toEqual(replicas[0])
+  const { removal, order } = replicas[0]
+  expect(
+    removal !== undefined &&
+      order !== undefined &&
+      removal.client === order.client &&
+      removal.clock > order.clock,
+  ).toBe(batch.removalWrittenLast)
+  return applied
+}
+
+/**
+ * Delivers each applied batch again: its frame a second time, then the frame
+ * of the host re-applying its exact ops. Returns the replay's outcomes.
+ */
+function replayBatches(
+  host: HostDoc,
+  batches: readonly AppliedWireBatch[],
+  broadcast: (frame: HostFrame) => void,
+): string[][] {
+  return batches.map((batch) => {
+    const again = host.applyWireOps(batch.ops)
+    broadcast(batch.frame)
+    broadcast(again.frame)
+    return again.outcomes
+  })
+}
+
+type TwoTabs = Awaited<ReturnType<typeof openTwoTabs>>
+
+/** Which sink the saved cable 40 ends on: the renumbered stale one or a built one. */
+type SavedFeed = 'stale' | 'built'
+
+/**
+ * What a tab would save: its sink count, the sink cable 40 feeds, the host's
+ * promoted widget values, and `extra`.
+ */
+function savedSinks(page: Page, renumberedId: number) {
+  return page.evaluate((renumberedId) => {
+    const workflow = window.app!.rootGraph.serialize()
+    const definition = workflow.definitions!.subgraphs![0]
+    const fed = (definition.links ?? []).find((link) => link.id === 40)
+    const feeds = !fed
+      ? 'none'
+      : String(fed.target_id) === String(renumberedId)
+        ? 'stale'
+        : 'built'
+    return {
+      workflow,
+      state: {
+        sinks: definition.nodes!.filter((n) => n.type === 'AgentLatentSink')
+          .length,
+        feeds,
+        host: workflow.nodes.find((n) => String(n.id) === '11')?.widgets_values,
+        unrelated: workflow.extra?.unrelatedMetadata,
+      },
+    }
+  }, renumberedId)
+}
+
+/** The host's promoted widgets as the tab holds them. */
+function hostWidgets(page: Page) {
+  return page.evaluate(
+    (id) =>
+      (
+        window.app!.rootGraph.nodes.find((n) => String(n.id) === id)?.widgets ??
+        []
+      ).map(({ name, value }) => ({ name, value })),
+    HOST_ID,
+  )
+}
+
+/** A report's tab, error code and first message line. */
+function reportLine(report: string): string {
+  return report.split('\n')[0].replace(/^(tab\d+): \[Reported error\]: /, '$1 ')
+}
+
+/**
+ * Checks what each tab would save, then reopens both tabs on the first tab's
+ * saved workflow and checks the canvas and the saved state again. Returns the
+ * reopened tabs.
+ */
+async function reopenFromSave(
+  fresh: TwoTabs,
+  feed: SavedFeed,
+  {
+    open,
+    renumberedId,
+    sinks,
+    layout,
+    unrelated,
+  }: {
+    open: (saved: typeof seed) => Promise<TwoTabs>
+    renumberedId: number
+    sinks: (page: Page) => Promise<unknown>
+    layout: unknown[]
+    unrelated: unknown
+  },
+): Promise<TwoTabs> {
+  const host = [AGENT_SUBGRAPH_INITIAL_SEED]
+  const expected = { sinks: layout.length, feeds: feed, host, unrelated }
+  const saved = await Promise.all(
+    fresh.tabs.map(({ page }) => savedSinks(page, renumberedId)),
+  )
+  expect(saved.map(({ state }) => state)).toEqual([expected, expected])
+  await fresh.close()
+  const reopened = await open(saved[0].workflow as unknown as typeof seed)
+  await Promise.all(
+    reopened.tabs.map(({ page }) =>
+      expect.poll(() => sinks(page), { timeout: 15_000 }).toEqual(layout),
+    ),
+  )
+  const again = await Promise.all(
+    reopened.tabs.map(({ page }) => savedSinks(page, renumberedId)),
+  )
+  expect(again.map(({ state }) => state)).toEqual([expected, expected])
+  for (const { page } of reopened.tabs)
+    expect(await hostWidgets(page)).toEqual([
+      { name: 'seed', value: AGENT_SUBGRAPH_INITIAL_SEED },
+    ])
+  // The document still sizes host 11's values for the deleted prompt and the
+  // seed, so each reopened tab refuses them once, and nothing else is reported.
+  const mismatch = `agent_graph_host_widgets_mismatch Error: Subgraph host ${HOST_ID} (${definition.id}) carries 2 opaque widget values for 1 promoted widgets`
+  const lines = reopened.reports.map(reportLine)
+  expect(lines).toHaveLength(2)
+  expect(lines).toEqual(
+    expect.arrayContaining([`tab0 ${mismatch}`, `tab1 ${mismatch}`]),
+  )
+  return reopened
 }
 
 function feedSink(host: HostDoc, sinkId: number, linkId: number): HostFrame {
@@ -879,10 +1067,17 @@ test.describe(
         }
       })
 
-    for (const { arm, readdedId, layout } of [
+    const rootRemoval = {
+      op: 'delete_node' as const,
+      node_id: 50,
+      removed_links: [],
+    }
+    for (const { arm, readdedId, alone, withAddition, layout } of [
       {
         arm: 'an undo restores the deleted sink',
         readdedId: LOWER_ID,
+        alone: [[rootRemoval]],
+        withAddition: [],
         layout: (fed: boolean) => [
           { pos: round(UPPER_POS), stale: false, fed: false },
           { pos: round(LOWER_POS), stale: true, fed },
@@ -891,6 +1086,19 @@ test.describe(
       {
         arm: 'a peer adds a sink under a deleted root id at its position',
         readdedId: 50,
+        alone: [[rootRemoval]],
+        withAddition: [],
+        layout: (fed: boolean) => [
+          { pos: round(UPPER_POS), stale: false, fed: false },
+          { pos: round(LOWER_POS), stale: false, fed },
+          { pos: round(LOWER_POS), stale: true, fed: false },
+        ],
+      },
+      {
+        arm: 'a peer adds a sink at its position in the batch that deletes the root id',
+        readdedId: 50,
+        alone: [],
+        withAddition: [rootRemoval],
         layout: (fed: boolean) => [
           { pos: round(UPPER_POS), stale: false, fed: false },
           { pos: round(LOWER_POS), stale: false, fed },
@@ -924,7 +1132,7 @@ test.describe(
             node: rootSink,
           },
         ])
-        doc.apply([{ op: 'delete_node', node_id: 50, removed_links: [] }])
+        applyFrames(doc, alone)
         doc.apply([
           {
             op: 'delete_node',
@@ -945,7 +1153,7 @@ test.describe(
         const readded = addSink(LOWER_ID)
         Object.assign(readded, { node_id: readdedId })
         Object.assign(readded.node, { id: readdedId })
-        doc.apply([readded])
+        doc.apply([...withAddition, readded])
         const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
         const sinks = (page: Page) =>
           page.evaluate((renumberedId) => {
@@ -974,6 +1182,424 @@ test.describe(
           await expectSinks(layout(false))
           fresh.broadcast(feedSink(doc, readdedId, 40))
           await expectSinks(layout(true))
+        } finally {
+          await fresh.close()
+        }
+      })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264199
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264201
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264203
+    type SinkFrames = Parameters<HostDoc['apply']>[0][]
+    interface SinkSteps {
+      rootBefore: SinkFrames
+      add: SinkFrames
+      remove: SinkFrames
+      tail: SinkFrames
+      dropDeleter: SinkFrames
+      deleteTwice: (batch: FixedBatch) => SinkStep
+      addTwice: (batch: FixedBatch) => SinkStep
+      rootDeleteThenAddTwice: (batch: FixedBatch) => SinkStep
+      rootAddAroundDelete: (batch: FixedBatch) => SinkStep
+    }
+    const paired = (fed: boolean) => [
+      { pos: round(UPPER_POS), stale: false, fed: false },
+      { pos: round(LOWER_POS), stale: true, fed },
+    ]
+    const keptApart = (fed: boolean) => [
+      { pos: round(UPPER_POS), stale: false, fed: false },
+      { pos: round(LOWER_POS), stale: false, fed },
+      { pos: round(LOWER_POS), stale: true, fed: false },
+    ]
+    for (const { arm, steps, layout, savedFeed } of [
+      {
+        arm: 'last deleted it through a second instance',
+        steps: (s: SinkSteps) => [...s.add, ...s.remove, ...s.tail],
+        layout: paired,
+        savedFeed: 'stale',
+      },
+      {
+        arm: 'last deleted it after a root node with its id was deleted',
+        steps: (s: SinkSteps) => [
+          ...s.rootBefore,
+          ...s.add,
+          ...s.remove,
+          ...s.tail,
+        ],
+        layout: paired,
+        savedFeed: 'stale',
+      },
+      {
+        arm: 'last deleted it through a second instance that is then deleted',
+        steps: (s: SinkSteps) => [
+          ...s.add,
+          ...s.remove,
+          ...s.tail,
+          ...s.dropDeleter,
+        ],
+        layout: paired,
+        savedFeed: 'stale',
+      },
+      {
+        arm: 'deleted it in the batch that adds the sink',
+        steps: (s: SinkSteps) => [[...s.remove[0], ...s.add[0]], ...s.tail],
+        layout: keptApart,
+        savedFeed: 'built',
+      },
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264206
+      // The batch repeats the deletion after the add. The repeat finds no node,
+      // so it changes nothing but the deletion's stamp, and only when its op id
+      // orders after the first deletion's.
+      {
+        arm: 'deleted it in the batch that adds the sink, then again with a later op id',
+        steps: (s: SinkSteps) => [
+          s.deleteTwice({
+            ids: ['1'.repeat(32), '2'.repeat(32), '3'.repeat(32)],
+            outcomes: ['applied', 'applied', 'no-op'],
+            removalWrittenLast: true,
+          }),
+          ...s.tail,
+        ],
+        layout: keptApart,
+        savedFeed: 'built',
+      },
+      {
+        arm: 'deleted it in the batch that adds the sink, then again with an earlier op id',
+        steps: (s: SinkSteps) => [
+          s.deleteTwice({
+            ids: ['2'.repeat(32), '3'.repeat(32), '1'.repeat(32)],
+            outcomes: ['applied', 'applied', 'lww-dropped'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: keptApart,
+        savedFeed: 'built',
+      },
+      // The batch adds the sink before the deletion and again after it. The
+      // second add replaces a sink that is still there, and wins only when its
+      // op id orders after the first add's.
+      {
+        arm: 'deleted it between two adds of the sink, the second with a later op id',
+        steps: (s: SinkSteps) => [
+          s.addTwice({
+            ids: ['1'.repeat(32), '2'.repeat(32), '3'.repeat(32)],
+            outcomes: ['applied', 'applied', 'applied'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: paired,
+        savedFeed: 'stale',
+      },
+      {
+        arm: 'deleted it between two adds of the sink, the second with an earlier op id',
+        steps: (s: SinkSteps) => [
+          s.addTwice({
+            ids: ['3'.repeat(32), '2'.repeat(32), '1'.repeat(32)],
+            outcomes: ['applied', 'applied', 'lww-dropped'],
+            removalWrittenLast: true,
+          }),
+          ...s.tail,
+        ],
+        layout: paired,
+        savedFeed: 'stale',
+      },
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264206
+      // A root node holds the id, and the batch deletes it and adds the sink,
+      // in either order, then adds the sink again. The repeat replaces the sink
+      // and rewrites its order stamp only when its op id orders after the first
+      // add's. Only the add that made the sink present decides the pairing.
+      {
+        arm: 'deleted a root node with its id, then added the sink twice, the second with a later op id',
+        steps: (s: SinkSteps) => [
+          s.rootBefore[0],
+          s.rootDeleteThenAddTwice({
+            ids: ['1'.repeat(32), '2'.repeat(32), '3'.repeat(32)],
+            outcomes: ['applied', 'applied', 'applied'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: keptApart,
+        savedFeed: 'built',
+      },
+      {
+        arm: 'deleted a root node with its id, then added the sink twice, the second with an earlier op id',
+        steps: (s: SinkSteps) => [
+          s.rootBefore[0],
+          s.rootDeleteThenAddTwice({
+            ids: ['2'.repeat(32), '3'.repeat(32), '1'.repeat(32)],
+            outcomes: ['applied', 'applied', 'lww-dropped'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: keptApart,
+        savedFeed: 'built',
+      },
+      {
+        arm: 'deleted a root node with its id between two adds of the sink, the second with a later op id',
+        steps: (s: SinkSteps) => [
+          s.rootBefore[0],
+          s.rootAddAroundDelete({
+            ids: ['1'.repeat(32), '2'.repeat(32), '3'.repeat(32)],
+            outcomes: ['applied', 'applied', 'applied'],
+            removalWrittenLast: false,
+          }),
+          ...s.tail,
+        ],
+        layout: paired,
+        savedFeed: 'stale',
+      },
+      {
+        arm: 'deleted a root node with its id between two adds of the sink, the second with an earlier op id',
+        steps: (s: SinkSteps) => [
+          s.rootBefore[0],
+          s.rootAddAroundDelete({
+            ids: ['3'.repeat(32), '2'.repeat(32), '1'.repeat(32)],
+            outcomes: ['applied', 'applied', 'lww-dropped'],
+            removalWrittenLast: true,
+          }),
+          ...s.tail,
+        ],
+        layout: paired,
+        savedFeed: 'stale',
+      },
+    ] as {
+      arm: string
+      steps: (s: SinkSteps) => SinkStep[]
+      layout: typeof paired
+      savedFeed: SavedFeed
+    }[])
+      test(`a renumbered sink is paired only when the other subgraph that held its id ${arm}`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(90000)
+        const RENUMBERED_ID = 15
+        const PROMPT_ID = 10
+        const SINK_ID = 50
+        const otherId = '7c1a5e2b-3d4f-4e6a-9b8c-0d1e2f3a4b5c'
+        const instance = (workflow: typeof seed, id: number) =>
+          ({
+            ...structuredClone(workflow.nodes[0]),
+            id,
+            type: otherId,
+            pos: [40, id * 40],
+            inputs: [],
+            outputs: [],
+            widgets_values: [],
+          }) as unknown as (typeof workflow.nodes)[number]
+        const withOther = (workflow: typeof seed, instances: number[]) => {
+          const other = structuredClone(workflow.definitions.subgraphs[0])
+          Object.assign(other, {
+            id: otherId,
+            name: 'Other Subgraph',
+            inputs: [],
+            outputs: [],
+            widgets: [],
+            nodes: [],
+            links: [],
+            state: { ...other.state, lastNodeId: 0, lastLinkId: 0 },
+          })
+          workflow.definitions.subgraphs.push(other)
+          for (const id of instances)
+            workflow.nodes.push(instance(workflow, id))
+          workflow.last_node_id = 61
+          return workflow
+        }
+        const saved = withOther(structuredClone(seed), [60, 61])
+        const UNRELATED = { note: 'kept across pairing and reopen' }
+        Object.assign(saved.extra, { unrelatedMetadata: UNRELATED })
+        const definition = saved.definitions.subgraphs[0]
+        const promptLinks = removeInterior(definition, PROMPT_ID)
+        // Without the prompt the host promotes only the seed, so a real save
+        // keeps only the seed's value.
+        saved.nodes.find(
+          (n) => n.id === AGENT_SUBGRAPH_HOST_ID,
+        )!.widgets_values = [AGENT_SUBGRAPH_INITIAL_SEED]
+        definition.nodes.find((n) => n.id === LOWER_ID)!.id = RENUMBERED_ID
+        definition.state.lastNodeId = RENUMBERED_ID
+        const minted = withOther(structuredClone(seed), [60])
+        minted.definitions.subgraphs[0].nodes =
+          minted.definitions.subgraphs[0].nodes.filter((n) => n.id !== LOWER_ID)
+        const doc = agentSubgraphHostDocFor(minted)
+        const otherSink = (path: string) => {
+          const add = addSink(LOWER_ID)
+          Object.assign(add, { path: [path], node_id: SINK_ID })
+          Object.assign(add.node, { id: SINK_ID, pos: [100, 100] })
+          Object.assign(add, { pos: [100, 100] })
+          return add
+        }
+        const removeOther = (path: string) => ({
+          op: 'delete_node' as const,
+          path: [path],
+          node_id: SINK_ID,
+          removed_links: [],
+        })
+        const addInstance = (id: number) => {
+          const node = instance(minted, id)
+          return {
+            op: 'add_node' as const,
+            node_id: id,
+            class_type: otherId,
+            pos: [node.pos[0], node.pos[1]],
+            node,
+          }
+        }
+        const removeInstance = (id: number) => ({
+          op: 'delete_node' as const,
+          node_id: id,
+          removed_links: [],
+        })
+        const added = addSink(LOWER_ID)
+        Object.assign(added, { node_id: SINK_ID })
+        Object.assign(added.node, { id: SINK_ID })
+        const frames = [
+          [otherSink('60')],
+          [removeInstance(60)],
+          [addInstance(61)],
+          [removeOther('61')],
+          [otherSink('61')],
+          [removeInstance(61)],
+          [addInstance(60)],
+          [
+            {
+              op: 'delete_node' as const,
+              path: [HOST_ID],
+              node_id: PROMPT_ID,
+              removed_links: promptLinks,
+            },
+          ],
+        ]
+        const rootSink = structuredClone(record(LOWER_ID))
+        Object.assign(rootSink, { id: SINK_ID, inputs: [], outputs: [] })
+        const stampKeys = [
+          JSON.stringify(['node', ['60'], String(SINK_ID)]),
+          JSON.stringify([
+            'interior_node_order',
+            minted.definitions.subgraphs[0].id,
+            String(SINK_ID),
+          ]),
+        ] as const
+        const rootKeys = [
+          JSON.stringify(['node', String(SINK_ID)]),
+          stampKeys[1],
+        ] as const
+        const removeRoot = removeInstance(SINK_ID)
+        const fixed: AppliedWireBatch[] = []
+        applySteps(doc, [
+          ...(frames as SinkFrames),
+          ...steps({
+            rootBefore: [
+              [
+                {
+                  op: 'add_node',
+                  node_id: SINK_ID,
+                  class_type: 'AgentLatentSink',
+                  pos: [rootSink.pos[0], rootSink.pos[1]],
+                  node: rootSink,
+                },
+              ],
+              [removeInstance(SINK_ID)],
+            ],
+            add: [[added]],
+            remove: [[removeOther('60')]],
+            tail: [[addInstance(61)]],
+            dropDeleter: [[removeInstance(60)]],
+            deleteTwice: (batch) => (host) => {
+              fixed.push(
+                applyFixedBatch(
+                  host,
+                  [removeOther('60'), added, removeOther('60')],
+                  batch,
+                  stampKeys,
+                ),
+              )
+            },
+            addTwice: (batch) => (host) => {
+              fixed.push(
+                applyFixedBatch(
+                  host,
+                  [added, removeOther('60'), structuredClone(added)],
+                  batch,
+                  stampKeys,
+                ),
+              )
+            },
+            rootDeleteThenAddTwice: (batch) => (host) => {
+              fixed.push(
+                applyFixedBatch(
+                  host,
+                  [removeRoot, added, structuredClone(added)],
+                  batch,
+                  rootKeys,
+                ),
+              )
+            },
+            rootAddAroundDelete: (batch) => (host) => {
+              fixed.push(
+                applyFixedBatch(
+                  host,
+                  [added, removeRoot, structuredClone(added)],
+                  batch,
+                  rootKeys,
+                ),
+              )
+            },
+          }),
+        ])
+        let fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+        const sinks = (page: Page) =>
+          page.evaluate((renumberedId) => {
+            const graph = window.app!.canvas.graph!
+            return graph.nodes
+              .filter((n) => n.type === 'AgentLatentSink')
+              .map((n) => ({
+                pos: [Math.round(n.pos[0]), Math.round(n.pos[1])],
+                stale: String(n.id) === String(renumberedId),
+                fed: n.inputs[0]?.link != null,
+              }))
+              .sort(
+                (a, b) =>
+                  a.pos[1] - b.pos[1] || Number(a.stale) - Number(b.stale),
+              )
+          }, RENUMBERED_ID)
+        const expectSinks = (value: unknown) =>
+          Promise.all(
+            fresh.tabs.map(({ page }) =>
+              expect
+                .poll(() => sinks(page), { timeout: 15_000 })
+                .toEqual(value),
+            ),
+          )
+        try {
+          await expectSinks(layout(false))
+          // A fixed batch arrives again: the tabs get its frame a second time,
+          // and the host re-applies its exact ops, which changes nothing.
+          const settled = doc.fullUpdate()
+          const replays = replayBatches(doc, fixed, fresh.broadcast)
+          expect(replays).toEqual(
+            fixed.map(({ ops }) => ops.map(() => 'no-op')),
+          )
+          expect(doc.fullUpdate()).toEqual(settled)
+          await expectSinks(layout(false))
+          // Reopening both tabs on the same saved workflow pairs the same way,
+          // and a later host edit binds to the sink that pairing chose.
+          await fresh.close()
+          fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+          await expectSinks(layout(false))
+          fresh.broadcast(feedSink(doc, SINK_ID, 40))
+          await expectSinks(layout(true))
+          fresh = await reopenFromSave(fresh, savedFeed, {
+            open: (reopened) =>
+              openTwoTabs(browser, agentFlagEnabled, doc, reopened),
+            renumberedId: RENUMBERED_ID,
+            sinks,
+            layout: layout(true),
+            unrelated: UNRELATED,
+          })
         } finally {
           await fresh.close()
         }
