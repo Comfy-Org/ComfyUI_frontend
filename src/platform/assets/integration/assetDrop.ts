@@ -42,7 +42,7 @@ export function getDroppedAsset(
   dataTransfer: DataTransfer,
 ): DroppedAsset | undefined {
   const asset = parseAssetInfo(dataTransfer)
-  const name = asset?.display_name ?? asset?.filename
+  const name = asset?.display_name || asset?.filename
   const uri = getDroppedUri(dataTransfer)
   const ref = asset?.attachment_ref
   const fallbackName = ref ?? (uri && fileNameFromUri(uri))

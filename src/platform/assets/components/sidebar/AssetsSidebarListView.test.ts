@@ -183,6 +183,7 @@ describe('AssetsSidebarListView', () => {
     const dragAsset = {
       ...buildAsset('drag-asset', 'clip.mp4'),
       tags: ['output'],
+      hash: 'abcdef0123456789',
       display_name: 'Clip',
       preview_url: '/api/view?filename=clip.mp4&type=output&subfolder=',
       user_metadata: {},
@@ -222,7 +223,8 @@ describe('AssetsSidebarListView', () => {
       expect(event.defaultPrevented).toBe(false)
       expect(getDroppedAsset(dataTransfer)).toMatchObject({
         name: 'Clip',
-        ref: 'clip.mp4',
+        storedName: 'clip.mp4',
+        ref: 'abcdef0123456789',
       })
     })
 

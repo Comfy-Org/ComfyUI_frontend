@@ -467,7 +467,7 @@ export function useAttachment(options: UseAttachmentOptions) {
                 : 'agent.attachmentUploadFailed',
             {
               name:
-                options.staged().find((item) => item.id === id)?.name ??
+                sourceStaged(id)?.find((item) => item.id === id)?.name ??
                 file.name,
             },
           ),
@@ -559,6 +559,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (valid) return 'ok'
     options.update(id, {
       uploading: false,
+      mediaKind: attachmentMediaKind(file),
       validationError: 'invalid-video',
     })
     return 'failed'

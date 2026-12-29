@@ -229,12 +229,13 @@ describe('assetDrop', () => {
       })
     })
 
-    it('returns an existing attachment reference without requiring a URI', () => {
+    it('uses the filename for an empty display name on a reference without a URI', () => {
       const dataTransfer = new DataTransfer()
       dataTransfer.setData(
         'application/x-comfy-asset-info',
         JSON.stringify({
           filename: 'asset.mp4',
+          display_name: '',
           attachment_ref: 'stored-asset.mp4',
           media_kind: 'video',
         }),

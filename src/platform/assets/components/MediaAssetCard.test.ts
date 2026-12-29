@@ -156,7 +156,12 @@ describe('MediaAssetCard', () => {
 
     it('includes the asset metadata with display_name in the drag payload', () => {
       const { container } = renderCard({
-        asset: { ...asset, display_name: 'Display A', tags: ['output'] },
+        asset: {
+          ...asset,
+          hash: 'abcdef0123456789',
+          display_name: 'Display A',
+          tags: ['output'],
+        },
       })
 
       const { event, dataTransfer } = dispatchDragStart(container)
@@ -164,7 +169,8 @@ describe('MediaAssetCard', () => {
       expect(event.defaultPrevented).toBe(false)
       expect(getDroppedAsset(dataTransfer)).toMatchObject({
         name: 'Display A',
-        ref: 'a.png',
+        storedName: 'a.png',
+        ref: 'abcdef0123456789',
       })
     })
 

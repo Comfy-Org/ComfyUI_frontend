@@ -54,6 +54,7 @@ function assetMediaSources(asset: AssetItem) {
   }
 }
 
+/** Ctrl/Meta cancels the native drag so the panel can handle selection. */
 export function startAssetDrag(
   event: DragEvent,
   asset: AssetItem | undefined,

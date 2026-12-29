@@ -3915,19 +3915,35 @@ describe('AgentPanelRoot attach flow', () => {
     },
   )
 
+  it('rejects an extensionless stored file despite an image label', async () => {
+    const uploaded = stubUploadFetch()
+    const data = assetPanelDrag('Holiday.png', {
+      name: 'recording',
+      hash: 'abcdef0123456789',
+    })
+    respondToFetch(data.getData('text/uri-list'), () => new Response('bytes'))
+    renderWithSelectedTarget()
+    await nextTick()
+
+    dispatchDrag(screen.getByRole('textbox'), 'drop', data)
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().attachments[0]?.uploading).toBe(false),
+    )
+    expect(useAgentComposerStore().attachments[0]).toMatchObject({
+      name: 'Holiday.png',
+      validationError: 'unsupported-type',
+    })
+    expect(uploaded).toEqual([])
+  })
+
   it('deduplicates an assets-panel item that needs fetching to identify its media type', async () => {
     const data = assetPanelDrag('Recording.mp3', { name: 'recording' })
     expect(
       JSON.parse(data.getData('application/x-comfy-asset-info')),
     ).toMatchObject({ media_kind: 'other' })
     const source = data.getData('text/uri-list')
-    respondToFetch({}, () => json(200, agentThreadList()))
-    respondToFetch(/\/assets/, () =>
-      json(200, { assets: [], total: 0, has_more: false }),
-    )
-    respondToFetch({ method: 'POST' }, () =>
-      json(200, { name: 'recording.mp3' }),
-    )
+    const uploaded = stubUploadFetch()
     respondToFetch(
       source,
       () => new Response(new Blob(['audio'], { type: 'audio/mpeg' })),
@@ -3938,6 +3954,7 @@ describe('AgentPanelRoot attach flow', () => {
     const target = screen.getByRole('textbox')
     dispatchDrag(target, 'drop', data)
     await vi.waitFor(() => expect(store.attachments[0]?.uploading).toBe(false))
+    expect(uploaded).toEqual(['stored-library.png'])
     dispatchDrag(target, 'drop', data)
     await nextTick()
     expect(store.attachments).toHaveLength(1)

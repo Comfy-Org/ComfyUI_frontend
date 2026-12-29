@@ -1751,6 +1751,7 @@ describe('useAttachment', () => {
     expect(registry.chips).toMatchObject([
       {
         name: 'Beach clip',
+        mediaKind: 'video',
         uploading: false,
         validationError: 'invalid-video',
       },
@@ -1795,6 +1796,28 @@ describe('useAttachment', () => {
     expect(registry.chips).toEqual([])
     expect(upload).not.toHaveBeenCalled()
     expect(onError).toHaveBeenCalledWith('Long clip is larger than 30 MB')
+  })
+
+  it('uses the original chip label for a failed upload after switching drafts', async () => {
+    const store = useAgentComposerStore()
+    store.activateDraft('a')
+    const onError = vi.fn()
+    const { addDeferredFile } = useAttachment({
+      upload: async () => {
+        store.activateDraft('b')
+        throw new Error('upload failed')
+      },
+      onError,
+      staged: () => store.attachments,
+      stagedForSource: store.attachmentsOwning,
+      stage: store.addAttachment,
+      update: store.updateAttachment,
+      remove: store.removeAttachment,
+    })
+
+    await addDeferredFile('Holiday', async () => fileOfSize('photo.heic', 1024))
+
+    expect(onError).toHaveBeenCalledWith('Holiday could not be uploaded')
   })
 
   it('names a failed deferred upload by its staged label', async () => {
