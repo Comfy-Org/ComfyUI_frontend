@@ -3322,6 +3322,10 @@
     },
     "personalDataConsentRequired": "You must agree to the processing of your personal data."
   },
+  "starterCredit": {
+    "plans": "View Cloud plans",
+    "add": "Add credits"
+  },
   "credits": {
     "activity": "Activity",
     "addCreditsRefusal": {
