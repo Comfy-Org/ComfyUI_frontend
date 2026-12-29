@@ -209,7 +209,8 @@ describe('assetDrop', () => {
       dataTransfer.setData(
         'application/x-comfy-asset-info',
         JSON.stringify({
-          filename: 'asset.png',
+          filename: 'opaque',
+          stored_name: 'asset.png',
           display_name: 'My asset',
           attachment_ref: 'stored-asset.png',
           media_kind: 'image',
@@ -241,7 +242,7 @@ describe('assetDrop', () => {
 
       expect(getDroppedAsset(dataTransfer)).toEqual({
         name: 'asset.mp4',
-        storedName: 'asset.mp4',
+        storedName: undefined,
         uri: undefined,
         ref: 'stored-asset.mp4',
         kind: 'video',

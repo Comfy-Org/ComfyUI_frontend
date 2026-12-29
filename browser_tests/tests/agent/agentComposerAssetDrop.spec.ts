@@ -317,3 +317,26 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
     })
   })
 })
+
+test(
+  'accepts a hashed video with a conflicting display label',
+  { tag: '@cloud' },
+  async ({ page, agentFlagEnabled }) => {
+    const label = 'Flux.dev'
+    await bootAgentApp(page, agentFlagEnabled, {
+      assets: {
+        assets: [{ ...AGENT_VIDEO_ASSET, display_name: label }],
+        total: 1,
+        has_more: false,
+      },
+    })
+    const panel = new AgentPanel(page)
+    await panel.open()
+    const assets = new AssetsSidebarTab(page)
+    await assets.open()
+    await assets.assetCards.first().dragTo(panel.root)
+    await expect(panel.attachmentChip(label)).toBeVisible()
+    await panel.composer.fill('Describe this video')
+    await expect(panel.sendButton).toBeEnabled()
+  },
+)

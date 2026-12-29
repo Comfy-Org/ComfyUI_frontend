@@ -28,6 +28,12 @@ import {
   useAttachment,
 } from './useAttachment'
 
+function judgedName(asset: DroppedAsset): string | undefined {
+  return [asset.ref, asset.storedName].find(
+    (name) => name && agentAttachRefVerdict(name) !== 'unknown',
+  )
+}
+
 interface AgentAttachmentsOptions {
   uploadImage: ReturnType<typeof createAgentRestClient>['uploadImage']
   draftScope: () => string
@@ -185,9 +191,7 @@ export function useAgentAttachments({
 
   async function stageDroppedAsset(asset: DroppedAsset): Promise<boolean> {
     const sourceKey = asset.ref ? `asset:${asset.ref}` : `uri:${asset.uri}`
-    const storedName = [asset.ref, asset.storedName].find(
-      (name) => name && agentAttachRefVerdict(name) !== 'unknown',
-    )
+    const storedName = judgedName(asset)
     const verdict = storedName
       ? agentAttachRefVerdict(storedName)
       : agentAttachVerdict(asset.name)
@@ -208,13 +212,17 @@ export function useAgentAttachments({
     const result = await attachment.addDeferredFile(
       asset.name,
       (signal) =>
-        fetchDroppedFile(asset, {
-          signal,
-          nameFromSource: !storedName,
-          maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
-        }),
+        fetchDroppedFile(
+          storedName
+            ? { ...asset, name: asset.storedName ?? storedName }
+            : asset,
+          {
+            signal,
+            nameFromSource: !storedName,
+            maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
+          },
+        ),
       sourceKey,
-      storedName,
     )
     if (result === 'fetch_failed')
       warnAttachment(t('agent.assetFetchFailed', { name: asset.name }))

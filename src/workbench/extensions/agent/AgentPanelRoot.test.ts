@@ -3870,23 +3870,53 @@ describe('AgentPanelRoot attach flow', () => {
     expect(uploaded).toEqual([])
   })
 
-  it.for(['Holiday.v2', 'Holiday', 'Holiday.mp4'])(
-    'uploads a fetched HEIC card under its friendly label %s',
-    async (label) => {
+  it.for([
+    { label: 'Holiday.v2', cloud: true, hash: 'blake3:abcdef0123456789' },
+    { label: 'Holiday.mp4', cloud: true, hash: 'blake3:abcdef0123456789' },
+    { label: 'Holiday', cloud: false, hash: undefined },
+  ])(
+    'uploads a fetched HEIC as photo.heic and keeps the chip labelled $label (cloud: $cloud)',
+    async ({ label, cloud, hash }) => {
+      distribution.isCloud = cloud
+      vi.spyOn(
+        useAuthStore(),
+        'getWorkspaceAuthTokenOrThrow',
+      ).mockResolvedValue('workspace-token')
       const uploaded = stubUploadFetch()
       renderWithSelectedTarget()
       await nextTick()
       const data = assetPanelDrag(label, {
-        name: 'abcdef0123456789.heic',
-        hash: 'blake3:abcdef0123456789',
+        name: 'photo.heic',
+        hash,
       })
+      const source = data.getData('text/uri-list')
+      let finishDownload = () => {}
+      respondToFetch(
+        source,
+        () =>
+          new Promise<Response>((resolve) => {
+            finishDownload = () =>
+              resolve(
+                new Response(
+                  new Blob(['heic'], { type: 'application/octet-stream' }),
+                ),
+              )
+          }),
+      )
 
       dispatchDrag(screen.getByRole('textbox'), 'drop', data)
 
-      await vi.waitFor(() => expect(uploaded).toEqual([label]))
-      expect(await screen.findByRole('group', { name: label })).toBeVisible()
-      expect(fetchRequests(data.getData('text/uri-list'))).toHaveLength(1)
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      await vi.waitFor(() => expect(fetchRequests(source)).toHaveLength(1))
+      expect(screen.getByRole('group', { name: label })).toBeVisible()
+      finishDownload()
+      await vi.waitFor(() =>
+        expect(useAgentComposerStore().attachments[0]?.uploading).toBe(false),
+      )
+      expect(uploaded).toEqual(['photo.heic'])
+      expect(screen.getByRole('group', { name: label })).toBeVisible()
+      expect(useAgentComposerStore().attachments[0]?.mediaKind).not.toBe(
+        'video',
+      )
     },
   )
 
@@ -5445,6 +5475,8 @@ describe('AgentPanelRoot attach flow', () => {
     'validates a legacy drop against $source despite PNG metadata',
     async ({ source, validationError }) => {
       const uploaded = stubUploadFetch()
+      const uri = `${location.origin}/api/view?filename=${source}`
+      respondToFetch(uri, () => new Response('invalid media'))
       renderWithSelectedTarget()
       await nextTick()
 
@@ -5453,7 +5485,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'preview.png', type: 'input' })
-            : `${location.origin}/api/view?filename=${source}`,
+            : uri,
       })
 
       await vi.waitFor(() =>
@@ -5546,7 +5578,7 @@ describe('AgentPanelRoot attach flow', () => {
     ).toHaveLength(MAX_TURN_ATTACHMENTS)
   })
 
-  it('judges an asset by its stored filename rather than its display label', async () => {
+  it('judges an asset by its attachment ref before its stored name', async () => {
     stubUploadFetch()
     renderWithSelectedTarget()
     await nextTick()
@@ -5556,6 +5588,7 @@ describe('AgentPanelRoot attach flow', () => {
       getData: () =>
         JSON.stringify({
           filename: 'renamed.usdz',
+          stored_name: 'renamed.usdz',
           type: 'input',
           attachment_ref: 'stored.png',
           media_kind: 'image',
@@ -5568,6 +5601,7 @@ describe('AgentPanelRoot attach flow', () => {
         { name: 'renamed.usdz' },
       ),
     ).toBeInTheDocument()
+    expect(useAgentComposerStore().attachments[0]?.ref).toBe('stored.png')
     expect(useToast().toasts).toEqual([])
   })
 
