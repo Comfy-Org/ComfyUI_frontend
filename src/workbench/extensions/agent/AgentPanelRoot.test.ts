@@ -3937,10 +3937,10 @@ describe('AgentPanelRoot attach flow', () => {
     expect(uploaded).toEqual([])
   })
 
-  it('deduplicates an assets-panel item that needs fetching to identify its media type', async () => {
+  it('deduplicates a downloaded audio card uploaded under its attachment ref', async () => {
     const data = assetPanelDrag('Recording.mp3', {
       name: 'recording',
-      hash: 'stored-library.png',
+      hash: 'stored-recording.mp3',
     })
     expect(
       JSON.parse(data.getData('application/x-comfy-asset-info')),
@@ -3957,7 +3957,7 @@ describe('AgentPanelRoot attach flow', () => {
     const target = screen.getByRole('textbox')
     dispatchDrag(target, 'drop', data)
     await vi.waitFor(() => expect(store.attachments[0]?.uploading).toBe(false))
-    expect(uploaded).toEqual(['stored-library.png'])
+    expect(uploaded).toEqual(['stored-recording.mp3'])
     dispatchDrag(target, 'drop', data)
     await nextTick()
     expect(store.attachments).toHaveLength(1)
