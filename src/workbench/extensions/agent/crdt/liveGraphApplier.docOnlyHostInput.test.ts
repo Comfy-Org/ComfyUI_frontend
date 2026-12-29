@@ -345,7 +345,24 @@ describe('LiveGraphApplier host value array with an input only the document prom
     expect(JSON.stringify(reported?.[1])).not.toContain('987')
   })
 
-  // FRONT-5492: https://linear.app/comfyorg/issue/FRONT-5492
+  it('refuses a stale slot sharing its name with a linked declaration', () => {
+    const { graph, host } = buildHost()
+    host.subgraph.addInput('noise_seed', 'INT')
+    const minted = mintHostDocWithExtraInput(host, [
+      'seed',
+      'noise_seed',
+      'steps',
+    ])
+    host.subgraph.addInput('noise_seed', 'INT')
+    const sink = new LGraphNode('Sink')
+    const target = sink.addInput('input', 'INT')
+    host.subgraph.add(sink)
+    host.subgraph.inputs.at(-1)!.connect(target, sink)
+    applyHostArray(graph, minted, [42, 7, 35])
+    expect(hostValue(host, 'seed')).toBe(1)
+    expect(hostValue(host, 'steps')).toBe(20)
+  })
+
   it('steps over a stale slot both sides declare with no boundary link', () => {
     vi.mocked(reportError).mockClear()
     const { graph, host } = buildHost()
@@ -368,8 +385,6 @@ describe('LiveGraphApplier host value array with an input only the document prom
     vi.mocked(reportError).mockClear()
     const { graph, host } = buildHost()
     host.subgraph.addInput('noise_seed', 'INT')
-    // The document still links the input the live host leaves unbacked, so
-    // its slot may hold a value the live graph has not caught up with yet.
     const minted = mintHostDocWithExtraInput(
       host,
       ['seed', 'noise_seed', 'steps'],

@@ -70,7 +70,10 @@ import {
 } from '@/utils/graphTraversalUtil'
 
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
-import { docIndexesPastUnbacked } from './agentSubgraphDefinitions'
+import {
+  docIndexesPastUnbacked,
+  uniqueUnbackedNames,
+} from './agentSubgraphDefinitions'
 import type { GraphOperation } from './graphOperations'
 import {
   SUBSCRIBE_ACK_MAX_TIMEOUTS,
@@ -547,12 +550,6 @@ function documentPromotedPayload(
   return promotedHostPayload(node, nodeId, valueIndex, docIndexes)
 }
 
-/**
- * The document's index for each live promoted name, when the document's array
- * still holds slots for promoted interiors since deleted. Only a declared
- * input that both the document and the live definition hold with no boundary
- * link is stepped over; a slot either side still backs keeps the refusal.
- */
 function indexesPastDeletedInteriors(
   node: LGraphNode,
   doc: DocPromotedWidgets,
@@ -560,11 +557,7 @@ function indexesPastDeletedInteriors(
 ): number[] | null {
   if (!node.isSubgraphNode()) return null
   const docUnbacked = new Set(doc.unbackedNames ?? [])
-  const liveUnbacked = new Set(
-    node.subgraph.inputs
-      .filter((input) => input.linkIds.length === 0)
-      .map((input) => input.name),
-  )
+  const liveUnbacked = uniqueUnbackedNames(node.subgraph.inputs)
   return docIndexesPastUnbacked(
     doc.promotedNames,
     doc.valueCount,

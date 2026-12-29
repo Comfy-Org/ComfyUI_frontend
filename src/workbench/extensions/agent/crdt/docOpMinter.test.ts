@@ -2857,10 +2857,9 @@ describe('attachDocOpMinter', () => {
   )
 
   describe('FRONT-5492: after a promoted interior is deleted', () => {
-    // https://linear.app/comfyorg/issue/FRONT-5492
     function deletePrefixInterior(
       host: ReturnType<typeof createTestSubgraphNode>,
-    ) {
+    ): GraphOperation {
       const [prefixInput] = host.subgraph.inputs
       const linkIds = [...prefixInput.linkIds]
       const interior = host.subgraph.getLink(linkIds[0])?.target_id
@@ -2874,8 +2873,27 @@ describe('attachDocOpMinter', () => {
         path: [String(host.id)],
         node_id: interior,
         removed_links: linkIds,
-      } as unknown as GraphOperation
+      }
     }
+
+    it('refuses to skip a name shared with a linked declaration', async () => {
+      const { host, doc } = seedPromotedHost(['stale prompt', 'before'])
+      const deletion = deletePrefixInterior(host)
+      expect(applyMinted(doc, [deletion])).toEqual(['applied'])
+      withGraphIntentSource('load', () => {
+        host.subgraph.addInput('prefix', 'STRING')
+        const sink = new LGraphNode('Sink')
+        const target = sink.addInput('input', 'STRING')
+        host.subgraph.add(sink)
+        host.subgraph.inputs.at(-1)!.connect(target, sink)
+      })
+      await afterFlush()
+      minted.length = 0
+      host.widgets.find((widget) => widget.name === 'text')!.value = 'after'
+      await afterFlush()
+      expect(minted).toEqual([])
+      doc.destroy()
+    })
 
     it('addresses the document slot past the stale prompt both sides hold unbacked', async () => {
       const { host, doc } = seedPromotedHost(['stale prompt', 'before'])

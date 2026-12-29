@@ -1,7 +1,3 @@
-// After the agent deletes the interior prompt, host 11 promotes only its seed
-// while the document still holds the prompt's and the seed's values. A human
-// seed edit in one tab must still reach the other tab and the document, and
-// survive a save and reopen in both tabs.
 // Source: https://linear.app/comfyorg/issue/FRONT-5492
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -23,7 +19,7 @@ import {
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import type { Browser, Page } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -33,7 +29,6 @@ const PROMPT_ID = 10
 const EDITED_SEED = 7
 const seed = agentSubgraphWidgetlessSinksWorkflow()
 
-/** The host's promoted widgets as the tab holds them. */
 function hostWidgets(page: Page) {
   return page.evaluate(
     (id) =>
@@ -45,7 +40,6 @@ function hostWidgets(page: Page) {
   )
 }
 
-/** The host's `widgets_values` as the tab would save them. */
 function savedHostValues(page: Page) {
   return page.evaluate(
     (id) =>
@@ -55,9 +49,8 @@ function savedHostValues(page: Page) {
   )
 }
 
-/** Opens two tabs on `workflow`, both following `doc` with a host that applies human ops. */
 async function openTabs(
-  browser: Browser,
+  createContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
   doc: HostDoc,
   workflow: typeof seed,
@@ -68,8 +61,8 @@ async function openTabs(
     for (const socket of sockets) socket.send(frame)
   }
   const reports: string[] = []
-  const contexts = [await browser.newContext(), await browser.newContext()]
   const pages: Page[] = []
+  const contexts = [await createContext(), await createContext()]
   for (const [index, context] of contexts.entries()) {
     const page = await context.newPage()
     page.on('console', (m) => {
@@ -88,7 +81,6 @@ async function openTabs(
     await page.setViewportSize({ width: 1920, height: 1280 })
     await bootAgentApp(page, agentFlagEnabled, {
       onboardingCompleted: true,
-      settings: { 'Comfy.VueNodes.Enabled': true },
       objectInfo: agentSubgraphNodeDefs,
       beforeNavigate: async (page) => {
         await mockAgentTurnApi(page, {
@@ -117,7 +109,6 @@ async function openTabs(
   }
 }
 
-/** The workflow `page` would save, as JSON the next tab can load. */
 function savedWorkflow(page: Page) {
   return page.evaluate(
     () =>
@@ -125,17 +116,13 @@ function savedWorkflow(page: Page) {
   )
 }
 
-/**
- * Opens two tabs on the seed, optionally has the agent delete the prompt,
- * then edits the seed in the first tab.
- */
 async function editSeedAfter(
-  browser: Browser,
+  createContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
   deletePrompt: boolean,
 ) {
   const doc = agentSubgraphHostDocFor(seed)
-  const tabs = await openTabs(browser, agentFlagEnabled, doc, seed, 0)
+  const tabs = await openTabs(createContext, agentFlagEnabled, doc, seed, 0)
   const prompt = { name: 'text', value: AGENT_SUBGRAPH_INITIAL_TEXT }
   const promoted = (value: number) => [
     ...(deletePrompt ? [] : [prompt]),
@@ -185,10 +172,45 @@ test.describe(
     ])
       test(`a seed edit reaches the other tab and the document when ${arm}`, async ({
         browser,
+        networkPolicy,
         agentFlagEnabled,
       }) => {
         test.setTimeout(120000)
-        const run = await editSeedAfter(browser, agentFlagEnabled, deletePrompt)
+        async function createContext() {
+          const context = await browser.newContext({ serviceWorkers: 'block' })
+          await context.route('**/*', async (route) => {
+            const violation = networkPolicy.violation(route.request())
+            if (!violation) return route.fallback()
+            networkPolicy.unexpected.add(violation)
+            await route.abort('blockedbyclient')
+          })
+          await context.route(
+            'https://{api,stagingapi}.comfy.org/comfy-nodes/*/node',
+            (route) => route.fulfill({ status: 404, body: '' }),
+          )
+          await context.route(
+            'https://utt.impactcdn.com/A6951770-3747-434a-9ac7-4e582e67d91f1.js',
+            (route) =>
+              route.fulfill({
+                contentType: 'application/javascript',
+                body: '',
+              }),
+          )
+          await context.routeWebSocket(
+            (url) =>
+              !networkPolicy.origins.has(url.origin.replace(/^ws/, 'http')),
+            async (socket) => {
+              networkPolicy.unexpected.add(new URL(socket.url()).origin)
+              await socket.close()
+            },
+          )
+          return context
+        }
+        const run = await editSeedAfter(
+          createContext,
+          agentFlagEnabled,
+          deletePrompt,
+        )
         const values = run.after.map(({ value }) => value)
         let saved: unknown
         try {
@@ -198,9 +220,6 @@ test.describe(
           await expect
             .poll(() => Promise.all(run.pages.map(savedHostValues)))
             .toEqual([values, values])
-          // The pinned applier never shrinks a host array, so after the
-          // deletion the prompt's stale value keeps slot 0 and the seed lands
-          // in the document's own slot 1 rather than over the prompt.
           expect(run.docHostValues()).toEqual([
             AGENT_SUBGRAPH_INITIAL_TEXT,
             EDITED_SEED,
@@ -212,7 +231,7 @@ test.describe(
         }
 
         const reopened = await openTabs(
-          browser,
+          createContext,
           agentFlagEnabled,
           run.doc,
           saved as typeof seed,

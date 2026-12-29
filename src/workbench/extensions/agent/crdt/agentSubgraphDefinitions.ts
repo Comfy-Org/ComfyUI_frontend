@@ -902,30 +902,35 @@ function promotedInputNames(
   })
 }
 
-/**
- * Input names the document's own copy of a subgraph definition declares with
- * an explicitly empty `linkIds`. An input whose links cannot be read is not
- * listed, so a caller treating these names as skippable fails closed.
- */
+/** Return only uniquely declared inputs with explicitly empty boundary links. */
+export function uniqueUnbackedNames(
+  inputs: readonly { name: string; linkIds: unknown }[],
+): Set<string> {
+  const seen = new Set<string>()
+  const eligible = new Set<string>()
+  for (const { name, linkIds } of inputs) {
+    if (seen.has(name)) eligible.delete(name)
+    else if (Array.isArray(linkIds) && linkIds.length === 0) eligible.add(name)
+    seen.add(name)
+  }
+  return eligible
+}
+
 export function unbackedInputNames(doc: Y.Doc, definitionId: string): string[] {
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return []
-  return (namedInputs(definition.get('inputs')) ?? []).flatMap(
-    ([name, input]) => {
-      const linkIds = plain(readField(input, 'linkIds'))
-      return Array.isArray(linkIds) && linkIds.length === 0 ? [name] : []
-    },
-  )
+  const inputs = namedInputs(definition.get('inputs')) ?? []
+  return [
+    ...uniqueUnbackedNames(
+      inputs.map(([name, input]) => ({
+        name,
+        linkIds: plain(readField(input, 'linkIds')),
+      })),
+    ),
+  ]
 }
 
-/**
- * Each live promoted name's index in the document's positional host array,
- * when the two differ only by declared inputs that BOTH sides hold unbacked —
- * the stale slot a deleted promoted interior leaves behind. Null on any other
- * difference: a backed extra name, a reorder, a duplicate, or an array not
- * sized by `docNames`, so a mismatched declaration can never redirect a value
- * onto a neighboring widget.
- */
+/** Map live slots to document indexes, skipping only verified stale slots. */
 export function docIndexesPastUnbacked(
   docNames: readonly string[] | null | undefined,
   valueCount: number | null,
