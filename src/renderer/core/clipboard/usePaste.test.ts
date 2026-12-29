@@ -846,6 +846,39 @@ describe('usePaste', () => {
     })
   })
 
+  it('pastes metadata clipboard items whose slots carry legacy null slot_index', async () => {
+    const node = {
+      id: 1,
+      type: 'CheckpointLoaderSimple',
+      pos: [0, 0],
+      size: [140, 80],
+      flags: {},
+      order: 0,
+      mode: 0,
+      properties: {},
+      outputs: [
+        { name: 'MODEL', type: 'MODEL', links: null, slot_index: null },
+      ],
+    }
+    const html = clipboardHtml({ nodes: [node] })
+
+    usePaste()
+
+    const dataTransfer = new DataTransfer()
+    dataTransfer.setData('text/html', html)
+    dataTransfer.setData('text/plain', 'some text')
+
+    document.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: dataTransfer }),
+    )
+
+    await vi.waitFor(() => {
+      expect(insertItems).toHaveBeenCalledOnce()
+    })
+    const [, items] = vi.mocked(insertItems).mock.calls[0]
+    expect(items.nodes?.[0].outputs?.[0]).not.toHaveProperty('slot_index')
+  })
+
   it('does not treat metadata embedded in arbitrary HTML as a Comfy clipboard', async () => {
     const html = `<article>${clipboardHtml({ nodes: [] })}</article>`
 

@@ -1,13 +1,23 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
+import { effectScope, nextTick, ref, shallowRef } from 'vue'
 import type { EffectScope } from 'vue'
 
+import type { ImageFilterRequest } from '@/core/graph/preview/imageFilterMessages'
+import { applyFilter } from '@/core/graph/preview/imageFilters'
 import {
   usePreviewImageUrls,
   useRenderedImageUrls,
 } from '@/core/graph/preview/previewImageUrls'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
-import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
+import {
+  createMockCanvasRenderingContext2D,
+  stubCanvasGetContext,
+} from '@/utils/__tests__/canvasTestUtils'
+
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn(),
+}))
 
 function image(url: string): PreviewValue {
   return { kind: 'image', urls: [url] }
@@ -163,4 +173,190 @@ describe('usePreviewImageUrls', () => {
 
     expect(urls.value).toEqual(['blob:render-0'])
   })
+})
+
+describe('filtering off the main thread', () => {
+  const SOURCE = [10, 20, 30, 255]
+
+  class FakeWorker {
+    onmessage: ((event: MessageEvent) => void) | null = null
+    onerror: (() => void) | null = null
+    terminated = false
+    request?: ImageFilterRequest
+
+    postMessage(request: ImageFilterRequest, transfer: Transferable[]) {
+      this.request = structuredClone(request, { transfer })
+    }
+
+    terminate() {
+      this.terminated = true
+    }
+
+    finish() {
+      const { pixels, filter, params } = this.request!
+      this.onmessage?.(
+        new MessageEvent('message', {
+          data: applyFilter(pixels, filter, params),
+        }),
+      )
+    }
+  }
+
+  function stubWorkers(): FakeWorker[] {
+    const workers: FakeWorker[] = []
+    vi.stubGlobal(
+      'Worker',
+      class extends FakeWorker {
+        constructor() {
+          super()
+          workers.push(this)
+        }
+      },
+    )
+    return workers
+  }
+
+  function stubCanvasPixels(): Map<string, number[]> {
+    let pixels = SOURCE
+    const encoded = new Map<Blob, number[]>()
+    const shown = new Map<string, number[]>()
+    vi.stubGlobal(
+      'ImageData',
+      class {
+        constructor(
+          readonly data: Uint8ClampedArray<ArrayBuffer>,
+          readonly width: number,
+          readonly height: number,
+        ) {}
+      },
+    )
+    stubCanvasGetContext(
+      createMockCanvasRenderingContext2D({
+        getImageData: () => new ImageData(new Uint8ClampedArray(SOURCE), 1, 1),
+        putImageData: (image: ImageData) => {
+          pixels = [...image.data]
+        },
+      }),
+    )
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation(
+      (callback) => {
+        const blob = new Blob(['png'])
+        encoded.set(blob, pixels)
+        callback(blob)
+      },
+    )
+    vi.mocked(URL.createObjectURL).mockImplementation((blob) => {
+      const url = `blob:render-${objectUrls++}`
+      if (blob instanceof Blob) shown.set(url, encoded.get(blob) ?? [])
+      return url
+    })
+    return shown
+  }
+
+  function brightened(factor: number): PreviewValue {
+    return {
+      kind: 'filter',
+      filter: 'brightness',
+      params: { factor },
+      source: image('/cat.png'),
+    }
+  }
+
+  it('shows the pixels its worker filtered', async () => {
+    const shown = stubCanvasPixels()
+    const workers = stubWorkers()
+    const { result: urls } = mount(() => useRenderedImageUrls(brightened(2)))
+    await settle()
+    expect([workers.length, urls.value]).toEqual([1, undefined])
+
+    workers[0].finish()
+    await settle()
+
+    expect(shown.get(urls.value?.[0] ?? '')).toEqual([20, 40, 60, 255])
+    expect(workers[0].terminated).toBe(true)
+  })
+
+  it('stops a superseded filter, whose late result never replaces the newer one', async () => {
+    const shown = stubCanvasPixels()
+    const workers = stubWorkers()
+    const recipe = shallowRef(brightened(2))
+    const { result: urls } = mount(() => useRenderedImageUrls(recipe))
+    await settle()
+
+    vi.useFakeTimers()
+    recipe.value = brightened(3)
+    await vi.runAllTimersAsync()
+    await settle()
+    expect(workers.map(({ terminated }) => terminated)).toEqual([true, false])
+    workers[1].finish()
+    await settle()
+    workers[0].finish()
+    await settle()
+
+    expect(shown.get(urls.value?.[0] ?? '')).toEqual([30, 60, 90, 255])
+    expect(objectUrls).toBe(1)
+  })
+
+  it('stops filtering when its scope ends', async () => {
+    stubCanvasPixels()
+    const workers = stubWorkers()
+    const { scope } = mount(() => useRenderedImageUrls(brightened(2)))
+    await settle()
+
+    scope.stop()
+    await settle()
+
+    expect(workers[0].terminated).toBe(true)
+    expect(objectUrls).toBe(0)
+  })
+
+  it.for([
+    [
+      'cannot be created',
+      class {
+        constructor() {
+          throw new DOMException('Worker unavailable')
+        }
+      },
+    ],
+    [
+      'fails to load',
+      class extends FakeWorker {
+        override postMessage(
+          request: ImageFilterRequest,
+          transfer: Transferable[],
+        ) {
+          super.postMessage(request, transfer)
+          queueMicrotask(() => this.onerror?.())
+        }
+      },
+    ],
+    [
+      'cannot receive the pixels',
+      class extends FakeWorker {
+        override postMessage() {
+          throw new DOMException('Could not be cloned', 'DataCloneError')
+        }
+      },
+    ],
+    ['does not exist', undefined],
+  ] as const)(
+    'filters on the main thread and reports it when a worker %s',
+    async ([, WorkerStub]) => {
+      const shown = stubCanvasPixels()
+      vi.stubGlobal('Worker', WorkerStub)
+
+      const { result: urls } = mount(() => useRenderedImageUrls(brightened(2)))
+      await settle()
+
+      expect(shown.get(urls.value?.[0] ?? '')).toEqual([20, 40, 60, 255])
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'failure_filtering_preview_in_worker',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { outcome: 'degraded', filter: 'brightness' },
+      })
+    },
+  )
 })

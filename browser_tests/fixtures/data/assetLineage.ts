@@ -1,3 +1,4 @@
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type {
   Asset,
@@ -145,14 +146,37 @@ const GENERATED_FILE_WORKFLOW: ComfyWorkflowJSON = {
   version: 0.4,
 }
 
+const GENERATED_FILE_OUTPUT = {
+  filename: `${'b'.repeat(64)}.png`,
+  subfolder: '',
+  type: 'output',
+} as const
+
 export const GENERATED_FILE_JOB: JobDetailResponse = {
   id: JOB_ID,
   status: 'completed',
   create_time: 1_796_201_940_000,
   update_time: 1_796_202_000_000,
   outputs_count: 1,
+  outputs: {
+    '9': { images: [{ ...GENERATED_FILE_OUTPUT, id: GENERATED_FILE.id }] },
+  },
   workflow: {
     extra_data: { extra_pnginfo: { workflow: GENERATED_FILE_WORKFLOW } },
+  },
+}
+
+export const GENERATED_FILE_JOB_ROW: RawJobListItem = {
+  id: JOB_ID,
+  status: 'completed',
+  create_time: 1_796_201_940_000,
+  execution_start_time: 1_796_201_940_000,
+  execution_end_time: 1_796_202_000_000,
+  outputs_count: 1,
+  preview_output: {
+    ...GENERATED_FILE_OUTPUT,
+    nodeId: '9',
+    mediaType: 'images',
   },
 }
 

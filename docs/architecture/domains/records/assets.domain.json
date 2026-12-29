@@ -63,6 +63,14 @@
   ],
   "characterizationScenarios": [
     {
+      "name": "A job row resolves the output it previews to an asset and opens it in the details dialog",
+      "checks": [
+        "src/platform/assets/integration/jobPreviewAsset.test.ts",
+        "src/platform/assets/stores/nodeOutputDetailsStore.test.ts",
+        "src/platform/queue/composables/useJobMenu.test.ts"
+      ]
+    },
+    {
       "name": "A canvas node resolves the output it shows to an asset and opens it in the details dialog",
       "checks": [
         "src/platform/assets/integration/shownNodeOutput.test.ts",
