@@ -1711,7 +1711,8 @@ export class LiveGraphApplier {
   documentLinkIsPresent(doc: Y.Doc, key: string): boolean {
     const graph = this.deps.getGraph()
     const link = readDocLink(doc, key)
-    if (!graph || !link) return false
+    if (!graph || !link || !this.documentLinkEndpointTypesMatch(doc, key))
+      return false
     const origin = graph.getNodeById(toNodeId(link.origin))
     const target = graph.getNodeById(toNodeId(link.target))
     if (!origin || !target) return false

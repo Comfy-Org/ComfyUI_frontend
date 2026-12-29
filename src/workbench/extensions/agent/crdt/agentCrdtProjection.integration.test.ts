@@ -588,6 +588,27 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     },
   )
 
+  it('keeps a failed repair when a wired replacement has a different type', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const id = note.getInputLink(0)!.id
+    const reader = reuseId(graph, note, 'TestReader', TestReader)
+    projection.reconcileLinks(WORKFLOW_ID)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    expect(
+      source.connect(0, reader, 0, undefined, { requestedId: id })?.id,
+    ).toBe(id)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    expect(reader.getInputLink(0)?.id).toBe(id)
+  })
+
   // Same class, same input, but the live input holds a different connection
   // under the document link's id. That connection is live-only: the repair
   // must not replace it with the document's link.
