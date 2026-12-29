@@ -488,10 +488,6 @@ test.describe('FE-130 assets sidebar route mocks', () => {
         await tab.open()
 
         await tab.getAssetCardByName(touchControlNames.assetName).tap()
-        test.fail(
-          true,
-          'Known defect: at phone width the Delete button overflows the selection bar and the sidebar clips about a quarter of it',
-        )
         await expect(tab.selectionFooter).toBeInViewport({ ratio: 1 })
         await expect(tab.deleteSelectedButton).toBeInViewport({ ratio: 1 })
       })
