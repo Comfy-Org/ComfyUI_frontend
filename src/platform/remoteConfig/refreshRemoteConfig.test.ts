@@ -13,6 +13,17 @@ import { useRemoteConfigStore } from './remoteConfigStore'
 
 vi.mock(import('@/scripts/api'))
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  DISTRIBUTION: 'localhost' as const,
+  isDesktop: false,
+  isNightly: false,
+  get isCloud() {
+    return distribution.isCloud
+  },
+}))
+
 function deferred<T>() {
   let resolve: (value: T) => void = () => {}
   const promise = new Promise<T>((settle) => {
@@ -684,6 +695,33 @@ describe('refreshRemoteConfig', () => {
       expect(global.fetch).toHaveBeenCalledTimes(3)
       expect(useRemoteConfigStore().loadState).toBe('anonymous')
       expect(useRemoteConfigStore().config).toEqual(serverConfig)
+      vi.useRealTimers()
+    })
+
+    it('waits out Retry-After between startup reads while the backend is under maintenance', async () => {
+      vi.useFakeTimers()
+      distribution.isCloud = true
+      const serverConfig = { firebase_config: { projectId: 'dreamboothy' } }
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 503,
+            headers: { 'X-Comfy-Maintenance': '1', 'Retry-After': '120' },
+          }),
+        )
+        .mockResolvedValueOnce(Response.json(serverConfig))
+      const loaded = vi.fn()
+
+      void loadRemoteConfigUntilReady().then(loaded)
+      await vi.advanceTimersByTimeAsync(119_000)
+      expect(global.fetch).toHaveBeenCalledOnce()
+
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(global.fetch).toHaveBeenCalledTimes(2)
+      expect(loaded).toHaveBeenCalledOnce()
+      expect(useRemoteConfigStore().config).toEqual(serverConfig)
+
+      distribution.isCloud = false
       vi.useRealTimers()
     })
 

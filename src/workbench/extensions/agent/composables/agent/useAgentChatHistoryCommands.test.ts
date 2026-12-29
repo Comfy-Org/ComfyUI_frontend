@@ -5,6 +5,12 @@ import { defineComponent, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import type {
   AgentRestClient,
   ThreadListing,
@@ -13,6 +19,8 @@ import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agent
 import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentOpenChatsStore } from '@/workbench/extensions/agent/stores/agent/agentOpenChatsStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
 import { useAgentChatHistoryCommands } from './useAgentChatHistoryCommands'
 
@@ -31,7 +39,10 @@ function loopbackRefusal(): ThreadListing {
   }
 }
 
-function setup({ threadId = null }: { threadId?: string | null } = {}) {
+function setup({
+  threadId = null,
+  bound = null,
+}: { threadId?: string | null; bound?: string | null } = {}) {
   const history = useAgentChatHistoryStore()
   history.replaceAll([
     { id: 'chat-1', title: 'Chat one', titleSource: 'server', updatedAt: 1 },
@@ -46,7 +57,7 @@ function setup({ threadId = null }: { threadId?: string | null } = {}) {
   const state = { threadId }
   const session = {
     threadId: () => state.threadId,
-    boundWorkflowId: () => null,
+    boundWorkflowId: () => bound,
     forgetChat: vi.fn(),
     discardThread: vi.fn((_id: string): string[] => []),
     discardChatDraft: vi.fn(),
@@ -210,6 +221,45 @@ describe('useAgentChatHistoryCommands', () => {
   })
 
   describe('delete', () => {
+    it("keeps the original's chats when its Save As copy is deleted before the copy has its own id", async () => {
+      localStorage.setItem(
+        StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+        JSON.stringify({
+          'wf-portrait': {
+            tabPath: 'workflows/Portrait copy.json',
+            graphId: null,
+            confirmedAt: Date.now(),
+            followsSaveAs: true,
+          },
+        }),
+      )
+      const { history } = setup({ bound: 'wf-portrait' })
+      history.replaceAll([
+        {
+          id: 'chat-portrait',
+          title: 'Portrait chat',
+          titleSource: 'server',
+          updatedAt: 1,
+          workflowId: 'wf-portrait',
+        },
+      ])
+      const workflows = useWorkflowStore()
+      const copy = createMockLoadedWorkflow({
+        path: 'workflows/Portrait copy.json',
+        isTemporary: false,
+        delete: async () => {},
+      })
+      workflows.attachWorkflow(copy)
+      vi.spyOn(useAgentPanelStore(), 'isRetainedTarget').mockReturnValue(true)
+
+      await workflows.deleteWorkflow(copy)
+
+      expect(history.sessions.map(({ id }) => id)).toEqual(['chat-portrait'])
+      expect(
+        useAgentWorkflowTabBindingStore().followsSaveAs('wf-portrait'),
+      ).toBe(true)
+    })
+
     it('leaves the deleted open chat and forgets it locally once the delete commits', async () => {
       const { commands, history, session, leaveDeletedChat } = setup({
         threadId: 'chat-1',

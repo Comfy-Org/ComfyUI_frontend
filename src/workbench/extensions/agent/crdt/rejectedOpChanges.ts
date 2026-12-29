@@ -2,13 +2,18 @@ import { nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+
 import type { InteriorLink } from './agentSubgraphDefinitions'
 import {
   readSubgraphInteriorLinks,
   readSubgraphInteriorTypes,
+  readSubgraphInteriorWidgets,
 } from './agentSubgraphDefinitions'
+import type { GraphOperation } from './graphOperations'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { docLinksIncident, readDocLink } from './liveGraphApplier'
+import type { InteriorRegister } from './localWidgetWrites'
 
 /**
  * True when a newer local link edit, still waiting on the host, addresses
@@ -184,7 +189,14 @@ function interiorStructureChanges(
   for (const op of routed) {
     const definitionId = resolve.definitionOf(op.path)
     if (definitionId === undefined) continue
-    if (op.op === 'add_node') revertInteriorAdd(resolve, definitionId, op, out)
+    if (op.op === 'add_node')
+      revertInteriorAdd(
+        resolve,
+        docLinks.get(definitionId),
+        definitionId,
+        op,
+        out,
+      )
     else
       revertInteriorConnect(resolve, docLinks.get(definitionId), op, {
         definitionId,
@@ -231,6 +243,7 @@ function deletedInteriors(
 
 function revertInteriorAdd(
   resolve: InteriorResolver,
+  links: ReadonlyMap<string, InteriorLink> | undefined,
   definitionId: string,
   op: Extract<Op, { op: 'add_node' }>,
   out: InteriorStructure,
@@ -242,6 +255,9 @@ function revertInteriorAdd(
   }
   if (resolve.readTypes().get(definitionId)?.has(nodeId)) return
   addKeyed(out.interiorDeletes, definitionId, nodeId)
+  for (const [key, link] of links ?? [])
+    if (link.origin === String(SUBGRAPH_INPUT_ID))
+      addKeyed(out.interiorLinkAdds, definitionId, key)
 }
 
 function revertInteriorConnect(
@@ -360,17 +376,27 @@ export interface InteriorRejection {
   /** Local ops still waiting on the host, newer than the rejected batch. */
   newer?: readonly Op[]
   docInteriorId?: DocInteriorId
+  /**
+   * The definition an interior write was noted against. Preferred over the
+   * document route, which may by now name a different host at the same id.
+   */
+  notedDefinition?: (op: GraphOperation) => string | undefined
 }
 
 function interiorChanges(
   doc: Y.Doc,
   ops: readonly Op[],
-  { newer = [], docInteriorId = SAME_INTERIOR_ID }: InteriorRejection,
+  {
+    newer = [],
+    docInteriorId = SAME_INTERIOR_ID,
+    notedDefinition,
+  }: InteriorRejection,
 ): Map<string, Map<string, Set<string>>> {
   const interiors = new Map<string, Map<string, Set<string>>>()
   let interiorTypes: InteriorTypes | undefined
   const readTypes = () => (interiorTypes ??= readSubgraphInteriorTypes(doc))
-  const resolve = (op: Op) => interiorWidget(doc, op, readTypes, docInteriorId)
+  const resolve = (op: Op) =>
+    interiorWidget(doc, op, readTypes, docInteriorId, notedDefinition)
   const owned = new Set(
     newer.flatMap((op) => {
       const widget = resolve(op)
@@ -385,22 +411,44 @@ function interiorChanges(
   return interiors
 }
 
+/**
+ * Reads the document value of a pending interior register: the widget of the
+ * document node paired with its live interior.
+ */
+export function interiorWidgetReader(doc: Y.Doc, docInteriorId: DocInteriorId) {
+  let types: InteriorTypes | undefined
+  let values: ReturnType<typeof readSubgraphInteriorWidgets> | undefined
+  return ({ definitionId, nodeId, widget }: InteriorRegister) => {
+    types ??= readSubgraphInteriorTypes(doc)
+    const docId = docInteriorId(definitionId, nodeId, types.get(definitionId))
+    if (docId === undefined) return undefined
+    values ??= readSubgraphInteriorWidgets(doc)
+    const widgets = values.get(definitionId)?.get(docId)
+    return widgets && !Array.isArray(widgets) && Object.hasOwn(widgets, widget)
+      ? Reflect.get(widgets, widget)
+      : undefined
+  }
+}
+
 function interiorWidget(
   doc: Y.Doc,
-  op: Op,
+  op: GraphOperation,
   readTypes: () => InteriorTypes,
   docInteriorId: DocInteriorId,
+  notedDefinition?: (op: GraphOperation) => string | undefined,
 ): InteriorWidget | null {
   if (op.op !== 'set_widget' || op.path == null) return null
   const [hostId, ...route] = op.path
   const interiorId = route.pop()
   if (interiorId === undefined) return null
-  const definitionId = routeDefinition(
-    nodesMap(doc).get(hostId)?.get('type'),
-    route,
-    readTypes,
-    docInteriorId,
-  )
+  const definitionId =
+    notedDefinition?.(op) ??
+    routeDefinition(
+      nodesMap(doc).get(hostId)?.get('type'),
+      route,
+      readTypes,
+      docInteriorId,
+    )
   if (definitionId === undefined) return null
   const types = readTypes().get(definitionId)
   const nodeId = docInteriorId(definitionId, interiorId, types)

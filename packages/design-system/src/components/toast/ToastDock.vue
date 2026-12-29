@@ -15,6 +15,7 @@ const portalTarget = useTemplateRef<HTMLDivElement>('portalTarget')
       :teleport-to="portalTarget"
     >
       <div
+        data-toast-stack
         class="pointer-events-none fixed inset-x-4 bottom-6 flex max-h-[calc(100dvh-3rem)] flex-col items-center gap-2 overflow-y-auto *:pointer-events-auto *:shrink-0 sm:inset-x-0"
       >
         <slot />

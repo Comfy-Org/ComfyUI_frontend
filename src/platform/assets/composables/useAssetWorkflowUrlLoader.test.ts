@@ -9,6 +9,7 @@ import type { LocationQuery } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import { useAssetWorkflowUrlLoader as createLoader } from './useAssetWorkflowUrlLoader'
 
@@ -36,6 +37,19 @@ vi.mock(import('@/composables/useFeatureFlags'), () => ({
   useFeatureFlags: () => fromPartial({ flags }),
 }))
 
+function publishWorkspaceAnswer(lineagePanelEnabled: boolean) {
+  Object.assign(flags, { lineagePanelEnabled })
+  useRemoteConfigStore().acceptConfig(
+    { lineage_panel_enabled: lineagePanelEnabled },
+    true,
+  )
+}
+
+const refreshRemoteConfig = vi.hoisted(() => vi.fn<() => Promise<void>>())
+vi.mock(import('@/platform/remoteConfig/refreshRemoteConfig'), () => ({
+  refreshRemoteConfig,
+}))
+
 const getAssetDetails = vi.hoisted(() =>
   vi.fn<(id: string) => Promise<AssetItem>>(),
 )
@@ -56,7 +70,7 @@ const openWorkflowAction = vi.hoisted(() =>
   vi.fn(async () => ({ success: true })),
 )
 vi.mock(
-  import('@/platform/workflow/core/services/workflowActionsService'),
+  import('@/platform/workflow/management/services/workflowActionsService'),
   () => ({
     useWorkflowActionsService: () => fromPartial({ openWorkflowAction }),
   }),
@@ -109,6 +123,9 @@ afterEach(() => {
 describe('useAssetWorkflowUrlLoader', () => {
   beforeEach(() => {
     Object.assign(flags, { lineagePanelEnabled: true })
+    refreshRemoteConfig.mockImplementation(async () =>
+      publishWorkspaceAnswer(flags.lineagePanelEnabled),
+    )
     mockRouteQuery.value = {}
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue(null)
     getAssetDetails.mockResolvedValue(FILE)
@@ -144,6 +161,33 @@ describe('useAssetWorkflowUrlLoader', () => {
     expect(warnings()).toEqual(['No workflow data found in this asset'])
   })
 
+  it('opens the workflow inside a published file whose job it cannot read', async () => {
+    const fileWorkflow = { nodes: [], links: [], extra: { from: 'file' } }
+    getAssetDetails.mockResolvedValue(
+      fromPartial<AssetItem>({
+        id: 'p-1',
+        name: 'published.json',
+        tags: ['output'],
+        job_id: 'job-of-someone-else',
+      }),
+    )
+    getJobWorkflow.mockResolvedValue(undefined)
+    fileRequests.mockImplementation(async (url) =>
+      String(url).includes('published.json')
+        ? new Response(JSON.stringify(fileWorkflow))
+        : new Response(null, { status: 404 }),
+    )
+    mockRouteQuery.value = { asset: 'p-1' }
+
+    await loadFromUrl()
+
+    expect(openWorkflowAction).toHaveBeenCalledWith(
+      fileWorkflow,
+      'published.json',
+    )
+    expect(warnings()).toEqual(['Workflow opened in new tab'])
+  })
+
   it('opens a link that waited out the sign-in', async () => {
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
       asset: 'a-1',
@@ -157,7 +201,7 @@ describe('useAssetWorkflowUrlLoader', () => {
     )
   })
 
-  it('leaves the link untouched while the lineage panel is off', async () => {
+  it('leaves the link untouched while the lineage panel is off for the workspace', async () => {
     Object.assign(flags, { lineagePanelEnabled: false })
     mockRouteQuery.value = { asset: 'a-1' }
 
@@ -166,13 +210,53 @@ describe('useAssetWorkflowUrlLoader', () => {
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(getAssetDetails).not.toHaveBeenCalled()
     expect(openWorkflowAction).not.toHaveBeenCalled()
-    expect(preservedQueryMocks.hydratePreservedQuery).not.toHaveBeenCalled()
     expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
+    expect(warnings()).toEqual([])
+  })
+
+  it('opens the link once the selected workspace turns the lineage panel on', async () => {
+    Object.assign(flags, { lineagePanelEnabled: false })
+    refreshRemoteConfig.mockImplementation(async () =>
+      publishWorkspaceAnswer(true),
+    )
+    mockRouteQuery.value = { asset: 'a-1' }
+
+    await loadFromUrl()
+
+    expect(openWorkflowAction).toHaveBeenCalledWith(JOB_WORKFLOW, 'harbor.json')
+  })
+
+  it('waits for the answer of a newer refresh that replaced its own', async () => {
+    Object.assign(flags, { lineagePanelEnabled: false })
+    refreshRemoteConfig.mockImplementation(async () => {
+      setTimeout(() => publishWorkspaceAnswer(true), 300)
+    })
+    mockRouteQuery.value = { asset: 'a-1' }
+
+    await loadFromUrl()
+
+    expect(openWorkflowAction).toHaveBeenCalledWith(JOB_WORKFLOW, 'harbor.json')
+  })
+
+  it('gives up waiting and leaves the link untouched when no answer arrives', async () => {
+    vi.useFakeTimers()
+    Object.assign(flags, { lineagePanelEnabled: false })
+    refreshRemoteConfig.mockImplementation(async () => {})
+    mockRouteQuery.value = { asset: 'a-1' }
+
+    const loading = loadFromUrl()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await loading
+    vi.useRealTimers()
+
+    expect(openWorkflowAction).not.toHaveBeenCalled()
+    expect(mockRouterReplace).not.toHaveBeenCalled()
   })
 
   it('does nothing without a link', async () => {
     await loadFromUrl()
 
+    expect(refreshRemoteConfig).not.toHaveBeenCalled()
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(getAssetDetails).not.toHaveBeenCalled()
   })

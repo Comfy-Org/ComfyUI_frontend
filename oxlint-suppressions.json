@@ -1475,11 +1475,6 @@
       "count": 3
     }
   },
-  "src/components/dialog/UnloadWindowConfirmDialog.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/components/graph/CanvasModeSelector.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -1540,11 +1535,6 @@
       "count": 1
     }
   },
-  "src/components/sidebar/tabs/AppsSidebarTab.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "src/components/sidebar/tabs/ModelLibrarySidebarTab.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 3
@@ -1566,11 +1556,6 @@
   "src/components/sidebar/tabs/queue/MediaLightbox.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
-    }
-  },
-  "src/components/topbar/WorkflowTabs.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
     }
   },
   "src/components/videoEdit/VideoCropOverlay.test.ts": {
@@ -1657,11 +1642,6 @@
   "src/composables/useWaveAudioPlayer.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
-    }
-  },
-  "src/composables/useWorkflowActionsMenu.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 7
     }
   },
   "src/composables/video/useVideoFilmstrip.ts": {
@@ -2459,11 +2439,6 @@
       "count": 1
     }
   },
-  "src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/platform/assets/composables/useAssetBrowser.perf.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -2990,6 +2965,16 @@
       "count": 1
     }
   },
+  "src/platform/bootstrap/bootstrapStore.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/bootstrap/bootstrapTracer.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
   "src/platform/cloud/notification/composables/useDesktopCloudNotification.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -3359,14 +3344,6 @@
       "count": 1
     }
   },
-  "src/platform/settings/settingStore.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    },
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
   "src/platform/skills/api/skillsApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
@@ -3411,11 +3388,6 @@
       "count": 2
     }
   },
-  "src/platform/telemetry/perf/bootstrapTracer.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -3456,16 +3428,6 @@
       "count": 6
     }
   },
-  "src/platform/workflow/core/services/workflowService.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 4
-    }
-  },
-  "src/platform/workflow/core/services/workflowService.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 3
-    }
-  },
   "src/platform/workflow/core/utils/stringifyWorkflowState.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -3476,7 +3438,42 @@
       "count": 1
     }
   },
+  "src/platform/workflow/management/components/UnloadWindowConfirmDialog.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "src/platform/workflow/management/components/sidebar/AppsSidebarTab.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/workflow/management/components/tabs/WorkflowTabs.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "src/platform/workflow/management/composables/useWorkflowActionsMenu.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 7
+    }
+  },
+  "src/platform/workflow/management/services/workflowService.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    }
+  },
+  "src/platform/workflow/management/services/workflowService.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 3
+    }
+  },
   "src/platform/workflow/management/stores/comfyWorkflow.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 3
+    }
+  },
+  "src/platform/workflow/management/stores/userFile.ts": {
     "comfy/no-new-error-throw": {
       "count": 3
     }
@@ -4499,11 +4496,6 @@
       "count": 1
     }
   },
-  "src/stores/bootstrapStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/stores/dialogStore.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
@@ -4567,11 +4559,6 @@
   "src/stores/systemStatsStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
-    }
-  },
-  "src/stores/userFileStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 3
     }
   },
   "src/stores/widgetValueStore.test.ts": {
@@ -4846,11 +4833,6 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/composables/agent/useAgentSubmissionPrerequisites.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/workbench/extensions/agent/composables/agent/useAgentWorkflowResolver.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 11
@@ -4940,11 +4922,6 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/crdt/docOpMinter.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/workbench/extensions/agent/crdt/layoutFollowerBridge.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -5027,11 +5004,6 @@
     },
     "vitest/no-conditional-expect": {
       "count": 5
-    }
-  },
-  "src/workbench/extensions/agent/services/agent/agentAuth.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
     }
   },
   "src/workbench/extensions/agent/services/agent/agentEventSource.test.ts": {
@@ -5207,7 +5179,7 @@
       "count": 1
     }
   },
-  "tools/ci/src/cicd/sanitize-fork-storybook-artifact.test.ts": {
+  "tools/ci/src/cicd/sanitize-fork-pages-artifact.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }

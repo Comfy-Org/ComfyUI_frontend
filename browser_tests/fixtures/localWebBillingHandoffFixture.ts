@@ -1,3 +1,4 @@
+import type { LocalHandoffDestination } from '@comfyorg/account-core/billing'
 import type {
   BillingHandoffCreateResponse,
   ErrorResponse,
@@ -17,15 +18,17 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const CLOUD_BASE_URL = 'https://cloud.local-billing.test'
 const BILLING_WEB_ORIGIN = 'https://billing.local-billing.test'
-export const ENTRY_URL = `${BILLING_WEB_ORIGIN}/handoff#token=one-time-handoff`
+const ENTRY_URL = `${BILLING_WEB_ORIGIN}/handoff#token=one-time-handoff`
 
-/** `ENTRY_URL` as the app opens it: tagged with the local build, on the page `view` names. */
-export function taggedEntryUrl(view?: string): string {
-  const url = new URL(ENTRY_URL)
-  url.searchParams.set('utm_source', 'comfyui')
-  url.searchParams.set('utm_medium', 'app')
-  if (view) url.searchParams.set('view', view)
-  return url.href
+/** `ENTRY_URL` as the app opens it: tagged with the local build, the destination clicked and a journey id, on the page `view` names. */
+export function taggedEntryUrl(
+  destination: LocalHandoffDestination['target'],
+  view?: string,
+): RegExp {
+  const viewParam = view ? `&view=${view}` : ''
+  return new RegExp(
+    `^${BILLING_WEB_ORIGIN}/handoff\\?utm_source=comfyui&utm_medium=app&utm_content=${destination}&correlation_id=[^&#]+${viewParam}#token=one-time-handoff$`,
+  )
 }
 export const WORKSPACE_ID = 'ws-personal'
 export const OWNER_ONLY_MESSAGE = 'Only the workspace owner can open billing'

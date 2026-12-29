@@ -79,16 +79,30 @@ function hasVisibleLegacyModal(): boolean {
   return Array.from(document.querySelectorAll('.comfy-modal')).some(isRendered)
 }
 
+export type ModalSource =
+  | 'managed_dialog'
+  | 'aria_modal'
+  | 'reka_dialog'
+  | 'native_dialog'
+  | 'legacy_modal'
+
+/** Which kind of modal is open, or `null` when none is. `except` leaves out one dialog, such as the one that is closing. */
+export function openModalSource(
+  managedDialogCount: number,
+  except?: Element,
+): ModalSource | null {
+  if (managedDialogCount > 0) return 'managed_dialog'
+  if (hasVisibleAriaModal(except)) return 'aria_modal'
+  if (hasOpenRekaDialog(except)) return 'reka_dialog'
+  if (hasOpenNativeDialog()) return 'native_dialog'
+  if (hasVisibleLegacyModal()) return 'legacy_modal'
+  return null
+}
+
 /** Whether any modal is open. `except` leaves out one dialog, such as the one that is closing. */
 export function isModalOpen(
   managedDialogCount: number,
   except?: Element,
 ): boolean {
-  return (
-    managedDialogCount > 0 ||
-    hasVisibleAriaModal(except) ||
-    hasOpenRekaDialog(except) ||
-    hasOpenNativeDialog() ||
-    hasVisibleLegacyModal()
-  )
+  return openModalSource(managedDialogCount, except) !== null
 }

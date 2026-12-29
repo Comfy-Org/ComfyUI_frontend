@@ -1,3 +1,4 @@
+import { until } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -12,8 +13,11 @@ import {
   mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.ASSET
+const WORKSPACE_CONFIG_WAIT_MS = 5_000
 
 /**
  * Opens the workflow that made a file from an `?asset=<asset id>` link, in a
@@ -26,6 +30,16 @@ export function useAssetWorkflowUrlLoader() {
   const toast = useToast()
   const { flags } = useFeatureFlags()
   const { openWorkflow } = useMediaAssetActions()
+  const remoteConfigStore = useRemoteConfigStore()
+
+  async function lineagePanelEnabledForWorkspace() {
+    const startupConfig = remoteConfigStore.config
+    await refreshRemoteConfig()
+    await until(() => remoteConfigStore.config).not.toBe(startupConfig, {
+      timeout: WORKSPACE_CONFIG_WAIT_MS,
+    })
+    return flags.lineagePanelEnabled
+  }
 
   function readAsset(id: unknown) {
     if (typeof id !== 'string' || !id) return Promise.resolve(undefined)
@@ -36,12 +50,12 @@ export function useAssetWorkflowUrlLoader() {
 
   /** Reads `?asset=`, strips it, and opens the workflow of that file. */
   async function loadAssetWorkflowFromUrl() {
-    if (!flags.lineagePanelEnabled) return
     hydratePreservedQuery(NAMESPACE)
     const query =
       mergePreservedQueryIntoQuery(NAMESPACE, route.query) ?? route.query
-    clearPreservedQuery(NAMESPACE)
     if (!('asset' in query)) return
+    if (!(await lineagePanelEnabledForWorkspace())) return
+    clearPreservedQuery(NAMESPACE)
 
     const cleanQuery = { ...query }
     delete cleanQuery.asset

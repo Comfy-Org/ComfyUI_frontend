@@ -1,4 +1,5 @@
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import type { LinearInput } from '@comfyorg/graph-model/appMode'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
@@ -36,8 +37,7 @@ import {
 import {
   initDefaultWorkflow,
   resetDefaultWorkflowForTesting,
-} from '@/platform/workflow/core/services/defaultWorkflowService'
-import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
+} from '@/platform/workflow/management/services/defaultWorkflowService'
 import {
   resetReportedWorkflowStateAnomaliesForTests,
   UnreadableWorkflowError,
@@ -48,6 +48,7 @@ import {
   ComfyWorkflow,
   useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
+import { syncEntities } from '@/platform/workflow/management/utils/syncUtil'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { api } from '@/scripts/api'
 import { app as comfyApp } from '@/scripts/app'
@@ -58,7 +59,6 @@ import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { isValidUuid } from '@/utils/formatUtil'
-import { syncEntities } from '@/utils/syncUtil'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
@@ -72,7 +72,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   },
 }))
 
-vi.mock(import('@/utils/syncUtil'), { spy: true })
+vi.mock(import('@/platform/workflow/management/utils/syncUtil'), { spy: true })
 
 const mockAssert = vi.hoisted(() => vi.fn())
 

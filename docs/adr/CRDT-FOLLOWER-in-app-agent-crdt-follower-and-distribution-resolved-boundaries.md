@@ -334,6 +334,14 @@ reseed resets the lineage, another refusal cannot be answered until the
 replacement subscription is confirmed, the transport reconnects, or the user
 retargets. All other whole-graph sends remain rejected.
 
+A refusal at expected sequence 0 is valid (amended 2026-12-23): it means the
+host has no stored document yet and asks the open tab to mint the first one
+from its canvas, so an outside MCP client can edit a workflow Comfy Agent has
+never touched. The tab's canvas is the source rather than the saved file,
+because the saved file can be older than what the person sees. The same
+once-per-refusal and compare-and-swap rules apply; a lost race to a concurrent
+mint answers as a conflict.
+
 ## Product gate and developer diagnostics (amended 2026-09-12)
 
 The runtime product flag, not a build flag, controls follower transport. The
