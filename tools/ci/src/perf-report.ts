@@ -68,8 +68,6 @@ interface MetricDef {
 }
 
 const REPORTED_METRICS: MetricDef[] = [
-  // Frame times sit at the 16.7ms vsync cap with near-zero history variance,
-  // so sub-millisecond shifts would otherwise flag at huge z-scores.
   {
     key: 'frameDurationMs',
     label: 'avg frame time',

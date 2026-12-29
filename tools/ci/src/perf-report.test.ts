@@ -233,6 +233,19 @@ describe('perf-report baseline comparison', () => {
     expect(output).not.toContain('⚠️ z=')
   })
 
+  it('flags a frame time shift of exactly 1ms', () => {
+    const output = render(frames('capped', 0, 17), {
+      baseline: frames('capped', 0, 16),
+      history: [
+        frames('capped', 0, 15.99),
+        frames('capped', 0, 16),
+        frames('capped', 0, 16.01),
+      ],
+    })
+
+    expect(output).toContain('⚠️ z=')
+  })
+
   it('shows one next step when a scenario misses the FPS target and regresses', () => {
     const output = render(frames('grow', 0, 40), {
       baseline: frames('grow', 0, 20),
