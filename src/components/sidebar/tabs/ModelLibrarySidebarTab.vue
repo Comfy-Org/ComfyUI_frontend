@@ -132,6 +132,7 @@ import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadSto
 import { isDesktop } from '@/platform/distribution/types'
 import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useDeploymentModelsFrame } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
 import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
@@ -186,6 +187,12 @@ const searchResults = computed<{ models: ComfyModelDef[]; capped: boolean }>(
       capped: matches.length > SEARCH_RESULT_LIMIT,
     }
   },
+)
+
+useSearchQueryTracking(
+  'model_sidebar',
+  activeSearchQuery,
+  computed(() => searchResults.value.models),
 )
 
 const hasNoMatches = computed(

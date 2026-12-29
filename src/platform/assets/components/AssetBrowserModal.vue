@@ -137,6 +137,7 @@ import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { AssetBrowserModalProps } from '@/platform/assets/types/assetBrowserModalProps'
 import { formatCategoryLabel } from '@/platform/assets/utils/categoryLabel'
+import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
@@ -202,6 +203,8 @@ const {
   isImportedSelected,
   updateFilters,
 } = useAssetBrowser(fetchedAssets)
+
+useSearchQueryTracking('model_browser', searchQuery, filteredAssets)
 
 const focusedAssetId = ref<string | null>(null)
 const focusedAsset = computed(

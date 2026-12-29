@@ -1,6 +1,8 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
@@ -10,6 +12,15 @@ import AssetBrowserModal from '@/platform/assets/components/AssetBrowserModal.vu
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+
+vi.mock(import('@comfyorg/telemetry'), { spy: true })
+
+const trackSearchQuery = vi.fn()
+beforeEach(() => {
+  vi.mocked(useTelemetry).mockReturnValue(
+    fromPartial<ReturnType<typeof useTelemetry>>({ trackSearchQuery }),
+  )
+})
 
 const mockAssetsByKey = vi.hoisted(() => new Map<string, AssetItem[]>())
 const mockLoadingByKey = vi.hoisted(() => new Map<string, boolean>())
@@ -213,6 +224,26 @@ describe('AssetBrowserModal', () => {
   describe('asking the agent when a search finds nothing', () => {
     const askLink = () =>
       screen.queryByRole('button', { name: /ask agent to find/ })
+
+    it('reports the search with its result count', async () => {
+      trackSearchQuery.mockClear()
+      askAgentPort.canAskAgent.value = false
+      const user = userEvent.setup()
+      renderModal({
+        overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')],
+      })
+
+      await user.type(screen.getByRole('combobox'), 'flux')
+      await waitFor(() =>
+        expect(trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
+          surface: 'model_browser',
+          query: 'flux',
+          query_length: 4,
+          result_count: 1,
+          has_results: true,
+        }),
+      )
+    })
 
     it('offers the agent and asks about the query, closing the browser', async () => {
       askAgentPort.canAskAgent.value = true

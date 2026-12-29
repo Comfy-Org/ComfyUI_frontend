@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -22,6 +23,15 @@ import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import type { TreeExplorerNode } from '@/types/treeExplorerTypes'
 
 import ModelLibrarySidebarTab from './ModelLibrarySidebarTab.vue'
+
+vi.mock(import('@comfyorg/telemetry'), { spy: true })
+
+const trackSearchQuery = vi.fn()
+beforeEach(() => {
+  vi.mocked(useTelemetry).mockReturnValue(
+    fromPartial<ReturnType<typeof useTelemetry>>({ trackSearchQuery }),
+  )
+})
 
 beforeEach(() => {
   vi.mocked(useModelStore().loadModels).mockResolvedValue([])
@@ -222,6 +232,21 @@ describe('ModelLibrarySidebarTab', () => {
 
       expect(screen.queryByText(/No models match/)).not.toBeInTheDocument()
       expect(askRow()).toBeInTheDocument()
+    })
+
+    it('reports the search with its result count', async () => {
+      trackSearchQuery.mockClear()
+      askAgentPort.canAskAgent.value = false
+      await searchFor('juggernaut')
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
+        surface: 'model_sidebar',
+        query: 'juggernaut',
+        query_length: 10,
+        result_count: 0,
+        has_results: false,
+      })
     })
 
     it('says nothing matched without the agent when it is off', async () => {
