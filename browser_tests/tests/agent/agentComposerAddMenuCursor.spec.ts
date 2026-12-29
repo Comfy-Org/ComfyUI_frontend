@@ -6,6 +6,7 @@ import { agentTest } from '@e2e/fixtures/agentPanelFixture'
 import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentComposerAddMenu } from '@e2e/fixtures/components/AgentComposerAddMenu'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { NewTabStartScreen } from '@e2e/fixtures/components/NewTabStartScreen'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect, mergeTests } from '@playwright/test'
@@ -52,6 +53,7 @@ test.describe(
       await expect(new Topbar(page).getActiveTab()).toHaveText(
         'Unsaved Workflow (2)',
       )
+      await new NewTabStartScreen(page).dismiss()
 
       const agentPanel = new AgentPanel(page)
       const addMenu = new AgentComposerAddMenu(page, agentPanel.root)
@@ -100,6 +102,7 @@ test.describe(
         })
         .click()
       await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
+      await new NewTabStartScreen(page).dismiss()
 
       await agentPanel.composer.fill('Start in this workflow')
       await agentPanel.composer.press('Enter')
