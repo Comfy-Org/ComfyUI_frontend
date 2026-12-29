@@ -101,6 +101,7 @@ import {
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets,
   removedKeys,
+  unbackedInputNames,
 } from './agentSubgraphDefinitions'
 import type {
   DocItemId,
@@ -4249,8 +4250,25 @@ export class LiveGraphApplier {
     const declaredLive = new Set(
       node.subgraph.inputs.map((input) => input.name),
     )
+    const unbackedLive = new Set(
+      node.subgraph.inputs
+        .filter((input) => input.linkIds.length === 0)
+        .map((input) => input.name),
+    )
+    const doc = this.frameDocs.at(-1)
+    const unbackedDoc = new Set(doc ? unbackedInputNames(doc, node.type) : [])
     const promotedLive = new Set(liveNames)
-    if (names.some((name) => !promotedLive.has(name) && declaredLive.has(name)))
+    // A declared input both sides hold unbacked is the stale slot a deleted
+    // promoted interior leaves in the document's array; any other extra name
+    // still declared live could be a demotion the array cannot tell apart.
+    const staleSlot = (name: string) =>
+      unbackedLive.has(name) && unbackedDoc.has(name)
+    if (
+      names.some(
+        (name) =>
+          !promotedLive.has(name) && declaredLive.has(name) && !staleSlot(name),
+      )
+    )
       return { refusal: 'extra_name_declared_live' }
     const indexByName = new Map(names.map((name, index) => [name, index]))
     const entries: [string, unknown][] = []

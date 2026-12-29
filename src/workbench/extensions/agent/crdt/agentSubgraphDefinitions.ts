@@ -781,6 +781,13 @@ export interface DocPromotedWidgets {
   valueCount: number | null
   declaredNames: readonly string[]
   promotedNames: readonly string[] | null | undefined
+  /**
+   * Declared inputs the document's definition no longer links to anything
+   * inside. Deleting a promoted interior drops its boundary link but neither
+   * the declaration nor the host's positional value, so the array keeps a
+   * stale slot that only a name lookup can step over.
+   */
+  unbackedNames?: readonly string[]
 }
 
 /** Null when the document holds no such node. */
@@ -804,6 +811,7 @@ export function readDocPromotedWidgets(
       node,
       String(node.get('type') ?? ''),
     ),
+    unbackedNames: unbackedInputNames(doc, String(node.get('type') ?? '')),
   }
 }
 
@@ -892,6 +900,52 @@ function promotedInputNames(
     if (readField(input, 'widget') === undefined) return []
     return [name, ...ownedOptionWidgets(name)]
   })
+}
+
+/**
+ * Input names the document's own copy of a subgraph definition declares with
+ * an explicitly empty `linkIds`. An input whose links cannot be read is not
+ * listed, so a caller treating these names as skippable fails closed.
+ */
+export function unbackedInputNames(doc: Y.Doc, definitionId: string): string[] {
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return []
+  return (namedInputs(definition.get('inputs')) ?? []).flatMap(
+    ([name, input]) => {
+      const linkIds = plain(readField(input, 'linkIds'))
+      return Array.isArray(linkIds) && linkIds.length === 0 ? [name] : []
+    },
+  )
+}
+
+/**
+ * Each live promoted name's index in the document's positional host array,
+ * when the two differ only by declared inputs that BOTH sides hold unbacked —
+ * the stale slot a deleted promoted interior leaves behind. Null on any other
+ * difference: a backed extra name, a reorder, a duplicate, or an array not
+ * sized by `docNames`, so a mismatched declaration can never redirect a value
+ * onto a neighboring widget.
+ */
+export function docIndexesPastUnbacked(
+  docNames: readonly string[] | null | undefined,
+  valueCount: number | null,
+  liveNames: readonly string[],
+  unbackedOnBothSides: (name: string) => boolean,
+): number[] | null {
+  if (!docNames || valueCount !== docNames.length) return null
+  if (docNames.length <= liveNames.length) return null
+  if (new Set(docNames).size !== docNames.length) return null
+  const live = new Set(liveNames)
+  if (live.size !== liveNames.length) return null
+  const indexes: number[] = []
+  for (const [index, name] of docNames.entries()) {
+    if (live.has(name)) indexes.push(index)
+    else if (!unbackedOnBothSides(name)) return null
+  }
+  if (indexes.length !== liveNames.length) return null
+  return indexes.every((docIndex, i) => docNames[docIndex] === liveNames[i])
+    ? indexes
+    : null
 }
 
 /** Input names the document's own copy of a subgraph definition declares. */

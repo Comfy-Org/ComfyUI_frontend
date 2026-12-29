@@ -70,6 +70,7 @@ import {
 } from '@/utils/graphTraversalUtil'
 
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
+import { docIndexesPastUnbacked } from './agentSubgraphDefinitions'
 import type { GraphOperation } from './graphOperations'
 import {
   SUBSCRIBE_ACK_MAX_TIMEOUTS,
@@ -518,24 +519,86 @@ function promotedHostWrite(
   if (!deps.mayWritePromotedHost(event.nodeId))
     return { reason: 'doc_not_synced' }
   const doc = deps.docPromotedWidgets(event.nodeId)
-  if (doc !== null && !documentAcceptsLiveIndex(doc, liveNames))
-    return { reason: 'layout_drift', liveNames, doc }
-  return promotedHostPayload(node, event.nodeId, valueIndex)
+  if (doc === null) return promotedHostPayload(node, event.nodeId, valueIndex)
+  return (
+    documentPromotedPayload(node, event.nodeId, valueIndex, liveNames, doc) ?? {
+      reason: 'layout_drift',
+      liveNames,
+      doc,
+    }
+  )
+}
+
+/**
+ * The promoted payload addressed in the document's array, or null when the
+ * document's layout does not place the live index.
+ */
+function documentPromotedPayload(
+  node: LGraphNode,
+  nodeId: NodeId,
+  valueIndex: number,
+  liveNames: readonly string[],
+  doc: DocPromotedWidgets,
+): PromotedHostWrite | null {
+  if (documentAcceptsLiveIndex(doc, liveNames))
+    return promotedHostPayload(node, nodeId, valueIndex)
+  const docIndexes = indexesPastDeletedInteriors(node, doc, liveNames)
+  if (docIndexes === null) return null
+  return promotedHostPayload(node, nodeId, valueIndex, docIndexes)
+}
+
+/**
+ * The document's index for each live promoted name, when the document's array
+ * still holds slots for promoted interiors since deleted. Only a declared
+ * input that both the document and the live definition hold with no boundary
+ * link is stepped over; a slot either side still backs keeps the refusal.
+ */
+function indexesPastDeletedInteriors(
+  node: LGraphNode,
+  doc: DocPromotedWidgets,
+  liveNames: readonly string[],
+): number[] | null {
+  if (!node.isSubgraphNode()) return null
+  const docUnbacked = new Set(doc.unbackedNames ?? [])
+  const liveUnbacked = new Set(
+    node.subgraph.inputs
+      .filter((input) => input.linkIds.length === 0)
+      .map((input) => input.name),
+  )
+  return docIndexesPastUnbacked(
+    doc.promotedNames,
+    doc.valueCount,
+    liveNames,
+    (name) => docUnbacked.has(name) && liveUnbacked.has(name),
+  )
 }
 
 function promotedHostPayload(
   node: LGraphNode,
   nodeId: NodeId,
   valueIndex: number,
+  docIndexes?: readonly number[],
 ): PromotedHostWrite {
+  const live = promotedHostInputs(node).map((input, index) => {
+    if (index === valueIndex) return undefined
+    const value = input.readValue()
+    return isWidgetValue(value) ? value : undefined
+  })
+  if (!docIndexes)
+    return {
+      value_index: valueIndex,
+      instance_path: [String(nodeId)],
+      host_widgets_values: live,
+    }
+  const host_widgets_values: unknown[] = Array.from({
+    length: Math.max(...docIndexes) + 1,
+  })
+  for (const [index, docIndex] of docIndexes.entries())
+    host_widgets_values[docIndex] = live[index]
   return {
-    value_index: valueIndex,
+    value_index: docIndexes[valueIndex],
     instance_path: [String(nodeId)],
-    host_widgets_values: promotedHostInputs(node).map((input, index) => {
-      if (index === valueIndex) return undefined
-      const value = input.readValue()
-      return isWidgetValue(value) ? value : undefined
-    }),
+    host_widgets_values,
   }
 }
 
@@ -1613,22 +1676,33 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const liveNames = promotedHostInputs(entry.host).map(
       ({ input }) => input.name,
     )
-    if (isEqual(liveNames, [...entry.mintedNames]))
-      return [
-        {
-          ...entry.operation,
-          promoted: promotedHostPayload(
+    if (!isEqual(liveNames, [...entry.mintedNames])) {
+      refuseWidgetWrite(entry.rootGraphId, entry.event, {
+        reason: 'layout_changed',
+        mintedNames: entry.mintedNames,
+        liveNames,
+      })
+      return []
+    }
+    const valueIndex = liveNames.indexOf(entry.event.name)
+    const doc = deps.docPromotedWidgets(entry.event.nodeId)
+    const promoted =
+      doc === null
+        ? promotedHostPayload(entry.host, entry.event.nodeId, valueIndex)
+        : documentPromotedPayload(
             entry.host,
             entry.event.nodeId,
-            liveNames.indexOf(entry.event.name),
-          ),
-        },
-      ]
-    refuseWidgetWrite(entry.rootGraphId, entry.event, {
-      reason: 'layout_changed',
-      mintedNames: entry.mintedNames,
-      liveNames,
-    })
+            valueIndex,
+            liveNames,
+            doc,
+          )
+    if (promoted) return [{ ...entry.operation, promoted }]
+    if (doc !== null)
+      refuseWidgetWrite(entry.rootGraphId, entry.event, {
+        reason: 'layout_drift',
+        liveNames,
+        doc,
+      })
     return []
   }
 

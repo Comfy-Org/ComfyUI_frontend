@@ -51,7 +51,11 @@ function buildHost(interiorOnly: readonly string[] = []) {
   return { graph, host, interior }
 }
 
-function mintHostDocWithExtraInput(host: SubgraphNode, docNames: string[]) {
+function mintHostDocWithExtraInput(
+  host: SubgraphNode,
+  docNames: string[],
+  linkedInDoc: readonly string[] = [],
+) {
   const definition = host.subgraph.asSerialisable()
   const template = definition.inputs?.[0]
   if (!template) throw new Error('definition has no inputs')
@@ -65,6 +69,8 @@ function mintHostDocWithExtraInput(host: SubgraphNode, docNames: string[]) {
         linkIds: [],
       },
   )
+  for (const input of definition.inputs)
+    if (linkedInDoc.includes(input.name)) input.linkIds = [999]
   return followedDoc(
     {
       nodes: [
@@ -339,7 +345,8 @@ describe('LiveGraphApplier host value array with an input only the document prom
     expect(JSON.stringify(reported?.[1])).not.toContain('987')
   })
 
-  it('reports why the array could not pair by document name', () => {
+  // FRONT-5492: https://linear.app/comfyorg/issue/FRONT-5492
+  it('steps over a stale slot both sides declare with no boundary link', () => {
     vi.mocked(reportError).mockClear()
     const { graph, host } = buildHost()
     host.subgraph.addInput('noise_seed', 'INT')
@@ -348,6 +355,26 @@ describe('LiveGraphApplier host value array with an input only the document prom
       'noise_seed',
       'steps',
     ])
+
+    const outcome = applyHostArray(graph, minted, [42, 7, 35])
+
+    expect(outcome).toMatchObject({ failureCount: 0 })
+    expect(hostValue(host, 'seed')).toBe(42)
+    expect(hostValue(host, 'steps')).toBe(35)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('reports why the array could not pair by document name', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host } = buildHost()
+    host.subgraph.addInput('noise_seed', 'INT')
+    // The document still links the input the live host leaves unbacked, so
+    // its slot may hold a value the live graph has not caught up with yet.
+    const minted = mintHostDocWithExtraInput(
+      host,
+      ['seed', 'noise_seed', 'steps'],
+      ['noise_seed'],
+    )
 
     applyHostArray(graph, minted, [42, 7, 35])
 
