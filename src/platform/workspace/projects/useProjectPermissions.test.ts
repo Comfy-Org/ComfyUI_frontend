@@ -987,14 +987,38 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
 })
 
 describe('canShareWorkflow', () => {
+  function withCanPublish(
+    projectId: string,
+    canPublish: boolean,
+  ): ListProjectsResponse {
+    return {
+      ...listProjectsByRole.owner,
+      projects: listProjectsByRole.owner.projects.map((project) =>
+        project.id === projectId
+          ? { ...project, can_publish: canPublish }
+          : project,
+      ),
+    }
+  }
+
   it.for([
-    ['hides', 'a named project', 'proj-studio', false],
-    ['offers', 'the default project', 'proj-default', true],
-    ['offers', 'Projects unavailable', null, true],
-  ] as const)('%s Share in %s', async ([, , projectId, expected]) => {
-    if (projectId) await loadAndSelect(listProjectsByRole.owner, projectId)
+    ['offers', 'proj-default', true],
+    ['hides', 'proj-default', false],
+    ['offers', 'proj-studio', true],
+    ['hides', 'proj-studio', false],
+  ] as const)(
+    '%s Share in %s when can_publish is %s',
+    async ([, projectId, canPublish]) => {
+      await loadAndSelect(withCanPublish(projectId, canPublish), projectId)
+      const { canShareWorkflow } = useProjectPermissions()
+
+      expect(canShareWorkflow()).toBe(canPublish)
+    },
+  )
+
+  it('offers Share when Projects is unavailable', () => {
     const { canShareWorkflow } = useProjectPermissions()
 
-    expect(canShareWorkflow()).toBe(expected)
+    expect(canShareWorkflow()).toBe(true)
   })
 })

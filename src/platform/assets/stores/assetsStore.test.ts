@@ -1427,6 +1427,63 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       ])
     })
 
+    it('keeps a newer successful edit when an older compensation resolves last', async () => {
+      const store = useAssetsStore()
+      const asset = createMockAsset('tags-stale-compensation', [
+        'models',
+        'loras',
+      ])
+
+      vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValueOnce(
+        makePage([asset]),
+      )
+      await store.updateModelsForNodeType('LoraLoader')
+
+      let resolveCompensation!: (result: {
+        added: string[]
+        total_tags: string[]
+      }) => void
+      const compensation = new Promise<{
+        added: string[]
+        total_tags: string[]
+      }>((resolve) => {
+        resolveCompensation = resolve
+      })
+      vi.mocked(assetService.removeAssetTags).mockResolvedValueOnce({
+        removed: ['loras'],
+        total_tags: ['models'],
+      })
+      vi.mocked(assetService.addAssetTags)
+        .mockRejectedValueOnce(new Error('500 add failed'))
+        .mockReturnValueOnce(compensation)
+        .mockResolvedValueOnce({
+          added: ['favorite'],
+          total_tags: ['models', 'loras', 'favorite'],
+        })
+
+      const firstEdit = store.updateAssetTags(
+        asset,
+        ['models', 'checkpoints'],
+        'LoraLoader',
+      )
+      await vi.waitFor(() =>
+        expect(assetService.addAssetTags).toHaveBeenCalledTimes(2),
+      )
+      await store.updateAssetTags(
+        asset,
+        ['models', 'loras', 'favorite'],
+        'LoraLoader',
+      )
+      resolveCompensation({ added: ['loras'], total_tags: ['models', 'loras'] })
+      await firstEdit
+
+      expect(store.getAssets('LoraLoader')[0].tags).toEqual([
+        'models',
+        'loras',
+        'favorite',
+      ])
+    })
+
     it('invalidates the category cache when compensation also fails', async () => {
       const store = useAssetsStore()
       const asset = createMockAsset('tags-compensation-fail', [

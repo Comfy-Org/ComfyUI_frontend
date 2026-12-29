@@ -5,6 +5,7 @@ import {
   createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, watchEffect } from 'vue'
 
@@ -20,6 +21,7 @@ import {
   widgetControl,
   widgetLinkedUpstream,
   widgetLive,
+  widgetName,
   widgetNodeLocatorId,
   widgetOptions,
   widgetValue,
@@ -29,6 +31,7 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 vi.mock(import('@/scripts/app'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 function nodeWithNumberWidget(graph: LGraph, title: string) {
   const node = new LGraphNode(title)
@@ -278,5 +281,33 @@ describe('widgetEntity', () => {
     expect(widgetNodeLocatorId(id)).toBe(
       createNodeLocatorId(subgraph.id, toNodeId(20)),
     )
+  })
+
+  it('returns an empty name instead of throwing for an id that does not parse, reporting once', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+    const node = new LGraphNode('Extension')
+    node.addWidget('button', '', '', () => {})
+    graph.add(node)
+
+    const id = widgetId(graph.id, node.id, '')
+
+    expect(widgetName(id)).toBe('')
+    expect(widgetName(id)).toBe('')
+    expect(reportError).toHaveBeenCalledTimes(1)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'invalid_widget_id_in_widget_name',
+        sentryMode: 'once_per_page',
+      }),
+    )
+  })
+
+  it('falls back to the name in a parseable id', () => {
+    const graph = new LGraph()
+    vi.mocked(app).rootGraph = graph
+
+    expect(widgetName(widgetId(graph.id, toNodeId(99), 'seed'))).toBe('seed')
   })
 })

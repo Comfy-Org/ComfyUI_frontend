@@ -15,6 +15,7 @@ import {
   getJobApiPrompt,
   getJobWorkflow,
   getOutputsForTask,
+  rereadJobDetail,
 } from '@/platform/queue/services/jobOutputCache'
 import { api } from '@/scripts/api'
 
@@ -445,6 +446,49 @@ describe('jobOutputCache', () => {
       expect(await getJobDetail(jobId)).toEqual(detail)
       expect(api.getJobDetail).toHaveBeenCalledTimes(2)
     })
+  })
+
+  describe('rereadJobDetail', () => {
+    function jobWith(status: JobDetail['status']): JobDetail {
+      return { id: 'job', status, create_time: 123, priority: 0 }
+    }
+
+    it('replaces the detail read before', async () => {
+      const jobId = uniqueId('reread')
+      vi.mocked(api.getJobDetail)
+        .mockResolvedValueOnce(jobWith('in_progress'))
+        .mockResolvedValueOnce(jobWith('completed'))
+      await getJobDetail(jobId)
+
+      await rereadJobDetail(jobId)
+
+      expect(await getJobDetail(jobId)).toEqual(jobWith('completed'))
+    })
+
+    it.for([
+      {
+        name: 'rejects',
+        failRead: () =>
+          vi.mocked(api.getJobDetail).mockRejectedValue(new Error('Offline')),
+      },
+      {
+        name: 'returns nothing',
+        failRead: () =>
+          vi.mocked(api.getJobDetail).mockResolvedValue(undefined),
+      },
+    ])(
+      'keeps the detail read before when the new read $name',
+      async ({ name, failRead }) => {
+        const jobId = uniqueId(name)
+        vi.mocked(api.getJobDetail).mockResolvedValueOnce(jobWith('completed'))
+        await getJobDetail(jobId)
+        failRead()
+
+        expect(await rereadJobDetail(jobId)).toBeUndefined()
+
+        expect(await getJobDetail(jobId)).toEqual(jobWith('completed'))
+      },
+    )
   })
 
   describe('getJobAssets', () => {

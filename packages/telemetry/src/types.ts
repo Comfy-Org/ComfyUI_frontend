@@ -740,6 +740,8 @@ export type SearchSurface =
   | 'apps'
   | 'templates'
   | 'settings'
+  | 'model_browser'
+  | 'model_sidebar'
 
 export interface SearchQueryMetadata {
   surface: SearchSurface
