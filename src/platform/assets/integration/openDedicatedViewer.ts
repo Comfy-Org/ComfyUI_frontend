@@ -16,7 +16,10 @@ const Load3dViewerContent = defineAsyncComponent(
 )
 
 /** Opens an HDR image or 3D model in its own viewer; false for any other file. */
-export function openDedicatedViewer(asset: AssetItem): boolean {
+export function openDedicatedViewer(
+  asset: AssetItem,
+  { skipThumbnail = false }: { skipThumbnail?: boolean } = {},
+): boolean {
   if (isHdrImageFilename(asset.name)) {
     openHdrViewer(getAssetViewUrl(asset))
     return true
@@ -28,6 +31,7 @@ export function openDedicatedViewer(asset: AssetItem): boolean {
     component: Load3dViewerContent,
     props: {
       modelUrl: getAssetViewUrl(asset),
+      skipThumbnail,
     },
     dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS,
   })

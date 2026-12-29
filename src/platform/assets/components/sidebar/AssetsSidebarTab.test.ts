@@ -618,10 +618,12 @@ it('opens Controls for the model stepped to without closing the gallery', async 
     gallery.getByRole('button', { name: 'assetDetails.controls' }),
   )
 
-  const { modelUrl } = useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
+  const { modelUrl, skipThumbnail } =
+    useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
   expect(
     new URL(String(modelUrl), location.href).searchParams.get('filename'),
   ).toBe('mesh.glb')
+  expect(skipThumbnail).toBe(true)
   expect(screen.getByRole('dialog', { name: 'g.gallery' })).toBeVisible()
 })
 
@@ -659,10 +661,12 @@ it('opens a 3D asset through a URL that names its file when the assets API is on
     await screen.findByRole('menuitem', { name: 'mediaAsset.actions.inspect' }),
   )
 
-  const { modelUrl } = useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
+  const { modelUrl, skipThumbnail } =
+    useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
   expect(
     new URL(String(modelUrl), location.href).searchParams.get('filename'),
   ).toBe('mesh.glb')
+  expect(skipThumbnail).toBe(false)
 })
 
 it.for([

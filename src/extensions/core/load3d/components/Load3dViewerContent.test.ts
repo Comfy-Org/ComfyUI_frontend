@@ -136,6 +136,7 @@ const i18n = createI18n({
 type RenderOptions = {
   node?: LGraphNode
   modelUrl?: string
+  skipThumbnail?: boolean
   viewerOverrides?: Partial<ReturnType<typeof buildViewerStub>>
   dragOverrides?: Partial<ReturnType<typeof buildDragStub>>
 }
@@ -161,6 +162,7 @@ async function renderViewerContent(options: RenderOptions = {}) {
     props: {
       node: options.node,
       modelUrl: options.modelUrl,
+      skipThumbnail: options.skipThumbnail,
     },
     global: {
       plugins: [i18n],
@@ -223,9 +225,25 @@ describe('Load3dViewerContent', () => {
         expect(viewer.initializeStandaloneViewer).toHaveBeenCalledWith(
           expect.any(HTMLElement),
           'api/view?filename=cube.glb',
+          true,
         ),
       )
       expect(viewer.initializeViewer).not.toHaveBeenCalled()
+    })
+
+    it('skips the thumbnail save when skipThumbnail is true', async () => {
+      const { viewer } = await renderViewerContent({
+        modelUrl: 'api/view?filename=cube.glb',
+        skipThumbnail: true,
+      })
+
+      await vi.waitFor(() =>
+        expect(viewer.initializeStandaloneViewer).toHaveBeenCalledWith(
+          expect.any(HTMLElement),
+          'api/view?filename=cube.glb',
+          false,
+        ),
+      )
     })
 
     it('invokes initializeViewer with the source load3d when a node is provided', async () => {

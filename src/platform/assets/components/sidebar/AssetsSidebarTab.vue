@@ -629,7 +629,7 @@ const galleryItems = computed<AugmentedResultItem[]>(() =>
 
 function openGalleryControls() {
   const asset = previewableVisibleAssets.value[galleryActiveIndex.value]
-  if (asset) openDedicatedViewer(asset)
+  if (asset) openDedicatedViewer(asset, { skipThumbnail: true })
 }
 
 function opensInDetailsModal(asset: AssetItem): boolean {
