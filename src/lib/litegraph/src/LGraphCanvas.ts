@@ -553,6 +553,13 @@ function isDeselectAllOptions(
   return value != null && !('boundingRect' in value)
 }
 
+/** Extensions sometimes overwrite `node.mouseOver` with a boolean or frozen object. */
+function isWritableMouseOver(
+  value: unknown,
+): value is NonNullable<LGraphNode['mouseOver']> {
+  return typeof value === 'object' && value !== null && !Object.isFrozen(value)
+}
+
 function marqueeSelectsLinks(
   canvas: LGraphCanvas,
   e: Pick<CanvasPointerEvent, 'shiftKey' | 'altKey'>,
@@ -3334,7 +3341,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         node.onMouseMove?.(e, [x - node.pos[0], y - node.pos[1]], this)
 
-        const { mouseOver } = node
+        // Extension hooks above can replace mouseOver (e.g. `this.mouseOver = true`
+        // or a frozen object); writing hover state into that throws on every move.
+        let { mouseOver } = node
+        if (!isWritableMouseOver(mouseOver)) {
+          mouseOver = {}
+          node.mouseOver = mouseOver
+        }
         if (
           mouseOver.inputId !== inputId ||
           mouseOver.outputId !== outputId ||
