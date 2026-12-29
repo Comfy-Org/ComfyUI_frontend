@@ -458,60 +458,42 @@ describe('ConversationView', () => {
       expect(scrollTo).toHaveBeenCalledWith({ top: 500.5, behavior: 'instant' })
     })
 
-    it('keeps following paused until the last toggled trace settles', async () => {
-      const { geometry, scrollTo } = await mountCompletedTurnAtEnd({
-        content: 400,
-        scrollTop: 0,
-        turns: 2,
-      })
-      const [first, second] = screen.getAllByRole('button', {
-        name: /^worked/i,
-      })
-      await clickSummary(first)
-      await clickSummary(second)
-      geometry.trace = 80
-      dispatchResize()
+    it.for([
+      { order: 'first', firstSettled: 0, lastSettled: 1 },
+      { order: 'second', firstSettled: 1, lastSettled: 0 },
+    ])(
+      'keeps following paused until the last toggled trace settles when the $order one settles first',
+      async ({ firstSettled, lastSettled }) => {
+        const { scroll, geometry, scrollTo } = await mountCompletedTurnAtEnd({
+          content: 400,
+          scrollTop: 0,
+          turns: 2,
+        })
+        const [first, second] = screen.getAllByRole('button', {
+          name: /^worked/i,
+        })
+        await clickSummary(first)
+        await clickSummary(second)
+        geometry.trace = 80
+        dispatchResize()
 
-      await finishAnimation(0)
-      geometry.trace = 300
-      dispatchResize()
+        await finishAnimation(firstSettled)
+        geometry.trace = 300
+        dispatchResize()
 
-      expect(scrollTo).not.toHaveBeenCalled()
-      await finishAnimation(1)
-      expect(screen.getByRole('button', { name: 'Latest' })).toBeInTheDocument()
-    })
-
-    it('keeps following paused when a second toggled trace settles before the first', async () => {
-      const { scroll, geometry, scrollTo } = await mountCompletedTurnAtEnd({
-        content: 400,
-        scrollTop: 0,
-        turns: 2,
-      })
-      const [first, second] = screen.getAllByRole('button', {
-        name: /^worked/i,
-      })
-      await clickSummary(first)
-      await clickSummary(second)
-      geometry.trace = 80
-      dispatchResize()
-
-      await finishAnimation(1)
-      geometry.trace = 300
-      dispatchResize()
-
-      expect(scrollTo).not.toHaveBeenCalled()
-      expect(scroll).toHaveClass('[overflow-anchor:none]')
-      await finishAnimation(0)
-      expect(scroll).not.toHaveClass('[overflow-anchor:none]')
-      expect(screen.getByRole('button', { name: 'Latest' })).toBeInTheDocument()
-    })
+        expect(scrollTo).not.toHaveBeenCalled()
+        expect(scroll).toHaveClass('[overflow-anchor:none]')
+        await finishAnimation(lastSettled)
+        expect(scroll).not.toHaveClass('[overflow-anchor:none]')
+        expect(
+          screen.getByRole('button', { name: 'Latest' }),
+        ).toBeInTheDocument()
+      },
+    )
 
     it('resumes following when a WorkSummary unmounts right after opening before its trace mounts', async () => {
       const { store, scroll, scrollTo, summary } =
         await mountCompletedTurnAtEnd()
-      store.setThreadId('th')
-      await nextTick()
-      scrollTo.mockClear()
 
       summary.click()
       await nextTick()
@@ -656,60 +638,54 @@ describe('ConversationView', () => {
       expect(scrollTo).not.toHaveBeenCalled()
     })
 
-    it('keeps following paused while the Worked trigger is pressed at the end', async () => {
-      const { geometry, scrollTo, summary } = await mountCompletedTurnAtEnd()
-      await clickSummary(summary)
-      const user = userEvent.setup()
+    it.for([
+      {
+        interaction: 'a pointer press',
+        interact: (trigger: HTMLElement) =>
+          userEvent.setup().pointer({ keys: '[MouseLeft>]', target: trigger }),
+      },
+      {
+        interaction: 'a click',
+        interact: (trigger: HTMLElement) => clickSummary(trigger),
+      },
+      {
+        interaction: 'Enter',
+        interact: async (trigger: HTMLElement) => {
+          trigger.focus()
+          await userEvent.keyboard('{Enter}')
+          await nextTick()
+        },
+      },
+      {
+        interaction: 'a touch',
+        interact: async (trigger: HTMLElement) => {
+          await fireEvent.touchStart(trigger)
+          await clickSummary(trigger)
+        },
+      },
+    ])(
+      'keeps following paused during $interaction on another open Worked trace while a trace is opening',
+      async ({ interact }) => {
+        const { geometry, scrollTo } = await mountCompletedTurnAtEnd({
+          content: 400,
+          scrollTop: 0,
+          turns: 2,
+        })
+        const [first, second] = screen.getAllByRole('button', {
+          name: /^worked/i,
+        })
+        await clickSummary(second)
+        await finishAnimation(1)
+        await clickSummary(first)
+        scrollTo.mockClear()
 
-      await user.pointer({ keys: '[MouseLeft>]', target: summary })
-      geometry.trace = 200
-      dispatchResize()
+        await interact(second)
+        geometry.trace = 200
+        dispatchResize()
 
-      expect(scrollTo).not.toHaveBeenCalled()
-    })
-
-    it('keeps following paused when Enter collapses another open Worked trace while a trace is opening', async () => {
-      const { geometry, scrollTo } = await mountCompletedTurnAtEnd({
-        content: 400,
-        scrollTop: 0,
-        turns: 2,
-      })
-      const [first, second] = screen.getAllByRole('button', {
-        name: /^worked/i,
-      })
-      await clickSummary(second)
-      await clickSummary(first)
-      scrollTo.mockClear()
-
-      second.focus()
-      await userEvent.keyboard('{Enter}')
-      await nextTick()
-      geometry.trace = 200
-      dispatchResize()
-
-      expect(scrollTo).not.toHaveBeenCalled()
-    })
-
-    it('keeps following paused when touchstart collapses another open Worked trace while a trace is opening', async () => {
-      const { geometry, scrollTo } = await mountCompletedTurnAtEnd({
-        content: 400,
-        scrollTop: 0,
-        turns: 2,
-      })
-      const [first, second] = screen.getAllByRole('button', {
-        name: /^worked/i,
-      })
-      await clickSummary(second)
-      await clickSummary(first)
-      scrollTo.mockClear()
-
-      await fireEvent.touchStart(second)
-      await clickSummary(second)
-      geometry.trace = 200
-      dispatchResize()
-
-      expect(scrollTo).not.toHaveBeenCalled()
-    })
+        expect(scrollTo).not.toHaveBeenCalled()
+      },
+    )
 
     it.for([
       { label: 'an upward wheel', init: { deltaY: -100 } },
