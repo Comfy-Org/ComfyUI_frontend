@@ -2393,6 +2393,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }: GraphStateCapture): void {
     if (!deps.isEnabled() || !deps.isBoundWorkflow(workflow)) return
     if (!graph.isRootGraph) return
+    if (state === previous) {
+      recordLiveInputBindings(state, graph)
+      return
+    }
     // The state the tracker pushes for undo stood for the live graph until
     // this edit, and its inputs still do wherever this edit left them alone.
     refreshInputBindings(
