@@ -206,10 +206,11 @@ breakage is announced within the hour rather than on the spot.
 
 ## Publishing
 
-Merged PRs with the `Release` label that change `version` in `package.json`
-trigger `release-draft-create.yaml`, publishing to GitHub Releases (`dist.zip`
-and `dist-desktop.zip`) and npm (`@comfyorg/comfyui-frontend-types`). A merge
-that leaves `version` unchanged publishes nothing. Only PRs labelled
+`release-draft-create.yaml` runs whenever a PR targeting `main` or `core/*`
+that touches `package.json` closes. It publishes to GitHub Releases
+(`dist.zip` and `dist-desktop.zip`) and npm (`@comfyorg/comfyui-frontend-types`)
+only when the PR merged, carries the `Release` label, and changed `version` in
+`package.json`; any other run publishes nothing. Only PRs labelled
 `nightly-bump` build with the nightly channel; every other release builds
 stable. `release-recover-tag.yaml` builds stable by default, so recovering a
 `nightly-bump` release needs `release_channel=nightly`.
