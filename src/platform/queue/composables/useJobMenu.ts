@@ -13,7 +13,9 @@ import { downloadFile } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { st, t } from '@/i18n'
+import { useNodeOutputDetailsStore } from '@/platform/assets/stores/nodeOutputDetailsStore'
 import { trackHeldJobsEvent } from '@/platform/queue/components/heldJobsTelemetry'
 import {
   openJobWorkflowInNewTab,
@@ -54,6 +56,7 @@ export function useJobMenu(
     dialog: useDialogService(),
   })
   const askAgentAboutJob = useAskAgentAboutJob()
+  const { flags } = useFeatureFlags()
 
   const resolveItem = (item?: JobListItem | null): JobListItem | null =>
     item ?? currentMenuItem()
@@ -215,6 +218,18 @@ export function useJobMenu(
     st('queue.jobMenu.cancelJob', 'Cancel job'),
   )
 
+  const howItWasMadeEntries = (task?: TaskItemImpl): MenuItem[] => {
+    if (!flags.lineagePanelEnabled || !task?.previewOutput?.filename) return []
+    return [
+      {
+        key: 'how-it-was-made',
+        label: t('contextMenu.How it was made'),
+        icon: 'icon-[lucide--history]',
+        command: () => useNodeOutputDetailsStore().openJobPreview(task),
+      },
+    ]
+  }
+
   const jobMenuEntries = computed<MenuItem[]>(() => {
     const item = currentMenuItem()
     const state = item?.state
@@ -234,6 +249,7 @@ export function useJobMenu(
               }
             : undefined,
         },
+        ...howItWasMadeEntries(item.taskRef),
         {
           key: 'add-to-current',
           label: st(
