@@ -17,6 +17,12 @@
     </div>
     <LinearView v-if="linearMode" />
     <StarterCreditBanner
+      :low="
+        api.getServerFeature<boolean>('deployment_low_credit_banner', false) ===
+        true
+          ? $t('deploymentLowCredit')
+          : undefined
+      "
       v-if="isCloud && !linearMode && !platformFrame.isShown && !isGuestPreview"
     />
     <SignedOutPreviewBanner v-if="isGuestPreview && !linearMode" />
