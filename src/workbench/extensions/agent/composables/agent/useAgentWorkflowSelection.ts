@@ -19,6 +19,7 @@ import { useI18n } from 'vue-i18n'
 import { z } from 'zod'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { isCloud } from '@/platform/distribution/types'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -482,6 +483,25 @@ export function useAgentWorkflowSelection({
     )
   }
 
+  /**
+   * The exact sidebar-path lookup is a Cloud endpoint: the Desktop/Local agent
+   * host answers it with 404, which reads as a deleted workflow. There, the
+   * tab binding is the exact check instead: this id is bound to this tab's path
+   * and the tab still holds the bound document. A tab matched only by name is
+   * not trusted, so a same-named file in another folder is never targeted.
+   */
+  function boundLocally(
+    workflowId: string,
+    target: ComfyWorkflow | null,
+  ): boolean {
+    return (
+      !isCloud &&
+      target !== null &&
+      bindingStore.tabPathFor(workflowId) === target.path &&
+      bindingStore.matchesWorkflow(workflowId, target)
+    )
+  }
+
   async function startupTabsRestored(
     isCurrent: () => boolean,
   ): Promise<boolean> {
@@ -548,7 +568,8 @@ export function useAgentWorkflowSelection({
       if (
         !skipExactPath &&
         !target?.isTemporary &&
-        !followsSaveAsCopy(workflowId, target)
+        !followsSaveAsCopy(workflowId, target) &&
+        !boundLocally(workflowId, target)
       ) {
         const exact = await exactPathRestoration(workflowId, isCurrent, source)
         if (exact.outcome === 'complete') return exact.restoration
