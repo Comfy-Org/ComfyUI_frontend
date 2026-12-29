@@ -183,7 +183,7 @@ export function takeHeldHumanOpsAtLoad(
 
 /**
  * What earlier pages held for `workflowId`, left in place for the ack that
- * will take it. Lets a frame projected before that ack honour the holds.
+ * will take it. Lets a frame projected before that ack honor the holds.
  */
 export function peekHeldHumanOpsAtLoad(
   workflowId: string,

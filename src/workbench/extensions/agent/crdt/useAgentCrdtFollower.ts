@@ -1502,7 +1502,7 @@ function startAgentCrdtFollower(
         projection.liftRestoredDeletes(workflowId, ops, 0)
         drainLiftedDeletes(workflowId)
       }
-      for (const workflowId of [...provisionalHolds.keys()])
+      for (const workflowId of provisionalHolds.keys())
         releaseProvisionalHolds(workflowId)
       forgetUnacknowledgedOps(null)
       forgetAllHeldHumanOps()
