@@ -4878,6 +4878,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       nodeOpacity: LiteGraph.nodeOpacity,
       outlineColor: LiteGraph.NODE_BOX_OUTLINE_COLOR,
       roundRadius: LiteGraph.ROUND_RADIUS,
+      titleHeight: LiteGraph.NODE_TITLE_HEIGHT,
     })
     if (this.linkConnector.isConnecting) this._drawConnectingLinks(octx)
 

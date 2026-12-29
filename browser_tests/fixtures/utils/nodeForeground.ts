@@ -36,21 +36,61 @@ export function paintMarkers(
   )
 }
 
-/** Reads the overlay canvas pixel at a node's corner or center as `r,g,b,a`. */
+/** Makes `painter` fill a red rectangle 20 units larger than `target`'s whole Vue frame, title included. */
+export function paintCovering(
+  comfyPage: ComfyPage,
+  painter: NodeId,
+  target: NodeId,
+) {
+  return comfyPage.page.evaluate(
+    ({ painter, target }) => {
+      const graph = window.app!.graph
+      const node = graph.getNodeById(painter)!
+      const other = graph.getNodeById(target)!
+      const titleHeight = window.LiteGraph!.NODE_TITLE_HEIGHT
+      node.onDrawForeground = (ctx) => {
+        ctx.fillStyle = '#f00'
+        ctx.fillRect(
+          other.pos[0] - node.pos[0] - 20,
+          other.pos[1] - node.pos[1] - titleHeight - 20,
+          other.size[0] + 40,
+          other.size[1] + titleHeight + 40,
+        )
+      }
+      window.app!.canvas.setDirty(true, true)
+    },
+    { painter, target },
+  )
+}
+
+/**
+ * Reads the overlay canvas pixel at a point of a node as `r,g,b,a`: inside its body corner or center,
+ * one unit inside the top-left corner of its Vue frame, or the middle of its title band.
+ */
 export function overlayPixelAt(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  where: 'corner' | 'center',
+  where: 'corner' | 'center' | 'frameCorner' | 'titleBand',
 ) {
   return comfyPage.page.evaluate(
     ({ nodeId, where }) => {
       const canvas = window.app!.canvas
       const overlay = canvas.overlayCanvas!
       const node = canvas.graph!.getNodeById(nodeId)!
-      const graphPoint: [number, number] =
-        where === 'corner'
-          ? [node.pos[0] + 10, node.pos[1] + 10]
-          : [node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2]
+      const titleHeight = window.LiteGraph!.NODE_TITLE_HEIGHT
+      const points: Record<typeof where, [number, number]> = {
+        corner: [node.pos[0] + 10, node.pos[1] + 10],
+        center: [
+          node.pos[0] + node.size[0] / 2,
+          node.pos[1] + node.size[1] / 2,
+        ],
+        frameCorner: [node.pos[0] + 1, node.pos[1] - titleHeight + 1],
+        titleBand: [
+          node.pos[0] + node.size[0] / 2,
+          node.pos[1] - titleHeight / 2,
+        ],
+      }
+      const graphPoint = points[where]
       const [x, y] = canvas.ds.convertOffsetToCanvas(graphPoint)
       const scale = overlay.width / overlay.clientWidth
       const { data } = overlay

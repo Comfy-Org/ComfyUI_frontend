@@ -10,6 +10,7 @@ import {
   FOREGROUND_MARKER,
   nodeIdOfType,
   overlayPixelAt,
+  paintCovering,
   paintMarkers,
   screenPixelAt,
 } from '@e2e/fixtures/utils/nodeForeground'
@@ -69,6 +70,56 @@ test.describe(
       await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.5)
 
       await expect.poll(markerAlpha).toBeCloseTo(128, -1)
+
+      await test.step('a translucent node stacked above still hides the marker', async () => {
+        await (await comfyPage.vueNodes.getFixtureByTitle('KSampler')).select()
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, target, 'center'))
+          .toBe(CLEAR_PIXEL)
+      })
+    })
+
+    test('hides only what the Vue frame of a node above covers', async ({
+      comfyPage,
+    }) => {
+      const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
+      const target = await nodeIdOfType(comfyPage, 'KSampler')
+      await (await comfyPage.vueNodes.getFixtureByTitle('KSampler')).select()
+      await paintCovering(comfyPage, painter, target)
+
+      await test.step('the rounded corner outside the frame keeps the marker', async () => {
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, target, 'frameCorner'))
+          .toBe(FOREGROUND_MARKER)
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, target, 'titleBand'))
+          .toBe(CLEAR_PIXEL)
+      })
+
+      await test.step('a headerless node still hides its title band', async () => {
+        await comfyPage.page.evaluate((target) => {
+          Object.assign(window.app!.graph.getNodeById(target)!.constructor, {
+            title_mode: window.LiteGraph!.NO_TITLE,
+          })
+          window.app!.canvas.setDirty(true, true)
+        }, target)
+        await expect
+          .poll(
+            () =>
+              comfyPage.page.evaluate((target) => {
+                const node = window.app!.graph.getNodeById(target)!
+                return node.boundingRect[1] - node.pos[1]
+              }, target),
+            { message: 'the node is measured without a title' },
+          )
+          .toBe(0)
+        expect(await overlayPixelAt(comfyPage, target, 'titleBand')).toBe(
+          CLEAR_PIXEL,
+        )
+        expect(await overlayPixelAt(comfyPage, target, 'center')).toBe(
+          CLEAR_PIXEL,
+        )
+      })
     })
 
     test('a throwing hook that unbalances save and restore does not stop other nodes drawing', async ({
