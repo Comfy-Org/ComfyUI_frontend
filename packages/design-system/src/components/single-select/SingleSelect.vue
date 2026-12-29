@@ -149,9 +149,6 @@ const selectedItem = defineModel<string | number | undefined>({
   required: true,
 })
 
-// reka-ui reserves '' to clear the selection and throws when a SelectItem has
-// value ''. Options such as an extension setting's "None" entry can still be
-// '', so map that one value to a sentinel inside the select only.
 const EMPTY_OPTION_VALUE = '__comfy_single_select_empty__'
 
 const hasEmptyOption = computed(() =>
