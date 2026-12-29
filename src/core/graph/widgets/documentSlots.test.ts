@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import {
   bindDocumentInputs,
+  documentInputBindingSlots,
   documentInputIndex,
   ensureDocumentInputBinding,
   liveOutputSlot,
   placeholderInputSlot,
+  restoreDocumentInputBinding,
 } from './documentSlots'
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431162
@@ -129,5 +131,90 @@ describe('documentInputIndex with a captured layout', () => {
       documentInputIndex(['a', 'b'], layout[2], 2, null, layout),
     ).toBeUndefined()
     expect(documentInputIndex(['a', 'b'], layout[0], 0, null, layout)).toBe(0)
+  })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5087334597
+describe('a node rebuilt from a state recorded after a shift', () => {
+  const DOCUMENT = [undefined, '']
+
+  // Remove input 0 and append a blank input: the layout still reads
+  // ['', ''], the same as before the shift.
+  function shiftedNode(): LGraphNode {
+    const node = new LGraphNode('sink')
+    node.addInput('', '*')
+    node.addInput('', '*')
+    bindDocumentInputs(node, DOCUMENT)
+    node.removeInput(0)
+    node.addInput('', '*')
+    return node
+  }
+
+  function rebuilt(): LGraphNode {
+    const node = new LGraphNode('sink')
+    node.addInput('', '*')
+    node.addInput('', '*')
+    return node
+  }
+
+  it('records the surviving input on document slot 1 and the appended one on none', () => {
+    expect(documentInputBindingSlots(shiftedNode(), DOCUMENT)).toEqual([1, -1])
+  })
+
+  it('records nothing for a node that holds no binding, without binding it', () => {
+    const node = rebuilt()
+
+    expect(documentInputBindingSlots(node, DOCUMENT)).toBeUndefined()
+    expect(documentInputBindingSlots(node, DOCUMENT)).toBeUndefined()
+  })
+
+  it('rebinds the rebuilt node to the recorded slots instead of lining it up', () => {
+    const node = rebuilt()
+
+    expect(restoreDocumentInputBinding(node, DOCUMENT, [1, -1])).toBe(true)
+    expect(placeholderInputSlot(node, DOCUMENT, 1)).toBe(0)
+    expect(placeholderInputSlot(node, DOCUMENT, 0)).toBe(-1)
+    expect(documentInputIndex(DOCUMENT, node.inputs[0], 0, node)).toBe(1)
+    expect(
+      documentInputIndex(DOCUMENT, node.inputs[1], 1, node),
+    ).toBeUndefined()
+  })
+
+  it('refuses a record that does not fit the rebuilt inputs', () => {
+    const node = rebuilt()
+    node.removeInput(1)
+
+    expect(restoreDocumentInputBinding(node, DOCUMENT, [1, -1])).toBe(false)
+    expect(documentInputBindingSlots(node, DOCUMENT)).toBeUndefined()
+  })
+
+  function linkedInto(slot: number): { node: LGraphNode; linkId: number } {
+    const graph = new LGraph()
+    const source = new LGraphNode('source')
+    source.addOutput('LATENT', 'LATENT')
+    const node = rebuilt()
+    graph.add(source)
+    graph.add(node)
+    const link = source.connect(0, node, slot)
+    if (!link) throw new Error('connect failed')
+    return { node, linkId: Number(link.id) }
+  }
+
+  it('binds a linked input to the slot the document puts its link on', () => {
+    const { node, linkId } = linkedInto(0)
+    ensureDocumentInputBinding(node, DOCUMENT, (id) =>
+      id === linkId ? 1 : undefined,
+    )
+
+    expect(documentInputBindingSlots(node, DOCUMENT)).toEqual([1, -1])
+  })
+
+  it('lines up as before when the document agrees with the linked input', () => {
+    const { node, linkId } = linkedInto(1)
+    ensureDocumentInputBinding(node, DOCUMENT, (id) =>
+      id === linkId ? 1 : undefined,
+    )
+
+    expect(documentInputBindingSlots(node, DOCUMENT)).toEqual([0, 1])
   })
 })

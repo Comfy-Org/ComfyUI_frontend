@@ -50,7 +50,7 @@ import { isModalOpen } from '@/utils/modalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 
 import { api } from './api'
-import { emitGraphRestored } from './graphRestore'
+import { emitGraphRestored, emitGraphStateCaptured } from './graphRestore'
 import {
   collectNodeHistoryWidgets,
   nodeHistoryValuesChanged,
@@ -710,6 +710,14 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const previousState = this.activeState
     reuseUnchangedStrings(currentState, previousState)
     this.activeState = currentState
+    const { workflow } = this
+    if (workflow.graph)
+      emitGraphStateCaptured({
+        workflow,
+        graph: workflow.graph,
+        state: currentState,
+        previous: previousState,
+      })
     this.updateModified(previousState)
   }
 
@@ -808,7 +816,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
           }
           if (restored) {
             keepIssuedIds(this.workflow.graph, issuedIds)
-            this.finishRestore(previousState)
+            this.finishRestore(previousState, prevState)
           }
         }
       }
@@ -820,7 +828,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
     return this.restoreChain
   }
 
-  private finishRestore(previousState: ComfyWorkflowJSON) {
+  private finishRestore(
+    previousState: ComfyWorkflowJSON,
+    entry: ComfyWorkflowJSON,
+  ) {
     const { workflow } = this
     const { graph } = workflow
     this.updateModified(previousState)
@@ -831,6 +842,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
         graph,
         previous: previousState,
         next: this.activeState,
+        entry,
       })
   }
 

@@ -1228,6 +1228,182 @@ for (const {
   )
 }
 
+/** Moves node 1, an edit unrelated to node 2's inputs, and records it. */
+async function moveNode1(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.app!.graph.nodes.find((node) => Number(node.id) === 1)!.pos = [
+      0, 600,
+    ]
+  })
+  await recordUndoStep(page)
+}
+
+async function undoMoveOfNode1(page: Page): Promise<void> {
+  await undoOnCanvas(page)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.app!.graph.nodes.find((node) => Number(node.id) === 1)
+            ?.pos[1] ?? null,
+      ),
+    )
+    .toBe(0)
+}
+
+async function redoOnCanvas(page: Page): Promise<void> {
+  await page.locator('#graph-canvas').press('Control+KeyY')
+}
+
+function disconnectInput(page: Page, slot: number): Promise<void> {
+  return page.evaluate((targetSlot) => {
+    window
+      .app!.graph.nodes.find((node) => Number(node.id) === 2)!
+      .disconnectInput(targetSlot)
+  }, slot)
+}
+
+/** Applies a document reset and waits until the canvas has rebuilt from it. */
+async function resetDocument(agent: AgentConversationHarness, page: Page) {
+  const before = agent.subscribeCount()
+  agent.applyOpsOnHostUnsent([BARRIER_91])
+  agent.sendDocumentReset(agent.conversation.workflow.id)
+  await expect.poll(() => agent.subscribeCount()).toBeGreaterThan(before)
+  await expect.poll(() => canvasHasNode(page, 91)).toBe(true)
+}
+
+const SURVIVOR_LINKED = (linkId: number): CanvasView => ({
+  node2: true,
+  inputLinks: [linkId, null],
+  links: [[linkId, 90, 0, 2, 0]],
+})
+
+// "Shift" is the custom node removing input 0 and appending a blank input, so
+// the surviving input (document slot 1) and the appended one both read ''.
+test.describe(
+  'Agent canvas restores a shifted mixed-input node through undo and redo',
+  {
+    tag: ['@cloud', '@agent', '@vue-nodes'],
+    annotation: {
+      type: 'issue',
+      description:
+        'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5087334597',
+    },
+  },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: UNLINKED_MIXED_SEED,
+    })
+
+    async function shifted(agent: AgentConversationHarness, page: Page) {
+      await rebuildUnlinked(agent, page, 2)
+      await recordUndoStep(page)
+      await shiftInputs(page, true)
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_ONLY)
+      await recordUndoStep(page)
+    }
+
+    async function connectSurvivor(
+      agent: AgentConversationHarness,
+      page: Page,
+    ): Promise<number> {
+      await connectFrom90(page, 0)
+      await recordUndoStep(page)
+      await expect.poll(() => hostLinksFrom90(agent)).toEqual([[90, 0, 2, 1]])
+      return (await canvas(page)).inputLinks[0]!
+    }
+
+    test('an unplug after undoing a move removes the cable from the shared workflow', async ({
+      agentConversation: agent,
+      page,
+    }) => {
+      await shifted(agent, page)
+      const linkId = await connectSurvivor(agent, page)
+      await moveNode1(page)
+      await undoMoveOfNode1(page)
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_LINKED(linkId))
+
+      await disconnectInput(page, 0)
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_ONLY)
+      await expect.poll(() => hostLinksFrom90(agent)).toEqual([])
+
+      await resetDocument(agent, page)
+      expect((await canvas(page)).links).toEqual([])
+      expect(hostLinksFrom90(agent)).toEqual([])
+      await expectInputRows(agent, [false, false])
+    })
+
+    test('a reset after undoing a move keeps the cable on the surviving input', async ({
+      agentConversation: agent,
+      page,
+    }) => {
+      await rebuildUnlinked(agent, page, 2)
+      await recordUndoStep(page)
+      await connectFrom90(page, 1)
+      await recordUndoStep(page)
+      await expect.poll(() => hostLinksFrom90(agent)).toEqual([[90, 0, 2, 1]])
+      const linkId = (await canvas(page)).inputLinks[1]!
+      await shiftInputs(page, true)
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_LINKED(linkId))
+      await recordUndoStep(page)
+      await moveNode1(page)
+      await undoMoveOfNode1(page)
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_LINKED(linkId))
+
+      await resetDocument(agent, page)
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_LINKED(linkId))
+      await expectInputRows(agent, [true, false])
+      expect(hostLinksFrom90(agent)).toEqual([[90, 0, 2, 1]])
+    })
+
+    test('an undo and redo of the cable puts it back on the second document input', async ({
+      agentConversation: agent,
+      page,
+    }) => {
+      await shifted(agent, page)
+      const linkId = await connectSurvivor(agent, page)
+
+      await undoOnCanvas(page)
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_ONLY)
+      await expect.poll(() => hostLinksFrom90(agent)).toEqual([])
+
+      await redoOnCanvas(page)
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_LINKED(linkId))
+      await expect.poll(() => hostLinksFrom90(agent)).toEqual([[90, 0, 2, 1]])
+      await expectInputRows(agent, [true, false])
+    })
+
+    test('an agent cable after undoing a move lands on the surviving input', async ({
+      agentConversation: agent,
+      page,
+    }) => {
+      await shifted(agent, page)
+      await moveNode1(page)
+      await undoMoveOfNode1(page)
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_ONLY)
+
+      agent.pushHostOps([
+        {
+          op: 'connect',
+          link_id: REMOTE_LINK_ID,
+          from_node: 90,
+          from_slot: 0,
+          to_node: 2,
+          to_slot: 1,
+          link_type: 'LATENT',
+        },
+      ])
+      await expect
+        .poll(() => canvas(page))
+        .toEqual(SURVIVOR_LINKED(REMOTE_LINK_ID))
+      await expectInputRows(agent, [true, false])
+    })
+  },
+)
+
 const CASES = [
   {
     title: 'an unnamed input followed by an input named empty',

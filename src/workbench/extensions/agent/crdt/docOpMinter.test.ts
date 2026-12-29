@@ -44,7 +44,10 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { emitGraphRestored } from '@/scripts/graphRestore'
+import {
+  emitGraphRestored,
+  emitGraphStateCaptured,
+} from '@/scripts/graphRestore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -3453,6 +3456,90 @@ describe('attachDocOpMinter', () => {
       expect(minted).not.toContainEqual(
         expect.objectContaining({ op: 'disconnect', to_slot: 0 }),
       )
+    })
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5087334597
+  describe('an undo that rebuilds a node whose inputs shifted without a new undo step', () => {
+    const DOCUMENT_INPUTS = [undefined, '']
+
+    // The shift leaves the layout reading ['', ''], so the tracker keeps the
+    // pre-shift state; the next edit pushes that same object for undo.
+    async function shiftThenUnrelatedEdit() {
+      const source = new TestSource()
+      const sink = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        graph.add(source)
+        graph.add(sink)
+      })
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? DOCUMENT_INPUTS : []
+      expect(placeholderInputSlot(sink, DOCUMENT_INPUTS, 1)).toBe(1)
+      const beforeShift = await workflowJson(graph)
+      emitGraphStateCaptured({
+        workflow: boundWorkflow,
+        graph,
+        state: beforeShift,
+        previous: await workflowJson(graph),
+      })
+      withGraphIntentSource('load', () => {
+        sink.removeInput(0)
+        sink.addInput('', '*')
+      })
+      source.pos = [0, 600]
+      const afterEdit = await workflowJson(graph)
+      emitGraphStateCaptured({
+        workflow: boundWorkflow,
+        graph,
+        state: afterEdit,
+        previous: beforeShift,
+      })
+      return { source, sink, entry: beforeShift, previous: afterEdit }
+    }
+
+    async function undoRebuildingSink(
+      sink: LGraphNode,
+      entry: Awaited<ReturnType<typeof workflowJson>>,
+      previous: Awaited<ReturnType<typeof workflowJson>>,
+    ): Promise<LGraphNode> {
+      const rebuilt = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        graph.remove(sink)
+        rebuilt.id = sink.id
+        graph.add(rebuilt)
+      })
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph),
+        entry,
+      })
+      return rebuilt
+    }
+
+    it('sends a local cable on the surviving input to document slot 1', async () => {
+      const { source, sink, entry, previous } = await shiftThenUnrelatedEdit()
+      const rebuilt = await undoRebuildingSink(sink, entry, previous)
+      minted.length = 0
+
+      source.connect(0, rebuilt, 0)
+      await afterFlush()
+
+      expect(minted).toContainEqual(
+        expect.objectContaining({ op: 'connect', to_slot: 1 }),
+      )
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'connect', to_slot: 0 }),
+      )
+    })
+
+    it('leaves the appended input without a document slot', async () => {
+      const { sink, entry, previous } = await shiftThenUnrelatedEdit()
+      const rebuilt = await undoRebuildingSink(sink, entry, previous)
+
+      expect(placeholderInputSlot(rebuilt, DOCUMENT_INPUTS, 1)).toBe(0)
+      expect(placeholderInputSlot(rebuilt, DOCUMENT_INPUTS, 0)).toBe(-1)
     })
   })
 

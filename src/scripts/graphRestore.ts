@@ -10,9 +10,24 @@ export interface GraphRestore {
   graph: LGraph
   previous: ComfyWorkflowJSON
   next: ComfyWorkflowJSON
+  /**
+   * The undo or redo entry that was loaded, by identity. It is the same object
+   * an earlier {@link GraphStateCapture} or restore published as its state.
+   */
+  entry?: ComfyWorkflowJSON
+}
+
+/** A state the change tracker made a workflow's active state after an edit. */
+export interface GraphStateCapture {
+  workflow: ComfyWorkflow
+  graph: LGraph
+  state: ComfyWorkflowJSON
+  /** The state it replaced; the one pushed for undo, if any was. */
+  previous: ComfyWorkflowJSON
 }
 
 type GraphRestoreListener = (restore: GraphRestore) => void
+type GraphStateCaptureListener = (capture: GraphStateCapture) => void
 
 const listeners = new Set<GraphRestoreListener>()
 
@@ -29,6 +44,33 @@ export function emitGraphRestored(restore: GraphRestore): void {
       reportError(error, {
         surface: 'graph',
         errorType: 'error_notifying_graph_restore_listener',
+      })
+    }
+  }
+}
+
+const captureListeners = new Set<GraphStateCaptureListener>()
+
+/**
+ * Listens for each state the change tracker captures from the live graph. A
+ * listener can keep live-only facts about that state, keyed by the state
+ * object, for when an undo or redo loads it back as {@link GraphRestore.entry}.
+ */
+export function onGraphStateCaptured(
+  listener: GraphStateCaptureListener,
+): () => void {
+  captureListeners.add(listener)
+  return () => captureListeners.delete(listener)
+}
+
+export function emitGraphStateCaptured(capture: GraphStateCapture): void {
+  for (const listener of captureListeners) {
+    try {
+      listener(capture)
+    } catch (error) {
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'error_notifying_graph_capture_listener',
       })
     }
   }

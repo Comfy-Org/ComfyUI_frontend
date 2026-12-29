@@ -31,10 +31,13 @@ import { toRaw } from 'vue'
 import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import type { DocumentSlotNames } from '@/core/graph/widgets/documentSlots'
 import {
+  documentInputBindingSlots,
   ensureDocumentInputBinding,
+  hasDocumentInputBinding,
   isNumberedBlankGrow,
   documentInputIndex,
   documentInputSlot,
+  restoreDocumentInputBinding,
 } from '@/core/graph/widgets/documentSlots'
 import {
   getNodeWidgetValue,
@@ -59,8 +62,8 @@ import type { LLink } from '@/lib/litegraph/src/LLink'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { onGraphRestored } from '@/scripts/graphRestore'
-import type { GraphRestore } from '@/scripts/graphRestore'
+import { onGraphRestored, onGraphStateCaptured } from '@/scripts/graphRestore'
+import type { GraphRestore, GraphStateCapture } from '@/scripts/graphRestore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { DynamicComboSelection } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -2320,7 +2323,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function onRestore(restore: GraphRestore): void {
     if (!deps.isEnabled() || !deps.isBoundWorkflow(restore.workflow)) return
-    bindRestoredNodes(restore.graph)
+    bindRestoredNodes(restore)
     if (deps.isDocBound()) {
       mintRestore(restore)
       return
@@ -2336,9 +2339,95 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     deps.onUnboundLocalIntent?.('held')
   }
 
-  function bindRestoredNodes(graph: LGraph): void {
-    for (const node of graph.nodes)
-      ensureDocumentInputBinding(node, deps.docInputNames(node.id))
+  // Which document input each live input of a mixed-input node stood for in
+  // a tracked state. A shifted layout and the one before the shift can
+  // serialize the same, so the tracker may keep one state object for both;
+  // only the binding last seen while that object was active tells them apart.
+  type InputBindingRecord = { names: DocumentSlotNames; slots: number[] }
+  type InputBindingRecords = Map<string, InputBindingRecord>
+  const stateInputBindings = new WeakMap<object, InputBindingRecords>()
+  // An undo replaces the live nodes before it is announced, so the nodes seen
+  // at the last record are kept to describe the state the undo leaves.
+  let lastRecordedNodes: { graphId: string; nodes: LGraphNode[] } | null = null
+
+  function liveInputBindings(
+    nodes: readonly LGraphNode[],
+  ): InputBindingRecords {
+    const records: InputBindingRecords = new Map()
+    for (const node of nodes) {
+      if (!hasDocumentInputBinding(node)) continue
+      const names = deps.docInputNames(node.id)
+      const slots = documentInputBindingSlots(node, names)
+      if (names && slots) records.set(String(node.id), { names, slots })
+    }
+    return records
+  }
+
+  function recordLiveInputBindings(state: object, graph: LGraph): void {
+    stateInputBindings.set(state, liveInputBindings(graph.nodes))
+    lastRecordedNodes = { graphId: graph.id, nodes: [...graph.nodes] }
+  }
+
+  function refreshInputBindings(
+    state: object,
+    live: InputBindingRecords,
+    applies: (nodeId: string) => boolean = () => true,
+  ): void {
+    const records = new Map(stateInputBindings.get(state))
+    for (const [id, record] of live) if (applies(id)) records.set(id, record)
+    stateInputBindings.set(state, records)
+  }
+
+  function serializedInputsOf(state: RestoredScope, nodeId: string): string {
+    const node = state.nodes.find(
+      (candidate) => String(candidate.id) === nodeId,
+    )
+    return JSON.stringify(node?.inputs ?? null)
+  }
+
+  function onCapture({
+    workflow,
+    graph,
+    state,
+    previous,
+  }: GraphStateCapture): void {
+    if (!deps.isEnabled() || !deps.isBoundWorkflow(workflow)) return
+    if (!graph.isRootGraph) return
+    // The state the tracker pushes for undo stood for the live graph until
+    // this edit, and its inputs still do wherever this edit left them alone.
+    refreshInputBindings(
+      previous,
+      liveInputBindings(graph.nodes),
+      (id) =>
+        serializedInputsOf(previous, id) === serializedInputsOf(state, id),
+    )
+    recordLiveInputBindings(state, graph)
+  }
+
+  function bindRestoredNodes({
+    graph,
+    previous,
+    entry,
+    next,
+  }: GraphRestore): void {
+    if (lastRecordedNodes?.graphId === graph.id)
+      refreshInputBindings(previous, liveInputBindings(lastRecordedNodes.nodes))
+    const recorded = entry && stateInputBindings.get(entry)
+    for (const node of graph.nodes) {
+      const names = deps.docInputNames(node.id)
+      const record = recorded?.get(String(node.id))
+      if (
+        names &&
+        record &&
+        isEqual(record.names, names) &&
+        restoreDocumentInputBinding(node, names, record.slots)
+      )
+        continue
+      ensureDocumentInputBinding(node, names, (linkId) =>
+        deps.docGrowSlot?.(node.id, String(linkId)),
+      )
+    }
+    recordLiveInputBindings(next, graph)
   }
 
   function restoreOperationsAtAccept(restore: GraphRestore): GraphOperation[] {
@@ -2565,6 +2654,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   const detachIntents = onGraphIntent(onIntent)
   const detachRestores = onGraphRestored(onRestore)
+  const detachCaptures = onGraphStateCaptured(onCapture)
 
   // The same gate also answers litegraph's mint-time question: a graph whose
   // edits reach the doc is a graph the agent mints into too, and must mint
@@ -2623,6 +2713,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       heldDeleteRetryTimer = null
       detachIntents()
       detachRestores()
+      detachCaptures()
       unregisterDocBoundProbe()
     },
   }

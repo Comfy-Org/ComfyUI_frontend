@@ -48,19 +48,26 @@ function alignsWithDocument(
  * document inputs include unnamed ones, bound while the live inputs line up
  * with the document and kept while any of them survives a live layout change.
  */
+function heldBinding(
+  node: LGraphNode,
+  documentNames: DocumentSlotNames,
+): readonly INodeInputSlot[] | undefined {
+  const existing = documentInputBindings.get(node)
+  return existing &&
+    sameNames(existing.names, documentNames) &&
+    existing.inputs.some((input) => node.inputs.includes(input))
+    ? existing.inputs
+    : undefined
+}
+
 function documentInputBinding(
   node: LGraphNode,
   documentNames: DocumentSlotNames,
 ): readonly INodeInputSlot[] | undefined {
   if (!documentNames.includes(undefined)) return undefined
   const live = node.inputs
-  const existing = documentInputBindings.get(node)
-  if (
-    existing &&
-    sameNames(existing.names, documentNames) &&
-    existing.inputs.some((input) => live.includes(input))
-  )
-    return existing.inputs
+  const existing = heldBinding(node, documentNames)
+  if (existing) return existing
   if (!alignsWithDocument(live, documentNames)) {
     documentInputBindings.delete(node)
     return undefined
@@ -86,14 +93,99 @@ export function bindDocumentInputs(
 /**
  * Binds a node that already exists, such as one loaded from a saved file or
  * rebuilt by an undo, when the document is first applied to it. A binding
- * that still holds is kept, and nothing is bound while the live inputs do not
- * line up with the document.
+ * that still holds is kept. Otherwise a linked input whose link the document
+ * places on another slot (`linkSlot`) binds to that slot, since a shifted
+ * layout can still line up with the document by name. Failing both, the node
+ * binds only while its live inputs line up with the document.
  */
 export function ensureDocumentInputBinding(
   node: LGraphNode,
   documentNames: DocumentSlotNames | null | undefined,
+  linkSlot?: (linkId: number) => number | undefined,
 ): void {
-  if (documentNames) documentInputBinding(node, documentNames)
+  if (!documentNames) return
+  if (
+    linkSlot &&
+    documentNames.includes(undefined) &&
+    !heldBinding(node, documentNames)
+  ) {
+    const slots = linkedInputSlots(node, documentNames, linkSlot)
+    if (slots && restoreDocumentInputBinding(node, documentNames, slots)) return
+  }
+  documentInputBinding(node, documentNames)
+}
+
+/**
+ * The document slot of each live input, by the document's own record of the
+ * link it carries, when that contradicts the slot it lines up with. Other
+ * inputs get -1, so they stay unbound rather than guessed.
+ */
+function linkedInputSlots(
+  node: LGraphNode,
+  documentNames: DocumentSlotNames,
+  linkSlot: (linkId: number) => number | undefined,
+): number[] | undefined {
+  const slots = node.inputs.map(() => -1)
+  let shifted = false
+  for (const [index, input] of node.inputs.entries()) {
+    const link = node.getInputLink(index)
+    if (!link) continue
+    const slot = linkSlot(Number(link.id))
+    if (slot === undefined || slots.includes(slot)) continue
+    if ((documentNames[slot] ?? '') !== input.name) continue
+    slots[index] = slot
+    if (slot !== index) shifted = true
+  }
+  return shifted ? slots : undefined
+}
+
+/** Whether the node has ever been bound to its document inputs. */
+export function hasDocumentInputBinding(node: LGraphNode): boolean {
+  return documentInputBindings.has(node)
+}
+
+/**
+ * The document slot each live input is bound to, -1 for an unbound one;
+ * undefined when the node holds no binding against these document names.
+ * Reading it never creates a binding.
+ */
+export function documentInputBindingSlots(
+  node: LGraphNode,
+  documentNames: DocumentSlotNames | null | undefined,
+): number[] | undefined {
+  if (!documentNames) return undefined
+  const bound = heldBinding(node, documentNames)
+  return bound && node.inputs.map((input) => bound.indexOf(input))
+}
+
+/**
+ * Rebinds a node rebuilt from a recorded state, such as an undo entry, to the
+ * document slots its inputs held when that state was recorded (see
+ * {@link documentInputBindingSlots}). `slots` is indexed like the node's live
+ * inputs; a document slot no live input holds stays bound to nothing. False,
+ * binding nothing, when the record does not fit the node.
+ */
+export function restoreDocumentInputBinding(
+  node: LGraphNode,
+  documentNames: DocumentSlotNames,
+  slots: readonly number[],
+): boolean {
+  if (!documentNames.includes(undefined)) return false
+  if (slots.length !== node.inputs.length) return false
+  const inputs = documentNames.map((name, slot): INodeInputSlot => {
+    const index = slots.indexOf(slot)
+    if (index !== -1) return node.inputs[index]
+    // Stands for a document input with no live input: never in node.inputs.
+    return {
+      name: name ?? '',
+      type: '*',
+      link: null,
+      boundingRect: [0, 0, 0, 0],
+    }
+  })
+  if (!inputs.some((input) => node.inputs.includes(input))) return false
+  documentInputBindings.set(node, { names: [...documentNames], inputs })
+  return true
 }
 
 /**
