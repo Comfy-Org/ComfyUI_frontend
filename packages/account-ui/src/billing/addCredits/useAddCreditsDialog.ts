@@ -11,10 +11,9 @@ import type {
 } from '@comfyorg/account-core/billing'
 import {
   addCreditsRefusalFor,
-  matchesServerCode,
+  isTopupTaxRefusal,
   reduceAddCredits,
   startAddCredits,
-  TOPUP_TAX_CLASSIFICATION_REQUIRED,
   TOPUP_TAX_REFUSAL,
   viewAddCreditsAmount,
 } from '@comfyorg/account-core/billing'
@@ -107,8 +106,7 @@ export function addCreditsClientPorts(
     async quote(amountCents, signal) {
       const quoted = await client.topup.quoteTopup({ amountCents, signal })
       if (quoted.status !== 'ok')
-        return 'serverCode' in quoted &&
-          matchesServerCode(quoted, TOPUP_TAX_CLASSIFICATION_REQUIRED)
+        return isTopupTaxRefusal(quoted)
           ? TOPUP_TAX_REFUSAL
           : { status: 'error' }
       const { credits, balanceAfter, hostedCheckoutRequired } = quoted.value
@@ -221,20 +219,16 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
 
   const amountView = computed(() => {
     const view = pickedView.value
+    if (!view?.canContinue) return view
     const current = quote.value
-    if (
-      view?.canContinue &&
-      current?.status === 'unavailable' &&
-      current.refusal
-    )
+    if (current?.status === 'unavailable' && current.refusal)
       return {
         ...view,
         canContinue: false,
         notice: { kind: 'refusal' as const, refusal: current.refusal },
       }
-    return view &&
-      (autoTopUpRequest().kind === 'invalid' ||
-        quote.value?.status === 'loading')
+    return autoTopUpRequest().kind === 'invalid' ||
+      current?.status === 'loading'
       ? { ...view, canContinue: false }
       : view
   })
@@ -318,6 +312,24 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     if (state.value.step === 'landed') options.onLanded?.()
   }
 
+  function refuseCheckout(refusal: AddCreditsRefusal) {
+    if (
+      refusal.kind === 'tax_classification_required' &&
+      state.value.step === 'opening' &&
+      state.value.origin === 'amount'
+    ) {
+      const key = acceptedKey.value
+      if (key !== undefined && key === quoteKey.value)
+        quoteRead.value = {
+          key,
+          quote: { status: 'unavailable', refusal },
+        }
+      dispatch({ type: 'checkout_abandoned' })
+      return
+    }
+    dispatch({ type: 'checkout_refused', refusal })
+  }
+
   async function openCheckout(
     amountCents: number,
     request: AddCreditsAutoTopUpRequest,
@@ -352,21 +364,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     }
     if (session.status === 'error') {
       tab?.close()
-      if (
-        session.refusal.kind === 'tax_classification_required' &&
-        state.value.step === 'opening' &&
-        state.value.origin === 'amount'
-      ) {
-        const key = acceptedKey.value
-        if (key !== undefined && key === quoteKey.value)
-          quoteRead.value = {
-            key,
-            quote: { status: 'unavailable', refusal: session.refusal },
-          }
-        dispatch({ type: 'checkout_abandoned' })
-        return
-      }
-      dispatch({ type: 'checkout_refused', refusal: session.refusal })
+      refuseCheckout(session.refusal)
       return
     }
     if (tab) {

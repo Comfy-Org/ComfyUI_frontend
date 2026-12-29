@@ -231,6 +231,7 @@ export {
   addCreditsRefusalFor,
   addCreditsRefusalForDenial,
   addCreditsWait,
+  isTopupTaxRefusal,
   TOPUP_TAX_REFUSAL,
 } from './addCredits/addCreditsRefusal'
 export type {

@@ -336,6 +336,25 @@ async function billingWebPurchaseLink(
     : { url, purchaseId: purchase.purchaseId }
 }
 
+function handleMissingPurchase(
+  amountCents: number,
+  signal: AbortSignal,
+  autoTopUp: AutoTopUpActivation | undefined,
+  requiresPurchase: boolean,
+): AddCreditsCheckoutResult | Promise<AddCreditsCheckoutResult> {
+  if (!requiresPurchase)
+    return createHostedTopupCheckout(amountCents, signal, autoTopUp)
+  if (autoTopUp === undefined)
+    return { status: 'error', refusal: { kind: 'checkout_failed' } }
+  return {
+    status: 'error',
+    refusal: {
+      kind: 'checkout_failed',
+      serverMessage: t('addCreditsDialog.checkoutFailed.enrollment'),
+    },
+  }
+}
+
 async function openBillingWebCheckout(
   amountCents: number,
   signal: AbortSignal,
@@ -368,19 +387,13 @@ async function openBillingWebCheckout(
           link,
         }
       : undefined
-  if (!link) {
-    if (!requiresPurchase)
-      return createHostedTopupCheckout(amountCents, signal, autoTopUp)
-    if (autoTopUp === undefined)
-      return { status: 'error', refusal: { kind: 'checkout_failed' } }
-    return {
-      status: 'error',
-      refusal: {
-        kind: 'checkout_failed',
-        serverMessage: t('addCreditsDialog.checkoutFailed.enrollment'),
-      },
-    }
-  }
+  if (!link)
+    return handleMissingPurchase(
+      amountCents,
+      signal,
+      autoTopUp,
+      requiresPurchase,
+    )
   ownedCheckout = { ...checkout, purchaseId: link.purchaseId }
   return { status: 'ok', url: link.url }
 }

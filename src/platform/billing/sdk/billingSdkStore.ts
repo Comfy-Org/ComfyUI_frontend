@@ -21,8 +21,7 @@ import type {
 import {
   BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
   BILLING_OPERATION_TELEMETRY_EVENT,
-  matchesServerCode,
-  TOPUP_TAX_CLASSIFICATION_REQUIRED,
+  isTopupTaxRefusal,
   TOPUP_TAX_REFUSAL,
   toBillingTelemetryEvent,
   validateActionUrl,
@@ -440,10 +439,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   ): Promise<TopupQuoteFacts | typeof TOPUP_TAX_REFUSAL | null> {
     const quoted = await sdk.topup.quoteTopup({ amountCents, signal })
     if (quoted.status !== 'ok')
-      return 'serverCode' in quoted &&
-        matchesServerCode(quoted, TOPUP_TAX_CLASSIFICATION_REQUIRED)
-        ? TOPUP_TAX_REFUSAL
-        : null
+      return isTopupTaxRefusal(quoted) ? TOPUP_TAX_REFUSAL : null
     const {
       credits,
       paymentMethodConfigurationId,
@@ -481,10 +477,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
       ...(autoTopUp === undefined ? {} : { autoTopUp }),
     })
     if (opened.status !== 'ok')
-      return 'serverCode' in opened &&
-        matchesServerCode(opened, TOPUP_TAX_CLASSIFICATION_REQUIRED)
-        ? TOPUP_TAX_REFUSAL
-        : undefined
+      return isTopupTaxRefusal(opened) ? TOPUP_TAX_REFUSAL : undefined
     return {
       purchaseId: opened.value.purchaseId,
       offersEnrollment: Boolean(opened.value.autoTopUpConsentToken?.trim()),

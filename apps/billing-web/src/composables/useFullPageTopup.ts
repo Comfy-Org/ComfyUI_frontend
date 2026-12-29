@@ -16,6 +16,7 @@ import {
   OPERATION_POLL_TIMING,
   TOPUP_TAX_CLASSIFICATION_REQUIRED,
   isPreviousOperationFailed,
+  isTopupTaxRefusal,
   matchesServerCode,
 } from '@comfyorg/account-core/billing'
 import { useBillingClient, useTopUp } from '@comfyorg/account-ui/billing'
@@ -632,10 +633,7 @@ export function useFullPageTopup() {
     ])
     if (quoted.status === 'ok') quote.value = quoted.value
     await latest
-    taxClassificationRefused ||=
-      quoted.status === 'error' &&
-      'serverCode' in quoted &&
-      matchesServerCode(quoted, TOPUP_TAX_CLASSIFICATION_REQUIRED)
+    taxClassificationRefused ||= isTopupTaxRefusal(quoted)
     const refusal = taxClassificationRefused
       ? TAX_CLASSIFICATION_REFUSAL
       : await readMonthlyLimit()
@@ -879,6 +877,18 @@ export function useFullPageTopup() {
     return () => send(attempt, amount)
   }
 
+  async function stopForTaxRefusal() {
+    taxClassificationRefused = true
+    if (purchaseId !== undefined || moneyInFlight.value) {
+      dispatch({ type: 'payRejectedAsPending' })
+      await reconcile()
+    }
+    return dispatch({
+      type: 'requoteStopped',
+      stop: TAX_CLASSIFICATION_REFUSAL,
+    })
+  }
+
   async function follow(verdict: PayVerdict) {
     if (verdict.kind === 'settled') return dispatch({ type: 'paySettled' })
     if (verdict.kind !== 'outcome') return
@@ -888,15 +898,7 @@ export function useFullPageTopup() {
       'code' in outcome &&
       outcome.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
     ) {
-      taxClassificationRefused = true
-      if (purchaseId !== undefined || moneyInFlight.value) {
-        dispatch({ type: 'payRejectedAsPending' })
-        await reconcile()
-      }
-      return dispatch({
-        type: 'requoteStopped',
-        stop: TAX_CLASSIFICATION_REFUSAL,
-      })
+      return stopForTaxRefusal()
     }
     if (outcome.kind === 'reconciling') {
       dispatch({
