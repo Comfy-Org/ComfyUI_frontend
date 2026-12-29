@@ -14,3 +14,8 @@ self.onmessage = ({ data }: MessageEvent<ImageFilterRequest>) => {
     transfer: filtered ? [filtered.data.buffer] : [],
   })
 }
+
+self.onmessageerror = () =>
+  self.reportError(
+    new Error('The image filter worker could not read its request'),
+  )
