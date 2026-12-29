@@ -596,34 +596,16 @@ export class DocHistory {
   ): InteriorPresence | undefined {
     if (!(nodes instanceof Y.Map)) return undefined
     const current = nodes._map.get(id)
-    let newer = current
-    if (!newer || newer.deleted) return undefined
-    const client = newer.id.client
+    if (!current || current.deleted) return undefined
+    const client = current.id.client
     const deletions = this.stampWrites(client, keys)
     if (!deletions) return undefined
+    let newer = current
     for (let older = newer.left; older; older = older.left) {
       if (older.parentSub !== id) continue
-      if (older.id.client !== client) return undefined
-      const olderEnd = older.id.clock + older.length - 1
-      const [olderOp, newerOp] = [
-        this.opOf(client, olderEnd),
-        this.opOf(client, newer.id.clock),
-      ]
-      if (olderOp === undefined || newerOp === undefined) return undefined
-      const newerStart = newer.id.clock
-      const between = deletions.filter(
-        (write) =>
-          write.clock > olderEnd &&
-          write.clock < newerStart &&
-          write.op !== newerOp,
-      )
-      if (
-        olderOp === 0 &&
-        between.some((write) => write.op === 0) &&
-        this.mintedBefore(client, this.ends.get(client)![0])
-      )
-        return undefined
-      if (between.some((write) => write.op !== olderOp))
+      const deleted = this.deletedBetween(client, older, newer, deletions)
+      if (deleted === undefined) return undefined
+      if (deleted)
         return {
           by: newer.id,
           afterDeletion: true,
@@ -632,6 +614,40 @@ export class DocHistory {
       newer = older
     }
     return { by: newer.id, afterDeletion: false, replaced: newer !== current }
+  }
+
+  /**
+   * Whether an op other than the two adds wrote one of `deletions` between
+   * `older` and `newer`, two entries of one node. Undefined when the history
+   * cannot tell: an entry from another client, a write outside any op, or an
+   * `older` that may be the mint's on a client whose first op also wrote a
+   * deletion stamp.
+   */
+  private deletedBetween(
+    client: number,
+    older: Y.Item,
+    newer: Y.Item,
+    deletions: readonly { clock: number; op: number }[],
+  ): boolean | undefined {
+    if (older.id.client !== client) return undefined
+    const olderEnd = older.id.clock + older.length - 1
+    const newerStart = newer.id.clock
+    const olderOp = this.opOf(client, olderEnd)
+    const newerOp = this.opOf(client, newerStart)
+    if (olderOp === undefined || newerOp === undefined) return undefined
+    const between = deletions.filter(
+      (write) =>
+        write.clock > olderEnd &&
+        write.clock < newerStart &&
+        write.op !== newerOp,
+    )
+    if (
+      olderOp === 0 &&
+      between.some((write) => write.op === 0) &&
+      this.mintedBefore(client, this.ends.get(client)![0])
+    )
+      return undefined
+    return between.some((write) => write.op !== olderOp)
   }
 
   /** Every write of `client` to `keys` with its op, or undefined if another client or no op wrote one. */

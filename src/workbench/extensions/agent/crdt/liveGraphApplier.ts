@@ -5361,14 +5361,21 @@ function existedBeforeRemoval(
   removal: Removal | undefined,
 ): boolean {
   if (!interior.stamped || interior.readded) return true
-  const [a, b] = [interior.addedBy, removal?.by]
-  const addedLater = !!a && !!b && a.client === b.client && a.clock > b.clock
-  if (interior.replaced) return !addedLater
+  if (interior.replaced) return !recordedAfter(interior, removal)
   const added = interior.addedAt?.[0]
   const removed = removal?.stamp?.[0]
   if (added === undefined || removed === undefined) return false
   if (added !== removed) return added < removed
-  return !addedLater
+  return !recordedAfter(interior, removal)
+}
+
+/** Whether one writer recorded `interior`'s add after `removal`. */
+function recordedAfter(
+  interior: DocInterior,
+  removal: Removal | undefined,
+): boolean {
+  const [a, b] = [interior.addedBy, removal?.by]
+  return !!a && !!b && a.client === b.client && a.clock > b.clock
 }
 
 function hasEvidence(
