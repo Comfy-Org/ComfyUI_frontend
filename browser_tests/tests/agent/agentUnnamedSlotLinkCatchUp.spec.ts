@@ -803,7 +803,7 @@ test.describe(
 )
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6538103306
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6539154226
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6539480020
 const UNLINKED_MIXED_SEED: Pick<WorkflowJSON, 'nodes' | 'links'> = {
   nodes: seedGraph([]).nodes.map((node) =>
     node.id === 2
