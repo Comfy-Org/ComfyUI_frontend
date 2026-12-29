@@ -573,6 +573,18 @@ export class AgentConversationHarness {
     )
   }
 
+  sendAssistantReply(threadId: string, messageId: string, delta: string): void {
+    const ids = { thread_id: threadId, message_id: messageId }
+    this.hostSocket.send({
+      type: 'agent_message_delta',
+      data: { ...ids, delta },
+    })
+    this.hostSocket.send({
+      type: 'agent_message_done',
+      data: { ...ids, usage: null },
+    })
+  }
+
   async waitForTurnComplete(): Promise<void> {
     await expect(
       this.panel.getByRole('button', { name: SEND_LABEL }),

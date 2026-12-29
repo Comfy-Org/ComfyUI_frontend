@@ -5855,6 +5855,18 @@ describe('attachDocOpMinter', () => {
       expect(isRootGraphDocBound(graph.id)).toBe(true)
     })
 
+    it('leaves a canvas graph other than the bound workflow graph on local ids', () => {
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26096#discussion_r5060225075
+      expect(isRootGraphDocBound(graph.id)).toBe(true)
+
+      rootGraphId = toRootGraphId('bound-root-graph')
+      expect(isRootGraphDocBound(graph.id)).toBe(false)
+      expect(isRootGraphDocBound('bound-root-graph')).toBe(false)
+
+      unbound = true
+      expect(isRootGraphDocBound(graph.id)).toBe(true)
+    })
+
     it('unregisters the probe on detach', () => {
       expect(isRootGraphDocBound(graph.id)).toBe(true)
 

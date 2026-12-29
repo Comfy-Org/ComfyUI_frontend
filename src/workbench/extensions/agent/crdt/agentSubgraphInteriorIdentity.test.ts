@@ -1,8 +1,5 @@
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027057994
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027270349
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#pullrequestreview-6473235750
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5055777074
 // Pairing a document interior node with a live one needs evidence beyond a
 // matching count and array position.
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
@@ -62,7 +59,6 @@ class PreviewNode extends LGraphNode {
   }
 }
 
-/** A sink that saves one value by position only, like `SaveImage`'s prefix. */
 class PositionalSinkNode extends LGraphNode {
   constructor() {
     super('positional_sink')
@@ -72,7 +68,6 @@ class PositionalSinkNode extends LGraphNode {
   }
 }
 
-/** Saves its prefix by name only, like an extension that opts out of positions. */
 class SaverNode extends LGraphNode {
   constructor() {
     super('saver')
@@ -103,21 +98,17 @@ const CATALOG: WidgetCatalog = {
   },
 }
 
-/**
- * No catalog entries, so the document keeps opaque positional
- * `widgets_values` (an uncatalogued custom node or an older workflow).
- */
 const EMPTY_CATALOG: WidgetCatalog = { types: {} }
 
 interface StartOptions {
-  /** Drop `widgets_values_named` and mint against `EMPTY_CATALOG`. */
   positional?: boolean
+  otherDefinition?: boolean
 }
 
 /** A subgraph whose interior ids 7 and 8 collide with root nodes. */
 function workflow(
   types: [string, string] = ['prompt', 'prompt'],
-  { positional = false }: StartOptions = {},
+  { positional = false, otherDefinition = false }: StartOptions = {},
 ) {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({ rootGraph: graph })
@@ -130,7 +121,20 @@ function workflow(
     subgraph.add(node)
   }
   graph.add(createTestSubgraphNode(subgraph, { id: 1 }))
+  if (otherDefinition) {
+    const other = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(other.id, other)
+    const node = LiteGraph.createNode('sink')!
+    node.pos = [100, 500]
+    other.add(node)
+    graph.add(createTestSubgraphNode(other, { id: 2, pos: [100, 400] }))
+  }
   const serialized = graph.serialize()
+  if (otherDefinition) {
+    const other = serialized.definitions?.subgraphs?.[1]
+    if (!other?.nodes?.[0]) throw new Error('Missing other definition')
+    other.nodes[0].id = 8
+  }
   if (positional)
     for (const definition of serialized.definitions?.subgraphs ?? [])
       for (const node of definition.nodes ?? [])
@@ -233,6 +237,20 @@ function apply(
   ])
 }
 
+interface Removal {
+  at: number
+  op: GraphOperation
+  live: () => void
+}
+
+/** Applies each removal to the document and the canvas, lowest stamp first. */
+function removeInStampOrder(state: State, removals: Removal[]) {
+  for (const removal of [...removals].sort((a, b) => a.at - b.at)) {
+    apply(state, removal.op, removal.at)
+    removal.live()
+  }
+}
+
 function values(state: State): number[] {
   return state.subgraph.nodes
     .filter((n) => n.type === 'prompt')
@@ -246,10 +264,6 @@ function byValue(state: State, value: number): LGraphNode {
   return node!
 }
 
-/**
- * A mounted preview: a display-only widget the node never saves, like
- * `$$canvas-image-preview` on `PreviewImage`.
- */
 function mountPreview(node: LGraphNode, at = node.widgets?.length ?? 0) {
   const widget = node.addWidget('text', '$$canvas-image-preview', '', () => {})
   widget.serialize = false
@@ -257,7 +271,6 @@ function mountPreview(node: LGraphNode, at = node.widgets?.length ?? 0) {
   node.widgets!.splice(at, 0, widget)
 }
 
-/** A peer adds a saver at the shared position whose prefix is saved by name only. */
 function addSaver(state: State, id: number, prefix: string, version: number) {
   apply(
     state,
@@ -526,7 +539,53 @@ describe('subgraph interior identity on reopen', () => {
     expect(sinks).toEqual([sink])
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5062424607
+  it.for([
+    { label: 'the other definition', root: 20, other: 40 },
+    { label: 'the root', root: 40, other: 20 },
+  ])(
+    'keeps a renumbered stamped sink when $label removes its id latest, after the sink was stamped',
+    ({ root, other }) => {
+      const state = start(['prompt', 'sink'], { otherDefinition: true })
+      const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+      const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+      const otherInstance = state.graph.getNodeById(toNodeId(2)) as SubgraphNode
+      const otherSink = otherInstance.subgraph.nodes[0]
+      apply(
+        state,
+        { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+        1,
+      )
+      state.subgraph.remove(prompt)
+      removeInStampOrder(state, [
+        {
+          at: root,
+          op: { op: 'delete_node', node_id: 8, removed_links: [] },
+          live: () => state.graph.remove(state.graph.getNodeById(toNodeId(8))!),
+        },
+        {
+          at: other,
+          op: {
+            op: 'delete_node',
+            path: ['2'],
+            node_id: 8,
+            removed_links: [],
+          },
+          live: () => otherInstance.subgraph.remove(otherSink),
+        },
+      ])
+      state.hostDoc
+        .getMap('__stamps')
+        .set(JSON.stringify(['interior_node_order', state.subgraph.id, '8']), [
+          30,
+          'peer',
+          'undo-8',
+        ])
+      reopen(state)
+      const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+      expect(sinks).toEqual([sink])
+    },
+  )
+
   it('keeps a renumbered stamped widgetless node after an unrelated interior and its colliding root node are deleted', () => {
     const state = start(['prompt', 'sink'])
     const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
@@ -582,7 +641,6 @@ describe('subgraph interior identity on reopen', () => {
     ).toBe(true)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064601144
   it.for([
     { label: 'a seed', stamped: [] },
     { label: 'a stamped peer sink', stamped: ['8'] },
@@ -1197,7 +1255,6 @@ describe('subgraph interior identity on reopen', () => {
       expect(savedValue(second!)).toBe(80)
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5062424607
     it.for([
       { label: 'reusing the deleted id', id: 8 },
       { label: 'under a new id', id: 50 },
@@ -1291,7 +1348,6 @@ describe('subgraph interior identity on reopen', () => {
       },
     )
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930
     it.for([
       { label: 'an undo restoring', value: 2, sinks: [1, 2], previewOn: 2 },
       {
@@ -1347,7 +1403,6 @@ describe('subgraph interior identity on reopen', () => {
       },
     )
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5064627199
     it.for([
       { label: 'saved list is longer than its widgets', saved: [5, 'old'] },
       { label: 'saved number is stored as a string', saved: ['5'] },

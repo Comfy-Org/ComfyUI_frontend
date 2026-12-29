@@ -5,6 +5,11 @@ import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  canonicalExtensionPackPath,
+  normalizeDisabledExtensionPaths,
+  validateDisabledExtensionPaths,
+} from '@/platform/settings/utils/extensionPath'
 import type { ComfyExtension } from '@/types/comfy'
 
 /**
@@ -54,6 +59,12 @@ function reportUnsavedSetting(
   }
 }
 
+function hasSameStrings(left: readonly string[], right: readonly string[]) {
+  if (left.length !== right.length) return false
+  const rightSet = new Set(right)
+  return left.every((value) => rightSet.has(value))
+}
+
 type Registration =
   | { mode: 'immediate' }
   | { mode: 'holding'; held: readonly ComfyExtension[] }
@@ -62,6 +73,7 @@ type Registration =
 interface ExtensionPathState {
   paths: string[]
   disabledAtBoot: Set<string>
+  sourcePathsByCanonical: ReadonlyMap<string, readonly string[]>
 }
 
 export const useExtensionStore = defineStore('extension', () => {
@@ -74,6 +86,7 @@ export const useExtensionStore = defineStore('extension', () => {
   const extensionPathState = shallowRef<ExtensionPathState>({
     paths: [],
     disabledAtBoot: new Set(),
+    sourcePathsByCanonical: new Map(),
   })
   const extensionPaths = computed(() => extensionPathState.value.paths)
   const isSavingExtensionPaths = ref(false)
@@ -234,9 +247,66 @@ export const useExtensionStore = defineStore('extension', () => {
   }
 
   function loadExtensionPaths(paths: string[], disabledAtBoot: string[]) {
+    const sourcePathsByCanonical = new Map<string, string[]>()
+    for (const sourcePath of paths) {
+      const canonicalPath = canonicalExtensionPackPath(sourcePath) ?? sourcePath
+      const sources = sourcePathsByCanonical.get(canonicalPath) ?? []
+      if (!sources.includes(sourcePath)) sources.push(sourcePath)
+      sourcePathsByCanonical.set(canonicalPath, sources)
+    }
     extensionPathState.value = {
-      paths: [...new Set(paths)],
-      disabledAtBoot: new Set(disabledAtBoot),
+      paths: [...sourcePathsByCanonical.keys()],
+      disabledAtBoot: new Set(normalizeDisabledExtensionPaths(disabledAtBoot)),
+      sourcePathsByCanonical,
+    }
+  }
+
+  async function refreshDisabledExtensionPathAliases() {
+    if (isSavingExtensionPaths.value) return
+    isSavingExtensionPaths.value = true
+
+    const settingStore = useSettingStore()
+    try {
+      const previousDisabledPaths = validateDisabledExtensionPaths(
+        settingStore.get('Comfy.Extension.DisabledPacks'),
+      )
+      const disabledCanonicalPaths = new Set(
+        normalizeDisabledExtensionPaths(previousDisabledPaths),
+      )
+      const discoveredCanonicalPaths = new Set(
+        extensionPathState.value.sourcePathsByCanonical.keys(),
+      )
+      const nextDisabledPaths = previousDisabledPaths.filter(
+        (path) =>
+          !discoveredCanonicalPaths.has(
+            canonicalExtensionPackPath(path) ?? path,
+          ),
+      )
+
+      for (const [canonicalPath, sourcePaths] of extensionPathState.value
+        .sourcePathsByCanonical) {
+        if (disabledCanonicalPaths.has(canonicalPath)) {
+          nextDisabledPaths.push(...sourcePaths)
+        }
+      }
+
+      const deduplicatedPaths = [...new Set(nextDisabledPaths)]
+      if (hasSameStrings(deduplicatedPaths, previousDisabledPaths)) {
+        return 'unchanged'
+      }
+
+      const result = await settingStore.setWithOutcome(
+        'Comfy.Extension.DisabledPacks',
+        deduplicatedPaths,
+      )
+      reportUnsavedSetting(
+        result,
+        'disabled extension path aliases',
+        'failure_refreshing_extension_path_aliases',
+      )
+      return result.status
+    } finally {
+      isSavingExtensionPaths.value = false
     }
   }
 
@@ -245,7 +315,9 @@ export const useExtensionStore = defineStore('extension', () => {
   }
 
   function getCurrentDisabledExtensionPaths(): string[] {
-    return useSettingStore().get('Comfy.Extension.DisabledPacks')
+    return normalizeDisabledExtensionPaths(
+      useSettingStore().get('Comfy.Extension.DisabledPacks'),
+    )
   }
 
   const enabledByPath = computed<Record<string, boolean>>(() => {
@@ -274,10 +346,25 @@ export const useExtensionStore = defineStore('extension', () => {
   ): Promise<SettingWriteOutcome['status'] | undefined> {
     if (isSavingExtensionPaths.value) return
 
-    const previousDisabledPaths = getCurrentDisabledExtensionPaths()
+    const canonicalPath = canonicalExtensionPackPath(path) ?? path
+    const previousDisabledPaths = useSettingStore().get(
+      'Comfy.Extension.DisabledPacks',
+    )
+    const unrelatedDisabledPaths = previousDisabledPaths.filter(
+      (disabledPath) =>
+        (canonicalExtensionPackPath(disabledPath) ?? disabledPath) !==
+        canonicalPath,
+    )
+    const rollbackAliases =
+      extensionPathState.value.sourcePathsByCanonical.get(canonicalPath) ?? []
     const nextDisabledPaths = enabled
-      ? previousDisabledPaths.filter((disabledPath) => disabledPath !== path)
-      : [...new Set([...previousDisabledPaths, path])]
+      ? unrelatedDisabledPaths
+      : [
+          ...new Set([
+            ...unrelatedDisabledPaths,
+            ...(rollbackAliases.length > 0 ? rollbackAliases : [canonicalPath]),
+          ]),
+        ]
     isSavingExtensionPaths.value = true
 
     try {
@@ -358,6 +445,7 @@ export const useExtensionStore = defineStore('extension', () => {
     changedExtensions,
     setExtensionsEnabled,
     loadExtensionPaths,
+    refreshDisabledExtensionPathAliases,
     isExtensionPathEnabledAtBoot,
     getCurrentDisabledExtensionPaths,
     enabledByPath,

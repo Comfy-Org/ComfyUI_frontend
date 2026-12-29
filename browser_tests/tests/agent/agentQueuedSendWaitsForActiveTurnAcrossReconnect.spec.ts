@@ -9,6 +9,7 @@ import {
 import { expect, mergeTests } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 import type {
   AgentMessages,
@@ -107,97 +108,155 @@ test.describe(
   () => {
     test.use({ agentConsentWebSession: false, connectWebSocketToServer: false })
 
-    test('a queued prompt waits for the running turn after the panel remounts, then sends once', async ({
-      comfyPage,
-      agentPanel,
-      postedMessages,
-      acceptedTurns,
-      getAgentSocket,
-      page,
-    }) => {
-      await page.route(
-        `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
-        (route) =>
-          route.fulfill(
-            jsonRoute({
-              key: AGENT_CONSENT_SETTING_ID,
-              value: true,
-              updated_at: '2026-09-09T00:00:00Z',
-            }),
-          ),
-      )
-      const turn = { done: false }
-      const reads: number[] = []
-      const queuedBubble = agentPanel.userMessageBubbles.filter({
-        hasText: QUEUED_PROMPT,
-      })
-      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+    const reconnectTest = test.extend<{
+      reconnect: (accepted: boolean) => Promise<{
+        reads: number[]
+        complete: () => Promise<void>
+      }>
+    }>({
+      reconnect: async (
+        {
+          comfyPage,
+          agentPanel,
+          postedMessages,
+          acceptedTurns,
+          getAgentSocket,
+          page,
+        },
+        use,
+      ) => {
+        await use(async (accepted) => {
+          await page.route(
+            `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
+            (route) =>
+              route.fulfill(
+                jsonRoute({
+                  key: AGENT_CONSENT_SETTING_ID,
+                  value: accepted,
+                  updated_at: '2026-09-09T00:00:00Z',
+                }),
+              ),
+          )
+          const turn = { done: false }
+          const reads: number[] = []
+          const queuedBubble = agentPanel.userMessageBubbles.filter({
+            hasText: QUEUED_PROMPT,
+          })
+          const queue = agentPanel.root.getByTestId('agent-prompt-queue')
 
-      await test.step('a turn runs and a follow-up is queued', async () => {
-        await comfyPage.featureFlags.setServerFlagsPersistent({
-          agent: { state: 'ready' },
+          await test.step('a turn runs and a follow-up is queued', async () => {
+            await comfyPage.featureFlags.setServerFlagsPersistent({
+              agent: { state: 'ready' },
+            })
+            await agentPanel.open()
+            await agentPanel.sendMessage(RUNNING_PROMPT)
+            await expect.poll(() => postedMessages.length).toBe(1)
+            await expect(agentPanel.stopButton).toBeVisible()
+            await agentPanel.composer.fill(QUEUED_PROMPT)
+            await agentPanel.sendButton.click()
+            await expect(queue).toContainText(QUEUED_PROMPT)
+          })
+
+          await test.step('the Firebase sign-in drops in another tab while the web session stays live', async () => {
+            await serveRunningTranscript(page, acceptedTurns[0], turn, reads)
+            await answerSocketHandshakes(page)
+            const key = await page.evaluate(
+              () =>
+                Object.keys(localStorage).find((k) =>
+                  k.startsWith('firebase:authUser:'),
+                ) ?? '',
+            )
+            expect(key).not.toBe('')
+            await inAnotherTab(page, (otherTab) =>
+              otherTab.evaluate((k) => localStorage.removeItem(k), key),
+            )
+            await page.evaluate(() =>
+              document.dispatchEvent(new Event('visibilitychange')),
+            )
+          })
+
+          await test.step('the remounted panel still shows the running turn and holds the queue', async () => {
+            await expect(
+              agentPanel.root.getByText(PARTIAL_REPLY).or(queuedBubble),
+            ).toBeVisible()
+            await expect(agentPanel.root.getByText(PARTIAL_REPLY)).toBeVisible()
+            await readsGoQuiet(reads)
+            expect(queuedSends(postedMessages)).toBe(0)
+            expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+            await expect(agentPanel.stopButton).toBeVisible()
+            await expect(queue).toContainText(QUEUED_PROMPT)
+            await expect(queuedBubble).toHaveCount(0)
+            await expect(page).not.toHaveURL(/\/login/)
+          })
+
+          return {
+            reads,
+            complete: async () => {
+              turn.done = true
+              pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
+            },
+          }
         })
-        await agentPanel.open()
-        await agentPanel.sendMessage(RUNNING_PROMPT)
-        await expect.poll(() => postedMessages.length).toBe(1)
-        await expect(agentPanel.stopButton).toBeVisible()
-        await agentPanel.composer.fill(QUEUED_PROMPT)
-        await agentPanel.sendButton.click()
-        await expect(queue).toContainText(QUEUED_PROMPT)
-      })
-
-      await test.step('the Firebase sign-in drops in another tab while the web session stays live', async () => {
-        await serveRunningTranscript(page, acceptedTurns[0], turn, reads)
-        await answerSocketHandshakes(page)
-        const key = await page.evaluate(
-          () =>
-            Object.keys(localStorage).find((k) =>
-              k.startsWith('firebase:authUser:'),
-            ) ?? '',
-        )
-        expect(key).not.toBe('')
-        await inAnotherTab(page, (otherTab) =>
-          otherTab.evaluate((k) => localStorage.removeItem(k), key),
-        )
-        await page.evaluate(() =>
-          document.dispatchEvent(new Event('visibilitychange')),
-        )
-      })
-
-      await test.step('the remounted panel still shows the running turn and holds the queue', async () => {
-        await expect(
-          agentPanel.root.getByText(PARTIAL_REPLY).or(queuedBubble),
-        ).toBeVisible()
-        await expect(agentPanel.root.getByText(PARTIAL_REPLY)).toBeVisible()
-        await readsGoQuiet(reads)
-        expect(queuedSends(postedMessages)).toBe(0)
-        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
-        await expect(agentPanel.stopButton).toBeVisible()
-        await expect(queue).toContainText(QUEUED_PROMPT)
-        await expect(queuedBubble).toHaveCount(0)
-        await expect(page).not.toHaveURL(/\/login/)
-      })
-
-      await test.step('the queued prompt sends exactly once when the turn completes', async () => {
-        turn.done = true
-        pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
-        await expect
-          .poll(() => postedContents(postedMessages))
-          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
-        await expect(queuedBubble).toHaveCount(1)
-        await expect(queue).toHaveCount(0)
-        // A pre-completion read cannot establish quiet after the queued POST.
-        const sentAt = Date.now()
-        await expect
-          .poll(() => Date.now() - sentAt)
-          .toBeGreaterThanOrEqual(1000)
-        await readsGoQuiet(reads)
-        expect(queuedSends(postedMessages)).toBe(1)
-        expect(postedContents(postedMessages)).toEqual([
-          RUNNING_PROMPT,
-          QUEUED_PROMPT,
-        ])
-      })
+      },
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5065034220
+    reconnectTest(
+      'explains queued withdrawal without attributing it to a new draft',
+      async ({ agentPanel, postedMessages, reconnect }) => {
+        const { complete } = await reconnect(false)
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        const queuedBubble = agentPanel.userMessageBubbles.filter({
+          hasText: QUEUED_PROMPT,
+        })
+        const draft = 'Explain a different workflow'
+        await agentPanel.composer.fill(draft)
+        await complete()
+        await agentPanel.consentRejectButton.click()
+        await expect(queue).toHaveCount(0)
+        await expect(queuedBubble).toHaveCount(0)
+        await expect(agentPanel.composer).toHaveText(draft)
+        await expect(
+          agentPanel.root.getByText(enMessages.agent.consent.skippedSend),
+        ).toHaveCount(0)
+        await expect(
+          agentPanel.root.getByRole('status').filter({
+            hasText: enMessages.agent.consent.skippedQueuedSend,
+          }),
+        ).toBeVisible()
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+      },
+    )
+
+    reconnectTest(
+      'a queued prompt waits for the running turn after the panel remounts, then sends once',
+      async ({ agentPanel, postedMessages, reconnect }) => {
+        const { complete, reads } = await reconnect(true)
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        const queuedBubble = agentPanel.userMessageBubbles.filter({
+          hasText: QUEUED_PROMPT,
+        })
+
+        await test.step('the queued prompt sends exactly once when the turn completes', async () => {
+          await complete()
+          await expect
+            .poll(() => postedContents(postedMessages))
+            .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+          await expect(queuedBubble).toHaveCount(1)
+          await expect(queue).toHaveCount(0)
+          // A pre-completion read cannot establish quiet after the queued POST.
+          const sentAt = Date.now()
+          await expect
+            .poll(() => Date.now() - sentAt)
+            .toBeGreaterThanOrEqual(1000)
+          await readsGoQuiet(reads)
+          expect(queuedSends(postedMessages)).toBe(1)
+          expect(postedContents(postedMessages)).toEqual([
+            RUNNING_PROMPT,
+            QUEUED_PROMPT,
+          ])
+        })
+      },
+    )
   },
 )

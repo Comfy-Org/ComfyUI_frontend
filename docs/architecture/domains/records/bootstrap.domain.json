@@ -37,7 +37,9 @@
     },
     {
       "name": "Each retained tab switch after startup reports one workflow_switch vital with its outcome and node count",
-      "checks": ["src/platform/workflow/core/services/workflowService.test.ts"]
+      "checks": [
+        "src/platform/workflow/management/services/workflowService.test.ts"
+      ]
     }
   ],
   "adrs": [

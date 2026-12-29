@@ -12,6 +12,11 @@ import {
   parseNodeLocatorId,
   tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import {
+  areWorkflowIdsEquivalent,
+  ensureWorkflowId,
+  getLegacyWorkflowId,
+} from '@comfyorg/graph-model/workflowId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -32,12 +37,8 @@ import type {
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
-import {
-  areWorkflowIdsEquivalent,
-  ensureWorkflowId,
-  getLegacyWorkflowId,
-} from '@/platform/workflow/core/utils/workflowId'
+import { getDefaultWorkflow } from '@/platform/workflow/management/services/defaultWorkflowService'
+import { syncEntities } from '@/platform/workflow/management/utils/syncUtil'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -68,7 +69,6 @@ import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import { generateUUID, getPathDetails } from '@/utils/formatUtil'
-import { syncEntities } from '@/utils/syncUtil'
 import { isAbortError, isSubgraph } from '@/utils/typeGuardUtil'
 
 import {
