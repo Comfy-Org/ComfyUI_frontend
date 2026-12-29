@@ -4230,7 +4230,7 @@ describe('useExecutionStore - frames from a background workflow', () => {
     expect(store.executingNodeIds).toEqual(['1'])
   })
 
-  it('keeps re-queued progress off a different tab with the same graph id', () => {
+  it('routes re-queued progress to the correct tab when graph ids match', async () => {
     const duplicate = fromPartial<LoadedComfyWorkflow>({
       ...backgroundWorkflow,
       activeState: visibleWorkflow.activeState,
@@ -4252,6 +4252,12 @@ describe('useExecutionStore - frames from a background workflow', () => {
       'running',
     )
     expect(store.executingNodeIds).toEqual([])
+
+    useWorkflowStore().activeWorkflow = duplicate
+    await nextTick()
+
+    expect(store.activeJobId).toBe('job-second')
+    expect(store.executingNodeIds).toEqual(['1'])
   })
 
   it('drops a background progress frame still queued when its job ends', () => {
