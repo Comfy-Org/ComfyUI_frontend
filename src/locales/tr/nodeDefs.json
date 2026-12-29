@@ -9264,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "Görüntünün genişliğini, yüksekliğini ve toplu iş boyutunu döndürür.",
-    "display_name": "Resim Boyutunu Al",
+    "description": "Görüntünün veya maskenin genişliğini, yüksekliğini ve batch boyutunu döndürür.",
+    "display_name": "Görüntü/Maske Boyutunu Al",
     "inputs": {
       "image": {
         "name": "image"
@@ -12072,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "Görüntü Çevirme",
+    "display_name": "Görüntüyü/Maskeyi Çevir",
     "inputs": {
       "flip_method": {
         "name": "çevirme yöntemi"
@@ -12083,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "çevrilmiş",
         "tooltip": null
       }
     }
@@ -30327,7 +30328,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "Model yapısına göre otomatik olarak bileşen tanımlama ve oluşturma işlemlerini gerçekleştirir.",
+    "description": "Bir 3D modelin parçalarını algılar ve onu ayrı nesnelere böler. GLB'de her parça kendi renginde ayrı bir nesne olarak bulunur. Özgün dokular ve rigleme korunmaz.",
     "display_name": "Hy3D: 3D Parça",
     "inputs": {
       "control_after_generate": {
@@ -30335,7 +30336,7 @@
       },
       "model_3d": {
         "name": "model_3d",
-        "tooltip": "FBX formatında 3D model. Model 30000'den az yüzeye sahip olmalıdır."
+        "tooltip": "GLB veya FBX biçiminde 3D model. Model 30000'den az yüz içermelidir."
       },
       "seed": {
         "name": "seed",
@@ -30344,7 +30345,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30511,6 +30512,49 @@
       },
       "5": {
         "name": "pürüzlülük",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "Temiz topoloji ve seçilmiş bir poligon sayısıyla bir 3D modeli yeniden oluşturur. Dokular, UV'ler ve rigleme korunmaz. En fazla 2.000.000 yüz ve 150 MB girdi kabul edilir.",
+    "display_name": "Hy3D Polygen Mesh 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturduktan sonra kontrol et"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "Üçgen olarak sayılan yaklaşık hedef. Bir dörtgen iki olarak sayılır. Çok düşük değerler, karmaşık bir modelin küçük parçalarını kaldırır."
+      },
+      "keep_size": {
+        "name": "keep_size",
+        "tooltip": "Girdi modelinin boyutunu ve konumunu korur. Kapalı olduğunda modeli yaklaşık 1 birim boyutuna ölçekler ve zemine yerleştirir. Açık olduğunda, FBX dosyasının birimi yok sayılır: santimetre cinsinden bir model 100 kat daha büyük çıkar."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "GLB, OBJ veya FBX biçiminde 3D model."
+      },
+      "polygon_type": {
+        "name": "polygon_type",
+        "tooltip": "Yalnızca OBJ ve FBX çıktıları, aralarında bazı üçgenler bulunan dörtgenler içerir. GLB çıktısı her zaman üçgenlerden oluşur."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
         "tooltip": null
       }
     }

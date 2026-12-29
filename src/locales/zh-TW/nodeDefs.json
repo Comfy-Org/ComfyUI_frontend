@@ -9264,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "傳回圖片的寬度、高度與批次大小。",
-    "display_name": "取得圖片尺寸",
+    "description": "傳回影像或遮罩的寬度、高度及批次大小。",
+    "display_name": "取得影像／遮罩尺寸",
     "inputs": {
       "image": {
         "name": "圖片"
@@ -12072,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "影像翻轉",
+    "display_name": "翻轉影像／遮罩",
     "inputs": {
       "flip_method": {
         "name": "翻轉方式"
@@ -12083,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "已翻轉",
         "tooltip": null
       }
     }
@@ -30327,7 +30328,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "根據模型結構自動進行元件識別與生成。",
+    "description": "偵測 3D 模型的部件，並將其分割成獨立物件。GLB 檔案中每個部件各有一個物件，並各自以不同顏色呈現。不會保留原始貼圖與骨架綁定。",
     "display_name": "Hy3D：3D 零件",
     "inputs": {
       "control_after_generate": {
@@ -30335,7 +30336,7 @@
       },
       "model_3d": {
         "name": "model_3d",
-        "tooltip": "FBX 格式的 3D 模型。模型面數應少於 30000。"
+        "tooltip": "GLB 或 FBX 格式的 3D 模型。模型的面數應少於 30000。"
       },
       "seed": {
         "name": "seed",
@@ -30344,7 +30345,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30511,6 +30512,49 @@
       },
       "5": {
         "name": "粗糙度",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "以乾淨的拓撲結構及指定的多邊形數量重建 3D 模型。不會保留貼圖、UV 座標及骨架綁定。輸入最多支援 2,000,000 個面及 150 MB。",
+    "display_name": "Hy3D Polygen Mesh 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "以三角形面計算的約略目標值。一個四邊形面算作兩個三角形面。數值過低時，複雜模型的小型部件會被捨棄。"
+      },
+      "keep_size": {
+        "name": "keep_size",
+        "tooltip": "保留輸入模型的尺寸與位置。關閉時，會將模型縮放至約 1 個單位並置於地面。啟用時會忽略 FBX 檔案的單位：以公分為單位的模型輸出時會放大 100 倍。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "GLB、OBJ 或 FBX 格式的 3D 模型。"
+      },
+      "polygon_type": {
+        "name": "polygon_type",
+        "tooltip": "只有 OBJ 與 FBX 輸出會包含四邊形面，其間夾雜一些三角形面。GLB 輸出一律為三角形面。"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "種子可控制節點是否應重新執行；無論種子為何，結果皆非確定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
         "tooltip": null
       }
     }

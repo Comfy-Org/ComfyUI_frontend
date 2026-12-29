@@ -9264,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "이미지의 너비, 높이 및 배치 크기를 반환합니다.",
-    "display_name": "이미지 크기 가져오기",
+    "description": "이미지 또는 마스크의 너비, 높이 및 배치 크기를 반환합니다.",
+    "display_name": "이미지/마스크 크기 가져오기",
     "inputs": {
       "image": {
         "name": "이미지"
@@ -12072,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "이미지 뒤집기",
+    "display_name": "이미지/마스크 뒤집기",
     "inputs": {
       "flip_method": {
         "name": "뒤집기 방법"
@@ -12083,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "뒤집힌",
         "tooltip": null
       }
     }
@@ -30327,7 +30328,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "모델 구조를 기반으로 자동으로 부품 식별 및 생성을 수행합니다.",
+    "description": "3D 모델의 파트를 감지하고 별도의 오브젝트로 분할합니다. GLB에는 파트당 하나의 오브젝트가 포함되며, 각각 고유한 색상으로 표시됩니다. 원본 텍스처와 리깅은 유지되지 않습니다.",
     "display_name": "Hy3D: 3D 파트",
     "inputs": {
       "control_after_generate": {
@@ -30335,7 +30336,7 @@
       },
       "model_3d": {
         "name": "model_3d",
-        "tooltip": "FBX 형식의 3D 모델입니다. 모델의 면 개수는 30,000개 미만이어야 합니다."
+        "tooltip": "GLB 또는 FBX 형식의 3D 모델입니다. 모델은 면이 30000개 미만이어야 합니다."
       },
       "seed": {
         "name": "seed",
@@ -30344,7 +30345,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30511,6 +30512,49 @@
       },
       "5": {
         "name": "거칠기",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "깔끔한 토폴로지와 선택한 폴리곤 수로 3D 모델을 재구성합니다. 텍스처, UV 및 리깅은 유지되지 않습니다. 최대 2,000,000개의 면 및 150MB까지 입력할 수 있습니다.",
+    "display_name": "Hy3D Polygen Mesh 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "face_count": {
+        "name": "면 수",
+        "tooltip": "삼각형 면 기준으로 계산한 대략적인 목표값입니다. 사각형 면 하나는 두 개로 계산됩니다. 값이 매우 낮으면 복잡한 모델의 작은 파트가 제거됩니다."
+      },
+      "keep_size": {
+        "name": "크기 유지",
+        "tooltip": "입력 모델의 크기와 위치를 유지합니다. 끄면 약 1단위 크기로 조정하고 지면 위에 배치합니다. 켜면 FBX 파일의 단위가 무시됩니다. 즉, 센티미터 단위 모델은 100배 더 크게 출력됩니다."
+      },
+      "model_3d": {
+        "name": "3D 모델",
+        "tooltip": "GLB, OBJ 또는 FBX 형식의 3D 모델입니다."
+      },
+      "polygon_type": {
+        "name": "폴리곤 유형",
+        "tooltip": "OBJ 및 FBX 출력에만 사각형 면이 포함되며, 그 사이에 일부 삼각형 면이 있습니다. GLB 출력은 항상 삼각형 면으로 구성됩니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
         "tooltip": null
       }
     }

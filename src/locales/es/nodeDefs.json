@@ -9264,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "Devuelve la anchura, la altura y el tamaño del lote de la imagen.",
-    "display_name": "Obtener tamaño de imagen",
+    "description": "Devuelve el ancho, la altura y el tamaño del lote de la imagen o máscara.",
+    "display_name": "Obtener tamaño de imagen/máscara",
     "inputs": {
       "image": {
         "name": "imagen"
@@ -12072,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "Voltear imagen",
+    "display_name": "Voltear imagen/máscara",
     "inputs": {
       "flip_method": {
         "name": "método_de_volteo"
@@ -12083,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "volteado",
         "tooltip": null
       }
     }
@@ -30327,7 +30328,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "Realiza automáticamente la identificación y generación de componentes según la estructura del modelo.",
+    "description": "Detecta las partes de un modelo 3D y lo divide en objetos separados. El GLB tiene un objeto por parte, cada uno con su propio color. No se conservan las texturas ni el rigging originales.",
     "display_name": "Hy3D: pieza 3D",
     "inputs": {
       "control_after_generate": {
@@ -30335,7 +30336,7 @@
       },
       "model_3d": {
         "name": "modelo_3d",
-        "tooltip": "Modelo 3D en formato FBX. El modelo debe tener menos de 30,000 caras."
+        "tooltip": "Modelo 3D en formato GLB o FBX. El modelo debe tener menos de 30000 caras."
       },
       "seed": {
         "name": "semilla",
@@ -30344,7 +30345,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30511,6 +30512,49 @@
       },
       "5": {
         "name": "rugosidad",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "Reconstruye un modelo 3D con una topología limpia y un recuento de polígonos elegido. No se conservan las texturas, las UV ni el rigging. Admite hasta 2.000.000 caras y 150 MB.",
+    "display_name": "Malla Hy3D Polygen 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "control después de generar"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "Objetivo aproximado, contado en triángulos. Un cuadrilátero cuenta como dos. Los valores muy bajos eliminan las partes pequeñas de un modelo complejo."
+      },
+      "keep_size": {
+        "name": "keep_size",
+        "tooltip": "Conserva el tamaño y la posición del modelo de entrada. Desactivado lo escala a aproximadamente 1 unidad y lo coloca en el suelo. Cuando está activado, se ignora la unidad de un archivo FBX: un modelo en centímetros resulta 100 veces más grande."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Modelo 3D en formato GLB, OBJ o FBX."
+      },
+      "polygon_type": {
+        "name": "polygon_type",
+        "tooltip": "Solo las salidas OBJ y FBX contienen cuadriláteros, con algunos triángulos entre ellos. La salida GLB siempre tiene triángulos."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "La semilla controla si el nodo debe volver a ejecutarse; los resultados no son deterministas independientemente de la semilla."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
         "tooltip": null
       }
     }

@@ -9264,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "Restituisce la larghezza, l'altezza e la dimensione del batch dell'immagine.",
-    "display_name": "Ottieni Dimensione Immagine",
+    "description": "Restituisce la larghezza, l'altezza e la dimensione del batch dell'immagine o della maschera.",
+    "display_name": "Ottieni dimensioni immagine/maschera",
     "inputs": {
       "image": {
         "name": "immagine"
@@ -12072,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "Ribalta immagine",
+    "display_name": "Ribalta immagine/maschera",
     "inputs": {
       "flip_method": {
         "name": "metodo di ribaltamento"
@@ -12083,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "ribaltato",
         "tooltip": null
       }
     }
@@ -30327,7 +30328,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "Identificazione e generazione automatica dei componenti in base alla struttura del modello.",
+    "description": "Rileva le parti di un modello 3D e lo divide in oggetti separati. Il GLB contiene un oggetto per parte, ciascuno di un colore diverso. Le texture originali e il rigging non vengono mantenuti.",
     "display_name": "Hy3D: parte 3D",
     "inputs": {
       "control_after_generate": {
@@ -30335,7 +30336,7 @@
       },
       "model_3d": {
         "name": "modello_3d",
-        "tooltip": "Modello 3D in formato FBX. Il modello deve avere meno di 30000 facce."
+        "tooltip": "Modello 3D in formato GLB o FBX. Il modello deve avere meno di 30000 facce."
       },
       "seed": {
         "name": "seed",
@@ -30344,7 +30345,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30511,6 +30512,49 @@
       },
       "5": {
         "name": "ruvidità",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "Ricostruisce un modello 3D con topologia pulita e un numero di poligoni scelto. Texture, UV e rigging non vengono mantenuti. Input fino a 2.000.000 di facce e 150 MB.",
+    "display_name": "Hy3D Polygen Mesh 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "Obiettivo approssimativo, conteggiato in triangoli. Un quad conta come due. Valori molto bassi eliminano le parti piccole di un modello complesso."
+      },
+      "keep_size": {
+        "name": "keep_size",
+        "tooltip": "Mantiene dimensioni e posizione del modello di input. Se disattivato, lo ridimensiona a circa 1 unità e lo posiziona sul terreno. Se attivato, l'unità di un file FBX viene ignorata: un modello in centimetri risulterà 100 volte più grande."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Modello 3D in formato GLB, OBJ o FBX."
+      },
+      "polygon_type": {
+        "name": "polygon_type",
+        "tooltip": "Solo gli output OBJ e FBX contengono quad, con alcuni triangoli tra di essi. L'output GLB contiene sempre triangoli."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Il seed controlla se il nodo debba essere eseguito di nuovo; i risultati non sono deterministici indipendentemente dal seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
         "tooltip": null
       }
     }
