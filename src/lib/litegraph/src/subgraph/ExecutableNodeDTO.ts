@@ -11,6 +11,7 @@ import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { getUnpackedInputValue } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
 import { InvalidLinkError } from '@/lib/litegraph/src/infrastructure/InvalidLinkError'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { RecursionError } from '@/lib/litegraph/src/infrastructure/RecursionError'
@@ -176,17 +177,12 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     })
   }
 
-  private _hostWidgetInput(
-    subgraphNode: SubgraphNode,
-    input: INodeInputSlot,
-  ): ResolvedInput | undefined {
-    const widget = subgraphNode.getWidgetFromSlot(input)
-    if (!widget || widget.options.serialize === false) return
+  private _widgetInput(value: unknown): ResolvedInput {
     return {
       node: this,
       origin_id: this.id,
       origin_slot: -1,
-      widgetInfo: { value: widget.value },
+      widgetInfo: { value },
     }
   }
 
@@ -230,7 +226,10 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         visited,
         type,
       )
-    if (input.linkId == null) return
+    if (input.linkId == null) {
+      const value = getUnpackedInputValue(this.node, input.name)
+      return value === undefined ? undefined : this._widgetInput(value)
+    }
 
     const link = this.graph.getLink(input.linkId)
     if (!link)
@@ -282,8 +281,11 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     const { subgraphNode } = this
     if (!subgraphNode || !hostInput) return
     const slot = subgraphNode.inputs.indexOf(hostInput)
-    if (!subgraphNode.isInputConnected(slot))
-      return this._hostWidgetInput(subgraphNode, hostInput)
+    if (!subgraphNode.isInputConnected(slot)) {
+      const widget = subgraphNode.getWidgetFromSlot(hostInput)
+      if (!widget || widget.options.serialize === false) return
+      return this._widgetInput(widget.value)
+    }
     const subgraphNodeDto = this._subgraphNodeDto()
     if (!subgraphNodeDto)
       throw new Error(
@@ -465,12 +467,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
 
     const id = node.inputs.at(inputSlot)?.widgetId
     if (!id) return
-    return {
-      node: this,
-      origin_id: this.id,
-      origin_slot: -1,
-      widgetInfo: { value: useWidgetValueStore().getWidget(id)?.value },
-    }
+    return this._widgetInput(useWidgetValueStore().getWidget(id)?.value)
   }
 }
 

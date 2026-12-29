@@ -2552,10 +2552,26 @@ export class LGraph
         link.origin_id === SUBGRAPH_INPUT_ID
           ? this.getLink(hostInput?.link)
           : undefined
+      const targetId =
+        link.target_id === UNASSIGNED_NODE_ID
+          ? undefined
+          : nodeIdMap.get(link.target_id)
+      const targetSlot = targetId
+        ? captureUnpackedTargetInput(
+            subgraphNode.subgraph.getNodeById(link.target_id),
+            link.target_slot,
+            configuredInputSlots.get(targetId)?.get(link.target_slot) ?? null,
+          )
+        : undefined
       if (link.origin_id === SUBGRAPH_INPUT_ID && !outerLink) {
-        const interiorNode = this.getNodeById(nodeIdMap.get(link.target_id))
-        if (hostInput && interiorNode) {
-          adoptPromotedWidgetValue(hostInput, interiorNode, link.target_slot)
+        const interiorNode = this.getNodeById(targetId)
+        if (hostInput && interiorNode && targetSlot) {
+          const index = resolveUnpackedTargetInput(
+            interiorNode,
+            targetSlot,
+            link.target_slot,
+          )
+          adoptPromotedWidgetValue(hostInput, interiorNode, index)
         }
         continue
       }
@@ -2605,10 +2621,6 @@ export class LGraph
         }
         continue
       }
-      const targetId =
-        link.target_id === UNASSIGNED_NODE_ID
-          ? undefined
-          : nodeIdMap.get(link.target_id)
       if (!targetId) {
         console.error('Missing Link ID when unpacking')
         continue
@@ -2629,11 +2641,7 @@ export class LGraph
         iparent: link.parentId,
         eparent: externalParentId,
         externalFirst: false,
-        targetSlot: captureUnpackedTargetInput(
-          subgraphNode.subgraph.getNodeById(link.target_id),
-          link.target_slot,
-          configuredInputSlots.get(targetId)?.get(link.target_slot) ?? null,
-        ),
+        targetSlot,
         ...restoredPresentation,
       })
     }
