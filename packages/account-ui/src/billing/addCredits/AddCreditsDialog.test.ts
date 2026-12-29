@@ -582,6 +582,28 @@ describe('AddCreditsDialog Continue while a quote is loading', () => {
     },
   )
 
+  it('keeps a tax-refused quote blocked during edits and accepts the next workspace quote', async () => {
+    const { ports, user, rerender } = renderHeld({ quoteScope: 'workspace-a' })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+
+    await user.click(preset('$25'))
+    expect(notice()).toHaveTextContent(/tax category/)
+    ports.heldQuotes[1].answer({ status: 'error' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(continueButton()).toBeDisabled()
+    expect(notice()).toHaveTextContent(/tax category/)
+
+    await rerender({ quoteScope: 'workspace-b' })
+    expect(screen.queryByTestId('add-credits-notice')).toBeNull()
+    expect(continueButton()).toBeDisabled()
+    ports.heldQuotes[2].answer({ status: 'ok', credits: 5_275 })
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+  })
+
   it('waits for the edited amount quote and ignores the superseded one', async () => {
     const { ports, user } = renderHeld()
     await user.click(preset('$25'))
@@ -788,6 +810,47 @@ describe('AddCreditsDialog checkout hand-off', () => {
     await rerender({ quoteScope: 'workspace-b' })
     await waitFor(() => expect(continueButton()).toBeEnabled())
     expect(screen.queryByTestId('add-credits-notice')).not.toBeInTheDocument()
+  })
+
+  it('keeps a checkout tax refusal after a same-workspace balance refresh fails', async () => {
+    const { ports, user, rerender } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    ports.checkoutAnswer = undefined
+    await user.click(continueButton())
+    ports.quoteFails = true
+    await rerender({ negativeBalanceCredits: 250 })
+    await waitFor(() => expect(ports.quotes).toHaveLength(2))
+
+    ports.checkoutHeld?.({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    expect(continueButton()).toBeDisabled()
+    await user.click(continueButton())
+    expect(ports.checkouts).toHaveLength(1)
+  })
+
+  it('blocks reissue after a balance quote refuses without dropping a payment already opened', async () => {
+    const { ports, user, rerender, emitted } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    await user.click(continueButton())
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    expect(ports.checkouts).toHaveLength(1)
+    expect(ports.watchStopped).toBe(false)
+    ports.landed?.()
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
   })
 
   it('clears a reopen tax refusal only on a workspace change and still observes the first payment', async () => {

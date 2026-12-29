@@ -1,6 +1,16 @@
+import type {
+  CreateTopupQuoteRequest,
+  ErrorResponse,
+  ListTopupCheckoutsResponse,
+  TopupQuoteResponse,
+} from '@comfyorg/ingest-types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
-import { ENDED_STANDARD_BILLING_STATUS } from '@e2e/fixtures/data/cloudWorkspace'
+import {
+  DEFAULT_TEAM_MEMBERS,
+  ENDED_STANDARD_BILLING_STATUS,
+} from '@e2e/fixtures/data/cloudWorkspace'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
@@ -14,6 +24,54 @@ import type { Page } from '@playwright/test'
  * pricing-table deep-link spec.
  */
 const topUpDialog = (page: Page) => page.getByTestId('add-credits-dialog')
+
+const taxRefusal = {
+  status: 400,
+  json: {
+    code: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+    message: 'Tax classification required',
+  } satisfies ErrorResponse,
+}
+
+async function setupPlanlessTeam(page: Page) {
+  const team = workspace('team', 'owner')
+  await setupCloudApp(page, {
+    workspace: team,
+    members: DEFAULT_TEAM_MEMBERS,
+    features: {
+      billing_new_ux_enabled: true,
+      unified_billing_settings: true,
+    },
+    billingStatus: {
+      billing_status: 'inactive',
+      is_active: false,
+      has_funds: false,
+      max_seats: DEFAULT_TEAM_MEMBERS.length,
+      occupied_seats: DEFAULT_TEAM_MEMBERS.length,
+      ended_at: null,
+      scheduled_change: null,
+      next_charge: null,
+      team_credit_stop: null,
+    },
+    billingCapabilities: createBillingCapabilities(team.id, {
+      can_top_up: true,
+    }),
+  })
+  const attempts: string[] = []
+  await page.route(/\/api\/billing\/topup(?:\/|$)/, (route) => {
+    attempts.push(new URL(route.request().url()).pathname)
+    return route.fulfill(taxRefusal)
+  })
+  await page.route('**/api/billing/topup/checkouts', (route) =>
+    route.fulfill({
+      json: {
+        checkouts: [],
+        next_cursor: null,
+      } satisfies ListTopupCheckoutsResponse,
+    }),
+  )
+  return { dialog: new TopUpCreditsDialog(page), attempts }
+}
 
 test.describe('Top-up deep link', { tag: '@cloud' }, () => {
   test('opens the top-up dialog for a non-Enterprise owner', async ({
@@ -55,6 +113,54 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
 
     await expect(topUpDialog(page)).toBeVisible({ timeout: 45_000 })
     await expect(page).not.toHaveURL(/[?&]topup=/)
+  })
+
+  test('a refused quote stops a Team owner without a plan before checkout', async ({
+    page,
+  }) => {
+    test.slow()
+    const { dialog, attempts } = await setupPlanlessTeam(page)
+    await page.route('**/api/billing/topup/quote', (route) =>
+      route.fulfill(taxRefusal),
+    )
+
+    await dialog.openFromTopupLink()
+
+    await dialog.expectTaxClassificationRefusal()
+    expect(attempts).toEqual([])
+  })
+
+  test('a refused purchase keeps the owner in the dialog without a hosted fallback', async ({
+    page,
+  }) => {
+    test.slow()
+    const { dialog, attempts } = await setupPlanlessTeam(page)
+    await page.route('**/api/billing/topup/quote', (route) => {
+      const { amount_cents } = route
+        .request()
+        .postDataJSON() as CreateTopupQuoteRequest
+      return route.fulfill({
+        json: {
+          amount_cents,
+          credits: Math.round(amount_cents * 2.11),
+          expires_at: '2099-01-01T00:00:00Z',
+          payment_method_configuration_id: 'pmc_test',
+          hosted_checkout_required: true,
+        } satisfies TopupQuoteResponse,
+      })
+    })
+    await dialog.openFromTopupLink()
+    await dialog.amountInput.fill('20')
+    await expect(dialog.summary).toContainText('4,220 credits')
+    await expect(page).not.toHaveURL(/[?&]topup=/)
+    const before = page.url()
+
+    await dialog.continueButton.click()
+
+    await dialog.expectTaxClassificationRefusal()
+    expect(attempts).toEqual(['/api/billing/topup/purchases'])
+    await expect(page).toHaveURL(before)
+    await expect.poll(() => page.context().pages().length).toBe(1)
   })
 
   test('strips a denied top-up deep link without opening a plan', async ({

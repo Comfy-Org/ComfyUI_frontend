@@ -120,6 +120,20 @@ describe('useTopupOperation', () => {
     },
   )
 
+  it('keeps an ordinary legacy purchase failure eligible for fallback', async () => {
+    flagState.billingSdkRailEnabled = false
+    vi.spyOn(billingApi, 'createTopupPurchase').mockRejectedValueOnce(
+      new WorkspaceApiError('unavailable', 503, 'REQUEST_FAILED'),
+    )
+    await expect(
+      useTopupOperation().openTopupPurchase(
+        2000,
+        new AbortController().signal,
+        undefined,
+      ),
+    ).resolves.toBeUndefined()
+  })
+
   it('quotes on the legacy rail and reads a failure as no quote', async () => {
     flagState.billingSdkRailEnabled = false
     const signal = new AbortController().signal

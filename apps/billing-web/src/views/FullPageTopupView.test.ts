@@ -1679,6 +1679,36 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     },
   )
 
+  it('stops an idle Pay when the first quote refuses after a recovered payment fails', async () => {
+    const pending = topupInFlight({
+      authenticationState: 'processing',
+      serverPhase: 'in_progress',
+    })
+    let answer!: (result: TopupQuoteResult) => void
+    const firstQuote = new Promise<TopupQuoteResult>((resolve) => {
+      answer = resolve
+    })
+    const fake = renderTopup(
+      { recover: { status: 'ok', value: pending } },
+      TOPUP_PATH,
+      (client) => client.quoteTopup.mockReturnValueOnce(firstQuote),
+    )
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    fake.publishOperation({
+      ...pending,
+      phase: 'failed',
+      declineReason: 'generic',
+      retryable: false,
+    })
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    expect(fake.quoteTopup).toHaveBeenCalledTimes(2)
+
+    answer(refusal)
+
+    await expectSupportOnly()
+    expect(fake.createTopupCheckout).not.toHaveBeenCalled()
+  })
+
   it('keeps a refusal after a competing payment returns to open', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { fake, purchase } = renderPurchase(purchaseRead('open'), {

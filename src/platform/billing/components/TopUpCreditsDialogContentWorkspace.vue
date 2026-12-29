@@ -278,6 +278,7 @@
       </div>
       <Button
         v-else-if="step === 'checkoutBlocked'"
+        :disabled="taxClassificationRequired"
         variant="primary"
         size="lg"
         class="w-full"
@@ -646,7 +647,11 @@ const loading = ref(false)
 const paymentSubmitted = ref(false)
 const checkoutRecovery = ref<'refused' | 'failed' | null>(null)
 const checkoutRefusal = ref<string | null>(null)
-const refusedTaxGeneration = ref<number>()
+const billingWorkspace = computed(
+  () =>
+    `${workspaceStore.workspaceTransitionGeneration}:${workspaceStore.activeWorkspaceId}`,
+)
+const refusedTaxWorkspace = ref<string>()
 const blockedDefaultCardUrl = ref<string | null>(null)
 const checkoutReopenFailed = ref(false)
 const stepBeforeCheckoutBlocked = ref<'confirm' | 'checkoutOpened'>('confirm')
@@ -694,7 +699,8 @@ const balanceQuoteRequest = computed(() =>
   negativeBalanceCredits.value !== null && isValidAmount.value
     ? {
         amountCents: payAmount.value * 100,
-        key: `${workspaceStore.workspaceTransitionGeneration}:${workspaceStore.activeWorkspaceId}:${payAmount.value * 100}:${negativeBalanceCredits.value}`,
+        workspace: billingWorkspace.value,
+        key: `${billingWorkspace.value}:${payAmount.value * 100}:${negativeBalanceCredits.value}`,
       }
     : null,
 )
@@ -702,7 +708,6 @@ const balanceQuoteKey = computed(() => balanceQuoteRequest.value?.key ?? null)
 const balanceQuote = shallowRef<{
   key: string
   balanceAfter?: TopupBalanceAfter
-  refused: boolean
 } | null>(null)
 let balanceQuoteScope: AbortController | undefined
 watchDebounced(
@@ -714,15 +719,16 @@ watchDebounced(
     const scope = new AbortController()
     balanceQuoteScope = scope
     const quoted = await quoteTopup(request.amountCents, scope.signal)
-    if (scope.signal.aborted) return
-    balanceQuote.value =
-      quoted && 'refusal' in quoted
-        ? { key: request.key, refused: true }
-        : {
-            key: request.key,
-            refused: false,
-            balanceAfter: quoted?.balanceAfter,
-          }
+    if (scope.signal.aborted || request.key !== balanceQuoteKey.value) return
+    if (quoted && 'refusal' in quoted) {
+      refusedTaxWorkspace.value = request.workspace
+      balanceQuote.value = null
+      return
+    }
+    balanceQuote.value = {
+      key: request.key,
+      balanceAfter: quoted?.balanceAfter,
+    }
   },
   { debounce: 300, immediate: true },
 )
@@ -734,11 +740,7 @@ const balanceAfter = computed(() =>
 const taxClassificationRequired = computed(
   () =>
     !topupOperation.value &&
-    (refusedTaxGeneration.value ===
-      workspaceStore.workspaceTransitionGeneration ||
-      ((step.value === 'amount' || step.value === 'confirm') &&
-        balanceQuote.value?.key === balanceQuoteKey.value &&
-        balanceQuote.value.refused)),
+    refusedTaxWorkspace.value === billingWorkspace.value,
 )
 
 const isBelowMin = computed(() => payAmount.value < minTopup.value.usd)
@@ -1120,6 +1122,7 @@ async function openCheckoutInReservedTab(): Promise<
     return 'blocked'
   }
   const scope = new AbortController()
+  const workspace = billingWorkspace.value
   checkoutScope = scope
   loading.value = true
   try {
@@ -1143,7 +1146,7 @@ async function openCheckoutInReservedTab(): Promise<
       error instanceof WorkspaceApiError &&
       error.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
     ) {
-      refusedTaxGeneration.value = workspaceStore.workspaceTransitionGeneration
+      refusedTaxWorkspace.value = workspace
       return 'failed'
     }
     console.error('Hosted top-up checkout failed to open', error)

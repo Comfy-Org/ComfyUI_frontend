@@ -43,6 +43,7 @@ import {
   UNREADABLE_LINK,
   awaitingServer,
   challengeToReopen,
+  isLocked,
   isParked,
   railAcceptsPay,
   reduceCheckoutPage,
@@ -371,9 +372,20 @@ export function useFullPageTopup() {
     }
   }
 
+  const moneyInFlight = computed(
+    () => purchase.operation.value?.phase === 'pending',
+  )
+
   function dispatch(event: CheckoutPageEvent) {
     const before = page.value
-    page.value = reduceCheckoutPage(before, event)
+    const next = reduceCheckoutPage(before, event)
+    page.value =
+      taxClassificationRefused &&
+      next.kind === 'capture' &&
+      !isLocked(next) &&
+      !moneyInFlight.value
+        ? { kind: 'refused', server: TAX_CLASSIFICATION_REFUSAL.server }
+        : next
     if (before.kind !== 'resolving' && page.value.kind === 'resolving')
       void readCapture()
   }
@@ -840,11 +852,6 @@ export function useFullPageTopup() {
       reopening.value = false
     },
   )
-
-  const moneyInFlight = computed(() => {
-    const operation = purchase.operation.value
-    return operation?.phase === 'pending'
-  })
 
   const canPay = computed(
     () =>

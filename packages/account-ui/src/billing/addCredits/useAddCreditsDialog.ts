@@ -209,9 +209,12 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     readonly key: string
     readonly quote: AddCreditsQuote
   }>()
+  const taxClassificationRefused = shallowRef(false)
   const quote = computed<AddCreditsQuote | undefined>(() => {
     const key = quoteKey.value
     if (key === undefined) return undefined
+    if (taxClassificationRefused.value)
+      return { status: 'unavailable', refusal: TOPUP_TAX_REFUSAL.refusal }
     return quoteRead.value?.key === key
       ? quoteRead.value.quote
       : { status: 'loading' }
@@ -235,7 +238,10 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
 
   watch(
     () => toValue(options.quoteScope),
-    () => dispatch({ type: 'checkout_scope_changed' }),
+    () => {
+      taxClassificationRefused.value = false
+      dispatch({ type: 'checkout_scope_changed' })
+    },
     { flush: 'sync' },
   )
 
@@ -250,8 +256,13 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
       const scope = new AbortController()
       quoteScope = scope
       const result = await readQuote(ports, cents, scope.signal)
-      if (scope.signal.aborted) return
+      if (scope.signal.aborted || key !== quoteKey.value) return
       scope.abort()
+      if (
+        result.status === 'error' &&
+        result.refusal?.kind === 'tax_classification_required'
+      )
+        taxClassificationRefused.value = true
       quoteRead.value = {
         key,
         quote:
@@ -274,6 +285,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   const canReopen = computed(
     () =>
       toValue(options.facts).canTopUp &&
+      !taxClassificationRefused.value &&
       (payment.value === undefined ||
         payment.value === 'failed' ||
         ports.ownsCheckout?.() === false),
@@ -324,12 +336,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
       state.value.step === 'opening' &&
       state.value.origin === 'amount'
     ) {
-      const key = acceptedKey.value
-      if (key !== undefined && key === quoteKey.value)
-        quoteRead.value = {
-          key,
-          quote: { status: 'unavailable', refusal },
-        }
+      taxClassificationRefused.value = true
       dispatch({ type: 'checkout_abandoned' })
       return
     }
@@ -415,7 +422,11 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   })
 
   return {
-    state,
+    state: computed<AddCreditsState>(() =>
+      state.value.step === 'checkout_opened' && taxClassificationRefused.value
+        ? { ...state.value, refusal: TOPUP_TAX_REFUSAL.refusal }
+        : state.value,
+    ),
     amountView,
     pickedCents: computed(() => pickedView.value?.amountCents),
     quote,

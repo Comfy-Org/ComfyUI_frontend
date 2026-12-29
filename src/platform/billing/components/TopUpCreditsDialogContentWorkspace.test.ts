@@ -805,6 +805,26 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     suggestedTopupAmountCents: 11_400,
   }
 
+  function holdBalanceQuote() {
+    let rejectQuote!: (error: Error) => void
+    const quote = vi.spyOn(billingApi, 'quoteTopup').mockReturnValueOnce(
+      new Promise<never>((_, reject) => {
+        rejectQuote = reject
+      }),
+    )
+    return {
+      quote,
+      refuse: () =>
+        rejectQuote(
+          new WorkspaceApiError(
+            'refused',
+            400,
+            'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+          ),
+        ),
+    }
+  }
+
   it('stops a refused balance quote before confirming the top-up', async () => {
     vi.spyOn(billingApi, 'quoteTopup').mockRejectedValue(
       new WorkspaceApiError(
@@ -820,6 +840,54 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
   })
+
+  it('retains the refused workspace tax category when the amount changes', async () => {
+    const quote = vi
+      .spyOn(billingApi, 'quoteTopup')
+      .mockRejectedValueOnce(
+        new WorkspaceApiError(
+          'refused',
+          400,
+          'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+        ),
+      )
+      .mockRejectedValue(new Error('offline'))
+    renderWithBalance(NEGATIVE_BALANCE)
+    await screen.findByText(/Contact support to add credits/)
+
+    await userEvent.click(screen.getByRole('button', { name: '$25' }))
+
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
+    await waitFor(() => expect(quote).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('alert')).toHaveTextContent(/tax category/)
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
+  })
+
+  it.for([
+    { change: 'identity', next: { activeWorkspaceId: 'workspace-2' } },
+    { change: 'generation', next: { workspaceTransitionGeneration: 1 } },
+  ])(
+    'drops a tax refusal received just after a workspace $change change',
+    async ({ next }) => {
+      const { quote, refuse } = holdBalanceQuote()
+      quote.mockResolvedValue({
+        amount_cents: 11_400,
+        credits: 24_054,
+        expires_at: '2027-11-02T00:00:00Z',
+        balance_after_credits: 2_954,
+        runs_paused_after: false,
+      })
+      renderWithBalance(NEGATIVE_BALANCE)
+      await waitFor(() => expect(quote).toHaveBeenCalledOnce())
+
+      Object.assign(useTeamWorkspaceStore(), next)
+      refuse()
+
+      await screen.findByText('After this top-up: 2,954 credits.')
+      expect(screen.queryByText(/tax category/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Add credits' })).toBeEnabled()
+    },
+  )
 
   it.for<{
     name: string
@@ -1158,15 +1226,9 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(useToast().error).not.toHaveBeenCalled()
     })
 
-    it('stops checkout recovery when the pending balance quote refuses tax classification', async () => {
+    async function recoverWithPendingQuote() {
       refuseForNoPaymentMethod()
-      let refuseQuote: (error: Error) => void = () => {}
-      const quote = vi.spyOn(billingApi, 'quoteTopup').mockReturnValue(
-        new Promise<never>((_, reject) => {
-          refuseQuote = reject
-        }),
-      )
-      const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
+      const { quote, refuse } = holdBalanceQuote()
       renderWithBalance(NEGATIVE_BALANCE)
       await waitFor(() => expect(quote).toHaveBeenCalled())
       await clickAddCredits()
@@ -1175,20 +1237,38 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         name: 'Continue to checkout',
       })
       expect(proceed).toBeEnabled()
+      return { proceed, refuse }
+    }
 
-      refuseQuote(
-        new WorkspaceApiError(
-          'refused',
-          400,
-          'TOPUP_TAX_CLASSIFICATION_REQUIRED',
-        ),
-      )
+    it('stops checkout recovery when the pending balance quote refuses tax classification', async () => {
+      const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
+      const { proceed, refuse } = await recoverWithPendingQuote()
+
+      refuse()
 
       expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
       expect(screen.queryByText(/Pay on a checkout page/)).toBeNull()
       expect(proceed).toBeDisabled()
       await userEvent.click(proceed)
       expect(checkout).not.toHaveBeenCalled()
+    })
+
+    it('stops Reopen when the pending balance quote refuses tax after checkout opens', async () => {
+      const { open } = stubCheckoutTab()
+      checkoutOpensAt(checkoutUrl)
+      const { proceed, refuse } = await recoverWithPendingQuote()
+      await userEvent.click(proceed)
+      const reopen = await screen.findByRole('button', {
+        name: 'Reopen checkout',
+      })
+
+      refuse()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(reopen).toBeDisabled()
+      await userEvent.click(reopen)
+      expect(open).toHaveBeenCalledOnce()
+      expect(mockClearPendingTopup).not.toHaveBeenCalled()
     })
 
     it('offers Pay again once the user goes back to change the amount', async () => {
