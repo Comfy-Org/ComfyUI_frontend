@@ -163,18 +163,25 @@ describe('ExportSelectedHistoryDialog', () => {
     ])
   })
 
-  it('blocks an export of more than 50 files', async () => {
+  it('says how many to unselect when the selected cards hold more than 50 files', async () => {
     const post = startsTask()
-    const { confirm } = openDialog(files(52))
+    vi.mocked(api.getJobAssets).mockResolvedValue({
+      assets: files(52),
+      complete: true,
+    })
+    openDialog([
+      {
+        ...file('job-1'),
+        user_metadata: { jobId: 'job-1', subfolder: '', outputCount: 50 },
+      },
+    ])
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /up to 50 files.*2 files/,
-    )
-    await confirm()
+    await vi.advanceTimersByTimeAsync(0)
 
-    expect(
-      screen.getByRole('button', { name: 'Export history' }),
-    ).toBeDisabled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(shownToasts()).toEqual([
+      'You can export the history of up to 50 files at a time. Unselect 2 files to continue.',
+    ])
     expect(post).not.toHaveBeenCalled()
   })
 

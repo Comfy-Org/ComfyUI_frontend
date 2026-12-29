@@ -36,7 +36,7 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
     const assetsTab = await lineage.selectGeneratedFile()
 
     await expect(assetsTab.downloadSelectedButton).toBeVisible()
-    await expect(assetsTab.exportHistoryButton).toBeHidden()
+    await expect(assetsTab.selectionMenuButton).toBeHidden()
     expect(lineage.lineageRequests).toEqual([])
   })
 
@@ -161,7 +161,7 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
       const assetsTab = await lineage.selectGeneratedFile()
       await expect(assetsTab.selectionCountButton).toHaveText('2 selected')
 
-      await assetsTab.exportHistoryButton.click()
+      await assetsTab.exportSelectedHistory()
       await expect(assetDetails.exportDialog).toContainText(
         'Download the history of these 2 files as one ZIP to keep or share.',
       )
@@ -181,6 +181,43 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
       await expect(assetsTab.selectionCountButton).toHaveText('2 selected')
     })
 
+    test('blocks the export above the limit until enough files are unselected', async ({
+      assetDetails,
+      lineage,
+      page,
+    }) => {
+      await lineage.addFullExportAndOtherRun()
+      const assetsTab = await lineage.selectGeneratedFile()
+      await expect(assetsTab.selectionCountButton).toHaveText('50 selected')
+      await expect(assetsTab.exportLimitBanner).toBeHidden()
+
+      const otherCard = assetsTab.getAssetCardByName('harbor-night')
+      await otherCard.click({ modifiers: ['ControlOrMeta'] })
+      const limit =
+        'You can export the history of up to 50 files at a time. Unselect 1 file to continue.'
+      await expect(assetsTab.exportLimitBanner).toHaveText(limit)
+
+      await assetsTab.selectionMenuButton.press('Enter')
+      await expect(assetsTab.exportHistoryItem).toBeFocused()
+      await expect(assetsTab.exportHistoryItem).toBeDisabled()
+      await expect(assetsTab.exportHistoryItem).toHaveAccessibleDescription(
+        limit,
+      )
+      await page.keyboard.press('Enter')
+      await expect(assetDetails.exportDialog).toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(assetsTab.selectionMenuButton).toBeFocused()
+
+      await otherCard.click({ modifiers: ['ControlOrMeta'] })
+      await expect(assetsTab.exportLimitBanner).toBeHidden()
+      await assetsTab.exportSelectedHistory()
+      await expect(assetDetails.exportDialog).toContainText('these 50 files')
+
+      await page.keyboard.press('Escape')
+      await expect(assetDetails.exportDialog).toBeHidden()
+      await expect(assetsTab.selectionMenuButton).toBeFocused()
+    })
+
     test('starts another export while one is still running', async ({
       assetDetails,
       lineage,
@@ -188,14 +225,14 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
       await lineage.addOtherRun()
       await lineage.keepExportsRunning()
       const assetsTab = await lineage.selectGeneratedFile()
-      await assetsTab.exportHistoryButton.click()
+      await assetsTab.exportSelectedHistory()
       await assetDetails.confirmExportButton.click()
       await expect(assetsTab.exportHistoryPanel).toContainText(
         'Preparing the ZIP for 1 file…',
       )
 
       await assetsTab.getAssetCardByName('harbor-night').click()
-      await assetsTab.exportHistoryButton.click()
+      await assetsTab.exportSelectedHistory()
       await assetDetails.confirmExportButton.click()
 
       await expect(assetsTab.exportHistoryPanel).toContainText(
@@ -214,7 +251,7 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
     }) => {
       await lineage.keepExportsRunning()
       const assetsTab = await lineage.selectGeneratedFile()
-      await assetsTab.exportHistoryButton.click()
+      await assetsTab.exportSelectedHistory()
       await assetDetails.confirmExportButton.click()
       const panel = assetsTab.exportHistoryPanel
       const cancel = panel.getByRole('button', { name: 'Cancel export' })
