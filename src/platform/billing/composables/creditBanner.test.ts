@@ -1,0 +1,28 @@
+import { expect, it } from 'vitest'
+
+import { dismissalKey } from './creditBanner'
+import type { CreditMessage } from './useStarterCredit'
+
+it('remembers each warning by user, workspace, grant and notice type', () => {
+  const notice: CreditMessage = {
+    userId: 'alice',
+    message: 'low_banner',
+    reason: 'low',
+    offer: {
+      workspace_id: 'one',
+      offer_ref: 'grant',
+      state: 'active',
+      scope: 'shared',
+    },
+  }
+  const key = dismissalKey(notice)
+  expect(dismissalKey({ ...notice })).toBe(key)
+  expect(dismissalKey({ ...notice, userId: 'bob' })).not.toBe(key)
+  expect(
+    dismissalKey({ ...notice, message: 'ended_banner', reason: 'expired' }),
+  ).not.toBe(key)
+  for (const change of [{ workspace_id: 'two' }, { offer_ref: 'other' }])
+    expect(
+      dismissalKey({ ...notice, offer: { ...notice.offer, ...change } }),
+    ).not.toBe(key)
+})
