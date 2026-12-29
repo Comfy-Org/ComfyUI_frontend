@@ -18,7 +18,17 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
+import { watchSyncEffect } from 'vue'
 
 import {
   isRootGraphDocBound,
@@ -131,6 +141,28 @@ describe('LGraph', () => {
     graph.remove(source)
 
     expect(graph._version).toBe(version + 1)
+  })
+
+  it('invalidates after a removed node has left the graph', () => {
+    const graph = new LGraph()
+    const source = new DummyNode()
+    const target = new DummyNode()
+    source.addOutput('value', 'number')
+    target.addInput('value', 'number')
+    graph.add(source)
+    graph.add(target)
+    source.connect(0, target, 0)
+    const seenAtInvalidation: unknown[] = []
+    const stop = watchSyncEffect(() => {
+      void graph._version
+      seenAtInvalidation.push(graph.getNodeById(source.id))
+    })
+    onTestFinished(stop)
+    seenAtInvalidation.length = 0
+
+    graph.remove(source)
+
+    expect(seenAtInvalidation).toEqual([null])
   })
 
   it('allows an empty graph to adopt a new ID', () => {

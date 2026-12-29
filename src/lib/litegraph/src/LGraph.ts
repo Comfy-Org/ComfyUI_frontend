@@ -1129,12 +1129,16 @@ export class LGraph
   }
 
   /**
-   * Increments the internal version counter.
+   * Increments the internal version counter. Inside
+   * {@link batchVersionUpdates} the increment is deferred until the batch
+   * ends, so readers invalidated by it see the finished mutation.
    */
   incrementVersion(): void {
-    if (this.versionBatchInvalidated) return
+    if (this.versionBatchDepth > 0) {
+      this.versionBatchInvalidated = true
+      return
+    }
     this._version++
-    if (this.versionBatchDepth > 0) this.versionBatchInvalidated = true
   }
 
   private versionBatchDepth = 0
@@ -1146,7 +1150,10 @@ export class LGraph
       return mutation()
     } finally {
       this.versionBatchDepth--
-      if (this.versionBatchDepth === 0) this.versionBatchInvalidated = false
+      if (this.versionBatchDepth === 0 && this.versionBatchInvalidated) {
+        this.versionBatchInvalidated = false
+        this._version++
+      }
     }
   }
 
