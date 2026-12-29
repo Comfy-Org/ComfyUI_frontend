@@ -479,7 +479,7 @@ function isLaterStamp(candidate: unknown, current: unknown): boolean {
 }
 
 /** Interior ids the document deleted and then added again. */
-export function readReaddedInteriors(doc: Y.Doc): Map<string, Set<string>> {
+function readReaddedInteriors(doc: Y.Doc): Map<string, Set<string>> {
   const result = new Map<string, Set<string>>()
   someDefinition(doc, (definition) => {
     const id = plain(definition.get('id'))
