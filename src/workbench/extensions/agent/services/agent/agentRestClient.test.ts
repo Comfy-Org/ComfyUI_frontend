@@ -6,6 +6,7 @@ import type {
 import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { withAgentAuth } from '@/platform/auth/agentAuth'
 import * as authRejection from '@/platform/auth/authRejection'
 import { api } from '@/scripts/api'
 import type {
@@ -13,12 +14,11 @@ import type {
   CloudWorkflowEntry,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-import { withAgentAuth } from './agentAuth'
 import { rememberPreviousCredentialForHandoff } from './agentOwnerHandoff'
 import { describeAgentRequestFailure } from './agentRequestFailure'
 
 vi.mock(import('@/scripts/api'))
-vi.mock(import('./agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 import {
   AgentApiError,

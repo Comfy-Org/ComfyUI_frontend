@@ -130,11 +130,12 @@
       <PromptPanel v-else-if="promptPanelStore.isPromptViewShown" />
       <PropertiesPanel v-else />
     </template>
-    <template v-if="showUI" #agent-panel="{ hasOpaqueNeighbor }">
+    <template v-if="showUI" #agent-panel="{ hasOpaqueNeighbor, dockSide }">
       <component
         :is="DockedAgentPanel"
         v-if="agentDocked && !linearMode"
         :has-opaque-neighbor="hasOpaqueNeighbor"
+        :dock-side="dockSide"
       />
     </template>
     <template #graph-canvas-panel>
@@ -210,7 +211,6 @@ import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitter
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
-import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
@@ -247,7 +247,8 @@ import {
 } from '@/platform/telemetry/workspaceRunEntry'
 import { useThemeService } from '@/platform/theme/themeService'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import WorkflowTabs from '@/platform/workflow/management/components/tabs/WorkflowTabs.vue'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
@@ -778,6 +779,7 @@ useEventListener(
 )
 
 let disposed = false
+let setupCanvas: HTMLCanvasElement | undefined
 const lateCustomNodeWork = new AbortController()
 const startupOwner = Symbol()
 
@@ -1325,7 +1327,12 @@ onMounted(async () => {
       hasLinkedTemplateNavigation,
     )
     if (disposed) return
-    await comfyApp.setup(canvas)
+    setupCanvas = canvas
+    try {
+      await comfyApp.setup(canvas)
+    } finally {
+      if (disposed) comfyApp.disposeCanvasResize(canvas)
+    }
     await themeService.loadCustomThemePresets()
     if (disposed) return
     canvasStore.canvas = comfyApp.canvas
@@ -1392,6 +1399,7 @@ onUnmounted(() => {
   })
   cleanupErrorHooks?.()
   cleanupErrorHooks = null
+  if (setupCanvas) comfyApp.disposeCanvasResize(setupCanvas)
 })
 
 useEventListener(

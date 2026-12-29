@@ -2,6 +2,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
+import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 
 const state = vi.hoisted(() => ({
   executionContext: {
@@ -25,10 +26,10 @@ vi.mock(import('@/platform/billing/telemetry/workspaceTelemetryContext'))
 vi.mock<unknown>(
   import('@/platform/telemetry/utils/getExecutionContext'),
   () => ({
-    getExecutionContext: () => {
+    getExecutionContext: vi.fn(() => {
       if (state.executionContextError) throw state.executionContextError
       return state.executionContext
-    },
+    }),
   }),
 )
 
@@ -103,6 +104,23 @@ describe('useRunButtonTelemetry', () => {
       workspace_role: 'member',
       workspace_tier: 'TEAM',
       auth_rail: 'web_session',
+    })
+  })
+
+  it('forwards is_app, search_id, and search_session_id from execution context', () => {
+    vi.mocked(getExecutionContext).mockReturnValueOnce({
+      ...state.executionContext,
+      api_node_count: 1,
+      toolkit_node_count: 0,
+      is_app: true,
+      search_id: 'search-run-1',
+      search_session_id: 'session-run-1',
+    })
+
+    expect(getRunButtonTelemetryProperties()).toMatchObject({
+      is_app: true,
+      search_id: 'search-run-1',
+      search_session_id: 'session-run-1',
     })
   })
 

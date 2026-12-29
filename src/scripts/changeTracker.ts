@@ -22,7 +22,10 @@ import {
   isCanvasCaptureBlocked,
   resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
+import {
+  cloneWorkflowState,
+  stringifyWorkflowState,
+} from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import {
   collectSubgraphDefinitions,
   parseFlattenableSubgraphDefinitions,
@@ -59,6 +62,38 @@ import {
 
 function clone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj))
+}
+
+function reuseUnchangedStrings(snapshot: unknown, previous: unknown): void {
+  if (Array.isArray(snapshot) && Array.isArray(previous)) {
+    reuseArrayStrings(snapshot, previous)
+    return
+  }
+  if (!isRecord(snapshot) || !isRecord(previous)) return
+
+  for (const key of Object.keys(snapshot)) {
+    if (!Object.hasOwn(previous, key)) continue
+    const value = snapshot[key]
+    const prior = previous[key]
+    if (typeof value === 'string' && value === prior) {
+      snapshot[key] = prior
+    } else if (typeof value === 'object' && value !== null) {
+      reuseUnchangedStrings(value, prior)
+    }
+  }
+}
+
+function reuseArrayStrings(snapshot: unknown[], previous: unknown[]): void {
+  const length = Math.min(snapshot.length, previous.length)
+  for (let i = 0; i < length; i++) {
+    const value = snapshot[i]
+    if (typeof value === 'string') {
+      const prior = previous[i]
+      if (value === prior) snapshot[i] = prior
+    } else if (typeof value === 'object' && value !== null) {
+      reuseUnchangedStrings(value, previous[i])
+    }
+  }
 }
 
 function withoutExecutionOrder(nodes: ComfyWorkflowJSON['nodes']) {
@@ -435,6 +470,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
    * Whether the redo/undo restoring is in progress.
    */
   _restoringState: boolean = false
+  private static lastEqualJson?: { canvas: string; active: string }
   private restoreChain?: Promise<void>
   private preview?: { interrupt: () => void; rollback: () => void }
 
@@ -628,8 +664,15 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
 
-    const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
-    if (!ChangeTracker.graphEqual(this.activeState, currentState)) {
+    const canvasJson = JSON.stringify(graph.serialize())
+    if (this.isKnownEqualTo(canvasJson)) return true
+
+    const currentState = JSON.parse(canvasJson) as ComfyWorkflowJSON
+    if (ChangeTracker.graphEqual(this.activeState, currentState)) {
+      const active = this.activeStateJson()
+      ChangeTracker.lastEqualJson =
+        active === undefined ? undefined : { canvas: canvasJson, active }
+    } else {
       const previousState = this.activeState
       const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
       if (
@@ -646,13 +689,28 @@ export class ChangeTracker implements WorkflowChangeTracker {
         this.redoQueue.length = 0
       }
 
-      this.activeState = currentState
-      this.updateModified(previousState)
+      this.commitCanvasSnapshot(currentState)
+      ChangeTracker.lastEqualJson = { canvas: canvasJson, active: canvasJson }
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
       void this.squashState()
     }
     return true
   }
+
+  private activeStateJson(): string | undefined {
+    return stringifyWorkflowState(
+      this.activeState,
+      'change_tracker_active_state',
+    )
+  }
+
+  private isKnownEqualTo(canvasJson: string): boolean {
+    const known = ChangeTracker.lastEqualJson
+    return (
+      known?.canvas === canvasJson && known.active === this.activeStateJson()
+    )
+  }
+
   squashState = useDebounceFn(() => {
     const graph = this.workflow.graph
     if (
@@ -672,11 +730,15 @@ export class ChangeTracker implements WorkflowChangeTracker {
     )
     if (!currentState) return
     if (ChangeTracker.graphEqual(this.activeState, currentState)) return
+    this.commitCanvasSnapshot(currentState)
+  }, 50)
 
+  private commitCanvasSnapshot(currentState: ComfyWorkflowJSON) {
     const previousState = this.activeState
+    reuseUnchangedStrings(currentState, previousState)
     this.activeState = currentState
     this.updateModified(previousState)
-  }, 50)
+  }
 
   /**
    * Marks the workflow modified and sends graphChanged with the committed

@@ -32,6 +32,19 @@
         >
           <i class="icon-[lucide--download]" />
         </Button>
+        <Button
+          v-if="showExportHistory"
+          :tooltip="$t('assetLineage.export.title')"
+          variant="inverted"
+          size="icon-lg"
+          type="button"
+          data-testid="assets-export-history-selected"
+          :aria-label="$t('assetLineage.export.title')"
+          class="hover:bg-background/10"
+          @click="emit('exportHistory')"
+        >
+          <i class="icon-[lucide--archive]" />
+        </Button>
         <template v-if="showDelete">
           <span class="h-6 w-px bg-background/20" aria-hidden="true" />
           <Button
@@ -55,14 +68,20 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 
-const { count, showDelete = true } = defineProps<{
+const {
+  count,
+  showDelete = true,
+  showExportHistory = false,
+} = defineProps<{
   count: number
   showDelete?: boolean
+  showExportHistory?: boolean
 }>()
 
 const emit = defineEmits<{
   deselect: []
   download: []
+  exportHistory: []
   delete: []
 }>()
 </script>

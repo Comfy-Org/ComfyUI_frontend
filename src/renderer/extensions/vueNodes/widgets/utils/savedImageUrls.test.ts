@@ -25,6 +25,15 @@ describe('savedImageUrls', () => {
     ])
   })
 
+  it.for([
+    { name: 'a string', asset_id: 'id-a' },
+    { name: 'null', asset_id: null },
+  ])('leaves $name asset_id out of the URL', ({ asset_id }) => {
+    expect(
+      savedImageUrls([{ filename: 'a.png', type: 'output', asset_id }]),
+    ).toEqual(['/api/view?filename=a.png&type=output'])
+  })
+
   it('appends the preview format and cache-busting params', () => {
     vi.spyOn(app, 'getPreviewFormatParam').mockReturnValue('&preview=webp')
     vi.spyOn(app, 'getRandParam').mockReturnValue('&rand=0.5')

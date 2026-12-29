@@ -9,11 +9,11 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
+import type { AgentCredentialRail } from '@/platform/auth/agentAuth'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { AuthStoreError } from '@/platform/auth/stores/authStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
 import {
   agentConsentErrorTags,
@@ -31,13 +31,10 @@ vi.mock(import('@/platform/settings/globalSettingsApi'), () => ({
   getGlobalSetting: accountApi.get,
   setGlobalSetting: accountApi.set,
 }))
-vi.mock(
-  import('@/workbench/extensions/agent/services/agent/agentAuth'),
-  () => ({
-    agentSettingsAuthHeader: accountApi.header,
-    agentSettingsCredentialRail: accountApi.rail,
-  }),
-)
+vi.mock(import('@/platform/auth/agentAuth'), () => ({
+  agentSettingsAuthHeader: accountApi.header,
+  agentSettingsCredentialRail: accountApi.rail,
+}))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 const stored: GlobalSetting = {

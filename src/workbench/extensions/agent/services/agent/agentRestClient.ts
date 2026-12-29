@@ -24,6 +24,7 @@ import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { z } from 'zod'
 
+import { withAgentAuth } from '@/platform/auth/agentAuth'
 import type {
   AuthRejectionStatus,
   AuthRejectionTags,
@@ -70,7 +71,6 @@ import type {
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import { refusedAttachmentsMessage } from '@/workbench/extensions/agent/utils/attachmentMessages'
 
-import { withAgentAuth } from './agentAuth'
 import { takePendingPreviousCredential } from './agentOwnerHandoff'
 import {
   agentRequestFailureFingerprint,
@@ -1524,11 +1524,12 @@ export function createAgentRestClient() {
   async function cancelMessage(
     threadId: string,
     messageId: string,
+    options: { signal?: AbortSignal } = {},
   ): Promise<AgentCancelAccepted> {
     return request(
       'cancel_thread_message',
       `/agent/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/cancel`,
-      jsonInit('POST', {}),
+      { ...jsonInit('POST', {}), signal: options.signal },
       zAgentCancelAccepted,
     )
   }

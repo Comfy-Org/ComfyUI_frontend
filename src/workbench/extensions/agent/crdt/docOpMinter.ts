@@ -70,6 +70,10 @@ import {
 } from '@/utils/graphTraversalUtil'
 
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
+import {
+  docIndexesPastUnbacked,
+  uniqueUnbackedNames,
+} from './agentSubgraphDefinitions'
 import type { GraphOperation } from './graphOperations'
 import {
   SUBSCRIBE_ACK_MAX_TIMEOUTS,
@@ -170,8 +174,12 @@ export interface DocOpMinterDeps {
     address: InteriorNodeAddress,
     targetSlot: number,
   ): boolean
-  /** The bound document's identity and whether its subscribe baseline is integrated, or null when none is subscribed. */
-  boundDoc?(): { identity: object; caughtUp: boolean } | null
+  /**
+   * The bound document's identity, or null when none is subscribed.
+   * `caughtUp`: nothing more is owed before an edit is judged. `integrated`:
+   * the subscribe baseline is in, so the document can answer route queries.
+   */
+  boundDoc?(): BoundDoc | null
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
   /**
    * A deferred link edit on a grown input ended without reaching the host:
@@ -285,7 +293,8 @@ type PendingLinkOp =
       target: DisconnectTarget
     }
 
-/** Why an interior add or link stays local; sent as the report's `reason` tag. */
+type BoundDoc = { identity: object; caughtUp: boolean; integrated: boolean }
+
 type InteriorRefusal =
   | 'subgraph_io_endpoint'
   | 'no_sole_host'
@@ -295,6 +304,11 @@ type InteriorRefusal =
   | 'input_not_in_doc'
   | 'input_fed_from_io'
   | 'doc_refused'
+  | 'doc_unbound'
+  | 'doc_unread'
+  | 'doc_replaced'
+  | 'root_switched'
+  | 'catch_up_timeout'
 
 type InteriorConnect = {
   path: [string]
@@ -508,24 +522,74 @@ function promotedHostWrite(
   if (!deps.mayWritePromotedHost(event.nodeId))
     return { reason: 'doc_not_synced' }
   const doc = deps.docPromotedWidgets(event.nodeId)
-  if (doc !== null && !documentAcceptsLiveIndex(doc, liveNames))
-    return { reason: 'layout_drift', liveNames, doc }
-  return promotedHostPayload(node, event.nodeId, valueIndex)
+  if (doc === null) return promotedHostPayload(node, event.nodeId, valueIndex)
+  return (
+    documentPromotedPayload(node, event.nodeId, valueIndex, liveNames, doc) ?? {
+      reason: 'layout_drift',
+      liveNames,
+      doc,
+    }
+  )
+}
+
+function documentPromotedPayload(
+  node: LGraphNode,
+  nodeId: NodeId,
+  valueIndex: number,
+  liveNames: readonly string[],
+  doc: DocPromotedWidgets,
+): PromotedHostWrite | null {
+  if (documentAcceptsLiveIndex(doc, liveNames))
+    return promotedHostPayload(node, nodeId, valueIndex)
+  const docIndexes = indexesPastDeletedInteriors(node, doc, liveNames)
+  if (docIndexes === null || doc.valueCount === null) return null
+  return promotedHostPayload(node, nodeId, valueIndex, {
+    docIndexes,
+    valueCount: doc.valueCount,
+  })
+}
+
+function indexesPastDeletedInteriors(
+  node: LGraphNode,
+  doc: DocPromotedWidgets,
+  liveNames: readonly string[],
+): number[] | null {
+  if (!node.isSubgraphNode()) return null
+  const docUnbacked = new Set(doc.unbackedNames ?? [])
+  const liveUnbacked = uniqueUnbackedNames(node.subgraph.inputs)
+  return docIndexesPastUnbacked(
+    doc.promotedNames,
+    doc.valueCount,
+    liveNames,
+    (name) => docUnbacked.has(name) && liveUnbacked.has(name),
+  )
 }
 
 function promotedHostPayload(
   node: LGraphNode,
   nodeId: NodeId,
   valueIndex: number,
+  mapping?: { docIndexes: readonly number[]; valueCount: number },
 ): PromotedHostWrite {
+  const live = promotedHostInputs(node).map((input, index) => {
+    if (index === valueIndex) return undefined
+    const value = input.readValue()
+    return isWidgetValue(value) ? value : undefined
+  })
+  if (!mapping)
+    return {
+      value_index: valueIndex,
+      instance_path: [String(nodeId)],
+      host_widgets_values: live,
+    }
+  const { docIndexes, valueCount } = mapping
+  const host_widgets_values: unknown[] = Array.from({ length: valueCount })
+  for (const [index, docIndex] of docIndexes.entries())
+    host_widgets_values[docIndex] = live[index]
   return {
-    value_index: valueIndex,
+    value_index: docIndexes[valueIndex],
     instance_path: [String(nodeId)],
-    host_widgets_values: promotedHostInputs(node).map((input, index) => {
-      if (index === valueIndex) return undefined
-      const value = input.readValue()
-      return isWidgetValue(value) ? value : undefined
-    }),
+    host_widgets_values,
   }
 }
 
@@ -1187,7 +1251,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     reason?: InteriorRefusal,
   ): void {
     reportOnce(
-      `${action}:${graph.id}:interior`,
+      `${action}:${graph.id}:interior${reason ? `:${reason}` : ''}`,
       `Subgraph-interior ${action} has no wire op; the bound doc diverges from the local graph`,
       `agent_crdt_unrepresentable_subgraph_${action}`,
       { graphId: graph.rootGraph.id, ownerGraphId: graph.id, entityId },
@@ -1365,8 +1429,33 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       })
       return null
     }
-    reportUnrepresentableInterior(graph, 'node_delete', nodeId)
+    reportUnrepresentableInterior(
+      graph,
+      'node_delete',
+      nodeId,
+      routeRefusal(graph, doc ?? null),
+    )
     return null
+  }
+
+  /** The first gate of `interiorDeleteRoute` that refused. */
+  function routeRefusal(graph: LGraph, doc: BoundDoc | null): InteriorRefusal {
+    if (!soleRootHost(graph)) return 'no_sole_host'
+    if (!doc) return 'doc_unbound'
+    return doc.integrated && deps.docRoutesInteriorThroughHost
+      ? 'doc_refused'
+      : 'doc_unread'
+  }
+
+  function heldDeleteRefusal(
+    graph: LGraph,
+    doc: BoundDoc | null,
+    held: HeldInteriorDelete,
+  ): InteriorRefusal {
+    if (!doc) return 'doc_unbound'
+    if (doc.identity !== held.doc) return 'doc_replaced'
+    if (deps.boundRootGraphId() !== held.rootGraphId) return 'root_switched'
+    return doc.caughtUp ? routeRefusal(graph, doc) : 'catch_up_timeout'
   }
 
   function interiorDeleteRoute(
@@ -1432,7 +1521,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         ? interiorDeleteRoute(graph, nodeId, removedLinks)
         : null
     if (!route) {
-      reportUnrepresentableInterior(graph, 'node_delete', nodeId)
+      reportUnrepresentableInterior(
+        graph,
+        'node_delete',
+        nodeId,
+        heldDeleteRefusal(graph, doc ?? null, entry),
+      )
       return
     }
     schedule({
@@ -1573,22 +1667,33 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const liveNames = promotedHostInputs(entry.host).map(
       ({ input }) => input.name,
     )
-    if (isEqual(liveNames, [...entry.mintedNames]))
-      return [
-        {
-          ...entry.operation,
-          promoted: promotedHostPayload(
+    if (!isEqual(liveNames, [...entry.mintedNames])) {
+      refuseWidgetWrite(entry.rootGraphId, entry.event, {
+        reason: 'layout_changed',
+        mintedNames: entry.mintedNames,
+        liveNames,
+      })
+      return []
+    }
+    const valueIndex = liveNames.indexOf(entry.event.name)
+    const doc = deps.docPromotedWidgets(entry.event.nodeId)
+    const promoted =
+      doc === null
+        ? promotedHostPayload(entry.host, entry.event.nodeId, valueIndex)
+        : documentPromotedPayload(
             entry.host,
             entry.event.nodeId,
-            liveNames.indexOf(entry.event.name),
-          ),
-        },
-      ]
-    refuseWidgetWrite(entry.rootGraphId, entry.event, {
-      reason: 'layout_changed',
-      mintedNames: entry.mintedNames,
-      liveNames,
-    })
+            valueIndex,
+            liveNames,
+            doc,
+          )
+    if (promoted) return [{ ...entry.operation, promoted }]
+    if (doc !== null)
+      refuseWidgetWrite(entry.rootGraphId, entry.event, {
+        reason: 'layout_drift',
+        liveNames,
+        doc,
+      })
     return []
   }
 
@@ -2407,11 +2512,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   // The same gate also answers litegraph's mint-time question: a graph whose
   // edits reach the doc is a graph the agent mints into too, and must mint
   // node ids from the disjoint range (`idAllocation.ts`).
+  // A canvas graph that is not the bound workflow's (a new tab before its
+  // workflow is adopted) mints ordinary local ids.
   const unregisterDocBoundProbe = registerDocBoundRootGraphProbe(() => {
     if (!deps.isEnabled() || !deps.isDocBound()) return null
     const graph = deps.getGraph()
     if (!graph) return null
-    return graph.rootGraph.id
+    const rootGraphId = graph.rootGraph.id
+    const boundRootGraphId = deps.boundRootGraphId()
+    return boundRootGraphId === null || boundRootGraphId === rootGraphId
+      ? rootGraphId
+      : null
   })
 
   function defersLinkIntent(

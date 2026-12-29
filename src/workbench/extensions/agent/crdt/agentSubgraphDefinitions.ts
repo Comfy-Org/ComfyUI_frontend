@@ -411,7 +411,10 @@ function isEndpointId(value: unknown): value is string | number {
   return typeof value === 'string' || typeof value === 'number'
 }
 
-function readInteriorLink(key: string, source: unknown): InteriorLink | null {
+export function readInteriorLink(
+  key: string,
+  source: unknown,
+): InteriorLink | null {
   const link = objectFormLink(plain(source))
   if (typeof link !== 'object' || link === null) return null
   const rawId: unknown = Reflect.get(link, 'id')
@@ -778,6 +781,8 @@ export interface DocPromotedWidgets {
   valueCount: number | null
   declaredNames: readonly string[]
   promotedNames: readonly string[] | null | undefined
+  /** Declared inputs with no remaining boundary links. */
+  unbackedNames?: readonly string[]
 }
 
 /** Null when the document holds no such node. */
@@ -801,6 +806,7 @@ export function readDocPromotedWidgets(
       node,
       String(node.get('type') ?? ''),
     ),
+    unbackedNames: unbackedInputNames(doc, String(node.get('type') ?? '')),
   }
 }
 
@@ -889,6 +895,57 @@ function promotedInputNames(
     if (readField(input, 'widget') === undefined) return []
     return [name, ...ownedOptionWidgets(name)]
   })
+}
+
+/** Return only uniquely declared inputs with explicitly empty boundary links. */
+export function uniqueUnbackedNames(
+  inputs: readonly { name: string; linkIds: unknown }[],
+): Set<string> {
+  const seen = new Set<string>()
+  const eligible = new Set<string>()
+  for (const { name, linkIds } of inputs) {
+    if (seen.has(name)) eligible.delete(name)
+    else if (Array.isArray(linkIds) && linkIds.length === 0) eligible.add(name)
+    seen.add(name)
+  }
+  return eligible
+}
+
+export function unbackedInputNames(doc: Y.Doc, definitionId: string): string[] {
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return []
+  const inputs = namedInputs(definition.get('inputs')) ?? []
+  return [
+    ...uniqueUnbackedNames(
+      inputs.map(([name, input]) => ({
+        name,
+        linkIds: plain(readField(input, 'linkIds')),
+      })),
+    ),
+  ]
+}
+
+/** Map live slots to document indexes, skipping only verified stale slots. */
+export function docIndexesPastUnbacked(
+  docNames: readonly string[] | null | undefined,
+  valueCount: number | null,
+  liveNames: readonly string[],
+  unbackedOnBothSides: (name: string) => boolean,
+): number[] | null {
+  if (!docNames || valueCount !== docNames.length) return null
+  if (docNames.length <= liveNames.length) return null
+  if (new Set(docNames).size !== docNames.length) return null
+  const live = new Set(liveNames)
+  if (live.size !== liveNames.length) return null
+  const indexes: number[] = []
+  for (const [index, name] of docNames.entries()) {
+    if (live.has(name)) indexes.push(index)
+    else if (!unbackedOnBothSides(name)) return null
+  }
+  if (indexes.length !== liveNames.length) return null
+  return indexes.every((docIndex, i) => docNames[docIndex] === liveNames[i])
+    ? indexes
+    : null
 }
 
 /** Input names the document's own copy of a subgraph definition declares. */
