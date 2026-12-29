@@ -10,6 +10,10 @@ import { i18n } from '@/i18n'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
@@ -22,6 +26,9 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 import { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 import { useAgentWorkflowSelection } from './useAgentWorkflowSelection'
 
+// Most cases model Cloud, which serves the exact sidebar-path lookup.
+const distribution = vi.hoisted(() => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => distribution)
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@comfyorg/telemetry'))
@@ -156,7 +163,10 @@ function listing(
 }
 
 describe('historical workflow restoration', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    distribution.isCloud = true
+  })
 
   it.for([false, true])(
     'switches to a known open target without refreshing Cloud metadata (bound: %s)',
@@ -1970,7 +1980,10 @@ describe('historical workflow restoration', () => {
 })
 
 describe('picking a workflow reference', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    distribution.isCloud = true
+  })
 
   it('does not save a second copy when loading the tab finds it already saved', async () => {
     const { selection, workflows, listCloudWorkflows } = setup()
@@ -2143,5 +2156,150 @@ describe('picking a workflow reference', () => {
     finishSave()
     expect(await saving).toMatchObject({ id: 'wf-scratch' })
     expect(selection.savingReferenceFor('thread:a')).toBe(false)
+  })
+})
+
+// FRONT-5476: the exact sidebar-path lookup is a Cloud endpoint. The
+// Desktop/Local agent host serves only `/workflows` and `/workflows/{id}`, so
+// that lookup answers 404 there and used to mark an open, bound chat target
+// unavailable until the user switched tabs.
+describe('restoring a chat target on Desktop/Local', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    distribution.isCloud = false
+  })
+
+  function openSaved(
+    workflows: ReturnType<typeof useWorkflowStore>,
+    path = 'workflows/saved.json',
+  ) {
+    const saved = createMockLoadedWorkflow({
+      path,
+      filename: 'saved',
+      isTemporary: false,
+    })
+    saved.load = vi.fn(async () => saved)
+    workflows.attachWorkflow(saved)
+    workflows.openWorkflowsInBackground({ right: [saved.path] })
+    return saved
+  }
+
+  it('returns to the tab bound to the chat without the Cloud-only path lookup', async () => {
+    const {
+      selection,
+      workflows,
+      bindings,
+      panel,
+      getWorkflowSidebarFile,
+      warnRestoreFailed,
+    } = setup()
+    const saved = openSaved(workflows)
+    bindings.bind('wf-saved', saved.path)
+    getWorkflowSidebarFile.mockRejectedValue(
+      new AgentApiError('Not Found', 404, undefined),
+    )
+
+    expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
+      ready: true,
+      committedWorkflowId: 'wf-saved',
+    })
+
+    expect(getWorkflowSidebarFile).not.toHaveBeenCalled()
+    expect(workflows.activeWorkflow?.path).toBe(saved.path)
+    expect(panel.selectedWorkflow?.path).toBe(saved.path)
+    expect(panel.targetUnavailable).toBe(false)
+    expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
+    expect(warnRestoreFailed).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    {
+      loadedId: 'graph-a',
+      committedWorkflowId: 'wf-saved',
+      selectedPath: 'workflows/saved.json',
+      unavailable: false,
+      boundId: 'wf-saved',
+    },
+    {
+      loadedId: 'graph-b',
+      committedWorkflowId: null,
+      selectedPath: null,
+      unavailable: true,
+      boundId: undefined,
+    },
+  ])(
+    'checks the document a closed bound tab loads before binding it (loads $loadedId)',
+    async ({
+      loadedId,
+      committedWorkflowId,
+      selectedPath,
+      unavailable,
+      boundId,
+    }) => {
+      localStorage.setItem(
+        StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+        JSON.stringify({
+          'wf-saved': {
+            tabPath: 'workflows/saved.json',
+            graphId: 'graph-a',
+            confirmedAt: Date.now(),
+          },
+        }),
+      )
+      const { selection, workflows, bindings, panel, getWorkflowSidebarFile } =
+        setup()
+      const saved = createMockLoadedWorkflow({
+        path: 'workflows/saved.json',
+        filename: 'saved',
+        isTemporary: false,
+      })
+      saved.load = vi.fn(async () => {
+        saved.activeState = { ...saved.activeState, id: loadedId }
+        return saved
+      })
+      workflows.attachWorkflow(saved)
+
+      expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId,
+      })
+
+      expect(getWorkflowSidebarFile).not.toHaveBeenCalled()
+      expect(panel.selectedWorkflow?.path ?? null).toBe(selectedPath)
+      expect(panel.targetUnavailable).toBe(unavailable)
+      expect(bindings.workflowIdFor(saved.path)).toBe(boundId)
+    },
+  )
+
+  it('does not route an unbound chat to a same-named tab in another folder', async () => {
+    const { selection, workflows, panel, current, getWorkflowSidebarFile } =
+      setup()
+    openSaved(workflows, 'workflows/other-folder/saved.json')
+    getWorkflowSidebarFile.mockRejectedValue(
+      new AgentApiError('Not Found', 404, undefined),
+    )
+
+    expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
+      ready: true,
+      committedWorkflowId: null,
+    })
+
+    expect(workflows.activeWorkflow?.path).toBe(current.path)
+    expect(panel.selectedWorkflow).toBeNull()
+    expect(panel.targetUnavailable).toBe(true)
+  })
+
+  it('still checks the exact path on Cloud for a bound tab', async () => {
+    distribution.isCloud = true
+    const { selection, workflows, bindings, getWorkflowSidebarFile } = setup()
+    const saved = openSaved(workflows)
+    bindings.bind('wf-saved', saved.path)
+
+    expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
+      ready: true,
+      committedWorkflowId: 'wf-saved',
+    })
+
+    expect(getWorkflowSidebarFile).toHaveBeenCalledWith('wf-saved')
   })
 })
