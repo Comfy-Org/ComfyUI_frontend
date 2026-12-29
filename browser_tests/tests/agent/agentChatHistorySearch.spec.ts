@@ -105,7 +105,7 @@ test.describe('Agent chat history search', { tag: ['@cloud', '@ui'] }, () => {
       row.getByText(enMessages.agent.historyMatchWorkflow),
     ).toBeHidden()
 
-    await page.setViewportSize({ width: 200, height: 720 })
+    await page.setViewportSize({ width: 180, height: 720 })
 
     await expect
       .poll(() =>
