@@ -1,7 +1,9 @@
+import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import {
   CLEAR_PIXEL,
@@ -9,6 +11,7 @@ import {
   nodeIdOfType,
   overlayPixelAt,
   paintMarkers,
+  screenPixelAt,
 } from '@e2e/fixtures/utils/nodeForeground'
 
 test.describe(
@@ -31,6 +34,9 @@ test.describe(
         await expect
           .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
           .toBe(FOREGROUND_MARKER)
+        await expect
+          .poll(() => screenPixelAt(comfyPage, painter))
+          .toBe(FOREGROUND_MARKER)
       })
 
       await test.step('a node stacked above hides the marker', async () => {
@@ -50,6 +56,21 @@ test.describe(
       })
     })
 
+    test('draws at the node opacity setting', async ({ comfyPage }) => {
+      const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
+      const target = await nodeIdOfType(comfyPage, 'KSampler')
+      await paintMarkers(comfyPage, painter, target)
+      const markerAlpha = () =>
+        overlayPixelAt(comfyPage, painter, 'corner').then((pixel) =>
+          Number(pixel.split(',')[3]),
+        )
+      await expect.poll(markerAlpha).toBe(255)
+
+      await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.5)
+
+      await expect.poll(markerAlpha).toBeCloseTo(128, -1)
+    })
+
     test('a throwing hook that unbalances save and restore does not stop other nodes drawing', async ({
       comfyPage,
     }) => {
@@ -60,6 +81,7 @@ test.describe(
         await comfyPage.vueNodes.getFixtureByTitle('Empty Latent Image')
       ).select()
       await paintMarkers(comfyPage, painter, broken)
+      using consoleErrors = collectConsoleErrors(comfyPage.page)
       await comfyPage.page.evaluate((broken) => {
         window.app!.graph.getNodeById(broken)!.onDrawForeground = (ctx) => {
           const { dataset } = ctx.canvas
@@ -105,6 +127,13 @@ test.describe(
           .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
           .toBe(CLEAR_PIXEL)
         expect(await brokenHookCalls()).toBe('1')
+        expect(
+          consoleErrors.errors.filter((error) =>
+            error.startsWith(
+              `${REPORTED_ERROR_PREFIX}error_rendering_node_foreground`,
+            ),
+          ),
+        ).toHaveLength(1)
         expect(await overlayPixelAt(comfyPage, broken, 'corner')).toBe(
           CLEAR_PIXEL,
         )

@@ -4,11 +4,14 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { clipToNodeShape } from '@/renderer/core/canvas/litegraph/clipToNodeShape'
+import { readNodePosition } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { vueNodeOpacity } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 
 interface ForegroundStyle {
   nodeOpacity: number
   outlineColor: string
+  roundRadius: number
 }
 
 const failedCallbacks = new WeakMap<
@@ -50,8 +53,19 @@ function drawForeground(
   node: LGraphNode,
   style: ForegroundStyle,
 ) {
+  const hook = node.onDrawForeground
+  if (!hook) return
+  const [x, y] = readNodePosition(node)
   ctx.save()
-  ctx.translate(node.pos[0], node.pos[1])
+  ctx.translate(x, y)
+  if (node.clip_area)
+    clipToNodeShape(
+      ctx,
+      node.renderingShape,
+      node.renderingSize,
+      style.roundRadius,
+    )
+  ctx.beginPath()
   ctx.globalAlpha = renderedOpacity(node, style)
   ctx.font = canvas.inner_text_font
   ctx.strokeStyle = style.outlineColor
@@ -68,9 +82,9 @@ function drawForeground(
     restore.call(ctx)
   }
   try {
-    node.onDrawForeground?.(ctx, canvas, canvas.canvas)
+    hook.call(node, ctx, canvas, canvas.canvas)
   } catch (error) {
-    failedCallbacks.set(node, node.onDrawForeground)
+    failedCallbacks.set(node, hook)
     canvas.setDirty(true)
     reportError(error, {
       surface: 'graph',
@@ -82,6 +96,7 @@ function drawForeground(
     ctx.restore = restore
     for (; unmatchedSaves > 0; unmatchedSaves--) ctx.restore()
     ctx.restore()
+    ctx.beginPath()
   }
 }
 
