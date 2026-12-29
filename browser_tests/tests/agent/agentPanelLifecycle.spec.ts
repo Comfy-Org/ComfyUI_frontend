@@ -3,7 +3,10 @@ import {
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
+import { createMockRelease } from '@e2e/fixtures/helpers/HelpCenterHelper'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -270,6 +273,63 @@ test.describe(
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width + 1)
       await expect(page.getByTestId('integrated-tab-bar-actions')).toBeVisible()
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26175
+    for (const [width, height] of [
+      [500, 500],
+      [1600, 900],
+    ] as const) {
+      test(`FRONT-5480 closes maximized Agent with What's New at ${width}x${height}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height })
+        await page.addInitScript(() => {
+          localStorage.setItem('Comfy.AgentPanel.autoOpenEnded', 'true')
+        })
+        await bootAgentApp(page, true, {
+          settings: { 'Comfy.Notification.ShowVersionUpdates': true },
+          beforeNavigate: async () => {
+            await page.route('**/releases**', (route) =>
+              route.fulfill({
+                json: [
+                  createMockRelease({
+                    version: mockSystemStats.system.comfyui_version,
+                  }),
+                ],
+              }),
+            )
+          },
+        })
+
+        const agent = new AgentPanel(page)
+        const popup = page.locator('.whats-new-popup')
+        await expect(popup).toBeVisible()
+        await agent.open()
+        const panel = agent.dockedPanel
+        await panel
+          .getByRole('button', { name: enMessages.agent.maximize })
+          .click()
+        await expect(
+          panel.getByRole('button', { name: enMessages.agent.minimize }),
+        ).toBeVisible()
+        await expect(popup).toBeVisible({ visible: width !== 500 })
+        await agent.close()
+        await expect(popup).toBeVisible()
+        await popup.getByRole('button', { name: enMessages.g.close }).click()
+        await expect(popup).toBeHidden()
+
+        const canvas = page.locator('#graph-canvas')
+        await canvas.click({ button: 'right' })
+        await new ContextMenu(page).waitForOpen()
+        await page.keyboard.press('Escape')
+        await page.reload()
+        await expect(canvas).toBeVisible()
+        await expect(
+          page.getByRole('button', { name: OPEN_AGENT_LABEL, exact: true }),
+        ).toHaveAttribute('aria-pressed', 'false')
+        await expect(panel).toBeHidden()
+      })
+    }
 
     test('shrinks a maximized panel to stay inside a narrowed window', async ({
       page,
