@@ -23,7 +23,7 @@ import type { EffectScope, Ref, ShallowRef } from 'vue'
 
 import { assert } from '@/base/assert'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { reportAgentSocketCredentialRefused } from '@/platform/auth/agentAuth'
 import { createUuidv4 } from '@/utils/uuid'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -755,6 +755,18 @@ export function useAgentCrdtFollower(
       ) ?? false,
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
       follower.value?.docAddsInteriorThroughHost(address) ?? false,
+    docInteriorDeleteId: (
+      hostId: NodeId,
+      definitionId: string,
+      removed: { id: NodeId | string; node?: LGraphNode },
+      interiorLinkIds: readonly (NodeId | string)[],
+    ) =>
+      follower.value?.docInteriorDeleteId(
+        hostId,
+        definitionId,
+        removed,
+        interiorLinkIds,
+      ),
     unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
       follower.value?.unechoedInteriorAdd(address, take) ?? false,
     boundDoc: () => follower.value?.boundDoc() ?? null,
@@ -2345,6 +2357,32 @@ function startAgentCrdtFollower(
         String(interiorNodeId),
         interiorLinkIds.map(String),
       ),
+    docInteriorDeleteId: (
+      hostId: NodeId,
+      definitionId: string,
+      removed: { id: NodeId | string; node?: LGraphNode },
+      interiorLinkIds: readonly (NodeId | string)[],
+    ) => {
+      if (!bridge.isSubscribeBaselineIntegrated) return undefined
+      const doc = bridge.follower.doc
+      const docId = projection.docInteriorIdOfLive(
+        doc,
+        definitionId,
+        String(removed.id),
+        removed.node,
+      )
+      if (docId === undefined) return undefined
+      return docRoutesInteriorThroughHost(
+        doc,
+        String(hostId),
+        definitionId,
+        docId,
+        interiorLinkIds.map(String),
+        { documentId: docId !== String(removed.id) },
+      )
+        ? docId
+        : undefined
+    },
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false
       const route = interiorRoute(address)

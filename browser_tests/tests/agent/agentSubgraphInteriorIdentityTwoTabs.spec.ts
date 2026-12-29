@@ -721,10 +721,15 @@ const OUTPUT_PROMPT_ID = 20
 const OUTPUT_PROMPT_TEXT = 'output prompt'
 
 /**
- * The seed with subgraph outputs `names`, and a third prompt, whose id no
- * root node shares, feeding the output at `fed` over interior link 40.
+ * The seed with subgraph outputs `names` and a third prompt, whose id no root
+ * node shares. Interior `feeder` (that prompt by default) feeds the output at
+ * `fed` over interior link 40.
  */
-function seedWithPromptOutputs(names: string[], fed: number): typeof seed {
+function seedWithPromptOutputs(
+  names: string[],
+  fed: number,
+  feeder = OUTPUT_PROMPT_ID,
+): typeof seed {
   const saved = structuredClone(seed)
   const workflow = saved as unknown as MutableWorkflow
   const inner = workflow.definitions.subgraphs[0] as MutableDefinition & {
@@ -748,13 +753,15 @@ function seedWithPromptOutputs(names: string[], fed: number): typeof seed {
   }))
   inner.links.push({
     id: OUTPUT_LINK_ID,
-    origin_id: OUTPUT_PROMPT_ID,
+    origin_id: feeder,
     origin_slot: 0,
     target_id: -20,
     target_slot: fed,
     type: 'CONDITIONING',
   } as { id: number })
-  prompt.outputs[0].links = [OUTPUT_LINK_ID]
+  const origin = inner.nodes.find((n) => n.id === feeder)
+  if (!origin) throw new Error(`Seed has no interior ${feeder}`)
+  origin.outputs[0].links = [OUTPUT_LINK_ID]
   inner.state.lastLinkId = OUTPUT_LINK_ID
   ;(inner.state as { lastNodeId?: number }).lastNodeId = OUTPUT_PROMPT_ID
   instance.outputs = names.map((name) => ({
@@ -817,6 +824,10 @@ test.describe(
       await expect
         .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
         .toContainEqual(remaining)
+      expect(
+        socket.heldClientOps().map((op) => op.op),
+        'the deletion was sent',
+      ).toContain('delete_node')
       const [held] = socket.heldClientOps()
       await socket.beginAgentOutage()
       socket.dropHeldClientOps()
@@ -1449,70 +1460,187 @@ test.describe(
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#pullrequestreview-6543670378
     // The output a refused deletion's prompt fed is found by its id, not by
     // the slot index the document recorded before this tab edited its outputs.
-    for (const { change, names, fed, removed, expected } of [
+    // The second case deletes the twin prompt, which load renumbers because
+    // root node 12 also holds its document id.
+    for (const { prompt, feeder, text, others } of [
       {
-        change: 'an earlier output was removed',
-        names: ['spare', 'chosen'],
-        fed: 1,
-        removed: 'spare',
-        expected: [{ name: 'chosen', from: [OUTPUT_PROMPT_TEXT] }],
+        prompt: 'prompt',
+        feeder: OUTPUT_PROMPT_ID,
+        text: OUTPUT_PROMPT_TEXT,
+        others: [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT],
       },
       {
-        change: 'the output it fed was removed',
-        names: ['chosen', 'spare'],
-        fed: 0,
-        removed: 'chosen',
-        expected: [{ name: 'spare', from: [] }],
+        prompt: 'renumbered prompt',
+        feeder: 12,
+        text: AGENT_SUBGRAPH_TWIN_TEXT,
+        others: [AGENT_SUBGRAPH_INITIAL_TEXT, OUTPUT_PROMPT_TEXT],
       },
     ])
-      test(`a refused held deletion reconnects only the output its prompt fed when ${change}`, async ({
-        browser,
-        agentFlagEnabled,
-      }) => {
-        test.setTimeout(240000)
-        const saved = seedWithPromptOutputs(names, fed)
-        const host = agentSubgraphHostDocFor(saved)
-        const live = await openTwoTabs(browser, agentFlagEnabled, host, saved)
-        try {
-          const [local] = live.tabs
-          const [socket] = live.sockets
-          await expect
-            .poll(() => outputFeeds(local.page), { timeout: 15_000 })
-            .toEqual(
-              names.map((name, index) => ({
-                name,
-                from: index === fed ? [OUTPUT_PROMPT_TEXT] : [],
-              })),
-            )
-          await deleteThenReloadOffline(local, socket, OUTPUT_PROMPT_ID)
-          await local.page.evaluate((name) => {
-            const graph = window.app!.canvas.graph!
-            const subgraph = graph.rootGraph.subgraphs.get(graph.id)!
-            subgraph.removeOutput(
-              subgraph.outputs.find((output) => output.name === name)!,
-            )
-          }, removed)
+      for (const { change, names, fed, removed, expected } of [
+        {
+          change: 'an earlier output was removed',
+          names: ['spare', 'chosen'],
+          fed: 1,
+          removed: 'spare',
+          expected: [{ name: 'chosen', from: [text] }],
+        },
+        {
+          change: 'the output it fed was removed',
+          names: ['chosen', 'spare'],
+          fed: 0,
+          removed: 'chosen',
+          expected: [{ name: 'spare', from: [] }],
+        },
+      ])
+        test(`a refused held deletion reconnects only the output its ${prompt} fed when ${change}`, async ({
+          browser,
+          agentFlagEnabled,
+        }) => {
+          test.setTimeout(240000)
+          const saved = seedWithPromptOutputs(names, fed, feeder)
+          const host = agentSubgraphHostDocFor(saved)
+          const live = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+          try {
+            const [local] = live.tabs
+            const [socket] = live.sockets
+            await expect
+              .poll(() => outputFeeds(local.page), { timeout: 15_000 })
+              .toEqual(
+                names.map((name, index) => ({
+                  name,
+                  from: index === fed ? [text] : [],
+                })),
+              )
+            const liveId = (await promptIdsByText(local.page))[text]
+            await deleteThenReloadOffline(local, socket, Number(liveId), others)
+            await local.page.evaluate((name) => {
+              const graph = window.app!.canvas.graph!
+              const subgraph = graph.rootGraph.subgraphs.get(graph.id)!
+              subgraph.removeOutput(
+                subgraph.outputs.find((output) => output.name === name)!,
+              )
+            }, removed)
 
-          // The host turns the resent deletion away.
-          socket.rejectHumanBatches(1)
-          await reattach(local, socket)
+            // The host turns the resent deletion away.
+            socket.rejectHumanBatches(1)
+            await reattach(local, socket)
 
-          await expect
-            .poll(() => livePromptTexts(local.page), { timeout: 30_000 })
-            .toEqual(
-              [
-                AGENT_SUBGRAPH_INITIAL_TEXT,
-                AGENT_SUBGRAPH_TWIN_TEXT,
-                OUTPUT_PROMPT_TEXT,
-              ].sort((a, b) => a.localeCompare(b)),
-            )
-          await expect
-            .poll(() => outputFeeds(local.page), { timeout: 15_000 })
-            .toEqual(expected)
-        } finally {
-          await live.close()
-        }
-      })
+            await expect
+              .poll(() => livePromptTexts(local.page), { timeout: 30_000 })
+              .toEqual(
+                [
+                  AGENT_SUBGRAPH_INITIAL_TEXT,
+                  AGENT_SUBGRAPH_TWIN_TEXT,
+                  OUTPUT_PROMPT_TEXT,
+                ].sort((a, b) => a.localeCompare(b)),
+              )
+            await expect
+              .poll(() => outputFeeds(local.page), { timeout: 15_000 })
+              .toEqual(expected)
+          } finally {
+            await live.close()
+          }
+        })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+    // Load renumbers the twin prompt because root node 12 also holds its
+    // document id. Deleting it while it feeds a subgraph output sent no
+    // deletion at all: the tab lost the prompt, the peer and the document kept
+    // it. The deletion must name document id 12 and leave its twin prompt, the
+    // output and root node 12 in place on both canvases, after the peer
+    // reconnects and after each tab reloads.
+    test('deleting a renumbered prompt that feeds a subgraph output removes only it on both tabs', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(300000)
+      const saved = seedWithPromptOutputs(['chosen'], 0, 12)
+      const host = agentSubgraphHostDocFor(saved)
+      const live = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const rootSources = (page: Page) =>
+        page.evaluate(() =>
+          window
+            .app!.graph.nodes.filter((n) => n.type === 'AgentClipSource')
+            .map((n) => String(n.id))
+            .sort(),
+        )
+      const remaining = [AGENT_SUBGRAPH_INITIAL_TEXT, OUTPUT_PROMPT_TEXT]
+      const expectSurvivors = async ({ page }: Tab) => {
+        await expect
+          .poll(() => livePromptTexts(page), { timeout: 30_000 })
+          .toEqual(remaining)
+        await expect
+          .poll(() => outputFeeds(page), { timeout: 15_000 })
+          .toEqual([{ name: 'chosen', from: [] }])
+        expect(await rootSources(page)).toEqual(['10', '12'])
+      }
+      const reloadAndReattach = async (
+        tab: Tab,
+        tabSocket: AgentFollowerHostSocket,
+      ) => {
+        await tabSocket.beginAgentOutage()
+        await tab.page.reload({ waitUntil: 'domcontentloaded' })
+        await waitForCloudApp(tab.page)
+        await expect
+          .poll(() => openGraphIsSubgraph(tab.page), { timeout: 30_000 })
+          .toBe(true)
+        await reattach(tab, tabSocket)
+      }
+      const fedByTwin = [{ name: 'chosen', from: [AGENT_SUBGRAPH_TWIN_TEXT] }]
+      try {
+        const [local, peer] = live.tabs
+        const [socket, peerSocket] = live.sockets
+        await expect
+          .poll(() => outputFeeds(local.page), { timeout: 15_000 })
+          .toEqual(fedByTwin)
+        await expect
+          .poll(() => outputFeeds(peer.page), { timeout: 15_000 })
+          .toEqual(fedByTwin)
+        const liveId = (await promptIdsByText(local.page))[
+          AGENT_SUBGRAPH_TWIN_TEXT
+        ]
+        expect(liveId).not.toBe('12')
+
+        await local.nodes.deleteNode(liveId)
+        // The host applies whatever the tab sends; the peer sees the result.
+        await expect
+          .poll(
+            () => {
+              socket.releaseEveryHeldClientOp()
+              return livePromptTexts(peer.page)
+            },
+            { timeout: 15_000 },
+          )
+          .toEqual(remaining)
+        await expectSurvivors(local)
+        await expectSurvivors(peer)
+        expect(
+          socket
+            .clientDocFrames()
+            .flatMap((frame) => frame.ops)
+            .filter((op) => op.startsWith('delete_node')),
+        ).toEqual(['delete_node:12'])
+        expect(promptTexts(host.projection())).toEqual(remaining)
+        const hostSources = host
+          .projection()
+          .nodes.filter((n) => n.type === 'AgentClipSource')
+          .map((n) => String(n.id))
+        expect(hostSources).toEqual(expect.arrayContaining(['10', '12']))
+        expect(hostSources).toHaveLength(2)
+
+        // The peer reconnects, then each tab reloads.
+        await peerSocket.beginAgentOutage()
+        await reattach(peer, peerSocket)
+        await expectSurvivors(peer)
+        await reloadAndReattach(local, socket)
+        await reloadAndReattach(peer, peerSocket)
+        await expectSurvivors(local)
+        await expectSurvivors(peer)
+        expect(promptTexts(host.projection())).toEqual(remaining)
+      } finally {
+        await live.close()
+      }
+    })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
     // While the reloaded tab holds its deletion, a second tab replaces the

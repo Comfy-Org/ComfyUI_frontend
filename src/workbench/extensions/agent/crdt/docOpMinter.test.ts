@@ -4682,6 +4682,52 @@ describe('attachDocOpMinter', () => {
       expect(reportError).not.toHaveBeenCalled()
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+    it('names the document id of an interior that load renumbered', async () => {
+      const { subgraph, host, sink } = seedRoutedInterior()
+      const linkId = sink.inputs[0].link
+      const asked: unknown[] = []
+      deps.docInteriorDeleteId = (hostId, definitionId, removed, links) => {
+        asked.push({ hostId, definitionId, removed, links })
+        return '12'
+      }
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(asked).toEqual([
+        {
+          hostId: host.id,
+          definitionId: subgraph.id,
+          removed: { id: sink.id, node: sink },
+          links: [linkId],
+        },
+      ])
+      expect(minted).toEqual([
+        {
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: '12',
+          removed_links: [linkId],
+        },
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('reports an interior delete the document cannot name', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+      docRoutesInterior = () => true
+      deps.docInteriorDeleteId = () => undefined
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete',
+      ])
+    })
+
     it('asks the document about the link ids the interior delete names', async () => {
       const { subgraph, sink } = seedRoutedInterior()
       const linkId = sink.inputs[0].link

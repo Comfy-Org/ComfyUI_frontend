@@ -6,6 +6,7 @@ import type { EffectScope } from 'vue'
 import { effectScope, watch } from 'vue'
 
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
@@ -155,6 +156,18 @@ export function retainDocOpMinterForPage(
       ) ?? false,
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
       session()?.docAddsInteriorThroughHost(address) ?? false,
+    docInteriorDeleteId: (
+      hostId: NodeId,
+      definitionId: string,
+      removed: { id: NodeId | string; node?: LGraphNode },
+      interiorLinkIds: readonly (NodeId | string)[],
+    ) =>
+      session()?.docInteriorDeleteId(
+        hostId,
+        definitionId,
+        removed,
+        interiorLinkIds,
+      ),
     unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
       session()?.unechoedInteriorAdd(address, take) ?? false,
     boundDoc: () => session()?.boundDoc() ?? null,

@@ -508,6 +508,28 @@ export class AgentCrdtProjection {
     return liveId !== undefined && !!subgraph?.getNodeById(liveId)
   }
 
+  /**
+   * The id `doc` knows live interior `liveId` of `definitionId` by, which
+   * differs when loading renumbered it. Undefined when the pairing gives that
+   * id to another document node. `removed` is the node itself when the user
+   * just deleted it. Reads the pairing, never records one.
+   */
+  docInteriorIdOfLive(
+    doc: Y.Doc,
+    definitionId: string,
+    liveId: string,
+    removed?: LGraphNode,
+  ): string | undefined {
+    const types = readSubgraphInteriorTypes(doc).get(definitionId)
+    return this.applier.peekDocInteriorId(
+      definitionId,
+      liveId,
+      types,
+      doc,
+      removed,
+    )
+  }
+
   /** The interior `op` deleted; reads the pairing, never records one. */
   private restoredDeleteAddress(doc: Y.Doc, op: Op): InteriorAddress | null {
     const root = this.getGraph()?.rootGraph

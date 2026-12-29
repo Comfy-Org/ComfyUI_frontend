@@ -833,6 +833,44 @@ describe('docRoutesInteriorThroughHost', () => {
     )
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+  it('routes a document interior id a root node also uses, and the applier removes only the interior', () => {
+    const { definition, doc } = seedHosts(1)
+    const clash = new Y.Map<unknown>()
+    clash.set('id', 2)
+    clash.set('type', 'dummy')
+    doc.getMap<unknown>('nodes').set('2', clash)
+
+    expect(
+      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', [], {
+        documentId: true,
+      }),
+    ).toBe(true)
+
+    const result = applyOps(
+      doc,
+      [
+        {
+          op: 'delete_node',
+          path: ['10'],
+          node_id: 2,
+          removed_links: [],
+          op_id: 'e'.repeat(32),
+          actor: 'human:test:tab',
+          base_version: 1,
+          stamp: [1, 'human:test:tab'],
+        },
+      ],
+      CATALOG,
+    )
+
+    expect(outcomesOf(result)).toEqual(['applied'])
+    expect([
+      ...(readSubgraphInteriorTypes(doc).get(definition.id)?.keys() ?? []),
+    ]).toEqual(['1'])
+    expect(doc.getMap<unknown>('nodes').get('2')).toBe(clash)
+  })
+
   it('refuses a document with a non-map root entry the applier cannot count', () => {
     const { definition, doc } = seedHosts(1)
     doc.getMap<unknown>('nodes').set('30', 'not-a-node')

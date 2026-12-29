@@ -3092,9 +3092,10 @@ export class LiveGraphApplier {
     liveId: string,
     docTypes: ReadonlyMap<string, string | undefined> | undefined,
     doc: Y.Doc,
+    removed?: LGraphNode,
   ): string | undefined {
     return docIdOfLive(
-      this.peekInteriorMapping(definitionId, docTypes, doc),
+      this.peekInteriorMapping(definitionId, docTypes, doc, removed),
       liveId,
     )
   }
@@ -3113,10 +3114,15 @@ export class LiveGraphApplier {
   }
 
   /** The recorded pairing of `definitionId`, or a fresh one left unrecorded. */
+  /**
+   * The recorded pairing, or a fresh one. `removed`, a node the user just
+   * took out of the definition, is paired as if it were still there.
+   */
   private peekInteriorMapping(
     definitionId: string,
     docTypes: ReadonlyMap<string, string | undefined> | undefined,
     doc: Y.Doc,
+    removed?: LGraphNode,
   ): InteriorMapping | undefined {
     const recorded = this.interiorIds.get(definitionId)
     if (recorded) return recorded
@@ -3124,7 +3130,9 @@ export class LiveGraphApplier {
     if (!subgraph || !docTypes) return undefined
     return pairInteriors(
       readDocInteriors(doc, definitionId, docTypes),
-      subgraph.nodes,
+      removed && !subgraph.nodes.includes(removed)
+        ? [...subgraph.nodes, removed]
+        : subgraph.nodes,
     )
   }
 
