@@ -189,10 +189,14 @@ const searchResults = computed<{ models: ComfyModelDef[]; capped: boolean }>(
   },
 )
 
+// Skip queries that settle while models are still loading: their empty
+// result count is not a real zero-result search.
+const isLoadingSearchModels = ref(false)
 useSearchQueryTracking(
   'model_sidebar',
   activeSearchQuery,
   computed(() => searchResults.value.models),
+  () => !isLoadingSearchModels.value,
 )
 
 const hasNoMatches = computed(
@@ -219,7 +223,12 @@ const handleSearch = async (query: string) => {
     return
   }
   // Load all models to ensure results cover folders not yet opened
-  await modelStore.loadModels()
+  isLoadingSearchModels.value = true
+  try {
+    await modelStore.loadModels()
+  } finally {
+    isLoadingSearchModels.value = false
+  }
 }
 
 type ModelOrFolder = ComfyModelDef | ModelFolder

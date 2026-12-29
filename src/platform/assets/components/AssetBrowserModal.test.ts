@@ -245,6 +245,19 @@ describe('AssetBrowserModal', () => {
       )
     })
 
+    it('does not report a search that settles while assets are loading', async () => {
+      trackSearchQuery.mockClear()
+      askAgentPort.canAskAgent.value = false
+      mockLoadingByKey.set('CheckpointLoaderSimple', true)
+      const user = userEvent.setup()
+      renderModal({ nodeType: 'CheckpointLoaderSimple' })
+
+      await user.type(screen.getByRole('combobox'), 'flux')
+      await new Promise((resolve) => setTimeout(resolve, 700))
+
+      expect(trackSearchQuery).not.toHaveBeenCalled()
+    })
+
     it('offers the agent and asks about the query, closing the browser', async () => {
       askAgentPort.canAskAgent.value = true
       const user = userEvent.setup()

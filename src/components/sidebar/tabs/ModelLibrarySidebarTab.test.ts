@@ -249,6 +249,18 @@ describe('ModelLibrarySidebarTab', () => {
       })
     })
 
+    it('does not report a search that settles while models are loading', async () => {
+      trackSearchQuery.mockClear()
+      askAgentPort.canAskAgent.value = false
+      vi.mocked(useModelStore().loadModels).mockReturnValue(
+        new Promise(() => {}),
+      )
+      await searchFor('juggernaut')
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(trackSearchQuery).not.toHaveBeenCalled()
+    })
+
     it('says nothing matched without the agent when it is off', async () => {
       askAgentPort.canAskAgent.value = false
       await searchFor('juggernaut')
