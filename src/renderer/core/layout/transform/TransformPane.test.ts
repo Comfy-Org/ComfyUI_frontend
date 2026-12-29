@@ -4,9 +4,12 @@ import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import type { Settings } from '@comfyorg/settings-core/types'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, markRaw, nextTick } from 'vue'
 
+import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 import TransformPane from './TransformPane.vue'
@@ -29,6 +32,39 @@ describe('TransformPane', () => {
       'ph-no-capture',
     )
   })
+
+  it.for<{ gesture: string; pan: number; moving: boolean }>([
+    { gesture: 'moves the camera', pan: 40, moving: true },
+    { gesture: 'leaves the camera still', pan: 0, moving: false },
+  ])(
+    'hints a transform until a drag that $gesture settles: $moving',
+    async ({ pan, moving }) => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const element = document.createElement('canvas')
+      document.body.append(element)
+      const canvas = markRaw(
+        fromPartial<LGraphCanvas>({
+          canvas: element,
+          ds: { offset: [0, 0], scale: 1 },
+        }),
+      )
+      render(TransformPane, { props: { canvas } })
+      await nextTick()
+      const pane = screen.getByTestId('transform-pane')
+
+      await user.pointer([
+        { keys: '[MouseLeft>]', target: element },
+        { target: element, coords: { x: 9, y: 9 } },
+      ])
+      canvas.ds.offset[0] += pan
+      runCanvasFramePhase(canvas, 'present')
+      await nextTick()
+      expect(pane.classList.contains('will-change-transform')).toBe(moving)
+
+      await vi.advanceTimersByTimeAsync(256)
+      expect(pane).not.toHaveClass('will-change-transform')
+    },
+  )
 
   it('waits the node tooltip delay before every node tooltip', async () => {
     vi.useFakeTimers()

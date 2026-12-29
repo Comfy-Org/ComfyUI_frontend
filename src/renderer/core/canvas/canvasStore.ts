@@ -145,6 +145,7 @@ export const useCanvasStore = defineStore('canvas', () => {
   onScopeDispose(provideViewedRootGraph(() => rootGraph.value))
   const isInSubgraph = ref(false)
   const isGhostPlacing = ref(false)
+  const isDraggingSelectionRectangle = ref(false)
   const isPickingNodes = ref(false)
   const toast = useToast()
 
@@ -210,6 +211,16 @@ export const useCanvasStore = defineStore('canvas', () => {
         },
       )
 
+      isDraggingSelectionRectangle.value = !!newCanvas.dragging_rectangle
+
+      useEventListener(
+        newCanvas.canvas,
+        'litegraph:dragging-rectangle-changed',
+        (event: CustomEvent<{ dragging: boolean }>) => {
+          isDraggingSelectionRectangle.value = event.detail.dragging
+        },
+      )
+
       useEventListener(
         newCanvas.canvas,
         'litegraph:set-graph',
@@ -263,6 +274,7 @@ export const useCanvasStore = defineStore('canvas', () => {
     rootGraphId,
     isInSubgraph,
     isGhostPlacing,
+    isDraggingSelectionRectangle,
     isPickingNodes,
     startNodePicking,
     stopNodePicking,

@@ -46,7 +46,7 @@ export async function nodeZIndex(node: Locator) {
   return node.evaluate((element) => Number(getComputedStyle(element).zIndex))
 }
 
-export async function marqueeAround(comfyPage: ComfyPage, nodes: Locator) {
+export async function marqueeCorners(nodes: Locator) {
   const boxes = await nodes.evaluateAll((elements) =>
     elements.map((element) => {
       const { left, top, right, bottom } = element.getBoundingClientRect()
@@ -55,14 +55,19 @@ export async function marqueeAround(comfyPage: ComfyPage, nodes: Locator) {
   )
   if (!boxes.length) throw new Error('Marquee targets must be rendered')
 
-  await comfyPage.canvasOps.dragAndDrop(
-    {
+  return {
+    from: {
       x: Math.min(...boxes.map((box) => box.left)) - 20,
       y: Math.min(...boxes.map((box) => box.top)) - 20,
     },
-    {
+    to: {
       x: Math.max(...boxes.map((box) => box.right)) + 20,
       y: Math.max(...boxes.map((box) => box.bottom)) + 20,
     },
-  )
+  }
+}
+
+export async function marqueeAround(comfyPage: ComfyPage, nodes: Locator) {
+  const { from, to } = await marqueeCorners(nodes)
+  await comfyPage.canvasOps.dragAndDrop(from, to)
 }

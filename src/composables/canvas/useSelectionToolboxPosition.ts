@@ -108,7 +108,11 @@ export function useSelectionToolboxPosition(
   const isDragging = computed((): boolean => {
     const vueNodeDragging =
       shouldRenderVueNodes.value && layoutStore.isDraggingVueNodes.value
-    return isDraggingLiteGraphItems.value || vueNodeDragging
+    return (
+      isDraggingLiteGraphItems.value ||
+      vueNodeDragging ||
+      canvasStore.isDraggingSelectionRectangle
+    )
   })
 
   function itemsAnchor(items: Set<unknown>): Point | undefined {

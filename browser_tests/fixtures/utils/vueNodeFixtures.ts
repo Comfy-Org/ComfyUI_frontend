@@ -21,7 +21,8 @@ export class VueNodeFixture {
   public readonly imageGrid: Locator
   public readonly content: Locator
   public readonly priceBadge: Locator
-  public readonly stateOutline: Locator
+  public readonly focusOutline: Locator
+  public readonly selectionOutline: Locator
   public readonly executionOutline: Locator
   public readonly resize: { bottomRight: Locator }
 
@@ -40,9 +41,12 @@ export class VueNodeFixture {
     this.imageGrid = locator.getByTestId(TestIds.node.imageGrid)
     this.content = locator.locator('.lg-node-content')
     this.priceBadge = locator.getByTestId('node-badge-group-credits')
-    this.stateOutline = locator.getByTestId('node-state-outline-overlay')
-    this.executionOutline = this.stateOutline.and(
-      locator.page().locator('.border-primary'),
+    this.focusOutline = locator.getByTestId('node-state-outline-overlay')
+    this.selectionOutline = locator.and(
+      locator.page().locator('.outline-foreground'),
+    )
+    this.executionOutline = locator.and(
+      locator.page().locator('.outline-primary'),
     )
     const bottomRight = locator.getByRole('button', { name: 'bottom-right' })
     this.resize = { bottomRight }
@@ -77,12 +81,23 @@ export class VueNodeFixture {
     await this.header.click()
   }
 
+  async expectNoRootFocusOutline(): Promise<void> {
+    await expect(this.root).not.toHaveCSS('outline-style', 'auto')
+  }
+
   async expectNoRootOutline(): Promise<void> {
-    await expect(this.root).toHaveCSS('outline-style', 'none')
+    await expect
+      .poll(() =>
+        this.root.evaluate((element) => {
+          const { outlineStyle, outlineColor } = getComputedStyle(element)
+          return outlineStyle !== 'none' && outlineColor !== 'rgba(0, 0, 0, 0)'
+        }),
+      )
+      .toBe(false)
   }
 
   async expectFocusOutline(visible: boolean): Promise<void> {
-    await expect(this.stateOutline).toHaveCSS(
+    await expect(this.focusOutline).toHaveCSS(
       'outline-style',
       visible ? 'auto' : 'none',
     )

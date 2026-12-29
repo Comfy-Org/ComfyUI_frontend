@@ -61,14 +61,18 @@ watch(
     if (!el) return
     el.style.transformOrigin = transformOrigin
     setPaneTransform(transform)
+    if (isInteracting.value) setTransformHint(el, true)
   },
 )
-watch([isInteracting, transformPaneRef], ([interacting, el]) => {
-  if (el) {
-    el.classList.toggle('will-change-transform', interacting)
-    el.classList.toggle('will-change-auto', !interacting)
-  }
+watch(isInteracting, (interacting) => {
+  const el = transformPaneRef.value
+  if (el && !interacting) setTransformHint(el, false)
 })
+
+function setTransformHint(el: HTMLElement, moving: boolean) {
+  el.classList.toggle('will-change-transform', moving)
+  el.classList.toggle('will-change-auto', !moving)
+}
 
 watch(
   () => props.canvas,

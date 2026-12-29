@@ -6,6 +6,7 @@ import {
 } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
 import { runSuccessFrameFor } from '@e2e/fixtures/data/agent/agentRunOutputOwner'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -77,7 +78,7 @@ test.describe(
       await execution.stallJob(jobId, { nodeId: TARGET_ID })
 
       await expect(
-        harness.targetNode.getByTestId('node-state-outline-overlay'),
+        new VueNodeFixture(harness.targetNode).executionOutline,
       ).toBeVisible()
       // ...and no terminal state ever arrives: no output, no error dialog.
       // Same locator and node as the completed case, so a run that quietly

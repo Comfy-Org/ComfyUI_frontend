@@ -22,13 +22,15 @@ const emit = defineEmits<{
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 
-function matchMainCanvasSize(mainCanvas: HTMLCanvasElement) {
+function matchMainCanvasSize(lgCanvas: LGraphCanvas) {
   const el = canvasRef.value
   if (!el) return
 
+  const mainCanvas = lgCanvas.canvas
   if (el.width !== mainCanvas.width || el.height !== mainCanvas.height) {
     el.width = mainCanvas.width
     el.height = mainCanvas.height
+    lgCanvas.setDirty(true)
   }
 }
 
@@ -36,7 +38,7 @@ watch(
   () => canvas,
   (canvas, _, onCleanup) => {
     onCleanup(
-      onCanvasFrame(canvas, 'update', () => matchMainCanvasSize(canvas.canvas)),
+      onCanvasFrame(canvas, 'update', () => matchMainCanvasSize(canvas)),
     )
   },
   { immediate: true },

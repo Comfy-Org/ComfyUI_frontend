@@ -84,6 +84,7 @@ import {
   runCanvasFramePhase,
 } from '@/lib/litegraph/src/canvas/canvasFrame'
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
+import { drawSelectionRectangle } from '@/lib/litegraph/src/canvas/drawSelectionRectangle'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
 import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
 import { setSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
@@ -661,6 +662,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   static _measureText?: (text: string, fontStyle?: string) => number
 
   private _draggingItems = false
+  private _draggingRectangle: Rect | null = null
 
   /** The state of this canvas, e.g. whether it is being dragged or read-only. */
   state: LGraphCanvasState = {
@@ -776,6 +778,20 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (changed) {
       this.dispatchEvent('litegraph:dragging-items-changed', {
         dragging: value,
+      })
+    }
+  }
+
+  get dragging_rectangle(): Rect | null {
+    return this._draggingRectangle
+  }
+
+  set dragging_rectangle(value: Rect | null) {
+    const changed = !this._draggingRectangle !== !value
+    this._draggingRectangle = value
+    if (changed) {
+      this.dispatchEvent('litegraph:dragging-rectangle-changed', {
+        dragging: !!value,
       })
     }
   }
@@ -937,7 +953,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   allow_reconnect_links: boolean
   align_to_grid: boolean
   drag_mode: boolean
-  dragging_rectangle: Rect | null
   filter?: string | null
   set_canvas_dirty_on_mouse_event: boolean
   always_render_background: boolean
@@ -2753,12 +2768,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       pointer.onDragEnd = (upEvent) =>
         this.finalizeLiveSelect(upEvent, dragRect, initialSelection)
     } else {
-      // Classic mode: select only when drag ends
       pointer.onDragEnd = (upEvent) =>
         this._handleMultiSelect(upEvent, dragRect)
     }
 
-    pointer.finally = () => (this.dragging_rectangle = null)
+    pointer.finally = () => {
+      this.dragging_rectangle = null
+      this.dirty_canvas = true
+    }
   }
 
   private _processNodeClick(e: CanvasPointerEvent, node: LGraphNode): void {
@@ -4872,18 +4889,20 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height)
 
-    if (!this.linkConnector.isConnecting) return
+    if (this.linkConnector.isConnecting) {
+      octx.save()
 
-    octx.save()
+      const scale = overlayCanvas.width / (overlayCanvas.clientWidth || 1)
+      octx.setTransform(scale, 0, 0, scale, 0, 0)
 
-    const scale = overlayCanvas.width / (overlayCanvas.clientWidth || 1)
-    octx.setTransform(scale, 0, 0, scale, 0, 0)
+      this.ds.toCanvasContext(octx)
 
-    this.ds.toCanvasContext(octx)
+      this._drawConnectingLinks(octx)
 
-    this._drawConnectingLinks(octx)
+      octx.restore()
+    }
 
-    octx.restore()
+    drawSelectionRectangle(octx, this)
   }
 
   /** Get the target snap / highlight point in graph space */

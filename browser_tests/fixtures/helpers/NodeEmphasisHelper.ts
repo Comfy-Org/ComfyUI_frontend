@@ -55,6 +55,6 @@ export async function vueNodeEmphasis(
     await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(
       emphasized ? 1 : 0,
     )
-    await expect(node.stateOutline).toBeVisible({ visible: emphasized })
+    await expect(node.selectionOutline).toBeVisible({ visible: emphasized })
   }
 }

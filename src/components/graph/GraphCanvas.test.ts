@@ -959,6 +959,20 @@ describe('GraphCanvas vue nodes toggle', () => {
     expect(visibleSync).toHaveBeenCalled()
     expect(backgroundSync).toHaveBeenCalledTimes(visibleSync.mock.calls.length)
   })
+
+  it('renders the selection rectangle element only while LiteGraph draws the nodes', async () => {
+    const settingStore = useSettingStore()
+    settingStore.settingValues['Comfy.VueNodes.Enabled'] = false
+    await mountGraphCanvas({
+      SelectionRectangle: { template: '<div data-testid="marquee" />' },
+    })
+    await vi.waitFor(() => screen.getByTestId('marquee'))
+
+    settingStore.settingValues['Comfy.VueNodes.Enabled'] = true
+    await nextTick()
+
+    expect(screen.queryByTestId('marquee')).not.toBeInTheDocument()
+  })
 })
 
 describe('GraphCanvas selection watcher', () => {

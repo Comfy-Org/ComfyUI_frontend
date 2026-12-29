@@ -9,7 +9,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { nextTick, watch } from 'vue'
+import { markRaw, nextTick, watch } from 'vue'
 
 import { useSelectionStore } from '@/core/selection/selectionStore'
 import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
@@ -310,5 +310,22 @@ describe('useCanvasStore', () => {
 
       expect(store.isReadOnly).toBe(false)
     })
+  })
+
+  it('knows while a selection rectangle is dragged', async () => {
+    const canvas = createTestCanvas(
+      new LGraph(),
+      createMockCanvasRenderingContext2D(),
+    )
+    canvas.dragging_rectangle = [0, 0, 1, 1]
+    store.canvas = markRaw(canvas)
+    await nextTick()
+    expect(store.isDraggingSelectionRectangle).toBe(true)
+
+    canvas.dragging_rectangle = null
+    expect(store.isDraggingSelectionRectangle).toBe(false)
+
+    canvas.dragging_rectangle = [0, 0, 1, 1]
+    expect(store.isDraggingSelectionRectangle).toBe(true)
   })
 })

@@ -324,4 +324,23 @@ describe('useSelectionToolboxPosition', () => {
     expect(visible.value).toBe(true)
     unmount()
   })
+
+  it('stays hidden while a selection rectangle is dragged and anchors to the result on release', async () => {
+    const { toolbox, visible, unmount } = renderToolbox()
+    await nextTick()
+
+    canvas.dragging_rectangle = [0, 0, 1, 1]
+    canvas.select(addNode(graph, 100, 200))
+    await nextTick()
+    canvas.select(addNode(graph, 100, 100))
+    await nextTick()
+    expect(visible.value).toBe(false)
+
+    canvas.dragging_rectangle = null
+    await new Promise(requestAnimationFrame)
+
+    expect(visible.value).toBe(true)
+    expect(toolboxOffset(toolbox).y).toBe(90 - LiteGraph.NODE_TITLE_HEIGHT)
+    unmount()
+  })
 })

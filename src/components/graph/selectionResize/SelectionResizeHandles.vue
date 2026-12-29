@@ -64,7 +64,8 @@ const { follow } = useWindowDragFollower(() => session.isResizing.value)
 const frame = shallowRef<FrameOnScreen | null>(null)
 
 function selectionFrame(canvas: LGraphCanvas): FrameOnScreen | null {
-  if (!resizableSelection(canvas)) return null
+  if (canvasStore.isDraggingSelectionRectangle || !resizableSelection(canvas))
+    return null
   const bounds = createBounds(canvas.selectedItems, SELECTION_BOUNDS_PADDING)
   if (!bounds) return null
   const [x, y, width, height] = bounds
