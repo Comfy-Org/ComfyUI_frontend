@@ -28,6 +28,14 @@ describe('deriveSessionTitle', () => {
     )
   })
 
+  it('normalizes raw workflow reference links in derived fallback titles', () => {
+    expect(
+      deriveSessionTitle([
+        userEntry('Fix [Portrait flow](workflow://wf-123)  lighting'),
+      ]),
+    ).toBe('Fix Portrait flow lighting')
+  })
+
   it('returns undefined without a user message', () => {
     expect(deriveSessionTitle([])).toBeUndefined()
   })

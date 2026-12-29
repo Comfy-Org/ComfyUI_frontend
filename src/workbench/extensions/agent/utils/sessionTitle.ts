@@ -5,6 +5,7 @@ import type {
   ChatHistoryItem,
   HistoryGroups,
 } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+import { readablePreview } from '@/workbench/extensions/agent/utils/chatPreviewText'
 
 const MAX_DERIVED_TITLE_LENGTH = 60
 
@@ -40,7 +41,7 @@ export function deriveSessionTitle(
     (entry): entry is Extract<ConversationEntry, { role: 'user' }> =>
       entry.role === 'user' && entry.pending?.status !== 'failed',
   )
-  const text = firstUser?.text.trim() ?? ''
+  const text = readablePreview(firstUser?.text) ?? ''
   return truncatedTitle(text) || undefined
 }
 
