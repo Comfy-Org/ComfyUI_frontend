@@ -140,7 +140,7 @@ function renderSources(response: AssetLineageResponse, isUpload = false) {
   opened = response
   const onOpen = vi.fn()
   render(AssetLineageSections, {
-    props: { assetId: 'opened', isUpload, onOpen },
+    props: { assetId: 'opened', fileName: 'opened.png', isUpload, onOpen },
     global: { plugins: [i18n] },
   })
   return { onOpen }
@@ -544,6 +544,7 @@ describe('Copies', () => {
 describe('the opened file', () => {
   const RUN = lineage([]).job
   const ORIGINAL = [{ asset_id: 'original', job_id: null }]
+  const SAME_NAME = [{ asset_id: 'opened', job_id: null }]
   const UPLOADED =
     "This file was uploaded, not made in Comfy, so there's no run to show."
   const IDENTICAL =
@@ -576,6 +577,30 @@ describe('the opened file', () => {
       [
         'This file is identical to original.png.',
         IDENTICAL_TO_ONE,
+        'Generation details',
+        UPLOADED,
+      ],
+    ],
+    [
+      'an upload with the same content and name as an output',
+      { sources: SAME_NAME },
+      true,
+      null,
+      [
+        'This file is identical to another file named opened.png.',
+        IDENTICAL_TO_ONE,
+        'Generation details',
+        UPLOADED,
+      ],
+    ],
+    [
+      'more matching outputs than are listed, the first with the same name,',
+      { sources: SAME_NAME, sources_truncated: true },
+      true,
+      null,
+      [
+        'Same content as opened.png and more',
+        IDENTICAL,
         'Generation details',
         UPLOADED,
       ],

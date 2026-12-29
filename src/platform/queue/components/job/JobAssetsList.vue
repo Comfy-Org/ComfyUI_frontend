@@ -148,7 +148,7 @@ import {
   iconForJobState,
   isActiveJobState,
 } from '@/platform/queue/presentation/queueDisplay'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useExecutionStore } from '@/stores/executionStore'
 import { resultItemPreviewUrl } from '@/utils/resultItemUrl'

@@ -113,6 +113,34 @@ async function queueFlaggedInstall(comfyPage: ComfyPage) {
   return { task, info, manager }
 }
 
+async function queuePlainInstall(comfyPage: ComfyPage) {
+  const managerDialog = new ManagerDialog(comfyPage)
+  await managerDialog.open()
+  const manager = managerDialog.root
+  const info = await managerDialog.showPackInfo('Test Pack B')
+
+  const taskRequestPromise = comfyPage.page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/v2/manager/queue/task') &&
+      request.method() === 'POST',
+  )
+  const queueStartPromise = comfyPage.page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/v2/manager/queue/start') &&
+      request.method() === 'POST',
+  )
+  await info.getByRole('button', { name: 'Install', exact: true }).click()
+  const request = await taskRequestPromise
+  const task: ManagerComponents['schemas']['QueueTaskItem'] =
+    request.postDataJSON()
+  expect(task).toMatchObject({
+    kind: 'install',
+    params: { id: 'test-pack-b' },
+  })
+  await queueStartPromise
+  return { task, manager }
+}
+
 test.describe('ManagerDialog', { tag: '@ui' }, () => {
   test.beforeEach(async ({ page }) => {
     const statsWithManager = {
@@ -326,7 +354,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       comfyPage,
       getWebSocket,
     }) => {
-      const { task, manager } = await queueFlaggedInstall(comfyPage)
+      const { task, manager } = await queuePlainInstall(comfyPage)
       const timestamp = new Date().toISOString()
       const failed: ManagerComponents['schemas']['TaskHistoryItem'] = {
         ui_id: task.ui_id,

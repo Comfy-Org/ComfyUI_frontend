@@ -5,7 +5,7 @@ import { computed, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import * as workflowService from '@/platform/workflow/core/services/workflowService'
+import * as workflowService from '@/platform/workflow/management/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { blankGraph } from '@/scripts/defaultGraph'
@@ -36,7 +36,7 @@ vi.mock(import('@/workbench/extensions/agent/agentPageOpMinter'), () => ({
   retainDocOpMinterForPage: vi.fn<typeof retainDocOpMinterForPage>(),
 }))
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'), {
+vi.mock(import('@/platform/workflow/management/services/workflowService'), {
   spy: true,
 })
 

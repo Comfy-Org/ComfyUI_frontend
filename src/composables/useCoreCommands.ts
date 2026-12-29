@@ -55,7 +55,7 @@ import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDi
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { openSupportForm } from '@/platform/support/openSupportForm'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
