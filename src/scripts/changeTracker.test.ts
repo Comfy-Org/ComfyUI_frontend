@@ -1967,6 +1967,54 @@ describe('ChangeTracker', () => {
       expect(api.dispatchCustomEvent).toHaveBeenCalledWith('graphChanged', live)
     })
 
+    describe.for([
+      {
+        name: 'a circular reference',
+        unencodable: () => {
+          const value: Record<string, unknown> = {}
+          value.self = value
+          return value
+        },
+      },
+      { name: 'a BigInt', unencodable: () => 1n },
+    ])('with $name in activeState', ({ unencodable }) => {
+      function trackerWith(live: ComfyWorkflowJSON) {
+        const tracker = createTracker(structuredClone(live))
+        mockCanvasState(live)
+        return tracker
+      }
+
+      it('captures the graph again when the value is in compared data', () => {
+        const live = stateWithWidget(1)
+        const tracker = trackerWith(live)
+        captureUnchanged(tracker)
+        const edited = tracker.activeState
+        edited.nodes[0].properties.broken = fromAny(unencodable())
+
+        expect(tracker.captureCanvasState()).toBe(true)
+
+        expect(tracker.activeState).toEqual(live)
+        expect(tracker.undoQueue).toHaveLength(1)
+        expect(tracker.undoQueue[0]).toBe(edited)
+        captureUnchanged(tracker)
+      })
+
+      it('sees no change when the value is in ignored data, and still captures a later edit of activeState', () => {
+        const live = stateWithWidget(1)
+        const tracker = trackerWith(live)
+        tracker.activeState.config = fromAny({ broken: unencodable() })
+        captureUnchanged(tracker, 3)
+        const edited = tracker.activeState
+        edited.nodes[0].widgets_values = [9]
+
+        expect(tracker.captureCanvasState()).toBe(true)
+
+        expect(tracker.activeState).toEqual(live)
+        expect(tracker.undoQueue).toHaveLength(1)
+        expect(tracker.undoQueue[0]).toBe(edited)
+      })
+    })
+
     it('records a change that only an extension onSerialize hook exposes', () => {
       const graph = new LGraph()
       const node = new LGraphNode('extension node')
