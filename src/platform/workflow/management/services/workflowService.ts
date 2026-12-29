@@ -553,12 +553,18 @@ export const useWorkflowService = () => {
   }: ExportWorkflowImageOptions): Promise<void> {
     if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
+    // A same-name import can reuse the tab while replacing its graph.
+    const originalGraph = useApp().rootGraphOrUndefined
     if (workflow?.path) {
       filename = workflow.filename
     }
     const file = await promptFilename(`${filename}.png`, '.png')
     if (!file) return
-    if (workflowStore.activeWorkflow !== workflow || isCanvasCaptureBlocked()) {
+    if (
+      workflowStore.activeWorkflow !== workflow ||
+      useApp().rootGraphOrUndefined !== originalGraph ||
+      isCanvasCaptureBlocked()
+    ) {
       toast.warning(t('workflowService.imageExportWorkflowChanged'))
       return
     }

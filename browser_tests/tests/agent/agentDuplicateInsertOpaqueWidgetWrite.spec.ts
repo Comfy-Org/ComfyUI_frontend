@@ -766,6 +766,31 @@ test.describe(
       await png.confirmAndExpectWorkflowChangedCancel()
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26160#pullrequestreview-6541944574
+    test('FRONT-5482 cancels PNG export after a same-name file replaces the graph', async ({
+      page,
+      toast,
+    }) => {
+      await bootAgentApp(page, true, { objectInfo: nodeDefs })
+      const nodes = new VueNodeHelpers(page).nodes
+      const input = page.locator('#comfy-file-input')
+      await input.setInputFiles({
+        name: 'workflow.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(BLANK_WORKFLOW)),
+      })
+      await expect(nodes).toHaveCount(0)
+      const png = new WorkflowImageExportHelper(page, toast)
+      await png.enterFilename('original')
+      await input.setInputFiles({
+        name: 'workflow.json',
+        mimeType: 'application/json',
+        buffer: await readFile('browser_tests/assets/default.json'),
+      })
+      await expect(nodes).toHaveCount(7)
+      await png.confirmAndExpectWorkflowChangedCancel()
+    })
+
     test('FRONT-5482 stops PNG export while the incoming canvas awaits workflow activation', async ({
       page,
       getAgentSocket,

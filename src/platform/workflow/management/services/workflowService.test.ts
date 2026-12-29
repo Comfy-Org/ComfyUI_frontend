@@ -334,6 +334,31 @@ describe('useWorkflowService', () => {
       expect(downloadBlob).not.toHaveBeenCalled()
     })
 
+    it('cancels PNG export when the same workflow receives a replacement graph', async () => {
+      const replacement = new LGraph()
+      const serialize = vi.spyOn(replacement, 'serialize')
+      const renderImage = vi.fn(async () => ({ ok: false as const }))
+      vi.spyOn(useSettingStore(), 'get').mockImplementation(
+        (key) => key === 'Comfy.PromptFilename',
+      )
+      vi.mocked(useDialogService().prompt).mockImplementationOnce(async () => {
+        Object.assign(app, { rootGraph: replacement })
+        return 'original.png'
+      })
+
+      await useWorkflowService().exportWorkflowImage({
+        filename: 'workflow',
+        renderImage,
+      })
+
+      expect(useToast().warning).toHaveBeenCalledWith(
+        t('workflowService.imageExportWorkflowChanged'),
+      )
+      expect(serialize).not.toHaveBeenCalled()
+      expect(renderImage).not.toHaveBeenCalled()
+      expect(downloadBlob).not.toHaveBeenCalled()
+    })
+
     it('embeds the workflow captured after the filename prompt', async () => {
       const node = new LGraphNode('Prompt')
       node.properties.text = 'before'
