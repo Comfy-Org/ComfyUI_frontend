@@ -3,10 +3,11 @@ import { ref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { startHistoryExport } from '@/platform/assets/lineage/assetLineageApi'
+import type { QueuedExport } from '@/platform/assets/lineage/exportHistory'
 import {
   exportFailureText,
   finishHistoryExport,
+  queueHistoryExport,
 } from '@/platform/assets/lineage/exportHistory'
 import { trackLineageExportEnded } from '@/platform/assets/lineage/lineageTelemetry'
 import type { TaskId } from '@/platform/tasks/services/taskService'
@@ -39,12 +40,17 @@ export const useHistoryExportStore = defineStore('historyExport', () => {
     toast.info(t('assetLineage.export.canceled'), { duration: NOTICE_MS })
   }
 
-  async function follow(taskId: TaskId, fileCount: number) {
+  async function follow(queued: QueuedExport, fileCount: number) {
+    const { taskId } = queued
     const request = new AbortController()
     running.value = [...running.value, { taskId, fileCount, request }]
-    const outcome = await finishHistoryExport(taskId, request.signal)
-    if (outcome.status === 'canceled') return
+    const outcome = await finishHistoryExport(queued, request.signal)
+    if (request.signal.aborted) return
     forget(taskId)
+    if (outcome.status === 'canceled') {
+      announceCanceled()
+      return
+    }
     trackLineageExportEnded(outcome.status)
     if (outcome.status === 'failed') {
       toast.error(exportFailureText(outcome), { id: failureToastId })
@@ -59,21 +65,17 @@ export const useHistoryExportStore = defineStore('historyExport', () => {
     signal: AbortSignal,
   ): Promise<boolean> {
     toast.dismiss(failureToastId)
-    const started = await startHistoryExport(assetIds, signal)
-    if (signal.aborted) {
-      announceCanceled()
-      return false
-    }
-    if (started.status !== 'ok') {
-      trackLineageExportEnded(
-        started.status === 'limited' ? 'limited' : 'failed',
-      )
+    signal.addEventListener('abort', announceCanceled, { once: true })
+    const started = await queueHistoryExport(assetIds, signal)
+    if (started.status === 'canceled') return false
+    if (started.status !== 'queued') {
+      trackLineageExportEnded(started.status)
       toast.error(exportFailureText(started), { id: failureToastId })
       return false
     }
-    const { task_id: taskId } = started.data
     isPanelExpanded.value = true
-    if (!find(taskId)) void follow(taskId, assetIds.length)
+    if (!find(started.queued.taskId))
+      void follow(started.queued, assetIds.length)
     return true
   }
 

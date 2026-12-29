@@ -122,7 +122,10 @@ export async function readLineageFile(
   return { status: 'failed' }
 }
 
-/** Queues one ZIP of these files' history; its task id is polled like any other. */
+/**
+ * Queues one ZIP of these files' history. An abort only silences a failure:
+ * the request still finishes, so the caller always learns a queued task's id.
+ */
 export async function startHistoryExport(
   assetIds: string[],
   signal: AbortSignal,
@@ -133,11 +136,11 @@ export async function startHistoryExport(
     const response = await ingestApiClient.post<AssetDownloadResponse>(
       ingestApiUrl('/assets/lineage/export'),
       body,
-      { ...auth, signal, __skipStatusRetry: true },
+      { ...auth, __skipStatusRetry: true },
     )
     return { status: 'ok', data: response.data }
   } catch (error) {
-    if (axios.isCancel(error) || signal.aborted) return { status: 'failed' }
+    if (signal.aborted) return { status: 'failed' }
     return refusedRead(
       error,
       'createLineageTraceExport',
