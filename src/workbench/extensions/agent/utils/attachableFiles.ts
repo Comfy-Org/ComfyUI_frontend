@@ -49,8 +49,8 @@ export function agentAttachCapability(
   return CAPABILITY_BY_EXTENSION.get(extensionOf(filename))
 }
 
-export function isAgentAttachable(file: File): boolean {
-  return agentAttachCapability(file.name) !== undefined
+export function isAgentAttachable(file: File, storedName = file.name): boolean {
+  return agentAttachCapability(storedName) !== undefined
 }
 
 /** Whether a drag event carries desktop files. */
@@ -106,8 +106,11 @@ const VIDEO_CONTAINER_CHECKS: Partial<Record<string, VideoContainerCheck>> = {
   avi: (bytes) => bytesMatch(bytes, 0, 'RIFF') && bytesMatch(bytes, 8, 'AVI '),
 } satisfies Record<VideoExtension, VideoContainerCheck>
 
-export function isValidAgentAttachment(file: File): boolean | Promise<boolean> {
-  const extension = extensionOf(file.name).slice(1)
+export function isValidAgentAttachment(
+  file: File,
+  storedName = file.name,
+): boolean | Promise<boolean> {
+  const extension = extensionOf(storedName).slice(1)
   const check = Object.hasOwn(VIDEO_CONTAINER_CHECKS, extension)
     ? VIDEO_CONTAINER_CHECKS[extension]
     : undefined

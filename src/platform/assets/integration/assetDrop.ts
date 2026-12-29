@@ -14,6 +14,7 @@ import {
 
 const zDraggedAssetInfo = zResultItem.and(
   z.object({
+    stored_name: z.string().optional(),
     attachment_ref: z.string().min(1).optional(),
     media_kind: zMediaKindSchema.optional(),
     preview_url: z.url().optional(),
@@ -31,6 +32,7 @@ export function parseAssetInfo(dataTransfer: DataTransfer) {
 }
 
 export interface DroppedAsset extends DroppedFile {
+  storedName?: string
   kind?: MediaKind
   previewUrl?: string
   mediaUrl?: string
@@ -47,7 +49,8 @@ export function getDroppedAsset(
   if (!fallbackName) return undefined
 
   return {
-    name: name ?? fallbackName,
+    name: name || fallbackName,
+    storedName: asset?.stored_name || asset?.filename || undefined,
     uri,
     ref,
     kind: asset?.media_kind,

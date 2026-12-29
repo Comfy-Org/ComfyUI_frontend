@@ -20,7 +20,6 @@ import {
   agentAttachVerdict,
   isValidAgentAttachment,
 } from '@/workbench/extensions/agent/utils/attachableFiles'
-import type { AgentAttachVerdict } from '@/workbench/extensions/agent/utils/attachableFiles'
 import { ownApiUrl } from '@/workbench/extensions/agent/utils/ownApiUrl'
 
 import {
@@ -126,11 +125,6 @@ export function useAgentAttachments({
     return true
   }
 
-  function droppedAssetVerdict(asset: DroppedAsset): AgentAttachVerdict {
-    const fromRef = asset.ref ? agentAttachRefVerdict(asset.ref) : 'unknown'
-    return fromRef === 'unknown' ? agentAttachVerdict(asset.name) : fromRef
-  }
-
   function stageAcceptedAssetCard(
     asset: DroppedAsset,
     ref: string,
@@ -191,7 +185,13 @@ export function useAgentAttachments({
 
   async function stageDroppedAsset(asset: DroppedAsset): Promise<boolean> {
     const sourceKey = asset.ref ? `asset:${asset.ref}` : `uri:${asset.uri}`
-    if (droppedAssetVerdict(asset) === 'rejected') {
+    const storedName = [asset.ref, asset.storedName].find(
+      (name) => name && agentAttachRefVerdict(name) !== 'unknown',
+    )
+    const verdict = storedName
+      ? agentAttachRefVerdict(storedName)
+      : agentAttachVerdict(asset.name)
+    if (verdict === 'rejected') {
       await attachment.addUnsupportedAsset(asset.name, sourceKey)
       return false
     }
@@ -210,10 +210,11 @@ export function useAgentAttachments({
       (signal) =>
         fetchDroppedFile(asset, {
           signal,
-          nameFromSource: true,
+          nameFromSource: !storedName,
           maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
         }),
       sourceKey,
+      storedName,
     )
     if (result === 'fetch_failed')
       warnAttachment(t('agent.assetFetchFailed', { name: asset.name }))

@@ -99,7 +99,7 @@ export interface UseAttachmentOptions {
     file: File,
     ref: string,
   ) => Promise<string | undefined>
-  validate?: (file: File) => boolean | Promise<boolean>
+  validate?: (file: File, storedName?: string) => boolean | Promise<boolean>
   uploadTimeoutMs?: number
   maxBytes?: (file: File) => number
   onError?: (message: string) => void
@@ -551,8 +551,9 @@ export function useAttachment(options: UseAttachmentOptions) {
     id: string,
     file: File,
     validate: NonNullable<UseAttachmentOptions['validate']>,
+    storedName?: string,
   ): Promise<'ok' | 'cancelled' | 'failed'> {
-    const valid = await validate(file)
+    const valid = await validate(file, storedName)
     if (canceled.has(id)) return 'cancelled'
     if (valid) return 'ok'
     options.update(id, {
@@ -568,6 +569,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     file: File,
     scope: string,
     notify = true,
+    storedName?: string,
   ): Promise<UploadFileResult> {
     const queue = queueFor(scope)
     if (queue.active === MAX_CONCURRENT_UPLOADS) await waitForUploadSlot(queue)
@@ -575,7 +577,12 @@ export function useAttachment(options: UseAttachmentOptions) {
     try {
       if (canceled.has(id)) return 'cancelled'
       if (options.validate) {
-        const status = await validateStagedFile(id, file, options.validate)
+        const status = await validateStagedFile(
+          id,
+          file,
+          options.validate,
+          storedName,
+        )
         if (status !== 'ok') return status
       }
       const mediaKind = attachmentMediaKind(file)
@@ -670,9 +677,10 @@ export function useAttachment(options: UseAttachmentOptions) {
     id: string,
     file: File,
     scope: string,
+    storedName?: string,
   ): Promise<UploadFileResult> {
     if (canCarryEmbeddedWorkflow(file)) deriving.value.add(id)
-    const result = await uploadStagedFile(id, file, scope)
+    const result = await uploadStagedFile(id, file, scope, true, storedName)
     if (result !== 'uploaded') deriving.value.delete(id)
     return result
   }
@@ -682,6 +690,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     name: string,
     resolve: DeferredFileResolver,
     scope: string,
+    storedName?: string,
   ): Promise<DeferredFileResult> {
     const controller = new AbortController()
     const deadline = new AbortController()
@@ -707,7 +716,7 @@ export function useAttachment(options: UseAttachmentOptions) {
         reportOversizedFile(name, file.exceedsLimit)
         return 'failed'
       }
-      if (!isAgentAttachable(file)) {
+      if (!isAgentAttachable(file, storedName)) {
         options.update(id, {
           name: file.name,
           uploading: false,
@@ -719,7 +728,7 @@ export function useAttachment(options: UseAttachmentOptions) {
         discard(id)
         return 'failed'
       }
-      const result = await uploadSourceFile(id, file, scope)
+      const result = await uploadSourceFile(id, file, scope, storedName)
       if (result === 'uploaded') {
         void attachDerivedWorkflows([{ id, file }], scope)
         options.onUploaded?.()
@@ -744,6 +753,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     name: string,
     resolve: DeferredFileResolver,
     sourceKey?: string,
+    storedName?: string,
   ): Promise<DeferredFileResult> {
     const scope = currentDraftScope()
     const admitted = inAdmissionOrder(() => {
@@ -762,7 +772,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     ): DeferredFileResult | Promise<DeferredFileResult> => {
       if (staged === undefined) return 'cancelled'
       if (typeof staged === 'string') return staged
-      return uploadDeferredFile(staged.id, name, resolve, scope)
+      return uploadDeferredFile(staged.id, name, resolve, scope, storedName)
     }
     return admitted instanceof Promise
       ? admitted.then(proceed)

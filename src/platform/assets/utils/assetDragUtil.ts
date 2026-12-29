@@ -81,6 +81,7 @@ export function startAssetDrag(
   const storedHash = asset.hash ?? getStoredOutputIdentity(asset)?.hash
   const assetInfo = {
     filename: getAssetStoredFilename(asset, storedHash),
+    stored_name: asset.name,
     subfolder: getOutputSubfolder(asset),
     type: isGeneratedTempOutput(asset) ? 'temp' : getAssetType(asset.tags),
     display_name: asset.display_name || asset.name,
