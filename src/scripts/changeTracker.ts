@@ -22,7 +22,10 @@ import {
   isCanvasCaptureBlocked,
   resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
+import {
+  cloneWorkflowState,
+  stringifyWorkflowState,
+} from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import {
   collectSubgraphDefinitions,
   parseFlattenableSubgraphDefinitions,
@@ -666,10 +669,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
 
     const currentState = JSON.parse(canvasJson) as ComfyWorkflowJSON
     if (ChangeTracker.graphEqual(this.activeState, currentState)) {
-      ChangeTracker.lastEqualJson = {
-        canvas: canvasJson,
-        active: JSON.stringify(this.activeState),
-      }
+      const active = this.activeStateJson()
+      ChangeTracker.lastEqualJson =
+        active === undefined ? undefined : { canvas: canvasJson, active }
     } else {
       const previousState = this.activeState
       const nodeHistoryWidgets = collectNodeHistoryWidgets(graph)
@@ -695,11 +697,17 @@ export class ChangeTracker implements WorkflowChangeTracker {
     return true
   }
 
+  private activeStateJson(): string | undefined {
+    return stringifyWorkflowState(
+      this.activeState,
+      'change_tracker_active_state',
+    )
+  }
+
   private isKnownEqualTo(canvasJson: string): boolean {
     const known = ChangeTracker.lastEqualJson
     return (
-      known?.canvas === canvasJson &&
-      known.active === JSON.stringify(this.activeState)
+      known?.canvas === canvasJson && known.active === this.activeStateJson()
     )
   }
 
