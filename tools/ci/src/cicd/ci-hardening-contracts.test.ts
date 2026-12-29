@@ -206,6 +206,7 @@ function runPushStep(
   return {
     pushed: result.status === 0,
     remote: states[head] ?? (parent === base ? 'patched' : 'unexpected'),
+    output: `${result.stdout}${result.stderr}`,
   }
 }
 
@@ -320,9 +321,19 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
   it.for(PUSH_SCENARIOS)(
     '$pushJob.job $label',
     ({ pushJob, file, remoteChange, expected }) => {
-      expect(runPushStep(pushJob, file, remoteChange)).toEqual(expected)
+      const { pushed, remote } = runPushStep(pushJob, file, remoteChange)
+      expect({ pushed, remote }).toEqual(expected)
     },
   )
+
+  it('push-autofix names the blocked files and the local fix commands when it refuses a patch', () => {
+    const [lintPushJob] = PUSH_JOBS
+    const { output } = runPushStep(lintPushJob, lintPushJob.blockedFile, 'none')
+
+    expect(output).toContain(lintPushJob.blockedFile)
+    expect(output).toContain('pnpm lint:fix')
+    expect(output).toContain('pnpm -r --include-workspace-root format')
+  })
 })
 
 describe('release-version-bump stale PR closer', () => {

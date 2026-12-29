@@ -170,7 +170,13 @@ jobs:
           set -euo pipefail
           git apply --index "$RUNNER_TEMP/autofix.patch"
           if ! git diff --cached --quiet --no-renames -- .github/; then
-            echo "::error::Auto-fix patch changes .github/; refusing to push it." >&2
+            echo "::error::Auto-fix patch changes .github/; refusing to push it, so no auto-fixes were applied." >&2
+            echo "Files under .github/ in the patch:"
+            git diff --cached --name-only --no-renames -- .github/
+            echo "Run these commands locally and push the result:"
+            echo "  pnpm lint:fix"
+            echo "  pnpm stylelint:fix"
+            echo "  pnpm -r --include-workspace-root format"
             exit 1
           fi
           git -c user.name="GitHub Action" -c user.email=action@github.com \
