@@ -71,6 +71,19 @@ function documentInputBinding(
 }
 
 /**
+ * Binds a node built from the document to its document inputs while its
+ * live inputs still line up with them, so a later layout change cannot
+ * rebind them to whichever inputs then sit at the document's indexes.
+ */
+export function bindDocumentInputs(
+  node: LGraphNode,
+  documentNames: DocumentSlotNames,
+): void {
+  documentInputBindings.delete(node)
+  documentInputBinding(node, documentNames)
+}
+
+/**
  * The live index of the input bound to a document input of a node with
  * unnamed document inputs; -1 when that input is gone, undefined when the
  * node has no binding. A bound input that is gone and carried a name unique
@@ -163,7 +176,8 @@ function layoutInputIndex(
   slot: number,
 ): number | undefined {
   if (layout[slot]?.name !== name) return undefined
-  if (alignsWithDocument(layout, documentNames)) return slot
+  if (slot < documentNames.length && alignsWithDocument(layout, documentNames))
+    return slot
   const occurrence = layout
     .slice(0, slot)
     .filter((candidate) => candidate.name === name).length

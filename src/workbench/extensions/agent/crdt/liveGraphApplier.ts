@@ -44,12 +44,14 @@ import { z } from 'zod'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import {
+  bindDocumentInputs,
   isNumberedBlankGrow,
   findLiveInputSlot,
   liveOutputSlot,
   placeholderInputSlot,
   resolveLiveInputSlot,
 } from '@/core/graph/widgets/documentSlots'
+import type { DocumentSlotNames } from '@/core/graph/widgets/documentSlots'
 import {
   applyRemoteDynamicGroupRowCount,
   dynamicGroupRowAllocationBound,
@@ -997,6 +999,12 @@ function matchedDocumentInputSlot(
   return (
     placeholderInputSlot(target, documentNames, documentSlot) ??
     findLiveInputSlot(target, documentNames, documentSlot)
+  )
+}
+
+function documentInputNames(docNode: DocNode): DocumentSlotNames {
+  return (docNode.serialised.inputs ?? []).map((input, index) =>
+    docNode.unnamedSlots?.includes(`inputs.${index}`) ? undefined : input.name,
   )
 }
 
@@ -2669,6 +2677,7 @@ export class LiveGraphApplier {
       this.configureOrdinaryNodeWidgets(node, docNode, info, mode)
     }
     floorSizeToContent(node)
+    bindDocumentInputs(node, documentInputNames(docNode))
     return node
   }
 

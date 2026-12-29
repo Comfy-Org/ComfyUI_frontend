@@ -168,16 +168,62 @@ function linkedNames(links: InputLinks): string[] {
   )
 }
 
-async function setUp(page: Page) {
+const EXTRA_INPUT_SOURCE_URL =
+  'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5081410254'
+
+const TWO_INPUTS_TYPE = 'TestTwoImageInputs'
+
+const twoInputsDef: ComfyNodeDef = {
+  name: TWO_INPUTS_TYPE,
+  display_name: 'Test Two Image Inputs',
+  description: '',
+  category: 'test',
+  python_module: 'test',
+  output_node: true,
+  output: [],
+  output_is_list: [],
+  output_name: [],
+  input: { required: { a: ['IMAGE', {}], b: ['IMAGE', {}] } },
+  input_order: { required: ['a', 'b'] },
+}
+
+const twoInputsSeed: WorkflowJSON = {
+  ...seed,
+  nodes: [
+    seed.nodes[0],
+    {
+      ...seed.nodes[1],
+      type: TWO_INPUTS_TYPE,
+      inputs: [
+        { name: 'a', type: 'IMAGE', link: null },
+        { name: 'b', type: 'IMAGE', link: null },
+      ],
+      outputs: [],
+    },
+  ],
+}
+
+const twoInputsCatalog: WidgetCatalog = {
+  types: {
+    [SOURCE_TYPE]: { widget_order: [] },
+    [TWO_INPUTS_TYPE]: { widget_order: [] },
+  },
+}
+
+async function setUp(
+  page: Page,
+  graph: { seed: WorkflowJSON; catalog: WidgetCatalog } = { seed, catalog },
+) {
   await page.route('**/api/object_info', (route) =>
     route.fulfill(
       jsonRoute({
         [SOURCE_TYPE]: sourceDef,
         [TEXT_GENERATE_TYPE]: textGenerateDef,
+        [TWO_INPUTS_TYPE]: twoInputsDef,
       }),
     ),
   )
-  const host = new HostDoc(WORKFLOW_ID, seed, catalog)
+  const host = new HostDoc(WORKFLOW_ID, graph.seed, graph.catalog)
   const hostSocket = new AgentFollowerHostSocket(
     page,
     WORKFLOW_ID,
@@ -208,7 +254,7 @@ async function setUp(page: Page) {
     settings: { 'Comfy.Graph.CanvasInfo': false },
   })
   await mockWorkflowPersistence(page, WORKFLOW_ID)
-  await loadSeedIntoActiveTab(page, seed)
+  await loadSeedIntoActiveTab(page, graph.seed)
 
   const panel = page.locator('#agent-panel-root')
   await new AgentPanel(page).open()
@@ -368,5 +414,95 @@ test.describe(
         })
       })
     }
+  },
+)
+
+test.describe(
+  'Undo and redo of a disconnect on a node with an input the document lacks',
+  {
+    tag: ['@cloud', '@agent'],
+    annotation: { type: 'issue', description: EXTRA_INPUT_SOURCE_URL },
+  },
+  () => {
+    test.describe.configure({ timeout: 120000 })
+
+    test('keeps a named input disconnected and shows no rejected edit', async ({
+      page,
+    }) => {
+      const { host, hostSocket } = await setUp(page, {
+        seed: twoInputsSeed,
+        catalog: twoInputsCatalog,
+      })
+      const rejected = page
+        .getByText(enMessages.agent.editRejected.generic)
+        .or(page.getByText(enMessages.agent.editRejected.genericPartial))
+
+      await test.step('an extension appends an input the document does not hold', async () => {
+        await page.evaluate((id) => {
+          const node = window.app!.graph.getNodeById(id)!
+          if (node.isSubgraphNode()) throw new Error('unexpected subgraph')
+          node.addInput('extra', 'IMAGE')
+        }, toNodeId(TEXT_GENERATE_ID))
+        await expect
+          .poll(async () => Object.keys(await canvasInputLinks(page)))
+          .toEqual(['a', 'b', 'extra'])
+      })
+
+      await test.step('the user connects one source to the extra input, then to a', async () => {
+        await connectEach(page, ['extra', 'a'])
+        await recordUndoStep(page)
+        await expect
+          .poll(async () => linkedNames(await canvasInputLinks(page)))
+          .toEqual(['a', 'extra'])
+        await expect.poll(() => hostLinkedNames(host)).toEqual(['a'])
+      })
+
+      await test.step('breaking every link from the output reaches the document', async () => {
+        await page.evaluate(
+          (id) => window.app!.graph.getNodeById(id)!.disconnectOutput(0),
+          toNodeId(SOURCE_ID),
+        )
+        await recordUndoStep(page)
+        await expect.poll(() => hostLinkedNames(host)).toEqual([])
+      })
+
+      await test.step('undo brings the cables back', async () => {
+        await pressOnCanvas(page, 'Control+KeyZ')
+        await expect
+          .poll(async () => linkedNames(await canvasInputLinks(page)))
+          .toEqual(['a', 'extra'])
+        await expect.poll(() => hostLinkedNames(host)).toEqual(['a'])
+      })
+
+      await test.step('redo removes the cable on a from the document', async () => {
+        await pressOnCanvas(page, 'Control+KeyY')
+        await expect
+          .poll(async () => linkedNames(await canvasInputLinks(page)))
+          .toEqual([])
+        await expect.soft.poll(() => hostLinkedNames(host)).toEqual([])
+        await expect.soft(rejected).toHaveCount(0)
+      })
+
+      await test.step('a document reset rebuilds the canvas without the removed cable', async () => {
+        const subscribes = hostSocket.subscribeCount()
+        hostSocket.send({
+          type: 'doc_reset',
+          data: {
+            v: DOC_PROTOCOL_VERSION,
+            workflow_id: WORKFLOW_ID,
+            seq: 1,
+            lineage_seq: 1,
+            actor: 'system:test-reset',
+          },
+        })
+        await expect
+          .poll(() => hostSocket.subscribeCount())
+          .toBeGreaterThan(subscribes)
+        await hostSocket.waitForDelivery()
+        await nextFrame(page)
+        expect(linkedNames(await canvasInputLinks(page))).not.toContain('a')
+        expect(hostLinkedNames(host)).toEqual([])
+      })
+    })
   },
 )

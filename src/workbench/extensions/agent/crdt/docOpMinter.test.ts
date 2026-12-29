@@ -1648,6 +1648,25 @@ describe('attachDocOpMinter', () => {
       },
     )
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5081410254
+    it('a restore that disconnects an input the document lacks sends only the named input it holds', async () => {
+      const source = new TestSource()
+      const sink = shrinkingSink(['a', 'b', 'extra'])
+      withGraphIntentSource('load', () => {
+        graph.add(source)
+        graph.add(sink)
+        connectEach(source, sink, [2, 0])
+      })
+      docInputNames = (nodeId) => (nodeId === sink.id ? ['a', 'b'] : null)
+
+      await restoreThrough(() => source.disconnectOutput(0))
+      await afterFlush()
+
+      expect(
+        minted.flatMap((op) => (op.op === 'disconnect' ? [op.to_slot] : [])),
+      ).toEqual([0])
+    })
+
     it('mints nothing for a link on a slot the document lacks, reporting once', async () => {
       const { source, sink } = seedReorderedSink()
       docInputNames = (nodeId) => (nodeId === sink.id ? ['mask'] : null)

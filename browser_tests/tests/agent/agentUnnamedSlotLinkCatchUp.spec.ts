@@ -802,6 +802,129 @@ test.describe(
   },
 )
 
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6538103306
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6539154226
+const UNLINKED_MIXED_SEED: Pick<WorkflowJSON, 'nodes' | 'links'> = {
+  nodes: seedGraph([]).nodes.map((node) =>
+    node.id === 2
+      ? {
+          ...node,
+          inputs: [{ link: null }, { name: '', type: '*', link: null }],
+        }
+      : { ...node, outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }] },
+  ),
+  links: [],
+}
+
+const SURVIVOR_ONLY: CanvasView = {
+  node2: true,
+  inputLinks: [null, null],
+  links: [],
+}
+
+test.describe(
+  'Agent canvas after a custom node shifts unlinked mixed inputs from catch-up',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({
+      conversationCase: 'agent-rec-text-only-answer',
+      extraNodeDefs: { [NODE_TYPE]: nodeDef },
+      humanOpsHost: 'apply',
+      seedGraph: UNLINKED_MIXED_SEED,
+    })
+
+    async function rebuildUnlinkedTarget(
+      agentConversation: AgentConversationHarness,
+      page: Page,
+    ) {
+      test.setTimeout(150_000)
+      const saves: string[] = []
+      page.on('request', (request) => {
+        if (isWorkflowSave(request)) saves.push(request.postData() ?? '')
+      })
+      await agentConversation.persistSavedWorkflow()
+      await agentConversation.sendPrompt()
+      await agentConversation.replayResponse()
+      await agentConversation.waitForTurnComplete()
+      await agentConversation.topbar.saveWorkflowAs(WORKFLOW_NAME)
+      await expect.poll(() => saves.length).toBeGreaterThan(0)
+      const original = saves.at(-1)!
+      agentConversation.replaceInSavedWorkflow(original, withoutNode2(original))
+      const before = agentConversation.subscribeCount()
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
+      await agentConversation.topbar.getWorkflowTab(WORKFLOW_NAME).click()
+      await agentConversation.sendPrompt()
+      await expect
+        .poll(() => agentConversation.subscribeCount(), { timeout: 30_000 })
+        .toBeGreaterThan(before)
+      await expect
+        .poll(() => canvas(page), { timeout: 15_000 })
+        .toEqual(SURVIVOR_ONLY)
+      agentConversation.pushHostOps([CATCH_UP_BARRIER])
+      await expect.poll(() => canvasHasNode(page, 90)).toBe(true)
+      await page.evaluate(() => {
+        const target = window.app!.graph.nodes.find(
+          (node) => Number(node.id) === 2,
+        )!
+        if (target.isSubgraphNode()) throw new Error('node 2 is a subgraph')
+        target.removeInput(0)
+        target.addInput('', '*')
+      })
+      await expect.poll(() => canvas(page)).toEqual(SURVIVOR_ONLY)
+    }
+
+    test('lands an agent cable for the second document input on the surviving input', async ({
+      agentConversation,
+      page,
+    }) => {
+      await rebuildUnlinkedTarget(agentConversation, page)
+      agentConversation.pushHostOps([
+        {
+          op: 'connect',
+          link_id: REMOTE_LINK_ID,
+          from_node: 90,
+          from_slot: 0,
+          to_node: 2,
+          to_slot: 1,
+          link_type: 'LATENT',
+        },
+      ])
+      await expect
+        .poll(() => canvas(page))
+        .toEqual({
+          node2: true,
+          inputLinks: [REMOTE_LINK_ID, null],
+          links: [[REMOTE_LINK_ID, 90, 0, 2, 0]],
+        })
+      await expectInputRows(agentConversation, [true, false])
+    })
+
+    test('sends a local cable on the surviving input to the second document input', async ({
+      agentConversation,
+      page,
+    }) => {
+      await rebuildUnlinkedTarget(agentConversation, page)
+      await page.evaluate(() => {
+        const graph = window.app!.graph
+        const target = graph.nodes.find((node) => Number(node.id) === 2)!
+        graph.nodes
+          .find((node) => Number(node.id) === 90)!
+          .connect(0, target, 0)
+      })
+      await expectInputRows(agentConversation, [true, false])
+      await expect
+        .poll(() =>
+          agentConversation
+            .hostLinks()
+            .filter((link) => Number(link[1]) === 90)
+            .map((link) => link.slice(1).map(Number)),
+        )
+        .toEqual([[90, 0, 2, 1]])
+    })
+  },
+)
+
 const CASES = [
   {
     title: 'an unnamed input followed by an input named empty',
