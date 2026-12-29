@@ -15,7 +15,7 @@ beforeEach(() => {
     {
       components: { ScrubableNumberInput },
       setup: () => ({ value }),
-      template: `<ScrubableNumberInput v-model="value" :min="1" :max="5" :step="2" :input-attrs="{ 'aria-label': 'Amount' }" />`
+      template: `<ScrubableNumberInput v-model="value" :min="1" :max="5" :step="2" :input-attrs="{ 'aria-label': 'Amount' }" />`,
     },
     {
       global: {
@@ -24,12 +24,12 @@ beforeEach(() => {
             legacy: false,
             locale: 'en',
             messages: {
-              en: { g: { increment: 'Increase', decrement: 'Decrease' } }
-            }
-          })
-        ]
-      }
-    }
+              en: { g: { increment: 'Increase', decrement: 'Decrease' } },
+            },
+          }),
+        ],
+      },
+    },
   )
 })
 

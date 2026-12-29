@@ -29,16 +29,16 @@ async function intersect(isIntersecting: boolean) {
         boundingClientRect: rect,
         intersectionRect: rect,
         rootBounds: rect,
-        time: 0
-      }
+        time: 0,
+      },
     ],
-    new IntersectionObserver(() => {})
+    new IntersectionObserver(() => {}),
   )
 }
 
 it('defers fetching until visible and releases the image URL when it leaves view', async () => {
   vi.mocked(fetch).mockResolvedValue(
-    new Response(new Blob(['image'], { type: 'image/png' }))
+    new Response(new Blob(['image'], { type: 'image/png' })),
   )
   render(LazyImage, { props: { src: '/preview.png', alt: 'Preview' } })
   expect(fetch).not.toHaveBeenCalled()
@@ -59,6 +59,6 @@ it('shows the fallback image with the same accessible name after a failed fetch'
   render(LazyImage, { props: { src: '/missing.png', alt: 'Missing preview' } })
   await intersect(true)
   expect(
-    await screen.findByRole('img', { name: 'Missing preview' })
+    await screen.findByRole('img', { name: 'Missing preview' }),
   ).toHaveAttribute('src', '/assets/images/default-template.png')
 })

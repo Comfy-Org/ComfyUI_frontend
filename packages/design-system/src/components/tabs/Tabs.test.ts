@@ -24,24 +24,24 @@ it('keeps selection, labeled panels, and the caller model in sync while disabled
         <TabsContent value="history">Previous changes</TabsContent>
         <TabsContent value="restricted">Unavailable content</TabsContent>
       </Tabs>
-    `
+    `,
   })
 
   expect(screen.getByRole('tabpanel', { name: 'Details' })).toHaveTextContent(
-    'Item details'
+    'Item details',
   )
   await userEvent.click(screen.getByRole('tab', { name: 'History' }))
 
   expect(selected.value).toBe('history')
   expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute(
     'aria-selected',
-    'true'
+    'true',
   )
   expect(screen.getByRole('tabpanel', { name: 'History' })).toHaveTextContent(
-    'Previous changes'
+    'Previous changes',
   )
   expect(
-    screen.queryByRole('tabpanel', { name: 'Details' })
+    screen.queryByRole('tabpanel', { name: 'Details' }),
   ).not.toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('tab', { name: 'Restricted' }))

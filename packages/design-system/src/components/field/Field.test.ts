@@ -24,7 +24,7 @@ it('composes a labeled input with addon focus, value binding, and an independent
       InputGroup,
       InputGroupAddon,
       InputGroupInput,
-      InputGroupButton
+      InputGroupButton,
     },
     setup: () => ({ value }),
     template: `
@@ -41,7 +41,7 @@ it('composes a labeled input with addon focus, value binding, and an independent
           <FieldDescription id="name-help">Choose a unique name</FieldDescription>
         </Field>
       </FieldGroup>
-    `
+    `,
   })
   const input = screen.getByRole('textbox', { name: 'Name' })
 
@@ -59,8 +59,8 @@ it('composes a labeled input with addon focus, value binding, and an independent
 it('deduplicates validation messages and removes the alert when errors clear', async () => {
   const { rerender } = render(FieldError, {
     props: {
-      errors: ['Required', { message: 'Required' }, undefined, '', 'Too short']
-    }
+      errors: ['Required', { message: 'Required' }, undefined, '', 'Too short'],
+    },
   })
 
   expect(screen.getByRole('alert')).toHaveTextContent('RequiredToo short')
@@ -77,12 +77,12 @@ it('deduplicates validation messages and removes the alert when errors clear', a
 it('lets a caller replace generated validation messages with actionable content', () => {
   render(FieldError, {
     props: { errors: ['Generated message'] },
-    slots: { default: '<a href="#name">Correct the name</a>' }
+    slots: { default: '<a href="#name">Correct the name</a>' },
   })
 
   expect(screen.getByRole('alert')).toHaveTextContent('Correct the name')
   expect(
-    screen.getByRole('link', { name: 'Correct the name' })
+    screen.getByRole('link', { name: 'Correct the name' }),
   ).toHaveAttribute('href', '#name')
   expect(screen.queryByText('Generated message')).not.toBeInTheDocument()
 })

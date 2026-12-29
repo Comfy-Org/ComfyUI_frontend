@@ -15,7 +15,7 @@ beforeEach(() => {
       <button @click="toggle">Actions</button>
       <button @pointerdown.stop>Outside</button>
       <Menu v-bind="menuProps" :items="items" />
-    `
+    `,
   })
 })
 
@@ -27,7 +27,7 @@ it('toggles an open menu closed without reopening it', async () => {
   expect(await screen.findByRole('menuitem', { name: 'Run' })).toBeVisible()
   await user.click(trigger)
   await waitFor(() =>
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
   )
 })
 
@@ -37,7 +37,7 @@ it('dismisses on an outside press with stopped propagation', async () => {
   expect(await screen.findByRole('menuitem', { name: 'Run' })).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Outside' }))
   await waitFor(() =>
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
   )
 })
 
@@ -47,6 +47,6 @@ it('runs the selected command and closes the menu', async () => {
   await user.click(await screen.findByRole('menuitem', { name: 'Run' }))
   expect(command).toHaveBeenCalledOnce()
   await waitFor(() =>
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
   )
 })

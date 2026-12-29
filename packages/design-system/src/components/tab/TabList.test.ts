@@ -19,7 +19,7 @@ it('moves focus without selecting and activates the matching labeled panel on En
       </TabList>
       <TabPanel value="first" :model-value="selected">First content</TabPanel>
       <TabPanel value="second" :model-value="selected">Second content</TabPanel>
-    `
+    `,
   })
   screen.getByRole('tab', { name: 'First' }).focus()
   await userEvent.keyboard('{ArrowLeft}')
@@ -28,10 +28,10 @@ it('moves focus without selecting and activates the matching labeled panel on En
   await userEvent.keyboard('{Enter}')
   expect(selected.value).toBe('second')
   expect(screen.getByRole('tabpanel', { name: 'Second' })).toHaveTextContent(
-    'Second content'
+    'Second content',
   )
   expect(
-    screen.queryByRole('tabpanel', { name: 'First' })
+    screen.queryByRole('tabpanel', { name: 'First' }),
   ).not.toBeInTheDocument()
   await userEvent.keyboard('{Home}')
   expect(screen.getByRole('tab', { name: 'First' })).toHaveFocus()

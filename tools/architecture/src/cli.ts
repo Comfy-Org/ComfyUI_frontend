@@ -62,7 +62,7 @@ export function runArchitecture(
   }
   const boundaries = buildBoundaries(
     configuration.records,
-    configuration.claims
+    configuration.claims,
   )
   if (mode === 'update') {
     const written = writeFormatted(

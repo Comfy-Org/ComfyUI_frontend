@@ -42,7 +42,7 @@ describe('native browser idle scheduling', () => {
 
   it.for([
     { timeout: undefined, options: undefined },
-    { timeout: 125, options: { timeout: 125 } }
+    { timeout: 125, options: { timeout: 125 } },
   ])(
     'preserves the requested timeout $timeout',
     async ({ timeout, options }) => {
@@ -55,13 +55,13 @@ describe('native browser idle scheduling', () => {
       runWhenGlobalIdle(callback, timeout)
 
       expect(request).toHaveBeenCalledWith(callback, options)
-    }
+    },
   )
 
   it('cancels its own browser callback only once', async () => {
     vi.stubGlobal(
       'requestIdleCallback',
-      vi.fn(() => 17)
+      vi.fn(() => 17),
     )
     const cancel = vi.fn()
     vi.stubGlobal('cancelIdleCallback', cancel)

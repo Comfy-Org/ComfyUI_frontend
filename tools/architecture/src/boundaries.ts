@@ -49,7 +49,7 @@ function isAllPublic(domain: DomainRecord, entries: string[]): boolean {
 function domainZones(
   domain: DomainRecord,
   layered: LayeredModule[],
-  claims: ReadonlyMap<string, Claim>
+  claims: ReadonlyMap<string, Claim>,
 ): Zone[] {
   const own = layered.filter(({ record }) => record === domain)
   const prefix = domain.deepImports === 'inventory' ? INVENTORY : domain.id
@@ -94,11 +94,11 @@ function allowedTargets(source: Zone, zones: Zone[]): string[] {
 
 export function buildBoundaries(
   records: DomainRecord[],
-  claims: ReadonlyMap<string, Claim>
+  claims: ReadonlyMap<string, Claim>,
 ): FallowBoundaries {
   const layered = moduleLayers(records)
   const zones = records.flatMap((record) =>
-    domainZones(record, layered, claims)
+    domainZones(record, layered, claims),
   )
   const ordered = zones
     .filter(

@@ -8,7 +8,7 @@ import SplitterResizeHandle from './SplitterResizeHandle.vue'
 
 it.for([
   { direction: 'horizontal', key: '{ArrowRight}' },
-  { direction: 'vertical', key: '{ArrowDown}' }
+  { direction: 'vertical', key: '{ArrowDown}' },
 ])(
   'resizes $direction panels from the keyboard within their limits',
   async ({ direction, key }) => {
@@ -22,10 +22,10 @@ it.for([
         <SplitterResizeHandle aria-label="Resize panels" />
         <SplitterPanel :default-size="60">Second</SplitterPanel>
       </SplitterGroup>
-    `
+    `,
     })
     const handle = await screen.findByRole('separator', {
-      name: 'Resize panels'
+      name: 'Resize panels',
     })
     await waitFor(() => expect(handle).toHaveAttribute('aria-valuenow', '40'))
     handle.focus()
@@ -38,5 +38,5 @@ it.for([
     await userEvent.keyboard('{Home}')
     expect(handle).toHaveAttribute('aria-valuenow', '30')
     expect(onLayout).toHaveBeenLastCalledWith([30, 70])
-  }
+  },
 )
