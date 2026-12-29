@@ -17,6 +17,7 @@ import {
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   AGENT_SUBGRAPH_HOST_ID,
+  AGENT_SUBGRAPH_INITIAL_SEED,
   AGENT_SUBGRAPH_INITIAL_TEXT,
   AGENT_SUBGRAPH_SINK_IDS,
   AGENT_SUBGRAPH_WORKFLOW_ID,
@@ -338,7 +339,10 @@ type TwoTabs = Awaited<ReturnType<typeof openTwoTabs>>
 /** Which sink the saved cable 40 ends on: the renumbered stale one or a built one. */
 type SavedFeed = 'stale' | 'built'
 
-/** What a tab would save: its sink count, the sink cable 40 feeds, and `extra`. */
+/**
+ * What a tab would save: its sink count, the sink cable 40 feeds, the host's
+ * promoted widget values, and `extra`.
+ */
 function savedSinks(page: Page, renumberedId: number) {
   return page.evaluate((renumberedId) => {
     const workflow = window.app!.rootGraph.serialize()
@@ -355,20 +359,38 @@ function savedSinks(page: Page, renumberedId: number) {
         sinks: definition.nodes!.filter((n) => n.type === 'AgentLatentSink')
           .length,
         feeds,
+        host: workflow.nodes.find((n) => String(n.id) === '11')?.widgets_values,
         unrelated: workflow.extra?.unrelatedMetadata,
       },
     }
   }, renumberedId)
 }
 
+/** The host's promoted widgets as the tab holds them. */
+function hostWidgets(page: Page) {
+  return page.evaluate(
+    (id) =>
+      (
+        window.app!.rootGraph.nodes.find((n) => String(n.id) === id)?.widgets ??
+        []
+      ).map(({ name, value }) => ({ name, value })),
+    HOST_ID,
+  )
+}
+
+/** A report's tab, error code and first message line. */
+function reportLine(report: string): string {
+  return report.split('\n')[0].replace(/^(tab\d+): \[Reported error\]: /, '$1 ')
+}
+
 /**
  * Checks what each tab would save, then reopens both tabs on the first tab's
  * saved workflow and checks the canvas and the saved state again. Returns the
- * reopened tabs, or `fresh` when the arm does not reopen.
+ * reopened tabs.
  */
 async function reopenFromSave(
   fresh: TwoTabs,
-  feed: SavedFeed | undefined,
+  feed: SavedFeed,
   {
     open,
     renumberedId,
@@ -383,8 +405,8 @@ async function reopenFromSave(
     unrelated: unknown
   },
 ): Promise<TwoTabs> {
-  if (!feed) return fresh
-  const expected = { sinks: layout.length, feeds: feed, unrelated }
+  const host = [AGENT_SUBGRAPH_INITIAL_SEED]
+  const expected = { sinks: layout.length, feeds: feed, host, unrelated }
   const saved = await Promise.all(
     fresh.tabs.map(({ page }) => savedSinks(page, renumberedId)),
   )
@@ -400,14 +422,18 @@ async function reopenFromSave(
     reopened.tabs.map(({ page }) => savedSinks(page, renumberedId)),
   )
   expect(again.map(({ state }) => state)).toEqual([expected, expected])
-  // Reopening this live serialization also reports the host's two saved widget
-  // values against its one promoted widget, in every arm of this fixture,
-  // independent of the sink. No other report may appear.
-  expect(
-    reopened.reports.filter(
-      (report) => !report.includes('agent_graph_host_widgets_mismatch'),
-    ),
-  ).toEqual([])
+  for (const { page } of reopened.tabs)
+    expect(await hostWidgets(page)).toEqual([
+      { name: 'seed', value: AGENT_SUBGRAPH_INITIAL_SEED },
+    ])
+  // The document still sizes host 11's values for the deleted prompt and the
+  // seed, so each reopened tab refuses them once, and nothing else is reported.
+  const mismatch = `agent_graph_host_widgets_mismatch Error: Subgraph host ${HOST_ID} (${definition.id}) carries 2 opaque widget values for 1 promoted widgets`
+  const lines = reopened.reports.map(reportLine)
+  expect(lines).toHaveLength(2)
+  expect(lines).toEqual(
+    expect.arrayContaining([`tab0 ${mismatch}`, `tab1 ${mismatch}`]),
+  )
   return reopened
 }
 
@@ -1190,6 +1216,7 @@ test.describe(
         arm: 'last deleted it through a second instance',
         steps: (s: SinkSteps) => [...s.add, ...s.remove, ...s.tail],
         layout: paired,
+        savedFeed: 'stale',
       },
       {
         arm: 'last deleted it after a root node with its id was deleted',
@@ -1200,6 +1227,7 @@ test.describe(
           ...s.tail,
         ],
         layout: paired,
+        savedFeed: 'stale',
       },
       {
         arm: 'last deleted it through a second instance that is then deleted',
@@ -1210,11 +1238,13 @@ test.describe(
           ...s.dropDeleter,
         ],
         layout: paired,
+        savedFeed: 'stale',
       },
       {
         arm: 'deleted it in the batch that adds the sink',
         steps: (s: SinkSteps) => [[...s.remove[0], ...s.add[0]], ...s.tail],
         layout: keptApart,
+        savedFeed: 'built',
       },
       // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264206
       // The batch repeats the deletion after the add. The repeat finds no node,
@@ -1231,6 +1261,7 @@ test.describe(
           ...s.tail,
         ],
         layout: keptApart,
+        savedFeed: 'built',
       },
       {
         arm: 'deleted it in the batch that adds the sink, then again with an earlier op id',
@@ -1243,6 +1274,7 @@ test.describe(
           ...s.tail,
         ],
         layout: keptApart,
+        savedFeed: 'built',
       },
       // The batch adds the sink before the deletion and again after it. The
       // second add replaces a sink that is still there, and wins only when its
@@ -1258,6 +1290,7 @@ test.describe(
           ...s.tail,
         ],
         layout: paired,
+        savedFeed: 'stale',
       },
       {
         arm: 'deleted it between two adds of the sink, the second with an earlier op id',
@@ -1270,6 +1303,7 @@ test.describe(
           ...s.tail,
         ],
         layout: paired,
+        savedFeed: 'stale',
       },
       // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26122#discussion_r5065264206
       // A root node holds the id, and the batch deletes it and adds the sink,
@@ -1336,7 +1370,7 @@ test.describe(
       arm: string
       steps: (s: SinkSteps) => SinkStep[]
       layout: typeof paired
-      savedFeed?: SavedFeed
+      savedFeed: SavedFeed
     }[])
       test(`a renumbered sink is paired only when the other subgraph that held its id ${arm}`, async ({
         browser,
@@ -1380,6 +1414,11 @@ test.describe(
         Object.assign(saved.extra, { unrelatedMetadata: UNRELATED })
         const definition = saved.definitions.subgraphs[0]
         const promptLinks = removeInterior(definition, PROMPT_ID)
+        // Without the prompt the host promotes only the seed, so a real save
+        // keeps only the seed's value.
+        saved.nodes.find(
+          (n) => n.id === AGENT_SUBGRAPH_HOST_ID,
+        )!.widgets_values = [AGENT_SUBGRAPH_INITIAL_SEED]
         definition.nodes.find((n) => n.id === LOWER_ID)!.id = RENUMBERED_ID
         definition.state.lastNodeId = RENUMBERED_ID
         const minted = withOther(structuredClone(seed), [60])
