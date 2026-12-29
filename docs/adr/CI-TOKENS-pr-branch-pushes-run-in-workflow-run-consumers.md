@@ -68,7 +68,9 @@ rejected:
 
 ## Consequences
 
-- A PR's own workflow edits cannot reach `PR_GH_TOKEN`.
+- A PR cannot change how the consumer workflows use `PR_GH_TOKEN`. Whether a
+  workflow the PR defines can read the token depends on the secret's own
+  scope, which these workflows do not set.
 - A consumer takes effect only after it reaches the default branch, so a PR
   that changes one cannot test the new consumer on itself.
 - The push happens one workflow later, so a fix commit arrives after the
