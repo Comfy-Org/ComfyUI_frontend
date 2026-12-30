@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test'
 
+import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test } from './fixtures/test'
 
 async function top(locator: Locator): Promise<number> {
@@ -16,20 +17,26 @@ for (const { width, automaticTax } of [
 ]) {
   test(`embedded new-card checkout fits a ${width}px window with tax ${automaticTax ? 'on' : 'off'}`, async ({
     page,
+    context,
     cloud,
     signIn,
   }) => {
+    await installFakeStripe(context)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width, height: 600 })
     cloud.scenario.checkoutUi = 'embedded'
     cloud.scenario.paymentMethods = []
     cloud.scenario.preview.automatic_tax = automaticTax
+    cloud.scenario.preview.payment_method_configuration_id = 'pmc_e2e'
     await signIn(entryPath('checkout', { plan: 'pro_monthly' }))
 
     const main = page.getByRole('main')
     const total = main.getByText('Total due today', { exact: true })
     const close = main.getByRole('button', { name: 'Close', exact: true })
     await expect(total).toBeVisible()
+    await expect(
+      main.getByRole('group', { name: 'Payment method' }),
+    ).toBeVisible()
 
     await test.step('nothing scrolls sideways', async () => {
       const sidewaysScrollers = await main.evaluate(
