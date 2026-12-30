@@ -394,6 +394,20 @@ describe('NodeContextMenu', () => {
       errors: [],
     },
     {
+      type: undefined,
+      initial: ['a.safetensors'],
+      entry: '["b.safetensors"]',
+      value: ['b.safetensors'],
+      errors: [],
+    },
+    {
+      type: undefined,
+      initial: ['a.safetensors'],
+      entry: '{}',
+      value: ['a.safetensors'],
+      errors: [invalidJson],
+    },
+    {
       type: 'object',
       initial: { a: 1 },
       entry: '[2]',

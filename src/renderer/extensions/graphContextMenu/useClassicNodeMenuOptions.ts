@@ -23,10 +23,18 @@ function keepNumeric(current: unknown, value: PropertyValue): PropertyValue {
   return Number.isFinite(number) ? number : value
 }
 
-function matchesDeclaredType(type: string, value: unknown): boolean {
+function matchesDeclaredType(
+  type: string,
+  current: unknown,
+  value: unknown,
+): boolean {
   if (type === 'array') return Array.isArray(value)
   if (type === 'object')
-    return value !== null && typeof value === 'object' && !Array.isArray(value)
+    return (
+      value !== null &&
+      typeof value === 'object' &&
+      Array.isArray(value) === Array.isArray(current)
+    )
   return true
 }
 
@@ -129,7 +137,7 @@ export function useClassicNodeMenuOptions() {
       return undefined
     }
     const parsed = parseJson(entered)
-    if (parsed.ok && matchesDeclaredType(type, parsed.value))
+    if (parsed.ok && matchesDeclaredType(type, current, parsed.value))
       return parsed.value
     toast.error(t('g.error'), {
       description: t('contextMenu.invalidPropertyValue'),
