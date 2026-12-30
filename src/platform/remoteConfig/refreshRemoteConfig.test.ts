@@ -7,6 +7,7 @@ import { api } from '@/scripts/api'
 import {
   invalidateRemoteConfig,
   loadRemoteConfigUntilReady,
+  refreshFreeTierBalance,
   refreshRemoteConfig,
 } from './refreshRemoteConfig'
 import { useRemoteConfigStore } from './remoteConfigStore'
@@ -78,6 +79,120 @@ describe('refreshRemoteConfig', () => {
     const store = useRemoteConfigStore()
     store.acceptConfig({}, false)
     store.invalidate()
+  })
+
+  describe('balance after a prompt is accepted', () => {
+    const one = { allowance: 5, used: 4, remaining: 1 }
+    const zero = { allowance: 5, used: 5, remaining: 0 }
+
+    beforeEach(() => {
+      useRemoteConfigStore().acceptConfig(
+        { free_tier_balance: one, assets: true },
+        true,
+      )
+    })
+
+    function pendingRead() {
+      const pending = deferred<Response>()
+      vi.mocked(api.fetchApi).mockImplementationOnce((_route, options) => {
+        options?.onAuthHeader?.(true)
+        return pending.promise
+      })
+      return pending
+    }
+
+    it('uses only the returned balance and survives a project switch', async () => {
+      mockAuthenticatedFetch(
+        mockSuccessResponse({ free_tier_balance: zero, assets: false }),
+      )
+      await refreshFreeTierBalance(() => true)
+      expect(api.fetchApi).toHaveBeenCalledWith(
+        '/features',
+        expect.objectContaining({ cache: 'no-store', omitProject: true }),
+      )
+      expect(useRemoteConfigStore().config).toEqual({
+        free_tier_balance: zero,
+        assets: true,
+      })
+      expect(window.__CONFIG__).toEqual(useRemoteConfigStore().config)
+    })
+
+    it.for(['config', 'balance'])(
+      'keeps a newer balance when an older %s arrives last',
+      async (first) => {
+        const pending = pendingRead()
+        const old =
+          first === 'config'
+            ? refreshRemoteConfig()
+            : refreshFreeTierBalance(() => true)
+        await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+        mockAuthenticatedFetch(
+          mockSuccessResponse({ free_tier_balance: zero, assets: true }),
+        )
+        if (first === 'config') await refreshFreeTierBalance(() => true)
+        else await refreshRemoteConfig()
+        pending.resolve(
+          mockSuccessResponse({ free_tier_balance: one, assets: false }),
+        )
+        await old
+        expect(useRemoteConfigStore().config).toEqual({
+          free_tier_balance: zero,
+          assets: first !== 'config',
+        })
+      },
+    )
+
+    it('drops a pending read on sign-out, even after another login', async () => {
+      const pending = pendingRead()
+      const old = refreshFreeTierBalance(() => true)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+      invalidateRemoteConfig()
+      useRemoteConfigStore().acceptConfig({ free_tier_balance: one }, true)
+      pending.resolve(mockSuccessResponse({ free_tier_balance: zero }))
+      await old
+      expect(useRemoteConfigStore().config.free_tier_balance).toEqual(one)
+    })
+
+    it('does not start or apply reads outside the submitting workspace', async () => {
+      await refreshFreeTierBalance(() => false)
+      expect(api.fetchApi).not.toHaveBeenCalled()
+      let current = true
+      const pending = pendingRead()
+      const read = refreshFreeTierBalance(() => current)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+      current = false
+      pending.resolve(mockSuccessResponse({ free_tier_balance: zero }))
+      await read
+      expect(useRemoteConfigStore().config.free_tier_balance).toEqual(one)
+    })
+
+    it.for([undefined, { remaining: 0 }, { ...one, remaining: 0 }])(
+      'preserves the confirmed balance on an incomplete or inconsistent answer %j',
+      async (balance) => {
+        mockAuthenticatedFetch(
+          mockSuccessResponse({ free_tier_balance: balance }),
+        )
+        await refreshFreeTierBalance(() => true)
+        expect(useRemoteConfigStore().config.free_tier_balance).toEqual(one)
+      },
+    )
+
+    it('keeps a confirmed zero and skips further reads', async () => {
+      useRemoteConfigStore().acceptConfig({ free_tier_balance: zero }, true)
+      await refreshFreeTierBalance(() => true)
+      expect(api.fetchApi).not.toHaveBeenCalled()
+    })
+
+    it('keeps an earlier accepted read when a later refresh fails', async () => {
+      const pending = pendingRead()
+      const old = refreshFreeTierBalance(() => true)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+      mockAuthenticatedFetch(mockErrorResponse(503, 'Unavailable'))
+      await refreshFreeTierBalance(() => true)
+      pending.resolve(mockSuccessResponse({ free_tier_balance: zero }))
+      await old
+      expect(useRemoteConfigStore().config.free_tier_balance).toEqual(zero)
+    })
   })
 
   it('retains base URLs while invalidating identity-specific config', () => {

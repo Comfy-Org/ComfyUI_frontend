@@ -89,6 +89,7 @@ import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import * as distribution from '@/platform/distribution/types'
 import type { useExtensionService } from '@/platform/extensions/services/extensionService'
@@ -3648,6 +3649,61 @@ describe('ComfyApp', () => {
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
       return workflow
     }
+
+    it.for([
+      { destination: 'custom deployment', remaining: 1 },
+      { destination: 'ordinary Cloud fallback', remaining: 0 },
+    ])(
+      'uses the confirmed balance for $destination after a partial batch',
+      async ({ remaining }) => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+        prepareEmptyPromptQueue()
+        useAuthStore().currentUser = fromPartial({ uid: 'owner' })
+        const config = useRemoteConfigStore()
+        config.acceptConfig(
+          {
+            free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
+          },
+          true,
+        )
+        const quota = useFreeTierQuota()
+        const initial = config.config.free_tier_balance
+        let resolveRead!: (response: Response) => void
+        const pending = new Promise<Response>((resolve) => {
+          resolveRead = resolve
+        })
+        const read = vi
+          .spyOn(api, 'fetchApi')
+          .mockImplementation((_route, options) => {
+            options?.onAuthHeader?.(true)
+            return pending
+          })
+        const post = vi
+          .spyOn(api, 'queuePrompt')
+          .mockResolvedValueOnce({ prompt_id: 'accepted' })
+        if (remaining) post.mockResolvedValueOnce({ node_errors: {} })
+        else
+          post.mockRejectedValueOnce(
+            new PromptExecutionError({ error: null }, 402),
+          )
+        await app.queuePrompt(0, 2)
+        await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+        expect(quota.available.value).toBe(1)
+        expect(post).toHaveBeenCalledTimes(2)
+        setSelectedProjectId('project-b')
+        onTestFinished(() => setSelectedProjectId(undefined))
+        resolveRead(
+          Response.json({
+            free_tier_balance: { allowance: 5, used: 5 - remaining, remaining },
+          }),
+        )
+        await vi.waitFor(() =>
+          expect(config.config.free_tier_balance).not.toBe(initial),
+        )
+        expect(quota.available.value).toBe(remaining)
+        expect(quota.freeTierExecutionPermitted.value).toBe(remaining > 0)
+      },
+    )
 
     function prepareVisibleImageRunRefusal() {
       const graph = new LGraph()
