@@ -524,9 +524,7 @@ export class AgentCrdtProjection {
     const candidates = withoutOwnedInputs(
       doc,
       [...docLinks.keys()].filter(
-        (key) =>
-          !this.applier.documentLinkIsPresent(doc, key) &&
-          !this.applier.documentLinkInputHeldLiveOnly(doc, key),
+        (key) => !this.applier.documentLinkIsPresent(doc, key),
       ),
       ownsInput,
     )
@@ -535,7 +533,13 @@ export class AgentCrdtProjection {
     const reused = [...candidates].filter(
       (key) => !this.applier.documentLinkEndpointTypesMatch(doc, key),
     )
-    const links = new Set([...candidates].filter((k) => !reused.includes(k)))
+    const links = new Set(
+      [...candidates].filter(
+        (key) =>
+          !reused.includes(key) &&
+          !this.applier.documentLinkInputHeldLiveOnly(doc, key),
+      ),
+    )
     // Evidence of an earlier failure on this graph outlives a repair that
     // skips its link; only an attempt that succeeds, or hasFailedRepair, ends it.
     const carried = [

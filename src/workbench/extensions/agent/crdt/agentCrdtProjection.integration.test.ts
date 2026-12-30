@@ -588,6 +588,26 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     },
   )
 
+  it('records a type mismatch on a prewired replacement with a renamed input', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const id = note.getInputLink(0)!.id
+    const reader = reuseId(graph, note, 'TestReader', TestReader)
+    reader.inputs[0].name = 'renamed'
+    expect(
+      source.connect(0, reader, 0, undefined, { requestedId: id })?.id,
+    ).toBe(id)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    expect(reader.getInputLink(0)?.id).toBe(id)
+  })
+
   it('keeps a failed repair when a wired replacement has a different type', () => {
     const { graph, source, note } = buildLiveGraph()
     const { projection, destroy } = bindAndCatchUp(
