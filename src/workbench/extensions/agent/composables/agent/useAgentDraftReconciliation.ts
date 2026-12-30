@@ -143,7 +143,9 @@ export function useAgentDraftReconciliation({
     }
   }
 
-  function discardBlankComposerBeforeNewChat(): void {
+  function discardBlankComposerBeforeNewChat(
+    options: { keepUploads?: boolean } = {},
+  ): void {
     const targetBlankOrigin = activeTabBlankOrigin()
     if (
       threadId.value !== null ||
@@ -155,6 +157,7 @@ export function useAgentDraftReconciliation({
       workspaceStore.activeWorkspaceId ?? null,
     ))
       releasePendingSend(discardedId)
+    if (options.keepUploads) return
     for (const { id } of composerStore.attachments) cancelUpload(id)
     chatDrafts.resetUploadScope(targetBlankOrigin.blankChatId)
   }

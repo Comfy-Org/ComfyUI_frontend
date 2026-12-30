@@ -1962,8 +1962,9 @@ function onNewChat(
     agentPanelStore.startFollowingVisibleWorkflow()
     return
   }
-  if (!promptQueueStore.items.some((item) => item.held))
-    discardBlankComposerBeforeNewChat()
+  // Failed-send cleanup always runs; uploads and scope teardown are kept while
+  // a held prompt (including one being edited) still owns them.
+  discardBlankComposerBeforeNewChat({ keepUploads: promptQueueStore.hasHeld })
   resetComposerForChatSwitch()
   advanceBlankTabIfPending()
   openBlankChat(source)

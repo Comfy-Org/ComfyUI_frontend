@@ -2,6 +2,7 @@ import { render } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { PendingSendFailure } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
@@ -10,6 +11,14 @@ import type { DraftSendOutcome } from './useAgentDraftSubmission'
 import { useAgentQueuedSend } from './useAgentQueuedSend'
 
 type Options = Parameters<typeof useAgentQueuedSend>[0]
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
+}
 
 function flush() {
   return new Promise((resolve) => setTimeout(resolve, 0))
@@ -169,13 +178,15 @@ describe('useAgentQueuedSend', () => {
       expect(deferCapture).toHaveBeenCalledOnce()
     })
 
-    it('keeps the item queued when its draft generation changed during send', async () => {
+    it('holds the item in its own queue when the chat changed during an explicit decline', async () => {
       const { queued, queue, isBusy, sendTurn, draftGeneration } = setup({
         busy: true,
         sendOutcome: 'withdrawn',
       })
+      queue.activateQueue('chat-a')
       sendTurn.mockImplementation(async (...args) => {
         draftGeneration.value += 1
+        queue.activateQueue('chat-b')
         expect(args[6]?.()).toBe(false)
         return 'withdrawn'
       })
@@ -185,7 +196,9 @@ describe('useAgentQueuedSend', () => {
       await flush()
 
       expect(sendTurn).toHaveBeenCalledOnce()
-      expect(queue.count).toBe(1)
+      expect(queue.count).toBe(0)
+      queue.activateQueue('chat-a')
+      expect(queue.items).toMatchObject([{ text: 'queued prompt', held: true }])
       expect(queue.runningId).toBeNull()
     })
 
@@ -316,5 +329,24 @@ describe('useAgentQueuedSend', () => {
       expect(drafts.transferPendingSend).not.toHaveBeenCalled()
       expect(conversationStore.getPendingSend('send-1')?.status).toBe('failed')
     })
+  })
+
+  it('retains a withdrawal after remount during admission', async () => {
+    const first = setup({ busy: true })
+    const gate = deferred<DraftSendOutcome>()
+    first.sendTurn.mockReturnValueOnce(gate.promise)
+    const composer = useAgentComposerStore()
+    composer.setText('queued')
+    first.queued.handleComposerSend('queued', [])
+    composer.setText('new draft')
+    first.isBusy.value = false
+    await flush()
+    expect(first.sendTurn).toHaveBeenCalledOnce()
+    first.unmount()
+    const { queue } = setup()
+    await flush()
+    gate.resolve('withdrawn')
+    await flush()
+    expect(queue.items).toMatchObject([{ text: 'queued', held: true }])
   })
 })

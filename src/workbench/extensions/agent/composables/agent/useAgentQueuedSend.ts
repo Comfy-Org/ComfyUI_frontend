@@ -117,10 +117,9 @@ export function useAgentQueuedSend({
             promptQueueStore.runningId === item.id &&
             chatDrafts.draftGeneration.value === startGeneration,
         )
-        if (outcome === 'withdrawn')
-          return chatDrafts.draftGeneration.value === startGeneration
-            ? 'withdrawn'
-            : 'deferred'
+        // An explicit decline holds the originating queue's item even when
+        // the user switched chats while consent was open.
+        if (outcome === 'withdrawn') return 'withdrawn'
         return outcome === 'sent'
       } finally {
         drafts.releasePendingSendUnlessHeld(clientMessageId)
