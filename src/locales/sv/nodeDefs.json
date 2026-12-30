@@ -2597,7 +2597,8 @@
         "tooltip": "Referensbild(er) vars färger ska matchas."
       },
       "method": {
-        "name": "metod"
+        "name": "metod",
+        "tooltip": "reinhard_lab matchar medelvärde och spridning i Lab. mkl_lab matchar kovarians i Lab. histogram matchar RGB-histogram. wavelet hämtar låga frekvenser från referensen och behåller fina detaljer. Kräver samma bild som referens. Exempelvis kan indatan före uppskalning användas. source_stats ignoreras."
       },
       "source_stats": {
         "name": "källstatistik",
@@ -3446,7 +3447,8 @@
         "name": "camera_info_tillstånd"
       },
       "mesh": {
-        "name": "Polygonnät"
+        "name": "Polygonnät",
+        "tooltip": "Rama in detta nät. Positioner, mål och avstånd räknas från begränsningsboxens mitt i enheter av den omslutande sfärens diameter. Samma inställningar kan därför rama in valfritt nät."
       }
     },
     "outputs": {
@@ -3638,7 +3640,8 @@
         "tooltip": "Koda eventuellt videon direkt. Ingen behåller bilderna i tensorformat och Auto använder H.264."
       },
       "chroma_subsampling": {
-        "name": "Krominansundersampling"
+        "name": "Krominansundersampling",
+        "tooltip": "444 behåller full färgupplösning, 422 halverar den vågrätt och 420 halverar båda riktningarna. Auto använder kodekens standardvärde. Värden som inte stöds ersätts med närmaste läge och en varning skrivs i konsolen."
       }
     },
     "outputs": {
@@ -4914,7 +4917,8 @@
         "tooltip": "Returnera segment med tidsstämplar på ordnivå."
       },
       "model": {
-        "name": "Modell"
+        "name": "Modell",
+        "tooltip": "Modell för taligenkänning."
       }
     },
     "outputs": {
@@ -28087,7 +28091,8 @@
         "tooltip": "Om en vattenstämpel ska läggas till i videon."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "Slutvideons upplösning."
       }
     },
     "outputs": {
@@ -31358,25 +31363,32 @@
   "BakeTextureFromViews": {
     "inputs": {
       "camera_info": {
-        "name": "Kamerainformation"
+        "name": "Kamerainformation",
+        "tooltip": "Kamerorna som bilderna renderades med, anslutna som i Render Mesh. Sammanfoga riggar med Batch Cameras. Utan kameror används Render Mesh automatiskt inramade frontvy."
       },
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "En bild per kamera i kameraordning (Batch Images). Valfri upplösning med renderingens bildförhållande. Högre upplösning ger en skarpare bakning."
       },
       "mask": {
-        "name": "mask"
+        "name": "mask",
+        "tooltip": "Redigerade områden per vy. Bara maskerade bildpunkter projiceras. En enda mask gäller alla vyer."
       },
       "mesh": {
-        "name": "Polygonnät"
+        "name": "Polygonnät",
+        "tooltip": "Det UV-uppackade nät som renderades."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "Kvadratisk texturupplösning. 0 ger nätets nuvarande texturstorlek (2048 om det saknar textur). Annars samplas den nuvarande texturen om till detta mått."
       },
       "blend_exponent": {
-        "name": "Blandningsexponent"
+        "name": "Blandningsexponent",
+        "tooltip": "Vyer viktas med cos(vyvinkel)^exponent. Högre värden gynnar den mest rakt framifrån riktade vyn, med skarpare och tydligare skarvar. Lägre värden blandar fler vyer och ger mjukare skarvar."
       },
       "fill_unseen": {
-        "name": "Fyll osedda områden"
+        "name": "Fyll osedda områden",
+        "tooltip": "Texlar som ingen vy ser får färg från den synliga ytan i stället för nätets egen textur eller vertexfärger. För vyer som ersätter hela texturen."
       }
     },
     "outputs": {
@@ -31385,7 +31397,8 @@
         "tooltip": null
       },
       "1": {
-        "name": "Konfidens"
+        "name": "Konfidens",
+        "tooltip": "För varje texel, hur rakt framifrån den bästa vyn såg den. 0 betyder osedd. Rendera den som textur från en annan rigg för att se vad de vyerna ännu behöver täcka."
       }
     },
     "display_name": "Baka textur från vyer",
@@ -31433,7 +31446,8 @@
         "name": "Styrning efter generering"
       },
       "language": {
-        "name": "språk"
+        "name": "språk",
+        "tooltip": "Textens språk. Engelska och kinesiska kan använda båda modellerna. Andra språk använder Breeze TTS 2 Multilingual. En röst låter bäst på sitt eget språk. För ett annat språk kan du använda en kopia från Breeze Voice Localize."
       },
       "language_model": {
         "name": "Modell"
@@ -31443,10 +31457,12 @@
         "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "speed": {
-        "name": "hastighet"
+        "name": "hastighet",
+        "tooltip": "Ändrar tempot utan att ändra tonhöjden."
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Upp till 1 000 tecken. Ljudtaggar som (laughs) eller (sighs) framförs och läses inte upp."
       },
       "voice": {
         "name": "röst"
@@ -31469,7 +31485,8 @@
   "BreezeVoiceClone": {
     "inputs": {
       "audio": {
-        "name": "ljud"
+        "name": "ljud",
+        "tooltip": "En talare, minst 3 sekunder. Bara de första 60 sekunderna används."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -31501,7 +31518,8 @@
         "name": "Styrning efter generering"
       },
       "language": {
-        "name": "språk"
+        "name": "språk",
+        "tooltip": "Förhandsvisningstextens språk. Engelska och kinesiska kan använda båda modellerna. Andra språk använder Breeze TTS 2 Multilingual."
       },
       "language_model": {
         "name": "Modell"
@@ -31511,13 +31529,16 @@
         "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "strength": {
-        "name": "styrka"
+        "name": "styrka",
+        "tooltip": "Hur nära rösten följer beskrivningen."
       },
       "description": {
-        "name": "Beskrivning"
+        "name": "Beskrivning",
+        "tooltip": "Beskriv rösten med 3 till 500 tecken, exempelvis ålder, kön, accent, ton och tempo."
       },
       "preview_text": {
-        "name": "Förhandsvisningstext"
+        "name": "Förhandsvisningstext",
+        "tooltip": "Repliken som den nya rösten läser i förhandsvisningen, upp till 500 tecken. Skriv den på valt språk eftersom rösten skapas från förhandsvisningen."
       }
     },
     "outputs": {
@@ -31539,7 +31560,8 @@
         "name": "Styrning efter generering"
       },
       "language": {
-        "name": "språk"
+        "name": "språk",
+        "tooltip": "Språket som den nya rösten talar."
       },
       "seed": {
         "name": "Slumpfrö",
@@ -31575,7 +31597,8 @@
         "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "strength": {
-        "name": "styrka"
+        "name": "styrka",
+        "tooltip": "Högre värden förändrar rösten mer."
       },
       "voice": {
         "name": "röst"
@@ -31618,7 +31641,8 @@
   "BriaUpscaleExact": {
     "inputs": {
       "auto_downscale": {
-        "name": "Skala ned automatiskt"
+        "name": "Skala ned automatiskt",
+        "tooltip": "Sänk faktorn om utdata skulle överstiga 70 megapixlar och skala först ned bilder över 16,8 megapixlar."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -31627,13 +31651,16 @@
         "name": "bild"
       },
       "moderation": {
-        "name": "moderering"
+        "name": "moderering",
+        "tooltip": "Modereringsinställningar"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr de fina detaljer som modellen lägger till. Samma frö och bild ger samma resultat."
       },
       "upscale_factor": {
-        "name": "uppskalningsfaktor"
+        "name": "uppskalningsfaktor",
+        "tooltip": "Faktor som bildens bredd och höjd multipliceras med. Utdata begränsas till 70 megapixlar."
       }
     },
     "outputs": {
@@ -31763,7 +31790,8 @@
         "tooltip": "Tonhöjdsförskjutning i halvtoner."
       },
       "prompt": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": "Skriv de exakta orden som ska talas eller sjungas inom citattecken. Modellen avvisar prompter utan talade ord, så enbart ljudeffekter eller musik fungerar inte. Beskriv röster, känslor och ljud utanför citattecknen. Hänvisa till röstklipp som {'@'}Audio1, {'@'}Audio2, ... i kontakternas ordning. För en bestämd längd kan du ange tider som [0.0s:5.0s] eller beskriva vad som fyller resten, exempelvis att musiken fortsätter till slutet. Annars kan modellen babbla. Upp till 6 minuter."
       },
       "reference_mode": {
         "name": "referensläge"
@@ -31773,7 +31801,8 @@
         "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "speech_rate": {
-        "name": "talhastighet"
+        "name": "talhastighet",
+        "tooltip": "Ökar talhastigheten med positiva värden och sänker den med negativa i det färdiga talet."
       }
     },
     "outputs": {
@@ -31828,7 +31857,8 @@
         "tooltip": "Tonhöjdsförskjutning i halvtoner."
       },
       "prompt": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": "Skriv de exakta orden som ska talas eller sjungas inom citattecken. Modellen avvisar prompter utan talade ord, så enbart ljudeffekter eller musik fungerar inte. Beskriv röster, känslor och ljud utanför citattecknen. Hänvisa till röstklipp som {'@'}Audio1, {'@'}Audio2, ... i kontakternas ordning. Om någon talar i videon ska du skriva vad personen säger. Personen behåller sin egen röst. Ljudet blir lika långt som videon."
       },
       "reference_mode": {
         "name": "referensläge"
@@ -31838,7 +31868,8 @@
         "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "video": {
-        "name": "video"
+        "name": "video",
+        "tooltip": "4 sekunder till 6 minuter. Videor större än 1920x1080 skalas ned och utvideon behåller den storleken."
       }
     },
     "outputs": {
@@ -31869,13 +31900,15 @@
         "name": "Målspråk"
       },
       "video": {
-        "name": "video"
+        "name": "video",
+        "tooltip": "4 sekunder till 6 minuter med hörbart tal. Videor större än 1920x1080 skalas ned och utvideon behåller den storleken."
       },
       "translation": {
         "name": "Översättning"
       },
       "dialogue_enhancement": {
-        "name": "Förbättring av dialog"
+        "name": "Förbättring av dialog",
+        "tooltip": "Höjer den dubbade rösten över bakgrundsmusiken."
       }
     },
     "outputs": {
@@ -31903,7 +31936,8 @@
         "name": "Styrning efter generering"
       },
       "language": {
-        "name": "språk"
+        "name": "språk",
+        "tooltip": "Anger accent eller dialekt och översätter inte texten. Med auto identifieras den från texten."
       },
       "pitch": {
         "name": "lutning",
@@ -31917,16 +31951,19 @@
         "name": "hastighet"
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Upp till 10 000 tecken. Ljudtaggar som [excited], [whispering], [laughs] eller [sighs] ändrar framförandet från sin position. Det som står inom hakparenteser läses aldrig upp."
       },
       "voice": {
-        "name": "röst"
+        "name": "röst",
+        "tooltip": "Alla röster kan tala alla språk."
       },
       "volume": {
         "name": "volym"
       },
       "markdown_filter": {
-        "name": "Markdown-filter"
+        "name": "Markdown-filter",
+        "tooltip": "Tar bort Markdown som # och ** så att det inte läses upp."
       }
     },
     "outputs": {
@@ -31934,7 +31971,8 @@
         "tooltip": null
       },
       "1": {
-        "name": "Undertexter"
+        "name": "Undertexter",
+        "tooltip": "SRT med en undertext per mening. Tomt för språk utan undertexter och när ByteDance bara returnerar tider för en del av en lång text."
       }
     },
     "display_name": "ByteDance Seed TTS 3.0",
@@ -31981,7 +32019,8 @@
         "name": "Medier"
       },
       "media_tags": {
-        "name": "Medietaggar"
+        "name": "Medietaggar",
+        "tooltip": "Kopplar mediekontakter till taggnamn, till exempel {'{'}\"media0\":\"image2\",\"media1\":\"image1\"{'}'}. Kontakter utan tilldelning använder <image>."
       }
     },
     "display_name": "Chatt",
@@ -32013,25 +32052,32 @@
   "CreateCameraOrbit": {
     "inputs": {
       "camera_info": {
-        "name": "Kamerainformation"
+        "name": "Kamerainformation",
+        "tooltip": "Första kameran i omloppet. En kameralista ger ett omlopp för varje kamera. Ett nät utgår från en frontkamera som ramar in det."
       },
       "count": {
-        "name": "antal"
+        "name": "antal",
+        "tooltip": "Kameror jämnt fördelade längs svepet."
       },
       "pitch": {
-        "name": "lutning"
+        "name": "lutning",
+        "tooltip": "Total lutning över målet. Positiva värden höjer kameran som lutningen i Create Camera Info. Efter 90 passerar kamerorna över toppen. Hela varv upprepas som girvinkeln."
       },
       "yaw": {
-        "name": "girning"
+        "name": "girning",
+        "tooltip": "Total vridning runt målet i girriktningen från Create Camera Info. Hela varv stannar ett steg före första kameran. Andra svep slutar vid sista kameran."
       },
       "poles": {
-        "name": "Polvyer"
+        "name": "Polvyer",
+        "tooltip": "Vyer rakt uppifrån och/eller underifrån mot målet, tillagda efter omloppet. Bildens överkant pekar bort från indatakameran."
       },
       "start_yaw": {
-        "name": "Startvridning"
+        "name": "Startvridning",
+        "tooltip": "Vridning från indatakameran till omloppets första kamera i girriktningen från Create Camera Info."
       },
       "start_pitch": {
-        "name": "Startlutning"
+        "name": "Startlutning",
+        "tooltip": "Lutning från indatakameran till omloppets första kamera. Positiva värden höjer kameran som lutningen i Create Camera Info."
       }
     },
     "outputs": {
@@ -32046,13 +32092,15 @@
   "CreatifyAurora2AvatarNode": {
     "inputs": {
       "audio": {
-        "name": "ljud"
+        "name": "ljud",
+        "tooltip": "Tal eller sång, upp till 60 sekunder (14 vid 2k). Debiteras per påbörjad sekund."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
       },
       "image": {
-        "name": "bild"
+        "name": "bild",
+        "tooltip": "Minst 256 bildpunkter per sida, bildförhållande mellan 1:4 och 4:1. Videon behåller fotots bildförhållande."
       },
       "resolution": {
         "name": "upplösning"
@@ -32062,7 +32110,8 @@
         "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "text_prompt": {
-        "name": "textprompt"
+        "name": "textprompt",
+        "tooltip": "Valfritt: scen, kamera, ljus, ansiktsuttryck eller rörelse."
       }
     },
     "outputs": {
@@ -32076,7 +32125,8 @@
   "CreatifyBorealH3ReferenceVideoNode": {
     "inputs": {
       "aspect_ratio": {
-        "name": "bildförhållande"
+        "name": "bildförhållande",
+        "tooltip": "auto följer den första referensbilden eller annars den första referensvideon."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -32086,20 +32136,24 @@
         "tooltip": "Vid 2k är maxlängden 14 sekunder."
       },
       "prompt": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": "Hänvisa till referenser som {'@'}Image1, {'@'}Video1, {'@'}Audio1."
       },
       "prompt_enhancement": {
         "name": "Promptförbättring",
         "tooltip": "auto och ads skriver om prompten för en videoreklam och kan lägga till repliker. general skriver om den för annan video. none återger prompten som den är."
       },
       "reference_audios": {
-        "name": "Referensljud"
+        "name": "Referensljud",
+        "tooltip": "Upp till 3 klipp som anges som {'@'}Audio1..{'@'}Audio3. Tal styr rösten, inte orden. Instrumental musik kan bli ljudspåret."
       },
       "reference_images": {
-        "name": "referensbilder"
+        "name": "referensbilder",
+        "tooltip": "Upp till 9 bilder som anges i prompten som {'@'}Image1..{'@'}Image9 i anslutningsordning. Minst en bild eller video krävs, med högst 12 referenser totalt."
       },
       "reference_videos": {
-        "name": "referensvideor"
+        "name": "referensvideor",
+        "tooltip": "Upp till 3 videor på minst 1 sekund som anges som {'@'}Video1..{'@'}Video3. Högst 15 sekunders video debiteras totalt. Ljudet återanvänds när prompten ber om en fortsättning. En ny replik i prompten ersätter det."
       },
       "resolution": {
         "name": "upplösning"
@@ -32120,7 +32174,8 @@
   "CreatifyBorealH3VideoNode": {
     "inputs": {
       "aspect_ratio": {
-        "name": "bildförhållande"
+        "name": "bildförhållande",
+        "tooltip": "Används utan första bildruta. Med en första bildruta bör auto behållas så att videon följer dess bildförhållande."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -32133,7 +32188,8 @@
         "name": "Första bildrutan"
       },
       "last_frame": {
-        "name": "Sista bildrutan"
+        "name": "Sista bildrutan",
+        "tooltip": "Kräver en första bildruta."
       },
       "prompt": {
         "name": "prompt"
@@ -32161,49 +32217,64 @@
   "Direct3DV3Conditioning": {
     "inputs": {
       "mesh": {
-        "name": "Polygonnät"
+        "name": "Polygonnät",
+        "tooltip": "Det grova nätet i frontbildens orientering."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "SDF-rutnät för detta steg. Använd modellen med samma upplösning. Bilderna kodas också för senare steg."
       },
       "clip_vision": {
-        "name": "CLIP Vision"
+        "name": "CLIP Vision",
+        "tooltip": "DINOv3 ViT-H/16+."
       },
       "front_image": {
-        "name": "Bild framifrån"
+        "name": "Bild framifrån",
+        "tooltip": "Frontbilden, inpassad mot nätet. Lergrå renderingar eller normalkartebilder ger mest ytdetaljer. Detaljer som bara målats på ett färgfoto går till stor del förlorade."
       },
       "front_mask": {
-        "name": "Mask framifrån"
+        "name": "Mask framifrån",
+        "tooltip": "Förgrundsmask, exempelvis från Remove Background. Utan mask är hela bilden motivet."
       },
       "left_image": {
-        "name": "Bild från vänster"
+        "name": "Bild från vänster",
+        "tooltip": "Figurens vänstra sida rakt från sidan, belyst som frontbilden. Varje steg förutsäger också nätet från varje extra vy och blandar in det där ytan vetter mot vyn."
       },
       "left_mask": {
-        "name": "Mask från vänster"
+        "name": "Mask från vänster",
+        "tooltip": "Förgrundsmask för vänsterbilden."
       },
       "back_image": {
-        "name": "Bild bakifrån"
+        "name": "Bild bakifrån",
+        "tooltip": "Figurens baksida rakt bakifrån, belyst som frontbilden. Varje steg förutsäger också nätet från varje extra vy och blandar in det där ytan vetter mot vyn."
       },
       "back_mask": {
-        "name": "Mask bakifrån"
+        "name": "Mask bakifrån",
+        "tooltip": "Förgrundsmask för bakbilden."
       },
       "right_image": {
-        "name": "Bild från höger"
+        "name": "Bild från höger",
+        "tooltip": "Figurens högra sida rakt från sidan, belyst som frontbilden. Varje steg förutsäger också nätet från varje extra vy och blandar in det där ytan vetter mot vyn."
       },
       "right_mask": {
-        "name": "Mask från höger"
+        "name": "Mask från höger",
+        "tooltip": "Förgrundsmask för högerbilden."
       },
       "top_image": {
-        "name": "Bild ovanifrån"
+        "name": "Bild ovanifrån",
+        "tooltip": "Figurens ovansida rakt uppifrån med ryggen överst i bilden, belyst som frontbilden. Varje steg förutsäger också nätet från varje extra vy och blandar in det där ytan vetter mot vyn."
       },
       "top_mask": {
-        "name": "Mask ovanifrån"
+        "name": "Mask ovanifrån",
+        "tooltip": "Förgrundsmask för toppbilden."
       },
       "bottom_image": {
-        "name": "Bild underifrån"
+        "name": "Bild underifrån",
+        "tooltip": "Figurens undersida rakt underifrån med ryggen överst i bilden, belyst som frontbilden. Varje steg förutsäger också nätet från varje extra vy och blandar in det där ytan vetter mot vyn."
       },
       "bottom_mask": {
-        "name": "Mask underifrån"
+        "name": "Mask underifrån",
+        "tooltip": "Förgrundsmask för bottenbilden."
       }
     },
     "outputs": {
@@ -32240,13 +32311,16 @@
   "Direct3DV3UpsampleStage": {
     "inputs": {
       "positive": {
-        "name": "positiv"
+        "name": "positiv",
+        "tooltip": "Den positiva konditioneringen från föregående steg."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "SDF-rutnät för detta steg. Använd modellen med samma upplösning."
       },
       "samples": {
-        "name": "samplingar"
+        "name": "samplingar",
+        "tooltip": "Föregående stegs samplade latenta representation."
       }
     },
     "outputs": {
@@ -32284,31 +32358,39 @@
   "Flux31ImageNode": {
     "inputs": {
       "aspect_ratio": {
-        "name": "bildförhållande"
+        "name": "bildförhållande",
+        "tooltip": "Med 'auto' väljs formatet från prompten eller följer en enda referens. 'match image 1' behåller den första bildens inramning."
       },
       "bounding_boxes": {
-        "name": "begränsningsrutor"
+        "name": "begränsningsrutor",
+        "tooltip": "Valfria rutor från Create Bounding Boxes som placerar föremål eller text. Positionerna är relativa till utdatabilden. Ett klick placerar ett föremål där, ungefär 10 % av bildrutan stort."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
       },
       "grounding": {
-        "name": "förankring"
+        "name": "förankring",
+        "tooltip": "Låt modellen söka på webben efter fakta och referensbilder. 'auto' söker när prompten kräver det och 'force' söker alltid."
       },
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Valfria referensbilder, upp till 10 (9 med mask). Masken och 'match image 1' gäller image 1."
       },
       "mask": {
-        "name": "mask"
+        "name": "mask",
+        "tooltip": "Vita områden i image 1 får ändras, svarta förblir som de är. Måste ha samma bildförhållande som image 1."
       },
       "mode": {
-        "name": "läge"
+        "name": "läge",
+        "tooltip": "quality är bättre för text, många referenser och fina detaljer. fast kostar mindre."
       },
       "prompt": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": "Vad som ska genereras eller vilken redigering som ska göras. Hänvisa till referenser som image 1, image 2 och till rutor som <box_1>, <box_2>."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "'match image 1' behåller den första bildens storlek, upp till 4K."
       },
       "safety_tolerance": {
         "name": "säkerhetstolerans",
@@ -32361,7 +32443,8 @@
         "tooltip": "Frö som avgör om noden ska köras igen. FLUX väljer ett eget frö, så resultaten är icke-deterministiska oavsett värdet."
       },
       "start_frame": {
-        "name": "startbildruta"
+        "name": "startbildruta",
+        "tooltip": "Klippets första bildruta."
       }
     },
     "outputs": {
@@ -32379,7 +32462,8 @@
         "tooltip": "Bildförhållande för utdata. Med 'auto' väljs det utifrån prompten och eventuella indata."
       },
       "audios": {
-        "name": "Ljud"
+        "name": "Ljud",
+        "tooltip": "Referensljud på upp till 60 sekunder vardera som anges som {'@'}Audio1, {'@'}Audio2 och så vidare."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -32389,14 +32473,16 @@
         "tooltip": "Klipplängd i sekunder."
       },
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Referensbilder som anges i prompten som {'@'}Image1, {'@'}Image2 och så vidare."
       },
       "mode": {
         "name": "läge",
         "tooltip": "'quality' ger bäst resultat, särskilt med referenser. 'fast' ger snabbare resultat och kostar mindre per sekund."
       },
       "prompt": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": "Vad klippet ska visa och låta som och vad varje referens används till. Ange dem som {'@'}Image1, {'@'}Video1 och {'@'}Audio1. För att redigera ett klipp ansluter du det som video och anger vad som ska ändras och behållas."
       },
       "resolution": {
         "name": "upplösning",
@@ -32411,7 +32497,8 @@
         "tooltip": "Frö som avgör om noden ska köras igen. FLUX väljer ett eget frö, så resultaten är icke-deterministiska oavsett värdet."
       },
       "videos": {
-        "name": "videor"
+        "name": "videor",
+        "tooltip": "Referensklipp som anges som {'@'}Video1, {'@'}Video2 och så vidare. Bara de första 20 sekunderna av varje klipp används."
       }
     },
     "outputs": {
@@ -32467,7 +32554,8 @@
   "FluxVideoUpscaleNodeV2": {
     "inputs": {
       "auto_downscale": {
-        "name": "Skala ned automatiskt"
+        "name": "Skala ned automatiskt",
+        "tooltip": "För stora källor skalas ned i stället för att avvisas, över 2560x1440 bildpunkter till ytan eller över två tredjedelar av målupplösningen. Minsta faktor är 1,5. Bildförhållandet bevaras."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -32489,7 +32577,8 @@
         "tooltip": "Frö som avgör om noden ska köras igen. FLUX väljer ett eget frö, så resultaten är icke-deterministiska oavsett värdet."
       },
       "target_resolution": {
-        "name": "målupplösning"
+        "name": "målupplösning",
+        "tooltip": "2K, 4K och 1080p anpassar utdata till 2560x1440, 3840x2160 respektive 1920x1080, med omvända mått för stående klipp. Om källan är för liten för att fylla måttet vid högst 3 gånger uppskalning skalas den upp 3 gånger och blir mindre."
       },
       "video": {
         "name": "video",
@@ -32554,7 +32643,8 @@
   "GeminiDecisionPickImage": {
     "inputs": {
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Bilderna att välja mellan, 2 till 64."
       },
       "model": {
         "name": "Modell"
@@ -32603,7 +32693,8 @@
         "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       },
       "threshold": {
-        "name": "tröskelvärde"
+        "name": "tröskelvärde",
+        "tooltip": "`result` är sant när betyget är minst detta värde. Rena, skarpa bilder får cirka 7 till 8,5 och svårt skadade bilder cirka 2 till 5."
       },
       "video": {
         "name": "video",
@@ -32645,7 +32736,8 @@
         "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       },
       "threshold": {
-        "name": "tröskelvärde"
+        "name": "tröskelvärde",
+        "tooltip": "Svaret är ja när sannolikheten för ja är minst detta värde. Tydliga ja-svar får cirka 0,97 till 0,99 med gemini-decision-2 och cirka 0,85 till 0,92 med gemini-decision-1."
       },
       "video": {
         "name": "video",
@@ -32672,22 +32764,27 @@
   "GeminiNanoBanana3": {
     "inputs": {
       "background": {
-        "name": "bakgrund"
+        "name": "bakgrund",
+        "tooltip": "'transparent' returnerar bilder med alfakanal. Med 'auto' avgör modellen."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
       },
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Valfria referensbilder, upp till 14."
       },
       "mask": {
-        "name": "mask"
+        "name": "mask",
+        "tooltip": "Måla det som ska ändras i image 1 vitt, inklusive skuggor, och beskriv bara den ändringen. Grått över 50 % räknas som vitt, så mjuka kanter har ingen effekt och redigeringen kan blandas något utanför kanten. Utdata behåller image 1:s storlek, vid behov omskalad till intervallet 512 x 512 till 2048 x 2048. resolution ignoreras."
       },
       "prompt": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": "Textprompt som beskriver bilden som ska genereras eller redigeringarna som ska göras."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "Utdatastorlek. 'custom' anger exakta bildpunkter med högst 2048 × 2048 totalt och bildförhållande upp till 8:1."
       },
       "resolution_aspect_ratio": {
         "name": "bildförhållande"
@@ -32700,13 +32797,15 @@
         "tooltip": "Modellen ignorerar fröet. Ändra det för att köra noden igen med samma indata."
       },
       "system_prompt": {
-        "name": "Systemprompt"
+        "name": "Systemprompt",
+        "tooltip": "Grundläggande instruktioner som styr en AI:s beteende. Skickas inte med en mask eftersom Googles maskredigering inte tar emot en systemprompt."
       },
       "thinking_level": {
         "name": "Resonemangsnivå"
       },
       "input_detail": {
-        "name": "Indatadetaljer"
+        "name": "Indatadetaljer",
+        "tooltip": "Hur mycket detalj modellen läser från varje indatabild. Det ändrar sällan resultatet och högre nivåer kostar något mer. 'auto' använder Googles standard (high). Med en mask använder image 1 alltid standardvärdet."
       }
     },
     "outputs": {
@@ -32728,13 +32827,16 @@
         "name": "Styrning efter generering"
       },
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Valfria designer att konvertera eller referensbilder, upp till 14."
       },
       "prompt": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": "Beskriv SVG:n som ska skapas eller konverteringen och redigeringarna som ska tillämpas på indatadesignen."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "Skärpan hos fotona som bäddats in i SVG:n vid inzoomning eller utskrift. Båda ser likadana ut i normal storlek."
       },
       "seed": {
         "name": "Slumpfrö",
@@ -32745,7 +32847,8 @@
         "tooltip": "Grundläggande instruktioner som styr en AI:s beteende."
       },
       "thinking_level": {
-        "name": "Resonemangsnivå"
+        "name": "Resonemangsnivå",
+        "tooltip": "Högre nivåer ger fler vektordetaljer men tar längre tid och kostar mer."
       }
     },
     "outputs": {
@@ -32754,7 +32857,8 @@
         "tooltip": null
       },
       "1": {
-        "name": "bild"
+        "name": "bild",
+        "tooltip": "Googles egen rendering av den slutliga designen."
       }
     },
     "display_name": "Gemini Nano Banana 3: SVG",
@@ -32763,10 +32867,12 @@
   "GeminiNanoBanana3Upscale": {
     "inputs": {
       "image": {
-        "name": "bild"
+        "name": "bild",
+        "tooltip": "Varje bild i en batch skalas upp och debiteras separat."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "2K ger 2 gånger upp till cirka 4 MP. 4K ger 4 gånger för indata upp till cirka 2 MP, annars 2 gånger upp till cirka 16,7 MP. 8K ger 4 gånger och kräver indata över cirka 2 MP eller med en långsida på 4096 px. Indata som redan når gränsen returneras i gränsstorleken, vilket kan vara mindre än indatan."
       }
     },
     "outputs": {
@@ -32798,7 +32904,8 @@
         "name": "röst"
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "En rad per replik som 'Namn: text', med talarnas namn nedan, upp till 5 000 tecken. 'Namn (whispering): text' anger en stil för raden. Rader utan namn fortsätter föregående replik."
       },
       "speaker_1_language": {
         "tooltip": "Alla röster kan tala andra språk. I listan grupperas rösterna efter sin ursprungliga accent.",
@@ -32852,10 +32959,12 @@
         "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "style": {
-        "name": "stil"
+        "name": "stil",
+        "tooltip": "Hur talet ska framföras, exempelvis 'warm and calm' eller 'whispering'. Lämna tomt för röstens naturliga framförande."
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Läses upp ordagrant, upp till 5 000 tecken. Taggar som <laugh>, <sigh> eller <short pause> framförs. Anvisningar som 'cheerfully' hör hemma i style, annars läses de upp."
       }
     },
     "outputs": {
@@ -33028,7 +33137,8 @@
   "HeyGenAvatar6IdentityToVideoNode": {
     "inputs": {
       "aspect_ratio": {
-        "name": "bildförhållande"
+        "name": "bildförhållande",
+        "tooltip": "'auto' följer avatarens källmaterial."
       },
       "avatar": {
         "name": "avatar"
