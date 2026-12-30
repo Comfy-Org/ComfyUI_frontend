@@ -296,7 +296,19 @@ for (const scenario of [
         await checkReload(true)
         await expect(node).toBeVisible()
         await expect(topbar.getActiveTab()).toContainText('Portrait')
-        await comfyPage.searchBoxV2.addNode('Note')
+        // The restored Load Image node can cover the default search point.
+        // https://github.com/Comfy-Org/ComfyUI_frontend/actions/runs/52772256156/job/163341984688
+        const canvas = page.locator('#graph-canvas')
+        const findFreePoint = () =>
+          canvas.evaluate((element) =>
+            [200, 600]
+              .map((x) => ({ x, y: 200 }))
+              .find(({ x, y }) => document.elementFromPoint(x, y) === element),
+          )
+        await expect.poll(findFreePoint).toBeDefined()
+        const position = await findFreePoint()
+        if (!position) throw new Error('Canvas became obscured')
+        await comfyPage.searchBoxV2.addNode('Note', { position })
         const note = page.getByRole('textbox', { name: 'text', exact: true })
         await note.fill('Portrait recovery 5476')
         await note.blur()

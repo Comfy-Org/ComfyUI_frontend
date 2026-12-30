@@ -1486,6 +1486,63 @@ describe('agentWorkflowTabBindingStore', () => {
     return { workflows, bindings, tab, read }
   }
 
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'keeps a draft reopened before first binding to %s across two restores and rename',
+    async (id) => {
+      const path = 'workflows/Drafted.json'
+      useSettingStore().settingsById['Comfy.Workflow.Persist'] = {
+        id: 'Comfy.Workflow.Persist',
+        name: 'Persist workflow state',
+        type: 'boolean',
+        defaultValue: true,
+      }
+      useWorkflowDraftStoreV2().saveDraft(
+        path,
+        JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID }),
+        { name: 'Drafted.json', isTemporary: false },
+      )
+      const { workflows, bindings, tab, read } = openUnreadTab(path)
+      async function reopen(revision = 0) {
+        read.mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...blankGraph, id, revision })),
+        )
+        await tab.load()
+        await nextTick()
+      }
+      await reopen()
+      expect(tab.activeState?.id).toBe(DRAFT_GRAPH_ID)
+      expect(bindings.workflowIdFor(path)).toBeUndefined()
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      let current = bindings
+      async function restoreBinding() {
+        current.$dispose()
+        tab.unload()
+        await reopen()
+        current = useAgentWorkflowTabBindingStore()
+        expect(current.workflowIdFor(path)).toBe('wf-saved')
+        expect(current.tabPathFor('wf-saved')).toBe(path)
+      }
+      await restoreBinding()
+      await restoreBinding()
+      const renamed = 'workflows/Renamed.json'
+      vi.spyOn(api, 'moveUserData').mockResolvedValue(
+        new Response(JSON.stringify(renamed)),
+      )
+      await workflows.renameWorkflow(tab, renamed)
+      await nextTick()
+      current.$dispose()
+      tab.unload()
+      await reopen()
+      const restored = useAgentWorkflowTabBindingStore()
+      expect(restored.workflowIdFor(renamed)).toBe('wf-saved')
+      expect(restored.workflowIdFor(path)).toBeUndefined()
+      tab.unload()
+      await reopen(1)
+      expect(restored.workflowIdFor(renamed)).toBeUndefined()
+    },
+  )
+
   it('waits for the matching draft before deciding who owns a legacy file', async () => {
     const path = 'workflows/Drafted.json'
     seedBindings({
