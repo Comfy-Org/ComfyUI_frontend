@@ -594,8 +594,12 @@ describe('LGraphNode', () => {
     expect(badgeMargin()).toBe('4px')
     unmount()
 
+    selectMockNode(false)
     mockData.mockExecuting = true
-    renderLGraphNode({ nodeData: mockNodeData })
+    const { container: executing } = renderLGraphNode({
+      nodeData: mockNodeData,
+    })
+    expect(getNodeRoot(executing)).not.toHaveAttribute('data-emphasized')
     expect(badgeMargin()).toBe('4px')
   })
 

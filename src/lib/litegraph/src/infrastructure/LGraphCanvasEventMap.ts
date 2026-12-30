@@ -74,7 +74,6 @@ export interface LGraphCanvasEventMap {
     dragging: boolean
   }
 
-  /** Dragging a selection rectangle has started or ended. */
   'litegraph:dragging-rectangle-changed': {
     dragging: boolean
   }
