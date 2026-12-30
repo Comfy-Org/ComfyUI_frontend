@@ -758,18 +758,24 @@ describe('useWorkflowPersistenceV2', () => {
       expect(openWorkflowMock).not.toHaveBeenCalled()
     })
 
-    it('does not wait again when the config refresh leaves the answer unchanged', async () => {
-      distributionMocks.isCloud = true
-      refreshRemoteConfigMock.mockResolvedValue()
-      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
-      attachSaved('Latest.json', 3_000)
+    it('falls back to a fresh workflow when no newer answer ever arrives', async () => {
+      vi.useFakeTimers()
+      try {
+        distributionMocks.isCloud = true
+        refreshRemoteConfigMock.mockResolvedValue()
+        vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+        attachSaved('Latest.json', 3_000)
 
-      const { initializeWorkflow } = mountWorkflowPersistence()
-      const outcome = await initializeWorkflow()
+        const { initializeWorkflow } = mountWorkflowPersistence()
+        const pending = initializeWorkflow()
+        await vi.advanceTimersByTimeAsync(6_000)
 
-      expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
-      expect(openWorkflowMock).not.toHaveBeenCalled()
-      expect(outcome).toBe('fresh')
+        await expect(pending).resolves.toBe('fresh')
+        expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
+        expect(openWorkflowMock).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('joins the authenticated config load already in progress', async () => {
@@ -873,6 +879,42 @@ describe('useWorkflowPersistenceV2', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+
+    it('waits for the answer of a newer refresh that replaced its own', async () => {
+      distributionMocks.isCloud = true
+      refreshRemoteConfigMock.mockResolvedValue()
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      const latest = attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() =>
+        expect(refreshRemoteConfigMock).toHaveBeenCalledOnce(),
+      )
+      publishWorkspaceAnswer(true)
+
+      await expect(pending).resolves.toBe('restored')
+      expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        isCurrent: expect.any(Function),
+      })
+    })
+
+    it('stops waiting for a newer refresh when the config load fails', async () => {
+      distributionMocks.isCloud = true
+      refreshRemoteConfigMock.mockResolvedValue()
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() =>
+        expect(refreshRemoteConfigMock).toHaveBeenCalledOnce(),
+      )
+      useRemoteConfigStore().failLoad(true)
+
+      await expect(pending).resolves.toBe('fresh')
+      expect(openWorkflowMock).not.toHaveBeenCalled()
     })
 
     it('skips the config refresh when there is no saved workflow', async () => {

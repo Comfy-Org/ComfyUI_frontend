@@ -380,7 +380,15 @@ export function useWorkflowPersistenceV2() {
           () => remoteConfigStore.authenticatedLoadState !== 'loading',
         ).toBe(true)
       }
+      const startupConfig = remoteConfigStore.config
       await refreshRemoteConfig()
+      // A newer refresh (cloudRemoteConfig's debounced one) can supersede ours
+      // and publish the answer instead; a failed load never replaces the config.
+      await until(
+        () =>
+          remoteConfigStore.config !== startupConfig ||
+          remoteConfigStore.authenticatedLoadState === 'error',
+      ).toBe(true)
       return (
         remoteConfigStore.isAuthenticatedConfigLoaded &&
         flags.openLatestSavedWorkflowEnabled
