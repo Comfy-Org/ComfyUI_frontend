@@ -24,7 +24,7 @@ export function dropLegacySubgraphNulls<T>(subgraph: T): T {
   if (Array.isArray(subgraph.nodes)) dropLegacyNodeNulls(subgraph.nodes)
   dropLegacySlotIndexNulls(subgraph.inputs)
   dropLegacySlotIndexNulls(subgraph.outputs)
-  normalizeLegacyGroupIds(subgraph.groups)
+  normalizeLegacyGroupIds(subgraph.groups, { fillMissing: true })
   const fields: Record<string, unknown> = subgraph
   if (Array.isArray(fields.links))
     fields.links = dropLegacyLinkNulls(fields.links)
@@ -67,17 +67,38 @@ export function dropLegacyClipboardNulls(payload: unknown): unknown {
 
 /**
  * Legacy saves can carry string group ids. Numeric strings become numbers;
- * any other non-number id is dropped so a fresh id is minted on insert.
+ * any other id (or a duplicate) gets a fresh id unique within the array, so
+ * same-owner deduplication keeps every group. Missing ids are left for the
+ * schema to default to -1 unless `fillMissing` (subgraph definitions, where
+ * several -1 ids would be deduplicated away).
  */
-export function normalizeLegacyGroupIds(groups: unknown): void {
+export function normalizeLegacyGroupIds(
+  groups: unknown,
+  { fillMissing = false }: { fillMissing?: boolean } = {},
+): void {
   if (!Array.isArray(groups)) return
-  for (const group of groups) {
-    if (!isRecord(group) || typeof group.id === 'number') continue
-    if (typeof group.id === 'string' && /^\d+$/.test(group.id)) {
-      group.id = Number(group.id)
+  const records = groups.filter(isRecord)
+  const used = new Set<number>()
+  for (const group of records) {
+    if (typeof group.id === 'number') used.add(group.id)
+  }
+  let next = Math.max(0, ...used) + 1
+  for (const group of records) {
+    if (typeof group.id === 'number') continue
+    if (group.id === undefined && !fillMissing) continue
+    const numeric =
+      typeof group.id === 'string' && /^\d+$/.test(group.id)
+        ? Number(group.id)
+        : undefined
+    let id: number
+    if (numeric !== undefined && !used.has(numeric)) {
+      id = numeric
     } else {
-      delete group.id
+      while (used.has(next)) next++
+      id = next
     }
+    group.id = id
+    used.add(id)
   }
 }
 

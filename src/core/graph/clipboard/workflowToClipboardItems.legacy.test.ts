@@ -9,6 +9,7 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
@@ -118,11 +119,6 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
   })
 
   it('accepts legacy string group ids in the root graph and subgraphs', () => {
-    const group = (id: unknown) => ({
-      id,
-      title: 'Group',
-      bounding: [0, 0, 100, 100],
-    })
     const child = fromAny<ExportedSubgraph, unknown>({
       id: createUuidv4(),
       revision: 0,
@@ -136,23 +132,37 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
       name: 'Legacy subgraph',
       inputNode: { id: SUBGRAPH_INPUT_ID, bounding: [0, 0, 75, 100] },
       outputNode: { id: SUBGRAPH_OUTPUT_ID, bounding: [0, 0, 75, 100] },
-      groups: [group('4'), group('group-a'), group(7)],
+      groups: [
+        legacyGroup('4'),
+        legacyGroup('group-a'),
+        legacyGroup('group-b'),
+        legacyGroup(7),
+        legacyGroup('7'),
+        legacyGroup(undefined),
+      ],
       nodes: [],
     })
     const workflow = fromAny<ISerialisedGraph, unknown>({
       id: createUuidv4(),
       version: 0.4,
       nodes: [],
-      groups: [group('2'), group('b')],
+      groups: [legacyGroup('2'), legacyGroup('b')],
       links: [],
       definitions: { subgraphs: [child] },
     })
 
     const items = workflowToClipboardItems(workflow)
 
-    expect(items.groups?.map(({ id }) => id)).toEqual([2, -1])
+    expect(items.groups?.map(({ id }) => id)).toEqual([2, 1])
     expect(items.subgraphs?.[0]?.groups?.map(({ id }) => id)).toEqual([
-      4, -1, 7,
+      4, 8, 9, 7, 10, 11,
     ])
+
+    const [created] = new LGraph().createSubgraphs(items.subgraphs ?? [])
+    expect(created.groups).toHaveLength(6)
   })
 })
+
+function legacyGroup(id: unknown) {
+  return { id, title: 'Group', bounding: [0, 0, 100, 100] }
+}
