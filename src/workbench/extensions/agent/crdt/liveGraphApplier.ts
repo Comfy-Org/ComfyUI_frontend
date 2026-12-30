@@ -3676,7 +3676,7 @@ export class LiveGraphApplier {
     const { origin, originSlot, slot, output, typeCompatible } =
       this.interiorOutputLinkEnds(build)
     if (!origin || !slot || !output || !typeCompatible) {
-      this.reportOnce(
+      const unresolved = [
         `interior-link:${definitionId}:${link.id}`,
         `Cannot resolve document interior link ${link.id} on the canvas`,
         'agent_graph_link_unresolved',
@@ -3687,7 +3687,9 @@ export class LiveGraphApplier {
           outputFound: !!output,
           typeCompatible,
         },
-      )
+      ] as const
+      if (origin) this.reportTerminal(...unresolved)
+      else this.reportOnce(...unresolved)
       return
     }
     if (
@@ -3695,7 +3697,7 @@ export class LiveGraphApplier {
       connectBoundaryOutput(output, slot, origin)
     )
       return
-    this.reportOnce(
+    this.reportTerminal(
       `interior-link:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
       'agent_graph_link_refused',

@@ -454,7 +454,7 @@ describe('LiveGraphApplier over boundary output replacements', () => {
       const next = structuredClone(base)
       reshape(next)
       Y.applyUpdate(doc, replace(host, next))
-      applier.applyChanges(doc, collector.take(), PEER, 'merge')
+      return applier.applyChanges(doc, collector.take(), PEER, 'merge')
     }
     const dispose = () => {
       collector.destroy()
@@ -569,6 +569,29 @@ describe('LiveGraphApplier over boundary output replacements', () => {
 
     expect(sinks(f.subgraph)).toEqual({ first: [] })
     expectSinksAfterReload(f.graph, { first: [] })
+    f.dispose()
+  })
+
+  it('settles a frame that deletes a cable and adds an unavailable output', () => {
+    const f = follower(['first'], (subgraph, pipe) => {
+      subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+    })
+    const result = f.apply((next) => {
+      const [first] = outputsOf(next)
+      first.linkIds = []
+      const link = linkInto(next, 0)
+      link.id = 40
+      link.target_slot = 1
+      outputsOf(next).push({
+        ...first,
+        id: crypto.randomUUID(),
+        name: 'new',
+        linkIds: [40],
+      })
+    })
+
+    expect(sinks(f.subgraph)).toEqual({ first: [] })
+    expect(result.failureCount).toBe(0)
     f.dispose()
   })
 
