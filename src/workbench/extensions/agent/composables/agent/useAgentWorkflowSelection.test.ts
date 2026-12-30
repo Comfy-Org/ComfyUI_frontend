@@ -1987,9 +1987,14 @@ describe('historical workflow restoration', () => {
             lastNodeId: '12',
             lastLinkId: 0,
             lastRerouteId: 0,
+            label: '7',
           },
         }),
-        { definitions: { subgraphs: [{ state: { lastNodeId: 12 } }] } },
+        {
+          definitions: {
+            subgraphs: [{ state: { lastNodeId: 12, label: '7' } }],
+          },
+        },
       ],
       [
         'the graph id is not a GUID',

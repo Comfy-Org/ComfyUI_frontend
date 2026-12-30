@@ -195,14 +195,27 @@ function isEmptyLinkTuple(link: unknown): boolean {
   return Array.isArray(link) && link.length > 0 && link.every((v) => v === null)
 }
 
+const GRAPH_STATE_COUNTERS = [
+  'lastGroupId',
+  'lastNodeId',
+  'lastLinkId',
+  'lastRerouteId',
+] as const
+
+function integerFieldsFromStrings(
+  holder: DraftRecord,
+  keys: readonly string[],
+): void {
+  for (const key of keys)
+    if (holder[key] !== undefined) holder[key] = integerFromString(holder[key])
+}
+
 function fillStringifiedCounters(draft: DraftRecord): void {
   for (const graph of draftGraphs(draft)) {
     for (const group of records(graph.groups))
-      if (group.id !== undefined) group.id = integerFromString(group.id)
-    const state = graph.state
-    if (isDraftRecord(state))
-      for (const [key, value] of Object.entries(state))
-        state[key] = integerFromString(value)
+      integerFieldsFromStrings(group, ['id'])
+    if (isDraftRecord(graph.state))
+      integerFieldsFromStrings(graph.state, GRAPH_STATE_COUNTERS)
     if (Array.isArray(graph.links))
       graph.links = graph.links.filter((link) => !isEmptyLinkTuple(link))
   }
