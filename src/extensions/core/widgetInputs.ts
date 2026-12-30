@@ -628,7 +628,18 @@ export const widgetInputsExtension: ComfyExtension = {
 
             const w = this.widgets.find((w) => w.name === name)
             if (!w) {
-              this.removeInput(this.inputs.findIndex((i) => i === input))
+              // A connected unnamed dynamic socket can carry an empty widget
+              // marker without a widget. Keep its cable as an ordinary input.
+              const slot = this.inputs.indexOf(input)
+              if (
+                name === '' &&
+                input.name === '' &&
+                this.isInputConnected(slot)
+              ) {
+                input.widget = undefined
+                continue
+              }
+              this.removeInput(slot)
             }
           }
         }

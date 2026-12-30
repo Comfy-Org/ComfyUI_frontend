@@ -7,6 +7,7 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 
 import {
+  dropLegacyLinkNulls,
   dropLegacyNodeNulls,
   dropLegacySubgraphNulls,
 } from './legacyClipboardNulls'
@@ -31,7 +32,7 @@ export function workflowToClipboardItems(
         : 'reroutes' in graph
           ? (graph.reroutes ?? [])
           : [],
-    links: getLinks(graph),
+    links: dropLegacyLinkNulls(getLinks(graph)),
     subgraphs: flattenSubgraphs(graph.definitions?.subgraphs ?? []).map(
       dropLegacySubgraphNulls,
     ),

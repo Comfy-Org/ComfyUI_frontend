@@ -1314,6 +1314,9 @@ onMounted(async () => {
       )
     }
 
+    // Extensions and everything after them load in the boot project.
+    await projectsStore.settleBootProject()
+
     await bootstrapTracer.settle('bootstrap/extensions-load', () =>
       loadExtensions(lateCustomNodeWork.signal),
     )

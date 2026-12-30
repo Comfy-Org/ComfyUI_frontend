@@ -167,8 +167,11 @@ its recipe on a 2D canvas into object URLs when the recipe changes, and
 revokes them when the recipe changes again or the consumer's scope ends. A
 change to a recipe already shown waits until edits pause for 120 ms. Each
 filter step runs in its own worker, or on the main thread when no worker can
-run it. A render that a newer recipe supersedes terminates its worker and
-stops. No render is shared, so no consumer can drop an image another one still shows,
+run it. At most four filter steps, or half the machine's logical cores if that
+is fewer, run at once across all consumers; the rest wait for a slot. A render
+that a newer recipe supersedes terminates its worker and stops. A filter that
+fell back to the main thread cannot be stopped midway; only its result is
+dropped. No render is shared, so no consumer can drop an image another one still shows,
 at the cost of rendering a recipe twice when two consumers show it. Invert,
 blur, sharpen, quantize, crop, flip, rotate, brightness, and contrast render
 with the backend node's algorithm; blur and sharpen use its reflect-padded

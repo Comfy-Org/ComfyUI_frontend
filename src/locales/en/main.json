@@ -4012,6 +4012,8 @@
       "applyPromoCode": "Apply",
       "renewsAt": "Renews at {amount} on {date}. Cancel anytime.",
       "renewsAtAmount": "Renews at {amount}. Cancel anytime.",
+      "renewalTax": "Renews on {date}. Tax is calculated at renewal. Cancel anytime.",
+      "renewalTaxUndated": "Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.",
       "discountComposition": "Discounts",
       "discount": {
         "plan": "Plan discount",
@@ -4670,6 +4672,11 @@
   },
   "projects": {
     "newProject": "New project",
+    "defaultRunRestricted": {
+      "message": "Your workspace admin only lets members run inside projects. Switch to one of your projects to run.",
+      "noProjectMessage": "Your workspace admin only lets members run inside projects. Ask them to add you to a project.",
+      "switchProject": "Switch project"
+    },
     "assetsVisibilityNotice": "Everyone with access to this project can see media uploaded or generated here.",
     "assetOpenError": "Couldn't open this item",
     "notFound": {
@@ -5739,7 +5746,16 @@
       "ids": "Asset IDs and content hashes",
       "people": "Names of people who ran each step",
       "excluded": "Not included",
-      "prompts": "Prompts"
+      "prompts": "Prompts",
+      "descriptionMany": "Download the history of these {count} files as one ZIP to keep or share.",
+      "tooMany": "You can export the history of up to {max} files at a time. Unselect {count} file to continue. | You can export the history of up to {max} files at a time. Unselect {count} files to continue.",
+      "exportingHistory": "Exporting history",
+      "historyOf": "History of {count} file | History of {count} files",
+      "preparing": "Preparing the ZIP for {count} file… | Preparing the ZIP for {count} files…",
+      "preparingSeveral": "Preparing {count} ZIPs…",
+      "keepWorking": "You can keep working. The ZIP downloads when it is ready.",
+      "cancelExport": "Cancel export",
+      "canceled": "Export canceled. Nothing was downloaded."
     },
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",
@@ -8071,7 +8087,7 @@
       "title": "Auto top-up is on",
       "summary": "Below {threshold} credits, tops up to {target}.",
       "limit": "Up to {limit} a month.",
-      "noLimit": "No monthly limit.",
+      "checkLimit": "Check your monthly limit in Billing.",
       "done": "Done"
     },
     "autoTopUpFailed": {

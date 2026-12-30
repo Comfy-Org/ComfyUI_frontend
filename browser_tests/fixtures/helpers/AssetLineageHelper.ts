@@ -1,6 +1,7 @@
 import type { StatusWsMessage } from '@comfyorg/api-client/executionTypes'
 import type {
   Asset,
+  AssetDownloadResponse,
   AssetLineageResponse,
   CreateLineageTraceExportData,
   ListAssetsResponse,
@@ -18,6 +19,8 @@ import {
   GENERATED_FILE_JOB_ROW,
   GENERATED_FILE_LINEAGE,
   HISTORY_UNAVAILABLE,
+  OTHER_RUN_FILE,
+  SECOND_OUTPUT,
   SOURCE_FILE,
   SOURCE_FILE_LINEAGE,
 } from '@e2e/fixtures/data/assetLineage'
@@ -33,17 +36,24 @@ import type { Page, Route } from '@playwright/test'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const FILES: Asset[] = [GENERATED_FILE, SOURCE_FILE]
+const FILES_OF_TWO_OUTPUT_RUN: Asset[] = [...FILES, SECOND_OUTPUT]
+
+const REST_OF_FULL_EXPORT: Asset[] = Array.from({ length: 49 }, (_, n) => ({
+  ...SECOND_OUTPUT,
+  id: `7c1f1c52-3b0e-4c39-9b8e-1d5f3f1f7a${String(n).padStart(2, '0')}`,
+  name: `harbor-${n}.png`,
+}))
 
 const LINEAGES: AssetLineageResponse[] = [
   GENERATED_FILE_LINEAGE,
   SOURCE_FILE_LINEAGE,
 ]
 
-function listFiles(route: Route) {
+function listFiles(files: Asset[], route: Route) {
   const wanted =
     new URL(route.request().url()).searchParams.get('tags_any')?.split(',') ??
     []
-  const assets = FILES.filter(({ tags = [] }) =>
+  const assets = files.filter(({ tags = [] }) =>
     tags.some((tag) => wanted.includes(tag)),
   )
   const body: ListAssetsResponse = {
@@ -96,12 +106,58 @@ export class AssetLineageHelper {
     })
   }
 
-  async openGeneratedFile() {
+  /** Lists a second output of the run that made the generated file. */
+  async addSecondOutput() {
+    await this.page.route('**/api/assets?**', (route) =>
+      listFiles(FILES_OF_TWO_OUTPUT_RUN, route),
+    )
+  }
+
+  async addOtherRun() {
+    await this.page.route('**/api/assets?**', (route) =>
+      listFiles([...FILES, OTHER_RUN_FILE], route),
+    )
+  }
+
+  /** Lists one run of exactly as many files as an export takes, and one more file. */
+  async addFullExportAndOtherRun() {
+    await this.page.route('**/api/assets?**', (route) =>
+      listFiles([...FILES, ...REST_OF_FULL_EXPORT, OTHER_RUN_FILE], route),
+    )
+  }
+
+  /** Accepts every export as its own task and never finishes one. */
+  async keepExportsRunning() {
+    await this.page.route('**/api/assets/lineage/export', (route) => {
+      this.exportRequests.push(route.request().postDataJSON())
+      const started: AssetDownloadResponse = {
+        ...EXPORT_STARTED,
+        task_id: crypto.randomUUID(),
+      }
+      return route.fulfill({ ...jsonRoute(started), status: 202 })
+    })
+    await this.page.route('**/api/tasks/*', (route) =>
+      route.fulfill(jsonRoute(EXPORT_RUNNING)),
+    )
+  }
+
+  async openAssetsTab(): Promise<AssetsSidebarTab> {
     const started = this.waitForStartup()
     await this.page.goto(APP_URL)
     await started
     const assetsTab = new AssetsSidebarTab(this.page)
     await assetsTab.open()
+    return assetsTab
+  }
+
+  async selectGeneratedFile(): Promise<AssetsSidebarTab> {
+    const assetsTab = await this.openAssetsTab()
+    await assetsTab.getAssetCardByName('harbor-final').click()
+    return assetsTab
+  }
+
+  async openGeneratedFile() {
+    const assetsTab = await this.openAssetsTab()
     await assetsTab.getAssetCardByName('harbor-final').dblclick()
   }
 
@@ -196,7 +252,9 @@ export class AssetLineageHelper {
   }
 
   private async mockFiles() {
-    await this.page.route('**/api/assets?**', listFiles)
+    await this.page.route('**/api/assets?**', (route) =>
+      listFiles(FILES, route),
+    )
     for (const file of FILES) {
       await this.page.route(`**/api/assets/${file.id}`, (route) =>
         route.fulfill(jsonRoute(file)),

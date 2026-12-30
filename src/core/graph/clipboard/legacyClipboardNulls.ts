@@ -24,13 +24,40 @@ export function dropLegacySubgraphNulls<T>(subgraph: T): T {
   if (Array.isArray(subgraph.nodes)) dropLegacyNodeNulls(subgraph.nodes)
   dropLegacySlotIndexNulls(subgraph.inputs)
   dropLegacySlotIndexNulls(subgraph.outputs)
+  const fields: Record<string, unknown> = subgraph
+  if (Array.isArray(fields.links))
+    fields.links = dropLegacyLinkNulls(fields.links)
   return subgraph
+}
+
+const LINK_ENDPOINT_KEYS = [
+  'id',
+  'origin_id',
+  'origin_slot',
+  'target_id',
+  'target_slot',
+] as const
+
+/**
+ * Drops legacy object links with a `null` id or endpoint (they cannot be
+ * wired) and defaults a `null` type to `*`. Array-form links are left alone.
+ */
+export function dropLegacyLinkNulls<T>(links: T[]): T[] {
+  return links.filter((link) => {
+    if (!isRecord(link)) return true
+    const fields: Record<string, unknown> = link
+    if (LINK_ENDPOINT_KEYS.some((key) => fields[key] === null)) return false
+    if (fields.type === null) fields.type = '*'
+    return true
+  })
 }
 
 /** Normalizes a parsed clipboard payload before `zClipboardItems` validation. */
 export function dropLegacyClipboardNulls(payload: unknown): unknown {
   if (!isRecord(payload)) return payload
   if (Array.isArray(payload.nodes)) dropLegacyNodeNulls(payload.nodes)
+  if (Array.isArray(payload.links))
+    payload.links = dropLegacyLinkNulls(payload.links)
   if (Array.isArray(payload.subgraphs))
     payload.subgraphs.forEach(dropLegacySubgraphNulls)
   return payload
