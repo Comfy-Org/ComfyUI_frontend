@@ -1,4 +1,14 @@
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DetachedWindowAPI } from 'happy-dom'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { computed } from 'vue'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -53,12 +63,29 @@ function failScript(
 }
 
 describe('SyftTelemetryProvider', () => {
+  const documentListeners: Parameters<typeof document.addEventListener>[] = []
+
   beforeEach(() => {
     vi.resetModules()
+    const addEventListener = document.addEventListener.bind(document)
+    vi.spyOn(document, 'addEventListener').mockImplementation(
+      (...args: Parameters<typeof document.addEventListener>) => {
+        documentListeners.push(args)
+        addEventListener(...args)
+      },
+    )
     document.head.innerHTML = ''
     window.__CONFIG__ = {}
     window.syft = undefined
     window.syftc = undefined
+  })
+
+  afterEach(() => {
+    documentListeners
+      .splice(0)
+      .forEach(([type, listener, options]) =>
+        document.removeEventListener(type, listener, options),
+      )
   })
 
   it('loads the Syft SDK once when a source id is configured', async () => {
@@ -428,5 +455,118 @@ describe('SyftTelemetryProvider', () => {
       method: 'google',
     })
     expect(syft.signup).not.toHaveBeenCalled()
+  })
+
+  describe('outbound link clicks', () => {
+    const { happyDOM } = window as unknown as { happyDOM: DetachedWindowAPI }
+
+    beforeEach(() => {
+      document.body.innerHTML = ''
+      happyDOM.settings.navigation.disableChildPageNavigation = true
+      onTestFinished(() => {
+        happyDOM.settings.navigation.disableChildPageNavigation = false
+      })
+    })
+
+    async function arrangeLink(href: string) {
+      const { SyftTelemetryProvider } = await importProvider()
+      useRemoteConfigStore().acceptConfig(
+        { syftdata_source_id: 'src-123' },
+        false,
+      )
+      const syft = installSyftSpy()
+      new SyftTelemetryProvider()
+      const link = document.createElement('a')
+      link.href = href
+      link.target = '_blank'
+      const label = document.createElement('span')
+      link.append(label)
+      document.body.append(link)
+      return { syft, link, label }
+    }
+
+    function userClick(target: Element): MouseEvent {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'isTrusted', { value: true })
+      target.dispatchEvent(event)
+      return event
+    }
+
+    it('reports one click on a link to another site once, and lets the click through', async () => {
+      const { syft, link, label } = await arrangeLink(
+        'https://platform.comfy.org/profile/billing?auto_top_up=manage',
+      )
+      const appHandler = vi.fn()
+      link.addEventListener('click', appHandler)
+
+      const click = userClick(label)
+
+      expect(appHandler).toHaveBeenCalledTimes(1)
+      expect(click.defaultPrevented).toBe(false)
+      expect(syft.track).toHaveBeenCalledExactlyOnceWith(
+        'OutboundLink Clicked',
+        {
+          href: 'https://platform.comfy.org/profile/billing?auto_top_up=manage',
+        },
+      )
+    })
+
+    it.for([
+      { name: 'a link on this site', href: '/settings' },
+      { name: 'an in-page anchor', href: '#' },
+    ])('reports nothing for $name', async ({ href }) => {
+      const { syft, label } = await arrangeLink(href)
+
+      userClick(label)
+
+      expect(syft.track).not.toHaveBeenCalled()
+    })
+
+    it('reports nothing for a click a script dispatched', async () => {
+      const { syft, label } = await arrangeLink('https://platform.comfy.org/')
+
+      label.click()
+
+      expect(syft.track).not.toHaveBeenCalled()
+    })
+
+    it('hides an invite token in the link it reports', async () => {
+      const { syft, label } = await arrangeLink(
+        'https://platform.comfy.org/join?invite=secret-token&x=1',
+      )
+
+      userClick(label)
+
+      expect(syft.track).toHaveBeenCalledExactlyOnceWith(
+        'OutboundLink Clicked',
+        { href: 'https://platform.comfy.org/join?invite=[redacted]&x=1' },
+      )
+    })
+
+    it('leaves a click to Syft when a GTM-loaded Syft already tracked and replays it', async () => {
+      const { syft, link, label } = await arrangeLink(
+        'https://platform.comfy.org/',
+      )
+      link.addEventListener('click', function (event) {
+        if (this.dataset.syftClicked === 'true') {
+          delete this.dataset.syftClicked
+          return
+        }
+        this.dataset.syftClicked = 'true'
+        event.preventDefault()
+      })
+
+      userClick(label)
+      link.click()
+
+      expect(syft.track).not.toHaveBeenCalled()
+    })
+
+    it('reports nothing while Syft is opted out', async () => {
+      const { label } = await arrangeLink('https://platform.comfy.org/')
+      window.syft = { enable: vi.fn() }
+
+      expect(() => userClick(label)).not.toThrow()
+    })
   })
 })

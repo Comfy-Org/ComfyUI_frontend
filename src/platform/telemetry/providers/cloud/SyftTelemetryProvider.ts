@@ -1,4 +1,5 @@
 import { createScriptLoader } from '@comfyorg/shared-frontend-utils/loadExternalScript'
+import { redactInviteToken } from '@comfyorg/shared-frontend-utils/telemetry'
 import type {
   AuthMetadata,
   AuthMethod,
@@ -15,6 +16,7 @@ let currentStub: SyftDataClient | null = null
 let lastIdentifiedEmail: string | null = null
 let pendingIdentify: { email: string; traits: SyftDataTraits } | null = null
 let hasReplayedIdentify = false
+let tracksOutboundLinks = false
 
 const loadSyftSdk = createScriptLoader<SyftDataClient | SyftDisabledClient>(
   SYFT_SRC,
@@ -104,9 +106,32 @@ function identifyUser(email: string, traits: SyftDataTraits): void {
   pendingIdentify = syft === currentStub ? { email, traits } : null
 }
 
+function clickedOutboundLink(event: MouseEvent): HTMLAnchorElement | null {
+  if (!event.isTrusted || !(event.target instanceof Element)) return null
+  const link = event.target.closest('a')
+  if (!(link instanceof HTMLAnchorElement)) return null
+  if (event.defaultPrevented && link.dataset.syftClicked === 'true') return null
+  if (!link.href || link.host === location.host) return null
+  return link
+}
+
+function trackOutboundLinkClick(event: MouseEvent): void {
+  const link = clickedOutboundLink(event)
+  const syft = window.syft
+  if (!link || !syft || !('track' in syft)) return
+  syft.track('OutboundLink Clicked', { href: redactInviteToken(link.href) })
+}
+
+function trackOutboundLinks(): void {
+  if (tracksOutboundLinks) return
+  tracksOutboundLinks = true
+  document.addEventListener('click', trackOutboundLinkClick, { passive: true })
+}
+
 export class SyftTelemetryProvider implements TelemetryProvider {
   constructor() {
     ensureSyftClient()
+    trackOutboundLinks()
   }
 
   trackAuth({ email, is_new_user, method }: AuthMetadata): void {
