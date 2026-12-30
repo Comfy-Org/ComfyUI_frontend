@@ -3105,13 +3105,47 @@ export class LiveGraphApplier {
     if (!forDelete) return docId
     // A deletion follows only a pairing with proof, never a content or count
     // guess that could name the other of two lookalike nodes.
-    if (docId !== undefined)
-      return mapping && pairedWithoutProof(mapping, docId) ? undefined : docId
+    if (docId !== undefined && mapping && !deleteUnproven(mapping, docId))
+      return docId
     // A node the pairing left unpaired and no document node claims keeps its
     // own id: a node this tab added and then moved matches no content.
-    return mapping?.unpaired.has(liveId) && !mapping.has(liveId)
+    if (
+      docId === undefined &&
+      mapping?.unpaired.has(liveId) &&
+      !mapping.has(liveId)
+    )
+      return liveId
+    return this.keepsOwnDocId(definitionId, liveId, docTypes, mapping, removed)
       ? liveId
       : undefined
+  }
+
+  /**
+   * Whether live `liveId` may be deleted under its own id: the document still
+   * has that id with the live node's type and no proven pairing gives it to
+   * another live node.
+   */
+  private keepsOwnDocId(
+    definitionId: string,
+    liveId: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+    mapping: InteriorMapping | undefined,
+    removed: LGraphNode | undefined,
+  ): boolean {
+    const node =
+      removed && String(removed.id) === liveId
+        ? removed
+        : this.deps
+            .getGraph()
+            ?.rootGraph.subgraphs.get(definitionId)
+            ?.getNodeById(toNodeId(liveId))
+    if (!node || docTypes?.get(liveId) !== node.type) return false
+    const claimed = mapping?.get(liveId)
+    return (
+      claimed === undefined ||
+      String(claimed) === liveId ||
+      deleteUnproven(mapping, liveId)
+    )
   }
 
   /** {@link pairedLiveInteriorId} without recording a pairing. */
@@ -3554,6 +3588,7 @@ export class LiveGraphApplier {
         if (liveId === existing.id) mapping.delete(docId)
       mapping.set([...owners][0], existing.id)
       mapping.unproven.delete([...owners][0])
+      mapping.twinned.delete([...owners][0])
       this.interiorIds.set(definitionId, mapping)
     }
     return undefined
@@ -3567,6 +3602,7 @@ export class LiveGraphApplier {
     const mapping = this.interiorIds.get(definitionId) ?? new InteriorMapping()
     mapping.set(nodeId, liveId)
     mapping.unproven.delete(nodeId)
+    mapping.twinned.delete(nodeId)
     this.interiorIds.set(definitionId, mapping)
   }
 
@@ -5044,6 +5080,24 @@ class InteriorMapping extends Map<string, NodeId> {
    * a deletion.
    */
   readonly unproven = new Set<string>()
+  /**
+   * Document ids paired by content with another live id while another
+   * document node of their type has the same widget values. Only position
+   * tells the two apart, and a move changes it, so a deletion must not
+   * follow such a pair.
+   */
+  readonly twinned = new Set<string>()
+}
+
+/**
+ * Whether a deletion must not follow `mapping`'s pairing of `docId`: a
+ * content or count guess, or content shared with a same-type twin.
+ */
+function deleteUnproven(
+  mapping: InteriorMapping | undefined,
+  docId: string,
+): boolean {
+  return pairedWithoutProof(mapping, docId) || !!mapping?.twinned.has(docId)
 }
 
 /** Whether `mapping` pairs `docId` on evidence a deletion may follow. */
@@ -5101,6 +5155,7 @@ class InteriorPairing {
     node: LGraphNode,
   ) => boolean
   private docs: DocInterior[]
+  private readonly allDocs: readonly DocInterior[]
   private lives: LGraphNode[]
   private readonly evidenceOf: (node: LGraphNode) => ReadonlySet<string>
 
@@ -5132,6 +5187,7 @@ class InteriorPairing {
         !liveIds.has(interior.id) &&
         !docIds.has(String(node.id)))
     this.evidenceOf = evidenceOf ?? (() => NO_LINK_EVIDENCE)
+    this.allDocs = docInteriors
     const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
     this.docs = []
     for (const interior of docInteriors) {
@@ -5147,6 +5203,16 @@ class InteriorPairing {
     }
     const claimed = new Set(this.mapping.values())
     this.lives = liveNodes.filter((node) => !claimed.has(node.id))
+  }
+
+  /** Whether another document node of `node`'s type has its widgets. */
+  private hasTwin(interior: DocInterior, node: LGraphNode): boolean {
+    return this.allDocs.some(
+      (doc) =>
+        doc !== interior &&
+        doc.type === node.type &&
+        widgetsMatch(doc.widgets, node),
+    )
   }
 
   private ownedElsewhere(node: LGraphNode, id: string): boolean {
@@ -5204,6 +5270,8 @@ class InteriorPairing {
           // alone also fits the user's own copy of it.
           if (interiorEvidence(interior, node) >= 2) this.pair(interior, node)
           else this.pairUnproven(interior, node)
+          if (String(node.id) !== interior.id && this.hasTwin(interior, node))
+            this.mapping.twinned.add(interior.id)
         }
       }
     }

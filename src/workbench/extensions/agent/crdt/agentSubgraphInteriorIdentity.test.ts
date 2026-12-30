@@ -1130,6 +1130,67 @@ describe('document id named for a deleted subgraph interior', () => {
   })
 })
 
+describe('delete lookup for interiors with identical widget values', () => {
+  function sharedValue(state: State) {
+    const [left, right] = [...state.subgraph.nodes].sort(
+      (a, b) => a.pos[1] - b.pos[1],
+    )
+    apply(
+      state,
+      {
+        op: 'set_widget',
+        node_id: 8,
+        widget: 'value',
+        value: 1,
+        path: ['1', '8'],
+        inner_widget: 'value',
+      },
+      1,
+    )
+    right.widgets![0].value = 1
+    const rightPos: [number, number] = [...right.pos]
+    right.pos = [900, 900]
+    left.pos = rightPos
+    return { left, right }
+  }
+
+  it('keeps its own id for a same-session node moved onto its twin', () => {
+    const state = start(['prompt', 'prompt'], undefined, false)
+    stamp(state, '7', '8')
+    const { left } = sharedValue(state)
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', new FollowerDoc())
+    expect(
+      fresh.docInteriorIdOfLive(
+        state.hostDoc,
+        state.subgraph.id,
+        String(left.id),
+        left,
+      ),
+    ).toBe('7')
+  })
+
+  it('names no document id for a renumbered node moved onto its twin', () => {
+    const state = start()
+    const { left } = sharedValue(state)
+    reopen(state)
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    const follower = new FollowerDoc()
+    fresh.bind('workflow', follower)
+    const update = Y.encodeStateAsUpdate(state.hostDoc)
+    follower.applyRemoteUpdate(update)
+    fresh.applyFrame({ workflowId: 'workflow', seq: 1, update })
+    expect(
+      fresh.docInteriorIdOfLive(
+        state.hostDoc,
+        state.subgraph.id,
+        String(left.id),
+        left,
+      ),
+    ).toBeUndefined()
+  })
+})
+
 describe('interior pairings across workflows sharing a definition', () => {
   it('re-pairs after another workflow deleted the interior', () => {
     const state = start()
