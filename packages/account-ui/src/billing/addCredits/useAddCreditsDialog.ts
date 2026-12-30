@@ -93,6 +93,7 @@ export interface AddCreditsDialogOptions {
   readonly balanceCredits?: MaybeRefOrGetter<number | undefined>
   /** Names the account behind the quote; a change requests a fresh quote. */
   readonly quoteScope?: MaybeRefOrGetter<string | undefined>
+  readonly onBlockedCheckoutReset?: () => void
   readonly onLanded?: () => void
 }
 
@@ -245,10 +246,26 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
       : view
   })
 
+  let acceptedRequest: AddCreditsAutoTopUpRequest = { kind: 'not_offered' }
+  const acceptedQuote = shallowRef<AddCreditsQuote>()
+  const acceptedKey = shallowRef<string>()
   watch(
     () => toValue(options.quoteScope),
     () => {
       taxClassificationRefused.value = false
+      const current = state.value
+      if (
+        current.step === 'checkout_blocked' &&
+        current.origin === 'amount' &&
+        current.checkoutUrl === undefined
+      ) {
+        state.value = startAddCredits({ kind: 'custom', input: '' })
+        acceptedRequest = { kind: 'not_offered' }
+        acceptedQuote.value = undefined
+        acceptedKey.value = undefined
+        options.onBlockedCheckoutReset?.()
+        return
+      }
       dispatch({ type: 'checkout_scope_changed' })
     },
     { flush: 'sync' },
@@ -285,13 +302,18 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
 
   let stopWatch: (() => void) | undefined
   let disposed = false
-  let acceptedRequest: AddCreditsAutoTopUpRequest = { kind: 'not_offered' }
-  const acceptedQuote = shallowRef<AddCreditsQuote>()
-  const acceptedKey = shallowRef<string>()
 
   const payment = shallowRef<CheckoutPayment>()
+  const reopenAmountCents = computed(() => {
+    const current = state.value
+    return current.step === 'checkout_opened' ||
+      current.step === 'checkout_blocked'
+      ? current.amountCents
+      : undefined
+  })
   const canReopen = computed(
     () =>
+      reopenAmountCents.value !== undefined &&
       toValue(options.facts).canTopUp &&
       !taxClassificationRefused.value &&
       !(
@@ -416,14 +438,9 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   }
 
   function reopenCheckout() {
-    const current = state.value
-    if (
-      (current.step !== 'checkout_opened' &&
-        current.step !== 'checkout_blocked') ||
-      !canReopen.value
-    )
-      return
-    return openCheckout(current.amountCents, acceptedRequest)
+    const cents = reopenAmountCents.value
+    if (cents === undefined || !canReopen.value) return
+    return openCheckout(cents, acceptedRequest)
   }
 
   onScopeDispose(() => {

@@ -1240,7 +1240,6 @@ describe('AddCreditsDialog with a single-use checkout', () => {
     expect(open).toBeDisabled()
     expect(screen.queryByText(/open checkout to finish paying/i)).toBeNull()
     await user.click(open)
-    return open
   }
 
   it('shows support after a tax refusal on a blocked popup until the workspace changes', async () => {
@@ -1249,12 +1248,15 @@ describe('AddCreditsDialog with a single-use checkout', () => {
     dialog.ports.popupsBlocked = true
     await dialog.user.click(continueButton())
 
-    const open = await refuseBlockedRefresh(dialog)
+    await refuseBlockedRefresh(dialog)
 
     expect(dialog.ports.checkouts).toHaveLength(0)
+    dialog.ports.quoteHeld = false
     await dialog.rerender({ quoteScope: 'workspace-b' })
     expect(screen.queryByTestId('add-credits-notice')).toBeNull()
-    expect(open).toBeEnabled()
+    expect(screen.queryByTestId('add-credits-open-checkout')).toBeNull()
+    await dialog.user.click(preset('$25'))
+    await waitFor(() => expect(continueButton()).toBeEnabled())
   })
 
   it('shows support for a tax-refused blocked reopen while observing the first payment', async () => {
@@ -1744,6 +1746,66 @@ describe('AddCreditsDialog auto top-up with the purchase', () => {
       monthly_budget_cents: null,
     }
     expect(ports.autoTopUps).toEqual([accepted, accepted])
+  })
+
+  it('requires a fresh amount and consent when the workspace changes after a blocked handoff', async () => {
+    const { user, ports, rerender } = renderOffered(CHECKBOX, {
+      quoteScope: 'workspace-a',
+    })
+    ports.singleUseCheckout = true
+    ports.popupsBlocked = true
+    await user.click(checkbox())
+    await user.clear(target())
+    await user.type(target(), '9000')
+    await user.click(screen.getByRole('switch'))
+    await user.click(continueButton())
+    expect(screen.getByTestId('add-credits-open-checkout')).toBeEnabled()
+
+    ports.popupsBlocked = false
+    await rerender({ quoteScope: 'workspace-b', suggestedTopupCents: 10000 })
+    expect(screen.queryByTestId('add-credits-open-checkout')).toBeNull()
+    expect(continueButton()).toBeDisabled()
+    expect(checkbox()).toHaveAttribute('aria-checked', 'false')
+    await user.click(preset('$25'))
+    await user.click(checkbox())
+    expect(target()).toHaveValue('6275')
+    expect(ports.checkouts).toEqual([])
+    expect(ports.tabs).toHaveLength(0)
+
+    await user.click(continueButton())
+    expect(ports.checkouts).toEqual([2500])
+    expect(ports.autoTopUps).toEqual([
+      {
+        threshold_credits: 1000,
+        target_credits: 6275,
+        monthly_budget_cents: null,
+      },
+    ])
+  })
+
+  it('keeps the accepted settings when retrying a blocked handoff in the same workspace', async () => {
+    const { user, ports, rerender } = renderOffered(CHECKBOX, {
+      quoteScope: 'workspace-a',
+    })
+    ports.singleUseCheckout = true
+    ports.popupsBlocked = true
+    await user.click(checkbox())
+    await user.clear(target())
+    await user.type(target(), '9000')
+    await user.click(continueButton())
+
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.popupsBlocked = false
+    await user.click(screen.getByTestId('add-credits-open-checkout'))
+
+    expect(ports.checkouts).toEqual([5000])
+    expect(ports.autoTopUps).toEqual([
+      {
+        threshold_credits: 1000,
+        target_credits: 9000,
+        monthly_budget_cents: null,
+      },
+    ])
   })
 
   it('an unchecked purchase sends no settings and closes on landing without a second ask', async () => {

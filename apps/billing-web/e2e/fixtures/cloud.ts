@@ -9,7 +9,7 @@
  * so each one carries the CORS headers a real Cloud would, and a preflight is
  * answered before the request it guards.
  */
-import type { BrowserContext, Request, Route } from '@playwright/test'
+import type { BrowserContext, Page, Request, Route } from '@playwright/test'
 
 import {
   CLOUD_ORIGIN,
@@ -47,6 +47,38 @@ export interface MockCloud {
   dropOnce: (method: string, path: string) => void
   /** Overrides the built-in answer for one method and path. */
   reply: (method: string, path: string, handler: ReplyHandler) => void
+}
+
+export async function holdNextCloudReply(
+  page: Page,
+  path: string,
+  reply: Reply,
+) {
+  const url = `${CLOUD_ORIGIN}/api${path}`
+  let resume = () => {}
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.route(
+    url,
+    async (route) => {
+      await gate
+      if (route.request().failure()) return
+      await json(route, reply)
+    },
+    { times: 1 },
+  )
+  const started = page.waitForRequest(url)
+  return {
+    started,
+    async release() {
+      resume()
+      const request = await started
+      const response = await request.response()
+      await response?.finished()
+      return response
+    },
+  }
 }
 
 const CORS_HEADERS = {

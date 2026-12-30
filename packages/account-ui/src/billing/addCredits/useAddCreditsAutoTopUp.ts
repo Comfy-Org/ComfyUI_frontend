@@ -75,5 +75,10 @@ export function useAddCreditsAutoTopUp(
     edits.value = { ...edits.value, [field]: value }
   }
 
-  return { checked, input, values, errors, request, edit }
+  function reset() {
+    checked.value = false
+    edits.value = {}
+  }
+
+  return { checked, input, values, errors, request, edit, reset }
 }

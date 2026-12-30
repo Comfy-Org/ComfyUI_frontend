@@ -9,7 +9,7 @@ import {
   readBillingErrorCode,
 } from '@comfyorg/account-core/billing'
 import { assert, describe, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
+import { effectScope, ref } from 'vue'
 
 import type {
   AddCreditsCheckoutResult,
@@ -194,6 +194,7 @@ describe('useAddCreditsDialog', () => {
 
 describe('a single-use checkout', () => {
   function singleUseDialog(tabs: (AddCreditsCheckoutTab | null)[]) {
+    const quoteScope = ref('workspace-a')
     const createCheckout = vi.fn(async () => ({
       status: 'ok' as const,
       url: 'https://billing.test/handoff#token=once',
@@ -208,12 +209,13 @@ describe('a single-use checkout', () => {
           watchPayment: () => () => {},
           singleUseCheckout: true,
         },
+        quoteScope,
         facts: { bounds: ADD_CREDITS_FALLBACK_BOUNDS, canTopUp: true },
         initialAmount: initialAddCreditsAmount(null),
       }),
     )
     assert(dialog)
-    return { dialog, createCheckout }
+    return { dialog, createCheckout, quoteScope }
   }
 
   it('creates none while the browser blocks the tab, and never keeps its URL', async () => {
@@ -228,6 +230,22 @@ describe('a single-use checkout', () => {
       amountCents: 5000,
       origin: 'amount',
     })
+  })
+
+  it('ignores a blocked retry immediately after a workspace switch', async () => {
+    const navigate = vi.fn()
+    const { dialog, createCheckout, quoteScope } = singleUseDialog([
+      null,
+      { navigate, close: () => {} },
+    ])
+    await continueOnceQuoted(dialog)
+
+    quoteScope.value = 'workspace-b'
+    await dialog.reopenCheckout()
+
+    expect(createCheckout).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(dialog.canReopen.value).toBe(false)
   })
 
   it('creates a fresh one in the blocked step click and opens it in that tab', async () => {

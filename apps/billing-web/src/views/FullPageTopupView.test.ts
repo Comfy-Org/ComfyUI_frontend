@@ -267,6 +267,7 @@ describe('FullPageTopupView', () => {
     expect(hosted).toHaveBeenCalledExactlyOnceWith({
       amountCents: 2500,
       returnUrl: expect.any(String),
+      signal: expect.any(AbortSignal),
     })
     expect(assign).toHaveBeenCalledWith(url)
   })
@@ -1751,6 +1752,39 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     },
   )
 
+  it('ignores another workspace payment while a quote refusal waits for a superseded read', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { fake, firstQuote } = renderWithPendingQuote({})
+    const earlier = deferred<BillingResult<BillingOperationState | undefined>>()
+    const current = deferred<BillingResult<BillingOperationState | undefined>>()
+    fake.recover
+      .mockReturnValueOnce(earlier.promise)
+      .mockReturnValueOnce(current.promise)
+    await vi.advanceTimersByTimeAsync(0)
+    fake.publishOperation(
+      topupInFlight({
+        authenticationState: 'processing',
+        serverPhase: 'in_progress',
+      }),
+    )
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    firstQuote.resolve(refusal)
+    await vi.advanceTimersByTimeAsync(0)
+    fake.publishOperation(unrelatedReceipt)
+    await vi.advanceTimersByTimeAsync(0)
+    earlier.resolve({ status: 'error', code: 'SUPERSEDED' })
+    await vi.advanceTimersByTimeAsync(0)
+    current.resolve({
+      status: 'ok',
+      value: {
+        ...topupInFlight({ authenticationState: 'succeeded' }),
+        id: 'op_other',
+      },
+    })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    await expectSupportOnly()
+  })
+
   it('closes a fresh quote when the initial refusal arrives after the open purchase was rechecked', async () => {
     const { fake, firstQuote } = watchWorkspacePayment()
     await screen.findByRole('heading', { name: 'Payment in progress' })
@@ -2074,6 +2108,36 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     },
   )
 
+  it('ignores a late hosted success after the first quote stops checkout', async () => {
+    const { fake, firstQuote } = await retryWhileQuotePending(HOSTED_QUOTE)
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {})
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    const pending = deferred<Awaited<ReturnType<typeof hosted>>>()
+    hosted.mockReturnValueOnce(pending.promise)
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Continue to Stripe Checkout',
+      }),
+    )
+    expect(hosted).toHaveBeenCalledOnce()
+    const { signal } = hosted.mock.calls[0][0]
+    expect(signal?.aborted).toBe(false)
+
+    firstQuote.resolve(refusal)
+    await expectSupportOnly()
+    expect(signal?.aborted).toBe(true)
+    pending.resolve({
+      status: 'ok',
+      url: 'https://checkout.stripe.com/c/pay/cs_late',
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(assign).not.toHaveBeenCalled()
+    await expectSupportOnly()
+  })
+
   it('keeps tax guidance when a refused hosted checkout re-reads a different purchase', async () => {
     const { fake, purchase } = renderPurchase(purchaseRead('open'), {
       topupQuote: HOSTED_QUOTE,
@@ -2336,6 +2400,7 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     const request = {
       amountCents: 2500,
       returnUrl: `${window.location.origin}/return/topup`,
+      signal: expect.any(AbortSignal),
       purchaseId: 'tpp_1',
       autoTopUp: settings,
       autoTopUpConsentToken: 'consent-v1',
@@ -3359,6 +3424,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     const request = {
       amountCents: 2500,
       returnUrl: expect.any(String),
+      signal: expect.any(AbortSignal),
       purchaseId: 'tpp_1',
     }
     expect(hosted.mock.calls).toEqual([[request], [request]])
@@ -3556,6 +3622,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(hosted).toHaveBeenCalledExactlyOnceWith({
       amountCents: 2500,
       returnUrl: expect.any(String),
+      signal: expect.any(AbortSignal),
       purchaseId: 'tpp_1',
     })
     expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
@@ -3584,6 +3651,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     const request = {
       amountCents: 2500,
       returnUrl: `${window.location.origin}/return/topup`,
+      signal: expect.any(AbortSignal),
       purchaseId: 'tpp_1',
     }
     expect(hosted.mock.calls).toEqual([[request], [request]])
@@ -4448,6 +4516,7 @@ describe('FullPageTopupView with auto top-up from the link', () => {
     )
     expect(create).toHaveBeenCalledExactlyOnceWith({
       amountCents: 2500,
+      signal: expect.any(AbortSignal),
       autoTopUp: {
         threshold_credits: 1055,
         target_credits: 11605,
@@ -4538,6 +4607,7 @@ describe('FullPageTopupView with auto top-up from the link', () => {
     expect(createHostedTopupCheckout).toHaveBeenCalledOnce()
     expect(create).toHaveBeenCalledExactlyOnceWith({
       amountCents: 2500,
+      signal: expect.any(AbortSignal),
       autoTopUp: {
         threshold_credits: 1055,
         target_credits: 11605,
@@ -4620,6 +4690,7 @@ describe('FullPageTopupView with auto top-up from the link', () => {
     expect(createHostedTopupCheckout).toHaveBeenCalledExactlyOnceWith({
       amountCents: 2500,
       returnUrl: `${window.location.origin}/return/topup`,
+      signal: expect.any(AbortSignal),
       autoTopUp: {
         threshold_credits: 1055,
         target_credits: 11605,
@@ -4692,7 +4763,10 @@ describe('FullPageTopupView with auto top-up from the link', () => {
     await userEvent.click(payButton())
     await waitFor(() => expect(createHostedTopupCheckout).toHaveBeenCalled())
 
+    const { signal } = createHostedTopupCheckout.mock.calls[0][0]
+    expect(signal?.aborted).toBe(false)
     unmount()
+    expect(signal?.aborted).toBe(true)
     resolve({ status: 'ok', url: 'https://checkout.stripe.com/c/pay/cs_late' })
     await promise
 
@@ -4774,6 +4848,7 @@ describe('FullPageTopupView with auto top-up from the link', () => {
       expect(createHostedTopupCheckout).toHaveBeenCalledExactlyOnceWith({
         amountCents: 2500,
         returnUrl: `${window.location.origin}/return/topup`,
+        signal: expect.any(AbortSignal),
         autoTopUp: { threshold_credits: 1055, target_credits: 11605 },
       }),
     )
@@ -4934,6 +5009,7 @@ describe('FullPageTopupView paying with WeChat Pay or Alipay', () => {
       expect(hosted).toHaveBeenCalledExactlyOnceWith({
         amountCents: 2500,
         returnUrl: `${window.location.origin}/return/topup`,
+        signal: expect.any(AbortSignal),
       })
       expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
     },
@@ -5002,6 +5078,7 @@ describe('FullPageTopupView paying with WeChat Pay or Alipay', () => {
     expect(hosted).toHaveBeenCalledExactlyOnceWith({
       amountCents: 2500,
       returnUrl: `${window.location.origin}/return/topup`,
+      signal: expect.any(AbortSignal),
     })
     await waitFor(() => expect(payButton()).toBeEnabled())
     await userEvent.click(payButton())

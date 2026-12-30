@@ -219,7 +219,8 @@ export function useFullPageTopup() {
       ? useAutoTopUpSettings()
       : undefined
 
-  async function readMonthlyLimit(): Promise<CheckoutPageEvent | undefined> {
+  async function readCaptureRefusal(): Promise<CheckoutPageEvent | undefined> {
+    if (taxClassificationRefused) return TAX_CLASSIFICATION_REFUSAL
     if (
       !budgetReader ||
       processingEnrollment.value ||
@@ -423,7 +424,12 @@ export function useFullPageTopup() {
   let generation = 0
   let latest: Promise<void> = Promise.resolve()
   let purchaseRecoveryRead: AbortController | undefined
-  onScopeDispose(() => purchaseRecoveryRead?.abort())
+  let freshHostedRequest: AbortController | undefined
+  onScopeDispose(() => {
+    generation++
+    purchaseRecoveryRead?.abort()
+    freshHostedRequest?.abort()
+  })
 
   async function recoveryOf(): Promise<CheckedPurchase> {
     if (purchaseId === undefined)
@@ -470,18 +476,21 @@ export function useFullPageTopup() {
     dispatch({ type: 'payFailed', outcome: { kind: 'processing_error', code } })
   }
 
-  function recoverPayment(recovery: FollowedPurchase) {
+  async function recoverPayment(recovery: FollowedPurchase) {
     purchaseOnly = recovery.status !== undefined
-    if (purchaseId !== undefined) {
-      purchaseOperationId = recovery.options.operation?.id
-      purchaseRecoveryRead = new AbortController()
-    }
+    const request = purchaseId === undefined ? undefined : new AbortController()
+    purchaseRecoveryRead = request
+    if (request) purchaseOperationId = recovery.options.operation?.id
     if (recovery.status === 'paid') paidRecovery.value = recovery
-    return lifecycle.recover({
-      includeSettled: true,
-      ...recovery.options,
-      ...(purchaseRecoveryRead && { signal: purchaseRecoveryRead.signal }),
-    })
+    try {
+      return await lifecycle.recover({
+        includeSettled: true,
+        ...recovery.options,
+        ...(request && { signal: request.signal }),
+      })
+    } finally {
+      if (purchaseRecoveryRead === request) purchaseRecoveryRead = undefined
+    }
   }
 
   function stopPurchase(
@@ -543,6 +552,7 @@ export function useFullPageTopup() {
   async function reconcileOnce(): Promise<RecoveredOperation | undefined> {
     const mine = ++generation
     purchaseRecoveryRead?.abort()
+    purchaseRecoveryRead = undefined
     const checked = paidRecovery.value ?? (await recoveryOf())
     if (mine !== generation) return undefined
     const recovery = acceptPurchase(checked)
@@ -697,6 +707,18 @@ export function useFullPageTopup() {
     return paysOnce.value && (recovery || !hasFrozenTerms())
   }
 
+  async function readQuote(amount: number) {
+    const quoted = await topup.quoteTopup({ amountCents: amount })
+    if (isTopupTaxRefusal(quoted)) {
+      taxClassificationRefused = true
+      if (freshHostedRequest && !freshHostedRequest.signal.aborted) {
+        freshHostedRequest.abort()
+        await stopForTaxRefusal()
+      }
+    }
+    return quoted
+  }
+
   async function readCapture() {
     if (taxClassificationRefused) {
       await latest
@@ -706,13 +728,12 @@ export function useFullPageTopup() {
     const saved = readSaved()
     const [allowed, quoted, inPage] = await Promise.all([
       capabilities.read(),
-      topup.quoteTopup({ amountCents }),
+      readQuote(amountCents),
       inPageTopup,
     ])
     if (quoted.status === 'ok') quote.value = quoted.value
     await latest
     if (isTopupTaxRefusal(quoted)) {
-      taxClassificationRefused = true
       const current = page.value
       if (
         purchaseId !== undefined &&
@@ -721,9 +742,7 @@ export function useFullPageTopup() {
       )
         await reconcile()
     }
-    const refusal = taxClassificationRefused
-      ? TAX_CLASSIFICATION_REFUSAL
-      : await readMonthlyLimit()
+    const refusal = await readCaptureRefusal()
     interactiveAllowed.value = inPage && !hostedTax.value
     const event =
       capabilityStop(allowed) ?? refusal ?? (await quoteEvent(quoted, saved))
@@ -809,6 +828,7 @@ export function useFullPageTopup() {
   )
   const recheck = useIntervalFn(
     () => {
+      if (purchaseRecoveryRead && purchaseOperationId !== undefined) return
       if (awaitingReceipt.value && --receiptChecksLeft === 0) recheck.pause()
       void reconcile()
     },
@@ -1029,13 +1049,15 @@ export function useFullPageTopup() {
     mine: number,
     amount: number,
     choice: EntryAutoTopUp,
+    signal?: AbortSignal,
   ) {
     const workspace = billedWorkspace()
     const opened = await topup.createTopupPurchase({
       amountCents: amount,
       autoTopUp: topupAutoTopUpOf(choice),
+      signal,
     })
-    if (mine !== payGeneration) return
+    if (mine !== payGeneration || signal?.aborted) return
     if (!arrival || workspace !== billedWorkspace())
       return stopPurchase({ kind: 'restart' })
     if (opened.status !== 'ok') return follow(refusalVerdict(opened))
@@ -1052,20 +1074,40 @@ export function useFullPageTopup() {
   async function requestHostedCheckout(
     mine: number,
     amount: number,
-    choice?: EntryAutoTopUp,
     carriedBalance?: CarriedBalanceCheckoutBinding,
   ) {
     if (requiresNewPurchase) return
+    if (carriedBalance === undefined && taxClassificationRefused)
+      return stopForTaxRefusal()
+    const request =
+      carriedBalance === undefined ? new AbortController() : undefined
+    freshHostedRequest?.abort()
+    freshHostedRequest = request
+    try {
+      await sendHostedCheckout(mine, amount, carriedBalance, request?.signal)
+    } finally {
+      if (freshHostedRequest === request) freshHostedRequest = undefined
+    }
+  }
+
+  async function sendHostedCheckout(
+    mine: number,
+    amount: number,
+    carriedBalance?: CarriedBalanceCheckoutBinding,
+    signal?: AbortSignal,
+  ) {
+    const choice = autoTopUp
     const binding = hostedPurchaseBinding(carriedBalance)
     if (!purchaseId && choice && hostedTax.value)
-      return openEnrollmentPurchase(mine, amount, choice)
+      return openEnrollmentPurchase(mine, amount, choice, signal)
     const result = await topup.createHostedTopupCheckout({
       amountCents: amount,
       returnUrl: new URL(TOPUP_RETURN_PATH, window.location.origin).href,
       ...binding,
+      ...(signal && { signal }),
       ...(choice === undefined ? {} : { autoTopUp: topupAutoTopUpOf(choice) }),
     })
-    if (mine !== payGeneration) return
+    if (mine !== payGeneration || signal?.aborted) return
     if (result.status === 'ok') return window.location.assign(result.url)
     if (
       !purchaseId &&
@@ -1073,7 +1115,7 @@ export function useFullPageTopup() {
       'serverCode' in result &&
       matchesServerCode(result, 'TOPUP_ENROLLMENT_PURCHASE_REQUIRED')
     )
-      return openEnrollmentPurchase(mine, amount, choice)
+      return openEnrollmentPurchase(mine, amount, choice, signal)
     if (
       binding !== undefined &&
       'serverCode' in result &&
@@ -1112,6 +1154,7 @@ export function useFullPageTopup() {
     const mine = ++payGeneration
     dispatch({ type: 'paySubmitted' })
     await stripeKeyRead
+    if (mine !== payGeneration) return
     const result = await run()
     const verdict = paysOnce.value
       ? interactiveVerdictOf(result)
@@ -1147,6 +1190,7 @@ export function useFullPageTopup() {
   async function pay(choice: PayChoice) {
     if (requiresNewPurchase || !canPay.value || amountCents === undefined)
       return
+    if (taxClassificationRefused) return stopForTaxRefusal()
     if (canStartHostedPurchase()) return startHostedCheckout(amountCents)
     const goesHosted =
       hostedTax.value ||
@@ -1198,7 +1242,7 @@ export function useFullPageTopup() {
     if (purchaseId === undefined) return
     const mine = ++payGeneration
     dispatch({ type: 'paySubmitted' })
-    return requestHostedCheckout(mine, offer.amountCents, autoTopUp, {
+    return requestHostedCheckout(mine, offer.amountCents, {
       purchaseId,
       expectedBillingOpId: offer.id,
     })
@@ -1214,8 +1258,7 @@ export function useFullPageTopup() {
   async function startHostedCheckout(amount: number) {
     const mine = ++payGeneration
     dispatch({ type: 'paySubmitted' })
-    if (purchaseId === undefined)
-      return requestHostedCheckout(mine, amount, autoTopUp)
+    if (purchaseId === undefined) return requestHostedCheckout(mine, amount)
     const read = await topup.readTopupPurchase(purchaseId)
     if (mine !== payGeneration) return
     const recovery = purchaseRecovery(read, refusesOpenPurchase())
@@ -1242,7 +1285,7 @@ export function useFullPageTopup() {
       )
     )
       return stopPurchase({ kind: 'restart' })
-    return requestHostedCheckout(mine, amount, autoTopUp)
+    return requestHostedCheckout(mine, amount)
   }
 
   const { returnLink, openedByScript, close } = useCheckoutExit(page)

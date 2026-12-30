@@ -1,7 +1,12 @@
-import type { CreateTopupResponse, ErrorResponse } from '@comfyorg/ingest-types'
+import type {
+  CreateTopupCheckoutResponse,
+  CreateTopupResponse,
+  ErrorResponse,
+} from '@comfyorg/ingest-types'
 import type { Page } from '@playwright/test'
 
 import type { MockCloud } from './fixtures/cloud'
+import { holdNextCloudReply } from './fixtures/cloud'
 import { E2E_USER } from './fixtures/env'
 import {
   pendingOperation,
@@ -544,6 +549,138 @@ test('a failed interactive Pay never reuses a larger receipt from this tab', asy
   await expect(receipt).toContainText('+5,275')
   expect(interactiveTopups(cloud)).toHaveLength(3)
   expect(interactiveTopups(cloud)[2].body).toEqual(first)
+})
+
+test('a tax refusal during the balance read stops hosted checkout before its POST', async ({
+  page,
+  cloud,
+  signIn,
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.scenario.topupQuote = {
+    ...cloud.scenario.topupQuote,
+    hosted_checkout_required: true,
+  }
+  const checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_refused'
+  await page.route(checkoutUrl, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<h1>Stripe Checkout</h1>',
+    }),
+  )
+  cloud.reply('POST', '/billing/topup/checkout/purchase', () => ({
+    body: {
+      checkout_url: checkoutUrl,
+      session_id: 'cs_test_refused',
+    } satisfies CreateTopupCheckoutResponse,
+  }))
+  cloud.reply('GET', PURCHASE_PATH, () => ({
+    status: 503,
+    body: {
+      code: 'UNAVAILABLE',
+      message: 'Unavailable',
+    } satisfies ErrorResponse,
+  }))
+  const firstQuote = await holdNextCloudReply(page, '/billing/topup/quote', {
+    status: 422,
+    body: {
+      code: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+      message: 'Tax classification required',
+    } satisfies ErrorResponse,
+  })
+  const path = entryPath('top-up', {
+    amount_cents: '2500',
+    purchase: 'tpp_e2e',
+  })
+  await signIn(path)
+  await firstQuote.started
+  const retry = page.getByRole('button', { name: 'Try again' })
+  await expect(retry).toBeVisible()
+  cloud.reply('GET', PURCHASE_PATH, () => purchase('open'))
+  await retry.click()
+  const checkout = page.getByRole('button', {
+    name: 'Continue to Stripe Checkout',
+  })
+  await expect(checkout).toBeEnabled()
+  const balance = await holdNextCloudReply(page, '/billing/balance', {
+    body: cloud.scenario.balance,
+  })
+  await checkout.click()
+  await balance.started
+  expect(
+    cloud.requests.filter((request) => request.path === PURCHASE_PATH),
+    'The failed read, retry and hosted preflight must complete before the refusal',
+  ).toHaveLength(3)
+
+  const refusal = await firstQuote.release()
+  expect(
+    refusal?.status(),
+    'The original quote must refuse classification',
+  ).toBe(422)
+  await balance.release()
+
+  const support = page.getByText(
+    /can't determine this workspace's tax category/,
+  )
+  await expect(
+    support.or(page.getByRole('heading', { name: 'Stripe Checkout' })),
+  ).toBeVisible()
+  expect(
+    cloud.requests.filter((request) =>
+      request.path.startsWith('/billing/topup/checkout'),
+    ),
+  ).toHaveLength(0)
+  await expect(support).toBeVisible()
+  await expect(page).toHaveURL(path)
+  await expect(checkout).toBeHidden()
+})
+
+test('a paid top-up receipt survives a polling tick between two slow reads', async ({
+  page,
+  cloud,
+  signIn,
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.reply('GET', PURCHASE_PATH, () => purchase('processing'))
+  await page.clock.install()
+  await signIn(
+    entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' }),
+  )
+  await expect(
+    page.getByRole('heading', { name: "We couldn't confirm your payment" }),
+  ).toBeVisible()
+  const pay = page.getByRole('button', { name: 'Pay', exact: true })
+  await expect(pay).toBeHidden()
+  cloud.reply('GET', PURCHASE_PATH, () => purchase('paid', 'op_bound'))
+  cloud.scenario.operations.op_bound = {
+    ...succeededOperation('op_bound'),
+    amount_charged_cents: 2716,
+    credits_added: 5275,
+  }
+  const status = await holdNextCloudReply(page, '/billing/status', {
+    body: cloud.scenario.status,
+  })
+  const operation = await holdNextCloudReply(page, '/billing/ops/op_bound', {
+    body: cloud.scenario.operations.op_bound,
+  })
+
+  await page.clock.fastForward(30_000)
+  await status.started
+  await page.clock.fastForward(16_000)
+  await status.release()
+  await operation.started
+  await page.clock.fastForward(16_000)
+  const response = await operation.release()
+  expect(
+    response?.status(),
+    'The next polling tick must not abort the bound operation',
+  ).toBe(200)
+
+  const receipt = page.getByTestId('checkout-ending-receipt')
+  await expect(receipt).toContainText('Amount paid$27.16')
+  await expect(receipt).toContainText('+5,275')
+  await expect(pay).toBeHidden()
+  expect(interactiveTopups(cloud)).toHaveLength(0)
 })
 
 test('a failed status read with a previous receipt retries the processing purchase', async ({
