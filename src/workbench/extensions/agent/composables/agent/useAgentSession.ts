@@ -769,17 +769,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
   } = deps
   let loadGeneration = 0
   let accountGeneration = 0
-  const scope = computed(() =>
-    isCloud && typeof getAccountStorageSubject() !== 'string'
-      ? null
-      : getAccountStorageScope(),
-  )
-  const owner = ref(scope.value)
+  function resolvedAccount(): string | null {
+    if (!isCloud) return ''
+    const subject = getAccountStorageSubject()
+    return typeof subject === 'string' ? subject : null
+  }
+  const owner = ref(resolvedAccount())
   const pendingThread = ref<string | null>()
 
   function ownedThreadKey(): string | null {
-    return owner.value !== null && scope.value === owner.value
-      ? StorageKeys.agentThread(owner.value)
+    return owner.value !== null && resolvedAccount() === owner.value
+      ? StorageKeys.agentThread(getAccountStorageScope())
       : null
   }
 
@@ -812,8 +812,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
         accountGeneration++
         loadGeneration++
       }
-      if (owner.value !== null || scope.value === null) return
-      owner.value = scope.value
+      if (owner.value !== null) return
+      owner.value = resolvedAccount()
+      if (owner.value === null) return
       if (pendingThread.value === undefined) return
       writeStoredThread(pendingThread.value)
       pendingThread.value = undefined
@@ -3008,7 +3009,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadAtSend: string
     generation: number
   }): Promise<false> {
-    if (scope.value !== owner.value) return false
+    if (resolvedAccount() !== owner.value) return false
     releaseDisownedWorkflow(sentContext, error)
     let conflict: { reattached: boolean } | null = null
     if (isDeletedThreadOrigin(origin)) {
@@ -3598,7 +3599,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (!posted) return false
       if (
         accountGenerationAtSend !== accountGeneration ||
-        scope.value !== owner.value
+        resolvedAccount() !== owner.value
       )
         return false
       accepted = true

@@ -539,6 +539,27 @@ describe('useAgentSession (v1 composition root)', () => {
     },
   )
 
+  it('persists a send under the team workspace that resolved after the session started', async () => {
+    const session = useAgentSession({
+      rest: fakeRest(),
+      events: fakeEvents().source,
+    })
+    session.start()
+    sessionStorage.setItem(
+      'Comfy.Workspace.Current',
+      JSON.stringify({ type: 'team', id: 'workspace-b' }),
+    )
+
+    await expect(session.sendMessage('make a cat')).resolves.toBe(true)
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:workspace-b')),
+    ).toBe('th-1')
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBeNull()
+    session.stop()
+  })
+
   it.for<{
     kind: string
     content: string
