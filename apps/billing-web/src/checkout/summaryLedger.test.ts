@@ -85,12 +85,14 @@ describe('buildSummaryLedger', () => {
     {
       name: 'a renewal amount without a quoted currency',
       quote: { renewal_amount_cents: 2173, currency: undefined },
-      expected: 'Tax is calculated at renewal. Cancel anytime.',
+      expected:
+        'Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.',
     },
     {
       name: 'neither an estimate nor a date',
       quote: {},
-      expected: 'Tax is calculated at renewal. Cancel anytime.',
+      expected:
+        'Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.',
     },
   ])('qualifies a taxed signup with $name', ({ quote, expected }) => {
     const ledger = ledgerOf({

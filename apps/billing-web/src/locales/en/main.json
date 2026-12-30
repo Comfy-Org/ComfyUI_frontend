@@ -98,7 +98,7 @@
       "renewalEstimate": "Renews on {date}. Estimated total is {amount}. Tax may change. Cancel anytime.",
       "renewalEstimateUndated": "Estimated renewal total is {amount}. Tax may change. Cancel anytime.",
       "renewalTax": "Renews on {date}. Tax is calculated at renewal. Cancel anytime.",
-      "renewalTaxUndated": "Tax is calculated at renewal. Cancel anytime.",
+      "renewalTaxUndated": "Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.",
       "promoCodePlaceholder": "Promo code",
       "applyPromoCode": "Apply",
       "pendingVerificationDetail": "A payment you started earlier still needs your attention. Completing it activates the plan you chose then. You can choose a different plan once it finishes.",
