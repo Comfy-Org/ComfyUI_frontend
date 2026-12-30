@@ -12,6 +12,7 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   base,
   note,
+  pairedDefinitions,
   workflow,
   workflowId,
 } from '@e2e/fixtures/data/agent/miniMaxMissing'
@@ -26,7 +27,22 @@ type SavedFile = ReturnType<typeof zComfyWorkflow.parse>
 
 const MISSING = 'MiniMaxH3MotionContext'
 const NAME = 'Motion test'
-const catalog = { types: { [note]: { widget_order: ['memo'] } } }
+const sink = 'ImageSink'
+const objectInfo = {
+  ...base,
+  [sink]: {
+    ...base[note],
+    name: sink,
+    display_name: sink,
+    input: { required: { source: ['IMAGE'] as ['IMAGE'] } },
+  },
+}
+function connectedInput(page: Page) {
+  return page.locator('[data-node-id="3"] .lg-slot--input.lg-slot--connected')
+}
+const catalog = {
+  types: { [sink]: { widget_order: [] }, [note]: { widget_order: ['memo'] } },
+}
 
 /** The values each missing-type node carries by name in an exported file. */
 function missingValues(file: SavedFile) {
@@ -43,7 +59,7 @@ async function openAttached(
 ) {
   const socket = new AgentFollowerHostSocket(page, workflowId, host, 'apply')
   await socket.install()
-  await bootAgentApp(page, agentFlagEnabled, { objectInfo: base })
+  await bootAgentApp(page, agentFlagEnabled, { objectInfo })
   const saved = await mockSavedWorkflowPersistence(page, workflowId)
   await mockAgentSavedWorkflowSidebarFile(page, workflowId, saved)
   await loadSeedIntoActiveTab(page, seed)
@@ -75,7 +91,30 @@ async function exportFromOtherTab(
     await topbar.exportWorkflow(`front5304-${label}`)
     const path = test.info().outputPath(`${label}.json`)
     await (await download).saveAs(path)
-    return zComfyWorkflow.parse(JSON.parse(readFileSync(path, 'utf8')))
+    const file = zComfyWorkflow.parse(JSON.parse(readFileSync(path, 'utf8')))
+    const reopened = await context.newPage()
+    await bootAgentApp(reopened, agentFlagEnabled, {
+      objectInfo: {
+        ...objectInfo,
+        ...pairedDefinitions,
+        [MISSING]: {
+          ...pairedDefinitions[MISSING],
+          output: ['IMAGE'],
+          output_name: ['IMAGE'],
+          output_is_list: [false],
+        },
+      },
+    })
+    await loadSeedIntoActiveTab(reopened, {
+      nodes: file.nodes,
+      links: file.links,
+    })
+    await expect(widget(reopened, 'a')).toHaveValue('17')
+    await expect(widget(reopened, 'b')).toHaveValue('42')
+    await expect(widget(reopened, 'memo')).toHaveValue('restored')
+    await expect(connectedInput(reopened)).toBeVisible()
+    expect(file.links).toEqual([[expect.any(Number), 1, 0, 3, 0, 'IMAGE']])
+    return file
   } finally {
     await context.close()
   }
@@ -93,18 +132,36 @@ test(
   async ({ page, newIsolatedContext, agentFlagEnabled }) => {
     test.setTimeout(180_000)
     const seed = workflow('named')
+    Object.assign(seed.nodes[0], {
+      outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [1] }],
+    })
+    seed.nodes.push({
+      id: 3,
+      type: sink,
+      pos: [440, 80],
+      size: [220, 100],
+      inputs: [{ name: 'source', type: 'IMAGE', link: 1 }],
+      outputs: [],
+      widgets_values: [],
+    })
+    seed.links = [[1, 1, 0, 3, 0, 'IMAGE']]
     const host = new HostDoc(workflowId, structuredClone(seed), catalog)
     const { saved } = await openAttached(page, agentFlagEnabled, host, seed)
 
     await test.step('delete the missing node and undo while attached', async () => {
+      await expect(connectedInput(page)).toBeVisible()
+      await expect(widget(page, 'memo')).toHaveValue('original')
       await page.locator('[data-node-id="1"] .lg-node-header').click()
       await page.keyboard.press('Delete')
       await expect(page.locator('[data-node-id="1"]')).toHaveCount(0)
-      await expect.poll(() => host.projection().nodes.length).toBe(1)
+      await expect.poll(() => host.projection().nodes.length).toBe(2)
+      await expect(connectedInput(page)).toHaveCount(0)
       await page.locator('[data-node-id="2"] .lg-node-header').click()
       await page.keyboard.press('ControlOrMeta+z')
       await expect(page.locator('[data-node-id="1"]')).toBeVisible()
-      await expect.poll(() => host.projection().nodes.length).toBe(2)
+      await expect.poll(() => host.projection().nodes.length).toBe(3)
+      await expect(connectedInput(page)).toBeVisible()
+      await expect(widget(page, 'memo')).toHaveValue('original')
     })
 
     await widget(page, 'memo').fill('restored')
