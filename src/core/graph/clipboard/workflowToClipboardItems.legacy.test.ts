@@ -116,4 +116,43 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
       [8, 'MODEL'],
     ])
   })
+
+  it('accepts legacy string group ids in the root graph and subgraphs', () => {
+    const group = (id: unknown) => ({
+      id,
+      title: 'Group',
+      bounding: [0, 0, 100, 100],
+    })
+    const child = fromAny<ExportedSubgraph, unknown>({
+      id: createUuidv4(),
+      revision: 0,
+      version: 1,
+      state: {
+        lastGroupId: 0,
+        lastNodeId: 0,
+        lastLinkId: 0,
+        lastRerouteId: 0,
+      },
+      name: 'Legacy subgraph',
+      inputNode: { id: SUBGRAPH_INPUT_ID, bounding: [0, 0, 75, 100] },
+      outputNode: { id: SUBGRAPH_OUTPUT_ID, bounding: [0, 0, 75, 100] },
+      groups: [group('4'), group('group-a'), group(7)],
+      nodes: [],
+    })
+    const workflow = fromAny<ISerialisedGraph, unknown>({
+      id: createUuidv4(),
+      version: 0.4,
+      nodes: [],
+      groups: [group('2'), group('b')],
+      links: [],
+      definitions: { subgraphs: [child] },
+    })
+
+    const items = workflowToClipboardItems(workflow)
+
+    expect(items.groups?.map(({ id }) => id)).toEqual([2, -1])
+    expect(items.subgraphs?.[0]?.groups?.map(({ id }) => id)).toEqual([
+      4, -1, 7,
+    ])
+  })
 })

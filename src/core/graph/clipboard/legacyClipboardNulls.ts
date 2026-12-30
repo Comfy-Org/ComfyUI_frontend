@@ -24,6 +24,7 @@ export function dropLegacySubgraphNulls<T>(subgraph: T): T {
   if (Array.isArray(subgraph.nodes)) dropLegacyNodeNulls(subgraph.nodes)
   dropLegacySlotIndexNulls(subgraph.inputs)
   dropLegacySlotIndexNulls(subgraph.outputs)
+  normalizeLegacyGroupIds(subgraph.groups)
   const fields: Record<string, unknown> = subgraph
   if (Array.isArray(fields.links))
     fields.links = dropLegacyLinkNulls(fields.links)
@@ -56,11 +57,28 @@ export function dropLegacyLinkNulls<T>(links: T[]): T[] {
 export function dropLegacyClipboardNulls(payload: unknown): unknown {
   if (!isRecord(payload)) return payload
   if (Array.isArray(payload.nodes)) dropLegacyNodeNulls(payload.nodes)
+  normalizeLegacyGroupIds(payload.groups)
   if (Array.isArray(payload.links))
     payload.links = dropLegacyLinkNulls(payload.links)
   if (Array.isArray(payload.subgraphs))
     payload.subgraphs.forEach(dropLegacySubgraphNulls)
   return payload
+}
+
+/**
+ * Legacy saves can carry string group ids. Numeric strings become numbers;
+ * any other non-number id is dropped so a fresh id is minted on insert.
+ */
+export function normalizeLegacyGroupIds(groups: unknown): void {
+  if (!Array.isArray(groups)) return
+  for (const group of groups) {
+    if (!isRecord(group) || typeof group.id === 'number') continue
+    if (typeof group.id === 'string' && /^\d+$/.test(group.id)) {
+      group.id = Number(group.id)
+    } else {
+      delete group.id
+    }
+  }
 }
 
 function dropLegacySlotIndexNulls(slots: unknown): void {
