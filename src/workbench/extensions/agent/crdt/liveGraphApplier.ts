@@ -3138,7 +3138,12 @@ export class LiveGraphApplier {
     // position, or a replacement with the seed's position and widgets.
     if (
       renumberedWithoutEvidence(mapping, docId) &&
-      !heldOutsideDefinition(rootGraph, definitionId, docId)
+      (!heldOutsideDefinition(rootGraph, definitionId, docId) ||
+        String(
+          rootGraph.subgraphs
+            .get(definitionId)
+            ?.loadedNodeIds?.get(toNodeId(docId)),
+        ) !== liveId)
     )
       return undefined
     const subgraph = rootGraph.subgraphs.get(definitionId)

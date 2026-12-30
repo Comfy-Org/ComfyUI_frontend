@@ -242,6 +242,22 @@ function removeCollidingRoot(state: State, id: number): void {
 }
 
 describe('outbound document id of a live interior', () => {
+  it('refuses an offline replacement even when the original id still collides', () => {
+    const state = start([8])
+    state.subgraph.remove(byValue(state, 2))
+    const own = LiteGraph.createNode('prompt')!
+    own.id = toNodeId(42)
+    own.pos = [900, 900]
+    own.widgets![0].value = 99
+    state.subgraph.add(own)
+    state.graph.configure(structuredClone(state.graph.serialize()))
+    const subgraph = state.graph.subgraphs.get(state.subgraph.id)!
+    const fresh = connect(state.graph, state.hostDoc)
+    expect(
+      outbound({ ...fresh, subgraph }, subgraph.getNodeById(toNodeId(42))!),
+    ).not.toBe('8')
+  })
+
   it('addresses an interior LiteGraph renumbered under its document id', () => {
     const state = start([7])
     const seed = byValue(state, 1)
