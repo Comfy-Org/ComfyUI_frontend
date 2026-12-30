@@ -31323,7 +31323,8 @@
         "tooltip": null
       }
     },
-    "display_name": "ACE Music Flash: Generera ABC"
+    "display_name": "ACE Music Flash: Generera ABC",
+    "description": "Generera ett ABC-partitur och en YAML-plan. Båda kan redigeras eller anslutas till Generate Music."
   },
   "BakeTextureFromViews": {
     "inputs": {
@@ -31352,7 +31353,8 @@
         "name": "Konfidens"
       }
     },
-    "display_name": "Baka textur från vyer"
+    "display_name": "Baka textur från vyer",
+    "description": "Projicerar bilder tillbaka på nätets UV-layout. Rendera med Render Mesh, redigera eller generera om bilderna och baka dem sedan med samma nät och kameror. Texlar som ingen vy täcker behåller nätets egen textur eller vertexfärger. Ger den bakade texturbilden för Apply Texture to Mesh och en konfidensmask som visar hur väl vyerna täckte varje texel. Rendering med en modelltransform i visaren ger inte rätt inpassning."
   },
   "BatchCameras": {
     "outputs": {
@@ -31361,7 +31363,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Samla kameror"
+    "display_name": "Samla kameror",
+    "description": "Sammanfogar kameror och omlopp till en kameralista i indatas ordning."
   },
   "BranchNode": {
     "outputs": {
@@ -31370,7 +31373,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Förgrening"
+    "display_name": "Förgrening",
+    "description": "Välj bland anslutna indata efter namn. Du kan byta namn på dem genom att dubbelklicka."
   },
   "BreezeTextToSpeech": {
     "inputs": {
@@ -31402,7 +31406,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Breeze: Text till tal"
+    "display_name": "Breeze: Text till tal",
+    "description": "Omvandla text till tal med Breeze TTS 2."
   },
   "BreezeVoiceClone": {
     "inputs": {
@@ -31430,7 +31435,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Breeze: Klona röst"
+    "display_name": "Breeze: Klona röst",
+    "description": "Skapa en röst från en inspelning av en talare."
   },
   "BreezeVoiceDesign": {
     "inputs": {
@@ -31461,7 +31467,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Breeze: Utforma röst"
+    "display_name": "Breeze: Utforma röst",
+    "description": "Skapa en ny röst från en textbeskrivning."
   },
   "BreezeVoiceLocalize": {
     "inputs": {
@@ -31489,7 +31496,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Breeze: Lokalisera röst"
+    "display_name": "Breeze: Lokalisera röst",
+    "description": "Skapa en kopia av en röst som talar ett annat språk som modersmål."
   },
   "BreezeVoiceRemix": {
     "inputs": {
@@ -31520,7 +31528,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Breeze: Remixa röst"
+    "display_name": "Breeze: Remixa röst",
+    "description": "Skapa en förändrad kopia av en röst på samma språk utifrån en beskrivning eller förinställning."
   },
   "BreezeVoiceSelector": {
     "inputs": {
@@ -31537,7 +31546,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Breeze: Välj röst"
+    "display_name": "Breeze: Välj röst",
+    "description": "Välj en utvald Breeze-röst eller ange valfritt Breeze-röst-ID."
   },
   "BriaUpscaleExact": {
     "inputs": {
@@ -31565,7 +31575,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Bria: Exakt uppskalning"
+    "display_name": "Bria: Exakt uppskalning",
+    "description": "Skala upp en bild upp till 4 gånger med Bria Upscale Exact, som bevarar originalets detaljer. Indata får vara upp till 16,8 megapixlar och utdata upp till 70 megapixlar."
   },
   "ByteDanceSeed3DImageToMesh": {
     "inputs": {
@@ -31611,7 +31622,8 @@
         "tooltip": null
       }
     },
-    "display_name": "ByteDance Seed3D 3.0: Bild(er) till 3D-nät"
+    "display_name": "ByteDance Seed3D 3.0: Bild(er) till 3D-nät",
+    "description": "Gör ett ottexturerat 3D-nät av foton på ett föremål med ByteDance Seed3D 3.0, för 3D-utskrift eller som basmodell. En frontvy krävs. En bakvy korrigerar den sida som frontvyn inte visar."
   },
   "ByteDanceSeed3DImageToModel": {
     "inputs": {
@@ -31671,7 +31683,8 @@
         "tooltip": null
       }
     },
-    "display_name": "ByteDance Seed3D 3.0: Bild(er) till modell"
+    "display_name": "ByteDance Seed3D 3.0: Bild(er) till modell",
+    "description": "Gör en texturerad 3D-modell av foton på ett föremål med ByteDance Seed3D 3.0. En frontvy krävs. En bakvy korrigerar den sida som frontvyn inte visar."
   },
   "ByteDanceSeedAudio15": {
     "inputs": {
@@ -31705,7 +31718,8 @@
         "tooltip": null
       }
     },
-    "display_name": "ByteDance Seed Audio 1.5"
+    "display_name": "ByteDance Seed Audio 1.5",
+    "description": "Generera tal, dialog mellan flera talare och sånger med text, med atmosfärljud, ljudeffekter och musik runt dem, från en enda prompt med ByteDance Seed Audio 1.5. Klona upp till 6 röster från klipp, välj en förinställd röst eller låt en karaktärsbild styra röstvalet. Upp till 6 minuters ljud."
   },
   "ByteDanceSeedAudio15StemSeparation": {
     "inputs": {
@@ -31731,7 +31745,8 @@
         "tooltip": null
       }
     },
-    "display_name": "ByteDance Seed Audio 1.5: Separera ljudspår"
+    "display_name": "ByteDance Seed Audio 1.5: Separera ljudspår",
+    "description": "Delar upp ljud på 2 s–6 min i sång, ljudeffekter och musik med ByteDance Seed Audio 1.5. Fungerar bäst med dialog, filmer och videor. ByteDances innehållsfilter avvisar ofta sånger."
   },
   "ByteDanceSeedAudio15VideoToAudio": {
     "inputs": {
@@ -31768,7 +31783,8 @@
         "tooltip": null
       }
     },
-    "display_name": "ByteDance Seed Audio 1.5: Video till ljud"
+    "display_name": "ByteDance Seed Audio 1.5: Video till ljud",
+    "description": "Ge en video ljud med ByteDance Seed Audio 1.5. Talet synkroniseras med bilden tillsammans med passande atmosfärljud, ljudeffekter och musik. Klona upp till 6 röster från klipp eller välj en förinställd röst. Returnerar videon med det nya ljudspåret, enbart ljudspåret och undertexter."
   },
   "ByteDanceSeedAudio15VideoTranslation": {
     "inputs": {
@@ -31801,7 +31817,8 @@
         "tooltip": null
       }
     },
-    "display_name": "ByteDance Seed Audio 1.5: Videoöversättning"
+    "display_name": "ByteDance Seed Audio 1.5: Videoöversättning",
+    "description": "Översätt talet i en video till ett annat språk med ByteDance Seed Audio 1.5 och bevara talarnas röster, bakgrundsmusiken och ljudeffekterna. Returnerar den dubbade videon, dess nya ljudspår och undertexter på mål- och källspråket."
   },
   "ByteDanceSeedTTS3": {
     "inputs": {
@@ -31840,7 +31857,8 @@
         "name": "Undertexter"
       }
     },
-    "display_name": "ByteDance Seed TTS 3.0"
+    "display_name": "ByteDance Seed TTS 3.0",
+    "description": "Omvandla text till tal med ByteDance Seed TTS 3.0. Det finns 538 röster för 119 språk och dialekter. Ljudtaggar som [laughs] eller [whispering] i texten styr framförandet. Returnerar ljudet och SRT-undertexter."
   },
   "ByteDanceTalkingAvatarNode": {
     "inputs": {
@@ -31862,7 +31880,8 @@
         "tooltip": null
       }
     },
-    "display_name": "ByteDance: Talking Avatar"
+    "display_name": "ByteDance: Talking Avatar",
+    "description": "Animera ett porträtt till en läppsynkroniserad video där personen talar eller sjunger till ljudet."
   },
   "Chat": {
     "inputs": {
@@ -31876,7 +31895,8 @@
         "name": "text"
       }
     },
-    "display_name": "Chatt"
+    "display_name": "Chatt",
+    "description": "Chattutskrift, inbäddade medier och lagring av modelltillstånd. En arbetsflödeskörning motsvarar en tur."
   },
   "ChatInput": {
     "outputs": {
@@ -31889,7 +31909,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Chattinmatning"
+    "display_name": "Chattinmatning",
+    "description": "Tar emot ett meddelande från Chat och läser in dess sparade modelltillstånd."
   },
   "ConditioningEmpty": {
     "outputs": {
@@ -31897,7 +31918,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Tom konditionering"
+    "display_name": "Tom konditionering",
+    "description": "Konditionering utan prompt för modeller som inte använder någon. Ingen textkodare behövs."
   },
   "CreateCameraOrbit": {
     "inputs": {
@@ -31920,7 +31942,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Skapa kameraomlopp"
+    "display_name": "Skapa kameraomlopp",
+    "description": "Flera kameror runt den första kamerans mål. Som standard används en cirkelrörelse runt objektet, vid behov lutat, samt vyer rakt uppifrån och underifrån. Render Mesh renderar en bild per kamera och Bake Texture From Views projicerar dem tillbaka. Anslut ett nät i stället för en kamera för ett omlopp kring en frontkamera som ramar in nätet."
   },
   "CreatifyAurora2AvatarNode": {
     "inputs": {
@@ -31949,7 +31972,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Creatify Aurora 2.0: Avatar"
+    "display_name": "Creatify Aurora 2.0: Avatar",
+    "description": "Creatify Aurora 2.0 gör en talande eller sjungande video av ett foto och ett tal- eller sångklipp. Videon är lika lång som ljudet och behåller det oförändrat."
   },
   "CreatifyBorealH3ReferenceVideoNode": {
     "inputs": {
@@ -31992,7 +32016,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Creatify Boreal-H3: Referens till video"
+    "display_name": "Creatify Boreal-H3: Referens till video",
+    "description": "Creatify Boreal-H3 är Creatifys eftertränade H3-modell för videoreklam. Generera video med ljud utifrån referensbilder, videor och ljud."
   },
   "CreatifyBorealH3VideoNode": {
     "inputs": {
@@ -32032,7 +32057,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Creatify Boreal-H3: Video"
+    "display_name": "Creatify Boreal-H3: Video",
+    "description": "Creatify Boreal-H3 är Creatifys eftertränade H3-modell för videoreklam. Generera video med ljud från text, med valfri första och sista bildruta."
   },
   "Direct3DV3Conditioning": {
     "inputs": {
@@ -32056,7 +32082,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Direct3D-V3: Konditionering"
+    "display_name": "Direct3D-V3: Konditionering",
+    "description": "Kodar bilderna och voxeliserar nätet till den glesa strukturen i Direct3D-V3:s första steg. Stegen är 512, 1024 och 1536 och har var sin modell. Kaskaden kan börja i vilket steg som helst och Direct3D-V3 Upsample Stage förbereder de senare stegen."
   },
   "Direct3DV3Decode": {
     "inputs": {
@@ -32070,7 +32097,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Direct3D-V3: Avkoda"
+    "display_name": "Direct3D-V3: Avkoda",
+    "description": "Extraherar ytan från det samplade SDF-fältet (Surface Nets) i indatanätets koordinatsystem."
   },
   "Direct3DV3UpsampleStage": {
     "inputs": {
@@ -32097,7 +32125,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Direct3D-V3: Uppsamplingssteg"
+    "display_name": "Direct3D-V3: Uppsamplingssteg",
+    "description": "Förbereder nästa steg i kaskaden från föregående stegs samplade latenta representation genom att avkoda och voxelisera den vid högre upplösning med bildegenskaperna från första steget."
   },
   "EmptyAceMusicFlashLatentAudio": {
     "inputs": {
@@ -32155,7 +32184,8 @@
         "tooltip": null
       }
     },
-    "display_name": "FLUX 3.1: Bild"
+    "display_name": "FLUX 3.1: Bild",
+    "description": "Genererar en bild med FLUX 3.1 Image från en prompt eller redigerar och kombinerar upp till 10 referensbilder. Hänvisa till dem i prompten som image 1, image 2 och så vidare."
   },
   "Flux31ImageToVideoNode": {
     "inputs": {
@@ -32199,7 +32229,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Flux 3.1: Bild till video"
+    "display_name": "Flux 3.1: Bild till video",
+    "description": "Animera en bild med FLUX 3.1 så att den blir första bildrutan i ett klipp med synkroniserat ljud."
   },
   "Flux31ReferenceToVideoNode": {
     "inputs": {
@@ -32248,7 +32279,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Flux 3.1: Referens till video"
+    "display_name": "Flux 3.1: Referens till video",
+    "description": "Genererar en video med synkroniserat ljud från 1 till 8 referenser via FLUX 3.1. Bilder anger motiv och miljöer, ett klipp bidrar med rörelse eller redigeras på plats och ljud blir musik eller röst. Hänvisa till dem i prompten som {'@'}Image1, {'@'}Video1 och {'@'}Audio1."
   },
   "Flux31TextToVideoNode": {
     "inputs": {
@@ -32289,7 +32321,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Flux 3.1: Text till video"
+    "display_name": "Flux 3.1: Text till video",
+    "description": "Genererar en video med synkroniserat ljud från en textprompt via FLUX 3.1."
   },
   "FluxVideoUpscaleNodeV2": {
     "inputs": {
@@ -32328,7 +32361,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Flux: Skala upp video"
+    "display_name": "Flux: Skala upp video",
+    "description": "Skala upp en video till 1080p, 2K eller 4K, eller 1,5 till 3 gånger, med FLUX superupplösning. Källan bevaras exakt eller får kreativt förbättrade detaljer."
   },
   "GeminiDecisionChoice": {
     "inputs": {
@@ -32374,7 +32408,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Google Gemini: Beslut (Val)"
+    "display_name": "Google Gemini: Beslut (Val)",
+    "description": "Välj ett av dina alternativ för text, bilder, ljud eller video. Anslut `choice` till en Branch-nod vars indata bär alternativnamnen, eller använd `option_index`."
   },
   "GeminiDecisionPickImage": {
     "inputs": {
@@ -32403,7 +32438,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Google Gemini: Beslut (Välj bild)"
+    "display_name": "Google Gemini: Beslut (Välj bild)",
+    "description": "Välj en bild från en batch. Anslut `index` till Get Image from Batch för att behålla den valda bilden."
   },
   "GeminiDecisionScore": {
     "inputs": {
@@ -32444,7 +32480,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Google Gemini: Beslut (Betyg)"
+    "display_name": "Google Gemini: Beslut (Betyg)",
+    "description": "Betygsätt text, bilder, ljud eller video från 1 till 10. Anslut `result` till en If/Else Switch-nod för att agera på betyget."
   },
   "GeminiDecisionYesNo": {
     "inputs": {
@@ -32489,7 +32526,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Google Gemini: Beslut (Ja/nej)"
+    "display_name": "Google Gemini: Beslut (Ja/nej)",
+    "description": "Ställ en ja/nej-fråga om text, bilder, ljud eller video. Anslut `result` till en If/Else Switch-nod för att välja mellan två vägar."
   },
   "GeminiNanoBanana3": {
     "inputs": {
@@ -32538,7 +32576,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Gemini Nano Banana 3"
+    "display_name": "Gemini Nano Banana 3",
+    "description": "Generera eller redigera bilder med Gemini Nano Banana 3."
   },
   "GeminiNanoBanana3SVG": {
     "inputs": {
@@ -32575,7 +32614,8 @@
         "name": "bild"
       }
     },
-    "display_name": "Gemini Nano Banana 3: SVG"
+    "display_name": "Gemini Nano Banana 3: SVG",
+    "description": "Gör en design till en redigerbar SVG med lager, redigera den eller skapa en ny från en prompt med Gemini Nano Banana 3."
   },
   "GeminiNanoBanana3Upscale": {
     "inputs": {
@@ -32592,7 +32632,8 @@
         "tooltip": "Bilder med samma storlek kommer ut i en batch. Om storlekarna skiljer sig kommer varje bild ut separat och följande noder körs en gång per bild."
       }
     },
-    "display_name": "Gemini Nano Banana 3: Skala upp"
+    "display_name": "Gemini Nano Banana 3: Skala upp",
+    "description": "Skala upp bilder med Gemini Nano Banana 3. Modellen ritar om fina detaljer, så liten text och texturer kan ändras."
   },
   "GeminiTextToDialog": {
     "inputs": {
@@ -32634,7 +32675,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Google Gemini: Text till dialog"
+    "display_name": "Google Gemini: Text till dialog",
+    "description": "Gör ett dialogspår av ett manus för två personer med Googles Gemini 3.8 TTS-modeller. Skriv en rad per replik som 'Namn: text'."
   },
   "GeminiTextToSpeech": {
     "inputs": {
@@ -32668,7 +32710,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Google Gemini: Text till tal"
+    "display_name": "Google Gemini: Text till tal",
+    "description": "Omvandla text till tal med Googles Gemini 3.8 TTS-modeller och röster grupperade efter språk och accent."
   },
   "HappyWanImageToVideoApi": {
     "inputs": {
@@ -32709,7 +32752,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HappyWan: Bild till video"
+    "display_name": "HappyWan: Bild till video",
+    "description": "Genererar en video som börjar med en första bildruta, slutar med en sista eller båda, med HappyWan-modellen."
   },
   "HappyWanReferenceToVideoApi": {
     "inputs": {
@@ -32750,7 +32794,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HappyWan: Referens till video"
+    "display_name": "HappyWan: Referens till video",
+    "description": "Genererar en video från en textprompt och valfria referensbilder, videor och ljud med HappyWan. Medierna kan kombineras fritt och anges i prompten som {'@'}Image1, {'@'}Video1, {'@'}Audio1."
   },
   "HappyWanVideoEditApi": {
     "inputs": {
@@ -32785,7 +32830,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HappyWan: Redigera video"
+    "display_name": "HappyWan: Redigera video",
+    "description": "Redigerar en video med textinstruktioner och valfria referensbilder, videor och ljud med HappyWan. Utdata behåller indatavideons längd och format."
   },
   "HappyWanVideoExtendApi": {
     "inputs": {
@@ -32823,7 +32869,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HappyWan: Förläng video"
+    "display_name": "HappyWan: Förläng video",
+    "description": "Förlänger en video framåt eller bakåt med HappyWan. Utdata innehåller bara den nya delen. Sammanfoga den med originalet med Concatenate Video."
   },
   "HeyGenAvatar6IdentityToVideoNode": {
     "inputs": {
@@ -32874,7 +32921,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HeyGen Avatar 6: Identitet till video"
+    "display_name": "HeyGen Avatar 6: Identitet till video",
+    "description": "Generera en talande video av en HeyGen-avatar med HeyGen Avatar 6 från ett textmanus eller eget ljud."
   },
   "HeyGenAvatar6ReferenceToVideoNode": {
     "inputs": {
@@ -32905,7 +32953,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HeyGen Avatar 6: Referens till video"
+    "display_name": "HeyGen Avatar 6: Referens till video",
+    "description": "Låt en person eller figur från ett foto eller en video tala med det anslutna ljudet med HeyGen Avatar 6. Anslut en bild, en video eller båda."
   },
   "HeyGenDecisionChoice": {
     "inputs": {
@@ -32948,7 +32997,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HeyGen: Beslut (Val)"
+    "display_name": "HeyGen: Beslut (Val)",
+    "description": "Välj ett av dina alternativ för text, bilder, ljud eller video. Anslut `choice` till en Branch-nod vars indata bär alternativnamnen, eller använd `option_index`."
   },
   "HeyGenDecisionScore": {
     "inputs": {
@@ -32987,7 +33037,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HeyGen: Beslut (Betyg)"
+    "display_name": "HeyGen: Beslut (Betyg)",
+    "description": "Betygsätt text, bilder, ljud eller video från 1 till 10. Anslut `result` till en If/Else Switch-nod för att agera på betyget."
   },
   "HeyGenDecisionYesNo": {
     "inputs": {
@@ -33029,7 +33080,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HeyGen: Beslut (Ja/nej)"
+    "display_name": "HeyGen: Beslut (Ja/nej)",
+    "description": "Ställ en ja/nej-fråga om text, bilder, ljud eller video. Anslut `result` till en If/Else Switch-nod för att välja mellan två vägar."
   },
   "HeyGenVoiceCloneTextToSpeechNode": {
     "inputs": {
@@ -33063,7 +33115,8 @@
         "tooltip": null
       }
     },
-    "display_name": "HeyGen Voice 1.0: text till tal med direktkloning"
+    "display_name": "HeyGen Voice 1.0: text till tal med direktkloning",
+    "description": "Klona en röst från en inspelning av en talare och läs upp text med den med HeyGen Voice 1.0."
   },
   "Hi3DImageToModelNode": {
     "inputs": {
@@ -33095,7 +33148,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Hi3D: Bild till modell"
+    "display_name": "Hi3D: Bild till modell",
+    "description": "Generera en 3D-modell från en bild med Hi3D v3.0."
   },
   "Hi3DImageToReliefNode": {
     "inputs": {
@@ -33131,7 +33185,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Hi3D: Bild till relief"
+    "display_name": "Hi3D: Bild till relief",
+    "description": "Gör ett utskrivbart reliefnät av en bild med Hi3D. Måtten anges i millimeter."
   },
   "Hi3DMultiViewToModelNode": {
     "inputs": {
@@ -33175,7 +33230,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Hi3D: Flera vyer till modell"
+    "display_name": "Hi3D: Flera vyer till modell",
+    "description": "Generera en 3D-modell från en frontvy och valfria vyer bakifrån, från vänster och från höger med Hi3D v3.0."
   },
   "Hi3DMulticolorModelNode": {
     "inputs": {
@@ -33202,7 +33258,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Hi3D: Flerfärgsmodell"
+    "display_name": "Hi3D: Flerfärgsmodell",
+    "description": "Minska en texturerad modell till några få enfärgade ytor för 3D-utskrift med flera material med Hi3D."
   },
   "Hi3DSplitModelNode": {
     "inputs": {
@@ -33229,7 +33286,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Hi3D: Dela modell"
+    "display_name": "Hi3D: Dela modell",
+    "description": "Dela en modell i utskrivbara delar med Hi3D. Varje del är ett separat nät i GLB-filen."
   },
   "Hi3DTextureModelMultiViewNode": {
     "inputs": {
@@ -33267,7 +33325,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Hi3D: Texturera modell (flera vyer)"
+    "display_name": "Hi3D: Texturera modell (flera vyer)",
+    "description": "Måla en befintlig GLB-modell från en frontvy och valfria vyer bakifrån, från vänster och från höger med Hi3D. Geometrin behålls."
   },
   "Hi3DTextureModelNode": {
     "inputs": {
@@ -33299,7 +33358,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Hi3D: Texturera modell"
+    "display_name": "Hi3D: Texturera modell",
+    "description": "Måla en befintlig GLB-modell från en referensbild med Hi3D. Geometrin behålls."
   },
   "Ideogram46MagicPrompt": {
     "inputs": {
@@ -33343,7 +33403,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Ideogram 4.6: Magisk prompt"
+    "display_name": "Ideogram 4.6: Magisk prompt",
+    "description": "Utökar en prompt till den JSON-bildtext som Ideogram 4.6 läser, på det sätt som LoRA-modellen för magiska prompter tränades. Med referensbilder skriver den en bildtext med redigeringsinstruktioner."
   },
   "Ideogram46Snapback": {
     "inputs": {
@@ -33365,7 +33426,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Ideogram 4.6: Snapback"
+    "display_name": "Ideogram 4.6: Snapback",
+    "description": "Återställer de bildpunkter från referensen som redigeringen inte ändrade, så att de inte gradvis förändras vid upprepade redigeringar. En redigering som ändrar hela bilden bara lite, exempelvis en subtil stiländring, kan delvis återställas. En bild som genererats med referensens mått avrundade nedåt till multiplar av 32 skalas först tillbaka till referensens storlek. Bilder med andra mått passerar oförändrade."
   },
   "ImageOffset": {
     "inputs": {
@@ -33381,7 +33443,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Förskjut bild"
+    "display_name": "Förskjut bild",
+    "description": "Förskjuter bilden med omslag vid kanterna och upprepar den vid behov i ett rutnät för att kontrollera att den kan plattsättas sömlöst."
   },
   "KandinskyImageSRScheduler": {
     "inputs": {
@@ -33397,7 +33460,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Kandinsky ImageSR: Schemaläggare"
+    "display_name": "Kandinsky ImageSR: Schemaläggare",
+    "description": "Sigmavärden för Kandinsky ImageSR, som samplar i ett enda Euler-steg. Creativity anger startvärdet för sigma. Skala upp bilden bikubiskt enligt skalfaktorn, dela den i plattor på minst 1024x1024 med 25{'%'} överlappning, koda dem med FLUX.1 VAE och sammanfoga de avkodade plattorna med samma överlappning. Större plattor ger något bättre resultat och använder mer grafikminne."
   },
   "Kling45DraftToFinalNode": {
     "inputs": {
@@ -33413,7 +33477,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Kling 4.5: Utkast till slutversion"
+    "display_name": "Kling 4.5: Utkast till slutversion",
+    "description": "Rendera ett 480p-utkast från Kling 4.5 som samma video i 1080p med samma bildsekvenser, rörelse och ljud. Varje körning debiteras på nytt enligt 1080p-priset för utkastets längd."
   },
   "Kling45ImageToVideoNode": {
     "inputs": {
@@ -33444,7 +33509,8 @@
         "tooltip": "Kling-ID för ett resultat i 480p. Anslut det till Kling 4.5 Draft to Final för att rendera slutversionen i 1080p."
       }
     },
-    "display_name": "Kling 4.5: Bild till video"
+    "display_name": "Kling 4.5: Bild till video",
+    "description": "Generera en video med ljud som börjar med en första bildruta, slutar med en sista eller båda, 3 till 45 sekunder lång. Videon får bildförhållandet från den första bildrutan, eller från den sista om det är den enda."
   },
   "Kling45TextToVideoNode": {
     "inputs": {
@@ -33478,7 +33544,8 @@
         "tooltip": "Kling-ID för ett resultat i 480p. Anslut det till Kling 4.5 Draft to Final för att rendera slutversionen i 1080p."
       }
     },
-    "display_name": "Kling 4.5: Text till video"
+    "display_name": "Kling 4.5: Text till video",
+    "description": "Generera en video med ljud från en textprompt, 3 till 45 sekunder lång."
   },
   "Kling4EditVideoNode": {
     "inputs": {
@@ -33509,7 +33576,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Kling 4.0: Redigera video"
+    "display_name": "Kling 4.0: Redigera video",
+    "description": "Redigera en video med en textprompt och valfria referensbilder och videor. Resultatet är lika långt som indatavideon."
   },
   "Kling4ImageNode": {
     "inputs": {
@@ -33541,7 +33609,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Kling 4.0: Bild"
+    "display_name": "Kling 4.0: Bild",
+    "description": "Generera eller redigera bilder från en textprompt och upp till 10 referensbilder, som en bild eller en serie relaterade bilder."
   },
   "Kling4ImageToVideoNode": {
     "inputs": {
@@ -33569,7 +33638,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Kling 4.0: Bild till video"
+    "display_name": "Kling 4.0: Bild till video",
+    "description": "Generera en video med ljud via upp till 10 nyckelbildrutor med kling-4.0 eller från en första bildruta med kling-4.0-flash. Mellanliggande bildrutor fördelas jämnt och videon får den första nyckelbildrutans bildförhållande."
   },
   "Kling4LongImageNode": {
     "inputs": {
@@ -33591,7 +33661,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Kling 4.0: lång bild"
+    "display_name": "Kling 4.0: lång bild",
+    "description": "Generera en hög bild med en webbdesign eller en produktdetaljsida för e-handel."
   },
   "Kling4ReferenceToVideoNode": {
     "inputs": {
@@ -33622,7 +33693,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Kling 4.0: Referens till video"
+    "display_name": "Kling 4.0: Referens till video",
+    "description": "Generera en video med ljud från referensbilder och videor, med valfri angiven första eller sista bildruta."
   },
   "Kling4TextToVideoNode": {
     "inputs": {
@@ -33653,7 +33725,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Kling 4.0: Text till video"
+    "display_name": "Kling 4.0: Text till video",
+    "description": "Generera en video med ljud från en textprompt."
   },
   "LtxApiVideoAlphaGen": {
     "inputs": {
@@ -33673,7 +33746,8 @@
         "tooltip": null
       }
     },
-    "display_name": "LTX Video: AlphaGen"
+    "display_name": "LTX Video: AlphaGen",
+    "description": "Extrahera en gråskalig alfamatta (vitt är förgrund) som matchar indatavideon bildruta för bildruta. Valfria masker väljer vilket motiv som ska tas ut. Använd Get Video Components och Image To Mask för att göra mattan till en mask. Ljudet behålls inte."
   },
   "LtxApiVideoCompositing": {
     "inputs": {
@@ -33696,7 +33770,8 @@
         "tooltip": null
       }
     },
-    "display_name": "LTX Video: Bildkomposition"
+    "display_name": "LTX Video: Bildkomposition",
+    "description": "Blanda in ett element som klistrats över videon i bildsekvensen. LTX matchar ljus och färg, mjukar upp kanterna och lägger till kontaktskuggor och reflexer. Storlek, bildfrekvens, antal bildrutor och ljud behålls."
   },
   "LtxApiVideoLayoutToRender": {
     "inputs": {
@@ -33719,7 +33794,8 @@
         "tooltip": null
       }
     },
-    "display_name": "LTX Video: Layout till rendering"
+    "display_name": "LTX Video: Layout till rendering",
+    "description": "Rendera en 3D-layout, exempelvis en lergrå rendering eller en förhandsvisning från visningsfönstret, med en referensbilds utseende. Layouten styr kamera, rörelse och timing och referensbilden blir första bildrutan. Storlek, bildfrekvens, antal bildrutor och ljud behålls."
   },
   "LtxApiVideoReframe": {
     "inputs": {
@@ -33745,7 +33821,8 @@
         "tooltip": null
       }
     },
-    "display_name": "LTX Video: Beskär om"
+    "display_name": "LTX Video: Beskär om",
+    "description": "Beskär om en video till en ny upplösning och ett nytt bildförhållande. Områden utanför originalvideon genereras så att de matchar den."
   },
   "LtxApiVideoSdrToHdr": {
     "inputs": {
@@ -33765,7 +33842,8 @@
         "tooltip": null
       }
     },
-    "display_name": "LTX Video: SDR till HDR"
+    "display_name": "LTX Video: SDR till HDR",
+    "description": "Konvertera en SDR-video till 10-bitars HDR-video (BT.2020, HLG) med samma upplösning. Ljudet behålls inte."
   },
   "LtxApiVideoShotEdit": {
     "inputs": {
@@ -33788,7 +33866,8 @@
         "tooltip": null
       }
     },
-    "display_name": "LTX Video: Bildsekvensredigering"
+    "display_name": "LTX Video: Bildsekvensredigering",
+    "description": "Redigera en bildsekvens från redigerade bildrutor. LTX för över ändringen i stillbilderna (ändra färg, ta bort, ersätta, lägga till, ändra ljus eller stil) till hela klippet. Storlek, bildfrekvens, antal bildrutor och ljud behålls."
   },
   "LtxApiVideoUpscale": {
     "inputs": {
@@ -33811,7 +33890,8 @@
         "tooltip": null
       }
     },
-    "display_name": "LTX Video: Skala upp"
+    "display_name": "LTX Video: Skala upp",
+    "description": "Skala upp en video till 1080p, 4K eller 8K och behåll bildförhållande, bildfrekvens och ljud."
   },
   "Magi2ImageToVideoApi": {
     "inputs": {
@@ -33849,7 +33929,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MAGI-2: Bild till video"
+    "display_name": "MAGI-2: Bild till video",
+    "description": "Animera en första bildruta eller gå från en första till en sista bildruta till en 1080p-video på 4 till 30 sekunder med modellgenererat ljud."
   },
   "Magi2ReferenceToVideoApi": {
     "inputs": {
@@ -33892,7 +33973,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MAGI-2: Referens till video"
+    "display_name": "MAGI-2: Referens till video",
+    "description": "Generera en 1080p-video på 4 till 30 sekunder med modellgenererat ljud utifrån referensbilder, videor och ljud för att hålla figurer, platser, kamerarörelser eller röster konsekventa."
   },
   "Magi2TextToVideoApi": {
     "inputs": {
@@ -33924,7 +34006,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MAGI-2: Text till video"
+    "display_name": "MAGI-2: Text till video",
+    "description": "Generera en 1080p-video på 4 till 30 sekunder med modellgenererat ljud från en textprompt."
   },
   "MeshyEditModelNode": {
     "inputs": {
@@ -33952,7 +34035,8 @@
         "name": "GLB"
       }
     },
-    "display_name": "Meshy: Redigera modell"
+    "display_name": "Meshy: Redigera modell",
+    "description": "Ändra formen på en otexturerad Meshy-modell med en prompt på en mening. Resultatet är en ny otexturerad GLB med många polygoner."
   },
   "MeshyImageToReliefNode": {
     "inputs": {
@@ -33996,7 +34080,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Meshy: Bild till relief"
+    "display_name": "Meshy: Bild till relief",
+    "description": "Gör en basreliefmodell och en 16-bitars djupkarta av ett foto för 3D-utskrift, lasergravyr och CNC-fräsning. Bara anslutna utdata genereras och hämtas. Utan ansluten modellutdata returneras bara djupkartan."
   },
   "MeshyRiggingCheckNode": {
     "outputs": {
@@ -34008,7 +34093,8 @@
         "name": "Animeringstyp"
       }
     },
-    "display_name": "Meshy: Kontrollera riggning"
+    "display_name": "Meshy: Kontrollera riggning",
+    "description": "Fråga Meshy om en färdig modell kan riggas och animeras och vilken animationstyp som passar innan du kör Rig Model."
   },
   "MeshyTextureN1Node": {
     "inputs": {
@@ -34036,7 +34122,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Meshy: Texturera modell (N1)"
+    "display_name": "Meshy: Texturera modell (N1)",
+    "description": "Texturera en tidigare skapad modell med Meshy N1 från 1 till 4 referensvyer av samma föremål."
   },
   "MeshyVideoToMotionNode": {
     "inputs": {
@@ -34053,7 +34140,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Meshy: Video till rörelse"
+    "display_name": "Meshy: Video till rörelse",
+    "description": "Gör ett rörelseklipp för Animate Model av en video med en person. Filma en person med hela kroppen i bild i 2 till 60 sekunder."
   },
   "MetaMuseVideoApi": {
     "inputs": {
@@ -34082,7 +34170,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Meta Muse: Video"
+    "display_name": "Meta Muse: Video",
+    "description": "Genererar en video med ljud från en textprompt, vid behov styrd av referensbilder och ljud, med Metas Muse Video-modell."
   },
   "MetaMuseVideoEditApi": {
     "inputs": {
@@ -34111,7 +34200,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Meta Muse: Redigera video"
+    "display_name": "Meta Muse: Redigera video",
+    "description": "Redigerar eller följer befintliga videor utifrån en textprompt med Metas Muse Video-modell."
   },
   "MetaMuseVideoExtendApi": {
     "inputs": {
@@ -34140,7 +34230,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Meta Muse: Förläng video"
+    "display_name": "Meta Muse: Förläng video",
+    "description": "Förlänger en befintlig video utifrån en textprompt med Metas Muse Video-modell."
   },
   "MiniMaxH3ContextWindows": {
     "inputs": {
@@ -34154,7 +34245,8 @@
         "name": "Modell"
       }
     },
-    "display_name": "MiniMax H3: Kontextfönster"
+    "display_name": "MiniMax H3: Kontextfönster",
+    "description": "Ange kontextfönster för MiniMax H3. Fönstren börjar vid modellens block om 17 bildrutor för att hålla video och ljud synkroniserade."
   },
   "MiniMaxH3ImageConditioning": {
     "inputs": {
@@ -34186,7 +34278,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MiniMax H3: Bildkonditionering"
+    "display_name": "MiniMax H3: Bildkonditionering",
+    "description": "Text till bild, eller redigering styrd av bilder om sådana anges. Prompten hänvisar till dem som <Picture 1>, <Picture 2>, ..."
   },
   "MiniMaxH3LatentUpscaleWithModel": {
     "inputs": {
@@ -34208,7 +34301,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MiniMax H3: Skala upp latent representation med modell"
+    "display_name": "MiniMax H3: Skala upp latent representation med modell",
+    "description": "Ändrar videons storlek i en latent MiniMax H3-representation med en modell för latent uppskalning. Ljudet passerar oförändrat."
   },
   "MinimaxH3ImageNode": {
     "inputs": {
@@ -34246,7 +34340,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MiniMax H3: Bild"
+    "display_name": "MiniMax H3: Bild",
+    "description": "Generera bilder från text eller redigera och kombinera upp till 16 referensbilder med MiniMax H3-Image. Hänvisa till dem i ordning som {'@'}Image1, {'@'}Image2 och så vidare."
   },
   "MinimaxHailuo03MaxCameraControlNode": {
     "inputs": {
@@ -34284,7 +34379,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MiniMax H3: Maximal kamerastyrning"
+    "display_name": "MiniMax H3: Maximal kamerastyrning",
+    "description": "Generera en video som börjar med bilden och för kameran till en ny vinkel och ett nytt avstånd runt motivet."
   },
   "MinimaxHailuo03MaxExtendVideoNode": {
     "inputs": {
@@ -34322,7 +34418,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MiniMax H3: Förläng video (Max)"
+    "display_name": "MiniMax H3: Förläng video (Max)",
+    "description": "Fortsätt en video med nytt material utifrån en prompt och valfria ljudreferenser."
   },
   "MinimaxHailuo03MaxInsertVideoNode": {
     "inputs": {
@@ -34357,7 +34454,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MiniMax H3: Infoga video (Max)"
+    "display_name": "MiniMax H3: Infoga video (Max)",
+    "description": "Ersätt delen av en video mellan start- och återupptagningstiden med en nygenererad scen utifrån en prompt och valfria referensbilder och videor."
   },
   "MinimaxHailuo03MaxLipSyncNode": {
     "inputs": {
@@ -34380,7 +34478,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MiniMax H3: Läppsynkronisering (Max)"
+    "display_name": "MiniMax H3: Läppsynkronisering (Max)",
+    "description": "Animera en bild så att munrörelserna följer ljudet. Videon blir lika lång som ljudet."
   },
   "MinimaxHailuo03MaxRecastNode": {
     "inputs": {
@@ -34406,7 +34505,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MiniMax H3: Byt gestaltning (Max)"
+    "display_name": "MiniMax H3: Byt gestaltning (Max)",
+    "description": "Ersätt personerna i en video med personerna från referensfotona och behåll originalets rörelse, kamera, klipp och ljud."
   },
   "MinimaxHailuo03MaxReframeVideoNode": {
     "inputs": {
@@ -34435,7 +34535,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MiniMax H3: Beskär om video (Max)"
+    "display_name": "MiniMax H3: Beskär om video (Max)",
+    "description": "Anpassa en video till ett nytt bildförhållande genom att placera den på en ny bildyta och generera områdena runt den. Originalets timing och ljud behålls."
   },
   "ModelMergeMOSSImage": {
     "inputs": {
@@ -34609,7 +34710,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Slå samman modeller för MiniMax H3"
+    "display_name": "Slå samman modeller för MiniMax H3",
+    "description": "Slå samman två kompatibla MiniMax H3-modeller per komponent. Varje förhållande anger andelen av model1. Buffertarna hämtas från model1."
   },
   "MossImageNode": {
     "inputs": {
@@ -34650,7 +34752,8 @@
         "tooltip": null
       }
     },
-    "display_name": "MOSS Bild"
+    "display_name": "MOSS Bild",
+    "description": "Genererar en bild med MOSS Image från en prompt, med valfria begränsningsrutor som placerar föremål och text."
   },
   "OpenAIChatNodeV2": {
     "display_name": "OpenAI ChatGPT",
@@ -34675,7 +34778,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "description": "Generera textsvar med OpenAI:s GPT-modeller. Ange en textprompt och vid behov bilder eller filer som kontext."
   },
   "OpenAIGPTImageGIFNode": {
     "inputs": {
@@ -34714,7 +34818,8 @@
         "tooltip": null
       }
     },
-    "display_name": "OpenAI GPT Image 2.6: GIF"
+    "display_name": "OpenAI GPT Image 2.6: GIF",
+    "description": "Genererar en animerad GIF via OpenAI:s GPT Image-slutpunkt och returnerar bildrutorna och bildfrekvensen."
   },
   "OpenAIGPTImageNodeV3": {
     "inputs": {
@@ -34754,7 +34859,8 @@
         "tooltip": null
       }
     },
-    "display_name": "OpenAI GPT Image 2.6"
+    "display_name": "OpenAI GPT Image 2.6",
+    "description": "Genererar och redigerar bilder via OpenAI:s GPT Image-slutpunkt, med redigering styrd av markeringar."
   },
   "OpenAIGPTImageSVGNode": {
     "inputs": {
@@ -34788,7 +34894,8 @@
         "tooltip": null
       }
     },
-    "display_name": "OpenAI GPT Image 2.6: SVG"
+    "display_name": "OpenAI GPT Image 2.6: SVG",
+    "description": "Genererar en SVG via OpenAI:s GPT Image-slutpunkt."
   },
   "OpenModelState": {
     "inputs": {
@@ -34805,7 +34912,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Läs in eller skapa modelltillstånd"
+    "display_name": "Läs in eller skapa modelltillstånd",
+    "description": "Läser in ett modelltillstånd från models/model_states eller startar ett nytt."
   },
   "PH3ImageConditioning": {
     "inputs": {
@@ -34837,7 +34945,8 @@
         "tooltip": null
       }
     },
-    "display_name": "p-h3-image: konditionering"
+    "display_name": "p-h3-image: konditionering",
+    "description": "Text till bild, eller redigering av image_1 med övriga bilder som referenser. Prompten hänvisar till dem som <Picture 1>, <Picture 2>, ... Modellen kräver ModelSamplingMiniMaxH3 vid 1.0/1.0."
   },
   "PatinaMaterialExtractNode": {
     "inputs": {
@@ -34939,7 +35048,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Patina: Extrahera material"
+    "display_name": "Patina: Extrahera material",
+    "description": "Extrahera ett sömlöst plattsättbart PBR-material (texturbild och PBR-kartor) från ett område i en indatabild utifrån en prompt."
   },
   "PatinaMaterialNode": {
     "inputs": {
@@ -35044,7 +35154,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Patina: Material"
+    "display_name": "Patina: Material",
+    "description": "Generera ett komplett sömlöst plattsättbart PBR-material (texturbild och PBR-kartor) från en textprompt, upp till 8K. Styr det vid behov med en indatabild (img2img) eller en bild och mask (inpaint)."
   },
   "PatinaPBRMapsNode": {
     "inputs": {
@@ -35106,7 +35217,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Patina: PBR-materialkartor"
+    "display_name": "Patina: PBR-materialkartor",
+    "description": "Generera PBR-materialkartor (grundfärg, normal, grovhet, metalliskhet, höjd) från en texturbild."
   },
   "PikaH3FlexReferenceVideoNode": {
     "inputs": {
@@ -35150,7 +35262,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Pika H3 Flex: Referens till video"
+    "display_name": "Pika H3 Flex: Referens till video",
+    "description": "Pika H3 Flex är Pikas eftertränade MiniMax H3. Generera eller redigera video med synkroniserat ljud utifrån referensbilder, videor och ljud."
   },
   "PikaH3FlexVideoNode": {
     "inputs": {
@@ -35191,7 +35304,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Pika H3 Flex: Video"
+    "display_name": "Pika H3 Flex: Video",
+    "description": "Pika H3 Flex är Pikas eftertränade MiniMax H3. Generera video med synkroniserat ljud från text och valfria första och sista bildrutor."
   },
   "PikaMusicNode": {
     "inputs": {
@@ -35222,7 +35336,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Pika: Musik"
+    "display_name": "Pika: Musik",
+    "description": "Generera musik från en textbeskrivning och valfri sångtext, eller gör en cover av en låt, med Pika."
   },
   "PikaSFXNode": {
     "inputs": {
@@ -35244,7 +35359,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Pika: Ljudeffekter"
+    "display_name": "Pika: Ljudeffekter",
+    "description": "Generera en ljudeffekt från en textbeskrivning med Pika."
   },
   "PikaSoundtrackNode": {
     "inputs": {
@@ -35266,7 +35382,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Pika: Ljudspår"
+    "display_name": "Pika: Ljudspår",
+    "description": "Generera ett synkroniserat ljudspår för en video med Pika. Bilden och längden behålls. Bara ljudet ersätts."
   },
   "PixverseV7ImageToVideoNode": {
     "inputs": {
@@ -35301,7 +35418,8 @@
         "tooltip": null
       }
     },
-    "display_name": "PixVerse V7: Bild till video"
+    "display_name": "PixVerse V7: Bild till video",
+    "description": "Animerar en bild till en video på upp till 60 sekunder med PixVerse V7, med valfritt modellgenererat ljud. Utdata behåller indatabildens bildförhållande."
   },
   "PixverseV7ReferenceToVideoNode": {
     "inputs": {
@@ -35336,7 +35454,8 @@
         "tooltip": null
       }
     },
-    "display_name": "PixVerse V7: Referens till video"
+    "display_name": "PixVerse V7: Referens till video",
+    "description": "Genererar en video på upp till 60 sekunder från referensbilder, videor och ljud med PixVerse V7. Ange referenserna i prompten, till exempel '{'@'}Image1 dances like {'@'}Video1 to the beat of {'@'}Audio1'."
   },
   "PixverseV7TextToVideoNode": {
     "inputs": {
@@ -35371,7 +35490,8 @@
         "tooltip": null
       }
     },
-    "display_name": "PixVerse V7: Text till video"
+    "display_name": "PixVerse V7: Text till video",
+    "description": "Genererar en video på upp till 60 sekunder från en textprompt med PixVerse V7, med valfritt modellgenererat ljud."
   },
   "PrunaAvatarNode": {
     "inputs": {
@@ -35408,7 +35528,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Pruna P-Video-2 Pro: Avatar"
+    "display_name": "Pruna P-Video-2 Pro: Avatar",
+    "description": "Genererar en talande video från ett porträtt och tal med Pruna P-Video-2 Pro Avatar. Använd eget ljud eller ett manus som läses upp med talsyntes."
   },
   "PrunaPVideoUpscaleNode": {
     "inputs": {
@@ -35427,7 +35548,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Pruna P-Video: Skala upp"
+    "display_name": "Pruna P-Video: Skala upp",
+    "description": "Skala upp en video till 720p, 1080p, 2K eller 4K med Pruna P-Video Upscale och behåll bildförhållandet och ljudet."
   },
   "PrunaReferenceToVideoNode": {
     "inputs": {
@@ -35465,7 +35587,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Pruna P-Video-2 Pro: Referens till video"
+    "display_name": "Pruna P-Video-2 Pro: Referens till video",
+    "description": "Genererar en video från en prompt utifrån referensbilder, videor och ljud med Prunas videomodeller."
   },
   "QuiverIconsNode": {
     "inputs": {
@@ -35500,7 +35623,8 @@
         "name": "Stilreferens"
       }
     },
-    "display_name": "Quiver: Ikonuppsättning"
+    "display_name": "Quiver: Ikonuppsättning",
+    "description": "Generera en samordnad uppsättning SVG-ikoner utifrån en gemensam stilbeskrivning med Quiver AI."
   },
   "RecastProNode": {
     "inputs": {
@@ -35529,7 +35653,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Recast Pro"
+    "display_name": "Recast Pro",
+    "description": "Ersätt en eller två personer eller djur i en video med dem i dina foton och behåll videons rörelse, kamera, klipp och ljud."
   },
   "RelayVSRConditioning": {
     "inputs": {
@@ -35550,7 +35675,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Konditionering för RelayVSR"
+    "display_name": "Konditionering för RelayVSR",
+    "description": "Konditionering och tom latent representation för uppskalning av video med RelayVSR. Sampla med 1 steg och cfg 1. Bara var femtonde bildruta går genom modellen. VSR Decode återställer alla bildrutor."
   },
   "Rodin3D_PolyGen": {
     "inputs": {
@@ -35586,7 +35712,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Rodin 3D: Smart lågrutemodell"
+    "display_name": "Rodin 3D: Smart lågrutemodell",
+    "description": "Skapa en ren modell med få polygoner från bilder, text, en Rodin-uppgift eller en befintlig 3D-modell."
   },
   "Rodin3D_Rigging": {
     "inputs": {
@@ -35607,7 +35734,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Rodin 3D: Riggning"
+    "display_name": "Rodin 3D: Riggning",
+    "description": "Lägg till ett skelett och hudvikter till en 3D-figur eller varelse, med en valfri standardanimation."
   },
   "SampleAceMusicFlash": {
     "inputs": {
@@ -35651,7 +35779,8 @@
         "name": "Modelltillstånd"
       }
     },
-    "display_name": "Spara modelltillstånd"
+    "display_name": "Spara modelltillstånd",
+    "description": "Skriver ett modelltillstånd till models/model_states och lägger automatiskt till .safetensors."
   },
   "SeamlessTiling": {
     "inputs": {
@@ -35670,7 +35799,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Sömlös plattsättning"
+    "display_name": "Sömlös plattsättning",
+    "description": "Låter modellen generera bilder som kan plattsättas sömlöst genom att låta uppmärksamheten löpa runt bildkanterna. Stöder Flux.1, Flux.3, Krea 2, Qwen Image och Qwen Image Edit, Qwen Image 2.1, Z-Image, Ideogram 4 och 4.6, MOSS-Image, MiniMax H3 (varje videobildruta omsluts) och MiniMax H3 Image. Kombinera med Seamless Tiling (VAE)."
   },
   "SeamlessTilingVAE": {
     "inputs": {
@@ -35689,7 +35819,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Sömlös plattsättning (VAE)"
+    "display_name": "Sömlös plattsättning (VAE)",
+    "description": "Låter VAE koda och avkoda med omslag vid bildkanterna så att plattsatta bilder saknar skarvar."
   },
   "SenseNovaConditioning": {
     "inputs": {
@@ -35724,7 +35855,8 @@
         "tooltip": null
       }
     },
-    "display_name": "SenseNova: Konditionering"
+    "display_name": "SenseNova: Konditionering",
+    "description": "Koda referensbilder, bildresonemang, sammanflätad text eller självkorrigering med CLIP. Anslut HiDream-O1 Reference Images före denna nod och använd en vanlig samplare för bilder. Text till bild utan resonemang behöver bara CLIP Text Encode. För enbart textutdata går det att använda Generate Text."
   },
   "SenseNovaInterleaveDecode": {
     "inputs": {
@@ -35752,7 +35884,8 @@
         "tooltip": null
       }
     },
-    "display_name": "SenseNova: Avkoda sammanflätad data"
+    "display_name": "SenseNova: Avkoda sammanflätad data",
+    "description": "Extrahera genererad text, bilder och resonemang från historiken med sammanflätade data som SenseNova Conditioning skapar, inklusive självkorrigering i U1.6. I slingor används End Loop med accumulate avstängt. Referensbilder från indata utesluts. Bildförbrukande noder hoppas över om inga bilder genererades."
   },
   "SoniloMusic15": {
     "inputs": {
@@ -35775,7 +35908,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Sonilo Music 1.5"
+    "display_name": "Sonilo Music 1.5",
+    "description": "Generera en sång med sångstämma från en textprompt med Sonilo Music 1.5."
   },
   "SplitImageChannels": {
     "inputs": {
@@ -35801,7 +35935,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Dela bildkanaler"
+    "display_name": "Dela bildkanaler",
+    "description": "Delar upp en bild i röda, gröna och blå bilder samt en alfamask."
   },
   "TencentHunyuan3D36ImageToModelNode": {
     "inputs": {
@@ -35961,7 +36096,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Tencent HY"
+    "display_name": "Tencent HY",
+    "description": "Generera textsvar med Tencents Hy4-modell. Ange en textprompt och eventuellt en eller flera bilder som kontext."
   },
   "TextEncodeAceMusicFlash": {
     "inputs": {
@@ -36037,7 +36173,8 @@
         "tooltip": null
       }
     },
-    "display_name": "ACE Music Flash: Generera musik"
+    "display_name": "ACE Music Flash: Generera musik",
+    "description": "Generera musiktoken och konditionering med ACE Music v1 Flash (https://acemusic.ai). Anslut sekunder till Empty ACE Music Flash Latent Audio."
   },
   "TextGenerateV2": {
     "inputs": {
@@ -36139,7 +36276,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Tripo: Smart UV-kartläggning"
+    "display_name": "Tripo: Smart UV-kartläggning",
+    "description": "Gör om UV-kartläggningen för en modell och överför texturer, rigg och animation till den nya layouten. Indata får ha högst 80 000 trianglar (en fyrhörning räknas som två). Minska större modeller först med Tripo: Retopology eller face_limit."
   },
   "TypeSafeJevChoice": {
     "inputs": {
@@ -36176,7 +36314,8 @@
         "tooltip": "Hur säker Jev är, från 0 (ingen tydlig vinnare) till 1 (säker)."
       }
     },
-    "display_name": "TypeSafe Jev: (Val)"
+    "display_name": "TypeSafe Jev: (Val)",
+    "description": "Välj ett av dina alternativ för text eller bilder. Anslut `choice` till en Branch-nod vars indata bär alternativnamnen, eller använd `option_index`."
   },
   "TypeSafeJevPickImage": {
     "inputs": {
@@ -36204,7 +36343,8 @@
         "tooltip": "Hur säker Jev är, från 0 (ingen tydlig vinnare) till 1 (säker)."
       }
     },
-    "display_name": "TypeSafe Jev: (Välj bild)"
+    "display_name": "TypeSafe Jev: (Välj bild)",
+    "description": "Välj en bild från en batch. Anslut `index` till Get Image from Batch för att behålla den valda bilden."
   },
   "TypeSafeJevScore": {
     "inputs": {
@@ -36237,7 +36377,8 @@
         "tooltip": null
       }
     },
-    "display_name": "TypeSafe Jev: (Betyg)"
+    "display_name": "TypeSafe Jev: (Betyg)",
+    "description": "Betygsätt text eller bilder från 1 till 10. Anslut `result` till en If/Else Switch-nod för att agera på betyget."
   },
   "TypeSafeJevYesNo": {
     "inputs": {
@@ -36274,7 +36415,8 @@
         "tooltip": null
       }
     },
-    "display_name": "TypeSafe Jev: (Ja/nej)"
+    "display_name": "TypeSafe Jev: (Ja/nej)",
+    "description": "Ställ en ja/nej-fråga om text eller bilder. Anslut `result` till en If/Else Switch-nod för att välja mellan två vägar."
   },
   "UltraTexConditioning": {
     "inputs": {
@@ -36299,7 +36441,8 @@
         "tooltip": null
       }
     },
-    "display_name": "UltraTex: Konditionering"
+    "display_name": "UltraTex: Konditionering",
+    "description": "Konditionering för FLUX.2 Klein 9B med UltraTex LoRA. Överför referensbildens utseende till ett nät med en bild per vy. Vyerna kommer från Render Mesh (världsnormaler) med Create Camera Orbit på 4 plus en vy ovanifrån och en underifrån. Baka resultatet med Bake Texture From Views."
   },
   "VAEComputeDtype": {
     "inputs": {
@@ -36312,7 +36455,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Beräkningstyp för VAE"
+    "display_name": "Beräkningstyp för VAE",
+    "description": "Ställer in beräkningens datatyp för VAE-kodning och avkodning utan att påverka andra grenar."
   },
   "VSRDecode": {
     "inputs": {
@@ -36331,7 +36475,8 @@
         "tooltip": null
       }
     },
-    "display_name": "VSR: Avkoda"
+    "display_name": "VSR: Avkoda",
+    "description": "Avkoda RelayVSR:s latenta representationer med RelayVSR Flash-avkodaren, som även läser bildrutorna med låg kvalitet."
   },
   "VeedDubbingNode": {
     "inputs": {
@@ -36353,7 +36498,8 @@
         "tooltip": null
       }
     },
-    "display_name": "VEED: Dubbning"
+    "display_name": "VEED: Dubbning",
+    "description": "Översätt talet i en video till ett annat språk med VEED. Varje talares röst klonas och läpparna synkroniseras med översättningen."
   },
   "VeedFabric2Node": {
     "inputs": {
@@ -36379,7 +36525,8 @@
         "tooltip": null
       }
     },
-    "display_name": "VEED: Fabric 2.0"
+    "display_name": "VEED: Fabric 2.0",
+    "description": "Gör en talande, läppsynkroniserad video av en stillbild och ett talspår med VEED Fabric 2.0. Avsedd för långa tagningar på upp till 5 minuter. Videon är lika lång som ljudet."
   },
   "VeedFabricH3Node": {
     "inputs": {
@@ -36408,7 +36555,8 @@
         "tooltip": null
       }
     },
-    "display_name": "VEED: Fabric H3"
+    "display_name": "VEED: Fabric H3",
+    "description": "Gör en talande, läppsynkroniserad video av en stillbild och ett talspår med VEED Fabric H3. Prompten kan styra gester, föremål, känslor och kamerarörelser. Videon är lika lång som ljudet."
   },
   "VideoDeflicker": {
     "inputs": {
@@ -36433,7 +36581,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Minska videoflimmer"
+    "display_name": "Minska videoflimmer",
+    "description": "Temporal konsistens enligt Bonneel med flera 2015, med en term som motverkar avdrift. Varje bildruta behåller sina detaljer och följer sina grannar längs referensvideons optiska flöde."
   },
   "ViggleRemakeNode": {
     "inputs": {
@@ -36455,7 +36604,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Viggle: Skapa om"
+    "display_name": "Viggle: Skapa om",
+    "description": "Ersätt personer i en video med figurer från bilder med Viggle Remake och behåll videons rörelse, kamera, timing och ljud. Kostnaden beror på källvideons längd."
   },
   "ViggleVideoRemixNode": {
     "inputs": {
@@ -36484,7 +36634,8 @@
         "tooltip": null
       }
     },
-    "display_name": "Viggle: Remixa video"
+    "display_name": "Viggle: Remixa video",
+    "description": "Ersätt huvudpersonen i en video med en figur från en bild med Viggle och behåll videons rörelse. Kostnaden beror på utdatans längd."
   },
   "ViggleVideoRemixTransparentNode": {
     "inputs": {
@@ -36513,7 +36664,8 @@
         "name": "mask"
       }
     },
-    "display_name": "Viggle: Remixa video (transparent)"
+    "display_name": "Viggle: Remixa video (transparent)",
+    "description": "Ersätt huvudpersonen i en video med en figur från en bild med Viggle och returnera bildrutorna plus en mask för figuren. Använd Join Image with Alpha och Save WEBM för att skriva en transparent video. Kostnaden beror på utdatans längd."
   },
   "WeVisOneDetect": {
     "inputs": {
@@ -36575,6 +36727,7 @@
         "tooltip": null
       }
     },
-    "display_name": "YuE2: Koda ljudkoder för ACE Music Flash"
+    "display_name": "YuE2: Koda ljudkoder för ACE Music Flash",
+    "description": "Kodar ljudkoderna från ACE Music Flash Generate Music med YuE2-textkodaren. Anslut sekunder till Empty YuE2 Latent Audio."
   }
 }
