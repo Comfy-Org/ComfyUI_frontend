@@ -25,7 +25,6 @@
       ]
     }
   ],
-  "adrs": [],
   "compatibilityPromises": [
     "Existing Vue-node callers may continue importing preview internals during inventory.",
     "Classification does not move graph, widget, output, or curve state into the preview capability."

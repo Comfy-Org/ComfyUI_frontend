@@ -52,6 +52,17 @@ function response(
   })
 }
 
+function responseWithUnfinishedBody(signal?: AbortSignal | null): Response {
+  const body = new ReadableStream({
+    start(controller) {
+      signal?.addEventListener('abort', () =>
+        controller.error(new DOMException('aborted', 'AbortError')),
+      )
+    },
+  })
+  return new Response(body)
+}
+
 async function createList(
   key: string,
   initialIds: string[],
@@ -242,6 +253,30 @@ describe('useAssetsQuery stale invalidation', () => {
 
     expect(toValue(list.items).map(({ id }) => id)).toEqual(['newest', 'older'])
   })
+
+  it.for(['loadMore', 'loadNew'] as const)(
+    'can still load the next page after an invalidation cuts off the body of a %s',
+    async (load) => {
+      const list = await createList(
+        `stale-cuts-off-${load}`,
+        ['deleted', 'kept'],
+        { hasMore: true, nextCursor: 'page-2' },
+      )
+      fetchApiMock
+        .mockImplementationOnce((_url, init) =>
+          Promise.resolve(responseWithUnfinishedBody(init?.signal)),
+        )
+        .mockResolvedValueOnce(response(['older']))
+
+      const interrupted = list[load]()
+      await vi.waitFor(() => expect(fetchApiMock).toHaveBeenCalledTimes(2))
+      await list.invalidate(['deleted'])
+      await interrupted
+
+      expect(await list.loadMore()).toBe(true)
+      expect(toValue(list.items).map(({ id }) => id)).toEqual(['kept', 'older'])
+    },
+  )
 
   it('runs a full invalidation queued behind a stale-item invalidation', async () => {
     const list = await createList('stale-then-full', ['deleted', 'old'])

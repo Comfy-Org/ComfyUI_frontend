@@ -25,6 +25,9 @@
       "path": "src/core/graph/widgets/dynamicInputSpec.ts"
     },
     {
+      "path": "src/core/graph/widgets/restoreDynamicGroupInputs.ts"
+    },
+    {
       "path": "src/core/graph/widgets/dynamicWidgets.ts"
     },
     {

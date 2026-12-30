@@ -51,7 +51,7 @@ describe('readAutoTopUpActivation', () => {
     })
   })
 
-  it('reads a stored default ceiling as no owner limit', async () => {
+  it('keeps the stored limit when the owner set none', async () => {
     const { outcome } = await readServed(
       checkout({
         auto_top_up_activation: 'on',
@@ -61,7 +61,7 @@ describe('readAutoTopUpActivation', () => {
 
     expect(outcome).toMatchObject({
       status: 'on',
-      settings: { monthly_budget_cents: null },
+      settings: { monthly_budget_cents: 2000 },
     })
   })
 

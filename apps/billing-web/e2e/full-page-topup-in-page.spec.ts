@@ -369,8 +369,8 @@ for (const device of ['desktop', 'mobile']) {
     const consent = page.getByTestId('checkout-auto-top-up-consent')
     await expect(consent).toContainText(
       mobile
-        ? 'original workspace maximum of $50.00, including tax'
-        : 'monthly limit is $50.00, including tax',
+        ? 'original workspace maximum of $50.00, including tax. Today’s purchase doesn’t count toward that limit.'
+        : 'monthly limit is $50.00, including tax. Today’s purchase doesn’t count toward that limit.',
     )
     await expect(consent).toContainText(
       mobile ? 'save the card you pay with' : 'existing default card',

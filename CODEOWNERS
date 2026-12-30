@@ -144,7 +144,7 @@
 /docs/architecture/domains/records/workspace.domain.json @dante01yoon @Comfy-Org/comfy_frontend_devs
 /docs/architecture/domains/records/telemetry.domain.json @Comfy-Org/comfy_frontend_devs
 /docs/architecture/domains/records/error-reporting.domain.json @Comfy-Org/comfy_frontend_devs
-/docs/architecture/domains/records/startup-tracing.domain.json @Comfy-Org/comfy_frontend_devs
+/docs/architecture/domains/records/bootstrap.domain.json @Comfy-Org/comfy_frontend_devs
 /docs/architecture/domains/records/onboarding-tours.domain.json @Comfy-Org/comfy_frontend_devs
 /docs/architecture/domains/records/surveys.domain.json @Comfy-Org/comfy_frontend_devs
 /docs/architecture/domains/records/secrets.domain.json @Comfy-Org/comfy_frontend_devs
@@ -164,3 +164,4 @@
 # CI workflows and composite actions
 /.github/workflows/                              @Comfy-Org/comfy_frontend_devs
 /.github/actions/                                @Comfy-Org/comfy_frontend_devs
+/tools/ci/src/cicd/scan-dist-telemetry.ts        @Comfy-Org/comfy_frontend_devs

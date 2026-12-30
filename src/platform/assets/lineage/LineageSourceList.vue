@@ -36,7 +36,7 @@
     v-if="rows.length > shownCount"
     variant="secondary"
     size="sm"
-    class="self-end"
+    class="self-end bg-white/7 text-white hover:bg-white/11"
     @click="shownCount += PAGE_SIZE"
   >
     {{ t('assetLineage.showMore') }}

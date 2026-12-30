@@ -1,7 +1,8 @@
 import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
-import { applyFilter, rendersExactly } from '@/core/graph/preview/imageFilters'
+import { filterPixels } from '@/core/graph/preview/filterPixels'
+import { rendersExactly } from '@/core/graph/preview/imageFilters'
 import { sourceImage } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 
@@ -44,7 +45,7 @@ export function renderPreviewCanvas(
   value: PreviewValue | undefined,
 ): Promise<HTMLCanvasElement | undefined> {
   return value && isExact(value)
-    ? renderToCanvas(value, 0, () => false)
+    ? renderToCanvas(value, 0, new AbortController().signal)
     : Promise.resolve(undefined)
 }
 
@@ -87,16 +88,17 @@ function useRenderedRecipe(
     (next, previous, onCleanup) => {
       const current = recipe()
       if (!next || !current) return show(undefined)
-      let superseded = false
+      const superseded = new AbortController()
       const start = () =>
-        void renderToObjectUrls(current, () => superseded).then((urls) => {
-          if (superseded) urls?.forEach((url) => URL.revokeObjectURL(url))
+        void renderToObjectUrls(current, superseded.signal).then((urls) => {
+          if (superseded.signal.aborted)
+            urls?.forEach((url) => URL.revokeObjectURL(url))
           else show(urls)
         })
       const timer = previous ? setTimeout(start, RECIPE_SETTLE_MS) : undefined
       if (!timer) start()
       onCleanup(() => {
-        superseded = true
+        superseded.abort()
         clearTimeout(timer)
       })
     },
@@ -109,11 +111,11 @@ function useRenderedRecipe(
 
 async function renderToObjectUrls(
   value: PreviewValue,
-  isSuperseded: () => boolean,
+  superseded: AbortSignal,
 ): Promise<readonly string[] | undefined> {
   const urls = await Promise.all(
     Array.from({ length: batchSize(value) }, (_, index) =>
-      renderToObjectUrl(value, index, isSuperseded),
+      renderToObjectUrl(value, index, superseded),
     ),
   )
   const complete = urls.filter((url) => url !== undefined)
@@ -132,11 +134,12 @@ function batchSize(value: PreviewValue): number {
 async function renderToObjectUrl(
   value: PreviewValue,
   index: number,
-  isSuperseded: () => boolean,
+  superseded: AbortSignal,
 ): Promise<string | undefined> {
-  const canvas = await renderToCanvas(value, index, isSuperseded)
+  const canvas = await renderToCanvas(value, index, superseded)
   const blob =
     canvas &&
+    !superseded.aborted &&
     (await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/png'),
     ))
@@ -146,23 +149,23 @@ async function renderToObjectUrl(
 async function renderToCanvas(
   value: PreviewValue,
   index: number,
-  isSuperseded: () => boolean,
+  superseded: AbortSignal,
 ): Promise<HTMLCanvasElement | undefined> {
-  if (value.kind === 'value' || isSuperseded()) return undefined
+  if (value.kind === 'value' || superseded.aborted) return undefined
   if (value.kind === 'image') {
     const url = value.urls[Math.min(index, value.urls.length - 1)]
     const image = url && (await loadImage(url))
     return image ? canvasOf(image) : undefined
   }
   if (value.kind === 'filter') {
-    const source = await renderToCanvas(value.source, index, isSuperseded)
-    return source && !isSuperseded()
-      ? filterCanvas(source, value.filter, value.params)
-      : undefined
+    const source = await renderToCanvas(value.source, index, superseded)
+    return (
+      source && filterCanvas(source, value.filter, value.params, superseded)
+    )
   }
   const [base, overlay] = await Promise.all([
-    renderToCanvas(value.base, index, isSuperseded),
-    renderToCanvas(value.overlay, index, isSuperseded),
+    renderToCanvas(value.base, index, superseded),
+    renderToCanvas(value.overlay, index, superseded),
   ])
   if (!base) return undefined
   if (overlay)
@@ -188,14 +191,22 @@ function canvasOf(image: HTMLImageElement): HTMLCanvasElement {
   return canvas
 }
 
-function filterCanvas(
+async function filterCanvas(
   canvas: HTMLCanvasElement,
   filter: string,
   params: Readonly<Record<string, unknown>>,
-): HTMLCanvasElement {
+  superseded: AbortSignal,
+): Promise<HTMLCanvasElement | undefined> {
   const context = canvas.getContext('2d', { willReadFrequently: true })
-  const pixels = context && readPixels(context, canvas)
-  const filtered = pixels && applyFilter(pixels, filter, params)
+  const filtered =
+    context &&
+    (await filterPixels(
+      () => readPixels(context, canvas),
+      filter,
+      params,
+      superseded,
+    ))
+  if (superseded.aborted) return undefined
   if (!context || !filtered) return canvas
   canvas.width = filtered.width
   canvas.height = filtered.height

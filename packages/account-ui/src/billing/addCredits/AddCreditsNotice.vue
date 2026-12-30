@@ -1,9 +1,11 @@
 <template>
   <div
+    ref="notice"
     :role="copy.tone === 'warning' ? 'alert' : 'status'"
+    :tabindex="copy.tone === 'warning' ? -1 : undefined"
     :class="
       cn(
-        'flex gap-2 rounded-lg border border-solid p-3',
+        'flex gap-2 rounded-lg border border-solid p-3 focus-visible:outline-none',
         copy.tone === 'warning'
           ? 'border-warning/60 bg-warning/10'
           : 'border-border',
@@ -43,6 +45,7 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
+import { onMounted, useTemplateRef } from 'vue'
 
 import type { AddCreditsNoticeCopy } from './addCreditsPresentation'
 import { SUPPORT_TOKEN } from './addCreditsPresentation'
@@ -54,4 +57,13 @@ const { copy, kind, supportUrl, supportLabel, noticeClass } = defineProps<{
   supportLabel: string
   noticeClass?: string
 }>()
+
+const notice = useTemplateRef<HTMLDivElement>('notice')
+
+onMounted(() => {
+  if (copy.tone !== 'warning') return
+  notice.value?.scrollIntoView({ block: 'nearest' })
+  const isTyping = document.activeElement instanceof HTMLInputElement
+  if (!isTyping) notice.value?.focus({ preventScroll: true })
+})
 </script>
