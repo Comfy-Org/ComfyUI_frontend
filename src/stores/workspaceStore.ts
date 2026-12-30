@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { requestInstanceToken } from '@/platform/extensions/instanceToken'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -107,6 +108,7 @@ function workspaceStoreSetup() {
   )
   const partialUserStore = {
     isLoggedIn,
+    requestInstanceToken,
   }
 
   function registerSidebarTab(tab: SidebarTabExtension) {
