@@ -4716,7 +4716,7 @@ describe('attachDocOpMinter', () => {
 
     it('keeps the own id of an unechoed addition a stale pairing renames', async () => {
       const { subgraph, host, sink } = seedRoutedInterior()
-      const linkId = sink.inputs[0].link
+      const linkId = sink.getInputLink(0)?.id
       deps.docInteriorDeleteId = () => '7'
       unechoedInterior = (address) =>
         address.hostId === host.id &&
