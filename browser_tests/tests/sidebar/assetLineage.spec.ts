@@ -61,6 +61,19 @@ test.describe('Asset history', { tag: ['@cloud', '@ui'] }, () => {
       await expect(assetDetails.openedFiles).toBeHidden()
     })
 
+    test('opens how a completed run made its file from Job History', async ({
+      assetDetails,
+      lineage,
+    }) => {
+      await lineage.openGeneratedFileFromJobHistory()
+
+      await expect(assetDetails.fileTitle(GENERATED_FILE.name)).toBeVisible()
+      await expect(assetDetails.generationDetails).toContainText(
+        'Harbor at dusk',
+      )
+      await expect(assetDetails.sourceFile(SOURCE_FILE.name)).toBeVisible()
+    })
+
     test('loads the history on Try again after a failed request', async ({
       assetDetails,
       lineage,

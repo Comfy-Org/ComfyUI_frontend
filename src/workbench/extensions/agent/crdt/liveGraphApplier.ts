@@ -87,7 +87,7 @@ import {
 import {
   allSubgraphDefinitions,
   declaredInputNames,
-  definitionIoNames,
+  definitionIo,
   readBoundaryDeclarations,
   readDocInteriorHostPromotedNames,
   resolveBoundaryInput,
@@ -101,8 +101,11 @@ import {
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets,
   removedKeys,
+  unbackedInputNames,
+  uniqueUnbackedNames,
 } from './agentSubgraphDefinitions'
 import type {
+  DefinitionIoNames,
   DocItemId,
   BoundaryDeclarations,
   DocPromotedWidgets,
@@ -116,6 +119,7 @@ import {
   separateBatch,
 } from './batchPlacement'
 import type { DeleteSet } from './followerDoc'
+import type { InteriorAddress } from './localWidgetWrites'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
@@ -230,10 +234,15 @@ export interface LiveGraphApplierDeps {
     docValue: unknown,
   ): boolean
   /**
-   * Called before a remote delete removes interior `node`, so its in-flight
-   * edits do not hold a later node built under the same live id.
+   * True while a local write to root node field `field` (such as its title)
+   * has not reached the document yet and `docValue` is not that write.
    */
-  releaseLocalInteriorWrites?(node: LGraphNode): void
+  holdsLocalField?(nodeId: string, field: string, docValue: unknown): boolean
+  /**
+   * Called after a remote delete removed the interior node at `address`, so
+   * its in-flight edits do not hold a later node built under the same live id.
+   */
+  releaseLocalInteriorWrites?(address: InteriorAddress): void
   /**
    * True while a local link edit on this input has not reached the document
    * yet; a document link into the input is then left unapplied so the edit
@@ -262,6 +271,19 @@ export interface ApplyResult {
    * saved-canvas history.
    */
   recoveredAdditions?: RecoveredAdditions
+  /**
+   * The root entities a `replace` frame set out to remove on its first
+   * attempt. A retry removes only these, so nothing the canvas gained after
+   * that attempt is swept as absent from the document.
+   */
+  replacementRemovals?: ReplacementRemovals
+}
+
+/** Root entities a replacement removes, captured on its first attempt. */
+interface ReplacementRemovals {
+  nodes: readonly LGraphNode[]
+  links: readonly LLink[]
+  groups: readonly LGraphGroup[]
 }
 
 /** A frame's interior additions after recovered keys were decided. */
@@ -275,6 +297,7 @@ interface FrameFailures {
   kinds: Map<string, number>
   settledInteriorLinks: Map<string, Set<string>>
   recoveredAdditions?: RecoveredAdditions
+  replacementRemovals?: ReplacementRemovals
 }
 
 /**
@@ -310,6 +333,9 @@ const SYNCED_APPEARANCE_FIELDS = [
 ] as const
 
 const AGENT_APPLY_TAGS = { subsystem: 'agent-crdt', layer: 'graph-api' }
+
+/** Failure kind of a remote delete the graph refused to carry out. */
+export const REFUSED_NODE_DELETE = 'agent_node_delete_refused'
 
 type DocNode = {
   id: string
@@ -923,6 +949,16 @@ export function readDocSlotNames(
 }
 
 /** The document's value for a node's named widget, or undefined when it holds none. */
+/** A top-level document field of node `nodeId`, such as its title. */
+export function readDocNodeField(
+  doc: Y.Doc,
+  nodeId: string,
+  field: string,
+): unknown {
+  const node = nodesMap(doc).get(nodeId)
+  return node instanceof Y.Map ? plain(node.get(field)) : undefined
+}
+
 export function readDocWidgetValue(
   doc: Y.Doc,
   nodeId: string,
@@ -1567,6 +1603,31 @@ function absentRootEntities(graph: LGraph, doc: Y.Doc) {
   }
 }
 
+/** The `targets` still on `graph` that `doc` still does not hold. */
+function stillAbsent(
+  graph: LGraph,
+  doc: Y.Doc,
+  targets: ReplacementRemovals,
+): ReplacementRemovals {
+  const docNodes = nodesMap(doc)
+  const docLinks = linksMap(doc)
+  const docGroups = readDocGroups(doc.getMap<unknown>('meta').get('groups'))
+  return {
+    nodes: targets.nodes.filter(
+      (node) =>
+        graph.getNodeById(node.id) === node && !docNodes.has(String(node.id)),
+    ),
+    links: targets.links.filter(
+      (link) =>
+        graph.links.get(link.id) === link && !docLinks.has(String(link.id)),
+    ),
+    groups: targets.groups.filter(
+      (group) =>
+        graph.groups.includes(group) && !docGroups.has(String(group.id)),
+    ),
+  }
+}
+
 /**
  * How the live canvas differs from a document by what it holds that the
  * document lacks. `removed`: the document holds a record of deleting at least
@@ -1611,6 +1672,7 @@ function rootAbsence(
 export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
+  private readonly boundaryIds = new WeakMap<LLink, string>()
   private readonly interiorIds = new Map<string, InteriorMapping>()
   /**
    * Deleted renumbered seeds already decided per definition. A replayed frame
@@ -1619,6 +1681,15 @@ export class LiveGraphApplier {
    * once.
    */
   private readonly decidedSeedDeletes = new Map<string, Set<string>>()
+  /**
+   * Interior nodes whose deletion the graph refused, by definition and
+   * document id. A replay removes the same live node: the pairing that found
+   * it was consumed by the refused attempt.
+   */
+  private readonly refusedInteriorDeletes = new Map<
+    string,
+    Map<string, LGraphNode>
+  >()
   /**
    * Interior links the canvas holds under another id than the document,
    * keyed by the document entry's item id. See {@link noteLinkPairings}.
@@ -1648,6 +1719,7 @@ export class LiveGraphApplier {
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge',
     ownDeletions?: DeleteSet,
+    replacementRemovals?: ReplacementRemovals,
   ): ApplyResult {
     const graph = this.deps.getGraph()
     if (!graph)
@@ -1666,7 +1738,13 @@ export class LiveGraphApplier {
     this.frameDocs.push(doc)
     try {
       const result = this.write(graph, context, () => {
-        if (mode === 'replace') this.removeAbsent(graph, doc, context)
+        if (mode === 'replace')
+          failures.replacementRemovals = this.removeAbsent(
+            graph,
+            doc,
+            context,
+            replacementRemovals,
+          )
         this.applyDefinitionChanges(graph, doc, changes, context)
         const { created, touchedNodes } = this.applyNodeChanges(
           graph,
@@ -1708,6 +1786,9 @@ export class LiveGraphApplier {
           settledInteriorLinks: failures.settledInteriorLinks,
           ...(failures.recoveredAdditions && {
             recoveredAdditions: failures.recoveredAdditions,
+          }),
+          ...(failures.replacementRemovals && {
+            replacementRemovals: failures.replacementRemovals,
           }),
         }
       })
@@ -1758,8 +1839,7 @@ export class LiveGraphApplier {
       this.forgetLinkPairings(scope, ownDeletions)
       this.recordLinkPairings(scope, docTypes.get(id), {
         nodes: slotNames.get(id),
-        inputs: definitionIoNames(doc, id, 'inputs'),
-        outputs: definitionIoNames(doc, id, 'outputs'),
+        ...definitionIo(doc, id),
       })
     }
   }
@@ -1932,11 +2012,7 @@ export class LiveGraphApplier {
           subgraph,
           pairing.mapping,
           docLinks.get(id),
-          {
-            nodes: slotNames.get(id),
-            inputs: definitionIoNames(doc, id, 'inputs'),
-            outputs: definitionIoNames(doc, id, 'outputs'),
-          },
+          { nodes: slotNames.get(id), ...definitionIo(doc, id) },
           removedHere.links,
           this.deletedLinkPairings(id, linkItems.get(id), removedHere.links),
         ),
@@ -1963,14 +2039,22 @@ export class LiveGraphApplier {
     )
   }
 
+  /**
+   * Removes the root entities `doc` does not hold. A retry passes the
+   * `targets` its first attempt captured and removes only those still absent.
+   * @returns the entities this attempt set out to remove.
+   */
   private removeAbsent(
     graph: LGraph,
     doc: Y.Doc,
     context: RemoteApplyContext,
-  ): void {
-    const absent = absentRootEntities(graph, doc)
+    targets?: ReplacementRemovals,
+  ): ReplacementRemovals {
+    const absent = targets
+      ? stillAbsent(graph, doc, targets)
+      : absentRootEntities(graph, doc)
     for (const node of absent.nodes) {
-      this.try(context, () => graph.remove(node))
+      this.try(context, () => this.removeNode(graph, node))
     }
     for (const link of absent.links) {
       if (this.holdsLiveLink(graph, link)) continue
@@ -1979,6 +2063,7 @@ export class LiveGraphApplier {
     for (const group of absent.groups) {
       this.try(context, () => graph.remove(group))
     }
+    return absent
   }
 
   private holdsDocLink(
@@ -2309,7 +2394,24 @@ export class LiveGraphApplier {
 
   private deleteNode(graph: LGraph, id: string): void {
     const node = graph.getNodeById(toNodeId(id))
-    if (node) graph.remove(node)
+    if (node) this.removeNode(graph, node)
+  }
+
+  /**
+   * A removal the graph refuses, such as a view that cannot leave the last
+   * instance's definition, leaves the node in place. That counts as a failure
+   * so the projection keeps the frame and replays the deletion later.
+   * @returns whether `node` left `graph`.
+   */
+  private removeNode(
+    graph: LGraph,
+    node: LGraphNode,
+    options?: Parameters<LGraph['remove']>[1],
+  ): boolean {
+    graph.remove(node, options)
+    if (graph.getNodeById(node.id) !== node) return true
+    this.incrementFailureCount(REFUSED_NODE_DELETE)
+    return false
   }
 
   private applyGroups(
@@ -2641,16 +2743,18 @@ export class LiveGraphApplier {
       !keys ||
       keys.has('flags') ||
       [...keys].some((key) => key.startsWith('flags.'))
-    if (
-      edited('title') &&
-      source.title !== undefined &&
-      node.title !== source.title
-    )
-      node.title = source.title
+    if (edited('title')) this.applyTitle(node, source.title)
     if (edited('mode')) this.applyMode(node, docNode)
     if (flagsEdited) applyFlags(node, source.flags, keys)
     if (edited('properties')) applyProperties(node, source.properties)
     applyAppearance(node, source, edited)
+  }
+
+  /** A rename still on its way to the host keeps the live title. */
+  private applyTitle(node: LGraphNode, title: string | undefined): void {
+    if (title === undefined) return
+    if (this.holdsLocalField(node, 'title', title)) return
+    if (node.title !== title) node.title = title
   }
 
   private applyMode(node: LGraphNode, docNode: DocNode): void {
@@ -2805,13 +2909,39 @@ export class LiveGraphApplier {
           })
         : new Map<string, LGraphNode>()
       for (const nodeId of nodeIds) {
+        const refused = this.takeRefusedInterior(subgraph, definitionId, nodeId)
         if (kept?.has(nodeId)) continue
         const live =
+          refused ??
           this.takeProvenInterior(subgraph, definitionId, nodeId) ??
           seeds.get(nodeId)
-        if (live) this.removeInterior(subgraph, live, context)
+        if (live && !this.removeInterior(subgraph, live, context))
+          this.holdRefusedInterior(definitionId, nodeId, live)
       }
     }
+  }
+
+  /** The live node an earlier, refused deletion of `nodeId` paired with. */
+  private takeRefusedInterior(
+    subgraph: LGraph | undefined,
+    definitionId: string,
+    nodeId: string,
+  ): LGraphNode | undefined {
+    const refused = this.refusedInteriorDeletes.get(definitionId)
+    const live = refused?.get(nodeId)
+    refused?.delete(nodeId)
+    if (refused?.size === 0) this.refusedInteriorDeletes.delete(definitionId)
+    return live && live.graph === subgraph ? live : undefined
+  }
+
+  private holdRefusedInterior(
+    definitionId: string,
+    nodeId: string,
+    live: LGraphNode,
+  ): void {
+    const refused = this.refusedInteriorDeletes.get(definitionId) ?? new Map()
+    refused.set(nodeId, live)
+    this.refusedInteriorDeletes.set(definitionId, refused)
   }
 
   /**
@@ -2831,15 +2961,28 @@ export class LiveGraphApplier {
     return null
   }
 
+  /**
+   * Removes interior `live`, bypassing `ignore_remove`; a view that cannot
+   * leave a definition the removal releases still refuses it. Its local
+   * edit holds end once the node is gone, even when removal then throws.
+   * @returns false when the node is still in `subgraph`.
+   */
   private removeInterior(
     subgraph: LGraph | undefined,
     live: LGraphNode,
     context: RemoteApplyContext,
-  ): void {
+  ): boolean {
+    if (!subgraph) return true
+    const address = { definitionId: subgraph.id, nodeId: String(live.id) }
     this.try(context, () => {
-      this.deps.releaseLocalInteriorWrites?.(live)
-      subgraph?.remove(live, { force: true })
+      try {
+        this.removeNode(subgraph, live, { force: true })
+      } finally {
+        if (subgraph.getNodeById(live.id) !== live)
+          this.deps.releaseLocalInteriorWrites?.(address)
+      }
     })
+    return subgraph.getNodeById(live.id) !== live
   }
 
   /**
@@ -2952,9 +3095,9 @@ export class LiveGraphApplier {
     },
   ): (key: string) => LLink[] {
     const io: DefinitionSlotNames = {
+      boundaryIds: this.boundaryIds,
       nodes: names,
-      inputs: definitionIoNames(doc, definitionId, 'inputs'),
-      outputs: definitionIoNames(doc, definitionId, 'outputs'),
+      ...definitionIo(doc, definitionId),
     }
     const ioJoin = (link: InteriorLink) =>
       liveJoinOfDocLink(link, subgraph, io, (docId) =>
@@ -2963,8 +3106,11 @@ export class LiveGraphApplier {
     // Survivors name replacement slots; each dropped record names the slots
     // of the snapshot it was dropped from.
     const priorJoin = ({ link, io: prior }: DroppedInteriorLink) =>
-      liveJoinOfDocLink(link, subgraph, { ...io, ...prior }, (docId) =>
-        this.liveInteriorNode(subgraph, definitionId, docId),
+      liveJoinOfDocLink(
+        link,
+        subgraph,
+        { ...io, ids: undefined, ...prior },
+        (docId) => this.liveInteriorNode(subgraph, definitionId, docId),
       )
     const keptIoJoins = new Set(kept.filter(isInteriorIoEndpoint).map(ioJoin))
     const stillJoined = (live: LLink) =>
@@ -3459,17 +3605,23 @@ export class LiveGraphApplier {
     return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
   }
 
-  private buildInteriorInputLink({
-    boundaries,
+  private rememberBoundary(
+    cable: LLink,
+    declarations: BoundaryDeclarations,
+    definitionId: string,
+    index: number,
+  ): void {
+    const id = declarations.get(definitionId)?.[index]?.id
+    if (id) this.boundaryIds.set(cable, id)
+  }
+
+  private interiorInputEnds({
     subgraph,
     definitionId,
-    key,
     link,
     slotNames,
-    rollback,
-    reselected,
-  }: InteriorLinkBuild): void {
-    if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
+    boundaries,
+  }: InteriorLinkBuild) {
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const targetSlot = target
       ? resolveLiveInputSlot(
@@ -3479,38 +3631,80 @@ export class LiveGraphApplier {
         )
       : -1
     const input = target?.inputs[targetSlot]
-    if (input?.link != null) return
     const source = resolveBoundaryInput({
       declarations: boundaries,
       definitionId,
       index: link.originSlot,
       slots: subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots,
     })
+    if (input?.link != null) {
+      const existing = source?.getLinks().find((live) => live.id === input.link)
+      if (existing)
+        this.rememberBoundary(
+          existing,
+          boundaries,
+          definitionId,
+          link.originSlot,
+        )
+      return undefined
+    }
     const typeCompatible =
       !!source &&
       !!input &&
       LiteGraph.isValidConnection(source.type, input.type)
+    return { target, input, source, typeCompatible }
+  }
+
+  private reportUnresolvedInput(
+    {
+      definitionId,
+      link,
+      rollback,
+      reselected,
+      boundaries,
+      key,
+    }: InteriorLinkBuild,
+    {
+      target,
+      input,
+      source,
+      typeCompatible,
+    }: NonNullable<ReturnType<LiveGraphApplier['interiorInputEnds']>>,
+  ): void {
+    const unresolved = [
+      `interior-link:${definitionId}:${link.id}`,
+      `Cannot resolve document interior link ${link.id} on the canvas`,
+      'agent_graph_link_unresolved',
+      {
+        definitionId,
+        linkId: link.id,
+        originFound: !!source,
+        targetFound: !!target,
+        inputFound: !!input,
+        typeCompatible,
+      },
+    ] as const
+    if (!target && !rollback && !reselected) this.reportOnce(...unresolved)
+    else this.reportTerminal(...unresolved)
+    if (target && !rollback && boundaries.get(definitionId) === null)
+      addInteriorKey(this.ambiguousFeeds, definitionId, key)
+  }
+
+  private buildInteriorInputLink(build: InteriorLinkBuild): void {
+    const { definitionId, link, boundaries } = build
+    if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
+    const ends = this.interiorInputEnds(build)
+    if (!ends) return
+    const { target, input, source, typeCompatible } = ends
     if (!target || !input || !source || !typeCompatible) {
-      const unresolved = [
-        `interior-link:${definitionId}:${link.id}`,
-        `Cannot resolve document interior link ${link.id} on the canvas`,
-        'agent_graph_link_unresolved',
-        {
-          definitionId,
-          linkId: link.id,
-          originFound: !!source,
-          targetFound: !!target,
-          inputFound: !!input,
-          typeCompatible,
-        },
-      ] as const
-      if (!target && !rollback && !reselected) this.reportOnce(...unresolved)
-      else this.reportTerminal(...unresolved)
-      if (target && !rollback && boundaries.get(definitionId) === null)
-        addInteriorKey(this.ambiguousFeeds, definitionId, key)
+      this.reportUnresolvedInput(build, ends)
       return
     }
-    if (source.connect(input, target)) return
+    const cable = source.connect(input, target)
+    if (cable) {
+      this.rememberBoundary(cable, boundaries, definitionId, link.originSlot)
+      return
+    }
     this.reportTerminal(
       `interior-link-refused:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
@@ -3523,15 +3717,16 @@ export class LiveGraphApplier {
    * Builds a document link from an interior node into a boundary output. The
    * output is resolved from the definition's output declaration, as a
    * boundary input is, and joined through `SubgraphOutput.connect`, which
-   * replaces whatever fed that output before. An output already fed by the
-   * same node and slot is left alone, so a replayed frame is a no-op.
+   * replaces whatever fed that output before; a replaced link is settled as a
+   * deleted one is. An output already fed by the same node and slot is left
+   * alone, so a replayed frame is a no-op.
    */
   private buildInteriorOutputLink(build: InteriorLinkBuild): void {
     const { definitionId, link } = build
     const { origin, originSlot, slot, output, typeCompatible } =
       this.interiorOutputLinkEnds(build)
     if (!origin || !slot || !output || !typeCompatible) {
-      this.reportOnce(
+      const unresolved = [
         `interior-link:${definitionId}:${link.id}`,
         `Cannot resolve document interior link ${link.id} on the canvas`,
         'agent_graph_link_unresolved',
@@ -3542,15 +3737,28 @@ export class LiveGraphApplier {
           outputFound: !!output,
           typeCompatible,
         },
+      ] as const
+      if (origin) this.reportTerminal(...unresolved)
+      else this.reportOnce(...unresolved)
+      return
+    }
+    const cable =
+      output
+        .getLinks()
+        .find(
+          (live) =>
+            live.origin_id === origin.id && live.origin_slot === originSlot,
+        ) ?? connectBoundaryOutput(output, slot, origin)
+    if (cable) {
+      this.rememberBoundary(
+        cable,
+        build.outputBoundaries,
+        definitionId,
+        link.targetSlot,
       )
       return
     }
-    if (
-      feedsBoundaryOutput(output, origin, originSlot) ||
-      output.connect(slot, origin)
-    )
-      return
-    this.reportOnce(
+    this.reportTerminal(
       `interior-link:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
       'agent_graph_link_refused',
@@ -4205,8 +4413,18 @@ export class LiveGraphApplier {
     const declaredLive = new Set(
       node.subgraph.inputs.map((input) => input.name),
     )
+    const unbackedLive = uniqueUnbackedNames(node.subgraph.inputs)
+    const doc = this.frameDocs.at(-1)
+    const unbackedDoc = new Set(doc ? unbackedInputNames(doc, node.type) : [])
     const promotedLive = new Set(liveNames)
-    if (names.some((name) => !promotedLive.has(name) && declaredLive.has(name)))
+    const staleSlot = (name: string) =>
+      unbackedLive.has(name) && unbackedDoc.has(name)
+    if (
+      names.some(
+        (name) =>
+          !promotedLive.has(name) && declaredLive.has(name) && !staleSlot(name),
+      )
+    )
       return { refusal: 'extra_name_declared_live' }
     const indexByName = new Map(names.map((name, index) => [name, index]))
     const entries: [string, unknown][] = []
@@ -4347,6 +4565,17 @@ export class LiveGraphApplier {
       node.isSubgraphNode() &&
       !node.subgraph.inputs.some((input) => input.name === name) &&
       declaredInputNames(doc, node.type).includes(name)
+    )
+  }
+
+  private holdsLocalField(
+    node: LGraphNode,
+    field: string,
+    docValue: unknown,
+  ): boolean {
+    if (node.graph && !node.graph.isRootGraph) return false
+    return (
+      this.deps.holdsLocalField?.(String(node.id), field, docValue) ?? false
     )
   }
 
@@ -5914,17 +6143,31 @@ function joinsInteriorLink(
 
 type BoundaryOutput = Subgraph['outputs'][number]
 
-/** Whether `output` is already fed by `origin`'s output slot `originSlot`. */
-function feedsBoundaryOutput(
+interface BoundarySlot {
+  name: string
+  id?: string
+  type?: unknown
+  getLinks(): LLink[]
+}
+
+/**
+ * Connects `output` to `slot` of `origin`. `SubgraphOutput.connect` removes
+ * the link it replaces without clearing that link's id from a boundary input
+ * it started at, so the replaced link is settled here.
+ */
+function connectBoundaryOutput(
   output: BoundaryOutput,
+  slot: LGraphNode['outputs'][number],
   origin: LGraphNode,
-  originSlot: number,
-): boolean {
-  return output
-    .getLinks()
-    .some(
-      (live) => live.origin_id === origin.id && live.origin_slot === originSlot,
-    )
+): LLink | undefined {
+  const { subgraph } = output.parent
+  const replaced = output.getLinks()
+  const cable = output.connect(slot, origin)
+  if (!cable) return
+  for (const live of replaced)
+    if (!subgraph.links.has(live.id))
+      settleDeletedInteriorLink(subgraph, live, output)
+  return cable
 }
 
 function disconnectInteriorLink(subgraph: Subgraph, live: LLink): void {
@@ -6036,12 +6279,6 @@ function interiorNodeAbsence(
   return absence
 }
 
-/** Boundary input and output names of one definition, in document order. */
-export interface DefinitionIoNames {
-  inputs: readonly string[]
-  outputs: readonly string[]
-}
-
 /** A dropped document link and the boundary names its slot indexes refer to. */
 export interface DroppedInteriorLink {
   link: InteriorLink
@@ -6050,6 +6287,7 @@ export interface DroppedInteriorLink {
 
 /** A definition's slot names in document order: interior nodes and its IO. */
 interface DefinitionSlotNames extends DefinitionIoNames {
+  boundaryIds?: WeakMap<LLink, string>
   nodes: ReadonlyMap<string, InteriorSlotNames> | undefined
 }
 
@@ -6195,21 +6433,97 @@ function joinKey(
 /**
  * The live index of document IO slot `slot`, by name when the document names
  * it, since the canvas may order a definition's IO differently.
+ * The canvas does not take a definition replacement's IO renames, so a
+ * document name the canvas lacks still resolves to the live slot at the same
+ * index when that slot's live name is one the document no longer declares:
+ * the slot was renamed in place. Every link of a frame, surviving or dropped,
+ * is then read against the one live layout.
  */
 function liveIoSlot(
+  live: readonly BoundarySlot[],
+  documentNames: readonly string[],
+  slot: number,
+  documentIds?: readonly (string | undefined)[],
+  boundaryIds?: WeakMap<LLink, string>,
+  type?: unknown,
+): number {
+  const byId = liveIoSlotById(live, documentIds, slot)
+  if (byId !== undefined) return byId
+  const name = documentNames.at(slot)
+  if (name === undefined) return slot
+  const id = documentIds?.at(slot)
+  const remembered = rememberedBoundarySlot(live, id, documentIds, boundaryIds)
+  if (remembered !== undefined) return remembered
+  function canMatch(index: number): boolean {
+    const liveId = live.at(index)?.id
+    if (liveId === undefined || liveId === id) return true
+    return id === undefined && !documentIds?.includes(liveId)
+  }
+  const matches = live.flatMap((candidate, index) =>
+    candidate.name === name &&
+    (type === undefined || candidate.type === type) &&
+    (candidate.id === undefined || !documentIds?.includes(candidate.id))
+      ? [index]
+      : [],
+  )
+  const declared = documentNames.filter((candidate) => candidate === name)
+  if (matches.length > 1 || declared.length > 1)
+    return canMatch(slot) ? slot : -1
+  return (
+    matches.at(0) ??
+    (canMatch(slot) ? renamedInPlace(live, documentNames, slot) : -1)
+  )
+}
+
+function rememberedBoundarySlot(
+  live: readonly BoundarySlot[],
+  id: string | undefined,
+  documentIds: readonly (string | undefined)[] | undefined,
+  boundaryIds: WeakMap<LLink, string> | undefined,
+): number | undefined {
+  if (
+    !id ||
+    !boundaryIds ||
+    documentIds?.filter((value) => value === id).length !== 1
+  )
+    return
+  // A rewire creates a different link, even if it reuses the same slot.
+  const matches = live.filter((candidate) =>
+    candidate.getLinks().some((link) => boundaryIds.get(link) === id),
+  )
+  if (matches.length !== 1) return
+  const candidate = matches[0]
+  if (candidate.id && documentIds.includes(candidate.id)) return -1
+  return live.indexOf(candidate)
+}
+
+/**
+ * The live index of the slot carrying document slot `slot`'s stable id, when
+ * exactly one document slot and one live slot carry it. Ids survive renames
+ * and reorders, so they are matched before names or indexes.
+ */
+function liveIoSlotById(
+  live: readonly { id?: string }[],
+  documentIds: readonly (string | undefined)[] | undefined,
+  slot: number,
+): number | undefined {
+  const id = documentIds?.at(slot)
+  if (id === undefined) return undefined
+  if (documentIds!.filter((candidate) => candidate === id).length !== 1)
+    return undefined
+  const matches = live.flatMap((candidate, index) =>
+    candidate.id === id ? [index] : [],
+  )
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+function renamedInPlace(
   live: readonly { name: string }[],
   documentNames: readonly string[],
   slot: number,
 ): number {
-  const name = documentNames.at(slot)
-  if (name === undefined) return slot
-  const matches = live.flatMap((candidate, index) =>
-    candidate.name === name ? [index] : [],
-  )
-  const declared = documentNames.filter((candidate) => candidate === name)
-  // A name declared more than once cannot pick one slot; keep the index.
-  if (matches.length > 1 || declared.length > 1) return slot
-  return matches.at(0) ?? -1
+  const liveName = live.at(slot)?.name
+  return liveName === undefined || documentNames.includes(liveName) ? -1 : slot
 }
 
 /**
@@ -6235,14 +6549,28 @@ function liveJoinOfDocLink(
         slotNames?.get(link.origin)?.outputs,
         link.originSlot,
       )
-    : liveIoSlot(subgraph.inputs, names.inputs, link.originSlot)
+    : liveIoSlot(
+        subgraph.inputs,
+        names.inputs,
+        link.originSlot,
+        names.ids?.inputs,
+        names.boundaryIds,
+        names.types?.inputs[link.originSlot],
+      )
   const targetSlot = target
     ? findLiveInputSlot(
         target,
         slotNames?.get(link.target)?.inputs,
         link.targetSlot,
       )
-    : liveIoSlot(subgraph.outputs, names.outputs, link.targetSlot)
+    : liveIoSlot(
+        subgraph.outputs,
+        names.outputs,
+        link.targetSlot,
+        names.ids?.outputs,
+        names.boundaryIds,
+        names.types?.outputs[link.targetSlot],
+      )
   if (originId === undefined || targetId === undefined) return undefined
   if (originSlot < 0 || targetSlot < 0) return undefined
   return joinKey(originId, originSlot, targetId, targetSlot)

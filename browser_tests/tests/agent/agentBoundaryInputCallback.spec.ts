@@ -316,14 +316,14 @@ function stringWires(page: Page) {
 }
 
 async function verifyRemoval(
-  newIsolatedContext: () => Promise<BrowserContext>,
+  createContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
   direct: boolean,
 ) {
   test.setTimeout(150000)
   const seed = fixture(direct, direct ? 1 : 2)
   const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, seed, catalog)
-  const tab = await openTab(newIsolatedContext, agentFlagEnabled, host, seed)
+  const tab = await openTab(createContext, agentFlagEnabled, host, seed)
   try {
     await visible(tab.page, !direct)
     check(
@@ -356,7 +356,7 @@ async function verifyRemoval(
       const saved = await saveAndCapture(tab.page, `boundary-input-${count}`)
       check(saved, direct, count)
       const reopened = await openTab(
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
         new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, saved, catalog),
         saved,
@@ -378,38 +378,25 @@ test.describe(
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
     test('two promoted text consumers', async ({
-      newIsolatedContext,
+      createContext,
       agentFlagEnabled,
     }) => {
-      await verifyRemoval(newIsolatedContext, agentFlagEnabled, false)
+      await verifyRemoval(createContext, agentFlagEnabled, false)
     })
 
-    test('direct passthrough', async ({
-      newIsolatedContext,
-      agentFlagEnabled,
-    }) => {
-      await verifyRemoval(newIsolatedContext, agentFlagEnabled, true)
+    test('direct passthrough', async ({ createContext, agentFlagEnabled }) => {
+      await verifyRemoval(createContext, agentFlagEnabled, true)
     })
 
     test('peer removes one wire while the other promoted text input is renamed', async ({
-      newIsolatedContext,
+      createContext,
       agentFlagEnabled,
     }) => {
       test.setTimeout(180000)
       const seed = twinInputs()
       const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, seed, catalog)
-      const renamer = await openTab(
-        newIsolatedContext,
-        agentFlagEnabled,
-        host,
-        seed,
-      )
-      const peer = await openTab(
-        newIsolatedContext,
-        agentFlagEnabled,
-        host,
-        seed,
-      )
+      const renamer = await openTab(createContext, agentFlagEnabled, host, seed)
+      const peer = await openTab(createContext, agentFlagEnabled, host, seed)
       const both = [renamer, peer]
       try {
         await Promise.all(
@@ -429,7 +416,7 @@ test.describe(
         await leaveSubgraph(renamer.page)
         const reopen = (saved: Seed) =>
           openTab(
-            newIsolatedContext,
+            createContext,
             agentFlagEnabled,
             new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, saved, catalog),
             saved,

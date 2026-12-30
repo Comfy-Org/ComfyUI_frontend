@@ -1524,11 +1524,12 @@ export function createAgentRestClient() {
   async function cancelMessage(
     threadId: string,
     messageId: string,
+    options: { signal?: AbortSignal } = {},
   ): Promise<AgentCancelAccepted> {
     return request(
       'cancel_thread_message',
       `/agent/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/cancel`,
-      jsonInit('POST', {}),
+      { ...jsonInit('POST', {}), signal: options.signal },
       zAgentCancelAccepted,
     )
   }

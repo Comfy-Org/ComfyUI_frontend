@@ -25,6 +25,8 @@ import {
   draftPayloadStorage,
   isDraftPayloadStoreReady,
   mirroredPayloadBytes,
+  carryDraftDurabilityFailure,
+  onDraftDurabilityFailure,
   reclaimMirroredPayload,
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import type {
@@ -49,6 +51,7 @@ import {
   getWorkflowPersistenceScope,
   getWorkspaceId,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import { useApp } from '@/scripts/appInstance'
 
 interface DraftMeta {
@@ -352,6 +355,12 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
 
     pendingLineageByPath.delete(lineageKey(workspaceId, path))
+    const { name } = meta
+    onDraftDurabilityFailure(payload, () =>
+      showDraftSaveFailedToast(
+        readIndex(workspaceId)?.entries[draftKey]?.name ?? name,
+      ),
+    )
     reportedQuotaByDraft.delete(draftId)
     return true
   }
@@ -680,8 +689,11 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       payload &&
       (payload.lineage?.workflowId !== lineage.workflowId ||
         payload.lineage.lineageSeq !== lineage.lineageSeq)
-    )
-      writePayload(workspaceId, draftKey, { ...payload, lineage })
+    ) {
+      const next = { ...payload, lineage }
+      carryDraftDurabilityFailure(payload, next)
+      writePayload(workspaceId, draftKey, next)
+    }
   }
 
   /**

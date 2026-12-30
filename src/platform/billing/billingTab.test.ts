@@ -64,6 +64,14 @@ describe('reserveBillingTab', () => {
 
       expect(reserveBillingTab()).toBeNull()
     })
+
+    it('reports a tab whose open throws as blocked', () => {
+      vi.spyOn(window, 'open').mockImplementation(() => {
+        throw new Error('The provided callback is no longer runnable.')
+      })
+
+      expect(reserveBillingTab()).toBeNull()
+    })
   })
 
   describe.for([
@@ -136,5 +144,13 @@ describe('openBillingUrl', () => {
 
     expect(openBillingUrl(checkoutUrl)).toBe(opened)
     expect(open).toHaveBeenCalledWith(checkoutUrl, '_blank')
+  })
+
+  it('reports a throwing open on the web as blocked', () => {
+    vi.spyOn(window, 'open').mockImplementation(() => {
+      throw new Error('The provided callback is no longer runnable.')
+    })
+
+    expect(openBillingUrl(checkoutUrl)).toBe(false)
   })
 })

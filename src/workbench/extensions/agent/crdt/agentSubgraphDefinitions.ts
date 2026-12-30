@@ -781,6 +781,8 @@ export interface DocPromotedWidgets {
   valueCount: number | null
   declaredNames: readonly string[]
   promotedNames: readonly string[] | null | undefined
+  /** Declared inputs with no remaining boundary links. */
+  unbackedNames?: readonly string[]
 }
 
 /** Null when the document holds no such node. */
@@ -804,6 +806,7 @@ export function readDocPromotedWidgets(
       node,
       String(node.get('type') ?? ''),
     ),
+    unbackedNames: unbackedInputNames(doc, String(node.get('type') ?? '')),
   }
 }
 
@@ -894,6 +897,57 @@ function promotedInputNames(
   })
 }
 
+/** Return only uniquely declared inputs with explicitly empty boundary links. */
+export function uniqueUnbackedNames(
+  inputs: readonly { name: string; linkIds: unknown }[],
+): Set<string> {
+  const seen = new Set<string>()
+  const eligible = new Set<string>()
+  for (const { name, linkIds } of inputs) {
+    if (seen.has(name)) eligible.delete(name)
+    else if (Array.isArray(linkIds) && linkIds.length === 0) eligible.add(name)
+    seen.add(name)
+  }
+  return eligible
+}
+
+export function unbackedInputNames(doc: Y.Doc, definitionId: string): string[] {
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return []
+  const inputs = namedInputs(definition.get('inputs')) ?? []
+  return [
+    ...uniqueUnbackedNames(
+      inputs.map(([name, input]) => ({
+        name,
+        linkIds: plain(readField(input, 'linkIds')),
+      })),
+    ),
+  ]
+}
+
+/** Map live slots to document indexes, skipping only verified stale slots. */
+export function docIndexesPastUnbacked(
+  docNames: readonly string[] | null | undefined,
+  valueCount: number | null,
+  liveNames: readonly string[],
+  unbackedOnBothSides: (name: string) => boolean,
+): number[] | null {
+  if (!docNames || valueCount !== docNames.length) return null
+  if (docNames.length <= liveNames.length) return null
+  if (new Set(docNames).size !== docNames.length) return null
+  const live = new Set(liveNames)
+  if (live.size !== liveNames.length) return null
+  const indexes: number[] = []
+  for (const [index, name] of docNames.entries()) {
+    if (live.has(name)) indexes.push(index)
+    else if (!unbackedOnBothSides(name)) return null
+  }
+  if (indexes.length !== liveNames.length) return null
+  return indexes.every((docIndex, i) => docNames[docIndex] === liveNames[i])
+    ? indexes
+    : null
+}
+
 /** Input names the document's own copy of a subgraph definition declares. */
 export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   const definition = definitionsMap(doc)?.get(definitionId)
@@ -942,23 +996,55 @@ function nestedSubgraphs(definition: Y.Map<unknown>): Y.Map<unknown> | null {
   return subgraphs instanceof Y.Map ? subgraphs : null
 }
 
+/** Boundary input and output names of one definition, in document order. */
+export interface DefinitionIoNames {
+  types?: { inputs: readonly unknown[]; outputs: readonly unknown[] }
+  inputs: readonly string[]
+  outputs: readonly string[]
+  /** Each slot's stable id, at the same index as its name. */
+  ids?: {
+    inputs: readonly (string | undefined)[]
+    outputs: readonly (string | undefined)[]
+  }
+}
+
 /**
- * Input or output names a subgraph definition declares in the document,
- * nested definitions included, in document order.
+ * Boundary input and output names and stable ids `definition` declares, in
+ * document order. An entry without an id has `undefined` at its index.
  */
-export function definitionIoNames(
+export function ioOf(definition: Y.Map<unknown>): DefinitionIoNames {
+  const typesOf = (kind: 'inputs' | 'outputs') =>
+    namedInputs(definition.get(kind))?.map(([, input]) =>
+      plain(readField(input, 'type')),
+    ) ?? []
+  const idsOf = (kind: 'inputs' | 'outputs') =>
+    namedInputs(definition.get(kind))?.map(([, input]) => {
+      const id = readField(input, 'id')
+      return typeof id === 'string' ? id : undefined
+    }) ?? []
+  return {
+    inputs: ioNamesOf(definition, 'inputs'),
+    outputs: ioNamesOf(definition, 'outputs'),
+    types: { inputs: typesOf('inputs'), outputs: typesOf('outputs') },
+    ids: { inputs: idsOf('inputs'), outputs: idsOf('outputs') },
+  }
+}
+
+/** {@link ioOf} for definition `definitionId` of `doc`, nested ones included. */
+export function definitionIo(
   doc: Y.Doc,
   definitionId: string,
-  kind: 'inputs' | 'outputs',
-): string[] {
+): DefinitionIoNames {
   const definition =
     definitionsMap(doc)?.get(definitionId) ??
     findDefinitionInDoc(doc, definitionId)
-  return definition instanceof Y.Map ? ioNamesOf(definition, kind) : []
+  return definition instanceof Y.Map
+    ? ioOf(definition)
+    : { inputs: [], outputs: [], ids: { inputs: [], outputs: [] } }
 }
 
 /** Input or output names `definition` declares, in document order. */
-export function ioNamesOf(
+function ioNamesOf(
   definition: Y.Map<unknown>,
   kind: 'inputs' | 'outputs',
 ): string[] {

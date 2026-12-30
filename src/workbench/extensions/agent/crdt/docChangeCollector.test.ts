@@ -357,16 +357,103 @@ describe('DocChangeCollector', () => {
     expect(dropped?.get('30')).toEqual([
       {
         link: expect.objectContaining({ targetSlot: 0 }),
-        io: { inputs: [], outputs: ['first', 'second'] },
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['first', 'second'],
+        }),
       },
     ])
     expect(dropped?.get('31')).toEqual([
       {
         link: expect.objectContaining({ targetSlot: 0 }),
-        io: { inputs: [], outputs: ['second', 'first'] },
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['second', 'first'],
+        }),
       },
     ])
     expect(collector.take().interiorLinkDeleteRecords).toEqual(new Map())
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#pullrequestreview-6530120501
+  it('reports a surviving link key that moves to another slot with its old record', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const definition = (outputs: string[], links: [number, string][]) =>
+      new Y.Map<unknown>([
+        ['nodes', new Y.Map([['1', docNode()]])],
+        ['outputs', outputs.map((name) => ({ name, type: 'INT' }))],
+        [
+          'links',
+          new Y.Map(
+            links.map(([id, output]) => [
+              String(id),
+              {
+                id,
+                origin_id: 1,
+                origin_slot: 0,
+                target_id: -20,
+                target_slot: outputs.indexOf(output),
+              },
+            ]),
+          ),
+        ],
+      ])
+    definitions.set(
+      'def',
+      definition(
+        ['first', 'second'],
+        [
+          [30, 'first'],
+          [31, 'second'],
+        ],
+      ),
+    )
+    collector.take()
+    // A reorder and an in-place rename leave each key on its slot.
+    definitions.set(
+      'def',
+      definition(
+        ['second', 'first'],
+        [
+          [30, 'first'],
+          [31, 'second'],
+        ],
+      ),
+    )
+    definitions.set(
+      'def',
+      definition(
+        ['second', 'renamed'],
+        [
+          [30, 'renamed'],
+          [31, 'second'],
+        ],
+      ),
+    )
+    expect(collector.take().interiorLinkDeletes).toEqual(new Map())
+
+    // 30 is dropped and 31 moves onto the join it held.
+    definitions.set('def', definition(['second', 'renamed'], [[31, 'renamed']]))
+    const changes = collector.take()
+
+    expect(changes.interiorLinkDeletes).toEqual(
+      new Map([['def', new Set(['30', '31'])]]),
+    )
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#pullrequestreview-6543113473
+    // The moved key is rebuilt too, since its new join may hold no cable.
+    expect(changes.interiorLinkAdds).toEqual(
+      new Map([['def', new Set(['31'])]]),
+    )
+    expect(changes.interiorLinkDeleteRecords?.get('def')?.get('31')).toEqual([
+      {
+        link: expect.objectContaining({ targetSlot: 0 }),
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['second', 'renamed'],
+        }),
+      },
+    ])
   })
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5063236101
@@ -408,11 +495,17 @@ describe('DocChangeCollector', () => {
     expect(dropped?.get('30')).toEqual([
       {
         link: expect.objectContaining({ targetSlot: 0 }),
-        io: { inputs: [], outputs: ['first', 'second'] },
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['first', 'second'],
+        }),
       },
       {
         link: expect.objectContaining({ targetSlot: 0 }),
-        io: { inputs: [], outputs: ['second', 'first'] },
+        io: expect.objectContaining({
+          inputs: [],
+          outputs: ['second', 'first'],
+        }),
       },
     ])
   })

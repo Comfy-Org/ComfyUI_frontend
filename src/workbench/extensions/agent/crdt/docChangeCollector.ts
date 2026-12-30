@@ -6,15 +6,22 @@ import {
 import * as Y from 'yjs'
 
 import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
+
+import {
   definitionsObserverRoot,
-  ioNamesOf,
+  ioOf,
   readInteriorLink,
   readSubgraphInteriorTypes,
   readSubgraphInteriorLinks,
 } from './agentSubgraphDefinitions'
-import type { InteriorLink } from './agentSubgraphDefinitions'
 import type {
   DefinitionIoNames,
+  InteriorLink,
+} from './agentSubgraphDefinitions'
+import type {
   DroppedInteriorLink,
   FrameChanges,
   NodeChange,
@@ -391,7 +398,17 @@ export class DocChangeCollector {
       if (!after?.nodes.has(key)) addKeyed(this.interiorDeletes, id, key)
     if (after) this.collectReplacementAdditions(id, before, after)
     for (const [key, link] of before.links) {
-      if (after?.links.has(key)) continue
+      // A surviving key that now joins other slots leaves the cable of its
+      // previous record on the canvas; it is a delete candidate the applier
+      // keeps when the key still joins it.
+      if (
+        after?.links.has(key) &&
+        !movedLink(link, after.links.get(key), {
+          before: before.io,
+          after: after.io,
+        })
+      )
+        continue
       addKeyed(this.interiorLinkDeletes, id, key)
       if (!link) continue
       // A key can be dropped, reused and dropped again before take(); the
@@ -414,8 +431,10 @@ export class DocChangeCollector {
   ): void {
     for (const key of after.nodes)
       if (!before.nodes.has(key)) addKeyed(this.interiorAdds, id, key)
-    for (const key of after.links.keys())
-      if (!before.links.has(key)) addKeyed(this.interiorLinkAdds, id, key)
+    const io = { before: before.io, after: after.io }
+    for (const [key, link] of after.links)
+      if (!before.links.has(key) || movedLink(before.links.get(key)!, link, io))
+        addKeyed(this.interiorLinkAdds, id, key)
   }
 
   private collectInteriorKeys(
@@ -575,6 +594,48 @@ interface InteriorKeys {
   io: DefinitionIoNames
 }
 
+/**
+ * Whether a key's replacement record joins other endpoints or slots. A
+ * boundary slot is the same slot when its stable id is; without ids, when its
+ * name is, or when it sits at the same index and its old name is gone
+ * (renamed in place). A reorder or rename alone does not move a link.
+ */
+function movedLink(
+  before: InteriorLink | null,
+  after: InteriorLink | null | undefined,
+  io: { before: DefinitionIoNames; after: DefinitionIoNames },
+): boolean {
+  if (!before || !after) return false
+  if (before.origin !== after.origin || before.target !== after.target)
+    return true
+  const sameSlot = (end: 'origin' | 'target', kind: 'inputs' | 'outputs') => {
+    const boundary = end === 'origin' ? BOUNDARY_INPUT : BOUNDARY_OUTPUT
+    const from = end === 'origin' ? before.originSlot : before.targetSlot
+    const to = end === 'origin' ? after.originSlot : after.targetSlot
+    if (before[end] !== boundary) return from === to
+    return sameBoundarySlot(io, kind, from, to)
+  }
+  return !sameSlot('origin', 'inputs') || !sameSlot('target', 'outputs')
+}
+
+function sameBoundarySlot(
+  io: { before: DefinitionIoNames; after: DefinitionIoNames },
+  kind: 'inputs' | 'outputs',
+  from: number,
+  to: number,
+): boolean {
+  const oldId = io.before.ids?.[kind].at(from)
+  const nextId = io.after.ids?.[kind].at(to)
+  if (oldId !== undefined && nextId !== undefined) return oldId === nextId
+  const old = io.before[kind].at(from)
+  const next = io.after[kind].at(to)
+  if (old === undefined || next === undefined) return from === to
+  return old === next || (from === to && !io.after[kind].includes(old))
+}
+
+const BOUNDARY_INPUT = String(SUBGRAPH_INPUT_ID)
+const BOUNDARY_OUTPUT = String(SUBGRAPH_OUTPUT_ID)
+
 function definitionKeys(
   definition: Y.Map<unknown>,
   nested = false,
@@ -592,10 +653,7 @@ function definitionKeys(
           ])
         : [],
     ),
-    io: {
-      inputs: ioNamesOf(definition, 'inputs'),
-      outputs: ioNamesOf(definition, 'outputs'),
-    },
+    io: ioOf(definition),
   }
 }
 

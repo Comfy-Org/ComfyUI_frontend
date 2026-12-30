@@ -56,15 +56,13 @@ for (const { serviceWorkers, primary } of [
 
     test('an isolated peer context cannot keep a service worker', async ({
       context,
-      newIsolatedContext,
+      createContext,
       workerOrigin,
     }) => {
       expect(await keptScopes(context, workerOrigin)).toEqual(
         primary(workerOrigin),
       )
-      expect(
-        await keptScopes(await newIsolatedContext(), workerOrigin),
-      ).toEqual([])
+      expect(await keptScopes(await createContext(), workerOrigin)).toEqual([])
     })
   })
 }
@@ -101,11 +99,11 @@ async function fetchFrom(
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5062429259
 // A peer or reopened tab opened with `browser.newContext()` sends requests
-// the policy never sees; one from `newIsolatedContext()` is blocked and
+// the policy never sees; one from `createContext()` is blocked and
 // reported like the primary context's.
 test('an isolated peer context blocks and reports an unlisted request', async ({
   browser,
-  newIsolatedContext,
+  createContext,
   networkPolicy,
   workerOrigin,
 }) => {
@@ -121,7 +119,7 @@ test('an isolated peer context blocks and reports an unlisted request', async ({
     expect([...networkPolicy.unexpected]).toEqual([])
 
     await fetchFrom(
-      await newIsolatedContext(),
+      await createContext(),
       workerOrigin,
       `${unlisted.origin}/peer`,
     )
