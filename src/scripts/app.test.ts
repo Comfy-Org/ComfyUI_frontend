@@ -29,6 +29,7 @@ import { withGraphConfiguring } from '@/platform/extensions/services/withGraphCo
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
@@ -3651,11 +3652,21 @@ describe('ComfyApp', () => {
     }
 
     it.for([
-      { destination: 'custom deployment', remaining: 1 },
-      { destination: 'ordinary Cloud fallback', remaining: 0 },
+      {
+        destination: 'custom deployment',
+        remaining: 1,
+        second: async () => ({ node_errors: {} }),
+      },
+      {
+        destination: 'ordinary Cloud fallback',
+        remaining: 0,
+        second: async () => {
+          throw new PromptExecutionError({ error: null }, 402)
+        },
+      },
     ])(
       'uses the confirmed balance for $destination after a partial batch',
-      async ({ remaining }) => {
+      async ({ remaining, second }) => {
         vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
         prepareEmptyPromptQueue()
         useAuthStore().currentUser = fromPartial({ uid: 'owner' })
@@ -3681,15 +3692,14 @@ describe('ComfyApp', () => {
         const post = vi
           .spyOn(api, 'queuePrompt')
           .mockResolvedValueOnce({ prompt_id: 'accepted' })
-        if (remaining) post.mockResolvedValueOnce({ node_errors: {} })
-        else
-          post.mockRejectedValueOnce(
-            new PromptExecutionError({ error: null }, 402),
-          )
+          .mockImplementationOnce(second)
+        const pick = useDeploymentPickStore()
+        Object.assign(pick, { pickedDeploymentId: 'deployment-a' })
         await app.queuePrompt(0, 2)
         await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
         expect(quota.available.value).toBe(1)
         expect(post).toHaveBeenCalledTimes(2)
+        Object.assign(pick, { pickedDeploymentId: 'deployment-b' })
         setSelectedProjectId('project-b')
         onTestFinished(() => setSelectedProjectId(undefined))
         resolveRead(

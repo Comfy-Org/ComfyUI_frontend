@@ -1,3 +1,4 @@
+import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { delay } from 'es-toolkit'
 
@@ -66,7 +67,7 @@ export async function refreshFreeTierBalance(isCurrent: () => boolean) {
   const store = useRemoteConfigStore()
   if (!isCurrent() || !store.config.free_tier_balance?.remaining) return
   const read = store.beginBalanceRead()
-  const signal = AbortSignal.timeout(FEATURES_FETCH_TIMEOUT_MS)
+  const signal = createTimeoutSignal(FEATURES_FETCH_TIMEOUT_MS)
   try {
     const { response, authenticated } = await fetchRemoteConfig(
       true,

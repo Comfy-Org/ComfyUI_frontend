@@ -117,27 +117,37 @@ describe('refreshRemoteConfig', () => {
       expect(window.__CONFIG__).toEqual(useRemoteConfigStore().config)
     })
 
-    it.for(['config', 'balance'])(
-      'keeps a newer balance when an older %s arrives last',
-      async (first) => {
+    const readBalance = () => refreshFreeTierBalance(() => true)
+    it.for([
+      {
+        source: 'config',
+        first: refreshRemoteConfig,
+        second: readBalance,
+        assets: false,
+      },
+      {
+        source: 'balance',
+        first: readBalance,
+        second: refreshRemoteConfig,
+        assets: true,
+      },
+    ])(
+      'keeps a newer balance when an older $source arrives last',
+      async ({ first, second, assets }) => {
         const pending = pendingRead()
-        const old =
-          first === 'config'
-            ? refreshRemoteConfig()
-            : refreshFreeTierBalance(() => true)
+        const old = first()
         await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
         mockAuthenticatedFetch(
           mockSuccessResponse({ free_tier_balance: zero, assets: true }),
         )
-        if (first === 'config') await refreshFreeTierBalance(() => true)
-        else await refreshRemoteConfig()
+        await second()
         pending.resolve(
           mockSuccessResponse({ free_tier_balance: one, assets: false }),
         )
         await old
         expect(useRemoteConfigStore().config).toEqual({
           free_tier_balance: zero,
-          assets: first !== 'config',
+          assets,
         })
       },
     )
