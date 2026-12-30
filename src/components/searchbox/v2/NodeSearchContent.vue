@@ -320,9 +320,16 @@ const searchResults = computed(() => {
   if (!searchQuery.value && filters.length === 0) {
     return nodeDefStore.topNodeDefs
   }
-  return nodeDefStore.nodeSearchService.searchNode(searchQuery.value, filters, {
-    limit: 64,
-  })
+  // The category/root filters below narrow these results further, so
+  // capping here would drop matches that rank past the cap before those
+  // filters run. Only cap the unfiltered "most relevant" list.
+  const isNarrowed =
+    selectedCategory.value !== DEFAULT_CATEGORY || rootFilter.value !== null
+  return nodeDefStore.nodeSearchService.searchNode(
+    searchQuery.value,
+    filters,
+    isNarrowed ? undefined : { limit: 64 },
+  )
 })
 
 const sidebarCategory = computed({
