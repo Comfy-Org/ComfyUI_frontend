@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -16,7 +17,20 @@ const TEXT_TYPES = new Set(['string', 'number', 'array', 'object'])
 const CHOICE_TYPES = new Set(['enum', 'combo'])
 const TOGGLE_TYPES = new Set(['boolean', 'toggle'])
 
-/** The Mode and Properties submenus of litegraph's original node menu. */
+function choiceSubmenu(
+  name: string,
+  values: NonNullable<PropertyInfo['values']>,
+  setProperty: SetProperty,
+): SubMenuOption[] {
+  const choices: [string, PropertyValue][] = Array.isArray(values)
+    ? values.map((value) => [value, value])
+    : Object.entries(values)
+  return choices.map(([label, value]) => ({
+    label,
+    action: () => setProperty(name, value),
+  }))
+}
+
 export function useClassicNodeMenuOptions() {
   const { t, te } = useI18n()
   const toast = useToast()
@@ -31,7 +45,6 @@ export function useClassicNodeMenuOptions() {
     for (const node of nodes) change(node)
     graph?.afterChange()
     nodes[0]?.setDirtyCanvas(true, true)
-    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
 
   function getModeOption(nodes: LGraphNode[], bump: () => void): MenuOption {
@@ -49,12 +62,17 @@ export function useClassicNodeMenuOptions() {
     }
   }
 
-  async function promptForValue(
-    node: LGraphNode,
-    name: string,
-    info: PropertyInfo,
-    setProperty: SetProperty,
-  ) {
+  async function promptForValue({
+    node,
+    name,
+    info,
+    setProperty,
+  }: {
+    node: LGraphNode
+    name: string
+    info: PropertyInfo
+    setProperty: SetProperty
+  }) {
     const current = node.properties[name]
     const isText = info.type === 'string'
     const entered = await dialogService.prompt({
@@ -62,36 +80,35 @@ export function useClassicNodeMenuOptions() {
       message: info.label || name,
       defaultValue: isText ? String(current ?? '') : JSON.stringify(current),
     })
-    if (entered === null) return
-    if (isText) return setProperty(name, entered)
+    if (entered === null || !node.graph) return
+    const value = parseEntry(entered, current, isText)
+    if (value === undefined) return
+    setProperty(name, value)
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  }
+
+  function parseEntry(
+    entered: string,
+    current: unknown,
+    isText: boolean,
+  ): PropertyValue | undefined {
+    if (isText) return entered
     if (typeof current === 'number') {
       const number = entered.trim() ? Number(entered) : NaN
-      if (Number.isFinite(number)) return setProperty(name, number)
-      return toast.error(t('g.error'), {
+      if (Number.isFinite(number)) return number
+      toast.error(t('g.error'), {
         description: t('contextMenu.invalidNumberPropertyValue'),
       })
+      return undefined
     }
     try {
-      setProperty(name, JSON.parse(entered))
+      return JSON.parse(entered)
     } catch {
       toast.error(t('g.error'), {
         description: t('contextMenu.invalidPropertyValue'),
       })
+      return undefined
     }
-  }
-
-  function choiceSubmenu(
-    name: string,
-    values: NonNullable<PropertyInfo['values']>,
-    setProperty: SetProperty,
-  ): SubMenuOption[] {
-    const choices: [string, PropertyValue][] = Array.isArray(values)
-      ? values.map((value) => [value, value])
-      : Object.entries(values)
-    return choices.map(([label, value]) => ({
-      label,
-      action: () => setProperty(name, value),
-    }))
   }
 
   function propertyEntry(
@@ -114,11 +131,20 @@ export function useClassicNodeMenuOptions() {
         submenu: choiceSubmenu(name, info.values, setProperty),
       }
     if (TOGGLE_TYPES.has(info.type))
-      return { ...entry, action: () => setProperty(name, !value) }
+      return {
+        ...entry,
+        action: () => setProperty(name, !node.properties[name]),
+      }
     if (TEXT_TYPES.has(info.type))
       return {
         ...entry,
-        action: () => void promptForValue(node, name, info, setProperty),
+        action: () =>
+          promptForValue({ node, name, info, setProperty }).catch((error) =>
+            reportError(error, {
+              surface: 'graph',
+              errorType: 'error_editing_node_property',
+            }),
+          ),
       }
     return { ...entry, disabled: true }
   }

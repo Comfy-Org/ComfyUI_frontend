@@ -1,11 +1,12 @@
 <template>
   <Menu
-    v-bind="menuProps"
+    v-bind="{ ...menuProps, ...classicPlacementProps }"
     :items="menuItems"
     :label="menuTitle"
     :reference="menuReference"
     :data-menu-look="classicLook ? 'classic' : undefined"
     update-position-strategy="always"
+    @contextmenu.prevent
     @activate="
       useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
     "
@@ -25,7 +26,6 @@ import { resolveNodeDefText } from '@/i18n'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -39,21 +39,22 @@ import {
 import { useNodeCustomization } from '@/renderer/extensions/graphContextMenu/useNodeCustomization'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
-const { menuOptions, invocationContext, bump } = useMoreOptionsMenu()
+const { menuOptions, nodeMenuStyle, invocationContext, bump } =
+  useMoreOptionsMenu()
 const { getCurrentShape } = useNodeCustomization()
 const canvasStore = useCanvasStore()
 const { shouldRenderVueNodes } = useVueFeatureFlags()
-const settingStore = useSettingStore()
-const classicStyle = computed(
-  () => settingStore.get('Comfy.NodeMenu.Style') === 'classic',
-)
+const classicStyle = computed(() => nodeMenuStyle.value === 'classic')
 const classicLook = computed(
-  () => !shouldRenderVueNodes.value || classicStyle.value,
+  () =>
+    classicStyle.value ||
+    (nodeMenuStyle.value !== 'standard' && !shouldRenderVueNodes.value),
 )
 
 const worldPosition = ref({ x: 0, y: 0 })
 
 const lgCanvas = canvasStore.getCanvas()
+const MENU_REFERENCE_SIZE = 1
 const menuReference = {
   contextElement: lgCanvas.canvas,
   getBoundingClientRect() {
@@ -62,8 +63,8 @@ const menuReference = {
     return new DOMRect(
       (worldPosition.value.x + offset[0]) * scale + left,
       (worldPosition.value.y + offset[1]) * scale + top,
-      1,
-      1,
+      MENU_REFERENCE_SIZE,
+      MENU_REFERENCE_SIZE,
     )
   },
 }
@@ -73,26 +74,28 @@ const menuTitle = ref<string>()
 
 const CLASSIC_CURSOR_INSET = 10
 const CLASSIC_TITLE_HEIGHT = 20
+const classicPlacement = ref(false)
 
-function classicMenuOrigin({ x, y }: { x: number; y: number }) {
+const classicPlacementProps = computed(() => {
+  if (!classicPlacement.value) return {}
   const titleHeight = menuTitle.value ? CLASSIC_TITLE_HEIGHT : 0
   return {
-    x: x - CLASSIC_CURSOR_INSET,
-    y: y - CLASSIC_CURSOR_INSET - titleHeight,
+    sideOffset: -(MENU_REFERENCE_SIZE + CLASSIC_CURSOR_INSET + titleHeight),
+    alignOffset: -CLASSIC_CURSOR_INSET,
+    sideFlip: false,
+    prioritizePosition: true,
+    sticky: 'always',
   }
-}
+})
 
-function opensBeforeRelease(event: Event) {
-  return event.type === 'contextmenu'
+function isCanvasPress(event: Event) {
+  return event.type === 'pointerdown'
 }
 
 function placeAtEvent(event: Event) {
   if (event.type === 'contextmenu') event.preventDefault()
-  const anchor = getMenuAnchorPosition(event)
-  const { x, y } =
-    classicStyle.value && !opensBeforeRelease(event)
-      ? classicMenuOrigin(anchor)
-      : anchor
+  classicPlacement.value = classicStyle.value && isCanvasPress(event)
+  const { x, y } = getMenuAnchorPosition(event)
   const { left, top } = lgCanvas.canvas.getBoundingClientRect()
   const { scale, offset } = lgCanvas.ds
   worldPosition.value = {

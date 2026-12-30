@@ -62,14 +62,18 @@ has no field.
 The design-system menu marks its parts with `data-part`. The Classic theme
 preset uses them to give the Vue menus the native menu's metrics: 12px rows,
 square corners, and a `>` with a cyan edge on submenu rows. The graph menus
-also take this look whenever nodes render on the litegraph canvas, whatever the
-theme, so they match the canvas around them. Other menus and themes keep the
+also take this look when nodes render on the litegraph canvas under the Auto
+node menu style, whatever the theme, so they match the canvas around them, and
+under the Classic style in either renderer. Other menus and themes keep the
 design-system look.
 
 On the litegraph canvas the node menu also keeps the native menu's order:
 widget items first, then the node's own actions, Bypass and copies, and Delete
-last. `CLASSIC_NODE_MENU_SECTIONS` holds that order beside the Vue nodes order,
-so dropping it later removes one table and the renderer check that picks it.
+last. `LITEGRAPH_NODE_MENU_SECTIONS` holds that order beside the Vue nodes
+order, and the `Comfy.NodeMenu.Style` setting picks it under Auto on the
+litegraph canvas. `CLASSIC_NODE_MENU` is a separate preset that restores the
+menu from before the Vue port: its order, wording, and Mode and Properties
+submenus.
 
 ## Alternatives
 

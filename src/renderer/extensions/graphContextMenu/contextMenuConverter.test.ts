@@ -12,40 +12,46 @@ import {
   NODE_MENU_SECTIONS,
 } from './nodeMenu'
 
+const { t } = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en },
+}).global
+
 describe('core node menu sections', () => {
   it.for(['en', 'fr'])(
     'orders core sections independently of labels in %s',
     (locale) => {
-      const { t } = createI18n({
+      const { t: localized } = createI18n({
         legacy: false,
         locale,
         messages: { en, fr },
       }).global
       const options: MenuOption[] = [
-        { id: 'delete', label: t('contextMenu.Delete') },
-        { id: 'color', label: t('contextMenu.Color') },
-        { id: 'pin', label: t('contextMenu.Unpin') },
-        { id: 'copy', label: t('contextMenu.Copy') },
-        { id: 'openImage', label: t('contextMenu.Open Image') },
+        { id: 'delete', label: localized('contextMenu.Delete') },
+        { id: 'color', label: localized('contextMenu.Color') },
+        { id: 'pin', label: localized('contextMenu.Unpin') },
+        { id: 'copy', label: localized('contextMenu.Copy') },
+        { id: 'openImage', label: localized('contextMenu.Open Image') },
         { id: 'widget:graph:1:seed:favorite', label: 'Favorite seed' },
       ]
 
       expect(
-        buildStructuredMenu(options, 'Extensions').map(
+        buildStructuredMenu(options, localized).map(
           (option) => option.label ?? option.type,
         ),
       ).toEqual([
-        t('contextMenu.Open Image'),
+        localized('contextMenu.Open Image'),
         'divider',
-        t('contextMenu.Copy'),
+        localized('contextMenu.Copy'),
         'divider',
-        t('contextMenu.Unpin'),
+        localized('contextMenu.Unpin'),
         'divider',
-        t('contextMenu.Color'),
+        localized('contextMenu.Color'),
         'divider',
         'Favorite seed',
         'divider',
-        t('contextMenu.Delete'),
+        localized('contextMenu.Delete'),
       ])
     },
   )
@@ -65,7 +71,7 @@ describe('core node menu sections', () => {
     ]
 
     expect(
-      buildStructuredMenu(options, 'Extensions', {
+      buildStructuredMenu(options, t, {
         layout: LITEGRAPH_NODE_MENU_SECTIONS,
       }).map((option) => option.label ?? option.type),
     ).toEqual([
@@ -93,61 +99,60 @@ describe('core node menu sections', () => {
     expect(litegraphEntries).toHaveLength(defaultEntries.length)
   })
 
-  it.for([
-    { collapsed: false, label: 'Minimize Node', collapseLabel: 'Collapse' },
-    { collapsed: true, label: 'Expand Node', collapseLabel: 'Expand' },
-  ])(
-    'restores the original litegraph order and wording when collapsed is $collapsed',
-    ({ collapsed, label, collapseLabel }) => {
-      const { t } = createI18n({
-        legacy: false,
-        locale: 'en',
-        messages: { en },
-      }).global
-      const options: MenuOption[] = [
-        { id: 'delete', label: 'Delete' },
-        { id: 'duplicate', label: 'Duplicate' },
-        { label: 'Promote seed' },
-        { id: 'maskEditor', label: 'Open in Mask Editor' },
-        { id: 'bypass', label: 'Remove Bypass' },
-        { id: 'color', label: 'Color' },
-        { id: 'pin', label: 'Unpin' },
-        { id: 'collapse', label, toggled: collapsed },
-        { id: 'rename', label: 'Rename' },
-        { id: 'copy', label: 'Copy' },
-        { id: 'runBranch', label: 'Run Branch' },
-        { id: 'nodeInfo', label: 'Node Info' },
-        { id: 'convertSubgraph', label: 'Convert to Subgraph' },
-        { id: 'openImage', label: 'Open Image' },
-        { id: 'widget:graph:1:seed:favorite', label: 'Favorite seed' },
-        { id: 'disconnectSlotLinks', label: 'Disconnect Links' },
-      ]
+  it('restores the original litegraph order and wording under the classic style', () => {
+    const options: MenuOption[] = [
+      { id: 'delete', label: 'Delete' },
+      { id: 'duplicate', label: 'Duplicate' },
+      { label: 'Promote seed' },
+      { id: 'maskEditor', label: 'Open in Mask Editor' },
+      { id: 'bypass', label: 'Remove Bypass' },
+      { id: 'color', label: 'Color' },
+      { id: 'pin', label: 'Unpin' },
+      { id: 'collapse', label: 'Minimize Node' },
+      { id: 'rename', label: 'Rename' },
+      { id: 'copy', label: 'Copy' },
+      { id: 'runBranch', label: 'Run Branch' },
+      { id: 'nodeInfo', label: 'Node Info' },
+      { id: 'convertSubgraph', label: 'Convert to Subgraph' },
+      { id: 'openImage', label: 'Open Image' },
+      { id: 'widget:graph:1:seed:favorite', label: 'Favorite seed' },
+      { id: 'disconnectSlotLinks', label: 'Disconnect Links' },
+    ]
 
-      expect(
-        buildStructuredMenu(options, 'Extensions', CLASSIC_NODE_MENU, t).map(
-          (option) => option.label ?? option.type,
-        ),
-      ).toEqual([
-        'Disconnect Links',
-        'divider',
-        'Favorite seed',
-        'Promote seed',
-        'Open Image',
-        'Convert to Subgraph',
-        'divider',
-        'Title',
-        collapseLabel,
-        'Unpin',
-        'Colors',
-        'divider',
-        'Bypass',
-        'Open in MaskEditor | Image Canvas',
-        'Clone',
-        'divider',
-        'Remove',
-      ])
-    },
-  )
+    expect(
+      buildStructuredMenu(options, t, CLASSIC_NODE_MENU).map(
+        (option) => option.label ?? option.type,
+      ),
+    ).toEqual([
+      'Disconnect Links',
+      'divider',
+      'Favorite seed',
+      'Promote seed',
+      'Open Image',
+      'Convert to Subgraph',
+      'divider',
+      'Title',
+      'Collapse',
+      'Unpin',
+      'Colors',
+      'divider',
+      'Bypass',
+      'Open in MaskEditor | Image Canvas',
+      'Clone',
+      'divider',
+      'Remove',
+    ])
+  })
+
+  it('names the collapse item Expand under the classic style when the node is collapsed', () => {
+    expect(
+      buildStructuredMenu(
+        [{ id: 'collapse', label: 'Expand Node', toggled: true }],
+        t,
+        CLASSIC_NODE_MENU,
+      ).map((option) => option.label),
+    ).toEqual(['Expand'])
+  })
 
   it.for([
     {
@@ -169,7 +174,7 @@ describe('core node menu sections', () => {
       ],
     },
   ])(
-    'shows icons and shortcut hints only when the $style style keeps decorations',
+    'shows icons and shortcut hints only when the $style style keeps them',
     ({ profile, expected }) => {
       const options: MenuOption[] = [
         {
@@ -184,7 +189,7 @@ describe('core node menu sections', () => {
       ]
 
       expect(
-        buildStructuredMenu(options, 'Extensions', profile).map(
+        buildStructuredMenu(options, t, profile).map(
           ({ icon, shortcut, submenu }) => ({
             icon,
             shortcut,
@@ -212,7 +217,7 @@ describe('core node menu sections', () => {
     'avoids empty sections and stray dividers for $name',
     ({ options, expected }) => {
       expect(
-        buildStructuredMenu(options, 'Extensions').map(
+        buildStructuredMenu(options, t).map(
           (option) => option.label ?? option.type,
         ),
       ).toEqual(expected)

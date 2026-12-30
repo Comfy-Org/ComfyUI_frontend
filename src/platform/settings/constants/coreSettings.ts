@@ -721,7 +721,7 @@ export const CORE_SETTINGS: SettingParams[] = [
     category: ['LiteGraph', 'Node', 'NodeMenuStyle'],
     name: 'Node context menu style',
     tooltip:
-      'Auto follows the node renderer. Classic restores the order and wording of the original litegraph node menu.',
+      'Auto follows the node renderer. Standard always uses the Nodes 2.0 menu. Classic restores the look, order, and wording of the original litegraph node menu.',
     type: 'combo',
     options: ['auto', 'standard', 'classic'],
     defaultValue: 'auto',

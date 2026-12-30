@@ -56,34 +56,32 @@ export const NODE_MENU_SECTIONS = {
 type CoreNodeMenuEntry =
   (typeof NODE_MENU_SECTIONS)[keyof typeof NODE_MENU_SECTIONS][number]
 
-type ClassicOnlyEntry = 'mode' | 'properties'
+type LegacyNodeMenuEntry = 'mode' | 'properties'
 
 type NodeMenuEntry =
   | CoreNodeMenuEntry
-  | ClassicOnlyEntry
+  | LegacyNodeMenuEntry
   | typeof EXTENSION_ITEMS
 
 export type NodeMenuItemId =
   | Exclude<CoreNodeMenuEntry, typeof WIDGET_ITEMS>
-  | ClassicOnlyEntry
+  | LegacyNodeMenuEntry
   | `widget:${string}`
 
-/** Named groups of node menu entries, in display order, ending with the Delete group. Without an `extensions` entry, extension items get their own headed group before Delete. */
+/** Named groups of node menu entries, in display order, ending with the Delete group. */
 export type NodeMenuLayout = Record<string, readonly NodeMenuEntry[]> & {
   delete: readonly NodeMenuEntry[]
 }
 
 type NodeMenuLabel = string | { off: string; on: string }
 
-/** How the node menu orders and names its core items. */
 export interface NodeMenuProfile {
   layout: NodeMenuLayout
   labels?: Partial<Record<NodeMenuItemId, NodeMenuLabel>>
-  /** Whether items show icons and shortcut hints. */
-  decorations?: boolean
+  iconsAndShortcuts?: boolean
 }
 
-/** The node menu order the litegraph renderer uses under the automatic style. */
+/** The node menu order of litegraph's native menu, for the litegraph renderer. */
 export const LITEGRAPH_NODE_MENU_SECTIONS = {
   slot: NODE_MENU_SECTIONS.slot,
   media: NODE_MENU_SECTIONS.media,
@@ -114,8 +112,7 @@ export const LITEGRAPH_NODE_MENU_SECTIONS = {
   delete: ['delete'],
 } as const satisfies NodeMenuLayout
 
-/** The exact order and wording of litegraph's original node menu; items it never had are left out. */
-export const CLASSIC_NODE_MENU: NodeMenuProfile = {
+export const CLASSIC_NODE_MENU = {
   layout: {
     slot: NODE_MENU_SECTIONS.slot,
     header: [
@@ -158,12 +155,12 @@ export const CLASSIC_NODE_MENU: NodeMenuProfile = {
     color: 'contextMenu.Colors',
     shape: 'contextMenu.Shapes',
     bypass: 'contextMenu.Bypass',
-    maskEditor: 'contextMenu.Open in MaskEditor Image Canvas',
+    maskEditor: 'contextMenu.Open in MaskEditor | Image Canvas',
     duplicate: 'contextMenu.Clone',
     delete: 'contextMenu.Remove',
   },
-  decorations: false,
-}
+  iconsAndShortcuts: false,
+} as const satisfies NodeMenuProfile
 
 /** Whether a layout entry stands for the clicked widget's items rather than one item. */
 export function isWidgetItems(
@@ -172,7 +169,6 @@ export function isWidgetItems(
   return entry === WIDGET_ITEMS
 }
 
-/** Whether a layout entry marks where extension items go. */
 export function isExtensionItems(
   entry: NodeMenuEntry,
 ): entry is typeof EXTENSION_ITEMS {

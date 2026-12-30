@@ -7,6 +7,7 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { setBackendNodeText } from '@/i18n'
 import {
   LGraph,
@@ -18,6 +19,7 @@ import {
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   showGraphMenuItems,
@@ -27,7 +29,10 @@ import {
 import { useDialogService } from '@/services/dialogService'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import {
+  createMockLoadedWorkflow,
+  createTestLink,
+} from '@/utils/__tests__/litegraphTestUtils'
 
 import NodeContextMenu from './NodeContextMenu.vue'
 
@@ -116,18 +121,28 @@ describe('NodeContextMenu', () => {
     expect(node.title).toBe('Extension executed')
   })
 
-  async function openClassicNodeMenu(nodes: LGraphNode[]) {
+  type NodeMenuStyle = 'auto' | 'standard' | 'classic'
+
+  async function openNodeMenu(
+    items: (LGraphNode | LGraphGroup)[],
+    {
+      style = 'classic',
+      vueNodes = false,
+    }: { style?: NodeMenuStyle; vueNodes?: boolean } = {},
+  ) {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
       skip_events: true,
       skip_render: true,
     })
-    for (const node of nodes) graph.add(node)
+    for (const item of items) graph.add(item)
     const canvasStore = useCanvasStore()
     canvasStore.canvas = canvas
     canvasStore.currentGraph = graph
-    canvas.selectItems(nodes)
-    useSettingStore().settingValues['Comfy.NodeMenu.Style'] = 'classic'
+    canvas.selectItems(items)
+    const { settingValues } = useSettingStore()
+    settingValues['Comfy.NodeMenu.Style'] = style
+    settingValues['Comfy.VueNodes.Enabled'] = vueNodes
     await nextTick()
     render(NodeContextMenu, {
       global: {
@@ -139,29 +154,39 @@ describe('NodeContextMenu', () => {
     showNodeOptions(
       new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
     )
-    await screen.findByRole('menu')
+    return screen.findByRole('menu')
+  }
+
+  function menuItemLabels() {
+    return screen
+      .getAllByRole('menuitem')
+      .map((item) => item.getAttribute('aria-label'))
+  }
+
+  async function chooseProperty(keys: string[]) {
+    const user = userEvent.setup()
+    await user.hover(screen.getByRole('menuitem', { name: 'Properties' }))
+    await user.keyboard('{ArrowRight}')
+    await screen.findAllByRole('menuitem', { name: /./ })
+    for (const key of keys) await user.keyboard(key)
   }
 
   it('renders the original litegraph menu below extension items under the classic style', async () => {
     const node = new LGraphNode('Classic node')
     node.getExtraMenuOptions = () => [{ content: 'Extension action' }]
     node.addProperty('label', 'start', 'string')
+    node.flags.collapsed = true
 
-    await openClassicNodeMenu([node])
+    await openNodeMenu([node])
 
-    expect(
-      screen
-        .getAllByRole('menuitem')
-        .map((item) => item.getAttribute('aria-label')),
-    ).toEqual([
+    expect(menuItemLabels()).toEqual([
       'Extension action',
       'Convert to Subgraph',
       'Properties',
       'Properties Panel',
       'Title',
       'Mode',
-      'Resize',
-      'Collapse',
+      'Expand',
       'Pin',
       'Colors',
       'Shapes',
@@ -172,12 +197,70 @@ describe('NodeContextMenu', () => {
     ])
   })
 
+  it.for([
+    {
+      name: 'standard on the litegraph canvas',
+      style: 'standard',
+      vueNodes: false,
+      items: () => [new LGraphNode('Styled node')],
+      look: null,
+      leading: ['Rename', 'Copy', 'Duplicate'],
+    },
+    {
+      name: 'auto with Vue nodes',
+      style: 'auto',
+      vueNodes: true,
+      items: () => [new LGraphNode('Styled node')],
+      look: null,
+      leading: ['Rename', 'Copy', 'Duplicate'],
+    },
+    {
+      name: 'classic with Vue nodes',
+      style: 'classic',
+      vueNodes: true,
+      items: () => [new LGraphNode('Styled node')],
+      look: 'classic',
+      leading: ['Convert to Subgraph', 'Properties', 'Title'],
+    },
+    {
+      name: 'classic with only groups selected',
+      style: 'classic',
+      vueNodes: false,
+      items: () => [new LGraphGroup('First'), new LGraphGroup('Second')],
+      look: 'classic',
+      leading: ['Convert to Subgraph', 'Rename'],
+    },
+  ] as const)(
+    'orders and styles the menu for $name',
+    async ({ style, vueNodes, items, look, leading }) => {
+      const menu = await openNodeMenu(items(), { style, vueNodes })
+
+      expect({
+        look: menu.getAttribute('data-menu-look'),
+        leading: menuItemLabels().slice(0, leading.length),
+      }).toEqual({ look, leading })
+    },
+  )
+
+  it('keeps the browser context menu closed over the node menu', async () => {
+    const menu = await openNodeMenu([new LGraphNode('Node')])
+
+    expect(
+      menu.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+      ),
+    ).toBe(false)
+  })
+
   it('sets every selected node to the mode chosen from the classic Mode submenu', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const user = userEvent.setup()
     const first = new LGraphNode('First')
     const second = new LGraphNode('Second')
 
-    await openClassicNodeMenu([first, second])
+    await openNodeMenu([first, second])
+    expect(
+      screen.getByRole('menuitem', { name: 'Properties' }),
+    ).toHaveAttribute('aria-disabled', 'true')
     await user.hover(screen.getByRole('menuitem', { name: 'Mode' }))
     await user.keyboard('{ArrowRight}')
     await screen.findByRole('menuitem', { name: 'Never' })
@@ -189,48 +272,119 @@ describe('NodeContextMenu', () => {
     ])
   })
 
-  it('shows property values in the classic Properties submenu and sets a chosen enum value', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 })
-    const node = new LGraphNode('Properties node')
-    node.addProperty('quality', 'low', 'enum', { values: ['low', 'high'] })
-    node.addProperty('enabled', false, 'boolean')
-
-    await openClassicNodeMenu([node])
-    await user.hover(screen.getByRole('menuitem', { name: 'Properties' }))
-    await user.keyboard('{ArrowRight}')
-    expect(
-      await screen.findByRole('menuitem', { name: /enabled/ }),
-    ).toHaveTextContent('false')
-    await user.keyboard('q{ArrowRight}')
-    await screen.findByRole('menuitem', { name: 'high' })
-    await user.keyboard('h{Enter}')
-
-    expect(node.properties.quality).toBe('high')
-  })
-
   it.for([
-    { entry: '2.5', expected: 2.5 },
-    { entry: '  ', expected: 7 },
-    { entry: 'not a number', expected: 7 },
-    { entry: '1e999', expected: 7 },
+    {
+      name: 'a listed enum value',
+      keys: ['q{ArrowRight}', 'h{Enter}'],
+      expected: { quality: 'high', rank: 1, enabled: false },
+    },
+    {
+      name: 'the value mapped to an enum label',
+      keys: ['r{ArrowRight}', 'h{Enter}'],
+      expected: { quality: 'low', rank: 2, enabled: false },
+    },
+    {
+      name: 'the opposite boolean',
+      keys: ['e{Enter}'],
+      expected: { quality: 'low', rank: 1, enabled: true },
+    },
   ])(
-    'sets a numeric property from the classic Properties prompt only when "$entry" is a finite number',
-    async ({ entry, expected }) => {
-      const user = userEvent.setup({ pointerEventsCheck: 0 })
-      vi.mocked(useDialogService().prompt).mockResolvedValue(entry)
-      const node = new LGraphNode('Numeric node')
-      node.addProperty('strength', 7, 'number')
+    'sets $name from the classic Properties submenu',
+    async ({ keys, expected }) => {
+      const node = new LGraphNode('Properties node')
+      node.addProperty('quality', 'low', 'enum', { values: ['low', 'high'] })
+      node.addProperty('rank', 1, 'enum', { values: { Low: 1, High: 2 } })
+      node.addProperty('enabled', false, 'boolean')
 
-      await openClassicNodeMenu([node])
-      await user.hover(screen.getByRole('menuitem', { name: 'Properties' }))
-      await user.keyboard('{ArrowRight}')
-      await screen.findByRole('menuitem', { name: /strength/ })
-      await user.keyboard('s{Enter}')
+      await openNodeMenu([node])
+      await chooseProperty([])
+      expect(
+        screen.getByRole('menuitem', { name: /enabled/ }),
+      ).toHaveTextContent('false')
+      await chooseProperty(keys)
 
-      await waitFor(() => expect(useDialogService().prompt).toHaveBeenCalled())
-      await waitFor(() => expect(node.properties.strength).toBe(expected))
+      await waitFor(() => expect(node.properties).toEqual(expected))
     },
   )
+
+  const invalidNumber = 'Enter a finite number for this property'
+  const invalidJson = 'Enter valid JSON for this property'
+  it.for([
+    { type: 'number', initial: 7, entry: '2.5', value: 2.5, errors: [] },
+    {
+      type: 'number',
+      initial: 7,
+      entry: '  ',
+      value: 7,
+      errors: [invalidNumber],
+    },
+    {
+      type: 'number',
+      initial: 7,
+      entry: 'not a number',
+      value: 7,
+      errors: [invalidNumber],
+    },
+    {
+      type: 'number',
+      initial: 7,
+      entry: '1e999',
+      value: 7,
+      errors: [invalidNumber],
+    },
+    {
+      type: 'string',
+      initial: 'start',
+      entry: 'a b',
+      value: 'a b',
+      errors: [],
+    },
+    { type: 'array', initial: [1], entry: '[2,3]', value: [2, 3], errors: [] },
+    {
+      type: 'array',
+      initial: [1],
+      entry: '[2,',
+      value: [1],
+      errors: [invalidJson],
+    },
+  ])(
+    'stores "$entry" from the classic Properties prompt for a $type property as $value',
+    async ({ type, initial, entry, value, errors }) => {
+      vi.mocked(useDialogService().prompt).mockResolvedValue(entry)
+      const node = new LGraphNode('Prompted node')
+      node.addProperty('field', initial, type)
+
+      await openNodeMenu([node])
+      await chooseProperty(['f{Enter}'])
+
+      await waitFor(() =>
+        expect({
+          value: node.properties.field,
+          errors: useToast().toasts.map((toast) => toast.description),
+        }).toEqual({ value, errors }),
+      )
+    },
+  )
+
+  it('captures an undo checkpoint after a prompted property edit resolves', async () => {
+    const workflow = createMockLoadedWorkflow()
+    useWorkflowStore().activeWorkflow = workflow
+    const captured: unknown[] = []
+    vi.mocked(workflow.changeTracker.captureCanvasState).mockImplementation(
+      () => {
+        captured.push(node.properties.strength)
+        return true
+      },
+    )
+    vi.mocked(useDialogService().prompt).mockResolvedValue('2.5')
+    const node = new LGraphNode('Numeric node')
+    node.addProperty('strength', 7, 'number')
+
+    await openNodeMenu([node])
+    await chooseProperty(['s{Enter}'])
+
+    await waitFor(() => expect(captured.at(-1)).toBe(2.5))
+  })
 
   it('opens the litegraph properties panel for the right-clicked node', async () => {
     const canvasElement = createTestCanvasElement()

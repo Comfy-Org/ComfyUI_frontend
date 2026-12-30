@@ -13,17 +13,16 @@ import type { MenuOption, SubMenuOption } from './menuOption'
 
 export function buildStructuredMenu(
   options: MenuOption[],
-  extensionsLabel: string,
-  { layout, labels = {}, decorations = true }: NodeMenuProfile = {
+  translate: (key: string) => string,
+  { layout, labels = {}, iconsAndShortcuts = true }: NodeMenuProfile = {
     layout: NODE_MENU_SECTIONS,
   },
-  translate: (key: string) => string = (key) => key,
 ): MenuOption[] {
   const core = new Map<NodeMenuItemId, MenuOption>()
   const extensions: MenuOption[] = []
   for (const entry of options) {
     if (entry.type === 'divider' || entry.type === 'category') continue
-    const option = decorations ? entry : withoutDecorations(entry)
+    const option = iconsAndShortcuts ? entry : withoutIconsAndShortcuts(entry)
     if (option.id) core.set(option.id, relabel(option, labels, translate))
     else extensions.push(option)
   }
@@ -47,7 +46,7 @@ export function buildStructuredMenu(
     extensions.length && !placesExtensions
       ? [
           {
-            label: extensionsLabel,
+            label: translate('contextMenu.Extensions'),
             type: 'category',
             disabled: true,
           } satisfies MenuOption,
@@ -74,7 +73,7 @@ function relabel(
   return { ...option, label: translate(key) }
 }
 
-function withoutDecorations(option: MenuOption): MenuOption {
+function withoutIconsAndShortcuts(option: MenuOption): MenuOption {
   return {
     ...option,
     icon: undefined,

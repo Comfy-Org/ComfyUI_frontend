@@ -2,6 +2,7 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.describe('Classic node menu', { tag: ['@canvas', '@node'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {
@@ -9,7 +10,7 @@ test.describe('Classic node menu', { tag: ['@canvas', '@node'] }, () => {
   })
 
   test.describe('on the litegraph canvas', () => {
-    test('opens the classic menu where litegraph did, offset from where auto opens it', async ({
+    test('opens the classic menu 10px left of and 30px above the cursor, where litegraph did', async ({
       comfyPage,
     }) => {
       const ksampler = (
@@ -19,29 +20,58 @@ test.describe('Classic node menu', { tag: ['@canvas', '@node'] }, () => {
       const cursor = await comfyPage.canvasOps.toAbsolute(
         await ksampler.getTitlePosition(),
       )
-      const { mouse } = comfyPage.page
       const menu = comfyPage.contextMenu.ariaMenu
 
-      await mouse.click(cursor.x, cursor.y, { button: 'right' })
-      await expect(menu).toBeVisible()
-      await expect
-        .poll(() => comfyPage.contextMenu.distanceFrom(cursor), {
-          message: 'auto opens the menu at the cursor',
-        })
-        .toBeLessThan(5)
-      const autoBox = await menu.boundingBox()
-      await comfyPage.page.keyboard.press('Escape')
-      await expect(menu).toBeHidden()
+      await test.step('auto opens the menu at the cursor', async () => {
+        await comfyPage.canvasOps.rightClick(cursor.x, cursor.y)
+        await expect(menu).toBeVisible()
+        await expect
+          .poll(() => comfyPage.contextMenu.distanceFrom(cursor))
+          .toBeLessThan(5)
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(menu).toBeHidden()
+      })
 
+      await test.step('classic opens it up and left of the cursor', async () => {
+        await comfyPage.settings.setSetting('Comfy.NodeMenu.Style', 'classic')
+        await comfyPage.canvasOps.rightClick(cursor.x, cursor.y)
+
+        await expect
+          .poll(async () => {
+            const box = await menu.boundingBox()
+            return box && { x: box.x - cursor.x, y: box.y - cursor.y }
+          })
+          .toEqual({ x: -10, y: -30 })
+        await expectElementScreenshot(menu, 'classic-node-menu.png')
+      })
+    })
+
+    test('a second click on More Options closes the classic menu without running an item', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.settings.setSetting('Comfy.Canvas.SelectionToolbox', true)
       await comfyPage.settings.setSetting('Comfy.NodeMenu.Style', 'classic')
-      await mouse.click(cursor.x, cursor.y, { button: 'right' })
+      const ksampler = (
+        await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
+      )[0]
+      await ksampler.centerOnNode()
+      await ksampler.click('title')
+      const moreOptions = comfyPage.selectionToolbox.getByRole('button', {
+        name: 'More Options',
+        exact: true,
+      })
 
+      await moreOptions.click()
+      await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
+      await moreOptions.click()
+
+      await expect(comfyPage.contextMenu.ariaMenu).toBeHidden()
       await expect
-        .poll(async () => {
-          const box = await menu.boundingBox()
-          return box && { x: box.x - autoBox!.x, y: box.y - autoBox!.y }
-        })
-        .toEqual({ x: -10, y: -30 })
+        .poll(
+          async () =>
+            (await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')).length,
+        )
+        .toBe(1)
     })
   })
 
@@ -62,16 +92,20 @@ test.describe('Classic node menu', { tag: ['@canvas', '@node'] }, () => {
       const { mouse } = comfyPage.page
       await mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2)
 
-      await mouse.down({ button: 'right' })
-      await expect(
-        comfyPage.contextMenu.ariaMenu,
-        'the menu opens on press, before the release',
-      ).toBeVisible()
-      await mouse.up({ button: 'right' })
+      await test.step('the menu opens on press', async () => {
+        await mouse.down({ button: 'right' })
+        await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
+      })
 
-      await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
-      await expect(comfyPage.vueNodes.getNodeByTitle('KSampler')).toHaveCount(1)
-      await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
+      await test.step('the release leaves the menu open and the graph unchanged', async () => {
+        await mouse.up({ button: 'right' })
+
+        await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
+        await expect(comfyPage.vueNodes.getNodeByTitle('KSampler')).toHaveCount(
+          1,
+        )
+        await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
+      })
     })
   })
 })

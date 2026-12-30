@@ -139,6 +139,7 @@ export function useMoreOptionsMenu() {
 
   const canvasStore = useCanvasStore()
   const settingStore = useSettingStore()
+  const nodeMenuStyle = computed(() => settingStore.get('Comfy.NodeMenu.Style'))
   const nodeOutputStore = useNodeOutputStore()
   const { can } = useProjectPermissions()
 
@@ -203,7 +204,9 @@ export function useMoreOptionsMenu() {
       selectedGroups.length === 1 && selectedNodes.value.length === 0
         ? selectedGroups[0]
         : null
-    const profile = nodeMenuProfile(groupContext !== null)
+    const classic =
+      nodeMenuStyle.value === 'classic' && selectedNodes.value.length > 0
+    const profile = nodeMenuProfile(classic)
     const hasSubgraphsSelected = hasSubgraphs.value
 
     const node: LGraphNode | undefined =
@@ -309,7 +312,7 @@ export function useMoreOptionsMenu() {
         action: () => canvasStore.getCanvas().showShowNodePanel(node),
       })
     }
-    if (node && profile === CLASSIC_NODE_MENU) {
+    if (node && classic) {
       options.push(classicMenuOptions.getModeOption(selectedNodes.value, bump))
       options.push(classicMenuOptions.getPropertiesOption(node, bump))
     }
@@ -385,13 +388,12 @@ export function useMoreOptionsMenu() {
       ),
     )
 
-    return buildStructuredMenu(options, t('contextMenu.Extensions'), profile, t)
+    return buildStructuredMenu(options, t, profile)
   })
 
-  function nodeMenuProfile(isGroupMenu: boolean): NodeMenuProfile {
-    const style = settingStore.get('Comfy.NodeMenu.Style')
-    if (style === 'classic' && !isGroupMenu) return CLASSIC_NODE_MENU
-    if (style === 'standard' || shouldRenderVueNodes.value)
+  function nodeMenuProfile(classic: boolean): NodeMenuProfile {
+    if (classic) return CLASSIC_NODE_MENU
+    if (nodeMenuStyle.value === 'standard' || shouldRenderVueNodes.value)
       return { layout: NODE_MENU_SECTIONS }
     return { layout: LITEGRAPH_NODE_MENU_SECTIONS }
   }
@@ -402,6 +404,7 @@ export function useMoreOptionsMenu() {
 
   return {
     menuOptions,
+    nodeMenuStyle,
     invocationContext,
     menuOptionsWithSubmenu,
     bump,
