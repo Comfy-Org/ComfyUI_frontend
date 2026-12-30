@@ -1553,7 +1553,9 @@
       "delete": "Ta bort",
       "removeJob": "Ta bort jobb",
       "copyErrorMessage": "Kopiera felmeddelande",
-      "reportError": "Rapportera fel"
+      "reportError": "Rapportera fel",
+      "askAgentAboutFailure": "Fråga agenten om det här felet",
+      "noWorkflowData": "Det gick inte att öppna jobbet som ett arbetsflöde. Försök igen om en liten stund."
     },
     "toggleJobHistory": "Växla jobbhistorik",
     "jobHistory": "Jobbhistorik",
@@ -1584,13 +1586,37 @@
         "secondsRange": "~{lo}–{hi} sekunder",
         "minutes": "~{count} minut | ~{count} minuter",
         "minutesRange": "~{lo}–{hi} minuter"
-      }
+      },
+      "askAgent": "Fråga agenten"
     },
     "held": {
       "deselectAll": "Avmarkera alla",
-      "selectedCount": "{count} markerade"
+      "selectedCount": "{count} markerade",
+      "cardDescription": "Jobb som väntar startar inte automatiskt, inte ens när budgeten höjs eller en ny månad börjar. Återuppta dem när du är redo.",
+      "cardDescriptionNoResume": "Jobb som väntar startar inte automatiskt. Kontakta en ägare av arbetsytan för att återuppta dem.",
+      "cardTitle": "{n} jobb väntar | {n} jobb väntar",
+      "checkUnavailable": "Det gick inte att kontrollera budgetarna. Försök igen om en liten stund.",
+      "dismiss": "Stäng",
+      "noFreeSlot": "För många jobb körs samtidigt. Försök återuppta igen när ett pågående jobb är klart.",
+      "notMoved": "Det gick inte att återuppta vissa jobb. Försök igen om en liten stund.",
+      "resultResumed": "{n} jobb återupptogs. | {n} jobb återupptogs.",
+      "resultStillHeld": "{n} väntar fortfarande. | {n} väntar fortfarande.",
+      "resume": "Återuppta",
+      "resumeAll": "Återuppta alla",
+      "resumeFailed": "Det gick inte att återuppta jobben. Försök igen om en liten stund.",
+      "resumeSelected": "Återuppta markerade",
+      "select": "Markera jobb",
+      "spendDenied": "Arbetsytan kan inte använda krediter just nu. Kontrollera krediter och fakturering och försök sedan återuppta igen.",
+      "stillOnHold": "Jobben väntar fortfarande"
     },
-    "onHold": "På vänt"
+    "onHold": "På vänt",
+    "downloadedOfTotal": "{downloaded} av {total}",
+    "downloadingModel": "Hämtar {name}",
+    "downloadingModelOf": "Hämtar {name} ({index} av {count})",
+    "failedToClearJobs": "Det gick inte att tömma jobblistan. Försök igen.",
+    "heldBudgetCheckUnavailable": "Väntar eftersom budgetarna inte kunde kontrolleras",
+    "heldBudgetUsedUp": "Budgeten är förbrukad",
+    "onBuild": "{detail} · {build}"
   },
   "menuLabels": {
     "File": "Arkiv",
@@ -5386,7 +5412,8 @@
         "toastTitleOneDeployment": "{nodeType} finns inte på {deployment}",
         "toastTitleManyDeployment": "Noderna finns inte på {deployment}",
         "toastMessageOneDeployment": "Ersätt noden eller välj en driftsättning som har den.",
-        "toastMessageManyDeployment": "Ersätt noderna eller välj en driftsättning som har dem."
+        "toastMessageManyDeployment": "Ersätt noderna eller välj en driftsättning som har dem.",
+        "displayMessageBuild": "Dessa noder finns inte på {build}. Lägg till deras paket där eller ersätt dem."
       },
       "swap_nodes": {
         "displayMessage": "Vissa noder kan ersättas med alternativ",
@@ -5410,7 +5437,8 @@
         "toastTitleOneDeployment": "{modelName} finns inte på {deployment}",
         "toastTitleManyDeployment": "Modellerna finns inte på {deployment}",
         "toastMessageOneDeployment": "Välj en annan modell eller en driftsättning som har den.",
-        "toastMessageManyDeployment": "Välj andra modeller eller en driftsättning som har dem."
+        "toastMessageManyDeployment": "Välj andra modeller eller en driftsättning som har dem.",
+        "displayMessageBuild": "Dessa modeller finns inte på {build}. Lägg till dem där eller öppna noden och välj en modell som redan finns."
       },
       "missing_media": {
         "displayMessage": "En nödvändig medieindata saknar vald fil.",
@@ -5736,69 +5764,151 @@
         "toastMessage": "Servrarna är upptagna just nu. Försök igen om en stund."
       },
       "budget_exceeded": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.unscopedNoDate"
       },
       "budget_exceeded_apiKey": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.apiKeyNoDate"
       },
       "budget_exceeded_deployment": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.deployment",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.deployment"
       },
       "budget_exceeded_user": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.userNoDate"
       },
       "budget_exceeded_workspace": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.workspaceNoDate"
       },
       "disk_error": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "Din diskyta är full. Frigör utrymme och kör igen.",
+        "title": "Disken är full",
+        "toastTitle": "Disken är full",
+        "toastMessage": "Din diskyta är full. Frigör utrymme och kör igen."
       },
       "file_not_found": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "En fil som körningen behöver hittades inte. Kontrollera sökvägen eller välj filen igen.",
+        "title": "Filen hittades inte",
+        "toastTitle": "Filen hittades inte",
+        "toastMessage": "En fil som körningen behöver hittades inte. Kontrollera sökvägen eller välj filen igen."
       },
       "gpu_error": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "Grafikkortet eller dess drivrutin rapporterade ett fel. Uppdatera grafikdrivrutinen, starta om ComfyUI och kör igen.",
+        "title": "GPU-fel",
+        "toastTitle": "GPU-fel",
+        "toastMessage": "Grafikkortet eller dess drivrutin rapporterade ett fel. Uppdatera grafikdrivrutinen, starta om ComfyUI och kör igen."
       },
       "invalid_vae_input": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "VAE-indata saknas. Den här kontrollpunkten har ingen VAE. Läs in en med en VAE-inläsare och anslut den.",
+        "title": "Ogiltiga VAE-indata",
+        "toastMessage": "{nodeName} saknar VAE-indata.",
+        "toastTitle": "Ogiltiga VAE-indata"
       },
       "missing_model": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} hittade inte modellen som behövs. Hämta modellen till rätt modellmapp och kör igen.",
+        "title": "Modellen hittades inte",
+        "toastTitle": "Modellen hittades inte",
+        "toastMessage": "{nodeName} hittade inte modellen som behövs. Hämta modellen till rätt modellmapp och kör igen."
       },
       "missing_python_package": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} behöver ett Python-paket som inte är installerat. Installera beroendena för det anpassade nodpaketet och starta sedan om ComfyUI.",
+        "title": "Python-paket saknas",
+        "toastMessage": "{nodeName} behöver ett Python-paket som inte är installerat.",
+        "toastTitle": "Python-paket saknas"
       },
       "model_compiler_error": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI:s modellkompilator misslyckades under körningen. Starta ComfyUI med alternativet --disable-comfy-compiler och kör igen.",
+        "title": "Modellkompilatorn misslyckades",
+        "toastTitle": "Modellkompilatorn misslyckades",
+        "toastMessage": "ComfyUI:s modellkompilator misslyckades under körningen. Starta ComfyUI med alternativet --disable-comfy-compiler och kör igen."
       },
       "model_file_unreadable": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "En modellfil är skadad eller bara delvis hämtad. Ta bort den och hämta den igen.",
+        "title": "Modellfilen är skadad",
+        "toastTitle": "Modellfilen är skadad",
+        "toastMessage": "En modellfil är skadad eller bara delvis hämtad. Ta bort den och hämta den igen."
       },
       "model_incompatible": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "Modellfilen lästes in men har fel typ för noden eller stöds inte av den här versionen av ComfyUI. Kontrollera modelltypen eller uppdatera ComfyUI och nodpaketet.",
+        "title": "Modellen stöds inte",
+        "toastTitle": "Modellen stöds inte",
+        "toastMessage": "Modellfilen lästes in men har fel typ för noden eller stöds inte av den här versionen av ComfyUI. Kontrollera modelltypen eller uppdatera ComfyUI och nodpaketet."
       },
       "network_error": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "ComfyUI kunde inte nå en server via nätverket. Kontrollera anslutningen och kör igen.",
+        "title": "Nätverksfel",
+        "toastMessage": "ComfyUI kunde inte nå en server via nätverket. Kontrollera anslutningen och kör igen.",
+        "toastTitle": "Nätverksfel"
       },
       "node_code_error": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} stötte på ett fel i sin egen kod. Uppdatera nodens anpassade nodpaket eller rapportera felet till dess utvecklare.",
+        "title": "Nodfel",
+        "toastMessage": "{nodeName} stötte på ett fel i sin egen kod. Uppdatera dess anpassade nodpaket eller rapportera felet till dess utvecklare.",
+        "toastTitle": "Nodfel"
       },
       "personal_wallet_insufficient_credits": {
         "itemLabel": "{nodeName}",
         "title": "För få krediter",
-        "toastTitle": "För få krediter"
+        "toastTitle": "För få krediter",
+        "message": "Den här körningen debiterades ditt personliga konto, där krediterna nu är slut.",
+        "toastMessage": "Den här körningen debiterades ditt personliga konto, där krediterna nu är slut."
       },
       "run_cancelled": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "Körningen avbröts innan den var klar.",
+        "title": "Körningen avbröts",
+        "toastTitle": "Körningen avbröts",
+        "toastMessage": "Körningen avbröts innan den var klar."
       },
       "run_stopped_by_node": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "{nodeName} stoppade körningen avsiktligt, till exempel för att en batch är klar.",
+        "title": "Noden stoppade körningen",
+        "toastTitle": "Noden stoppade körningen",
+        "toastMessage": "{nodeName} stoppade körningen avsiktligt, till exempel för att en batch är klar."
       },
       "server_out_of_memory": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "Arbetsflödet fick slut på minne på servern. Prova en kortare video, lägre upplösning eller en mindre batch och kör igen.",
+        "title": "Minnet tog slut",
+        "toastTitle": "Minnet tog slut",
+        "toastMessage": "Arbetsflödet fick slut på minne på servern. Prova en kortare video, lägre upplösning eller en mindre batch och kör igen."
       },
       "tensor_shape_mismatch": {
-        "itemLabel": "{nodeName}"
+        "itemLabel": "{nodeName}",
+        "message": "Två delar av arbetsflödet passar inte ihop. Ofta kommer en modell, LoRA eller textkodare från en annan modellfamilj. Kontrollera att alla passar med kontrollpunkten.",
+        "title": "Modellerna matchar inte",
+        "toastTitle": "Modellerna matchar inte",
+        "toastMessage": "Två delar av arbetsflödet passar inte ihop. Ofta kommer en modell, LoRA eller textkodare från en annan modellfamilj. Kontrollera att alla passar med kontrollpunkten."
       }
     },
     "promptErrors": {
