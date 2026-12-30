@@ -6197,7 +6197,9 @@
       "leadBound": "Comfy Agent vill köra det här arbetsflödet.",
       "answerFailed": "Det gick inte att skicka ditt svar. Läs in sidan igen och försök igen.",
       "answerUncertain": "Det gick inte att bekräfta att ditt svar nådde agenten. Det kan ändå ha tillämpats. Läs in sidan igen för att se aktuell status.",
-      "answerSuperseded": "Detta har redan besvarats någon annanstans, så det svaret användes i stället för ditt."
+      "answerSuperseded": "Detta har redan besvarats någon annanstans, så det svaret användes i stället för ditt.",
+      "answerAcceptedUnconfirmed": "Ditt svar nådde agenten, men vi kunde inte bekräfta om det var svaret som användes. Läs in sidan igen för att se läget.",
+      "estimateAtLeast": "Beräknad kostnad: minst {credits} krediter"
     },
     "extensionChange": {
       "disabled": "Stängde av nodpaketet {pack}",
@@ -6497,7 +6499,15 @@
       "loadError": "Det gick inte att läsa in din inställning för Agent. Försök igen.",
       "signInError": "Det gick inte att öppna inloggningen. Försök igen.",
       "saveError": "Det gick inte att spara din inställning. Försök igen.",
-      "tryAgain": "Försök igen"
+      "tryAgain": "Försök igen",
+      "contactForm": "kontaktformuläret",
+      "errorContact": "Kontrollera anslutningen och försök igen. Om problemen kvarstår kan du använda {contactForm}.",
+      "errorTitle": "Det gick inte att starta Comfy Agent",
+      "loadErrorTitle": "Det gick inte att läsa in dina agentinställningar",
+      "paidBadge": "Betalfunktion · använder krediter",
+      "signInErrorTitle": "Det gick inte att öppna inloggningen",
+      "skippedQueuedSend": "Ditt köade meddelande skickades inte. Agenten behöver ditt godkännande innan den kan svara.",
+      "skippedSend": "Agenten behöver ditt godkännande innan den kan svara. Skicka igen för att välja."
     },
     "paywall": {
       "title": "Krediterna är slut",
@@ -6514,7 +6524,12 @@
     },
     "compare": {
       "after": "Efter",
-      "before": "Före"
+      "before": "Före",
+      "divider": "Fördelare mellan före och efter för {name}",
+      "inspect": "Granska före och efter",
+      "lightboxDescription": "Rulla eller nyp för att zooma, dra för att panorera och dra i avdelaren för att jämföra.",
+      "lightboxTitle": "Före och efter: {name}",
+      "openResult": "Öppna resultatet: {name}"
     },
     "historyRecent": "Senaste",
     "model": "Modell",
@@ -6522,15 +6537,232 @@
     "modelGroupRecommended": "Rekommenderade",
     "modelOptionDefault": "Standard",
     "nodeAsk": {
-      "send": "Skicka"
+      "send": "Skicka",
+      "busy": "Comfy Agent arbetar fortfarande. Skicka din fråga när den är klar.",
+      "button": "Fråga agenten",
+      "examplePrompts": "Exempel på prompter",
+      "examples": {
+        "animate": "Animera detta",
+        "buildAround": "Bygg ett arbetsflöde kring detta",
+        "combine": "Kombinera dessa till ett arbetsflöde",
+        "describeResult": "Beskriv det här resultatet",
+        "editImage": "Redigera den här bilden",
+        "explainGroup": "Förklara den här gruppen",
+        "explainSettings": "Förklara de här inställningarna",
+        "fixError": "Åtgärda det här felet",
+        "howConnect": "Hur ska de här kopplas ihop?",
+        "improvePrompt": "Förbättra den här prompten",
+        "looksOff": "Varför ser det konstigt ut?",
+        "makeSharper": "Gör det skarpare",
+        "moreCinematic": "Gör det mer filmiskt",
+        "rightModel": "Är det här rätt modell för mig?",
+        "shorten": "Förkorta det",
+        "suggestSettings": "Föreslå bättre inställningar",
+        "upscale": "Uppskala detta",
+        "whatCanIDo": "Vad kan jag göra med den här modellen?",
+        "whatDoesNode": "Vad gör den här noden?",
+        "whatMissing": "Vad saknar jag?",
+        "whyFailing": "Varför misslyckas det här?"
+      },
+      "notSent": "Din fråga skickades inte eftersom du redan har ett utkast i chatten.",
+      "placeholder": "Fråga om de markerade noderna",
+      "workflowChanged": "Arbetsflödet med de här noderna är inte längre öppet, så inget skickades."
     },
     "npsSurvey": {
-      "send": "Skicka"
+      "send": "Skicka",
+      "high": "Mycket sannolikt",
+      "label": "Fråga om agenten",
+      "low": "Inte sannolikt",
+      "question": "Hur sannolikt är det att du skulle rekommendera Comfy Agent till en vän eller kollega?",
+      "reasonLabel": "Vad är främsta skälet till ditt betyg? (valfritt)",
+      "scoreGroup": "Betyg från 0 till 10",
+      "scoreLabel": "{score} av 10"
     },
     "queue": {
-      "cancelEdit": "Avbryt"
+      "cancelEdit": "Avbryt",
+      "collapse": "Dölj köade meddelanden",
+      "delete": "Ta bort köat meddelande",
+      "edit": "Redigera köat meddelande",
+      "expand": "Visa köade meddelanden",
+      "queued": "{count} i kö"
     },
-    "skillName": "Namn"
+    "skillName": "Namn",
+    "agentCostNotice": "Comfy Agent använder arbetsytans krediter. Kostnaden varierar med modell och förfrågan.",
+    "agentCostNoticeLabel": "Information om agentens kostnad",
+    "ambiguousWorkflowTarget": "Det går inte att koppla den här fliken till ett entydigt arbetsflöde i Cloud. Byt namn på arbetsflöden eller flikar med samma namn och försök igen.",
+    "assetLoadFailed": "Det gick inte att läsa in {name}",
+    "attachmentDiscardedOnSwitch": "{name} bifogades inte eftersom du bytte chatt innan filen lades till. Byt tillbaka och bifoga den igen.",
+    "attachmentEmpty": "{name} är tom och kunde inte bifogas",
+    "attachmentSessionEnded": "{name} kunde inte laddas upp eftersom din session avslutades. Logga in igen och bifoga filen på nytt.",
+    "attachmentUnreadable": "{name} kunde inte läsas. Spara filen på enheten och bifoga den igen.",
+    "backToChat": "Tillbaka till chatten",
+    "backToSkills": "Tillbaka till färdigheterna",
+    "builtinSkillsDetailPrompt": "Håll pekaren över en färdighet eller ge den fokus för att se vad den gör.",
+    "builtinSkillsHeading": "Det här följer med agenten",
+    "builtinSkillsNote": "Färdigheter som är inbyggda i agenten. Agenten använder en när din förfrågan passar, och du kan skriva {command} i meddelandefältet för att använda en direkt.",
+    "comfySkills": "Comfy-färdigheter",
+    "comfySkillsLoadError": "Det gick inte att läsa in Comfy-färdigheterna. Försök igen.",
+    "comfySkillsLoading": "Läser in Comfy-färdigheter …",
+    "copyTable": "Kopiera tabell",
+    "createSkillPrompt": "Skapa en färdighet som ",
+    "createSkillWithAgent": "Skapa en färdighet med agenten",
+    "createWithAgent": "Skapa med agenten",
+    "creditsUsed": "Agenten använde {credits} kredit | Agenten använde {credits} krediter",
+    "deleteFailed": "Det gick inte att ta bort chatten",
+    "deleteSkillTitle": "Ta bort färdighet",
+    "discardDraft": "Kasta utkastet",
+    "discardDraftChanges": "Kasta ändringarna i utkastet",
+    "discardDraftMessage": "Texten du skrev tas bort från den här enheten.",
+    "discardDraftTitle": "Kasta utkastet?",
+    "editManually": "Redigera manuellt",
+    "editSkill": "Redigera färdighet",
+    "editSkillPrompt": "Uppdatera färdigheten {skill} så att den ",
+    "editWithAgent": "Redigera med agenten",
+    "entryPoints": {
+      "download_failure": {
+        "ask": "Varför misslyckades hämtningen? | Varför misslyckades hämtningarna?"
+      },
+      "job_failure": {
+        "ask": "Varför misslyckades detta?",
+        "label": "Misslyckat jobb"
+      },
+      "model_search": {
+        "ask": "Hitta och hämta den här modellen.",
+        "askCloud": "Hitta en liknande modell som jag kan använda."
+      },
+      "node_search": {
+        "ask": "Hitta nodpaketet för detta och installera det.",
+        "askCloud": "Hitta ett alternativ som jag kan använda här."
+      },
+      "template_search": {
+        "ask": "Hjälp mig att hitta eller skapa ett arbetsflöde för detta."
+      },
+      "workflow_issues": {
+        "ask": "Åtgärda det här problemet. | Åtgärda de här problemen."
+      }
+    },
+    "errorContext": {
+      "allLabel": "Alla problem",
+      "noOriginWorkflow": "Felen kom inte från det öppna arbetsflödet, så inget bifogades.",
+      "problemCount": "{count} problem | {count} problem",
+      "remove": "Ta bort bifogat problem",
+      "reportUnavailable": "Det gick inte att bifoga hela felrapporten. Agenten får bara en sammanfattning av felet.",
+      "workflowChanged": "Arbetsflödet med dessa fel är inte längre öppet, så inget bifogades."
+    },
+    "expandTable": "Expandera tabell",
+    "firstChatFreeNotice": "Prova din första chatt gratis!",
+    "fixIssuesPrompt": "Åtgärda problemet i det här arbetsflödet ({count}) | Åtgärda problemen i det här arbetsflödet ({count})",
+    "followedChatOpenFailed": "Det gick inte att öppna chatten för {workflowName}.",
+    "historyDuplicateWorkflowName": "{name} ({index})",
+    "historyIncomplete": "Vissa chattar kunde inte läsas in. De som är tillgängliga visas.",
+    "historyTimeDays": "{count} d",
+    "historyTimeHours": "{count} tim",
+    "historyTimeMinutes": "{count} min",
+    "historyTimeMonths": "{count} mån",
+    "historyTimeWeeks": "{count} v",
+    "historyTimeYears": "{count} år",
+    "historyUntitledWorkflow": "Namnlöst arbetsflöde",
+    "loadingWorkflowChats": "Läser in chattarna för {workflowName}",
+    "lowAllowanceNotice": "Din kostnadsfria agentkvot är nästan slut. Nästa förfrågan kan avbrytas innan den är klar om du inte lägger till krediter.",
+    "lowAllowanceNoticeLabel": "Kostnadsfri agentkvot nästan slut",
+    "lowAllowanceNoticeMember": "Din kostnadsfria agentkvot är nästan slut. Nästa förfrågan kan avbrytas innan den är klar.",
+    "manageSkills": "Hantera färdigheter",
+    "modelOptionDefaultDescription": "Rekommenderad, hög intelligens",
+    "modelOptionFast": "Snabb",
+    "modelOptionFastDescription": "90 % billigare",
+    "modelRunControlTooltip": "Modell och körningsbehörigheter",
+    "modelRunModeAsk": "Fråga först",
+    "modelRunModeAskDescription": "Godkänn varje körning av arbetsflödet",
+    "modelRunModeAuto": "Kör automatiskt",
+    "modelRunModeAutoDescription": "Kör arbetsflöden utan att fråga",
+    "modelSaveFailed": "Det gick inte att spara modellvalet. Försök igen.",
+    "modelSelectionDisabled": "Det går inte att välja modell just nu.",
+    "noSkillsYet": "Inga färdigheter ännu",
+    "openVideo": "Öppna video: {name}",
+    "openingChat": "Öppnar chatten …",
+    "openingWorkflowChat": "Öppnar chatten för {workflowName} …",
+    "pauseAudio": "Pausa {name}",
+    "paused": {
+      "recheck": "Ett nytt försök görs automatiskt om cirka {seconds} sekund. | Ett nytt försök görs automatiskt om cirka {seconds} sekunder.",
+      "resume": "Återuppta",
+      "title": "Agenten är pausad",
+      "titleNoFunds": "Agenten pausades eftersom krediterna tog slut"
+    },
+    "playAudio": "Spela upp {name}",
+    "proactiveGreeting": {
+      "emptyCanvas": {
+        "description": "Berätta för Comfy Agent vad du vill skapa.",
+        "title": "Har du något i åtanke?"
+      },
+      "firstOpen": {
+        "description": "Vet du inte var du ska börja? Skicka frågan nedan eller skriv en egen.",
+        "prompt": "Vad kan du hjälpa mig med?",
+        "title": "Lite hjälp att komma igång!"
+      },
+      "workflowOpen": {
+        "description": "Comfy Agent visar vad den planerar att göra innan något i ditt arbetsflöde ändras.",
+        "prompt": "Hjälp mig att förbättra det här arbetsflödet",
+        "title": "Ställ en fråga eller beskriv en ändring."
+      },
+      "controlPrompts": [
+        {
+          "label": "Skapa en bild",
+          "prompt": "Skapa ett porträtt av en astronaut som svävar i rymden, med filmisk belysning"
+        },
+        {
+          "label": "Skapa ett arbetsflöde för video",
+          "prompt": "Skapa ett arbetsflöde som gör video av en bild som jag själv kan lägga in"
+        },
+        {
+          "label": "Börja med en idé",
+          "prompt": "Jag är ny på ComfyUI. Skapa ett enkelt arbetsflöde som gör bilder av text och förklara varje nod."
+        }
+      ]
+    },
+    "retryFollowedChat": "Försök öppna chatten för {workflowName} igen",
+    "savedWorkflowNotReadyForSend": "ComfyUI kunde inte identifiera det här sparade arbetsflödet. Försök igen om en liten stund.",
+    "scrollableTable": "Rullningsbar tabell",
+    "sendAwaitingRunApproval": "Godkänn kortet ovan för att köra, eller avbryt det för att skicka ett nytt meddelande.",
+    "sendFailedDisownedWorkflow": "Det här arbetsflödet är inte längre tillgängligt.",
+    "sendFailedNetwork": "Meddelandet nådde inte servern. Kontrollera anslutningen och försök igen.",
+    "sendFailedOffscreen": "Ditt meddelande kunde inte skickas",
+    "sendFailedOffscreenShow": "Visa",
+    "sendFailedTurnInProgress": "Ett svar höll fortfarande på att genereras i den här chatten.",
+    "sendFailedUncertain": "Det gick inte att bekräfta om servern tog emot meddelandet. Kontrollera chatten innan du skickar igen.",
+    "sendingMessage": "Skickar …",
+    "skillDraftChanges": "Ändringar i utkastet",
+    "skillInstructions": "Instruktioner",
+    "skillInstructionsPlaceholder": "Instruktionerna som agenten följer när färdigheten har lästs in.",
+    "skillLimitHint": "Förkorta den eller ta bort en annan färdighet för att frigöra utrymme.",
+    "skillLimitTitle": "Den här ändringen kan inte sparas",
+    "skillNameLocked": "Namnet kan inte ändras. Ta bort färdigheten och lägg till den igen för att byta namn.",
+    "skillOptions": "Alternativ för {name}",
+    "skillSize": "{bytes} byte",
+    "skillWhenToUse": "När den ska användas",
+    "skillWhenToUseHint": "En rad som anger när färdigheten ska läsas in. Raden följer med i varje prompt oavsett om färdigheten används, så håll den kort.",
+    "skillWhenToUsePlaceholder": "Läs in mig när användaren frågar om uppskalning",
+    "skillsEmptyBody": "Färdigheter är instruktioner som agenten följer när din förfrågan passar. Beskriv vad du vill ha så skapar agenten färdigheten åt dig.",
+    "skillsEmptyTitle": "Lär agenten hur du arbetar",
+    "skillsUnavailable": "Färdigheter är inte tillgängliga just nu.",
+    "startNewChat": "Starta en ny chatt",
+    "table": "Tabell",
+    "thinkingShortened": "Resonemanget förkortades eftersom resten var för långt för att sparas.",
+    "toolDownloadedModel": "Hämtade {file}",
+    "toolDownloadingModel": "Hämtar {file}",
+    "toolDownloadingModelBytes": "Hämtar {file} ({size})",
+    "toolDownloadingModelPercent": "Hämtar {file} ({percent} %)",
+    "toolFailedDownload": "Det gick inte att hämta {file}",
+    "toolPartialScript": "En del av skriptändringarna tillämpades. Andra tillämpades inte.",
+    "toolRunApprovalBlocked": "Körningen av arbetsflödet blockerades eftersom godkännandet inte kunde verifieras",
+    "turnWaitBusy": "Agenten är upptagen. Startar snart …",
+    "turnWaitLimitHeading": "{count} agent arbetar. | {count} agenter arbetar.",
+    "turnWaitLimitHeadingFallback": "Alla dina agenter är upptagna.",
+    "turnWaitLimitNotice": "{heading} Detta startar när den är klar. | {heading} Detta startar när en av dem är klar.",
+    "turnWaitLimitNoticeFallback": "{heading} Detta startar när en av dem är klar.",
+    "turnWaitStarting": "Väntar på att starta …",
+    "unknownNodeInstance": "Det går inte att identifiera den här nodinstansen. Gå in i dess undergraf och välj den igen.",
+    "yourSkills": "Dina färdigheter",
+    "deleteSkillMessage": "Är du säker på att du vill ta bort ”{name}”? Åtgärden kan inte ångras."
   },
   "dynamicGroup": {
     "add": "Lägg till {group}",
