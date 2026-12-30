@@ -4714,6 +4714,28 @@ describe('attachDocOpMinter', () => {
       expect(reportError).not.toHaveBeenCalled()
     })
 
+    it('keeps the own id of an unechoed addition a stale pairing renames', async () => {
+      const { subgraph, host, sink } = seedRoutedInterior()
+      const linkId = sink.inputs[0].link
+      deps.docInteriorDeleteId = () => '7'
+      unechoedInterior = (address) =>
+        address.hostId === host.id &&
+        address.definitionId === subgraph.id &&
+        String(address.interiorNodeId) === String(sink.id)
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: sink.id,
+          removed_links: [linkId],
+        },
+      ])
+    })
+
     it('reports an interior delete the document cannot name', async () => {
       const { subgraph, sink } = seedRoutedInterior()
       docRoutesInterior = () => true
