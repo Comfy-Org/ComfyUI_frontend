@@ -182,7 +182,6 @@ async function quotePlan(
     if (result.status === 'ok') {
       quoteIsCurrent.value = true
       needsTaxRefresh.value = false
-      hasUnpricedPromoEdit.value = false
     }
     if (promotionCode === undefined) journey.quoted(result)
     else journey.promoQuoted(result, promotionCode)
@@ -310,8 +309,9 @@ watch(
   },
 )
 
-watch(preview, () => {
+watch(preview, (priced) => {
   submitFailure.value = undefined
+  if (!priced) hasUnpricedPromoEdit.value = false
 })
 
 async function applyPromotionCode(code: string) {
@@ -326,9 +326,10 @@ async function applyPromotionCode(code: string) {
     'promotion',
   )
   applyingPromotionCode.value = false
-  if (result?.status !== 'error') return
-  submitFailure.value = refusal(result)
-  if (promoRejectionOf(result) === 'invalid') hasUnpricedPromoEdit.value = false
+  if (!result) return
+  if (result.status === 'error') submitFailure.value = refusal(result)
+  if (result.status === 'ok' || promoRejectionOf(result) === 'invalid')
+    hasUnpricedPromoEdit.value = false
 }
 
 /**

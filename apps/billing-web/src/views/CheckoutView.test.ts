@@ -837,6 +837,48 @@ describe('CheckoutView', () => {
     expect(confirm).toBeEnabled()
   })
 
+  it('keeps Confirm closed over an unapplied promo code when a tax retry refreshes the quote', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: upgradeQuote({ automatic_tax: true }) },
+    })
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade',
+    })
+    const box = screen.getByRole('textbox', { name: 'Promo code' })
+    await userEvent.type(box, 'UNPRICED')
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: upgradeQuote({ quote_id: 'refreshed' }),
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull(),
+    )
+    expect(box).toHaveValue('UNPRICED')
+    expect(confirm).toBeDisabled()
+    await userEvent.clear(box)
+    expect(confirm).toBeEnabled()
+  })
+
+  it('opens the next plan payable after a promo code was typed on the previous one', async () => {
+    const { router } = await renderCheckout()
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Promo code' }),
+      'SPRING',
+    )
+    expect(formProps.value.canSubmit).toBe(false)
+    const next = CHECKOUT_PATH.replace('creator_monthly', 'pro_monthly')
+    recordBillingEntry(parseBillingEntry(next))
+    await router.push(next)
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Promo code' })).toHaveValue(
+        '',
+      ),
+    )
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+  })
+
   it('keeps a quote the server called stale unpayable when a typed promo code is deleted', async () => {
     const fake = await renderCheckout()
     await screen.findByRole('button', { name: 'Pay and subscribe' })
