@@ -159,8 +159,12 @@ function drawForeground(
   ctx.font = canvas.inner_text_font
   ctx.strokeStyle = style.outlineColor
   canvas.current_node = node
-  const { save, restore } = ctx
+  const { save, restore, reset } = ctx
   let unmatchedSaves = 0
+  const hookCalls = { reset: false }
+  ctx.reset = () => {
+    hookCalls.reset = true
+  }
   ctx.save = () => {
     unmatchedSaves++
     save.call(ctx)
@@ -176,11 +180,19 @@ function drawForeground(
       drawn.catch((error: unknown) =>
         disableForeground(canvas, node, hook, error),
       )
+    if (hookCalls.reset)
+      disableForeground(
+        canvas,
+        node,
+        hook,
+        new Error('onDrawForeground called ctx.reset() on the overlay canvas'),
+      )
   } catch (error) {
     disableForeground(canvas, node, hook, error)
   } finally {
     ctx.save = save
     ctx.restore = restore
+    ctx.reset = reset
     for (; unmatchedSaves > 0; unmatchedSaves--) ctx.restore()
     ctx.restore()
     ctx.beginPath()

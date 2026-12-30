@@ -388,6 +388,69 @@ test.describe(
       expect(await rejectingHookCalls()).toBe('1')
     })
 
+    test('a hook that calls ctx.reset() keeps the overlay, is reported once and stops running', async ({
+      comfyPage,
+    }) => {
+      const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
+      const resetting = await nodeIdOfType(comfyPage, 'KSampler')
+      await (
+        await comfyPage.vueNodes.getFixtureByTitle('Empty Latent Image')
+      ).select()
+      await (await comfyPage.vueNodes.getFixtureByTitle('KSampler')).select()
+      await paintMarkers(comfyPage, painter, resetting)
+      using consoleErrors = collectConsoleErrors(comfyPage.page)
+      await comfyPage.page.evaluate((resetting) => {
+        const paintedPixels = (ctx: CanvasRenderingContext2D) => {
+          const { data } = ctx.getImageData(
+            0,
+            0,
+            ctx.canvas.width,
+            ctx.canvas.height,
+          )
+          return data.filter((_, index) => index % 4 === 3 && data[index] > 0)
+            .length
+        }
+        window.app!.graph.getNodeById(resetting)!.onDrawForeground = (ctx) => {
+          const { dataset } = ctx.canvas
+          dataset.resettingHookCalls = String(
+            Number(dataset.resettingHookCalls ?? 0) + 1,
+          )
+          dataset.paintedBeforeReset = String(paintedPixels(ctx))
+          ctx.reset()
+          dataset.paintedAfterReset = String(paintedPixels(ctx))
+        }
+        window.app!.canvas.setDirty(true, true)
+      }, resetting)
+      const dataset = () =>
+        comfyPage.page.evaluate(() =>
+          Object.fromEntries(
+            Object.entries(window.app!.canvas.overlayCanvas!.dataset),
+          ),
+        )
+
+      await expect
+        .poll(async () => (await dataset()).resettingHookCalls)
+        .toBe('1')
+      const { paintedBeforeReset, paintedAfterReset } = await dataset()
+      expect(Number(paintedBeforeReset)).toBeGreaterThan(0)
+      expect(paintedAfterReset).toBe(paintedBeforeReset)
+
+      await comfyPage.page.evaluate(() =>
+        window.app!.canvas.setDirty(true, true),
+      )
+      await expect
+        .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
+        .toBe(FOREGROUND_MARKER)
+      expect((await dataset()).resettingHookCalls).toBe('1')
+      expect(
+        consoleErrors.errors.filter((error) =>
+          error.startsWith(
+            `${REPORTED_ERROR_PREFIX}error_rendering_node_foreground`,
+          ),
+        ),
+      ).toHaveLength(1)
+    })
+
     test('a throwing hook that unbalances save and restore does not stop other nodes drawing', async ({
       comfyPage,
     }) => {
