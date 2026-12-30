@@ -83,7 +83,7 @@ export function useAgentSubmissionPrerequisites({
         {
           onExit: (consentExit) => {
             offer.exit = consentExit
-            declinedConsent.add(clientMessageId)
+            if (submissionId === undefined) declinedConsent.add(clientMessageId)
             if (!isCurrent()) return
             if (submissionId === undefined) queuedConsentSkipped.value = true
             else if (composerStore.gateHold?.id === submissionId)
