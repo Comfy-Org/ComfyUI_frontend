@@ -56,6 +56,7 @@ interface SyftDataClient {
   q?: unknown[][]
   fi?: SyftDataPendingFetch[]
   fetchID?: (...args: unknown[]) => Promise<unknown>
+  options?: { trackOutboundLinks?: boolean }
 }
 
 /** Installed by the Syft UMD instead of SyftDataClient when telemetry is opted out */

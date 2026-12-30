@@ -110,22 +110,29 @@ function clickedOutboundLink(event: MouseEvent): HTMLAnchorElement | null {
   if (!event.isTrusted || !(event.target instanceof Element)) return null
   const link = event.target.closest('a')
   if (!(link instanceof HTMLAnchorElement)) return null
-  if (event.defaultPrevented && link.dataset.syftClicked === 'true') return null
   if (!link.href || link.host === location.host) return null
   return link
+}
+
+function tracksOutboundLinksItself(syft: SyftDataClient): boolean {
+  return syft.options !== undefined && syft.options.trackOutboundLinks !== false
 }
 
 function trackOutboundLinkClick(event: MouseEvent): void {
   const link = clickedOutboundLink(event)
   const syft = window.syft
-  if (!link || !syft || !('track' in syft)) return
+  if (!link || !syft || !('track' in syft) || tracksOutboundLinksItself(syft))
+    return
   syft.track('OutboundLink Clicked', { href: redactInviteToken(link.href) })
 }
 
 function trackOutboundLinks(): void {
   if (tracksOutboundLinks) return
   tracksOutboundLinks = true
-  document.addEventListener('click', trackOutboundLinkClick, { passive: true })
+  document.addEventListener('click', trackOutboundLinkClick, {
+    capture: true,
+    passive: true,
+  })
 }
 
 export class SyftTelemetryProvider implements TelemetryProvider {

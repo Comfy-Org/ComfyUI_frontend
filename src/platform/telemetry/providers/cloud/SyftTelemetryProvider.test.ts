@@ -543,24 +543,40 @@ describe('SyftTelemetryProvider', () => {
       )
     })
 
-    it('leaves a click to Syft when a GTM-loaded Syft already tracked and replays it', async () => {
-      const { syft, link, label } = await arrangeLink(
-        'https://platform.comfy.org/',
-      )
-      link.addEventListener('click', function (event) {
-        if (this.dataset.syftClicked === 'true') {
-          delete this.dataset.syftClicked
-          return
-        }
-        this.dataset.syftClicked = 'true'
-        event.preventDefault()
-      })
+    it('reports a click that an app handler stopped from bubbling', async () => {
+      const { syft, label } = await arrangeLink('https://platform.comfy.org/')
+      label.addEventListener('click', (event) => event.stopPropagation())
 
       userClick(label)
-      link.click()
 
-      expect(syft.track).not.toHaveBeenCalled()
+      expect(syft.track).toHaveBeenCalledExactlyOnceWith(
+        'OutboundLink Clicked',
+        { href: 'https://platform.comfy.org/' },
+      )
     })
+
+    it.for([
+      {
+        name: 'started with outbound tracking off',
+        options: { trackOutboundLinks: false },
+        sends: 1,
+      },
+      {
+        name: 'started by GTM with outbound tracking on',
+        options: {},
+        sends: 0,
+      },
+    ])(
+      'reports $sends click(s) when Syft $name',
+      async ({ options, sends }) => {
+        const { syft, label } = await arrangeLink('https://platform.comfy.org/')
+        syft.options = options
+
+        userClick(label)
+
+        expect(syft.track).toHaveBeenCalledTimes(sends)
+      },
+    )
 
     it('reports nothing while Syft is opted out', async () => {
       const { label } = await arrangeLink('https://platform.comfy.org/')
