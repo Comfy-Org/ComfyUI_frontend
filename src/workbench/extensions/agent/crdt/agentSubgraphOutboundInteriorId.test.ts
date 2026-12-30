@@ -324,6 +324,25 @@ describe('outbound document id of a live interior', () => {
     ).toBe(String(node.id))
   })
 
+  it('keeps exact pairings for identical prompts built by a reset', () => {
+    const state = start([])
+    const replacement = mint(structuredClone(state.seed), CATALOG)
+    applyOps(
+      replacement,
+      [peerOp(peerPrompt(50, 5), 1), peerOp(peerPrompt(51, 5), 2)],
+      CATALOG,
+    )
+    const follower = resetTo(state, replacement)
+    const first = state.subgraph.getNodeById(toNodeId(50))!
+    expect(first.widgets![0].value).toBe(5)
+    setDocValue({ ...state, hostDoc: replacement }, '50', 777)
+    const update = Y.encodeStateAsUpdate(replacement, follower.stateVector())
+    follower.applyRemoteUpdate(update)
+    state.projection.applyFrame({ workflowId: 'workflow', seq: 2, update })
+    expect(first.widgets![0].value).toBe(777)
+    expect(state.subgraph.getNodeById(toNodeId(51))!.widgets![0].value).toBe(5)
+  })
+
   it('addresses an interior LiteGraph renumbered under its document id', () => {
     const state = start([7])
     const seed = byValue(state, 1)

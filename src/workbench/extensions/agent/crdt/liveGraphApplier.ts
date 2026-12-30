@@ -270,6 +270,7 @@ type RecoveredAdditions = Pick<
 >
 
 interface FrameFailures {
+  builtInteriors?: Map<string, Map<string, NodeId>>
   count: number
   kinds: Map<string, number>
   settledInteriorLinks: Map<string, Set<string>>
@@ -1675,6 +1676,7 @@ export class LiveGraphApplier {
       }
     this.forgetPairingsOfOtherWorkflows(graph.rootGraph)
     const failures: FrameFailures = {
+      builtInteriors: mode === 'replace' ? new Map() : undefined,
       count: 0,
       kinds: new Map(),
       settledInteriorLinks: new Map(),
@@ -3253,22 +3255,24 @@ export class LiveGraphApplier {
         ),
         this.prunedUnprovenBuilt(subgraph, definitionId),
       )
-      this.setInteriorIds(
-        definitionId,
-        pairInteriors(
-          readDocInteriors(doc, definitionId, types),
-          subgraph.nodes,
-          {
-            evidenceOf: (node) =>
-              linkedInteriors(subgraph, node, {
-                linksById,
-                slotNames: undefined,
-                resolve: (docId) =>
-                  subgraph.getNodeById(toNodeId(docId)) ?? null,
-              }),
-          },
+      const built = this.frameFailures.at(-1)?.builtInteriors?.get(definitionId)
+      const liveIds = new Set(built?.values())
+      const mapping = pairInteriors(
+        readDocInteriors(doc, definitionId, types).filter(
+          ({ id }) => !built?.has(id),
         ),
+        subgraph.nodes.filter((node) => !liveIds.has(node.id)),
+        {
+          evidenceOf: (node) =>
+            linkedInteriors(subgraph, node, {
+              linksById,
+              slotNames: undefined,
+              resolve: (docId) => subgraph.getNodeById(toNodeId(docId)) ?? null,
+            }),
+        },
       )
+      for (const [id, liveId] of built ?? []) mapping.set(id, liveId)
+      this.setInteriorIds(definitionId, mapping)
     }
   }
 
@@ -3595,6 +3599,12 @@ export class LiveGraphApplier {
     if (pos) node.pos = pos
     subgraph.add(node)
     this.pairInteriorNode(definitionId, nodeId, node.id)
+    const built = this.frameFailures.at(-1)?.builtInteriors
+    if (built) {
+      const ids = built.get(definitionId) ?? new Map<string, NodeId>()
+      ids.set(nodeId, node.id)
+      built.set(definitionId, ids)
+    }
     const widgets = recordWidgets(record)
     try {
       configureBuiltInterior(node, { ...info, id: node.id }, widgets)
