@@ -3276,7 +3276,12 @@
       "paymentFailedOwnerTitle": "Din betalning gick inte igenom",
       "paymentFailedMemberTitle": "Betalningen för den här arbetsytan gick inte igenom",
       "paymentFailedOwnerDescription": "Uppdatera betalningsmetoden för att fortsätta köra arbetsflöden.",
-      "paymentFailedMemberDescription": "Be arbetsytans ägare att uppdatera arbetsytans betalningsmetod."
+      "paymentFailedMemberDescription": "Be arbetsytans ägare att uppdatera arbetsytans betalningsmetod.",
+      "outstandingPaymentDescription": "Uppdatera betalningsmetoden för att byta abonnemang.",
+      "outstandingPaymentInvoiceDescription": "Betala fakturan på {amount} för att byta abonnemang eller uppdatera betalningsmetoden.",
+      "outstandingPaymentTitle": "Du har en obetald faktura",
+      "ownerInvoiceDescription": "Betala fakturan på {amount} för att återställa arbetsytans abonnemang och köra arbetsflöden, eller uppdatera betalningsmetoden.",
+      "payInvoiceCta": "Betala faktura"
     },
     "subscribeToRun": "Prenumerera",
     "subscribeToRunFull": "Prenumerera för att köra",
@@ -3512,7 +3517,8 @@
       "unconfirmed": "Vi bekräftar fortfarande din rabatt. Kontrollera igen om en stund eller kontakta supporten om detta inte löser sig.",
       "checkAgain": "Kontrollera igen",
       "pendingToast": "Din rabatt bekräftas fortfarande. Kontrollera abonnemanget innan du ändrar faktureringen igen.",
-      "refreshFailed": "Din rabatt har tillämpats. Läs in sidan igen för att se ditt uppdaterade abonnemang."
+      "refreshFailed": "Din rabatt har tillämpats. Läs in sidan igen för att se ditt uppdaterade abonnemang.",
+      "renewsAfterOffer": "När erbjudandet löper ut förnyas abonnemanget för {regular} per månad."
     },
     "yearlyUsageProgress": "{used} av {total} årliga krediter har använts",
     "usedAfterYearly": "Används när årskrediterna är slut",
@@ -3594,18 +3600,89 @@
         "owner": {
           "scope": {
             "member": "Medlem",
-            "workspace": "Arbetsyta"
-          }
+            "workspace": "Arbetsyta",
+            "api_key": "API-nyckel",
+            "deployment": "Driftsättning"
+          },
+          "apiKey": "API-nyckeln du använder har förbrukat sin budget. {spent} av {limit} krediter har använts den här månaden. Höj budgeten för att köra nu eller vänta till {resetDate}.",
+          "cannotRaise": {
+            "apiKey": "API-nyckeln du använder har förbrukat sin budget. {spent} av {limit} krediter har använts den här månaden. Den kan användas igen {resetDate}.",
+            "deployment": "Driftsättningen har förbrukat sin budget. {spent} av {limit} krediter har använts den här månaden och den är därför pausad. Starta den igen {resetDate}.",
+            "heldApiKey": "Jobbets API-nyckel har förbrukat sin budget. {spent} av {limit} krediter har använts den här månaden. Jobbet kan köras igen {resetDate}.",
+            "user": "Du har förbrukat din budget. {spent} av {limit} krediter har använts den här månaden. Du kan köra igen {resetDate}.",
+            "workspace": "Arbetsytan har förbrukat sin budget. {spent} av {limit} krediter har använts den här månaden. Du kan köra igen {resetDate}."
+          },
+          "creditsDontRaiseBudget": "Att köpa krediter höjer inte budgeten.",
+          "deployment": "Driftsättningen har förbrukat sin budget. {spent} av {limit} krediter har använts den här månaden och den är därför pausad. Höj budgeten och starta sedan driftsättningen igen.",
+          "heldApiKey": "Jobbets API-nyckel har förbrukat sin budget. {spent} av {limit} krediter har använts den här månaden. Höj budgeten för att köra nu eller vänta till {resetDate}.",
+          "heldJobTitle": "Det här jobbet väntar fortfarande",
+          "moreBudgets": "Visa {n} budget till som nått sin gräns | Visa {n} budgetar till som nått sin gräns",
+          "ofLimit": "av {limit} krediter",
+          "raiseBudget": "Höj budgeten",
+          "user": "Du har förbrukat din budget. {spent} av {limit} krediter har använts den här månaden. Höj budgeten för att köra nu eller vänta till {resetDate}.",
+          "workspace": "Arbetsytan har förbrukat sin budget. {spent} av {limit} krediter har använts den här månaden. Höj budgeten för att köra nu eller vänta till {resetDate}."
         },
         "unavailable": {
-          "tryAgain": "Försök igen"
-        }
+          "tryAgain": "Försök igen",
+          "body": "Vi kunde inte kontrollera budgetarna just nu. Problemet ligger hos oss och gäller inte din budget.",
+          "tryAgainIn": "Försök igen om {seconds} s"
+        },
+        "apiKey": "API-nyckeln du använder har förbrukat sin budget för månaden. Den kan användas igen {resetDate}, eller så kan du be en ägare av arbetsytan att höja budgeten.",
+        "apiKeyNoDate": "API-nyckeln du använder har förbrukat sin budget för månaden. Be en ägare av arbetsytan att höja den.",
+        "batchNotRun": "{n} kördes inte.",
+        "batchQueued": "{queued} av {n} körning har köats. | {queued} av {n} körningar har köats.",
+        "deployment": "Driftsättningen har förbrukat sin budget för månaden och är därför pausad. Be en ägare av arbetsytan att höja budgeten och starta sedan driftsättningen igen.",
+        "runningJobsMayStop": "Jobb som redan körs kan också stanna om de behöver mer av den här budgeten.",
+        "unscopedNoDate": "En budget i arbetsytan har förbrukats för månaden. Be en ägare av arbetsytan att höja den.",
+        "user": "Du har förbrukat din budget i arbetsytan för månaden. Du kan köra igen {resetDate} eller be en ägare av arbetsytan att höja den.",
+        "userNoDate": "Du har förbrukat din budget i arbetsytan för månaden. Be en ägare av arbetsytan att höja den.",
+        "workspace": "Arbetsytan har förbrukat sin budget för månaden. Du kan köra igen {resetDate} eller be en ägare av arbetsytan att höja den.",
+        "workspaceNoDate": "Arbetsytan har förbrukat sin budget för månaden. Be en ägare av arbetsytan att höja den."
       },
-      "choosePlan": "Välj abonnemang"
+      "choosePlan": "Välj abonnemang",
+      "blockedBody": "Webbläsaren blockerade den nya fliken. Öppna sidan Abonnemang för att välja ett abonnemang.",
+      "blockedTitle": "Sidan Abonnemang öppnades inte",
+      "checkoutUnfinishedBody": "Öppna sidan Abonnemang för att försöka igen. Webbläsaren blockerade automatisk öppning.",
+      "checkoutUnfinishedTitle": "Betalningen slutfördes inte",
+      "openPlansPage": "Öppna sidan Abonnemang",
+      "runRefusedEnded": "Ditt abonnemang har löpt ut. Prenumerera igen för att fortsätta köra arbetsflöden i Cloud.",
+      "runRefusedFreeRunsUsed": "Du har använt alla {total} kostnadsfria körningar. Prenumerera för att fortsätta köra arbetsflöden i Cloud.",
+      "runRefusedGoogleSignIn": "Kostnadsfria körningar i Cloud är bara tillgängliga för konton som är inloggade med Google. Logga in med Google eller välj ett abonnemang för att köra arbetsflöden i Cloud.",
+      "runRefusedGoogleSignInTitle": "Kostnadsfria körningar kräver Google-inloggning",
+      "runRefusedManualBlock": "Den här arbetsytan har blockerats. Kontakta supporten.",
+      "runRefusedNoPlan": "Det krävs ett abonnemang för att köra arbetsflöden i Cloud.",
+      "runRefusedProjectCap": "Projektet har nått sin utgiftsgräns.",
+      "runRefusedTitle": "Ditt arbetsflöde kördes inte",
+      "runRefusedUserCap": "Du har nått din utgiftsgräns i arbetsytan.",
+      "runRefusedWorkspaceCap": "Arbetsytan har nått sin utgiftsgräns."
     },
     "signupPaymentRecovery": {
-      "contactSupport": "Kontakta supporten"
-    }
+      "contactSupport": "Kontakta supporten",
+      "body": "Slutför betalningen för att starta abonnemanget.",
+      "cancelPayment": "Avbryt betalningen",
+      "cancelingPayment": "Avbryter betalningen …",
+      "completeVerification": "Slutför verifieringen",
+      "finishPayment": "Slutför betalningen",
+      "paymentDeclined": "Välj en annan betalningsmetod för att starta abonnemanget.",
+      "title": "Betalningen för {plan} gick inte igenom.",
+      "titleNoPlan": "Betalningen för abonnemanget gick inte igenom.",
+      "tryAnotherPaymentMethod": "Prova en annan betalningsmetod",
+      "unavailable": "Vi kunde inte öppna betalningssidan. Försök igen eller kontakta supporten.",
+      "waitingForCancellation": "Vänta tills betalningen har avbrutits innan du försöker igen."
+    },
+    "pastDueNoticeMember": "Arbetsytan har en obetald faktura. Be arbetsytans ägare uppdatera betalningsmetoden.",
+    "pastDueNoticeOwner": "Du har en obetald faktura. Uppdatera betalningsmetoden för att byta abonnemang.",
+    "planWithPeriod": {
+      "annual": "{plan} per år",
+      "monthly": "{plan} per månad"
+    },
+    "projectChange": {
+      "freezesIntro": "Det här projektet blir skrivskyddat: | Dessa {count} projekt blir skrivskyddade:",
+      "freezesOutro": "Du kan fortfarande visa dem, men du kan inte redigera eller köra något. Ingenting tas bort.",
+      "limitBlocked": "Du kan inte skapa fler projekt när du har nått eller överskridit det nya abonnemangets gräns. Projekt kan ännu inte stängas eller tas bort. Alla projekt räknas mot gränsen.",
+      "limitIntro": "Alla dina projekt förblir aktiva. Ingenting fryses eller tas bort."
+    },
+    "refillsAfterPayment": "Fylls på när betalningen har gått igenom"
   },
   "userSettings": {
     "title": "Mina kontoinställningar",
@@ -6523,7 +6600,8 @@
     "planLine": {
       "no_plan": "Att köpa krediter startar inte ett Cloud-abonnemang. Prenumerera för att köra arbetsflöden i Cloud.",
       "ended": "Att köpa krediter startar inte om ditt Cloud-abonnemang. Börja prenumerera igen för att köra arbetsflöden i Cloud.",
-      "free_runs": "Att köpa krediter startar inte ett Cloud-abonnemang. Prenumerera för att fortsätta köra arbetsflöden när dina kostnadsfria körningar är slut."
+      "free_runs": "Att köpa krediter startar inte ett Cloud-abonnemang. Prenumerera för att fortsätta köra arbetsflöden när dina kostnadsfria körningar är slut.",
+      "ended_sales_managed": "Att köpa krediter startar inte om ditt abonnemang. Kontakta säljteamet för att förnya det."
     },
     "credits": "{credits} krediter",
     "creditsUnavailable": "— krediter",
@@ -6552,7 +6630,8 @@
     },
     "checkoutFailed": {
       "title": "Det gick inte att öppna kassan",
-      "body": "Inget debiterades. Försök igen."
+      "body": "Inget debiterades. Försök igen.",
+      "enrollment": "Inget debiterades. Försök igen eller avmarkera automatisk påfyllning för att bara köpa krediter."
     },
     "notAllowed": {
       "title": "Du kan inte lägga till krediter just nu",
@@ -6582,7 +6661,14 @@
       "body": "Krediter läggs till i den här arbetsytan så snart betalningen har genomförts.",
       "credits": "Krediter",
       "amount": "Belopp",
-      "reopen": "Öppna kassan igen"
+      "reopen": "Öppna kassan igen",
+      "estimatedTax": "Beräknad skatt",
+      "subtotal": "Delsumma",
+      "taxNote": "Skatten beror på din faktureringsadress. Stripe visar det exakta beloppet innan du betalar.",
+      "taxShownOnStripe": "Visas hos Stripe",
+      "topUpCredits": "Krediter att fylla på med",
+      "totalDue": "Att betala",
+      "totalPlusTax": "{amount} + skatt"
     },
     "close": "Stäng",
     "blocked": {
@@ -6592,15 +6678,68 @@
     },
     "autoTopUp": {
       "billing": "Fakturering",
-      "manage": "Hantera"
+      "manage": "Hantera",
+      "body": "Köp krediter automatiskt när de börjar ta slut, så att arbetsflödena fortsätter att köras.",
+      "card": "{brand} ···· {last4}",
+      "consentDefaultCard": "Påfyllningar debiteras ditt standardkort, {card}, upp till {max} per månad. Du kan stänga av detta när som helst under {billing}.",
+      "consentNoCard": "Påfyllningar debiteras kortet du betalar med i kassan, upp till {max} per månad. Du kan stänga av detta när som helst under {billing}.",
+      "fieldError": {
+        "aboveTarget": "Får inte överstiga {max} krediter (cirka {usd}).",
+        "belowMinimum": "Måste vara minst 1 kredit.",
+        "belowTarget": "Måste vara minst {minimum} krediter, cirka {usd} över tröskelvärdet.",
+        "belowTopUp": "Det räcker inte till en påfyllning. Ange minst {amount}.",
+        "notWhole": "Ange ett helt antal krediter."
+      },
+      "invalid": "Ange ett giltigt värde.",
+      "isOn": "Automatisk påfyllning är aktiverad.",
+      "label": "Aktivera automatisk påfyllning",
+      "limit": "Månadsgräns",
+      "limitHint": "Högsta möjliga belopp här är {max} per månad.",
+      "limitIncludesTax": "Månadsgränsen inkluderar skatt. Du får krediter för priset före skatt.",
+      "limitOff": "Högst {max} per månad. Aktivera för att ange en lägre gräns.",
+      "target": "Fyll på till",
+      "targetHint": "{target} krediter. Varje påfyllning är minst {amount}.",
+      "threshold": "När antalet krediter understiger",
+      "thresholdHint": "Inkluderar både abonnemangskrediter och krediter du har köpt."
     },
     "autoTopUpOffer": {
-      "notNow": "Inte nu"
+      "notNow": "Inte nu",
+      "body": "Köp krediter automatiskt när de börjar ta slut, så att arbetsflöden och API-anrop fortsätter att köras.",
+      "setUp": "Ställ in"
     },
     "autoTopUpOn": {
-      "done": "Klar"
+      "done": "Klar",
+      "limit": "Högst {limit} per månad.",
+      "noLimit": "Ingen månadsgräns.",
+      "summary": "Vid färre än {threshold} krediter fylls saldot på till {target}.",
+      "title": "Automatisk påfyllning är aktiverad"
     },
-    "choosePlan": "Välj abonnemang"
+    "choosePlan": "Välj abonnemang",
+    "amountAboveMax": {
+      "body": "Inget har debiterats. Välj ett lägre belopp eller kontakta supporten för att höja gränsen.",
+      "title": "Beloppet överstiger arbetsytans påfyllningsgräns."
+    },
+    "autoTopUpFailed": {
+      "body": "Dina krediter lades till. Ställ in automatisk påfyllning under Fakturering för att försöka igen.",
+      "consentChanged": "Dina krediter lades till. Vi aktiverade inte automatisk påfyllning eftersom inställningarna, kortet eller utgiftsgränsen ändrades i kassan.",
+      "title": "Automatisk påfyllning aktiverades inte"
+    },
+    "autoTopUpUnconfirmed": {
+      "body": "Öppna Fakturering för att kontrollera att automatisk påfyllning är aktiverad.",
+      "title": "Krediter tillagda"
+    },
+    "balanceAfter": "Efter påfyllningen har du {credits} krediter.",
+    "paymentUnverified": "Vi kunde inte bekräfta betalningen. Kontrollera Fakturering innan du betalar igen.",
+    "planTitle": {
+      "ended": "Du behöver ett aktivt Cloud-abonnemang för att köra arbetsflöden i Cloud",
+      "ended_sales_managed": "Du behöver ett aktivt Cloud-abonnemang för att köra arbetsflöden i Cloud",
+      "free_runs": "Du behöver ett Cloud-abonnemang för att fortsätta köra arbetsflöden i Cloud",
+      "no_plan": "Du behöver ett Cloud-abonnemang för att köra arbetsflöden i Cloud"
+    },
+    "plansOpenFailed": "Det gick inte att öppna abonnemangen. Försök igen.",
+    "plusTaxAtCheckout": "{amount} plus skatt i kassan",
+    "purchaseReplaced": "En nyare betalning ersatte den här. Granska påfyllningen innan du fortsätter.",
+    "stillNegativeAfter": "Fortfarande negativt saldo efter påfyllningen. Det saknas {credits} krediter."
   },
   "assetDetails": {
     "createdOn": "Skapad {date}",
