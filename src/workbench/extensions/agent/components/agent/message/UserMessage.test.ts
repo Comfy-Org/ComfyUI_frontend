@@ -299,6 +299,8 @@ describe('UserMessage', () => {
       source: 'its asset content route when the assets API is on',
       cloud: false,
       assetsEnabled: true,
+      name: 'upload.png',
+      kind: 'image',
       url: expect.stringMatching(
         /\/api\/assets\/asset-9\/content\?disposition=inline$/,
       ),
@@ -307,17 +309,30 @@ describe('UserMessage', () => {
       source: 'its input filename when the assets API is off',
       cloud: false,
       assetsEnabled: false,
+      name: 'upload.png',
+      kind: 'image',
       url: expect.stringContaining('/view?filename=upload.png&type=input'),
     },
     {
       source: 'its input filename on Cloud, which resolves across workspaces',
       cloud: true,
       assetsEnabled: true,
+      name: 'upload.png',
+      kind: 'image',
       url: expect.stringContaining('/view?filename=upload.png&type=input'),
+    },
+    {
+      source:
+        'its input filename for a 3D model, whose viewer reads the filename',
+      cloud: false,
+      assetsEnabled: true,
+      name: 'mesh.glb',
+      kind: '3D',
+      url: expect.stringContaining('/view?filename=mesh.glb&type=input'),
     },
   ])(
     'previews a rehydrated attachment by $source',
-    ({ cloud, assetsEnabled, url }) => {
+    ({ cloud, assetsEnabled, name, kind, url }) => {
       mockIsCloud.value = cloud
       vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
       const persisted: AgentMessages[number] = {
@@ -329,10 +344,8 @@ describe('UserMessage', () => {
         turn_id: 'turn-a',
         content: {
           text: 'upscale this',
-          attachments: ['upload.png'],
-          attachment_refs: [
-            { name: 'upload.png', id: 'asset-9', kind: 'image' },
-          ],
+          attachments: [name],
+          attachment_refs: [{ name, id: 'asset-9' }],
         },
       }
       const { userAttachments } = normalizeAgentTranscript([persisted])
@@ -342,9 +355,7 @@ describe('UserMessage', () => {
         attachments: userAttachments.get(toTurnId('turn-a')),
       })
 
-      expect(stubbedAssets()).toEqual([
-        { url, filename: 'upload.png', kind: 'image' },
-      ])
+      expect(stubbedAssets()).toEqual([{ url, filename: name, kind }])
     },
   )
 

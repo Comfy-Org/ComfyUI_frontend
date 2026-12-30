@@ -29,7 +29,10 @@ function attachmentUrl(
     kind === 'video' || kind === 'audio' ? item.mediaUrl : item.previewUrl
   if (capturedUrl) return capturedUrl
   if (!item.ref || isHdrImageFilename(item.name)) return
-  return attachmentFileUrl({ ref: item.ref, id: item.id })
+  return attachmentFileUrl({
+    ref: item.ref,
+    id: kind === '3D' ? undefined : item.id,
+  })
 }
 
 function gridAsset(item: UserAttachment): ReplyAsset | undefined {
