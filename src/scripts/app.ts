@@ -48,6 +48,7 @@ import { useCanvasPositionConversion } from '@/composables/element/useCanvasPosi
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
+import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { restoreDynamicGroupInputs } from '@/core/graph/widgets/restoreDynamicGroupInputs'
 import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
@@ -1457,11 +1458,11 @@ export class ComfyApp implements IComfyApp {
 
   private async reportGraphLoadFailure(
     error: unknown,
-    options: { notifyExtensions?: boolean } = {},
+    options: { notifyExtensions?: boolean; userMessage?: string } = {},
   ): Promise<Error> {
-    const { notifyExtensions = true } = options
+    const { notifyExtensions = true, userMessage } = options
     const failure = markGraphLoadFailurePresented(error)
-    useDialogService().showErrorDialog(failure, {
+    useDialogService().showErrorDialog(userMessage ?? failure, {
       title: t('errorDialog.loadWorkflowTitle'),
       reportType: 'loadWorkflowError',
     })
@@ -1627,6 +1628,39 @@ export class ComfyApp implements IComfyApp {
           }
           graphData = resolved
         }
+        if (
+          !graphData ||
+          typeof graphData !== 'object' ||
+          Array.isArray(graphData)
+        ) {
+          graphData = getDefaultWorkflow()
+          reset_invalid_values = true
+        }
+        graphData = clone(graphData)
+        if (useSettingStore().get('Comfy.Validation.Workflows')) {
+          const { graphData: validatedGraphData } =
+            await useWorkflowValidation().validateWorkflow(graphData)
+
+          graphData = validatedGraphData ?? graphData
+        }
+        const migration = migrateLegacyGroups(
+          graphData,
+          useNodeDefStore().nodeDefsByName,
+        )
+        if (migration.kind === 'refused') {
+          try {
+            await this.reportGraphLoadFailure(
+              new Error('Legacy group migration refused'),
+              {
+                userMessage: `${t('toastMessages.legacyGroupMigrationRefused')}\n\n${migration.reason}`,
+              },
+            )
+          } finally {
+            endGraphLoad(graph)
+          }
+          return { loaded: false }
+        }
+        if (migration.kind === 'converted') graphData = migration.workflow
         if (!backgroundRestore) {
           const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
           replaceCanvas()
@@ -1644,24 +1678,6 @@ export class ComfyApp implements IComfyApp {
               keepResourceVerdicts: skipAssetScans,
             }),
           )
-        }
-
-        if (
-          !graphData ||
-          typeof graphData !== 'object' ||
-          Array.isArray(graphData)
-        ) {
-          graphData = getDefaultWorkflow()
-          reset_invalid_values = true
-        }
-
-        graphData = clone(graphData)
-
-        if (useSettingStore().get('Comfy.Validation.Workflows')) {
-          const { graphData: validatedGraphData } =
-            await useWorkflowValidation().validateWorkflow(graphData)
-
-          graphData = validatedGraphData ?? graphData
         }
         if (
           checkForRerouteMigration &&

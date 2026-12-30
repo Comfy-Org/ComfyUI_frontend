@@ -28,9 +28,9 @@ refused cache write does not prevent a keyboard copy. Feature callers retain
 history, notifications, and template persistence.
 
 Keep extension-facing canvas methods as delegates. Retain the legacy importer
-separately because its relative node indices and configure-before-add ordering
-are part of the group-node compatibility contract. Graph data contracts remain
-in graph-model. Generic text transport belongs below graph and renderer code.
+separately for ordinary non-group templates, preserving their relative node
+indices and configure-before-add ordering. Graph data contracts remain in
+graph-model. Generic text transport belongs below graph and renderer code.
 
 ## Alternatives
 

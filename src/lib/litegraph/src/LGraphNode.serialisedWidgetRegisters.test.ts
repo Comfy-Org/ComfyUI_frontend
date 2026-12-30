@@ -40,7 +40,97 @@ describe('serialised widget registers', () => {
     LiteGraph.namedValuesRestore = false
   })
 
+  it('keeps migrated values through a positional-only reload after widget reordering', () => {
+    LiteGraph.namedValuesRestore = false
+    class ReorderedNode extends LGraphNode {
+      constructor() {
+        super('test')
+        this.serialize_widgets = true
+        this.addWidget('custom', 'second', 'default B', () => undefined, {})
+        const skipped = this.addWidget(
+          'custom',
+          'skipped',
+          'not saved',
+          () => undefined,
+          {},
+        )
+        skipped.serialize = false
+        this.addWidget('custom', 'first', 'default A', () => undefined, {})
+      }
+    }
+    const graph = new LGraph()
+    const node = new ReorderedNode()
+    graph.add(node)
+    node.configure({
+      ...node.serialize(),
+      properties: { legacyGroupWidgetNames: ['first', 'second'] },
+      widgets_values: undefined,
+      widgets_values_named: { first: 'saved A', second: 'saved B' },
+    })
+
+    const serialized = node.serialize()
+    delete serialized.widgets_values_named
+    const reloaded = new ReorderedNode()
+    graph.add(reloaded)
+    reloaded.configure(serialized)
+
+    expect(serialized.widgets_values).toEqual(['saved B', 'saved A'])
+    expect(serialized.properties?.legacyGroupWidgetNames).toEqual([
+      'second',
+      'first',
+    ])
+    expect(reloaded.widgets?.map(({ name, value }) => [name, value])).toEqual([
+      ['second', 'saved B'],
+      ['skipped', 'not saved'],
+      ['first', 'saved A'],
+    ])
+  })
+
   describe('a numeric string saved for an INT widget', () => {
+    it.for([
+      { positional: undefined, expected: 1024 },
+      { positional: [], expected: 1024 },
+      { positional: [2048], expected: 2048 },
+    ])(
+      'restores $expected with positional values $positional and named restoration disabled',
+      ({ positional, expected }) => {
+        LiteGraph.namedValuesRestore = false
+        const node = nodeInGraph()
+        const widget = addIntWidget(node)
+
+        node.configure({
+          ...node.serialize(),
+          widgets_values: positional,
+          widgets_values_named: { target_resolution: '1536' },
+        })
+
+        expect(widget.value).toBe(expected)
+      },
+    )
+
+    it.for([
+      { legacyGroupWidgetNames: ['target_resolution'], expected: 1536 },
+      { legacyGroupWidgetNames: [], expected: 1536 },
+      { legacyGroupWidgetNames: ['target_resolution', 1], expected: 1024 },
+      { legacyGroupWidgetNames: 'target_resolution', expected: 1024 },
+    ])(
+      'restores $expected with persisted fallback names $legacyGroupWidgetNames and named restoration disabled',
+      ({ legacyGroupWidgetNames, expected }) => {
+        LiteGraph.namedValuesRestore = false
+        const node = nodeInGraph()
+        const widget = addIntWidget(node)
+
+        node.configure({
+          ...node.serialize(),
+          properties: { legacyGroupWidgetNames },
+          widgets_values: undefined,
+          widgets_values_named: { target_resolution: '1536' },
+        })
+
+        expect(widget.value).toBe(expected)
+      },
+    )
+
     it('restores from the positional register as a number', () => {
       const node = nodeInGraph()
       const widget = addIntWidget(node)

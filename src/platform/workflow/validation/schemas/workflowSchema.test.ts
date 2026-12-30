@@ -4,6 +4,7 @@ import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import {
   validateComfyWorkflow,
   zClipboardItems,
+  zComfyNode,
 } from '@comfyorg/graph-model/workflowSchema'
 import { describe, expect, it } from 'vitest'
 
@@ -13,6 +14,41 @@ import { defaultGraph } from '@/scripts/defaultGraph'
 const WORKFLOW_DIR = 'src/platform/workflow/validation/schemas/__fixtures__'
 
 describe('parseComfyWorkflow', () => {
+  it.for([
+    { mode: ' 004 ', expected: { success: true, data: { mode: 4 } } },
+    { mode: 5, expected: { success: true, data: { mode: 5 } } },
+    { mode: '2e0', expected: { success: false } },
+    { mode: '5', expected: { success: false } },
+  ])(
+    'preserves numeric modes and recovers known digit modes: "$mode" (case %#)',
+    ({ mode, expected }) => {
+      expect(
+        zComfyNode.safeParse({ ...defaultGraph.nodes[0], mode }),
+      ).toMatchObject(expected)
+    },
+  )
+
+  it('normalizes saved subgraph instance digit modes in workflows', async () => {
+    const workflow = {
+      ...defaultGraph,
+      subgraphs: [
+        {
+          id: 100,
+          type: '00000000-0000-4000-8000-000000000001',
+          pos: [0, 0],
+          size: [100, 100],
+          flags: {},
+          order: 0,
+          mode: ' 004 ',
+        },
+      ],
+    }
+
+    await expect(validateComfyWorkflow(workflow)).resolves.toMatchObject({
+      subgraphs: [{ id: 100, mode: 4 }],
+    })
+  })
+
   it('parses valid workflow', async () => {
     for await (const file of fs.readdirSync(WORKFLOW_DIR)) {
       if (file.endsWith('.json')) {

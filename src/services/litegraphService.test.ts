@@ -1,5 +1,14 @@
 import { cloneDeep } from 'es-toolkit'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 vi.mock(import('@/scripts/app'))
 
@@ -11,6 +20,7 @@ import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parse
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import type {
   ExportedSubgraph,
@@ -39,9 +49,11 @@ import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import {
   createMockCanvasRenderingContext2D,
+  createTestCanvas,
   stubCanvasGetContext,
 } from '@/utils/__tests__/canvasTestUtils'
 
@@ -701,6 +713,50 @@ describe('useLitegraphService().addNodeOnGraph', () => {
     expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
     expect(createNode).not.toHaveBeenCalled()
     expect(announced).toEqual([])
+  })
+
+  it('refuses a blueprint with an unavailable legacy member and reports it once', () => {
+    const graph = createTestRootGraph()
+    const retained = new LGraphNode('Retained')
+    graph.add(retained)
+    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    onTestFinished(() => canvas.unbindEvents())
+    useCanvasStore().canvas = canvas
+    canvas.selectItems([retained])
+    const before = graph.serialize()
+    const definition = createTestSubgraphData({
+      nodes: [
+        {
+          ...retained.serialize(),
+          type: 'workflow>Unavailable',
+        },
+      ],
+    })
+    const blueprint = zComfyWorkflow1.parse({
+      ...savedWorkflow([definition]),
+      nodes: [{ ...subgraphInstanceData(definition.id), properties: {} }],
+    })
+    vi.spyOn(useSubgraphStore(), 'getBlueprint').mockReturnValue(blueprint)
+
+    const result = useLitegraphService().addNodeOnGraph(
+      createNodeDefV1({ name: 'SubgraphBlueprint.unavailable' }),
+      { pos: [10, 20] },
+    )
+
+    expect(result).toBeNull()
+    expect(graph.serialize()).toEqual(before)
+    expect([...canvas.selectedItems]).toEqual([retained])
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'warning',
+        title:
+          'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.',
+      }),
+    ])
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Legacy group migration refused'),
+      { surface: 'graph', errorType: 'failure_pasting_legacy_group' },
+    )
   })
 
   it('refuses to add a registered node while a project switch is in progress and allows it afterwards', () => {

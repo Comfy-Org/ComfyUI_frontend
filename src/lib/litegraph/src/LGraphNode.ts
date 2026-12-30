@@ -1496,9 +1496,16 @@ export class LGraphNode
 
     realignGroupWidgetChildLinks(this, info)
 
+    const legacyGroupWidgetNames: unknown =
+      info.properties?.legacyGroupWidgetNames
     const restoration = createWidgetRestorationState(
       info,
-      nodeDefinition(this)?.fallbackWidgetsValuesNames,
+      Array.isArray(legacyGroupWidgetNames) &&
+        legacyGroupWidgetNames.every(
+          (name): name is string => typeof name === 'string',
+        )
+        ? legacyGroupWidgetNames
+        : nodeDefinition(this)?.fallbackWidgetsValuesNames,
     )
     const namedValues = restoration.named
     const graphId = this.graph?.rootGraph.id ?? zeroUuid
@@ -1621,8 +1628,17 @@ export class LGraphNode
       o.title = state.title
 
     const { widgets } = this
-    if (widgets?.length && this.serialize_widgets)
+    if (widgets?.length && this.serialize_widgets) {
       Object.assign(o, serializeWidgetValues(widgets))
+      const fallbackNames: unknown = o.properties.legacyGroupWidgetNames
+      if (
+        Array.isArray(fallbackNames) &&
+        fallbackNames.every((name) => typeof name === 'string')
+      )
+        o.properties.legacyGroupWidgetNames = widgets
+          .filter((widget) => widget.serialize !== false)
+          .map((widget) => widget.name)
+    }
 
     if (!o.type && this.constructor.type) o.type = this.constructor.type
 

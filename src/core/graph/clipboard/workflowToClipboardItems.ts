@@ -5,6 +5,12 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
+import { t } from '@/i18n'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import {
   dropLegacyLinkNulls,
@@ -20,8 +26,25 @@ type WorkflowGraph = LegacyWorkflowGraph | SerialisableGraph | ComfyWorkflowJSON
 
 export function workflowToClipboardItems(
   workflow: WorkflowGraph,
-): ClipboardItems {
-  const graph = structuredClone(workflow)
+): ClipboardItems | undefined {
+  const normalized = structuredClone(workflow)
+  dropLegacyNulls(normalized.nodes ?? [])
+  flattenSubgraphs(normalized.definitions?.subgraphs ?? []).forEach(
+    dropLegacySubgraphNulls,
+  )
+  const migration = migrateLegacyGroups(
+    normalized,
+    useNodeDefStore().nodeDefsByName,
+  )
+  if (migration.kind === 'refused') {
+    reportError(new Error('Legacy group migration refused'), {
+      surface: 'graph',
+      errorType: 'failure_pasting_legacy_group',
+    })
+    useToast().warning(t('toastMessages.legacyGroupMigrationRefused'))
+    return
+  }
+  const graph = migration.kind === 'converted' ? migration.workflow : normalized
 
   return zClipboardItems.parse({
     nodes: dropLegacyNodeNulls(graph.nodes ?? []),
@@ -34,7 +57,10 @@ export function workflowToClipboardItems(
           : [],
     links: dropLegacyLinkNulls(getLinks(graph)),
     subgraphs: flattenSubgraphs(graph.definitions?.subgraphs ?? []).map(
-      dropLegacySubgraphNulls,
+      (subgraph) => {
+        delete subgraph.definitions
+        return dropLegacySubgraphNulls(subgraph)
+      },
     ),
   })
 }
@@ -80,7 +106,6 @@ function flattenSubgraphs(definitions: NestedSubgraph[]): NestedSubgraph[] {
     visited.add(subgraph.id)
 
     const nested = subgraph.definitions?.subgraphs ?? []
-    delete subgraph.definitions
     result.push(subgraph)
     nested.forEach(visit)
   }

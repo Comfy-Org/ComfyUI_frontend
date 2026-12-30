@@ -1661,7 +1661,6 @@
           "src/stores/previewExposureStore.ts",
           "src/stores/previewExposureStore.test.ts",
           "src/components/breadcrumb/**",
-          "src/constants/groupNodeConstants.ts",
           "src/core/graph/subgraph/liftNodeErrorsToBoundary.ts",
           "src/core/graph/subgraph/liftNodeErrorsToBoundary.test.ts",
           "src/core/graph/subgraph/resolveSubgraphInputLink.ts",

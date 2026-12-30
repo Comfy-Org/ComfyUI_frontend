@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import {
   buildWorkflowJsonSchema,
@@ -6,6 +7,7 @@ import {
   workflowJsonSchemaVersion,
 } from './workflowJsonSchema'
 import committed from './workflowJsonSchema.json'
+import { zComfyNode } from './workflowSchema'
 
 describe('workflow JSON Schema export', () => {
   it('matches the workflow zod schemas', () => {
@@ -14,6 +16,29 @@ describe('workflow JSON Schema export', () => {
       'The workflow zod schema changed. Run `pnpm --filter @comfyorg/graph-model export:workflow-schema` and commit the new export.',
     ).toEqual(committed)
   })
+
+  it.for([
+    { mode: ' 004 ', accepted: true },
+    { mode: '5', accepted: false },
+  ])(
+    'exports runtime string mode constraints for "$mode"',
+    ({ mode, accepted }) => {
+      const exported = z.toJSONSchema(zComfyNode.shape.mode, {
+        io: 'input',
+        unrepresentable: 'any',
+      })
+      const pattern = z
+        .string()
+        .parse(
+          exported.anyOf?.find((branch) => branch.type === 'string')?.pattern,
+        )
+
+      expect({
+        runtime: zComfyNode.shape.mode.safeParse(mode).success,
+        exported: new RegExp(pattern).test(mode),
+      }).toEqual({ runtime: accepted, exported: accepted })
+    },
+  )
 
   it.for([
     { committed: undefined, version: 1 },

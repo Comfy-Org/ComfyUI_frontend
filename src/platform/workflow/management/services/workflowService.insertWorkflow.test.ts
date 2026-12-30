@@ -146,6 +146,27 @@ describe('insertWorkflow scratch graph isolation', () => {
     localStorage.clear()
   })
 
+  it('returns false without changing the destination when legacy migration is refused', async () => {
+    const destination = new LGraph()
+    useDestination(destination)
+    const retained = new LGraphNode('Retained')
+    destination.add(retained)
+    app.canvas.selectItems([retained])
+    const before = destination.serialize()
+    const workflow = graphJson(createUuidv4(), 7)
+    const legacy = workflow.nodes?.[0]
+    assert(legacy)
+    legacy.type = 'workflow>Unavailable'
+
+    const result = await useWorkflowService().insertWorkflow(
+      stubWorkflow(workflow),
+    )
+
+    expect(result).toBe(false)
+    expect(destination.serialize()).toEqual(before)
+    expect([...app.canvas.selectedItems]).toEqual([retained])
+  })
+
   it('does not revert live widget edits when inserting a workflow with the same graph id', async () => {
     const workflowId = createUuidv4()
     const liveGraph = new LGraph(graphJson(workflowId, 7))
