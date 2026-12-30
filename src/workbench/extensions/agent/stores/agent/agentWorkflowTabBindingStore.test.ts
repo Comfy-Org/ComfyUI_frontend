@@ -704,7 +704,10 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-source': { copyId: 'wf-copy' },
     })
 
-    copy.originalContent = JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })
+    copy.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID,
+    })
     expect(reloaded.saveAsCopyTabFor('wf-copy')).toBeUndefined()
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5066093775
@@ -1654,6 +1657,36 @@ describe('agentWorkflowTabBindingStore', () => {
       await nextTick()
       await reload(OTHER_GRAPH_ID, OTHER_GRAPH_ID)
       expect(bindings.tabPathFor('wf-saved')).toBe(path)
+      expect(bindings.workflowIdFor(path)).toBe('wf-saved')
+    },
+  )
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'keeps the saved %s identity when the same verified owner is rebound',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const { bindings, tab, read } = openUnreadTab(path)
+      async function reload(runtimeId: string) {
+        tab.unload()
+        read.mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...blankGraph, id })),
+        )
+        const loaded = await tab.load()
+        loaded.changeTracker.reset({ ...blankGraph, id: runtimeId })
+        await nextTick()
+      }
+      await reload(DRAFT_GRAPH_ID)
+      bindings.bind('wf-saved', path)
+      await reload(OTHER_GRAPH_ID)
+      expect(storedBindings()).toMatchObject({
+        'wf-saved': { legacyFingerprint: expect.any(String) },
+      })
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      expect(storedBindings()).toMatchObject({
+        'wf-saved': { legacyFingerprint: expect.any(String) },
+      })
+      await reload(DRAFT_GRAPH_ID)
       expect(bindings.workflowIdFor(path)).toBe('wf-saved')
     },
   )
