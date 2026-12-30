@@ -996,6 +996,13 @@ export class AgentConversationHarness {
     return Object.keys(this.host.graph().nodes)
   }
 
+  /** The host projection's link tuples, without their types. */
+  hostLinks(): unknown[][] {
+    return this.host
+      .projection()
+      .links.map((link) => (Array.isArray(link) ? link.slice(0, 5) : [link]))
+  }
+
   /** What the host document holds for one widget; undefined when it has none. */
   hostWidgetValue(nodeId: string, widget: string): unknown {
     const widgets = z
@@ -1643,6 +1650,8 @@ interface ConversationFixtures {
   telemetryEnabled: boolean
   crdtDebugEnabled: boolean
   seedPassthrough: Omit<Partial<WorkflowJSON>, 'nodes' | 'links'>
+  // Replaces the recorded seed's graph; the host doc and the tab both load it.
+  seedGraph: Pick<WorkflowJSON, 'nodes' | 'links'> | null
   comfyPage: ComfyPage
   agentConversation: AgentConversationHarness
 }
@@ -1658,6 +1667,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
   bootAssets: [{ assets: [], total: 0, has_more: false }, { option: true }],
   telemetryEnabled: [false, { option: true }],
   seedPassthrough: [{}, { option: true }],
+  seedGraph: [null, { option: true }],
   comfyPage: async ({ page, request }, use) => {
     await use(new ComfyPage(page, request))
   },
@@ -1679,6 +1689,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
       telemetryEnabled,
       crdtDebugEnabled,
       seedPassthrough,
+      seedGraph,
     },
     use,
     testInfo,
@@ -1694,6 +1705,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
     conversation.workflow.seed = {
       ...conversation.workflow.seed,
       ...seedPassthrough,
+      ...seedGraph,
     }
     const harness = new AgentConversationHarness(
       page,

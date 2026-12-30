@@ -82,6 +82,7 @@ import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import {
+  readDocLink,
   readDocSlotNames,
   readDocWidgetValue,
   REFUSED_NODE_DELETE,
@@ -2258,6 +2259,10 @@ function startAgentCrdtFollower(
       dropped.set(droppedInputKey(input.nodeId, input.inputName), input.nodeId)
       workflowsWithUnsentIntent.set(target, dropped)
       recordUnsynced()
+    },
+    docGrowSlot: (nodeId: NodeId, linkId: string) => {
+      const link = readDocLink(bridge.follower.doc, linkId)
+      return link?.target === String(nodeId) ? link.targetSlot : undefined
     },
     docInputNames: (nodeId: NodeId) =>
       readDocSlotNames(bridge.follower.doc, String(nodeId), 'inputs'),
