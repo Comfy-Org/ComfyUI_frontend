@@ -40,7 +40,6 @@ test.use({
     [THREAD_KEY]: THREAD_ID,
   },
 })
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26179#discussion_r5086616359
 for (const scenario of ['different', 'matching', 'legacy reload']) {
   const matches = scenario !== 'different'
   const reload = scenario === 'legacy reload'
