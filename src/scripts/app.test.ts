@@ -26,6 +26,7 @@ import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import type { WorkflowLoadContext } from '@/platform/bootstrap/bootstrapTracer'
 import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
+import { QUEUE_SETTINGS } from '@/platform/queue/settings/queueSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
@@ -3981,6 +3982,78 @@ describe('ComfyApp', () => {
       runImageOutput.recordCachedNodes(promptId, [])
       runImageOutput.observeExecutionCompleted(promptId)
       expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('only disables VAE watermarking for queued runs while the setting is off', async () => {
+      prepareEmptyPromptQueue()
+      const setting = QUEUE_SETTINGS.find(
+        ({ id }) => id === 'Comfy.Execution.OpenPixelMark',
+      )
+      assert.exists(setting)
+      useSettingStore().addSetting(setting)
+      const definitions = useNodeDefStore()
+      definitions.updateNodeDefs(
+        ['VAEDecode', 'VAEDecodeTiled'].map((name): ComfyNodeDef => ({
+          name,
+          display_name: name,
+          category: 'latent',
+          python_module: 'nodes',
+          description: '',
+          output: ['IMAGE'],
+          output_node: false,
+          input: {
+            optional: { embed_provenance: ['BOOLEAN', { default: true }] },
+          },
+        })),
+      )
+      const output: ComfyApiWorkflow = {
+        '1': { class_type: 'VAEDecode', inputs: { embed_provenance: false } },
+        '2': { class_type: 'VAEDecode', inputs: {} },
+        '3': {
+          class_type: 'VAEDecodeTiled',
+          inputs: { tile_size: 512, embed_provenance: true },
+        },
+        '4': { class_type: 'Other', inputs: { embed_provenance: true } },
+        '5': {
+          class_type: 'VAEDecode',
+          inputs: { embed_provenance: ['4', 0] },
+        },
+      }
+      const original = structuredClone(output)
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output,
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0)
+      expect(post.mock.lastCall?.[1].output).toEqual(original)
+
+      useSettingStore().settingValues['Comfy.Execution.OpenPixelMark'] = false
+      await app.queuePrompt(0)
+      expect(post.mock.lastCall?.[1].output).toEqual({
+        '1': original['1'],
+        '2': { class_type: 'VAEDecode', inputs: { embed_provenance: false } },
+        '3': {
+          class_type: 'VAEDecodeTiled',
+          inputs: { tile_size: 512, embed_provenance: false },
+        },
+        '4': original['4'],
+        '5': { class_type: 'VAEDecode', inputs: { embed_provenance: false } },
+      })
+      expect(output).toEqual(original)
+
+      useSettingStore().settingValues['Comfy.Execution.OpenPixelMark'] = true
+      await app.queuePrompt(0)
+      expect(post.mock.lastCall?.[1].output).toEqual(original)
+
+      useSettingStore().settingValues['Comfy.Execution.OpenPixelMark'] = false
+      definitions.removeNodeDef('VAEDecode')
+      definitions.removeNodeDef('VAEDecodeTiled')
+      await app.queuePrompt(0)
+      expect(post.mock.lastCall?.[1].output).toEqual(original)
     })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {

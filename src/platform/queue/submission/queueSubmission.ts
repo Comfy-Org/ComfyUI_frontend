@@ -103,6 +103,26 @@ import {
 } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
+function applyVaeWatermarkSetting(output: ComfyApiWorkflow, enabled = true) {
+  if (enabled) return output
+
+  const { getNodeDefByName } = useNodeDefStore()
+  const prompt = { ...output }
+  for (const [id, node] of Object.entries(output)) {
+    if (node.class_type !== 'VAEDecode' && node.class_type !== 'VAEDecodeTiled')
+      continue
+    const def = getNodeDefByName(node.class_type)
+    const toggle = def?.inputs.embed_provenance
+    if (!def?.isCoreNode || toggle?.type !== 'BOOLEAN' || !toggle.isOptional)
+      continue
+    prompt[id] = {
+      ...node,
+      inputs: { ...node.inputs, embed_provenance: false },
+    }
+  }
+  return prompt
+}
+
 function ordinaryRunWithoutChat(
   output: ComfyApiWorkflow,
   requested: NodeExecutionId[] | undefined,
@@ -504,6 +524,9 @@ export class QueueSubmission {
         const previewMethod = useSettingStore().get(
           'Comfy.Execution.PreviewMethod',
         )
+        const allowVaeWatermark = useSettingStore().get(
+          'Comfy.Execution.OpenPixelMark',
+        )
 
         const isPartialExecution = !!queueNodeIds?.length
         let stoppedOnWorkflowChange = false
@@ -642,7 +665,10 @@ export class QueueSubmission {
             )
             const res = await api.queuePrompt(
               number,
-              { ...p, output },
+              {
+                ...p,
+                output: applyVaeWatermarkSetting(output, allowVaeWatermark),
+              },
               {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,

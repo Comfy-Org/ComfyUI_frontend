@@ -33,6 +33,14 @@ export const QUEUE_SETTINGS: SettingParams[] = [
     versionAdded: '1.37.0',
   },
   {
+    id: 'Comfy.Execution.OpenPixelMark',
+    name: 'Allow OpenPixelMark watermarks on VAE Decode',
+    tooltip:
+      'Disable at your own risk. Turning this off skips the local pixel watermark on VAE Decode and VAE Decode (Tiled) for runs from this interface. Requires the OpenPixelMark node pack and a compatible server. Each node can still opt out.',
+    type: 'boolean',
+    defaultValue: true,
+  },
+  {
     id: 'Comfy.Execution.PreviewMethod',
     category: ['Comfy', 'Execution', 'PreviewMethod'],
     name: 'Live preview method',

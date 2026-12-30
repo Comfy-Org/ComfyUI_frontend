@@ -123,6 +123,10 @@
     "name": "Show missing nodes in the issues tab",
     "tooltip": "When disabled, missing node packs are not listed in the issues tab and their nodes are not highlighted. The workflow still cannot run until they are installed."
   },
+  "Comfy_Execution_OpenPixelMark": {
+    "name": "Allow OpenPixelMark watermarks on VAE Decode",
+    "tooltip": "Disable at your own risk. Turning this off skips the local pixel watermark on VAE Decode and VAE Decode (Tiled) for runs from this interface. Requires the OpenPixelMark node pack and a compatible server. Each node can still opt out."
+  },
   "Comfy_Execution_PreviewMethod": {
     "name": "Live preview method",
     "tooltip": "Live preview method during image generation. \"default\" uses the server CLI setting.",

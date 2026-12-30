@@ -102,6 +102,7 @@ export type Settings = {
   'Comfy.Validation.Workflows': boolean
   'Comfy.Workflow.SortNodeIdOnSave': boolean
   'Comfy.Workflow.NamedValuesRestore': boolean
+  'Comfy.Execution.OpenPixelMark': boolean
   'Comfy.Execution.PreviewMethod': PreviewMethod
   'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' | 'Topbar'
   'Comfy.Workflow.DefaultGraph':
