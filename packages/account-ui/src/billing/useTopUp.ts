@@ -20,6 +20,7 @@ import { usePaymentAttempt } from './usePaymentAttempt'
 
 export interface TopUpOptions extends PaymentNavigation {
   readonly client?: Pick<BillingClient, 'lifecycle' | 'capabilities' | 'topup'>
+  readonly dispatchSignal?: AbortSignal
   /** Host-owned, in cents; the core knows only the contract floor. */
   readonly presetsCents?: readonly number[]
   readonly minAmountCents?: number
@@ -59,6 +60,7 @@ const INVALID_AMOUNT = {
 export function useTopUp(options: TopUpOptions): TopUp {
   const client = useBillingClient(options.client)
   const {
+    dispatchSignal,
     presetsCents = DEFAULT_PRESETS_CENTS,
     minAmountCents = DEFAULT_MIN_AMOUNT_CENTS,
     maxAmountCents = DEFAULT_MAX_AMOUNT_CENTS,
@@ -103,6 +105,7 @@ export function useTopUp(options: TopUpOptions): TopUp {
     submitting.value = true
     const outcome = await client.topup.createTopupCheckout({
       amountCents: amountCents.value,
+      ...(dispatchSignal && { dispatchSignal }),
     })
     submitting.value = false
     result.value = outcome

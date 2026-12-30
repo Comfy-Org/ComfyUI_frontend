@@ -13,7 +13,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { ref, toRaw } from 'vue'
+import { ref, toRaw, watch } from 'vue'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
@@ -86,6 +86,16 @@ function appendToSubgraphDefinitions(
     nodes?: unknown[]
   }[])
     definition.nodes = [...(definition.nodes ?? []), node]
+}
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: Error) => void
+  const promise = new Promise<T>((settle, fail) => {
+    resolve = settle
+    reject = fail
+  })
+  return { promise, resolve, reject }
 }
 
 describe('useSubgraphStore', () => {
@@ -885,6 +895,276 @@ describe('useSubgraphStore', () => {
     )
     expect(console.error).toHaveBeenCalled()
     expect(useNodeDefStore().blueprintNodeDefsByName.size).toBe(1)
+  })
+
+  describe('while blueprints are still loading', () => {
+    function describedGraph(description: string) {
+      return JSON.stringify({
+        ...mockGraph,
+        extra: { BlueprintDescription: description },
+      })
+    }
+
+    function globalBlueprint(
+      data: Promise<string>,
+      name = 'Global',
+    ): GlobalSubgraphData {
+      return { name, info: { node_pack: 'test_pack' }, data }
+    }
+
+    async function loadInTurn(
+      loads: { resolve: (data: string) => void }[],
+      gapMs: number,
+    ) {
+      for (const { resolve } of loads) {
+        resolve(JSON.stringify(mockGraph))
+        await vi.advanceTimersByTimeAsync(gapMs)
+      }
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+    })
+
+    it('publishes loaded blueprints together without waiting for stalled ones', async () => {
+      const loads = Array.from({ length: 5 }, () => createDeferred<string>())
+      const stalled = new Promise<never>(() => {})
+      vi.mocked(api.listUserDataFullInfo).mockReturnValue(stalled)
+      vi.mocked(api.getGlobalSubgraphs).mockResolvedValue({
+        stalled: globalBlueprint(stalled),
+        ...Object.fromEntries(
+          loads.map(({ promise }, i) => [
+            `loaded_${i}`,
+            globalBlueprint(promise, `loaded_${i}`),
+          ]),
+        ),
+      })
+      const nodeDefStore = useNodeDefStore()
+      const libraryRebuilds: object[][] = []
+      const stopWatching = watch(
+        () => nodeDefStore.nodeDefs.map(({ name }) => name),
+        (names) =>
+          libraryRebuilds.push(
+            names.map((name) => ({
+              name,
+              attached: useWorkflowStore().getWorkflowByPath(
+                name.replace(BLUEPRINT_TYPE_PREFIX, 'subgraphs/') + '.json',
+              )?.filename,
+              cached: store.getBlueprint(name).nodes[0].title,
+            })),
+          ),
+      )
+      onTestFinished(stopWatching)
+
+      void store.fetchSubgraphs()
+      await loadInTurn(loads, 10)
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(libraryRebuilds).toEqual([
+        loads.map((_, i) => ({
+          name: `SubgraphBlueprint.loaded_${i}`,
+          attached: `loaded_${i}`,
+          cached: `loaded_${i}`,
+        })),
+      ])
+      expect(store.isGlobalBlueprint('loaded_0')).toBe(true)
+    })
+
+    it('keeps publishing while blueprints trickle in without a pause', async () => {
+      const loads = Array.from({ length: 20 }, () => createDeferred<string>())
+      vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
+      vi.mocked(api.getGlobalSubgraphs).mockResolvedValue(
+        Object.fromEntries(
+          loads.map(({ promise }, i) => [`bp_${i}`, globalBlueprint(promise)]),
+        ),
+      )
+
+      void store.fetchSubgraphs()
+      await loadInTurn(loads.slice(0, -1), 100)
+
+      expect(useNodeDefStore().blueprintNodeDefsByName.size).toBeGreaterThan(10)
+    })
+
+    it('attaches only the global blueprints that load', async () => {
+      const withoutSubgraph = { ...mockGraph, definitions: { subgraphs: [] } }
+      await mockFetch(
+        {},
+        {
+          malformed: globalBlueprint(
+            Promise.resolve(JSON.stringify(withoutSubgraph)),
+            'malformed',
+          ),
+          valid: globalBlueprint(
+            Promise.resolve(JSON.stringify(mockGraph)),
+            'valid',
+          ),
+        },
+      )
+
+      const { getWorkflowByPath } = useWorkflowStore()
+      expect(getWorkflowByPath('subgraphs/valid.json')).not.toBeNull()
+      expect(getWorkflowByPath('subgraphs/malformed.json')).toBeNull()
+    })
+
+    const nodeType = BLUEPRINT_TYPE_PREFIX + 'test'
+    const path = 'subgraphs/test.json'
+
+    async function saveBlueprint(
+      serverReply = Promise.resolve(),
+      reloadFailure?: Error,
+    ) {
+      const workflow = useWorkflowStore().getWorkflowByPath(path)
+      assert(workflow?.activeState?.definitions)
+      workflow.activeState.definitions.subgraphs[0].extra = {
+        BlueprintDescription: 'newer',
+      }
+      vi.mocked(api.storeUserData).mockImplementation(async (_, content) => {
+        await serverReply
+        vi.mocked(api.getUserData).mockImplementation(async () => {
+          if (reloadFailure) throw reloadFailure
+          return new Response(String(content))
+        })
+        return Response.json({ path, modified: Date.now(), size: 2 })
+      })
+      await workflow.save({ overwrite: true })
+    }
+
+    async function fetchNewerBlueprint() {
+      vi.mocked(api.getUserData).mockImplementation(
+        async () => new Response(describedGraph('newer')),
+      )
+      vi.mocked(api.getGlobalSubgraphs).mockResolvedValue({})
+      await store.fetchSubgraphs()
+    }
+
+    async function deleteBlueprint(serverReply = Promise.resolve()) {
+      vi.mocked(api.deleteUserData).mockImplementation(async () => {
+        await serverReply
+        return new Response(null, { status: 204 })
+      })
+      await store.deleteBlueprint(nodeType)
+    }
+
+    async function startOlderFetch() {
+      await mockFetch({ 'test.json': JSON.parse(describedGraph('original')) })
+      const olderLoad = createDeferred<Response>()
+      vi.mocked(api.getUserData).mockReturnValueOnce(olderLoad.promise)
+      vi.mocked(api.getGlobalSubgraphs).mockReturnValueOnce(
+        new Promise(() => {}),
+      )
+      void store.fetchSubgraphs()
+      await vi.advanceTimersByTimeAsync(0)
+      return async function finishOlderLoad() {
+        olderLoad.resolve(new Response(describedGraph('older')))
+        await vi.advanceTimersByTimeAsync(0)
+      }
+    }
+
+    function blueprintDescriptions() {
+      return {
+        library:
+          useNodeDefStore().blueprintNodeDefsByName.get(nodeType)?.description,
+        cached: store.isUserBlueprint(nodeType)
+          ? store.getBlueprint(nodeType).extra?.BlueprintDescription
+          : undefined,
+      }
+    }
+
+    const older = { library: 'older', cached: 'older' }
+    const newer = { library: 'newer', cached: 'newer' }
+    const absent = { library: undefined, cached: undefined }
+    const changes = [
+      { change: 'save', apply: saveBlueprint, expected: newer },
+      { change: 'newer fetch', apply: fetchNewerBlueprint, expected: newer },
+      { change: 'delete', apply: deleteBlueprint, expected: absent },
+    ]
+
+    it.for(changes)(
+      'keeps a $change made after an older fetch loaded the blueprint',
+      async ({ apply, expected }) => {
+        const finishOlderLoad = await startOlderFetch()
+
+        await finishOlderLoad()
+        await apply()
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(blueprintDescriptions()).toEqual(expected)
+      },
+    )
+
+    it.for(changes)(
+      'keeps a $change made before an older fetch loaded the blueprint',
+      async ({ apply, expected }) => {
+        const finishOlderLoad = await startOlderFetch()
+
+        await apply()
+        const attached = useWorkflowStore().getWorkflowByPath(path)
+        await finishOlderLoad()
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(blueprintDescriptions()).toEqual(expected)
+        expect(useWorkflowStore().getWorkflowByPath(path)).toBe(attached)
+      },
+    )
+
+    const slowChanges = [
+      { change: 'save', apply: saveBlueprint, expected: newer },
+      { change: 'delete', apply: deleteBlueprint, expected: absent },
+    ]
+
+    it.for(slowChanges)(
+      'does not publish an older load while a $change is in flight',
+      async ({ apply, expected }) => {
+        const finishOlderLoad = await startOlderFetch()
+        const attached = useWorkflowStore().getWorkflowByPath(path)
+        const serverReply = createDeferred<void>()
+
+        await finishOlderLoad()
+        const changing = apply(serverReply.promise)
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(blueprintDescriptions().library).toBe('original')
+        expect(useWorkflowStore().getWorkflowByPath(path)).toBe(attached)
+
+        serverReply.resolve()
+        await changing
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(blueprintDescriptions()).toEqual(expected)
+        expect(useWorkflowStore().getWorkflowByPath(path)).toBe(attached)
+      },
+    )
+
+    it.for(slowChanges)(
+      'publishes a held load after an in-flight $change fails',
+      async ({ apply }) => {
+        const finishOlderLoad = await startOlderFetch()
+        const serverReply = createDeferred<void>()
+
+        await finishOlderLoad()
+        const changing = apply(serverReply.promise)
+        await vi.advanceTimersByTimeAsync(1000)
+        serverReply.reject(new Error('offline'))
+        await expect(changing).rejects.toThrow('offline')
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(blueprintDescriptions()).toEqual(older)
+      },
+    )
+
+    it('does not publish an older load after a save succeeds but its reload fails', async () => {
+      const finishOlderLoad = await startOlderFetch()
+      const attached = useWorkflowStore().getWorkflowByPath(path)
+
+      await finishOlderLoad()
+      await expect(
+        saveBlueprint(Promise.resolve(), new Error('offline')),
+      ).rejects.toThrow('offline')
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(blueprintDescriptions().library).toBe('original')
+      expect(useWorkflowStore().getWorkflowByPath(path)).toBe(attached)
+    })
   })
 
   describe('search_aliases support', () => {

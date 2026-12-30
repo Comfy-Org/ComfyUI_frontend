@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { openBillingUrl, reserveBillingTab } from './billingTab'
@@ -11,6 +12,19 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 const checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test'
+
+const openThrow = new Error('The provided callback is no longer runnable.')
+
+function throwOnOpen() {
+  vi.spyOn(window, 'open').mockImplementation(() => {
+    throw openThrow
+  })
+}
+
+const openThrowReport = {
+  surface: 'billing',
+  errorType: 'error_opening_billing_tab',
+}
 
 describe('reserveBillingTab', () => {
   beforeEach(() => {
@@ -63,6 +77,16 @@ describe('reserveBillingTab', () => {
       vi.spyOn(window, 'open').mockReturnValue(null)
 
       expect(reserveBillingTab()).toBeNull()
+    })
+
+    it('reports a tab whose open throws as blocked, and reports the throw', () => {
+      throwOnOpen()
+
+      expect(reserveBillingTab()).toBeNull()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        openThrow,
+        openThrowReport,
+      )
     })
   })
 
@@ -136,5 +160,35 @@ describe('openBillingUrl', () => {
 
     expect(openBillingUrl(checkoutUrl)).toBe(opened)
     expect(open).toHaveBeenCalledWith(checkoutUrl, '_blank')
+  })
+
+  it('reports a throwing open on the web as blocked, and reports the throw', () => {
+    throwOnOpen()
+
+    expect(openBillingUrl(checkoutUrl)).toBe(false)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      openThrow,
+      openThrowReport,
+    )
+  })
+
+  it.for([
+    {
+      host: 'local Desktop',
+      arrange: () => {
+        distribution.isDesktop = true
+      },
+    },
+    {
+      host: 'cloud Desktop',
+      arrange: () => {
+        vi.stubGlobal('__comfyDesktop2', {})
+      },
+    },
+  ])('reports a throwing open on $host as blocked', ({ arrange }) => {
+    arrange()
+    throwOnOpen()
+
+    expect(openBillingUrl(checkoutUrl)).toBe(false)
   })
 })

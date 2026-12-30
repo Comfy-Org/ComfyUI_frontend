@@ -1,3 +1,4 @@
+import type { BillingTelemetryEvent } from '@comfyorg/account-core/billing'
 import type {
   AutoReloadSettings,
   BillingBalanceResponse,
@@ -48,7 +49,6 @@ import {
   zRetentionAcceptance,
   zRetentionFlowResponse,
 } from '@comfyorg/ingest-types/zod'
-import type { BillingTelemetryEvent } from '@comfyorg/account-core/billing'
 import type { AxiosInstance, AxiosRequestConfig } from 'axios'
 
 function throwIfSignalAborted(signal: AbortSignal | undefined): void {
@@ -178,7 +178,9 @@ export type { TeamCreditStopSummary }
 
 export interface BillingApiOptions {
   client: AxiosInstance
-  requestAuth: () => Promise<AxiosRequestConfig>
+  requestAuth: (options?: {
+    dispatchSignal?: AbortSignal
+  }) => Promise<AxiosRequestConfig>
   resolveUrl: (route: string) => string
   handleError: (error: unknown, operation: string) => never
   trackBillingEvent: (event: BillingTelemetryEvent) => void
@@ -459,8 +461,13 @@ export function createBillingApi({
     async createTopup(
       amountCents: number,
       idempotencyKey?: string,
+      dispatchSignal?: AbortSignal,
     ): Promise<CreateTopupResponse> {
-      const auth = await requestAuth()
+      throwIfSignalAborted(dispatchSignal)
+      const auth = dispatchSignal
+        ? await requestAuth({ dispatchSignal })
+        : await requestAuth()
+      throwIfSignalAborted(dispatchSignal)
       try {
         trackBillingEvent({
           operation: 'topup',
@@ -484,6 +491,8 @@ export function createBillingApi({
         })
         return response.data
       } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError')
+          throwIfSignalAborted(dispatchSignal)
         handleAxiosError(err, 'createTopup')
       }
     },

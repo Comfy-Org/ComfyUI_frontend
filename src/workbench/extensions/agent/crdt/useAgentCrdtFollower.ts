@@ -82,6 +82,7 @@ import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import {
+  readDocLink,
   readDocSlotNames,
   readDocWidgetValue,
   REFUSED_NODE_DELETE,
@@ -1094,6 +1095,10 @@ function startAgentCrdtFollower(
     const pendingWorkflowIds = [...senders].flatMap(([workflowId, sender]) =>
       workflowId !== null && sender.pending() > 0 ? [workflowId] : [],
     )
+    const pendingBatchWorkflowIds = [...senders].flatMap(
+      ([workflowId, sender]) =>
+        workflowId === null ? [] : Array(sender.pending()).fill(workflowId),
+    )
     const waitingWorkflowIds = pendingWorkflowIds.filter(
       (id) => id !== rebindingWorkflowId,
     )
@@ -1102,7 +1107,11 @@ function startAgentCrdtFollower(
       ...workflowsWithUnsentIntent.keys(),
       ...unresolvedEdits.keys(),
     ])
-    recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
+    recordUnsyncedHumanOps(
+      tabId,
+      workflowsWithUnsyncedOps,
+      pendingBatchWorkflowIds,
+    )
   }
   let rebindTimer: ReturnType<typeof setTimeout> | undefined
   function finishRebind() {
@@ -2035,7 +2044,9 @@ function startAgentCrdtFollower(
     const current = subscribedWorkflowId.value
     pausePreviousSender(null)
     const hasWorkAwaitingReturn = (workflowId: string): boolean =>
-      heldSenders.has(workflowId) || projection.hasPendingFailure(workflowId)
+      heldSenders.has(workflowId) ||
+      projection.hasPendingFailure(workflowId) ||
+      pendingProjectionFrames.has(workflowId)
     if (
       current !== null &&
       ((next === previousWorkflowId && next === current) ||
@@ -2248,6 +2259,10 @@ function startAgentCrdtFollower(
       dropped.set(droppedInputKey(input.nodeId, input.inputName), input.nodeId)
       workflowsWithUnsentIntent.set(target, dropped)
       recordUnsynced()
+    },
+    docGrowSlot: (nodeId: NodeId, linkId: string) => {
+      const link = readDocLink(bridge.follower.doc, linkId)
+      return link?.target === String(nodeId) ? link.targetSlot : undefined
     },
     docInputNames: (nodeId: NodeId) =>
       readDocSlotNames(bridge.follower.doc, String(nodeId), 'inputs'),

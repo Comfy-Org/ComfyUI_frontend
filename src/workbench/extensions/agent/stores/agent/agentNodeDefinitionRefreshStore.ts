@@ -4,7 +4,7 @@ import { defineStore } from 'pinia'
 
 import { serverReportsBootId } from '@/platform/customNodes/serverBootId'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { api } from '@/scripts/api'
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 

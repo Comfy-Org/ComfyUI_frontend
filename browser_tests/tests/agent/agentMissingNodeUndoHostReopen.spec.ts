@@ -102,12 +102,12 @@ async function reopenWithDefinitions(
  * gets the node back from the host document, then exports what it shows.
  */
 async function exportFromOtherTab(
-  newIsolatedContext: () => Promise<BrowserContext>,
+  createContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
   host: HostDoc,
   label: 'fresh' | 'attached',
 ): Promise<SavedFile> {
-  const context = await newIsolatedContext()
+  const context = await createContext()
   try {
     const page = await context.newPage()
     const seed = workflow('named')
@@ -131,7 +131,7 @@ async function exportFromOtherTab(
         await new Topbar(reopened).saveWorkflowAs('Edited motion')
         await expect.poll(() => saved.savedContent()).toBeTruthy()
         const edited = zComfyWorkflow.parse(JSON.parse(saved.savedContent()!))
-        const independent = await newIsolatedContext()
+        const independent = await createContext()
         try {
           await reopenWithDefinitions(
             await independent.newPage(),
@@ -160,7 +160,7 @@ test(
       description: 'https://linear.app/comfyorg/issue/FRONT-5304',
     },
   },
-  async ({ page, newIsolatedContext, agentFlagEnabled }) => {
+  async ({ page, createContext, agentFlagEnabled }) => {
     test.setTimeout(180_000)
     const seed = structuredClone(connected) as WorkflowJSON
     const host = new HostDoc(workflowId, structuredClone(seed), catalog)
@@ -197,17 +197,12 @@ test(
       catalog,
     )
     const imported = missingValues(
-      await exportFromOtherTab(
-        newIsolatedContext,
-        agentFlagEnabled,
-        fresh,
-        'fresh',
-      ),
+      await exportFromOtherTab(createContext, agentFlagEnabled, fresh, 'fresh'),
     )
     expect(imported).toEqual([{ a: 17, b: 42 }])
     const restored = missingValues(
       await exportFromOtherTab(
-        newIsolatedContext,
+        createContext,
         agentFlagEnabled,
         host,
         'attached',

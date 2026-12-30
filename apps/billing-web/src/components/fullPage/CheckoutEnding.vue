@@ -26,6 +26,11 @@ import SuccessCloseFooter from '@/components/fullPage/SuccessCloseFooter.vue'
 import { useHostedCopy } from '@/composables/useHostedCopy'
 import { reportReturnClicked } from '@/telemetry/webReturnTelemetry'
 
+const ADD_CREDITS_REFUSALS: ReadonlySet<string> = new Set([
+  'PURCHASE_SUPERSEDED',
+  'PURCHASE_NOT_PAYABLE_HERE',
+])
+
 type Tone = 'done' | 'waiting' | 'refused'
 
 /**
@@ -218,7 +223,7 @@ function rowValue(row: ReceiptRow): string | undefined {
 }
 const supportLink = computed(() => supportLinkWithCode(code.value))
 const primary = computed(() =>
-  screen.kind === 'refused' && screen.code === 'PURCHASE_NOT_PAYABLE_HERE'
+  screen.kind === 'refused' && ADD_CREDITS_REFUSALS.has(screen.code)
     ? 'add_credits'
     : ending.value.primary,
 )
