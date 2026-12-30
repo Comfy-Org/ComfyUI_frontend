@@ -143,7 +143,6 @@ export class VueNodeFixture {
     return filteredLocator.getByTestId('slot-connection-dot')
   }
 
-  /** Dot of a widget row's input slot, hidden until the slot is revealed. */
   getWidgetSlotDot(widgetName: string): Locator {
     return this.root
       .locator(`[data-widget-name="${widgetName}"]`)

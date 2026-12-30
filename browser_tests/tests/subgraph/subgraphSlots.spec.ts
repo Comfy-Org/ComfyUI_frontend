@@ -736,6 +736,7 @@ test(
       await comfyPage.page.mouse.click(x, y, { button: 'right' })
       await comfyPage.contextMenu.clickMenuItemExact('Remove Slot')
 
+      await expect(stepsDot).toBeAttached()
       await expect(stepsDot).toBeHidden()
 
       await expect.poll(portNames).toEqual(twoLinkPorts)
