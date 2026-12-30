@@ -1,15 +1,15 @@
 <template>
   <Tooltip :disabled="!isOverflowing">
     <TooltipTrigger as-child>
-      <div
+      <button
         v-bind="$attrs"
+        type="button"
         :class="
           cn(
-            'flex cursor-pointer items-center-safe gap-2 rounded-md p-3 text-sm text-foreground transition-colors select-none',
+            'flex cursor-pointer items-center-safe gap-2 rounded-md p-3 text-left text-sm text-foreground transition-colors select-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset',
             active ? 'bg-muted' : 'hover:bg-accent',
           )
         "
-        role="button"
         :aria-current="active ? 'true' : undefined"
         @mouseenter="checkOverflow"
         @click="onClick"
@@ -32,7 +32,7 @@
           :class="cn('ml-auto shrink-0', suffixIcon)"
           aria-hidden="true"
         />
-      </div>
+      </button>
     </TooltipTrigger>
     <TooltipContent side="right" class="w-max whitespace-nowrap">{{
       tooltipText
