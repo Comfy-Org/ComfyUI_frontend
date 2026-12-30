@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs'
 
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import connected from '@e2e/assets/agent/minimax-connected.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
+import { MotionGraph } from '@e2e/fixtures/components/MotionGraph'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   base,
@@ -36,9 +38,6 @@ const objectInfo = {
     display_name: sink,
     input: { required: { source: ['IMAGE'] as ['IMAGE'] } },
   },
-}
-function connectedInput(page: Page) {
-  return page.locator('[data-node-id="3"] .lg-slot--input.lg-slot--connected')
 }
 const catalog = {
   types: { [sink]: { widget_order: [] }, [note]: { widget_order: ['memo'] } },
@@ -70,6 +69,34 @@ async function openAttached(
   return { saved, topbar }
 }
 
+async function reopenWithDefinitions(
+  page: Page,
+  agentFlagEnabled: boolean,
+  file: SavedFile,
+  expectedA: string,
+) {
+  await bootAgentApp(page, agentFlagEnabled, {
+    objectInfo: {
+      ...objectInfo,
+      ...pairedDefinitions,
+      [MISSING]: {
+        ...pairedDefinitions[MISSING],
+        output: ['IMAGE'],
+        output_name: ['IMAGE'],
+        output_is_list: [false],
+      },
+    },
+  })
+  await loadSeedIntoActiveTab(page, {
+    nodes: file.nodes,
+    links: file.links,
+  })
+  await expect(widget(page, 'a')).toHaveValue(expectedA)
+  await expect(widget(page, 'b')).toHaveValue('42')
+  await expect(widget(page, 'memo')).toHaveValue('restored')
+  await expect(new MotionGraph(page).connectedInput).toBeVisible()
+}
+
 /**
  * A second browser that saw the missing node removed attaches to `host` and
  * gets the node back from the host document, then exports what it shows.
@@ -78,7 +105,7 @@ async function exportFromOtherTab(
   newIsolatedContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
   host: HostDoc,
-  label: string,
+  label: 'fresh' | 'attached',
 ): Promise<SavedFile> {
   const context = await newIsolatedContext()
   try {
@@ -93,26 +120,30 @@ async function exportFromOtherTab(
     await (await download).saveAs(path)
     const file = zComfyWorkflow.parse(JSON.parse(readFileSync(path, 'utf8')))
     const reopened = await context.newPage()
-    await bootAgentApp(reopened, agentFlagEnabled, {
-      objectInfo: {
-        ...objectInfo,
-        ...pairedDefinitions,
-        [MISSING]: {
-          ...pairedDefinitions[MISSING],
-          output: ['IMAGE'],
-          output_name: ['IMAGE'],
-          output_is_list: [false],
-        },
-      },
-    })
-    await loadSeedIntoActiveTab(reopened, {
-      nodes: file.nodes,
-      links: file.links,
-    })
-    await expect(widget(reopened, 'a')).toHaveValue('17')
-    await expect(widget(reopened, 'b')).toHaveValue('42')
-    await expect(widget(reopened, 'memo')).toHaveValue('restored')
-    await expect(connectedInput(reopened)).toBeVisible()
+    await reopenWithDefinitions(reopened, agentFlagEnabled, file, '17')
+    if (label === 'attached') {
+      await test.step('edit a restored value and reopen the second save independently', async () => {
+        const saved = await mockSavedWorkflowPersistence(reopened, workflowId)
+        const a = widget(reopened, 'a')
+        await a.fill('63')
+        await a.blur()
+        await expect(a).toHaveValue('63')
+        await new Topbar(reopened).saveWorkflowAs('Edited motion')
+        await expect.poll(() => saved.savedContent()).toBeTruthy()
+        const edited = zComfyWorkflow.parse(JSON.parse(saved.savedContent()!))
+        const independent = await newIsolatedContext()
+        try {
+          await reopenWithDefinitions(
+            await independent.newPage(),
+            agentFlagEnabled,
+            edited,
+            '63',
+          )
+        } finally {
+          await independent.close()
+        }
+      })
+    }
     expect(file.links).toEqual([[expect.any(Number), 1, 0, 3, 0, 'IMAGE']])
     return file
   } finally {
@@ -131,36 +162,23 @@ test(
   },
   async ({ page, newIsolatedContext, agentFlagEnabled }) => {
     test.setTimeout(180_000)
-    const seed = workflow('named')
-    Object.assign(seed.nodes[0], {
-      outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [1] }],
-    })
-    seed.nodes.push({
-      id: 3,
-      type: sink,
-      pos: [440, 80],
-      size: [220, 100],
-      inputs: [{ name: 'source', type: 'IMAGE', link: 1 }],
-      outputs: [],
-      widgets_values: [],
-    })
-    seed.links = [[1, 1, 0, 3, 0, 'IMAGE']]
+    const seed = structuredClone(connected) as WorkflowJSON
     const host = new HostDoc(workflowId, structuredClone(seed), catalog)
     const { saved } = await openAttached(page, agentFlagEnabled, host, seed)
 
     await test.step('delete the missing node and undo while attached', async () => {
-      await expect(connectedInput(page)).toBeVisible()
+      await expect(new MotionGraph(page).connectedInput).toBeVisible()
       await expect(widget(page, 'memo')).toHaveValue('original')
       await page.locator('[data-node-id="1"] .lg-node-header').click()
       await page.keyboard.press('Delete')
       await expect(page.locator('[data-node-id="1"]')).toHaveCount(0)
       await expect.poll(() => host.projection().nodes.length).toBe(2)
-      await expect(connectedInput(page)).toHaveCount(0)
+      await expect(new MotionGraph(page).connectedInput).toHaveCount(0)
       await page.locator('[data-node-id="2"] .lg-node-header').click()
       await page.keyboard.press('ControlOrMeta+z')
       await expect(page.locator('[data-node-id="1"]')).toBeVisible()
       await expect.poll(() => host.projection().nodes.length).toBe(3)
-      await expect(connectedInput(page)).toBeVisible()
+      await expect(new MotionGraph(page).connectedInput).toBeVisible()
       await expect(widget(page, 'memo')).toHaveValue('original')
     })
 
