@@ -1703,9 +1703,9 @@ export class LGraphNode
 
     const prev_value = this.properties[name]
     this.properties[name] = value
-    // abort change
     if (this.onPropertyChanged?.(name, value, prev_value) === false)
       this.properties[name] = prev_value
+    const acceptedValue = this.properties[name]
 
     if (this.widgets) {
       for (const [index] of this.widgets.entries()) {
@@ -1713,7 +1713,7 @@ export class LGraphNode
         if (!w) continue
 
         if (w.options.property == name) {
-          w.value = value
+          w.value = acceptedValue
           break
         }
       }
