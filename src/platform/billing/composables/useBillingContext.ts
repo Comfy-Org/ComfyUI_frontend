@@ -525,7 +525,7 @@ function useBillingContextInternal(): BillingContext {
     return activeContext.value.resubscribe(options)
   }
 
-  async function topup(amountCents: number) {
+  async function topup(amountCents: number, dispatchSignal?: AbortSignal) {
     if (
       !Number.isInteger(amountCents) ||
       amountCents <= 0 ||
@@ -535,8 +535,8 @@ function useBillingContextInternal(): BillingContext {
         'Top-up amount must be a positive whole-dollar cent value',
       )
     }
-    if (!(await whenRoutingKnown())) return
-    return activeContext.value.topup(amountCents)
+    if (!(await whenRoutingKnown()) || dispatchSignal?.aborted) return
+    return activeContext.value.topup(amountCents, dispatchSignal)
   }
 
   async function fetchPlans() {

@@ -18,6 +18,31 @@ function addressForCheckout(saved: boolean, embedded: boolean) {
   return saved || embedded ? savedAddress : undefined
 }
 
+function orderSummary(page: Page, embedded: boolean) {
+  return embedded
+    ? page.getByRole('main')
+    : page.getByRole('region', { name: 'Order summary' })
+}
+
+function quoteAmounts(
+  tax: number,
+  promo: string | undefined,
+  expired: boolean,
+) {
+  const discount = promo ? (expired ? 300 : 400) : 0
+  const amount = 2000 - discount + tax
+  return {
+    tax_cents: tax,
+    renewal_amount_cents: expired ? undefined : 2000 + tax,
+    cost_today_cents: amount,
+    amount_due_cents: amount,
+    promotion_code: promo,
+    discounts: promo
+      ? [{ kind: 'promotion', code: promo, amount_off_cents: discount }]
+      : [],
+  }
+}
+
 async function holdTaxQuote(page: Page) {
   let release: () => void = () => {}
   const gate = new Promise<void>((resolve) => {
@@ -165,8 +190,6 @@ for (const variant of ['full_page', 'embedded']) {
             }
           const promo = request.promotion_code
           const tax = address.state === 'CA' ? 173 : 0
-          const discount = promo ? (expired ? 300 : 400) : 0
-          const amount = 2000 - discount + tax
           return {
             body: {
               ...cloud.scenario.preview,
@@ -175,28 +198,13 @@ for (const variant of ['full_page', 'embedded']) {
                 : promo
                   ? 'quote_portland_discount'
                   : address.state,
-              tax_cents: tax,
-              renewal_amount_cents: 2000 + tax,
-              cost_today_cents: amount,
-              amount_due_cents: amount,
-              promotion_code: promo,
-              discounts: promo
-                ? [
-                    {
-                      kind: 'promotion',
-                      code: promo,
-                      amount_off_cents: discount,
-                    },
-                  ]
-                : [],
+              ...quoteAmounts(tax, promo, expired),
             },
           }
         })
         const releaseQuote = await holdTaxQuote(page)
         await signIn(entryPath('checkout', { plan }))
-        const summary = embedded
-          ? page.getByRole('main')
-          : page.getByRole('region', { name: 'Order summary' })
+        const summary = orderSummary(page, embedded)
         const pay = page.getByRole('button', { name: 'Pay and subscribe' })
         const postalCode = page.getByRole('textbox', {
           name: 'Billing postal code',
@@ -205,11 +213,17 @@ for (const variant of ['full_page', 'embedded']) {
           await enterAddress(page, saved, embedded, summary, pay, postalCode)
           await expect(pay).toBeDisabled()
           await expect(summary).toContainText('Pending tax calculation')
+          await expect(summary).not.toContainText(
+            /Renews|Estimated (?:renewal )?total/,
+          )
         } finally {
           releaseQuote()
         }
         await expect(summary).toContainText('Tax$1.73')
         await expect(summary).toContainText('Total due today$21.73')
+        await expect(summary).toContainText(
+          /Renews on .+\. Estimated total is \$21\.73\. Tax may change\./,
+        )
         await expect(summary).toContainText(/\$20\s*USD\s*\/ mo/)
         expect(
           cloud.requests.filter((r) => r.path === '/billing/subscribe'),
@@ -230,6 +244,9 @@ for (const variant of ['full_page', 'embedded']) {
         await expect(pay).toBeDisabled()
         await expect(summary).not.toContainText('$21.73')
         await expect(summary).toContainText('Pending tax calculation')
+        await expect(summary).not.toContainText(
+          /Renews|Estimated (?:renewal )?total/,
+        )
         await postalCode.fill('00000')
         await expect(page.getByRole('alert')).toContainText(
           'We couldn’t calculate tax',
@@ -240,6 +257,9 @@ for (const variant of ['full_page', 'embedded']) {
         await expect(page.getByRole('alert')).toBeHidden()
         await expect(summary).toContainText('Tax$0.00')
         await expect(summary).toContainText('Total due today$20.00')
+        await expect(summary).toContainText(
+          'Estimated total is $20.00. Tax may change.',
+        )
         await expect(pay).toBeEnabled()
         await pay.scrollIntoViewIfNeeded()
         await page.screenshot({
@@ -251,6 +271,7 @@ for (const variant of ['full_page', 'embedded']) {
         await page.getByRole('textbox', { name: 'Promo code' }).fill('LAUNCH20')
         await page.getByRole('button', { name: 'Apply' }).click()
         await expect(summary).toContainText('Total due today$16.00')
+        await expect(summary).toContainText('Estimated total is $20.00.')
         await pay.scrollIntoViewIfNeeded()
         await page.screenshot({
           path: testInfo.outputPath(name + '-discount.png'),
@@ -282,6 +303,16 @@ for (const variant of ['full_page', 'embedded']) {
               'The price has updated',
             )
           await expect(summary).toContainText('Total due today$17.00')
+          const renewalDate = renewal.toLocaleDateString('en-US', {
+            dateStyle: 'long',
+            timeZone: 'UTC',
+          })
+          await expect(summary).toContainText(
+            `Renews on ${renewalDate}. Tax is calculated at renewal. Cancel anytime.`,
+          )
+          await expect(summary).not.toContainText(
+            /Renews at|Estimated (?:renewal )?total/,
+          )
           const payments = () =>
             cloud.requests.filter((r) => r.path === '/billing/subscribe')
           expect(payments()).toHaveLength(1)

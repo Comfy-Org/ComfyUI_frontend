@@ -23,11 +23,12 @@ import {
   COMFY_POSTHOG_OPTIONS,
   DEFAULT_POSTHOG_API_HOST,
 } from '@comfyorg/shared-frontend-utils/telemetry'
-import type { PostHog } from 'posthog-js'
+import type { PostHog, PostHogConfig } from 'posthog-js'
 import { watch } from 'vue'
 import type { WatchSource } from 'vue'
 
 import { useBillingEntry } from '@/entry/billingEntry'
+import type { HandoffArrival } from '@/handoff/handoffArrival'
 import type { BillingWebSessionPhase } from '@/session/sessionPhase'
 import { addRumAction, clearRumUser, setRumUser } from '@/telemetry/rum'
 
@@ -39,6 +40,7 @@ export type SessionIdentity =
 interface StartPostHogOptions {
   readonly config: Promise<CloudTelemetryConfig>
   readonly identity: WatchSource<SessionIdentity>
+  readonly handoffArrival?: HandoffArrival
 }
 
 type PostHogClient = Pick<
@@ -118,6 +120,17 @@ function identifyUser(client: PostHogClient, userId: string): void {
   client.identify(userId)
 }
 
+function browserUser(client: PostHogClient): IdentitySink {
+  return {
+    signIn: (userId) => identifyUser(client, userId),
+    signOut: () => client.reset(true),
+  }
+}
+
+function handoffTabUserWithoutReset(client: PostHogClient): IdentitySink {
+  return { signIn: (userId) => client.identify(userId), signOut: () => {} }
+}
+
 /** Only a sign-out of the user set here signs out, so a visitor never signed in here keeps the identity another page set. */
 function syncIdentity(
   sink: IdentitySink,
@@ -156,8 +169,19 @@ function whenFlagsLoaded(client: PostHogClient): Promise<void> {
   })
 }
 
+function handoffTabOptions(arrival: HandoffArrival) {
+  return {
+    persistence: 'memory',
+    advanced_disable_flags: true,
+    save_campaign_params: false,
+    disable_surveys: true,
+    loaded: (client) => client.register(arrival),
+  } satisfies Partial<PostHogConfig>
+}
+
 async function loadPostHog(
   config: CloudTelemetryConfig,
+  handoffArrival: HandoffArrival | undefined,
 ): Promise<PostHogClient | undefined> {
   if (!config.posthogProjectToken) return undefined
   const { default: posthog } = await import('posthog-js')
@@ -173,6 +197,7 @@ async function loadPostHog(
     mask_personal_data_properties: true,
     custom_personal_data_properties: MASKED_URL_PARAMS,
     before_send: [createPostHogBeforeSend(), createPostHogUrlQueryScrub()],
+    ...(handoffArrival && handoffTabOptions(handoffArrival)),
   })
   return posthog
 }
@@ -202,17 +227,17 @@ export function createBillingWebTelemetry() {
     }
   }
 
-  /** Settles once PostHog is ready or known to be off; never rejects. */
   async function startPostHog({
     config,
     identity,
+    handoffArrival,
   }: StartPostHogOptions): Promise<void> {
     const waiting: BillingEvent[] = []
     posthog = { status: 'loading', waiting }
     try {
       const resolved = await config
-      const client = await loadPostHog(resolved)
-      if (client) await whenFlagsLoaded(client)
+      const client = await loadPostHog(resolved, handoffArrival)
+      if (client && !handoffArrival) await whenFlagsLoaded(client)
       posthog = client
         ? {
             status: 'ready',
@@ -222,10 +247,9 @@ export function createBillingWebTelemetry() {
         : { status: 'off' }
       if (client)
         syncIdentity(
-          {
-            signIn: (userId) => identifyUser(client, userId),
-            signOut: () => client.reset(true),
-          },
+          handoffArrival
+            ? handoffTabUserWithoutReset(client)
+            : browserUser(client),
           identity,
         )
     } catch {

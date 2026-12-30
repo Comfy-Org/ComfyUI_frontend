@@ -68,8 +68,8 @@ import {
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import { onGraphRestored } from '@/scripts/graphRestore'
-import type { GraphRestore } from '@/scripts/graphRestore'
+import { onGraphRestored, onGraphStateCaptured } from '@/scripts/graphRestore'
+import type { GraphRestore, GraphStateCapture } from '@/scripts/graphRestore'
 
 let nodeIdCounter = 0
 let workflowPathCounter = 0
@@ -985,6 +985,36 @@ describe('ChangeTracker', () => {
         )
       })
 
+      it('keeps mutable widget and property data isolated when consecutive edits reuse text', async () => {
+        const initial = createState(1)
+        initial.nodes[0].widgets_values = ['prompt', 'first']
+        initial.nodes[0].properties = { metadata: { label: 'caption' } }
+        const live = structuredClone(initial)
+        const tracker = createTracker(structuredClone(initial))
+        mockCanvasState(live)
+
+        live.nodes[0].pos = [20, 40]
+        tracker.captureCanvasState()
+        const moved = structuredClone(live)
+
+        live.nodes[0].widgets_values = ['prompt', 'second']
+        tracker.captureCanvasState()
+        live.nodes[0].properties.title = 'late'
+        await vi.advanceTimersByTimeAsync(50)
+
+        expect(tracker.activeState).toEqual(live)
+        const active = tracker.activeState.nodes[0]
+        assert(Array.isArray(active.widgets_values))
+        active.widgets_values[0] = 'edited'
+        const metadata = active.properties.metadata
+        assert(metadata && typeof metadata === 'object' && 'label' in metadata)
+        metadata.label = 'edited'
+
+        expect(tracker.undoQueue).toEqual([initial, moved])
+        expect(live.nodes[0].widgets_values).toEqual(['prompt', 'second'])
+        expect(live.nodes[0].properties.metadata).toEqual({ label: 'caption' })
+      })
+
       it('squashes late serialized updates into the captured state', async () => {
         const initial = createState(1)
         const changed = structuredClone(initial)
@@ -1755,6 +1785,41 @@ describe('ChangeTracker', () => {
         expect(tracker.activeState).toEqual(final)
       })
 
+      it('announces the captured state and the state it pushed for undo', () => {
+        const initial = createState(1)
+        const tracker = createTracker(initial)
+        const captures: GraphStateCapture[] = []
+        onTestFinished(
+          onGraphStateCaptured((capture) => captures.push(capture)),
+        )
+        mockCanvasState(createState(2))
+
+        tracker.captureCanvasState()
+
+        expect(captures).toHaveLength(1)
+        expect(captures[0].workflow).toBe(tracker.workflow)
+        expect(captures[0].state).toBe(tracker.activeState)
+        expect(captures[0].previous).toBe(initial)
+        expect(tracker.undoQueue.at(-1)).toBe(initial)
+      })
+
+      it('announces an unchanged capture with the active state as both states', () => {
+        const tracker = createTracker(createState(1))
+        const active = tracker.activeState
+        const captures: GraphStateCapture[] = []
+        onTestFinished(
+          onGraphStateCaptured((capture) => captures.push(capture)),
+        )
+        mockCanvasState(structuredClone(active))
+
+        tracker.captureCanvasState()
+
+        expect(captures).toHaveLength(1)
+        expect(captures[0].state).toBe(active)
+        expect(captures[0].previous).toBe(active)
+        expect(tracker.undoQueue).toHaveLength(0)
+      })
+
       it('caps undoQueue at MAX_HISTORY', () => {
         const tracker = createTracker(createState(1))
         for (let i = 0; i < ChangeTracker.MAX_HISTORY; i++) {
@@ -1767,6 +1832,246 @@ describe('ChangeTracker', () => {
 
         expect(tracker.undoQueue).toHaveLength(ChangeTracker.MAX_HISTORY)
       })
+    })
+  })
+
+  describe('repeated captures of the same graph', () => {
+    function stateWithWidget(value: number, base = createState(1)) {
+      const state = structuredClone(base)
+      state.nodes[0].widgets_values = [value]
+      return state
+    }
+
+    function captureUnchanged(tracker: ChangeTracker, times = 2) {
+      const { activeState } = tracker
+      const history = {
+        undo: [...tracker.undoQueue],
+        redo: [...tracker.redoQueue],
+      }
+      vi.mocked(api.dispatchCustomEvent).mockClear()
+
+      for (let i = 0; i < times; i++)
+        expect(tracker.captureCanvasState()).toBe(true)
+
+      expect(tracker.activeState).toBe(activeState)
+      expect(tracker.undoQueue).toEqual(history.undo)
+      expect(tracker.redoQueue).toEqual(history.redo)
+      expect(api.dispatchCustomEvent).not.toHaveBeenCalled()
+    }
+
+    it('reports success without history or events when nothing changed', () => {
+      const tracker = createTracker(stateWithWidget(1))
+      mockCanvasState(structuredClone(tracker.activeState))
+
+      captureUnchanged(tracker, 3)
+    })
+
+    it('records a change that follows several unchanged captures', () => {
+      const initial = stateWithWidget(1)
+      const changed = stateWithWidget(2, initial)
+      const tracker = createTracker(initial)
+      mockCanvasState(structuredClone(initial))
+      captureUnchanged(tracker, 3)
+
+      mockCanvasState(changed)
+
+      expect(tracker.captureCanvasState()).toBe(true)
+      expect(tracker.activeState).toEqual(changed)
+      expect(tracker.undoQueue).toEqual([initial])
+      expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
+        'graphChanged',
+        changed,
+      )
+      captureUnchanged(tracker)
+    })
+
+    it('records both steps when a change is reverted by hand', () => {
+      const initial = stateWithWidget(1)
+      const changed = stateWithWidget(2, initial)
+      const tracker = createTracker(initial)
+      mockCanvasState(structuredClone(initial))
+      captureUnchanged(tracker)
+
+      mockCanvasState(changed)
+      tracker.captureCanvasState()
+      captureUnchanged(tracker)
+      mockCanvasState(structuredClone(initial))
+      tracker.captureCanvasState()
+
+      expect(tracker.activeState).toEqual(initial)
+      expect(tracker.undoQueue).toEqual([initial, changed])
+      captureUnchanged(tracker)
+    })
+
+    it('keeps Redo through unchanged captures after Undo, and records an edit made after Redo', async () => {
+      const initial = stateWithWidget(1)
+      const changed = stateWithWidget(2, initial)
+      const tracker = createTracker(initial)
+      mockCanvasState(changed)
+      tracker.captureCanvasState()
+      captureUnchanged(tracker)
+
+      await tracker.undo()
+      captureUnchanged(tracker)
+      expect(tracker.activeState).toEqual(initial)
+      expect(tracker.redoQueue).toEqual([changed])
+
+      await tracker.redo()
+      captureUnchanged(tracker)
+      expect(tracker.activeState).toEqual(changed)
+      expect(tracker.undoQueue).toEqual([initial])
+
+      mockCanvasState(structuredClone(initial))
+      tracker.captureCanvasState()
+      expect(tracker.activeState).toEqual(initial)
+      expect(tracker.undoQueue).toEqual([initial, changed])
+    })
+
+    it('records the state Undo left when the graph returns to the undone edit', async () => {
+      const initial = stateWithWidget(1)
+      const changed = stateWithWidget(2, initial)
+      const tracker = createTracker(initial)
+      mockCanvasState(changed)
+      tracker.captureCanvasState()
+      captureUnchanged(tracker)
+      await tracker.undo()
+
+      mockCanvasState(structuredClone(changed))
+      tracker.captureCanvasState()
+
+      expect(tracker.activeState).toEqual(changed)
+      expect(tracker.undoQueue).toEqual([initial])
+      expect(tracker.redoQueue).toEqual([])
+    })
+
+    it('compares each tab with its own state after switching away and back', () => {
+      const first = createTracker(stateWithWidget(1))
+      const firstActive = useWorkflowStore().activeWorkflow
+      mockCanvasState(structuredClone(first.activeState))
+      captureUnchanged(first)
+      first.deactivate()
+
+      const second = createTracker(stateWithWidget(5))
+      mockCanvasState(structuredClone(second.activeState))
+      captureUnchanged(second)
+      second.deactivate()
+
+      useWorkflowStore().activeWorkflow = firstActive
+      mockCanvasState(structuredClone(first.activeState))
+      captureUnchanged(first)
+      const before = first.activeState
+      const edited = stateWithWidget(2, before)
+      mockCanvasState(edited)
+      first.captureCanvasState()
+
+      expect(first.activeState).toEqual(edited)
+      expect(first.undoQueue).toEqual([before])
+      expect(second.undoQueue).toEqual([])
+    })
+
+    it.for([
+      {
+        name: 'reset() supplies another state',
+        replace: (tracker: ChangeTracker, state: ComfyWorkflowJSON) =>
+          tracker.reset(state),
+      },
+      {
+        name: 'activeState is assigned from outside',
+        replace: (tracker: ChangeTracker, state: ComfyWorkflowJSON) => {
+          tracker.activeState = state
+        },
+      },
+      {
+        name: 'activeState is edited in place',
+        replace: (tracker: ChangeTracker, state: ComfyWorkflowJSON) => {
+          tracker.activeState.nodes = state.nodes
+        },
+      },
+    ])('captures the unchanged graph again when $name', ({ replace }) => {
+      const live = stateWithWidget(1)
+      const replacement = stateWithWidget(9, live)
+      const tracker = createTracker(structuredClone(live))
+      mockCanvasState(live)
+      captureUnchanged(tracker)
+
+      replace(tracker, structuredClone(replacement))
+      tracker.captureCanvasState()
+
+      expect(tracker.activeState).toEqual(live)
+      expect(tracker.undoQueue).toEqual([replacement])
+      expect(api.dispatchCustomEvent).toHaveBeenCalledWith('graphChanged', live)
+    })
+
+    describe.for([
+      {
+        name: 'a circular reference',
+        unencodable: () => {
+          const value: Record<string, unknown> = {}
+          value.self = value
+          return value
+        },
+      },
+      { name: 'a BigInt', unencodable: () => 1n },
+    ])('with $name in activeState', ({ unencodable }) => {
+      function trackerWith(live: ComfyWorkflowJSON) {
+        const tracker = createTracker(structuredClone(live))
+        mockCanvasState(live)
+        return tracker
+      }
+
+      it('captures the graph again when the value is in compared data', () => {
+        const live = stateWithWidget(1)
+        const tracker = trackerWith(live)
+        captureUnchanged(tracker)
+        const edited = tracker.activeState
+        edited.nodes[0].properties.broken = fromAny(unencodable())
+
+        expect(tracker.captureCanvasState()).toBe(true)
+
+        expect(tracker.activeState).toEqual(live)
+        expect(tracker.undoQueue).toHaveLength(1)
+        expect(tracker.undoQueue[0]).toBe(edited)
+        captureUnchanged(tracker)
+      })
+
+      it('sees no change when the value is in ignored data, and still captures a later edit of activeState', () => {
+        const live = stateWithWidget(1)
+        const tracker = trackerWith(live)
+        tracker.activeState.config = fromAny({ broken: unencodable() })
+        captureUnchanged(tracker, 3)
+        const edited = tracker.activeState
+        edited.nodes[0].widgets_values = [9]
+
+        expect(tracker.captureCanvasState()).toBe(true)
+
+        expect(tracker.activeState).toEqual(live)
+        expect(tracker.undoQueue).toHaveLength(1)
+        expect(tracker.undoQueue[0]).toBe(edited)
+      })
+    })
+
+    it('records a change that only an extension onSerialize hook exposes', () => {
+      const graph = new LGraph()
+      const node = new LGraphNode('extension node')
+      graph.add(node)
+      let extensionValue = 1
+      node.onSerialize = (data) => {
+        data.properties = { ...data.properties, extensionValue }
+      }
+      const tracker = createTracker()
+      tracker.workflow.adoptGraph(graph)
+      tracker.reset(fromAny(graph.serialize()))
+      captureUnchanged(tracker)
+      const before = tracker.activeState
+
+      extensionValue = 2
+      tracker.captureCanvasState()
+
+      expect(tracker.undoQueue).toEqual([before])
+      expect(tracker.activeState.nodes[0].properties).toMatchObject({
+        extensionValue: 2,
+      })
+      captureUnchanged(tracker)
     })
   })
 
@@ -1795,8 +2100,11 @@ describe('ChangeTracker', () => {
             graph: app.rootGraph,
             previous: changed,
             next: restored,
+            entry: restored,
           },
         ])
+        expect(restores[0].previous).toBe(changed)
+        expect(restores[0].entry).toBe(restored)
       },
     )
 

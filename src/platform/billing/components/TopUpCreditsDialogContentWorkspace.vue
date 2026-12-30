@@ -66,13 +66,13 @@
         </div>
       </div>
       <p
-        v-if="checkoutRecovery === 'refused'"
+        v-if="checkoutRecovery === 'refused' && !taxClassificationRequired"
         class="m-0 px-8 pt-4 text-sm text-muted-foreground"
       >
         {{ $t('credits.topUp.noPaymentMethodCheckoutHint') }}
       </p>
       <p
-        v-else-if="checkoutRecovery === 'failed'"
+        v-else-if="checkoutRecovery === 'failed' && !taxClassificationRequired"
         role="alert"
         class="m-0 px-8 pt-4 text-sm text-destructive"
       >
@@ -91,7 +91,7 @@
         {{ $t('credits.topUp.checkoutOpenedBody') }}
       </p>
       <p
-        v-if="checkoutReopenFailed"
+        v-if="checkoutReopenFailed && !taxClassificationRequired"
         role="alert"
         class="m-0 text-sm text-destructive"
       >
@@ -106,7 +106,10 @@
       <DialogTitle class="m-0 text-center text-xl lg:text-2xl">
         {{ $t('credits.topUp.checkoutBlockedTitle') }}
       </DialogTitle>
-      <p class="m-0 text-sm text-balance text-muted-foreground">
+      <p
+        v-if="!taxClassificationRequired"
+        class="m-0 text-sm text-balance text-muted-foreground"
+      >
         {{ $t('credits.topUp.checkoutBlockedBody') }}
       </p>
     </div>
@@ -187,6 +190,21 @@
       </p>
     </div>
     <p
+      v-if="taxClassificationRequired"
+      class="m-0 px-8 pt-4 text-center text-sm text-warning"
+      role="alert"
+    >
+      {{ $t('credits.topUp.taxClassificationRequired') }}
+      <a
+        :href="buildSupportUrl('billing')"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="text-inherit underline hover:no-underline"
+      >
+        {{ $t('credits.topUp.taxClassificationSupport') }}
+      </a>
+    </p>
+    <p
       v-if="isBelowMin && step === 'amount'"
       class="m-0 flex items-center justify-center gap-1 px-8 pt-4 text-center text-sm text-destructive"
     >
@@ -261,7 +279,7 @@
         <Button
           variant="link"
           size="md"
-          :disabled="!canTopUp"
+          :disabled="!canTopUp || taxClassificationRequired"
           :loading
           @click="reopenCheckout"
         >
@@ -271,6 +289,7 @@
       </div>
       <Button
         v-else-if="step === 'checkoutBlocked'"
+        :disabled="taxClassificationRequired"
         variant="primary"
         size="lg"
         class="w-full"
@@ -330,7 +349,12 @@
           v-if="step === 'confirm' && checkoutRecovery"
           variant="primary"
           size="lg"
-          :disabled="!isValidAmount || paymentLocked || !canTopUp"
+          :disabled="
+            !isValidAmount ||
+            paymentLocked ||
+            !canTopUp ||
+            taxClassificationRequired
+          "
           :loading="paymentInFlight"
           @click="continueToCheckout"
         >
@@ -339,7 +363,12 @@
         </Button>
         <Button
           v-else
-          :disabled="!isValidAmount || paymentLocked || !canTopUp"
+          :disabled="
+            !isValidAmount ||
+            paymentLocked ||
+            !canTopUp ||
+            taxClassificationRequired
+          "
           :loading="paymentInFlight"
           :variant="
             step === 'confirm' && topupActionUrl ? 'tertiary' : 'primary'
@@ -356,7 +385,9 @@
           }}
         </Button>
         <Button
-          v-if="step === 'confirm' && checkoutRecovery"
+          v-if="
+            step === 'confirm' && checkoutRecovery && !taxClassificationRequired
+          "
           variant="secondary"
           size="lg"
           :disabled="paymentLocked"
@@ -392,6 +423,7 @@ import {
   addCreditsRefusalFor,
   getTopupAmountPreset,
   PURCHASE_REFUSAL_SERVER_CODES,
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
 } from '@comfyorg/account-core/billing'
 import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import Button from '@comfyorg/design-system/button/Button'
@@ -401,7 +433,6 @@ import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { watchDebounced } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -449,6 +480,7 @@ import {
 import { isCloud } from '@/platform/distribution/types'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { buildSupportUrl } from '@/platform/support/config'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -521,10 +553,7 @@ const {
   adoptPendingOperation,
   quoteTopup,
 } = useTopupOperation()
-// Start over invalidates the attempt in flight: on the SDK rail the purchase
-// call resolves only at settlement, so a superseded attempt must not unlock
-// or close the dialog for the attempt that replaced it.
-let purchaseAttempt = 0
+let purchaseAttempt: AbortController | undefined
 const topupActionUrl = computed(() => topupOperation.value?.actionUrl ?? null)
 const topupAuthenticationError = computed(
   () => topupOperation.value?.errorMessage ?? null,
@@ -626,6 +655,11 @@ const loading = ref(false)
 const paymentSubmitted = ref(false)
 const checkoutRecovery = ref<'refused' | 'failed' | null>(null)
 const checkoutRefusal = ref<string | null>(null)
+const billingWorkspace = computed(
+  () =>
+    `${workspaceStore.workspaceTransitionGeneration}:${workspaceStore.activeWorkspaceId}`,
+)
+const refusedTaxWorkspace = ref<string>()
 const blockedDefaultCardUrl = ref<string | null>(null)
 const checkoutReopenFailed = ref(false)
 const stepBeforeCheckoutBlocked = ref<'confirm' | 'checkoutOpened'>('confirm')
@@ -673,34 +707,43 @@ const balanceQuoteRequest = computed(() =>
   negativeBalanceCredits.value !== null && isValidAmount.value
     ? {
         amountCents: payAmount.value * 100,
-        key: `${workspaceStore.workspaceTransitionGeneration}:${workspaceStore.activeWorkspaceId}:${payAmount.value * 100}:${negativeBalanceCredits.value}`,
+        workspace: billingWorkspace.value,
+        key: `${billingWorkspace.value}:${payAmount.value * 100}:${negativeBalanceCredits.value}`,
       }
     : null,
 )
 const balanceQuoteKey = computed(() => balanceQuoteRequest.value?.key ?? null)
-const balanceQuote = shallowRef<{
-  key: string
-  balanceAfter: TopupBalanceAfter
-} | null>(null)
-let balanceQuoteScope: AbortController | undefined
-watchDebounced(
+const balanceAfter = shallowRef<TopupBalanceAfter>()
+let checkoutScope: AbortController | null = null
+watch(
   balanceQuoteKey,
-  async () => {
-    balanceQuoteScope?.abort()
+  (_key, _previous, onCleanup) => {
+    balanceAfter.value = undefined
     const request = balanceQuoteRequest.value
     if (request === null) return
     const scope = new AbortController()
-    balanceQuoteScope = scope
-    const quoted = await quoteTopup(request.amountCents, scope.signal)
-    if (scope.signal.aborted || quoted?.balanceAfter === undefined) return
-    balanceQuote.value = { key: request.key, balanceAfter: quoted.balanceAfter }
+    const timer = setTimeout(async () => {
+      const quoted = await quoteTopup(request.amountCents, scope.signal)
+      if (scope.signal.aborted || request.key !== balanceQuoteKey.value) return
+      if (quoted && 'refusal' in quoted) {
+        refusedTaxWorkspace.value = request.workspace
+        purchaseAttempt?.abort()
+        checkoutScope?.abort()
+        return
+      }
+      balanceAfter.value = quoted?.balanceAfter
+    }, 300)
+    onCleanup(() => {
+      clearTimeout(timer)
+      scope.abort()
+    })
   },
-  { debounce: 300, immediate: true },
+  { flush: 'sync', immediate: true },
 )
-const balanceAfter = computed(() =>
-  balanceQuote.value?.key === balanceQuoteKey.value
-    ? balanceQuote.value.balanceAfter
-    : undefined,
+const taxClassificationRequired = computed(
+  () =>
+    !topupOperation.value &&
+    refusedTaxWorkspace.value === billingWorkspace.value,
 )
 
 const isBelowMin = computed(() => payAmount.value < minTopup.value.usd)
@@ -762,6 +805,7 @@ function handlePresetClick(amount: number) {
 }
 
 function handlePrimaryAction() {
+  if (taxClassificationRequired.value) return
   if (step.value === 'amount') {
     telemetry?.trackBillingEvent({
       operation: 'topup',
@@ -787,7 +831,8 @@ function showAmountStep() {
 }
 
 function startOverTopup() {
-  purchaseAttempt += 1
+  purchaseAttempt?.abort()
+  purchaseAttempt = undefined
   const operation = topupOperation.value
   if (operation) dismissOperation(operation.opId)
   paymentSubmitted.value = false
@@ -806,8 +851,8 @@ async function handleBuy() {
     return
   }
 
-  purchaseAttempt += 1
-  const attempt = purchaseAttempt
+  const attempt = new AbortController()
+  purchaseAttempt = attempt
   const isCurrentAttempt = () => attempt === purchaseAttempt
   checkoutRecovery.value = null
   loading.value = true
@@ -837,20 +882,19 @@ async function handleBuy() {
       trackCheckoutJourneyPhase(submittingJourney, { phase: 'submitted' })
     }
 
-    const response = await topup(amountCents)
+    const response = await topup(amountCents, attempt.signal)
     if (!response) {
       if (isCurrentAttempt()) paymentSubmitted.value = false
       reportTerminal(attemptStartedAt, {
         stage: 'failed',
         outcome: 'failure',
-        failure_category: 'unknown',
+        failure_category: attempt.signal.aborted
+          ? 'stale_operation'
+          : 'unknown',
       })
       return
     }
 
-    // Only correlate the response to the journey that submitted it: the user
-    // may have closed this dialog and started another journey while the
-    // request was in flight, and that later journey must not be bound here.
     const submittingJourneyStillActive =
       submittingJourney !== null &&
       getActiveCheckoutJourney()?.journey_id === submittingJourney.journey_id
@@ -944,10 +988,10 @@ function isNoPaymentMethodRefusal(error: unknown): boolean {
 
 let unmounted = false
 let stopDefaultCardReturnRefresh: (() => void) | null = null
-let checkoutScope: AbortController | null = null
 watch(
-  () => workspaceStore.workspaceTransitionGeneration,
+  billingWorkspace,
   () => {
+    purchaseAttempt?.abort()
     checkoutScope?.abort()
     stopPayOfferOnCardReturn()
   },
@@ -955,8 +999,8 @@ watch(
 )
 onUnmounted(() => {
   unmounted = true
+  purchaseAttempt?.abort()
   checkoutScope?.abort()
-  balanceQuoteScope?.abort()
   stopPayOfferOnCardReturn()
 })
 
@@ -989,11 +1033,11 @@ function stopPayOfferOnCardReturn() {
 
 function offerPayOnCardReturn() {
   stopPayOfferOnCardReturn()
-  const launchedGeneration = workspaceStore.workspaceTransitionGeneration
+  const launchedWorkspace = billingWorkspace.value
   stopDefaultCardReturnRefresh = registerRefreshOnReturn(async () => {
     stopPayOfferOnCardReturn()
     if (step.value !== 'confirm') return
-    if (workspaceStore.workspaceTransitionGeneration !== launchedGeneration) {
+    if (billingWorkspace.value !== launchedWorkspace) {
       return
     }
     checkoutRecovery.value = null
@@ -1062,12 +1106,14 @@ async function retryBlockedCheckout() {
 async function reopenCheckout() {
   if (!canTopUp.value || loading.value) return
   checkoutReopenFailed.value = false
-  checkoutReopenFailed.value = (await openCheckoutInReservedTab()) === 'failed'
+  if ((await openCheckoutInReservedTab()) === 'failed')
+    checkoutReopenFailed.value = true
 }
 
 async function openCheckoutInReservedTab(): Promise<
   'opened' | 'blocked' | 'failed' | 'abandoned'
 > {
+  if (taxClassificationRequired.value) return 'abandoned'
   checkoutRefusal.value = null
   const returnUrl = topupCheckoutReturnUrl()
   if (!returnUrl) return 'failed'
@@ -1080,30 +1126,49 @@ async function openCheckoutInReservedTab(): Promise<
     return 'blocked'
   }
   const scope = new AbortController()
+  const workspace = billingWorkspace.value
   checkoutScope = scope
   loading.value = true
+  function finishOpening() {
+    if (checkoutScope !== scope) return
+    checkoutScope = null
+    loading.value = false
+  }
+  scope.signal.addEventListener(
+    'abort',
+    () => {
+      checkoutTab.close()
+      finishOpening()
+    },
+    { once: true },
+  )
   try {
     if (!balance.value) await Promise.allSettled([fetchBalance()])
+    if (scope.signal.aborted) return 'abandoned'
     const { url: checkoutUrl } = await createHostedCheckout(
       payAmount.value * 100,
       returnUrl,
       scope.signal,
     )
-    if (unmounted || scope.signal.aborted) {
-      checkoutTab.close()
-      return 'abandoned'
-    }
+    if (scope.signal.aborted) return 'abandoned'
     checkoutTab.navigate(checkoutUrl)
     watchCheckoutCompletion()
     return 'opened'
   } catch (error) {
+    if (scope.signal.aborted) return 'abandoned'
     checkoutTab.close()
+    if (
+      error instanceof WorkspaceApiError &&
+      error.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
+    ) {
+      refusedTaxWorkspace.value = workspace
+      return 'failed'
+    }
     console.error('Hosted top-up checkout failed to open', error)
     checkoutRefusal.value = purchaseRefusalMessage(error)
-    return unmounted || scope.signal.aborted ? 'abandoned' : 'failed'
+    return 'failed'
   } finally {
-    if (checkoutScope === scope) checkoutScope = null
-    loading.value = false
+    finishOpening()
   }
 }
 

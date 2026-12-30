@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -16,12 +17,21 @@ import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { useDeploymentModelsFrame } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useModelStore } from '@/stores/modelStore'
+import { ResourceState, useModelStore } from '@/stores/modelStore'
 import type { ComfyModelDef, ModelFolder } from '@/stores/modelStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import type { TreeExplorerNode } from '@/types/treeExplorerTypes'
 
 import ModelLibrarySidebarTab from './ModelLibrarySidebarTab.vue'
+
+vi.mock(import('@comfyorg/telemetry'), { spy: true })
+
+const trackSearchQuery = vi.fn()
+beforeEach(() => {
+  vi.mocked(useTelemetry).mockReturnValue(
+    fromPartial<ReturnType<typeof useTelemetry>>({ trackSearchQuery }),
+  )
+})
 
 beforeEach(() => {
   vi.mocked(useModelStore().loadModels).mockResolvedValue([])
@@ -222,6 +232,45 @@ describe('ModelLibrarySidebarTab', () => {
 
       expect(screen.queryByText(/No models match/)).not.toBeInTheDocument()
       expect(askRow()).toBeInTheDocument()
+    })
+
+    function setFolderState(state: ResourceState) {
+      Object.assign(useModelStore(), {
+        modelFolders: [
+          fromPartial<ModelFolder>({
+            directory: 'checkpoints',
+            key: 'checkpoints/',
+            models: {},
+            state,
+          }),
+        ],
+      })
+    }
+
+    it('reports the search with its result count', async () => {
+      trackSearchQuery.mockClear()
+      askAgentPort.canAskAgent.value = false
+      setFolderState(ResourceState.Loaded)
+      await searchFor('juggernaut')
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
+        surface: 'model_sidebar',
+        query: 'juggernaut',
+        query_length: 10,
+        result_count: 0,
+        has_results: false,
+      })
+    })
+
+    it('does not report a search that settles while models are loading', async () => {
+      trackSearchQuery.mockClear()
+      askAgentPort.canAskAgent.value = false
+      setFolderState(ResourceState.Loading)
+      await searchFor('juggernaut')
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(trackSearchQuery).not.toHaveBeenCalled()
     })
 
     it('says nothing matched without the agent when it is off', async () => {

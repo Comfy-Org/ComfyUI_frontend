@@ -1,11 +1,15 @@
-/** Remove credentials, query strings, and fragments from URL-shaped text. */
+import { redactInvitePathToken } from '@comfyorg/shared-frontend-utils/telemetry'
+
+/** Remove credentials, query strings, fragments, and invite tokens from URL-shaped text. */
 export function redactTelemetryUrls(text: string): string {
   if (text.length > MAX_REDACTABLE_TEXT_LENGTH) return REDACTION_SENTINEL
   const withoutBareMetadata = text.replace(BARE_METADATA_PATTERN, '')
   if (hasAmbiguousMetadata(text, withoutBareMetadata)) return REDACTION_SENTINEL
-  return withoutBareMetadata
-    .replace(SPACED_QUERY_URL_PATTERN, redactUrlToken)
-    .replace(URL_TOKEN_PATTERN, redactUrlToken)
+  return redactInvitePathToken(
+    withoutBareMetadata
+      .replace(SPACED_QUERY_URL_PATTERN, redactUrlToken)
+      .replace(URL_TOKEN_PATTERN, redactUrlToken),
+  )
 }
 
 function hasAmbiguousMetadata(

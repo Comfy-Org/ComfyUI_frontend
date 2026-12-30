@@ -163,6 +163,7 @@ export class AgentFollowerHostSocket {
   private rejectedHumanBatches = 0
   private holdRejections = false
   private readonly heldRejections: HostFrame[] = []
+  private readonly deferredResults: HostFrame[] = []
   private sentAgentFrames = 0
   private readonly subscribes = new Map<string, number>()
   private subscribeAnswer = (
@@ -436,6 +437,11 @@ export class AgentFollowerHostSocket {
     return this.heldBatches.flatMap((batch) => batch.ops)
   }
 
+  /** Loses every held batch in transit, so the host never judges it. */
+  dropHeldClientOps(): WireOpEnvelope[] {
+    return this.heldBatches.splice(0).flatMap((batch) => batch.ops)
+  }
+
   /** Judges the oldest held batch exactly as an `apply` host judges a new one. */
   releaseHeldClientOps(): WireOpEnvelope[] {
     const batch = this.heldBatches.shift()
@@ -446,6 +452,11 @@ export class AgentFollowerHostSocket {
       batch.tab,
     )
     return batch.ops
+  }
+
+  /** Judges every held batch, oldest first, as {@link releaseHeldClientOps} would. */
+  releaseEveryHeldClientOp(): void {
+    while (this.heldBatches.length > 0) this.releaseHeldClientOps()
   }
 
   /** Judges held batches then `later` as one step; returns the update and unsent acks. */
@@ -463,6 +474,25 @@ export class AgentFollowerHostSocket {
     })
     for (const { outcomes } of results) this.humanOutcomes.push(...outcomes)
     return { update, results: results.map(({ result }) => result) }
+  }
+
+  /**
+   * Like {@link judgeHeldClientOpsWith}, but keeps the acknowledgements back
+   * until {@link sendDeferredResults}; returns the combined update to send.
+   */
+  judgeHeldClientOpsDeferringResults(
+    later: RecordedGraphOperation[],
+  ): HostFrame {
+    const { update, results } = this.judgeHeldClientOpsWith(later)
+    this.deferredResults.push(...results)
+    return update
+  }
+
+  /** Sends every acknowledgement held back for the client, oldest first. */
+  sendDeferredResults(): number {
+    const results = this.deferredResults.splice(0)
+    for (const result of results) this.send(result)
+    return results.length
   }
 
   refuseSubscribes(

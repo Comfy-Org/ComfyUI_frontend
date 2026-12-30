@@ -77,13 +77,36 @@ function blockAndRecord({ unexpected, violation }: NetworkPolicy) {
   }
 }
 
-async function blockPage(page: Page, block: (route: Route) => Promise<void>) {
+function blockSilently(route: Route) {
+  return route.abort('blockedbyclient')
+}
+
+async function unlessClosed(page: Page, action: () => Promise<unknown>) {
   try {
-    await page.unrouteAll({ behavior: 'ignoreErrors' })
-    await page.route('**/*', block)
+    await action()
   } catch (error) {
     if (!page.isClosed()) throw error
   }
+}
+
+async function swapRoutes(
+  target: Page | BrowserContext,
+  block: (route: Route) => Promise<void>,
+) {
+  await Promise.all([
+    target.unrouteAll({ behavior: 'ignoreErrors' }),
+    target.route('**/*', block),
+  ])
+}
+
+async function blockAllRequests(
+  context: BrowserContext,
+  pages: Page[],
+  block: (route: Route) => Promise<void>,
+) {
+  for (const page of pages)
+    await unlessClosed(page, () => swapRoutes(page, block))
+  await swapRoutes(context, block)
 }
 
 async function dropRoutesInFlight(
@@ -91,14 +114,14 @@ async function dropRoutesInFlight(
   networkPolicy: NetworkPolicy,
   { status, expectedStatus }: TestInfo,
 ) {
-  const block = blockAndRecord(networkPolicy)
   const pages = context.pages()
-  if (status === expectedStatus) {
-    await Promise.all(pages.map((page) => page.close()))
+  const keepPagesForFailureSnapshot = status !== expectedStatus
+  if (keepPagesForFailureSnapshot) {
+    await blockAllRequests(context, pages, blockSilently)
+    return
   }
-  for (const page of pages) await blockPage(page, block)
-  await context.unrouteAll({ behavior: 'ignoreErrors' })
-  await context.route('**/*', block)
+  await Promise.all(pages.map((page) => page.close()))
+  await blockAllRequests(context, pages, blockAndRecord(networkPolicy))
 }
 
 export const networkIsolationFixture = base.extend<{
@@ -106,6 +129,8 @@ export const networkIsolationFixture = base.extend<{
   liveNetworkOrigins: string[]
   billingNewUx: boolean
   networkPolicy: NetworkPolicy
+  guardContext: (context: BrowserContext) => Promise<() => Promise<void>>
+  createContext: () => Promise<BrowserContext>
   toast: ToastHelper
 }>({
   serviceWorkers: 'block',
@@ -196,9 +221,8 @@ export const networkIsolationFixture = base.extend<{
     await use(request)
     restore()
   },
-  context: async (
+  guardContext: async (
     {
-      context,
       baseURL,
       networkPolicy,
       liveCloudBillingConfig,
@@ -208,108 +232,138 @@ export const networkIsolationFixture = base.extend<{
     use,
     testInfo,
   ) => {
-    if (billingNewUx) {
-      await context.addInitScript(installSeededServerFlags, {
-        billing_new_ux_enabled: billingNewUx,
-      })
-    }
-    const { origins, unexpected } = networkPolicy
-    const restore = guardApiRequests(
-      context.request,
-      origins,
-      unexpected,
-      baseURL,
-      liveCloudBillingConfig,
-    )
-    await context.route('**/*', async (route) => {
-      const url = new URL(route.request().url())
-      if (origins.has(url.origin)) {
-        await route.fallback()
-        return
+    await use(async (context) => {
+      if (billingNewUx) {
+        await context.addInitScript(installSeededServerFlags, {
+          billing_new_ux_enabled: billingNewUx,
+        })
       }
-      unexpected.add(getBlockedRequestViolation(url, route.request().method()))
-      await route.abort('blockedbyclient')
-    })
-    await context.routeWebSocket(
-      (url) => !origins.has(url.origin.replace(/^ws/, 'http')),
-      async (socket) => {
-        const url = new URL(socket.url())
-        unexpected.add(`WebSocket ${url.origin}${url.pathname}`)
-        await socket.close()
-      },
-    )
-    if (liveNetworkOrigins.length > 0) {
-      await use(context)
-      await dropRoutesInFlight(context, networkPolicy, testInfo)
-      restore()
-      return
-    }
-    await context.route('https://huggingface.co/**/resolve/**', (route) =>
-      route.request().method() === 'HEAD'
-        ? route.fulfill({ status: 200, body: '' })
-        : route.fallback(),
-    )
-    await context.route(
-      'https://utt.impactcdn.com/A6951770-3747-434a-9ac7-4e582e67d91f1.js',
-      (route) =>
-        route.fulfill({ contentType: 'application/javascript', body: '' }),
-    )
-    await context.route('https://apis.google.com/js/api.js**', (route) =>
-      route.fulfill({ status: 503, body: '' }),
-    )
-    await context.route(
-      'https://ajax.googleapis.com/ajax/libs/model-viewer/**',
-      (route) =>
-        route.fulfill({
-          contentType: 'application/javascript',
-          headers: { 'Access-Control-Allow-Origin': '*' },
-          body: '',
-        }),
-    )
-    await context.route('https://cloud.comfy.org/cdn-cgi/trace', (route) =>
-      route.fulfill({ contentType: 'text/plain', body: 'loc=US\n' }),
-    )
-    for (const slide of HERO_SLIDES) {
-      await context.route(slide.poster, (route) =>
-        route.fulfill({ path: assetPath('image32x32.webp') }),
-      )
-      await context.route(slide.src, (route) =>
-        route.fulfill({ path: assetPath('video/video-preview-portrait.webm') }),
-      )
-    }
-    await context.route(
-      'https://{api,stagingapi}.comfy.org/comfy-nodes/*/node',
-      (route) => route.fulfill({ status: 404, body: '' }),
-    )
-    await context.route(
-      'https://{api,stagingapi}.comfy.org/nodes{,?*}',
-      (route) => route.fulfill({ status: 404, body: '' }),
-    )
-
-    let endLiveCloudBillingRouting: (() => void) | undefined
-    if (liveCloudBillingConfig) {
-      endLiveCloudBillingRouting = await installLiveCloudBillingRouting(
-        context,
-        networkPolicy,
+      const { origins, unexpected } = networkPolicy
+      const restore = guardApiRequests(
+        context.request,
+        origins,
+        unexpected,
+        baseURL,
         liveCloudBillingConfig,
       )
-    } else {
-      await context.route(
-        'https://{cloud,stagingcloud,testcloud}.comfy.org/api/features',
-        (route) =>
-          route.request().method() === 'GET'
-            ? route.fulfill({
-                headers: { 'access-control-allow-origin': '*' },
-                json: {},
-              })
-            : route.fallback(),
+      context.once('close', restore)
+      await context.route('**/*', async (route) => {
+        const url = new URL(route.request().url())
+        if (origins.has(url.origin)) {
+          await route.fallback()
+          return
+        }
+        unexpected.add(
+          getBlockedRequestViolation(url, route.request().method()),
+        )
+        await route.abort('blockedbyclient')
+      })
+      await context.routeWebSocket(
+        (url) => !origins.has(url.origin.replace(/^ws/, 'http')),
+        async (socket) => {
+          const url = new URL(socket.url())
+          unexpected.add(`WebSocket ${url.origin}${url.pathname}`)
+          await socket.close()
+        },
       )
-      await mockDeploymentRolloutRefusal(context)
-    }
+      if (liveNetworkOrigins.length > 0) {
+        return async () => {
+          await dropRoutesInFlight(context, networkPolicy, testInfo)
+          context.off('close', restore)
+          restore()
+        }
+      }
+      await context.route('https://huggingface.co/**/resolve/**', (route) =>
+        route.request().method() === 'HEAD'
+          ? route.fulfill({ status: 200, body: '' })
+          : route.fallback(),
+      )
+      await context.route(
+        'https://utt.impactcdn.com/A6951770-3747-434a-9ac7-4e582e67d91f1.js',
+        (route) =>
+          route.fulfill({ contentType: 'application/javascript', body: '' }),
+      )
+      await context.route('https://apis.google.com/js/api.js**', (route) =>
+        route.fulfill({ status: 503, body: '' }),
+      )
+      await context.route(
+        'https://ajax.googleapis.com/ajax/libs/model-viewer/**',
+        (route) =>
+          route.fulfill({
+            contentType: 'application/javascript',
+            headers: { 'Access-Control-Allow-Origin': '*' },
+            body: '',
+          }),
+      )
+      await context.route('https://cloud.comfy.org/cdn-cgi/trace', (route) =>
+        route.fulfill({ contentType: 'text/plain', body: 'loc=US\n' }),
+      )
+      for (const slide of HERO_SLIDES) {
+        await context.route(slide.poster, (route) =>
+          route.fulfill({ path: assetPath('image32x32.webp') }),
+        )
+        await context.route(slide.src, (route) =>
+          route.fulfill({
+            path: assetPath('video/video-preview-portrait.webm'),
+          }),
+        )
+      }
+      await context.route(
+        'https://{api,stagingapi}.comfy.org/comfy-nodes/*/node',
+        (route) => route.fulfill({ status: 404, body: '' }),
+      )
+      await context.route(
+        'https://{api,stagingapi}.comfy.org/nodes{,?*}',
+        (route) => route.fulfill({ status: 404, body: '' }),
+      )
+
+      let endLiveCloudBillingRouting: (() => void) | undefined
+      if (liveCloudBillingConfig) {
+        endLiveCloudBillingRouting = await installLiveCloudBillingRouting(
+          context,
+          networkPolicy,
+          liveCloudBillingConfig,
+        )
+      } else {
+        await context.route(
+          'https://{cloud,stagingcloud,testcloud}.comfy.org/api/features',
+          (route) =>
+            route.request().method() === 'GET'
+              ? route.fulfill({
+                  headers: { 'access-control-allow-origin': '*' },
+                  json: {},
+                })
+              : route.fallback(),
+        )
+        await mockDeploymentRolloutRefusal(context)
+      }
+      if (endLiveCloudBillingRouting)
+        context.once('close', endLiveCloudBillingRouting)
+      return async () => {
+        await dropRoutesInFlight(context, networkPolicy, testInfo)
+        context.off('close', restore)
+        if (endLiveCloudBillingRouting)
+          context.off('close', endLiveCloudBillingRouting)
+        endLiveCloudBillingRouting?.()
+        restore()
+      }
+    })
+  },
+  context: async ({ context, guardContext }, use) => {
+    const cleanup = await guardContext(context)
     await use(context)
-    await dropRoutesInFlight(context, networkPolicy, testInfo)
-    endLiveCloudBillingRouting?.()
-    restore()
+    await cleanup()
+  },
+  createContext: async ({ browser, guardContext }, use) => {
+    const contexts = new Set<BrowserContext>()
+    await use(async () => {
+      const context = await browser.newContext({ serviceWorkers: 'block' })
+      contexts.add(context)
+      context.once('close', () => contexts.delete(context))
+      await guardContext(context)
+      return context
+    })
+    await Promise.all([...contexts].map((context) => context.close()))
   },
   toast: async ({ page }, use) => {
     await use(new ToastHelper(page))

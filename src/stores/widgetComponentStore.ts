@@ -12,6 +12,7 @@ import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
 import type { z } from 'zod'
 
+import { pureRead } from '@/utils/pureRead'
 import type { UUID } from '@/utils/uuid'
 
 export function defineWidgetComponentStore<
@@ -125,7 +126,7 @@ export function defineWidgetComponentStore<
       hasNode,
       clearNode,
       clearGraph,
-      writeNode,
+      writeNode: pureRead(writeNode),
       adoptNode,
     }
   })

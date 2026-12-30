@@ -25,9 +25,9 @@ import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import {
   ComfyWorkflow,
   useWorkflowStore,
@@ -161,7 +161,7 @@ export function useWorkflowPersistenceV2() {
     return retryAfter !== undefined && Date.now() < retryAfter
   }
 
-  function recordPersistenceFailure(cacheKey: string): void {
+  function recordPersistenceFailure(cacheKey: string, name: string): void {
     persistenceRetryAfterByPath.set(
       cacheKey,
       Date.now() + PERSIST_RETRY_BACKOFF_MS,
@@ -169,7 +169,7 @@ export function useWorkflowPersistenceV2() {
     if (reportedPersistenceFailurePaths.has(cacheKey)) return
 
     reportedPersistenceFailurePaths.add(cacheKey)
-    showDraftSaveFailedToast()
+    showDraftSaveFailedToast(name)
   }
 
   function clearPersistenceFailure(cacheKey: string): void {
@@ -211,7 +211,7 @@ export function useWorkflowPersistenceV2() {
     )
 
     if (!saved) {
-      recordPersistenceFailure(cacheKey)
+      recordPersistenceFailure(cacheKey, activeWorkflow.key)
       if (reclaiming) return
       const transitionVersion = authTransitionVersion
       const isCurrent = () =>
@@ -717,6 +717,20 @@ export function useWorkflowPersistenceV2() {
     )
   }
 
+  const openSurvivingTab = async (isCurrent: () => boolean) => {
+    // A failed read of a surviving tab must not abort startup before the
+    // default graph and startup links are handled; try the next tab.
+    for (const fallback of [...workflowStore.openWorkflows].reverse()) {
+      if (!isCurrent()) return
+      try {
+        if (await useWorkflowService().openWorkflow(fallback, { isCurrent }))
+          break
+      } catch (err) {
+        console.error('Error opening surviving workflow tab', err)
+      }
+    }
+  }
+
   const restoreSavedTabs = async () => {
     if (!workflowPersistenceEnabled.value) {
       tabStateRestored = true
@@ -774,11 +788,14 @@ export function useWorkflowPersistenceV2() {
     if (openedLinkedWorkflow) return
 
     const activePath = storedWorkflows[storedActiveIndex]
-    const workflow = activePath
-      ? workflowStore.getWorkflowByPath(activePath)
-      : null
-    if (workflow) {
-      await useWorkflowService().openWorkflow(workflow)
+    // A confirmed exit can leave a tab path without a durable draft. Prefer a
+    // surviving tab so startup does not reuse the lost name for a default graph.
+    const activeWorkflow = workflowStore.getWorkflowByPath(activePath)
+    if (activeWorkflow) {
+      await useWorkflowService().openWorkflow(activeWorkflow)
+    } else {
+      await openSurvivingTab(isRestoreCurrent)
+      if (!isRestoreCurrent()) return
     }
     persistStartupDraftKeys(storedDraftKeys)
   }
