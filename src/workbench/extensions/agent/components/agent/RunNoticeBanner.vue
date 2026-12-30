@@ -3,10 +3,8 @@ import Notice from '@comfyorg/design-system/notice/Notice'
 import { computed } from 'vue'
 
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
-import {
-  getAccountStorageScope,
-  StorageKeys,
-} from '@/platform/workflow/persistence/base/storageKeys'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 import RunNoticeAction from './RunNoticeAction.vue'
 
@@ -26,7 +24,7 @@ const {
 
 const emit = defineEmits<{ showTarget: []; newChat: [] }>()
 const dismissed = useSafeLocalStorage(
-  () => StorageKeys.agentRunNoticeDismissed(getAccountStorageScope()),
+  () => StorageKeys.agentRunNoticeDismissed(agentStorageScope()),
   false,
   { writeDefaults: false, listenToStorageChanges: false, flush: 'sync' },
 )

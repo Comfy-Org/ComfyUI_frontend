@@ -21,10 +21,7 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  getAccountStorageScope,
-  StorageKeys,
-} from '@/platform/workflow/persistence/base/storageKeys'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -32,6 +29,7 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 import type { AgentCrdtStatus } from './agentCrdtStatus'
 import type {
@@ -316,7 +314,7 @@ const mergeScenarios = getMergeScenarios()
 const scenario = shallowRef<MergeScenario>(mergeScenarios[0])
 const simulation = shallowRef<MergeSimulation | null>(null)
 const testerNote = useSafeLocalStorage(
-  () => StorageKeys.agentCrdtNote(getAccountStorageScope()),
+  () => StorageKeys.agentCrdtNote(agentStorageScope()),
   '',
   { writeDefaults: false, listenToStorageChanges: false, flush: 'sync' },
 )

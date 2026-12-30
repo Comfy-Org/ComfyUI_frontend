@@ -21,10 +21,7 @@ import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  getAccountStorageScope,
-  StorageKeys,
-} from '@/platform/workflow/persistence/base/storageKeys'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -33,6 +30,7 @@ import type { HeldGate } from '@/workbench/extensions/agent/composables/agent/us
 import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 import type {
   CreditTransitionNoticeEvent,
@@ -98,7 +96,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   })
   /** Whether the panel has ever been shown to this user, on any visit. */
   const hasEverOpened = useSafeLocalStorage(
-    () => StorageKeys.agentPanelDiscovered(getAccountStorageScope()),
+    () => StorageKeys.agentPanelDiscovered(agentStorageScope()),
     false,
     { writeDefaults: false, listenToStorageChanges: false, flush: 'sync' },
   )

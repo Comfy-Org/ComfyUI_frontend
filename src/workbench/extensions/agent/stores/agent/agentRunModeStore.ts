@@ -13,6 +13,7 @@ import type {
   AgentRunModePreference,
   AgentRunModeValue,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 export type { AgentRunModeValue } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   AgentApiError,
@@ -30,7 +31,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   const api = createAgentRestClient()
   clearLegacyAgentStorage()
   const preference = useSafeLocalStorage<AgentRunModePreference>(
-    () => StorageKeys.agentRunModePreference(getAccountStorageScope()),
+    () => StorageKeys.agentRunModePreference(agentStorageScope()),
     DEFAULT_PREFERENCE,
     {
       writeDefaults: false,

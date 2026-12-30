@@ -5,6 +5,7 @@ import {
   setStorageAccountSubject,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
@@ -169,6 +170,45 @@ describe('agentRunModeStore', () => {
         StorageKeys.agentRunModePreference('user-2:personal'),
       ),
     ).toBeNull()
+  })
+
+  it('saves to the team workspace that resolved after the preference was first read', async () => {
+    distribution.isCloud = true
+    setStorageAccountSubject('user-1')
+    onTestFinished(() => {
+      distribution.isCloud = false
+      setStorageAccountSubject(undefined)
+      sessionStorage.clear()
+    })
+    const personalKey = StorageKeys.agentRunModePreference('user-1:personal')
+    localStorage.setItem(
+      personalKey,
+      JSON.stringify({ mode: 'ask_approval', credit_limit: null }),
+    )
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      jsonResponse(404, { error: 'not found' }),
+    )
+    const store = useAgentRunModeStore()
+    expect(store.mode).toBe('ask_approval')
+
+    sessionStorage.setItem(
+      'Comfy.Workspace.Current',
+      JSON.stringify({ type: 'team', id: 'ws-team' }),
+    )
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-team' })
+    await store.save('auto', null)
+
+    expect(JSON.parse(localStorage.getItem(personalKey) ?? 'null')).toEqual({
+      mode: 'ask_approval',
+      credit_limit: null,
+    })
+    expect(
+      JSON.parse(
+        localStorage.getItem(
+          StorageKeys.agentRunModePreference('user-1:ws-team'),
+        ) ?? 'null',
+      ),
+    ).toEqual({ mode: 'auto', credit_limit: null })
   })
 
   it('loads the server preference as the source of truth', async () => {
