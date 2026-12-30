@@ -386,6 +386,43 @@ describe('NodeContextMenu', () => {
     await waitFor(() => expect(captured.at(-1)).toBe(2.5))
   })
 
+  it('drops a prompted property edit confirmed after another workflow became active', async () => {
+    useWorkflowStore().activeWorkflow = createMockLoadedWorkflow()
+    const prompt = vi.mocked(useDialogService().prompt)
+    prompt.mockImplementation(async () => {
+      useWorkflowStore().activeWorkflow = createMockLoadedWorkflow()
+      return '2.5'
+    })
+    const node = new LGraphNode('Numeric node')
+    node.addProperty('strength', 7, 'number')
+
+    await openNodeMenu([node])
+    await chooseProperty(['s{Enter}'])
+    await waitFor(() => expect(prompt).toHaveBeenCalled())
+    await prompt.mock.results[0]?.value
+
+    expect(node.properties.strength).toBe(7)
+  })
+
+  it('tells the user when a prompted property edit fails', async () => {
+    vi.mocked(useDialogService().prompt).mockResolvedValue('2.5')
+    const node = new LGraphNode('Numeric node')
+    node.addProperty('strength', 7, 'number')
+    node.onPropertyChanged = () => {
+      throw new Error('extension failed')
+    }
+
+    await openNodeMenu([node])
+    await chooseProperty(['s{Enter}'])
+
+    await waitFor(() =>
+      expect(useToast().toasts.map((toast) => toast.description)).toEqual([
+        en.contextMenu.propertyEditFailed,
+      ]),
+    )
+    expect(reportError).toHaveBeenCalled()
+  })
+
   it('opens the litegraph properties panel for the right-clicked node', async () => {
     const canvasElement = createTestCanvasElement()
     document.body.append(canvasElement)

@@ -75,16 +75,23 @@ export function useClassicNodeMenuOptions() {
   }) {
     const current = node.properties[name]
     const isText = info.type === 'string'
+    const workflowStore = useWorkflowStore()
+    const workflow = workflowStore.activeWorkflow
     const entered = await dialogService.prompt({
       title: t('contextMenu.Properties'),
       message: info.label || name,
       defaultValue: isText ? String(current ?? '') : JSON.stringify(current),
     })
-    if (entered === null || !node.graph) return
+    if (
+      entered === null ||
+      !node.graph ||
+      workflowStore.activeWorkflow !== workflow
+    )
+      return
     const value = parseEntry(entered, current, isText)
     if (value === undefined) return
     setProperty(name, value)
-    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+    workflow?.changeTracker.captureCanvasState()
   }
 
   function parseEntry(
@@ -139,12 +146,15 @@ export function useClassicNodeMenuOptions() {
       return {
         ...entry,
         action: () =>
-          promptForValue({ node, name, info, setProperty }).catch((error) =>
+          promptForValue({ node, name, info, setProperty }).catch((error) => {
             reportError(error, {
               surface: 'graph',
               errorType: 'error_editing_node_property',
-            }),
-          ),
+            })
+            toast.error(t('g.error'), {
+              description: t('contextMenu.propertyEditFailed'),
+            })
+          }),
       }
     return { ...entry, disabled: true }
   }
