@@ -1739,6 +1739,92 @@ describe('AddCreditsDialog auto top-up with the purchase', () => {
     ])
   })
 
+  it.for([
+    { change: 'workspace', next: '1:workspace-b' },
+    { change: 'generation', next: '2:workspace-a' },
+  ])(
+    'drops unsubmitted enrollment after a refused quote and a $change change',
+    async ({ next }) => {
+      const ports = new FakePorts()
+      ports.singleUseCheckout = true
+      ports.quoteHeld = true
+      const { user, rerender } = renderOffered(CHECKBOX, {
+        ports,
+        quoteScope: '1:workspace-a',
+      })
+      await user.click(checkbox())
+      await user.click(screen.getByRole('switch'))
+      ports.heldQuotes[0].answer({
+        status: 'error',
+        refusal: { kind: 'tax_classification_required' },
+      })
+      await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+      expect(continueButton()).toBeDisabled()
+
+      await rerender({ quoteScope: next })
+      expect(continueButton()).toBeDisabled()
+      expect(checkbox()).toHaveAttribute('aria-checked', 'false')
+      expect(ports.checkouts).toEqual([])
+      ports.heldQuotes[1].answer({ status: 'ok', credits: 10_550 })
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      ports.quoteHeld = false
+      await rerender({ maxTopupCents: 2000 })
+      expect(await within(summary()).findByText('4,220 credits')).toBeVisible()
+      await user.click(continueButton())
+
+      expect(ports.checkouts).toEqual([2000])
+      expect(ports.autoTopUps).toEqual([undefined])
+    },
+  )
+
+  it('keeps an edited amount but requires fresh enrollment when switching back', async () => {
+    const { user, ports, rerender } = renderOffered(CHECKBOX, {
+      quoteScope: '1:workspace-b',
+    })
+    ports.singleUseCheckout = true
+    await user.click(preset('$25'))
+    await user.click(checkbox())
+    await user.clear(target())
+    await user.type(target(), '9000')
+    await user.click(screen.getByRole('switch'))
+
+    ports.quoteHeld = true
+    await rerender({ quoteScope: '1:workspace-a', suggestedTopupCents: 10000 })
+    expect(checkbox()).toHaveAttribute('aria-checked', 'false')
+    expect(continueButton()).toBeDisabled()
+    expect(ports.heldQuotes[0].amountCents).toBe(2500)
+    ports.heldQuotes[0].answer({ status: 'ok', credits: 5_275 })
+    await user.click(checkbox())
+    expect(target()).toHaveValue('6275')
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+    await user.click(continueButton())
+
+    expect(ports.checkouts).toEqual([2500])
+    expect(ports.autoTopUps).toEqual([
+      {
+        threshold_credits: 1000,
+        target_credits: 6275,
+        monthly_budget_cents: null,
+      },
+    ])
+  })
+
+  it('keeps watching a submitted enrollment across a scope change without a second offer', async () => {
+    const { user, ports, rerender, emitted } = renderOffered(CHECKBOX, {
+      quoteScope: '1:workspace-a',
+    })
+    ports.autoTopUpSetupUrl = () => Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+    await user.click(checkbox())
+    await user.click(continueButton())
+
+    await rerender({ quoteScope: '2:workspace-a' })
+    expect(ports.watchStopped).toBe(false)
+    ports.landed?.()
+
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
+    expect(ports.checkouts).toEqual([5000])
+  })
+
   it('reopening checkout sends the settings the buyer accepted', async () => {
     const { user, ports } = renderOffered()
     await user.click(checkbox())

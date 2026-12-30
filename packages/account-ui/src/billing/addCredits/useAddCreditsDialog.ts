@@ -93,7 +93,7 @@ export interface AddCreditsDialogOptions {
   readonly balanceCredits?: MaybeRefOrGetter<number | undefined>
   /** Names the account behind the quote; a change requests a fresh quote. */
   readonly quoteScope?: MaybeRefOrGetter<string | undefined>
-  readonly onUnissuedCheckoutReset?: () => void
+  readonly onUnissuedCheckoutReset?: (amount: 'keep' | 'clear') => void
   readonly onLanded?: () => void
 }
 
@@ -262,17 +262,18 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
       taxClassificationRefused.value = false
       const current = state.value
       cancelOpening?.()
-      if (
+      const unissuedOpening =
         (current.step === 'opening' ||
           (current.step === 'checkout_blocked' &&
             current.checkoutUrl === undefined)) &&
         current.origin === 'amount'
-      ) {
-        state.value = startAddCredits({ kind: 'custom', input: '' })
+      if (current.step === 'amount' || unissuedOpening) {
+        if (unissuedOpening)
+          state.value = startAddCredits({ kind: 'custom', input: '' })
         acceptedRequest = { kind: 'not_offered' }
         acceptedQuote.value = undefined
         acceptedKey.value = undefined
-        options.onUnissuedCheckoutReset?.()
+        options.onUnissuedCheckoutReset?.(unissuedOpening ? 'clear' : 'keep')
         return
       }
       dispatch({ type: 'checkout_scope_changed' })

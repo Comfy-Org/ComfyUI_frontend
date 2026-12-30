@@ -19,6 +19,7 @@ import { entryPath, expect, test as base } from './fixtures/test'
 
 const test = base.extend<{
   inPage: void
+  taxRefusalStatus: 400 | 422
   lateQuote: { path: string; refuse: () => Promise<void> }
 }>({
   inPage: [
@@ -51,7 +52,8 @@ const test = base.extend<{
     },
     { auto: true },
   ],
-  lateQuote: async ({ page, cloud, signIn }, use) => {
+  taxRefusalStatus: [422, { option: true }],
+  lateQuote: async ({ page, cloud, signIn, taxRefusalStatus }, use) => {
     cloud.scenario.unifiedBillingSettings = true
     cloud.reply('GET', PURCHASE_PATH, () => ({
       status: 503,
@@ -61,7 +63,7 @@ const test = base.extend<{
       } satisfies ErrorResponse,
     }))
     const firstQuote = await holdNextCloudReply(page, '/billing/topup/quote', {
-      status: 422,
+      status: taxRefusalStatus,
       body: {
         code: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
         message: 'Tax classification required',
@@ -82,7 +84,7 @@ const test = base.extend<{
         expect(
           refusal?.status(),
           'The original quote must refuse classification',
-        ).toBe(422)
+        ).toBe(taxRefusalStatus)
       },
     })
   },
@@ -590,46 +592,82 @@ test('a failed interactive Pay never reuses a larger receipt from this tab', asy
   expect(interactiveTopups(cloud)[2].body).toEqual(first)
 })
 
-test('a lost Pay response still shows the paid purchase after a late tax refusal and empty workspace recovery', async ({
-  page,
-  cloud,
-  lateQuote,
-}) => {
-  const payment = await holdNextCloudReply(page, '/billing/topup/interactive', {
-    status: 503,
-    body: {
-      code: 'UNAVAILABLE',
-      message: 'Unavailable',
-    } satisfies ErrorResponse,
-  })
-  await page.getByRole('button', { name: 'Try again' }).click()
-  const pay = page.getByRole('button', { name: 'Pay', exact: true })
-  await expect(pay).toBeEnabled()
-  await payWithMastercard(page)
-  expect((await payment.started).method()).toBe('POST')
-  const recovery = await holdNextCloudReply(page, '/billing/status', {
-    body: cloud.scenario.status,
-  })
-  expect((await payment.release())?.status()).toBe(503)
-  await recovery.started
-  cloud.reply('GET', PURCHASE_PATH, () => purchase('paid', 'op_bound'))
-  cloud.scenario.operations.op_bound = {
-    ...succeededOperation('op_bound'),
-    amount_charged_cents: 2500,
-    credits_added: 5275,
-  }
-  await lateQuote.refuse()
-  await recovery.release()
+for (const taxRefusalStatus of [400, 422] as const) {
+  test.describe(`lost Pay response and a ${taxRefusalStatus} quote refusal`, () => {
+    test.use({ taxRefusalStatus })
 
-  const receipt = page.getByTestId('checkout-ending-receipt')
-  await expect(receipt).toContainText('Amount paid$25.00')
-  await expect(receipt).toContainText('+5,275')
-  await expect(pay).toBeHidden()
-  expect(
-    interactiveTopups(cloud),
-    'No additional payment attempt',
-  ).toHaveLength(0)
-})
+    for (const { order, finish } of [
+      {
+        order: 'before',
+        finish: async (
+          refuse: () => Promise<void>,
+          resume: () => Promise<unknown>,
+        ) => {
+          await refuse()
+          await resume()
+        },
+      },
+      {
+        order: 'after',
+        finish: async (
+          refuse: () => Promise<void>,
+          resume: () => Promise<unknown>,
+          page: Page,
+        ) => {
+          await resume()
+          await expect(
+            page.getByRole('button', { name: 'Pay', exact: true }),
+          ).toBeEnabled()
+          await refuse()
+        },
+      },
+    ]) {
+      test(`shows the paid purchase when the quote arrives ${order} empty workspace recovery`, async ({
+        page,
+        cloud,
+        lateQuote,
+      }) => {
+        const payment = await holdNextCloudReply(
+          page,
+          '/billing/topup/interactive',
+          {
+            status: 503,
+            body: {
+              code: 'UNAVAILABLE',
+              message: 'Unavailable',
+            } satisfies ErrorResponse,
+          },
+        )
+        await page.getByRole('button', { name: 'Try again' }).click()
+        const pay = page.getByRole('button', { name: 'Pay', exact: true })
+        await expect(pay).toBeEnabled()
+        await payWithMastercard(page)
+        expect((await payment.started).method()).toBe('POST')
+        const recovery = await holdNextCloudReply(page, '/billing/status', {
+          body: cloud.scenario.status,
+        })
+        expect((await payment.release())?.status()).toBe(503)
+        await recovery.started
+        cloud.reply('GET', PURCHASE_PATH, () => purchase('paid', 'op_bound'))
+        cloud.scenario.operations.op_bound = {
+          ...succeededOperation('op_bound'),
+          amount_charged_cents: 2500,
+          credits_added: 5275,
+        }
+        await finish(lateQuote.refuse, recovery.release, page)
+
+        const receipt = page.getByTestId('checkout-ending-receipt')
+        await expect(receipt).toContainText('Amount paid$25.00')
+        await expect(receipt).toContainText('+5,275')
+        await expect(pay).toBeHidden()
+        expect(
+          interactiveTopups(cloud),
+          'No additional payment attempt',
+        ).toHaveLength(0)
+      })
+    }
+  })
+}
 
 test('a tax refusal during the balance read stops saved-card Pay before its POST', async ({
   page,

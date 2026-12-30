@@ -2151,6 +2151,86 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     id: 'op_bound',
   }
 
+  async function recoverUnansweredPay(operation?: BillingOperationState) {
+    const scenario = await retryWhileQuotePending(PAYS_ONCE)
+    const { fake } = scenario
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    fake.createInteractiveTopup.mockResolvedValueOnce(NO_ANSWER)
+    fake.recover.mockResolvedValueOnce({ status: 'ok', value: operation })
+    await userEvent.click(payButton())
+    await vi.advanceTimersByTimeAsync(0)
+    return scenario
+  }
+
+  const unrelatedFailure = {
+    ...failedOperation('card_declined', 'op_earlier'),
+    kind: 'topup',
+  } as const
+
+  it('keeps the unanswered purchase key when workspace recovery returns an unrelated failure', async () => {
+    const { fake } = await recoverUnansweredPay(unrelatedFailure)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    fake.createInteractiveTopup.mockResolvedValueOnce(SUCCEEDED)
+
+    await userEvent.click(payButton())
+
+    expect(fake.createInteractiveTopup).toHaveBeenCalledTimes(2)
+    const [first, retry] = fake.createInteractiveTopup.mock.calls
+    expect(retry).toStrictEqual(first)
+  })
+
+  it.for([
+    ...workspaceRecoveries,
+    { source: 'an unrelated failure', operation: unrelatedFailure },
+  ])(
+    'finds a paid purchase when a quote refuses after recovery returned $source',
+    async ({ operation }) => {
+      const { fake, firstQuote, read } = await recoverUnansweredPay(operation)
+      await waitFor(() => expect(payButton()).toBeEnabled())
+      read.mockResolvedValue(purchaseRead('paid', paidAfterRetry.id))
+      fake.recover.mockImplementation(async (options) => ({
+        status: 'ok',
+        value:
+          options?.operation?.id === paidAfterRetry.id
+            ? paidAfterRetry
+            : unrelatedReceipt,
+      }))
+
+      firstQuote.resolve(refusal)
+
+      const receipt = await screen.findByTestId('checkout-ending-receipt')
+      expect(receipt).toHaveTextContent('$25.00')
+      expect(receipt).toHaveTextContent('+5,275')
+      expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('follows the processing purchase when an unrelated payment settles before the late quote refuses', async () => {
+    const pending = topupInFlight({
+      authenticationState: 'processing',
+      serverPhase: 'in_progress',
+    })
+    const { fake, firstQuote, read } = await recoverUnansweredPay(pending)
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    fake.publishOperation(unrelatedReceipt)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    read.mockResolvedValue(purchaseRead('processing', paidAfterRetry.id))
+    fake.recover.mockResolvedValue({
+      status: 'ok',
+      value: { ...pending, id: paidAfterRetry.id },
+    })
+
+    firstQuote.resolve(refusal)
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    fake.publishOperation(paidAfterRetry)
+
+    expect(
+      await screen.findByTestId('checkout-ending-receipt'),
+    ).toHaveTextContent('$25.00')
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+  })
+
   it.for(workspaceRecoveries)(
     'shows only the newly bound receipt when a quote refuses while recovery returns $source',
     async ({ operation }) => {
@@ -4260,6 +4340,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       status: 'ok',
       value: {
         ...failedOperation('card_declined', 'op_topup'),
+        kind: 'topup',
         phase: 'failed',
         declineReason: 'card_declined',
         retryable: true,

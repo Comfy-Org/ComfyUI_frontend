@@ -156,10 +156,6 @@ function matchesPurchase(
   )
 }
 
-function failedAttempt(recovered: RecoveredOperation): boolean {
-  return recovered.status === 'ok' && recovered.value?.phase === 'failed'
-}
-
 function awaitedOperationOf(
   current: CheckoutPage,
 ): Pick<BillingRecoverOptions, 'operation'> {
@@ -425,12 +421,12 @@ export function useFullPageTopup() {
   let latest: Promise<void> = Promise.resolve()
   let purchaseRecoveryRead: AbortController | undefined
   let freshHostedRequest: AbortController | undefined
-  const interactivePreflight = new AbortController()
+  const paymentPreflight = new AbortController()
   onScopeDispose(() => {
     generation++
     purchaseRecoveryRead?.abort()
     freshHostedRequest?.abort()
-    interactivePreflight.abort()
+    paymentPreflight.abort()
   })
 
   async function recoveryOf(): Promise<CheckedPurchase> {
@@ -620,14 +616,16 @@ export function useFullPageTopup() {
       return followRefusedPurchase(
         recovered.status === 'ok' ? recovered.value : undefined,
       )
-    if (purchaseId !== undefined && failedAttempt(recovered)) held = undefined
-    if (recovered.status === 'ok' && options.operation !== undefined)
-      recordCarriedBalance(
+    if (recovered.status === 'ok' && options.operation !== undefined) {
+      const bound =
         recovered.value?.kind === 'topup' &&
-          recovered.value.id === options.operation.id
+        recovered.value.id === options.operation.id
           ? recovered.value
-          : undefined,
-      )
+          : undefined
+      if (purchaseId !== undefined && bound?.phase === 'failed')
+        held = undefined
+      recordCarriedBalance(bound)
+    }
     dispatch(reconciledEvent(recovered, 'topup'))
     if (page.value.kind === 'capture' && (hostedTax.value || hasFrozenTerms()))
       refuseUnpayablePurchase()
@@ -724,9 +722,16 @@ export function useFullPageTopup() {
     const quoted = await topup.quoteTopup({ amountCents: amount })
     if (isTopupTaxRefusal(quoted)) {
       taxClassificationRefused = true
-      interactivePreflight.abort()
+      paymentPreflight.abort()
       if (freshHostedRequest && !freshHostedRequest.signal.aborted) {
         freshHostedRequest.abort()
+        await stopForTaxRefusal()
+      } else if (
+        purchaseId !== undefined &&
+        held !== undefined &&
+        page.value.kind === 'capture' &&
+        !isLocked(page.value)
+      ) {
         await stopForTaxRefusal()
       }
     }
@@ -992,7 +997,7 @@ export function useFullPageTopup() {
         amountCents: amount,
         payment: attempt.payment,
         idempotencyKey: attempt.idempotencyKey,
-        signal: interactivePreflight.signal,
+        signal: paymentPreflight.signal,
         ...(purchaseId === undefined ? {} : { purchaseId }),
         ...(autoTopUp === undefined
           ? {}
@@ -1009,7 +1014,7 @@ export function useFullPageTopup() {
     choice: PayChoice,
     amount: number,
   ): (() => Promise<TopupResult>) | typeof CARD_REQUIRED | undefined {
-    if (!paysOnce.value) return () => purchase.submit()
+    if (!paysOnce.value) return () => purchase.submit(paymentPreflight.signal)
     if (choice === undefined) return undefined
     const attempt = attemptFor(choice)
     if (attempt === undefined) return CARD_REQUIRED
@@ -1174,7 +1179,7 @@ export function useFullPageTopup() {
     const result = await run()
     if (mine !== payGeneration) return
     if (
-      interactivePreflight.signal.aborted &&
+      paymentPreflight.signal.aborted &&
       result.status === 'error' &&
       result.code === 'SUPERSEDED'
     )

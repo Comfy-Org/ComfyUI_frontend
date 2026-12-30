@@ -265,6 +265,7 @@ export interface CreateTopupCheckoutInput {
    * the lifecycle owns it, and the wait follows it to a terminal state.
    */
   readonly signal?: AbortSignal
+  readonly dispatchSignal?: AbortSignal
 }
 
 /** Exactly one payment authority: a new card's confirmation token, or a saved card the customer chose. */
@@ -519,12 +520,7 @@ function purchaseStateOf(purchase: TopupPurchase): TopupPurchaseState {
   }
 }
 
-function paymentCancellation(route: string, signal: AbortSignal | undefined) {
-  if (!signal) return {}
-  return route === INTERACTIVE_TOPUP_ROUTE
-    ? { dispatchSignal: signal }
-    : { signal }
-}
+type PaymentCancellation = Pick<BillingRequest, 'signal' | 'dispatchSignal'>
 
 export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   const {
@@ -538,7 +534,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   async function issue(
     route: string,
     body: PurchaseBody,
-    signal: AbortSignal | undefined,
+    cancellation: PaymentCancellation,
   ): Promise<BillingResult<IssuedBillingOperation>> {
     const response = await readValidatedBillingResponse(
       transport,
@@ -547,7 +543,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
         route,
         body,
         idempotencyKey: body.idempotency_key,
-        ...paymentCancellation(route, signal),
+        ...cancellation,
       },
       (raw) => zCreateTopupResponse.safeParse(raw),
     )
@@ -605,10 +601,10 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   async function purchase(
     route: string,
     body: PurchaseBody,
-    signal: AbortSignal | undefined,
+    cancellation: PaymentCancellation,
   ): Promise<TopupResult> {
-    const preflight = route === INTERACTIVE_TOPUP_ROUTE ? signal : undefined
-    const refused = await readTopupEligibility(signal)
+    const preflight = cancellation.dispatchSignal
+    const refused = await readTopupEligibility(preflight ?? cancellation.signal)
     if (preflight?.aborted) return SUPERSEDED
     if (refused) return refused
 
@@ -622,7 +618,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
     let issueFailure: TopupFailure | undefined
     const began = await lifecycle.begin('topup', async () => {
       if (preflight?.aborted) return SUPERSEDED
-      const issued = await issue(route, body, signal)
+      const issued = await issue(route, body, cancellation)
       if (issued.status === 'error') issueFailure = commandFailure(issued)
       return issued
     })
@@ -636,14 +632,14 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   async function createTopupCheckout(
     input: CreateTopupCheckoutInput,
   ): Promise<TopupResult> {
-    const { amountCents, signal } = input
+    const { amountCents, signal, dispatchSignal } = input
     if (!zCreateTopupRequest.safeParse({ amount_cents: amountCents }).success) {
       return INVALID_AMOUNT
     }
     return purchase(
       TOPUP_ROUTE,
       { amount_cents: amountCents, idempotency_key: idempotencyKey() },
-      signal,
+      { signal, dispatchSignal },
     )
   }
 
@@ -668,7 +664,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
         : { purchase_id: input.purchaseId }),
     }
     if (!zInteractiveTopupRequest.safeParse(body).success) return INVALID_AMOUNT
-    return purchase(INTERACTIVE_TOPUP_ROUTE, body, signal)
+    return purchase(INTERACTIVE_TOPUP_ROUTE, body, { dispatchSignal: signal })
   }
 
   async function readPurchase(

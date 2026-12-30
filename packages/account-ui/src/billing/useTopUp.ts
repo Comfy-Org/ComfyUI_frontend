@@ -42,7 +42,7 @@ export interface TopUp extends PaymentAttempt {
   readonly credits: Readonly<Ref<number | undefined>>
   readonly submitting: Readonly<Ref<boolean>>
   readonly result: Readonly<Ref<TopupResult | undefined>>
-  readonly submit: () => Promise<TopupResult>
+  readonly submit: (dispatchSignal?: AbortSignal) => Promise<TopupResult>
   /** Drops the settled attempt and submits the current amount again. */
   readonly retry: () => Promise<TopupResult>
 }
@@ -95,7 +95,7 @@ export function useTopUp(options: TopUpOptions): TopUp {
   const submitting = ref(false)
   const result = ref<TopupResult | undefined>()
 
-  async function submit(): Promise<TopupResult> {
+  async function submit(dispatchSignal?: AbortSignal): Promise<TopupResult> {
     if (!amountValid.value) {
       result.value = INVALID_AMOUNT
       return INVALID_AMOUNT
@@ -103,6 +103,7 @@ export function useTopUp(options: TopUpOptions): TopUp {
     submitting.value = true
     const outcome = await client.topup.createTopupCheckout({
       amountCents: amountCents.value,
+      ...(dispatchSignal && { dispatchSignal }),
     })
     submitting.value = false
     result.value = outcome

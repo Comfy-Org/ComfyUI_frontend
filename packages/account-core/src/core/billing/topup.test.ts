@@ -603,9 +603,28 @@ describe('createInteractiveTopup', () => {
     idempotencyKey: 'attempt-key',
   }
 
-  it.for(['/billing/capabilities', '/billing/balance', '/billing/status'])(
-    'sends no payment if canceled during %s',
-    async (route) => {
+  function submitWithPreflight(
+    command: ReturnType<typeof createTopupCommand>,
+    paymentRoute: string,
+    signal: AbortSignal,
+  ) {
+    if (paymentRoute === TOPUP_ROUTE)
+      return command.createTopupCheckout({
+        amountCents: 1000,
+        dispatchSignal: signal,
+      })
+    return command.createInteractiveTopup({ ...savedCard, signal })
+  }
+
+  it.for(
+    [TOPUP_ROUTE, INTERACTIVE_TOPUP_ROUTE].flatMap((paymentRoute) =>
+      ['/billing/capabilities', '/billing/balance', '/billing/status'].map(
+        (route) => ({ paymentRoute, route }),
+      ),
+    ),
+  )(
+    'sends no $paymentRoute payment if canceled during $route',
+    async ({ paymentRoute, route }) => {
       const { command, transport, calls, lifecycle } = harness()
       const controller = new AbortController()
       const answer = vi.mocked(transport).getMockImplementation()
@@ -615,10 +634,7 @@ describe('createInteractiveTopup', () => {
       })
 
       const result = await settle(
-        command.createInteractiveTopup({
-          ...savedCard,
-          signal: controller.signal,
-        }),
+        submitWithPreflight(command, paymentRoute, controller.signal),
       )
 
       expect(postedBodies(calls)).toEqual([])
@@ -630,6 +646,7 @@ describe('createInteractiveTopup', () => {
   function payThroughSession(
     cancelDuring: 'authorization' | 'post' | 'never',
     initialStatus = 200,
+    paymentRoute: string = INTERACTIVE_TOPUP_ROUTE,
   ) {
     const { command, lifecycle, transport, answer } = harness({
       embedded: true,
@@ -659,15 +676,43 @@ describe('createInteractiveTopup', () => {
     })
     const read = vi.mocked(transport).getMockImplementation()
     vi.mocked(transport).mockImplementation(async (request) => {
-      if (request.route === INTERACTIVE_TOPUP_ROUTE) return send(request)
+      if (request.route === paymentRoute) return send(request)
       return read ? read(request) : NO_RESPONSE
     })
-    const result = command.createInteractiveTopup({
-      ...savedCard,
-      signal: controller.signal,
-    })
+    const result = submitWithPreflight(command, paymentRoute, controller.signal)
     return { result, keys, lifecycle, answer }
   }
+
+  it('stops a default-card payment during authorization', async () => {
+    const { result, keys } = payThroughSession(
+      'authorization',
+      200,
+      TOPUP_ROUTE,
+    )
+    await expect(settle(result)).resolves.toEqual({
+      status: 'error',
+      code: 'SUPERSEDED',
+    })
+    expect(keys).toEqual([])
+  })
+
+  it('observes a default-card payment sent before a late refusal', async () => {
+    const { result, keys } = payThroughSession('post', 200, TOPUP_ROUTE)
+    await expect(settle(result)).resolves.toMatchObject({
+      status: 'ok',
+      operation: { id: 'op-1', phase: 'succeeded' },
+    })
+    expect(keys).toEqual(['key-1'])
+  })
+
+  it('does not resubmit a default-card payment after refusal', async () => {
+    const { result, keys } = payThroughSession('post', 401, TOPUP_ROUTE)
+    await expect(settle(result)).resolves.toEqual({
+      status: 'error',
+      code: 'SUPERSEDED',
+    })
+    expect(keys).toEqual(['key-1'])
+  })
 
   it('stops the first payment request when canceled during authorization', async () => {
     const { result, keys, lifecycle } = payThroughSession('authorization')
