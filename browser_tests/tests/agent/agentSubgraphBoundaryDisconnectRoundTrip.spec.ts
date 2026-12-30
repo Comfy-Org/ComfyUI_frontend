@@ -498,6 +498,66 @@ test.describe(
       }
     })
 
+    test('a connected input rename and wildcard output edit survive peer disconnect and reload', async ({
+      createContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180_000)
+      const saved = boundarySeed()
+      const gone = new Set([TEXT_LINK_ID, BOUNDARY_LINK_ID, PASS_LINK_ID])
+      dropLinks(definitionOf(saved), new Set([PASS_LINK_ID]))
+      const disconnected = {
+        ...unfed(unfed(CONNECTED, 'seed_out'), 'text_out'),
+        primitive: { ...CONNECTED.primitive, links: 1 },
+        text: [],
+        promptLinked: false,
+      }
+      const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, saved, catalog)
+      const replacement = definitionWith([PASS_LINK_ID])
+      replacement.inputs!.find((input) => input.name === 'text')!.id =
+        crypto.randomUUID()
+      replacement.outputs![SEED_OUT].id = crypto.randomUUID()
+      const tab = await openTab(createContext, agentFlagEnabled, host, saved)
+      let persisted: Seed
+      try {
+        await expectState(tab.page, {
+          ...unfed(CONNECTED, 'text_out'),
+          text: [TEXT_LINK_ID],
+        })
+        tab.socket.send(host.seedDefinition(replacement))
+        const edited = structuredClone(replacement)
+        edited.inputs!.find((input) => input.name === 'text')!.name = 'renamed'
+        edited.outputs![SEED_OUT].type = '*'
+        tab.socket.send(host.seedDefinition(edited))
+        await expect
+          .poll(async () => {
+            const state = await boundaryState(tab.page)
+            return [state.promptLinked, state.origins.seed_out]
+          })
+          .toEqual([true, 'PrimitiveNode'])
+        const removed = structuredClone(edited)
+        dropLinks(removed as unknown as Definition, gone)
+        tab.socket.send(host.seedDefinition(removed))
+        await expect.soft
+          .poll(() => boundaryState(tab.page))
+          .toEqual(disconnected)
+        persisted = await saveAndCapture(tab.page, 'boundary-edited')
+      } finally {
+        await tab.close()
+      }
+      const reopened = await openTab(
+        createContext,
+        agentFlagEnabled,
+        host,
+        persisted,
+      )
+      try {
+        await expectState(reopened.page, disconnected)
+      } finally {
+        await reopened.close()
+      }
+    })
+
     test('a pass-through from a boundary input to a boundary output', async ({
       createContext,
       agentFlagEnabled,

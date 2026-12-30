@@ -1672,7 +1672,7 @@ function rootAbsence(
 export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
-  private readonly boundaryIds = new WeakMap<object, string>()
+  private readonly boundaryIds = new WeakMap<LLink, string>()
   private readonly interiorIds = new Map<string, InteriorMapping>()
   /**
    * Deleted renumbered seeds already decided per definition. A replayed frame
@@ -3606,13 +3606,13 @@ export class LiveGraphApplier {
   }
 
   private rememberBoundary(
-    slot: object,
+    cable: LLink,
     declarations: BoundaryDeclarations,
     definitionId: string,
     index: number,
   ): void {
     const id = declarations.get(definitionId)?.[index]?.id
-    if (id) this.boundaryIds.set(slot, id)
+    if (id) this.boundaryIds.set(cable, id)
   }
 
   private interiorInputEnds({
@@ -3631,13 +3631,23 @@ export class LiveGraphApplier {
         )
       : -1
     const input = target?.inputs[targetSlot]
-    if (input?.link != null) return undefined
     const source = resolveBoundaryInput({
       declarations: boundaries,
       definitionId,
       index: link.originSlot,
       slots: subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots,
     })
+    if (input?.link != null) {
+      const existing = source?.getLinks().find((live) => live.id === input.link)
+      if (existing)
+        this.rememberBoundary(
+          existing,
+          boundaries,
+          definitionId,
+          link.originSlot,
+        )
+      return undefined
+    }
     const typeCompatible =
       !!source &&
       !!input &&
@@ -3690,8 +3700,9 @@ export class LiveGraphApplier {
       this.reportUnresolvedInput(build, ends)
       return
     }
-    if (source.connect(input, target)) {
-      this.rememberBoundary(source, boundaries, definitionId, link.originSlot)
+    const cable = source.connect(input, target)
+    if (cable) {
+      this.rememberBoundary(cable, boundaries, definitionId, link.originSlot)
       return
     }
     this.reportTerminal(
@@ -3731,12 +3742,16 @@ export class LiveGraphApplier {
       else this.reportOnce(...unresolved)
       return
     }
-    if (
-      feedsBoundaryOutput(output, origin, originSlot) ||
-      connectBoundaryOutput(output, slot, origin)
-    ) {
+    const cable =
+      output
+        .getLinks()
+        .find(
+          (live) =>
+            live.origin_id === origin.id && live.origin_slot === originSlot,
+        ) ?? connectBoundaryOutput(output, slot, origin)
+    if (cable) {
       this.rememberBoundary(
-        output,
+        cable,
         build.outputBoundaries,
         definitionId,
         link.targetSlot,
@@ -6128,17 +6143,11 @@ function joinsInteriorLink(
 
 type BoundaryOutput = Subgraph['outputs'][number]
 
-/** Whether `output` is already fed by `origin`'s output slot `originSlot`. */
-function feedsBoundaryOutput(
-  output: BoundaryOutput,
-  origin: LGraphNode,
-  originSlot: number,
-): boolean {
-  return output
-    .getLinks()
-    .some(
-      (live) => live.origin_id === origin.id && live.origin_slot === originSlot,
-    )
+interface BoundarySlot {
+  name: string
+  id?: string
+  type?: unknown
+  getLinks(): LLink[]
 }
 
 /**
@@ -6150,14 +6159,15 @@ function connectBoundaryOutput(
   output: BoundaryOutput,
   slot: LGraphNode['outputs'][number],
   origin: LGraphNode,
-): boolean {
+): LLink | undefined {
   const { subgraph } = output.parent
   const replaced = output.getLinks()
-  if (!output.connect(slot, origin)) return false
+  const cable = output.connect(slot, origin)
+  if (!cable) return
   for (const live of replaced)
     if (!subgraph.links.has(live.id))
       settleDeletedInteriorLink(subgraph, live, output)
-  return true
+  return cable
 }
 
 function disconnectInteriorLink(subgraph: Subgraph, live: LLink): void {
@@ -6277,7 +6287,7 @@ export interface DroppedInteriorLink {
 
 /** A definition's slot names in document order: interior nodes and its IO. */
 interface DefinitionSlotNames extends DefinitionIoNames {
-  boundaryIds?: WeakMap<object, string>
+  boundaryIds?: WeakMap<LLink, string>
   nodes: ReadonlyMap<string, InteriorSlotNames> | undefined
 }
 
@@ -6430,11 +6440,11 @@ function joinKey(
  * is then read against the one live layout.
  */
 function liveIoSlot(
-  live: readonly { name: string; id?: string; type?: unknown }[],
+  live: readonly BoundarySlot[],
   documentNames: readonly string[],
   slot: number,
   documentIds?: readonly (string | undefined)[],
-  boundaryIds?: WeakMap<object, string>,
+  boundaryIds?: WeakMap<LLink, string>,
   type?: unknown,
 ): number {
   const byId = liveIoSlotById(live, documentIds, slot)
@@ -6442,13 +6452,7 @@ function liveIoSlot(
   const name = documentNames.at(slot)
   if (name === undefined) return slot
   const id = documentIds?.at(slot)
-  const remembered = rememberedBoundarySlot(
-    live,
-    id,
-    documentIds,
-    boundaryIds,
-    type,
-  )
+  const remembered = rememberedBoundarySlot(live, id, documentIds, boundaryIds)
   if (remembered !== undefined) return remembered
   function canMatch(index: number): boolean {
     const liveId = live.at(index)?.id
@@ -6472,11 +6476,10 @@ function liveIoSlot(
 }
 
 function rememberedBoundarySlot(
-  live: readonly { id?: string; type?: unknown }[],
+  live: readonly BoundarySlot[],
   id: string | undefined,
   documentIds: readonly (string | undefined)[] | undefined,
-  boundaryIds: WeakMap<object, string> | undefined,
-  type: unknown,
+  boundaryIds: WeakMap<LLink, string> | undefined,
 ): number | undefined {
   if (
     !id ||
@@ -6484,11 +6487,13 @@ function rememberedBoundarySlot(
     documentIds?.filter((value) => value === id).length !== 1
   )
     return
-  const matches = live.filter((candidate) => boundaryIds.get(candidate) === id)
+  // A rewire creates a different link, even if it reuses the same slot.
+  const matches = live.filter((candidate) =>
+    candidate.getLinks().some((link) => boundaryIds.get(link) === id),
+  )
   if (matches.length !== 1) return
   const candidate = matches[0]
   if (candidate.id && documentIds.includes(candidate.id)) return -1
-  if (type !== undefined && candidate.type !== type) return -1
   return live.indexOf(candidate)
 }
 
