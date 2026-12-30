@@ -110,7 +110,7 @@ synchronously whether recovery is certain.
   full localStorage did and is reported as `storage_quota_exhausted` (tagged
   with `draftStorage`). A write refused for another reason (the sign-out
   epoch cannot be read from localStorage, or the payload predates a sign-out
-  clear) is not quota: it evicts nothing and is reported as
+  clear) is not quota: it evicts and reclaims nothing and is reported as
   `workflow_draft_write_refused` with its `reason`. A failed epoch read does
   not fall back to the cached epoch, because the epoch is the sign-out clear
   fence: writing under a stale epoch could keep a signed-out user's draft.

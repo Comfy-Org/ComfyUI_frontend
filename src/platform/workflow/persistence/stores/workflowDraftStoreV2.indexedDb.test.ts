@@ -155,6 +155,68 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     expect(data.get(payloadId('workflows/kept.json'))?.data).toBe('{"kept":1}')
   })
 
+  it('does not reclaim other drafts after a write refused for an unreadable epoch', async () => {
+    const { backend, data } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    store.saveDraft('workflows/closed.json', '{"saved":true}', {
+      name: 'closed',
+      isTemporary: false,
+    })
+    await flushPromises()
+    const policy = { matchesSaved: () => true, isOpen: () => false }
+    const getItem = localStorage.getItem.bind(localStorage)
+    const epochRead = vi
+      .spyOn(localStorage, 'getItem')
+      .mockImplementation((key) => {
+        if (key === 'Comfy.Workflow.DraftEpoch')
+          throw new DOMException('Storage denied', 'SecurityError')
+        return getItem(key)
+      })
+
+    expect(
+      store.saveDraft(
+        'workflows/new.json',
+        '{"new":1}',
+        { name: 'new', isTemporary: true },
+        { evictionPolicy: policy },
+      ),
+    ).toBe(false)
+    epochRead.mockRestore()
+
+    expect(
+      await store.reclaimDraftSpace({ path: 'workflows/new.json', policy }),
+    ).toBe(false)
+    expect(data.get(payloadId('workflows/closed.json'))?.data).toBe(
+      '{"saved":true}',
+    )
+  })
+
+  it('still reports quota for a draft whose earlier write was refused for an unreadable epoch', async () => {
+    await hydrateWith(createMemoryBackend().backend)
+    const store = useWorkflowDraftStoreV2()
+    const path = 'workflows/huge.json'
+    const getItem = localStorage.getItem.bind(localStorage)
+    const epochRead = vi
+      .spyOn(localStorage, 'getItem')
+      .mockImplementation((key) => {
+        if (key === 'Comfy.Workflow.DraftEpoch')
+          throw new DOMException('Storage denied', 'SecurityError')
+        return getItem(key)
+      })
+    store.saveDraft(path, '{}', { name: 'huge', isTemporary: true })
+    epochRead.mockRestore()
+
+    store.saveDraft(path, 'x'.repeat(DRAFT_PAYLOAD_BUDGET_BYTES / 2), {
+      name: 'huge',
+      isTemporary: true,
+    })
+
+    expect(
+      vi.mocked(reportError).mock.calls.map(([, options]) => options.errorType),
+    ).toContain('storage_quota_exhausted')
+  })
+
   it('reports whether the browser could move drafts to IndexedDB with a quota warning', async () => {
     await hydrateWith(createMemoryBackend().backend)
     vi.stubGlobal('isSecureContext', false)

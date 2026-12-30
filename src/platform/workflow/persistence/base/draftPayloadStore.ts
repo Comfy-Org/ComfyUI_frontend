@@ -362,11 +362,6 @@ function describeThrown(value: object): string {
   return tag === '[object Object]' ? 'non-Error object thrown' : tag
 }
 
-/**
- * Turns a thrown value into an Error Sentry can group: browsers can throw
- * values that are not `Error` instances and serialize as `{}`, which hides
- * what failed.
- */
 function toReportable(error: unknown, failure: string): Error {
   if (error instanceof Error) return error
   if (error === null || error === undefined)
