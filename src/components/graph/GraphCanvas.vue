@@ -780,7 +780,7 @@ useEventListener(
 
 let disposed = false
 let setupCanvas: HTMLCanvasElement | undefined
-const lateCustomNodeWork = new AbortController()
+const startupController = new AbortController()
 const startupOwner = Symbol()
 
 function finishStartup(
@@ -1318,7 +1318,7 @@ onMounted(async () => {
     await projectsStore.settleBootProject()
 
     await bootstrapTracer.settle('bootstrap/extensions-load', () =>
-      loadExtensions(lateCustomNodeWork.signal),
+      loadExtensions(startupController.signal),
     )
 
     const canvas = canvasRef.value
@@ -1329,10 +1329,11 @@ onMounted(async () => {
     if (disposed) return
     setupCanvas = canvas
     try {
-      await comfyApp.setup(canvas)
+      await comfyApp.setup(canvas, startupController.signal)
     } finally {
       if (disposed) comfyApp.disposeCanvasResize(canvas)
     }
+    if (disposed) return
     await themeService.loadCustomThemePresets()
     if (disposed) return
     canvasStore.canvas = comfyApp.canvas
@@ -1390,7 +1391,7 @@ onBeforeUnmount(() => {
 
 onUnmounted(() => {
   disposed = true
-  lateCustomNodeWork.abort()
+  startupController.abort()
   void nextTick(() => {
     if (activeStartup !== startupOwner) return
     activeStartup = undefined
