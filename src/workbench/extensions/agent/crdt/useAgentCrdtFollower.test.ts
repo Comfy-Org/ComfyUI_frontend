@@ -623,6 +623,93 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  async function reloadAcceptedConnect() {
+    const graph = fromPartial<LGraph>({})
+    let current = graph
+    const { unmount, enqueue } = mountFollower('wf-1', true, () => current)
+    retainAgentFollowerSessionsForPage(agentSocket.transport)
+    onTestFinished(destroyAgentFollowerSessions)
+    dispatchFrame('doc_subscribed', {
+      ok: true,
+      workflow_id: 'wf-1',
+      seq: 41,
+    })
+    bridge().isSubscribeBaselineIntegrated = true
+    await nextTick()
+    enqueue([
+      {
+        op: 'connect',
+        from_node: 3,
+        from_slot: 0,
+        link_type: 'IMAGE',
+        link_id: 1,
+        to_node: 2,
+        to_slot: 0,
+      },
+    ])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+    dispatchFrame('doc_ops_result', {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+    })
+
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      true,
+    )
+    onTestFinished(unmount)
+    return {
+      graph,
+      enqueue,
+      switchGraph() {
+        current = fromPartial<LGraph>({})
+      },
+      echo() {
+        projectionState.reconcileLinks.mockClear()
+        bridge().lastSequence = 42
+        dispatchFrame('doc_update', {
+          workflowId: 'wf-1',
+          seq: 42,
+          actor: ops[0].actor,
+          catchUp: false,
+        })
+      },
+    }
+  }
+  it('retries only the reloaded input on its own connect echo', async () => {
+    const { echo } = await reloadAcceptedConnect()
+    echo()
+    expect(projectionState.reconcileLinks).toHaveBeenCalledTimes(1)
+    const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
+    expect(owns?.('2', 0)).toBe(false)
+    expect(owns?.('2', 1)).toBe(true)
+  })
+  it('preserves a newer disconnect when the earlier connect echoes', async () => {
+    const { echo, enqueue } = await reloadAcceptedConnect()
+    enqueue([{ op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 }])
+    echo()
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      true,
+    )
+  })
+  it('cancels deferred repair on undo or redo', async () => {
+    const { graph, echo } = await reloadAcceptedConnect()
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: true })
+    echo()
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+  })
+  it('does not retry a reload on a different graph', async () => {
+    const { switchGraph, echo } = await reloadAcceptedConnect()
+    switchGraph()
+    echo()
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+  })
+
   it('protects a disconnected input on reload until its acknowledged edit is integrated', async () => {
     const graph = fromPartial<LGraph>({})
     const { unmount, enqueue } = mountFollower('wf-1', true, () => graph)

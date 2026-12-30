@@ -1856,14 +1856,19 @@ function startAgentCrdtFollower(
     else catchUpAwaitingProjectionFor = update.workflowId
     activeSender()?.retryTransport()
   }
-  const releaseEchoedInputs = (workflowId: string): void => {
+  let deferredReload: { graph: LGraph; inputs: Set<string> } | null = null
+  const releaseEchoedInputs = (workflowId: string): Set<string> => {
+    const released = new Set<string>()
     const held = acceptedInputs.get(workflowId)
     if (held) {
       for (const [key, seq] of held) {
-        if (seq <= bridge.lastSequence) held.delete(key)
+        if (seq > bridge.lastSequence) continue
+        held.delete(key)
+        if (deferredReload?.inputs.delete(key)) released.add(key)
       }
       if (!held.size) acceptedInputs.delete(workflowId)
     }
+    return released
   }
 
   const onUpdate: EventListener = (event) => {
@@ -1877,7 +1882,7 @@ function startAgentCrdtFollower(
       incrementOutcome('skipped')
       return
     }
-    releaseEchoedInputs(update.workflowId)
+    const released = releaseEchoedInputs(update.workflowId)
     lifecycle.onDocumentUpdate()
     agentWroteLast = isAgentFrame(update.actor)
     updatesApplied.value = bridge.follower.updatesApplied
@@ -1887,6 +1892,18 @@ function startAgentCrdtFollower(
     armRefusedDeleteRetry(outcome)
     drainRejectedOps(update.workflowId)
     settleCatchUpProjection(update, outcome)
+    if (released.size && deferredReload) {
+      const bound = configuredWorkflow(deferredReload.graph, false)
+      if (bound === update.workflowId) {
+        const owns = pendingLinkInputs(bound)
+        repairConfiguredLinks(
+          bound,
+          (node, slot) =>
+            !released.has(linkInputKey(node, slot)) || owns(node, slot),
+        )
+      }
+      if (!deferredReload.inputs.size) deferredReload = null
+    }
     notifyAppliedUpdate(update, outcome, events)
     const nodes = outcome.nodes
     const created = outcome.applied ? outcome.createdNodeIds : []
@@ -1936,6 +1953,7 @@ function startAgentCrdtFollower(
         : undefined
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
+    if (detail.workflowId === subscribedWorkflowId.value) deferredReload = null
     acceptedInputs.delete(detail.workflowId)
     const retiredDropped = workflowsWithUnsentIntent.delete(detail.workflowId)
     forgetUnacknowledgedOps(detail.workflowId)
@@ -2118,10 +2136,19 @@ function startAgentCrdtFollower(
     graph,
     restoreHistory,
   }: ReconcileConfiguredGraphOptions): void => {
+    if (deferredReload?.graph === graph) deferredReload = null
     const bound = configuredWorkflow(graph, restoreHistory)
     if (bound === null) return
+    const inputs = new Set<string>()
+    for (const [key, seq] of acceptedInputs.get(bound) ?? []) {
+      if (seq > bridge.lastSequence) inputs.add(key)
+    }
+    deferredReload = inputs.size ? { graph, inputs } : null
+    repairConfiguredLinks(bound, pendingLinkInputs(bound))
+  }
+  function repairConfiguredLinks(bound: string, owns: OwnsLinkInput): void {
     const repairWasHeld = projection.hasRecordedRepair(bound)
-    const outcome = projection.reconcileLinks(bound, pendingLinkInputs(bound))
+    const outcome = projection.reconcileLinks(bound, owns)
     if (
       outcome.applied ||
       repairWasHeld ||
@@ -2142,6 +2169,7 @@ function startAgentCrdtFollower(
   const rebindProjection = (next: string | null): void => {
     const current = subscribedWorkflowId.value
     if (current === next) return
+    deferredReload = null
     const leavesLiveCanvas =
       current !== null &&
       (projectionFailureFor.value === current ||
