@@ -4225,7 +4225,7 @@
     "inputs": {
       "text": {
         "name": "text",
-        "tooltip": "Textbeskrivning av ljudeffekten som ska genereras."
+        "tooltip": "Beskriv ljudet på engelska med högst 450 tecken. Prompter på andra språk läses ofta upp i stället för att omvandlas till ljud."
       },
       "model": {
         "name": "modell",
@@ -6113,7 +6113,7 @@
   },
   "GeminiVideoOmniV2": {
     "display_name": "Google Gemini Omni (video)",
-    "description": "Genererar en video med ljud från en textprompt med Googles Gemini Omni Flash-modeller. Ange valfritt referensbilder och/eller videor för att styra eller redigera resultatet. Beskriv önskad längd (3–10 s) direkt i prompten.",
+    "description": "Generera en video med ljud från en textprompt med Googles Gemini Omni Flash-modeller. Referensbilder eller referensvideor kan användas för att styra eller redigera resultatet. Ange önskad längd direkt i prompten, 3–15 sekunder för Omni Flash 1.2 och 3–10 sekunder för äldre modeller.",
     "inputs": {
       "model": {
         "name": "modell",
@@ -12029,7 +12029,7 @@
       },
       "ultra_resolution": {
         "name": "ultraupplösning",
-        "tooltip": "Upplösning för ultrapasset. 2k kör det vid 2048³ och 4k vid 4096³ för finaste ytdetaljer. 4k kräver meshy-7.1 eller latest. Används bara när ultra_mode är aktiverat."
+        "tooltip": "Upplösning för ultrapasset. 2k kör passet vid 2048³ och 4k vid 4096³ för finast möjliga ytdetaljer. 4k kräver meshy-7.5, meshy-7.1 eller latest. Används bara när ultra_mode är aktiverat."
       }
     },
     "outputs": {
@@ -12256,7 +12256,7 @@
       },
       "ultra_resolution": {
         "name": "ultraupplösning",
-        "tooltip": "Upplösning för ultrapasset. 2k kör det vid 2048³ och 4k vid 4096³ för finaste ytdetaljer. 4k kräver meshy-7.1 eller latest. Används bara när ultra_mode är aktiverat."
+        "tooltip": "Upplösning för ultrapasset. 2k kör passet vid 2048³ och 4k vid 4096³ för finast möjliga ytdetaljer. 4k kräver meshy-7.5, meshy-7.1 eller latest. Används bara när ultra_mode är aktiverat."
       }
     },
     "outputs": {
@@ -17914,7 +17914,7 @@
   },
   "RemeshMesh": {
     "display_name": "Skapa om nät (smalbands-DC)",
-    "description": "Extraherar om ett jämnt tessellerat nät via ett smalbandigt avståndsfält + Dual Contouring på den aktiva beräkningsenheten. Normaliserar rörig/icke-manifold/självskärande topologi; kör före Decimate Mesh för att få exakt antal ytor. Utdata förblir sammansvetsad.",
+    "description": "Extrahera ett jämnt indelat nät på nytt med ett smalbandigt avståndsfält och Dual Contouring på den aktiva beräkningsenheten. Normaliserar stökig, icke-mångfaldig eller självskärande topologi. Kör före Decimate Mesh för att få exakt antal ytor. Resultatet förblir sammanfogat. Nät som sträcker sig utanför 0,51 eller har en utsträckning under 0,5 anpassas först till kuben [-0.5,0.5] och mappas sedan tillbaka.",
     "inputs": {
       "mesh": {
         "name": "nät"
@@ -17982,7 +17982,7 @@
       },
       "resolution": {
         "name": "upplösning",
-        "tooltip": "Hur mycket indatabilden ska förändras. Används bara när en bild anges."
+        "tooltip": "Sidmått för den kvadratiska bild som skapas före inferensen. Använd storleken som modellen tränades med, exempelvis 1024 för BiRefNet och 2048 för BiRefNet_HR."
       }
     },
     "outputs": {
@@ -22694,7 +22694,7 @@
   },
   "TopazImageEnhanceV2": {
     "display_name": "Topaz bildförbättring",
-    "description": "Bildförstoring och bildförbättring enligt branschstandard.",
+    "description": "Bildförstoring och bildförbättring enligt branschstandard. Högsta utdata är 179 megapixlar.",
     "inputs": {
       "image": {
         "name": "bild"
@@ -23322,7 +23322,7 @@
       },
       "face_limit": {
         "name": "ytgräns",
-        "tooltip": "Högsta antal ytor. -1 låter Tripo välja adaptivt, cirka 1,4 miljoner ytor för v3.x standard och 2 miljoner för detailed. Tripo begränsar tyst: v2.5 till 500 000 och fyrhörningsnät till 150 000."
+        "tooltip": "Högsta antal ytor. Med -1 väljer Tripo adaptivt, ungefär 1,4 miljoner ytor för v3.1 och 1,9 miljoner för v3.5. Med detaljerad geometri är motsvarande antal 2 och 4,7 miljoner. Tripo begränsar utan varning nät med fyrhörningar till 150 000 ytor."
       },
       "quad": {
         "name": "fyrhörning",
@@ -23482,7 +23482,7 @@
       },
       "face_limit": {
         "name": "ytgräns",
-        "tooltip": "Högsta antal ytor. -1 låter Tripo välja adaptivt, cirka 1,4 miljoner ytor för v3.x standard och 2 miljoner för detailed. Tripo begränsar tyst: v2.5 till 500 000 och fyrhörningsnät till 150 000."
+        "tooltip": "Högsta antal ytor. Med -1 väljer Tripo adaptivt, ungefär 1,4 miljoner ytor för v3.1 och 1,9 miljoner för v3.5. Med detaljerad geometri är motsvarande antal 2 och 4,7 miljoner. Tripo begränsar utan varning nät med fyrhörningar till 150 000 ytor."
       },
       "quad": {
         "name": "fyrhörning",
@@ -23694,7 +23694,7 @@
       },
       "animation": {
         "name": "animering",
-        "tooltip": "Animeringar med preset:* fungerar med båda riggmodellerna. Animeringar med preset:biped:* kräver en rigg som skapats med modell v1.0-20240301."
+        "tooltip": "Animationer med preset:* fungerar med båda riggmodellerna. Animationer med preset:biped:* är gjorda för riggar från modell v1.0-20240301. En v2.5-rigg godtar bara chop, climb, dive, fall, hurt, idle, jump, run, shoot, slash, turn och walk."
       },
       "out_format": {
         "name": "utdataformat",
@@ -23994,7 +23994,7 @@
       },
       "face_limit": {
         "name": "ytgräns",
-        "tooltip": "Högsta antal ytor. -1 låter Tripo välja adaptivt, cirka 1,4 miljoner ytor för v3.x standard och 2 miljoner för detailed. Tripo begränsar tyst: v2.5 till 500 000 och fyrhörningsnät till 150 000."
+        "tooltip": "Högsta antal ytor. Med -1 väljer Tripo adaptivt, ungefär 1,4 miljoner ytor för v3.1 och 1,9 miljoner för v3.5. Med detaljerad geometri är motsvarande antal 2 och 4,7 miljoner. Tripo begränsar utan varning nät med fyrhörningar till 150 000 ytor."
       },
       "quad": {
         "name": "fyrhörning",
@@ -27653,7 +27653,7 @@
       },
       "selection": {
         "name": "selection",
-        "tooltip": "Metod för att välja nyckelblock för full uppmärksamhet på tokennivå. sol-attn: Sparsifying Online Attention använder en adaptiv tröskel utan träning för varje uppmärksamhetshuvud och frågeblock. sla: Sparse-Linear Attention behåller en fast andel av nyckelblocken med högst poäng. Använd endast med modellvikter som tränats för detta mönster. vsa: Video Sparse Attention (FastVideo) använder 3D-indelning i videokuber och en tränad gren för grov uppmärksamhet. Kräver FastH3-modellvikter."
+        "tooltip": "Metod för att välja nyckelblock för full uppmärksamhet på tokennivå. spark-attn, Spark-Attn (arXiv:2611.24256), kräver ingen träning. Metoden grupperar om varje uppmärksamhetshuvuds token så att blocken innehåller liknande nycklar, behåller en fast andel nyckelblock i sin helhet och sammanfattar resten per frågerad. sol-attn, Sparsifying Online Attention, använder ett adaptivt tröskelvärde utan träning för varje uppmärksamhetshuvud och frågeblock. sla, Sparse-Linear Attention, behåller en fast andel av nyckelblocken med högst poäng. Använd endast modellvikter som tränats för detta mönster. vsa, Video Sparse Attention (FastVideo), använder tredimensionella videorutor och en inlärd gren för grov uppmärksamhet. Kräver modellvikter tränade med VSA, exempelvis FastH3."
       },
       "start_percent": {
         "name": "start_percent",
@@ -28978,7 +28978,7 @@
   },
   "HeyGenVoiceTextToSpeechNode": {
     "display_name": "HeyGen Voice 1.0 text till tal",
-    "description": "Läs upp text med en röst som klonats med HeyGen Voice 1.0 direktkloning.",
+    "description": "Läs upp text med en HeyGen-röst i HeyGen Voice 1.0. För en röst som klonats från en inspelning använder du HeyGen Voice 1.0 Instant Clone Text to Speech.",
     "inputs": {
       "model": {
         "name": "modell"
@@ -29275,7 +29275,7 @@
   },
   "ImageColorSpace": {
     "display_name": "Konvertera bildens färgrymd",
-    "description": "Konverterar sRGB, linjär Rec.709, HDR (Rec.2020 HLG), HDR PQ (Rec.2020 PQ), HDR LogC3 och HDR ACEScct. LogC3 använder kurvan EI 800 med primärerna i Rec.709 och koder begränsade till [0, 1]. ACEScct använder primärerna AP1 och vitpunkten D60 med Bradford-anpassning till D65. Konvertera LogC3 eller ACEScct till linjärt före du sparar EXR. Linjär 1.0 använder samma referensvita på 203 nit som sRGB. HLG använder en referensskärm på 1000 nit. Utdata i linjärt format och ACEScct-format bevarar utökade värden. Konverteringar från linjärt till HDR bevarar högdagrar utan tonmappning. Utdata för HLG och PQ klipper negativa kanaler. Utdata för SDR och konvertering från PQ till HLG tonmappar överskottsluminans över batchen och komprimerar färger utanför färgrymden. Konverteringar beräknas i float32 och returnerar mellanliggande enhet och datatyp. Rak alfa färgtransformeras inte.",
+    "description": "Konvertera mellan sRGB, linjär Rec.709, HDR (Rec.2020 HLG), HDR PQ (Rec.2020 PQ), HDR LogC3, linjär ACEScg och HDR ACEScct. LogC3 använder EI 800-kurvan med Rec.709-primärer och kodvärden begränsade till [0, 1]. ACEScg är scenlinjärt AP1 med D60-vitpunkt. ACEScct är den logaritmiska kodningen av ACEScg. Båda använder Bradford-anpassning till D65. Konvertera LogC3 eller ACEScct till linjär ACEScg (scenlinjär AP1) eller linjär Rec.709 innan du sparar EXR. Linjär 1,0 och ACEScg 1,0 använder samma referensvithet på 203 nit som sRGB. HLG använder en referensskärm på 1 000 nit. Linjär, ACEScg och ACEScct bevarar utökade värden. Konverteringar från linjärt till HDR bevarar högdagrar utan tonmappning. HLG och PQ klipper negativa kanaler. SDR-utdata och konvertering från PQ till HLG tonmappar överskjutande luminans över hela bildpartiet och komprimerar färger utanför färgomfånget. Konverteringarna beräknas i float32 och returneras med mellanresultatets enhet och datatyp. Rak alfa färgtransformeras inte.",
     "inputs": {
       "image": {
         "name": "bild"
@@ -29286,7 +29286,7 @@
       },
       "destination": {
         "name": "mål",
-        "tooltip": "Färgrymd för utdatapixlarna. Ställ in sparnoden på samma färgrymd. Konvertera LogC3 eller ACEScct till linjärt före du sparar EXR eller till sRGB, HDR eller HDR PQ före du sparar video."
+        "tooltip": "Färgrymd för utdatapixlarna. Ställ in sparnoden på samma färgrymd. Konvertera LogC3 eller ACEScct till linjär ACEScg för ACEScg-EXR, eller till linjär Rec.709 för Rec.709-EXR. Konvertera till sRGB, HDR eller HDR PQ innan du sparar video."
       }
     },
     "outputs": {
@@ -29755,7 +29755,7 @@
   },
   "MeshyImageToModelSmartTopologyNode": {
     "display_name": "Meshy: bild till modell med smart topologi",
-    "description": "Skapa ett spelklart triangelnät direkt med ett angivet antal ytor.",
+    "description": "Skapa ett spelklart nät direkt med önskat antal ytor. meshy-t2.5 ger trianglar och meshy-t3-preview ger fyrhörningar eller trianglar. Fyrhörningarna bevaras i FBX-utdata. GLB trianguleras.",
     "inputs": {
       "model": {
         "name": "modell"
@@ -29765,7 +29765,7 @@
       },
       "target_polycount": {
         "name": "målpolygonantal",
-        "tooltip": "Ungefärligt antal trianglar i det skapade nätet."
+        "tooltip": "Ungefärligt antal ytor i det skapade nätet. För fyrhörningar med meshy-t3-preview är intervallet 100 till 15 000."
       },
       "should_texture": {
         "name": "skapa_textur"
@@ -29807,7 +29807,7 @@
   },
   "MeshyTextToModelSmartTopologyNode": {
     "display_name": "Meshy: text till modell med smart topologi",
-    "description": "Skapa ett spelklart triangelnät direkt med ett angivet antal ytor.",
+    "description": "Skapa ett spelklart nät direkt med önskat antal ytor. meshy-t2.5 ger trianglar och meshy-t3-preview ger fyrhörningar eller trianglar. Fyrhörningarna bevaras i FBX-utdata. GLB trianguleras.",
     "inputs": {
       "model": {
         "name": "modell"
@@ -29817,7 +29817,7 @@
       },
       "target_polycount": {
         "name": "målpolygonantal",
-        "tooltip": "Ungefärligt antal trianglar i det skapade nätet."
+        "tooltip": "Ungefärligt antal ytor i det skapade nätet. För fyrhörningar med meshy-t3-preview är intervallet 100 till 15 000."
       },
       "pose_mode": {
         "name": "poseläge"
@@ -30614,7 +30614,7 @@
       },
       "face_limit": {
         "name": "gräns för ytor",
-        "tooltip": "Högsta antal ytor. -1 låter Tripo välja dynamiskt, ungefär 1,4 miljoner ytor i v3.x standard och 2 miljoner i detailed. Tripo begränsar tyst: v2.5 till 500 000 och fyrkantsnät till 150 000."
+        "tooltip": "Högsta antal ytor. Med -1 väljer Tripo adaptivt, ungefär 1,4 miljoner ytor för v3.1 och 1,9 miljoner för v3.5. Med detaljerad geometri är motsvarande antal 2 och 4,7 miljoner. Tripo begränsar utan varning nät med fyrhörningar till 150 000 ytor."
       },
       "quad": {
         "name": "fyrhörning",
@@ -30915,7 +30915,7 @@
       },
       "face_limit": {
         "name": "gräns för ytor",
-        "tooltip": "Högsta antal ytor. -1 låter Tripo välja dynamiskt, ungefär 1,4 miljoner ytor i v3.x standard och 2 miljoner i detailed. Tripo begränsar tyst: v2.5 till 500 000 och fyrkantsnät till 150 000."
+        "tooltip": "Högsta antal ytor. Med -1 väljer Tripo adaptivt, ungefär 1,4 miljoner ytor för v3.1 och 1,9 miljoner för v3.5. Med detaljerad geometri är motsvarande antal 2 och 4,7 miljoner. Tripo begränsar utan varning nät med fyrhörningar till 150 000 ytor."
       },
       "quad": {
         "name": "fyrhörning",
@@ -33833,7 +33833,7 @@
       }
     },
     "display_name": "Kling 4.5: Utkast till slutversion",
-    "description": "Rendera ett 480p-utkast från Kling 4.5 som samma video i 1080p med samma bildsekvenser, rörelse och ljud. Varje körning debiteras på nytt enligt 1080p-priset för utkastets längd."
+    "description": "Rendera ett Kling 4.5-utkast i 480p som samma video i 1080p med samma bildsekvenser, rörelse och ljud. Varje körning debiteras på nytt enligt 1080p-priset för utkastets längd."
   },
   "Kling45ImageToVideoNode": {
     "inputs": {
@@ -34252,7 +34252,7 @@
       },
       "edit_strength": {
         "name": "Redigeringsstyrka",
-        "tooltip": "Frågan som alternativen besvarar. Vid flera indata hänvisar du till dem som image_1, image_2, audio_1 eller video_1, exempelvis 'Vilken årstid visas i image_1?'"
+        "tooltip": "Hur väl redigeringen består genom hela klippet. Under ungefär 0,85 tonas ändringarna tillbaka mot källan. Höj värdet om en ändrad belysning eller stil tonas bort."
       },
       "stills_frame_1": {
         "name": "frame_1"
@@ -34273,7 +34273,7 @@
       },
       "resolution": {
         "name": "upplösning",
-        "tooltip": "En ja/nej-fråga om anslutna data. Formulera den så att ja är fallet du vill agera på. Vid flera indata hänvisar du till dem som image_1, image_2, audio_1 eller video_1, exempelvis 'Visar image_2 samma person som image_1?'"
+        "tooltip": "Resultatet blir så stort som ryms inom 1920 × 1080, 3840 × 2160 eller 7680 × 4320. Måtten vänds för stående videor."
       },
       "seed": {
         "name": "Slumpfrö",
@@ -34281,7 +34281,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "`result` är sant när betyget är minst detta värde. Rena, skarpa bilder får cirka 7 och svårt skadade bilder cirka 3 till 5."
+        "tooltip": "Kortaste sidan ska vara minst 480 bildpunkter. Högsta storlek är 7680 × 4320 i båda riktningarna. Upp till 2 401 bildrutor för 1080p, 601 för 4k och 241 för 8k."
       }
     },
     "outputs": {
@@ -34485,7 +34485,7 @@
       },
       "mesh_resolution": {
         "name": "Nätupplösning",
-        "tooltip": "Gaussiskt sigma för skillnaden före tröskelvärdet."
+        "tooltip": "Antal nätpunkter längs fotots längre sida. Vid 1024 blir GLB ungefär 50 MB och STL 105 MB. Vid 2048 blir de ungefär 200 respektive 420 MB. En böjning fördubblar storlekarna."
       },
       "color_mapping": {
         "name": "Färgkartläggning",
@@ -34760,7 +34760,7 @@
       },
       "height": {
         "name": "höjd",
-        "tooltip": "Hur många ytterligare renderade layoutbildrutor som ska låsas till klippet."
+        "tooltip": "Värdet 0 använder höjden på image_1 efter dess referensskalning, eller 2048 om inga bilder anges."
       },
       "images": {
         "name": "bilder"
@@ -34774,7 +34774,7 @@
       },
       "width": {
         "name": "bredd",
-        "tooltip": "Layoutens första bildruta renderad i slutlig stil, exempelvis med en bildredigeringsmodell. Den beskärs från mitten till videons storlek. En bild med en annan scen ersätter layoutens innehåll."
+        "tooltip": "Värdet 0 använder bredden på image_1 efter dess referensskalning, eller 2048 om inga bilder anges. Modellen är optimerad för en bildyta på 2048 × 2048 bildpunkter."
       }
     },
     "outputs": {
@@ -34830,7 +34830,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "Upp till 60 sekunder och 1800 bildrutor, 64–4096 bildpunkter per sida."
+        "tooltip": "När referensbilder är anslutna får prompten vara högst 8 000 tecken."
       },
       "seed": {
         "name": "Slumpfrö",
@@ -36325,11 +36325,11 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "Huruvida FreeNoise ska blanda bruset, vilket förbättrar övergångarna mellan fönstren."
+        "tooltip": "Video som ska skalas upp, högst 512 MiB."
       },
       "target": {
         "name": "Mål",
-        "tooltip": "Huruvida flera konditioneringar från ConditionCombine ska delas upp per fönster efter regionindex."
+        "tooltip": "Utdatans bildyta är cirka 0,9 megapixlar för 720p, 2,1 för 1080p, 3,7 för 2K och 8,3 för 4K. En video som redan är så stor behåller sin storlek och förbättras bara. Maxlängden är 2 400, 1 200, 600 eller 300 bildrutor, ungefär 100, 50, 25 eller 12,5 sekunder vid 24 bilder/s."
       }
     },
     "outputs": {
@@ -36463,7 +36463,7 @@
       },
       "reference_images": {
         "name": "referensbilder",
-        "tooltip": "Modellen som används för att generera svaret."
+        "tooltip": "1 till 10 foton av den nya personen eller det nya djuret, eller av de två nya. Minst 256 × 256 bildpunkter och ett bildförhållande mellan 0,4 och 2,5. Utan prompt måste alla foton visa samma person eller djur."
       },
       "resolution": {
         "name": "upplösning"
@@ -36474,7 +36474,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "Valfria rutor från Create Bounding Boxes som placerar föremål eller text i bilden. Positionerna är relativa till bildytan, så ange bildens bildförhållande."
+        "tooltip": "Källvideo på 5 till 45 sekunder med minst 256 × 256 bildpunkter."
       },
       "keep_original_outfit": {
         "name": "Behåll originalklädsel",
@@ -36578,7 +36578,7 @@
       },
       "rodin_task_id": {
         "name": "Rodin-uppgifts-ID",
-        "tooltip": "Frö för reproducerbar brusreducering."
+        "tooltip": "Uppgifts-ID från en Rodin Gen-2.5-nod. Anslut antingen detta eller model_3d."
       },
       "skeleton_export_format": {
         "name": "Exportformat"
@@ -36761,7 +36761,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "auto följer en referensvideo eller annars prompten. Referensbilder påverkar inte värdet."
+        "tooltip": "Beskriv låtens genre, stämning, instrument och sång. Lägg till ett Lyrics:-block med [Verse]- och [Chorus]-taggar för att ange texten. Utan ett sådant block skriver modellen texten själv. Högst 2 000 tecken."
       },
       "seed": {
         "name": "Slumpfrö",
