@@ -79,12 +79,6 @@ export function verifiedClientIcon(
   return verifiedClientIcons[platform]
 }
 
-/**
- * First-party clients with their own app icon, keyed by the custom scheme of
- * their registered redirect_uri. Scoped to client_provenance === 'first_party'
- * (see below) so a dynamic client can't borrow the icon by registering a
- * redirect with the same scheme — only Cloud assigns provenance.
- */
 const FIRST_PARTY_CLIENT_ICONS: Readonly<Record<string, string>> = {
   'org.comfy.router.mac:': '/assets/images/comfy-router-mac-icon.png',
 }

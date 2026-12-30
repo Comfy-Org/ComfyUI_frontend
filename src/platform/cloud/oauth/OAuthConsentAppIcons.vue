@@ -31,11 +31,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * clientIconSrc is already clipped to its own rounded-squircle shape with a
- * transparent surround (see oauthApi.ts firstPartyClientIcon), so it's
- * rendered as-is — no extra bg/rounding tile, or it'd double up.
- */
 defineProps<{
   clientIconSrc?: string
 }>()
