@@ -36,6 +36,7 @@ interface AgentQueuedSendOptions {
   ensureRetryAllowed: ReturnType<
     typeof useAgentSubmissionPrerequisites
   >['ensureRetryAllowed']
+  takeConsentDeclined: (clientMessageId: string) => boolean
   isBusy: () => boolean
   currentChatReady: Readonly<Ref<boolean>>
   selectedTargetPath: () => string | undefined
@@ -63,6 +64,7 @@ export function useAgentQueuedSend({
   drafts,
   submitDraft,
   ensureRetryAllowed,
+  takeConsentDeclined,
   isBusy,
   currentChatReady,
   selectedTargetPath,
@@ -117,9 +119,16 @@ export function useAgentQueuedSend({
             promptQueueStore.runningId === item.id &&
             chatDrafts.draftGeneration.value === startGeneration,
         )
-        // An explicit decline holds the originating queue's item even when
-        // the user switched chats while consent was open.
-        if (outcome === 'withdrawn') return 'withdrawn'
+        if (outcome === 'withdrawn') {
+          // An explicit decline holds the originating queue's item even when
+          // the user switched chats while consent was open; any other
+          // withdrawal after a switch leaves it eligible for the chat's return.
+          const declined = takeConsentDeclined(clientMessageId)
+          return declined ||
+            chatDrafts.draftGeneration.value === startGeneration
+            ? 'withdrawn'
+            : 'deferred'
+        }
         return outcome === 'sent'
       } finally {
         drafts.releasePendingSendUnlessHeld(clientMessageId)

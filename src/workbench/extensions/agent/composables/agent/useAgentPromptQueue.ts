@@ -28,7 +28,9 @@ export function useAgentPromptQueue(options: {
   let pumping = false
   let pumpRequested = false
 
-  type SettledSend = { kind: 'deferred'; id: string } | { kind: 'withdrawn' }
+  type SettledSend =
+    | { kind: 'deferred'; id: string }
+    | { kind: 'withdrawn'; id: string }
 
   async function settleStartedSend(
     id: string,
@@ -54,7 +56,7 @@ export function useAgentPromptQueue(options: {
     }
     if (sent === 'withdrawn') {
       queue.withdraw(id)
-      return { kind: 'withdrawn' }
+      return { kind: 'withdrawn', id }
     }
     if (sent === false) {
       const wasActive = queue.runningId === id
@@ -78,27 +80,34 @@ export function useAgentPromptQueue(options: {
     if (!next) return
     pumping = true
     queue.begin(next.id)
-    queue.markDispatching(next.id)
+    queue.markDispatching(next.id, true)
     let settled: SettledSend | null = null
     try {
       settled = await settleStartedSend(next.id, options.sendItem(next))
     } finally {
-      queue.markDispatching(null)
+      queue.markDispatching(next.id, false)
       pumping = false
     }
     if (pumpRequested) {
       pumpRequested = false
       // A withdrawn send means the user declined; a stale request must not
       // start the next prompt and reopen consent straight away.
-      if (settled?.kind === 'withdrawn') return
+      // Unless the user already left that chat: its waiting prompts still
+      // need their pump.
+      if (settled?.kind === 'withdrawn' && queue.hasItem(settled.id)) return
       if (settled === null) await settleActiveAndPump()
-      else if (currentNextItem()?.id !== settled.id) await pump()
+      else if (
+        settled.kind === 'deferred' &&
+        currentNextItem()?.id !== settled.id
+      )
+        await pump()
+      else if (settled.kind === 'withdrawn') await pump()
     }
   }
 
   async function settleActiveAndPump(): Promise<void> {
     if (options.isBusy()) return
-    if (queue.runningId && queue.runningId !== queue.dispatchingId)
+    if (queue.runningId && !queue.isDispatching(queue.runningId))
       queue.finish(queue.runningId)
     await pump()
   }

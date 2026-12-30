@@ -30,12 +30,14 @@ function setup({
   retryAllowed = true,
   savingReference = false,
   sendOutcome = 'sent',
+  declined = false,
 }: {
   busy?: boolean
   ready?: boolean
   retryAllowed?: boolean
   savingReference?: boolean
   sendOutcome?: DraftSendOutcome
+  declined?: boolean
 } = {}) {
   const isBusy = ref(busy)
   const currentChatReady = ref(ready)
@@ -68,6 +70,7 @@ function setup({
           drafts: drafts as unknown as Options['drafts'],
           submitDraft,
           ensureRetryAllowed,
+          takeConsentDeclined: () => declined,
           isBusy: () => isBusy.value,
           currentChatReady,
           selectedTargetPath: () => 'workflows/selected.json',
@@ -182,6 +185,7 @@ describe('useAgentQueuedSend', () => {
       const { queued, queue, isBusy, sendTurn, draftGeneration } = setup({
         busy: true,
         sendOutcome: 'withdrawn',
+        declined: true,
       })
       queue.activateQueue('chat-a')
       sendTurn.mockImplementation(async (...args) => {
@@ -199,6 +203,28 @@ describe('useAgentQueuedSend', () => {
       expect(queue.count).toBe(0)
       queue.activateQueue('chat-a')
       expect(queue.items).toMatchObject([{ text: 'queued prompt', held: true }])
+      expect(queue.runningId).toBeNull()
+    })
+
+    it('keeps the item eligible when the chat changed without an explicit decline', async () => {
+      const { queued, queue, isBusy, sendTurn, draftGeneration } = setup({
+        busy: true,
+        sendOutcome: 'withdrawn',
+      })
+      queue.activateQueue('chat-a')
+      sendTurn.mockImplementation(async () => {
+        draftGeneration.value += 1
+        queue.activateQueue('chat-b')
+        return 'withdrawn'
+      })
+
+      queued.handleComposerSend('queued prompt', [])
+      isBusy.value = false
+      await flush()
+
+      queue.activateQueue('chat-a')
+      expect(queue.items).toMatchObject([{ text: 'queued prompt' }])
+      expect(queue.items[0].held).toBeUndefined()
       expect(queue.runningId).toBeNull()
     })
 

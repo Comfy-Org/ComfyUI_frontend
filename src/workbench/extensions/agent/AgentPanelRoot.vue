@@ -1559,6 +1559,7 @@ const {
   queuedConsentSkipped,
   ensureSendAllowed,
   ensureRetryAllowed,
+  takeConsentDeclined,
   sendWithFundsRecheck,
   dropConsentHoldOnPanelClose,
 } = useAgentSubmissionPrerequisites({
@@ -1632,6 +1633,7 @@ const { handleComposerSend, retryPendingSend: onRetryPendingSend } =
     },
     submitDraft,
     ensureRetryAllowed,
+    takeConsentDeclined,
     isBusy: () =>
       isHydrating.value ||
       isStreaming.value ||

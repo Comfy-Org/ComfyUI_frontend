@@ -29,7 +29,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   const state = shallowRef(emptyPromptQueue())
   let nextId = 0
   /** Shared across composable instances so a remount keeps the in-flight id. */
-  const dispatchingId = ref<string | null>(null)
+  const dispatchingIds = ref<ReadonlySet<string>>(new Set())
 
   const items = computed(() => visiblePromptQueueItems(state.value))
   const count = computed(() => items.value.length)
@@ -119,8 +119,15 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     return item
   }
 
-  function markDispatching(id: string | null): void {
-    dispatchingId.value = id
+  function markDispatching(id: string, dispatching: boolean): void {
+    const next = new Set(dispatchingIds.value)
+    if (dispatching) next.add(id)
+    else next.delete(id)
+    dispatchingIds.value = next
+  }
+
+  function isDispatching(id: string): boolean {
+    return dispatchingIds.value.has(id)
   }
 
   function begin(id: string): boolean {
@@ -191,6 +198,10 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
       return
     }
     applyToRunningQueue(id, { type: 'withdrawn', id })
+  }
+
+  function hasItem(id: string): boolean {
+    return state.value.items.some((item) => item.id === id)
   }
 
   function startEdit(id: string): boolean {
@@ -313,7 +324,8 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     count,
     hasWaiting,
     hasHeld,
-    dispatchingId,
+    hasItem,
+    isDispatching,
     markDispatching,
     expanded,
     runningId,
