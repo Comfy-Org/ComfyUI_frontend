@@ -48,32 +48,39 @@ test.describe('Classic node menu', { tag: ['@canvas', '@node'] }, () => {
       },
     )
 
-    test('a second click on More Options closes the classic menu without running an item', async ({
-      comfyPage,
-    }) => {
-      await comfyPage.settings.setSetting('Comfy.Canvas.SelectionToolbox', true)
-      await comfyPage.settings.setSetting('Comfy.NodeMenu.Style', 'classic')
-      const ksampler = (
-        await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
-      )[0]
-      await ksampler.centerOnNode()
-      await ksampler.click('title')
-      const moreOptions = comfyPage.selectionToolbox.getByRole('button', {
-        name: 'More Options',
-        exact: true,
+    test.describe('from the selection toolbox', () => {
+      test.use({
+        initialSettings: {
+          'Comfy.Canvas.SelectionToolbox': true,
+          'Comfy.NodeMenu.Style': 'classic',
+        },
       })
 
-      await moreOptions.click()
-      await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
-      await moreOptions.click()
+      test('a second click on More Options closes the classic menu without running an item', async ({
+        comfyPage,
+      }) => {
+        const ksampler = (
+          await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
+        )[0]
+        await ksampler.centerOnNode()
+        await ksampler.click('title')
+        const moreOptions = comfyPage.selectionToolbox.getByRole('button', {
+          name: 'More Options',
+          exact: true,
+        })
 
-      await expect(comfyPage.contextMenu.ariaMenu).toBeHidden()
-      await expect
-        .poll(
-          async () =>
-            (await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')).length,
-        )
-        .toBe(1)
+        await moreOptions.click()
+        await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
+        await moreOptions.click()
+
+        await expect(comfyPage.contextMenu.ariaMenu).toBeHidden()
+        await expect
+          .poll(
+            async () =>
+              (await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')).length,
+          )
+          .toBe(1)
+      })
     })
   })
 
@@ -86,9 +93,7 @@ test.describe('Classic node menu', { tag: ['@canvas', '@node'] }, () => {
       await (
         await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
       )[0].centerOnNode()
-      const header = comfyPage.vueNodes
-        .getNodeByTitle('KSampler')
-        .locator('.lg-node-header')
+      const { header } = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
       const box = await header.boundingBox()
       expect(box, 'KSampler header is on screen').not.toBeNull()
       const { mouse } = comfyPage.page
