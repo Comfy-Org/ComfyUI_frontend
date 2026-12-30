@@ -441,8 +441,6 @@ describe('useWorkspaceBilling', () => {
     })
 
     it('treats a refused balance as hidden when the capabilities refresh is denied', async () => {
-      // Sentry CLOUD-FRONTEND-PROD-3X2: capabilities 200, balance 403, then the
-      // capabilities refresh is refused too, leaving no resolved snapshot.
       const denied = ref(false)
       Object.assign(useBillingCapabilities(), {
         hasResolvedCapabilities: computed(() => !denied.value),
@@ -466,6 +464,36 @@ describe('useWorkspaceBilling', () => {
       expect(billing.balanceReadFailed.value).toBe(false)
       expect(billing.error.value).toBeNull()
       expect(billing.isInitialized.value).toBe(true)
+    })
+
+    it('absorbs a refused balance when only the refresh reports the denial', async () => {
+      let denied = false
+      Object.assign(useBillingCapabilities(), {
+        hasResolvedCapabilities: {
+          get value() {
+            return !denied
+          },
+        },
+        snapshotAuthoritative: computed(() => true),
+        canViewWorkspaceUsage: {
+          get value() {
+            return receiveServerFact('can_view_workspace_usage', !denied)
+          },
+        },
+        refresh: vi.fn(async () => {
+          denied = true
+        }),
+      })
+      mockWorkspaceApi.getBillingBalance.mockRejectedValue(
+        new mockWorkspaceApiError('ACCESS_DENIED', 403, 'ACCESS_DENIED'),
+      )
+
+      const billing = setupBilling()
+      await billing.fetchBalance()
+
+      expect(billing.balance.value).toBeNull()
+      expect(billing.balanceReadFailed.value).toBe(false)
+      expect(billing.error.value).toBeNull()
     })
 
     it('drops a balance it holds when the capabilities read turns denied', async () => {

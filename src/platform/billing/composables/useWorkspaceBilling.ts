@@ -110,12 +110,6 @@ function resumeModeFor(
   }
 }
 
-/**
- * Whether the server has answered that this actor may not see the workspace
- * balance. A denied capabilities read is an answer too: it carries no resolved
- * snapshot, so gating on the snapshot alone read the balance anyway and threw
- * its 403.
- */
 function isBalanceHidden(
   capabilities: ReturnType<typeof useBillingCapabilities>,
 ): boolean {
