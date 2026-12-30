@@ -463,12 +463,16 @@ describe('SyftTelemetryProvider', () => {
     beforeEach(() => {
       document.body.innerHTML = ''
       happyDOM.settings.navigation.disableChildPageNavigation = true
+      happyDOM.settings.navigation.disableMainFrameNavigation = true
+      const page = window.location.href
       onTestFinished(() => {
         happyDOM.settings.navigation.disableChildPageNavigation = false
+        happyDOM.settings.navigation.disableMainFrameNavigation = false
+        happyDOM.setURL(page)
       })
     })
 
-    async function arrangeLink(href: string) {
+    async function arrangeLink(href: string, target = '_blank') {
       const { SyftTelemetryProvider } = await importProvider()
       useRemoteConfigStore().acceptConfig(
         { syftdata_source_id: 'src-123' },
@@ -478,15 +482,19 @@ describe('SyftTelemetryProvider', () => {
       new SyftTelemetryProvider()
       const link = document.createElement('a')
       link.href = href
-      link.target = '_blank'
+      link.target = target
       const label = document.createElement('span')
       link.append(label)
       document.body.append(link)
       return { syft, link, label }
     }
 
-    function userClick(target: Element): MouseEvent {
-      const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    function userClick(target: Element, modifiers: MouseEventInit = {}) {
+      const event = new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        ...modifiers,
+      })
       Object.defineProperty(event, 'isTrusted', { value: true })
       target.dispatchEvent(event)
       return event
@@ -508,6 +516,44 @@ describe('SyftTelemetryProvider', () => {
         {
           href: 'https://platform.comfy.org/profile/billing?auto_top_up=manage',
         },
+      )
+    })
+
+    it.for(
+      ['_blank', '_self'].flatMap((target) =>
+        [{}, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }].map(
+          (modifiers) => ({ target, modifiers }),
+        ),
+      ),
+    )(
+      'reports a target=$target click with $modifiers once, and lets it through',
+      async ({ target, modifiers }) => {
+        const { syft, label } = await arrangeLink(
+          'https://platform.comfy.org/',
+          target,
+        )
+
+        const click = userClick(label, modifiers)
+
+        expect(click.defaultPrevented).toBe(false)
+        expect(syft.track).toHaveBeenCalledExactlyOnceWith(
+          'OutboundLink Clicked',
+          { href: 'https://platform.comfy.org/' },
+        )
+      },
+    )
+
+    it.for([
+      { href: 'mailto:someone@example.com?subject=hi', reported: 'mailto:' },
+      { href: 'tel:+15555550100', reported: 'tel:' },
+    ])('reports $href as its scheme only', async ({ href, reported }) => {
+      const { syft, label } = await arrangeLink(href)
+
+      userClick(label)
+
+      expect(syft.track).toHaveBeenCalledExactlyOnceWith(
+        'OutboundLink Clicked',
+        { href: reported },
       )
     })
 
@@ -566,6 +612,16 @@ describe('SyftTelemetryProvider', () => {
         options: {},
         sends: 0,
       },
+      {
+        name: 'started with automatic tracking off',
+        options: { autoTrackEnabled: false },
+        sends: 1,
+      },
+      {
+        name: 'has no options yet (our queue stub)',
+        options: undefined,
+        sends: 1,
+      },
     ])(
       'reports $sends click(s) when Syft $name',
       async ({ options, sends }) => {
@@ -578,11 +634,20 @@ describe('SyftTelemetryProvider', () => {
       },
     )
 
-    it('reports nothing while Syft is opted out', async () => {
-      const { label } = await arrangeLink('https://platform.comfy.org/')
-      window.syft = { enable: vi.fn() }
+    it('reports nothing while Syft is opted out, and keeps it opted out', async () => {
+      const { syft, label } = await arrangeLink('https://platform.comfy.org/')
+      const optedOut = { enable: vi.fn() }
+      window.syft = optedOut
+      const uncaught = vi.fn()
+      window.addEventListener('error', uncaught)
+      onTestFinished(() => window.removeEventListener('error', uncaught))
 
-      expect(() => userClick(label)).not.toThrow()
+      userClick(label)
+
+      expect(uncaught).not.toHaveBeenCalled()
+      expect(syft.track).not.toHaveBeenCalled()
+      expect(optedOut.enable).not.toHaveBeenCalled()
+      expect(window.syft).toBe(optedOut)
     })
   })
 })

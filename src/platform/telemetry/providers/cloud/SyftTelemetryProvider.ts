@@ -114,8 +114,18 @@ function clickedOutboundLink(event: MouseEvent): HTMLAnchorElement | null {
   return link
 }
 
-function tracksOutboundLinksItself(syft: SyftDataClient): boolean {
-  return syft.options !== undefined && syft.options.trackOutboundLinks !== false
+function tracksOutboundLinksItself({ options }: SyftDataClient): boolean {
+  return (
+    options !== undefined &&
+    options.autoTrackEnabled !== false &&
+    options.trackOutboundLinks !== false
+  )
+}
+
+function reportedHref(link: HTMLAnchorElement): string {
+  return link.protocol === 'http:' || link.protocol === 'https:'
+    ? redactInviteToken(link.href)
+    : link.protocol
 }
 
 function trackOutboundLinkClick(event: MouseEvent): void {
@@ -123,7 +133,7 @@ function trackOutboundLinkClick(event: MouseEvent): void {
   const syft = window.syft
   if (!link || !syft || !('track' in syft) || tracksOutboundLinksItself(syft))
     return
-  syft.track('OutboundLink Clicked', { href: redactInviteToken(link.href) })
+  syft.track('OutboundLink Clicked', { href: reportedHref(link) })
 }
 
 function trackOutboundLinks(): void {
