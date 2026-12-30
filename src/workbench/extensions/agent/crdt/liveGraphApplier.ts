@@ -5197,13 +5197,15 @@ class InteriorPairing {
     this.lives = liveNodes.filter((node) => !claimed.has(node.id))
   }
 
-  private hasTwin(interior: DocInterior, node: LGraphNode): boolean {
-    return this.allDocs.some(
+  private markTwin(interior: DocInterior, node: LGraphNode): void {
+    if (String(node.id) === interior.id) return
+    const twin = this.allDocs.some(
       (doc) =>
         doc !== interior &&
         doc.type === node.type &&
         widgetsMatch(doc.widgets, node),
     )
+    if (twin) this.mapping.twinned.add(interior.id)
   }
 
   private ownedElsewhere(node: LGraphNode, id: string): boolean {
@@ -5261,8 +5263,7 @@ class InteriorPairing {
           // alone also fits the user's own copy of it.
           if (interiorEvidence(interior, node) >= 2) this.pair(interior, node)
           else this.pairUnproven(interior, node)
-          if (String(node.id) !== interior.id && this.hasTwin(interior, node))
-            this.mapping.twinned.add(interior.id)
+          this.markTwin(interior, node)
         }
       }
     }
