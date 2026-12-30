@@ -876,7 +876,7 @@
   },
   "BriaImageEditNode": {
     "display_name": "Bria FIBO-bildredigering",
-    "description": "Redigera bilder med Brias senaste modell.",
+    "description": "Redigera bilder med Bria FIBO 2.0.",
     "inputs": {
       "model": {
         "name": "modell"
@@ -955,7 +955,7 @@
   },
   "BriaRemoveImageBackground": {
     "display_name": "Bria ta bort bildbakgrund",
-    "description": "Ta bort bakgrunden från en bild med Bria RMBG 2.0.",
+    "description": "Ta bort bakgrunden från en bild med Bria RMBG 2.0 eller RMBG 3.0.",
     "inputs": {
       "image": {
         "name": "bild"
@@ -1179,11 +1179,11 @@
   },
   "ByteDance2FirstLastFrameNode": {
     "display_name": "ByteDance Seedance 2.5, första och sista bildruta till video",
-    "description": "Generera video med Seedance 2.5 eller 2.0 från en bild för första bildrutan och en valfri bild för sista bildrutan.",
+    "description": "Generera video med Seedance 2.6, 2.5 eller 2.0 från en bild för den första bildrutan och en valfri bild för den sista.",
     "inputs": {
       "model": {
         "name": "modell",
-        "tooltip": "Seedance 2.5 för den nyaste modellen, videor upp till 30 sekunder och utdata som mp4 eller mov. Seedance 2.5 Draft för en snabb 480p-förhandsvisning vars draft_task_id renderar slutresultatet i 1080p i noden Seedance 2.5 Draft to Final Video. Seedance 2.0 för högsta kvalitet och 4k. Fast för hastighetsoptimering. Mini för snabbast och billigast generering."
+        "tooltip": "Seedance 2.6 är den nyaste modellen och skapar videor i 720p till 4k på upp till 30 sekunder. Seedance 2.5 skapar videor i 480p till 4k på upp till 30 sekunder. Seedance 2.5 Draft ger en snabb förhandsvisning i 480p. Dess draft_task_id används av noden Seedance 2.5 Draft to Final Video för att rendera slutvideon i 1080p eller 4k. Seedance 2.5 Flash skapar videor i 480p och 720p på upp till 30 sekunder. Seedance 2.0 ger högsta kvalitet och 4k. Fast prioriterar hastighet. Mini ger snabbast generering till lägst kostnad."
       },
       "seed": {
         "name": "frö",
@@ -1234,7 +1234,7 @@
       },
       "1": {
         "name": "draft_task_id",
-        "tooltip": "Uppgiftsidentifierare för en körning med Seedance 2.5 Draft. Anslut det till noden Seedance 2.5 utkast till färdig video för att rendera den färdiga videon i 1080p."
+        "tooltip": "Uppgifts-ID för en körning med Seedance 2.5 Draft. Anslut det till noden Seedance 2.5 Draft to Final Video för att rendera slutvideon i 1080p eller 4k."
       }
     }
   },
@@ -1293,11 +1293,11 @@
   },
   "ByteDance2ReferenceNodeV2": {
     "display_name": "ByteDance Seedance 2.5 referens till video",
-    "description": "Generera, redigera eller utöka video med Seedance 2.5 eller 2.0 och referensbilder, videor och ljud. Har stöd för multimodal referens, videoredigering och videoutökning.",
+    "description": "Generera, redigera eller förläng video med Seedance 2.6, 2.5 eller 2.0 och referensbilder, videor och ljud. Stöder multimodala referenser, videoredigering och videoförlängning.",
     "inputs": {
       "model": {
         "name": "modell",
-        "tooltip": "Seedance 2.5 för den nyaste modellen, videor upp till 30 sekunder och mp4/mov-resultat; Seedance 2.0 för högsta kvalitet och 4K; Fast för fartoptimering; Mini för den snabbaste och billigaste genereringen."
+        "tooltip": "Seedance 2.6 är den nyaste modellen och skapar videor i 720p till 4k på upp till 30 sekunder. Seedance 2.5 skapar videor i 480p till 4k på upp till 30 sekunder. Seedance 2.5 Draft ger en snabb förhandsvisning i 480p. Dess draft_task_id används av noden Seedance 2.5 Draft to Final Video för att rendera slutvideon i 1080p eller 4k. Seedance 2.5 Flash skapar videor i 480p och 720p på upp till 30 sekunder. Seedance 2.0 ger högsta kvalitet och 4k. Fast prioriterar hastighet. Mini ger snabbast generering till lägst kostnad."
       },
       "seed": {
         "name": "frö",
@@ -1350,11 +1350,11 @@
   },
   "ByteDance2TextToVideoNode": {
     "display_name": "ByteDance Seedance 2.5 text till video",
-    "description": "Generera video med Seedance 2.5- eller 2.0-modeller från en textprompt.",
+    "description": "Generera video från en textprompt med modellerna Seedance 2.6, 2.5 eller 2.0.",
     "inputs": {
       "model": {
         "name": "modell",
-        "tooltip": "Seedance 2.5 för den nyaste modellen, videor upp till 30 sekunder och mp4/mov-resultat; Seedance 2.0 för högsta kvalitet och 4K; Fast för fartoptimering; Mini för den snabbaste och billigaste genereringen."
+        "tooltip": "Seedance 2.6 är den nyaste modellen och skapar videor i 720p till 4k på upp till 30 sekunder. Seedance 2.5 skapar videor i 480p till 4k på upp till 30 sekunder. Seedance 2.5 Draft ger en snabb förhandsvisning i 480p. Dess draft_task_id används av noden Seedance 2.5 Draft to Final Video för att rendera slutvideon i 1080p eller 4k. Seedance 2.5 Flash skapar videor i 480p och 720p på upp till 30 sekunder. Seedance 2.0 ger högsta kvalitet och 4k. Fast prioriterar hastighet. Mini ger snabbast generering till lägst kostnad."
       },
       "seed": {
         "name": "frö",
@@ -5220,7 +5220,7 @@
     "inputs": {
       "video": {
         "name": "video",
-        "tooltip": "Klippet som ska fortsätta."
+        "tooltip": "Klippet som ska förlängas. Klipp med en yta större än 3840 × 2160 bildpunkter skalas ned så att de ryms."
       },
       "prompt": {
         "name": "prompt",
@@ -5602,7 +5602,7 @@
       },
       "auto_downscale": {
         "name": "skala ned automatiskt",
-        "tooltip": "Skalar automatiskt ned källor större än 3840×2160 bildpunkter för att passa indatagränsen. Bildförhållandet bevaras, mindre videor lämnas orörda."
+        "tooltip": "Skala automatiskt ned källor med en yta större än 2560 × 1440 bildpunkter så att de ryms inom indatagränsen. Bildförhållandet bevaras och mindre videor lämnas orörda."
       },
       "safety_tolerance": {
         "name": "säkerhetstolerans",
@@ -28094,7 +28094,7 @@
   },
   "ByteDance2DraftToFinalVideoNode": {
     "display_name": "ByteDance Seedance 2.5 utkast till färdig video",
-    "description": "Rendera den färdiga 1080p videon från ett Seedance 2.5 utkast. Den färdiga videon behåller utkastets scen och rörelse samt återanvänder prompt, referenser, längd, bildförhållande och ljudinställning.",
+    "description": "Rendera slutvideon från ett Seedance 2.5 Draft-utkast i 1080p eller 4k. Slutvideon behåller utkastets scen och rörelser och återanvänder dess prompt, referenser, längd, bildförhållande och ljudinställning.",
     "inputs": {
       "draft_task_id": {
         "name": "draft_task_id",
@@ -28117,7 +28117,7 @@
   },
   "ByteDanceSeedreamLayerSeparationNodeV2": {
     "display_name": "ByteDance Seedream 5.0 lagerseparering",
-    "description": "Dela upp en bild i en bakgrundsplatta och upp till 16 flyttbara genomskinliga lager, vart och ett med staplingsordning, begränsningsruta, namn och beskrivning.",
+    "description": "Dela upp en bild i en bakgrundsplatta och flyttbara genomskinliga lager, upp till 99 med Seedream 5.5 och 16 med 5.0. Varje lager får staplingsordning, begränsningsruta, namn och beskrivning.",
     "inputs": {
       "model": {
         "name": "modell"
@@ -29112,7 +29112,7 @@
   },
   "IdeogramEditApi": {
     "display_name": "Ideogram 4.5 redigera",
-    "description": "Redigerar eller kombinerar upp till fem bilder utifrån en textprompt med Ideogram 4.5. Renderar om hela bilden och kan ändra storlek eller bildförhållande. Använd Ideogram 4.5 Precise Edit för att behålla orörda pixlar oförändrade.",
+    "description": "Redigera eller kombinera upp till fem bilder utifrån en textprompt med Ideogram 4.6 eller 4.5. Hela bilden renderas om och storleken eller bildförhållandet kan ändras. Använd Ideogram Precise Edit om orörda bildpunkter ska förbli oförändrade.",
     "inputs": {
       "model": {
         "name": "modell",
@@ -29151,7 +29151,7 @@
   },
   "IdeogramPreciseEditApi": {
     "display_name": "Ideogram 4.5 precis redigering",
-    "description": "Redigerar en bild utifrån en textprompt med Ideogram 4.5 precisionsredigering. Endast det som prompten ber om ändras, orörda pixlar förblir identiska och utdata behåller storleken på bild 1. Bilder över ungefär 4 MP skalas ned först. Accepterar upp till fyra referensbilder.",
+    "description": "Redigera en bild utifrån en textprompt med precisionsredigering i Ideogram 4.6 eller 4.5. Bara det som prompten anger ändras. Övriga bildpunkter förblir identiska och resultatet behåller storleken på bild 1, efter att stora bilder först skalats ned. Ett enskilt område kan också redigeras med en mask eller begränsningsrutor, och bilden kan returneras i full storlek. Stöder upp till fyra referensbilder, eller tre med mask.",
     "inputs": {
       "model": {
         "name": "modell",
@@ -29181,7 +29181,7 @@
   },
   "IdeogramTextToImageApi": {
     "display_name": "Ideogram 4.5 text till bild",
-    "description": "Skapar bilder från en textprompt med Ideogram 4.5.",
+    "description": "Skapa bilder från en textprompt med Ideogram 4.6 eller 4.5.",
     "inputs": {
       "model": {
         "name": "modell",
