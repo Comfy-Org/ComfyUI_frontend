@@ -62,6 +62,7 @@ interface ClipboardPasteContext {
   result: InsertResult
   documentSlotNames: Map<LGraphNode, DocumentSlotNames>
   targetNameByLink: Map<LinkId, string>
+  refusedNodeKeys: Set<SerializedNodeId>
 }
 
 interface DocumentSlotNames {
@@ -173,6 +174,7 @@ export function insertItems(
       result,
       documentSlotNames: new Map(),
       targetNameByLink: new Map(),
+      refusedNodeKeys: new Set(),
     }
 
     remapClipboardSubgraphIds(items)
@@ -198,6 +200,7 @@ export function insertItems(
       try {
         if (!graph.add(node)) {
           result.nodes.delete(sourceKey)
+          context.refusedNodeKeys.add(sourceKey)
           continue
         }
         result.created.push(node)
@@ -412,6 +415,7 @@ function createClipboardLink(
   info: InitializedClipboardItems['links'][number],
 ): void {
   const { graph, result, documentSlotNames, targetNameByLink } = context
+  if (context.refusedNodeKeys.has(serializeNodeId(info.origin_id))) return
   const targetNode = result.nodes.get(serializeNodeId(info.target_id))
   if (!targetNode) return
 

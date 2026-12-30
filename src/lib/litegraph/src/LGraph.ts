@@ -1291,6 +1291,7 @@ export class LGraph
     }
 
     if (!restoreShadowedNodeId(node)) {
+      closeSubgraphNodeLifetime(node)
       console.warn(
         'LiteGraph: refusing to add a node whose own id property cannot be removed',
       )

@@ -14,6 +14,7 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
+import { restoreShadowedNodeId } from '@/core/graph/nodeShell/nodeShellState'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
@@ -202,7 +203,12 @@ export function createConfiguredNodes(
     })
     if (!createdNode) created.missingNodeTypes = true
     const requestedId = toNodeId(nodeInfo.id)
-    const node = addConfiguredNode(graph, createdNode, nodeInfo, requestedId)
+    const node = addLoadedNodeOrPlaceholder(
+      graph,
+      createdNode,
+      nodeInfo,
+      requestedId,
+    )
     if (node.id !== requestedId) {
       recordUnambiguousRemint(
         created.remintedIds,
@@ -220,15 +226,14 @@ export function createConfiguredNodes(
   return created
 }
 
-/** Adds a loaded node; a node the graph refuses is kept as a placeholder. */
-function addConfiguredNode(
+function addLoadedNodeOrPlaceholder(
   graph: LGraph,
   createdNode: LGraphNode | null,
   nodeInfo: ISerialisedNode,
   requestedId: NodeId,
 ): LGraphNode {
   if (createdNode) {
-    createdNode.id = requestedId
+    if (restoreShadowedNodeId(createdNode)) createdNode.id = requestedId
     captureWidgetRestorationSlots(createdNode)
     if (graph.add(createdNode, true)) return createdNode
   }
