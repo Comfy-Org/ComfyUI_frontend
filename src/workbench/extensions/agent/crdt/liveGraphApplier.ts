@@ -922,6 +922,29 @@ function isLinkTuple(tuple: unknown, id: LinkId): tuple is readonly unknown[] {
   )
 }
 
+export function readDocGrowId(
+  doc: Y.Doc,
+  nodeId: string,
+  slot: number,
+): string | undefined {
+  const inputs = nodesMap(doc).get(nodeId)?.get('inputs')
+  const entry: unknown =
+    inputs instanceof Y.Array
+      ? inputs.get(slot)
+      : Array.isArray(inputs)
+        ? inputs[slot]
+        : undefined
+  const id: unknown =
+    entry instanceof Y.Map
+      ? entry.get('grow_id')
+      : typeof entry === 'object' && entry !== null && 'grow_id' in entry
+        ? entry.grow_id
+        : undefined
+  return typeof id === 'number' || typeof id === 'string'
+    ? String(id)
+    : undefined
+}
+
 /**
  * A document node's slot names in document order (an unnamed slot record is
  * `undefined` at its position), or null when the document has no such node

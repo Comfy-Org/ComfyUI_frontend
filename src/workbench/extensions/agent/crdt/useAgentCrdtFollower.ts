@@ -86,6 +86,7 @@ import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import {
+  readDocGrowId,
   readDocSlotNames,
   readDocWidgetValue,
   REFUSED_NODE_DELETE,
@@ -990,8 +991,11 @@ function startAgentCrdtFollower(
   ): boolean => {
     if (!inputs.size) return false
     if (inputs.has(linkInputKey(nodeId, slot))) return true
+    const id = readDocGrowId(bridge.follower.doc, nodeId, slot)
+    if (id !== undefined && inputs.has(grownInputKey(nodeId, id, 'grow_id')))
+      return true
     const name = readDocSlotNames(bridge.follower.doc, nodeId, 'inputs')?.[slot]
-    return name !== undefined && inputs.has(grownInputKey(nodeId, name))
+    return name !== undefined && inputs.has(grownInputKey(nodeId, name, 'name'))
   }
   const protectedInputs = (workflowId: string): Set<string> => {
     const inputs = addressedLinkInputs(pendingOpsOf(workflowId))
@@ -1890,7 +1894,7 @@ function startAgentCrdtFollower(
       for (const [key, seq] of held) {
         if (seq > bridge.lastSequence) continue
         held.delete(key)
-        if (deferredReload?.inputs.delete(key)) released.add(key)
+        if (deferredReload?.inputs.has(key)) released.add(key)
       }
       if (!held.size) acceptedInputs.delete(workflowId)
     }
@@ -1901,11 +1905,16 @@ function startAgentCrdtFollower(
     if (released.size && deferredReload) {
       const bound = configuredWorkflow(deferredReload.graph, false)
       if (bound === workflowId) {
-        const owns = pendingLinkInputs(bound)
+        const pending = protectedInputs(bound)
+        // An earlier batch may echo while a later edit still owns this input.
+        for (const key of released) {
+          if (!pending.has(key)) deferredReload.inputs.delete(key)
+        }
         repairConfiguredLinks(
           bound,
           (node, slot) =>
-            !matchesInput(released, node, slot) || owns(node, slot),
+            !matchesInput(released, node, slot) ||
+            matchesInput(pending, node, slot),
         )
       }
       if (!deferredReload.inputs.size) deferredReload = null

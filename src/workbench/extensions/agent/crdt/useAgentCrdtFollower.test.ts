@@ -626,10 +626,18 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  async function reloadAcceptedConnect({ pending = false, grow = false } = {}) {
+  async function reloadAcceptedConnect({
+    pending = false,
+    grow = false,
+    reconnect = false,
+  } = {}) {
     const graph = fromPartial<LGraph>({})
     let current = graph
-    const { unmount, enqueue } = mountFollower('wf-1', true, () => current)
+    const { unmount, enqueue, appliedDocSequence } = mountFollower(
+      'wf-1',
+      true,
+      () => current,
+    )
     retainAgentFollowerSessionsForPage(agentSocket.transport)
     onTestFinished(destroyAgentFollowerSessions)
     dispatchFrame('doc_subscribed', {
@@ -639,19 +647,22 @@ describe('useAgentCrdtFollower', () => {
     })
     bridge().isSubscribeBaselineIntegrated = true
     await nextTick()
-    enqueue([
-      {
-        op: 'connect',
-        from_node: 3,
-        from_slot: 0,
-        link_type: 'IMAGE',
-        link_id: 1,
-        to_node: 2,
-        ...(grow
-          ? { to_slot: null, grow: { name: 'image_2', type: 'IMAGE' } }
-          : { to_slot: 0 }),
-      },
-    ])
+    if (reconnect)
+      enqueue([{ op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 }])
+    else
+      enqueue([
+        {
+          op: 'connect',
+          from_node: 3,
+          from_slot: 0,
+          link_type: 'IMAGE',
+          link_id: 1,
+          to_node: 2,
+          ...(grow
+            ? { to_slot: null, grow: { name: 'image_2', type: 'IMAGE' } }
+            : { to_slot: 0 }),
+        },
+      ])
     await Promise.resolve()
     const [, , ops] = clientState.sendOps.mock.lastCall!
     const acknowledge = () =>
@@ -663,6 +674,20 @@ describe('useAgentCrdtFollower', () => {
         skipped: [],
       })
 
+    if (reconnect) {
+      enqueue([
+        {
+          op: 'connect',
+          from_node: 4,
+          from_slot: 0,
+          link_type: 'IMAGE',
+          link_id: 2,
+          to_node: 2,
+          to_slot: 0,
+        },
+      ])
+      await Promise.resolve()
+    }
     if (!pending) acknowledge()
     reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
 
@@ -672,6 +697,7 @@ describe('useAgentCrdtFollower', () => {
     onTestFinished(unmount)
     return {
       acknowledge,
+      appliedDocSequence,
       graph,
       enqueue,
       switchGraph() {
@@ -685,7 +711,14 @@ describe('useAgentCrdtFollower', () => {
             get: (id) =>
               id === '2'
                 ? new Map([
-                    ['inputs', [{ name: 'image_1' }, { name: 'image_2' }]],
+                    [
+                      'inputs',
+                      [
+                        { name: 'image_1' },
+                        { name: 'image_2', grow_id: 9 },
+                        { name: 'image_3', grow_id: 1 },
+                      ],
+                    ],
                   ])
                 : undefined,
           })
@@ -719,11 +752,15 @@ describe('useAgentCrdtFollower', () => {
       false,
     )
   })
-  it('resolves the grown input by name when its echo assigns a slot', async () => {
-    const { echo } = await reloadAcceptedConnect({ grow: true })
+  it('resolves concurrent grows by link identity after renaming', async () => {
+    const { echo, appliedDocSequence } = await reloadAcceptedConnect({
+      grow: true,
+    })
     echo()
+    expect(appliedDocSequence('wf-1')).toBe(42)
     const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
-    expect(owns?.('2', 1)).toBe(false)
+    expect(owns?.('2', 2)).toBe(false)
+    expect(owns?.('2', 1)).toBe(true)
     expect(owns?.('2', 0)).toBe(true)
     expect(owns?.('3', 1)).toBe(true)
   })
@@ -741,6 +778,36 @@ describe('useAgentCrdtFollower', () => {
     echo()
     expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
       true,
+    )
+  })
+  it('retries after the last pending batch on the same input settles', async () => {
+    const { echo, acknowledge, appliedDocSequence } =
+      await reloadAcceptedConnect({
+        pending: true,
+        reconnect: true,
+      })
+    acknowledge()
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+    echo()
+    projectionState.reconcileLinks.mockClear()
+    dispatchFrame('doc_ops_result', {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 43,
+      applied: [ops[0].op_id],
+      skipped: [],
+    })
+    bridge().lastSequence = 43
+    dispatchFrame('doc_update', {
+      workflowId: 'wf-1',
+      seq: 43,
+      actor: ops[0].actor,
+      catchUp: false,
+    })
+    expect(appliedDocSequence('wf-1')).toBe(43)
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
     )
   })
   it('cancels deferred repair on undo or redo', async () => {

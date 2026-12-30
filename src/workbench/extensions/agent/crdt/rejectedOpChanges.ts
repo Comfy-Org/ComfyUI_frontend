@@ -502,7 +502,13 @@ export function addressedLinkInputs(ops: readonly Op[]): Set<string> {
     )
       inputs.add(linkInputKey(String(op.to_node), op.to_slot))
     else if (op.op === 'connect')
-      inputs.add(grownInputKey(String(op.to_node), op.grow.name))
+      inputs.add(
+        grownInputKey(
+          String(op.to_node),
+          op.grow.promoted ? op.grow.name : String(op.link_id),
+          op.grow.promoted ? 'name' : 'grow_id',
+        ),
+      )
   }
   return inputs
 }
@@ -511,6 +517,10 @@ export function linkInputKey(nodeId: string, slot: number): string {
   return `${nodeId}:${slot}`
 }
 
-export function grownInputKey(nodeId: string, name: string): string {
-  return JSON.stringify([nodeId, name])
+export function grownInputKey(
+  nodeId: string,
+  identity: string,
+  kind: 'name' | 'grow_id',
+): string {
+  return JSON.stringify([nodeId, kind, identity])
 }

@@ -102,7 +102,20 @@ const gptImageNodeDef: ComfyNodeDef = {
 const catalog: WidgetCatalog = {
   types: {
     [IMAGE_SOURCE_NODE_TYPE]: { widget_order: [] },
-    [GPT_IMAGE_NODE_TYPE]: { widget_order: [] },
+    // The host splits at the first dot. Keep its collision names aligned with the canvas.
+    [GPT_IMAGE_NODE_TYPE]: {
+      widget_order: [],
+      autogrow_templates: {
+        model: {
+          names: [
+            'images.image_1',
+            'images.image_2',
+            'images.image_3',
+            'images.image_4',
+          ],
+        },
+      },
+    },
   },
 }
 

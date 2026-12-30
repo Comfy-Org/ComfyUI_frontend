@@ -1,7 +1,10 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   autogrowHandWiredLinkTest as test,
   GPT_NODE_ID,
   SOURCE_HAND_ID,
+  SOURCE_AGENT_ID,
+  IMAGE_1_NAME,
   IMAGE_2_NAME,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 import type { WorkspaceStore } from '@e2e/types/globals'
@@ -65,3 +68,118 @@ for (const holdConnect of [true, false]) {
     },
   )
 }
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5098069060
+test.describe(
+  'concurrent grows during reload',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({ holdConnect: true, holdImageUpdates: true })
+
+    test('restores both cables when a peer takes the requested name', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const { page, hostSocket, vueNodes, beforeConnect } = ctx
+      await expect
+        .poll(() => hostSocket.heldClientOps().length)
+        .toBeGreaterThan(0)
+      ctx.deliverUpdate(
+        ctx.host.apply([
+          {
+            op: 'connect',
+            link_id: 9004,
+            from_node: SOURCE_AGENT_ID,
+            from_slot: 0,
+            to_node: GPT_NODE_ID,
+            to_slot: null,
+            grow: { name: IMAGE_2_NAME, type: 'IMAGE' },
+            link_type: 'IMAGE',
+          },
+        ]),
+      )
+      await page.evaluate(async (workflow) => {
+        const app = window.app!
+        const active = (app.extensionManager as WorkspaceStore).workflow
+          .activeWorkflow
+        if (!active) throw new Error('No active workflow')
+        await app.loadGraphData(workflow, true, true, active)
+      }, beforeConnect)
+      const output = vueNodes.getOutputSlotRow(String(SOURCE_HAND_ID), 0)
+      await expect(output).not.toHaveClass(/lg-slot--connected/)
+      hostSocket.releaseEveryHeldClientOp()
+      ctx.releaseUpdates()
+      await expect.poll(ctx.readImageInputs).toHaveLength(4)
+      await expect(output).toHaveClass(/lg-slot--connected/, { timeout: 10000 })
+      await expect(
+        vueNodes.getOutputSlotRow(String(SOURCE_AGENT_ID), 0),
+      ).toHaveClass(/lg-slot--connected/)
+    })
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5098069053
+test.describe(
+  'separate disconnect and reconnect batches',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({ holdConnect: true })
+
+    test('reload keeps the reconnect after the disconnect echoes', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const { page, hostSocket, vueNodes } = ctx
+      await expect
+        .poll(() => hostSocket.heldClientOps().length)
+        .toBeGreaterThan(0)
+      hostSocket.releaseEveryHeldClientOp()
+      await expect
+        .poll(() => hostSocket.humanOpOutcomes().length)
+        .toBeGreaterThan(0)
+      const target = toNodeId(GPT_NODE_ID)
+      const slot = await page.evaluate(
+        ({ target, name }) => {
+          const node = window.app!.graph.getNodeById(target)!
+          const index = node.inputs.findIndex((input) => input.name === name)
+          node.disconnectInput(index)
+          return index
+        },
+        { target, name: IMAGE_1_NAME },
+      )
+      await expect
+        .poll(() =>
+          hostSocket.heldClientOps().some((op) => op.op === 'disconnect'),
+        )
+        .toBe(true)
+      const disconnected = await page.evaluate(
+        async () => (await window.app!.graphToPrompt()).workflow,
+      )
+      await page.evaluate(
+        ({ source, target, slot }) => {
+          const graph = window.app!.graph
+          graph
+            .getNodeById(source)!
+            .connect(0, graph.getNodeById(target), slot)
+        },
+        { source: toNodeId(SOURCE_AGENT_ID), target, slot },
+      )
+      const output = vueNodes.getOutputSlotRow(String(SOURCE_AGENT_ID), 0)
+      await expect(output).toHaveClass(/lg-slot--connected/)
+      await page.evaluate(async (workflow) => {
+        const app = window.app!
+        const active = (app.extensionManager as WorkspaceStore).workflow
+          .activeWorkflow
+        if (!active) throw new Error('No active workflow')
+        await app.loadGraphData(workflow, true, true, active)
+      }, disconnected)
+      await expect(output).not.toHaveClass(/lg-slot--connected/)
+      hostSocket.releaseHeldClientOps()
+      await expect
+        .poll(() =>
+          hostSocket.heldClientOps().some((op) => op.op === 'connect'),
+        )
+        .toBe(true)
+      hostSocket.releaseEveryHeldClientOp()
+      await expect(output).toHaveClass(/lg-slot--connected/, { timeout: 10000 })
+    })
+  },
+)
