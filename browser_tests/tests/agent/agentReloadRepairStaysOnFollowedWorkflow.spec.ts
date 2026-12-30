@@ -161,13 +161,17 @@ function withoutLink(workflow: ComfyWorkflowJSON): ComfyWorkflowJSON {
   copy.links = (copy.links ?? []).filter((raw) =>
     Array.isArray(raw) ? raw[0] !== LINK_ID : raw.id !== LINK_ID,
   ) as typeof copy.links
+  clearSlotReferences(copy)
+  return copy
+}
+
+function clearSlotReferences(copy: ComfyWorkflowJSON) {
   for (const node of copy.nodes)
     for (const input of node.inputs ?? [])
       if (input.link === LINK_ID) input.link = null
   for (const node of copy.nodes)
     for (const output of node.outputs ?? [])
       output.links = (output.links ?? []).filter((id) => id !== LINK_ID)
-  return copy
 }
 
 async function reloadInPlace(page: Page, workflow: ComfyWorkflowJSON) {

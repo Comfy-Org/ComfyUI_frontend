@@ -31,7 +31,11 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
 import type { SubscribeGiveUpReason } from './agentCrdtDocLifecycle'
 import { AgentCrdtProjection } from './agentCrdtProjection'
-import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
+import type {
+  DocNodeDelta,
+  FrameOutcome,
+  RetryOutcome,
+} from './agentCrdtProjection'
 import type {
   AgentCanvasStaleCause,
   AgentCrdtOutcomeCounters,
@@ -1239,6 +1243,23 @@ function startAgentCrdtFollower(
     projection.noteLocalWrites(ops, workflowId)
     senderFor(workflowId).restore(workflowId, ops)
   }
+  const holdAcceptedInputs = (
+    outcome: Extract<BatchOutcome, { state: 'acknowledged' }>,
+    workflowId: string,
+  ): void => {
+    const { seq, applied } = outcome.result
+    noteAcknowledgedSeq(workflowId, seq)
+    if (seq !== undefined) {
+      const accepted = new Set(applied)
+      const inputs = addressedLinkInputs(
+        outcome.ops.filter((op) => accepted.has(op.op_id)),
+      )
+      const held = acceptedInputs.get(workflowId) ?? new Map<string, number>()
+      for (const key of inputs) held.set(key, Math.max(seq, held.get(key) ?? 0))
+      if (held.size) acceptedInputs.set(workflowId, held)
+    }
+  }
+
   const noteSettledHumanOps = (
     outcome: BatchOutcome,
     workflowId: string | null,
@@ -1248,18 +1269,7 @@ function startAgentCrdtFollower(
     if (outcome.state === 'acknowledged') {
       resolveDroppedInputs(outcome, workflowId)
       if (!hasUnresolvedEdits(workflowId)) waitingEdits.acknowledged(workflowId)
-      const { seq, applied } = outcome.result
-      noteAcknowledgedSeq(workflowId, seq)
-      if (seq !== undefined) {
-        const accepted = new Set(applied)
-        const inputs = addressedLinkInputs(
-          outcome.ops.filter((op) => accepted.has(op.op_id)),
-        )
-        const held = acceptedInputs.get(workflowId) ?? new Map<string, number>()
-        for (const key of inputs)
-          held.set(key, Math.max(seq, held.get(key) ?? 0))
-        if (held.size) acceptedInputs.set(workflowId, held)
-      }
+      holdAcceptedInputs(outcome, workflowId)
     } else {
       workflowsWithUnsyncedOps.add(workflowId)
       if (outcome.state === 'undeliverable')
@@ -1578,8 +1588,10 @@ function startAgentCrdtFollower(
   ): void => {
     outcomes.value = { ...outcomes.value, [key]: outcomes.value[key] + 1 }
   }
+  const isBoundWorkflow = (id: unknown): id is string =>
+    typeof id === 'string' && id === subscribedWorkflowId.value
   const isCurrentWorkflow = (workflowId: unknown): workflowId is string =>
-    isTargetActive.value && workflowId === subscribedWorkflowId.value
+    isTargetActive.value && isBoundWorkflow(workflowId)
   /**
    * A remote delete a view refused stays queued as a failed frame. Closing or
    * moving that view detaches it from the definition, so the next detach on
@@ -1595,8 +1607,14 @@ function startAgentCrdtFollower(
     refusedDeleteGraph = null
   }
   function onViewDetached(): void {
+    const workflowId = subscribedWorkflowId.value
+    const graph = refusedDeleteGraph
     queueMicrotask(() => {
-      const workflowId = subscribedWorkflowId.value
+      if (
+        graph !== refusedDeleteGraph ||
+        workflowId !== subscribedWorkflowId.value
+      )
+        return
       if (workflowId === null || !projection.hasPendingFailure(workflowId)) {
         disarmRefusedDeleteRetry()
         return
@@ -1721,16 +1739,19 @@ function startAgentCrdtFollower(
     return (seq ?? 0) === 0 || bridge.isSubscribeBaselineIntegrated
   }
 
-  function retryFailedProjection(workflowId: string): boolean {
-    const outcome = projection.retryFailed(workflowId)
-    if (outcome === null) {
-      const pending =
-        projection.hasPendingFailure(workflowId) ||
-        projection.hasFailedRepair(workflowId) ||
-        (getGraph() === null && projectionFailureFor.value === workflowId)
-      if (!pending) clearProjectionStaleness(workflowId)
-      return !pending
-    }
+  function projectionIsSettled(workflowId: string): boolean {
+    const pending =
+      projection.hasPendingFailure(workflowId) ||
+      projection.hasFailedRepair(workflowId) ||
+      (getGraph() === null && projectionFailureFor.value === workflowId)
+    if (!pending) clearProjectionStaleness(workflowId)
+    return !pending
+  }
+
+  function reportRecoveredUpdates(
+    workflowId: string,
+    outcome: RetryOutcome,
+  ): void {
     reportMaterialized(workflowId, outcome.createdNodeIds)
     for (const context of outcome.recovered) {
       if (context.rollback || context.opIds.length === 0) continue
@@ -1740,6 +1761,13 @@ function startAgentCrdtFollower(
         isLive: !context.catchUp,
       })
     }
+  }
+
+  function retryFailedProjection(workflowId: string): boolean {
+    if (!isCurrentWorkflow(workflowId)) return false
+    const outcome = projection.retryFailed(workflowId)
+    if (outcome === null) return projectionIsSettled(workflowId)
+    reportRecoveredUpdates(workflowId, outcome)
     if (outcome.failureCount === 0) {
       const recovered: FrameOutcome = {
         applied: true,
@@ -1762,17 +1790,42 @@ function startAgentCrdtFollower(
     return false
   }
 
+  type SubscriptionDetail = {
+    ok?: unknown
+    code?: unknown
+    message?: unknown
+    seq?: number
+    workflowId?: string
+    lineageSeq?: number
+  }
+  function confirmSubscription(detail: SubscriptionDetail): void {
+    const workflowId = subscribedWorkflowId.value
+    notifyLineageConfirmed(detail, events)
+    if (workflowId !== subscribedWorkflowId.value) return
+    confirmedWorkflowId = workflowId
+    const projectionIsClean =
+      workflowId === null || retryFailedProjection(workflowId)
+    if (subscribeBaselineIsIntegrated(detail.seq)) {
+      if (projectionIsClean) settleCaughtUpCanvas()
+      else {
+        clearSyncStaleness()
+        markProjectionStale(workflowId)
+      }
+    }
+    terminal.value = null
+    credentialReconnectSpent = false
+    lifecycle.onSubscribeConfirmed()
+    forgetUnsyncedAtLoad(subscribedWorkflowId.value)
+    restoreHeldOps(workflowId, detail)
+    confirmSenderSubscription(workflowId, detail.workflowId)
+    activeSender()?.retryTransport()
+  }
   const onSubscribed: EventListener = (event) => {
     if (!(event instanceof CustomEvent)) return
     if (!isTargetActive.value) return
-    const detail = event.detail as {
-      ok?: unknown
-      code?: unknown
-      message?: unknown
-      seq?: number
-      workflowId?: string
-      lineageSeq?: number
-    } | null
+    const detail = event.detail as SubscriptionDetail | null
+    if (detail?.workflowId !== undefined && !isBoundWorkflow(detail.workflowId))
+      return
     const ok = detail?.ok === true
     if (!ok && lifecycle.isLateSubscribeRefusal(detail?.code)) return
     if (detail?.workflowId === rebindingWorkflowId) finishRebind()
@@ -1780,25 +1833,7 @@ function startAgentCrdtFollower(
     lastFrameType.value = event.type
     recordDevEvent('doc_subscribed', event.detail ?? null)
     if (ok) {
-      notifyLineageConfirmed(detail, events)
-      const workflowId = subscribedWorkflowId.value
-      confirmedWorkflowId = workflowId
-      const projectionIsClean =
-        workflowId === null || retryFailedProjection(workflowId)
-      if (subscribeBaselineIsIntegrated(detail.seq)) {
-        if (projectionIsClean) settleCaughtUpCanvas()
-        else {
-          clearSyncStaleness()
-          markProjectionStale(workflowId)
-        }
-      }
-      terminal.value = null
-      credentialReconnectSpent = false
-      lifecycle.onSubscribeConfirmed()
-      forgetUnsyncedAtLoad(subscribedWorkflowId.value)
-      restoreHeldOps(workflowId, detail)
-      confirmSenderSubscription(workflowId, detail.workflowId)
-      activeSender()?.retryTransport()
+      confirmSubscription(detail)
     } else {
       answerRefusedSubscription(detail)
     }
@@ -1821,6 +1856,16 @@ function startAgentCrdtFollower(
     else catchUpAwaitingProjectionFor = update.workflowId
     activeSender()?.retryTransport()
   }
+  const releaseEchoedInputs = (workflowId: string): void => {
+    const held = acceptedInputs.get(workflowId)
+    if (held) {
+      for (const [key, seq] of held) {
+        if (seq <= bridge.lastSequence) held.delete(key)
+      }
+      if (!held.size) acceptedInputs.delete(workflowId)
+    }
+  }
+
   const onUpdate: EventListener = (event) => {
     if (!(event instanceof CustomEvent)) return
     const update = event.detail as ClassifiedDocUpdate
@@ -1832,13 +1877,7 @@ function startAgentCrdtFollower(
       incrementOutcome('skipped')
       return
     }
-    const held = acceptedInputs.get(update.workflowId)
-    if (held) {
-      for (const [key, seq] of held) {
-        if (seq <= bridge.lastSequence) held.delete(key)
-      }
-      if (!held.size) acceptedInputs.delete(update.workflowId)
-    }
+    releaseEchoedInputs(update.workflowId)
     lifecycle.onDocumentUpdate()
     agentWroteLast = isAgentFrame(update.actor)
     updatesApplied.value = bridge.follower.updatesApplied
@@ -1902,7 +1941,7 @@ function startAgentCrdtFollower(
     forgetUnacknowledgedOps(detail.workflowId)
     if (unresolvedEdits.delete(detail.workflowId) || retiredDropped)
       recordUnsynced()
-    if (detail.workflowId !== subscribedWorkflowId.value) return
+    if (!isBoundWorkflow(detail.workflowId)) return
     acknowledgedSeqs.delete(detail.workflowId)
     lifecycle.clearForNewDocument()
     if (!isTargetActive.value) return
@@ -2060,19 +2099,26 @@ function startAgentCrdtFollower(
       drainRejectedOps(bound)
     }
   }
+  const configuredWorkflow = (
+    graph: LGraph,
+    restoreHistory: boolean,
+  ): string | null => {
+    const bound = subscribedWorkflowId.value
+    if (
+      restoreHistory ||
+      !bridge.isSubscribeBaselineIntegrated ||
+      !isCurrentWorkflow(bound)
+    )
+      return null
+    return graph === getGraph() && configuredGraphMatchesTarget(graph)
+      ? bound
+      : null
+  }
   const reconcileGraphAfterConfigure = ({
     graph,
     restoreHistory,
   }: ReconcileConfiguredGraphOptions): void => {
-    const blocked = [
-      restoreHistory,
-      !bridge.isSubscribeBaselineIntegrated,
-      graph !== getGraph(),
-      !isTargetActive.value,
-      !configuredGraphMatchesTarget(graph),
-    ].some(Boolean)
-    if (blocked) return
-    const bound = subscribedWorkflowId.value
+    const bound = configuredWorkflow(graph, restoreHistory)
     if (bound === null) return
     const repairWasHeld = projection.hasRecordedRepair(bound)
     const outcome = projection.reconcileLinks(bound, pendingLinkInputs(bound))

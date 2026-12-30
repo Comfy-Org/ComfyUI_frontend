@@ -1774,9 +1774,20 @@ export class LiveGraphApplier {
     if (occupant == null) return false
     const live = graph.links.get(occupant)
     if (!live) return false
+    return this.protectsLiveInput(graph, doc, key, live)
+  }
+
+  private protectsLiveInput(
+    graph: LGraph,
+    doc: Y.Doc,
+    key: string,
+    live: LLink,
+  ): boolean {
+    const link = readDocLink(doc, key)
+    if (!link) return false
     // The input holds this link's id from another origin or output: a live
     // connection that reuses the id, not the document's link. Keep it.
-    if (String(occupant) === key) {
+    if (String(live.id) === key) {
       const origin = graph.getNodeById(toNodeId(link.origin))
       return (
         !origin ||
@@ -1790,7 +1801,7 @@ export class LiveGraphApplier {
       )
     }
     const docLinks = linksMap(doc)
-    const occupantKey = String(occupant)
+    const occupantKey = String(live.id)
     if (docLinks.has(occupantKey))
       return !this.matchesDocumentInput(doc, occupantKey, live)
     return !removedKeys(docLinks).has(occupantKey)

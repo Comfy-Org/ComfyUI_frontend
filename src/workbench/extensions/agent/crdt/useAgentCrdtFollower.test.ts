@@ -521,6 +521,16 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  it('ignores a late subscription confirmation for a replaced workflow', () => {
+    const { unmount } = mountFollower('wf-2')
+    projectionState.retryFailed.mockClear()
+    dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-1' })
+    expect(projectionState.retryFailed).not.toHaveBeenCalled()
+    dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-2' })
+    expect(projectionState.retryFailed).toHaveBeenCalledWith('wf-2')
+    unmount()
+  })
+
   it('subscribes immediately to a bound workflow and reports it in status', () => {
     const { unmount, status } = mountFollower('wf-1')
 

@@ -61,13 +61,17 @@ function withSeedInputRewired(
   links.push([linkId, SOURCE_AGENT_ID, 0, GPT_NODE_ID, slot, 'IMAGE'])
   copy.links = links as ComfyWorkflowJSON['links']
   gpt.inputs[slot].link = linkId
+  rewireSourceOutputs(copy, linkId)
+  copy.last_link_id = Math.max(Number(copy.last_link_id ?? 0), linkId)
+  return copy
+}
+
+function rewireSourceOutputs(copy: ComfyWorkflowJSON, linkId: number) {
   for (const node of copy.nodes)
     for (const output of node.outputs ?? []) {
       output.links = (output.links ?? []).filter((id) => id !== SEED_LINK_ID)
       if (String(node.id) === String(SOURCE_AGENT_ID)) output.links.push(linkId)
     }
-  copy.last_link_id = Math.max(Number(copy.last_link_id ?? 0), linkId)
-  return copy
 }
 
 async function seedSlotLink(page: Page) {
