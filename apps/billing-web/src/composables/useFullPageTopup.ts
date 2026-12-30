@@ -308,9 +308,20 @@ export function useFullPageTopup() {
     { immediate: false },
   )
 
-  function tracksOperation(operation: BillingOperationState) {
+  function refusesOpenPurchase() {
     return (
-      (!requiresNewPurchase && !purchaseOnly) ||
+      requiresNewPurchase ||
+      (purchaseId !== undefined && taxClassificationRefused)
+    )
+  }
+
+  function tracksOperation(operation: BillingOperationState) {
+    const resolvingReceipt =
+      purchaseId !== undefined &&
+      page.value.kind === 'resolving' &&
+      operation.phase === 'succeeded'
+    return (
+      (!refusesOpenPurchase() && !purchaseOnly && !resolvingReceipt) ||
       (operation.kind === 'topup' && operation.id === purchaseOperationId)
     )
   }
@@ -406,7 +417,7 @@ export function useFullPageTopup() {
     const purchase = read.status === 'ok' ? read.value : undefined
     if (purchase && purchase.purchaseId !== purchaseId)
       return { kind: 'restart' }
-    return { ...purchaseRecovery(read, requiresNewPurchase), purchase }
+    return { ...purchaseRecovery(read, refusesOpenPurchase()), purchase }
   }
 
   function showTaxRefusalForStoppedPurchase(code: string) {
@@ -523,6 +534,12 @@ export function useFullPageTopup() {
       stopPurchase({ kind: recovery.status }, purchaseOperationId)
       return undefined
     }
+    if (
+      recovered.status === 'ok' &&
+      recovered.value &&
+      !tracksOperation(recovered.value)
+    )
+      return undefined
     applyRecoveredOperation(recovered, recovery.options)
     return recovered
   }
@@ -1137,7 +1154,7 @@ export function useFullPageTopup() {
       return requestHostedCheckout(mine, amount, autoTopUp)
     const read = await topup.readTopupPurchase(purchaseId)
     if (mine !== payGeneration) return
-    const recovery = purchaseRecovery(read)
+    const recovery = purchaseRecovery(read, refusesOpenPurchase())
     if (read.status !== 'ok')
       return recovery.kind === 'ended'
         ? stopPurchase(recovery)

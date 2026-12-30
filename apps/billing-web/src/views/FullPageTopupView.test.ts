@@ -1549,7 +1549,7 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it.for([
+  const refusedPurchaseStates = [
     {
       state: 'open',
       heading: 'Checkout not available',
@@ -1576,7 +1576,9 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
       reference: undefined,
     },
     { state: 'paid', heading: 'Already completed', reference: undefined },
-  ] as const)(
+  ] as const
+
+  it.for(refusedPurchaseStates)(
     'follows the bound purchase when the hosted refusal arrives with it $state',
     async ({ state, heading, reference }) => {
       const { fake, purchase } = renderPurchase(purchaseRead('open'), {
@@ -1625,6 +1627,127 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     await expectSupportOnly()
     expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
   })
+
+  const unrelatedReceipt = settledTopup({
+    amountChargedCents: 5000,
+    creditsAdded: 10550,
+  })
+
+  it.for([
+    { source: 'another tab', receipt: unrelatedReceipt },
+    { source: 'this tab', receipt: { ...unrelatedReceipt, awaitedHere: true } },
+  ] as const)(
+    'ignores an unrelated receipt from $source when the initial quote is refused',
+    async ({ receipt }) => {
+      renderPurchase(purchaseRead('open'), {
+        topupQuote: refusal,
+        recover: { status: 'ok', value: receipt },
+      })
+
+      await expectSupportOnly()
+      expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    },
+  )
+
+  it.for([
+    {
+      source: 'recovery',
+      replay: (fake: FakeBillingClient) =>
+        fake.recover.mockResolvedValue({
+          status: 'ok',
+          value: unrelatedReceipt,
+        }),
+    },
+    {
+      source: 'subscription',
+      replay: (fake: FakeBillingClient) =>
+        fake.publishOperation(unrelatedReceipt),
+    },
+  ])(
+    'ignores an unrelated receipt after a refused checkout via $source',
+    async ({ replay }) => {
+      const { fake, readTopupPurchase } = renderPurchase(purchaseRead('open'), {
+        topupQuote: HOSTED_QUOTE,
+      })
+      const hosted = vi
+        .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+        .mockImplementation(async () => {
+          readTopupPurchase.mockImplementationOnce(async () => {
+            replay(fake)
+            return purchaseRead('open')
+          })
+          return refusal
+        })
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Continue to Stripe Checkout',
+        }),
+      )
+
+      await expectSupportOnly()
+      expect(hosted).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    },
+  )
+
+  function deferred<T>() {
+    let resolve: (result: T) => void = () => {}
+    const promise = new Promise<T>((settle) => {
+      resolve = settle
+    })
+    return { promise, resolve }
+  }
+
+  it.for(refusedPurchaseStates)(
+    'does not send the $state purchase when the first quote refuses during hosted preflight',
+    async ({ state, heading, reference }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const firstQuote = deferred<TopupQuoteResult>()
+      const preflight = deferred<TopupPurchaseResult>()
+      const read = vi
+        .fn<FakeBillingClient['client']['topup']['readTopupPurchase']>()
+        .mockResolvedValueOnce({
+          status: 'error',
+          code: 'REQUEST_FAILED',
+          httpStatus: 503,
+        })
+        .mockResolvedValue(purchaseRead('open'))
+      const fake = renderTopup(
+        { topupQuote: HOSTED_QUOTE },
+        PURCHASE_PATH,
+        (built) => {
+          built.quoteTopup.mockReturnValueOnce(firstQuote.promise)
+          built.client.topup.readTopupPurchase = read
+        },
+      )
+      const hosted = vi
+        .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+        .mockResolvedValue(refusal)
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Try again' }),
+      )
+      const checkout = await screen.findByRole('button', {
+        name: 'Continue to Stripe Checkout',
+      })
+      read.mockReturnValueOnce(preflight.promise)
+      await userEvent.click(checkout)
+      expect(checkout).toBeDisabled()
+      expect(hosted).not.toHaveBeenCalled()
+
+      firstQuote.resolve(refusal)
+      await vi.advanceTimersByTimeAsync(0)
+      preflight.resolve(purchaseRead(state))
+
+      expect(
+        await screen.findByRole('heading', { name: heading }),
+      ).toBeVisible()
+      expect(
+        screen.queryByTestId('checkout-ending-code')?.textContent.trim(),
+      ).toBe(reference)
+      expect(hosted).not.toHaveBeenCalled()
+    },
+  )
 
   it('keeps tax guidance when a refused hosted checkout re-reads a different purchase', async () => {
     const { fake, purchase } = renderPurchase(purchaseRead('open'), {
@@ -1679,7 +1802,7 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     },
   )
 
-  it.for([
+  const boundAttempts = [
     {
       state: 'paid',
       operation: settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
@@ -1693,7 +1816,41 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
       }),
       heading: 'Payment in progress',
     },
-  ] as const)(
+  ] as const
+
+  it.for(boundAttempts)(
+    'follows the bound $state operation after a hosted tax refusal',
+    async ({ state, operation, heading }) => {
+      const { fake, purchase } = renderPurchase(purchaseRead('open'), {
+        topupQuote: HOSTED_QUOTE,
+      })
+      const hosted = vi
+        .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+        .mockImplementation(async () => {
+          purchase.read = purchaseRead(state, operation.id)
+          fake.recover.mockImplementation(async (options) => ({
+            status: 'ok',
+            value:
+              options?.operation?.id === operation.id ? operation : undefined,
+          }))
+          return refusal
+        })
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Continue to Stripe Checkout',
+        }),
+      )
+
+      expect(
+        await screen.findByRole('heading', { name: heading }),
+      ).toBeVisible()
+      expect(screen.queryByText(/workspace's tax category/)).toBeNull()
+      expect(hosted).toHaveBeenCalledOnce()
+    },
+  )
+
+  it.for(boundAttempts)(
     'recovers a $state purchase before displaying a remembered refusal on retry',
     async ({ state, operation, heading }) => {
       const { fake, purchase } = renderPurchase(
