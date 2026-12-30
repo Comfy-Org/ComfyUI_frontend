@@ -31306,7 +31306,8 @@
       "1": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ACE Music Flash: Generera ABC"
   },
   "BakeTextureFromViews": {
     "inputs": {
@@ -31334,7 +31335,8 @@
       "1": {
         "name": "Konfidens"
       }
-    }
+    },
+    "display_name": "Baka textur från vyer"
   },
   "BatchCameras": {
     "outputs": {
@@ -31342,7 +31344,8 @@
         "name": "Kamerainformation",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Samla kameror"
   },
   "BranchNode": {
     "outputs": {
@@ -31350,7 +31353,8 @@
         "name": "Utdata",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Förgrening"
   },
   "BreezeTextToSpeech": {
     "inputs": {
@@ -31380,7 +31384,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Breeze: Text till tal"
   },
   "BreezeVoiceClone": {
     "inputs": {
@@ -31406,7 +31411,8 @@
         "name": "Förhandsvisning",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Breeze: Klona röst"
   },
   "BreezeVoiceDesign": {
     "inputs": {
@@ -31435,7 +31441,8 @@
         "name": "Förhandsvisning",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Breeze: Utforma röst"
   },
   "BreezeVoiceLocalize": {
     "inputs": {
@@ -31461,7 +31468,8 @@
         "name": "Förhandsvisning",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Breeze: Lokalisera röst"
   },
   "BreezeVoiceRemix": {
     "inputs": {
@@ -31490,7 +31498,8 @@
         "name": "Förhandsvisning",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Breeze: Remixa röst"
   },
   "BreezeVoiceSelector": {
     "inputs": {
@@ -31506,7 +31515,8 @@
         "name": "röst",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Breeze: Välj röst"
   },
   "BriaUpscaleExact": {
     "inputs": {
@@ -31533,7 +31543,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Bria: Exakt uppskalning"
   },
   "ByteDanceSeed3DImageToMesh": {
     "inputs": {
@@ -31576,7 +31587,8 @@
         "name": "3D-modell",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ByteDance Seed3D 3.0: Bild(er) till 3D-nät"
   },
   "ByteDanceSeed3DImageToModel": {
     "inputs": {
@@ -31633,7 +31645,8 @@
         "name": "grovhet",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ByteDance Seed3D 3.0: Bild(er) till modell"
   },
   "ByteDanceSeedAudio15": {
     "inputs": {
@@ -31664,7 +31677,8 @@
         "name": "Undertexter",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ByteDance Seed Audio 1.5"
   },
   "ByteDanceSeedAudio15StemSeparation": {
     "inputs": {
@@ -31688,7 +31702,8 @@
       "2": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ByteDance Seed Audio 1.5: Separera ljudspår"
   },
   "ByteDanceSeedAudio15VideoToAudio": {
     "inputs": {
@@ -31722,7 +31737,8 @@
         "name": "Undertexter",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ByteDance Seed Audio 1.5: Video till ljud"
   },
   "ByteDanceSeedAudio15VideoTranslation": {
     "inputs": {
@@ -31753,7 +31769,8 @@
       "3": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ByteDance Seed Audio 1.5: Videoöversättning"
   },
   "ByteDanceSeedTTS3": {
     "inputs": {
@@ -31789,7 +31806,8 @@
       "1": {
         "name": "Undertexter"
       }
-    }
+    },
+    "display_name": "ByteDance Seed TTS 3.0"
   },
   "ByteDanceTalkingAvatarNode": {
     "inputs": {
@@ -31810,7 +31828,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ByteDance: Talking Avatar"
   },
   "Chat": {
     "inputs": {
@@ -31823,7 +31842,8 @@
       "text": {
         "name": "text"
       }
-    }
+    },
+    "display_name": "Chatt"
   },
   "ChatInput": {
     "outputs": {
@@ -31835,14 +31855,16 @@
         "name": "Modelltillstånd",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Chattinmatning"
   },
   "ConditioningEmpty": {
     "outputs": {
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Tom konditionering"
   },
   "CreateCameraOrbit": {
     "inputs": {
@@ -31864,7 +31886,8 @@
         "name": "Kamerainformation",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Skapa kameraomlopp"
   },
   "CreatifyAurora2AvatarNode": {
     "inputs": {
@@ -31891,7 +31914,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Creatify Aurora 2.0: Avatar"
   },
   "CreatifyBorealH3ReferenceVideoNode": {
     "inputs": {
@@ -31930,7 +31954,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Creatify Boreal-H3: Referens till video"
   },
   "CreatifyBorealH3VideoNode": {
     "inputs": {
@@ -31966,7 +31991,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Creatify Boreal-H3: Video"
   },
   "Direct3DV3Conditioning": {
     "inputs": {
@@ -31989,7 +32015,8 @@
       "2": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Direct3D-V3: Konditionering"
   },
   "Direct3DV3Decode": {
     "inputs": {
@@ -32002,7 +32029,8 @@
         "name": "Polygonnät",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Direct3D-V3: Avkoda"
   },
   "Direct3DV3UpsampleStage": {
     "inputs": {
@@ -32028,7 +32056,8 @@
       "2": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Direct3D-V3: Uppsamplingssteg"
   },
   "EmptyAceMusicFlashLatentAudio": {
     "inputs": {
@@ -32040,7 +32069,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Tomt latent ljud för ACE Music Flash"
   },
   "Flux31ImageNode": {
     "inputs": {
@@ -32082,7 +32112,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "FLUX 3.1: Bild"
   },
   "Flux31ImageToVideoNode": {
     "inputs": {
@@ -32120,7 +32151,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Flux 3.1: Bild till video"
   },
   "Flux31ReferenceToVideoNode": {
     "inputs": {
@@ -32163,7 +32195,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Flux 3.1: Referens till video"
   },
   "Flux31TextToVideoNode": {
     "inputs": {
@@ -32198,7 +32231,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Flux 3.1: Text till video"
   },
   "FluxVideoUpscaleNodeV2": {
     "inputs": {
@@ -32234,7 +32268,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Flux: Skala upp video"
   },
   "GeminiDecisionChoice": {
     "inputs": {
@@ -32272,7 +32307,8 @@
         "name": "Konfidens",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Google Gemini: Beslut (Val)"
   },
   "GeminiDecisionPickImage": {
     "inputs": {
@@ -32298,7 +32334,8 @@
         "name": "Konfidens",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Google Gemini: Beslut (Välj bild)"
   },
   "GeminiDecisionScore": {
     "inputs": {
@@ -32333,7 +32370,8 @@
         "name": "Poäng",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Google Gemini: Beslut (Betyg)"
   },
   "GeminiDecisionYesNo": {
     "inputs": {
@@ -32372,7 +32410,8 @@
         "name": "Sannolikhet",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Google Gemini: Beslut (Ja/nej)"
   },
   "GeminiNanoBanana3": {
     "inputs": {
@@ -32418,7 +32457,8 @@
         "name": "text",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Gemini Nano Banana 3"
   },
   "GeminiNanoBanana3SVG": {
     "inputs": {
@@ -32453,7 +32493,8 @@
       "1": {
         "name": "bild"
       }
-    }
+    },
+    "display_name": "Gemini Nano Banana 3: SVG"
   },
   "GeminiNanoBanana3Upscale": {
     "inputs": {
@@ -32468,7 +32509,8 @@
       "0": {
         "name": "bilder"
       }
-    }
+    },
+    "display_name": "Gemini Nano Banana 3: Skala upp"
   },
   "GeminiTextToDialog": {
     "inputs": {
@@ -32495,7 +32537,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Google Gemini: Text till dialog"
   },
   "GeminiTextToSpeech": {
     "inputs": {
@@ -32525,7 +32568,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Google Gemini: Text till tal"
   },
   "HappyWanImageToVideoApi": {
     "inputs": {
@@ -32565,7 +32609,8 @@
         "name": "Sista bildrutan",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HappyWan: Bild till video"
   },
   "HappyWanReferenceToVideoApi": {
     "inputs": {
@@ -32605,7 +32650,8 @@
         "name": "Sista bildrutan",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HappyWan: Referens till video"
   },
   "HappyWanVideoEditApi": {
     "inputs": {
@@ -32639,7 +32685,8 @@
         "name": "Sista bildrutan",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HappyWan: Redigera video"
   },
   "HappyWanVideoExtendApi": {
     "inputs": {
@@ -32676,7 +32723,8 @@
         "name": "Sista bildrutan",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HappyWan: Förläng video"
   },
   "HeyGenAvatar6IdentityToVideoNode": {
     "inputs": {
@@ -32725,7 +32773,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HeyGen Avatar 6: Identitet till video"
   },
   "HeyGenAvatar6ReferenceToVideoNode": {
     "inputs": {
@@ -32755,7 +32804,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HeyGen Avatar 6: Referens till video"
   },
   "HeyGenDecisionChoice": {
     "inputs": {
@@ -32787,7 +32837,8 @@
         "name": "Konfidens",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HeyGen: Beslut (Val)"
   },
   "HeyGenDecisionScore": {
     "inputs": {
@@ -32816,7 +32867,8 @@
         "name": "Poäng",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HeyGen: Beslut (Betyg)"
   },
   "HeyGenDecisionYesNo": {
     "inputs": {
@@ -32849,7 +32901,8 @@
         "name": "Sannolikhet",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HeyGen: Beslut (Ja/nej)"
   },
   "HeyGenVoiceCloneTextToSpeechNode": {
     "inputs": {
@@ -32882,7 +32935,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "HeyGen Voice 1.0: text till tal med direktkloning"
   },
   "Hi3DImageToModelNode": {
     "inputs": {
@@ -32913,7 +32967,8 @@
         "name": "3D-modell",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Hi3D: Bild till modell"
   },
   "Hi3DImageToReliefNode": {
     "inputs": {
@@ -32947,7 +33002,8 @@
         "name": "3D-modell",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Hi3D: Bild till relief"
   },
   "Hi3DMultiViewToModelNode": {
     "inputs": {
@@ -32990,7 +33046,8 @@
         "name": "3D-modell",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Hi3D: Flera vyer till modell"
   },
   "Hi3DMulticolorModelNode": {
     "inputs": {
@@ -33015,7 +33072,8 @@
         "name": "3D-modell",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Hi3D: Flerfärgsmodell"
   },
   "Hi3DSplitModelNode": {
     "inputs": {
@@ -33040,7 +33098,8 @@
         "name": "GLB",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Hi3D: Dela modell"
   },
   "Hi3DTextureModelMultiViewNode": {
     "inputs": {
@@ -33074,7 +33133,8 @@
         "name": "GLB",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Hi3D: Texturera modell (flera vyer)"
   },
   "Hi3DTextureModelNode": {
     "inputs": {
@@ -33102,7 +33162,8 @@
         "name": "GLB",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Hi3D: Texturera modell"
   },
   "Ideogram46MagicPrompt": {
     "inputs": {
@@ -33145,7 +33206,8 @@
         "name": "beskrivning",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Ideogram 4.6: Magisk prompt"
   },
   "Ideogram46Snapback": {
     "inputs": {
@@ -33166,7 +33228,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Ideogram 4.6: Snapback"
   },
   "ImageOffset": {
     "inputs": {
@@ -33181,7 +33244,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Förskjut bild"
   },
   "KandinskyImageSRScheduler": {
     "inputs": {
@@ -33196,7 +33260,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kandinsky ImageSR: Schemaläggare"
   },
   "Kling45DraftToFinalNode": {
     "inputs": {
@@ -33211,7 +33276,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kling 4.5: Utkast till slutversion"
   },
   "Kling45ImageToVideoNode": {
     "inputs": {
@@ -33238,7 +33304,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kling 4.5: Bild till video"
   },
   "Kling45TextToVideoNode": {
     "inputs": {
@@ -33268,7 +33335,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kling 4.5: Text till video"
   },
   "Kling4EditVideoNode": {
     "inputs": {
@@ -33298,7 +33366,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kling 4.0: Redigera video"
   },
   "Kling4ImageNode": {
     "inputs": {
@@ -33328,7 +33397,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kling 4.0: Bild"
   },
   "Kling4ImageToVideoNode": {
     "inputs": {
@@ -33355,7 +33425,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kling 4.0: Bild till video"
   },
   "Kling4LongImageNode": {
     "inputs": {
@@ -33376,7 +33447,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kling 4.0: lång bild"
   },
   "Kling4ReferenceToVideoNode": {
     "inputs": {
@@ -33406,7 +33478,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kling 4.0: Referens till video"
   },
   "Kling4TextToVideoNode": {
     "inputs": {
@@ -33436,7 +33509,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Kling 4.0: Text till video"
   },
   "LtxApiVideoAlphaGen": {
     "inputs": {
@@ -33455,7 +33529,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "LTX Video: AlphaGen"
   },
   "LtxApiVideoCompositing": {
     "inputs": {
@@ -33477,7 +33552,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "LTX Video: Bildkomposition"
   },
   "LtxApiVideoLayoutToRender": {
     "inputs": {
@@ -33499,7 +33575,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "LTX Video: Layout till rendering"
   },
   "LtxApiVideoReframe": {
     "inputs": {
@@ -33524,7 +33601,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "LTX Video: Beskär om"
   },
   "LtxApiVideoSdrToHdr": {
     "inputs": {
@@ -33543,7 +33621,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "LTX Video: SDR till HDR"
   },
   "LtxApiVideoShotEdit": {
     "inputs": {
@@ -33565,7 +33644,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "LTX Video: Bildsekvensredigering"
   },
   "LtxApiVideoUpscale": {
     "inputs": {
@@ -33587,7 +33667,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "LTX Video: Skala upp"
   },
   "Magi2ImageToVideoApi": {
     "inputs": {
@@ -33623,7 +33704,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MAGI-2: Bild till video"
   },
   "Magi2ReferenceToVideoApi": {
     "inputs": {
@@ -33662,7 +33744,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MAGI-2: Referens till video"
   },
   "Magi2TextToVideoApi": {
     "inputs": {
@@ -33692,7 +33775,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MAGI-2: Text till video"
   },
   "MeshyEditModelNode": {
     "inputs": {
@@ -33719,7 +33803,8 @@
       "1": {
         "name": "GLB"
       }
-    }
+    },
+    "display_name": "Meshy: Redigera modell"
   },
   "MeshyImageToReliefNode": {
     "inputs": {
@@ -33762,7 +33847,8 @@
         "name": "Förhandsvisning",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Meshy: Bild till relief"
   },
   "MeshyRiggingCheckNode": {
     "outputs": {
@@ -33773,7 +33859,8 @@
       "2": {
         "name": "Animeringstyp"
       }
-    }
+    },
+    "display_name": "Meshy: Kontrollera riggning"
   },
   "MeshyTextureN1Node": {
     "inputs": {
@@ -33800,7 +33887,8 @@
         "name": "FBX",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Meshy: Texturera modell (N1)"
   },
   "MeshyVideoToMotionNode": {
     "inputs": {
@@ -33816,7 +33904,8 @@
         "name": "GLB",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Meshy: Video till rörelse"
   },
   "MetaMuseVideoApi": {
     "inputs": {
@@ -33844,7 +33933,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Meta Muse: Video"
   },
   "MetaMuseVideoEditApi": {
     "inputs": {
@@ -33872,7 +33962,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Meta Muse: Redigera video"
   },
   "MetaMuseVideoExtendApi": {
     "inputs": {
@@ -33900,7 +33991,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Meta Muse: Förläng video"
   },
   "MiniMaxH3ContextWindows": {
     "inputs": {
@@ -33913,7 +34005,8 @@
       "model": {
         "name": "Modell"
       }
-    }
+    },
+    "display_name": "MiniMax H3: Kontextfönster"
   },
   "MiniMaxH3ImageConditioning": {
     "inputs": {
@@ -33944,7 +34037,8 @@
       "1": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MiniMax H3: Bildkonditionering"
   },
   "MiniMaxH3LatentUpscaleWithModel": {
     "inputs": {
@@ -33965,7 +34059,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MiniMax H3: Skala upp latent representation med modell"
   },
   "MinimaxH3ImageNode": {
     "inputs": {
@@ -34001,7 +34096,8 @@
       "1": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MiniMax H3: Bild"
   },
   "MinimaxHailuo03MaxCameraControlNode": {
     "inputs": {
@@ -34038,7 +34134,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MiniMax H3: Maximal kamerastyrning"
   },
   "MinimaxHailuo03MaxExtendVideoNode": {
     "inputs": {
@@ -34075,7 +34172,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MiniMax H3: Förläng video (Max)"
   },
   "MinimaxHailuo03MaxInsertVideoNode": {
     "inputs": {
@@ -34109,7 +34207,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MiniMax H3: Infoga video (Max)"
   },
   "MinimaxHailuo03MaxLipSyncNode": {
     "inputs": {
@@ -34131,7 +34230,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MiniMax H3: Läppsynkronisering (Max)"
   },
   "MinimaxHailuo03MaxRecastNode": {
     "inputs": {
@@ -34156,7 +34256,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MiniMax H3: Byt gestaltning (Max)"
   },
   "MinimaxHailuo03MaxReframeVideoNode": {
     "inputs": {
@@ -34184,7 +34285,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MiniMax H3: Beskär om video (Max)"
   },
   "ModelMergeMOSSImage": {
     "inputs": {
@@ -34197,7 +34299,8 @@
       "time_embedding_": {
         "name": "time_embedding."
       }
-    }
+    },
+    "display_name": "Slå samman MOSS Image-modeller"
   },
   "ModelMergeMiniMaxH3": {
     "inputs": {
@@ -34356,7 +34459,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Slå samman modeller för MiniMax H3"
   },
   "MossImageNode": {
     "inputs": {
@@ -34396,7 +34500,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "MOSS Bild"
   },
   "OpenAIChatNodeV2": {
     "display_name": "OpenAI ChatGPT",
@@ -34459,7 +34564,8 @@
         "name": "fps",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "OpenAI GPT Image 2.6: GIF"
   },
   "OpenAIGPTImageNodeV3": {
     "inputs": {
@@ -34498,7 +34604,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "OpenAI GPT Image 2.6"
   },
   "OpenAIGPTImageSVGNode": {
     "inputs": {
@@ -34531,7 +34638,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "OpenAI GPT Image 2.6: SVG"
   },
   "OpenModelState": {
     "inputs": {
@@ -34547,7 +34655,8 @@
         "name": "Modelltillstånd",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Läs in eller skapa modelltillstånd"
   },
   "PH3ImageConditioning": {
     "inputs": {
@@ -34578,7 +34687,8 @@
       "1": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "p-h3-image: konditionering"
   },
   "PatinaMaterialExtractNode": {
     "inputs": {
@@ -34666,7 +34776,8 @@
         "name": "Utökad prompt",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Patina: Extrahera material"
   },
   "PatinaMaterialNode": {
     "inputs": {
@@ -34757,7 +34868,8 @@
         "name": "Utökad prompt",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Patina: Material"
   },
   "PatinaPBRMapsNode": {
     "inputs": {
@@ -34813,7 +34925,8 @@
         "name": "höjd",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Patina: PBR-materialkartor"
   },
   "PikaH3FlexReferenceVideoNode": {
     "inputs": {
@@ -34852,7 +34965,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Pika H3 Flex: Referens till video"
   },
   "PikaH3FlexVideoNode": {
     "inputs": {
@@ -34888,7 +35002,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Pika H3 Flex: Video"
   },
   "PikaMusicNode": {
     "inputs": {
@@ -34918,7 +35033,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Pika: Musik"
   },
   "PikaSFXNode": {
     "inputs": {
@@ -34939,7 +35055,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Pika: Ljudeffekter"
   },
   "PikaSoundtrackNode": {
     "inputs": {
@@ -34960,7 +35077,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Pika: Ljudspår"
   },
   "PixverseV7ImageToVideoNode": {
     "inputs": {
@@ -34994,7 +35112,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "PixVerse V7: Bild till video"
   },
   "PixverseV7ReferenceToVideoNode": {
     "inputs": {
@@ -35028,7 +35147,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "PixVerse V7: Referens till video"
   },
   "PixverseV7TextToVideoNode": {
     "inputs": {
@@ -35062,7 +35182,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "PixVerse V7: Text till video"
   },
   "PrunaAvatarNode": {
     "inputs": {
@@ -35098,7 +35219,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Pruna P-Video-2 Pro: Avatar"
   },
   "PrunaPVideoUpscaleNode": {
     "inputs": {
@@ -35116,7 +35238,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Pruna P-Video: Skala upp"
   },
   "PrunaReferenceToVideoNode": {
     "inputs": {
@@ -35153,7 +35276,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Pruna P-Video-2 Pro: Referens till video"
   },
   "QuiverIconsNode": {
     "inputs": {
@@ -35187,7 +35311,8 @@
       "1": {
         "name": "Stilreferens"
       }
-    }
+    },
+    "display_name": "Quiver: Ikonuppsättning"
   },
   "RecastProNode": {
     "inputs": {
@@ -35214,7 +35339,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Recast Pro"
   },
   "RelayVSRConditioning": {
     "inputs": {
@@ -35234,7 +35360,8 @@
         "name": "latent",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Konditionering för RelayVSR"
   },
   "Rodin3D_PolyGen": {
     "inputs": {
@@ -35268,7 +35395,8 @@
         "name": "modellfil",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Rodin 3D: Smart lågrutemodell"
   },
   "Rodin3D_Rigging": {
     "inputs": {
@@ -35287,7 +35415,8 @@
         "name": "modellfil",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Rodin 3D: Riggning"
   },
   "SampleAceMusicFlash": {
     "inputs": {
@@ -35314,7 +35443,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ACE Music Flash: Samplare"
   },
   "SaveModelState": {
     "inputs": {
@@ -35329,7 +35459,8 @@
       "0": {
         "name": "Modelltillstånd"
       }
-    }
+    },
+    "display_name": "Spara modelltillstånd"
   },
   "SeamlessTiling": {
     "inputs": {
@@ -35347,7 +35478,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Sömlös plattsättning"
   },
   "SeamlessTilingVAE": {
     "inputs": {
@@ -35365,7 +35497,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Sömlös plattsättning (VAE)"
   },
   "SenseNovaConditioning": {
     "inputs": {
@@ -35399,7 +35532,8 @@
       "3": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "SenseNova: Konditionering"
   },
   "SenseNovaInterleaveDecode": {
     "inputs": {
@@ -35426,7 +35560,8 @@
         "name": "resonemang",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "SenseNova: Avkoda sammanflätad data"
   },
   "SoniloMusic15": {
     "inputs": {
@@ -35447,7 +35582,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Sonilo Music 1.5"
   },
   "SplitImageChannels": {
     "inputs": {
@@ -35472,7 +35608,8 @@
         "name": "alfa",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Dela bildkanaler"
   },
   "TencentHunyuan3D36ImageToModelNode": {
     "inputs": {
@@ -35535,7 +35672,8 @@
         "name": "grovhet",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Hy3D 3.6: Bild(er) till modell"
   },
   "TencentHunyuan3D36TextToModelNode": {
     "inputs": {
@@ -35593,7 +35731,8 @@
         "name": "grovhet",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Hy3D 3.6: Text till modell"
   },
   "TencentHyNode": {
     "inputs": {
@@ -35623,7 +35762,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Tencent HY"
   },
   "TextEncodeAceMusicFlash": {
     "inputs": {
@@ -35693,7 +35833,8 @@
         "name": "sekunder",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "ACE Music Flash: Generera musik"
   },
   "TextGenerateV2": {
     "inputs": {
@@ -35768,7 +35909,8 @@
       "2": {
         "name": "Modelltillstånd"
       }
-    }
+    },
+    "display_name": "Generera text"
   },
   "TripoSmartUVNode": {
     "inputs": {
@@ -35789,7 +35931,8 @@
       "3": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Tripo: Smart UV-kartläggning"
   },
   "TypeSafeJevChoice": {
     "inputs": {
@@ -35820,7 +35963,8 @@
       "2": {
         "name": "Konfidens"
       }
-    }
+    },
+    "display_name": "TypeSafe Jev: (Val)"
   },
   "TypeSafeJevPickImage": {
     "inputs": {
@@ -35844,7 +35988,8 @@
       "1": {
         "name": "Konfidens"
       }
-    }
+    },
+    "display_name": "TypeSafe Jev: (Välj bild)"
   },
   "TypeSafeJevScore": {
     "inputs": {
@@ -35873,7 +36018,8 @@
         "name": "Poäng",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "TypeSafe Jev: (Betyg)"
   },
   "TypeSafeJevYesNo": {
     "inputs": {
@@ -35906,7 +36052,8 @@
         "name": "Sannolikhet",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "TypeSafe Jev: (Ja/nej)"
   },
   "UltraTexConditioning": {
     "inputs": {
@@ -35930,7 +36077,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "UltraTex: Konditionering"
   },
   "VAEComputeDtype": {
     "inputs": {
@@ -35942,7 +36090,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Beräkningstyp för VAE"
   },
   "VSRDecode": {
     "inputs": {
@@ -35960,7 +36109,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "VSR: Avkoda"
   },
   "VeedDubbingNode": {
     "inputs": {
@@ -35981,7 +36131,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "VEED: Dubbning"
   },
   "VeedFabric2Node": {
     "inputs": {
@@ -36005,7 +36156,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "VEED: Fabric 2.0"
   },
   "VeedFabricH3Node": {
     "inputs": {
@@ -36032,7 +36184,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "VEED: Fabric H3"
   },
   "VideoDeflicker": {
     "inputs": {
@@ -36056,7 +36209,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Minska videoflimmer"
   },
   "ViggleRemakeNode": {
     "inputs": {
@@ -36077,7 +36231,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Viggle: Skapa om"
   },
   "ViggleVideoRemixNode": {
     "inputs": {
@@ -36104,7 +36259,8 @@
       "0": {
         "tooltip": null
       }
-    }
+    },
+    "display_name": "Viggle: Remixa video"
   },
   "ViggleVideoRemixTransparentNode": {
     "inputs": {
@@ -36131,7 +36287,8 @@
       "1": {
         "name": "mask"
       }
-    }
+    },
+    "display_name": "Viggle: Remixa video (transparent)"
   },
   "WeVisOneDetect": {
     "inputs": {
@@ -36166,7 +36323,8 @@
       "3": {
         "name": "text"
       }
-    }
+    },
+    "display_name": "WeVisOne-VL: Identifiera"
   },
   "YuE2EncodeAceMusicFlashAudioCodes": {
     "inputs": {
@@ -36191,6 +36349,7 @@
         "name": "sekunder",
         "tooltip": null
       }
-    }
+    },
+    "display_name": "YuE2: Koda ljudkoder för ACE Music Flash"
   }
 }
