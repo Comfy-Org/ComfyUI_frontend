@@ -282,6 +282,7 @@ export interface CreateInteractiveTopupInput {
   readonly idempotencyKey: string
   /** The server-owned purchase this Pay attempts; the server admits one successful charge per purchase. */
   readonly purchaseId?: string
+  /** Cancels preflight and unsent retries without interrupting an in-flight payment. */
   readonly signal?: AbortSignal
 }
 

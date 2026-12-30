@@ -195,6 +195,14 @@
       role="alert"
     >
       {{ $t('credits.topUp.taxClassificationRequired') }}
+      <a
+        :href="buildSupportUrl('billing')"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="text-inherit underline hover:no-underline"
+      >
+        {{ $t('credits.topUp.taxClassificationSupport') }}
+      </a>
     </p>
     <p
       v-if="isBelowMin && step === 'amount'"
@@ -472,6 +480,7 @@ import {
 import { isCloud } from '@/platform/distribution/types'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { buildSupportUrl } from '@/platform/support/config'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'

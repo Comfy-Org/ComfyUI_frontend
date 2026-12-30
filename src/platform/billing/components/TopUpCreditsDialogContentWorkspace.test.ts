@@ -844,18 +844,67 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     )
     renderWithBalance(NEGATIVE_BALANCE)
 
-    expect(
-      await screen.findByText(/Contact support to add credits/),
-    ).toBeVisible()
+    const support = await screen.findByRole('link', {
+      name: /Contact support to add credits/,
+    })
+    expect(support).toBeVisible()
+    expect(support).toHaveAttribute(
+      'href',
+      'https://comfysupport.portal.usepylon.com/forms/billing-refund-issue',
+    )
+    expect(support).toHaveAttribute('target', '_blank')
+    expect(support).toHaveAttribute('rel', 'noopener noreferrer')
     expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
   })
+
+  function holdDirectPay() {
+    const { sdk } = fakeBillingSdk()
+    mockCreateBillingSdk.mockReturnValue(sdk)
+    vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
+    const submit = vi.mocked(sdk.topup.createTopupCheckout)
+    let finish = () => {}
+    submit.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ status: 'error', code: 'SUPERSEDED' })
+        }),
+    )
+    return { sdk, submit, finish: () => finish() }
+  }
+
+  it.for([
+    { change: 'identity', next: { activeWorkspaceId: 'workspace-2' } },
+    { change: 'generation', next: { workspaceTransitionGeneration: 1 } },
+  ])(
+    'stops direct Pay during preflight when the workspace $change changes',
+    async ({ next }) => {
+      const { submit, finish } = holdDirectPay()
+      renderDialog()
+      await clickAddCredits()
+      await userEvent.click(screen.getByRole('button', { name: 'Pay $50.00' }))
+      expect(submit).toHaveBeenCalledOnce()
+      const { dispatchSignal } = submit.mock.calls[0][0]
+      expect(dispatchSignal?.aborted).toBe(false)
+
+      Object.assign(useTeamWorkspaceStore(), next)
+      expect(dispatchSignal?.aborted).toBe(true)
+      finish()
+
+      await waitFor(() =>
+        expect(billingEvents('topup').at(-1)).toMatchObject({
+          stage: 'failed',
+          failure_category: 'stale_operation',
+        }),
+      )
+      expect(submit).toHaveBeenCalledOnce()
+      expect(useToast().error).not.toHaveBeenCalled()
+    },
+  )
 
   it.for([400, 422])(
     'stops SDK payment dispatch when the pending quote refuses tax with %s',
     async (httpStatus) => {
-      const { sdk } = fakeBillingSdk()
-      mockCreateBillingSdk.mockReturnValue(sdk)
-      vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
+      const { sdk, submit, finish } = holdDirectPay()
       let refuse = () => {}
       vi.mocked(sdk.topup.quoteTopup).mockImplementationOnce(
         () =>
@@ -867,14 +916,6 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
                 httpStatus,
                 serverCode: serverCode('TOPUP_TAX_CLASSIFICATION_REQUIRED'),
               })
-          }),
-      )
-      const submit = vi.mocked(sdk.topup.createTopupCheckout)
-      let finish = () => {}
-      submit.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            finish = () => resolve({ status: 'error', code: 'SUPERSEDED' })
           }),
       )
       renderWithBalance(NEGATIVE_BALANCE)
