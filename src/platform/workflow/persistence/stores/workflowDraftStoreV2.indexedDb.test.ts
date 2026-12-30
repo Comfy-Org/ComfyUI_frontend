@@ -113,6 +113,70 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     )
   })
 
+  it('reports a draft write refused for an unreadable epoch as not quota', async () => {
+    const { data, backend } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    store.saveDraft('workflows/kept.json', '{"kept":1}', {
+      name: 'kept',
+      isTemporary: true,
+    })
+    await flushPromises()
+    vi.mocked(reportError).mockClear()
+    const getItem = localStorage.getItem.bind(localStorage)
+    vi.spyOn(localStorage, 'getItem').mockImplementation((key) => {
+      if (key === 'Comfy.Workflow.DraftEpoch')
+        throw { name: 'UnknownError', message: 'backing store failed' }
+      return getItem(key)
+    })
+
+    expect(
+      store.saveDraft('workflows/new.json', '{"new":1}', {
+        name: 'new',
+        isTemporary: true,
+      }),
+    ).toBe(false)
+
+    const calls = vi.mocked(reportError).mock.calls
+    expect(calls.map(([, options]) => options.errorType)).toEqual([
+      'workflow_draft_localstorage_write_failed',
+      'workflow_draft_write_refused',
+    ])
+    expect(calls[0][0]).toEqual(
+      new Error(
+        'localStorage draft access failed: UnknownError: backing store failed',
+      ),
+    )
+    expect(calls[1][1]).toEqual(
+      expect.objectContaining({
+        context: { reason: 'epoch-unreadable', draftStorage: 'indexedDB' },
+      }),
+    )
+    expect(data.get(payloadId('workflows/kept.json'))?.data).toBe('{"kept":1}')
+  })
+
+  it('reports whether the browser could move drafts to IndexedDB with a quota warning', async () => {
+    await hydrateWith(createMemoryBackend().backend)
+    vi.stubGlobal('isSecureContext', false)
+    const huge = 'x'.repeat(DRAFT_PAYLOAD_BUDGET_BYTES / 2)
+
+    useWorkflowDraftStoreV2().saveDraft('workflows/huge.json', huge, {
+      name: 'huge',
+      isTemporary: true,
+    })
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'storage_quota_exhausted',
+        context: expect.objectContaining({
+          secureContext: false,
+          webLocks: true,
+        }),
+      }),
+    )
+  })
+
   it('restores the newest readable draft when a newer entry has no payload', async () => {
     const kept = 'workflows/kept.json'
     const missing = 'workflows/missing-newest.json'

@@ -21,10 +21,12 @@ import {
   touchOrder,
   upsertEntry,
 } from '@/platform/workflow/persistence/base/draftCacheV2'
+import type { MirroredWriteRefusal } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   draftPayloadStorage,
   isDraftPayloadStoreReady,
   mirroredPayloadBytes,
+  mirroredWriteRefusal,
   carryDraftDurabilityFailure,
   onDraftDurabilityFailure,
   reclaimMirroredPayload,
@@ -53,6 +55,24 @@ import {
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import { useApp } from '@/scripts/appInstance'
+
+/**
+ * Without a secure context or Web Locks, drafts stay in localStorage (see the
+ * draft-payloads-in-IndexedDB ADR); reported so quota warnings show which
+ * installs cannot move to IndexedDB.
+ */
+function browserStorageSupport(): {
+  secureContext: boolean | null
+  webLocks: boolean
+} {
+  return {
+    secureContext:
+      typeof globalThis.isSecureContext === 'boolean'
+        ? globalThis.isSecureContext
+        : null,
+    webLocks: typeof navigator !== 'undefined' && 'locks' in navigator,
+  }
+}
 
 interface DraftMeta {
   name: string
@@ -308,8 +328,10 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     let baseIndex = index
     let evictedDrafts = 0
     let payloadWritten = writePayload(workspaceId, draftKey, payload)
+    const refusal = payloadWritten ? undefined : mirroredWriteRefusal(payload)
     const policy = evict ? evictionPolicyFor(evictionPolicy) : undefined
-    if (!payloadWritten && policy) {
+    // Evicting other drafts only helps when storage is actually full.
+    if (!payloadWritten && policy && isQuotaRefusal(refusal)) {
       const eviction = evictUntilWritten(
         workspaceId,
         index,
@@ -321,6 +343,11 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       baseIndex = eviction.index
       evictedDrafts = eviction.evicted
       payloadWritten = eviction.written
+    }
+
+    if (!payloadWritten && !isQuotaRefusal(refusal)) {
+      reportWriteRefused(draftId, refusal)
+      return false
     }
 
     if (!payloadWritten) {
@@ -499,6 +526,29 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       .length
   }
 
+  function isQuotaRefusal(refusal: MirroredWriteRefusal | undefined): boolean {
+    return refusal === undefined || refusal === 'budget'
+  }
+
+  function reportWriteRefused(
+    draftId: string,
+    reason: MirroredWriteRefusal | undefined,
+  ): void {
+    if (reportedQuotaByDraft.has(draftId)) return
+    reportedQuotaByDraft.add(draftId)
+
+    reportError(
+      new Error('Workflow draft write refused: not a quota failure'),
+      {
+        surface: 'graph',
+        errorType: 'workflow_draft_write_refused',
+        level: 'warning',
+        tags: { store: 'workflowDraftStoreV2' },
+        context: { reason, draftStorage: draftPayloadStorage() },
+      },
+    )
+  }
+
   function reportQuotaExhausted(
     draftId: string,
     index: DraftIndexV2,
@@ -523,6 +573,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
           evictedDrafts,
           draftStorage: draftPayloadStorage(),
           draftStoreBytes: mirroredPayloadBytes(),
+          ...browserStorageSupport(),
           ...measureLocalStorage(),
         },
       },

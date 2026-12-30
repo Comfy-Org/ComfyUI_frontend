@@ -77,6 +77,8 @@ synchronously whether recovery is certain.
   This capability fallback does not emit the IndexedDB-open failure warning:
   that warning measures refused or failed database access, not migration
   eligibility. An existing v3 index remains usable without Web Locks.
+  Quota warnings carry `secureContext` and `webLocks`, so the share of
+  installs held on localStorage by this limit is measured, not inferred.
 - A payload write reaches IndexedDB and other tabs only at the end of the
   current task. A save whose index write fails (same task) rolls back before
   that, so the refused content is never stored, broadcast or rescued.
@@ -106,7 +108,13 @@ synchronously whether recovery is certain.
   copy does not fit, the unload checkpoint reports recovery as uncertain.
 - The mirror is capped at 64 MiB of payload. Past it a write fails like a
   full localStorage did and is reported as `storage_quota_exhausted` (tagged
-  with `draftStorage`). Ordinary persistence then attempts one asynchronous
+  with `draftStorage`). A write refused for another reason (the sign-out
+  epoch cannot be read from localStorage, or the payload predates a sign-out
+  clear) is not quota: it evicts nothing and is reported as
+  `workflow_draft_write_refused` with its `reason`. A failed epoch read does
+  not fall back to the cached epoch, because the epoch is the sign-out clear
+  fence: writing under a stale epoch could keep a signed-out user's draft.
+  After a budget refusal, ordinary persistence attempts one asynchronous
   reclamation pass and retries the live workflow once. A candidate must be
   closed according to the available open-path state, unprotected, and identical
   to its loaded saved file. Its exact payload is checked and deleted in one
