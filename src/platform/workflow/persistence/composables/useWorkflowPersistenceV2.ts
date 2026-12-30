@@ -421,6 +421,13 @@ export function useWorkflowPersistenceV2() {
     if (candidates.length === 0) return false
     if (useNewUserService().isNewUser() === true) return false
     if (!(await latestSavedEnabledForWorkspace())) return false
+    return openSavedCandidates(candidates, isCurrent)
+  }
+
+  async function openSavedCandidates(
+    candidates: typeof workflowStore.persistedWorkflows,
+    isCurrent: () => boolean,
+  ): Promise<boolean> {
     const deadline = performance.now() + 5_000
     for (const candidate of candidates) {
       if (!isCurrent()) return false
@@ -446,10 +453,7 @@ export function useWorkflowPersistenceV2() {
     return false
   }
 
-  const loadPreviousWorkflowFromStorage = async (
-    isCurrent: () => boolean,
-    { allowLatestSaved = false }: { allowLatestSaved?: boolean } = {},
-  ) => {
+  async function restoreSessionWorkflow(isCurrent: () => boolean) {
     const sessionPath = tabState.getActivePath()
 
     if (
@@ -470,6 +474,16 @@ export function useWorkflowPersistenceV2() {
       )
         return true
     }
+
+    return false
+  }
+
+  const loadPreviousWorkflowFromStorage = async (
+    isCurrent: () => boolean,
+    { allowLatestSaved = false }: { allowLatestSaved?: boolean } = {},
+  ) => {
+    if (await restoreSessionWorkflow(isCurrent)) return true
+    if (!isCurrent()) return false
 
     if (
       await draftStore.loadPersistedWorkflow({
