@@ -479,7 +479,10 @@ function isLaterStamp(candidate: unknown, current: unknown): boolean {
 }
 
 /** Interior ids the document deleted and then added again. */
-export function readReaddedInteriors(doc: Y.Doc): Map<string, Set<string>> {
+export function readReaddedInteriors(
+  doc: Y.Doc,
+  { beforeRootRemoval = false }: { beforeRootRemoval?: boolean } = {},
+): Map<string, Set<string>> {
   const result = new Map<string, Set<string>>()
   someDefinition(doc, (definition) => {
     const id = plain(definition.get('id'))
@@ -487,11 +490,33 @@ export function readReaddedInteriors(doc: Y.Doc): Map<string, Set<string>> {
     if (typeof id !== 'string' || !(nodes instanceof Y.Map)) return false
     const ids = new Set<string>()
     for (const [key, item] of nodes._map)
-      if (!item.deleted && hasDeletedPredecessor(item)) ids.add(key)
+      if (!item.deleted && hasDeletedPredecessor(item)) {
+        if (beforeRootRemoval && firstAddedAfterRootRemoval(doc, key, item))
+          continue
+        ids.add(key)
+      }
     result.set(id, ids)
     return false
   })
   return result
+}
+
+// Only one writer's clock can order these two insertions. A redo replaces
+// the order stamp, so inspect the earliest retained version of this key.
+function firstAddedAfterRootRemoval(
+  doc: Y.Doc,
+  key: string,
+  item: Y.Item,
+): boolean {
+  if (!nodesMap(doc)._map.get(key)?.deleted) return false
+  const removal = doc.getMap('__stamps')._map.get(JSON.stringify(['node', key]))
+  if (!removal || removal.deleted) return false
+  let first = item
+  for (let left = item.left; left; left = left.left)
+    if (left.parentSub === key) first = left
+  return (
+    first.id.client === removal.id.client && first.id.clock > removal.id.clock
+  )
 }
 
 function hasDeletedPredecessor(item: Y.Item): boolean {

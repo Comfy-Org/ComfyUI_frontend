@@ -4910,7 +4910,9 @@ function readDocInteriors(
   const fixed = doc
     ? readReaddedPositionalInteriors(doc, definitionId)
     : new Set<string>()
-  const readded = doc ? readReaddedInteriors(doc).get(definitionId) : undefined
+  const readded = doc
+    ? readReaddedInteriors(doc, { beforeRootRemoval: true }).get(definitionId)
+    : undefined
   return [...docTypes].map(([id, type]) => {
     const record = records?.get(id)
     const widgets = record ? recordWidgets(record) : undefined
@@ -5155,7 +5157,7 @@ class InteriorPairing {
     for (const interior of docInteriors)
       if (
         !formerIdsKnown &&
-        removedElsewhere?.has(interior.id) &&
+        removedElsewhere?.get(interior.id) !== undefined &&
         !takenElsewhere.has(interior.id) &&
         !existedBeforeRemoval(interior, removedElsewhere.get(interior.id))
       )
@@ -5682,6 +5684,7 @@ function pairRecoveredInteriors({
   )
   pairing.pairByLinks()
   pairing.pairByContent()
+  pairing.pairByLinks()
   pairing.pairSoleSeeds()
   pairing.pairHeldOwnIds()
   pairing.pairRenumbered({ recovered, stampOf, takenElsewhere })
