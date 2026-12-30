@@ -193,7 +193,10 @@ export interface BillingActions {
    * Pass-through by design: the caller owns the completed/pending follow-up
    * (balance refresh or billing-op polling), so this does not refresh.
    */
-  topup: (amountCents: number) => Promise<CreateTopupResponse | void>
+  topup: (
+    amountCents: number,
+    dispatchSignal?: AbortSignal,
+  ) => Promise<CreateTopupResponse | void>
   fetchPlans: () => Promise<void>
 }
 

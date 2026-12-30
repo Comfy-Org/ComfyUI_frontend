@@ -66,9 +66,14 @@ export function useTopupOperation() {
       : operationStore.topupActionOperation,
   )
 
-  function topup(amountCents: number): Promise<CreateTopupResponse | void> {
-    if (sdkStore) return sdkStore.createTopup(amountCents)
-    return billingContext.topup(amountCents)
+  function topup(
+    amountCents: number,
+    dispatchSignal?: AbortSignal,
+  ): Promise<CreateTopupResponse | void> {
+    if (sdkStore) return sdkStore.createTopup(amountCents, dispatchSignal)
+    return dispatchSignal
+      ? billingContext.topup(amountCents, dispatchSignal)
+      : billingContext.topup(amountCents)
   }
 
   async function createHostedCheckout(

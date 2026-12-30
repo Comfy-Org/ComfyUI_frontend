@@ -20,6 +20,7 @@ import { usePaymentAttempt } from './usePaymentAttempt'
 
 export interface TopUpOptions extends PaymentNavigation {
   readonly client?: Pick<BillingClient, 'lifecycle' | 'capabilities' | 'topup'>
+  readonly dispatchSignal?: AbortSignal
   /** Host-owned, in cents; the core knows only the contract floor. */
   readonly presetsCents?: readonly number[]
   readonly minAmountCents?: number
@@ -42,7 +43,7 @@ export interface TopUp extends PaymentAttempt {
   readonly credits: Readonly<Ref<number | undefined>>
   readonly submitting: Readonly<Ref<boolean>>
   readonly result: Readonly<Ref<TopupResult | undefined>>
-  readonly submit: (dispatchSignal?: AbortSignal) => Promise<TopupResult>
+  readonly submit: () => Promise<TopupResult>
   /** Drops the settled attempt and submits the current amount again. */
   readonly retry: () => Promise<TopupResult>
 }
@@ -59,6 +60,7 @@ const INVALID_AMOUNT = {
 export function useTopUp(options: TopUpOptions): TopUp {
   const client = useBillingClient(options.client)
   const {
+    dispatchSignal,
     presetsCents = DEFAULT_PRESETS_CENTS,
     minAmountCents = DEFAULT_MIN_AMOUNT_CENTS,
     maxAmountCents = DEFAULT_MAX_AMOUNT_CENTS,
@@ -95,7 +97,7 @@ export function useTopUp(options: TopUpOptions): TopUp {
   const submitting = ref(false)
   const result = ref<TopupResult | undefined>()
 
-  async function submit(dispatchSignal?: AbortSignal): Promise<TopupResult> {
+  async function submit(): Promise<TopupResult> {
     if (!amountValid.value) {
       result.value = INVALID_AMOUNT
       return INVALID_AMOUNT

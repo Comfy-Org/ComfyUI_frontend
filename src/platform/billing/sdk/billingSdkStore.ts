@@ -427,8 +427,18 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
 
   async function createTopup(
     amountCents: number,
+    dispatchSignal?: AbortSignal,
   ): Promise<CreateTopupResponse | undefined> {
-    const result = await sdk.topup.createTopupCheckout({ amountCents })
+    const result = await sdk.topup.createTopupCheckout({
+      amountCents,
+      ...(dispatchSignal === undefined ? {} : { dispatchSignal }),
+    })
+    if (
+      result.status === 'error' &&
+      result.code === 'SUPERSEDED' &&
+      dispatchSignal?.aborted
+    )
+      return undefined
     if (result.status === 'ok') void billingCapabilities.refresh()
     return projectTopupResult(result, amountCents)
   }

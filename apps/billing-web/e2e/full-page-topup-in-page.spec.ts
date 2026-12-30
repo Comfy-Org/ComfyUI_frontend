@@ -10,6 +10,7 @@ import { holdNextCloudReply } from './fixtures/cloud'
 import { E2E_USER } from './fixtures/env'
 import {
   challengeRequiredOperation,
+  declinedOperation,
   pendingOperation,
   processingOperation,
   succeededOperation,
@@ -590,6 +591,84 @@ test('a failed interactive Pay never reuses a larger receipt from this tab', asy
   await expect(receipt).toContainText('+5,275')
   expect(interactiveTopups(cloud)).toHaveLength(3)
   expect(interactiveTopups(cloud)[2].body).toEqual(first)
+})
+
+test.describe('an open purchase with a previous failed attempt', () => {
+  test.use({ taxRefusalStatus: 400 })
+
+  test.beforeEach(({ cloud }) => {
+    cloud.scenario.unifiedBillingSettings = true
+    cloud.scenario.operations.op_old = declinedOperation('op_old')
+    cloud.reply('POST', '/billing/topup/interactive', () => ({
+      status: 503,
+      body: {
+        code: 'UNAVAILABLE',
+        message: 'Unavailable',
+      } satisfies ErrorResponse,
+    }))
+  })
+
+  test('the same card retries an unanswered Pay under the same key', async ({
+    page,
+    cloud,
+    signIn,
+  }) => {
+    cloud.reply('GET', PURCHASE_PATH, () => purchase('open', 'op_old'))
+    await signIn(
+      entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' }),
+    )
+    await payWithMastercard(page)
+    await expect
+      .poll(() =>
+        cloud.requests.filter(({ path }) => path === '/billing/ops/op_old'),
+      )
+      .toHaveLength(2)
+    const pay = page.getByRole('button', { name: 'Pay', exact: true })
+    await expect(pay).toBeEnabled()
+    await pay.click()
+
+    await expect.poll(() => interactiveTopups(cloud)).toHaveLength(2)
+    const [first, retry] = interactiveTopups(cloud)
+    expect(first.body).toMatchObject({
+      amount_cents: 2500,
+      purchase_id: 'tpp_e2e',
+      saved_payment_method_id: 'pm_e2e_mastercard',
+    })
+    expect(idempotencyKeyOf(first.body)).toBeTruthy()
+    expect(first.idempotencyKey).toBe(idempotencyKeyOf(first.body))
+    expect(retry.idempotencyKey).toBe(first.idempotencyKey)
+    expect(retry.body).toEqual(first.body)
+  })
+
+  test('a late tax refusal recovers the new receipt after an unanswered Pay', async ({
+    page,
+    cloud,
+    lateQuote,
+  }) => {
+    cloud.reply('GET', PURCHASE_PATH, () => purchase('open', 'op_old'))
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await payWithMastercard(page)
+    await expect
+      .poll(() =>
+        cloud.requests.filter(({ path }) => path === '/billing/ops/op_old'),
+      )
+      .toHaveLength(2)
+    const pay = page.getByRole('button', { name: 'Pay', exact: true })
+    await expect(pay).toBeEnabled()
+    cloud.reply('GET', PURCHASE_PATH, () => purchase('paid', 'op_new'))
+    cloud.scenario.operations.op_new = {
+      ...succeededOperation('op_new'),
+      amount_charged_cents: 2500,
+      credits_added: 5275,
+    }
+    await lateQuote.refuse()
+
+    const receipt = page.getByTestId('checkout-ending-receipt')
+    await expect(receipt).toContainText('Amount paid$25.00')
+    await expect(receipt).toContainText('+5,275')
+    await expect(pay).toBeHidden()
+    expect(interactiveTopups(cloud)).toHaveLength(1)
+  })
 })
 
 for (const taxRefusalStatus of [400, 422] as const) {

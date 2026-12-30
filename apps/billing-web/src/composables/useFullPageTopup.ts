@@ -125,6 +125,7 @@ function eligibleCards(
 interface HeldAttempt {
   readonly payment: InteractiveTopupPayment
   readonly idempotencyKey: string
+  readonly previousOperationId: string | undefined
 }
 
 function mustReviewAtStripe(result: TopupResult) {
@@ -332,7 +333,9 @@ export function useFullPageTopup() {
     )
   }
 
+  const paymentPreflight = new AbortController()
   const purchase = useTopUp({
+    dispatchSignal: paymentPreflight.signal,
     client: {
       capabilities,
       topup,
@@ -421,7 +424,6 @@ export function useFullPageTopup() {
   let latest: Promise<void> = Promise.resolve()
   let purchaseRecoveryRead: AbortController | undefined
   let freshHostedRequest: AbortController | undefined
-  const paymentPreflight = new AbortController()
   onScopeDispose(() => {
     generation++
     purchaseRecoveryRead?.abort()
@@ -582,11 +584,17 @@ export function useFullPageTopup() {
     }
     if (recovered.status === 'ok') {
       const operation = recovered.value
-      if (!operation || !tracksOperation(operation)) {
-        if (recovery.purchase?.status === 'open' && refusesOpenPurchase())
-          return reconcileOnce()
-        if (operation) return undefined
-      } else if (unboundReceipt(operation)) {
+      const tracked = operation && tracksOperation(operation)
+      if (
+        recovery.purchase?.status === 'open' &&
+        refusesOpenPurchase() &&
+        (!tracked ||
+          (operation.phase === 'failed' &&
+            operation.id === held?.previousOperationId))
+      )
+        return reconcileOnce()
+      if (operation && !tracked) return undefined
+      if (operation && unboundReceipt(operation)) {
         const noOperation = { status: 'ok', value: undefined } as const
         applyRecoveredOperation(noOperation, recovery.options)
         return noOperation
@@ -622,7 +630,11 @@ export function useFullPageTopup() {
         recovered.value.id === options.operation.id
           ? recovered.value
           : undefined
-      if (purchaseId !== undefined && bound?.phase === 'failed')
+      if (
+        purchaseId !== undefined &&
+        bound?.phase === 'failed' &&
+        bound.id !== held?.previousOperationId
+      )
         held = undefined
       recordCarriedBalance(bound)
     }
@@ -982,7 +994,11 @@ export function useFullPageTopup() {
     const payment = interactivePaymentOf(choice, returnUrl)
     if (held !== undefined && isSamePayment(held.payment, payment)) return held
     if (payment === undefined) return undefined
-    held = { payment, idempotencyKey: crypto.randomUUID() }
+    held = {
+      payment,
+      idempotencyKey: crypto.randomUUID(),
+      previousOperationId: purchaseOperationId,
+    }
     return held
   }
 
@@ -1014,7 +1030,7 @@ export function useFullPageTopup() {
     choice: PayChoice,
     amount: number,
   ): (() => Promise<TopupResult>) | typeof CARD_REQUIRED | undefined {
-    if (!paysOnce.value) return () => purchase.submit(paymentPreflight.signal)
+    if (!paysOnce.value) return () => purchase.submit()
     if (choice === undefined) return undefined
     const attempt = attemptFor(choice)
     if (attempt === undefined) return CARD_REQUIRED
@@ -1156,11 +1172,12 @@ export function useFullPageTopup() {
   function trackDirectAttempt(result: TopupResult) {
     if (
       purchaseId !== undefined &&
-      result.status === 'ok' &&
+      (result.status === 'ok' || result.status === 'declined') &&
       result.operation.kind === 'topup'
     ) {
       purchaseOperationId = result.operation.id
-      dispatch({ type: 'operationChanged', operation: result.operation })
+      if (result.status === 'ok')
+        dispatch({ type: 'operationChanged', operation: result.operation })
     }
     if (result.status === 'declined') recordCarriedBalance(result.operation)
     unsettledOperationId =

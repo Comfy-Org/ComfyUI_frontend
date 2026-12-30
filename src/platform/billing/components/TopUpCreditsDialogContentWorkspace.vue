@@ -544,10 +544,7 @@ const {
   adoptPendingOperation,
   quoteTopup,
 } = useTopupOperation()
-// Start over invalidates the attempt in flight: on the SDK rail the purchase
-// call resolves only at settlement, so a superseded attempt must not unlock
-// or close the dialog for the attempt that replaced it.
-let purchaseAttempt = 0
+let purchaseAttempt: AbortController | undefined
 const topupActionUrl = computed(() => topupOperation.value?.actionUrl ?? null)
 const topupAuthenticationError = computed(
   () => topupOperation.value?.errorMessage ?? null,
@@ -721,6 +718,7 @@ watch(
       if (scope.signal.aborted || request.key !== balanceQuoteKey.value) return
       if (quoted && 'refusal' in quoted) {
         refusedTaxWorkspace.value = request.workspace
+        purchaseAttempt?.abort()
         checkoutScope?.abort()
         return
       }
@@ -824,7 +822,8 @@ function showAmountStep() {
 }
 
 function startOverTopup() {
-  purchaseAttempt += 1
+  purchaseAttempt?.abort()
+  purchaseAttempt = undefined
   const operation = topupOperation.value
   if (operation) dismissOperation(operation.opId)
   paymentSubmitted.value = false
@@ -843,8 +842,8 @@ async function handleBuy() {
     return
   }
 
-  purchaseAttempt += 1
-  const attempt = purchaseAttempt
+  const attempt = new AbortController()
+  purchaseAttempt = attempt
   const isCurrentAttempt = () => attempt === purchaseAttempt
   checkoutRecovery.value = null
   loading.value = true
@@ -874,20 +873,19 @@ async function handleBuy() {
       trackCheckoutJourneyPhase(submittingJourney, { phase: 'submitted' })
     }
 
-    const response = await topup(amountCents)
+    const response = await topup(amountCents, attempt.signal)
     if (!response) {
       if (isCurrentAttempt()) paymentSubmitted.value = false
       reportTerminal(attemptStartedAt, {
         stage: 'failed',
         outcome: 'failure',
-        failure_category: 'unknown',
+        failure_category: attempt.signal.aborted
+          ? 'stale_operation'
+          : 'unknown',
       })
       return
     }
 
-    // Only correlate the response to the journey that submitted it: the user
-    // may have closed this dialog and started another journey while the
-    // request was in flight, and that later journey must not be bound here.
     const submittingJourneyStillActive =
       submittingJourney !== null &&
       getActiveCheckoutJourney()?.journey_id === submittingJourney.journey_id
@@ -984,6 +982,7 @@ let stopDefaultCardReturnRefresh: (() => void) | null = null
 watch(
   billingWorkspace,
   () => {
+    purchaseAttempt?.abort()
     checkoutScope?.abort()
     stopPayOfferOnCardReturn()
   },
@@ -991,6 +990,7 @@ watch(
 )
 onUnmounted(() => {
   unmounted = true
+  purchaseAttempt?.abort()
   checkoutScope?.abort()
   stopPayOfferOnCardReturn()
 })

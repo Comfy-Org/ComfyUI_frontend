@@ -37,6 +37,7 @@ import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/b
 import {
   failedTopup,
   fakeBillingSdk,
+  serverCode,
   settledTopup,
 } from '@/platform/billing/sdk/billingSdkTestUtils'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
@@ -847,6 +848,82 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await screen.findByText(/Contact support to add credits/),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
+  })
+
+  it.for([400, 422])(
+    'stops SDK payment dispatch when the pending quote refuses tax with %s',
+    async (httpStatus) => {
+      const { sdk } = fakeBillingSdk()
+      mockCreateBillingSdk.mockReturnValue(sdk)
+      vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
+      let refuse = () => {}
+      vi.mocked(sdk.topup.quoteTopup).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            refuse = () =>
+              resolve({
+                status: 'error',
+                code: 'REQUEST_FAILED',
+                httpStatus,
+                serverCode: serverCode('TOPUP_TAX_CLASSIFICATION_REQUIRED'),
+              })
+          }),
+      )
+      const submit = vi.mocked(sdk.topup.createTopupCheckout)
+      let finish = () => {}
+      submit.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ status: 'error', code: 'SUPERSEDED' })
+          }),
+      )
+      renderWithBalance(NEGATIVE_BALANCE)
+      await waitFor(() => expect(sdk.topup.quoteTopup).toHaveBeenCalledOnce())
+      await clickAddCredits()
+      await userEvent.click(screen.getByRole('button', { name: 'Pay $114.00' }))
+      expect(submit).toHaveBeenCalledOnce()
+      const input = submit.mock.calls[0][0]
+      expect(input.signal).toBeUndefined()
+
+      refuse()
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(input.dispatchSignal?.aborted).toBe(true)
+      finish()
+      await waitFor(() =>
+        expect(billingEvents('topup').at(-1)).toMatchObject({
+          stage: 'failed',
+          failure_category: 'stale_operation',
+        }),
+      )
+      expect(useToast().error).not.toHaveBeenCalled()
+      expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+    },
+  )
+
+  it('keeps an accepted legacy payment after stopping new dispatch on a late tax refusal', async () => {
+    const { quote, refuse } = holdBalanceQuote()
+    const submit = vi.mocked(mockBillingContext().topup)
+    let accept = () => {}
+    submit.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          accept = () => resolve(topupResponse('completed'))
+        }),
+    )
+    renderWithBalance(NEGATIVE_BALANCE)
+    await waitFor(() => expect(quote).toHaveBeenCalledOnce())
+    await clickAddCredits()
+    await userEvent.click(screen.getByRole('button', { name: 'Pay $114.00' }))
+
+    refuse()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      11_400,
+      expect.objectContaining({ aborted: true }),
+    )
+    accept()
+    await waitFor(() => expect(useDialogStore().closeDialog).toHaveBeenCalled())
+    expect(useToast().success).toHaveBeenCalled()
   })
 
   it('drops a superseded refusal when the amount returns to its original value before debounce', async () => {
@@ -2104,7 +2181,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           }),
         )
         expect(mockBillingContext().topup).toHaveBeenCalledTimes(2)
-        expect(mockBillingContext().topup).toHaveBeenLastCalledWith(5000)
+        expect(mockBillingContext().topup).toHaveBeenLastCalledWith(
+          5000,
+          expect.any(AbortSignal),
+        )
         expect(listCards).not.toHaveBeenCalled()
       })
 
@@ -2182,7 +2262,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           ).toBeEnabled(),
         )
         expect(mockBillingContext().topup).toHaveBeenCalledTimes(1)
-        expect(mockBillingContext().topup).toHaveBeenCalledWith(5000)
+        expect(mockBillingContext().topup).toHaveBeenCalledWith(
+          5000,
+          expect.any(AbortSignal),
+        )
       })
 
       it('does not retry Pay after Back leaves confirmation', async () => {
@@ -2203,7 +2286,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
           ).toBeEnabled(),
         )
         expect(mockBillingContext().topup).toHaveBeenCalledTimes(1)
-        expect(mockBillingContext().topup).toHaveBeenCalledWith(5000)
+        expect(mockBillingContext().topup).toHaveBeenCalledWith(
+          5000,
+          expect.any(AbortSignal),
+        )
       })
 
       it.for([

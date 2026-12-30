@@ -117,8 +117,12 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
         await expect(dialog.autoTopUpCheckbox).toBeChecked()
         expect(checkoutKeys).toHaveLength(1)
 
+        const checkoutPage = page.context().waitForEvent('page')
         await dialog.continueButton.click()
 
+        await expect(await checkoutPage).toHaveURL(
+          AUTO_TOP_UP_CHECKOUT.checkout_url,
+        )
         await expect(dialog.openedHeading).toBeVisible()
         expect(checkoutKeys).toHaveLength(2)
         expect(new Set(checkoutKeys).size).toBe(2)

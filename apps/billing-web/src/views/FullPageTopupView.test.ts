@@ -1942,12 +1942,22 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     },
   )
 
-  async function retryWhileQuotePending(topupQuote: TopupQuoteResult) {
+  async function retryWhileQuotePending(
+    topupQuote: TopupQuoteResult,
+    previousFailure?: BillingOperationState,
+  ) {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const scenario = renderWithPendingQuote(
       { topupQuote, paymentMethods: { status: 'ok', value: [VISA] } },
       { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 },
     )
+    if (previousFailure) {
+      scenario.read.mockResolvedValue(purchaseRead('open', previousFailure.id))
+      scenario.fake.recover.mockResolvedValueOnce({
+        status: 'ok',
+        value: previousFailure,
+      })
+    }
     await userEvent.click(
       await screen.findByRole('button', { name: 'Try again' }),
     )
@@ -2105,8 +2115,12 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     workspaceOperation: BillingOperationState | undefined,
     recheck: TopupPurchaseResult,
     bound?: BillingOperationState,
+    previousFailure?: BillingOperationState,
   ) {
-    const { fake, firstQuote, read } = await retryWhileQuotePending(PAYS_ONCE)
+    const { fake, firstQuote, read } = await retryWhileQuotePending(
+      PAYS_ONCE,
+      previousFailure,
+    )
     await waitFor(() => expect(payButton()).toBeEnabled())
     fake.createInteractiveTopup.mockResolvedValueOnce(NO_ANSWER)
     const earlier = deferred<Awaited<ReturnType<typeof fake.recover>>>()
@@ -2127,17 +2141,28 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     return fake
   }
 
+  const previousFailure = {
+    ...failedOperation('card_declined', 'op_old'),
+    kind: 'topup',
+  } as const
   const workspaceRecoveries = [
     { source: 'an unrelated receipt', operation: unrelatedReceipt },
     { source: 'no operation', operation: undefined },
+    {
+      source: 'the purchase’s previous failure',
+      operation: previousFailure,
+      previous: previousFailure,
+    },
   ]
 
   it.for(workspaceRecoveries)(
     'shows support when a quote refuses while recovery returns $source and the purchase stays open',
-    async ({ operation }) => {
+    async ({ operation, previous }) => {
       const fake = await refuseDuringPayRecovery(
         operation,
         purchaseRead('open'),
+        undefined,
+        previous,
       )
 
       await expectSupportOnly()
@@ -2151,8 +2176,11 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     id: 'op_bound',
   }
 
-  async function recoverUnansweredPay(operation?: BillingOperationState) {
-    const scenario = await retryWhileQuotePending(PAYS_ONCE)
+  async function recoverUnansweredPay(
+    operation?: BillingOperationState,
+    previous?: BillingOperationState,
+  ) {
+    const scenario = await retryWhileQuotePending(PAYS_ONCE, previous)
     const { fake } = scenario
     await waitFor(() => expect(payButton()).toBeEnabled())
     fake.createInteractiveTopup.mockResolvedValueOnce(NO_ANSWER)
@@ -2167,25 +2195,46 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     kind: 'topup',
   } as const
 
-  it('keeps the unanswered purchase key when workspace recovery returns an unrelated failure', async () => {
-    const { fake } = await recoverUnansweredPay(unrelatedFailure)
-    await waitFor(() => expect(payButton()).toBeEnabled())
-    fake.createInteractiveTopup.mockResolvedValueOnce(SUCCEEDED)
+  it.for([
+    {
+      source: 'an unrelated failure',
+      operation: unrelatedFailure,
+      previous: undefined,
+    },
+    {
+      source: 'the purchase’s previous failure',
+      operation: previousFailure,
+      previous: previousFailure,
+    },
+  ])(
+    'keeps the unanswered purchase key when recovery returns $source',
+    async ({ operation, previous }) => {
+      const { fake } = await recoverUnansweredPay(operation, previous)
+      await waitFor(() => expect(payButton()).toBeEnabled())
+      fake.createInteractiveTopup.mockResolvedValueOnce(SUCCEEDED)
 
-    await userEvent.click(payButton())
+      await userEvent.click(payButton())
 
-    expect(fake.createInteractiveTopup).toHaveBeenCalledTimes(2)
-    const [first, retry] = fake.createInteractiveTopup.mock.calls
-    expect(retry).toStrictEqual(first)
-  })
+      expect(fake.createInteractiveTopup).toHaveBeenCalledTimes(2)
+      const [first, retry] = fake.createInteractiveTopup.mock.calls
+      expect(retry).toStrictEqual(first)
+    },
+  )
 
   it.for([
     ...workspaceRecoveries,
-    { source: 'an unrelated failure', operation: unrelatedFailure },
+    {
+      source: 'an unrelated failure',
+      operation: unrelatedFailure,
+      previous: undefined,
+    },
   ])(
     'finds a paid purchase when a quote refuses after recovery returned $source',
-    async ({ operation }) => {
-      const { fake, firstQuote, read } = await recoverUnansweredPay(operation)
+    async ({ operation, previous }) => {
+      const { fake, firstQuote, read } = await recoverUnansweredPay(
+        operation,
+        previous,
+      )
       await waitFor(() => expect(payButton()).toBeEnabled())
       read.mockResolvedValue(purchaseRead('paid', paidAfterRetry.id))
       fake.recover.mockImplementation(async (options) => ({
@@ -2233,11 +2282,12 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
 
   it.for(workspaceRecoveries)(
     'shows only the newly bound receipt when a quote refuses while recovery returns $source',
-    async ({ operation }) => {
+    async ({ operation, previous }) => {
       const fake = await refuseDuringPayRecovery(
         operation,
         purchaseRead('paid', paidAfterRetry.id),
         paidAfterRetry,
+        previous,
       )
 
       const receipt = await screen.findByTestId('checkout-ending-receipt')
@@ -2250,7 +2300,7 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
 
   it.for(workspaceRecoveries)(
     'keeps watching a newly bound payment when a quote refuses while recovery returns $source',
-    async ({ operation }) => {
+    async ({ operation, previous }) => {
       const fake = await refuseDuringPayRecovery(
         operation,
         purchaseRead('processing', paidAfterRetry.id),
@@ -2261,6 +2311,7 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
           }),
           id: paidAfterRetry.id,
         },
+        previous,
       )
       await screen.findByRole('heading', { name: 'Payment in progress' })
       expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
@@ -4329,37 +4380,71 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     )
   })
 
-  it('after an unanswered Pay whose attempt the purchase reports failed, the same card pays again under a new key', async () => {
+  it('keeps the new key if recovery repeats a decline seen on this page', async () => {
     const { fake, purchase } = renderPurchase(purchaseRead('open'))
+    const declined = {
+      ...failedOperation('card_declined', 'op_declined'),
+      kind: 'topup',
+      phase: 'failed',
+      declineReason: 'card_declined',
+      retryable: true,
+    } as const
     fake.createInteractiveTopup
+      .mockResolvedValueOnce({ status: 'declined', operation: declined })
       .mockResolvedValueOnce(NO_ANSWER)
       .mockResolvedValueOnce(SUCCEEDED)
     await screen.findByText('Add credits · Acme Team')
-    purchase.read = purchaseRead('open', 'op_topup')
-    fake.recover.mockResolvedValue({
-      status: 'ok',
-      value: {
-        ...failedOperation('card_declined', 'op_topup'),
-        kind: 'topup',
-        phase: 'failed',
-        declineReason: 'card_declined',
-        retryable: true,
-      },
-    })
+    await userEvent.click(payButton())
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('Payment declined'),
+    )
+    purchase.read = purchaseRead('open', declined.id)
+    fake.recover.mockResolvedValue({ status: 'ok', value: declined })
 
     await userEvent.click(payButton())
     await waitFor(() => expect(payButton()).toBeEnabled())
     await userEvent.click(payButton())
 
-    await waitFor(() =>
-      expect(fake.createInteractiveTopup).toHaveBeenCalledTimes(2),
-    )
-    const [first, next] = fake.createInteractiveTopup.mock.calls.map(
-      ([request]) => request,
-    )
-    expect(next.payment).toStrictEqual(first.payment)
-    expect(next.idempotencyKey).not.toBe(first.idempotencyKey)
+    expect(fake.createInteractiveTopup).toHaveBeenCalledTimes(3)
+    const [first, second, retry] = fake.createInteractiveTopup.mock.calls
+    expect(second[0].idempotencyKey).not.toBe(first[0].idempotencyKey)
+    expect(retry).toStrictEqual(second)
   })
+
+  it.for([undefined, 'op_old'])(
+    'starts a new key after recovery finds a newly failed operation, previously %s',
+    async (previous) => {
+      const { fake, purchase } = renderPurchase(purchaseRead('open', previous))
+      fake.createInteractiveTopup
+        .mockResolvedValueOnce(NO_ANSWER)
+        .mockResolvedValueOnce(SUCCEEDED)
+      await screen.findByText('Add credits · Acme Team')
+      purchase.read = purchaseRead('open', 'op_topup')
+      fake.recover.mockResolvedValue({
+        status: 'ok',
+        value: {
+          ...failedOperation('card_declined', 'op_topup'),
+          kind: 'topup',
+          phase: 'failed',
+          declineReason: 'card_declined',
+          retryable: true,
+        },
+      })
+
+      await userEvent.click(payButton())
+      await waitFor(() => expect(payButton()).toBeEnabled())
+      await userEvent.click(payButton())
+
+      await waitFor(() =>
+        expect(fake.createInteractiveTopup).toHaveBeenCalledTimes(2),
+      )
+      const [first, next] = fake.createInteractiveTopup.mock.calls.map(
+        ([request]) => request,
+      )
+      expect(next.payment).toStrictEqual(first.payment)
+      expect(next.idempotencyKey).not.toBe(first.idempotencyKey)
+    },
+  )
 
   it('says nothing was charged when Cloud ended the purchase’s attempt unpaid, and the same card pays again under a new key', async () => {
     const { fake } = renderPurchase(purchaseRead('open'))
