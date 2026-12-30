@@ -1,5 +1,7 @@
 import { writeFileSync } from 'node:fs'
 
+import { format } from 'oxfmt'
+
 import { errorCatalog } from '../src/locales/en/main.json'
 import * as ids from '../src/platform/workflowErrors/errorCatalog/catalogIds'
 
@@ -28,19 +30,21 @@ for (const key of Object.keys(errorCatalog.missingErrors)) {
   add(key, `errorCatalog.missingErrors.${key}`)
 }
 
-writeFileSync(
-  new URL(
-    '../src/platform/workflowErrors/errorCatalog/error-catalog.json',
-    import.meta.url,
+const catalog = {
+  schema_version: 1,
+  entries: Object.fromEntries(
+    [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   ),
-  JSON.stringify(
-    {
-      schema_version: 1,
-      entries: Object.fromEntries(
-        [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-      ),
-    },
-    null,
-    2,
-  ) + '\n',
+}
+const output = new URL(
+  '../src/platform/workflowErrors/errorCatalog/error-catalog.json',
+  import.meta.url,
 )
+const { code, errors } = await format(
+  'error-catalog.json',
+  JSON.stringify(catalog),
+  { printWidth: 80 },
+)
+if (errors.length)
+  throw new Error(errors.map((error) => error.message).join('\n'))
+writeFileSync(output, code)
