@@ -1525,7 +1525,7 @@
   },
   "layerEditor": {
     "title": "Kompositör",
-    "webglUnavailable": "WebGL är inte tillgängligt – arbetsytan kan inte återge",
+    "webglUnavailable": "WebGL är inte tillgängligt – arbetsytan kan inte renderas.",
     "loadFailed": "Det gick inte att läsa in lager",
     "needsTwoImages": "Lagerredigeraren behöver minst två utdatabilder",
     "layersFailedToLoad": "Ett lager kunde inte läsas in | {count} lager kunde inte läsas in",
@@ -2459,7 +2459,7 @@
   },
   "apiNodesSignInDialog": {
     "title": "Inloggning krävs för att använda API-noder",
-    "message": "Det här arbetsflödet innehåller API-noder, som kräver att du är inloggad på ditt konto för att kunna köras.",
+    "message": "Partnernoder körs hos tredjepartstjänster och använder krediter från ditt konto. Logga in för att ansluta ditt konto.",
     "partnerNodesInWorkflow": "Partnernoder i det här arbetsflödet",
     "whatArePartnerNodes": "Vad är partnernoder?",
     "tooltip": "Partnernoder körs på tjänster från tredje part. De använder krediter, vilket är den enda avgiftsbelagda delen av Comfy.",
@@ -3035,7 +3035,7 @@
       "auth/popup-closed-by-user": "Inloggningsfönstret stängdes innan inloggningen var klar. Försök igen.",
       "auth/cancelled-popup-request": "Ett annat inloggningsfönster var redan öppet, så detta avbröts. Försök igen.",
       "auth/popup-blocked": "Din webbläsare blockerade inloggningsfönstret. Tillåt popupfönster för webbplatsen och försök igen.",
-      "auth/account-exists-with-different-credential": "Det finns redan ett konto med denna e-postadress, men det använder en annan inloggningsmetod. Logga in på samma sätt som när kontot skapades.",
+      "auth/account-exists-with-different-credential": "Det gick inte att logga in med den här metoden. Prova ett annat inloggningsalternativ eller återställ lösenordet för att fortsätta.",
       "generic": "Något gick fel när du skulle loggas in. Försök igen.",
       "signupBlocked": "Det gick inte att skapa kontot just nu. Försök igen senare. Om problemet kvarstår, skicka e-post till support{'@'}comfy.org."
     },
@@ -3463,7 +3463,7 @@
     "outOfCreditsTitle": "Du har slut på krediter. Krediter fyller på {date}",
     "outOfCreditsTitleNoDate": "Du har slut på krediter",
     "outOfCreditsDescription": "Lägg till fler krediter för att fortsätta generera.",
-    "additionalCreditsTooltip": "Krediter som du lägger till ovanpå ditt abonnemang. Används efter att månatliga krediter har tagit slut. Var och en löper ut ett år efter köpet.",
+    "additionalCreditsTooltip": "Krediter som du lägger till utöver abonnemanget. De används när abonnemangets krediter är slut. Varje kreditpåfyllning löper ut ett år efter köpet.",
     "monthlyCreditsInfo": "Dessa krediter uppdateras varje månad och rullar inte över",
     "nextBillingCycle": "Debiteringscykel",
     "yourPlanIncludes": "Ditt abonnemang inkluderar:",
@@ -5715,7 +5715,7 @@
         "toastMessageOneOss": "{nodeName} saknar en nödvändig modellfil.",
         "toastMessageManyCloud": "Vissa modeller stöds inte. Välj andra.",
         "toastMessageManyOss": "{count} modellfiler saknas.",
-        "displayMessageDeployment": "De här modellerna finns inte på {deployment}. Öppna noden för att välja en modell som finns där.",
+        "displayMessageDeployment": "De här modellerna finns inte på {deployment}. Lägg till dem i dess bygge eller öppna noden för att välja en modell som finns där.",
         "toastTitleOneDeployment": "{modelName} finns inte på {deployment}",
         "toastTitleManyDeployment": "Modellerna finns inte på {deployment}",
         "toastMessageOneDeployment": "Välj en annan modell eller en driftsättning som har den.",
@@ -6585,8 +6585,8 @@
   "agent": {
     "title": "Comfy Agent",
     "loadFailed": "Agentpanelen kunde inte läsas in.",
-    "runNotice": "Agenten kan ändra grafen. Du måste klicka på Kör för att köra arbetsflödet.",
-    "runNoticeExpanded": "Agenten kan ändra ditt arbetsflöde. Du måste klicka på Kör för att köra det.",
+    "runNotice": "Agenten kan ändra grafen. Använd Körbehörigheter i verktygsfältet i meddelanderutan för att styra om agenten ska fråga före körning.",
+    "runNoticeExpanded": "Agenten kan ändra ditt arbetsflöde. Använd Körbehörigheter i verktygsfältet i meddelanderutan för att styra om agenten ska fråga före körning.",
     "runApproval": {
       "lead": "Det här verktyget vill köra arbetsflödet:",
       "question": "Godkänner du?",
@@ -6707,7 +6707,7 @@
     "sendBusy": "Ett meddelande håller redan på att skickas",
     "malformedEvent": "Agenten skickade en händelse som panelen inte kunde läsa",
     "coachTitle": "Träffa agenten",
-    "coachBody": "Be den bygga eller redigera grafer.",
+    "coachBody": "Beskriv dina idéer och be agenten bygga och köra arbetsflöden. Den kan se din arbetsyta och dina filer.",
     "downloadAssets": "Hämta resurser",
     "toolOpenedNewTab": "Öppnade en ny flik",
     "toolSwitchedTabs": "Bytte flik",
@@ -6820,7 +6820,7 @@
     "retryAfterSeconds": "Du kan försöka igen om {seconds} s.",
     "coachProgress": "{current} av {total}",
     "coachWorkflowTitle": "Agenten redigerar arbetsflödet du visar",
-    "coachWorkflowBody": "Det följer dina flikar tills du skickar ett meddelande, väljer ett arbetsflöde eller lägger till en nodreferens.",
+    "coachWorkflowBody": "Varje arbetsflödesflik har egna chattar. När du byter flik visas den flikens chatt.",
     "coachHistoryTitle": "Fortsätt där du slutade",
     "coachHistoryBody": "Tidigare chattar sparas här. Öppna en för att granska den eller fortsätt arbeta med agenten.",
     "toolOpeningNewTab": "Öppnar en ny flik",
@@ -6884,7 +6884,7 @@
         "subscriptionRequired": "Du har slut på tillgängliga krediter.",
         "member": "Arbetsytan har använt alla sina krediter. Be arbetsytans ägare att lägga till fler.",
         "salesManaged": "Arbetsytan faktureras via teamet för ditt konto hos Comfy. Kontakta dem för att lägga till krediter.",
-        "local": "Du har använt ditt kreditsaldo. Lägg till krediter för att hålla agenten igång."
+        "local": "Ditt konto har inga krediter tillgängliga för agenten. Lägg till krediter för att använda den."
       },
       "addCredits": "Lägg till krediter",
       "subscribe": "Prenumerera",

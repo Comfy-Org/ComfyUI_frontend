@@ -67,7 +67,7 @@
   },
   "Comfy_DisableFloatRounding": {
     "name": "Inaktivera standardavrundning för flyttalswidgetar.",
-    "tooltip": "(kräver sidomladdning) Det går inte att inaktivera avrundning när den anges av noden i bakänden."
+    "tooltip": "Utfasad. Inställningen har inte längre någon effekt. Flyttalsfält hämtar antal decimaler och avrundning från noden."
   },
   "Comfy_DisableSliders": {
     "name": "Inaktivera reglage för nodwidgetar"
