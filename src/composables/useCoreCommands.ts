@@ -58,7 +58,6 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -210,8 +209,8 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Save',
       category: 'essentials' as const,
       function: async () => {
-        const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
-        if (!canWriteWorkflow(workflow)) return
+        const workflow = useWorkflowStore().activeWorkflow
+        if (!workflow || !canWriteWorkflow(workflow)) return
         await workflowService.saveWorkflow(workflow)
       },
     },
@@ -233,7 +232,8 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'essentials' as const,
       function: async () => {
         if (!can('project.workflow', 'write_own')) return
-        const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
+        const workflow = useWorkflowStore().activeWorkflow
+        if (!workflow) return
         await workflowService.saveWorkflowAs(workflow)
       },
     },
