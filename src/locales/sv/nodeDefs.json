@@ -3060,7 +3060,7 @@
     "inputs": {
       "model": {
         "name": "modell",
-        "tooltip": "Modellen som kontextfönster ska användas på under sampling."
+        "tooltip": "Modellen som kontextfönstren ska tillämpas på under sampling."
       },
       "context_length": {
         "name": "kontextlängd",
@@ -3084,7 +3084,7 @@
       },
       "fuse_method": {
         "name": "sammanfogningsmetod",
-        "tooltip": "Metoden som används för att sammanfoga kontextfönstren."
+        "tooltip": "Metod för att sammanfoga kontextfönstren."
       },
       "dim": {
         "name": "dimension",
@@ -3092,7 +3092,7 @@
       },
       "freenoise": {
         "name": "FreeNoise",
-        "tooltip": "Om FreeNoise-brusblandning ska användas, vilket förbättrar fönstersammanslagningen."
+        "tooltip": "Om FreeNoise ska blanda bruset för att förbättra övergångarna mellan fönstren."
       },
       "cond_retain_index_list": {
         "name": "indexlista för bevarad konditionering",
@@ -3100,7 +3100,7 @@
       },
       "split_conds_to_windows": {
         "name": "dela konditioneringar till fönster",
-        "tooltip": "Om flera konditioneringar (skapade av ConditionCombine) ska delas till varje fönster baserat på regionindex."
+        "tooltip": "Om flera konditioneringar från ConditionCombine ska delas upp per fönster efter regionindex."
       },
       "latent_retain_index_list": {
         "name": "indexlista för bevarade latenter",
@@ -10668,7 +10668,7 @@
     "inputs": {
       "model": {
         "name": "modell",
-        "tooltip": "Modellen som kontextfönster ska tillämpas på vid sampling."
+        "tooltip": "Modellen som kontextfönstren ska tillämpas på under sampling."
       },
       "context_length": {
         "name": "kontextlängd",
@@ -10692,11 +10692,11 @@
       },
       "fuse_method": {
         "name": "sammanslagningsmetod",
-        "tooltip": "Metoden som ska användas för att sammanfoga kontextfönstren."
+        "tooltip": "Metod för att sammanfoga kontextfönstren."
       },
       "freenoise": {
         "name": "FreeNoise",
-        "tooltip": "Om FreeNoise-brusblandning ska tillämpas, vilket förbättrar fönsterblandningen."
+        "tooltip": "Om FreeNoise ska blanda bruset för att förbättra övergångarna mellan fönstren."
       },
       "retain_first_frame": {
         "name": "behåll första bildruta",
@@ -10704,12 +10704,12 @@
       },
       "split_conds_to_windows": {
         "name": "dela konditioneringar till fönster",
-        "tooltip": "Om flera konditioneringar (skapade av ConditionCombine) ska delas till varje fönster utifrån regionsindex."
+        "tooltip": "Om flera konditioneringar från ConditionCombine ska delas upp per fönster efter regionindex."
       }
     },
     "outputs": {
       "0": {
-        "tooltip": "Modellen med kontextfönster tillämpade vid sampling."
+        "tooltip": "Modellen med kontextfönster tillämpade under sampling."
       }
     }
   },
@@ -12191,7 +12191,7 @@
       },
       "animation_type": {
         "name": "Animeringstyp",
-        "tooltip": "Förskjutning som procent av bildstorleken eller i bildpunkter."
+        "tooltip": "biped för en humanoid, quadruped för ett fyrbent djur. Rigging Check anger vilket som passar."
       }
     },
     "outputs": {
@@ -17770,11 +17770,11 @@
       },
       "version": {
         "name": "version",
-        "tooltip": "Beskriv vilken textur som ska extraheras från bilden, exempelvis \"väggen\"."
+        "tooltip": "v1_pro (Vectorizer Pro) ger renare SVG-filer med jämna kurvor, raka linjer och skarpa hörn. Passar bäst för bokstäver och detaljerade former."
       },
       "shape_stacking": {
         "name": "Stapling av former",
-        "tooltip": "Hur mycket indatabilden ska förändras."
+        "tooltip": "hierarchical lägger former i lager ovanpå varandra. cut_out skapar former som aldrig överlappar och passar för plottrar, vinylskärare och screentryck."
       }
     },
     "outputs": {
@@ -18022,7 +18022,7 @@
       },
       "texture": {
         "name": "textur",
-        "tooltip": "Valfri källbild. Ensam ger den img2img, med mask ger den inpaint."
+        "tooltip": "Visas i stället för nätets egen textur, exempelvis utdata från Bake Texture From Views utan Apply Texture to Mesh."
       }
     },
     "outputs": {
@@ -21098,11 +21098,11 @@
       },
       "solid": {
         "name": "Fylld volym",
-        "tooltip": "Upp till 3 videor som anges i prompten som {'@'}Video1..{'@'}Video3 i anslutningsordning. 2–15 sekunder vardera, totalt 15 sekunder. Debiteras per sekund."
+        "tooltip": "Fyll insidan utifrån gaussfördelningarnas orientering för en enda sluten yta. Avstängt ger den råa densitetskonturen, som behåller en dold innervägg bakom ytan."
       },
       "fill": {
         "name": "Fyll",
-        "tooltip": "Upp till 3 klipp som anges som {'@'}Audio1..{'@'}Audio3. 2–15 sekunder vardera, totalt 15 sekunder. När de kopieras till utdata spelas de i anslutningsordning före ljudet från anslutna videor, oavsett vilket nummer prompten anger."
+        "tooltip": "Gäller bara Solid. Kostnaden för att stänga en öppning i förhållande till att följa ytan. Lägre värden stänger större öppningar. Omkring 3 tätar ihåliga objekt men lägger också lock på koppar och kragar."
       }
     },
     "outputs": {
@@ -22433,7 +22433,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Spekulativ avkodning med kontrollpunktens huvud för förutsägelse av flera token. Har ingen effekt utan MTP-vikter. auto anpassar utkastets djup och bredd efter observerade tokenmatchningar och körkostnad. 2–5 låser ett konstant utkastdjup. Trädlägen låser både bredd och djup. Samplad utdata förblir korrekt fördelad men skiljer sig från utdata utan MTP för samma slumptal."
+        "tooltip": "Spekulativ avkodning. auto använder adaptiv inbyggd MTP när den finns. dflash8 och dflash16 låser verifieringsbredden för medföljande DFlash. dflash auto anpassar sig mellan dem. off använder vanlig generering. Samplat resultat skiljer sig från vanlig generering med samma frö."
       },
       "system_prompt": {
         "name": "system_prompt",
@@ -22515,7 +22515,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Spekulativ avkodning med kontrollpunktens huvud för förutsägelse av flera token. Har ingen effekt utan MTP-vikter. auto anpassar utkastets djup och bredd efter observerade tokenmatchningar och körkostnad. 2–5 låser ett konstant utkastdjup. Trädlägen låser både bredd och djup. Samplad utdata förblir korrekt fördelad men skiljer sig från utdata utan MTP för samma slumptal."
+        "tooltip": "Spekulativ avkodning. auto använder adaptiv inbyggd MTP när den finns. dflash8 och dflash16 låser verifieringsbredden för medföljande DFlash. dflash auto anpassar sig mellan dem. off använder vanlig generering. Samplat resultat skiljer sig från vanlig generering med samma frö."
       },
       "system_prompt": {
         "name": "system_prompt",
@@ -23555,7 +23555,7 @@
       },
       "compress_geometry": {
         "name": "komprimera geometri",
-        "tooltip": "Tillämpa geometribaserad komprimering. Dekomprimera före redigering."
+        "tooltip": "Använd meshopt-komprimering av geometrin (EXT_meshopt_compression). Filerna blir mindre, men ComfyUI:s 3D-förhandsvisning kan inte visa dem. Dekomprimera före redigering."
       }
     },
     "outputs": {
@@ -23614,7 +23614,7 @@
       },
       "compress_geometry": {
         "name": "komprimera geometri",
-        "tooltip": "Tillämpa geometribaserad komprimering. Dekomprimera före redigering."
+        "tooltip": "Använd meshopt-komprimering av geometrin (EXT_meshopt_compression). Filerna blir mindre, men ComfyUI:s 3D-förhandsvisning kan inte visa dem. Dekomprimera före redigering."
       }
     },
     "outputs": {
@@ -23668,7 +23668,7 @@
       },
       "compress_geometry": {
         "name": "komprimera geometri",
-        "tooltip": "Tillämpa geometribaserad komprimering. Dekomprimera före redigering."
+        "tooltip": "Använd meshopt-komprimering av geometrin (EXT_meshopt_compression). Filerna blir mindre, men ComfyUI:s 3D-förhandsvisning kan inte visa dem. Dekomprimera före redigering."
       }
     },
     "outputs": {
@@ -26285,7 +26285,7 @@
     "inputs": {
       "model": {
         "name": "modell",
-        "tooltip": "Modellen som kontextfönster ska användas på under sampling."
+        "tooltip": "Modellen som kontextfönstren ska tillämpas på under sampling."
       },
       "context_length": {
         "name": "kontextlängd",
@@ -26309,11 +26309,11 @@
       },
       "fuse_method": {
         "name": "sammanfogningsmetod",
-        "tooltip": "Metoden som ska användas för att sammanfoga kontextfönstren."
+        "tooltip": "Metod för att sammanfoga kontextfönstren."
       },
       "freenoise": {
         "name": "freenoise",
-        "tooltip": "Om FreeNoise-brusblandning ska användas, vilket förbättrar blandningen av fönster."
+        "tooltip": "Om FreeNoise ska blanda bruset för att förbättra övergångarna mellan fönstren."
       },
       "retain_first_frame": {
         "name": "behåll första bildrutan",
@@ -26321,12 +26321,12 @@
       },
       "split_conds_to_windows": {
         "name": "dela villkor till fönster",
-        "tooltip": "Om flera villkor (skapade av ConditionCombine) ska delas upp till varje fönster utifrån regionindex."
+        "tooltip": "Om flera konditioneringar från ConditionCombine ska delas upp per fönster efter regionindex."
       }
     },
     "outputs": {
       "0": {
-        "tooltip": "Modellen med kontextfönster använda under sampling."
+        "tooltip": "Modellen med kontextfönster tillämpade under sampling."
       }
     }
   },
@@ -30519,7 +30519,7 @@
       },
       "vae": {
         "name": "VAE",
-        "tooltip": "1080p, 2k och 4k skalar upp videon från 768p. 2k är begränsat till 150 sekunder och 4k till 60 sekunder."
+        "tooltip": "Kodning av bilderna som latenta referenser för redigeringens LoRA."
       },
       "edit_format": {
         "name": "redigeringsformat",
@@ -30530,7 +30530,7 @@
       },
       "image_strength": {
         "name": "Bildstyrka",
-        "tooltip": "Beskriver vad videon visar. Upp till 5 000 tecken."
+        "tooltip": "Skalar hur mycket modellen tar hänsyn till bilderna som textkodaren ser, med ai-toolkit-format eller utan VAE. 0 ignorerar dem, 1 lämnar dem oförändrade och värden över 1 betonar dem."
       }
     },
     "outputs": {
@@ -34236,7 +34236,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "'less' ger färre och mindre gester. Rörelseprompten har företräde där de överlappar."
+        "tooltip": "Beskriv redigeringen. Stillbilderna styr resultatet, så standardvärdet fungerar när de visar ändringen."
       },
       "seed": {
         "name": "Slumpfrö",
@@ -34248,7 +34248,7 @@
       },
       "stills": {
         "name": "Stillbilder",
-        "tooltip": "Gester, uttryck, hållning och kamerarörelse."
+        "tooltip": "Hur många redigerade stillbilder som ska fästas i klippet. En vid bildruta 0 räcker för en sammanhängande sekvens. Lägg till en direkt efter varje klipp och en där en panorering visar nytt innehåll."
       },
       "edit_strength": {
         "name": "Redigeringsstyrka",
@@ -34296,7 +34296,7 @@
     "inputs": {
       "aspect_ratio": {
         "name": "bildförhållande",
-        "tooltip": "Svaret är ja när sannolikheten för ja är minst detta värde. Tydliga svar ligger nära 0 eller 1."
+        "tooltip": "auto väljer bildförhållandet närmast den första bildrutan. MAGI-2 sträcker bildrutorna till det valda förhållandet."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -34348,7 +34348,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "Flash är snabbast och väljer själv antalet ansikten."
+        "tooltip": "Ange referenser som {'@'}Image1, {'@'}Video1 och {'@'}Audio1. De numreras per typ i indatas ordning och varje bild i ett bildparti räknas."
       },
       "reference_audios": {
         "name": "Referensljud",
@@ -34418,23 +34418,23 @@
       },
       "model_3d": {
         "name": "3D-modell",
-        "tooltip": "3MF öppnas i skivningsprogram. Det saknar förhandsvisning."
+        "tooltip": "En otexturerad, vattentät GLB-fil att redigera i stället för ett uppgifts-ID. Meshy avvisar texturerade filer och filer med hål. Anslut antingen denna eller meshy_task_id."
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "Remove skär reliefen efter motivets kontur. Keep bygger den på en bottenplatta."
+        "tooltip": "Beskriv formändringen i en mening. Lägg till, ta bort, förstora eller forma om en del. Hela modellen kan ändras. Använd Texture Model för färg eller material."
       },
       "reference_images": {
         "name": "referensbilder",
-        "tooltip": "GLB-, STL- eller OBJ-modell på upp till 200 MB."
+        "tooltip": "Upp till fem bilder som visar hur ändringen ska se ut."
       },
       "seed": {
         "name": "Slumpfrö",
-        "tooltip": "En texturerad GLB-modell."
+        "tooltip": "Skickas inte till Meshy. Ändra värdet för att köra redigeringen igen med samma indata."
       },
       "meshy_task_id": {
         "name": "Meshy-uppgifts-ID",
-        "tooltip": "0 använder så många färger som behövs."
+        "tooltip": "Uppgifts-ID för en otexturerad Meshy-modell från Text to Model, Image eller Multi-Image to Model med textur avstängd, eller en tidigare redigering. Texturerade modeller, Smart Topology och lågpolymodeller avvisas. Anslut antingen detta eller model_3d."
       }
     },
     "outputs": {
@@ -34444,7 +34444,7 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Flash ger en textur på 4096 px, Quality på 8192 px."
+        "tooltip": "Otexturerad GLB med många polygoner. Texture Model använder den som den är. Den överskrider riggningsgränsen och avvisas därför av Rig Model."
       }
     },
     "display_name": "Meshy: Redigera modell",
@@ -34457,7 +34457,7 @@
       },
       "image": {
         "name": "bild",
-        "tooltip": "Qwen3-VL-8B med LoRA för magiska prompter. Koda bildtexten med textkodaren utan LoRA."
+        "tooltip": "Mörka motiv på ljus bakgrund höjs. Genomskinlighet tas bort före uppladdning. Lägg därför en genomskinlig logotyp på vit bakgrund först."
       },
       "seed": {
         "name": "Slumpfrö",
@@ -34465,15 +34465,15 @@
       },
       "relief_type": {
         "name": "Relieftyp",
-        "tooltip": "0 ger girig avkodning. Standardvärdena är LoRA-modellens samplingsinställningar."
+        "tooltip": "low ger grund gravyr för lasergravyr, CNC och skyltar. high ger djupare gravyr för 3D-utskrift."
       },
       "size_mm": {
         "name": "Storlek (mm)",
-        "tooltip": "Utdatastorlek. Bara bildförhållandet används och bara utan referensbilder. Utan bredd och höjd väljer den magiska prompten inramningen själv, så en ändrad utdatastorlek kör inte om den."
+        "tooltip": "Fotots längre sida på modellen, mätt plant före eventuell böjning."
       },
       "carving_mode": {
         "name": "Gravyrmetod",
-        "tooltip": "Referensbilder. Den första är bilden som redigeras. Samma ordning som ReferenceLatent-kedjan."
+        "tooltip": "emboss höjer fotots närmaste delar. engrave skär in dem."
       },
       "base": {
         "name": "Bottensockel",
@@ -34489,7 +34489,7 @@
       },
       "color_mapping": {
         "name": "Färgkartläggning",
-        "tooltip": "Bredd i bildpunkter på blandningen från ändrade områden till referensen."
+        "tooltip": "Färglägg GLB-, OBJ-, FBX- och USDZ-filerna med fotot. STL och 3MF förblir vita."
       },
       "base_base_thickness_mm": {
         "name": "Bastjocklek (mm)"
@@ -34525,7 +34525,7 @@
       },
       "6": {
         "name": "djupkarta",
-        "tooltip": "Justera redigeringens färger så att de matchar referensen strax utanför de ändrade områdena."
+        "tooltip": "Djupkarta med hela 16-bitarsintervallet. Save Image (Advanced) skriver den som en 16-bitars PNG."
       },
       "7": {
         "name": "Förhandsvisning",
@@ -34551,7 +34551,7 @@
       },
       "3": {
         "name": "Skäl",
-        "tooltip": "Upplösningens förskjutning av schemats medelvärde: mu + alpha * log(pixels / 512^2). 0,5 för Ideogram 4, 0,25 för Ideogram 4.6."
+        "tooltip": "Varför modellen inte kan riggas eller animeras, ett skäl per rad. Tomt om det går."
       }
     },
     "display_name": "Meshy: Kontrollera riggning",
@@ -34571,7 +34571,7 @@
       },
       "extra_views": {
         "name": "Extra vyer",
-        "tooltip": "Antal kopior som fogas samman uppifrån och ned."
+        "tooltip": "Fler vyer av samma objekt i valfri ordning. Tillsammans med front_view högst fyra bilder."
       },
       "model": {
         "name": "Modell"
@@ -34581,7 +34581,7 @@
       },
       "front_view": {
         "name": "Frontvy",
-        "tooltip": "Antal kopior som fogas samman i sidled."
+        "tooltip": "Vyn som Meshy behandlar som framsida. En bild texturerar framsidan och lämnar baksidan slät. Lägg till bak- och sidovyer i extra_views för en trogen baksida."
       }
     },
     "outputs": {
@@ -34714,42 +34714,42 @@
     "inputs": {
       "context_length": {
         "name": "kontextlängd",
-        "tooltip": "Hänvisa till referensbilderna som {'@'}Image1, {'@'}Image2, ..."
+        "tooltip": "Kontextfönstrets längd i faktiska bildrutor. Måste vara 17*n + 5."
       },
       "context_overlap": {
         "name": "kontextöverlappning",
-        "tooltip": "auto följer referensbilderna eller annars prompten."
+        "tooltip": "Kontextfönstrets överlappning i faktiska bildrutor. Måste vara 17*n + 5."
       },
       "model": {
         "name": "Modell",
-        "tooltip": "Högre värden genererar fler nya detaljer. Bråkvärden interpolerar mellan referensnivåerna."
+        "tooltip": "Modellen som kontextfönstren ska tillämpas på under sampling."
       },
       "fuse_method": {
         "name": "Sammanslagningsmetod",
-        "tooltip": "Generera en serie relaterade bilder med samma figurer och stil. Med auto väljer modellen 2–10 bilder."
+        "tooltip": "Metod för att sammanfoga kontextfönstren."
       },
       "freenoise": {
         "name": "FreeNoise",
-        "tooltip": "Högst 3840x2160 i båda riktningarna, kortsidan minst 480. Upp till 3072 bildrutor vid 1080p, 2800 vid 1440p och 720 vid 4K."
+        "tooltip": "Om FreeNoise ska blanda bruset för att förbättra övergångarna mellan fönstren."
       },
       "split_conds_to_windows": {
         "name": "Dela konditionering i fönster",
-        "tooltip": "Hur många motivmasker som skickas. Med 0 frilägger LTX huvudmotivet. Börja med en mask på bildruta 0. Fler masker fördelade över klippet hjälper till att följa ett snabbt motiv."
+        "tooltip": "Om flera konditioneringar från ConditionCombine ska delas upp per fönster efter regionindex."
       },
       "sequential_steps": {
         "name": "Sekventiella steg",
-        "tooltip": "Den grova kompositionen med elementet redan placerat över videon. 20–60 bilder/s, upp till 20 sekunder, minst 448x256 och högst 3840x2176 i båda riktningarna. Upp till 761 bildrutor vid 1080p, 417 vid 1440p och 185 vid 4K."
+        "tooltip": "Steg som samplas fönster för fönster före den gemensamma avslutningen. Varje fönster fortsätter där det föregående slutar. Det håller långa text-till-video-sekvenser sammanhängande och ersätter FreeNoise. Värdet 0 samplar alla steg gemensamt."
       },
       "carry_frames": {
         "name": "Medföljande bildrutor",
-        "tooltip": "Valfritt. Beskriv den färdiga bildsekvensen, det inklistrade elementet och dess placering, ljuskällan och önskade skuggor eller reflexer. Om du nämner ett annat föremål eller en annan position lägger LTX till det."
+        "tooltip": "Bildrutor i slutet av föregående fönster som varje fönster håller fasta under de sekventiella stegen. Måste vara 17*n + 5. Värden som är minst lika stora som överlappningen behåller hela överlappningen."
       }
     },
     "display_name": "MiniMax H3: Kontextfönster",
     "description": "Ange kontextfönster för MiniMax H3. Fönstren börjar vid modellens block om 17 bildrutor för att hålla video och ljud synkroniserade.",
     "outputs": {
       "0": {
-        "tooltip": "Layouten. 20–60 bilder/s, upp till 385 bildrutor, långsidan högst 1920 och kortsidan minst 512."
+        "tooltip": "Modellen med kontextfönster tillämpade under sampling."
       }
     }
   },
@@ -34770,7 +34770,7 @@
       },
       "vae": {
         "name": "VAE",
-        "tooltip": "Beskriv renderingen. Stilbilden styr resultatet, så standardvärdet fungerar när den matchar layouten. Föremål som nämns här kan dyka upp även om de saknas i layouten."
+        "tooltip": "VAE för MiniMax-H3-Image. Med den förankras bilderna också som latenta referenser. Utan den styr de bara textkodaren."
       },
       "width": {
         "name": "bredd",
@@ -34819,11 +34819,11 @@
       },
       "enhance_prompt": {
         "name": "Förbättra prompt",
-        "tooltip": "Högst 3840x2160 i båda riktningarna. Upp till 273 bildrutor vid 1080p, 193 vid 1440p och 65 vid 4K."
+        "tooltip": "MiniMax skriver om prompten till en detaljerad scenbeskrivning före generering. Bildredigeringar förbättras alltid. När funktionen är avstängd väljer du bildförhållande eller egen storlek."
       },
       "images": {
         "name": "bilder",
-        "tooltip": "20–30 bilder/s, upp till 241 bildrutor, högst 1920x1080 i båda riktningarna."
+        "tooltip": "Valfria referensbilder att redigera eller kombinera. Ange dem i prompten som {'@'}Image1 till {'@'}Image16 i anslutningsordning. Högst 16."
       },
       "model": {
         "name": "Modell"
@@ -34838,7 +34838,7 @@
       },
       "size": {
         "name": "storlek",
-        "tooltip": "Var originalvideon placeras i den nya bildrutan. Videon fyller alltid ena sidan av bildrutan, så ankaret flyttar den bara längs den andra sidan."
+        "tooltip": "2K och 4K härleder storleken från bildförhållandet. custom anger exakt bredd och höjd."
       },
       "size_aspect_ratio": {
         "name": "bildförhållande"
@@ -35437,18 +35437,18 @@
       },
       "bounding_boxes": {
         "name": "begränsningsrutor",
-        "tooltip": "Ange referenser som {'@'}Image1, {'@'}Video1, {'@'}Audio1, numrerade per typ i indatas ordning. Varje bild i en batch räknas."
+        "tooltip": "Valfria rutor från Create Bounding Boxes som placerar objekt eller text i bilden. Positionerna är relativa till bildytan, så ange bildens bildförhållande."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
       },
       "guidance_scale": {
         "name": "vägledningsskala",
-        "tooltip": "Utdata blir så stort som ryms inom 1920x1080, 3840x2160 eller 7680x4320, med omvända mått för stående videor."
+        "tooltip": "Hur noga prompten ska följas. MOSS rekommenderar 3 till 6, med högre värden för korta prompter."
       },
       "model": {
         "name": "Modell",
-        "tooltip": "Beskriv redigeringen. Stillbilderna styr resultatet, så standardvärdet fungerar när de visar redigeringen."
+        "tooltip": "SFT återger text säkrare. Base är modellen före finjustering och har ett annat utseende."
       },
       "prompt": {
         "name": "prompt",
@@ -35462,7 +35462,7 @@
       },
       "steps": {
         "name": "steg",
-        "tooltip": "auto väljer bildförhållandet närmast den första bildrutan. MAGI-2 sträcker bildrutorna till valt förhållande."
+        "tooltip": "Färre steg går snabbare men ger färre detaljer. MOSS rekommenderar minst 50."
       },
       "watermark": {
         "name": "vattenstämpel",
@@ -35470,11 +35470,11 @@
       },
       "negative_prompt": {
         "name": "Negativ prompt",
-        "tooltip": "Hur beständigt redigeringen följer klippet. Under cirka 0,85 tonas redigeringen tillbaka mot källan. Höj värdet om en ljus- eller stiländring tonas bort."
+        "tooltip": "Vad som ska visas mindre av. Har ingen effekt vid vägledningsskala 1."
       },
       "prompt_enhance": {
         "name": "Förbättra prompt",
-        "tooltip": "Kortsidan minst 480 bildpunkter, högst 7680x4320 i båda riktningarna. Upp till 2401 bildrutor för 1080p, 601 för 4K och 241 för 8K."
+        "tooltip": "Låt MOSS skriva om prompten med fler detaljer, vilket hjälper mest för korta prompter. Resultaten varierar då även med samma frö. Används och debiteras inte när begränsningsrutor är anslutna."
       }
     },
     "outputs": {
@@ -35647,7 +35647,7 @@
       },
       "mode": {
         "name": "läge",
-        "tooltip": "Ett Video to Motion-klipp som spelas i stället för action_id. Riggen måste vara tvåbent."
+        "tooltip": "load state fortsätter ett befintligt tillstånd eller börjar tomt om det saknas. create state börjar alltid tomt och skriver över ett eventuellt befintligt tillstånd."
       }
     },
     "outputs": {
@@ -35673,11 +35673,11 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "none skär bort bakgrunden och bygger ingen platta."
+        "tooltip": "Med bilder får en kort instruktion prefixet \"Edit <Picture 1>. \". Instruktioner som börjar med \"Edit <Picture\" och redigeringsunderlag från promptförbättraren används som de är."
       },
       "vae": {
         "name": "VAE",
-        "tooltip": "Nätpunkter längs fotots längre sida. Vid 1024 är GLB cirka 50 MB och STL cirka 105 MB, vid 2048 cirka 200 MB och 420 MB. En böjning fördubblar storlekarna."
+        "tooltip": "VAE för p-h3-image. Med den förankras bilderna också som latenta referenser. Utan den styr de bara textkodaren."
       },
       "width": {
         "name": "bredd",
@@ -35731,7 +35731,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "Skickas inte till Meshy. Ändra värdet för att köra redigeringen igen med samma indata."
+        "tooltip": "Beskriv vilken textur som ska extraheras från bilden, exempelvis \"väggen\"."
       },
       "prompt_expansion": {
         "name": "Promptutökning",
@@ -35817,7 +35817,7 @@
       },
       "image": {
         "name": "bild",
-        "tooltip": "Otexturerad GLB med många polygoner. Texture Model använder den som den är. Den överskrider riggningsgränsen och avvisas därför av Rig Model."
+        "tooltip": "Valfri källbild. Enbart bild ger img2img. Med mask ger den inpaint."
       },
       "image_size": {
         "name": "Bildstorlek",
@@ -35931,7 +35931,7 @@
       },
       "image": {
         "name": "bild",
-        "tooltip": "low ger grund gravyr för lasergravyr, CNC och skyltar. high ger djupare gravyr för 3D-utskrift."
+        "tooltip": "Indatafoto eller rendering som PBR-kartorna ska härledas från."
       },
       "metalness": {
         "name": "Metalliskhet",
@@ -35993,19 +35993,19 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "Färglägg GLB-, OBJ-, FBX- och USDZ-filerna med fotot. STL och 3MF förblir vita."
+        "tooltip": "Ange referenser som {'@'}Image1, {'@'}Video1, {'@'}Audio1 eller som <Picture 1>, <Video 1>, <Audio 1>."
       },
       "reference_audios": {
         "name": "Referensljud",
-        "tooltip": "biped, quadruped eller other. Ange animation_type till quadruped i Rig Model när svaret är det."
+        "tooltip": "Upp till tre klipp som anges i prompten som {'@'}Audio1 till {'@'}Audio3. 2–15 sekunder vardera, totalt 15 sekunder. Om de kopieras till utdata spelas klippen i anslutningsordning före ljudet från anslutna videor, oavsett vilket nummer prompten anger."
       },
       "reference_images": {
         "name": "referensbilder",
-        "tooltip": "Uppgifts-ID för en färdig Meshy-modell från Text, Image eller Multi-Image to Model, Texture Model eller Edit Model."
+        "tooltip": "Upp till nio bilder som anges i prompten som {'@'}Image1 till {'@'}Image9 i anslutningsordning. Minst en bild eller video krävs."
       },
       "reference_videos": {
         "name": "referensvideor",
-        "tooltip": "Huruvida Animate Model kan animera modellen när den har riggats."
+        "tooltip": "Upp till tre videor som anges i prompten som {'@'}Video1 till {'@'}Video3 i anslutningsordning. 2–15 sekunder vardera, totalt 15 sekunder. Debiteras per sekund."
       },
       "resolution": {
         "name": "upplösning",
@@ -36021,7 +36021,7 @@
       },
       "reference_video_audio": {
         "name": "Ljud från referensvideo",
-        "tooltip": "Djupkarta med hela 16-bitarsintervallet. Save Image (Advanced) skriver den som en 16-bitars PNG."
+        "tooltip": "Ljudet från anslutna videor kopieras till utdata. Stäng av detta för nya atmosfärljud eller rörelseöverföring med ny musik. Ett talande huvud utan dialog i prompten får då påhittat tal."
       }
     },
     "outputs": {
@@ -36036,7 +36036,7 @@
     "inputs": {
       "aspect_ratio": {
         "name": "bildförhållande",
-        "tooltip": "Varför modellen inte kan riggas eller animeras, ett skäl per rad. Tomt om det går."
+        "tooltip": "auto följer en referensvideo, annars prompten. Referensbilder påverkar inte värdet."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -36137,7 +36137,7 @@
       },
       "instruction": {
         "name": "instruktion",
-        "tooltip": "Vyn som Meshy behandlar som framsida. En bild texturerar framsidan och lämnar baksidan slät. Lägg till bak- och sidovyer i extra_views för en trogen baksida."
+        "tooltip": "Ange hur ljudet ska vara, exempelvis ljudeffekter, atmosfärljud eller musik, eller ange en stil. Lämna tomt för att härleda det från bilden."
       },
       "seed": {
         "name": "Slumpfrö"
@@ -36270,11 +36270,11 @@
       },
       "enhance_prompt": {
         "name": "Förbättra prompt",
-        "tooltip": "Kontextfönstrets överlappning i faktiska bildrutor. Måste vara 17*n + 5."
+        "tooltip": "Lägg till rörelsen i porträttet, exempelvis bakgrund, ljus och kroppsrörelser, i prompten. Stäng av för att använda prompten som den är och kunna återskapa resultatet exakt med samma frö."
       },
       "image": {
         "name": "bild",
-        "tooltip": "Ytterligare vyer av samma föremål i valfri ordning. Tillsammans med front_view högst 4 bilder."
+        "tooltip": "Porträtt som videon börjar från. Videon behåller bildförhållandet från 1:2 till 4:1. Extremare bilder, exempelvis 1:5, beskärs till 9:16 eller 16:9."
       },
       "prompt": {
         "name": "prompt",
@@ -36286,11 +36286,11 @@
       },
       "seed": {
         "name": "Slumpfrö",
-        "tooltip": "Metoden för att sammanfoga kontextfönstren."
+        "tooltip": "Frö för genereringen. Samma frö återskapar resultatet exakt bara när enhance_prompt är avstängt."
       },
       "speech": {
         "name": "tal",
-        "tooltip": "Alla alternativ texturerar med meshy-7."
+        "tooltip": "Styr videon med ett manus för talsyntes eller med eget ljud."
       },
       "speech_language": {
         "name": "språk"
@@ -36317,11 +36317,11 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "Steg som samplas fönster för fönster före den gemensamma avslutningen. Varje fönster fortsätter där det förra slutade. Det håller långa text-till-video-sekvenser sammanhängande och ersätter FreeNoise. Med 0 samplas alla steg gemensamt."
+        "tooltip": "Bildfrekvens för utdata. source behåller videons frekvens upp till 60. En högre frekvens interpoleras. Utdata över 30 bilder/s kostar dubbelt så mycket, utom med turbo."
       },
       "turbo": {
         "name": "turbo",
-        "tooltip": "Bildrutor i slutet av föregående fönster som varje fönster håller fasta under de sekventiella stegen. Måste vara 17*n + 5. Värden som är minst lika stora som överlappningen behåller hela överlappningen."
+        "tooltip": "Snabbare uppskalning med mjukare detaljer till lägre pris."
       },
       "video": {
         "name": "video",
@@ -36393,11 +36393,11 @@
       },
       "height": {
         "name": "höjd",
-        "tooltip": "Låt MOSS skriva om prompten med fler detaljer, vilket hjälper mest för korta prompter. Resultaten varierar då även med samma frö. Funktionen används inte och debiteras inte när begränsningsrutor är anslutna."
+        "tooltip": "Höjd på SVG-ytan (viewBox) i användarenheter. Ange både bredd och höjd för att styra storlek och bildförhållande. Lämna någon av dem på 0 för att låta modellen välja. Det ger oftast en kvadratisk yta."
       },
       "model": {
         "name": "Modell",
-        "tooltip": "0 använder bredden på image_1 efter referensskalning, eller 2048 utan bilder. Modellen är optimerad för 2048x2048 bildpunkter."
+        "tooltip": "Modellen som ritar uppsättningen. Telos resonerar mer om strukturen och bevarar detaljer bättre i komplexa ikoner till ungefär samma pris."
       },
       "seed": {
         "name": "Slumpfrö",
@@ -36405,31 +36405,31 @@
       },
       "style_ref": {
         "name": "Stilreferens",
-        "tooltip": "Med anslutna referensbilder får prompten vara högst 8 000 tecken."
+        "tooltip": "Ett sparat stil-ID från en tidigare körning för att rita nya motiv i samma stil. Har företräde framför stilprompten, referensbilderna och stilreglagen nedan."
       },
       "subjects": {
         "name": "motiv",
-        "tooltip": "Modellen med kontextfönster tillämpade under sampling."
+        "tooltip": "Ett ikonmotiv per rad, högst nio. Motiven måste skilja sig åt. Tomma rader ignoreras."
       },
       "width": {
         "name": "bredd",
-        "tooltip": "Vad som ska visas mindre av. Har ingen effekt vid vägledningsskala 1."
+        "tooltip": "Bredd på SVG-ytan (viewBox) i användarenheter. Ange både bredd och höjd för att styra storlek och bildförhållande. Lämna någon av dem på 0 för att låta modellen välja. Det ger oftast en kvadratisk yta."
       },
       "style_reference_images": {
         "name": "Referensbilder för stil",
-        "tooltip": "0 använder höjden på image_1 efter referensskalning, eller 2048 utan bilder."
+        "tooltip": "Upp till 14 befintliga ikoner att hämta stilen från."
       },
       "style_prompt": {
         "name": "Stilprompt",
-        "tooltip": "VAE för MiniMax-H3-Image. Med den förankras bilderna också som latenta referenser. Utan den styr de bara textkodaren."
+        "tooltip": "Det gemensamma utseendet för alla ikoner i uppsättningen, exempelvis linjetjocklek, linjeändar, hörn, färg och detaljnivå."
       },
       "save_style": {
         "name": "Lagringsstil",
-        "tooltip": "2K och 4K härleder storleken från bildförhållandet. custom anger exakt bredd och höjd."
+        "tooltip": "Be Quiver spara körningens stil och returnera dess ID så att senare körningar kan utöka uppsättningen. Lagringen beror på organisationens Quiver-policy."
       },
       "stroke_width": {
         "name": "Linjebredd",
-        "tooltip": "Valfria referensbilder att redigera eller kombinera, angivna i prompten som {'@'}Image1..{'@'}Image16 i anslutningsordning. Upp till 16."
+        "tooltip": "Exakt linjebredd för varje kontur, i användarenheter. Värdet 0 låter modellen välja."
       },
       "line_cap": {
         "name": "Linjeavslutning",
@@ -36437,16 +36437,16 @@
       },
       "fill_style": {
         "name": "Fyllningsstil",
-        "tooltip": "SFT återger text säkrare. Base är modellen före finjustering och har ett annat utseende."
+        "tooltip": "Om ikonerna ritas som konturer eller fyllda former."
       }
     },
     "outputs": {
       "1": {
         "name": "Stilreferens",
-        "tooltip": "Färre steg går snabbare men ger färre detaljer. MOSS rekommenderar minst 50."
+        "tooltip": "Det sparade stil-ID:t när save_style begärde ett och Quiver sparade det. Använd det i style_ref för att lägga till motiv i samma stil."
       },
       "0": {
-        "tooltip": "Hur nära prompten ska följas. MOSS rekommenderar 3 till 6, högre för korta prompter."
+        "tooltip": "En SVG-fil per motiv, i den ordning motiven angavs."
       }
     },
     "display_name": "Quiver: Ikonuppsättning",
@@ -36459,7 +36459,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "load state fortsätter ett befintligt tillstånd eller börjar tomt om det saknas. create state börjar alltid tomt och skriver över ett eventuellt befintligt tillstånd."
+        "tooltip": "Valfritt. Ange vem som blir vem. Hänvisa till fotona som {'@'}Image1, {'@'}Image2 och så vidare, exempelvis 'Replace the man on the left with {'@'}Image1, and the woman with {'@'}Image2.' Namnge alla foton eller inga. Högst två personer eller djur."
       },
       "reference_images": {
         "name": "referensbilder",
@@ -36493,7 +36493,7 @@
     "inputs": {
       "images": {
         "name": "bilder",
-        "tooltip": "Beskriv materialet eller texturen som ska genereras."
+        "tooltip": "Videon med låg kvalitet i sin ursprungliga upplösning. Modellen väljer uppskalningsfaktorn."
       },
       "model": {
         "name": "Modell"
@@ -36562,7 +36562,7 @@
       },
       "model_3d": {
         "name": "3D-modell",
-        "tooltip": "Skala automatiskt ned en indatabild vars längsta sida överstiger 2048 px, modellens indatagräns, och bevara bildförhållandet. Mindre bilder lämnas som de är. Stäng av för att i stället få ett fel för för stora bilder."
+        "tooltip": "En GLB-, FBX-, OBJ-, STL- eller USDZ-fil med en upprätt figur vänd framåt. +Y uppåt och +Z framåt, eller +Z uppåt och -Y framåt för STL. Anslut antingen denna eller rodin_task_id."
       },
       "seed": {
         "name": "Slumpfrö",
@@ -36570,11 +36570,11 @@
       },
       "skeleton": {
         "name": "Skelett",
-        "tooltip": "Valfri mask för inpaint (kräver bild). Vitt genereras om, svart behålls."
+        "tooltip": "auto väljer det närmaste skelettet. Välj ett själv för att lägga till en animation."
       },
       "skinning_method": {
         "name": "Hudviktningsmetod",
-        "tooltip": "Indatafoto eller rendering som PBR-kartorna ska härledas från."
+        "tooltip": "Hur ytan följer benen. Prova den andra metoden om delar sträcks eller slits isär."
       },
       "rodin_task_id": {
         "name": "Rodin-uppgifts-ID",
@@ -36633,7 +36633,7 @@
     "outputs": {
       "0": {
         "name": "Modelltillstånd",
-        "tooltip": "Med bilder får en kort instruktion prefixet \"Edit <Picture 1>. \". En instruktion som börjar med \"Edit <Picture\" och en redigeringsbeskrivning från promptutökaren används som de är."
+        "tooltip": "Det sparade tillståndet för att kedja körningar eller avsluta en loop."
       }
     },
     "display_name": "Spara modelltillstånd",
@@ -36696,7 +36696,7 @@
       },
       "task": {
         "name": "Uppgift",
-        "tooltip": "0 använder bredden på image_1 efter skalning, eller 2912 utan bilder."
+        "tooltip": "Välj uppgift. Dess promptmall och stoppbeteende ställs in automatiskt."
       }
     },
     "outputs": {
@@ -36706,11 +36706,11 @@
       },
       "1": {
         "name": "genererad text",
-        "tooltip": "VAE för p-h3-image. Med den förankras bilderna också som latenta referenser. Utan den styr de bara textkodaren."
+        "tooltip": "Text som genererats av detta anrop. Använd SenseNova Interleave Decode för hela resultatet."
       },
       "2": {
         "name": "negativ",
-        "tooltip": "Ange referenser som {'@'}Image1, {'@'}Video1, {'@'}Audio1 eller som <Picture 1>, <Video 1>, <Audio 1>."
+        "tooltip": "Uppdaterad negativ konditionering för sammanflätning och självkorrigering."
       },
       "3": {
         "tooltip": null,
@@ -36730,7 +36730,7 @@
       },
       "samples": {
         "name": "samplingar",
-        "tooltip": "Ljudet från anslutna videor kopieras till utdata. Stäng av för nya atmosfärljud eller rörelseöverföring med ny musik. Ett talande huvud utan dialog i prompten får då påhittat tal."
+        "tooltip": "Senaste pixel-latenten från KSampler, om loopen avslutades med en bildbegäran."
       }
     },
     "outputs": {
@@ -36757,7 +36757,7 @@
       },
       "duration": {
         "name": "längd",
-        "tooltip": "Upp till 9 bilder som anges i prompten som {'@'}Image1..{'@'}Image9 i anslutningsordning. Minst en bild eller video krävs."
+        "tooltip": "auto anpassar låtens längd till texten. En egen längd klipper bort text som inte ryms och upprepar korta texter."
       },
       "prompt": {
         "name": "prompt",
@@ -36973,7 +36973,7 @@
     "inputs": {
       "abc": {
         "name": "abc",
-        "tooltip": "Styr videon med ett manus för talsyntes eller eget ljud."
+        "tooltip": "Anslut Generate ABC, klistra in ett partitur eller lämna tomt för musik utan partitur."
       },
       "abc_penalty_window": {
         "name": "Fönster för ABC-upprepningsstraff",
@@ -37002,7 +37002,7 @@
       },
       "duration": {
         "name": "längd",
-        "tooltip": "Hur ljudet ska vara, exempelvis ljudeffekter, atmosfärljud, musik eller stil. Lämna tomt för att härleda det från bilden."
+        "tooltip": "Maximal längd i sekunder. Låten kan sluta tidigare."
       },
       "loop_depth": {
         "name": "Slingdjup",
@@ -37038,7 +37038,7 @@
       },
       "use_abc": {
         "name": "Använd ABC",
-        "tooltip": "Porträtt som videon börjar från. Videon behåller bildförhållandet från 1:2 till 4:1. Extremare bilder, exempelvis 1:5, beskärs till 9:16 eller 16:9."
+        "tooltip": "Generera ett partitur här om ABC-indatan är tom."
       },
       "music_temperature": {
         "name": "Temperatur för musik"
@@ -37085,7 +37085,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Spekulativ avkodning med kontrollpunktens huvud för förutsägelse av flera token. Har ingen effekt utan MTP-vikter. auto anpassar utkastets djup och bredd efter observerade tokenmatchningar och körkostnad. 2–5 låser ett konstant utkastdjup. Trädlägen låser både bredd och djup. Samplad utdata förblir korrekt fördelad men skiljer sig från utdata utan MTP för samma slumptal."
+        "tooltip": "Spekulativ avkodning. auto använder adaptiv inbyggd MTP när den finns. dflash8 och dflash16 låser verifieringsbredden för medföljande DFlash. dflash auto anpassar sig mellan dem. off använder vanlig generering. Samplat resultat skiljer sig från vanlig generering med samma frö."
       },
       "prompt": {
         "name": "prompt"
@@ -37150,7 +37150,7 @@
     "inputs": {
       "bake": {
         "name": "baka",
-        "tooltip": "Lägg till rörelsen i porträttet, exempelvis bakgrund, ljus och kroppsrörelser, i prompten. Stäng av för att använda prompten som den är och reproducera resultatet exakt med samma frö."
+        "tooltip": "Baka befintliga texturer till den nya UV-layouten. Avstängt hoppar över bakningen och returnerar modellen utan färgtexturerna."
       },
       "model_task_id": {
         "name": "Modelluppgifts-ID"
@@ -37188,7 +37188,7 @@
       },
       "options": {
         "name": "Alternativ",
-        "tooltip": "Frö för genereringen. Samma frö reproducerar resultatet exakt bara när enhance_prompt är avstängt."
+        "tooltip": "Ett alternativ per rad. Lägg till ett alternativ som `other` för indata som inte passar något av dem."
       },
       "question": {
         "name": "Fråga",
@@ -37237,7 +37237,7 @@
     "outputs": {
       "0": {
         "name": "index",
-        "tooltip": "Utdatans bildpunktsyta är cirka 0,9 megapixlar vid 720p, 2,1 vid 1080p, 3,7 vid 2K och 8,3 vid 4K. En video som redan är så stor behåller storleken och förbättras bara. Maxlängd 2400, 1200, 600 respektive 300 bildrutor, cirka 100, 50, 25 eller 12,5 sekunder vid 24 bilder/s."
+        "tooltip": "Den valda bildens position i bildpartiet, med början på 0."
       },
       "1": {
         "name": "Konfidens",
@@ -37266,7 +37266,7 @@
       },
       "threshold": {
         "name": "tröskelvärde",
-        "tooltip": "Utdatans bildfrekvens. 'source' behåller videons frekvens upp till 60. Högre frekvens interpoleras. Utdata över 30 bilder/s kostar dubbelt så mycket, utom med turbo."
+        "tooltip": "`result` är sant när betyget är minst detta värde."
       }
     },
     "outputs": {
@@ -37301,7 +37301,7 @@
       },
       "threshold": {
         "name": "tröskelvärde",
-        "tooltip": "Snabbare uppskalning med mjukare detaljer till lägre pris."
+        "tooltip": "Svaret är ja när sannolikheten för ja är minst detta värde."
       }
     },
     "outputs": {
@@ -37325,7 +37325,7 @@
     "inputs": {
       "conditioning": {
         "name": "Villkorning",
-        "tooltip": "Ett ikonmotiv per rad, upp till 9. Motiven måste skilja sig åt. Tomma rader ignoreras."
+        "tooltip": "Textkonditionering. UltraTex tränades med en tom prompt."
       },
       "extra_views": {
         "name": "Extra vyer",
@@ -37344,7 +37344,7 @@
       },
       "normals": {
         "name": "Normaler",
-        "tooltip": "Modellen som ritar uppsättningen. Telos resonerar mer om strukturen och bevarar detaljer bättre i komplexa ikoner till ungefär samma pris."
+        "tooltip": "Återge nätets världsnormalkartor från de sex standardvyerna eller de fyra sidovyerna."
       },
       "reference_mask": {
         "name": "Referensmask",
