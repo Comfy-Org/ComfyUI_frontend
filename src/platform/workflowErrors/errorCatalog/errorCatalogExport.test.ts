@@ -48,7 +48,7 @@ it.for(Object.entries(catalog.entries))(
     expect(prefixes.length).toBeGreaterThan(0)
   },
 )
-it.for(sources)('links $prefix to the right ID', ({ prefix, key }) => {
+it.for(sources)('$key is the ID suffix of $prefix', ({ prefix, key }) => {
   expect(prefix.endsWith('.' + key)).toBe(true)
 })
 it.for(
