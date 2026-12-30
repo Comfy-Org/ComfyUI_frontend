@@ -99,6 +99,12 @@ jobs:
           path: ${{ runner.temp }}/lint-autofix/
           retention-days: 1
 
+      - name: Fail until the auto-fix commit lands
+        if: steps.autofix.outcome == 'success'
+        run: |
+          echo "::error::Lint/format fixes are pending. The auto-fix workflow will push them to this branch, and that commit gets its own CI run."
+          exit 1
+
       - name: Fail for fork PRs with unfixed lint/format issues
         if: steps.verify-changed-files.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name != github.repository
         run: |

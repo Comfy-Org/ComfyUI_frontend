@@ -110,7 +110,11 @@ jobs:
         working-directory: translated
         run: |
           git apply --index "$PATCH"
-          git diff --cached --quiet --no-renames -- . ':(exclude)src/locales/'
+          if ! git diff --cached --quiet --no-renames -- . ':(exclude)src/locales/'; then
+            echo "::error::Locale patch changes files outside src/locales/; refusing to push it." >&2
+            git diff --cached --name-only --no-renames -- . ':(exclude)src/locales/'
+            exit 1
+          fi
           case "$(git diff --cached --no-renames --raw)" in
             *' 120000 '*) exit 1 ;;
           esac

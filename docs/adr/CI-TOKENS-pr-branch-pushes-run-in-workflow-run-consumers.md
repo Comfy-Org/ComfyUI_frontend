@@ -54,9 +54,10 @@ checks that.
 ## Alternatives considered
 
 The lint autofix runs inside `CI: Tests E2E`, whose `lint-and-format` check is
-required, so a consumer of that workflow waits for the whole E2E run, about 20
-minutes, before the fix lands. We accepted that delay. These options were
-rejected:
+required, so its consumer runs only when that whole workflow completes. The
+lint job fails after it uploads a patch, which keeps the unfixed commit's
+required check red and skips the test jobs, so the run ends early and the fix
+commit gets its own full run. These options were rejected:
 
 - A separate `CI: Lint Autofix` producer with its own consumer, with the E2E
   lint job reduced to verifying. Fixes would land sooner, but every revision

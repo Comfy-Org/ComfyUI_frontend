@@ -52,6 +52,11 @@ const PUSH_JOBS = [
       TARGET_BRANCH: 'feature',
     }),
     patch: 'autofix.patch',
+    refusalOutput: [
+      '.github/workflows/ci.yaml',
+      'pnpm lint:fix',
+      'pnpm -r --include-workspace-root format',
+    ],
   },
   {
     path: '.github/workflows/pr-i18n-push.yaml',
@@ -69,6 +74,7 @@ const PUSH_JOBS = [
       TARGET_BRANCH: 'feature',
     }),
     patch: 'locales.patch',
+    refusalOutput: ['files outside src/locales/', 'src/app.ts'],
   },
 ] as const
 
@@ -270,13 +276,32 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
     },
   )
 
-  it('lint autofix push names the blocked files and the local fix commands when it refuses a patch', () => {
-    const [lintPushJob] = PUSH_JOBS
-    const { output } = runPushStep(lintPushJob, lintPushJob.blockedFile, 'none')
+  it.for(PUSH_JOBS)(
+    '$path says why it refuses a patch and names the blocked files',
+    (pushJob) => {
+      const { output } = runPushStep(pushJob, pushJob.blockedFile, 'none')
 
-    expect(output).toContain(lintPushJob.blockedFile)
-    expect(output).toContain('pnpm lint:fix')
-    expect(output).toContain('pnpm -r --include-workspace-root format')
+      expect(
+        pushJob.refusalOutput.filter((expected) => !output.includes(expected)),
+      ).toEqual([])
+    },
+  )
+
+  it('fails the lint job whenever it uploads an auto-fix patch', () => {
+    const steps = loadWorkflow('.github/workflows/ci-lint-format.yaml').jobs
+      .lint.steps
+    const uploadIndex = steps.findIndex(
+      (step) => step.name === 'Upload auto-fix patch',
+    )
+    const failStep = steps
+      .slice(uploadIndex + 1)
+      .find((step) => step.if === steps[uploadIndex]?.if && step.run)
+    const failRun = z.string().parse(failStep?.run)
+
+    const result = spawnSync('bash', ['-e', '-c', failRun], {
+      encoding: 'utf8',
+    })
+    expect(result.status).not.toBe(0)
   })
 })
 
