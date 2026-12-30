@@ -165,7 +165,7 @@ describe('SubscriptionRequiredDialogContentWorkspace', () => {
     expect(mockUseSubscriptionCheckout).toHaveBeenCalledWith(
       expect.any(Function),
       'agent_paywall',
-      { tierPlanType: 'team' },
+      { tierPlanType: 'team', resumingCheckout: false },
     )
     expect(screen.getByText('Insufficient Credits')).toBeInTheDocument()
   })
@@ -176,7 +176,7 @@ describe('SubscriptionRequiredDialogContentWorkspace', () => {
     expect(mockUseSubscriptionCheckout).toHaveBeenCalledWith(
       expect.any(Function),
       undefined,
-      { tierPlanType: 'personal' },
+      { tierPlanType: 'personal', resumingCheckout: false },
     )
   })
 

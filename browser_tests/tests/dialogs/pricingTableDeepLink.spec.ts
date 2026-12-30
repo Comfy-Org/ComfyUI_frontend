@@ -18,7 +18,10 @@ import { createPlan } from '@e2e/fixtures/data/billingPlans'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
+import {
+  expectPlansLinkDialog,
+  keepPricingTableInApp,
+} from '@e2e/fixtures/utils/platformPlans'
 import { allowPopups } from '@e2e/fixtures/utils/recordOpenedUrl'
 import { returnToTab } from '@e2e/fixtures/utils/returnToTab'
 import {
@@ -279,9 +282,14 @@ const NEW_TEAM_ANNUAL_SUBSCRIPTION = {
   new_plan: TEAM_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
-const NEW_TEAM_MONTHLY_SUBSCRIPTION = {
+const TEAM_ANNUAL_UPGRADE = {
+  ...NEW_TEAM_ANNUAL_SUBSCRIPTION,
+  transition_type: 'upgrade',
+} satisfies PreviewSubscribeResponse
+
+const TEAM_MONTHLY_UPGRADE = {
   allowed: true,
-  transition_type: 'new_subscription',
+  transition_type: 'upgrade',
   effective_at: '2026-07-21T00:00:00Z',
   is_immediate: true,
   cost_today_cents: 39_000,
@@ -289,18 +297,6 @@ const NEW_TEAM_MONTHLY_SUBSCRIPTION = {
   credits_today_cents: TEAM_MONTHLY_PLAN.credits_cents,
   credits_next_period_cents: TEAM_MONTHLY_PLAN.credits_cents,
   new_plan: TEAM_MONTHLY_PLAN,
-} satisfies PreviewSubscribeResponse
-
-const NEW_CREATOR_SUBSCRIPTION = {
-  allowed: true,
-  transition_type: 'new_subscription',
-  effective_at: '2026-07-21T00:00:00Z',
-  is_immediate: true,
-  cost_today_cents: 33_600,
-  cost_next_period_cents: 33_600,
-  credits_today_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-  credits_next_period_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-  new_plan: CREATOR_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
 const SCHEDULED_CREATOR_DOWNGRADE = {
@@ -751,7 +747,7 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
       ),
     )
     await page.route('**/api/billing/preview-subscribe', (route) =>
-      route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION)),
+      route.fulfill(jsonRoute(IMMEDIATE_CREATOR_UPGRADE)),
     )
     await page.route('**/api/billing/subscribe', (route) => {
       subscribeRequests.push(route.request())
@@ -761,7 +757,7 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
     await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
 
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Confirm your payment' }),
+      page.getByRole('heading', { name: 'Confirm your upgrade' }),
     ).toBeVisible()
     expect(subscribeRequests).toHaveLength(0)
     await expect(page).not.toHaveURL(/[?&](pricing|cycle)=/)
@@ -788,7 +784,7 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
       ),
     )
     await page.route('**/api/billing/preview-subscribe', (route) =>
-      route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION)),
+      route.fulfill(jsonRoute(IMMEDIATE_CREATOR_UPGRADE)),
     )
     await page.route('**/api/billing/subscribe', (route) => {
       subscribeRequests.push(route.request())
@@ -813,7 +809,7 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
     await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
 
     const subscribeButton = page.getByRole('button', {
-      name: 'Subscribe to Creator',
+      name: 'Confirm upgrade',
     })
     const backButton = page.getByRole('button', { name: 'Back', exact: true })
     await cloudAppExpect(subscribeButton).toBeVisible()
@@ -870,12 +866,56 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
     await waitForCloudApp(page)
     await expect(page).toHaveURL(/[?&]keep=1(?:&|$)/)
     await expect(page).not.toHaveURL(/[?&](pricing|cycle)=/)
-    await expect(
-      page.getByRole('heading', { name: 'Confirm your payment' }),
-    ).toBeHidden()
+    await expect(page.getByRole('dialog')).toBeHidden()
   })
 
   test('opens a catalog-resolved Team stop and only subscribes after confirm', async ({
+    page,
+  }) => {
+    const subscribeRequests: Request[] = []
+    await setupCloudApp(page, workspace('team', 'owner'), [
+      member({ email: SELF_EMAIL, role: 'owner', is_original_owner: true }),
+    ])
+    await page.route('**/api/billing/plans', (route) =>
+      route.fulfill(jsonRoute(TEAM_CATALOG_PLANS)),
+    )
+    await page.route('**/api/billing/preview-subscribe', (route) =>
+      route.fulfill(jsonRoute(TEAM_ANNUAL_UPGRADE)),
+    )
+    await page.route('**/api/billing/subscribe', (route) => {
+      subscribeRequests.push(route.request())
+      return route.fulfill(jsonRoute(TEAM_SUBSCRIBED_RESPONSE))
+    })
+
+    await page.goto(
+      `${APP_URL}/?keep=1&pricing=team&stop=team_700&cycle=yearly`,
+    )
+
+    await cloudAppExpect(
+      page.getByRole('heading', { name: 'Confirm your upgrade' }),
+    ).toBeVisible()
+    const confirmationDialog = page.getByRole('dialog')
+    await expect(
+      confirmationDialog.getByText('$630', { exact: true }).last(),
+    ).toBeVisible()
+    await expect(
+      confirmationDialog.getByText('1,772,400', { exact: true }).last(),
+    ).toBeVisible()
+    expect(subscribeRequests).toHaveLength(0)
+    await expect(page).toHaveURL(/[?&]keep=1(?:&|$)/)
+    await expect(page).not.toHaveURL(/[?&](pricing|stop|cycle)=/)
+
+    await page.getByRole('button', { name: 'Confirm upgrade' }).click()
+
+    await expect.poll(() => subscribeRequests.length).toBe(1)
+    expect(subscribeRequests[0].postDataJSON()).toMatchObject({
+      plan_slug: 'team_per_credit_annual',
+      team_credit_stop_id: 'team_700',
+      billing_cycle: 'yearly',
+    })
+  })
+
+  test('sends a first Team subscription to the Plans page without subscribing', async ({
     page,
   }) => {
     const subscribeRequests: Request[] = []
@@ -893,36 +933,10 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
       return route.fulfill(jsonRoute(TEAM_SUBSCRIBED_RESPONSE))
     })
 
-    await page.goto(
-      `${APP_URL}/?keep=1&pricing=team&stop=team_700&cycle=yearly`,
-    )
+    await page.goto(`${APP_URL}/?pricing=team&stop=team_700&cycle=yearly`)
 
-    await cloudAppExpect(
-      page.getByRole('heading', { name: 'Confirm your payment' }),
-    ).toBeVisible()
-    const confirmationDialog = page.getByRole('dialog')
-    await expect(
-      confirmationDialog.getByText('$630', { exact: true }).last(),
-    ).toBeVisible()
-    await expect(
-      // `.last()`: the yearly figure now also renders in the embedded
-      // PricingTableWorkspace behind the dialog (previously it showed the
-      // monthly amount), so scope to the confirm summary like the `$630`
-      // assertion above.
-      confirmationDialog.getByText('1,772,400', { exact: true }).last(),
-    ).toBeVisible()
+    await expectPlansLinkDialog(page, "Plans page didn't open")
     expect(subscribeRequests).toHaveLength(0)
-    await expect(page).toHaveURL(/[?&]keep=1(?:&|$)/)
-    await expect(page).not.toHaveURL(/[?&](pricing|stop|cycle)=/)
-
-    await page.getByRole('button', { name: 'Subscribe to Team Plan' }).click()
-
-    await expect.poll(() => subscribeRequests.length).toBe(1)
-    expect(subscribeRequests[0].postDataJSON()).toMatchObject({
-      plan_slug: 'team_per_credit_annual',
-      team_credit_stop_id: 'team_700',
-      billing_cycle: 'yearly',
-    })
   })
 
   test('allows a promoted owner to open selected Team confirmation', async ({
@@ -941,13 +955,13 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
     )
 
     await page.route('**/api/billing/preview-subscribe', (route) =>
-      route.fulfill(jsonRoute(NEW_TEAM_MONTHLY_SUBSCRIPTION)),
+      route.fulfill(jsonRoute(TEAM_MONTHLY_UPGRADE)),
     )
 
     await page.goto(`${APP_URL}/?pricing=team&stop=team_400&cycle=monthly`)
 
     await cloudAppExpect(
-      page.getByRole('heading', { name: 'Confirm your payment' }),
+      page.getByRole('heading', { name: 'Confirm your upgrade' }),
     ).toBeVisible()
     await expect(page.getByText('$390', { exact: true })).toBeVisible()
   })
@@ -971,9 +985,7 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
     await waitForCloudApp(page)
     await expect(page).toHaveURL(/[?&]keep=1(?:&|$)/)
     await expect(page).not.toHaveURL(/[?&](pricing|stop|cycle)=/)
-    await expect(
-      page.getByRole('heading', { name: 'Confirm your payment' }),
-    ).toBeHidden()
+    await expect(page.getByRole('dialog')).toBeHidden()
   })
 })
 

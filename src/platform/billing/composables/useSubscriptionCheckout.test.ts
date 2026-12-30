@@ -16,6 +16,8 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import SubscriptionRequiredDialogContentUnified from '@/platform/billing/components/SubscriptionRequiredDialogContentUnified.vue'
+import SubscriptionRequiredDialogContentWorkspace from '@/platform/billing/components/SubscriptionRequiredDialogContentWorkspace.vue'
+import type { SubscriptionCheckoutSelection } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import type { BillingOperationRecordView } from '@/platform/billing/sdk/operationRecordView'
@@ -500,9 +502,18 @@ describe('useSubscriptionCheckout', () => {
     return journey.journey_id
   }
 
+  function parkSignupPayment() {
+    Object.assign(useBillingOperationStore(), {
+      subscriptionActionOperation: billingOperation({
+        phase: 'awaiting_payment_method',
+      }),
+    })
+  }
+
   async function setupWithApprovedPreview(
     paymentIntentSource?: PaymentIntentSource,
   ) {
+    parkSignupPayment()
     const checkout = await setup(paymentIntentSource)
     checkout.previewData.value = {
       allowed: true,
@@ -564,7 +575,7 @@ describe('useSubscriptionCheckout', () => {
     mockFetchPlans.mockResolvedValue(undefined)
     mockPreviewSubscribe.mockResolvedValue({
       allowed: true,
-      transition_type: 'new_subscription',
+      transition_type: 'upgrade',
       is_immediate: true,
       requires_reactivation_confirmation: false,
     })
@@ -793,7 +804,7 @@ describe('useSubscriptionCheckout', () => {
     it('emits preview_ready once per accepted quote revision', async () => {
       const quote = (version: number) => ({
         allowed: true,
-        transition_type: 'new_subscription',
+        transition_type: 'upgrade',
         is_immediate: true,
         requires_reactivation_confirmation: false,
         quote_id: 'q1',
@@ -1009,7 +1020,7 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setup()
       const preview = {
         allowed: true,
-        transition_type: 'new_subscription' as const,
+        transition_type: 'upgrade' as const,
         effective_at: '2025-01-01',
         is_immediate: true,
         cost_today_cents: 1600,
@@ -1055,37 +1066,58 @@ describe('useSubscriptionCheckout', () => {
       expect(mockSubscribe).toHaveBeenCalled()
     })
 
-    it('surfaces the rejection when a subscribe reactivation block clears on refresh', async () => {
-      mockSubscription.value = null
-      mockPreviewSubscribe.mockResolvedValueOnce({
-        allowed: true,
-        transition_type: 'new_subscription',
-        is_immediate: true,
-        requires_reactivation_confirmation: false,
-      })
-      const checkout = await setup()
+    it.for([
+      {
+        plan: 'Standard',
+        choose: (checkout: ReturnType<typeof setup>) =>
+          checkout.handleSubscribeClick({
+            tierKey: 'standard',
+            billingCycle: 'yearly',
+          }),
+        confirm: (checkout: ReturnType<typeof setup>) =>
+          checkout.handleConfirmTransition(),
+      },
+      {
+        plan: 'Team',
+        choose: (checkout: ReturnType<typeof setup>) =>
+          checkout.handleSubscribeTeamClick({
+            stop: {
+              id: 'team_700',
+              usd: 700,
+              credits: 147_700,
+              discountedUsd: 665,
+            },
+            billingCycle: 'monthly',
+          }),
+        confirm: (checkout: ReturnType<typeof setup>) =>
+          checkout.handleTeamSubscribe(),
+      },
+    ])(
+      'sends a $plan change to Plans when the plan ended while it was being confirmed',
+      async ({ choose, confirm }) => {
+        const checkout = setup()
+        await choose(checkout)
+        expect(checkout.checkoutStep.value).toBe('preview')
+        mockSubscribe.mockRejectedValueOnce(
+          errorWithCode(
+            'REACTIVATION_CONFIRMATION_REQUIRED',
+            'Reactivate first',
+          ),
+        )
+        mockPreviewSubscribe.mockResolvedValueOnce({
+          allowed: true,
+          transition_type: 'new_subscription',
+          is_immediate: true,
+          requires_reactivation_confirmation: false,
+        })
 
-      await checkout.handleSubscribeClick({
-        tierKey: 'standard',
-        billingCycle: 'yearly',
-      })
-      mockSubscribe.mockRejectedValueOnce(
-        errorWithCode('REACTIVATION_CONFIRMATION_REQUIRED', 'Reactivate first'),
-      )
-      mockPreviewSubscribe.mockResolvedValueOnce({
-        allowed: true,
-        transition_type: 'new_subscription',
-        is_immediate: true,
-        requires_reactivation_confirmation: false,
-      })
+        await confirm(checkout)
 
-      await checkout.handleConfirmTransition()
-
-      expect(checkout.reactivationRequired.value).toBe(false)
-      expect(useToast().error).toHaveBeenCalledWith('Error', {
-        description: 'Reactivate first',
-      })
-    })
+        expect(mockSubscribe).toHaveBeenCalledOnce()
+        expect(checkout.signupPlansLink.value).not.toBeNull()
+        expect(useToast().toasts).toEqual([])
+      },
+    )
 
     it('returns to confirmation without an error when a subscribe reactivation block stands', async () => {
       mockSubscription.value = { isCancelled: true }
@@ -1119,37 +1151,6 @@ describe('useSubscriptionCheckout', () => {
       expect(useToast().toasts).not.toContainEqual(
         expect.objectContaining({ description: 'Reactivate first' }),
       )
-    })
-
-    it('surfaces the rejection when a team subscribe reactivation block clears on refresh', async () => {
-      mockSubscription.value = null
-      const checkout = await setup()
-
-      await checkout.handleSubscribeTeamClick({
-        stop: {
-          id: 'team_700',
-          usd: 700,
-          credits: 147_700,
-          discountedUsd: 665,
-        },
-        billingCycle: 'monthly',
-      })
-      mockSubscribe.mockRejectedValueOnce(
-        errorWithCode('REACTIVATION_CONFIRMATION_REQUIRED', 'Reactivate first'),
-      )
-      mockPreviewSubscribe.mockResolvedValueOnce({
-        allowed: true,
-        transition_type: 'new_subscription',
-        is_immediate: true,
-        requires_reactivation_confirmation: false,
-      })
-
-      await checkout.handleTeamSubscribe()
-
-      expect(checkout.reactivationRequired.value).toBe(false)
-      expect(useToast().error).toHaveBeenCalledWith('Error', {
-        description: 'Reactivate first',
-      })
     })
 
     it('shows error toast when preview is disallowed', async () => {
@@ -1933,7 +1934,7 @@ describe('useSubscriptionCheckout', () => {
       )
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
-        transition_type: 'new_subscription',
+        transition_type: 'upgrade',
         effective_at: '2025-01-01',
         is_immediate: true,
         cost_today_cents: 3500,
@@ -2348,27 +2349,11 @@ describe('useSubscriptionCheckout', () => {
         expect(checkout.checkoutStep.value).toBe('pricing')
         expect(checkout.previewData.value).toBeNull()
 
-        resolvePreview({ allowed: true, transition_type: 'new_subscription' })
+        resolvePreview({ allowed: true, transition_type: 'upgrade' })
         await selection
 
         expect(checkout.checkoutStep.value).toBe('preview')
         expect(checkout.previewData.value).not.toBeNull()
-      })
-
-      it('reports failure instead of confirming a change it cannot price', async () => {
-        const checkout = await setupTeamTier()
-
-        await checkout.handleSubscribeTeamClick({
-          stop: teamStop,
-          billingCycle: 'monthly',
-          isChange: true,
-        })
-
-        expect(checkout.checkoutStep.value).toBe('pricing')
-        expect(checkout.previewData.value).toBeNull()
-        expect(useToast().toasts).toEqual([
-          expect.objectContaining({ kind: 'error' }),
-        ])
       })
 
       it.for([false, true])(
@@ -2408,9 +2393,7 @@ describe('useSubscriptionCheckout', () => {
         discountedUsd: 380,
       })
       expect(checkout.selectedBillingCycle.value).toBe('yearly')
-      expect(checkout.previewData.value?.transition_type).toBe(
-        'new_subscription',
-      )
+      expect(checkout.previewData.value?.transition_type).toBe('upgrade')
       expect(checkout.selectedTierKey.value).toBeNull()
     })
 
@@ -2651,9 +2634,7 @@ describe('useSubscriptionCheckout', () => {
           teamCreditStopId: 'team_700',
         },
       )
-      expect(checkout.previewData.value?.transition_type).toBe(
-        'new_subscription',
-      )
+      expect(checkout.previewData.value?.transition_type).toBe('upgrade')
     })
 
     it('previews a cancelled personal subscriber choosing Team, even though nothing existing is changing', async () => {
@@ -2739,7 +2720,7 @@ describe('useSubscriptionCheckout', () => {
       mockSubscription.value = { isCancelled: true }
       mockPreviewSubscribe.mockResolvedValueOnce({
         allowed: true,
-        transition_type: 'new_subscription',
+        transition_type: 'upgrade',
         is_immediate: true,
       })
       const checkout = await setup()
@@ -2891,6 +2872,273 @@ describe('useSubscriptionCheckout', () => {
         )
       })
     })
+  })
+
+  describe('a first subscription the hosted checkout did not open for', () => {
+    const STANDARD = {
+      planMode: 'personal',
+      tierKey: 'standard',
+      billingCycle: 'yearly',
+    } as const
+    const TEAM = {
+      planMode: 'team',
+      billingCycle: 'yearly',
+      stop: {
+        id: 'team_1400',
+        usd: 1400,
+        credits: 295400,
+        discountedUsd: 1190,
+      },
+    } as const
+    const PLANS = [
+      { plan: 'Standard', selection: STANDARD },
+      { plan: 'Team', selection: TEAM },
+    ]
+    const PLANS_LINK = { name: 'Open Plans page' }
+
+    const choose = (
+      checkout: ReturnType<typeof setup>,
+      selection: SubscriptionCheckoutSelection,
+    ) =>
+      selection.planMode === 'team'
+        ? checkout.handleSubscribeTeamClick(selection)
+        : checkout.handleSubscribeClick(selection)
+
+    function answerPreview(
+      transitionType: PreviewSubscribeResponse['transition_type'],
+    ) {
+      mockOpenHostedBillingTab.mockReturnValue(false)
+      mockPreviewSubscribe.mockResolvedValueOnce({
+        allowed: true,
+        transition_type: transitionType,
+        effective_at: '2026-12-29T00:00:00Z',
+        is_immediate: true,
+        cost_today_cents: 19_200,
+        cost_next_period_cents: 19_200,
+        credits_today_cents: 4200,
+        credits_next_period_cents: 4200,
+        new_plan: makeStandardYearly(),
+      })
+    }
+
+    function renderDialog(
+      dialog:
+        | typeof SubscriptionRequiredDialogContentUnified
+        | typeof SubscriptionRequiredDialogContentWorkspace,
+      props: {
+        initialCheckout: SubscriptionCheckoutSelection
+        resumingCheckout?: boolean
+        isPersonal?: boolean
+      },
+    ) {
+      const onClose = vi.fn()
+      const { unmount } = render(dialog, {
+        props: { onClose, paymentIntentSource: undefined, ...props },
+        global: {
+          plugins: [i18n],
+          stubs: { UnifiedPricingTable: true, PricingTableWorkspace: true },
+        },
+      })
+      return { onClose, unmount }
+    }
+
+    async function expectPlansLink(title: string) {
+      const link = await screen.findByRole('link', PLANS_LINK)
+      const url = new URL(link.getAttribute('href') ?? '')
+      expect(url.pathname).toBe('/profile/billing/plans')
+      expect(url.searchParams.get('workspace')).toBe('workspace-1')
+      expect(screen.getByText(title)).toBeVisible()
+      expect(
+        screen.queryByText('subscription.preview.subscribeToPlan'),
+      ).toBeNull()
+      expect(mockSubscribe).not.toHaveBeenCalled()
+    }
+
+    const ENTRIES = [
+      {
+        entry: 'blocked tab',
+        resumingCheckout: false,
+        title: "Plans page didn't open",
+      },
+      {
+        entry: 'failed resume',
+        resumingCheckout: true,
+        title: "Your checkout didn't finish",
+      },
+    ]
+
+    it.for(
+      PLANS.flatMap((plan) => ENTRIES.map((entry) => ({ ...plan, ...entry }))),
+    )(
+      'sends a $plan signup to Plans instead of the in-app payment step after a $entry',
+      async ({ selection, resumingCheckout, title }) => {
+        answerPreview('new_subscription')
+
+        renderDialog(SubscriptionRequiredDialogContentUnified, {
+          initialCheckout: selection,
+          resumingCheckout,
+        })
+
+        await expectPlansLink(title)
+      },
+    )
+
+    it.for(ENTRIES)(
+      'sends a signup from the legacy Team dialog to Plans after a $entry',
+      async ({ resumingCheckout, title }) => {
+        answerPreview('new_subscription')
+
+        renderDialog(SubscriptionRequiredDialogContentWorkspace, {
+          initialCheckout: STANDARD,
+          resumingCheckout,
+          isPersonal: true,
+        })
+
+        await expectPlansLink(title)
+      },
+    )
+
+    it.for(
+      PLANS.flatMap((row) =>
+        (['upgrade', 'downgrade', 'duration_change'] as const).map(
+          (transitionType) => ({ ...row, transitionType }),
+        ),
+      ),
+    )(
+      'keeps an existing subscriber on the in-app step for a $transitionType to $plan',
+      async ({ selection, transitionType }) => {
+        answerPreview(transitionType)
+        const checkout = setup()
+
+        await choose(checkout, selection)
+
+        expect(checkout.checkoutStep.value).toBe('preview')
+        expect(checkout.signupPlansLink.value).toBeNull()
+      },
+    )
+
+    it.for([
+      { knownAs: 'active', subscription: { isCancelled: false } },
+      { knownAs: 'canceled', subscription: { isCancelled: true } },
+    ])(
+      'sends a Team selection to Plans when a plan the app still shows as $knownAs already ended',
+      async ({ subscription }) => {
+        mockSubscription.value = subscription
+        answerPreview('new_subscription')
+        const checkout = setup()
+
+        await checkout.handleSubscribeTeamClick({ ...TEAM, isChange: true })
+
+        expect(checkout.signupPlansLink.value).not.toBeNull()
+        expect(useToast().toasts).toEqual([])
+      },
+    )
+
+    it.for(PLANS)(
+      'leaves $plan to the hosted checkout when its tab opens',
+      async ({ selection }) => {
+        mockOpenHostedBillingTab.mockReturnValue(true)
+        const checkout = setup()
+
+        await choose(checkout, selection)
+
+        expect(emit).toHaveBeenCalledWith('close', false)
+        expect(mockPreviewSubscribe).not.toHaveBeenCalled()
+        expect(checkout.signupPlansLink.value).toBeNull()
+      },
+    )
+
+    it.for(PLANS)(
+      'still recovers an outstanding payment for $plan in the app',
+      async ({ selection }) => {
+        mockOpenHostedBillingTab.mockReturnValue(false)
+        mockPreviewSubscribe.mockRejectedValueOnce(
+          errorWithCode('OUTSTANDING_PAYMENT_REQUIRED'),
+        )
+        mockGetPaymentPortalUrl.mockResolvedValueOnce({
+          url: 'https://billing.stripe.com/session',
+        })
+        const checkout = setup()
+
+        await choose(checkout, selection)
+
+        expect(mockGetPaymentPortalUrl).toHaveBeenCalledOnce()
+        expect(checkout.signupPlansLink.value).toBeNull()
+      },
+    )
+
+    it.for([
+      {
+        state: 'waiting for a payment method',
+        operation: { phase: 'awaiting_payment_method' },
+        action: 'subscription.preview.completePayment',
+      },
+      {
+        state: 'waiting for verification',
+        operation: {
+          actionUrl: 'https://verify.example/challenge',
+          authenticationState: 'requires_action',
+        },
+        action: 'subscription.preview.completeVerification',
+      },
+    ] as const)(
+      'keeps a payment $state in the app until it fails',
+      async ({ operation, action }) => {
+        Object.assign(useBillingOperationStore(), {
+          subscriptionActionOperation: billingOperation(operation),
+        })
+        answerPreview('new_subscription')
+        renderDialog(SubscriptionRequiredDialogContentUnified, {
+          initialCheckout: STANDARD,
+          resumingCheckout: true,
+        })
+        expect(
+          await screen.findByRole('button', { name: action }),
+        ).toBeEnabled()
+        expect(screen.queryByRole('link', PLANS_LINK)).toBeNull()
+
+        Object.assign(useBillingOperationStore(), {
+          subscriptionActionOperation: billingOperation({ status: 'failed' }),
+        })
+
+        await expectPlansLink("Your checkout didn't finish")
+      },
+    )
+
+    it.for([
+      {
+        ending: 'follows the link',
+        control: () => screen.getByRole('link', PLANS_LINK),
+        abandoned: 0,
+      },
+      {
+        ending: 'closes the dialog',
+        control: () => screen.getByRole('button', { name: 'g.close' }),
+        abandoned: 1,
+      },
+    ])(
+      'counts the journey as abandoned $abandoned times when the customer $ending',
+      async ({ control, abandoned }) => {
+        answerPreview('new_subscription')
+        const { onClose, unmount } = renderDialog(
+          SubscriptionRequiredDialogContentUnified,
+          { initialCheckout: STANDARD },
+        )
+        const link = await screen.findByRole('link', PLANS_LINK)
+        link.addEventListener('click', (event) => event.preventDefault())
+
+        await userEvent.click(control())
+        expect(onClose).toHaveBeenCalledOnce()
+        unmount()
+
+        const phases = vi
+          .mocked(useTelemetry()!.trackCheckoutJourneyEvent)
+          .mock.calls.map(([event]) => event.phase)
+        expect(phases.filter((phase) => phase === 'abandoned')).toHaveLength(
+          abandoned,
+        )
+      },
+    )
   })
 
   describe('previewVariant', () => {
@@ -3971,6 +4219,7 @@ describe('useSubscriptionCheckout', () => {
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
         railOn ? undefined : operation,
       )
+      if (checkoutType === 'new') parkSignupPayment()
       const checkout = await setup()
       checkout.selectedTierKey.value = 'standard'
       checkout.selectedBillingCycle.value = 'yearly'
@@ -4548,16 +4797,7 @@ describe('useSubscriptionCheckout', () => {
     })
 
     it('releases the submit-busy state on the legacy path too', async () => {
-      // The legacy dialog binds isSubscribing || isPolling as its loading input,
-      // so releasing only isPolling left the prompt's CTA and Back disabled
-      // while the poll ran. Observed mid-poll, because handleSubscription's
-      // finally clears isSubscribing once the whole attempt returns.
-      const checkout = await setup()
-      checkout.previewData.value = {
-        allowed: true,
-        transition_type: 'new_subscription',
-        requires_reactivation_confirmation: false,
-      } as PreviewSubscribeResponse
+      const checkout = await setupWithApprovedPreview()
       checkout.selectedTierKey.value = 'standard'
       checkout.selectedBillingCycle.value = 'yearly'
       mockSubscribe.mockResolvedValueOnce({
@@ -4587,11 +4827,6 @@ describe('useSubscriptionCheckout', () => {
       expect(checkout.parkedCheckoutRecovery.value).toBe(true)
       expect(checkout.isSubscribing.value).toBe(false)
       expect(checkout.isPolling.value).toBe(false)
-
-      // Looking enabled is not enough: the prompt's button re-enters
-      // handleSubscription, so the mutation lock has to be released as well or
-      // the click is silently dropped — and a parked operation may not go
-      // terminal until the customer performs exactly this action.
       mockSubscribe.mockResolvedValueOnce({
         status: 'needs_payment_method',
         billing_op_id: 'op-parked',

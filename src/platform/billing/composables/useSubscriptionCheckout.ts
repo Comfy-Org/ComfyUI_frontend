@@ -40,6 +40,7 @@ import { useBillingOperationStore } from '@/platform/billing/stores/billingOpera
 import { useBillingDialogsAccess } from '@/platform/billing/subscription/composables/billingDialogsAccess'
 import { getTeamPlanSlug } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
+import { blockedPlansLinkCopy } from '@/platform/billing/subscription/utils/plansLinkCopy'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
@@ -75,6 +76,7 @@ interface SelectedTeamCheckout {
 interface SubscriptionCheckoutOptions {
   tierPlanType?: 'personal' | 'team'
   rendersPastDueNotice?: () => boolean
+  resumingCheckout?: boolean
 }
 
 /**
@@ -142,6 +144,7 @@ export function useSubscriptionCheckout(
   {
     tierPlanType = 'personal',
     rendersPastDueNotice = () => false,
+    resumingCheckout = false,
   }: SubscriptionCheckoutOptions = {},
 ) {
   const { t } = useI18n()
@@ -231,6 +234,22 @@ export function useSubscriptionCheckout(
   )
   const authenticationState = computed(
     () => activeCheckoutOperation.value?.authenticationState ?? null,
+  )
+  const requiresHostedSignup = computed(() => {
+    const operation = activeCheckoutOperation.value
+    return (
+      previewData.value?.transition_type === 'new_subscription' &&
+      (!operation || operation.status === 'failed') &&
+      !activeCheckoutActionUrl.value
+    )
+  })
+  const signupPlansLink = computed(() =>
+    checkoutStep.value === 'preview' && requiresHostedSignup.value
+      ? {
+          ...blockedPlansLinkCopy(resumingCheckout),
+          onFollow: handOffCheckoutJourney,
+        }
+      : null,
   )
   // Busy from submit until the checkout presents a terminal step. A pending
   // operation only releases the confirm action while it is parked on the
@@ -328,6 +347,7 @@ export function useSubscriptionCheckout(
   function installPreview(preview: PreviewSubscribeResponse): boolean {
     if (!preview.allowed) return false
     previewData.value = preview
+    if (requiresHostedSignup.value) return true
 
     const journey = getActiveCheckoutJourney()
     if (journey) {
@@ -694,7 +714,6 @@ export function useSubscriptionCheckout(
       const recovery = await recoverOutstandingPayment(error)
       if (recovery === 'failed') resetToPricing()
       if (recovery) return true
-      // Treated the same as an incapable preview below.
     }
     if (
       freshPreview?.requires_reactivation_confirmation !== false &&
@@ -705,21 +724,17 @@ export function useSubscriptionCheckout(
       notifyReactivationConfirmationRequired()
       return true
     }
-    // A first subscription has no prior plan to reactivate, so a valid
-    // new_subscription quote answers the block rather than failing it.
     if (
       freshPreview?.allowed &&
       freshPreview.transition_type === 'new_subscription' &&
       !isSubscriptionCanceled() &&
       !previewRequiresReactivation(freshPreview)
     ) {
-      // No installed quote means no amount the user has already seen; drop the
-      // `!!` and the empty-preview case this branch exists for compares a real
-      // amount against `undefined` and blocks again.
       const amountChanged =
         !!previewData.value &&
         amountDueTodayChanged(previewData.value, freshPreview)
       installPreview(freshPreview)
+      if (requiresHostedSignup.value) return true
       if (!amountChanged) return false
       toast.error(t('g.error'), {
         description: t('subscription.preview.reactivation.amountChanged'),
@@ -997,7 +1012,10 @@ export function useSubscriptionCheckout(
     }
 
     if (previewRequestId !== teamPreviewRequestId) return
-    if (isUsableTeamPreview(response, checkoutType)) {
+    if (
+      isUsableTeamPreview(response, checkoutType) ||
+      (response?.allowed && response.transition_type === 'new_subscription')
+    ) {
       installPreview(response)
       checkoutStep.value = 'preview'
       return
@@ -1069,6 +1087,7 @@ export function useSubscriptionCheckout(
       if (!confirmReactivation && requiresReactivationConfirmation()) {
         if (await refreshPreviewOnReactivationBlock(planSlug)) return
       }
+      if (requiresHostedSignup.value) return
       const attemptStartedAt = trackSubscriptionStarted({
         tier: tierKey,
         cycle: billingCycle,
@@ -1537,6 +1556,7 @@ export function useSubscriptionCheckout(
         })
         if (blocked) return
       }
+      if (requiresHostedSignup.value) return
       const attemptStartedAt = trackSubscriptionStarted({
         tier: 'team',
         cycle: billingCycle,
@@ -1690,6 +1710,7 @@ export function useSubscriptionCheckout(
 
   return {
     checkoutStep,
+    signupPlansLink,
     isLoadingPreview,
     loadingTier,
     isSubscribing,
