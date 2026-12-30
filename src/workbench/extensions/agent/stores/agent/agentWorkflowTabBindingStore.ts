@@ -713,10 +713,30 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       { immediate: true },
     )
 
+    function refreshSavedGraphId(workflowId: string, tab: ComfyWorkflow): void {
+      const record = tabByWorkflow.value[workflowId]
+      const graphId = graphIdOf(tab)
+      if (
+        graphId === undefined ||
+        record.graphId === null ||
+        graphId === record.graphId ||
+        documentIdOf(tab) !== graphId
+      )
+        return
+      tabByWorkflow.value = {
+        ...tabByWorkflow.value,
+        [workflowId]: { ...record, graphId },
+      }
+    }
+
     function verifyLoadedOwner(tab: ComfyWorkflow): void {
       if (!tab.isLoaded) return
       const id = recordIdFor(tab.path)
-      if (id === undefined || ownsLoadedGraph(id, tab)) return
+      if (id === undefined) return
+      if (ownsLoadedGraph(id, tab)) {
+        refreshSavedGraphId(id, tab)
+        return
+      }
       if (claimable(id, tabByWorkflow.value[id], tab)) rememberOwner(id, tab)
       else if (isVerifiedOwner(id, tab)) {
         const legacyContent = boundInstances.get(id)?.legacyContent

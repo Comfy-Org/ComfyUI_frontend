@@ -1561,6 +1561,34 @@ describe('agentWorkflowTabBindingStore', () => {
     },
   )
 
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'keeps the chat when a reloaded %s file is saved and reloaded again',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const { bindings, tab, read } = openUnreadTab(path)
+      async function reload(fileId: string, runtimeId: string) {
+        tab.unload()
+        read.mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...blankGraph, id: fileId })),
+        )
+        const loaded = await tab.load()
+        loaded.changeTracker.reset({ ...blankGraph, id: runtimeId })
+        await nextTick()
+      }
+      await reload(id, DRAFT_GRAPH_ID)
+      bindings.bind('wf-saved', path)
+      await reload(id, OTHER_GRAPH_ID)
+      tab.originalContent = JSON.stringify({
+        ...blankGraph,
+        id: OTHER_GRAPH_ID,
+      })
+      await nextTick()
+      await reload(OTHER_GRAPH_ID, OTHER_GRAPH_ID)
+      expect(bindings.tabPathFor('wf-saved')).toBe(path)
+      expect(bindings.workflowIdFor(path)).toBe('wf-saved')
+    },
+  )
+
   it('reclaims a reloaded document before close', async () => {
     const path = 'workflows/Reloaded.json'
     const { workflows, bindings, tab, read } = openUnreadTab(path)
