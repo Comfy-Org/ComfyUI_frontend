@@ -225,12 +225,22 @@ export function useSubscriptionCheckout(
       subscriptionRail?.subscriptionActionUrl ??
       null,
   )
+  const reconcilingSignupOperationId = computed(() => {
+    const operation = activeCheckoutOperation.value
+    return previewData.value?.transition_type === 'new_subscription' &&
+      operation?.status === 'reconciliation_needed' &&
+      !activeCheckoutActionUrl.value
+      ? operation.opId
+      : null
+  })
   // The server says whether the operation is parked; the client no longer
   // guesses. Only awaiting_payment_method offers this recovery — an operation
   // parked on an invoice needs authentication, which actionUrl already drives.
   // A null phase is no claim, so the poll simply continues.
   const parkedCheckoutRecovery = computed(
-    () => activeCheckoutOperation.value?.phase === 'awaiting_payment_method',
+    () =>
+      !reconcilingSignupOperationId.value &&
+      activeCheckoutOperation.value?.phase === 'awaiting_payment_method',
   )
   const authenticationState = computed(
     () => activeCheckoutOperation.value?.authenticationState ?? null,
@@ -346,9 +356,19 @@ export function useSubscriptionCheckout(
   // there would hand a third attempt a lock it does not own and let two submits
   // run concurrently. So a release only counts from the holder.
   function beginCheckoutMutation(): number {
-    if (checkoutMutationOwner !== 0) return 0
+    if (checkoutMutationOwner !== 0 || reconcilingSignupOperationId.value) {
+      return 0
+    }
     checkoutMutationOwner = ++checkoutMutationSeq
     return checkoutMutationOwner
+  }
+
+  function isSubmitStale(submittedOperationId: string | null): boolean {
+    return (
+      activeCheckoutOperationId.value !== submittedOperationId ||
+      requiresHostedSignup.value ||
+      reconcilingSignupOperationId.value !== null
+    )
   }
 
   function finishCheckoutMutation(token: number) {
@@ -1098,6 +1118,7 @@ export function useSubscriptionCheckout(
     if (!canSelectTierPlan()) return
     const mutationToken = beginCheckoutMutation()
     if (!mutationToken) return
+    const submittedOperationId = activeCheckoutOperationId.value
 
     const tierKey = selectedTierKey.value
     if (!tierKey) {
@@ -1131,7 +1152,7 @@ export function useSubscriptionCheckout(
       if (!confirmReactivation && requiresReactivationConfirmation()) {
         if (await refreshPreviewOnReactivationBlock(planSlug)) return
       }
-      if (requiresHostedSignup.value) return
+      if (isSubmitStale(submittedOperationId)) return
       const attemptStartedAt = trackSubscriptionStarted({
         tier: tierKey,
         cycle: billingCycle,
@@ -1139,6 +1160,7 @@ export function useSubscriptionCheckout(
       })
       if (confirmReactivation && requiresReactivationConfirmation()) {
         await assertReactivationAmountUnchanged(planSlug)
+        if (isSubmitStale(submittedOperationId)) return
       }
       const submittingJourney = getActiveCheckoutJourney()
       if (submittingJourney) {
@@ -1577,6 +1599,7 @@ export function useSubscriptionCheckout(
     }
     const mutationToken = beginCheckoutMutation()
     if (!mutationToken) return
+    const submittedOperationId = activeCheckoutOperationId.value
 
     const teamCheckout = selectedTeamCheckout.value
     if (!teamCheckout.stop.id) {
@@ -1600,7 +1623,7 @@ export function useSubscriptionCheckout(
         })
         if (blocked) return
       }
-      if (requiresHostedSignup.value) return
+      if (isSubmitStale(submittedOperationId)) return
       const attemptStartedAt = trackSubscriptionStarted({
         tier: 'team',
         cycle: billingCycle,
@@ -1610,6 +1633,7 @@ export function useSubscriptionCheckout(
         await assertReactivationAmountUnchanged(planSlug, {
           teamCreditStopId: stop.id,
         })
+        if (isSubmitStale(submittedOperationId)) return
       }
       const submittingJourney = getActiveCheckoutJourney()
       if (submittingJourney) {
@@ -1768,6 +1792,7 @@ export function useSubscriptionCheckout(
     activeCheckoutActionUrl,
     authenticationState,
     parkedCheckoutRecovery,
+    reconcilingSignupOperationId,
     isPolling,
     paymentCancelable,
     isCancelingPayment,
