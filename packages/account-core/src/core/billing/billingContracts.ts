@@ -150,6 +150,7 @@ interface BillingRequestBase {
    */
   readonly idempotencyKey?: string
   readonly signal?: AbortSignal
+  readonly dispatchSignal?: AbortSignal
   /** Total budget for session minting, retries, and reading the response. */
   readonly timeoutMs?: number
 }

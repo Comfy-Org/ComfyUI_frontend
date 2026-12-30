@@ -290,7 +290,7 @@ const dialog = useAddCreditsDialog({
     canTopUpRefusal: addCreditsRefusalForDenial(topUpDenial),
     ...(pendingTopup === undefined ? {} : { pendingTopup }),
   }),
-  onBlockedCheckoutReset: () => {
+  onUnissuedCheckoutReset: () => {
     amountEditedByUser = true
     autoTopUpFields.reset()
   },

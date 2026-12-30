@@ -9,6 +9,7 @@ import type { MockCloud } from './fixtures/cloud'
 import { holdNextCloudReply } from './fixtures/cloud'
 import { E2E_USER } from './fixtures/env'
 import {
+  challengeRequiredOperation,
   pendingOperation,
   processingOperation,
   succeededOperation,
@@ -16,7 +17,10 @@ import {
 import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test as base } from './fixtures/test'
 
-const test = base.extend<{ inPage: void }>({
+const test = base.extend<{
+  inPage: void
+  lateQuote: { path: string; refuse: () => Promise<void> }
+}>({
   inPage: [
     async ({ context, cloud }, use) => {
       await installFakeStripe(context)
@@ -47,6 +51,41 @@ const test = base.extend<{ inPage: void }>({
     },
     { auto: true },
   ],
+  lateQuote: async ({ page, cloud, signIn }, use) => {
+    cloud.scenario.unifiedBillingSettings = true
+    cloud.reply('GET', PURCHASE_PATH, () => ({
+      status: 503,
+      body: {
+        code: 'UNAVAILABLE',
+        message: 'Unavailable',
+      } satisfies ErrorResponse,
+    }))
+    const firstQuote = await holdNextCloudReply(page, '/billing/topup/quote', {
+      status: 422,
+      body: {
+        code: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+        message: 'Tax classification required',
+      } satisfies ErrorResponse,
+    })
+    const path = entryPath('top-up', {
+      amount_cents: '2500',
+      purchase: 'tpp_e2e',
+    })
+    await signIn(path)
+    await firstQuote.started
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+    cloud.reply('GET', PURCHASE_PATH, () => purchase('open'))
+    await use({
+      path,
+      async refuse() {
+        const refusal = await firstQuote.release()
+        expect(
+          refusal?.status(),
+          'The original quote must refuse classification',
+        ).toBe(422)
+      },
+    })
+  },
 })
 
 const AUTO_TOP_UP = {
@@ -551,12 +590,93 @@ test('a failed interactive Pay never reuses a larger receipt from this tab', asy
   expect(interactiveTopups(cloud)[2].body).toEqual(first)
 })
 
+test('a tax refusal during the balance read stops saved-card Pay before its POST', async ({
+  page,
+  cloud,
+  lateQuote,
+}) => {
+  await page.getByRole('button', { name: 'Try again' }).click()
+  const pay = page.getByRole('button', { name: 'Pay', exact: true })
+  await expect(pay).toBeEnabled()
+  const balance = await holdNextCloudReply(page, '/billing/balance', {
+    body: cloud.scenario.balance,
+  })
+  await payWithMastercard(page)
+  await balance.started
+  expect(interactiveTopups(cloud)).toHaveLength(0)
+  await lateQuote.refuse()
+  await balance.release()
+
+  const support = page.getByText(
+    /can't determine this workspace's tax category/,
+  )
+  await expect
+    .poll(
+      async () =>
+        (await support.isVisible()) || interactiveTopups(cloud).length > 0,
+    )
+    .toBe(true)
+  expect(interactiveTopups(cloud)).toHaveLength(0)
+  await expect(support).toBeVisible()
+  await expect(pay).toBeHidden()
+  await expect(page).toHaveURL(lateQuote.path)
+})
+
+test('a tax refusal after saved-card Pay was sent still allows its bank check and receipt', async ({
+  page,
+  cloud,
+  lateQuote,
+}) => {
+  await page.getByRole('button', { name: 'Try again' }).click()
+  const submitted = await holdNextCloudReply(
+    page,
+    '/billing/topup/interactive',
+    {
+      body: {
+        amount_cents: 2500,
+        billing_op_id: 'op_topup',
+        status: 'pending',
+        topup_id: 'op_topup',
+      } satisfies CreateTopupResponse,
+    },
+  )
+  await payWithMastercard(page)
+  const request = await submitted.started
+  expect(request.postDataJSON()).toMatchObject({
+    amount_cents: 2500,
+    purchase_id: 'tpp_e2e',
+    saved_payment_method_id: 'pm_e2e_mastercard',
+  })
+  await lateQuote.refuse()
+  cloud.scenario.operations.op_topup = challengeRequiredOperation(
+    'op_topup',
+    'pi_topup_secret',
+  )
+  const response = await submitted.release()
+  expect(response?.status()).toBe(200)
+
+  await expect
+    .poll(() => page.evaluate('window.__e2eFakeStripe?.nextActionCalls'))
+    .toEqual([{ clientSecret: 'pi_topup_secret' }])
+  cloud.scenario.operations.op_topup = {
+    ...succeededOperation('op_topup'),
+    amount_charged_cents: 2500,
+    credits_added: 5275,
+  }
+  await expect(page.getByTestId('checkout-ending-receipt')).toContainText(
+    'Amount paid$25.00',
+  )
+  expect(
+    interactiveTopups(cloud),
+    'No second Pay after the intercepted POST',
+  ).toHaveLength(0)
+})
+
 test('a tax refusal during the balance read stops hosted checkout before its POST', async ({
   page,
   cloud,
-  signIn,
+  lateQuote,
 }) => {
-  cloud.scenario.unifiedBillingSettings = true
   cloud.scenario.topupQuote = {
     ...cloud.scenario.topupQuote,
     hosted_checkout_required: true,
@@ -574,30 +694,7 @@ test('a tax refusal during the balance read stops hosted checkout before its POS
       session_id: 'cs_test_refused',
     } satisfies CreateTopupCheckoutResponse,
   }))
-  cloud.reply('GET', PURCHASE_PATH, () => ({
-    status: 503,
-    body: {
-      code: 'UNAVAILABLE',
-      message: 'Unavailable',
-    } satisfies ErrorResponse,
-  }))
-  const firstQuote = await holdNextCloudReply(page, '/billing/topup/quote', {
-    status: 422,
-    body: {
-      code: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
-      message: 'Tax classification required',
-    } satisfies ErrorResponse,
-  })
-  const path = entryPath('top-up', {
-    amount_cents: '2500',
-    purchase: 'tpp_e2e',
-  })
-  await signIn(path)
-  await firstQuote.started
-  const retry = page.getByRole('button', { name: 'Try again' })
-  await expect(retry).toBeVisible()
-  cloud.reply('GET', PURCHASE_PATH, () => purchase('open'))
-  await retry.click()
+  await page.getByRole('button', { name: 'Try again' }).click()
   const checkout = page.getByRole('button', {
     name: 'Continue to Stripe Checkout',
   })
@@ -612,11 +709,7 @@ test('a tax refusal during the balance read stops hosted checkout before its POS
     'The failed read, retry and hosted preflight must complete before the refusal',
   ).toHaveLength(3)
 
-  const refusal = await firstQuote.release()
-  expect(
-    refusal?.status(),
-    'The original quote must refuse classification',
-  ).toBe(422)
+  await lateQuote.refuse()
   await balance.release()
 
   const support = page.getByText(
@@ -631,7 +724,7 @@ test('a tax refusal during the balance read stops hosted checkout before its POS
     ),
   ).toHaveLength(0)
   await expect(support).toBeVisible()
-  await expect(page).toHaveURL(path)
+  await expect(page).toHaveURL(lateQuote.path)
   await expect(checkout).toBeHidden()
 })
 

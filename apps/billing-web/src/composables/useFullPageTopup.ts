@@ -425,10 +425,12 @@ export function useFullPageTopup() {
   let latest: Promise<void> = Promise.resolve()
   let purchaseRecoveryRead: AbortController | undefined
   let freshHostedRequest: AbortController | undefined
+  const interactivePreflight = new AbortController()
   onScopeDispose(() => {
     generation++
     purchaseRecoveryRead?.abort()
     freshHostedRequest?.abort()
+    interactivePreflight.abort()
   })
 
   async function recoveryOf(): Promise<CheckedPurchase> {
@@ -568,6 +570,13 @@ export function useFullPageTopup() {
       return undefined
     const recovered = await recoverPayment(recovery)
     if (mine !== generation) return undefined
+    return finishPaymentRecovery(recovery, recovered)
+  }
+
+  function finishPaymentRecovery(
+    recovery: FollowedPurchase,
+    recovered: RecoveredOperation,
+  ) {
     if (
       recovery.status !== undefined &&
       !matchesPurchase(recovered, recovery.status, purchaseOperationId)
@@ -576,7 +585,11 @@ export function useFullPageTopup() {
       return undefined
     }
     if (recovered.status === 'ok' && recovered.value) {
-      if (!tracksOperation(recovered.value)) return undefined
+      if (!tracksOperation(recovered.value)) {
+        if (recovery.purchase?.status === 'open' && refusesOpenPurchase())
+          return reconcileOnce()
+        return undefined
+      }
       if (unboundReceipt(recovered.value)) {
         const noOperation = { status: 'ok', value: undefined } as const
         applyRecoveredOperation(noOperation, recovery.options)
@@ -711,6 +724,7 @@ export function useFullPageTopup() {
     const quoted = await topup.quoteTopup({ amountCents: amount })
     if (isTopupTaxRefusal(quoted)) {
       taxClassificationRefused = true
+      interactivePreflight.abort()
       if (freshHostedRequest && !freshHostedRequest.signal.aborted) {
         freshHostedRequest.abort()
         await stopForTaxRefusal()
@@ -978,6 +992,7 @@ export function useFullPageTopup() {
         amountCents: amount,
         payment: attempt.payment,
         idempotencyKey: attempt.idempotencyKey,
+        signal: interactivePreflight.signal,
         ...(purchaseId === undefined ? {} : { purchaseId }),
         ...(autoTopUp === undefined
           ? {}
@@ -1155,11 +1170,18 @@ export function useFullPageTopup() {
     dispatch({ type: 'paySubmitted' })
     await stripeKeyRead
     if (mine !== payGeneration) return
+    if (taxClassificationRefused) return stopForTaxRefusal()
     const result = await run()
+    if (mine !== payGeneration) return
+    if (
+      interactivePreflight.signal.aborted &&
+      result.status === 'error' &&
+      result.code === 'SUPERSEDED'
+    )
+      return stopForTaxRefusal()
     const verdict = paysOnce.value
       ? interactiveVerdictOf(result)
       : topupVerdictOf(result)
-    if (mine !== payGeneration) return
     if (mustReviewAtStripe(result)) {
       hostedRequiredOnPay.value = true
       held = undefined

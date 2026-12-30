@@ -59,7 +59,7 @@ export async function holdNextCloudReply(
   const gate = new Promise<void>((resolve) => {
     resume = resolve
   })
-  await page.route(
+  await page.context().route(
     url,
     async (route) => {
       await gate

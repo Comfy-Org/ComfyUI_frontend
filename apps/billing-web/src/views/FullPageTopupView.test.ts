@@ -2026,6 +2026,30 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     submitted.resolve(SUCCEEDED)
   })
 
+  it('cancels the interactive preflight before posting Pay when the first quote refuses', async () => {
+    const { fake, firstQuote } = await retryWhileQuotePending(PAYS_ONCE)
+    const preflight = deferred<void>()
+    const post = vi.fn(() => SUCCEEDED)
+    fake.createInteractiveTopup.mockImplementationOnce(async ({ signal }) => {
+      await preflight.promise
+      if (signal?.aborted) return { status: 'error', code: 'SUPERSEDED' }
+      return post()
+    })
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    await userEvent.click(payButton())
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+    const { signal } = fake.createInteractiveTopup.mock.calls[0][0]
+    expect(signal?.aborted).toBe(false)
+
+    firstQuote.resolve(refusal)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(signal?.aborted).toBe(true)
+    preflight.resolve()
+
+    await expectSupportOnly()
+    expect(post).not.toHaveBeenCalled()
+  })
+
   it('authenticates a submitted payment despite a late quote refusal', async () => {
     const { fake, firstQuote, submitted, previous } =
       await submitWhileQuotePending()
@@ -2074,6 +2098,80 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     submitted.resolve({ status: 'declined', operation })
 
     await expectSupportOnly()
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+  })
+
+  async function refuseDuringPayRecovery(
+    recheck: TopupPurchaseResult,
+    bound?: BillingOperationState,
+  ) {
+    const { fake, firstQuote, read } = await retryWhileQuotePending(PAYS_ONCE)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    fake.createInteractiveTopup.mockResolvedValueOnce(NO_ANSWER)
+    const earlier = deferred<Awaited<ReturnType<typeof fake.recover>>>()
+    const recoverWorkspace = vi.fn(() => earlier.promise)
+    fake.recover.mockImplementationOnce(recoverWorkspace)
+    await userEvent.click(payButton())
+    await waitFor(() => expect(recoverWorkspace).toHaveBeenCalledOnce())
+
+    read.mockResolvedValue(recheck)
+    fake.recover.mockImplementation(async (options) => ({
+      status: 'ok',
+      value: options?.operation?.id === bound?.id ? bound : undefined,
+    }))
+    firstQuote.resolve(refusal)
+    await vi.advanceTimersByTimeAsync(0)
+    earlier.resolve({ status: 'ok', value: unrelatedReceipt })
+    await vi.advanceTimersByTimeAsync(0)
+    return fake
+  }
+
+  it('shows support when a quote refuses during Pay recovery and the purchase stays open', async () => {
+    const fake = await refuseDuringPayRecovery(purchaseRead('open'))
+
+    await expectSupportOnly()
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+  })
+
+  const paidAfterRetry = {
+    ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+    id: 'op_bound',
+  }
+
+  it('shows only the newly bound receipt when a quote refuses during Pay recovery', async () => {
+    const fake = await refuseDuringPayRecovery(
+      purchaseRead('paid', paidAfterRetry.id),
+      paidAfterRetry,
+    )
+
+    const receipt = await screen.findByTestId('checkout-ending-receipt')
+    expect(receipt).toHaveTextContent('$25.00')
+    expect(receipt).toHaveTextContent('+5,275')
+    expect(screen.queryByText(/workspace's tax category/)).toBeNull()
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+  })
+
+  it('keeps watching a newly bound payment when a quote refuses during Pay recovery', async () => {
+    const fake = await refuseDuringPayRecovery(
+      purchaseRead('processing', paidAfterRetry.id),
+      {
+        ...topupInFlight({
+          authenticationState: 'processing',
+          serverPhase: 'in_progress',
+        }),
+        id: paidAfterRetry.id,
+      },
+    )
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    expect(screen.queryByText(/workspace's tax category/)).toBeNull()
+
+    fake.publishOperation(paidAfterRetry)
+
+    expect(
+      await screen.findByTestId('checkout-ending-receipt'),
+    ).toHaveTextContent('$25.00')
     expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
   })
 

@@ -231,6 +231,8 @@ async function createHandoffCheckout(
     { intent: 'top-up', amountCents, autoTopUp },
     signal,
   )
+  if (signal.aborted || !ownsCheckout({ generation }))
+    return { status: 'error', refusal: { kind: 'checkout_failed' } }
   if (issued.status === 'error') {
     return {
       status: 'error',
@@ -410,6 +412,8 @@ async function createHostedTopupCheckout(
   const generation = workspaceIdentity.workspaceTransitionGeneration
   try {
     if (!balance.value) await Promise.allSettled([fetchBalance()])
+    if (signal.aborted || !ownsCheckout({ generation }))
+      return { status: 'error', refusal: { kind: 'checkout_failed' } }
     const { url, sessionId } = await createHostedCheckout(
       amountCents,
       returnUrl,
@@ -438,6 +442,23 @@ async function createHostedTopupCheckout(
       return openBillingWebCheckout(amountCents, signal, autoTopUp, true)
     return { status: 'error', refusal: addCreditsRefusalFor(failure) }
   }
+}
+
+function createNewCheckout(
+  amountCents: number,
+  signal: AbortSignal,
+  autoTopUp: AutoTopUpActivation | undefined,
+  requiresPurchase: boolean,
+): ReturnType<AddCreditsPorts['createCheckout']> {
+  if (opensHandoff) return createHandoffCheckout(amountCents, signal, autoTopUp)
+  if (requiresPurchase || opensBillingWeb(amountCents))
+    return openBillingWebCheckout(
+      amountCents,
+      signal,
+      autoTopUp,
+      requiresPurchase,
+    )
+  return createHostedTopupCheckout(amountCents, signal, autoTopUp)
 }
 
 const ports: AddCreditsPorts = {
@@ -487,6 +508,8 @@ const ports: AddCreditsPorts = {
     if (retry?.link && retry.selection === autoTopUp) {
       const reopened = await reopenPurchase(retry, retry.link, signal)
       if (reopened) return reopened
+      if (signal.aborted || !ownsCheckout(retry))
+        return { status: 'error', refusal: { kind: 'checkout_failed' } }
     }
     const requiresPurchase =
       retry?.required === true ||
@@ -494,16 +517,12 @@ const ports: AddCreditsPorts = {
         currentQuote(amountCents)?.hostedCheckoutRequired === true)
     const startedAt = Date.now()
     trackTopupStarted(amountCents)
-    const result = await (opensHandoff
-      ? createHandoffCheckout(amountCents, signal, autoTopUp)
-      : requiresPurchase || opensBillingWeb(amountCents)
-        ? openBillingWebCheckout(
-            amountCents,
-            signal,
-            autoTopUp,
-            requiresPurchase,
-          )
-        : createHostedTopupCheckout(amountCents, signal, autoTopUp))
+    const result = await createNewCheckout(
+      amountCents,
+      signal,
+      autoTopUp,
+      requiresPurchase,
+    )
     if (result.status === 'error' && !signal.aborted)
       trackTopupCheckoutFailed(startedAt)
     return result

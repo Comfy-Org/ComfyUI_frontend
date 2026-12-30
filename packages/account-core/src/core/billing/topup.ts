@@ -519,6 +519,13 @@ function purchaseStateOf(purchase: TopupPurchase): TopupPurchaseState {
   }
 }
 
+function paymentCancellation(route: string, signal: AbortSignal | undefined) {
+  if (!signal) return {}
+  return route === INTERACTIVE_TOPUP_ROUTE
+    ? { dispatchSignal: signal }
+    : { signal }
+}
+
 export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   const {
     transport,
@@ -540,7 +547,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
         route,
         body,
         idempotencyKey: body.idempotency_key,
-        ...(signal === undefined ? {} : { signal }),
+        ...paymentCancellation(route, signal),
       },
       (raw) => zCreateTopupResponse.safeParse(raw),
     )
@@ -600,10 +607,13 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
     body: PurchaseBody,
     signal: AbortSignal | undefined,
   ): Promise<TopupResult> {
+    const preflight = route === INTERACTIVE_TOPUP_ROUTE ? signal : undefined
     const refused = await readTopupEligibility(signal)
+    if (preflight?.aborted) return SUPERSEDED
     if (refused) return refused
 
-    const baseline = await credits.read()
+    const baseline = await credits.read(preflight && { signal: preflight })
+    if (preflight?.aborted) return SUPERSEDED
     const baselineMicros =
       baseline.status === 'ok'
         ? baseline.value.balance.amount_micros
@@ -611,6 +621,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
 
     let issueFailure: TopupFailure | undefined
     const began = await lifecycle.begin('topup', async () => {
+      if (preflight?.aborted) return SUPERSEDED
       const issued = await issue(route, body, signal)
       if (issued.status === 'error') issueFailure = commandFailure(issued)
       return issued
@@ -748,7 +759,9 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
     const refused = await readTopupEligibility(input.signal)
     if (refused) return refused
 
-    const baseline = await credits.read()
+    const baseline = await credits.read(
+      input.signal && { signal: input.signal },
+    )
     if (input.signal?.aborted)
       return { status: 'error', code: 'REQUEST_FAILED' }
     const maxCents =

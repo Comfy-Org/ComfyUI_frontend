@@ -14,6 +14,7 @@ import { effectScope, ref } from 'vue'
 import type {
   AddCreditsCheckoutResult,
   AddCreditsCheckoutTab,
+  AddCreditsPorts,
 } from './useAddCreditsDialog'
 import {
   addCreditsClientPorts,
@@ -195,10 +196,12 @@ describe('useAddCreditsDialog', () => {
 describe('a single-use checkout', () => {
   function singleUseDialog(tabs: (AddCreditsCheckoutTab | null)[]) {
     const quoteScope = ref('workspace-a')
-    const createCheckout = vi.fn(async () => ({
-      status: 'ok' as const,
-      url: 'https://billing.test/handoff#token=once',
-    }))
+    const createCheckout = vi.fn<AddCreditsPorts['createCheckout']>(
+      async () => ({
+        status: 'ok' as const,
+        url: 'https://billing.test/handoff#token=once',
+      }),
+    )
     const scope = effectScope()
     const dialog = scope.run(() =>
       useAddCreditsDialog({
@@ -230,6 +233,38 @@ describe('a single-use checkout', () => {
       amountCents: 5000,
       origin: 'amount',
     })
+  })
+
+  it('requires a fresh quote when switching away and back during an opening', async () => {
+    const navigate = vi.fn()
+    const { dialog, createCheckout, quoteScope } = singleUseDialog([
+      { navigate, close: () => {} },
+      { navigate, close: () => {} },
+    ])
+    let settle: ((result: AddCreditsCheckoutResult) => void) | undefined
+    createCheckout.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve
+        }),
+    )
+    await vi.waitFor(() =>
+      expect(dialog.amountView.value?.canContinue).toBe(true),
+    )
+    const opening = dialog.continueToCheckout()
+    assert.exists(settle)
+    quoteScope.value = 'workspace-b'
+    quoteScope.value = 'workspace-a'
+    dialog.pickPreset(5000)
+
+    expect(dialog.quote.value?.status).toBe('loading')
+    await continueOnceQuoted(dialog)
+    settle({ status: 'ok', url: 'https://billing.test/old' })
+    await opening
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      'https://billing.test/handoff#token=once',
+    )
   })
 
   it('ignores a blocked retry immediately after a workspace switch', async () => {

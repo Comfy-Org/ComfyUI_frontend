@@ -1626,6 +1626,34 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     })
 
+    it('closes the reserved tab on a workspace switch before the starting balance returns', async () => {
+      refuseForNoPaymentMethod()
+      const { tab } = stubCheckoutTab()
+      const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
+      const { continueButton } = await payAndGetRefused()
+      let release!: () => void
+      const pending = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const balance = vi.mocked(mockBillingContext().fetchBalance)
+      balance.mockClear().mockReturnValueOnce(pending)
+      await userEvent.click(continueButton)
+      expect(balance).toHaveBeenCalledOnce()
+      Object.assign(useTeamWorkspaceStore(), {
+        workspaceTransitionGeneration: 1,
+      })
+      await nextTick()
+      expect.soft(tab.close).toHaveBeenCalledOnce()
+      expect.soft(continueButton).toBeEnabled()
+
+      release()
+      await pending
+      await nextTick()
+      expect(tab.close).toHaveBeenCalledOnce()
+      expect(checkout).not.toHaveBeenCalled()
+      expect(mockStartPendingTopup).not.toHaveBeenCalled()
+    })
+
     it('abandons a checkout still opening once this tab starts switching workspace, then opens the next attempt', async () => {
       refuseForNoPaymentMethod()
       const handedSignals: AbortSignal[] = []

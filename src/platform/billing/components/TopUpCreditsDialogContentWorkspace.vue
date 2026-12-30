@@ -1119,23 +1119,34 @@ async function openCheckoutInReservedTab(): Promise<
   const workspace = billingWorkspace.value
   checkoutScope = scope
   loading.value = true
+  function finishOpening() {
+    if (checkoutScope !== scope) return
+    checkoutScope = null
+    loading.value = false
+  }
+  scope.signal.addEventListener(
+    'abort',
+    () => {
+      checkoutTab.close()
+      finishOpening()
+    },
+    { once: true },
+  )
   try {
     if (!balance.value) await Promise.allSettled([fetchBalance()])
+    if (scope.signal.aborted) return 'abandoned'
     const { url: checkoutUrl } = await createHostedCheckout(
       payAmount.value * 100,
       returnUrl,
       scope.signal,
     )
-    if (unmounted || scope.signal.aborted) {
-      checkoutTab.close()
-      return 'abandoned'
-    }
+    if (scope.signal.aborted) return 'abandoned'
     checkoutTab.navigate(checkoutUrl)
     watchCheckoutCompletion()
     return 'opened'
   } catch (error) {
+    if (scope.signal.aborted) return 'abandoned'
     checkoutTab.close()
-    if (unmounted || scope.signal.aborted) return 'abandoned'
     if (
       error instanceof WorkspaceApiError &&
       error.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
@@ -1147,8 +1158,7 @@ async function openCheckoutInReservedTab(): Promise<
     checkoutRefusal.value = purchaseRefusalMessage(error)
     return 'failed'
   } finally {
-    if (checkoutScope === scope) checkoutScope = null
-    loading.value = false
+    finishOpening()
   }
 }
 
