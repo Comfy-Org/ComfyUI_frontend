@@ -120,6 +120,7 @@ describe('core node menu sections', () => {
         { id: 'convertSubgraph', label: 'Convert to Subgraph' },
         { id: 'openImage', label: 'Open Image' },
         { id: 'widget:graph:1:seed:favorite', label: 'Favorite seed' },
+        { id: 'disconnectSlotLinks', label: 'Disconnect Links' },
       ]
 
       expect(
@@ -127,6 +128,8 @@ describe('core node menu sections', () => {
           (option) => option.label ?? option.type,
         ),
       ).toEqual([
+        'Disconnect Links',
+        'divider',
         'Favorite seed',
         'Promote seed',
         'Open Image',

@@ -73,7 +73,6 @@ export type NodeMenuLayout = Record<string, readonly NodeMenuEntry[]> & {
   delete: readonly NodeMenuEntry[]
 }
 
-/** A label i18n key, or one key per state for an item that toggles. */
 type NodeMenuLabel = string | { off: string; on: string }
 
 /** How the node menu orders and names its core items. */
@@ -118,6 +117,7 @@ export const LITEGRAPH_NODE_MENU_SECTIONS = {
 /** The exact order and wording of litegraph's original node menu; items it never had are left out. */
 export const CLASSIC_NODE_MENU: NodeMenuProfile = {
   layout: {
+    slot: NODE_MENU_SECTIONS.slot,
     header: [
       WIDGET_ITEMS,
       EXTENSION_ITEMS,

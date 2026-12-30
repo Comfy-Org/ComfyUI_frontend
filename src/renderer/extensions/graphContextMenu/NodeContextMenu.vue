@@ -44,10 +44,11 @@ const { getCurrentShape } = useNodeCustomization()
 const canvasStore = useCanvasStore()
 const { shouldRenderVueNodes } = useVueFeatureFlags()
 const settingStore = useSettingStore()
+const classicStyle = computed(
+  () => settingStore.get('Comfy.NodeMenu.Style') === 'classic',
+)
 const classicLook = computed(
-  () =>
-    !shouldRenderVueNodes.value ||
-    settingStore.get('Comfy.NodeMenu.Style') === 'classic',
+  () => !shouldRenderVueNodes.value || classicStyle.value,
 )
 
 const worldPosition = ref({ x: 0, y: 0 })
@@ -89,7 +90,7 @@ function placeAtEvent(event: Event) {
   if (event.type === 'contextmenu') event.preventDefault()
   const anchor = getMenuAnchorPosition(event)
   const { x, y } =
-    classicLook.value && !opensBeforeRelease(event)
+    classicStyle.value && !opensBeforeRelease(event)
       ? classicMenuOrigin(anchor)
       : anchor
   const { left, top } = lgCanvas.canvas.getBoundingClientRect()

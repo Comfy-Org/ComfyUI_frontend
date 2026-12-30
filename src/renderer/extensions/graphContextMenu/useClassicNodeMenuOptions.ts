@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
 
 import type { MenuOption, SubMenuOption } from './menuOption'
@@ -17,7 +18,7 @@ const TOGGLE_TYPES = new Set(['boolean', 'toggle'])
 
 /** The Mode and Properties submenus of litegraph's original node menu. */
 export function useClassicNodeMenuOptions() {
-  const { t } = useI18n()
+  const { t, te } = useI18n()
   const toast = useToast()
   const dialogService = useDialogService()
 
@@ -30,6 +31,7 @@ export function useClassicNodeMenuOptions() {
     for (const node of nodes) change(node)
     graph?.afterChange()
     nodes[0]?.setDirtyCanvas(true, true)
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
 
   function getModeOption(nodes: LGraphNode[], bump: () => void): MenuOption {
@@ -38,7 +40,7 @@ export function useClassicNodeMenuOptions() {
       label: t('contextMenu.Mode'),
       hasSubmenu: true,
       submenu: LiteGraph.NODE_MODES.map((label, mode) => ({
-        label,
+        label: te(`contextMenu.${label}`) ? t(`contextMenu.${label}`) : label,
         action: () => {
           changeNodes(nodes, (node) => node.changeMode(mode))
           bump()
@@ -62,7 +64,13 @@ export function useClassicNodeMenuOptions() {
     })
     if (entered === null) return
     if (isText) return setProperty(name, entered)
-    if (typeof current === 'number') return setProperty(name, Number(entered))
+    if (typeof current === 'number') {
+      const number = Number(entered)
+      if (Number.isFinite(number)) return setProperty(name, number)
+      return toast.error(t('g.error'), {
+        description: t('contextMenu.invalidNumberPropertyValue'),
+      })
+    }
     try {
       setProperty(name, JSON.parse(entered))
     } catch {
