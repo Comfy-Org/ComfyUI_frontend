@@ -6,7 +6,6 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, webSocketFixture)
 
-// Regression for https://github.com/Comfy-Org/ComfyUI_frontend/pull/24875
 test.describe('Model download activity', { tag: ['@cloud', '@ui'] }, () => {
   test.use({ connectWebSocketToServer: false })
 
@@ -45,24 +44,19 @@ test.describe('Model download activity', { tag: ['@cloud', '@ui'] }, () => {
         },
       })
 
-    const expectDownload = async (label: string) => {
-      await expect(agentPanel.activityRows).toHaveText([label])
-      await expect(agentPanel.activityRows).toBeVisible()
-    }
-
     progress(mb)
-    await expectDownload(`Downloading ${file} (1 MB)`)
+    await agentPanel.expectDownload(`Downloading ${file} (1 MB)`)
 
     progress(2 * mb, 8 * mb)
-    await expectDownload(`Downloading ${file} (25%)`)
+    await agentPanel.expectDownload(`Downloading ${file} (25%)`)
 
     progress(6 * mb, 8 * mb)
-    await expectDownload(`Downloading ${file} (75%)`)
+    await agentPanel.expectDownload(`Downloading ${file} (75%)`)
 
     pushAgentEvent(ws, {
       type: 'agent_tool_call',
       data: { ...call, status: 'success' },
     })
-    await expectDownload(`Downloaded ${file}`)
+    await agentPanel.expectDownload(`Downloaded ${file}`)
   })
 })
