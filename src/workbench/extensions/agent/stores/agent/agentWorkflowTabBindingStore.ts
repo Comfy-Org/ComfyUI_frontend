@@ -477,6 +477,16 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       refusedInstances.delete(workflowId)
     }
 
+    workflows.$onAction(({ name, args }) => {
+      if (name !== 'closeWorkflow') return
+      const [tab] = args
+      const id = recordIdFor(tab.path)
+      if (!id || !isVerifiedOwner(id, tab) || ownsLoadedGraph(id, tab)) return
+      if (tab.isLoaded) verifyLoadedOwner(tab)
+      else if (holdsOtherDocument(tab, tabByWorkflow.value[id].graphId))
+        boundInstances.delete(id)
+    })
+
     function releaseClosedTab({ tab, path }: OpenTab): void {
       for (const [id, source] of saveAsSources) {
         if (source.tab !== toRaw(tab)) continue

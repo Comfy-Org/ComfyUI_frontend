@@ -1659,6 +1659,20 @@ describe('agentWorkflowTabBindingStore', () => {
     },
   )
 
+  it('keeps the binding when a replacement closes before the watcher runs', async () => {
+    const path = 'workflows/Portrait.json'
+    const { workflows, bindings, tab } = openUnreadTab(path)
+    tab.originalContent = JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })
+    bindings.bind('wf-saved', path)
+    await nextTick()
+    tab.originalContent = JSON.stringify({ ...blankGraph, id: OTHER_GRAPH_ID })
+    await workflows.closeWorkflow(tab)
+    await nextTick()
+    expect(storedBindings()).toMatchObject({
+      'wf-saved': { graphId: DRAFT_GRAPH_ID },
+    })
+  })
+
   it('reclaims a reloaded document before close', async () => {
     const path = 'workflows/Reloaded.json'
     const { workflows, bindings, tab, read } = openUnreadTab(path)
