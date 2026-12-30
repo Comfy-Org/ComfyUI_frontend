@@ -875,7 +875,7 @@
     }
   },
   "BriaImageEditNode": {
-    "display_name": "Bria FIBO-bildredigering",
+    "display_name": "Bria FIBO 2.0-bildredigering",
     "description": "Redigera bilder med Bria FIBO 2.0.",
     "inputs": {
       "model": {
@@ -1178,7 +1178,7 @@
     }
   },
   "ByteDance2FirstLastFrameNode": {
-    "display_name": "ByteDance Seedance 2.5, första och sista bildruta till video",
+    "display_name": "ByteDance Seedance 2.6, första och sista bildruta till video",
     "description": "Generera video med Seedance 2.6, 2.5 eller 2.0 från en bild för den första bildrutan och en valfri bild för den sista.",
     "inputs": {
       "model": {
@@ -1292,7 +1292,7 @@
     }
   },
   "ByteDance2ReferenceNodeV2": {
-    "display_name": "ByteDance Seedance 2.5 referens till video",
+    "display_name": "ByteDance Seedance 2.6, referens till video",
     "description": "Generera, redigera eller förläng video med Seedance 2.6, 2.5 eller 2.0 och referensbilder, videor och ljud. Stöder multimodala referenser, videoredigering och videoförlängning.",
     "inputs": {
       "model": {
@@ -1349,7 +1349,7 @@
     }
   },
   "ByteDance2TextToVideoNode": {
-    "display_name": "ByteDance Seedance 2.5 text till video",
+    "display_name": "ByteDance Seedance 2.6, text till video",
     "description": "Generera video från en textprompt med modellerna Seedance 2.6, 2.5 eller 2.0.",
     "inputs": {
       "model": {
@@ -1796,7 +1796,7 @@
     }
   },
   "ByteDanceSeedreamNodeV3": {
-    "display_name": "ByteDance Seedream 4.5 och 5.0",
+    "display_name": "ByteDance Seedream 4.5, 5.0 och 5.5",
     "description": "Enhetlig text-till-bild-generering och exakt redigering med en mening i upp till 4K-upplösning.",
     "inputs": {
       "prompt": {
@@ -1889,7 +1889,7 @@
     "inputs": {
       "video": {
         "name": "video",
-        "tooltip": "Video att förbättra. Källupplösningen får högst vara 2 560×1 440 (2K); resultatstorleken anges av indatan upplösning."
+        "tooltip": "Video att förbättra. Källupplösningen får vara högst 2 560 × 1 440 (2K). Utdatans storlek anges av resolution."
       },
       "tool_version": {
         "name": "verktygsversion",
@@ -4938,7 +4938,7 @@
   },
   "FishAudioTextToSpeech": {
     "display_name": "Fish Audio text till tal",
-    "description": "Konvertera text till tal. Har stöd för känsloangivelser i texten ([happy], [whispering] i s2.1-pro; (happy) i s1) och dialog med flera talare via taggarna {'@'}Voice1/{'@'}Voice2 med flera anslutna röster.",
+    "description": "Omvandla text till tal. Stöder känsloangivelser i texten ([happy], [whispering] i s2.1-pro, (happy) i s1), anvisningar på vanligt språk i [directions] och ordtaggar som `<whisper>...</whisper>` i s3-pro och drama-3 samt dialog med flera talare via taggarna {'@'}Voice1/{'@'}Voice2 med flera anslutna röster.",
     "inputs": {
       "text": {
         "name": "text",
@@ -11379,11 +11379,11 @@
   },
   "LumaRay32VideoReframeNode": {
     "display_name": "Luma Ray 3.2: ändra videobildförhållande",
-    "description": "Ändrar bildförhållandet för en befintlig video och använder Luma Ray 3.2 för att fylla de nyexponerade canvasytorna. Källvideon får vara upp till 30 sekunder. Debiteras per sekund av utdatan.",
+    "description": "Ändrar bildförhållandet för en befintlig video med Luma Ray 3.2 för att fylla de nya bildytorna. Källvideon får vara högst 10 sekunder. Debiteras per sekund utdata.",
     "inputs": {
       "video": {
         "name": "video",
-        "tooltip": "Källvideo att ändra bildförhållande för. Upp till 30 sekunder."
+        "tooltip": "Källvideo vars bildförhållande ska ändras. Högst 10 sekunder."
       },
       "prompt": {
         "name": "prompt",
@@ -12328,7 +12328,7 @@
     "inputs": {
       "model": {
         "name": "modell",
-        "tooltip": "Faktorn som bilden skalades upp med, 4 för allt större. Värden mellan 1, 2 och 4 interpolerar mellan referensnivåerna."
+        "tooltip": "Alla alternativ använder meshy-7 för texturering."
       },
       "meshy_task_id": {
         "name": "Meshy-uppgifts-ID"
@@ -18082,7 +18082,7 @@
       },
       "camera_info": {
         "name": "kamerainfo",
-        "tooltip": "Kamera att rendera från – en Load3D-/Preview3D-kamera eller noden Create Camera Info. Om den är tom ramas splaten automatiskt in från en standardvy i trekvartsvinkel."
+        "tooltip": "Kamera att rendera från. Ange en Load3D-/Preview3D-kamera, Create Camera Info eller en kameralista med en bild per kamera, där varje kamera vrids bildruta för bildruta. Om fältet är tomt ramas splat-modellen automatiskt in från en standardvy i trekvartsvinkel."
       }
     },
     "outputs": {
@@ -22704,11 +22704,11 @@
       },
       "output_width": {
         "name": "utdatabredd",
-        "tooltip": "Värdet noll innebär automatisk beräkning (vanligen ursprunglig storlek eller proportionellt skalad till output_height om den anges). Wonder 3.5 stöder endast förstoringsfaktorer från 1x till 6x. Bloom 2 och Wonder 3.5 bevarar indatans bildförhållande och behandlar begärd storlek som ett mål."
+        "tooltip": "Värdet noll innebär automatisk beräkning, vanligen ursprunglig storlek eller proportionell skalning till output_height om den anges. Wonder 3.5 och Wonder 4 stöder uppskalning från 1× till 6×, Bloom 2 från 1× till 12×. Bloom 2, Wonder 3.5 och Wonder 4 behåller alltid indatans bildförhållande. Om båda måtten anges och förhållandet skiljer sig gäller den större skalan, vilket ger större utdata och högre pris än den begärda storleken."
       },
       "output_height": {
         "name": "utdatahöjd",
-        "tooltip": "Värdet noll innebär att ursprunglig höjd används eller att höjden skalas proportionellt till output_width om den anges. Wonder 3.5 stöder endast förstoringsfaktorer från 1x till 6x. Bloom 2 och Wonder 3.5 bevarar indatans bildförhållande och behandlar begärd storlek som ett mål."
+        "tooltip": "Värdet noll innebär ursprunglig höjd eller proportionell skalning till output_width om den anges. Wonder 3.5 och Wonder 4 stöder uppskalning från 1× till 6×, Bloom 2 från 1× till 12×. Bloom 2, Wonder 3.5 och Wonder 4 behåller alltid indatans bildförhållande. Om båda måtten anges och förhållandet skiljer sig gäller den större skalan, vilket ger större utdata och högre pris än den begärda storleken."
       },
       "model_color_preservation": {
         "name": "bevara färg"
@@ -24345,7 +24345,7 @@
     }
   },
   "VAEDecodeHunyuan3D": {
-    "display_name": "VAEDecodeHunyuan3D",
+    "display_name": "Hunyuan 3D VAE-avkodning",
     "inputs": {
       "samples": {
         "name": "samplingar"
@@ -28116,7 +28116,7 @@
     }
   },
   "ByteDanceSeedreamLayerSeparationNodeV2": {
-    "display_name": "ByteDance Seedream 5.0 lagerseparering",
+    "display_name": "ByteDance Seedream 5.0 och 5.5, lagerseparering",
     "description": "Dela upp en bild i en bakgrundsplatta och flyttbara genomskinliga lager, upp till 99 med Seedream 5.5 och 16 med 5.0. Varje lager får staplingsordning, begränsningsruta, namn och beskrivning.",
     "inputs": {
       "model": {
@@ -28909,7 +28909,7 @@
   },
   "HeyGenReferenceToVideoNode": {
     "display_name": "HeyGen Video 1.0 referens till video",
-    "description": "Skapa en video med synkroniserad dialog och ljud från en textprompt med HeyGen Video 1.0. Anslut valfritt upp till tolv referensbilder, videor och ljudklipp och hänvisa till dem i prompten som {'@'}Image1, {'@'}Video1 och {'@'}Audio1.",
+    "description": "Skapa en video med synkroniserad dialog och ljud från en textprompt med HeyGen Video 1.0. Anslut vid behov upp till 15 referensbilder, videor och ljudklipp och hänvisa till dem i prompten som {'@'}Image1, {'@'}Video1 och {'@'}Audio1.",
     "inputs": {
       "model": {
         "name": "modell"
@@ -34356,7 +34356,7 @@
       },
       "reference_images": {
         "name": "referensbilder",
-        "tooltip": "Hela bildens bredd inklusive genomskinliga marginaler."
+        "tooltip": "Högst 10 bilder totalt."
       },
       "reference_videos": {
         "name": "referensvideor",
@@ -36144,7 +36144,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "biped för en humanoid, quadruped för ett fyrfotadjur. Rigging Check anger vilket som passar."
+        "tooltip": "Högst 10 minuter."
       }
     },
     "outputs": {
@@ -37220,7 +37220,7 @@
     "inputs": {
       "images": {
         "name": "bilder",
-        "tooltip": "Video att skala upp på högst 512 MiB."
+        "tooltip": "Bilderna att välja mellan, 2 till 32."
       },
       "model": {
         "name": "Modell"
