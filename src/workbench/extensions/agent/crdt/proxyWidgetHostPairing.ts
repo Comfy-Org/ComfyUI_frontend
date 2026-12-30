@@ -30,14 +30,7 @@ function readProxyWidgets(property: unknown) {
   return result.success && result.data.length > 0 ? result.data : null
 }
 
-/**
- * Pairs a legacy host value array with live promoted inputs the way workflow
- * load does (`flushProxyWidgetMigration`): value i belongs to
- * `properties.proxyWidgets[i]`, and a short array leaves trailing holes. Each
- * live input must match exactly one entry by interior node id and widget name;
- * anything else is refused, because a wrong pairing writes a value into the
- * wrong widget.
- */
+/** Pairs a legacy host value array with live promoted inputs by proxyWidgets position. */
 export function pairHostValuesByProxyWidgets(
   host: SubgraphNode,
   liveInputs: readonly INodeInputSlot[],

@@ -4237,7 +4237,6 @@ export class LiveGraphApplier {
     return 'entries' in pairing ? pairing.entries : null
   }
 
-  /** Doc-named pairing first, then the legacy proxyWidgets positions workflow load uses. */
   private mappedHostEntries(
     node: LGraphNode,
     widgets: readonly unknown[],

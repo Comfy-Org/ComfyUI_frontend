@@ -537,6 +537,7 @@ describe('LiveGraphApplier host value array paired by legacy proxyWidgets positi
     applyHostArray(graph, minted, [42, 35, 7])
 
     expect(hostValue(host, 'seed')).toBe(1)
+    expect(hostValue(host, 'steps')).toBe(20)
     expect(reportError).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
