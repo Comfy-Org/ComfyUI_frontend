@@ -3128,6 +3128,15 @@ export class LiveGraphApplier {
   }
 
   /**
+   * Drops every recorded interior pairing. Pairings are keyed by definition
+   * alone, and workflows can share a definition, so a workflow's pairings
+   * must not outlive its binding.
+   */
+  forgetInteriorPairings(): void {
+    this.interiorIds.clear()
+  }
+
+  /**
    * Drops the recorded pairing of document interiors this tab's own echo
    * deleted, so a node later added under the same live id is not paired with
    * a document id that no longer exists.

@@ -1129,3 +1129,37 @@ describe('document id named for a deleted subgraph interior', () => {
     expect(named).not.toBe('8')
   })
 })
+
+describe('interior pairings across workflows sharing a definition', () => {
+  it('re-pairs after another workflow deleted the interior', () => {
+    const state = start()
+    const otherDoc = new Y.Doc()
+    Y.applyUpdate(otherDoc, Y.encodeStateAsUpdate(state.hostDoc))
+    const other = { ...state, hostDoc: otherDoc }
+    const otherFollower = new FollowerDoc()
+    state.projection.unbind('workflow')
+    state.projection.bind('other', otherFollower)
+    otherFollower.applyRemoteUpdate(Y.encodeStateAsUpdate(otherDoc))
+    state.projection.discardPending('other')
+    apply(
+      other,
+      { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+      1,
+    )
+    otherFollower.applyRemoteUpdate(
+      Y.encodeStateAsUpdate(otherDoc, otherFollower.stateVector()),
+    )
+    state.projection.discardPending('other')
+    state.projection.unbind('other')
+
+    state.projection.bind('workflow', state.follower)
+    setDocValue(state, '7', 5)
+    const update = Y.encodeStateAsUpdate(
+      state.hostDoc,
+      state.follower.stateVector(),
+    )
+    state.follower.applyRemoteUpdate(update)
+    state.projection.applyFrame({ workflowId: 'workflow', seq: 2, update })
+    expect(values(state)).toEqual([2, 5])
+  })
+})

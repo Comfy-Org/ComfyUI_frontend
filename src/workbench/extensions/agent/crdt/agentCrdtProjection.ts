@@ -639,6 +639,7 @@ export class AgentCrdtProjection {
     target.collector.destroy()
     this.targets.delete(workflowId)
     this.heldLinks.delete(workflowId)
+    this.applier.forgetInteriorPairings()
   }
 
   /**
