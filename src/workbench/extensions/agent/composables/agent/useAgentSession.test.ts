@@ -501,12 +501,63 @@ describe('useAgentSession (v1 composition root)', () => {
     complete({ thread_id: 'alice-thread', message_id: 'msg-1' })
 
     await expect(pending).resolves.toBe(false)
+    expect(session.isSending.value).toBe(false)
     expect(
       localStorage.getItem(StorageKeys.agentThread('user-2:personal')),
     ).toBeNull()
     expect(
       localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
     ).toBeNull()
+    session.stop()
+  })
+
+  it('does not post the first account prompt when the account changes while the workflow is prepared', async () => {
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => ({ id: 'wf-a', tabPath: 'workflows/a.json' }),
+        adopted: vi.fn(),
+        prepare: async () => {
+          setStorageAccountSubject('user-2')
+        },
+      },
+    })
+    session.start()
+
+    await expect(session.sendMessage('make a cat')).resolves.toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(session.isSending.value).toBe(false)
+    session.stop()
+  })
+
+  it('does not retry the first account prompt when the account changes during a model refresh', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available',
+        }),
+      )
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast',
+      }),
+      onModelUnavailable: async () => {
+        setStorageAccountSubject('user-2')
+      },
+    })
+    session.start()
+
+    await expect(session.sendMessage('make a cat')).resolves.toBe(false)
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(session.isSending.value).toBe(false)
     session.stop()
   })
 

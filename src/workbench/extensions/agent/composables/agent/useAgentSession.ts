@@ -3009,7 +3009,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadAtSend: string
     generation: number
   }): Promise<false> {
-    if (resolvedAccount() !== owner.value) return false
     releaseDisownedWorkflow(sentContext, error)
     let conflict: { reattached: boolean } | null = null
     if (isDeletedThreadOrigin(origin)) {
@@ -3369,6 +3368,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     postedWorkflowId: string | undefined
     workspaceIdAtSend: string | null
     modelSelectionAtSend: AgentModelSelection | undefined
+    accountGenerationAtSend: number
   }
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
@@ -3382,9 +3382,23 @@ export function useAgentSession(deps: AgentSessionDeps) {
       : dispatchPreparedTurn(params)
   }
 
+  function isDisownedSince(accountGenerationAtSend: number): boolean {
+    return (
+      accountGenerationAtSend !== accountGeneration ||
+      resolvedAccount() !== owner.value
+    )
+  }
+
+  function dropDisownedSend(sendId: string): null {
+    conversationStore.takePendingSend(sendId)
+    return null
+  }
+
   function dispatchPreparedTurn(
     params: PreparedSend,
   ): Promise<PostedTurn | null> {
+    if (isDisownedSince(params.accountGenerationAtSend))
+      return Promise.resolve(dropDisownedSend(params.sendId))
     conversationStore.capturePendingSendCanvasBaseline(params.sendId)
     onTurnDispatched?.(
       params.input.clientMessageId,
@@ -3476,6 +3490,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       ) {
         throw postError
       }
+      if (isDisownedSince(params.accountGenerationAtSend))
+        return dropDisownedSend(params.sendId)
       const { modelSelection: _omitted, ...defaultInput } = params.input
       const ack = await postTurn(
         params.threadAtSend,
@@ -3595,13 +3611,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
         postedWorkflowId: wfContext?.id,
         workspaceIdAtSend,
         modelSelectionAtSend,
+        accountGenerationAtSend,
       })
       if (!posted) return false
-      if (
-        accountGenerationAtSend !== accountGeneration ||
-        resolvedAccount() !== owner.value
-      )
+      if (isDisownedSince(accountGenerationAtSend)) {
+        dropDisownedSend(sendId)
         return false
+      }
       accepted = true
       runAcceptedTurnSideEffect(
         () => onAccepted?.(),
@@ -3623,7 +3639,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         boundAtSend,
       })
     } catch (error) {
-      if (accountGenerationAtSend !== accountGeneration) return false
+      if (isDisownedSince(accountGenerationAtSend)) {
+        dropDisownedSend(sendId)
+        return false
+      }
       return recoverFailedSend({
         sendId,
         origin,

@@ -60,6 +60,7 @@ import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorCont
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
+import { useAgentSendGateStore } from '@/workbench/extensions/agent/stores/agent/agentSendGateStore'
 
 import { setupInlinePromptEditorDom } from './components/agent/composer/inlinePromptEditorTestSetup'
 import { useAgentConsent } from './composables/agent/useAgentConsent'
@@ -25144,7 +25145,7 @@ describe('AgentPanelRoot proactive qualification', () => {
     },
   )
 
-  it('keeps the sending pair when identity changes during workflow preparation', async () => {
+  it('does not post the greeting prompt to an account that signed in during workflow preparation', async () => {
     const target = addTab('workflows/proactive.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({
         id: 'wf-proactive',
@@ -25157,7 +25158,10 @@ describe('AgentPanelRoot proactive qualification', () => {
     const delegate = vi.mocked(fetch).getMockImplementation()!
     let holdPreparation = false
     let releasePreparation: (() => void) | undefined
+    const postedMessages: string[] = []
     vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (init?.method === 'POST' && String(input).includes('/messages'))
+        postedMessages.push(String(input))
       if (String(input).includes('/agent/usage-status'))
         return json(200, { has_used_agent: false })
       if (holdPreparation && String(input).includes('/workflows')) {
@@ -25180,6 +25184,7 @@ describe('AgentPanelRoot proactive qualification', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(releasePreparation).toBeDefined())
     expect(telemetry.trackAgentMessageSent).not.toHaveBeenCalled()
+    expect(useAgentSendGateStore().isSending).toBe(true)
 
     useAuthStore().currentUser = fromPartial<User>({ uid: 'account-b' })
     currentUserInfo.value = { id: 'account-b' }
@@ -25190,11 +25195,9 @@ describe('AgentPanelRoot proactive qualification', () => {
     useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
     releasePreparation!()
 
-    await waitFor(() =>
-      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
-        expect.objectContaining({ proactive_greeting: assignment.telemetry }),
-      ),
-    )
+    await waitFor(() => expect(useAgentSendGateStore().isSending).toBe(false))
+    expect(postedMessages).toEqual([])
+    expect(telemetry.trackAgentMessageSent).not.toHaveBeenCalled()
   })
 
   it('shows the assigned greeting only after qualification and retires it at the accepted send', async () => {
