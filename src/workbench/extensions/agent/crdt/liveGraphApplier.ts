@@ -3069,6 +3069,13 @@ export class LiveGraphApplier {
     }
   }
 
+  forgetDeletedInteriors(deletes: FrameChanges['interiorDeletes']): void {
+    for (const [definitionId, ids] of deletes ?? []) {
+      const mapping = this.interiorIds.get(definitionId)
+      for (const id of ids) mapping?.delete(id)
+    }
+  }
+
   private takeInteriorNode(
     subgraph: LGraph | undefined,
     definitionId: string,
@@ -5150,6 +5157,12 @@ class InteriorMapping extends Map<string, NodeId> {
    * node: a replacement the user placed where the seed was matches as well.
    */
   readonly byContent = new Set<string>()
+
+  override delete(id: string): boolean {
+    this.unproven.delete(id)
+    this.byContent.delete(id)
+    return super.delete(id)
+  }
 }
 
 /** Whether `mapping` pairs `docId` on evidence a deletion may follow. */

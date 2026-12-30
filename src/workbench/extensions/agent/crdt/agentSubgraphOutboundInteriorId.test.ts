@@ -258,6 +258,51 @@ describe('outbound document id of a live interior', () => {
     ).not.toBe('8')
   })
 
+  it('addresses a restored interior under its new id after a deletion echo', () => {
+    const state = start([8])
+    const node = byValue(state, 2)
+    const id = Number(node.id)
+    expect(outbound(state, node)).toBe('8')
+    state.subgraph.remove(node)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+      1,
+    )
+    function echo() {
+      state.follower.applyRemoteUpdate(
+        Y.encodeStateAsUpdate(state.hostDoc, state.follower.stateVector()),
+      )
+      state.projection.discardPending('workflow')
+    }
+    echo()
+    state.subgraph.add(node)
+    apply(state, peerPrompt(id, 2), 2)
+    echo()
+    expect(outbound(state, node)).toBe(String(id))
+    setDocValue(state, String(id), 777)
+    state.send()
+    expect(node.widgets![0].value).toBe(777)
+    const restoredId = outbound(state, node)
+    state.subgraph.remove(node)
+    apply(
+      state,
+      {
+        op: 'delete_node',
+        path: ['1'],
+        node_id: Number(restoredId),
+        removed_links: [],
+      },
+      3,
+    )
+    echo()
+    expect(
+      readSubgraphInteriorTypes(state.follower.doc)
+        .get(state.subgraph.id)
+        ?.has(String(id)),
+    ).toBe(false)
+  })
+
   it('addresses an interior LiteGraph renumbered under its document id', () => {
     const state = start([7])
     const seed = byValue(state, 1)
