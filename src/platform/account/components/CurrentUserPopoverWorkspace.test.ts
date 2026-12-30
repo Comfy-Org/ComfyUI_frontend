@@ -35,6 +35,7 @@ import { useBillingRouting } from '@/platform/billing/composables/useBillingRout
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const state = vi.hoisted(() => {
@@ -93,6 +94,7 @@ vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 vi.mock<unknown>(import('@/platform/billing/billingWeb'), () => ({
   getBillingWebUrl: () => state.billingWebUrl,
@@ -372,7 +374,9 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(emitted('close')).toHaveLength(1)
   })
 
-  it('has no New project button', async () => {
+  it('has no New project button when the user can create projects', async () => {
+    await useProjectsStore().load()
+    expect(useProjectsStore().createEntry).toBe('allowed')
     renderComponent()
 
     await screen.findByTestId('workspace-switcher-trigger')

@@ -32,6 +32,7 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
@@ -41,6 +42,7 @@ vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const WorkspaceSwitcherFlyoutStub = defineComponent({
@@ -617,7 +619,9 @@ describe('ProfileMenuWorkspace', () => {
     expect(within(identity).queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('has no New project button', () => {
+  it('has no New project button when the user can create projects', async () => {
+    await useProjectsStore().load()
+    expect(useProjectsStore().createEntry).toBe('allowed')
     renderMenu()
 
     expect(
