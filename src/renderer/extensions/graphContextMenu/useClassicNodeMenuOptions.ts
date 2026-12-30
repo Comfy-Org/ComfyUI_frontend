@@ -65,7 +65,7 @@ export function useClassicNodeMenuOptions() {
     if (entered === null) return
     if (isText) return setProperty(name, entered)
     if (typeof current === 'number') {
-      const number = Number(entered)
+      const number = entered.trim() ? Number(entered) : NaN
       if (Number.isFinite(number)) return setProperty(name, number)
       return toast.error(t('g.error'), {
         description: t('contextMenu.invalidNumberPropertyValue'),

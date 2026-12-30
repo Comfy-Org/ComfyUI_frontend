@@ -24,6 +24,7 @@ import {
   showNodeOptions,
   toggleNodeOptions,
 } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { useDialogService } from '@/services/dialogService'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
@@ -31,6 +32,7 @@ import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 import NodeContextMenu from './NodeContextMenu.vue'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.mock(import('@/services/dialogService'))
 
 const i18n = createI18n({ legacy: false, locale: 'en' })
 
@@ -205,6 +207,30 @@ describe('NodeContextMenu', () => {
 
     expect(node.properties.quality).toBe('high')
   })
+
+  it.for([
+    { entry: '2.5', expected: 2.5 },
+    { entry: '  ', expected: 7 },
+    { entry: 'not a number', expected: 7 },
+    { entry: '1e999', expected: 7 },
+  ])(
+    'sets a numeric property from the classic Properties prompt only when "$entry" is a finite number',
+    async ({ entry, expected }) => {
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      vi.mocked(useDialogService().prompt).mockResolvedValue(entry)
+      const node = new LGraphNode('Numeric node')
+      node.addProperty('strength', 7, 'number')
+
+      await openClassicNodeMenu([node])
+      await user.hover(screen.getByRole('menuitem', { name: 'Properties' }))
+      await user.keyboard('{ArrowRight}')
+      await screen.findByRole('menuitem', { name: /strength/ })
+      await user.keyboard('s{Enter}')
+
+      await waitFor(() => expect(useDialogService().prompt).toHaveBeenCalled())
+      await waitFor(() => expect(node.properties.strength).toBe(expected))
+    },
+  )
 
   it('opens the litegraph properties panel for the right-clicked node', async () => {
     const canvasElement = createTestCanvasElement()
