@@ -17,7 +17,21 @@ const TEXT_TYPES = new Set(['string', 'number', 'array', 'object'])
 const CHOICE_TYPES = new Set(['enum', 'combo'])
 const TOGGLE_TYPES = new Set(['boolean', 'toggle'])
 
+function keepNumeric(current: unknown, value: PropertyValue): PropertyValue {
+  if (typeof current !== 'number' || typeof value !== 'string') return value
+  const number = value.trim() ? Number(value) : NaN
+  return Number.isFinite(number) ? number : value
+}
+
+function matchesDeclaredType(type: string, value: unknown): boolean {
+  if (type === 'array') return Array.isArray(value)
+  if (type === 'object')
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+  return true
+}
+
 function choiceSubmenu(
+  node: LGraphNode,
   name: string,
   values: NonNullable<PropertyInfo['values']>,
   setProperty: SetProperty,
@@ -27,7 +41,7 @@ function choiceSubmenu(
     : Object.entries(values)
   return choices.map(([label, value]) => ({
     label,
-    action: () => setProperty(name, value),
+    action: () => setProperty(name, keepNumeric(node.properties[name], value)),
   }))
 }
 
@@ -42,9 +56,12 @@ export function useClassicNodeMenuOptions() {
   ) {
     const graph = nodes[0]?.graph
     graph?.beforeChange()
-    for (const node of nodes) change(node)
-    graph?.afterChange()
-    nodes[0]?.setDirtyCanvas(true, true)
+    try {
+      for (const node of nodes) change(node)
+    } finally {
+      graph?.afterChange()
+      nodes[0]?.setDirtyCanvas(true, true)
+    }
   }
 
   function getModeOption(nodes: LGraphNode[], bump: () => void): MenuOption {
@@ -88,19 +105,22 @@ export function useClassicNodeMenuOptions() {
       workflowStore.activeWorkflow !== workflow
     )
       return
-    const value = parseEntry(entered, current, isText)
+    const value = parseEntry(entered, current, info.type)
     if (value === undefined) return
-    setProperty(name, value)
-    workflow?.changeTracker.captureCanvasState()
+    try {
+      setProperty(name, value)
+    } finally {
+      workflow?.changeTracker.captureCanvasState()
+    }
   }
 
   function parseEntry(
     entered: string,
     current: unknown,
-    isText: boolean,
+    type: string,
   ): PropertyValue | undefined {
-    if (isText) return entered
-    if (typeof current === 'number') {
+    if (type === 'string') return entered
+    if (type === 'number' || typeof current === 'number') {
       const number = entered.trim() ? Number(entered) : NaN
       if (Number.isFinite(number)) return number
       toast.error(t('g.error'), {
@@ -108,13 +128,22 @@ export function useClassicNodeMenuOptions() {
       })
       return undefined
     }
+    const parsed = parseJson(entered)
+    if (parsed.ok && matchesDeclaredType(type, parsed.value))
+      return parsed.value
+    toast.error(t('g.error'), {
+      description: t('contextMenu.invalidPropertyValue'),
+    })
+    return undefined
+  }
+
+  function parseJson(
+    entered: string,
+  ): { ok: true; value: PropertyValue } | { ok: false } {
     try {
-      return JSON.parse(entered)
+      return { ok: true, value: JSON.parse(entered) }
     } catch {
-      toast.error(t('g.error'), {
-        description: t('contextMenu.invalidPropertyValue'),
-      })
-      return undefined
+      return { ok: false }
     }
   }
 
@@ -135,7 +164,7 @@ export function useClassicNodeMenuOptions() {
     if (CHOICE_TYPES.has(info.type) && info.values)
       return {
         ...entry,
-        submenu: choiceSubmenu(name, info.values, setProperty),
+        submenu: choiceSubmenu(node, name, info.values, setProperty),
       }
     if (TOGGLE_TYPES.has(info.type))
       return {
@@ -164,9 +193,17 @@ export function useClassicNodeMenuOptions() {
       changeNodes([node], () => node.setProperty(name, value))
       bump()
     }
-    const submenu = Object.keys(node.properties).map((name) =>
-      propertyEntry(node, name, setProperty),
-    )
+    const submenu = Object.keys(node.properties).map((name) => {
+      try {
+        return propertyEntry(node, name, setProperty)
+      } catch (error) {
+        reportError(error, {
+          surface: 'graph',
+          errorType: 'error_listing_node_property',
+        })
+        return { label: name, disabled: true }
+      }
+    })
     return {
       id: 'properties',
       label: t('contextMenu.Properties'),

@@ -302,17 +302,22 @@ describe('NodeContextMenu', () => {
     {
       name: 'a listed enum value',
       keys: ['q{ArrowRight}', 'h{Enter}'],
-      expected: { quality: 'high', rank: 1, enabled: false },
+      expected: { quality: 'high', rank: 1, level: 1, enabled: false },
     },
     {
       name: 'the value mapped to an enum label',
       keys: ['r{ArrowRight}', 'h{Enter}'],
-      expected: { quality: 'low', rank: 2, enabled: false },
+      expected: { quality: 'low', rank: 2, level: 1, enabled: false },
+    },
+    {
+      name: 'a numeric value listed as text',
+      keys: ['l{ArrowRight}', '2{Enter}'],
+      expected: { quality: 'low', rank: 1, level: 2, enabled: false },
     },
     {
       name: 'the opposite boolean',
       keys: ['e{Enter}'],
-      expected: { quality: 'low', rank: 1, enabled: true },
+      expected: { quality: 'low', rank: 1, level: 1, enabled: true },
     },
   ])(
     'sets $name from the classic Properties submenu',
@@ -320,6 +325,7 @@ describe('NodeContextMenu', () => {
       const node = new LGraphNode('Properties node')
       node.addProperty('quality', 'low', 'enum', { values: ['low', 'high'] })
       node.addProperty('rank', 1, 'enum', { values: { Low: 1, High: 2 } })
+      node.addProperty('level', 1, 'enum', { values: ['1', '2'] })
       node.addProperty('enabled', false, 'boolean')
 
       await openNodeMenu([node])
@@ -334,7 +340,7 @@ describe('NodeContextMenu', () => {
   )
 
   const invalidNumber = 'Enter a finite number for this property'
-  const invalidJson = 'Enter valid JSON for this property'
+  const invalidJson = "Enter valid JSON of this property's type"
   it.for([
     { type: 'number', initial: 7, entry: '2.5', value: 2.5, errors: [] },
     {
@@ -371,6 +377,27 @@ describe('NodeContextMenu', () => {
       initial: [1],
       entry: '[2,',
       value: [1],
+      errors: [invalidJson],
+    },
+    {
+      type: 'array',
+      initial: [1],
+      entry: '{"a":2}',
+      value: [1],
+      errors: [invalidJson],
+    },
+    {
+      type: 'object',
+      initial: { a: 1 },
+      entry: '{"a":2}',
+      value: { a: 2 },
+      errors: [],
+    },
+    {
+      type: 'object',
+      initial: { a: 1 },
+      entry: '[2]',
+      value: { a: 1 },
       errors: [invalidJson],
     },
   ])(
@@ -430,7 +457,16 @@ describe('NodeContextMenu', () => {
     expect(node.properties.strength).toBe(7)
   })
 
-  it('tells the user when a prompted property edit fails', async () => {
+  it('tells the user when a prompted property edit fails and keeps what it applied undoable', async () => {
+    const workflow = createMockLoadedWorkflow()
+    useWorkflowStore().activeWorkflow = workflow
+    const captured: unknown[] = []
+    vi.mocked(workflow.changeTracker.captureCanvasState).mockImplementation(
+      () => {
+        captured.push(node.properties.strength)
+        return true
+      },
+    )
     vi.mocked(useDialogService().prompt).mockResolvedValue('2.5')
     const node = new LGraphNode('Numeric node')
     node.addProperty('strength', 7, 'number')
@@ -439,6 +475,7 @@ describe('NodeContextMenu', () => {
     }
 
     await openNodeMenu([node])
+    const afterChange = vi.spyOn(node.graph!, 'afterChange')
     await chooseProperty(['s{Enter}'])
 
     await waitFor(() =>
@@ -446,7 +483,34 @@ describe('NodeContextMenu', () => {
         en.contextMenu.propertyEditFailed,
       ]),
     )
-    expect(reportError).toHaveBeenCalled()
+    expect({
+      reported: vi.mocked(reportError).mock.calls.length > 0,
+      graphChangeClosed: afterChange.mock.calls.length > 0,
+      lastCheckpoint: captured.at(-1),
+    }).toEqual({ reported: true, graphChangeClosed: true, lastCheckpoint: 2.5 })
+  })
+
+  it('lists the other properties and actions when one property cannot be shown', async () => {
+    const node = new LGraphNode('Circular node')
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+    node.addProperty('broken', circular, 'object')
+    node.addProperty('label', 'kept', 'string')
+
+    await openNodeMenu([node])
+    await chooseProperty([])
+
+    expect({
+      broken: screen
+        .getByRole('menuitem', { name: /broken/ })
+        .getAttribute('aria-disabled'),
+      label: screen.getByRole('menuitem', { name: /label/ }).textContent,
+      mode: screen.queryByRole('menuitem', { name: 'Mode' }) !== null,
+    }).toEqual({
+      broken: 'true',
+      label: expect.stringContaining('kept'),
+      mode: true,
+    })
   })
 
   it('opens the litegraph properties panel for the right-clicked node', async () => {

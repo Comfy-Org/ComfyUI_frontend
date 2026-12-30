@@ -767,7 +767,7 @@
     "Outputs": "Outputs",
     "Properties": "Properties",
     "Properties Panel": "Properties Panel",
-    "invalidPropertyValue": "Enter valid JSON for this property",
+    "invalidPropertyValue": "Enter valid JSON of this property's type",
     "invalidNumberPropertyValue": "Enter a finite number for this property",
     "propertyEditFailed": "This property could not be changed. Check the node's current value, then try again or report the issue to the custom node's author.",
     "Always": "Always",
