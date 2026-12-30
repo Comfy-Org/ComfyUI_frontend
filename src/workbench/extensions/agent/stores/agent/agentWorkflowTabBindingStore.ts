@@ -1035,6 +1035,29 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return uuidv5(draft.data, uuidv5.URL)
     }
 
+    function carriedFingerprints(
+      workflowId: string,
+      tabPath: string,
+      workflow: ComfyWorkflow | null,
+    ): Pick<PersistedBinding, 'legacyFingerprint' | 'draftFingerprint'> {
+      if (!workflow) return {}
+      const current = recordFor(workflowId)
+      if (current?.tabPath === tabPath && isVerifiedOwner(workflowId, workflow))
+        return {
+          ...(current.legacyFingerprint !== undefined && {
+            legacyFingerprint: current.legacyFingerprint,
+          }),
+          ...(current.draftFingerprint !== undefined && {
+            draftFingerprint: current.draftFingerprint,
+          }),
+        }
+      const draft =
+        legacyFingerprint(workflow) !== undefined
+          ? savedDraftFingerprint(workflow)
+          : undefined
+      return draft !== undefined ? { draftFingerprint: draft } : {}
+    }
+
     function bind(workflowId: string, tabPath: string): void {
       const current = recordFor(workflowId)
       const keepsSaveAs =
@@ -1049,16 +1072,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         areWorkflowIdsEquivalent(graphId, current.graphId, workflow.legacyId)
           ? current.copyId
           : undefined
-      const keepsOwner =
-        workflow !== null &&
-        current?.tabPath === tabPath &&
-        isVerifiedOwner(workflowId, workflow)
-      const legacy = workflow ? legacyFingerprint(workflow) : undefined
-      const draftFingerprint = keepsOwner
-        ? current.draftFingerprint
-        : legacy !== undefined && workflow
-          ? savedDraftFingerprint(workflow)
-          : undefined
+      const fingerprints = carriedFingerprints(workflowId, tabPath, workflow)
       unbind(tabPath)
       refusedInstances.delete(workflowId)
       tabByWorkflow.value = {
@@ -1067,11 +1081,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           tabPath,
           graphId: graphId ?? null,
           confirmedAt: Date.now(),
-          ...(keepsOwner &&
-            current.legacyFingerprint !== undefined && {
-              legacyFingerprint: current.legacyFingerprint,
-            }),
-          ...(draftFingerprint !== undefined && { draftFingerprint }),
+          ...fingerprints,
           ...(keepsSaveAs && { followsSaveAs: true }),
           ...(copyId !== undefined && { copyId }),
           ...(keepsSaveAs &&
