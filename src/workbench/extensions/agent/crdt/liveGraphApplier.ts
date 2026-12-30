@@ -1618,6 +1618,10 @@ export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, InteriorMapping>()
+  private readonly parkedInteriorIds = new Map<
+    string,
+    Map<string, InteriorMapping>
+  >()
   /**
    * Deleted renumbered seeds already decided per definition. A replayed frame
    * carries the same deletes, and after the first attempt removed the seed the
@@ -3152,9 +3156,20 @@ export class LiveGraphApplier {
     )
   }
 
-  /** Drops every recorded interior pairing. */
-  forgetInteriorPairings(): void {
+  /** Sets the recorded interior pairings aside under `workflowId`. */
+  parkInteriorPairings(workflowId: string): void {
+    this.parkedInteriorIds.set(workflowId, new Map(this.interiorIds))
     this.interiorIds.clear()
+  }
+
+  /** Restores the pairings parked under `workflowId`, or none. */
+  resumeInteriorPairings(workflowId: string): void {
+    this.interiorIds.clear()
+    for (const [definitionId, mapping] of this.parkedInteriorIds.get(
+      workflowId,
+    ) ?? [])
+      this.interiorIds.set(definitionId, mapping)
+    this.parkedInteriorIds.delete(workflowId)
   }
 
   /**

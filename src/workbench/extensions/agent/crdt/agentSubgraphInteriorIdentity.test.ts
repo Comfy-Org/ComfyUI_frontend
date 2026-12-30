@@ -1274,4 +1274,24 @@ describe('interior pairings across workflows sharing a definition', () => {
     state.projection.applyFrame({ workflowId: 'workflow', seq: 2, update })
     expect(values(state)).toEqual([2])
   })
+
+  it('keeps its own pairing across a switch to another workflow and back', () => {
+    const state = start()
+    state.projection.unbind('workflow')
+    state.projection.bind('other', new FollowerDoc())
+    state.projection.unbind('other')
+    state.projection.bind('workflow', state.follower)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+      1,
+    )
+    const update = Y.encodeStateAsUpdate(
+      state.hostDoc,
+      state.follower.stateVector(),
+    )
+    state.follower.applyRemoteUpdate(update)
+    state.projection.applyFrame({ workflowId: 'workflow', seq: 2, update })
+    expect(values(state)).toEqual([2])
+  })
 })

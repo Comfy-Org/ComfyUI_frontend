@@ -623,6 +623,7 @@ export class AgentCrdtProjection {
   bind(workflowId: string, follower: FollowerDoc): void {
     if (this.targets.get(workflowId)?.follower === follower) return
     this.unbind(workflowId)
+    if (this.targets.size === 0) this.applier.resumeInteriorPairings(workflowId)
     this.targets.set(workflowId, {
       follower,
       collector: new DocChangeCollector(follower.doc),
@@ -639,7 +640,7 @@ export class AgentCrdtProjection {
     target.collector.destroy()
     this.targets.delete(workflowId)
     this.heldLinks.delete(workflowId)
-    if (this.targets.size === 0) this.applier.forgetInteriorPairings()
+    if (this.targets.size === 0) this.applier.parkInteriorPairings(workflowId)
   }
 
   /**
