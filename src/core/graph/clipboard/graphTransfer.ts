@@ -190,12 +190,16 @@ export function insertItems(
       })
       if (!node) continue
 
-      result.nodes.set(serializeNodeId(info.id), node)
+      const sourceKey = serializeNodeId(info.id)
+      result.nodes.set(sourceKey, node)
       info.id = -1
       recordDocumentSlots(context, node, info)
       node.pos = [info.pos[0] + context.dx, info.pos[1] + context.dy]
       try {
-        graph.add(node)
+        if (!graph.add(node)) {
+          result.nodes.delete(sourceKey)
+          continue
+        }
         result.created.push(node)
       } catch (error) {
         if (graph.nodes.includes(node)) result.created.push(node)

@@ -201,12 +201,8 @@ export function createConfiguredNodes(
       targetGraph: graph,
     })
     if (!createdNode) created.missingNodeTypes = true
-    const node = createdNode ?? createPlaceholderNode(nodeInfo)
-
     const requestedId = toNodeId(nodeInfo.id)
-    node.id = requestedId
-    captureWidgetRestorationSlots(node)
-    graph.add(node, true)
+    const node = addConfiguredNode(graph, createdNode, nodeInfo, requestedId)
     if (node.id !== requestedId) {
       recordUnambiguousRemint(
         created.remintedIds,
@@ -222,6 +218,25 @@ export function createConfiguredNodes(
     })
   }
   return created
+}
+
+/** Adds a loaded node; a node the graph refuses is kept as a placeholder. */
+function addConfiguredNode(
+  graph: LGraph,
+  createdNode: LGraphNode | null,
+  nodeInfo: ISerialisedNode,
+  requestedId: NodeId,
+): LGraphNode {
+  if (createdNode) {
+    createdNode.id = requestedId
+    captureWidgetRestorationSlots(createdNode)
+    if (graph.add(createdNode, true)) return createdNode
+  }
+  const placeholder = createPlaceholderNode(nodeInfo)
+  placeholder.id = requestedId
+  captureWidgetRestorationSlots(placeholder)
+  graph.add(placeholder, true)
+  return placeholder
 }
 
 function createPlaceholderNode(nodeInfo: ISerialisedNode): LGraphNode {
