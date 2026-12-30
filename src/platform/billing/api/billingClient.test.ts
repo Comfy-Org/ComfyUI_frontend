@@ -24,6 +24,17 @@ function createClient() {
   return { api, adapter }
 }
 
+describe('direct top-up authorization', () => {
+  it('does not send a top-up refused during the authentication read', async () => {
+    const { api, adapter } = createClient()
+    const scope = new AbortController()
+    const pending = api.createTopup(500, 'purchase-key', scope.signal)
+    scope.abort()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(adapter).not.toHaveBeenCalled()
+  })
+})
+
 describe('billing client payment credentials', () => {
   it.for([
     {

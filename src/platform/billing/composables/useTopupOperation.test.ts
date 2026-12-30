@@ -91,6 +91,54 @@ describe('useTopupOperation', () => {
     expect(view.topupOperation.value?.opId).toBe('op-1')
   })
 
+  it.for([false, true])(
+    'preserves a tax refusal at quote and purchase with SDK %s',
+    async (enabled) => {
+      flagState.billingSdkRailEnabled = enabled
+      const code = 'TOPUP_TAX_CLASSIFICATION_REQUIRED'
+      const failure = {
+        status: 'error',
+        code: 'REQUEST_FAILED',
+        httpStatus: 400,
+        serverCode: serverCode(code),
+      } as const
+      vi.mocked(harness.sdk.topup.quoteTopup).mockResolvedValueOnce(failure)
+      vi.mocked(harness.sdk.topup.createTopupPurchase).mockResolvedValueOnce(
+        failure,
+      )
+      const error = new WorkspaceApiError('refused', 400, code)
+      vi.spyOn(billingApi, 'quoteTopup').mockRejectedValueOnce(error)
+      vi.spyOn(billingApi, 'createTopupPurchase').mockRejectedValueOnce(error)
+      const view = useTopupOperation()
+      const signal = new AbortController().signal
+      const refusal = {
+        status: 'error',
+        refusal: { kind: 'tax_classification_required' },
+      }
+
+      await expect(view.quoteTopup(2000, signal)).resolves.toStrictEqual(
+        refusal,
+      )
+      await expect(
+        view.openTopupPurchase(2000, signal, undefined),
+      ).resolves.toStrictEqual(refusal)
+    },
+  )
+
+  it('keeps an ordinary legacy purchase failure eligible for fallback', async () => {
+    flagState.billingSdkRailEnabled = false
+    vi.spyOn(billingApi, 'createTopupPurchase').mockRejectedValueOnce(
+      new WorkspaceApiError('unavailable', 503, 'REQUEST_FAILED'),
+    )
+    await expect(
+      useTopupOperation().openTopupPurchase(
+        2000,
+        new AbortController().signal,
+        undefined,
+      ),
+    ).resolves.toBeUndefined()
+  })
+
   it('quotes on the legacy rail and reads a failure as no quote', async () => {
     flagState.billingSdkRailEnabled = false
     const signal = new AbortController().signal
@@ -544,6 +592,25 @@ describe('useTopupOperation', () => {
       ])
       expect(keys[0]).not.toEqual(keys[1])
     })
+
+    it.for(rails)(
+      'skips the $rail checkout if the scope was cancelled during preflight',
+      async ({ flagOn, mint }) => {
+        flagState.billingSdkRailEnabled = flagOn
+        const mintCheckout = mint(['https://stripe/other-scope'])
+        const scope = new AbortController()
+        scope.abort()
+
+        await expect(
+          useTopupOperation().createHostedCheckout(
+            1000,
+            returnUrl,
+            scope.signal,
+          ),
+        ).rejects.toBe(scope.signal.reason)
+        expect(mintCheckout).not.toHaveBeenCalled()
+      },
+    )
 
     it.for(rails)(
       'sends no retry once the scope aborts during the backoff on the $rail rail',

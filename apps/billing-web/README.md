@@ -76,6 +76,14 @@ An absent or false field keeps ordinary payment selection.
 If payment returns `HOSTED_CHECKOUT_REQUIRED`, the page asks the buyer to
 continue to Stripe and waits for another click.
 
+If Cloud returns `TOPUP_TAX_CLASSIFICATION_REQUIRED` at quote or payment,
+direct the buyer to support. Keep Pay and retries closed. Cancel any
+unsent payment while eligibility, balance or authorization is loading.
+After submission, keep watching that payment through authentication and
+settlement. If a late refusal arrives while the purchase is open and
+workspace recovery returns no operation or an unrelated one, recheck the
+original purchase. A paid or processing purchase keeps its own outcome.
+
 For a fresh Cloud purchase, direct payment sends the purchase ID to
 `/api/billing/topup/interactive`. Tax-required hosted checkout sends that ID
 to `/api/billing/topup/checkout/purchase`. If the server lacks the hosted

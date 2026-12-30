@@ -3377,6 +3377,8 @@
       "reopenCheckout": "Reopen checkout",
       "checkoutOpenFailed": "The payment page couldn't open. Nothing was charged. Try again.",
       "amountAboveMax": "This amount is above your workspace's top-up limit. Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.",
+      "taxClassificationRequired": "We can't determine this workspace's tax category.",
+      "taxClassificationSupport": "Contact support to add credits.",
       "setDefaultCard": "Set a default card",
       "setDefaultCardError": "Couldn't open card settings",
       "defaultCardBlockedTitle": "Payment page didn't open",
@@ -8022,6 +8024,10 @@
     "purchasesPaused": {
       "title": "Buying credits isn't available right now",
       "body": "Try again later, or {support}."
+    },
+    "taxClassification": {
+      "title": "We can't determine this workspace's tax category",
+      "body": "To add credits, {support}."
     },
     "messageSupport": "message support",
     "wait": {

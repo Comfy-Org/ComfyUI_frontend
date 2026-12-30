@@ -8,7 +8,7 @@ import type {
 } from '@comfyorg/account-core/billing'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { assert, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import AddCreditsDialog from './AddCreditsDialog.vue'
 import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
@@ -60,6 +60,7 @@ class FakePorts implements AddCreditsPorts {
     url: CHECKOUT_URL,
   }
   checkoutHeld: ((answer: AddCreditsCheckoutResult) => void) | undefined
+  checkoutSignal: AbortSignal | undefined
   landed: ((activation?: AutoTopUpActivationOutcome) => void) | undefined
   watchStopped = false
   autoTopUpSetupUrl: AddCreditsPorts['autoTopUpSetupUrl']
@@ -98,9 +99,10 @@ class FakePorts implements AddCreditsPorts {
 
   createCheckout = (
     amountCents: number,
-    _signal: AbortSignal,
+    signal: AbortSignal,
     autoTopUp?: AutoTopUpActivation,
   ) => {
+    this.checkoutSignal = signal
     this.checkouts.push(amountCents)
     this.autoTopUps.push(autoTopUp)
     if (this.checkoutRejects)
@@ -582,6 +584,90 @@ describe('AddCreditsDialog Continue while a quote is loading', () => {
     },
   )
 
+  it('keeps a tax-refused quote blocked during edits and accepts the next workspace quote', async () => {
+    const { ports, user, rerender } = renderHeld({ quoteScope: 'workspace-a' })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+
+    await user.click(preset('$25'))
+    expect(notice()).toHaveTextContent(/tax category/)
+    ports.heldQuotes[1].answer({ status: 'error' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(continueButton()).toBeDisabled()
+    expect(notice()).toHaveTextContent(/tax category/)
+
+    await rerender({ quoteScope: 'workspace-b' })
+    expect(screen.queryByTestId('add-credits-notice')).toBeNull()
+    expect(continueButton()).toBeDisabled()
+    ports.heldQuotes[2].answer({ status: 'ok', credits: 5_275 })
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+  })
+
+  it('keeps support visible and the summary blank through invalid and empty amounts after refusal', async () => {
+    const { ports, user, rerender } = renderHeld({ quoteScope: 'workspace-a' })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    expect(summary()).toHaveTextContent(/^$/)
+
+    await user.type(field(), '4')
+    expect(field()).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByTestId('add-credits-amount-error')).toHaveTextContent(
+      'Minimum is $5.',
+    )
+    expect(notice()).toHaveTextContent(/tax category/)
+    expect(continueButton()).toBeDisabled()
+    expect(summary()).toHaveTextContent(/^$/)
+
+    await user.clear(field())
+    expect(within(notice()).getByRole('link')).toHaveAttribute(
+      'href',
+      SUPPORT_URL,
+    )
+    expect(continueButton()).toBeDisabled()
+    expect(ports.quotes).toEqual([5000])
+    expect(summary()).toHaveTextContent(/^$/)
+
+    await rerender({ quoteScope: 'workspace-b' })
+    expect(screen.queryByTestId('add-credits-notice')).toBeNull()
+    expect(continueButton()).toBeDisabled()
+
+    await user.click(preset('$25'))
+    ports.heldQuotes[1].answer({ status: 'ok', credits: 5_275 })
+    expect(await within(summary()).findByText('5,275 credits')).toBeVisible()
+    expect(
+      within(summary()).getByText('$25.00, paid at checkout'),
+    ).toBeVisible()
+    expect(continueButton()).toBeEnabled()
+  })
+
+  it('keeps a pending bank verification ahead of the tax refusal during edits', async () => {
+    const { ports, user, rerender } = renderHeld()
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    await user.type(field(), '4')
+
+    await rerender({
+      pendingTopup: {
+        kind: 'needs_verification',
+        verifyUrl: 'https://bank.example/3ds',
+      },
+    })
+
+    expect(notice()).toHaveTextContent('Your payment needs verification')
+    expect(screen.getByRole('link', { name: /Verify payment/ })).toBeVisible()
+    expect(field()).toBeDisabled()
+    expect(screen.queryByTestId('add-credits-continue')).toBeNull()
+  })
+
   it('waits for the edited amount quote and ignores the superseded one', async () => {
     const { ports, user } = renderHeld()
     await user.click(preset('$25'))
@@ -770,6 +856,161 @@ describe('AddCreditsDialog checkout hand-off', () => {
       'Try again in 40 minutes, or message support.',
     )
     expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+  })
+
+  it('blocks the refused amount until a new workspace supplies its own quote', async () => {
+    const { ports, user, rerender } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    ports.refuse({ kind: 'tax_classification_required' })
+
+    await user.click(continueButton())
+
+    expect(notice()).toHaveTextContent(
+      "We can't determine this workspace's tax category",
+    )
+    expect(continueButton()).toBeDisabled()
+    expect(ports.tabs[0].closed).toBe(true)
+    await rerender({ quoteScope: 'workspace-b' })
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    expect(screen.queryByTestId('add-credits-notice')).not.toBeInTheDocument()
+  })
+
+  it('keeps a checkout tax refusal after a same-workspace balance refresh fails', async () => {
+    const { ports, user, rerender } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    ports.checkoutAnswer = undefined
+    await user.click(continueButton())
+    ports.quoteFails = true
+    await rerender({ negativeBalanceCredits: 250 })
+    await waitFor(() => expect(ports.quotes).toHaveLength(2))
+
+    ports.checkoutHeld?.({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    expect(continueButton()).toBeDisabled()
+    await user.click(continueButton())
+    expect(ports.checkouts).toHaveLength(1)
+  })
+
+  it('cancels a pending reopen on a fresh tax refusal without losing the first payment', async () => {
+    const { ports, user, rerender, emitted } = renderDialog()
+    await user.click(continueButton())
+    ports.checkoutAnswer = undefined
+    await user.click(screen.getByTestId('add-credits-reopen'))
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await waitFor(() => expect(ports.checkoutSignal?.aborted).toBe(true))
+    ports.checkoutHeld?.({ status: 'ok', url: CHECKOUT_URL })
+    await waitFor(() => expect(ports.tabs[1].closed).toBe(true))
+    expect(ports.tabs[1].url).toBeUndefined()
+    expect(notice()).toHaveTextContent(/tax category/)
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    ports.landed?.()
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
+  })
+
+  it('blocks reissue after a balance quote refuses without dropping a payment already opened', async () => {
+    const { ports, user, rerender, emitted } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    await user.click(continueButton())
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    expect(ports.checkouts).toHaveLength(1)
+    expect(ports.watchStopped).toBe(false)
+    ports.landed?.()
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
+  })
+
+  it('clears a reopen tax refusal only on a workspace change and still observes the first payment', async () => {
+    const { ports, user, rerender, emitted } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    await user.click(continueButton())
+    ports.refuse({ kind: 'tax_classification_required' })
+    await user.click(screen.getByTestId('add-credits-reopen'))
+
+    await rerender({ negativeBalanceCredits: 250 })
+    expect(notice()).toHaveTextContent(
+      "We can't determine this workspace's tax category",
+    )
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+
+    await rerender({ quoteScope: 'workspace-b' })
+    expect(screen.queryByTestId('add-credits-notice')).not.toBeInTheDocument()
+    expect(screen.getByTestId('add-credits-reopen')).toBeEnabled()
+    expect(ports.watchStopped).toBe(false)
+    ports.landed?.()
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
+  })
+
+  it('drops a late reopen tax refusal but honors one requested in the new workspace', async () => {
+    const { ports, user, rerender, emitted } = renderDialog({
+      quoteScope: 'workspace-a',
+    })
+    await user.click(continueButton())
+    ports.checkoutAnswer = undefined
+    await user.click(screen.getByTestId('add-credits-reopen'))
+
+    await rerender({ quoteScope: 'workspace-b' })
+    expect(ports.checkoutSignal?.aborted).toBe(true)
+    expect(ports.tabs[1].closed).toBe(true)
+    expect(ports.tabs[0].closed).toBe(false)
+    expect(screen.getByTestId('add-credits-reopen')).toBeEnabled()
+    ports.checkoutHeld?.({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    expect(await screen.findByTestId('add-credits-reopen')).toBeEnabled()
+    expect(screen.queryByTestId('add-credits-notice')).not.toBeInTheDocument()
+    expect(ports.tabs[1].closed).toBe(true)
+
+    ports.refuse({ kind: 'tax_classification_required' })
+    await user.click(screen.getByTestId('add-credits-reopen'))
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    expect(notice()).toHaveTextContent(
+      "We can't determine this workspace's tax category",
+    )
+    ports.landed?.()
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
+  })
+
+  it('keeps an issued link while a refused refresh blocks creating another checkout', async () => {
+    const { ports, user, rerender } = renderDialog()
+    ports.popupsBlocked = true
+    await user.click(continueButton())
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const link = screen.getByTestId('add-credits-open-checkout')
+    expect(link).toHaveAttribute('href', CHECKOUT_URL)
+    link.addEventListener('click', (event) => event.preventDefault())
+    await user.click(link)
+
+    expect(notice()).toHaveTextContent(/tax category/)
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    expect(ports.checkouts).toHaveLength(1)
   })
 
   it('offers a plain link to the session when the pop-up is blocked', async () => {
@@ -981,6 +1222,63 @@ describe('AddCreditsDialog with a single-use checkout', () => {
         name: 'Checkout opened in a new tab',
       }),
     ).toBeVisible()
+  })
+
+  async function refuseBlockedRefresh({
+    ports,
+    user,
+    rerender,
+  }: ReturnType<typeof renderDialog>) {
+    const open = screen.getByTestId('add-credits-open-checkout')
+    expect(open).toBeEnabled()
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    expect(within(notice()).getByRole('link')).toHaveAttribute(
+      'href',
+      SUPPORT_URL,
+    )
+    expect(open).toBeDisabled()
+    expect(screen.queryByText(/open checkout to finish paying/i)).toBeNull()
+    await user.click(open)
+  }
+
+  it('shows support after a tax refusal on a blocked popup until the workspace changes', async () => {
+    const dialog = renderDialog({ quoteScope: 'workspace-a' })
+    dialog.ports.singleUseCheckout = true
+    dialog.ports.popupsBlocked = true
+    await dialog.user.click(continueButton())
+
+    await refuseBlockedRefresh(dialog)
+
+    expect(dialog.ports.checkouts).toHaveLength(0)
+    dialog.ports.quoteHeld = false
+    await dialog.rerender({ quoteScope: 'workspace-b' })
+    expect(screen.queryByTestId('add-credits-notice')).toBeNull()
+    expect(screen.queryByTestId('add-credits-open-checkout')).toBeNull()
+    await dialog.user.click(preset('$25'))
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+  })
+
+  it('shows support for a tax-refused blocked reopen while observing the first payment', async () => {
+    const dialog = renderDialog()
+    const { ports, user, emitted } = dialog
+    ports.singleUseCheckout = true
+    await user.click(continueButton())
+    ports.popupsBlocked = true
+    await user.click(screen.getByTestId('add-credits-reopen'))
+
+    await refuseBlockedRefresh(dialog)
+
+    expect(ports.checkouts).toHaveLength(1)
+    expect(ports.watchStopped).toBe(false)
+    ports.landed?.()
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
   })
 
   it('disables the blocked step Open checkout while top-up is not allowed', async () => {
@@ -1499,6 +1797,92 @@ describe('AddCreditsDialog auto top-up with the purchase', () => {
     ])
   })
 
+  it.for([
+    { change: 'workspace', next: '1:workspace-b' },
+    { change: 'generation', next: '2:workspace-a' },
+  ])(
+    'drops unsubmitted enrollment after a refused quote and a $change change',
+    async ({ next }) => {
+      const ports = new FakePorts()
+      ports.singleUseCheckout = true
+      ports.quoteHeld = true
+      const { user, rerender } = renderOffered(CHECKBOX, {
+        ports,
+        quoteScope: '1:workspace-a',
+      })
+      await user.click(checkbox())
+      await user.click(screen.getByRole('switch'))
+      ports.heldQuotes[0].answer({
+        status: 'error',
+        refusal: { kind: 'tax_classification_required' },
+      })
+      await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+      expect(continueButton()).toBeDisabled()
+
+      await rerender({ quoteScope: next })
+      expect(continueButton()).toBeDisabled()
+      expect(checkbox()).toHaveAttribute('aria-checked', 'false')
+      expect(ports.checkouts).toEqual([])
+      ports.heldQuotes[1].answer({ status: 'ok', credits: 10_550 })
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      ports.quoteHeld = false
+      await rerender({ maxTopupCents: 2000 })
+      expect(await within(summary()).findByText('4,220 credits')).toBeVisible()
+      await user.click(continueButton())
+
+      expect(ports.checkouts).toEqual([2000])
+      expect(ports.autoTopUps).toEqual([undefined])
+    },
+  )
+
+  it('keeps an edited amount but requires fresh enrollment when switching back', async () => {
+    const { user, ports, rerender } = renderOffered(CHECKBOX, {
+      quoteScope: '1:workspace-b',
+    })
+    ports.singleUseCheckout = true
+    await user.click(preset('$25'))
+    await user.click(checkbox())
+    await user.clear(target())
+    await user.type(target(), '9000')
+    await user.click(screen.getByRole('switch'))
+
+    ports.quoteHeld = true
+    await rerender({ quoteScope: '1:workspace-a', suggestedTopupCents: 10000 })
+    expect(checkbox()).toHaveAttribute('aria-checked', 'false')
+    expect(continueButton()).toBeDisabled()
+    expect(ports.heldQuotes[0].amountCents).toBe(2500)
+    ports.heldQuotes[0].answer({ status: 'ok', credits: 5_275 })
+    await user.click(checkbox())
+    expect(target()).toHaveValue('6275')
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+    await user.click(continueButton())
+
+    expect(ports.checkouts).toEqual([2500])
+    expect(ports.autoTopUps).toEqual([
+      {
+        threshold_credits: 1000,
+        target_credits: 6275,
+        monthly_budget_cents: null,
+      },
+    ])
+  })
+
+  it('keeps watching a submitted enrollment across a scope change without a second offer', async () => {
+    const { user, ports, rerender, emitted } = renderOffered(CHECKBOX, {
+      quoteScope: '1:workspace-a',
+    })
+    ports.autoTopUpSetupUrl = () => Promise.resolve(AUTO_TOP_UP_SETUP_URL)
+    await user.click(checkbox())
+    await user.click(continueButton())
+
+    await rerender({ quoteScope: '2:workspace-a' })
+    expect(ports.watchStopped).toBe(false)
+    ports.landed?.()
+
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
+    expect(ports.checkouts).toEqual([5000])
+  })
+
   it('reopening checkout sends the settings the buyer accepted', async () => {
     const { user, ports } = renderOffered()
     await user.click(checkbox())
@@ -1512,6 +1896,115 @@ describe('AddCreditsDialog auto top-up with the purchase', () => {
       monthly_budget_cents: null,
     }
     expect(ports.autoTopUps).toEqual([accepted, accepted])
+  })
+
+  it.for([
+    { name: 'success', late: { status: 'ok', url: CHECKOUT_URL } },
+    {
+      name: 'tax refusal',
+      late: {
+        status: 'error',
+        refusal: { kind: 'tax_classification_required' },
+      },
+    },
+  ] satisfies { name: string; late: AddCreditsCheckoutResult }[])(
+    'cancels the first opening and ignores its late $name during another workspace’s checkout',
+    async ({ late }) => {
+      const { user, ports, rerender } = renderOffered(CHECKBOX, {
+        quoteScope: 'workspace-a',
+      })
+      ports.checkoutAnswer = undefined
+      await user.click(checkbox())
+      await user.click(continueButton())
+      const first = ports.checkoutHeld
+      assert.exists(first)
+
+      await rerender({ quoteScope: 'workspace-b' })
+      expect(ports.checkoutSignal?.aborted).toBe(true)
+      expect(ports.tabs[0].closed).toBe(true)
+      expect(checkbox()).toHaveAttribute('aria-checked', 'false')
+      expect(continueButton()).toBeDisabled()
+      await user.click(preset('$25'))
+      await user.click(continueButton())
+      const current = ports.checkoutHeld
+      assert.exists(current)
+      first(late)
+      current({ status: 'ok', url: 'https://checkout.test/new' })
+
+      const opened = await screen.findByTestId('add-credits-opened-summary')
+      expect(opened).toHaveTextContent('$25.00')
+      expect(ports.autoTopUps).toEqual([
+        {
+          threshold_credits: 1000,
+          target_credits: 11550,
+          monthly_budget_cents: null,
+        },
+        undefined,
+      ])
+      expect(ports.tabs[0].url).toBeUndefined()
+      expect(ports.tabs[1].url).toBe('https://checkout.test/new')
+      expect(ports.tabs[1].closed).toBe(false)
+    },
+  )
+
+  it('requires a fresh amount and consent when the workspace changes after a blocked handoff', async () => {
+    const { user, ports, rerender } = renderOffered(CHECKBOX, {
+      quoteScope: 'workspace-a',
+    })
+    ports.singleUseCheckout = true
+    ports.popupsBlocked = true
+    await user.click(checkbox())
+    await user.clear(target())
+    await user.type(target(), '9000')
+    await user.click(screen.getByRole('switch'))
+    await user.click(continueButton())
+    expect(screen.getByTestId('add-credits-open-checkout')).toBeEnabled()
+
+    ports.popupsBlocked = false
+    await rerender({ quoteScope: 'workspace-b', suggestedTopupCents: 10000 })
+    expect(screen.queryByTestId('add-credits-open-checkout')).toBeNull()
+    expect(continueButton()).toBeDisabled()
+    expect(checkbox()).toHaveAttribute('aria-checked', 'false')
+    await user.click(preset('$25'))
+    await user.click(checkbox())
+    expect(target()).toHaveValue('6275')
+    expect(ports.checkouts).toEqual([])
+    expect(ports.tabs).toHaveLength(0)
+
+    await user.click(continueButton())
+    expect(ports.checkouts).toEqual([2500])
+    expect(ports.autoTopUps).toEqual([
+      {
+        threshold_credits: 1000,
+        target_credits: 6275,
+        monthly_budget_cents: null,
+      },
+    ])
+  })
+
+  it('keeps the accepted settings when retrying a blocked handoff in the same workspace', async () => {
+    const { user, ports, rerender } = renderOffered(CHECKBOX, {
+      quoteScope: 'workspace-a',
+    })
+    ports.singleUseCheckout = true
+    ports.popupsBlocked = true
+    await user.click(checkbox())
+    await user.clear(target())
+    await user.type(target(), '9000')
+    await user.click(continueButton())
+
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.popupsBlocked = false
+    await user.click(screen.getByTestId('add-credits-open-checkout'))
+
+    expect(ports.checkouts).toEqual([5000])
+    expect(ports.autoTopUps).toEqual([
+      {
+        threshold_credits: 1000,
+        target_credits: 9000,
+        monthly_budget_cents: null,
+      },
+    ])
   })
 
   it('an unchecked purchase sends no settings and closes on landing without a second ask', async () => {

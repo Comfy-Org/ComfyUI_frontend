@@ -2401,6 +2401,30 @@ describe('useWorkspaceBilling', () => {
       expect(billing.isLoading.value).toBe(false)
     })
 
+    it('does not surface an unsent payment canceled by its own guard as a billing error', async () => {
+      const billing = setupBilling()
+      const scope = new AbortController()
+      mockWorkspaceApi.createTopup.mockImplementationOnce(async () => {
+        scope.abort()
+        return Promise.reject(scope.signal.reason)
+      })
+      await expect(billing.topup(500, scope.signal)).resolves.toBeUndefined()
+      expect(billing.error.value).toBeNull()
+      expect(billing.isLoading.value).toBe(false)
+    })
+
+    it('preserves a real payment failure even when a late quote cancels further dispatch', async () => {
+      const billing = setupBilling()
+      const scope = new AbortController()
+      mockWorkspaceApi.createTopup.mockImplementationOnce(async () => {
+        scope.abort()
+        return Promise.reject(new Error('card declined'))
+      })
+      await expect(billing.topup(500, scope.signal)).rejects.toThrow(
+        'card declined',
+      )
+    })
+
     it('sets error and rethrows when the API call fails', async () => {
       mockWorkspaceApi.createTopup.mockRejectedValue(new Error('card declined'))
 

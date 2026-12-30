@@ -21,6 +21,8 @@ import type {
 import {
   BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
   BILLING_OPERATION_TELEMETRY_EVENT,
+  isTopupTaxRefusal,
+  TOPUP_TAX_REFUSAL,
   toBillingTelemetryEvent,
   validateActionUrl,
 } from '@comfyorg/account-core/billing'
@@ -435,8 +437,18 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
 
   async function createTopup(
     amountCents: number,
+    dispatchSignal?: AbortSignal,
   ): Promise<CreateTopupResponse | undefined> {
-    const result = await sdk.topup.createTopupCheckout({ amountCents })
+    const result = await sdk.topup.createTopupCheckout({
+      amountCents,
+      ...(dispatchSignal === undefined ? {} : { dispatchSignal }),
+    })
+    if (
+      result.status === 'error' &&
+      result.code === 'SUPERSEDED' &&
+      dispatchSignal?.aborted
+    )
+      return undefined
     if (result.status === 'ok') void billingCapabilities.refresh()
     return projectTopupResult(result, amountCents)
   }
@@ -444,9 +456,10 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   async function quoteTopup(
     amountCents: number,
     signal: AbortSignal,
-  ): Promise<TopupQuoteFacts | null> {
+  ): Promise<TopupQuoteFacts | typeof TOPUP_TAX_REFUSAL | null> {
     const quoted = await sdk.topup.quoteTopup({ amountCents, signal })
-    if (quoted.status !== 'ok') return null
+    if (quoted.status !== 'ok')
+      return isTopupTaxRefusal(quoted) ? TOPUP_TAX_REFUSAL : null
     const {
       credits,
       paymentMethodConfigurationId,
@@ -477,13 +490,14 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     amountCents: number,
     signal: AbortSignal,
     autoTopUp: TopupAutoTopUpSettings | undefined,
-  ): Promise<OpenedTopupPurchase | undefined> {
+  ): Promise<OpenedTopupPurchase | typeof TOPUP_TAX_REFUSAL | undefined> {
     const opened = await sdk.topup.createTopupPurchase({
       amountCents,
       signal,
       ...(autoTopUp === undefined ? {} : { autoTopUp }),
     })
-    if (opened.status !== 'ok') return undefined
+    if (opened.status !== 'ok')
+      return isTopupTaxRefusal(opened) ? TOPUP_TAX_REFUSAL : undefined
     return {
       purchaseId: opened.value.purchaseId,
       offersEnrollment: Boolean(opened.value.autoTopUpConsentToken?.trim()),

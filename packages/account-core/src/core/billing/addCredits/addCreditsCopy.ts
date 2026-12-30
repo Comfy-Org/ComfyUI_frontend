@@ -66,6 +66,8 @@ export const ADD_CREDITS_COPY = {
   'rateLimited.bodyNoWait': 'Try again later, or {support}.',
   'purchasesPaused.title': "Buying credits isn't available right now",
   'purchasesPaused.body': 'Try again later, or {support}.',
+  'taxClassification.title': "We can't determine this workspace's tax category",
+  'taxClassification.body': 'To add credits, {support}.',
   messageSupport: 'message support',
   'wait.minute': 'a minute',
   'wait.minutes': '{count} minutes',
