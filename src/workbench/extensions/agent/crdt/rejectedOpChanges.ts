@@ -433,6 +433,13 @@ export function interiorWidgetReader(doc: Y.Doc, docInteriorId: DocInteriorId) {
   }
 }
 
+function directWidgetId(
+  types: ReadonlyMap<string, unknown> | undefined,
+  id: string,
+) {
+  return types?.has(id) ? id : undefined
+}
+
 function interiorWidget(
   doc: Y.Doc,
   op: GraphOperation,
@@ -459,9 +466,7 @@ function interiorWidget(
   // the node (see docOpMinter). Deeper routes still carry live ids.
   const nodeId =
     route.length === 0
-      ? types?.has(interiorId)
-        ? interiorId
-        : undefined
+      ? directWidgetId(types, interiorId)
       : docInteriorId(definitionId, interiorId, types)
   if (nodeId === undefined) return null
   return { definitionId, nodeId, widget: op.inner_widget }

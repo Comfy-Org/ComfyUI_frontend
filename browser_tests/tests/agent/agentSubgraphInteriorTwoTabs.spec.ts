@@ -853,7 +853,7 @@ function collidingRootSamplerWorkflow({
   sampler.id = ROOT_COLLIDER_ID
   for (const link of definition.links)
     if (link.target_id === oldId) link.target_id = ROOT_COLLIDER_ID
-  if (!samplerLinks) {
+  function removeSamplerLinks(target: LooseNode) {
     const dropped = new Set(
       definition.links
         .filter((link) => link.target_id === ROOT_COLLIDER_ID)
@@ -862,24 +862,30 @@ function collidingRootSamplerWorkflow({
     definition.links = definition.links.filter((link) => !dropped.has(link.id))
     for (const input of definition.inputs)
       input.linkIds = (input.linkIds ?? []).filter((id) => !dropped.has(id))
-    for (const input of sampler.inputs ?? []) input.link = null
+    for (const input of target.inputs ?? []) input.link = null
   }
-  if (extraLink !== undefined) {
+  function addSamplerLink(
+    source: LooseNode,
+    target: LooseNode,
+    extraLink: number,
+  ) {
     definition.links.push({
       id: extraLink,
-      origin_id: encoder.id,
+      origin_id: source.id,
       origin_slot: 0,
       target_id: ROOT_COLLIDER_ID,
       target_slot: 1,
       type: 'CONDITIONING',
     })
-    const output = encoder.outputs?.[0]
+    const output = source.outputs?.[0]
     if (output)
       output.links = [...((output.links as number[] | null) ?? []), extraLink]
-    const input = sampler.inputs?.[1]
+    const input = target.inputs?.[1]
     if (input) input.link = extraLink
     definition.state = { ...definition.state, lastLinkId: extraLink }
   }
+  if (!samplerLinks) removeSamplerLinks(sampler)
+  if (extraLink !== undefined) addSamplerLink(encoder, sampler, extraLink)
   const root = workflow.nodes[0]
   workflow.nodes.push({
     ...structuredClone(encoder),
@@ -996,7 +1002,7 @@ test.describe(
     // from the seed sampler LiteGraph renumbered (doc 11 -> live 12, because
     // the root host is 11) is minted under its document id; the control keeps
     // its id.
-    for (const collision of [true, false])
+    ;[true, false].forEach((collision) => {
       test(`outbound LATENT from the ${collision ? 'renumbered' : 'unrenumbered'} seed sampler survives late join and reload`, async ({
         browser,
         agentFlagEnabled,
@@ -1091,6 +1097,7 @@ test.describe(
           await Promise.all(closes.map((close) => close()))
         }
       })
+    })
 
     const seedId = subgraphWorkflow.definitions.subgraphs[0].inputs[6].id
     for (const { change, expected } of [
@@ -1601,7 +1608,7 @@ test.describe(
     }
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058253413
-    for (const linked of [true, false])
+    ;[true, false].forEach((linked) => {
       test(`FE-5428 ${linked ? 'deletes a link-proven' : 'does not delete an unlinked'} renumbered seed sampler after a lineage reset and the loss of its colliding root`, async ({
         browser,
         agentFlagEnabled,
@@ -1637,6 +1644,7 @@ test.describe(
           await first.close()
         }
       })
+    })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058627620
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5058881455
@@ -4375,7 +4383,7 @@ test.describe(
       }
     })
 
-    for (const title of [undefined, 'Pier instance'])
+    ;[undefined, 'Pier instance'].forEach((title) => {
       test(`FE-5428 exports and reopens the name the Agent gave a subgraph it redefined${title ? ', keeping the instance title the user set' : ''}`, async ({
         browser,
         agentFlagEnabled,
@@ -4442,6 +4450,7 @@ test.describe(
           await context.close()
         }
       })
+    })
   },
 )
 

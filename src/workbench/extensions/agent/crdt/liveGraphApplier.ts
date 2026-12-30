@@ -3142,26 +3142,17 @@ export class LiveGraphApplier {
     if (docId === undefined) return undefined
     if (!docTypes || liveType === undefined || docTypes.get(docId) !== liveType)
       return undefined
-    // LiteGraph renumbers an interior only when a node outside the definition
-    // holds its id. Without that collision, or a pairing proven by links or by
-    // the load that renumbered it, the pairing may be a guess: a count, a
-    // position, or a replacement with the seed's position and widgets.
-    if (
-      renumberedWithoutEvidence(mapping, docId) &&
-      (!heldOutsideDefinition(rootGraph, definitionId, docId) ||
-        String(
-          rootGraph.subgraphs
-            .get(definitionId)
-            ?.loadedNodeIds?.get(toNodeId(docId)),
-        ) !== liveId)
+    return permitsInteriorTranslation(
+      rootGraph,
+      definitionId,
+      mapping,
+      docId,
+      liveId,
+      liveType,
+      docTypes,
     )
-      return undefined
-    const subgraph = rootGraph.subgraphs.get(definitionId)
-    for (const [otherId, type] of docTypes) {
-      if (otherId === docId || type !== liveType) continue
-      if (!keepsOwnId(mapping, subgraph, otherId, type)) return undefined
-    }
-    return docId
+      ? docId
+      : undefined
   }
 
   /** The live interior document interior `docId` of `definitionId` pairs with. */
@@ -6221,6 +6212,37 @@ function keepsOwnId(
     type !== undefined &&
     subgraph?.getNodeById(liveId)?.type === type
   )
+}
+
+function permitsInteriorTranslation(
+  rootGraph: LGraph,
+  definitionId: string,
+  mapping: InteriorMapping,
+  docId: string,
+  liveId: string,
+  liveType: string,
+  docTypes: ReadonlyMap<string, string | undefined>,
+): boolean {
+  // LiteGraph renumbers an interior only when a node outside the definition
+  // holds its id. Without that collision, or a pairing proven by links or by
+  // the load that renumbered it, the pairing may be a guess: a count, a
+  // position, or a replacement with the seed's position and widgets.
+  if (
+    renumberedWithoutEvidence(mapping, docId) &&
+    (!heldOutsideDefinition(rootGraph, definitionId, docId) ||
+      String(
+        rootGraph.subgraphs
+          .get(definitionId)
+          ?.loadedNodeIds?.get(toNodeId(docId)),
+      ) !== liveId)
+  )
+    return false
+  const subgraph = rootGraph.subgraphs.get(definitionId)
+  for (const [otherId, type] of docTypes) {
+    if (otherId === docId || type !== liveType) continue
+    if (!keepsOwnId(mapping, subgraph, otherId, type)) return false
+  }
+  return true
 }
 
 /**

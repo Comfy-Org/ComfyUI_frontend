@@ -168,12 +168,11 @@ function liveInteriorAt(
   let graph: LGraph = root
   for (const [index, id] of path.entries()) {
     const last = index === path.length - 1
-    if (last && graph.isRootGraph) return null
     const liveId =
       last && path.length === 2 ? liveIdOf(graph.id, id) : toNodeId(id)
     const node = liveId === undefined ? null : graph.getNodeById(liveId)
     if (!node) return null
-    if (last) return { definitionId: graph.id, nodeId: String(node.id) }
+    if (last) return interiorAddressOf(node)
     if (!node.isSubgraphNode()) return null
     graph = node.subgraph
   }

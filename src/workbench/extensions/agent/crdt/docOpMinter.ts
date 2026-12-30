@@ -1672,6 +1672,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return addressed
   }
 
+  function directWidgetHost(owner: LGraphNode, hostId: string) {
+    if (!owner.graph || owner.graph.isRootGraph) return null
+    const host = soleRootHost(owner.graph)
+    return host && String(host.id) === hostId ? host : null
+  }
+
   /**
    * Addresses an interior `set_widget` under the document id of its node,
    * which differs from the live id when LiteGraph renumbered it. Null when
@@ -1684,9 +1690,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (routed.op !== 'set_widget' || !('path' in routed)) return routed
     const path = routed.path
     if (!path || path.length !== 2 || !owner?.graph) return routed
-    if (owner.graph.isRootGraph) return routed
-    const host = soleRootHost(owner.graph)
-    if (!host || String(host.id) !== path[0]) return routed
+    const host = directWidgetHost(owner, path[0])
+    if (!host) return routed
     const docId = renumberedInteriorId(owner.graph, host, owner.id, owner.type)
     if (docId === 'same') return routed
     if (docId === null) return null
