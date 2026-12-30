@@ -6399,7 +6399,10 @@ function liveIoSlot(
     return id === undefined && !documentIds?.includes(liveId)
   }
   const matches = live.flatMap((candidate, index) =>
-    candidate.name === name && canMatch(index) ? [index] : [],
+    candidate.name === name &&
+    (candidate.id === undefined || !documentIds?.includes(candidate.id))
+      ? [index]
+      : [],
   )
   const declared = documentNames.filter((candidate) => candidate === name)
   if (matches.length > 1 || declared.length > 1)

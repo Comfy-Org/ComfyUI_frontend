@@ -445,6 +445,59 @@ test.describe(
   'Agent subgraph boundary links: disconnect, reconnect and undo',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#pullrequestreview-6555438170
+    test('peer cables on recreated same-name slots stay disconnected after reopening', async ({
+      createContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180_000)
+      const saved = boundarySeed()
+      const gone = new Set([TEXT_LINK_ID, LATENT_LINK_ID, PASS_LINK_ID])
+      dropLinks(definitionOf(saved), gone)
+      const disconnected = {
+        ...unfed(unfed(CONNECTED, 'latent_out'), 'text_out'),
+        text: [],
+        promptLinked: false,
+      }
+      const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, saved, catalog)
+      const replacement = definitionWith([PASS_LINK_ID])
+      replacement.inputs!.find((input) => input.name === 'text')!.id =
+        crypto.randomUUID()
+      replacement.outputs![LATENT_OUT].id = crypto.randomUUID()
+      const tab = await openTab(createContext, agentFlagEnabled, host, saved)
+      let persisted: Seed
+      try {
+        await expectState(tab.page, disconnected)
+        tab.socket.send(host.seedDefinition(replacement))
+        await expect
+          .poll(async () => {
+            const state = await boundaryState(tab.page)
+            return [state.promptLinked, state.origins.latent_out]
+          })
+          .toEqual([true, 'KSampler'])
+        const removed = structuredClone(replacement)
+        dropLinks(removed as unknown as Definition, gone)
+        tab.socket.send(host.seedDefinition(removed))
+        await expect.soft
+          .poll(() => boundaryState(tab.page))
+          .toEqual(disconnected)
+        persisted = await saveAndCapture(tab.page, 'boundary-recreated')
+      } finally {
+        await tab.close()
+      }
+      const reopened = await openTab(
+        createContext,
+        agentFlagEnabled,
+        host,
+        persisted,
+      )
+      try {
+        await expectState(reopened.page, disconnected)
+      } finally {
+        await reopened.close()
+      }
+    })
+
     test('a pass-through from a boundary input to a boundary output', async ({
       createContext,
       agentFlagEnabled,

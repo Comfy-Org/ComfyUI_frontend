@@ -549,6 +549,28 @@ describe('LiveGraphApplier over boundary output replacements', () => {
     f.dispose()
   })
 
+  it('disconnects a cable added through a recreated same-name output', () => {
+    const f = follower(['first'], (subgraph, pipe) => {
+      subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+    })
+    const id = crypto.randomUUID()
+    const disconnect = (next: ExportedSubgraph) => {
+      outputsOf(next)[0].id = id
+      outputsOf(next)[0].linkIds = []
+      linksOf(next).splice(0)
+    }
+    f.apply(disconnect)
+    expect(sinks(f.subgraph)).toEqual({ first: [] })
+    f.apply((next) => {
+      outputsOf(next)[0].id = id
+    })
+    expect(sinks(f.subgraph)).toEqual({ first: [[f.pipe.id, 0]] })
+    f.apply(disconnect)
+    expect(sinks(f.subgraph)).toEqual({ first: [] })
+    expectSinksAfterReload(f.graph, { first: [] })
+    f.dispose()
+  })
+
   it('drops the old cable when a new output takes its index', () => {
     const f = follower(['first'], (subgraph, pipe) => {
       subgraph.outputs[0].connect(pipe.outputs[0], pipe)
