@@ -216,7 +216,7 @@ describe('useOnboarding', () => {
     setStorageAccountSubject('user-a')
     localStorage.setItem('Comfy.AgentPanel.onboarded.user-a.personal', 'true')
 
-    adoptUserScopedAgentFlags('user-a', 'personal')
+    adoptUserScopedAgentFlags('user-a', { id: 'personal', isPersonal: true })
 
     expect(
       localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
@@ -233,11 +233,25 @@ describe('useOnboarding', () => {
       'true',
     )
 
-    adoptUserScopedAgentFlags('user-a', 'personal')
+    adoptUserScopedAgentFlags('user-a', { id: 'personal', isPersonal: true })
 
     expect(
       localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
     ).toBeNull()
+  })
+
+  it('keeps an API-key team flag in place when the session scope has not reached the team', () => {
+    setStorageAccountSubject('user-a')
+    localStorage.setItem('Comfy.AgentPanel.onboarded.user-a.ws-team', 'true')
+
+    adoptUserScopedAgentFlags('user-a', { id: 'ws-team', isPersonal: false })
+
+    expect(
+      localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
+    ).toBeNull()
+    expect(
+      localStorage.getItem('Comfy.AgentPanel.onboarded.user-a.ws-team'),
+    ).toBe('true')
   })
 
   it('runs the tour again for another account in the same browser and workspace', async () => {

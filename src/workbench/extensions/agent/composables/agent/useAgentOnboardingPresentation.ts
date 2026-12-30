@@ -69,7 +69,10 @@ export function useAgentOnboardingPresentation({
       const user = userId()
       const workspaceId = workspaceStore.activeWorkspaceId
       if (key && user && workspaceId)
-        adoptUserScopedAgentFlags(user, workspaceId)
+        adoptUserScopedAgentFlags(user, {
+          id: workspaceId,
+          isPersonal: workspaceStore.isInPersonalWorkspace,
+        })
     },
     { immediate: true },
   )

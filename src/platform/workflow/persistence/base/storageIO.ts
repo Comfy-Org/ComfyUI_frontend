@@ -8,6 +8,7 @@ import {
   safeLocalStorage,
   safeSessionStorage,
 } from '@/base/storage/safeStorage'
+import { isCloud } from '@/platform/distribution/types'
 import { KEPT_BUILD_KEY } from '@/platform/workspace/platformFrame/platformFrameBuild'
 
 import {
@@ -32,7 +33,11 @@ import type {
   OpenPathsPointer,
 } from './draftTypes'
 import { isDraftIndexV2 } from './draftTypes'
-import { getAccountStorageScope, StorageKeys } from './storageKeys'
+import {
+  getAccountStorageScope,
+  getWorkspaceId,
+  StorageKeys,
+} from './storageKeys'
 
 type StorageAvailability = 'available' | 'unavailable'
 type WorkflowStorageFencePolicy = 'identity' | 'workspace'
@@ -698,14 +703,19 @@ function moveLegacyAgentValue(legacyKey: string, scopedKey: string): void {
   safeLocalStorage.removeItem(legacyKey)
 }
 
-/** Moves agent flags kept per user before agent storage was account scoped into the current scope. */
+/** Moves agent flags kept per user before agent storage was account scoped into the current scope, when that scope is the given workspace. */
 export function adoptUserScopedAgentFlags(
   userId: string,
-  workspaceId: string,
+  workspace: { id: string; isPersonal: boolean },
 ): void {
+  if (
+    isCloud &&
+    getWorkspaceId() !== (workspace.isPersonal ? 'personal' : workspace.id)
+  )
+    return
   const scope = getAccountStorageScope()
   moveLegacyAgentValue(
-    `Comfy.AgentPanel.onboarded.${userId}.${workspaceId}`,
+    `Comfy.AgentPanel.onboarded.${userId}.${workspace.id}`,
     StorageKeys.agentOnboarded(scope),
   )
   moveLegacyAgentValue(
