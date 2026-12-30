@@ -1223,4 +1223,22 @@ describe('interior pairings across workflows sharing a definition', () => {
     state.projection.applyFrame({ workflowId: 'workflow', seq: 2, update })
     expect(values(state)).toEqual([2, 5])
   })
+
+  it('keeps the pairing of a workflow still bound when another unbinds', () => {
+    const state = start()
+    state.projection.bind('other', new FollowerDoc())
+    state.projection.unbind('other')
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+      1,
+    )
+    const update = Y.encodeStateAsUpdate(
+      state.hostDoc,
+      state.follower.stateVector(),
+    )
+    state.follower.applyRemoteUpdate(update)
+    state.projection.applyFrame({ workflowId: 'workflow', seq: 2, update })
+    expect(values(state)).toEqual([2])
+  })
 })
