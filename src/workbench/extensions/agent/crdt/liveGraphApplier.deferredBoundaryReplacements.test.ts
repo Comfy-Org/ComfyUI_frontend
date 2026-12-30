@@ -549,6 +549,61 @@ describe('LiveGraphApplier over boundary output replacements', () => {
     f.dispose()
   })
 
+  it.for(['inputs', 'outputs'] as const)(
+    'disconnects recreated %s after a later rename',
+    (side) => {
+      const f = follower(['first'], (subgraph, pipe) => {
+        if (side === 'inputs') {
+          subgraph.addInput('first', 'INT')
+          subgraph.inputs[0].connect(pipe.inputs[0], pipe)
+        } else subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+      })
+      const id = crypto.randomUUID()
+      function frame(name: string, connected: boolean) {
+        f.apply((next) => {
+          const slot = next[side]![0]
+          Object.assign(slot, { id, name })
+          if (!connected) {
+            Object.assign(slot, { linkIds: [] })
+            linksOf(next).splice(0)
+          }
+        })
+      }
+      frame('first', false)
+      expect(f.subgraph.links.size).toBe(0)
+      frame('first', true)
+      expect(f.subgraph.links.size).toBe(1)
+      frame('renamed', true)
+      expect(f.subgraph.links.size).toBe(1)
+      frame('renamed', false)
+      expect(f.subgraph.links.size).toBe(0)
+      f.dispose()
+    },
+  )
+
+  it('keeps a local cable after refusing a differently typed replacement', () => {
+    const f = follower(['first'], (subgraph, pipe) => {
+      subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+    })
+    const id = crypto.randomUUID()
+    function frame(connected: boolean) {
+      f.apply((next) => {
+        Object.assign(outputsOf(next)[0], { id, type: 'STRING' })
+        if (!connected) {
+          outputsOf(next)[0].linkIds = []
+          linksOf(next).splice(0)
+        }
+      })
+    }
+    frame(false)
+    frame(true)
+    expect(f.subgraph.links.size).toBe(0)
+    f.subgraph.outputs[0].connect(f.pipe.outputs[0], f.pipe)
+    frame(false)
+    expect(sinks(f.subgraph)).toEqual({ first: [[f.pipe.id, 0]] })
+    f.dispose()
+  })
+
   it('disconnects a cable added through a recreated same-name output', () => {
     const f = follower(['first'], (subgraph, pipe) => {
       subgraph.outputs[0].connect(pipe.outputs[0], pipe)

@@ -1672,6 +1672,7 @@ function rootAbsence(
 export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
+  private readonly boundaryIds = new WeakMap<object, string>()
   private readonly interiorIds = new Map<string, InteriorMapping>()
   /**
    * Deleted renumbered seeds already decided per definition. A replayed frame
@@ -3094,6 +3095,7 @@ export class LiveGraphApplier {
     },
   ): (key: string) => LLink[] {
     const io: DefinitionSlotNames = {
+      boundaryIds: this.boundaryIds,
       nodes: names,
       ...definitionIo(doc, definitionId),
     }
@@ -3654,7 +3656,11 @@ export class LiveGraphApplier {
         addInteriorKey(this.ambiguousFeeds, definitionId, key)
       return
     }
-    if (source.connect(input, target)) return
+    if (source.connect(input, target)) {
+      const id = boundaries.get(definitionId)?.[link.originSlot]?.id
+      if (id) this.boundaryIds.set(source, id)
+      return
+    }
     this.reportTerminal(
       `interior-link-refused:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
@@ -3695,8 +3701,11 @@ export class LiveGraphApplier {
     if (
       feedsBoundaryOutput(output, origin, originSlot) ||
       connectBoundaryOutput(output, slot, origin)
-    )
+    ) {
+      const id = build.outputBoundaries.get(definitionId)?.[link.targetSlot]?.id
+      if (id) this.boundaryIds.set(output, id)
       return
+    }
     this.reportTerminal(
       `interior-link:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
@@ -6231,6 +6240,7 @@ export interface DroppedInteriorLink {
 
 /** A definition's slot names in document order: interior nodes and its IO. */
 interface DefinitionSlotNames extends DefinitionIoNames {
+  boundaryIds?: WeakMap<object, string>
   nodes: ReadonlyMap<string, InteriorSlotNames> | undefined
 }
 
@@ -6383,16 +6393,30 @@ function joinKey(
  * is then read against the one live layout.
  */
 function liveIoSlot(
-  live: readonly { name: string; id?: string }[],
+  live: readonly { name: string; id?: string; type?: unknown }[],
   documentNames: readonly string[],
   slot: number,
   documentIds?: readonly (string | undefined)[],
+  boundaryIds?: WeakMap<object, string>,
+  type?: unknown,
 ): number {
   const byId = liveIoSlotById(live, documentIds, slot)
   if (byId !== undefined) return byId
   const name = documentNames.at(slot)
   if (name === undefined) return slot
   const id = documentIds?.at(slot)
+  if (id && documentIds?.filter((value) => value === id).length === 1) {
+    const remembered = live.filter(
+      (candidate) => boundaryIds?.get(candidate) === id,
+    )
+    if (remembered.length === 1) {
+      const candidate = remembered[0]
+      if (candidate.id && documentIds.includes(candidate.id)) return -1
+      return type === undefined || candidate.type === type
+        ? live.indexOf(candidate)
+        : -1
+    }
+  }
   function canMatch(index: number): boolean {
     const liveId = live.at(index)?.id
     if (liveId === undefined || liveId === id) return true
@@ -6400,6 +6424,7 @@ function liveIoSlot(
   }
   const matches = live.flatMap((candidate, index) =>
     candidate.name === name &&
+    (type === undefined || candidate.type === type) &&
     (candidate.id === undefined || !documentIds?.includes(candidate.id))
       ? [index]
       : [],
@@ -6470,6 +6495,8 @@ function liveJoinOfDocLink(
         names.inputs,
         link.originSlot,
         names.ids?.inputs,
+        names.boundaryIds,
+        names.types?.inputs[link.originSlot],
       )
   const targetSlot = target
     ? findLiveInputSlot(
@@ -6482,6 +6509,8 @@ function liveJoinOfDocLink(
         names.outputs,
         link.targetSlot,
         names.ids?.outputs,
+        names.boundaryIds,
+        names.types?.outputs[link.targetSlot],
       )
   if (originId === undefined || targetId === undefined) return undefined
   if (originSlot < 0 || targetSlot < 0) return undefined

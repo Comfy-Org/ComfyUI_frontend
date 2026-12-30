@@ -998,6 +998,7 @@ function nestedSubgraphs(definition: Y.Map<unknown>): Y.Map<unknown> | null {
 
 /** Boundary input and output names of one definition, in document order. */
 export interface DefinitionIoNames {
+  types?: { inputs: readonly unknown[]; outputs: readonly unknown[] }
   inputs: readonly string[]
   outputs: readonly string[]
   /** Each slot's stable id, at the same index as its name. */
@@ -1012,6 +1013,10 @@ export interface DefinitionIoNames {
  * document order. An entry without an id has `undefined` at its index.
  */
 export function ioOf(definition: Y.Map<unknown>): DefinitionIoNames {
+  const typesOf = (kind: 'inputs' | 'outputs') =>
+    namedInputs(definition.get(kind))?.map(([, input]) =>
+      plain(readField(input, 'type')),
+    ) ?? []
   const idsOf = (kind: 'inputs' | 'outputs') =>
     namedInputs(definition.get(kind))?.map(([, input]) => {
       const id = readField(input, 'id')
@@ -1020,6 +1025,7 @@ export function ioOf(definition: Y.Map<unknown>): DefinitionIoNames {
   return {
     inputs: ioNamesOf(definition, 'inputs'),
     outputs: ioNamesOf(definition, 'outputs'),
+    types: { inputs: typesOf('inputs'), outputs: typesOf('outputs') },
     ids: { inputs: idsOf('inputs'), outputs: idsOf('outputs') },
   }
 }
