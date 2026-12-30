@@ -111,7 +111,11 @@ interface Window {
   dataLayer?: Array<Record<string, unknown>>
   gtag?: GtagFunction
   syft?: SyftDataClient | SyftDisabledClient
-  syftc?: { sourceId?: string; enabled?: boolean }
+  syftc?: {
+    sourceId?: string
+    enabled?: boolean
+    trackOutboundLinks?: boolean
+  }
   ire_o?: string
   ire?: ImpactQueueFunction
   rewardful?: RewardfulQueueFunction

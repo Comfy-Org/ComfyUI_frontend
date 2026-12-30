@@ -59,7 +59,7 @@ function ensureSyftClient(): SyftDataClient | SyftDisabledClient | null {
   const sourceId = useRemoteConfigStore().config.syftdata_source_id
   if (!sourceId) return window.syft ?? null
 
-  window.syftc = { ...window.syftc, sourceId }
+  window.syftc = { ...window.syftc, sourceId, trackOutboundLinks: false }
   if (window.syft) return window.syft
 
   const stub = createSyftStub()

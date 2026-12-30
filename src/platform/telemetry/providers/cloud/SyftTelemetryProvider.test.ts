@@ -79,7 +79,10 @@ describe('SyftTelemetryProvider', () => {
       'Expected Syft script to be appended',
     )
 
-    expect(window.syftc).toEqual({ sourceId: 'src-123' })
+    expect(window.syftc).toEqual({
+      sourceId: 'src-123',
+      trackOutboundLinks: false,
+    })
     expect(appended.src).toBe(SYFT_SRC)
   })
 
@@ -224,12 +227,32 @@ describe('SyftTelemetryProvider', () => {
     })
 
     expect(appendChild).toHaveBeenCalledTimes(1)
-    expect(window.syftc).toEqual({ sourceId: 'src-123' })
+    expect(window.syftc).toEqual({
+      sourceId: 'src-123',
+      trackOutboundLinks: false,
+    })
     expect(syftStub().q).toContainEqual([
       'identify',
       'late@example.com',
       { source: 'login', method: 'email' },
     ])
+  })
+
+  it('keeps Syft from cancelling and replaying link clicks, even when GTM asked it to track them', async () => {
+    const { SyftTelemetryProvider } = await importProvider()
+    useRemoteConfigStore().acceptConfig(
+      { syftdata_source_id: 'src-123' },
+      false,
+    )
+    window.syftc = { trackOutboundLinks: true }
+    mockScriptAppend()
+
+    new SyftTelemetryProvider()
+
+    expect(window.syftc).toEqual({
+      sourceId: 'src-123',
+      trackOutboundLinks: false,
+    })
   })
 
   it('preserves an existing opt-out flag when writing the source id', async () => {
@@ -243,7 +266,11 @@ describe('SyftTelemetryProvider', () => {
 
     new SyftTelemetryProvider()
 
-    expect(window.syftc).toEqual({ enabled: false, sourceId: 'src-123' })
+    expect(window.syftc).toEqual({
+      enabled: false,
+      sourceId: 'src-123',
+      trackOutboundLinks: false,
+    })
   })
 
   it('skips identify when Syft installed its disabled-mode client', async () => {
