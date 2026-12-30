@@ -9,7 +9,7 @@ import {
 } from '@e2e/fixtures/data/autoTopUpAtCheckout'
 import {
   mockAutoTopUpPurchase,
-  pauseTopUps,
+  mockPausableTopUps,
 } from '@e2e/fixtures/utils/autoTopUpCheckoutMocks'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import type { Request } from '@playwright/test'
@@ -236,21 +236,23 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
     let dialog: TopUpCreditsDialog
 
     test.beforeEach(async ({ page }) => {
-      await page.clock.install()
       await mockAutoTopUpPurchase(page, {
         activation: AUTO_TOP_UP_ACTIVATED,
         atCheckout: true,
       })
+      const pauseTopUps = await mockPausableTopUps(page)
       dialog = new TopUpCreditsDialog(page)
       await dialog.openFromTopupLink()
       await dialog.autoTopUpCheckbox.click()
       await dialog.amountInput.click()
       await page.keyboard.type('30')
-      await pauseTopUps(page)
+      pauseTopUps()
       await expect(dialog.notice).toHaveAttribute(
         'data-notice',
         'purchases_paused',
+        { timeout: 20_000 },
       )
+      await expect(dialog.autoTopUpCheckbox).toBeChecked()
     })
 
     test('keeps the field in view until the buyer leaves it', async ({

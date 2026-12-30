@@ -83,10 +83,20 @@ export async function mockAutoTopUpPurchase(
   return checkoutRequests
 }
 
-/** Pauses top-ups and runs the hourly capability refresh; needs `page.clock.install()` before the app loads. */
-export async function pauseTopUps(page: Page): Promise<void> {
+const CAPABILITY_LIFETIME_MS = 10_000
+
+/** Serves capabilities the app re-reads every ten seconds, until the returned function pauses top-ups for the next read. */
+export async function mockPausableTopUps(page: Page): Promise<() => void> {
+  let served = AUTO_TOP_UP_CAPABILITIES
   await page.route('**/api/billing/capabilities', (route) =>
-    route.fulfill({ json: TOP_UPS_PAUSED }),
+    route.fulfill({
+      json: {
+        ...served,
+        expires_at: new Date(Date.now() + CAPABILITY_LIFETIME_MS).toISOString(),
+      } satisfies BillingCapabilitiesResponse,
+    }),
   )
-  await page.clock.fastForward('01:00:00')
+  return () => {
+    served = TOP_UPS_PAUSED
+  }
 }
