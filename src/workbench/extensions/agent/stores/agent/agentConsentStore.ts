@@ -79,8 +79,6 @@ function consentFailureReport(
     error !== null &&
     workspaceScopeFailures.has(error)
   if (!isScopeFailure) return revoked ? { level: 'warning', tags } : { tags }
-  // Desktop telemetry forwards only `failure_code` (not `consent_stage`), so the
-  // stage also goes there unless a more specific code already fills it.
   const scopeTags = {
     ...tags,
     consent_stage: 'workspace_scope',
