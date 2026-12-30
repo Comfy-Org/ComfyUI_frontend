@@ -4147,10 +4147,10 @@ export class LiveGraphApplier {
       this.docOrderedPromotedInputs(node, widgets) ?? promotedInputs(node)
     const mappedByDocName =
       Array.isArray(widgets) && widgets.length !== promoted.length
-    const entries = mappedByDocName
+    const pairing = mappedByDocName
       ? this.mappedHostEntries(node, widgets)
-      : hostWidgetEntries(promoted, widgets)
-    if (!entries) {
+      : { entries: hostWidgetEntries(promoted, widgets), normalized: true }
+    if (!pairing) {
       const count = Array.isArray(widgets) ? widgets.length : 0
       this.reportHostWidgetDrift(node, widgets, count, promoted.length, mode)
       return
@@ -4159,7 +4159,8 @@ export class LiveGraphApplier {
     if (this.refusesRebuiltHostArray(node, widgets, keysAtEntry, mode)) return
     const countFailure = mappedByDocName || this.mappedFailureHosts.has(node)
     const failuresBefore = this.frameFailureCount()
-    this.applyHostEntries(node, widgets, entries, {
+    this.applyHostEntries(node, widgets, pairing.entries, {
+      normalized: pairing.normalized,
       keysAtEntry,
       mode,
       countFailure,
@@ -4181,6 +4182,7 @@ export class LiveGraphApplier {
       keysAtEntry: readonly string[]
       mode: ApplyMode
       countFailure: boolean
+      normalized: boolean
     },
   ): void {
     for (const [name, value] of entries) {
@@ -4188,8 +4190,7 @@ export class LiveGraphApplier {
       if (this.holdsLocalWrite(node, name, value)) continue
       if (
         holdsRefusedWrite(node, name, value, {
-          normalized:
-            !Array.isArray(widgets) || widgets.length === entries.length,
+          normalized: options.normalized,
         })
       )
         continue
@@ -4237,22 +4238,16 @@ export class LiveGraphApplier {
     return host.promotedNames
   }
 
-  private docNamedHostEntries(
-    node: LGraphNode,
-    widgets: readonly unknown[],
-  ): [string, unknown][] | null {
-    const pairing = this.docNamedHostPairing(node, widgets)
-    return 'entries' in pairing ? pairing.entries : null
-  }
-
   private mappedHostEntries(
     node: LGraphNode,
     widgets: readonly unknown[],
-  ): [string, unknown][] | null {
-    const named = this.docNamedHostEntries(node, widgets)
-    if (named) return named
-    const pairing = this.proxyHostPairing(node, widgets)
-    return 'entries' in pairing ? pairing.entries : null
+  ): { entries: [string, unknown][]; normalized: boolean } | null {
+    const named = this.docNamedHostPairing(node, widgets)
+    if ('entries' in named) return { entries: named.entries, normalized: true }
+    const proxy = this.proxyHostPairing(node, widgets)
+    return 'entries' in proxy
+      ? { entries: proxy.entries, normalized: false }
+      : null
   }
 
   private proxyHostPairing(

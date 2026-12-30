@@ -1657,12 +1657,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (owner?.isSubgraphNode() && owner.graph?.isRootGraph) {
       if ('reason' in routed && routed.reason === 'layout_drift') {
         const input = owner.inputs.find((slot) => slot.name === event.name)
+        const identity = deps.boundDoc?.()?.identity
         replaceRefusedWrite(owner, event.name, {
           previous: event.previous,
           active: () =>
             !detached &&
             deps.isEnabled() &&
             deps.isDocBound() &&
+            deps.boundDoc?.()?.identity === identity &&
             deps.getGraph() === graph &&
             graph.getNodeById(event.nodeId) === owner &&
             deps.boundRootGraphId() === rootGraphId &&
@@ -2491,6 +2493,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         ? findNodeInHierarchy(eventGraph, event.nodeId)
         : null
       if (!isValueWidgetWrite(owner, event)) return
+      if (owner) replaceRefusedWrite(owner, event.name)
     }
     if (eventRootGraphId === deps.boundRootGraphId())
       deps.onUnboundLocalIntent?.('dropped')

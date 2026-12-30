@@ -70,6 +70,7 @@ import {
 } from './liveGraphApplier'
 import { mintWireOps } from './opEnvelope'
 import { promotedHostInputs } from './promotedHostInputs'
+import { holdsRefusedWrite } from './refusedPromotedWrites'
 
 class TestSource extends LGraphNode {
   constructor() {
@@ -2775,6 +2776,35 @@ describe('attachDocOpMinter', () => {
       )?.widgets_values,
     ).toEqual(['an interior default', 'pasted'])
     doc.destroy()
+  })
+
+  async function refusePromotedEdit() {
+    const { host, doc } = seedPromotedHost(['first', 'second', 'extra'])
+    boundDoc = { identity: doc, caughtUp: true, integrated: true }
+    const widget = host.widgets[1]
+    const previous = widget.value
+    widget.value = 'pasted'
+    await afterFlush()
+    expect(minted).toEqual([])
+    const held = () =>
+      holdsRefusedWrite(host, 'text', previous, { normalized: false })
+    expect(held()).toBe(true)
+    return { held, widget }
+  }
+
+  it('drops a refused edit after a document reset', async () => {
+    const { held } = await refusePromotedEdit()
+    boundDoc = { identity: {}, caughtUp: true, integrated: true }
+    expect(held()).toBe(false)
+  })
+
+  it('drops a refused edit after a newer unbound edit', async () => {
+    const { held, widget } = await refusePromotedEdit()
+    bound = false
+    widget.value = 'newer'
+    await afterFlush()
+    bound = true
+    expect(held()).toBe(false)
   })
 
   it.for([

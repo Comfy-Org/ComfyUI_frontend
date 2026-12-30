@@ -1,3 +1,4 @@
+import workflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -104,6 +105,19 @@ test.describe(
       const unsent = scenario !== 'after'
       test.setTimeout(90000)
       const seed = withPositionalHostValues(declaredHostSeed(), 2)
+      const local = declaredHostSeed()
+      const extra = scenario.startsWith('unbacked')
+      if (extra) {
+        const definitions = structuredClone(workflow.definitions)
+        definitions.subgraphs[0].inputs.push({
+          ...definitions.subgraphs[0].inputs[0],
+          id: '93a8f11f-4354-4024-b3ee-66e0fb7a8f06',
+          name: 'obsolete',
+          linkIds: [],
+        })
+        Object.assign(seed, { definitions })
+        Object.assign(local, { definitions: structuredClone(definitions) })
+      }
       const node = seed.nodes[0]
       const properties = {
         ...(typeof node.properties === 'object' ? node.properties : {}),
@@ -125,6 +139,13 @@ test.describe(
           ['-1', 'text'],
           ['-1', 'text'],
           ['-1', 'seed'],
+        ]
+      if (extra)
+        node.widgets_values = [
+          demotedHostDocText,
+          'fixed',
+          demotedHostDocSeed,
+          99,
         ]
       node.properties = properties
       const host = new HostDoc(demotedHostWorkflowId, seed, demotedHostCatalog)
@@ -158,7 +179,7 @@ test.describe(
         demotedHostWorkflowId,
         saved,
       )
-      await loadSeedIntoActiveTab(page, declaredHostSeed())
+      await loadSeedIntoActiveTab(page, local)
       await promptAndAttach(
         page,
         hostSocket,
@@ -176,6 +197,7 @@ test.describe(
           demotedHostDocText,
           'fixed',
           demotedHostDocSeed,
+          ...(extra ? [99] : []),
         ])
       }
       if (scenario === 'blur' || scenario === 'undo')
@@ -210,24 +232,30 @@ test.describe(
         await expect(promotedText(page)).toHaveValue(demotedHostEditedText)
         await expectCanvasWidgets(page, demotedHostEditedText)
       }
-      const normalizedText =
-        scenario === 'competing' ? 'A competing edit' : demotedHostDocText
+      const normalizedText = scenario.endsWith('competing')
+        ? 'A competing edit'
+        : demotedHostDocText
       const write = host.coalesce(() => {
         host.setDocumentNodeProperties(AGENT_SUBGRAPH_HOST_ID, {})
         host.replaceOpaqueWidgetValues(AGENT_SUBGRAPH_HOST_ID, [
           normalizedText,
           50,
+          ...(extra ? [99] : []),
         ])
       })
       hostSocket.send(write.update)
-      if (scenario === 'competing') {
+      if (scenario.endsWith('competing')) {
         await expect
           .poll(() => subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID))
           .toEqual([
             ['text', normalizedText],
             ['seed', 50],
           ])
-        expect(hostValues(host)).toEqual([normalizedText, 50])
+        expect(hostValues(host)).toEqual([
+          normalizedText,
+          50,
+          ...(extra ? [99] : []),
+        ])
         return
       }
       if (scenario === 'undo') {
@@ -262,11 +290,21 @@ test.describe(
       } else await editText(page)
       await expect
         .poll(() => hostValues(host))
-        .toEqual([demotedHostEditedText, 50])
+        .toEqual([demotedHostEditedText, 50, ...(extra ? [99] : [])])
       if (scenario === 'blur') {
         const topbar = new Topbar(page)
         const name = 'Ordered host'
         await topbar.saveWorkflowAs(name)
+        await expect
+          .poll(() => JSON.parse(saved.savedContent() ?? '{}'))
+          .toMatchObject({
+            nodes: expect.arrayContaining([
+              expect.objectContaining({
+                id: AGENT_SUBGRAPH_HOST_ID,
+                widgets_values: [demotedHostEditedText, 50],
+              }),
+            ]),
+          })
         const before = saved.servedContentGets()
         await page.reload({ waitUntil: 'domcontentloaded' })
         await topbar.getWorkflowTab(name).click()
@@ -281,6 +319,8 @@ test.describe(
     }
 
     for (const scenario of [
+      'unbacked',
+      'unbacked-competing',
       'after',
       'focused',
       'blur',

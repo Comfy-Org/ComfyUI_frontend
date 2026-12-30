@@ -1,3 +1,5 @@
+import { isEqual } from 'es-toolkit'
+
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 interface RefusedWrite {
@@ -17,7 +19,6 @@ export function replaceRefusedWrite(
   const prior = pending.get(name)
   pending.delete(name)
   if (!next) return
-  // Several keystrokes can arrive before the first normalized snapshot.
   if (prior?.active()) next.previous = prior.previous
   pending.set(name, next)
   writes.set(node, pending)
@@ -37,11 +38,10 @@ export function holdsRefusedWrite(
     return false
   }
   if (!normalized) return true
-  if (!Object.is(write.previous, value)) {
+  if (!isEqual(write.previous, value)) {
     pending.delete(name)
     return false
   }
-  // Let sibling widgets finish projection before the minter reads them.
   queueMicrotask(() => {
     if (pending.get(name) !== write) return
     pending.delete(name)
