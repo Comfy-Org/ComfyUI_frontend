@@ -720,7 +720,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         graphId === undefined ||
         record.graphId === null ||
         graphId === record.graphId ||
-        documentIdOf(tab) !== graphId
+        graphIdIn(tab.originalContent) !== graphId
       )
         return
       tabByWorkflow.value = {
