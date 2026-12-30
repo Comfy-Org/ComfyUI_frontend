@@ -67,7 +67,7 @@ export function useAssetDetails(
         return
       }
       if (length === 0) {
-        if (!failed) close()
+        if (leaving || !failed) close()
       } else if (!heldThroughReload) {
         show(neighbor(toValue(assets)))
       }
@@ -210,7 +210,8 @@ export function useAssetDetails(
     if (openAsset.value?.id !== gone.id) return
     const list = toValue(assets)
     if (list.length === 0) {
-      leaving = true
+      if (toValue(isLoading)) leaving = true
+      else close()
       return
     }
     const others = list.filter((item) => item.id !== gone.id)

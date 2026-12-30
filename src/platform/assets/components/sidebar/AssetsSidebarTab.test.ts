@@ -1651,6 +1651,26 @@ describe('AssetsSidebarTab asset details modal', () => {
     )
   })
 
+  it('closes the details modal when deleting the last loaded asset after a prior fetch error', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    vi.mocked(
+      useMediaAssetActions().deleteAssetsWithOutcome,
+    ).mockImplementation(async () => {
+      outputAssets.items = []
+      return 'success'
+    })
+    await openFirstAsset('photo.png')
+    outputAssets.hasError = true
+    await nextTick()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement(),
+    )
+  })
+
   it('keeps the HDR viewer for an HDR image when asset management is off', async () => {
     enableFlags('assets')
 

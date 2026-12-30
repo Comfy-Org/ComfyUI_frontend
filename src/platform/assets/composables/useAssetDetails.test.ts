@@ -180,7 +180,7 @@ describe('useAssetDetails', () => {
       expect(details.index.value).toBe(-1)
     })
 
-    it('keeps the open asset when the reload fails and ends empty', async () => {
+    it('keeps the open asset when a reload fails and recovers when a subsequent reload succeeds', async () => {
       const list = shallowRef([a, b, c])
       const loading = ref(false)
       const hasError = ref(false)
@@ -199,7 +199,6 @@ describe('useAssetDetails', () => {
       expect(details.asset.value).toBe(b)
       expect(details.index.value).toBe(-1)
 
-      // Recovers cleanly when a subsequent reload succeeds with the asset
       loading.value = true
       hasError.value = false
       await nextTick()
@@ -367,6 +366,45 @@ describe('useAssetDetails', () => {
       await nextTick()
 
       expect(details.asset.value).toBe(c)
+    })
+
+    it('closes when leaving an asset after a prior fetch error left the list empty', async () => {
+      const assets = shallowRef([a])
+      const loading = ref(false)
+      const hasError = ref(true)
+      const details = useAssetDetails(assets, loading, undefined, hasError)
+      details.open(a)
+      await nextTick()
+
+      assets.value = []
+      await nextTick()
+      expect(details.asset.value).toBe(a)
+
+      details.leave(a)
+      await nextTick()
+
+      expect(details.asset.value).toBeUndefined()
+      expect(details.index.value).toBe(-1)
+    })
+
+    it('closes when leaving during a reload that finishes empty with a prior fetch error', async () => {
+      const assets = shallowRef([a])
+      const loading = ref(false)
+      const hasError = ref(true)
+      const details = useAssetDetails(assets, loading, undefined, hasError)
+      details.open(a)
+      await nextTick()
+
+      assets.value = []
+      loading.value = true
+      await nextTick()
+
+      details.leave(a)
+      loading.value = false
+      await nextTick()
+
+      expect(details.asset.value).toBeUndefined()
+      expect(details.index.value).toBe(-1)
     })
   })
 
