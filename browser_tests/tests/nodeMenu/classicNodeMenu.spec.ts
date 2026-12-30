@@ -10,41 +10,43 @@ test.describe('Classic node menu', { tag: ['@canvas', '@node'] }, () => {
   })
 
   test.describe('on the litegraph canvas', () => {
-    test('opens the classic menu 10px left of and 30px above the cursor, where litegraph did', async ({
-      comfyPage,
-    }) => {
-      const ksampler = (
-        await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
-      )[0]
-      await ksampler.centerOnNode()
-      const cursor = await comfyPage.canvasOps.toAbsolute(
-        await ksampler.getTitlePosition(),
-      )
-      const menu = comfyPage.contextMenu.ariaMenu
+    test(
+      'opens the classic menu 10px left of and 30px above the cursor, where litegraph did',
+      { tag: '@screenshot' },
+      async ({ comfyPage }) => {
+        const ksampler = (
+          await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
+        )[0]
+        await ksampler.centerOnNode()
+        const cursor = await comfyPage.canvasOps.toAbsolute(
+          await ksampler.getTitlePosition(),
+        )
+        const menu = comfyPage.contextMenu.ariaMenu
 
-      await test.step('auto opens the menu at the cursor', async () => {
-        await comfyPage.canvasOps.rightClick(cursor.x, cursor.y)
-        await expect(menu).toBeVisible()
-        await expect
-          .poll(() => comfyPage.contextMenu.distanceFrom(cursor))
-          .toBeLessThan(5)
-        await comfyPage.page.keyboard.press('Escape')
-        await expect(menu).toBeHidden()
-      })
+        await test.step('auto opens the menu at the cursor', async () => {
+          await comfyPage.canvasOps.rightClick(cursor.x, cursor.y)
+          await expect(menu).toBeVisible()
+          await expect
+            .poll(() => comfyPage.contextMenu.distanceFrom(cursor))
+            .toBeLessThan(5)
+          await comfyPage.page.keyboard.press('Escape')
+          await expect(menu).toBeHidden()
+        })
 
-      await test.step('classic opens it up and left of the cursor', async () => {
-        await comfyPage.settings.setSetting('Comfy.NodeMenu.Style', 'classic')
-        await comfyPage.canvasOps.rightClick(cursor.x, cursor.y)
+        await test.step('classic opens it up and left of the cursor', async () => {
+          await comfyPage.settings.setSetting('Comfy.NodeMenu.Style', 'classic')
+          await comfyPage.canvasOps.rightClick(cursor.x, cursor.y)
 
-        await expect
-          .poll(async () => {
-            const box = await menu.boundingBox()
-            return box && { x: box.x - cursor.x, y: box.y - cursor.y }
-          })
-          .toEqual({ x: -10, y: -30 })
-        await expectElementScreenshot(menu, 'classic-node-menu.png')
-      })
-    })
+          await expect
+            .poll(async () => {
+              const box = await menu.boundingBox()
+              return box && { x: box.x - cursor.x, y: box.y - cursor.y }
+            })
+            .toEqual({ x: -10, y: -30 })
+          await expectElementScreenshot(menu, 'classic-node-menu.png')
+        })
+      },
+    )
 
     test('a second click on More Options closes the classic menu without running an item', async ({
       comfyPage,
