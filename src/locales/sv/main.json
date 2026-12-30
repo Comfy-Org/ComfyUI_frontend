@@ -3719,7 +3719,8 @@
       "paused": {
         "title": "Prenumerationen är pausad",
         "body": "Prenumerationen för denna arbetsyta är pausad. Uppdatera betalningsuppgifterna för att återuppta den.",
-        "memberBody": "Be ägaren av arbetsytan att återställa prenumerationen."
+        "memberBody": "Be ägaren av arbetsytan att återställa prenumerationen.",
+        "invoiceBody": "Arbetsytans abonnemang är pausat. Betala fakturan på {amount} för att återuppta det eller uppdatera betalningsmetoden."
       },
       "outOfCredits": {
         "title": "Krediterna är slut",
@@ -3765,7 +3766,10 @@
       "lowCredits": {
         "title": "Krediterna är snart slut",
         "localBody": "Du har {credits} kredit kvar. Lägg till krediter för att fortsätta köra partnernoder. | Du har {credits} krediter kvar. Lägg till krediter för att fortsätta köra partnernoder.",
-        "pausedBody": "Du har {credits} kredit kvar. Det går inte att köpa krediter just nu. | Du har {credits} krediter kvar. Det går inte att köpa krediter just nu."
+        "pausedBody": "Du har {credits} kredit kvar. Det går inte att köpa krediter just nu. | Du har {credits} krediter kvar. Det går inte att köpa krediter just nu.",
+        "memberBody": "Arbetsytan har {credits} kredit kvar. Be arbetsytans ägare lägga till krediter innan de tar slut. | Arbetsytan har {credits} krediter kvar. Be arbetsytans ägare lägga till krediter innan de tar slut.",
+        "ownerBody": "Arbetsytan har {credits} kredit kvar. Lägg till krediter innan de tar slut. | Arbetsytan har {credits} krediter kvar. Lägg till krediter innan de tar slut.",
+        "personalBody": "Du har {credits} kredit kvar. Lägg till krediter innan de tar slut. | Du har {credits} krediter kvar. Lägg till krediter innan de tar slut."
       },
       "planCheckout": {
         "dismiss": "Stäng",
@@ -3790,14 +3794,44 @@
         "enterpriseBody": "Kontakta säljteamet för att starta ett nytt Enterpriseabonnemang.",
         "planTitle": "Ditt abonnemang avslutades den {date}",
         "salesBody": "Kontakta säljteamet för att starta ett nytt abonnemang.",
-        "salesMemberBody": "Be arbetsytans ägare att kontakta säljteamet."
+        "salesMemberBody": "Be arbetsytans ägare att kontakta säljteamet.",
+        "teamNotCreatorBody": "Arbetsytans abonnemang har löpt ut. Be den som skapade arbetsytan att prenumerera igen."
       },
       "planChange": {
         "title": "Ditt abonnemang ändras till {plan} den {date}.",
         "body": "Ditt nuvarande abonnemang fortsätter att gälla fram till dess."
       },
       "parked": {
-        "contactSupport": "Kontakta supporten"
+        "contactSupport": "Kontakta supporten",
+        "body": "Kontakta supporten så att vi kan åtgärda problemet.",
+        "title": "Något gick fel med en nylig betalning"
+      },
+      "autoTopUpSkipped": {
+        "changeMonthlyLimit": "Ändra månadsgränsen",
+        "noAddress": {
+          "body": "Vi kan inte beräkna skatten utan en faktureringsadress och hoppade därför över påfyllningen. Du debiterades inte.",
+          "title": "Automatisk påfyllning kräver din faktureringsadress"
+        },
+        "overLimit": {
+          "body": "Påfyllningen skulle kosta {attempted}, vilket överstiger de {remaining} som återstår av månadsgränsen. Du debiterades inte.",
+          "bodyWithTax": "Påfyllningen skulle kosta {attempted} inklusive skatt, vilket överstiger de {remaining} som återstår av månadsgränsen. Du debiterades inte.",
+          "title": "Påfyllningen hoppades över"
+        }
+      },
+      "billingAddress": {
+        "action": "Uppdatera faktureringsadress",
+        "autoTopUpSkippedBody": "Vi behöver en giltig faktureringsadress för att beräkna skatten. Vi hoppade över den automatiska påfyllningen och debiterade dig därför inte.",
+        "body": "Vi behöver en giltig faktureringsadress för att beräkna skatten på nästa faktura.",
+        "openFailed": "Det gick inte att öppna din faktureringsprofil. Försök igen.",
+        "title": "Uppdatera din faktureringsadress",
+        "updated": "Din faktureringsadress har uppdaterats."
+      },
+      "planNotStarted": {
+        "body": "Slutför betalningen för att starta abonnemanget.",
+        "bodyUnavailable": "Abonnemanget startar när betalningen har gått igenom.",
+        "title": "Ditt abonnemang {plan} har inte startat",
+        "titleNoPlan": "Ditt abonnemang har inte startat",
+        "viewPlans": "Visa på sidan Abonnemang"
       }
     },
     "invite": "Bjud in",
@@ -3845,7 +3879,9 @@
         "changeRole": "Ändra roll",
         "setCreditLimit": "Ange kreditgräns",
         "removeMember": "Ta bort medlem",
-        "copyInviteLink": "Kopiera inbjudningslänk"
+        "copyInviteLink": "Kopiera inbjudningslänk",
+        "makeWorkspaceAdmin": "Gör till arbetsyteadministratör",
+        "removeWorkspaceAdmin": "Ta bort rollen som arbetsyteadministratör"
       },
       "creditLimitDialog": {
         "title": "Ange en månatlig kreditgräns för {name}",
@@ -3994,7 +4030,8 @@
       "invitedMessage": "En inbjudan skickades till {emails} | Inbjudningar skickades till {emails}",
       "pendingInviteSingle": "Den här personen har redan en väntande inbjudan",
       "pendingInviteCount": "{count} av de här personerna har redan en väntande inbjudan. De hoppas över.",
-      "seatLimitExceeded": "Den här arbetsytan har högst {max} medlemmar. Ta bort {overage} för att fortsätta."
+      "seatLimitExceeded": "Den här arbetsytan har högst {max} medlemmar. Ta bort {overage} för att fortsätta.",
+      "alreadyInvitedOrMember": "{emails} är redan medlem eller har en väntande inbjudan. | {emails} är redan medlemmar eller har väntande inbjudningar."
     },
     "createWorkspaceDialog": {
       "title": "Skapa en ny arbetsyta",
@@ -4056,10 +4093,28 @@
           "off": "Av",
           "on": "På",
           "onHold": "Vilande",
-          "paused": "Pausad"
+          "paused": "Pausad",
+          "limitReached": "Gränsen har nåtts",
+          "maximumReached": "Maximum har nåtts"
         },
         "title": "Automatisk påfyllning",
-        "unavailable": "Det gick inte att läsa in automatisk påfyllning."
+        "unavailable": "Det gick inte att läsa in automatisk påfyllning.",
+        "limitTooltipWithTax": "Endast avgifter för automatisk påfyllning räknas med, inklusive skatt. Återställs {date}.",
+        "limitTooltipWithTaxNoDate": "Endast avgifter för automatisk påfyllning räknas med, inklusive skatt.",
+        "maximumReached": "Månadsmaximum har nåtts. Återställs {date}.",
+        "maximumReachedNoDate": "Månadsmaximum har nåtts.",
+        "memberStatus": {
+          "failed": "Den senaste påfyllningen gick inte igenom. Kontakta en ägare av arbetsytan för att hantera detta.",
+          "limitReached": "Månadsgränsen har nåtts. Återställs {date}. Kontakta en ägare av arbetsytan för att hantera detta.",
+          "limitReachedNoDate": "Månadsgränsen har nåtts. Kontakta en ägare av arbetsytan för att hantera detta.",
+          "maximumReached": "Månadsmaximum har nåtts. Återställs {date}. Kontakta en ägare av arbetsytan för att hantera detta.",
+          "maximumReachedNoDate": "Månadsmaximum har nåtts. Kontakta en ägare av arbetsytan för att hantera detta.",
+          "on": "Fyller på till {target} krediter när saldot understiger {threshold} krediter. Kontakta en ägare av arbetsytan för att hantera detta.",
+          "onHold": "En standardbetalningsmetod krävs. Kontakta en ägare av arbetsytan för att hantera detta.",
+          "turnedOff": "Stängdes av efter 3 nekade debiteringar. Kontakta en ägare av arbetsytan för att hantera detta."
+        },
+        "pausedByRemainder": "Nästa påfyllning skulle överskrida månadsgränsen. Återupptas {date}.",
+        "pausedByRemainderNoDate": "Nästa påfyllning skulle överskrida månadsgränsen."
       },
       "credits": {
         "addCredits": "Lägg till krediter",
@@ -4076,7 +4131,11 @@
         "title": "Krediter",
         "topUp": "Påfyllning",
         "topUpTooltip": "Används när abonnemangskrediterna är slut.",
-        "unavailable": "Det gick inte att läsa in ditt saldo."
+        "unavailable": "Det gick inte att läsa in ditt saldo.",
+        "availableUntil": "Tillgängliga till {date}",
+        "hiddenFromMembers": "Endast arbetsytans ägare och administratörer kan se kreditsaldot.",
+        "pendingUsage": "{count} kredit från nyliga körningar har redan dragits av | {count} krediter från nyliga körningar har redan dragits av",
+        "planUsed": "{percent}% använt"
       },
       "handoff": {
         "member": {
@@ -4085,7 +4144,9 @@
         },
         "owner": {
           "action": "Öppna fakturering",
-          "label": "Betalningsmetoder, fakturor och användning"
+          "label": "Betalningsmetoder, fakturor och användning",
+          "line": "Hantera allt annat som rör fakturering på {platform}",
+          "platform": "platform.comfy.org"
         }
       },
       "loadError": "Det gick inte att läsa in ditt abonnemang.",
@@ -4111,7 +4172,8 @@
           "freeRunsLeft": "Du har {remaining} av {total} kostnadsfria körningar kvar. Prenumerera för att fortsätta köra arbetsflöden efter det.",
           "freeRunsUsed": "Du har använt alla {total} kostnadsfria körningar. Prenumerera för att fortsätta köra arbetsflöden.",
           "line": "Prenumerera för att köra arbetsflöden i Cloud.",
-          "title": "Den här arbetsytan har inget aktivt abonnemang"
+          "title": "Den här arbetsytan har inget aktivt abonnemang",
+          "localLine": "Prenumerera för att få månatliga krediter. Du kan också lägga till krediter när som helst."
         },
         "resumeConfirm": {
           "body": "Ditt abonnemang förnyas den {date}. Du kan avsluta det igen när du vill.",
@@ -4120,28 +4182,89 @@
         "scheduledChange": "Ändras till {plan} den {date}.",
         "stayConfirm": {
           "body": "Du behåller {current}, som förnyas den {date}. Du kan schemalägga en ändring igen när du vill.",
-          "title": "Avbryt ändringen till {plan}?"
+          "title": "Avbryt ändringen till {plan}?",
+          "bodyNoAmount": "Du behåller {current}. Du kan schemalägga en ändring igen när som helst."
         },
         "unknown": {
           "title": "Ditt abonnemang"
+        },
+        "endedNoDate": "Abonnemanget har löpt ut.",
+        "paused": "Pausat. Betalningen för förnyelsen gick inte igenom.",
+        "salesManaged": {
+          "line": "Debiteras enligt avtal.",
+          "renews": "Debiteras enligt avtal. Förnyas {date}.",
+          "title": "Enterprise"
         }
       },
       "tryAgain": "Försök igen",
       "footer": {
-        "messageSupport": "Skicka meddelande till supporten"
+        "messageSupport": "Skicka meddelande till supporten",
+        "partnerNodesPricing": "Priser för partnernoder"
       },
       "taxExemption": {
         "contactSupport": "Kontakta supporten",
         "dialog": {
           "cancel": "Avbryt",
           "ready": "Klar",
-          "tryAgain": "Försök igen"
-        }
+          "tryAgain": "Försök igen",
+          "billingAccount": "Faktureringskonto",
+          "chooseFile": "välj en fil",
+          "description": "Ladda upp ditt intyg om skattebefrielse för granskning. Nuvarande skattehantering gäller tills vi har verifierat och tillämpat befrielsen.",
+          "dropOr": "Släpp en PDF-fil här eller",
+          "failed": "Uppladdningen slutfördes inte. Kontrollera anslutningen och försök igen.",
+          "fileSize": "{size} KB",
+          "invalidPdf": "Vi kunde inte läsa PDF-filen. Den kan vara skadad eller lösenordsskyddad. Prova en annan fil.",
+          "legalName": "Juridiskt namn",
+          "send": "Skicka för granskning",
+          "title": "Ladda upp intyg om skattebefrielse",
+          "tooLarge": "Filen är för stor. Välj en PDF-fil som är mindre än 3 MB.",
+          "wrongType": "Filen är inte en PDF-fil. Välj en PDF-fil i stället."
+        },
+        "approved": "Intyget gäller från {from} till {to}.",
+        "declined": "Vi kunde inte godkänna intyget, så skatt tillkommer fortfarande. Kontakta supporten om du har frågor.",
+        "empty": "Har du ett intyg om skattebefrielse? Ladda upp det så granskar vårt ekonomiteam det.",
+        "emptyReadOnly": "Det finns inget intyg om skattebefrielse ännu. Be en ägare av arbetsytan att ladda upp ett.",
+        "expired": "Det här intyget upphörde att gälla {date}, så skatt tillkommer igen.",
+        "expiredRenew": "Det här intyget upphörde att gälla {date}, så skatt tillkommer igen. Ladda upp ett nytt intyg för att förnya det.",
+        "needsChanges": "{reason}",
+        "needsChangesResubmit": "{reason} Ladda upp en ny version för att fortsätta.",
+        "received": "Vi har fått ditt intyg. Vi granskar det och uppdaterar statusen här.",
+        "refusedAlreadyUnderReview": "Ett intyg granskas redan. Vi uppdaterar statusen här.",
+        "refusedForbidden": "Endast en ägare av arbetsytan kan ladda upp ett intyg.",
+        "status": {
+          "approved": "Godkänt",
+          "declined": "Nekat",
+          "expired": "Utgånget",
+          "needs_changes": "Behöver ändras",
+          "under_review": "Under granskning"
+        },
+        "title": "Skattebefrielser",
+        "underReview": "Skickat {date}. Nuvarande skatt gäller tills vi har godkänt intyget.",
+        "uploadCertificate": "Ladda upp intyg",
+        "uploadNewCertificate": "Ladda upp nytt intyg",
+        "uploadNewVersion": "Ladda upp ny version"
       },
       "topupCheckout": {
         "creditsApplying": {
-          "title": "Betalningen har tagits emot"
+          "title": "Betalningen har tagits emot",
+          "body": "Dina krediter håller på att läggas till. Du debiteras inte igen."
+        },
+        "dismiss": "Stäng",
+        "failed": {
+          "body": "Inga krediter lades till. Försök igen eller använd en annan betalningsmetod.",
+          "title": "Påfyllningen på {amount} gick inte igenom",
+          "titleNoAmount": "Påfyllningen gick inte igenom"
+        },
+        "processing": {
+          "body": "Din bank bekräftar betalningen. Krediterna läggs till när den har gått igenom, så du behöver inte betala igen.",
+          "title": "Betalningen behandlas"
         }
+      },
+      "localLoadError": "Det gick inte att läsa in faktureringsuppgifterna. Kontrollera anslutningen och försök igen.",
+      "projectsOwnerNotice": {
+        "body": "När Projekt aktiveras för arbetsytan ser bara ägare och arbetsyteadministratörer kreditsaldot och arbetsytans utgifter. Medlemmarna ser fortfarande sin egen användning. Du behöver inte göra något.",
+        "dismiss": "Stäng",
+        "title": "Medlemmarna kommer inte längre att se kreditsaldot"
       }
     },
     "invoices": {
@@ -4164,6 +4287,17 @@
       "wrongAccountBody": "Du är inloggad som {email}. Logga in med e-postadressen som tog emot inbjudan för att godkänna den.",
       "switchAccount": "Byt konto",
       "wrongAccountBodyGeneric": "Inbjudan skickades till en annan e-postadress än den du är inloggad med. Logga in med e-postadressen som tog emot den."
+    },
+    "workspaceAdminDialog": {
+      "error": "Det gick inte att uppdatera arbetsyteadministratören",
+      "grantConfirm": "Gör till arbetsyteadministratör",
+      "grantMessage": "Arbetsyteadministratörer kan se utdata i alla projekt och skapa projekt. De kan inte ändra fakturering eller roller, eller vidta åtgärder mot en ägare eller en annan arbetsyteadministratör.",
+      "grantSuccess": "Arbetsyteadministratör tillagd",
+      "grantTitle": "Göra {name} till arbetsyteadministratör?",
+      "revokeConfirm": "Ta bort rollen som arbetsyteadministratör",
+      "revokeMessage": "Personen blir medlem och behåller åtkomsten till de projekt som hen ingår i.",
+      "revokeSuccess": "Rollen som arbetsyteadministratör har tagits bort",
+      "revokeTitle": "Ta bort {name} som arbetsyteadministratör?"
     }
   },
   "teamWorkspacesDialog": {
@@ -4191,7 +4325,13 @@
     "failedToSwitch": "Det gick inte att byta arbetsyta",
     "managedByOrganization": "Din organisation hanterar dina arbetsytor, så du kan inte skapa en.",
     "createWorkspaceAction": "Skapa arbetsyta",
-    "tryAgain": "Försök igen"
+    "tryAgain": "Försök igen",
+    "cannotCreateWorkspace": "Det går inte att skapa en arbetsyta med det här kontot just nu.",
+    "loadFailed": "Det gick inte att läsa in dina arbetsytor.",
+    "noResults": "Inga arbetsytor matchar ”{query}”.",
+    "ownedLimit": "Du kan äga upp till {max}.",
+    "roleWorkspaceAdmin": "Arbetsyteadministratör",
+    "searchPlaceholder": "Sök arbetsyta ..."
   },
   "selectionToolbox": {
     "executeButton": {
