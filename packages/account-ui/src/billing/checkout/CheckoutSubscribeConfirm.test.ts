@@ -341,6 +341,21 @@ describe('CheckoutSubscribeConfirm', () => {
     ).toBeNull()
   })
 
+  it('holds the hosted subscribe action until reconciliation settles', async () => {
+    const { rerender } = renderConfirm({ reconciliationOperationId: 'op_42' })
+    const subscribe = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Subscribe to Creator',
+    })
+
+    expect(subscribe.disabled).toBe(true)
+    expect(screen.getByText('op_42')).toBeTruthy()
+
+    await rerender({ reconciliationOperationId: null })
+
+    expect(subscribe.disabled).toBe(false)
+    expect(screen.queryByText('op_42')).toBeNull()
+  })
+
   it('links the terms and privacy policy under the pay action', () => {
     renderConfirm()
     expect(

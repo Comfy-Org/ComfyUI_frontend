@@ -91,6 +91,7 @@
       :action-url="activeCheckoutActionUrl"
       :authentication-state
       :parked-checkout-recovery
+      :reconciliation-operation-id="reconcilingSignupOperationId"
       @add-credit-card="handleAddCreditCard"
       @back="handleBackToPricing"
     />
@@ -176,6 +177,7 @@ const {
   activeCheckoutActionUrl,
   authenticationState,
   parkedCheckoutRecovery,
+  reconcilingSignupOperationId,
   isPolling,
   paymentCancelable,
   isCancelingPayment,

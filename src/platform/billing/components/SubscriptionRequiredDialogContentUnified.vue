@@ -103,6 +103,7 @@
         :action-url="activeCheckoutActionUrl"
         :authentication-state
         :parked-checkout-recovery
+        :reconciliation-operation-id="reconcilingSignupOperationId"
         @add-credit-card="
           isTeamPreview ? handleTeamSubscribe() : handleAddCreditCard()
         "
@@ -181,6 +182,7 @@ const {
   activeCheckoutActionUrl,
   authenticationState,
   parkedCheckoutRecovery,
+  reconcilingSignupOperationId,
   isPolling,
   paymentCancelable,
   isCancelingPayment,

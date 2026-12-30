@@ -20,6 +20,10 @@ import SubscriptionRequiredDialogContentWorkspace from '@/platform/billing/compo
 import type { SubscriptionCheckoutSelection } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
+import {
+  isUnsettled,
+  needsCustomerAttention,
+} from '@/platform/billing/customerAttention'
 import type { BillingOperationRecordView } from '@/platform/billing/sdk/operationRecordView'
 import type {
   SettledSubscribeResponse,
@@ -503,13 +507,42 @@ describe('useSubscriptionCheckout', () => {
     return journey.journey_id
   }
 
-  function holdOperation(overrides: Partial<BillingOperation> = {}) {
+  function holdOperation(...held: Partial<BillingOperation>[]) {
     const store = useBillingOperationStore()
-    const operation = billingOperation(overrides)
-    store.operations = new Map([[operation.opId, operation]])
+    store.operations = new Map(
+      held
+        .map(billingOperation)
+        .map((operation) => [operation.opId, operation]),
+    )
     vi.mocked(store.getOperation).mockImplementation((opId) =>
       store.operations.get(opId),
     )
+  }
+
+  function holdRailOperation(
+    ...held: Pick<Partial<BillingOperation>, 'opId' | 'status' | 'phase'>[]
+  ) {
+    const operations = held.map(({ opId, status, phase }): RailOperation => ({
+      opId: opId ?? 'op-1',
+      kind: 'subscription',
+      status: status ?? 'pending',
+      workspaceId: 'workspace-1',
+      actionUrl: null,
+      phase: status && status !== 'pending' ? null : (phase ?? null),
+      authenticationState:
+        status === 'reconciliation_needed' ? 'reconciliation_needed' : null,
+      isAuthenticating: false,
+      canRetryAuthentication: false,
+      errorMessage: null,
+      cancelable: false,
+    }))
+    mockSubscriptionRail.value ??= reactive(railStub())
+    Object.assign(mockSubscriptionRail.value, {
+      subscriptionActionOperation: operations.find(needsCustomerAttention),
+      unsettledSubscriptionOperation: operations.find(isUnsettled),
+      getOperation: (opId: string) =>
+        operations.find((operation) => operation.opId === opId),
+    })
   }
 
   async function setupWithApprovedPreview(
@@ -2907,6 +2940,15 @@ describe('useSubscriptionCheckout', () => {
         ? checkout.handleSubscribeTeamClick(selection)
         : checkout.handleSubscribeClick(selection)
 
+    const submit = (
+      checkout: ReturnType<typeof setup>,
+      selection: SubscriptionCheckoutSelection,
+      confirmReactivation: boolean,
+    ) =>
+      selection.planMode === 'team'
+        ? checkout.handleTeamSubscribe(confirmReactivation)
+        : checkout.handleAddCreditCard(confirmReactivation)
+
     function answerPreview(
       transitionType: PreviewSubscribeResponse['transition_type'],
     ) {
@@ -3179,6 +3221,24 @@ describe('useSubscriptionCheckout', () => {
       },
     )
 
+    it.for(DIALOGS)(
+      'returns the $dialog to the app for a newer payment after the one it followed fails',
+      async ({ open }) => {
+        const failed = { opId: 'op-first', status: 'failed' } as const
+        holdOperation({ opId: 'op-first', phase: 'awaiting_payment_method' })
+        answerPreview('new_subscription')
+        open()
+        await vi.waitFor(() => expect(confirmStep()).toBeVisible())
+        holdOperation(failed)
+        await expectPlansLink("Plans page didn't open")
+
+        holdOperation(failed, { opId: 'op-second', phase: 'in_progress' })
+
+        await vi.waitFor(() => expect(confirmStep()).toBeVisible())
+        expect(screen.queryByRole('link', PLANS_LINK)).toBeNull()
+      },
+    )
+
     it('keeps a payment the SDK rail is processing in the app', async () => {
       const processing: RailOperation = {
         opId: 'op-rail',
@@ -3204,6 +3264,214 @@ describe('useSubscriptionCheckout', () => {
 
       expect(checkout.signupPlansLink.value).toBeNull()
       expect(checkout.isPolling.value).toBe(true)
+    })
+
+    const BILLING_PATHS = [
+      { path: 'legacy', hold: holdOperation },
+      { path: 'SDK', hold: holdRailOperation },
+    ]
+    const DIALOGS_ON_BOTH_PATHS = DIALOGS.flatMap((row) =>
+      BILLING_PATHS.map((path) => ({ ...row, ...path })),
+    )
+    const REPLACEMENTS = [
+      { replacement: 'processing', phase: 'in_progress' },
+      { replacement: 'waiting for a card', phase: 'awaiting_payment_method' },
+    ] as const
+    const FIRST_FAILED = { opId: 'op-first', status: 'failed' } as const
+
+    function deferred<T>() {
+      let resolve!: (value: T) => void
+      const promise = new Promise<T>((settle) => {
+        resolve = settle
+      })
+      return { promise, resolve }
+    }
+
+    const flushPromises = () =>
+      new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+    async function expectSubscribeHeld(opId: string) {
+      const subscribeButton = await screen.findByRole('button', {
+        name: 'subscription.preview.subscribeToPlan',
+      })
+      await userEvent.click(subscribeButton)
+
+      expect(mockSubscribe).not.toHaveBeenCalled()
+      expect(subscribeButton).toBeDisabled()
+      expect(
+        screen.getByText('billingOperation.reconciliationTitle'),
+      ).toBeVisible()
+      expect(screen.getByText(opId)).toBeVisible()
+      expect(screen.queryByRole('link', PLANS_LINK)).toBeNull()
+    }
+
+    it.for(
+      DIALOGS_ON_BOTH_PATHS.flatMap((row) =>
+        REPLACEMENTS.map(({ replacement, phase }) => ({
+          ...row,
+          seen: replacement,
+          phase,
+        })),
+      ),
+    )(
+      'holds Subscribe in the $dialog while a $path payment first seen $seen is reconciled',
+      async ({ open, hold, phase }) => {
+        hold({ opId: 'op-held', phase })
+        answerPreview('new_subscription')
+        open()
+        await vi.waitFor(() => expect(confirmStep()).toBeVisible())
+
+        hold({ opId: 'op-held', phase, status: 'reconciliation_needed' })
+        await nextTick()
+
+        await expectSubscribeHeld('op-held')
+
+        hold({ opId: 'op-held', status: 'failed' })
+
+        await expectPlansLink("Plans page didn't open")
+      },
+    )
+
+    it.for(DIALOGS_ON_BOTH_PATHS)(
+      'holds Subscribe in the $dialog when a newer $path payment arrives already in reconciliation',
+      async ({ open, hold }) => {
+        hold({ opId: 'op-first', phase: 'awaiting_payment_method' })
+        answerPreview('new_subscription')
+        open()
+        await vi.waitFor(() => expect(confirmStep()).toBeVisible())
+        hold(FIRST_FAILED)
+        await expectPlansLink("Plans page didn't open")
+
+        hold(FIRST_FAILED, {
+          opId: 'op-second',
+          status: 'reconciliation_needed',
+        })
+
+        await expectSubscribeHeld('op-second')
+      },
+    )
+
+    it.for(
+      DIALOGS_ON_BOTH_PATHS.flatMap((row) =>
+        REPLACEMENTS.map((replacement) => ({ ...row, ...replacement })),
+      ),
+    )(
+      'drops a click in the $dialog when a $path payment that is $replacement replaces the one it was for',
+      async ({ open, hold, phase }) => {
+        hold({ opId: 'op-first', phase: 'awaiting_payment_method' })
+        answerPreview('new_subscription')
+        open()
+        const status = deferred<void>()
+        mockFetchStatus.mockReturnValueOnce(status.promise)
+        await userEvent.click(
+          await screen.findByRole('button', {
+            name: 'subscription.preview.completePayment',
+          }),
+        )
+        expect(mockFetchStatus).toHaveBeenCalledOnce()
+
+        hold(FIRST_FAILED, { opId: 'op-second', phase })
+        status.resolve()
+        await flushPromises()
+
+        expect(mockSubscribe).not.toHaveBeenCalled()
+        expect(confirmStep()).toBeVisible()
+        expect(screen.queryByRole('link', PLANS_LINK)).toBeNull()
+      },
+    )
+
+    it.for(DIALOGS_ON_BOTH_PATHS)(
+      'submits a click in the $dialog once when its $path payment is unchanged',
+      async ({ open, hold }) => {
+        hold({ opId: 'op-first', phase: 'awaiting_payment_method' })
+        answerPreview('new_subscription')
+        open()
+        const status = deferred<void>()
+        mockFetchStatus.mockReturnValueOnce(status.promise)
+        await userEvent.click(
+          await screen.findByRole('button', {
+            name: 'subscription.preview.completePayment',
+          }),
+        )
+
+        hold({ opId: 'op-first', phase: 'awaiting_payment_method' })
+        status.resolve()
+        await flushPromises()
+
+        expect(mockSubscribe).toHaveBeenCalledOnce()
+      },
+    )
+
+    it.for(
+      PLANS.flatMap((row) => [
+        { ...row, check: 'reactivation refresh', confirmed: false },
+        { ...row, check: 'reactivation amount check', confirmed: true },
+      ]),
+    )(
+      'drops a $plan submit when its payment is replaced during the $check',
+      async ({ selection, confirmed }) => {
+        const plan = reactive({ isCancelled: true })
+        mockSubscription.value = plan
+        holdOperation({ opId: 'op-first', phase: 'awaiting_payment_method' })
+        answerPreview('new_subscription')
+        const checkout = setup()
+        await choose(checkout, selection)
+        const quote = checkout.previewData.value
+        assert.exists(quote)
+        const refresh = deferred<typeof quote>()
+        mockPreviewSubscribe.mockReturnValueOnce(refresh.promise)
+
+        const submitted = submit(checkout, selection, confirmed)
+        await vi.waitFor(() =>
+          expect(mockPreviewSubscribe).toHaveBeenCalledTimes(2),
+        )
+        holdOperation(FIRST_FAILED, {
+          opId: 'op-second',
+          phase: 'awaiting_payment_method',
+        })
+        plan.isCancelled = false
+        refresh.resolve({ ...quote, requires_reactivation_confirmation: false })
+        await submitted
+
+        expect(mockSubscribe).not.toHaveBeenCalled()
+        expect(checkout.checkoutStep.value).toBe('preview')
+      },
+    )
+
+    it.for(PLANS)(
+      'refuses a $plan submit while a payment is reconciled',
+      async ({ selection }) => {
+        holdOperation({ status: 'reconciliation_needed' })
+        answerPreview('new_subscription')
+        const checkout = setup()
+        await choose(checkout, selection)
+
+        await checkout.handleAddCreditCard()
+        await checkout.handleTeamSubscribe()
+
+        expect(checkout.checkoutStep.value).toBe('preview')
+        expect(mockSubscribe).not.toHaveBeenCalled()
+      },
+    )
+
+    it('leaves a reconciled payment with a verification link as it was', async () => {
+      holdOperation({
+        status: 'reconciliation_needed',
+        actionUrl: 'https://verify.example/challenge',
+      })
+      answerPreview('new_subscription')
+      renderDialog(SubscriptionRequiredDialogContentUnified, {
+        initialCheckout: STANDARD,
+      })
+
+      expect(
+        await screen.findByRole('button', {
+          name: 'subscription.preview.completeVerification',
+        }),
+      ).toBeEnabled()
+      expect(
+        screen.queryByText('billingOperation.reconciliationTitle'),
+      ).toBeNull()
     })
 
     it.for([
