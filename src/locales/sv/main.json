@@ -638,7 +638,9 @@
       "banned": "Spärrad",
       "unknown": "Okänd",
       "conflicting": "I konflikt",
-      "importFailed": "Installationsfel"
+      "importFailed": "Installationsfel",
+      "verified": "Verifierad",
+      "verifiedTooltip": "Verifierad. Aktiv i registret och utan konflikter i den här miljön."
     },
     "sort": {
       "downloads": "Mest populära",
@@ -696,7 +698,8 @@
     "updateVersionInstalled": "Version {version} är redan installerad.",
     "updateFailed": "Det gick inte att ändra paketversionen. Försök igen.",
     "latestStableVersion": "Senaste stabila",
-    "loadMoreFailed": "Det gick inte att läsa in fler resultat."
+    "loadMoreFailed": "Det gick inte att läsa in fler resultat.",
+    "someTasksFailed": "{count} uppgift misslyckades | {count} uppgifter misslyckades"
   },
   "importFailed": {
     "title": "Importen misslyckades",
@@ -1247,7 +1250,8 @@
     "updateComfyUIStartedDetail": "ComfyUI-uppdateringen har lagts i kö. Vänta…",
     "updateComfyUISuccess": "Uppdateringen är klar",
     "updateComfyUISuccessDetail": "ComfyUI har uppdaterats. Startar om…",
-    "updateComfyUIFailed": "Det gick inte att uppdatera ComfyUI. Försök igen."
+    "updateComfyUIFailed": "Det gick inte att uppdatera ComfyUI. Försök igen.",
+    "askAgent": "Fråga agenten"
   },
   "releaseToast": {
     "newVersionAvailable": "En ny uppdatering finns!",
@@ -1290,7 +1294,8 @@
     "settings": "Inställningar",
     "help": "Hjälp",
     "queue": "Köpanel",
-    "fullscreen": "Helskärm"
+    "fullscreen": "Helskärm",
+    "backHome": "Tillbaka till startsidan"
   },
   "tabMenu": {
     "duplicateTab": "Duplicera flik",
@@ -1408,11 +1413,30 @@
       "breadcrumbLabel": "Mallnavigering",
       "downloadFailedStatus": "Hämtningen misslyckades",
       "downloadsFailed": "{count} hämtning misslyckades | {count} hämtningar misslyckades",
-      "open": "Öppna"
+      "open": "Öppna",
+      "askAgentAboutFailure": "Fråga agenten om felet",
+      "askAgentAboutFailures": "Fråga agenten om felen",
+      "cancelledShort": "Avbruten",
+      "downloadAssetsAndOpen": "Hämta resurser och öppna",
+      "downloadAssetsAndOpenWithSize": "Hämta resurser och öppna ({size})",
+      "downloadCancelledNamed": "Hämtningen av {model} avbröts",
+      "downloadFailedNamed": "Hämtningen av {model} misslyckades",
+      "downloadFailedReason": "Hämtningen kunde inte slutföras.",
+      "justOpen": "Öppna bara",
+      "modelDownloads": "Modellhämtningar",
+      "moreFailureOptions": "Fler alternativ för {model}",
+      "retryAllDownloads": "Försök hämta alla igen",
+      "willUse": "Kommer att använda {model}"
     },
     "catalogNotice": {
-      "retry": "Försök igen"
-    }
+      "retry": "Försök igen",
+      "bundled": "Det gick inte att nå mallkatalogen. Visar mallarna som följde med ComfyUI.",
+      "cache": "Det gick inte att nå mallkatalogen. Visar mallar från {date}.",
+      "cacheUndated": "Det gick inte att nå mallkatalogen. Visar tidigare sparade mallar."
+    },
+    "askAgentForHelp": "be agenten om hjälp",
+    "moreTags": "+{count} till: {tags}",
+    "noResultsAskAgent": "Prova andra sökord eller {askAgent}"
   },
   "templateWidgets": {
     "sort": {
@@ -1438,7 +1462,12 @@
     "focusMode": "Fokusläge",
     "hideLinks": "Dölj länkar",
     "showLinks": "Visa länkar",
-    "toggleLinkVisibility": "Växla länksynlighet"
+    "toggleLinkVisibility": "Växla länksynlighet",
+    "linkVisibility": {
+      "hideAll": "Länkar: dölj alla",
+      "hideHidden": "Länkar: dölj dolda länkar",
+      "showAll": "Länkar: visa alla"
+    }
   },
   "zoomControls": {
     "label": "Zoomreglage",
@@ -1462,7 +1491,14 @@
     "enterFilenamePrompt": "Ange filnamnet:",
     "saveWorkflow": "Spara arbetsflöde",
     "savedAsApp": "Konverterat till apparbetsflöde",
-    "savedAsWorkflow": "Konverterat till arbetsflöde med enbart nodgraf"
+    "savedAsWorkflow": "Konverterat till arbetsflöde med enbart nodgraf",
+    "invalidWorkflowName": "Namnet kan inte användas. Använd bokstäver eller siffror, inte enbart punkter, blanksteg eller snedstreck.",
+    "pathInUse": "”{path}” används redan. Välj ett annat namn.",
+    "unreadableWorkflowMessage": "Den sparade filen för {name} är tom eller skadad och kan därför inte öppnas. Du kan ta bort den från dina arbetsflöden.",
+    "unreadableWorkflowTitle": "Det går inte att öppna arbetsflödet",
+    "unsavedChangesLost": "De osparade ändringarna i {name} var inte längre tillgängliga, så den sparade filen lämnades oförändrad.",
+    "unsavedChangesLostTitle": "De osparade ändringarna kunde inte sparas",
+    "workflowNameAdjusted": "Namnet ändrades till ”{name}” eftersom tecken som inte får användas i filnamn togs bort eller ersattes."
   },
   "subgraphStore": {
     "confirmDeleteTitle": "Ta bort ritning?",
@@ -1870,7 +1906,13 @@
     "Delete Selected Links": "Ta bort valda länkar",
     "Hide Selected Links": "Dölj valda länkar",
     "Show Selected Links": "Visa valda länkar",
-    "Replay Onboarding": "Spela upp introduktionen igen"
+    "Replay Onboarding": "Spela upp introduktionen igen",
+    "Canvas Cycle Link Visibility": "Växla länkvisning på arbetsytan",
+    "Convert Outputs of Selected Nodes to Named Links": "Omvandla utdata från markerade noder till namngivna länkar",
+    "Convert Set/Get Nodes to Named Links": "Omvandla Set/Get-noder till namngivna länkar",
+    "Export (Workflow Image)": "Exportera (bild av arbetsflödet)",
+    "Focus start screen search": "Fokusera startsidans sökfält",
+    "Hide/Show Links on Selected Nodes": "Dölj eller visa länkar på markerade noder"
   },
   "desktopMenu": {
     "reinstall": "Installera om",
@@ -1947,7 +1989,9 @@
     "PointCloud": "Punktmoln",
     "Billing": "Fakturering",
     "SkillPacks": "Färdighetspaket",
-    "Comfy Cloud": "Comfy Cloud"
+    "Comfy Cloud": "Comfy Cloud",
+    "Combo Widget": "Kombinationsfält",
+    "Smart Guides": "Smarta hjälplinjer"
   },
   "serverConfigItems": {
     "listen": {
@@ -2249,7 +2293,20 @@
     "Mirelo": "Mirelo",
     "Pruna": "Pruna",
     "VEED": "VEED",
-    "testing": "testning"
+    "testing": "testning",
+    "Breeze": "Breeze",
+    "Creatify": "Creatify",
+    "Hi3D": "Hi3D",
+    "MAGI": "MAGI",
+    "MOSS": "MOSS",
+    "Pika": "Pika",
+    "TypeSafe": "TypeSafe",
+    "Viggle": "Viggle",
+    "chat": "chatt",
+    "direct3d_v3": "direct3d_v3",
+    "fal": "fal",
+    "model_state": "modelltillstånd",
+    "postprocessing": "efterbearbetning"
   },
   "dataTypes": {
     "*": "*",
@@ -2368,7 +2425,11 @@
     "WAN_CAMERA_EMBEDDING": "WAN_CAMERA_EMBEDDING",
     "WEBCAM": "WEBCAM",
     "CAMERA_INFO_STATE": "CAMERA_INFO_STATE",
-    "COMFY_DYNAMICGROUP_V3": "COMFY_DYNAMICGROUP_V3"
+    "COMFY_DYNAMICGROUP_V3": "COMFY_DYNAMICGROUP_V3",
+    "BREEZE_VOICE": "BREEZE_VOICE",
+    "MESHY_MOTION_TASK_ID": "MESHY_MOTION_TASK_ID",
+    "MODEL_STATE": "MODEL_STATE",
+    "RODIN_TASK_ID": "RODIN_TASK_ID"
   },
   "maintenance": {
     "title": "Underhåll",
@@ -2436,7 +2497,8 @@
     "accessRestrictedTitle": "Åtkomst begränsad",
     "accessRestrictedMessage": "Ditt konto har inte behörighet till den här funktionen.",
     "workspaceChangedDuringExecution": "Din aktiva arbetsyta ändrades medan körningen förbereddes. Kör arbetsflödet igen för att använda den aktuella arbetsytan.",
-    "executionFailedWhileDisconnected": "Jobbet misslyckades när den direkta anslutningen inte var tillgänglig."
+    "executionFailedWhileDisconnected": "Jobbet misslyckades när den direkta anslutningen inte var tillgänglig.",
+    "jobWorkflowUnavailableForAgent": "Det gick inte att öppna arbetsflödet som jobbet körde, så agenten kan inte granska det."
   },
   "apiNodesSignInDialog": {
     "title": "Inloggning krävs för att använda API-noder",
@@ -2444,7 +2506,8 @@
     "partnerNodesInWorkflow": "Partnernoder i det här arbetsflödet",
     "whatArePartnerNodes": "Vad är partnernoder?",
     "tooltip": "Partnernoder körs på tjänster från tredje part. De använder krediter, vilket är den enda avgiftsbelagda delen av Comfy.",
-    "signIn": "Logga in"
+    "signIn": "Logga in",
+    "sessionRefreshed": "Din inloggning uppdaterades. Kör arbetsflödet igen."
   },
   "desktopUpdate": {
     "title": "Uppdaterar ComfyUI Desktop",
@@ -2596,7 +2659,12 @@
     },
     "outputView": "Utdatavy",
     "lockCamera": "Lås kamera",
-    "unlockCamera": "Lås upp kameran"
+    "unlockCamera": "Lås upp kameran",
+    "stats": {
+      "edges": "Kanter",
+      "triangles": "Trianglar",
+      "vertices": "Hörn"
+    }
   },
   "imageCrop": {
     "loading": "Läser in…",
@@ -2605,7 +2673,8 @@
     "ratio": "Proportion",
     "lockRatio": "Lås bildförhållande",
     "unlockRatio": "Lås upp bildförhållande",
-    "custom": "Anpassad"
+    "custom": "Anpassad",
+    "runToSeeInputImage": "Kör arbetsflödet för att se indatabilden"
   },
   "painter": {
     "tool": "Verktyg",
@@ -2798,7 +2867,16 @@
     "failedToSaveNodeTemplates": "Det gick inte att spara nodmallarna",
     "noPersonalWorkspace": "Det här kontot har ingen egen fakturering. Hantera faktureringen från teamets arbetsyta.",
     "failedToInitializeCameraAngleViewer": "Det gick inte att initiera visaren för kameravinkel. Försök läsa in sidan igen.",
-    "failedToInitializeLightInfoViewer": "Det gick inte att initiera visaren för ljusinformation. Försök läsa in sidan igen."
+    "failedToInitializeLightInfoViewer": "Det gick inte att initiera visaren för ljusinformation. Försök läsa in sidan igen.",
+    "altDropHint": "Tips. Håll ned Alt (Alternativ på Mac) när du släpper filen för att lägga till den som en inläsningsnod i stället för att öppna dess arbetsflöde.",
+    "batchStoppedOnWorkflowChange": "{queued} av {requested} lades i kön. Körningen stoppades eftersom du bytte arbetsflöde och resten annars skulle ha kört fel arbetsflöde.",
+    "failedToExportWorkflowImage": "Det gick inte att exportera bilden av arbetsflödet",
+    "linkedWorkflowLoadFailed": "Det gick inte att öppna arbetsflödet. Försök igen.",
+    "linkedWorkflowNotOpened": "Det gick inte att öppna arbetsflödet",
+    "missingModelsReplaced": "{count} saknad modell ersattes | {count} saknade modeller ersattes",
+    "outdatedVideoHelperSuite": "Uppdatera ComfyUI-VideoHelperSuite",
+    "outdatedVideoHelperSuiteDetail": "Den här versionen av Video Helper Suite kan koppla från länkar i arbetsflödet som visas när en Unbatch-nod i ett annat öppet arbetsflöde ändrar typ. Uppdatera tillägget från hanteraren.",
+    "workflowImageMissingMedia": "Vissa bilder kunde inte inkluderas i bilden av arbetsflödet"
   },
   "nodeBadge": {
     "partnerNodesCount": "Partnernoder × {count}"
@@ -2838,7 +2916,12 @@
       "unverifiedBadge": "Namnet har inte verifierats",
       "unverifiedNotice": "Det här namnet angavs av personen som registrerade appen. När du fortsätter skickas webbläsaren till {host}. Kontrollera att du känner igen den.",
       "unverifiedNoticeNoHost": "Det här namnet angavs av personen som registrerade appen och har inte verifierats av Comfy.",
-      "errorOriginRefused": "Det gick inte att godkänna detta från den här sidan. Öppna inloggningen från appen igen."
+      "errorOriginRefused": "Det gick inte att godkänna detta från den här sidan. Öppna inloggningen från appen igen.",
+      "accountSignInNotice": "Fortsätt bara om du startade den här inloggningen från {client}.",
+      "accountSignInTitle": "Fortsätt till {client}",
+      "loginRequired": "Logga in för att fortsätta.",
+      "signInAgain": "Logga in igen",
+      "verifiedNotice": "Namnet är inte verifierat · Verifierad destination: {platform} · du återgår till {host}"
     },
     "scopes": {
       "mcp:tools:read": {
@@ -2846,6 +2929,33 @@
       },
       "mcp:tools:call": {
         "label": "Köra arbetsflöden åt dig"
+      },
+      "comfy-cloud:billing:write": {
+        "label": "Hantera fakturering, ändra abonnemang och köpa krediter"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "Hantera jobb och köra partnermodeller med dina krediter"
+      },
+      "comfy-cloud:user:read": {
+        "label": "Visa dina kontouppgifter"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "Logga in dig på Comfy Cloud i Desktop"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "Komma åt den valda arbetsytan och andra när det är tillåtet"
+      },
+      "comfy-mcp:tools:call": {
+        "label": "Köra arbetsflöden och partnermodeller åt dig med dina krediter"
+      },
+      "comfy-mcp:tools:read": {
+        "label": "Visa vilka verktyg för arbetsflöden du har tillgång till"
+      },
+      "comfy-router:models:invoke": {
+        "label": "Köra partnermodeller via Comfy Router med dina krediter"
+      },
+      "comfy-router:models:read": {
+        "label": "Visa modellkatalogen för Comfy Router"
       }
     },
     "workspace": {
@@ -2871,7 +2981,14 @@
       "invalidDetail": "Ange en giltig API-nyckel",
       "helpText": "Behöver du en API-nyckel?",
       "generateKey": "Skaffa en här",
-      "whitelistInfo": "Om webbplatser som inte är tillåtna"
+      "whitelistInfo": "Om webbplatser som inte är tillåtna",
+      "clearedForSession": "API-nyckeln rensades bara för den här sessionen",
+      "clearedForSessionBlockedDetail": "Webbläsaren blockerar lagring för webbplatsen. En tidigare sparad nyckel kan användas igen om du aktiverar lagringen.",
+      "clearedForSessionDetail": "Webbläsaren kunde inte ta bort den sparade nyckeln, så den används igen när du läser in sidan på nytt.",
+      "storedForSession": "API-nyckeln sparades bara för den här sessionen",
+      "storedForSessionBlockedDetail": "Webbläsaren blockerar lagring för webbplatsen, så nyckeln sparas inte när du läser in sidan på nytt. En tidigare sparad nyckel kan användas igen om du aktiverar lagringen.",
+      "storedForSessionDetail": "Webbläsaren kunde inte spara nyckeln, så den rensas när du läser in sidan på nytt.",
+      "storedForSessionPreviousKeptDetail": "Webbläsaren kunde inte spara nyckeln. När du läser in sidan på nytt används din tidigare sparade nyckel igen."
     },
     "login": {
       "title": "Logga in på ditt konto",
@@ -2947,7 +3064,9 @@
       "unsavedChangesTitle": "Osparade ändringar",
       "unsavedChangesMessage": "Du har osparade ändringar som går förlorade när du loggar ut. Vill du fortsätta?",
       "signOutAnyway": "Logga ut ändå",
-      "saveFailed": "Utloggningen avbröts eftersom sparandet av ”{workflow}” misslyckades."
+      "saveFailed": "Utloggningen avbröts eftersom sparandet av ”{workflow}” misslyckades.",
+      "cleanupFailed": "Du är utloggad, men webbläsaren kunde inte ta bort dina lokala utkast till arbetsflöden. Rensa webbplatsens data innan du delar webbläsaren.",
+      "continueToSignIn": "Fortsätt till inloggningen"
     },
     "passwordUpdate": {
       "success": "Lösenordet har uppdaterats",
@@ -2972,7 +3091,33 @@
       "signupBlocked": "Det gick inte att skapa kontot just nu. Försök igen senare. Om problemet kvarstår, skicka e-post till support{'@'}comfy.org."
     },
     "deleteAccount": {
-      "contactSupport": "Kontakta {email} för att ta bort ditt konto"
+      "contactSupport": "Kontakta {email} för att ta bort ditt konto",
+      "blockedIntro": "Innan du kan ta bort ditt konto:",
+      "blockers": {
+        "billing_active": "Säg upp ditt betalabonnemang och vänta tills det löper ut. Om en betalning väntar eller har misslyckats måste du först reglera den.",
+        "managed_by_organization": "Ditt företag hanterar kontot via enkel inloggning. Kontakta support{'@'}comfy.org för att ta bort det.",
+        "self_serve_unavailable": "Kontakta support{'@'}comfy.org för att slutföra borttagningen av kontot.",
+        "team_workspace_owner": "Ta bort de teamarbetsytor du äger."
+      },
+      "button": "Ta bort konto",
+      "confirmLabel": "Skriv {email} för att bekräfta",
+      "deletedMessage": "Vi har loggat ut dig och börjat ta bort dina data. Du kan inte logga in på det här kontot igen.",
+      "deletedTitle": "Ditt konto håller på att tas bort",
+      "desktopApp": "Du kan inte ta bort kontot från Desktop-appen. Öppna cloud.comfy.org i webbläsaren, logga in och gå sedan till Inställningar och Konto.",
+      "emailMismatch": "E-postadressen stämmer inte med ditt konto.",
+      "failed": "Vi kunde inte ta bort ditt konto",
+      "irreversible": "Det går inte att ångra.",
+      "keptNote": "Vi behåller de fakturerings- och skatteuppgifter som lagen kräver.",
+      "loadFailed": "Vi kunde inte kontrollera om kontot kan tas bort. Försök igen senare.",
+      "publishedNote": "Arbetsflöden du har publicerat ligger kvar utan ditt namn.",
+      "removesApiKeys": "Dina API-nycklar",
+      "removesContent": "Uppladdningar och genererade utdata i din personliga arbetsyta",
+      "removesCredits": "Eventuella oanvända krediter",
+      "removesIntro": "När du tar bort ditt Comfy-konto tas det bort från Comfy Cloud och Comfy Registry. Följande tas bort:",
+      "removesSignIn": "Dina inloggnings- och profiluppgifter",
+      "teamNote": "Arbetsflöden och filer som du skapade i teamarbetsytor stannar hos teamet utan ditt namn.",
+      "title": "Ta bort ditt konto?",
+      "workflowsNote": "Vi behåller innehållet i arbetsflöden som du sparade, utan deras namn eller ditt namn."
     },
     "reauthRequired": {
       "title": "Ny autentisering krävs",
@@ -2982,12 +3127,14 @@
     },
     "loginButton": {
       "tooltipHelp": "Logga in för att kunna använda ”API-noder”",
-      "tooltipLearnMore": "Läs mer…"
+      "tooltipLearnMore": "Läs mer…",
+      "signInToUsePartnerNodes": "Logga in för att använda partnernoder"
     },
     "desktopHost": {
       "continueInBrowser": "Slutför inloggningen i webbläsaren",
       "signInFailed": "Inloggningen slutfördes inte. Försök igen.",
-      "signOutFailed": "Du är fortfarande inloggad i Comfy Desktop. Slutför eller avbryt pågående installationer och logga sedan ut igen."
+      "signOutFailed": "Du är fortfarande inloggad i Comfy Desktop. Slutför eller avbryt pågående installationer och logga sedan ut igen.",
+      "popupBlocked": "Tillåt popupfönster för den här sidan för att logga in."
     },
     "showPassword": "Visa lösenord",
     "hidePassword": "Dölj lösenord",
@@ -3022,7 +3169,8 @@
         "accountConflict": "Flera konton hos Comfy använder den här e-postadressen. Skicka e-post till support{'@'}comfy.org för hjälp.",
         "idpError": "Din identitetsleverantör slutförde inte inloggningen. Försök igen.",
         "rateLimited": "För många inloggningsförsök. Vänta några minuter och försök igen.",
-        "failed": "Det gick inte att logga in med enkel inloggning. Försök igen."
+        "failed": "Det gick inte att logga in med enkel inloggning. Försök igen.",
+        "seatLimitReached": "Din organisation har använt alla sina licensplatser i Comfy. Be administratören frigöra en plats eller lägga till fler."
       }
     },
     "webSession": {
@@ -3061,7 +3209,14 @@
     "failedSummary": "Inloggning på skrivbordet misslyckades",
     "failedDetail": "Något gick fel när inloggningen på skrivbordet slutfördes. Påbörja inloggningen igen från ComfyUI-skrivbordsappen.",
     "ssoUnavailableSummary": "Inloggning i skrivbordsappen är ännu inte tillgänglig för konton som använder SSO",
-    "ssoUnavailableDetail": "Ditt konto loggar in via organisationens SSO, som skrivbordsappen för ComfyUI ännu inte kan använda. Be administratören om ett annat sätt att logga in i skrivbordsappen."
+    "ssoUnavailableDetail": "Ditt konto loggar in via organisationens SSO, som skrivbordsappen för ComfyUI ännu inte kan använda. Be administratören om ett annat sätt att logga in i skrivbordsappen.",
+    "approvalPendingDetail": "En bekräftelseruta frågar om ComfyUI:s skrivbordsapp ska anslutas till ditt konto. Godkänn bara om du nyss började logga in från skrivbordsappen. Avbryt annars.",
+    "approvalPendingSummary": "Begäran om inloggning från skrivbordsappen",
+    "continueToCloud": "Fortsätt till Comfy Cloud i stället",
+    "declinedDetail": "ComfyUI:s skrivbordsapp anslöts inte till ditt konto. Börja logga in igen från skrivbordsappen om du tänkte godkänna det.",
+    "declinedSummary": "Inloggningen från skrivbordsappen avbröts",
+    "redeemingDetail": "Ansluter ComfyUI:s skrivbordsapp till ditt konto.",
+    "redeemingSummary": "Slutför inloggningen från skrivbordsappen"
   },
   "validation": {
     "invalidEmail": "Ogiltig e-postadress",
@@ -3171,7 +3326,30 @@
       "negativeBalanceNotice": "Ditt saldo är −{credits} kredit. Den här påfyllningen täcker det först. | Ditt saldo är −{credits} krediter. Den här påfyllningen täcker det först.",
       "paymentProcessingBody": "Du behöver inte betala igen.",
       "paymentProcessingTitle": "En betalning på {amount} behandlas fortfarande",
-      "paymentProcessingTitleNoAmount": "En betalning behandlas fortfarande"
+      "paymentProcessingTitleNoAmount": "En betalning behandlas fortfarande",
+      "amountAboveMax": "Beloppet överstiger arbetsytans påfyllningsgräns. Inget har debiterats. Välj ett lägre belopp eller kontakta supporten för att höja gränsen.",
+      "autoTopUp": {
+        "prompt": "Börjar krediterna ta slut? Aktivera automatisk påfyllning.",
+        "setUp": "Ställ in"
+      },
+      "balanceAfterTopup": "Efter påfyllningen har du {credits} kredit. | Efter påfyllningen har du {credits} krediter.",
+      "deniedCreatorOnly": "Bara den som skapade arbetsytan kan slutföra faktureringsinställningarna.",
+      "deniedTopupsPaused": "Påfyllning av krediter är pausad för arbetsytan just nu.",
+      "dialogLoadFailed": "Det gick inte att öppna dialogrutan. Läs in sidan igen och försök på nytt.",
+      "paymentProcessingFlyout": "Betalningen behandlas. Du behöver inte betala igen.",
+      "planCallout": {
+        "bodyContactSales": "Att köpa krediter startar inte om ditt abonnemang. Kontakta säljteamet för att förnya det.",
+        "bodyEnded": "Att köpa krediter startar inte om ditt abonnemang.",
+        "bodyFreeRuns": "Att köpa krediter startar inget abonnemang. När dina kostnadsfria körningar är slut krävs ett abonnemang för att köra arbetsflöden.",
+        "bodyNoPlan": "Att köpa krediter startar inget abonnemang.",
+        "choosePlan": "Välj abonnemang",
+        "titleEnded": "Du behöver ett aktivt Cloud-abonnemang för att köra arbetsflöden i Cloud",
+        "titleFreeRuns": "Du behöver ett Cloud-abonnemang för att fortsätta köra arbetsflöden i Cloud",
+        "titleNoPlan": "Du behöver ett Cloud-abonnemang för att köra arbetsflöden i Cloud"
+      },
+      "planRequiredContactSales": "Att köpa krediter startar inte om ditt Cloud-abonnemang. Kontakta säljteamet för att förnya det.",
+      "stillNegativeAfterTopup": "Saldot är fortfarande −{credits} kredit efter påfyllningen. | Saldot är fortfarande −{credits} krediter efter påfyllningen.",
+      "verifyByBody": "Din bank väntar på att du ska bekräfta betalningen. Bekräfta den senast {date} kl. {time} för att slutföra påfyllningen."
     },
     "creditsAvailable": "Tillgängliga krediter",
     "refreshes": "Fylls på {date}",
@@ -3190,7 +3368,8 @@
       "apiUsage": "API-användning",
       "gpuUsage": "GPU-användning",
       "apiNodeUsage": "Användning av partnernod",
-      "agentUsage": "Agentanvändning"
+      "agentUsage": "Agentanvändning",
+      "routerUsage": "Användning av Router"
     },
     "unified": {
       "message": "Krediter har slagits ihop",
@@ -3198,7 +3377,20 @@
     },
     "charge": "Debitering",
     "api": "API",
-    "member": "Medlem"
+    "member": "Medlem",
+    "becameAvailable": "${amount} blev tillgängligt",
+    "coveredEarlierUsage": "${amount} täckte tidigare användning",
+    "formerMember": "{name} (tidigare medlem)",
+    "lessThanOne": "<1",
+    "personalWallet": {
+      "addCredits": "Lägg till personliga krediter",
+      "apiKeyDescription": "Den här nyckeln debiterar ditt personliga konto. Skapa en API-nyckel för ett team eller lägg till personliga krediter.",
+      "createTeamApiKey": "Skapa en API-nyckel för ett team",
+      "sessionDescription": "Den här sessionen debiterar ditt personliga konto. Byt till ett teams arbetsyta för att debitera teamet i stället.",
+      "sessionNoTeamsDescription": "Den här sessionen debiterar ditt personliga konto. Lägg till personliga krediter för att fortsätta.",
+      "switchTo": "Byt till {workspaceName}",
+      "title": "Dina personliga krediter är slut"
+    }
   },
   "billingOperation": {
     "subscriptionProcessing": "Behandlar betalning – konfigurerar din arbetsyta…",
@@ -3230,7 +3422,10 @@
     "topupAlreadyPendingDetail": "En påfyllning som du startade tidigare behandlas fortfarande. Slutför verifieringen eller vänta tills den är klar innan du lägger till fler krediter.",
     "authenticatePaymentDetail": "Din bank måste godkänna betalningen. Försök igen och bekräfta betalningen hos banken när du uppmanas till det.",
     "authenticatePaymentBlockedDetail": "Din bank godkände inte betalningen. Kontakta banken innan du försöker göra ett nytt köp.",
-    "methodNotChargeableOffSessionDetail": "Den här betalningsmetoden kan inte användas för abonnemang. Lägg till en annan betalningsmetod och försök igen."
+    "methodNotChargeableOffSessionDetail": "Den här betalningsmetoden kan inte användas för abonnemang. Lägg till en annan betalningsmetod och försök igen.",
+    "incorrectNumberDetail": "Kortnumret är felaktigt. Kontrollera det och försök igen.",
+    "noPaymentMethodDetail": "Lägg till en betalningsmetod och försök igen.",
+    "topupMethodIncompatibleDetail": "Den här betalningsmetoden kan inte användas för påfyllningar. Lägg till ett kort och försök igen."
   },
   "subscription": {
     "plansForWorkspace": "Planer för {workspace}",
@@ -4491,7 +4686,13 @@
     },
     "Set Group Nodes to Never": "Ställ in gruppnoder till Aldrig",
     "Bypass Group Nodes": "Kringgå gruppnoder",
-    "Set Group Nodes to Always": "Ställ in gruppnoder till Alltid"
+    "Set Group Nodes to Always": "Ställ in gruppnoder till Alltid",
+    "linkDestinations": {
+      "goTo": "Gå till {node}",
+      "goToLinkedNode": "Gå till en länkad nod",
+      "subgraphInputs": "Undergrafens indata",
+      "subgraphOutputs": "Undergrafens utdata"
+    }
   },
   "widgets": {
     "boolean": {
@@ -4509,7 +4710,11 @@
       "placeholderModel": "Välj modell…",
       "placeholderUnknown": "Välj media…",
       "maxSelectionReached": "Gränsen för antal val har nåtts",
-      "topResult": "Bästa resultat: {result}"
+      "topResult": "Bästa resultat: {result}",
+      "resizeHint": "Dra för att ändra storlek, dubbelklicka för att återställa",
+      "resizeLeftCorner": "Ändra storlek från vänstra hörnet",
+      "resizeRightCorner": "Ändra storlek från högra hörnet",
+      "thumbnailSize": "Miniatyrbildens storlek"
     },
     "valueControl": {
       "header": {
@@ -4529,7 +4734,9 @@
       "decrementDesc": "Drar bort 1 från värdet eller väljer föregående alternativ",
       "fixed": "Fast värde",
       "fixedDesc": "Lämnar värdet oförändrat",
-      "editSettings": "Redigera kontrollinställningar"
+      "editSettings": "Redigera kontrollinställningar",
+      "incrementWrap": "Öka och börja om",
+      "incrementWrapDesc": "Väljer nästa alternativ och börjar om från det första efter det sista"
     },
     "vueOnly": {
       "Chart": "Diagram",
@@ -4540,7 +4747,16 @@
       "ImageCompare": "Bildjämförelse",
       "Markdown": "Markdown",
       "MultiSelect": "Flerval"
-    }
+    },
+    "allFolders": "Alla mappar",
+    "backFromFolder": "Tillbaka från {name}",
+    "browseToLockFolder": "Öppna en mapp för att låsa fältet till den",
+    "folderLocked": "Låst till mappen {name}",
+    "goToFolder": "Gå till mappen {name}",
+    "lockFolder": "Lås till mappen {name}",
+    "precisionLimit": "Ökning och minskning är avstängda eftersom värdet överskrider JavaScripts precisionsgräns (±2^53)",
+    "selectFolder": "Mapp: {name}",
+    "unlockFolder": "Lås upp mappen {name}"
   },
   "widgetFileUpload": {
     "dropPrompt": "Släpp filen här eller",
@@ -5057,7 +5273,9 @@
     "workflowOpenedInNewTab": "Arbetsflödet öppnades på en ny flik",
     "failedToExportWorkflow": "Det gick inte att exportera arbetsflödet",
     "workflowExportedSuccessfully": "Arbetsflödet har exporterats",
-    "deleteTombstone": "De visas inte längre i ComfyUI, men finns kvar på disken"
+    "deleteTombstone": "De visas inte längre i ComfyUI, men finns kvar på disken",
+    "fileSetOnSelectedNode": "Filen angavs i den markerade noden {nodeType}",
+    "noLoaderNodeSelected": "Markera först en {nodeType}-nod på arbetsytan"
   },
   "actionbar": {
     "dockToTop": "Docka högst upp",
@@ -5070,7 +5288,9 @@
       "signInToRun": "Logga in för att köra"
     },
     "share": "Dela",
-    "shareTooltip": "Dela arbetsflöde"
+    "shareTooltip": "Dela arbetsflöde",
+    "freeTierMaxDuration": "max @:subscription.maxDuration.free per körning",
+    "freeTierMaxDurationHint": "Varje körning stoppas efter @:subscription.maxDuration.free och räknas ändå som en körning"
   },
   "shareNoOutputs": {
     "title": "Appen har inga utdata",
@@ -5111,7 +5331,8 @@
     "inLibrary": "I biblioteket",
     "comfyHubTitle": "Ladda upp till Comfy Workflows",
     "comfyHubDescription": "Comfy Workflows är ComfyUI:s officiella nav för gemenskapen.\nDitt arbetsflöde får en offentlig sida som alla kan se.",
-    "comfyHubButton": "Ladda upp till Comfy Workflows"
+    "comfyHubButton": "Ladda upp till Comfy Workflows",
+    "noSavedVersion": "Arbetsflödet har ingen sparad version. Använd Spara som för att spara det under ett nytt namn och försök sedan igen."
   },
   "openSharedWorkflow": {
     "dialogTitle": "Öppna delat arbetsflöde",
@@ -5363,7 +5584,12 @@
     "replaceAll": "Ersätt alla",
     "unknownNode": "Okänd",
     "replaceAllWarning": "Ersätter alla tillgängliga noder i den här gruppen.",
-    "swapNodesTitle": "Byt noder"
+    "swapNodesTitle": "Byt noder",
+    "deprecatedNodesLabel": "Utfasade noder kan ersättas",
+    "deprecatedNodesMessage": "Dessa noder fungerar fortfarande men har nyare ersättare. Om du ersätter dem uppdateras arbetsflödet.",
+    "deprecatedNodesTitle": "Utfasade noder",
+    "replaceSelectedWithCoreEquivalents": "Ersätt lämpliga markerade noder med inbyggda noder",
+    "replaceWithCoreEquivalent": "Ersätt med motsvarande inbyggda nod"
   },
   "rightSidePanel": {
     "togglePanel": "Växla egenskapspanel",
@@ -5559,7 +5785,13 @@
     "multipleIssuesMessage": "Lös problemen innan arbetsflödet körs.",
     "runsOn": "Kör på {deployment}",
     "switchDeployment": "Byt",
-    "moreDeployments": "{count} till"
+    "moreDeployments": "{count} till",
+    "askAgent": "Fråga agenten",
+    "checkingBuilds": "Kontrollerar vilka byggen som kan köra arbetsflödet",
+    "createCustomBuild": "Skapa anpassat bygge",
+    "missingNodesOnCloud": "De anpassade noder som krävs stöds inte i Cloud.",
+    "switchBuild": "Byt bygge",
+    "switchBuildTo": "Byt till {build}"
   },
   "errorCatalog": {
     "fallbacks": {
@@ -5893,10 +6125,10 @@
       },
       "timeout": {
         "title": "Genereringen tog för lång tid",
-        "message": "Arbetsflödet nådde högsta körtid. Minska bildupplösningen, batchstorleken eller arbetsflödets längd och kör igen.",
+        "message": "Arbetsflödet nådde abonnemangets högsta körtid (@:subscription.maxDuration.free på Free, @:subscription.maxDuration.pro på Pro och @:subscription.maxDuration.standard på övriga abonnemang). Minska bildupplösningen, batchstorleken eller arbetsflödets längd och kör igen.",
         "itemLabel": "{nodeName}",
         "toastTitle": "Genereringen tog för lång tid",
-        "toastMessage": "Arbetsflödet nådde högsta körtid. Minska bildupplösningen, batchstorleken eller arbetsflödets längd och kör igen."
+        "toastMessage": "Arbetsflödet nådde abonnemangets högsta körtid (@:subscription.maxDuration.free på Free, @:subscription.maxDuration.pro på Pro och @:subscription.maxDuration.standard på övriga abonnemang). Minska bildupplösningen, batchstorleken eller arbetsflödets längd och kör igen."
       },
       "generation_stalled": {
         "title": "Genereringen stannade av",
@@ -6148,7 +6380,12 @@
       "failed": "Misslyckade"
     },
     "taskUnavailable": "Hämtningsuppgiften är inte längre tillgänglig.",
-    "ready": "Klar"
+    "ready": "Klar",
+    "building": "Bygger",
+    "buildingStep": "Bygger {step} av {of}",
+    "deploying": "Driftsätter",
+    "modelsInBuild": "{name} finns i ditt bygge | {count} modeller finns i ditt bygge",
+    "uploadsInLibrary": "{name} finns i ditt bibliotek | {count} modeller finns i ditt bibliotek"
   },
   "exportToast": {
     "exportingAssets": "Exporterar resurser",
@@ -6179,7 +6416,11 @@
     "inviteSignIn": "Logga in",
     "inviteDirectoryManaged": "Organisationens administratör hanterar medlemskapet",
     "inviteDirectoryManagedDetail": "Medlemmarna på arbetsytan hanteras via organisationens katalog, så inbjudningslänkar kan inte användas för att ansluta till den. Be organisationens administratör att lägga till dig.",
-    "deepLinkStayed": "Det gick inte att öppna den arbetsytan. Du är fortfarande i {workspaceName}."
+    "deepLinkStayed": "Det gick inte att öppna den arbetsytan. Du är fortfarande i {workspaceName}.",
+    "deepLinkPricingRefused": "Länken gäller en arbetsyta som du inte har åtkomst till, så abonnemangen öppnades inte.",
+    "deepLinkTopUpRefused": "Länken gäller en arbetsyta som du inte har åtkomst till, så påfyllningen öppnades inte.",
+    "openCloudChoose": "Välj en arbetsyta",
+    "openCloudUnavailable": "Det här kontot kunde inte öppna den begärda arbetsytan."
   },
   "workspaceAuth": {
     "initializationFailed": "Det gick inte att läsa in din arbetsyta",
@@ -6213,7 +6454,9 @@
     "hideDevOnly": "Dölj noder enbart för utveckling",
     "hideDevOnlyDescription": "Döljer noder som endast är för utveckling, om inte utvecklarläget är aktiverat",
     "hideSubgraph": "Dölj undergrafnoder",
-    "hideSubgraphDescription": "Döljer tillfälligt undergrafnoder i nodbiblioteket och sökningen"
+    "hideSubgraphDescription": "Döljer tillfälligt undergrafnoder i nodbiblioteket och sökningen",
+    "hideRerouteNode": "Dölj omdirigeringsnoden",
+    "hideRerouteNodeDescription": "Döljer omdirigeringsnoden när länkbaserad omdirigering föredras"
   },
   "secrets": {
     "title": "API-nycklar och hemligheter",
@@ -7626,11 +7869,41 @@
     "yourTurn": "Din tur"
   },
   "lateCustomNodes": {
-    "reload": "Läs in igen"
+    "reload": "Läs in igen",
+    "failed": "Vissa anpassade noder startade inte",
+    "failedDetail": "Läs in sidan igen för att aktivera {packs}",
+    "ready": "Anpassade noder är klara",
+    "starting": "Anpassade noder startar … {seconds} s",
+    "startingDetail": "Det tar vanligtvis cirka 20 s. Deras knappar och menyer visas här automatiskt.",
+    "stepBuilding": "Bygger servern för dina anpassade noder.\nFörsta konfigurationen för den här versionen tar några minuter.",
+    "stepCreating": "Skapar servern för dina anpassade noder.\nFörsta konfigurationen.",
+    "stepStarting": "Läser in anpassade noder.\nDet tar vanligtvis mindre än en halv minut.",
+    "waitingBadge": "Väntar på sitt paket",
+    "waitingFor": "Väntar på {packs}"
   },
   "localMcp": {
     "copyConfig": "Kopiera",
-    "label": "Agent"
+    "label": "Agent",
+    "clients": {
+      "claudeCode": "Claude Code",
+      "claudeDesktop": "Claude Desktop",
+      "cursor": "Cursor"
+    },
+    "connected": "Ansluten. En agent har kört ett arbetsflöde här via Comfy MCP.",
+    "copyInstall": "Kopiera kommandot",
+    "description": "Låt en AI-agent som Claude eller Cursor köra arbetsflöden i den här installationen av ComfyUI via Comfy MCP. Det körs på din dator.",
+    "desktopInstalled": "Comfy MCP är installerat i den här appen. Inget mer behöver installeras.",
+    "desktopInstalling": "Installerar Comfy MCP i den här appen …",
+    "locations": {
+      "claudeDesktop": "Lägg till i claude_desktop_config.json (Settings > Developer > Edit Config) och starta sedan om Claude Desktop.",
+      "cursor": "Lägg till i ~/.cursor/mcp.json eller i projektets .cursor/mcp.json."
+    },
+    "openDocs": "Fullständig konfigurationsguide",
+    "step1": "1. Installera Comfy MCP",
+    "step2": "2. Lägg till det i din klient",
+    "step3": "3. Be agenten köra ett arbetsflöde",
+    "step3Hint": "Starta om klienten och be den bekräfta att din lokala ComfyUI körs och sedan köra ett arbetsflöde. Panelen visar Ansluten efter den första körningen.",
+    "title": "Anslut din AI-agent"
   },
   "newTabStart": {
     "noMatches": "Inga träffar",
@@ -7670,8 +7943,13 @@
   },
   "nodeSearch": {
     "askAgent": {
-      "badge": "Agent"
-    }
+      "badge": "Agent",
+      "findAlternative": "Be agenten hitta ett alternativ",
+      "findAlternativeDescription": "Hittar noder som gör samma sak",
+      "findAndInstall": "Be agenten hitta och installera den",
+      "findAndInstallDescription": "Hittar nodpaketet och installerar det"
+    },
+    "noMatch": "Inga noder matchar ”{query}”"
   },
   "openOnCloud": {
     "missingModels": {
@@ -7820,10 +8098,19 @@
     "balanceUnavailable": "Det gick inte att läsa in ditt saldo.",
     "credits": "Krediter",
     "planStatus": {
-      "paused": "Pausad"
+      "paused": "Pausad",
+      "ended": "Abonnemanget har löpt ut",
+      "noPlan": "Inget abonnemang",
+      "paymentDue": "Betalning krävs"
     },
     "purchasesStopped": "Det går inte att köpa krediter just nu",
-    "switchWorkspace": "Byt arbetsyta"
+    "switchWorkspace": "Byt arbetsyta",
+    "balanceHiddenFromMembers": "Bara arbetsytans ägare och administratörer kan se saldot.",
+    "billingSettings": "Faktureringsinställningar",
+    "paymentProcessing": "Betalningen behandlas …",
+    "planCredits": "Abonnemangskrediter",
+    "topUpCredits": "Fyll på krediter",
+    "uncoveredUsage": "Användning som inte täcks"
   },
   "projects": {
     "edit": {
@@ -7947,6 +8234,97 @@
   },
   "signedOutPreview": {
     "bannerAction": "Logga in för att köra",
-    "signUp": "Skapa konto"
+    "signUp": "Skapa konto",
+    "bannerText": "Du utforskar Comfy Cloud utan konto",
+    "body": "Skapa ett kostnadsfritt konto för att köra arbetsflödet, ladda upp egna filer, hämta resultat och dela. Du kommer tillbaka till samma arbetsflöde när du har registrerat dig.",
+    "dialogTitle": "Registrera dig för att fortsätta",
+    "heading": "Kör det här arbetsflödet på Comfy Cloud",
+    "keepExploring": "Fortsätt utforska"
+  },
+  "billingHandoff": {
+    "opening": "Öppnar kassan …",
+    "openingDetail": "Det tar några sekunder.",
+    "openingTabTitle": "Öppnar kassan · Comfy",
+    "signInAgain": "Logga in igen för att öppna faktureringen.",
+    "superseded": "Ditt konto eller din arbetsyta ändrades medan faktureringen öppnades. Försök igen."
+  },
+  "cloudMaintenance": {
+    "message": "Vi är snart tillbaka. Sidan uppdateras automatiskt när underhållet är klart.",
+    "statusLink": "Kontrollera statussidan",
+    "title": "Comfy Cloud är tillfälligt stängt för planerat underhåll"
+  },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "Be agenten hitta och hämta den",
+      "findSimilar": "Be agenten hitta en liknande modell"
+    }
+  },
+  "namedLinks": {
+    "gettersDisconnected": "{nodes} accepterade inte den nya källan, så dess hämtningsnod kopplades från. | {nodes} accepterade inte den nya källan, så {count} hämtningsnoder kopplades från.",
+    "takeoverRefused": "En eller flera hämtningsnoder kan inte ansluta till den här källan. Kontrollera fältinställningarna och anslutningsbegränsningarna eller använd ett annat namn."
+  },
+  "rerouteConversion": {
+    "convertAll": "Omvandla alla omdirigeringsnoder till länkbaserade omdirigeringar",
+    "convertSelected": "Omvandla till länkbaserad omdirigering | Omvandla {count} omdirigeringsnoder till länkbaserade omdirigeringar",
+    "converted": "{count} omdirigeringsnod omvandlades till en länkbaserad omdirigering | {count} omdirigeringsnoder omvandlades till länkbaserade omdirigeringar",
+    "leftUnchanged": "{count} omdirigeringsnod lämnades oförändrad: {reasons} | {count} omdirigeringsnoder lämnades oförändrade: {reasons}",
+    "reasons": {
+      "bypassed": "förbikopplad eller avstängd",
+      "cycle": "del av en slinga",
+      "failed": "kunde inte omvandlas",
+      "floatingLink": "har en oansluten länkomdirigering",
+      "locked": "kan inte tas bort",
+      "noInput": "ingen indataanslutning",
+      "noOutput": "ingen utdataanslutning",
+      "subgraphInput": "matad från en undergrafsindata",
+      "typeMismatch": "typen på efterföljande indata stämmer inte",
+      "virtualSource": "matad från en nod som bara finns i gränssnittet"
+    },
+    "title": "Omdirigeringsnoder"
+  },
+  "setGetConversion": {
+    "convertAll": "Omvandla Set/Get-noder till namngivna länkar"
+  },
+  "subgraphInputValues": {
+    "enterInstanceHint": "Gå in i den här undergrafen via en undergrafsnod för att redigera dess värden.",
+    "fromSource": "← {title} #{id}",
+    "instance": "{title} · #{id}",
+    "linked": "Länkat värde · skrivskyddat",
+    "locateSource": "Hitta källnoden",
+    "reorderHint": "Dra eller tryck på Alt + piltangenterna för att ändra ordningen",
+    "reorderPort": "Ändra ordning på {name}",
+    "sharedSource": "Delad källa",
+    "sourceHint": "Om du redigerar den här källan ändras även de andra indata som är anslutna till den.",
+    "unavailable": "Värdet är inte tillgängligt"
+  },
+  "textEditor": {
+    "characterCount": "{count} tecken | {count} tecken",
+    "expand": "Expandera",
+    "focusView": "Utöka till fokusvyn",
+    "noPrompt": "{node} har ingen prompt.",
+    "noPromptHint": "Välj en nod med textindata för att redigera dess prompt här.",
+    "nodeSettings": "Nodinställningar",
+    "prompt": "Prompt",
+    "title": "{widget} · {node}"
+  },
+  "videoConcat": {
+    "clipLabel": "Klipp {position}",
+    "clipSize": "klipp {position} är {width} × {height}",
+    "clips": "Klipp",
+    "mixedDimensions": "Olika storlekar",
+    "mixedDimensionsWarning": "Alla klipp måste ha samma storlek som klipp {position} ({width} × {height}) för att sammanfogas. Berörda klipp är {clips}.",
+    "noClips": "Anslut videor för att förhandsvisa och ordna dem",
+    "reorderHint": "Dra klippen eller tryck på Alt + piltangenterna för att ändra ordningen. Klicka för att hoppa till ett klipp."
+  },
+  "workspaceSignIn": {
+    "chooseAccount": "Välj ett Cloud-konto",
+    "continueWithAccount": "Fortsätt som {email}",
+    "continueWithApiKey": "Fortsätt med din sparade API-nyckel",
+    "desktopAccountDetail": "Logga in med kontot du använder i Desktop för att byta konto.",
+    "failedDetail": "Cloud kunde inte bekräfta ditt Comfy Workspace-konto.",
+    "reload": "Läs in Cloud igen",
+    "reloadDetail": "Inloggningen till arbetsytan tog för lång tid. Läs in Cloud igen för att välja konto på ett säkert sätt.",
+    "signIn": "Logga in med ditt Workspace-konto",
+    "signInToAnotherAccount": "Logga in på ett annat konto"
   }
 }
