@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { InAppPlugin } from '@customerio/cdp-analytics-browser'
 import type { OverridedMixpanel } from 'mixpanel-browser'
+import type { PostHog } from 'posthog-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
@@ -22,6 +23,11 @@ vi.mock(import('@customerio/cdp-analytics-browser'), { spy: true })
 vi.mock(import('mixpanel-browser'), () => ({
   get default() {
     return loadFreshMixpanel()
+  },
+}))
+vi.mock(import('posthog-js'), () => ({
+  get default() {
+    return loadFreshPostHog()
   },
 }))
 
@@ -72,6 +78,12 @@ function loadFreshMixpanel(): OverridedMixpanel {
   const require = createRequire(import.meta.url)
   delete require.cache[require.resolve('mixpanel-browser')]
   return require('mixpanel-browser')
+}
+
+function loadFreshPostHog(): PostHog {
+  const require = createRequire(import.meta.url)
+  delete require.cache[require.resolve('posthog-js')]
+  return require('posthog-js').default
 }
 
 async function startMixpanel(token: string) {
@@ -127,6 +139,54 @@ function capturePostHogReplay() {
     return Response.json({})
   })
   return sent
+}
+
+async function startPostHog(token: string) {
+  const reports = new Map<string, (metric: object) => void>()
+  const onMetric = (name: string) => (report: (metric: object) => void) =>
+    reports.set(name, report)
+  const reportWebVitals = (metric: object) =>
+    reports.forEach((report, name) => report({ name, ...metric }))
+  vi.stubGlobal('__PosthogExtensions__', {
+    postHogWebVitalsCallbacks: {
+      onCLS: onMetric('CLS'),
+      onFCP: onMetric('FCP'),
+      onINP: onMetric('INP'),
+      onLCP: onMetric('LCP'),
+    },
+  })
+  vi.stubGlobal('_POSTHOG_REMOTE_CONFIG', {
+    [token]: {
+      config: { capturePerformance: { web_vitals: true }, heatmaps: true },
+    },
+  })
+  const sent: { event: string }[] = []
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    if (String(input).includes('/e/'))
+      sent.push(...[JSON.parse(String(init?.body))].flat())
+    return Response.json({})
+  })
+  useRemoteConfigStore().acceptConfig(
+    {
+      posthog_project_token: token,
+      posthog_config: {
+        disable_compression: true,
+        disable_session_recording: true,
+        disable_surveys: true,
+        opt_out_useragent_filter: true,
+        person_profiles: 'always',
+      },
+    },
+    false,
+  )
+  const provider = new PostHogTelemetryProvider()
+  await vi.dynamicImportSettled()
+  await vi.advanceTimersByTimeAsync(3_000)
+  const sentEvents = async (name: string) => {
+    await vi.advanceTimersByTimeAsync(10_000)
+    return sent.filter(({ event }) => event === name)
+  }
+  return { provider, reportWebVitals, sentEvents }
 }
 
 describe('invite token in the page URL', () => {
@@ -307,6 +367,76 @@ describe('invite token in the page URL', () => {
           }),
         }),
       )
+    })
+  })
+
+  describe('PostHog', () => {
+    it('is redacted in the page URL of each web vitals metric', async () => {
+      const { reportWebVitals, sentEvents } = await startPostHog('web-vitals')
+
+      reportWebVitals({ value: 12, id: 'v4-1' })
+
+      const events = await sentEvents('$web_vitals')
+      const metric = (name: string) => ({
+        name,
+        value: 12,
+        id: 'v4-1',
+        $current_url: REDACTED_URL,
+        $session_id: expect.any(String),
+        $window_id: expect.any(String),
+        timestamp: expect.any(Number),
+      })
+      expect(events).toEqual([
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            $web_vitals_CLS_event: metric('CLS'),
+            $web_vitals_FCP_event: metric('FCP'),
+            $web_vitals_INP_event: metric('INP'),
+            $web_vitals_LCP_event: metric('LCP'),
+          }),
+        }),
+      ])
+      expect(JSON.stringify(events)).not.toMatch(TOKEN_IN_ANY_ENCODING)
+    })
+
+    it('is redacted in the page URL that keys heatmap points', async () => {
+      const { sentEvents } = await startPostHog('heatmap')
+
+      document.body.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, clientX: 5, clientY: 6 }),
+      )
+
+      const events = await sentEvents('$$heatmap')
+      expect(events).toEqual([
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            $heatmap_data: {
+              [REDACTED_URL]: [
+                { x: 5, y: 6, target_fixed: false, type: 'click' },
+              ],
+            },
+          }),
+        }),
+      ])
+      expect(JSON.stringify(events)).not.toMatch(TOKEN_IN_ANY_ENCODING)
+    })
+
+    it('is redacted in survey answers sent to the person profile', async () => {
+      const { provider, sentEvents } = await startPostHog('survey')
+
+      provider.trackSurvey('submitted', {
+        sourceOther: `https://cloud.comfy.org/?invite=${TOKEN}&from=email`,
+      })
+
+      const events = await sentEvents('$set')
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            $set: expect.objectContaining({ sourceOther: REDACTED_REFERRER }),
+          }),
+        }),
+      )
+      expect(JSON.stringify(events)).not.toMatch(TOKEN_IN_ANY_ENCODING)
     })
   })
 

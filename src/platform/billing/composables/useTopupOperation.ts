@@ -31,13 +31,9 @@ const RETRYABLE_CHECKOUT_REFUSALS: ReadonlyArray<readonly [number, string]> = [
 
 const CHECKOUT_RETRY_DELAYS_MS = [1000, 2000]
 
-function isRetryableCheckoutRefusal(
-  error: unknown,
-  enrollsAutoTopUp: boolean,
-): boolean {
+function isRetryableCheckoutRefusal(error: unknown): boolean {
   return (
     error instanceof WorkspaceApiError &&
-    !(enrollsAutoTopUp && error.code === 'TOPUP_CHECKOUT_NOT_PAYABLE') &&
     RETRYABLE_CHECKOUT_REFUSALS.some(
       ([status, code]) => error.status === status && error.code === code,
     )
@@ -82,28 +78,24 @@ export function useTopupOperation() {
     signal?: AbortSignal,
     autoTopUp?: TopupAutoTopUpSettings,
   ): Promise<HostedCheckoutSession> {
+    if (autoTopUp !== undefined)
+      return mintHostedCheckout(amountCents, returnUrl, signal, autoTopUp)
     for (const retryDelayMs of CHECKOUT_RETRY_DELAYS_MS) {
       try {
-        return await mintHostedCheckout(
-          amountCents,
-          returnUrl,
-          signal,
-          autoTopUp,
-        )
+        return await mintHostedCheckout(amountCents, returnUrl, signal)
       } catch (error) {
-        if (!isRetryableCheckoutRefusal(error, autoTopUp !== undefined))
-          throw error
+        if (!isRetryableCheckoutRefusal(error)) throw error
         await delay(retryDelayMs, { signal })
       }
     }
-    return mintHostedCheckout(amountCents, returnUrl, signal, autoTopUp)
+    return mintHostedCheckout(amountCents, returnUrl, signal)
   }
 
   async function mintHostedCheckout(
     amountCents: number,
     returnUrl: string,
-    signal: AbortSignal | undefined,
-    autoTopUp: TopupAutoTopUpSettings | undefined,
+    signal?: AbortSignal,
+    autoTopUp?: TopupAutoTopUpSettings,
   ): Promise<HostedCheckoutSession> {
     throwIfAborted(signal)
     if (sdkStore) {

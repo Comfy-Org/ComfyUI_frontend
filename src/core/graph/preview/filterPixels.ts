@@ -54,6 +54,8 @@ async function filterInWorker(
       worker.onmessage = ({ data }: MessageEvent<ImageFilterResponse>) =>
         resolve(data)
       worker.onerror = () => reject(new Error('The image filter worker failed'))
+      worker.onmessageerror = () =>
+        reject(new Error('The image filter worker sent an unreadable result'))
       signal.addEventListener('abort', () => resolve(undefined), {
         signal: listening.signal,
       })

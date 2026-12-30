@@ -373,6 +373,7 @@ describe('useWorkspaceBilling', () => {
       const resolved = ref(true)
       Object.assign(useBillingCapabilities(), {
         hasResolvedCapabilities: computed(() => resolved.value),
+        snapshotAuthoritative: computed(() => resolved.value),
         canViewWorkspaceUsage: computed(() =>
           receiveServerFact('can_view_workspace_usage', resolved.value),
         ),
@@ -396,6 +397,7 @@ describe('useWorkspaceBilling', () => {
         const resolved = ref(false)
         Object.assign(useBillingCapabilities(), {
           hasResolvedCapabilities: computed(() => resolved.value),
+          snapshotAuthoritative: computed(() => resolved.value),
           canViewWorkspaceUsage: computed(() =>
             receiveServerFact(
               'can_view_workspace_usage',
@@ -419,6 +421,100 @@ describe('useWorkspaceBilling', () => {
         expect(billing.isLoading.value).toBe(false)
       },
     )
+
+    it('does not ask for the balance when the capabilities read is denied', async () => {
+      Object.assign(useBillingCapabilities(), {
+        hasResolvedCapabilities: computed(() => false),
+        snapshotAuthoritative: computed(() => true),
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', false),
+        ),
+      })
+      mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
+
+      const billing = setupBilling()
+      await billing.initialize()
+
+      expect(mockWorkspaceApi.getBillingBalance).not.toHaveBeenCalled()
+      expect(billing.balance.value).toBeNull()
+      expect(billing.isInitialized.value).toBe(true)
+    })
+
+    it('treats a refused balance as hidden when the capabilities refresh is denied', async () => {
+      const denied = ref(false)
+      Object.assign(useBillingCapabilities(), {
+        hasResolvedCapabilities: computed(() => !denied.value),
+        snapshotAuthoritative: computed(() => true),
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', !denied.value),
+        ),
+        refresh: vi.fn(async () => {
+          denied.value = true
+        }),
+      })
+      mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
+      mockWorkspaceApi.getBillingBalance.mockRejectedValue(
+        new mockWorkspaceApiError('ACCESS_DENIED', 403, 'ACCESS_DENIED'),
+      )
+
+      const billing = setupBilling()
+      await billing.initialize()
+
+      expect(billing.balance.value).toBeNull()
+      expect(billing.balanceReadFailed.value).toBe(false)
+      expect(billing.error.value).toBeNull()
+      expect(billing.isInitialized.value).toBe(true)
+    })
+
+    it('absorbs a refused balance when only the refresh reports the denial', async () => {
+      let denied = false
+      Object.assign(useBillingCapabilities(), {
+        hasResolvedCapabilities: {
+          get value() {
+            return !denied
+          },
+        },
+        snapshotAuthoritative: computed(() => true),
+        canViewWorkspaceUsage: {
+          get value() {
+            return receiveServerFact('can_view_workspace_usage', !denied)
+          },
+        },
+        refresh: vi.fn(async () => {
+          denied = true
+        }),
+      })
+      mockWorkspaceApi.getBillingBalance.mockRejectedValue(
+        new mockWorkspaceApiError('ACCESS_DENIED', 403, 'ACCESS_DENIED'),
+      )
+
+      const billing = setupBilling()
+      await billing.fetchBalance()
+
+      expect(billing.balance.value).toBeNull()
+      expect(billing.balanceReadFailed.value).toBe(false)
+      expect(billing.error.value).toBeNull()
+    })
+
+    it('drops a balance it holds when the capabilities read turns denied', async () => {
+      const denied = ref(false)
+      Object.assign(useBillingCapabilities(), {
+        hasResolvedCapabilities: computed(() => !denied.value),
+        snapshotAuthoritative: computed(() => true),
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', !denied.value),
+        ),
+      })
+      mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
+
+      const billing = setupBilling()
+      await billing.fetchBalance()
+      expect(billing.balance.value).not.toBeNull()
+      denied.value = true
+      await nextTick()
+
+      expect(billing.balance.value).toBeNull()
+    })
 
     it('still fails on a refused balance the capabilities allow', async () => {
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)

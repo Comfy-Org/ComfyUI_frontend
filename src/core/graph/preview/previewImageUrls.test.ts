@@ -181,6 +181,7 @@ describe('filtering off the main thread', () => {
   class FakeWorker {
     onmessage: ((event: MessageEvent) => void) | null = null
     onerror: (() => void) | null = null
+    onmessageerror: (() => void) | null = null
     terminated = false
     request?: ImageFilterRequest
 
@@ -328,6 +329,18 @@ describe('filtering off the main thread', () => {
         ) {
           super.postMessage(request, transfer)
           queueMicrotask(() => this.onerror?.())
+        }
+      },
+    ],
+    [
+      'sends a result that cannot be read',
+      class extends FakeWorker {
+        override postMessage(
+          request: ImageFilterRequest,
+          transfer: Transferable[],
+        ) {
+          super.postMessage(request, transfer)
+          queueMicrotask(() => this.onmessageerror?.())
         }
       },
     ],

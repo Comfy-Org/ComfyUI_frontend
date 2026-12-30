@@ -34,6 +34,7 @@
           :copy
           @apply="emit('applyPromotionCode', $event)"
           @invalidate="emit('invalidateQuote')"
+          @restore="emit('restoreQuote')"
         />
       </template>
       <CheckoutSavedMethods
@@ -172,6 +173,7 @@ const emit = defineEmits<{
   changePaymentMethod: []
   applyPromotionCode: [code: string]
   invalidateQuote: []
+  restoreQuote: []
   paymentPhase: [phase: StripePaymentPhase]
 }>()
 

@@ -43,6 +43,10 @@ export function useCheckoutCopy() {
       t('subscription.preview.renewsAt', { amount, date }),
     renewsAtAmount: (amount) =>
       t('subscription.preview.renewsAtAmount', { amount }),
+    renewalTaxTerms: (date) =>
+      date
+        ? t('subscription.preview.renewalTax', { date })
+        : t('subscription.preview.renewalTaxUndated'),
     discount: {
       plan: t('subscription.preview.discount.plan'),
       promotion: t('subscription.preview.discount.promotion'),

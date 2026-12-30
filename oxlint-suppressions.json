@@ -21,7 +21,7 @@
   },
   "apps/billing-web/e2e/subscription-tax.spec.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/billing-web/e2e/workspace-binding.spec.ts": {

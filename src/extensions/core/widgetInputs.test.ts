@@ -798,6 +798,25 @@ describe('Comfy.WidgetInputs node-def hooks', () => {
       ])
     })
 
+    it('keeps a connected blank socket when its empty widget marker has no widget', async () => {
+      const TestNodeType = await applyNodeDefHooks()
+      const node = new TestNodeType('Test')
+      node.addInput('', '*', { widget: { name: '' } })
+      const graph = new LGraph()
+      const source = new LGraphNode('Source')
+      source.addOutput('value', 'INT')
+      graph.add(source)
+      graph.add(node)
+      const link = source.connect(0, node, 0)
+      assert.exists(link)
+
+      node.onGraphConfigured?.()
+
+      expect(node.inputs).toHaveLength(1)
+      expect(node.getInputLink(0)?.id).toBe(link.id)
+      expect(node.inputs[0].widget).toBeUndefined()
+    })
+
     it('removes widget inputs that no longer have a backing widget', async () => {
       const TestNodeType = await applyNodeDefHooks()
       const node = new TestNodeType('Test')
