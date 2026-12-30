@@ -606,13 +606,14 @@ describe('AddCreditsDialog Continue while a quote is loading', () => {
     await waitFor(() => expect(continueButton()).toBeEnabled())
   })
 
-  it('keeps tax support visible when editing through an invalid and empty amount', async () => {
+  it('keeps support visible and the summary blank through invalid and empty amounts after refusal', async () => {
     const { ports, user, rerender } = renderHeld({ quoteScope: 'workspace-a' })
     ports.heldQuotes[0].answer({
       status: 'error',
       refusal: { kind: 'tax_classification_required' },
     })
     await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    expect(summary()).toHaveTextContent(/^$/)
 
     await user.type(field(), '4')
     expect(field()).toHaveAttribute('aria-invalid', 'true')
@@ -621,6 +622,7 @@ describe('AddCreditsDialog Continue while a quote is loading', () => {
     )
     expect(notice()).toHaveTextContent(/tax category/)
     expect(continueButton()).toBeDisabled()
+    expect(summary()).toHaveTextContent(/^$/)
 
     await user.clear(field())
     expect(within(notice()).getByRole('link')).toHaveAttribute(
@@ -629,10 +631,19 @@ describe('AddCreditsDialog Continue while a quote is loading', () => {
     )
     expect(continueButton()).toBeDisabled()
     expect(ports.quotes).toEqual([5000])
+    expect(summary()).toHaveTextContent(/^$/)
 
     await rerender({ quoteScope: 'workspace-b' })
     expect(screen.queryByTestId('add-credits-notice')).toBeNull()
     expect(continueButton()).toBeDisabled()
+
+    await user.click(preset('$25'))
+    ports.heldQuotes[1].answer({ status: 'ok', credits: 5_275 })
+    expect(await within(summary()).findByText('5,275 credits')).toBeVisible()
+    expect(
+      within(summary()).getByText('$25.00, paid at checkout'),
+    ).toBeVisible()
+    expect(continueButton()).toBeEnabled()
   })
 
   it('keeps a pending bank verification ahead of the tax refusal during edits', async () => {

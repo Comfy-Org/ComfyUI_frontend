@@ -1,5 +1,7 @@
+import type { CreateTopupResponse, ErrorResponse } from '@comfyorg/ingest-types'
 import type { Page } from '@playwright/test'
 
+import type { MockCloud } from './fixtures/cloud'
 import { E2E_USER } from './fixtures/env'
 import {
   pendingOperation,
@@ -156,7 +158,7 @@ function purchase(status: string, billingOpId?: string) {
   }
 }
 
-const interactiveTopups = (cloud: { requests: readonly { path: string }[] }) =>
+const interactiveTopups = (cloud: MockCloud) =>
   cloud.requests.filter(
     (request) => request.path === '/billing/topup/interactive',
   )
@@ -469,6 +471,79 @@ test('taxed carried-balance recovery shows the monthly limit and sends the same 
     },
   })
   expect(interactiveTopups(cloud)).toHaveLength(0)
+})
+
+test('a failed interactive Pay never reuses a larger receipt from this tab', async ({
+  page,
+  cloud,
+  signIn,
+}) => {
+  function issuedTopup(id: string, amount: number): CreateTopupResponse {
+    return {
+      amount_cents: amount,
+      billing_op_id: id,
+      status: 'pending',
+      topup_id: id,
+    }
+  }
+
+  cloud.scenario.unifiedBillingSettings = true
+  const quote = cloud.scenario.topupQuote
+  cloud.scenario.topupQuote = { ...quote, amount_cents: 5000, credits: 10550 }
+  cloud.scenario.operations.op_topup = {
+    ...succeededOperation('op_topup'),
+    amount_charged_cents: 5000,
+    credits_added: 10550,
+  }
+  cloud.reply('POST', '/billing/topup/interactive', () => ({
+    body: issuedTopup('op_topup', 5000),
+  }))
+  await signIn(entryPath('top-up', { amount_cents: '5000' }))
+  await payWithMastercard(page)
+  const receipt = page.getByTestId('checkout-ending-receipt')
+  await expect(receipt).toContainText('Amount paid$50.00')
+
+  cloud.scenario.topupQuote = quote
+  cloud.reply('GET', PURCHASE_PATH, () => purchase('open'))
+  cloud.reply('POST', '/billing/topup/interactive', () => ({
+    status: 503,
+    body: {
+      code: 'UNAVAILABLE',
+      message: 'Unavailable',
+    } satisfies ErrorResponse,
+  }))
+  await page.goto(
+    entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' }),
+  )
+  await payWithMastercard(page)
+
+  const pay = page.getByRole('button', { name: 'Pay', exact: true })
+  await expect
+    .poll(() =>
+      cloud.requests.filter(
+        ({ method, path }) => method === 'GET' && path === PURCHASE_PATH,
+      ),
+    )
+    .toHaveLength(2)
+  await expect(pay).toBeEnabled()
+  await expect(receipt).toBeHidden()
+  const first = interactiveTopups(cloud)[1].body
+  expect(first).toMatchObject({ amount_cents: 2500, purchase_id: 'tpp_e2e' })
+  expect(idempotencyKeyOf(first)).toBeTruthy()
+  cloud.scenario.operations.op_expected = {
+    ...succeededOperation('op_expected'),
+    amount_charged_cents: 2500,
+    credits_added: 5275,
+  }
+  cloud.reply('POST', '/billing/topup/interactive', () => ({
+    body: issuedTopup('op_expected', 2500),
+  }))
+  await pay.click()
+
+  await expect(receipt).toContainText('Amount paid$25.00')
+  await expect(receipt).toContainText('+5,275')
+  expect(interactiveTopups(cloud)).toHaveLength(3)
+  expect(interactiveTopups(cloud)[2].body).toEqual(first)
 })
 
 test('a failed status read with a previous receipt retries the processing purchase', async ({

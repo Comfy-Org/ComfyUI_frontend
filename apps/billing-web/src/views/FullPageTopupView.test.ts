@@ -1728,6 +1728,99 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
   }
 
   it.for([
+    { source: 'another tab', receipt: unrelatedReceipt },
+    { source: 'this tab', receipt: { ...unrelatedReceipt, awaitedHere: true } },
+  ] as const)(
+    'never presents the workspace receipt from $source when it arrives before a refusal',
+    async ({ receipt }) => {
+      const { fake, firstQuote, read } = watchWorkspacePayment()
+      await screen.findByRole('heading', { name: 'Payment in progress' })
+      const confirming = deferred<TopupPurchaseResult>()
+      read.mockReturnValueOnce(confirming.promise)
+      fake.recover.mockResolvedValue({ status: 'ok', value: receipt })
+
+      fake.publishOperation(receipt)
+      await nextTick()
+      expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Pay' })).toBeNull()
+      firstQuote.resolve(refusal)
+      confirming.resolve(purchaseRead('open'))
+
+      await expectSupportOnly()
+      expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    },
+  )
+
+  it('closes a fresh quote when the initial refusal arrives after the open purchase was rechecked', async () => {
+    const { fake, firstQuote } = watchWorkspacePayment()
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    fake.recover.mockResolvedValue({ status: 'ok', value: unrelatedReceipt })
+    fake.quoteTopup.mockResolvedValue(HOSTED_QUOTE)
+    fake.publishOperation(unrelatedReceipt)
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Continue to Stripe Checkout',
+      }),
+    ).toBeEnabled()
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    firstQuote.resolve(refusal)
+
+    await expectSupportOnly()
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+  })
+
+  it('shows the confirmed purchase receipt when a different payment settled first', async () => {
+    const { fake, firstQuote, read } = watchWorkspacePayment()
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    const expected = {
+      ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+      id: 'op_paid',
+    }
+    read.mockResolvedValue(purchaseRead('paid', expected.id))
+    fake.recover.mockResolvedValue({ status: 'ok', value: expected })
+
+    fake.publishOperation(unrelatedReceipt)
+    await nextTick()
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    firstQuote.resolve(refusal)
+
+    expect(
+      await screen.findByTestId('checkout-ending-receipt'),
+    ).toHaveTextContent('$25.00')
+  })
+
+  it('stays retryable after a 503 despite a same-tab success from another purchase', async () => {
+    const { fake } = renderPurchase(purchaseRead('open'), {
+      recover: {
+        status: 'ok',
+        value: { ...unrelatedReceipt, awaitedHere: true },
+      },
+    })
+    fake.createInteractiveTopup
+      .mockResolvedValueOnce(NO_ANSWER)
+      .mockResolvedValueOnce({
+        ...SUCCEEDED,
+        operation: {
+          ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+          id: 'op_expected',
+        },
+      })
+    await waitFor(() => expect(payButton()).toBeEnabled())
+
+    await userEvent.click(payButton())
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    await userEvent.click(payButton())
+
+    expect(
+      await screen.findByTestId('checkout-ending-receipt'),
+    ).toHaveTextContent('$25.00')
+    const [first, retry] = fake.createInteractiveTopup.mock.calls
+    expect(retry).toStrictEqual(first)
+  })
+
+  it.for([
     unrelatedReceipt,
     { ...failedOperation('card_declined', 'op_topup'), kind: 'topup' },
   ] as const)(
@@ -1765,39 +1858,55 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     await expectSupportOnly()
   })
 
-  it('follows only the newly bound payment after refusing an unbound wait', async () => {
-    const { fake, firstQuote, read } = watchWorkspacePayment()
-    await screen.findByRole('heading', { name: 'Payment in progress' })
-    const bound = {
-      ...topupInFlight({
-        authenticationState: 'processing',
-        serverPhase: 'in_progress',
-      }),
-      id: 'op_bound',
-    }
-    read.mockResolvedValue(purchaseRead('processing', bound.id))
-    fake.recover.mockResolvedValue({ status: 'ok', value: bound })
+  it.for([
+    {
+      order: 'a refusal',
+      start: ({ firstQuote }: ReturnType<typeof watchWorkspacePayment>) =>
+        firstQuote.resolve(refusal),
+    },
+    {
+      order: 'an unrelated settlement',
+      start: ({ fake }: ReturnType<typeof watchWorkspacePayment>) =>
+        fake.publishOperation(unrelatedReceipt),
+    },
+  ])(
+    'follows only the newly bound payment when $order ends the unbound wait',
+    async ({ start }) => {
+      const scenario = watchWorkspacePayment()
+      const { fake, firstQuote, read } = scenario
+      await screen.findByRole('heading', { name: 'Payment in progress' })
+      const bound = {
+        ...topupInFlight({
+          authenticationState: 'processing',
+          serverPhase: 'in_progress',
+        }),
+        id: 'op_bound',
+      }
+      read.mockResolvedValue(purchaseRead('processing', bound.id))
+      fake.recover.mockResolvedValue({ status: 'ok', value: bound })
 
-    firstQuote.resolve(refusal)
-    await waitFor(() =>
-      expect(fake.recover).toHaveBeenCalledWith({
-        includeSettled: true,
-        operation: { kind: 'topup', id: bound.id },
-        signal: expect.any(AbortSignal),
-      }),
-    )
-    fake.publishOperation(unrelatedReceipt)
-    await nextTick()
-    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
-    fake.publishOperation({
-      ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
-      id: bound.id,
-    })
+      start(scenario)
+      await waitFor(() =>
+        expect(fake.recover).toHaveBeenCalledWith({
+          includeSettled: true,
+          operation: { kind: 'topup', id: bound.id },
+          signal: expect.any(AbortSignal),
+        }),
+      )
+      firstQuote.resolve(refusal)
+      fake.publishOperation(unrelatedReceipt)
+      await nextTick()
+      expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+      fake.publishOperation({
+        ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+        id: bound.id,
+      })
 
-    expect(
-      await screen.findByTestId('checkout-ending-receipt'),
-    ).toHaveTextContent('$25.00')
-  })
+      expect(
+        await screen.findByTestId('checkout-ending-receipt'),
+      ).toHaveTextContent('$25.00')
+    },
+  )
 
   async function retryWhileQuotePending(topupQuote: TopupQuoteResult) {
     vi.useFakeTimers({ shouldAdvanceTime: true })

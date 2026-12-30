@@ -316,14 +316,22 @@ export function useFullPageTopup() {
     )
   }
 
-  function tracksOperation(operation: BillingOperationState) {
-    const resolvingReceipt =
-      purchaseId !== undefined &&
-      page.value.kind === 'resolving' &&
-      operation.phase === 'succeeded'
+  function matchesBoundOperation(operation: BillingOperationState) {
+    return operation.kind === 'topup' && operation.id === purchaseOperationId
+  }
+
+  function unboundReceipt(operation: BillingOperationState) {
     return (
-      (!refusesOpenPurchase() && !purchaseOnly && !resolvingReceipt) ||
-      (operation.kind === 'topup' && operation.id === purchaseOperationId)
+      purchaseId !== undefined &&
+      operation.phase === 'succeeded' &&
+      !matchesBoundOperation(operation)
+    )
+  }
+
+  function tracksOperation(operation: BillingOperationState) {
+    return (
+      (!refusesOpenPurchase() && !purchaseOnly) ||
+      matchesBoundOperation(operation)
     )
   }
 
@@ -557,12 +565,14 @@ export function useFullPageTopup() {
       stopPurchase({ kind: recovery.status }, purchaseOperationId)
       return undefined
     }
-    if (
-      recovered.status === 'ok' &&
-      recovered.value &&
-      !tracksOperation(recovered.value)
-    )
-      return undefined
+    if (recovered.status === 'ok' && recovered.value) {
+      if (!tracksOperation(recovered.value)) return undefined
+      if (unboundReceipt(recovered.value)) {
+        const noOperation = { status: 'ok', value: undefined } as const
+        applyRecoveredOperation(noOperation, recovery.options)
+        return noOperation
+      }
+    }
     applyRecoveredOperation(recovered, recovery.options)
     return recovered
   }
@@ -771,6 +781,14 @@ export function useFullPageTopup() {
 
   watch(purchase.operation, (operation) => {
     if (operation === undefined || !tracksOperation(operation)) return
+    if (unboundReceipt(operation)) {
+      const current = page.value
+      if (current.kind === 'waiting' && current.operation.id === operation.id) {
+        page.value = { kind: 'unconfirmed' }
+        void reconcile()
+      }
+      return
+    }
     if (requiresNewPurchase) return followRefusedPurchase(operation)
     if (operation.phase === 'failed' && operation.id === purchaseOperationId)
       recordCarriedBalance(operation)
@@ -1074,6 +1092,14 @@ export function useFullPageTopup() {
   }
 
   function trackDirectAttempt(result: TopupResult) {
+    if (
+      purchaseId !== undefined &&
+      result.status === 'ok' &&
+      result.operation.kind === 'topup'
+    ) {
+      purchaseOperationId = result.operation.id
+      dispatch({ type: 'operationChanged', operation: result.operation })
+    }
     if (result.status === 'declined') recordCarriedBalance(result.operation)
     unsettledOperationId =
       result.status === 'unsettled' ? result.operation.id : undefined
