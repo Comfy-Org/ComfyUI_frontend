@@ -7903,6 +7903,79 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       extra: node,
     }
 
+    const createDialog = (dialogOptions: IDialogOptions) =>
+      this.createDialog(
+        "<span class='name'>Name</span><input autofocus type='text'/><button>OK</button>",
+        dialogOptions,
+      )
+    const setDirty = () => this.setDirty(true)
+
+    const removeSlot = (info: NonNullable<IContextMenuValue['slot']>) => {
+      if (!node?.graph) throw new NullGraphError()
+
+      node.graph.beforeChange()
+      if (info.input) {
+        node.removeInput(info.slot)
+      } else if (info.output) {
+        node.removeOutput(info.slot)
+      }
+      node.graph.afterChange()
+    }
+
+    const renameSlot = (
+      info: NonNullable<IContextMenuValue['slot']>,
+      dialogOptions: IDialogOptions,
+    ) => {
+      if (!node)
+        throw new TypeError(
+          '`node` was null when processing the context menu.',
+        )
+
+      const slot_info = info.input
+        ? node.getInputInfo(info.slot)
+        : node.getOutputInfo(info.slot)
+      const dialog = createDialog(dialogOptions)
+
+      const input = dialog.querySelector('input')
+      if (input && slot_info) {
+        input.value = slot_info.label || ''
+      }
+      const inner = function () {
+        if (!node.graph) throw new NullGraphError()
+
+        node.graph.beforeChange()
+        if (input?.value) {
+          if (slot_info) {
+            slot_info.label = input.value
+          }
+          setDirty()
+        }
+        dialog.close()
+        node.graph.afterChange()
+      }
+      dialog.querySelector('button')?.addEventListener('click', inner)
+      if (!input)
+        throw new TypeError(
+          'Input element was null when processing context menu.',
+        )
+
+      input.addEventListener('keydown', function (e) {
+        dialog.is_modified = true
+        if (e.key == 'Escape') {
+          // ESC
+          dialog.close()
+        } else if (e.key == 'Enter') {
+          // save
+          inner()
+        } else if ((e.target as Element).localName != 'textarea') {
+          return
+        }
+        e.preventDefault()
+        e.stopPropagation()
+      })
+      input.focus()
+    }
+
     if (node) {
       options.title = node.displayType
       LGraphCanvas.active_node = node
@@ -7934,7 +8007,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           )
 
         if (!_slot.nameLocked && !slot.input?.widget) {
-          menu_info.push({ content: 'Rename Slot', slot })
+          menu_info.push({
+            content: 'Rename Slot',
+            slot,
+            callback: (_value, dialogOptions) => {
+              renameSlot(slot, dialogOptions as IDialogOptions)
+            },
+          })
         }
 
         if (_slot.removable) {
@@ -7942,7 +8021,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           menu_info.push(
             _slot.locked
               ? 'Cannot remove'
-              : { content: 'Remove Slot', slot, className: 'danger' },
+              : {
+                  content: 'Remove Slot',
+                  slot,
+                  className: 'danger',
+                  callback: () => {
+                    removeSlot(slot)
+                  },
+                },
           )
         }
 
@@ -8019,89 +8105,28 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (node) new LiteGraph.ContextMenu(menu_info, options)
     else showMenu(menu_info, options)
 
-    const createDialog = (options: IDialogOptions) =>
-      this.createDialog(
-        "<span class='name'>Name</span><input autofocus type='text'/><button>OK</button>",
-        options,
-      )
-    const setDirty = () => this.setDirty(true)
-
     function inner_option_clicked(
       v: IContextMenuValue,
       options: IDialogOptions,
     ) {
+      if (v.callback) return
+
       if (v.content == 'Remove Slot') {
-        if (!node?.graph) throw new NullGraphError()
-
         const info = v.slot
         if (!info)
           throw new TypeError(
             'Found-slot info was null when processing context menu.',
           )
 
-        node.graph.beforeChange()
-        if (info.input) {
-          node.removeInput(info.slot)
-        } else if (info.output) {
-          node.removeOutput(info.slot)
-        }
-        node.graph.afterChange()
-        return
+        removeSlot(info)
       } else if (v.content == 'Rename Slot') {
-        if (!node)
-          throw new TypeError(
-            '`node` was null when processing the context menu.',
-          )
-
         const info = v.slot
         if (!info)
           throw new TypeError(
             'Found-slot info was null when processing context menu.',
           )
 
-        const slot_info = info.input
-          ? node.getInputInfo(info.slot)
-          : node.getOutputInfo(info.slot)
-        const dialog = createDialog(options)
-
-        const input = dialog.querySelector('input')
-        if (input && slot_info) {
-          input.value = slot_info.label || ''
-        }
-        const inner = function () {
-          if (!node.graph) throw new NullGraphError()
-
-          node.graph.beforeChange()
-          if (input?.value) {
-            if (slot_info) {
-              slot_info.label = input.value
-            }
-            setDirty()
-          }
-          dialog.close()
-          node.graph.afterChange()
-        }
-        dialog.querySelector('button')?.addEventListener('click', inner)
-        if (!input)
-          throw new TypeError(
-            'Input element was null when processing context menu.',
-          )
-
-        input.addEventListener('keydown', function (e) {
-          dialog.is_modified = true
-          if (e.key == 'Escape') {
-            // ESC
-            dialog.close()
-          } else if (e.key == 'Enter') {
-            // save
-            inner()
-          } else if ((e.target as Element).localName != 'textarea') {
-            return
-          }
-          e.preventDefault()
-          e.stopPropagation()
-        })
-        input.focus()
+        renameSlot(info, options)
       }
     }
   }
