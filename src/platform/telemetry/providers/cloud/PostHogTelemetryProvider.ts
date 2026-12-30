@@ -75,6 +75,7 @@ import type {
   AuthMetadata,
   ImageLoadFailureMetadata,
   AgentReplyMediaLoadFailureMetadata,
+  EmbeddedWorkflowLiftMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
   BeginCheckoutMetadata,
@@ -601,6 +602,14 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     metadata: AgentReplyMediaLoadFailureMetadata,
   ): void {
     this.trackEvent(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  trackEmbeddedWorkflowLift(metadata: EmbeddedWorkflowLiftMetadata): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED,
+      metadata,
+    )
   }
 
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {

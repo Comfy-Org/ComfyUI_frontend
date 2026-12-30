@@ -21,6 +21,7 @@
     "TelemetryEvents.SSO_WORKSPACE_LANDED": "app:sso_workspace_landed",
     "TelemetryEvents.IMAGE_LOAD_FAILED": "app:image_load_failed",
     "TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED": "agent:reply_media_load_failed",
+    "TelemetryEvents.AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED": "agent:embedded_workflow_lift_attempted",
     "TelemetryEvents.ASSET_DOWNLOAD_COMPLETED": "app:asset_download_completed",
     "TelemetryEvents.ASSET_DOWNLOAD_FAILED": "app:asset_download_failed",
     "TelemetryEvents.BOOTSTRAP_COMPLETE": "app:bootstrap_complete",
