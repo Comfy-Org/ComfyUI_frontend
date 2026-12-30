@@ -2979,7 +2979,6 @@
       "accountSignInNotice": "Only continue if you started this sign-in from {client}.",
       "resourceFallback": "this app",
       "workspaceLabel": "Your Workspaces",
-      "workspaceHint": "Choose a workspace to continue",
       "detailsHeader": "Details",
       "permissionsHeader": "Permissions",
       "redirectNotice": "You'll be redirected to",

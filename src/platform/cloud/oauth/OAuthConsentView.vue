@@ -78,18 +78,9 @@
       />
 
       <section class="flex flex-col gap-2">
-        <div class="flex items-baseline justify-between gap-2">
-          <p class="m-0 text-sm font-medium">
-            {{ t('oauth.consent.workspaceLabel') }}
-          </p>
-          <p
-            v-if="showWorkspaceHint"
-            class="m-0 text-xs text-muted-foreground"
-            data-testid="workspace-hint"
-          >
-            {{ t('oauth.consent.workspaceHint') }}
-          </p>
-        </div>
+        <p class="m-0 text-sm font-medium">
+          {{ t('oauth.consent.workspaceLabel') }}
+        </p>
         <div
           v-if="challenge.workspaces.length === 0"
           class="rounded-lg bg-ink-400 p-3 text-sm text-muted-foreground"
@@ -129,14 +120,11 @@
             </div>
             <span
               class="flex size-4 shrink-0 items-center justify-center rounded-full border border-muted-foreground"
-              :class="
-                selectedWorkspaceId === workspace.id && 'border-foreground'
-              "
               aria-hidden="true"
             >
               <span
-                v-if="selectedWorkspaceId === workspace.id"
                 class="size-2 rounded-full bg-foreground"
+                :class="{ invisible: selectedWorkspaceId !== workspace.id }"
               />
             </span>
           </RadioGroupItem>
@@ -360,14 +348,6 @@ const selectedWorkspaceIsValid = computed(() =>
 
 const canAllow = computed(
   () => Boolean(accountSignIn.value) || selectedWorkspaceIsValid.value,
-)
-
-// Multiple unmarked radio rows give no visual cue that one must be picked
-// before Continue enables. Nudge once there's a real choice to make.
-const showWorkspaceHint = computed(
-  () =>
-    (challenge.value?.workspaces.length ?? 0) > 1 &&
-    !selectedWorkspaceIsValid.value,
 )
 
 function scopeLabel(scope: string): string {

@@ -54,7 +54,6 @@ const i18n = createI18n({
           accountSignInNotice:
             'Only continue if you started this sign-in from {client}.',
           workspaceLabel: 'Your Workspaces',
-          workspaceHint: 'Choose a workspace to continue',
           detailsHeader: 'Details',
           permissionsHeader: 'Permissions',
           redirectNotice: "You'll be redirected to",
@@ -541,13 +540,10 @@ describe('OAuthConsentView', () => {
     expect(allow).toBeDisabled()
   })
 
-  it('hints that a workspace must be chosen until one is, and shows an unselected radio on every row', async () => {
+  it('starts with no workspace selected when there are several, until one is picked', async () => {
     const user = userEvent.setup()
     renderConsent()
 
-    expect(screen.getByTestId('workspace-hint')).toHaveTextContent(
-      'Choose a workspace to continue',
-    )
     const radios = screen.getAllByRole('radio')
     expect(radios).toHaveLength(2)
     expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
@@ -557,12 +553,10 @@ describe('OAuthConsentView', () => {
 
     await user.click(screen.getByRole('radio', { name: /Personal/ }))
 
-    expect(screen.queryByTestId('workspace-hint')).not.toBeInTheDocument()
-  })
-
-  it('shows no workspace hint when only one workspace is available', () => {
-    renderConsent({ workspaces: [challenge.workspaces[0]] })
-    expect(screen.queryByTestId('workspace-hint')).not.toBeInTheDocument()
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+    ])
   })
 
   it('submits deny when the user cancels', async () => {
