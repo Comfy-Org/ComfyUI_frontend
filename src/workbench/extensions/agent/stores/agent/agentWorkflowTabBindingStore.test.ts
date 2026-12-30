@@ -1517,7 +1517,6 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26179#pullrequestreview-6555439701
   it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
     'never promotes the background placeholder %s to a saved identity',
     async (id) => {

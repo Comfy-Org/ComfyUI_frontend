@@ -194,7 +194,6 @@ for (const scenario of [
           [BINDING_KEY, TARGET_ID] as const,
         )
       expect(await savedId()).toBe(expectedId)
-      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26179#pullrequestreview-6555439701
       async function checkReload(enabled: boolean) {
         await page.reload()
         await expect(topbar.getActiveTab()).toContainText('Portrait', {

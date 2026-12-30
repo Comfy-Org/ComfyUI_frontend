@@ -140,7 +140,6 @@ function parseBindings(
   }
 }
 
-// Only files without a durable UUID need a content identity across page loads.
 function legacyFingerprint(tab: ComfyWorkflow): string | undefined {
   if (tab.isTemporary || !tab.originalContent) return undefined
   const id = graphIdIn(tab.originalContent)
@@ -364,8 +363,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       )
     }
 
-    // Desktop may serialize the canvas with the file's placeholder instead
-    // of the tracker's UUID. Only trust drafts saved by the verified tracker.
     useWorkflowDraftStoreV2().$onAction(({ name, args, after }) => {
       if (name !== 'saveDraft') return
       const [path, data] = args
