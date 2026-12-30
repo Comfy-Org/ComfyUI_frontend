@@ -518,5 +518,78 @@
   "Comfy_Workflow_ShowMissingNodesWarning": {
     "name": "Visa saknade noder på fliken Problem",
     "tooltip": "När alternativet är inaktiverat listas inte saknade nodpaket på fliken Problem och deras noder markeras inte. Arbetsflödet kan ändå inte köras förrän de är installerade."
+  },
+  "Comfy_Canvas_SmartGuides_Enabled": {
+    "name": "Fäst vid närliggande noder, grupper och ledningar när du drar och ändrar storlek",
+    "tooltip": "Visar hjälplinjer och fäster vid linjerade kanter, jämna avstånd och raka ledningar. Håll ned Skift för att i stället fästa vid rutnätet."
+  },
+  "Comfy_Canvas_SmartGuides_Gap": {
+    "name": "Avstånd vid fästning intill en annan nod"
+  },
+  "Comfy_Canvas_SmartGuides_SnapDistance": {
+    "name": "Fästavstånd (bildpunkter på skärmen)"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToEdges": {
+    "name": "Fäst vid kanterna på andra noder och grupper"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToSpacing": {
+    "name": "Fäst så att avstånden mellan noderna blir jämna"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToWires": {
+    "name": "Fäst så att ledningarna blir raka"
+  },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Fråga innan nod- och modellnamn skickas för kontroll av kompatibilitet med Comfy Cloud"
+  },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "Ersätt saknade modeller automatiskt",
+    "options": {
+      "Alternative quantization": "Alternativ kvantisering",
+      "Exact name": "Exakt namn",
+      "Never": "Aldrig"
+    },
+    "tooltip": "Om ett arbetsflöde hänvisar till en modell som saknas och exakt en tillgänglig modell matchar, används den och ändringen visas i en avisering. ”Exakt namn” matchar samma filnamn som har flyttats till eller från en undermapp. ”Alternativ kvantisering” matchar även samma modell med en annan kvantisering."
+  },
+  "Comfy_ErrorSystem_ShowMissingNodes": {
+    "name": "Visa saknade noder på fliken Problem",
+    "tooltip": "När detta är avstängt visas saknade nodpaket inte på fliken Problem och deras noder markeras inte. Arbetsflödet kan fortfarande inte köras förrän de har installerats."
+  },
+  "Comfy_Node_DownscaleImagePreviews": {
+    "name": "Skala ned stora bildförhandsvisningar",
+    "tooltip": "I noder 2.0 visas stora bilder på noderna som kopior med högst 1 024 bildpunkter på längsta sidan, så att många stora förhandsvisningar inte gör gränssnittet långsamt. Stäng av för att alltid visa originalet."
+  },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Dölj avslutande nollor i flyttalsfält",
+    "tooltip": "Visar 1,50 som 1,5 och 2,00 som 2."
+  },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Sortera utan hänsyn till skiftläge",
+    "tooltip": "Endast i noder 2.0. Sortera fillistor, till exempel modellistor, alfabetiskt utan hänsyn till stora och små bokstäver, även för kontrollen efter generering. Listor som servern skickar i en avsiktlig ordning behåller den."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Dölj filändelserna .safetensors och .sft",
+    "tooltip": "Endast i noder 2.0. Dölj dessa filändelser i stängda modellfält. Andra filändelser visas fortfarande. Alternativen i rullgardinslistan och sparade värden behåller fullständiga filnamn."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Visa sökvägen för värden i undermappar",
+    "options": {
+      "Always": "Alltid",
+      "Never": "Aldrig",
+      "When Locked": "När fältet är låst"
+    },
+    "tooltip": "Endast i noder 2.0. Visa mappsökvägen före filnamnet i stängda modellfält. ”När fältet är låst” visar sökvägen bara när fältet är låst till en mapp. Då visas sökvägen relativt den låsta mappen för värden i den, medan övriga värden visar hela sökvägen."
+  },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Noddiagram som läses in när inget arbetsflöde är öppet",
+    "options": {
+      "Default": "Standard",
+      "Empty": "Tomt",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
+  },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "Använd ledningsomdirigeringar i stället för omdirigeringsnoder",
+    "tooltip": "Omvandlar omdirigeringsnoder som stöds till ledningsomdirigeringar när ett arbetsflöde läses in, döljer omdirigeringsnoden i nodsökningen och låter kortkommandon skapa ledningsomdirigeringar."
   }
 }

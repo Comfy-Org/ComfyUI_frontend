@@ -733,7 +733,8 @@
     "Hide Link": "Dölj länk",
     "Show Link": "Visa länk",
     "Show Links": "Visa länkar",
-    "Download Images": "Hämta bilder"
+    "Download Images": "Hämta bilder",
+    "Hide Links": "Dölj länkar"
   },
   "icon": {
     "bookmark": "Bokmärke",
@@ -1115,7 +1116,10 @@
         "open": "Öppna"
       }
     },
-    "closeSidebar": "Stäng sidofältet"
+    "closeSidebar": "Stäng sidofältet",
+    "workspaceLibrary": {
+      "modelCount": "{count} modell | {count} modeller"
+    }
   },
   "helpCenter": {
     "feedback": "Ge återkoppling",
@@ -1297,7 +1301,13 @@
       "descriptionLess": "Visa mindre",
       "openNow": "Öppna nu",
       "backToTemplates": "Tillbaka till {category}",
-      "breadcrumbLabel": "Mallnavigering"
+      "breadcrumbLabel": "Mallnavigering",
+      "downloadFailedStatus": "Hämtningen misslyckades",
+      "downloadsFailed": "{count} hämtning misslyckades | {count} hämtningar misslyckades",
+      "open": "Öppna"
+    },
+    "catalogNotice": {
+      "retry": "Försök igen"
     }
   },
   "templateWidgets": {
@@ -1502,7 +1512,9 @@
     "white": "Vit",
     "negative": "Negativ",
     "brushShapeCircle": "Rund pensel",
-    "brushShapeSquare": "Fyrkantig pensel"
+    "brushShapeSquare": "Fyrkantig pensel",
+    "image": "Bild",
+    "toolEraser": "Suddgummi"
   },
   "commands": {
     "runWorkflow": "Kör arbetsflöde",
@@ -1573,7 +1585,12 @@
         "minutes": "~{count} minut | ~{count} minuter",
         "minutesRange": "~{lo}–{hi} minuter"
       }
-    }
+    },
+    "held": {
+      "deselectAll": "Avmarkera alla",
+      "selectedCount": "{count} markerade"
+    },
+    "onHold": "På vänt"
   },
   "menuLabels": {
     "File": "Arkiv",
@@ -1778,7 +1795,8 @@
     "Node Library": "Nodbibliotek",
     "PointCloud": "Punktmoln",
     "Billing": "Fakturering",
-    "SkillPacks": "Färdighetspaket"
+    "SkillPacks": "Färdighetspaket",
+    "Comfy Cloud": "Comfy Cloud"
   },
   "serverConfigItems": {
     "listen": {
@@ -2999,7 +3017,10 @@
       "planRequiredSubscribe": "Att köpa krediter startar inte ett abonnemang för Cloud. Prenumerera för att köra arbetsflöden i Cloud.",
       "awaitingBankApprovalBody": "Din bank måste godkänna betalningen innan krediter läggs till. Slutför den i bankens app eller via betalningslänken för köpet. En ny påfyllning kan inte startas förrän denna är klar eller har gått ut.",
       "changeInProgressError": "Ett annat kreditköp är fortfarande öppet. Vänta tills det är klart eller har gått ut innan du startar ett nytt.",
-      "negativeBalanceNotice": "Ditt saldo är −{credits} kredit. Den här påfyllningen täcker det först. | Ditt saldo är −{credits} krediter. Den här påfyllningen täcker det först."
+      "negativeBalanceNotice": "Ditt saldo är −{credits} kredit. Den här påfyllningen täcker det först. | Ditt saldo är −{credits} krediter. Den här påfyllningen täcker det först.",
+      "paymentProcessingBody": "Du behöver inte betala igen.",
+      "paymentProcessingTitle": "En betalning på {amount} behandlas fortfarande",
+      "paymentProcessingTitleNoAmount": "En betalning behandlas fortfarande"
     },
     "creditsAvailable": "Tillgängliga krediter",
     "refreshes": "Fylls på {date}",
@@ -3025,7 +3046,8 @@
       "tooltip": "Vi har samlat betalningar i Comfy. Allt använder nu Comfy-krediter:\n- Partnernoder (tidigare API-noder)\n- Molnarbetsflöden\n\nDitt befintliga saldo för partnernoder har omvandlats till krediter."
     },
     "charge": "Debitering",
-    "api": "API"
+    "api": "API",
+    "member": "Medlem"
   },
   "billingOperation": {
     "subscriptionProcessing": "Behandlar betalning – konfigurerar din arbetsyta…",
@@ -3566,6 +3588,23 @@
       "cancelled": {
         "title": "Ditt abonnemang har avslutats"
       }
+    },
+    "plansLink": {
+      "budgetRefused": {
+        "owner": {
+          "scope": {
+            "member": "Medlem",
+            "workspace": "Arbetsyta"
+          }
+        },
+        "unavailable": {
+          "tryAgain": "Försök igen"
+        }
+      },
+      "choosePlan": "Välj abonnemang"
+    },
+    "signupPaymentRecovery": {
+      "contactSupport": "Kontakta supporten"
     }
   },
   "userSettings": {
@@ -3648,7 +3687,7 @@
       },
       "lowCredits": {
         "title": "Krediterna är snart slut",
-        "localBody": "Du har {credits} krediter kvar. Lägg till krediter för att fortsätta köra partnernoder.",
+        "localBody": "Du har {credits} kredit kvar. Lägg till krediter för att fortsätta köra partnernoder. | Du har {credits} krediter kvar. Lägg till krediter för att fortsätta köra partnernoder.",
         "pausedBody": "Du har {credits} kredit kvar. Det går inte att köpa krediter just nu. | Du har {credits} krediter kvar. Det går inte att köpa krediter just nu."
       },
       "planCheckout": {
@@ -3679,6 +3718,9 @@
       "planChange": {
         "title": "Ditt abonnemang ändras till {plan} den {date}.",
         "body": "Ditt nuvarande abonnemang fortsätter att gälla fram till dess."
+      },
+      "parked": {
+        "contactSupport": "Kontakta supporten"
       }
     },
     "invite": "Bjud in",
@@ -3976,7 +4018,8 @@
           "manage": "Hantera",
           "resume": "Återuppta abonnemang",
           "stay": "Behåll {plan}",
-          "subscribe": "Prenumerera"
+          "subscribe": "Prenumerera",
+          "contactSales": "Kontakta säljteamet"
         },
         "activating": "Aktiverar ditt abonnemang {plan}…",
         "active": {
@@ -4006,7 +4049,23 @@
           "title": "Ditt abonnemang"
         }
       },
-      "tryAgain": "Försök igen"
+      "tryAgain": "Försök igen",
+      "footer": {
+        "messageSupport": "Skicka meddelande till supporten"
+      },
+      "taxExemption": {
+        "contactSupport": "Kontakta supporten",
+        "dialog": {
+          "cancel": "Avbryt",
+          "ready": "Klar",
+          "tryAgain": "Försök igen"
+        }
+      },
+      "topupCheckout": {
+        "creditsApplying": {
+          "title": "Betalningen har tagits emot"
+        }
+      }
     },
     "invoices": {
       "nextInvoice": "Nästa faktura",
@@ -4053,7 +4112,9 @@
     "createWorkspace": "Skapa en arbetsyta",
     "maxWorkspacesReached": "Du kan bara äga {max} arbetsyta. Ta bort den för att skapa en ny. | Du kan bara äga {max} arbetsytor. Ta bort en för att skapa en ny.",
     "failedToSwitch": "Det gick inte att byta arbetsyta",
-    "managedByOrganization": "Din organisation hanterar dina arbetsytor, så du kan inte skapa en."
+    "managedByOrganization": "Din organisation hanterar dina arbetsytor, så du kan inte skapa en.",
+    "createWorkspaceAction": "Skapa arbetsyta",
+    "tryAgain": "Försök igen"
   },
   "selectionToolbox": {
     "executeButton": {
@@ -4509,7 +4570,13 @@
     "rename": {
       "failed": "Det gick inte att byta namn på resursen."
     },
-    "downloadFailed": "Det gick inte att hämta {name}"
+    "downloadFailed": "Det gick inte att hämta {name}",
+    "fileUpload": {
+      "checkAgain": "Kontrollera igen",
+      "ready": "Klar",
+      "tryAgain": "Försök igen",
+      "upload": "Ladda upp"
+    }
   },
   "mediaAsset": {
     "assetDelete": {
@@ -5019,7 +5086,17 @@
       "downloadAll": "Hämta alla",
       "refresh": "Uppdatera",
       "refreshing": "Uppdaterar saknade modeller.",
-      "refreshFailed": "Det gick inte att uppdatera saknade modeller. Försök igen."
+      "refreshFailed": "Det gick inte att uppdatera saknade modeller. Försök igen.",
+      "downloadPaused": "Pausad",
+      "downloadPausedProgress": "Pausad · {progress}",
+      "downloadQueued": "I kö",
+      "downloadStarting": "Startar",
+      "downloaded": "Hämtad",
+      "downloading": "Hämtar",
+      "downloadingModel": "Hämtar {model}",
+      "retryDownload": "Försök igen",
+      "retryDownloadModel": "Försök hämta {model} igen",
+      "use": "Använd"
     },
     "missingMedia": {
       "missingMediaTitle": "Saknade indata"
@@ -5408,6 +5485,71 @@
         "itemLabel": "{nodeName}",
         "toastTitle": "Servrarna är upptagna",
         "toastMessage": "Servrarna är upptagna just nu. Försök igen om en stund."
+      },
+      "budget_exceeded": {
+        "itemLabel": "{nodeName}"
+      },
+      "budget_exceeded_apiKey": {
+        "itemLabel": "{nodeName}"
+      },
+      "budget_exceeded_deployment": {
+        "itemLabel": "{nodeName}"
+      },
+      "budget_exceeded_user": {
+        "itemLabel": "{nodeName}"
+      },
+      "budget_exceeded_workspace": {
+        "itemLabel": "{nodeName}"
+      },
+      "disk_error": {
+        "itemLabel": "{nodeName}"
+      },
+      "file_not_found": {
+        "itemLabel": "{nodeName}"
+      },
+      "gpu_error": {
+        "itemLabel": "{nodeName}"
+      },
+      "invalid_vae_input": {
+        "itemLabel": "{nodeName}"
+      },
+      "missing_model": {
+        "itemLabel": "{nodeName}"
+      },
+      "missing_python_package": {
+        "itemLabel": "{nodeName}"
+      },
+      "model_compiler_error": {
+        "itemLabel": "{nodeName}"
+      },
+      "model_file_unreadable": {
+        "itemLabel": "{nodeName}"
+      },
+      "model_incompatible": {
+        "itemLabel": "{nodeName}"
+      },
+      "network_error": {
+        "itemLabel": "{nodeName}"
+      },
+      "node_code_error": {
+        "itemLabel": "{nodeName}"
+      },
+      "personal_wallet_insufficient_credits": {
+        "itemLabel": "{nodeName}",
+        "title": "För få krediter",
+        "toastTitle": "För få krediter"
+      },
+      "run_cancelled": {
+        "itemLabel": "{nodeName}"
+      },
+      "run_stopped_by_node": {
+        "itemLabel": "{nodeName}"
+      },
+      "server_out_of_memory": {
+        "itemLabel": "{nodeName}"
+      },
+      "tensor_shape_mismatch": {
+        "itemLabel": "{nodeName}"
       }
     },
     "promptErrors": {
@@ -5476,7 +5618,8 @@
       "completed": "Slutförda",
       "failed": "Misslyckade"
     },
-    "taskUnavailable": "Hämtningsuppgiften är inte längre tillgänglig."
+    "taskUnavailable": "Hämtningsuppgiften är inte längre tillgänglig.",
+    "ready": "Klar"
   },
   "exportToast": {
     "exportingAssets": "Exporterar resurser",
@@ -6104,7 +6247,8 @@
       "videoPlaceholder": "Video är inte tillgänglig",
       "loadError": "Det gick inte att läsa in din inställning för Agent. Försök igen.",
       "signInError": "Det gick inte att öppna inloggningen. Försök igen.",
-      "saveError": "Det gick inte att spara din inställning. Försök igen."
+      "saveError": "Det gick inte att spara din inställning. Försök igen.",
+      "tryAgain": "Försök igen"
     },
     "paywall": {
       "title": "Krediterna är slut",
@@ -6118,7 +6262,26 @@
       "addCredits": "Lägg till krediter",
       "subscribe": "Prenumerera",
       "upgradePlan": "Uppgradera abonnemang"
-    }
+    },
+    "compare": {
+      "after": "Efter",
+      "before": "Före"
+    },
+    "historyRecent": "Senaste",
+    "model": "Modell",
+    "modelGroupModels": "Modeller",
+    "modelGroupRecommended": "Rekommenderade",
+    "modelOptionDefault": "Standard",
+    "nodeAsk": {
+      "send": "Skicka"
+    },
+    "npsSurvey": {
+      "send": "Skicka"
+    },
+    "queue": {
+      "cancelEdit": "Avbryt"
+    },
+    "skillName": "Namn"
   },
   "dynamicGroup": {
     "add": "Lägg till {group}",
@@ -6238,7 +6401,18 @@
     "lookupUnavailableDetail": "De visade modellerna kommer från Comfy Cloud. Läs in sidan igen för att försöka igen.",
     "runsThisWorkflow": "Kör det här arbetsflödet",
     "missingNodes": "{count} nod saknas | {count} noder saknas",
-    "notChecked": "Inte kontrollerad"
+    "notChecked": "Inte kontrollerad",
+    "later": "Senare",
+    "projectSwitchDialog": {
+      "done": "Klar",
+      "gotIt": "Jag förstår",
+      "notNow": "Inte nu"
+    },
+    "retry": "Försök igen",
+    "workflowNeedsDeployment": {
+      "showLess": "Visa mindre",
+      "switch": "Byt"
+    }
   },
   "nodeOutputsExport": {
     "title": "Hämta objekt",
@@ -6383,6 +6557,120 @@
       "title": "Kassan öppnades inte",
       "body": "Din webbläsare blockerade den nya fliken. Öppna kassan för att slutföra betalningen.",
       "action": "Öppna kassan"
+    },
+    "autoTopUp": {
+      "billing": "Fakturering",
+      "manage": "Hantera"
+    },
+    "autoTopUpOffer": {
+      "notNow": "Inte nu"
+    },
+    "autoTopUpOn": {
+      "done": "Klar"
+    },
+    "choosePlan": "Välj abonnemang"
+  },
+  "assetDetails": {
+    "createdOn": "Skapad {date}",
+    "duration": "Längd",
+    "fit": "Anpassa",
+    "kind": {
+      "audio": "Ljud",
+      "image": "Bild",
+      "text": "Text",
+      "video": "Video"
+    },
+    "zoom": "Zoom"
+  },
+  "assetLineage": {
+    "deleted": "Borttagen",
+    "export": {
+      "excluded": "Ingår inte"
+    },
+    "notChecked": "Inte kontrollerad",
+    "showMore": "Visa mer",
+    "tryAgain": "Försök igen",
+    "workflow": "Arbetsflöde"
+  },
+  "chat": {
+    "reset": "Återställ",
+    "running": "Kör…",
+    "send": "Skicka",
+    "stop": "Stoppa",
+    "you": "Du"
+  },
+  "lateCustomNodes": {
+    "reload": "Läs in igen"
+  },
+  "localMcp": {
+    "copyConfig": "Kopiera",
+    "label": "Agent"
+  },
+  "newTabStart": {
+    "noMatches": "Inga träffar",
+    "openInTab": "Öppna",
+    "partner": "Partner",
+    "recent": "Senaste",
+    "templates": "Mallar"
+  },
+  "nodeSearch": {
+    "askAgent": {
+      "badge": "Agent"
     }
+  },
+  "openOnCloud": {
+    "missingModels": {
+      "checkAgain": "Kontrollera igen",
+      "upload": "Ladda upp"
+    }
+  },
+  "platformFrame": {
+    "later": "Senare",
+    "reload": "Läs in igen",
+    "switch": "Byt",
+    "viewDetails": "Visa information"
+  },
+  "profileMenu": {
+    "balanceUnavailable": "Det gick inte att läsa in ditt saldo.",
+    "credits": "Krediter",
+    "planStatus": {
+      "paused": "Pausad"
+    },
+    "purchasesStopped": "Det går inte att köpa krediter just nu",
+    "switchWorkspace": "Byt arbetsyta"
+  },
+  "projects": {
+    "edit": {
+      "submit": "Spara"
+    },
+    "form": {
+      "customBuildRemove": "Ta bort",
+      "description": "Beskrivning",
+      "members": "Medlemmar",
+      "name": "Namn",
+      "namePlaceholder": "Namnlös",
+      "runOn": "Kör på",
+      "runOnShared": "Comfy Cloud",
+      "workspace": "Arbetsyta"
+    },
+    "frozen": {
+      "manage": "Hantera plan"
+    },
+    "limit": {
+      "notNow": "Inte nu",
+      "upgrade": "Uppgradera abonnemang"
+    },
+    "members": {
+      "invite": "Bjud in",
+      "owner": "Ägare",
+      "remove": "Ta bort {name}"
+    },
+    "switcher": {
+      "defaultBadge": "Standard"
+    }
+  },
+  "signedOutPreview": {
+    "bannerAction": "Logga in för att köra",
+    "signUp": "Skapa konto"
   }
 }

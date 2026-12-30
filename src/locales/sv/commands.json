@@ -372,5 +372,23 @@
   },
   "Comfy_Onboarding_Replay": {
     "label": "Spela upp introduktionen igen"
+  },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Omvandla Set/Get-noder till namngivna länkar"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Växla länkvisning på arbetsytan"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Omvandla utdata från markerade noder till namngivna länkar"
+  },
+  "Comfy_Canvas_ToggleSelectedNodes_Links": {
+    "label": "Visa eller dölj länkar på markerade noder"
+  },
+  "Comfy_ExportWorkflowImage": {
+    "label": "Exportera bild av arbetsflödet"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Flytta fokus till startsidans sökfält"
   }
 }
