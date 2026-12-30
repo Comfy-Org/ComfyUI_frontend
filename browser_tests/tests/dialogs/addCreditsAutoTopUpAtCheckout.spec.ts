@@ -4,8 +4,12 @@ import {
   AUTO_TOP_UP_ACTIVATED,
   AUTO_TOP_UP_CHECKOUT,
   BALANCE_AFTER_FIFTY_DOLLARS,
+  CHECKOUT_REFUSED,
 } from '@e2e/fixtures/data/autoTopUpAtCheckout'
-import { mockAutoTopUpPurchase } from '@e2e/fixtures/utils/autoTopUpCheckoutMocks'
+import {
+  mockAutoTopUpPurchase,
+  pauseTopUps,
+} from '@e2e/fixtures/utils/autoTopUpCheckoutMocks'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import type { Request } from '@playwright/test'
 import { expect } from '@playwright/test'
@@ -188,10 +192,7 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
       let refusals = 0
       await page.route('**/api/billing/topup/checkout', (route) => {
         refusals++
-        return route.fulfill({
-          status: 400,
-          json: { code: 'INVALID_REQUEST', message: 'refused' },
-        })
+        return route.fulfill({ status: 400, json: CHECKOUT_REFUSED })
       })
       const dialog = new TopUpCreditsDialog(page)
       await dialog.openFromTopupLink()
@@ -212,6 +213,54 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
         await expect(dialog.notice).toBeInViewport({ ratio: 1 })
         await expect(dialog.notice).toBeFocused()
       })
+    })
+  })
+
+  test.describe('on a short window when top-ups pause while the buyer types', () => {
+    test.use({ viewport: { width: 1280, height: 720 } })
+
+    let dialog: TopUpCreditsDialog
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.install()
+      await mockAutoTopUpPurchase(page, {
+        activation: AUTO_TOP_UP_ACTIVATED,
+        atCheckout: true,
+      })
+      dialog = new TopUpCreditsDialog(page)
+      await dialog.openFromTopupLink()
+      await dialog.autoTopUpCheckbox.click()
+      await dialog.amountInput.click()
+      await page.keyboard.type('30')
+      await pauseTopUps(page)
+      await expect(dialog.notice).toHaveAttribute(
+        'data-notice',
+        'purchases_paused',
+      )
+    })
+
+    test('keeps the field in view until the buyer leaves it', async ({
+      page,
+    }) => {
+      await expect(dialog.amountInput).toBeInViewport({ ratio: 1 })
+      await expect(dialog.amountInput).toBeFocused()
+
+      await page.keyboard.type('1')
+      await expect(dialog.amountInput).toHaveValue('301')
+      await expect(dialog.notice).not.toBeInViewport()
+
+      await page.keyboard.press('Tab')
+      await expect(dialog.notice).toBeInViewport({ ratio: 1 })
+      await expect(dialog.autoTopUpCheckbox).toBeFocused()
+    })
+
+    test('lets a click that leaves the field land before the warning scrolls into view', async () => {
+      await expect(dialog.notice).not.toBeInViewport()
+
+      await dialog.preset100.click()
+
+      await expect(dialog.notice).toBeInViewport({ ratio: 1 })
+      await expect(dialog.preset100).toBeChecked()
     })
   })
 

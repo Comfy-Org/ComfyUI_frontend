@@ -45,7 +45,8 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { onMounted, useTemplateRef } from 'vue'
+import { useActiveElement, useMousePressed } from '@vueuse/core'
+import { computed, onMounted, useTemplateRef, watch } from 'vue'
 
 import type { AddCreditsNoticeCopy } from './addCreditsPresentation'
 import { SUPPORT_TOKEN } from './addCreditsPresentation'
@@ -60,10 +61,23 @@ const { copy, kind, supportUrl, supportLabel, noticeClass } = defineProps<{
 
 const notice = useTemplateRef<HTMLDivElement>('notice')
 
+const activeElement = useActiveElement()
+const { pressed } = useMousePressed({ capture: true })
+const isTyping = computed(() => activeElement.value instanceof HTMLInputElement)
+
+function scrollIntoView() {
+  notice.value?.scrollIntoView({ block: 'nearest' })
+}
+
 onMounted(() => {
   if (copy.tone !== 'warning') return
-  notice.value?.scrollIntoView({ block: 'nearest' })
-  const isTyping = document.activeElement instanceof HTMLInputElement
-  if (!isTyping) notice.value?.focus({ preventScroll: true })
+  if (isTyping.value) {
+    watch(() => !isTyping.value && !pressed.value, scrollIntoView, {
+      once: true,
+    })
+    return
+  }
+  scrollIntoView()
+  notice.value?.focus({ preventScroll: true })
 })
 </script>
