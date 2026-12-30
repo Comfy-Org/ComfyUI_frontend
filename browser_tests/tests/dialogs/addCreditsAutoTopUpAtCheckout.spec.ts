@@ -1,3 +1,4 @@
+import type { CreateTopupCheckoutError } from '@comfyorg/ingest-types'
 import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import {
@@ -91,7 +92,10 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
               return route.fulfill({
                 status,
                 headers,
-                json: { code, message: 'refused' },
+                json: {
+                  code,
+                  message: 'refused',
+                } satisfies CreateTopupCheckoutError,
               })
             },
             { times: 1 },
@@ -104,7 +108,7 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
           const dialog = new TopUpCreditsDialog(page)
           await dialog.openFromTopupLink()
 
-          await dialog.continueButton.click()
+          await dialog.continueToCheckout(AUTO_TOP_UP_CHECKOUT.checkout_url)
 
           await expect(dialog.openedHeading).toBeVisible()
           expect(checkoutKeys).toHaveLength(2)
@@ -130,7 +134,7 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
           await expect(dialog.autoTopUpCheckbox).toBeChecked()
           expect(checkoutKeys).toHaveLength(1)
 
-          await dialog.continueButton.click()
+          await dialog.continueToCheckout(AUTO_TOP_UP_CHECKOUT.checkout_url)
 
           await expect(dialog.openedHeading).toBeVisible()
           expect(checkoutKeys).toHaveLength(2)
@@ -316,7 +320,7 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
       await expect(
         dialog.root.getByTestId('add-credits-auto-top-up'),
       ).toHaveCount(0)
-      await dialog.continueButton.click()
+      await dialog.continueToCheckout(AUTO_TOP_UP_CHECKOUT.checkout_url)
 
       await expect.poll(() => checkoutRequests.length).toBe(1)
       expect(checkoutRequests[0].postDataJSON()).not.toHaveProperty(
