@@ -51,7 +51,7 @@ import {
 } from '@/lib/litegraph/src/LGraphNode'
 import type { DrawTitleBoxOptions } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
-import { LLink } from '@/lib/litegraph/src/LLink'
+import type { LLink } from '@/lib/litegraph/src/LLink'
 import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
 import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
@@ -1051,22 +1051,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     inputName: string,
   ): { nodeId: NodeId; widgetName: string } | undefined {
     return resolveSubgraphInputTarget(this, inputName)
-  }
-
-  override getInputLink(slot: number): LLink | null {
-    const innerLink = this.subgraph.outputNode.slots[slot].getLinks().at(0)
-    if (!innerLink) {
-      console.warn(
-        `SubgraphNode.getInputLink: no inner link found for slot ${slot}`,
-      )
-      return null
-    }
-
-    const newLink = LLink.create(innerLink)
-    newLink.origin_id = toNodeId(`${this.id}:${innerLink.origin_id}`)
-    newLink.origin_slot = innerLink.origin_slot
-
-    return newLink
   }
 
   /**
