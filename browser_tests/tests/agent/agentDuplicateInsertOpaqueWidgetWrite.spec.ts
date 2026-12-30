@@ -743,7 +743,25 @@ test.describe(
         }),
       ).toBeVisible()
       await expect(handles.seedInput).toHaveValue(String(SEED_VALUE))
+      await expect(
+        handles.vueNodes.nodes.locator('textarea').first(),
+      ).toHaveValue(EDITED_TEXT)
+      const save = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          decodeURIComponent(new URL(response.url()).pathname).endsWith(
+            '/userdata/workflows/AfterStop.json',
+          ),
+      )
+      await new Topbar(page).saveWorkflow('AfterStop')
+      const response = await save
+      expect(response.ok()).toBe(true)
+      const saved = zComfyWorkflow.parse(response.request().postDataJSON())
       const retry = await exportGraph(page, 'retry')
+      // Save retains port metadata and execution order that Export can change.
+      const widgets = (nodes: typeof saved.nodes) =>
+        Object.fromEntries(nodes.map((node) => [node.id, node.widgets_values]))
+      expect(widgets(saved.nodes)).toEqual(widgets(retry.graph.nodes))
       const settled = await exportGraph(page, 'settled')
       expect(retry.graph).toEqual(settled.graph)
       await reopenExport(page, handles, retry, SEED_VALUE)
