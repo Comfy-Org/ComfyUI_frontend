@@ -95,11 +95,6 @@ const NEW_CREATOR_SUBSCRIPTION = {
   new_plan: CREATOR_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
-const CREATOR_UPGRADE = {
-  ...NEW_CREATOR_SUBSCRIPTION,
-  transition_type: 'upgrade',
-} satisfies PreviewSubscribeResponse
-
 const FAILED_RECOVERY_OPERATION = {
   id: RECOVERY_OPERATION_ID,
   status: 'failed',
@@ -240,13 +235,12 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
   test.describe('with billing_new_ux_enabled off', () => {
     test.use({ billingNewUx: false })
 
-    async function failPendingCheckout(
-      page: Page,
-      preview: PreviewSubscribeResponse,
-    ) {
-      const subscribeRequests: Request[] = []
-      const previewRequests: Request[] = []
-      const operationPollRequests: Request[] = []
+    let subscribeRequests: Request[]
+    let operationPollRequests: Request[]
+
+    test.beforeEach(async ({ page }) => {
+      subscribeRequests = []
+      operationPollRequests = []
       await seedPendingCheckout(page, PENDING_CREATOR_CHECKOUT)
       await setupCloudApp(page)
       await page.route('**/api/billing/status', (route) =>
@@ -259,10 +253,6 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
           } satisfies BillingPlansResponse),
         ),
       )
-      await page.route('**/api/billing/preview-subscribe', (route) => {
-        previewRequests.push(route.request())
-        return route.fulfill(jsonRoute(preview))
-      })
       await page.route('**/api/billing/subscribe', (route) => {
         subscribeRequests.push(route.request())
         return route.fulfill({
@@ -280,34 +270,47 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
           return route.fulfill(jsonRoute(FAILED_RECOVERY_OPERATION))
         },
       )
-      await page.goto(APP_URL)
-      return { subscribeRequests, previewRequests, operationPollRequests }
-    }
+    })
 
     test('sends a failed first subscription to the Plans page', async ({
       page,
     }) => {
-      const requests = await failPendingCheckout(page, NEW_CREATOR_SUBSCRIPTION)
+      await page.route('**/api/billing/preview-subscribe', (route) =>
+        route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION)),
+      )
+
+      await page.goto(APP_URL)
 
       await expectPlansLinkDialog(page, "Your checkout didn't finish")
-      expect(requests.operationPollRequests.length).toBeGreaterThan(0)
-      expect(requests.subscribeRequests).toHaveLength(0)
+      expect(operationPollRequests.length).toBeGreaterThan(0)
+      expect(subscribeRequests).toHaveLength(0)
       await expect.poll(() => readPendingCheckout(page)).toBeNull()
     })
 
     test('reopens checkout for the attempted plan when a plan change fails', async ({
       page,
     }) => {
-      const requests = await failPendingCheckout(page, CREATOR_UPGRADE)
+      const previewRequests: Request[] = []
+      await page.route('**/api/billing/preview-subscribe', (route) => {
+        previewRequests.push(route.request())
+        return route.fulfill(
+          jsonRoute({
+            ...NEW_CREATOR_SUBSCRIPTION,
+            transition_type: 'upgrade',
+          } satisfies PreviewSubscribeResponse),
+        )
+      })
+
+      await page.goto(APP_URL)
 
       await cloudAppExpect(
         page.getByRole('heading', { name: 'Confirm your upgrade' }),
       ).toBeVisible()
-      expect(requests.previewRequests[0].postDataJSON()).toMatchObject({
+      expect(previewRequests[0].postDataJSON()).toMatchObject({
         plan_slug: CREATOR_ANNUAL_PLAN.slug,
       })
-      expect(requests.operationPollRequests.length).toBeGreaterThan(0)
-      expect(requests.subscribeRequests).toHaveLength(0)
+      expect(operationPollRequests.length).toBeGreaterThan(0)
+      expect(subscribeRequests).toHaveLength(0)
       await expect.poll(() => readPendingCheckout(page)).toBeNull()
     })
   })

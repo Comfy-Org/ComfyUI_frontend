@@ -239,10 +239,45 @@ export function useSubscriptionCheckout(
     const operation = activeCheckoutOperation.value
     return (
       previewData.value?.transition_type === 'new_subscription' &&
-      (!operation || operation.status === 'failed') &&
+      (operation
+        ? operation.status === 'failed'
+        : !activeCheckoutOperationId.value) &&
       !activeCheckoutActionUrl.value
     )
   })
+  const observedSignupOperationId = ref<string | null>(null)
+  watch(
+    () => {
+      const isSignup = previewData.value?.transition_type === 'new_subscription'
+      if (!isSignup || activeCheckoutOperationId.value) return undefined
+      return (
+        activeCheckoutOperation.value ??
+        subscriptionRail?.unsettledSubscriptionOperation ??
+        billingOperationStore.unsettledSubscriptionOperation
+      )?.opId
+    },
+    (opId) => {
+      if (!opId) return
+      observedSignupOperationId.value = opId
+      activeCheckoutOperationId.value = opId
+    },
+    { flush: 'sync' },
+  )
+  watch(
+    () =>
+      checkoutStep.value === 'preview' &&
+      !isSubscribing.value &&
+      observedSignupOperationId.value !== null &&
+      observedSignupOperationId.value === activeCheckoutOperationId.value &&
+      activeCheckoutOperation.value?.status === 'succeeded',
+    (observedPaymentSucceeded) => {
+      if (observedPaymentSucceeded) resetToPricing()
+    },
+  )
+  function trackOwnOperation(opId: string) {
+    observedSignupOperationId.value = null
+    activeCheckoutOperationId.value = opId
+  }
   const signupPlansLink = computed(() =>
     checkoutStep.value === 'preview' && requiresHostedSignup.value
       ? {
@@ -347,7 +382,6 @@ export function useSubscriptionCheckout(
   function installPreview(preview: PreviewSubscribeResponse): boolean {
     if (!preview.allowed) return false
     previewData.value = preview
-    if (requiresHostedSignup.value) return true
 
     const journey = getActiveCheckoutJourney()
     if (journey) {
@@ -1480,7 +1514,7 @@ export function useSubscriptionCheckout(
     paymentMethodUrl: string | undefined,
     mutationToken: number,
   ) {
-    activeCheckoutOperationId.value = opId
+    trackOwnOperation(opId)
     const metadata = {
       tier: context.tier,
       cycle: context.cycle,
@@ -1515,7 +1549,7 @@ export function useSubscriptionCheckout(
         if (!operation) return
         stop()
         if (checkoutMutationOwner !== mutationToken) return
-        activeCheckoutOperationId.value = operation.opId
+        trackOwnOperation(operation.opId)
         releaseSubmit(mutationToken)
       },
     )

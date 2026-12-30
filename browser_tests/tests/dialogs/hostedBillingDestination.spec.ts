@@ -83,15 +83,6 @@ const NEW_STANDARD_SUBSCRIPTION: PreviewSubscribeResponse = {
   new_plan: STANDARD_YEARLY_PLAN,
 }
 
-const STANDARD_PLAN_CHANGE: PreviewSubscribeResponse = {
-  ...NEW_STANDARD_SUBSCRIPTION,
-  transition_type: 'downgrade',
-  effective_at: '2099-02-20T12:00:00Z',
-  is_immediate: false,
-  cost_today_cents: 0,
-  credits_today_cents: 0,
-}
-
 interface CloudBootRequests {
   /** Every request the app made for a provider portal URL, in order. */
   portalRequests: Request[]
@@ -471,7 +462,14 @@ test.describe('Hosted billing checkout handoff', { tag: '@cloud' }, () => {
     }) => {
       test.setTimeout(60_000)
       await mockCloudBoot(page)
-      await mockStandardPlan(page, STANDARD_PLAN_CHANGE)
+      await mockStandardPlan(page, {
+        ...NEW_STANDARD_SUBSCRIPTION,
+        transition_type: 'downgrade',
+        effective_at: '2099-02-20T12:00:00Z',
+        is_immediate: false,
+        cost_today_cents: 0,
+        credits_today_cents: 0,
+      })
       await bootApp(page, { blockPopups })
       await new FeatureFlagHelper(page).setServerFlagsPersistent({
         hosted_billing_destination: destination,

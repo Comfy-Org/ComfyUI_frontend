@@ -253,6 +253,7 @@ interface SubscriptionRailStub {
   subscriptionActionUrl: string | null
   subscriptionRouteAvailable: boolean
   subscriptionActionOperation?: RailOperation
+  unsettledSubscriptionOperation?: RailOperation
   getOperation: (opId: string) => RailOperation | undefined
   openPaymentPortal?: (
     returnUrl: string,
@@ -502,18 +503,19 @@ describe('useSubscriptionCheckout', () => {
     return journey.journey_id
   }
 
-  function parkSignupPayment() {
-    Object.assign(useBillingOperationStore(), {
-      subscriptionActionOperation: billingOperation({
-        phase: 'awaiting_payment_method',
-      }),
-    })
+  function holdOperation(overrides: Partial<BillingOperation> = {}) {
+    const store = useBillingOperationStore()
+    const operation = billingOperation(overrides)
+    store.operations = new Map([[operation.opId, operation]])
+    vi.mocked(store.getOperation).mockImplementation((opId) =>
+      store.operations.get(opId),
+    )
   }
 
   async function setupWithApprovedPreview(
     paymentIntentSource?: PaymentIntentSource,
   ) {
-    parkSignupPayment()
+    holdOperation({ opId: 'op-parked', phase: 'awaiting_payment_method' })
     const checkout = await setup(paymentIntentSource)
     checkout.previewData.value = {
       allowed: true,
@@ -569,6 +571,7 @@ describe('useSubscriptionCheckout', () => {
     mockOpenHostedBillingTab.mockReturnValue(false)
     railState.rail = null
     Object.assign(useBillingOperationStore(), {
+      operations: new Map(),
       subscriptionActionOperation: undefined,
     })
     mockPlans.value = allPlans()
@@ -3088,9 +3091,7 @@ describe('useSubscriptionCheckout', () => {
     ] as const)(
       'keeps a payment $state in the app until it fails',
       async ({ operation, action }) => {
-        Object.assign(useBillingOperationStore(), {
-          subscriptionActionOperation: billingOperation(operation),
-        })
+        holdOperation(operation)
         answerPreview('new_subscription')
         renderDialog(SubscriptionRequiredDialogContentUnified, {
           initialCheckout: STANDARD,
@@ -3101,11 +3102,146 @@ describe('useSubscriptionCheckout', () => {
         ).toBeEnabled()
         expect(screen.queryByRole('link', PLANS_LINK)).toBeNull()
 
-        Object.assign(useBillingOperationStore(), {
-          subscriptionActionOperation: billingOperation({ status: 'failed' }),
-        })
+        holdOperation({ status: 'failed' })
 
         await expectPlansLink("Your checkout didn't finish")
+      },
+    )
+
+    const DIALOGS = [
+      {
+        dialog: 'Standard',
+        open: () =>
+          renderDialog(SubscriptionRequiredDialogContentUnified, {
+            initialCheckout: STANDARD,
+          }),
+      },
+      {
+        dialog: 'Team',
+        open: () =>
+          renderDialog(SubscriptionRequiredDialogContentUnified, {
+            initialCheckout: TEAM,
+          }),
+      },
+      {
+        dialog: 'legacy Team dialog',
+        open: () =>
+          renderDialog(SubscriptionRequiredDialogContentWorkspace, {
+            initialCheckout: STANDARD,
+            isPersonal: true,
+          }),
+      },
+    ]
+
+    const confirmStep = () =>
+      screen.queryByRole('heading', {
+        name: 'subscription.preview.confirmPayment',
+      })
+
+    it.for(
+      DIALOGS.flatMap((row) => [
+        { ...row, seen: 'waiting', first: 'awaiting_payment_method' as const },
+        { ...row, seen: 'already processing', first: 'in_progress' as const },
+      ]),
+    )(
+      'keeps a $dialog payment first seen $seen in the app until it fails',
+      async ({ open, first }) => {
+        holdOperation({ phase: first })
+        answerPreview('new_subscription')
+        open()
+        await vi.waitFor(() => expect(confirmStep()).toBeVisible())
+
+        holdOperation({ phase: 'in_progress' })
+        await nextTick()
+
+        expect(screen.queryByRole('link', PLANS_LINK)).toBeNull()
+        expect(confirmStep()).toBeVisible()
+
+        holdOperation({ status: 'failed' })
+
+        await expectPlansLink("Plans page didn't open")
+      },
+    )
+
+    it.for(DIALOGS)(
+      'returns the $dialog to its plans when the payment it was waiting on succeeds',
+      async ({ open }) => {
+        holdOperation({ phase: 'awaiting_payment_method' })
+        answerPreview('new_subscription')
+        open()
+        await vi.waitFor(() => expect(confirmStep()).toBeVisible())
+
+        holdOperation({ status: 'succeeded' })
+
+        await vi.waitFor(() => expect(confirmStep()).toBeNull())
+        expect(screen.queryByRole('link', PLANS_LINK)).toBeNull()
+        expect(mockSubscribe).not.toHaveBeenCalled()
+      },
+    )
+
+    it('keeps a payment the SDK rail is processing in the app', async () => {
+      const processing: RailOperation = {
+        opId: 'op-rail',
+        kind: 'subscription',
+        status: 'pending',
+        workspaceId: 'workspace-1',
+        actionUrl: null,
+        phase: 'in_progress',
+        authenticationState: null,
+        isAuthenticating: false,
+        canRetryAuthentication: false,
+        errorMessage: null,
+        cancelable: false,
+      }
+      mockSubscriptionRail.value = railStub({
+        unsettledSubscriptionOperation: processing,
+        getOperation: () => processing,
+      })
+      answerPreview('new_subscription')
+      const checkout = setup()
+
+      await choose(checkout, STANDARD)
+
+      expect(checkout.signupPlansLink.value).toBeNull()
+      expect(checkout.isPolling.value).toBe(true)
+    })
+
+    it.for([
+      {
+        firstEnding: 'closing the dialog',
+        control: () => screen.getByRole('button', { name: 'g.close' }),
+        abandoned: 2,
+      },
+      {
+        firstEnding: 'following the link',
+        control: () => screen.getByRole('link', PLANS_LINK),
+        abandoned: 1,
+      },
+    ])(
+      'counts a close as abandoned when the same journey reopens after $firstEnding',
+      async ({ control, abandoned }) => {
+        answerPreview('new_subscription')
+        const first = renderDialog(SubscriptionRequiredDialogContentUnified, {
+          initialCheckout: STANDARD,
+        })
+        const link = await screen.findByRole('link', PLANS_LINK)
+        link.addEventListener('click', (event) => event.preventDefault())
+        await userEvent.click(control())
+        first.unmount()
+
+        answerPreview('new_subscription')
+        const second = renderDialog(SubscriptionRequiredDialogContentUnified, {
+          initialCheckout: STANDARD,
+        })
+        await screen.findByRole('link', PLANS_LINK)
+        second.unmount()
+
+        const phases = vi
+          .mocked(useTelemetry()!.trackCheckoutJourneyEvent)
+          .mock.calls.map(([event]) => event.phase)
+        expect(phases.filter((phase) => phase === 'abandoned')).toHaveLength(
+          abandoned,
+        )
       },
     )
 
@@ -4053,6 +4189,7 @@ describe('useSubscriptionCheckout', () => {
     it('reads the lifecycle on the rail, not the store the poller writes', async () => {
       mockSubscriptionRail.value = railStub({
         subscriptionActionOperation: PARKED,
+        getOperation: (opId) => (opId === PARKED.opId ? PARKED : undefined),
       })
       Object.assign(useBillingOperationStore(), {
         subscriptionActionOperation: undefined,
@@ -4218,12 +4355,25 @@ describe('useSubscriptionCheckout', () => {
         workspaceId: 'workspace-1',
       })
       mockSubscriptionRail.value = railOn
-        ? railStub({ getOperation: () => onRail(operation) })
+        ? railStub({
+            getOperation: (opId) =>
+              opId === operation.opId ? onRail(operation) : undefined,
+          })
         : null
       vi.mocked(useBillingOperationStore().getOperation).mockReturnValue(
         railOn ? undefined : operation,
       )
-      if (checkoutType === 'new') parkSignupPayment()
+      if (checkoutType === 'new') {
+        const store = useBillingOperationStore()
+        const parked = billingOperation({
+          opId: 'op-parked',
+          phase: 'awaiting_payment_method',
+        })
+        store.operations = new Map([[parked.opId, parked]])
+        vi.mocked(store.getOperation).mockImplementation((opId) =>
+          opId === parked.opId ? parked : railOn ? undefined : operation,
+        )
+      }
       const checkout = await setup()
       checkout.selectedTierKey.value = 'standard'
       checkout.selectedBillingCycle.value = 'yearly'
@@ -4460,8 +4610,12 @@ describe('useSubscriptionCheckout', () => {
 
       const payment = checkout.handleAddCreditCard()
       await vi.waitFor(() =>
-        expect(checkout.activeCheckoutActionUrl.value).not.toBeNull(),
+        expect(
+          useBillingOperationStore().startOperation,
+        ).toHaveBeenCalledOnce(),
       )
+
+      expect(checkout.activeCheckoutActionUrl.value).not.toBeNull()
 
       Object.assign(useTeamWorkspaceStore(), {
         activeWorkspaceId: 'workspace-2',

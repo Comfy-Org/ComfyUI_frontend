@@ -282,11 +282,6 @@ const NEW_TEAM_ANNUAL_SUBSCRIPTION = {
   new_plan: TEAM_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
-const TEAM_ANNUAL_UPGRADE = {
-  ...NEW_TEAM_ANNUAL_SUBSCRIPTION,
-  transition_type: 'upgrade',
-} satisfies PreviewSubscribeResponse
-
 const TEAM_MONTHLY_UPGRADE = {
   allowed: true,
   transition_type: 'upgrade',
@@ -880,7 +875,12 @@ test.describe('Pricing table deep link', { tag: '@cloud' }, () => {
       route.fulfill(jsonRoute(TEAM_CATALOG_PLANS)),
     )
     await page.route('**/api/billing/preview-subscribe', (route) =>
-      route.fulfill(jsonRoute(TEAM_ANNUAL_UPGRADE)),
+      route.fulfill(
+        jsonRoute({
+          ...NEW_TEAM_ANNUAL_SUBSCRIPTION,
+          transition_type: 'upgrade',
+        } satisfies PreviewSubscribeResponse),
+      ),
     )
     await page.route('**/api/billing/subscribe', (route) => {
       subscribeRequests.push(route.request())
