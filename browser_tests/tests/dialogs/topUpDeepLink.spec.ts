@@ -127,6 +127,9 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
     await dialog.openFromTopupLink()
 
     await dialog.expectTaxClassificationRefusal()
+    await dialog.amountInput.fill('3')
+    await expect(dialog.amountError).toBeVisible()
+    await dialog.expectTaxClassificationRefusal()
     expect(attempts).toEqual([])
   })
 

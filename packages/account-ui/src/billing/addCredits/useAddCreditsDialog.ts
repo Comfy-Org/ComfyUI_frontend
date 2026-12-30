@@ -32,7 +32,10 @@ export type AddCreditsQuoteResult =
       /** Served `hosted_checkout_required`: Stripe adds tax at checkout, so the amount is pre-tax. */
       readonly hostedCheckoutRequired?: boolean
     }
-  | { readonly status: 'error'; readonly refusal?: AddCreditsRefusal }
+  | {
+      readonly status: 'error'
+      readonly refusal?: typeof TOPUP_TAX_REFUSAL.refusal
+    }
 
 export type AddCreditsCheckoutResult =
   | { readonly status: 'ok'; readonly url: string }
@@ -78,7 +81,7 @@ export interface AddCreditsPorts {
 export type AddCreditsQuote =
   | { readonly status: 'loading' }
   | Extract<AddCreditsQuoteResult, { status: 'ok' }>
-  | { readonly status: 'unavailable'; readonly refusal?: AddCreditsRefusal }
+  | { readonly status: 'unavailable' }
 
 export interface AddCreditsDialogOptions {
   readonly ports: AddCreditsPorts
@@ -186,11 +189,25 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   const autoTopUpRequest = (): AddCreditsAutoTopUpRequest =>
     toValue(options.autoTopUp) ?? { kind: 'not_offered' }
 
-  const pickedView = computed(() =>
-    state.value.step === 'amount' || state.value.step === 'opening'
-      ? viewAddCreditsAmount(state.value, toValue(options.facts))
-      : undefined,
-  )
+  const taxClassificationRefused = shallowRef(false)
+  const visibleState = computed<AddCreditsState>(() => {
+    const current = state.value
+    if (!taxClassificationRefused.value) return current
+    if (
+      current.step === 'amount' ||
+      current.step === 'checkout_opened' ||
+      (current.step === 'checkout_blocked' && current.checkoutUrl === undefined)
+    )
+      return { ...current, refusal: TOPUP_TAX_REFUSAL.refusal }
+    return current
+  })
+
+  const pickedView = computed(() => {
+    const current = visibleState.value
+    return current.step === 'amount' || current.step === 'opening'
+      ? viewAddCreditsAmount(current, toValue(options.facts))
+      : undefined
+  })
 
   const quotedCents = computed(() =>
     pickedView.value
@@ -209,12 +226,10 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     readonly key: string
     readonly quote: AddCreditsQuote
   }>()
-  const taxClassificationRefused = shallowRef(false)
   const quote = computed<AddCreditsQuote | undefined>(() => {
     const key = quoteKey.value
     if (key === undefined) return undefined
-    if (taxClassificationRefused.value)
-      return { status: 'unavailable', refusal: TOPUP_TAX_REFUSAL.refusal }
+    if (taxClassificationRefused.value) return { status: 'unavailable' }
     return quoteRead.value?.key === key
       ? quoteRead.value.quote
       : { status: 'loading' }
@@ -222,16 +237,9 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
 
   const amountView = computed(() => {
     const view = pickedView.value
-    if (!view?.canContinue) return view
-    const current = quote.value
-    if (current?.status === 'unavailable' && current.refusal)
-      return {
-        ...view,
-        canContinue: false,
-        notice: { kind: 'refusal' as const, refusal: current.refusal },
-      }
-    return autoTopUpRequest().kind === 'invalid' ||
-      current?.status === 'loading'
+    return view &&
+      (autoTopUpRequest().kind === 'invalid' ||
+        quote.value?.status === 'loading')
       ? { ...view, canContinue: false }
       : view
   })
@@ -265,10 +273,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
         taxClassificationRefused.value = true
       quoteRead.value = {
         key,
-        quote:
-          result.status === 'ok'
-            ? result
-            : { ...result, status: 'unavailable' },
+        quote: result.status === 'ok' ? result : { status: 'unavailable' },
       }
     },
     { immediate: true },
@@ -422,14 +427,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   })
 
   return {
-    state: computed<AddCreditsState>(() =>
-      taxClassificationRefused.value &&
-      (state.value.step === 'checkout_opened' ||
-        (state.value.step === 'checkout_blocked' &&
-          state.value.checkoutUrl === undefined))
-        ? { ...state.value, refusal: TOPUP_TAX_REFUSAL.refusal }
-        : state.value,
-    ),
+    state: visibleState,
     amountView,
     pickedCents: computed(() => pickedView.value?.amountCents),
     quote,

@@ -604,6 +604,57 @@ describe('AddCreditsDialog Continue while a quote is loading', () => {
     await waitFor(() => expect(continueButton()).toBeEnabled())
   })
 
+  it('keeps tax support visible when editing through an invalid and empty amount', async () => {
+    const { ports, user, rerender } = renderHeld({ quoteScope: 'workspace-a' })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+
+    await user.type(field(), '4')
+    expect(field()).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByTestId('add-credits-amount-error')).toHaveTextContent(
+      'Minimum is $5.',
+    )
+    expect(notice()).toHaveTextContent(/tax category/)
+    expect(continueButton()).toBeDisabled()
+
+    await user.clear(field())
+    expect(within(notice()).getByRole('link')).toHaveAttribute(
+      'href',
+      SUPPORT_URL,
+    )
+    expect(continueButton()).toBeDisabled()
+    expect(ports.quotes).toEqual([5000])
+
+    await rerender({ quoteScope: 'workspace-b' })
+    expect(screen.queryByTestId('add-credits-notice')).toBeNull()
+    expect(continueButton()).toBeDisabled()
+  })
+
+  it('keeps a pending bank verification ahead of the tax refusal during edits', async () => {
+    const { ports, user, rerender } = renderHeld()
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    await user.type(field(), '4')
+
+    await rerender({
+      pendingTopup: {
+        kind: 'needs_verification',
+        verifyUrl: 'https://bank.example/3ds',
+      },
+    })
+
+    expect(notice()).toHaveTextContent('Your payment needs verification')
+    expect(screen.getByRole('link', { name: /Verify payment/ })).toBeVisible()
+    expect(field()).toBeDisabled()
+    expect(screen.queryByTestId('add-credits-continue')).toBeNull()
+  })
+
   it('waits for the edited amount quote and ignores the superseded one', async () => {
     const { ports, user } = renderHeld()
     await user.click(preset('$25'))
