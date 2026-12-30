@@ -86,6 +86,7 @@ const EVENTS = {
   tabBlocked: { type: 'tab_blocked', amountCents: 5000 },
   refused: { type: 'checkout_refused', refusal: FAILED },
   abandoned: { type: 'checkout_abandoned' },
+  scopeChanged: { type: 'checkout_scope_changed' },
   followed: { type: 'blocked_link_followed' },
   landed: { type: 'payment_landed' },
   landedOfferingAutoTopUp: {
@@ -208,6 +209,19 @@ describe('reduceAddCredits', () => {
       step: 'amount',
       amount: { kind: 'custom', input: '40' },
     })
+  })
+
+  it('clears only the previous workspace tax refusal on an opened checkout', () => {
+    const taxRefused = reduceAddCredits(STATES.reopening, {
+      type: 'checkout_refused',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    const failed = reduceAddCredits(STATES.reopening, EVENTS.refused)
+
+    expect(reduceAddCredits(taxRefused, EVENTS.scopeChanged)).toStrictEqual(
+      STATES.opened,
+    )
+    expect(reduceAddCredits(failed, EVENTS.scopeChanged)).toStrictEqual(failed)
   })
 
   it('starts on the amount step', () => {

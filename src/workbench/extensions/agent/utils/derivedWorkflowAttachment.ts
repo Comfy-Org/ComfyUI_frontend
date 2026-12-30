@@ -9,6 +9,37 @@ const PNG_TEXT_CHUNKS = new Set(['tEXt', 'comf', 'iTXt'])
 
 export const DERIVED_WORKFLOW_SOURCE_PREFIX = 'derived-workflow:'
 
+/**
+ * Why one lift attempt ended the way it did.
+ *
+ * `no_workflow` is the overwhelmingly common and entirely healthy case, so a
+ * bare lifted/not-lifted counter would say nothing: it would bury a parser
+ * regression under every ordinary photo someone attaches. `prompt_only` is the
+ * image that carries an API-format `prompt` and no editor graph, which is the
+ * case BE-4259 owns and the one worth sizing before anyone builds it.
+ * `not_editor_workflow` is a `workflow` entry that parses but is not an editor
+ * graph.
+ */
+export type EmbeddedWorkflowLiftOutcome =
+  | 'lifted'
+  | 'unsupported_type'
+  | 'oversized_metadata'
+  | 'unreadable_metadata'
+  | 'parser_error'
+  | 'no_workflow'
+  | 'prompt_only'
+  | 'too_large'
+  | 'parse_error'
+  | 'not_editor_workflow'
+  | 'serialize_error'
+
+/** One lift attempt. Counts and reason codes only: never the graph or the file name. */
+export interface EmbeddedWorkflowLiftReport {
+  outcome: EmbeddedWorkflowLiftOutcome
+  /** Serialized workflow size, set only when that size is known and meaningful. */
+  workflowBytes?: number
+}
+
 function stripExtension(name: string): string {
   return name.replace(/\.[^./\\]+$/, '') || name
 }
@@ -63,17 +94,27 @@ function readPngChunk(
   }
 }
 
-function isBoundedPngTextChunk(bytes: Uint8Array, chunk: PngChunk): boolean {
-  if (!PNG_TEXT_CHUNKS.has(chunk.type)) return true
+type PngPreflight = 'ok' | 'oversized_metadata' | 'unreadable_metadata'
+
+function preflightPngTextChunk(
+  bytes: Uint8Array,
+  chunk: PngChunk,
+): PngPreflight {
+  if (!PNG_TEXT_CHUNKS.has(chunk.type)) return 'ok'
   if (chunk.dataEnd - chunk.dataStart > MAX_WORKFLOW_METADATA_BYTES)
-    return false
+    return 'oversized_metadata'
   const keywordLength = bytes
     .subarray(chunk.dataStart, chunk.dataEnd)
     .indexOf(0)
-  if (keywordLength < 0) return false
-  return (
-    chunk.type !== 'iTXt' || bytes[chunk.dataStart + keywordLength + 1] !== 1
-  )
+  if (keywordLength < 0) return 'unreadable_metadata'
+  if (chunk.type !== 'iTXt') return 'ok'
+  const flagIndex = chunk.dataStart + keywordLength + 1
+  if (bytes[flagIndex] === 1) return 'unreadable_metadata'
+  // Uncompressed iTXt: flag, method, language\0, translated keyword\0, text.
+  const fields = bytes.subarray(flagIndex + 2, chunk.dataEnd)
+  const languageEnd = fields.indexOf(0)
+  if (languageEnd < 0) return 'unreadable_metadata'
+  return fields.indexOf(0, languageEnd + 1) < 0 ? 'unreadable_metadata' : 'ok'
 }
 
 function hasPngSignature(bytes: Uint8Array): boolean {
@@ -83,25 +124,64 @@ function hasPngSignature(bytes: Uint8Array): boolean {
   )
 }
 
-async function hasBoundedPngMetadata(file: File): Promise<boolean> {
-  if (file.type !== 'image/png') return true
+async function preflightPngMetadata(file: File): Promise<PngPreflight> {
+  if (file.type !== 'image/png') return 'ok'
   const bytes = new Uint8Array(await file.arrayBuffer())
-  if (!hasPngSignature(bytes)) return true
+  if (!hasPngSignature(bytes)) return 'ok'
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   let offset = PNG_CHUNK_START_OFFSET
   while (offset < bytes.length) {
     const chunk = readPngChunk(bytes, view, offset)
-    if (!chunk || !isBoundedPngTextChunk(bytes, chunk)) return false
-    if (chunk.type === 'IEND') return true
+    if (!chunk) return 'unreadable_metadata'
+    const verdict = preflightPngTextChunk(bytes, chunk)
+    if (verdict !== 'ok') return verdict
+    if (chunk.type === 'IEND') return 'ok'
     offset = chunk.nextOffset
   }
-  return false
+  return 'unreadable_metadata'
 }
 
+/** An API-format prompt maps node ids to objects that each name a `class_type`. */
+function looksLikeApiPrompt(value: unknown): boolean {
+  let prompt = value
+  if (typeof prompt === 'string') {
+    try {
+      prompt = parseJsonWithNonFinite(prompt)
+    } catch {
+      return false
+    }
+  }
+  if (typeof prompt !== 'object' || prompt === null || Array.isArray(prompt))
+    return false
+  const nodes = Object.values(prompt)
+  return (
+    nodes.length > 0 &&
+    nodes.every(
+      (node) =>
+        typeof node === 'object' &&
+        node !== null &&
+        'class_type' in node &&
+        typeof node.class_type === 'string',
+    )
+  )
+}
+
+/**
+ * Lift the workflow out of an image, reporting why when nothing comes back.
+ *
+ * `report` is optional and additive on purpose: every existing caller keeps the
+ * plain `File | undefined` contract, and the user-visible behavior is unchanged.
+ * Failure stays silent to the user; it stops being silent to us.
+ */
 export async function deriveWorkflowFile(
   file: File,
+  report?: (lift: EmbeddedWorkflowLiftReport) => void,
 ): Promise<File | undefined> {
-  if (!canCarryEmbeddedWorkflow(file)) return undefined
+  const fail = (outcome: EmbeddedWorkflowLiftOutcome): undefined => {
+    report?.({ outcome })
+    return undefined
+  }
+  if (!canCarryEmbeddedWorkflow(file)) return fail('unsupported_type')
 
   const parserFile =
     file.type === '' || file.type === 'application/octet-stream'
@@ -111,36 +191,49 @@ export async function deriveWorkflowFile(
         })
       : file
 
-  if (!(await hasBoundedPngMetadata(parserFile))) return undefined
+  const preflight = await preflightPngMetadata(parserFile)
+  if (preflight !== 'ok') return fail(preflight)
 
   let metadata
   try {
     metadata = await getWorkflowDataFromFile(parserFile)
   } catch {
-    return undefined
+    return fail('parser_error')
   }
 
   const raw = metadata?.workflow
-  if (!raw) return undefined
-  if (typeof raw === 'string' && raw.length > MAX_WORKFLOW_METADATA_BYTES)
-    return undefined
+  if (!raw)
+    return fail(
+      looksLikeApiPrompt(metadata?.prompt) ? 'prompt_only' : 'no_workflow',
+    )
+  if (typeof raw === 'string') {
+    // The ceiling is in bytes; `raw.length` counts UTF-16 code units, which
+    // undercounts any non-ASCII text.
+    const workflowBytes = new TextEncoder().encode(raw).byteLength
+    if (workflowBytes > MAX_WORKFLOW_METADATA_BYTES) {
+      report?.({ outcome: 'too_large', workflowBytes })
+      return undefined
+    }
+  }
 
   let workflow: unknown
   try {
     workflow = parseWorkflow(raw)
   } catch {
-    return undefined
+    return fail('parse_error')
   }
-  if (!looksLikeEditorWorkflow(workflow)) return undefined
+  if (!looksLikeEditorWorkflow(workflow)) return fail('not_editor_workflow')
 
   let serialized: string
   try {
     serialized = JSON.stringify(workflow)
   } catch {
-    return undefined
+    return fail('serialize_error')
   }
 
-  return new File([serialized], derivedWorkflowName(file.name), {
+  const derived = new File([serialized], derivedWorkflowName(file.name), {
     type: 'application/json',
   })
+  report?.({ outcome: 'lifted', workflowBytes: derived.size })
+  return derived
 }

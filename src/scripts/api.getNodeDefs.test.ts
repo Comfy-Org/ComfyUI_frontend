@@ -64,4 +64,25 @@ describe('api.getNodeDefs', () => {
       })
     },
   )
+
+  it('fetches fresh definitions once when the response body is not valid JSON', async () => {
+    vi.spyOn(api, 'fetchApi')
+      .mockResolvedValueOnce(new Response('{\n  "KSampler": {\n      '))
+      .mockResolvedValueOnce(Response.json({ KSampler: { name: 'KSampler' } }))
+
+    api.prefetchNodeDefs()
+
+    await expect(api.getNodeDefs()).resolves.toEqual({
+      KSampler: { name: 'KSampler' },
+    })
+    expect(api.fetchApi).toHaveBeenCalledTimes(2)
+  })
+  it('throws the parse error when the fresh definitions are not valid JSON either', async () => {
+    vi.spyOn(api, 'fetchApi')
+      .mockResolvedValueOnce(new Response('{"KSampler": `'))
+      .mockResolvedValueOnce(new Response('{"KSampler": `'))
+
+    await expect(api.getNodeDefs()).rejects.toBeInstanceOf(SyntaxError)
+    expect(api.fetchApi).toHaveBeenCalledTimes(2)
+  })
 })

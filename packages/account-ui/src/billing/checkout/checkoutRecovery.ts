@@ -25,10 +25,10 @@ export function isVerificationRecoveryActive(
 ): boolean {
   return (
     isVerificationOffered(state) ||
+    Boolean(state.reconciliationOperationId) ||
     (state.embeddedCheckoutEnabled &&
       (state.authenticationState === 'requires_action' ||
-        state.authenticationState === 'failed_retryable' ||
-        Boolean(state.reconciliationOperationId)))
+        state.authenticationState === 'failed_retryable'))
   )
 }
 

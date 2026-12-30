@@ -729,6 +729,173 @@ describe('CheckoutView', () => {
     )
   })
 
+  function promoRefusal(serverCode?: string): PreviewSubscribeResult {
+    return {
+      status: 'error',
+      code: 'REQUEST_FAILED',
+      httpStatus: serverCode === undefined ? 500 : 400,
+      ...(serverCode === undefined
+        ? {}
+        : {
+            serverCode: readBillingErrorCode({
+              code: serverCode,
+              message: 'refused',
+            }),
+          }),
+    }
+  }
+
+  it.for([
+    { checkout: 'untaxed', automaticTax: false },
+    { checkout: 'taxed', automaticTax: true },
+  ])(
+    'lets the customer pay the shown $checkout price once a promo code is deleted or refused',
+    async ({ automaticTax }) => {
+      const value = cardQuote({ automatic_tax: automaticTax, tax_cents: 0 })
+      const fake = await renderCheckout(CHECKOUT_PATH, {
+        preview: { status: 'ok', value },
+      })
+      await screen.findByRole('button', { name: 'Pay and subscribe' })
+      reportAddress('98101')
+      await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+      const box = screen.getByRole('textbox', { name: 'Promo code' })
+
+      await userEvent.type(box, 'WRONG')
+      expect(formProps.value.canSubmit).toBe(false)
+      await userEvent.clear(box)
+      expect(formProps.value.canSubmit).toBe(true)
+
+      await userEvent.type(box, 'WRONG')
+      fake.previewSubscribe.mockResolvedValueOnce(
+        promoRefusal('PROMOTION_CODE_INVALID'),
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
+      await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+
+      await userEvent.type(box, 'X')
+      expect(formProps.value.canSubmit).toBe(false)
+      await userEvent.clear(box)
+      expect(formProps.value.canSubmit).toBe(true)
+
+      reportConfirm('ctoken_1')
+      await waitFor(() =>
+        expect(fake.subscribe).toHaveBeenCalledWith(
+          expect.objectContaining({ quote_id: 'q_1', quote_version: 3 }),
+        ),
+      )
+      expect(fake.subscribe.mock.lastCall?.[0].promotion_code).toBeUndefined()
+    },
+  )
+
+  it('holds Pay when the promo code could not be checked, until it is deleted', async () => {
+    const fake = await renderCheckout()
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    const box = screen.getByRole('textbox', { name: 'Promo code' })
+    await userEvent.type(box, 'SPRING')
+    fake.previewSubscribe.mockResolvedValueOnce(promoRefusal())
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(box).toBeEnabled())
+    expect(formProps.value.canSubmit).toBe(false)
+    await userEvent.clear(box)
+    expect(formProps.value.canSubmit).toBe(true)
+  })
+
+  it.for(['PROMOTION_CODE_INVALID', 'PROMOTION_CODE_INAPPLICABLE'])(
+    'holds Pay when a code refused as %s is applied again unedited and could not be checked',
+    async (refusalCode) => {
+      const fake = await renderCheckout()
+      await screen.findByRole('button', { name: 'Pay and subscribe' })
+      const box = screen.getByRole('textbox', { name: 'Promo code' })
+      const apply = screen.getByRole('button', { name: 'Apply' })
+      await userEvent.type(box, 'LATER')
+      fake.previewSubscribe.mockResolvedValueOnce(promoRefusal(refusalCode))
+      await userEvent.click(apply)
+      await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+
+      fake.previewSubscribe.mockResolvedValueOnce(promoRefusal())
+      await userEvent.click(apply)
+      await waitFor(() => expect(box).toBeEnabled())
+      expect(fake.previewSubscribe).toHaveBeenCalledTimes(3)
+      expect(formProps.value.canSubmit).toBe(false)
+
+      await userEvent.clear(box)
+      expect(formProps.value.canSubmit).toBe(true)
+    },
+  )
+
+  it('lets a plan change go ahead once a typed promo code is deleted', async () => {
+    await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: upgradeQuote() },
+    })
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade',
+    })
+    const box = screen.getByRole('textbox', { name: 'Promo code' })
+    await userEvent.type(box, 'SPRING')
+    expect(confirm).toBeDisabled()
+    await userEvent.clear(box)
+    expect(confirm).toBeEnabled()
+  })
+
+  it('keeps Confirm closed over an unapplied promo code when a tax retry refreshes the quote', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: upgradeQuote({ automatic_tax: true }) },
+    })
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade',
+    })
+    const box = screen.getByRole('textbox', { name: 'Promo code' })
+    await userEvent.type(box, 'UNPRICED')
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: upgradeQuote({ quote_id: 'refreshed' }),
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull(),
+    )
+    expect(box).toHaveValue('UNPRICED')
+    expect(confirm).toBeDisabled()
+    await userEvent.clear(box)
+    expect(confirm).toBeEnabled()
+  })
+
+  it('opens the next plan payable after a promo code was typed on the previous one', async () => {
+    const { router } = await renderCheckout()
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Promo code' }),
+      'SPRING',
+    )
+    expect(formProps.value.canSubmit).toBe(false)
+    const next = CHECKOUT_PATH.replace('creator_monthly', 'pro_monthly')
+    recordBillingEntry(parseBillingEntry(next))
+    await router.push(next)
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Promo code' })).toHaveValue(
+        '',
+      ),
+    )
+    await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+  })
+
+  it('keeps a quote the server called stale unpayable when a typed promo code is deleted', async () => {
+    const fake = await renderCheckout()
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    fake.subscribe.mockResolvedValueOnce({
+      status: 'error',
+      code: 'QUOTE_STALE',
+    })
+    fake.previewSubscribe.mockResolvedValueOnce(promoRefusal())
+    reportConfirm('ctoken_1')
+    await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalledTimes(2))
+    const box = screen.getByRole('textbox', { name: 'Promo code' })
+    await waitFor(() => expect(box).toBeEnabled())
+    await userEvent.type(box, 'X')
+    await userEvent.clear(box)
+    expect(formProps.value.canSubmit).toBe(false)
+  })
+
   it('blocks a taxed embedded upgrade and retries the same plan before confirming', async () => {
     const fake = await renderCheckout(CHECKOUT_PATH, {
       preview: { status: 'ok', value: upgradeQuote({ automatic_tax: true }) },

@@ -10,6 +10,7 @@ import {
   dropLegacyLinkNulls,
   dropLegacyNodeNulls,
   dropLegacySubgraphNulls,
+  normalizeLegacyGroupIds,
 } from './legacyClipboardNulls'
 
 type LegacyWorkflowGraph = Omit<ISerialisedGraph, 'links'> & {
@@ -22,6 +23,7 @@ export function workflowToClipboardItems(
   workflow: WorkflowGraph,
 ): ClipboardItems {
   const graph = structuredClone(workflow)
+  normalizeLegacyGroupIds(graph.groups)
 
   return zClipboardItems.parse({
     nodes: dropLegacyNodeNulls(graph.nodes ?? []),

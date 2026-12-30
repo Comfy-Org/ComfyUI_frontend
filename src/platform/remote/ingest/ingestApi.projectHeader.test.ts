@@ -61,6 +61,29 @@ describe('ingest requestAuth project header', () => {
     expect(auth).not.toHaveProperty('adapter')
   })
 
+  it('keeps a sent top-up observable but blocks another dispatch after cancellation', async () => {
+    const scope = new AbortController()
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      scope.abort()
+      return {
+        data: 'accepted',
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      }
+    })
+    vi.spyOn(axios, 'getAdapter').mockReturnValueOnce(adapter)
+    const auth = await requestAuth({ dispatchSignal: scope.signal })
+    const client = axios.create({ adapter })
+    const response = await client.post('/billing/topup', {}, auth)
+    expect(response.data).toBe('accepted')
+    await expect(client.request(response.config)).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect(adapter).toHaveBeenCalledOnce()
+  })
+
   it('sends no project in the default project', async () => {
     const auth = await requestAuth()
 

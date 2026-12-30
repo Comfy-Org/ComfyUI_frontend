@@ -282,6 +282,11 @@ export class AgentPanel {
       .getByTestId(TestIds.agent.thinkingShortened)
   }
 
+  async expectDownload(label: string) {
+    await expect(this.activityRows).toHaveText([label])
+    await expect(this.activityRows).toBeVisible()
+  }
+
   activityRow(label: string): Locator {
     return this.activityRows.getByText(label, { exact: true })
   }
