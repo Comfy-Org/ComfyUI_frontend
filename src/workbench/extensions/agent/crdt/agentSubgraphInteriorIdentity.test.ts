@@ -86,6 +86,7 @@ const CATALOG: WidgetCatalog = {
 function workflow(
   types: [string, string] = ['prompt', 'prompt'],
   seedOutputs: readonly string[] = [],
+  clash = true,
 ) {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
@@ -108,7 +109,7 @@ function workflow(
   }
   graph.add(createTestSubgraphNode(subgraph, { id: 1 }))
   const serialized = graph.serialize()
-  for (const id of [7, 8])
+  for (const id of clash ? [7, 8] : [])
     serialized.nodes.push({
       ...serialized.nodes[0],
       id,
@@ -119,10 +120,14 @@ function workflow(
   return serialized as unknown as WorkflowJSON
 }
 
-function start(types?: [string, string], seedOutputs?: readonly string[]) {
+function start(
+  types?: [string, string],
+  seedOutputs?: readonly string[],
+  clash = true,
+) {
   const graph = new LGraph()
   onTestFinished(enableSubgraphNodeCreation(graph))
-  const hostDoc = mint(workflow(types, seedOutputs), CATALOG)
+  const hostDoc = mint(workflow(types, seedOutputs, clash), CATALOG)
   const follower = new FollowerDoc()
   const projection = new AgentCrdtProjection(() => graph)
   projection.bind('workflow', follower)
@@ -135,8 +140,9 @@ function start(types?: [string, string], seedOutputs?: readonly string[]) {
   expect(instance).toBeInstanceOf(SubgraphNode)
   const subgraph = instance.subgraph
   // Both interiors were remapped away from the colliding root ids.
-  expect(subgraph.nodes.map((n) => String(n.id))).not.toContain('7')
-  return { graph, hostDoc, subgraph }
+  const ids = subgraph.nodes.map((n) => String(n.id))
+  expect(clash ? ids : []).not.toContain('7')
+  return { graph, hostDoc, subgraph, projection, follower }
 }
 
 type State = ReturnType<typeof start>
@@ -1027,5 +1033,99 @@ describe('subgraph interior identity on reopen', () => {
     send()
     expect(replacement.widgets?.[0]?.value).toBe(55)
     expect(stale.widgets?.[0]?.value).toBe(1)
+  })
+})
+
+describe('document id named for a deleted subgraph interior', () => {
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+  it('keeps its own id for a node that was moved and matches no content', () => {
+    const state = start(['prompt', 'prompt'], undefined, false)
+    stamp(state, '7', '8')
+    const moved = byValue(state, 1)
+    moved.pos = [900, 900]
+    moved.widgets![0].value = 42
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', new FollowerDoc())
+    expect(
+      fresh.docInteriorIdOfLive(
+        state.hostDoc,
+        state.subgraph.id,
+        String(moved.id),
+        moved,
+      ),
+    ).toBe(String(moved.id))
+  })
+
+  it('keeps its own id for one of two identical nodes at one position', () => {
+    const state = start(['prompt', 'prompt'], undefined, false)
+    stamp(state, '7', '8')
+    const [a, b] = state.subgraph.nodes
+    b.pos = [...a.pos]
+    b.widgets![0].value = a.widgets![0].value
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', new FollowerDoc())
+    expect(
+      fresh.docInteriorIdOfLive(
+        state.hostDoc,
+        state.subgraph.id,
+        String(b.id),
+        b,
+      ),
+    ).toBe(String(b.id))
+  })
+
+  it('forgets the pairing of a deleted renumbered interior once its echo is discarded', () => {
+    const state = start()
+    const first = byValue(state, 1)
+    const liveId = String(first.id)
+    state.subgraph.remove(first)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+      1,
+    )
+    state.follower.applyRemoteUpdate(
+      Y.encodeStateAsUpdate(state.hostDoc, state.follower.stateVector()),
+    )
+    state.projection.discardPending('workflow')
+
+    const readded = LiteGraph.createNode('prompt')!
+    readded.id = first.id
+    state.subgraph.add(readded)
+    expect(
+      state.projection.docInteriorIdOfLive(
+        state.hostDoc,
+        state.subgraph.id,
+        liveId,
+        readded,
+      ),
+    ).toBe(liveId)
+  })
+
+  it('refuses a pairing made on content alone, so a delete cannot name the other node', () => {
+    const state = start(['sink', 'sink'])
+    const [left, right] = [...state.subgraph.nodes].sort(
+      (a, b) => a.pos[1] - b.pos[1],
+    )
+    const rightPos: [number, number] = [...right.pos]
+    right.pos = [900, 900]
+    left.pos = rightPos
+    const send = reopen(state)
+    send()
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    const follower = new FollowerDoc()
+    fresh.bind('workflow', follower)
+    const update = Y.encodeStateAsUpdate(state.hostDoc)
+    follower.applyRemoteUpdate(update)
+    fresh.applyFrame({ workflowId: 'workflow', seq: 1, update })
+    const named = fresh.docInteriorIdOfLive(
+      state.hostDoc,
+      state.subgraph.id,
+      String(left.id),
+      left,
+    )
+    // Left is document 7; a content pairing at Right's old position must not
+    // name document 8.
+    expect(named).not.toBe('8')
   })
 })

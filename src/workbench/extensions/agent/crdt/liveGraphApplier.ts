@@ -3093,11 +3093,25 @@ export class LiveGraphApplier {
     docTypes: ReadonlyMap<string, string | undefined> | undefined,
     doc: Y.Doc,
     removed?: LGraphNode,
+    { forDelete = false }: { forDelete?: boolean } = {},
   ): string | undefined {
-    return docIdOfLive(
-      this.peekInteriorMapping(definitionId, docTypes, doc, removed),
-      liveId,
+    const mapping = this.peekInteriorMapping(
+      definitionId,
+      docTypes,
+      doc,
+      removed,
     )
+    const docId = docIdOfLive(mapping, liveId)
+    if (!forDelete) return docId
+    // A deletion follows only a pairing with proof, never a content or count
+    // guess that could name the other of two lookalike nodes.
+    if (docId !== undefined)
+      return mapping && pairedWithoutProof(mapping, docId) ? undefined : docId
+    // A node the pairing left unpaired and no document node claims keeps its
+    // own id: a node this tab added and then moved matches no content.
+    return mapping?.unpaired.has(liveId) && !mapping.has(liveId)
+      ? liveId
+      : undefined
   }
 
   /** {@link pairedLiveInteriorId} without recording a pairing. */
@@ -3113,7 +3127,22 @@ export class LiveGraphApplier {
     )
   }
 
-  /** The recorded pairing of `definitionId`, or a fresh one left unrecorded. */
+  /**
+   * Drops the recorded pairing of document interiors this tab's own echo
+   * deleted, so a node later added under the same live id is not paired with
+   * a document id that no longer exists.
+   */
+  forgetDeletedInteriors(
+    deletes: ReadonlyMap<string, ReadonlySet<string>> | undefined,
+  ): void {
+    if (!deletes) return
+    for (const [definitionId, docIds] of deletes) {
+      const mapping = this.interiorIds.get(definitionId)
+      if (!mapping) continue
+      for (const docId of docIds) mapping.delete(docId)
+    }
+  }
+
   /**
    * The recorded pairing, or a fresh one. `removed`, a node the user just
    * took out of the definition, is paired as if it were still there.

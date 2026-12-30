@@ -527,6 +527,7 @@ export class AgentCrdtProjection {
       types,
       doc,
       removed,
+      { forDelete: true },
     )
   }
 
@@ -846,6 +847,7 @@ export class AgentCrdtProjection {
     const target = this.targets.get(workflowId)
     if (!target) return EMPTY_DELTA
     const changes = target.collector.take()
+    this.applier.forgetDeletedInteriors(changes.interiorDeletes)
     target.reportedPendingNodes.clear()
     target.deferred = 'none'
     this.localWrites
