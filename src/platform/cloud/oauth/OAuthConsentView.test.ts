@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -187,6 +187,19 @@ describe('OAuthConsentView', () => {
     expect(icon).toHaveAttribute(
       'src',
       '/assets/images/comfy-router-mac-icon.png',
+    )
+  })
+
+  it('falls back to the generic icon when the app icon fails to load', async () => {
+    renderConsent({
+      client_display_name: 'Comfy Router for Mac',
+      redirect_uri: 'org.comfy.router.mac://oauth-callback',
+    })
+
+    await fireEvent.error(screen.getByTestId('client-icon'))
+
+    expect(screen.getByTestId('client-icon')).toHaveClass(
+      'icon-[lucide--app-window]',
     )
   })
 

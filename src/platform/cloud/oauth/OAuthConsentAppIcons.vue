@@ -1,12 +1,13 @@
 <template>
   <div class="flex items-center gap-4">
     <img
-      v-if="clientIconSrc"
+      v-if="clientIconSrc && clientIconSrc !== failedIconSrc"
       :src="clientIconSrc"
       alt=""
       class="size-14"
       aria-hidden="true"
       data-testid="client-icon"
+      @error="failedIconSrc = clientIconSrc"
     />
     <div
       v-else
@@ -31,7 +32,11 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { ref } from 'vue'
+
+const { clientIconSrc } = defineProps<{
   clientIconSrc?: string
 }>()
+
+const failedIconSrc = ref<string>()
 </script>
