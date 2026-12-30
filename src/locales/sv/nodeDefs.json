@@ -6443,7 +6443,8 @@
     "description": "Ändrar en befintlig bild utifrån en textprompt.",
     "inputs": {
       "model": {
-        "name": "modell"
+        "name": "modell",
+        "tooltip": "grok-imagine-image-quality och grok-imagine-image-pro har tagits ur bruk av xAI och körs nu som grok-imagine-image-2.0 med låg kvalitet."
       },
       "image": {
         "name": "bild"
@@ -6486,7 +6487,8 @@
         "tooltip": "Textprompten som används för att generera bilden."
       },
       "model": {
-        "name": "modell"
+        "name": "modell",
+        "tooltip": "grok-imagine-image-quality och grok-imagine-image-pro har tagits ur bruk av xAI och körs nu som grok-imagine-image-2.0 med låg kvalitet."
       },
       "seed": {
         "name": "frö",
@@ -6519,7 +6521,8 @@
     "description": "Genererar bilder med Grok utifrån en textprompt.",
     "inputs": {
       "model": {
-        "name": "modell"
+        "name": "modell",
+        "tooltip": "grok-imagine-image-quality och grok-imagine-image-pro har tagits ur bruk av xAI och körs nu som grok-imagine-image-2.0 med låg kvalitet."
       },
       "prompt": {
         "name": "prompt",
@@ -11959,7 +11962,8 @@
     "display_name": "Meshy: bild till modell",
     "inputs": {
       "model": {
-        "name": "modell"
+        "name": "modell",
+        "tooltip": "meshy-7 körs som meshy-7.1."
       },
       "image": {
         "name": "bild"
@@ -12034,7 +12038,8 @@
     "display_name": "Meshy: flera bilder till modell",
     "inputs": {
       "model": {
-        "name": "modell"
+        "name": "modell",
+        "tooltip": "meshy-7 körs som meshy-7.1."
       },
       "images": {
         "name": "bilder"
@@ -12109,7 +12114,8 @@
     "description": "Förfinar en tidigare skapad utkastmodell.",
     "inputs": {
       "model": {
-        "name": "modell"
+        "name": "modell",
+        "tooltip": "meshy-7 körs som meshy-7.1."
       },
       "meshy_task_id": {
         "name": "Meshy-uppgifts-ID"
@@ -12192,7 +12198,8 @@
     "display_name": "Meshy: text till modell",
     "inputs": {
       "model": {
-        "name": "modell"
+        "name": "modell",
+        "tooltip": "meshy-7 körs som meshy-7.1."
       },
       "prompt": {
         "name": "prompt"
@@ -22396,7 +22403,8 @@
         "tooltip": "Ersätter systemprompten i modellens chattmall. Ignoreras när standardmallen inte används."
       },
       "model_state": {
-        "name": "Modelltillstånd"
+        "name": "Modelltillstånd",
+        "tooltip": "Fortsätter konversationen i detta modelltillstånd och utökar den med denna tur. Prompten bör vara en enda texttur."
       }
     },
     "outputs": {
@@ -22409,7 +22417,8 @@
         "tooltip": null
       },
       "2": {
-        "name": "Modelltillstånd"
+        "name": "Modelltillstånd",
+        "tooltip": "En kopia av indatatillståndet utökad med denna tur. Indata lämnas oförändrade."
       }
     }
   },
@@ -23294,7 +23303,8 @@
         "tooltip": "Skala texturerade modeller till deras verkliga storlek i meter. Tripo lagrar storleken som modellens scenomvandling och bakar in den när modellen konverteras, riggas eller mappas om. Ignoreras utan textur."
       },
       "upscale": {
-        "name": "förstora"
+        "name": "förstora",
+        "tooltip": "Skala upp indatabilden före generering (för Text till modell används den genererade konceptbilden). Stor förbättring för bilder under cirka 256 px, liten förbättring över det. Endast med model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -23453,7 +23463,8 @@
         "tooltip": "Skala texturerade modeller till deras verkliga storlek i meter. Tripo lagrar storleken som modellens scenomvandling och bakar in den när modellen konverteras, riggas eller mappas om. Ignoreras utan textur."
       },
       "upscale": {
-        "name": "förstora"
+        "name": "förstora",
+        "tooltip": "Skala upp indatabilden före generering (för Text till modell används den genererade konceptbilden). Stor förbättring för bilder under cirka 256 px, liten förbättring över det. Endast med model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -23964,7 +23975,8 @@
         "tooltip": "Skala texturerade modeller till deras verkliga storlek i meter. Tripo lagrar storleken som modellens scenomvandling och bakar in den när modellen konverteras, riggas eller mappas om. Ignoreras utan textur."
       },
       "upscale": {
-        "name": "förstora"
+        "name": "förstora",
+        "tooltip": "Skala upp indatabilden före generering (för Text till modell används den genererade konceptbilden). Stor förbättring för bilder under cirka 256 px, liten förbättring över det. Endast med model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30571,7 +30583,8 @@
         "tooltip": "Skalar texturerade modeller till sin verkliga storlek i meter. Tripo sparar storleken som modellens scenomvandling och bäddar in den när modellen konverteras, riggas eller återanpassas. Ignoreras utan textur."
       },
       "upscale": {
-        "name": "förstora"
+        "name": "förstora",
+        "tooltip": "Skala upp indatabilden före generering (för Text till modell används den genererade konceptbilden). Stor förbättring för bilder under cirka 256 px, liten förbättring över det. Endast med model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30871,7 +30884,8 @@
         "tooltip": "Skalar texturerade modeller till sin verkliga storlek i meter. Tripo sparar storleken som modellens scenomvandling och bäddar in den när modellen konverteras, riggas eller återanpassas. Ignoreras utan textur."
       },
       "upscale": {
-        "name": "förstora"
+        "name": "förstora",
+        "tooltip": "Skala upp indatabilden före generering (för Text till modell används den genererade konceptbilden). Stor förbättring för bilder under cirka 256 px, liten förbättring över det. Endast med model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -31241,7 +31255,8 @@
   "AceMusicFlashGenerateABC": {
     "inputs": {
       "abc_penalty_window": {
-        "name": "Fönster för ABC-upprepningsstraff"
+        "name": "Fönster för ABC-upprepningsstraff",
+        "tooltip": "Antal senaste token som kontrolleras för upprepning. Noll stänger av straffet."
       },
       "abc_repetition_penalty": {
         "name": "Upprepningsstraff för ABC"
@@ -31268,7 +31283,8 @@
         "name": "längd"
       },
       "loop_depth": {
-        "name": "Slingdjup"
+        "name": "Slingdjup",
+        "tooltip": "Antal pass genom språkmodellens delade lager för varje genererad token."
       },
       "lyrics": {
         "name": "sångtext"
@@ -31368,7 +31384,8 @@
         "name": "Modell"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "speed": {
         "name": "hastighet"
@@ -31399,7 +31416,8 @@
         "name": "Ta bort bakgrundsbrus"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -31426,7 +31444,8 @@
         "name": "Modell"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "strength": {
         "name": "styrka"
@@ -31453,7 +31472,8 @@
         "name": "språk"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "voice": {
         "name": "röst"
@@ -31480,7 +31500,8 @@
         "name": "Styrning efter generering"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "strength": {
         "name": "styrka"
@@ -31555,7 +31576,8 @@
         "name": "Filformat"
       },
       "geometry_quality": {
-        "name": "geometrikvalitet"
+        "name": "geometrikvalitet",
+        "tooltip": "Fin ytstruktur börjar vid hög. Modeller med låg och medelhög nivå är cirka 2 enheter breda, medan hög och däröver är cirka 1."
       },
       "geometry_quality_face_count": {
         "name": "antal ytor"
@@ -31579,7 +31601,8 @@
         "name": "Bild överst"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -31599,7 +31622,8 @@
         "name": "Filformat"
       },
       "geometry_quality": {
-        "name": "geometrikvalitet"
+        "name": "geometrikvalitet",
+        "tooltip": "Fin ytstruktur börjar vid hög. Modeller med låg och medelhög nivå är cirka 2 enheter breda, medan hög och däröver är cirka 1."
       },
       "geometry_quality_face_count": {
         "name": "antal ytor"
@@ -31623,7 +31647,8 @@
         "name": "Bild överst"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "texture_resolution": {
         "name": "texturupplösning"
@@ -31654,7 +31679,8 @@
         "name": "Styrning efter generering"
       },
       "pitch_rate": {
-        "name": "tonhöjd"
+        "name": "tonhöjd",
+        "tooltip": "Tonhöjdsförskjutning i halvtoner."
       },
       "prompt": {
         "name": "prompt"
@@ -31663,7 +31689,8 @@
         "name": "referensläge"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "speech_rate": {
         "name": "talhastighet"
@@ -31689,7 +31716,8 @@
         "name": "Styrning efter generering"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -31711,7 +31739,8 @@
         "name": "Styrning efter generering"
       },
       "pitch_rate": {
-        "name": "tonhöjd"
+        "name": "tonhöjd",
+        "tooltip": "Tonhöjdsförskjutning i halvtoner."
       },
       "prompt": {
         "name": "prompt"
@@ -31720,7 +31749,8 @@
         "name": "referensläge"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "video": {
         "name": "video"
@@ -31746,7 +31776,8 @@
         "name": "Styrning efter generering"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "target_language": {
         "name": "Målspråk"
@@ -31781,10 +31812,12 @@
         "name": "språk"
       },
       "pitch": {
-        "name": "lutning"
+        "name": "lutning",
+        "tooltip": "Tonhöjdsförskjutning i halvtoner."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "speed": {
         "name": "hastighet"
@@ -31904,7 +31937,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "text_prompt": {
         "name": "textprompt"
@@ -31926,13 +31960,15 @@
         "name": "Styrning efter generering"
       },
       "duration": {
-        "name": "längd"
+        "name": "längd",
+        "tooltip": "Vid 2k är maxlängden 14 sekunder."
       },
       "prompt": {
         "name": "prompt"
       },
       "prompt_enhancement": {
-        "name": "Promptförbättring"
+        "name": "Promptförbättring",
+        "tooltip": "auto och ads skriver om prompten för en videoreklam och kan lägga till repliker. general skriver om den för annan video. none återger prompten som den är."
       },
       "reference_audios": {
         "name": "Referensljud"
@@ -31947,7 +31983,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Creatify väljer egen slumpmässighet. Med prompt_enhancement satt till none ger samma indata samma video."
       }
     },
     "outputs": {
@@ -31966,7 +32003,8 @@
         "name": "Styrning efter generering"
       },
       "duration": {
-        "name": "längd"
+        "name": "längd",
+        "tooltip": "Vid 2k är maxlängden 14 sekunder."
       },
       "first_frame": {
         "name": "Första bildrutan"
@@ -31978,13 +32016,15 @@
         "name": "prompt"
       },
       "prompt_enhancement": {
-        "name": "Promptförbättring"
+        "name": "Promptförbättring",
+        "tooltip": "auto och ads skriver om prompten för en videoreklam och kan lägga till repliker. general skriver om den för annan video. none återger prompten som den är."
       },
       "resolution": {
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Creatify väljer egen slumpmässighet. Med prompt_enhancement satt till none ger samma indata samma video."
       }
     },
     "outputs": {
@@ -32102,10 +32142,12 @@
         "name": "upplösning"
       },
       "safety_tolerance": {
-        "name": "säkerhetstolerans"
+        "name": "säkerhetstolerans",
+        "tooltip": "Tolerans för moderering. 0 är striktast."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -32118,7 +32160,8 @@
   "Flux31ImageToVideoNode": {
     "inputs": {
       "aspect_ratio": {
-        "name": "bildförhållande"
+        "name": "bildförhållande",
+        "tooltip": "Bildförhållande för utdata. Med 'auto' väljs det utifrån prompten och eventuella indata."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -32128,20 +32171,24 @@
         "tooltip": "Klipplängd i sekunder."
       },
       "mode": {
-        "name": "läge"
+        "name": "läge",
+        "tooltip": "'quality' ger bäst resultat, särskilt med referenser. 'fast' ger snabbare resultat och kostar mindre per sekund."
       },
       "prompt": {
         "name": "prompt",
         "tooltip": "Hur scenen ska röra sig och låta; prompten tolkas och utökas före generering."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "Upplösning för utdata. Måtten är multiplar av 32, så 720p i 16:9 blir 1280x704."
       },
       "safety_tolerance": {
-        "name": "säkerhetstolerans"
+        "name": "säkerhetstolerans",
+        "tooltip": "Tolerans för moderering. 0 är striktast."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen. FLUX väljer ett eget frö, så resultaten är icke-deterministiska oavsett värdet."
       },
       "start_frame": {
         "name": "startbildruta"
@@ -32157,7 +32204,8 @@
   "Flux31ReferenceToVideoNode": {
     "inputs": {
       "aspect_ratio": {
-        "name": "bildförhållande"
+        "name": "bildförhållande",
+        "tooltip": "Bildförhållande för utdata. Med 'auto' väljs det utifrån prompten och eventuella indata."
       },
       "audios": {
         "name": "Ljud"
@@ -32173,19 +32221,23 @@
         "name": "bilder"
       },
       "mode": {
-        "name": "läge"
+        "name": "läge",
+        "tooltip": "'quality' ger bäst resultat, särskilt med referenser. 'fast' ger snabbare resultat och kostar mindre per sekund."
       },
       "prompt": {
         "name": "prompt"
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "Upplösning för utdata. Måtten är multiplar av 32, så 720p i 16:9 blir 1280x704."
       },
       "safety_tolerance": {
-        "name": "säkerhetstolerans"
+        "name": "säkerhetstolerans",
+        "tooltip": "Tolerans för moderering. 0 är striktast."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen. FLUX väljer ett eget frö, så resultaten är icke-deterministiska oavsett värdet."
       },
       "videos": {
         "name": "videor"
@@ -32201,7 +32253,8 @@
   "Flux31TextToVideoNode": {
     "inputs": {
       "aspect_ratio": {
-        "name": "bildförhållande"
+        "name": "bildförhållande",
+        "tooltip": "Bildförhållande för utdata. Med 'auto' väljs det utifrån prompten och eventuella indata."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
@@ -32211,20 +32264,24 @@
         "tooltip": "Klipplängd i sekunder."
       },
       "mode": {
-        "name": "läge"
+        "name": "läge",
+        "tooltip": "'quality' ger bäst resultat, särskilt med referenser. 'fast' ger snabbare resultat och kostar mindre per sekund."
       },
       "prompt": {
         "name": "prompt",
         "tooltip": "Vad du vill ha, med vanligt språk; prompten tolkas och utökas före generering. Beskriv omgivningsljud, musik och tal var för sig för lagerindelat ljud."
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "Upplösning för utdata. Måtten är multiplar av 32, så 720p i 16:9 blir 1280x704."
       },
       "safety_tolerance": {
-        "name": "säkerhetstolerans"
+        "name": "säkerhetstolerans",
+        "tooltip": "Tolerans för moderering. 0 är striktast."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen. FLUX väljer ett eget frö, så resultaten är icke-deterministiska oavsett värdet."
       }
     },
     "outputs": {
@@ -32251,10 +32308,12 @@
         "tooltip": "Valfri beskrivning av klippet som styr de förbättrade detaljerna. Lämna tomt för neutral uppskalning."
       },
       "safety_tolerance": {
-        "name": "säkerhetstolerans"
+        "name": "säkerhetstolerans",
+        "tooltip": "Tolerans för moderering. 0 är striktast."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen. FLUX väljer ett eget frö, så resultaten är icke-deterministiska oavsett värdet."
       },
       "target_resolution": {
         "name": "målupplösning"
@@ -32274,25 +32333,31 @@
   "GeminiDecisionChoice": {
     "inputs": {
       "audio": {
-        "name": "ljud"
+        "name": "ljud",
+        "tooltip": "Valfritt ljudklipp som kontext för modellen."
       },
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Valfria bilder som kontext för modellen. Upp till 16 bilder."
       },
       "model": {
         "name": "Modell"
       },
       "options": {
-        "name": "Alternativ"
+        "name": "Alternativ",
+        "tooltip": "Ett alternativ per rad, exakt som det skrivs. Lägg till ett alternativ som `other` för indata som inte passar något av dem."
       },
       "question": {
-        "name": "Fråga"
+        "name": "Fråga",
+        "tooltip": "Frågan som alternativen besvarar. Använd kontaktnamnen vid flera indata, till exempel 'Vilken årstid visas i image_1?'"
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       },
       "video": {
-        "name": "video"
+        "name": "video",
+        "tooltip": "Valfritt videoklipp som kontext för modellen."
       }
     },
     "outputs": {
@@ -32301,7 +32366,8 @@
         "tooltip": null
       },
       "1": {
-        "name": "Alternativindex"
+        "name": "Alternativindex",
+        "tooltip": "Det valda alternativets position i listan, med början på 0."
       },
       "2": {
         "name": "Konfidens",
@@ -32319,10 +32385,12 @@
         "name": "Modell"
       },
       "question": {
-        "name": "Fråga"
+        "name": "Fråga",
+        "tooltip": "Vilken bild som ska väljas. Anslut prompten till `text` för att välja bilden som bäst matchar den."
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel prompten som bilderna skapades från."
       }
     },
     "outputs": {
@@ -32340,25 +32408,30 @@
   "GeminiDecisionScore": {
     "inputs": {
       "audio": {
-        "name": "ljud"
+        "name": "ljud",
+        "tooltip": "Valfritt ljudklipp som kontext för modellen."
       },
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Valfria bilder som kontext för modellen. Upp till 16 bilder."
       },
       "model": {
         "name": "Modell"
       },
       "question": {
-        "name": "Fråga"
+        "name": "Fråga",
+        "tooltip": "Vad som ska bedömas på en skala från 1 till 10. Ange vad 1 och 10 betyder, som i exemplet."
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       },
       "threshold": {
         "name": "tröskelvärde"
       },
       "video": {
-        "name": "video"
+        "name": "video",
+        "tooltip": "Valfritt videoklipp som kontext för modellen."
       }
     },
     "outputs": {
@@ -32376,25 +32449,30 @@
   "GeminiDecisionYesNo": {
     "inputs": {
       "audio": {
-        "name": "ljud"
+        "name": "ljud",
+        "tooltip": "Valfritt ljudklipp som kontext för modellen."
       },
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Valfria bilder som kontext för modellen. Upp till 16 bilder."
       },
       "model": {
         "name": "Modell"
       },
       "question": {
-        "name": "Fråga"
+        "name": "Fråga",
+        "tooltip": "En ja/nej-fråga om anslutna data. Formulera den så att ja är fallet du vill agera på. Använd kontaktnamnen vid flera indata, till exempel 'Visar image_2 samma person som image_1?'"
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       },
       "threshold": {
         "name": "tröskelvärde"
       },
       "video": {
-        "name": "video"
+        "name": "video",
+        "tooltip": "Valfritt videoklipp som kontext för modellen."
       }
     },
     "outputs": {
@@ -32440,7 +32518,8 @@
         "name": "svarsformat"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Modellen ignorerar fröet. Ändra det för att köra noden igen med samma indata."
       },
       "system_prompt": {
         "name": "Systemprompt"
@@ -32451,7 +32530,8 @@
     },
     "outputs": {
       "0": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Bilder med samma storlek kommer ut i en batch. Om storlekarna skiljer sig kommer varje bild ut separat och följande noder körs en gång per bild."
       },
       "1": {
         "name": "text",
@@ -32475,7 +32555,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Modellen ignorerar fröet. Ändra det för att köra noden igen med samma indata."
       },
       "system_prompt": {
         "name": "Systemprompt",
@@ -32507,7 +32588,8 @@
     },
     "outputs": {
       "0": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Bilder med samma storlek kommer ut i en batch. Om storlekarna skiljer sig kommer varje bild ut separat och följande noder körs en gång per bild."
       }
     },
     "display_name": "Gemini Nano Banana 3: Skala upp"
@@ -32518,10 +32600,12 @@
         "name": "Styrning efter generering"
       },
       "model": {
-        "name": "Modell"
+        "name": "Modell",
+        "tooltip": "Flash-Lite är snabbare och billigare men kan hoppa över slutet av lång kinesisk eller japansk text och misstolka långa talföljder."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "speaker_1_language_voice": {
         "name": "röst"
@@ -32531,6 +32615,18 @@
       },
       "text": {
         "name": "text"
+      },
+      "speaker_1_language": {
+        "tooltip": "Alla röster kan tala andra språk. I listan grupperas rösterna efter sin ursprungliga accent."
+      },
+      "speaker_1_style": {
+        "tooltip": "Gäller alla repliker för denna talare om en replik inte anger en egen stil."
+      },
+      "speaker_2_language": {
+        "tooltip": "Alla röster kan tala andra språk. I listan grupperas rösterna efter sin ursprungliga accent."
+      },
+      "speaker_2_style": {
+        "tooltip": "Gäller alla repliker för denna talare om en replik inte anger en egen stil."
       }
     },
     "outputs": {
@@ -32546,16 +32642,19 @@
         "name": "Styrning efter generering"
       },
       "language": {
-        "name": "språk"
+        "name": "språk",
+        "tooltip": "Alla röster kan tala andra språk. I listan grupperas rösterna efter sin ursprungliga accent."
       },
       "language_voice": {
         "name": "röst"
       },
       "model": {
-        "name": "Modell"
+        "name": "Modell",
+        "tooltip": "Flash-Lite är snabbare och billigare men kan hoppa över slutet av lång kinesisk eller japansk text och misstolka långa talföljder."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "style": {
         "name": "stil"
@@ -32750,7 +32849,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "speech": {
         "name": "tal",
@@ -32810,19 +32910,28 @@
   "HeyGenDecisionChoice": {
     "inputs": {
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Högst 4 bilder totalt, där varje bild i en batch räknas. De numreras image_1 till image_4 i kontakternas ordning. En batch med 2 bilder i första kontakten blir alltså image_1 och image_2."
       },
       "model": {
         "name": "Modell"
       },
       "options": {
-        "name": "Alternativ"
+        "name": "Alternativ",
+        "tooltip": "Ett alternativ per rad, exakt som det skrivs. Lägg till ett alternativ som `other` för indata som inte passar något av dem."
       },
       "question": {
         "name": "Fråga"
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
+      },
+      "audio_1": {
+        "tooltip": "Ljud på upp till 30 minuter."
+      },
+      "video_1": {
+        "tooltip": "Video på upp till 60 sekunder."
       }
     },
     "outputs": {
@@ -32831,7 +32940,8 @@
         "tooltip": null
       },
       "1": {
-        "name": "Alternativindex"
+        "name": "Alternativindex",
+        "tooltip": "Det valda alternativets position i listan, med början på 0."
       },
       "2": {
         "name": "Konfidens",
@@ -32843,19 +32953,28 @@
   "HeyGenDecisionScore": {
     "inputs": {
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Högst 4 bilder totalt, där varje bild i en batch räknas. De numreras image_1 till image_4 i kontakternas ordning. En batch med 2 bilder i första kontakten blir alltså image_1 och image_2."
       },
       "model": {
         "name": "Modell"
       },
       "question": {
-        "name": "Fråga"
+        "name": "Fråga",
+        "tooltip": "Vad som ska bedömas på en skala från 1 till 10. Ange vad 1 och 10 betyder, som i exemplet."
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       },
       "threshold": {
         "name": "tröskelvärde"
+      },
+      "audio_1": {
+        "tooltip": "Ljud på upp till 30 minuter."
+      },
+      "video_1": {
+        "tooltip": "Video på upp till 60 sekunder."
       }
     },
     "outputs": {
@@ -32873,7 +32992,8 @@
   "HeyGenDecisionYesNo": {
     "inputs": {
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Högst 4 bilder totalt, där varje bild i en batch räknas. De numreras image_1 till image_4 i kontakternas ordning. En batch med 2 bilder i första kontakten blir alltså image_1 och image_2."
       },
       "model": {
         "name": "Modell"
@@ -32882,10 +33002,17 @@
         "name": "Fråga"
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       },
       "threshold": {
         "name": "tröskelvärde"
+      },
+      "audio_1": {
+        "tooltip": "Ljud på upp till 30 minuter."
+      },
+      "video_1": {
+        "tooltip": "Video på upp till 60 sekunder."
       }
     },
     "outputs": {
@@ -32991,7 +33118,8 @@
         "name": "Modell"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "style": {
         "name": "stil"
@@ -33064,7 +33192,8 @@
         "name": "3D-modell"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -33090,7 +33219,8 @@
         "name": "3D-modell"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -33116,16 +33246,19 @@
         "name": "vänster"
       },
       "model_3d": {
-        "name": "3D-modell"
+        "name": "3D-modell",
+        "tooltip": "Valfri GLB-modell, med eller utan textur."
       },
       "pbr": {
-        "name": "PBR"
+        "name": "PBR",
+        "tooltip": "Lägg till en metalliskhets- och grovhetskarta."
       },
       "right": {
         "name": "höger"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -33148,13 +33281,16 @@
         "name": "Modell"
       },
       "model_3d": {
-        "name": "3D-modell"
+        "name": "3D-modell",
+        "tooltip": "Valfri GLB-modell, med eller utan textur."
       },
       "pbr": {
-        "name": "PBR"
+        "name": "PBR",
+        "tooltip": "Lägg till en metalliskhets- och grovhetskarta."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -33303,6 +33439,9 @@
     "outputs": {
       "0": {
         "tooltip": null
+      },
+      "1": {
+        "tooltip": "Kling-ID för ett resultat i 480p. Anslut det till Kling 4.5 Draft to Final för att rendera slutversionen i 1080p."
       }
     },
     "display_name": "Kling 4.5: Bild till video"
@@ -33334,6 +33473,9 @@
     "outputs": {
       "0": {
         "tooltip": null
+      },
+      "1": {
+        "tooltip": "Kling-ID för ett resultat i 480p. Anslut det till Kling 4.5 Draft to Final för att rendera slutversionen i 1080p."
       }
     },
     "display_name": "Kling 4.5: Text till video"
@@ -33387,7 +33529,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "series_amount": {
         "name": "antal i serie"
@@ -33697,7 +33840,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "När fröet ändras körs noden igen. Resultaten från MAGI-2 varierar även med samma frö."
       }
     },
     "outputs": {
@@ -33725,19 +33869,22 @@
         "name": "prompt"
       },
       "reference_audios": {
-        "name": "Referensljud"
+        "name": "Referensljud",
+        "tooltip": "Klipp längre än 30 s kortas till de första 30 s och varje typ kortas till totalt 30 s. Ljud kortare än 2 s fylls ut med tystnad. Video måste vara minst 2 s."
       },
       "reference_images": {
         "name": "referensbilder"
       },
       "reference_videos": {
-        "name": "referensvideor"
+        "name": "referensvideor",
+        "tooltip": "Klipp längre än 30 s kortas till de första 30 s och varje typ kortas till totalt 30 s. Ljud kortare än 2 s fylls ut med tystnad. Video måste vara minst 2 s."
       },
       "resolution": {
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "När fröet ändras körs noden igen. Resultaten från MAGI-2 varierar även med samma frö."
       }
     },
     "outputs": {
@@ -33768,7 +33915,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "När fröet ändras körs noden igen. Resultaten från MAGI-2 varierar även med samma frö."
       }
     },
     "outputs": {
@@ -34080,7 +34228,8 @@
         "name": "prompt"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "size": {
         "name": "storlek"
@@ -34693,58 +34842,71 @@
   "PatinaMaterialExtractNode": {
     "inputs": {
       "basecolor": {
-        "name": "Grundfärg"
+        "name": "Grundfärg",
+        "tooltip": "Generera grundfärgskartan (albedo)."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
       },
       "height": {
-        "name": "höjd"
+        "name": "höjd",
+        "tooltip": "Generera höjd-/förskjutningskartan."
       },
       "image": {
         "name": "bild"
       },
       "image_size": {
-        "name": "Bildstorlek"
+        "name": "Bildstorlek",
+        "tooltip": "Storlek på utdatatexturen. Välj 'custom' för bredd och höjd mellan 512 och 2048. Ett 8K-resultat fås genom att skala upp kartorna 4 gånger."
       },
       "metalness": {
-        "name": "Metalliskhet"
+        "name": "Metalliskhet",
+        "tooltip": "Generera metalliskhetskartan."
       },
       "normal": {
-        "name": "normal"
+        "name": "normal",
+        "tooltip": "Generera normalkartan."
       },
       "num_inference_steps": {
-        "name": "Antal inferenssteg"
+        "name": "Antal inferenssteg",
+        "tooltip": "Antal brusreduceringssteg för texturgenerering."
       },
       "prompt": {
         "name": "prompt"
       },
       "prompt_expansion": {
-        "name": "Promptutökning"
+        "name": "Promptutökning",
+        "tooltip": "Utöka prompten med en språkmodell för rikare texturdetaljer. Avstängt som standard eftersom utökningen omformulerar prompten som ett foto och tenderar att försvaga metalliskhetskartan."
       },
       "roughness": {
-        "name": "grovhet"
+        "name": "grovhet",
+        "tooltip": "Generera grovhetskartan."
       },
       "safety_checker": {
         "name": "Säkerhetskontroll"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Frö för reproducerbar generering."
       },
       "strength": {
         "name": "styrka"
       },
       "tile_size": {
-        "name": "Bildrutestorlek"
+        "name": "Bildrutestorlek",
+        "tooltip": "Plattstorlek i latent rymd (64 = 512 px, 128 = 1024 px)."
       },
       "tile_stride": {
-        "name": "Steglängd för bildrutor"
+        "name": "Steglängd för bildrutor",
+        "tooltip": "Steglängd mellan plattor i latent rymd."
       },
       "tiling_mode": {
-        "name": "Läggningsläge"
+        "name": "Läggningsläge",
+        "tooltip": "Riktning för plattsättning. Alla riktningar, vågrätt eller lodrätt."
       },
       "upscale_factor": {
-        "name": "uppskalningsfaktor"
+        "name": "uppskalningsfaktor",
+        "tooltip": "Sömlös uppskalning av PBR-kartorna med SeedVR. Grundtexturen skalas inte upp."
       }
     },
     "outputs": {
@@ -34782,61 +34944,74 @@
   "PatinaMaterialNode": {
     "inputs": {
       "basecolor": {
-        "name": "Grundfärg"
+        "name": "Grundfärg",
+        "tooltip": "Generera grundfärgskartan (albedo)."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
       },
       "height": {
-        "name": "höjd"
+        "name": "höjd",
+        "tooltip": "Generera höjd-/förskjutningskartan."
       },
       "image": {
         "name": "bild"
       },
       "image_size": {
-        "name": "Bildstorlek"
+        "name": "Bildstorlek",
+        "tooltip": "Storlek på utdatatexturen. Välj 'custom' för bredd och höjd mellan 512 och 2048. Ett 8K-resultat fås genom att skala upp kartorna 4 gånger."
       },
       "mask": {
         "name": "mask"
       },
       "metalness": {
-        "name": "Metalliskhet"
+        "name": "Metalliskhet",
+        "tooltip": "Generera metalliskhetskartan."
       },
       "normal": {
-        "name": "normal"
+        "name": "normal",
+        "tooltip": "Generera normalkartan."
       },
       "num_inference_steps": {
-        "name": "Antal inferenssteg"
+        "name": "Antal inferenssteg",
+        "tooltip": "Antal brusreduceringssteg för texturgenerering."
       },
       "prompt": {
         "name": "prompt"
       },
       "prompt_expansion": {
-        "name": "Promptutökning"
+        "name": "Promptutökning",
+        "tooltip": "Utöka prompten med en språkmodell för rikare texturdetaljer. Avstängt som standard eftersom utökningen omformulerar prompten som ett foto och tenderar att försvaga metalliskhetskartan."
       },
       "roughness": {
-        "name": "grovhet"
+        "name": "grovhet",
+        "tooltip": "Generera grovhetskartan."
       },
       "safety_checker": {
         "name": "Säkerhetskontroll"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Frö för reproducerbar generering."
       },
       "strength": {
         "name": "styrka"
       },
       "tile_size": {
-        "name": "Bildrutestorlek"
+        "name": "Bildrutestorlek",
+        "tooltip": "Plattstorlek i latent rymd (64 = 512 px, 128 = 1024 px)."
       },
       "tile_stride": {
-        "name": "Steglängd för bildrutor"
+        "name": "Steglängd för bildrutor",
+        "tooltip": "Steglängd mellan plattor i latent rymd."
       },
       "tiling_mode": {
-        "name": "Läggningsläge"
+        "name": "Läggningsläge",
+        "tooltip": "Riktning för plattsättning. Alla riktningar, vågrätt eller lodrätt."
       },
       "upscale_factor": {
-        "name": "uppskalningsfaktor"
+        "name": "uppskalningsfaktor",
+        "tooltip": "Sömlös uppskalning av PBR-kartorna med SeedVR. Grundtexturen skalas inte upp."
       }
     },
     "outputs": {
@@ -34877,25 +35052,30 @@
         "name": "Skala ned automatiskt"
       },
       "basecolor": {
-        "name": "Grundfärg"
+        "name": "Grundfärg",
+        "tooltip": "Generera grundfärgskartan (albedo)."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
       },
       "height": {
-        "name": "höjd"
+        "name": "höjd",
+        "tooltip": "Generera höjd-/förskjutningskartan."
       },
       "image": {
         "name": "bild"
       },
       "metalness": {
-        "name": "Metalliskhet"
+        "name": "Metalliskhet",
+        "tooltip": "Generera metalliskhetskartan."
       },
       "normal": {
-        "name": "normal"
+        "name": "normal",
+        "tooltip": "Generera normalkartan."
       },
       "roughness": {
-        "name": "grovhet"
+        "name": "grovhet",
+        "tooltip": "Generera grovhetskartan."
       },
       "safety_checker": {
         "name": "Säkerhetskontroll"
@@ -34937,7 +35117,8 @@
         "name": "Styrning efter generering"
       },
       "duration": {
-        "name": "längd"
+        "name": "längd",
+        "tooltip": "Längden följer ett bildrutemönster. 5 sekunder ger 124 bildrutor, cirka 5,17 sekunder."
       },
       "prompt": {
         "name": "prompt"
@@ -34952,13 +35133,16 @@
         "name": "referensvideor"
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "1080p och högre renderas i 768p och skalas upp en gång. Samma frö i 480p ger en annan video."
       },
       "rewrite_prompt": {
-        "name": "Skriv om prompt"
+        "name": "Skriv om prompt",
+        "tooltip": "Låt Pika utöka prompten först. Samma frö ger då en annan video vid varje körning."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Med rewrite_prompt avstängd upprepar samma frö videon exakt. En lokal körning med samma frö ger ett annat resultat."
       }
     },
     "outputs": {
@@ -34977,7 +35161,8 @@
         "name": "Styrning efter generering"
       },
       "duration": {
-        "name": "längd"
+        "name": "längd",
+        "tooltip": "Längden följer ett bildrutemönster. 5 sekunder ger 124 bildrutor, cirka 5,17 sekunder."
       },
       "first_frame": {
         "name": "Första bildrutan"
@@ -34989,13 +35174,16 @@
         "name": "prompt"
       },
       "resolution": {
-        "name": "upplösning"
+        "name": "upplösning",
+        "tooltip": "1080p och högre renderas i 768p och skalas upp en gång. Samma frö i 480p ger en annan video."
       },
       "rewrite_prompt": {
-        "name": "Skriv om prompt"
+        "name": "Skriv om prompt",
+        "tooltip": "Låt Pika utöka prompten först. Samma frö ger då en annan video vid varje körning."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Med rewrite_prompt avstängd upprepar samma frö videon exakt. En lokal körning med samma frö ger ett annat resultat."
       }
     },
     "outputs": {
@@ -35329,7 +35517,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "video": {
         "name": "video"
@@ -35369,7 +35558,8 @@
         "name": "Styrning efter generering"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Skickas inte till Rodin. Ändra värdet för att köra igen med samma indata."
       },
       "source": {
         "name": "källa"
@@ -35407,7 +35597,8 @@
         "name": "3D-modell"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Skickas inte till Rodin. Ändra värdet för att köra igen med samma indata."
       }
     },
     "outputs": {
@@ -35575,7 +35766,8 @@
         "name": "prompt"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -35617,10 +35809,12 @@
         "name": "Styrning efter generering"
       },
       "face_count": {
-        "name": "antal ytor"
+        "name": "antal ytor",
+        "tooltip": "Ungefärligt mål. Resultatet kan skilja sig."
       },
       "generate_type": {
-        "name": "genereringstyp"
+        "name": "genereringstyp",
+        "tooltip": "Geometrin returneras bara som ett otexturerat nät i GLB, vilket även följer med OBJ-utdata."
       },
       "generate_type_bake_lighting": {
         "name": "Baka in belysning"
@@ -35644,7 +35838,8 @@
         "name": "bild höger"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -35681,10 +35876,12 @@
         "name": "Styrning efter generering"
       },
       "face_count": {
-        "name": "antal ytor"
+        "name": "antal ytor",
+        "tooltip": "Ungefärligt mål. Resultatet kan skilja sig."
       },
       "generate_type": {
-        "name": "genereringstyp"
+        "name": "genereringstyp",
+        "tooltip": "Geometrin returneras bara som ett otexturerat nät i GLB, vilket även följer med OBJ-utdata."
       },
       "generate_type_bake_lighting": {
         "name": "Baka in belysning"
@@ -35700,7 +35897,8 @@
         "tooltip": "Upp till 1 024 tecken."
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "style": {
         "name": "stil"
@@ -35771,7 +35969,8 @@
         "name": "abc"
       },
       "abc_penalty_window": {
-        "name": "Fönster för ABC-upprepningsstraff"
+        "name": "Fönster för ABC-upprepningsstraff",
+        "tooltip": "Antal senaste token som kontrolleras för upprepning. Noll stänger av straffet."
       },
       "abc_repetition_penalty": {
         "name": "Upprepningsstraff för ABC"
@@ -35798,7 +35997,8 @@
         "name": "längd"
       },
       "loop_depth": {
-        "name": "Slingdjup"
+        "name": "Slingdjup",
+        "tooltip": "Antal pass genom språkmodellens delade lager för varje genererad token."
       },
       "lyrics": {
         "name": "sångtext"
@@ -35823,6 +36023,9 @@
       },
       "seed": {
         "name": "Slumpfrö"
+      },
+      "music_penalty_window": {
+        "tooltip": "Antal senaste token som kontrolleras för upprepning. Noll stänger av straffet."
       }
     },
     "outputs": {
@@ -35851,7 +36054,8 @@
         "name": "maxlängd"
       },
       "model_state": {
-        "name": "Modelltillstånd"
+        "name": "Modelltillstånd",
+        "tooltip": "Fortsätter konversationen i detta modelltillstånd och utökar den med denna tur. Prompten bör vara en enda texttur."
       },
       "mtp": {
         "name": "mtp",
@@ -35907,7 +36111,8 @@
         "tooltip": null
       },
       "2": {
-        "name": "Modelltillstånd"
+        "name": "Modelltillstånd",
+        "tooltip": "En kopia av indatatillståndet utökad med denna tur. Indata lämnas oförändrade."
       }
     },
     "display_name": "Generera text"
@@ -35923,10 +36128,12 @@
         "tooltip": null
       },
       "1": {
-        "name": "GLB"
+        "name": "GLB",
+        "tooltip": "Modellen i källmodellens format. FBX för en FBX-källa som ett fyrkantigt nät, annars GLB. GLB och FBX innehåller samma fil."
       },
       "2": {
-        "name": "FBX"
+        "name": "FBX",
+        "tooltip": "Modellen i källmodellens format. FBX för en FBX-källa som ett fyrkantigt nät, annars GLB. GLB och FBX innehåller samma fil."
       },
       "3": {
         "tooltip": null
@@ -35937,7 +36144,8 @@
   "TypeSafeJevChoice": {
     "inputs": {
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Bilderna som frågan gäller. Högst 32 bilder totalt. Fler än 4 skickas i mindre storlek."
       },
       "model": {
         "name": "Modell"
@@ -35946,10 +36154,12 @@
         "name": "Alternativ"
       },
       "question": {
-        "name": "Fråga"
+        "name": "Fråga",
+        "tooltip": "Frågan som alternativen besvarar. Använd kontaktnamnen vid flera indata, till exempel 'Vilken årstid visas i image_1?'"
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       }
     },
     "outputs": {
@@ -35958,10 +36168,12 @@
         "tooltip": null
       },
       "1": {
-        "name": "Alternativindex"
+        "name": "Alternativindex",
+        "tooltip": "Det valda alternativets position i listan, med början på 0."
       },
       "2": {
-        "name": "Konfidens"
+        "name": "Konfidens",
+        "tooltip": "Hur säker Jev är, från 0 (ingen tydlig vinnare) till 1 (säker)."
       }
     },
     "display_name": "TypeSafe Jev: (Val)"
@@ -35975,10 +36187,12 @@
         "name": "Modell"
       },
       "question": {
-        "name": "Fråga"
+        "name": "Fråga",
+        "tooltip": "Vilken bild som ska väljas. Anslut prompten till `text` för att välja bilden som bäst matchar den."
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel prompten som bilderna skapades från."
       }
     },
     "outputs": {
@@ -35986,7 +36200,8 @@
         "name": "index"
       },
       "1": {
-        "name": "Konfidens"
+        "name": "Konfidens",
+        "tooltip": "Hur säker Jev är, från 0 (ingen tydlig vinnare) till 1 (säker)."
       }
     },
     "display_name": "TypeSafe Jev: (Välj bild)"
@@ -35994,16 +36209,19 @@
   "TypeSafeJevScore": {
     "inputs": {
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Bilderna som frågan gäller. Högst 32 bilder totalt. Fler än 4 skickas i mindre storlek."
       },
       "model": {
         "name": "Modell"
       },
       "question": {
-        "name": "Fråga"
+        "name": "Fråga",
+        "tooltip": "Vad som ska bedömas på en skala från 1 till 10. Ange vad 1 och 10 betyder, som i exemplet."
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       },
       "threshold": {
         "name": "tröskelvärde"
@@ -36024,16 +36242,19 @@
   "TypeSafeJevYesNo": {
     "inputs": {
       "images": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": "Bilderna som frågan gäller. Högst 32 bilder totalt. Fler än 4 skickas i mindre storlek."
       },
       "model": {
         "name": "Modell"
       },
       "question": {
-        "name": "Fråga"
+        "name": "Fråga",
+        "tooltip": "En ja/nej-fråga om anslutna data. Formulera den så att ja är fallet du vill agera på. Använd kontaktnamnen vid flera indata, till exempel 'Visar image_2 samma person som image_1?'"
       },
       "text": {
-        "name": "text"
+        "name": "text",
+        "tooltip": "Texten som frågan gäller, till exempel en prompt eller ett LLM-svar."
       },
       "threshold": {
         "name": "tröskelvärde"
@@ -36149,7 +36370,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -36177,7 +36399,8 @@
         "name": "upplösning"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       }
     },
     "outputs": {
@@ -36249,7 +36472,8 @@
         "name": "Modell"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "video": {
         "name": "video"
@@ -36274,7 +36498,8 @@
         "name": "Modell"
       },
       "seed": {
-        "name": "Slumpfrö"
+        "name": "Slumpfrö",
+        "tooltip": "Fröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö."
       },
       "video": {
         "name": "video"
