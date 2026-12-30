@@ -144,6 +144,7 @@ it('fails closed and reports a sanitized warning once when host admission throws
         surface: 'agent',
         tags: { operation: 'admission' },
       },
+      { exact: true },
     ),
   )
 })
@@ -178,6 +179,7 @@ it('warns once when subscription setup or disposal throws', () => {
         surface: 'agent',
         tags: { operation: 'subscribe' },
       },
+      { exact: true },
     ),
   )
 })

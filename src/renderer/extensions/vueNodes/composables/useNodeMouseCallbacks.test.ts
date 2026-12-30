@@ -376,4 +376,35 @@ describe('useNodeMouseCallbacks', () => {
       }),
     )
   })
+
+  it('does not reread callback diagnostic tags on duplicate failures', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('DiagnosticGetter')
+    graph.add(node)
+    const nodeType = `DiagnosticGetter-${++throwingNodeTypes}`
+    const type = vi.fn(() => nodeType)
+    Object.defineProperty(node, 'type', { get: type, configurable: true })
+    const calls: [string, number[]?][] = []
+    recordHover(node, calls)
+    node.onMouseMove = () => {
+      throw new Error('move failed')
+    }
+    createCanvas(graph)
+    await nextTick()
+    const pointer = await renderHoverHost(node.id)
+    pointer.enter()
+    type.mockClear()
+    type.mockImplementationOnce(() => nodeType)
+    type.mockImplementationOnce(() => nodeType)
+    type.mockImplementation(() => {
+      throw new Error('repeated diagnostic read')
+    })
+
+    pointer.move()
+    pointer.move()
+    pointer.leave()
+
+    expect(calls).toEqual([['enter'], ['leave']])
+    expect(type).toHaveBeenCalledTimes(2)
+  })
 })

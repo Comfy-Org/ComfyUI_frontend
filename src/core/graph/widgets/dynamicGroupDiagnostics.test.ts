@@ -12,7 +12,10 @@ import { reportedError } from '@/testing/reportedError'
 import { followedDoc } from '@/workbench/extensions/agent/crdt/__fixtures__/followedDoc'
 import { LiveGraphApplier } from '@/workbench/extensions/agent/crdt/liveGraphApplier'
 
-import { applyRemoteDynamicGroupRowCount } from './dynamicGroupDiagnostics'
+import {
+  applyRemoteDynamicGroupRowCount,
+  reportDynamicGroupRowRefusal,
+} from './dynamicGroupDiagnostics'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
@@ -160,6 +163,23 @@ describe('DynamicGroup row refusal reports', () => {
       rowRefusal('Deduped refusal', 'add_row', 3, 2),
       rowRefusal('Deduped refusal', 'remove_row', 0, 2),
       rowRefusal('Other refusal', 'add_row', 3, 2),
+    ])
+  })
+
+  it('does not inspect the graph again for a duplicate refusal', () => {
+    const node = new LGraphNode('Diagnostic graph', 'DiagnosticGraphGetter')
+    const graph = vi.fn(() => undefined)
+    Object.defineProperty(node, 'graph', { get: graph, configurable: true })
+    reportDynamicGroupRowRefusal(node, 'add_row', 3, 2)
+    graph.mockImplementation(() => {
+      throw new Error('repeated graph read')
+    })
+
+    expect(() =>
+      reportDynamicGroupRowRefusal(node, 'add_row', 4, 2),
+    ).not.toThrow()
+    expect(captureException.mock.calls).toEqual([
+      rowRefusal('DiagnosticGraphGetter', 'add_row', 3, 2),
     ])
   })
 

@@ -3,15 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportedError } from '@/testing/reportedError'
 
-import { useManagerStatePersistence } from './useManagerStatePersistence'
+import type * as ManagerStatePersistence from './useManagerStatePersistence'
 
 vi.unmock(import('@comfyorg/telemetry/reportError'))
-const { configureErrorReporter } =
-  await import('@comfyorg/telemetry/reportError')
 const captureException = vi.fn<ErrorReporterDependencies['captureException']>()
+let useManagerStatePersistence: typeof ManagerStatePersistence.useManagerStatePersistence
 
 describe('useManagerStatePersistence', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    vi.resetModules()
+    const { configureErrorReporter } =
+      await import('@comfyorg/telemetry/reportError')
+    const persistence = await import('./useManagerStatePersistence')
+    useManagerStatePersistence = persistence.useManagerStatePersistence
     configureErrorReporter({
       captureException,
       isSentryEnabled: () => true,

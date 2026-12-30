@@ -28,10 +28,15 @@ defeat suppression and grow retained state without a bound.
 Consume a key on admission rather than successful delivery. This preserves the
 existing reporting latches' behavior when sinks are unavailable or a bounded
 buffer drops a report. Delivery retries for an admitted report keep their
-existing policy. A first reentrant report with a distinct key is console-only
-(unless console logging is disabled) and still consumes its key; it is not
-buffered or delivered to telemetry sinks. An error rejected by
-`markErrorReported` is not admitted and does not consume its key.
+existing policy. A first report with a distinct key raised synchronously during
+Sentry or Datadog delivery is console-only (unless console logging is disabled)
+and still consumes its key; it is not buffered or delivered to telemetry sinks.
+The reentrancy guard ends before Desktop delivery, so a distinct-key report
+raised by the Desktop sink follows normal reporting and delivery. Same-key
+duplicates remain suppressed in either case. An error rejected by
+`markErrorReported` is not admitted and does not consume its key. Identity
+checking does not inspect the cause's prototype; an admitted key stays consumed
+even if normalizing a hostile cause fails.
 
 Keep operation-scoped, recovery-reset, and quota-based reporting outside this
 policy. Do not infer keys from error messages, which can contain user data and

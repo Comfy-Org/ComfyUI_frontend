@@ -65,7 +65,7 @@ const NO_DELIVERY: DeliveryState = {
 }
 const pendingReports: PendingReport[] = []
 const MAX_PENDING_REPORTS = 25
-const reportedErrors = new WeakSet<Error>()
+const reportedErrors = new WeakSet<object>()
 const sentryErrorTypesDeliveredOnce = new Set<string>()
 const admittedOncePerPage = new Set<string>()
 export function markErrorReported(error: Error): void {
@@ -381,7 +381,12 @@ export function reportError(
 ): void {
   const options = withBrowserLevel(cause, reportOptions)
   try {
-    if (cause instanceof Error && reportedErrors.has(cause)) return
+    if (
+      cause !== null &&
+      (typeof cause === 'object' || typeof cause === 'function') &&
+      reportedErrors.has(cause)
+    )
+      return
     if (options.oncePerPage !== undefined) {
       if (admittedOncePerPage.has(options.oncePerPage)) return
       admittedOncePerPage.add(options.oncePerPage)

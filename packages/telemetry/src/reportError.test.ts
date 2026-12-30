@@ -230,6 +230,57 @@ describe('reportError', () => {
     expect(captureDesktopException).toHaveBeenCalledOnce()
   })
 
+  it('suppresses repeated normalization failures for a revoked proxy', async () => {
+    const { reportError } = await loadReportError()
+    installDesktopBridge()
+    const { proxy, revoke } = Proxy.revocable({}, {})
+    revoke()
+    const options = {
+      ...eligible,
+      oncePerPage: 'platform:hostile_failure',
+      logToConsole: false,
+    }
+
+    reportError(proxy, options)
+    reportError(proxy, options)
+    reportError(new Error('same key'), options)
+
+    expect(console.error).toHaveBeenCalledOnce()
+    const [message, failure, cause] = vi.mocked(console.error).mock.calls[0]
+    expect(message).toBe('[reportError] failed to report')
+    expect(failure).toBeInstanceOf(TypeError)
+    expect(cause).toBe(proxy)
+    expect(captureException).not.toHaveBeenCalled()
+    expect(addError).not.toHaveBeenCalled()
+    expect(captureDesktopException).not.toHaveBeenCalled()
+  })
+
+  it('delivers a distinct keyed report raised by the Desktop sink normally', async () => {
+    const { reportError, flushErrorReports } = await loadReportError()
+    installDesktopBridge()
+    const nested = new Error('nested from Desktop')
+    const options = { ...eligible, oncePerPage: 'platform:desktop_nested' }
+    captureDesktopException.mockImplementationOnce(() => {
+      reportError(nested, options)
+    })
+
+    reportError(new Error('outer'), {
+      ...eligible,
+      oncePerPage: 'platform:desktop_outer',
+    })
+    reportError(new Error('nested again'), options)
+    flushErrorReports()
+
+    expect(datadogMessages()).toEqual(['outer', 'nested from Desktop'])
+    expect(captureException).toHaveBeenCalledTimes(2)
+    expect(captureDesktopException).toHaveBeenCalledTimes(2)
+    expect(console.error).toHaveBeenCalledTimes(2)
+    expect(console.error).toHaveBeenCalledWith(
+      `${REPORTED_ERROR_PREFIX}resource_load_error`,
+      nested,
+    )
+  })
+
   it('retains a single pending report across duplicates, sink configuration and flushes', async () => {
     sentryLive(false)
     datadogLive(false)

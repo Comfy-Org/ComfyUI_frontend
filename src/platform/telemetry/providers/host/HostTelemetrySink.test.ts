@@ -1419,6 +1419,7 @@ describe('proactive greeting host delivery', () => {
             surface: 'agent',
             tags: { operation: 'enroll' },
           },
+          { exact: true },
         ),
       ],
     },
@@ -1470,6 +1471,7 @@ describe('proactive greeting host delivery', () => {
           surface: 'agent',
           tags: { operation: 'capture' },
         },
+        { exact: true },
       ),
     )
   })

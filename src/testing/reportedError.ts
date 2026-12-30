@@ -9,22 +9,25 @@ export function reportedError(
       'errorType' | 'surface' | 'tags' | 'context' | 'level'
     >
   >,
+  { exact = false }: { exact?: boolean } = {},
 ) {
   const { errorType, surface, tags, context, level } = options
+  const expectedTags = {
+    ...tags,
+    ...(errorType !== undefined ? { error_type: errorType } : {}),
+    ...(surface !== undefined ? { surface } : {}),
+  }
+  const expectedOptions = {
+    ...(errorType !== undefined || surface !== undefined || tags !== undefined
+      ? {
+          tags: exact ? expectedTags : expect.objectContaining(expectedTags),
+        }
+      : {}),
+    ...(context !== undefined || exact ? { extra: context ?? {} } : {}),
+    ...(level !== undefined ? { level } : {}),
+  }
   return [
     error,
-    expect.objectContaining({
-      ...(errorType !== undefined || surface !== undefined || tags !== undefined
-        ? {
-            tags: expect.objectContaining({
-              ...tags,
-              ...(errorType !== undefined ? { error_type: errorType } : {}),
-              ...(surface !== undefined ? { surface } : {}),
-            }),
-          }
-        : {}),
-      ...(context !== undefined ? { extra: context } : {}),
-      ...(level !== undefined ? { level } : {}),
-    }),
+    exact ? expectedOptions : expect.objectContaining(expectedOptions),
   ] as const
 }

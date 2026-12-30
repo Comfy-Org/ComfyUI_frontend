@@ -78,11 +78,12 @@ function reportMouseCallbackFailure(
   node: LGraphNode,
   callback: MouseCallback,
 ) {
+  const nodeType = node.type
   reportError(error, {
     surface: 'graph',
     errorType: 'failure_invoking_node_mouse_callback',
-    oncePerPage: `failure_invoking_node_mouse_callback:${node.type}:${callback}`,
-    tags: { node_type: node.type, callback },
+    oncePerPage: `failure_invoking_node_mouse_callback:${nodeType}:${callback}`,
+    tags: { node_type: nodeType, callback },
   })
 }
 
