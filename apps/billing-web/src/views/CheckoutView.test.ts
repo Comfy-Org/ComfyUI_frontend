@@ -800,6 +800,29 @@ describe('CheckoutView', () => {
     expect(formProps.value.canSubmit).toBe(true)
   })
 
+  it.for(['PROMOTION_CODE_INVALID', 'PROMOTION_CODE_INAPPLICABLE'])(
+    'holds Pay when a code refused as %s is applied again unedited and could not be checked',
+    async (refusalCode) => {
+      const fake = await renderCheckout()
+      await screen.findByRole('button', { name: 'Pay and subscribe' })
+      const box = screen.getByRole('textbox', { name: 'Promo code' })
+      const apply = screen.getByRole('button', { name: 'Apply' })
+      await userEvent.type(box, 'LATER')
+      fake.previewSubscribe.mockResolvedValueOnce(promoRefusal(refusalCode))
+      await userEvent.click(apply)
+      await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+
+      fake.previewSubscribe.mockResolvedValueOnce(promoRefusal())
+      await userEvent.click(apply)
+      await waitFor(() => expect(box).toBeEnabled())
+      expect(fake.previewSubscribe).toHaveBeenCalledTimes(3)
+      expect(formProps.value.canSubmit).toBe(false)
+
+      await userEvent.clear(box)
+      expect(formProps.value.canSubmit).toBe(true)
+    },
+  )
+
   it('lets a plan change go ahead once a typed promo code is deleted', async () => {
     await renderCheckout(CHECKOUT_PATH, {
       preview: { status: 'ok', value: upgradeQuote() },

@@ -317,6 +317,8 @@ watch(preview, () => {
 async function applyPromotionCode(code: string) {
   applyingPromotionCode.value = true
   submitFailure.value = undefined
+  hasUnpricedPromoEdit.value =
+    code.trim() !== (preview.value?.promotion_code ?? '')
   const result = await quotePlan(
     planSlug.value,
     teamCreditStopId.value,
