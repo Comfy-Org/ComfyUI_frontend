@@ -152,7 +152,10 @@ function interiorResolver(doc: Y.Doc, docInteriorId: DocInteriorId) {
   const inputOf = (op: RoutedConnect): InteriorInput | undefined => {
     const definitionId = definitionOf(op.path)
     if (definitionId === undefined || typeof op.to_slot !== 'number') return
-    const nodeId = docId(definitionId, op.to_node)
+    const nodeId =
+      op.path.length === 1
+        ? String(op.to_node)
+        : docId(definitionId, op.to_node)
     if (nodeId === undefined) return
     return { definitionId, nodeId, slot: op.to_slot }
   }

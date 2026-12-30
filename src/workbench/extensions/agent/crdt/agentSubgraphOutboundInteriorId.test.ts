@@ -343,6 +343,33 @@ describe('outbound document id of a live interior', () => {
     expect(state.subgraph.getNodeById(toNodeId(51))!.widgets![0].value).toBe(5)
   })
 
+  it('restores the original feed after rejecting a connection to a renumbered input', () => {
+    const state = start([8], { linked: true })
+    const original = byValue(state, 1)
+    const target = byValue(state, 2)
+    apply(state, peerPrompt(50, 5), 1)
+    state.send()
+    const replacement = byValue(state, 5)
+    const link = replacement.connect(0, target, 0)!
+    expect(target.getInputNode(0)).toBe(replacement)
+    state.projection.revertRejected('workflow', [
+      peerOp(
+        {
+          op: 'connect',
+          path: ['1'],
+          link_id: Number(link.id),
+          from_node: 50,
+          from_slot: 0,
+          to_node: 8,
+          to_slot: 0,
+          link_type: 'NUMBER',
+        },
+        2,
+      ),
+    ])
+    expect(target.getInputNode(0)).toBe(original)
+  })
+
   it('addresses an interior LiteGraph renumbered under its document id', () => {
     const state = start([7])
     const seed = byValue(state, 1)
