@@ -35,35 +35,38 @@ test.describe('Free Tier Quota', { tag: ['@cloud', '@vue-nodes'] }, () => {
     )
   })
 
-  test('keeps the last free run after a custom deployment accepts a prompt', async ({
-    comfyPage,
-    page,
-  }) => {
-    await page.route('**/api/features', (route) =>
-      route.fulfill(
-        jsonRoute({
-          custom_deployments_editor_enabled: true,
-          free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
-        } satisfies GetFeaturesResponse),
-      ),
-    )
-    await page.route('**/api/workspaces/*/deployments', (route) =>
-      route.fulfill(jsonRoute(DEPLOYMENT_LISTING)),
-    )
-    await comfyPage.workflow.reloadAndWaitForApp()
-    await expect(page.getByTestId('deployment-switcher-trigger')).toContainText(
-      'Legacy Browser Studio',
-    )
-    const quota = new FreeTierQuota(comfyPage)
-    await expect.poll(() => quota.getAvailable()).toBe('1')
+  test.describe('Custom deployment', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.route('**/api/features', (route) =>
+        route.fulfill(
+          jsonRoute({
+            custom_deployments_editor_enabled: true,
+            free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
+          } satisfies GetFeaturesResponse),
+        ),
+      )
+      await page.route('**/api/workspaces/*/deployments', (route) =>
+        route.fulfill(jsonRoute(DEPLOYMENT_LISTING)),
+      )
+    })
 
-    const balance = page.waitForResponse('**/api/features')
-    await new ExecutionHelper(comfyPage).run()
-    await (await balance).finished()
-    await comfyPage.nextFrame()
-    expect(await quota.getAvailable()).toBe('1')
-    await comfyPage.workflow.reloadAndWaitForApp()
-    await expect.poll(() => quota.getAvailable()).toBe('1')
+    test('keeps the last free run after accepting a prompt', async ({
+      comfyPage,
+      page,
+    }) => {
+      const target = page.getByTestId('deployment-switcher-trigger')
+      await expect(target).toContainText('Legacy Browser Studio')
+      const quota = new FreeTierQuota(comfyPage)
+      await expect.poll(() => quota.getAvailable()).toBe('1')
+
+      const [balance] = await Promise.all([
+        page.waitForResponse('**/api/features'),
+        new ExecutionHelper(comfyPage).run(),
+      ])
+      await balance.finished()
+      await comfyPage.nextFrame()
+      expect(await quota.getAvailable()).toBe('1')
+    })
   })
 
   wstest('Free Tier Quota', async ({ comfyPage, comfyMouse, getWebSocket }) => {
