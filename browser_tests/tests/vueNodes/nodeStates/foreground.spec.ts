@@ -15,6 +15,7 @@ import {
   screenPixelAt,
   SECOND_MARKER,
 } from '@e2e/fixtures/utils/nodeForeground'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
 test.describe(
   'Vue node foreground hooks',
@@ -99,7 +100,8 @@ test.describe(
     }) => {
       const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
       const target = await nodeIdOfType(comfyPage, 'KSampler')
-      await (await comfyPage.vueNodes.getFixtureByTitle('KSampler')).select()
+      const targetNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+      await targetNode.select()
       await paintCovering(comfyPage, painter, target)
 
       await test.step('the rounded corner outside the frame keeps the marker', async () => {
@@ -138,12 +140,45 @@ test.describe(
         )
       })
 
+      await test.step('bounds moved away by an extension still hide the visible frame', async () => {
+        await comfyPage.page.evaluate((target) => {
+          window.app!.graph.getNodeById(target)!.onBounding = (bounds) => {
+            bounds[0] -= 100_000
+          }
+          window.app!.canvas.setDirty(true, true)
+        }, target)
+        await expect
+          .poll(
+            () =>
+              comfyPage.page.evaluate(
+                (target) =>
+                  window.app!.canvas.visible_nodes.some(
+                    (node) => node.id === target,
+                  ),
+                target,
+              ),
+            { message: 'the canvas culls the node by its moved bounds' },
+          )
+          .toBe(false)
+        await comfyPage.nextFrame()
+        expect(await overlayPixelAt(comfyPage, target, 'center')).toBe(
+          CLEAR_PIXEL,
+        )
+        await comfyPage.page.evaluate((target) => {
+          window.app!.graph.getNodeById(target)!.onBounding = undefined
+          window.app!.canvas.setDirty(true, true)
+        }, target)
+      })
+
       await test.step('a collapsed node hides only its compact header', async () => {
+        await targetNode.toggleCollapse()
+        await expect(
+          comfyPage.page.getByTestId(`node-body-${target}`),
+        ).toBeHidden()
         await comfyPage.page.evaluate(
           ({ painter, target }) => {
             const canvas = window.app!.canvas
             const node = canvas.graph!.getNodeById(target)!
-            node.collapse(true)
             canvas.graph!.getNodeById(painter)!.pos = [
               node.pos[0] + 400,
               node.pos[1],
@@ -225,6 +260,134 @@ test.describe(
       })
     })
 
+    test('a collapsed node hides its footer too', async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
+      await fitToViewInstant(comfyPage)
+      const { painter, subgraph } = await comfyPage.page.evaluate(() => {
+        const graph = window.app!.graph
+        const subgraphNode = graph.nodes.find((node) => node.isSubgraphNode())!
+        const painterNode = window.LiteGraph!.createNode('EmptyLatentImage')!
+        painterNode.pos = [
+          subgraphNode.pos[0] + subgraphNode.size[0] + 40,
+          subgraphNode.pos[1],
+        ]
+        graph.add(painterNode)
+        return { painter: painterNode.id, subgraph: subgraphNode.id }
+      })
+      const subgraphNode = new VueNodeFixture(
+        comfyPage.vueNodes.getNodeLocator(String(subgraph)),
+      )
+      await subgraphNode.toggleCollapse()
+      await expect(
+        comfyPage.page.getByTestId(`node-body-${subgraph}`),
+      ).toBeHidden()
+      await subgraphNode.select()
+      await paintCovering(comfyPage, painter, subgraph)
+
+      await expect
+        .poll(() => overlayPixelAt(comfyPage, subgraph, 'beside'))
+        .toBe(FOREGROUND_MARKER)
+      expect(await overlayPixelAt(comfyPage, subgraph, 'corner')).toBe(
+        CLEAR_PIXEL,
+      )
+    })
+
+    for (const { radius, where, expected } of [
+      { radius: '-4px', where: 'frameCorner', expected: CLEAR_PIXEL },
+      { radius: '50%', where: 'frameInset', expected: FOREGROUND_MARKER },
+    ] as const) {
+      test.describe(`with a ${radius} theme node radius`, () => {
+        test.use({
+          initialSettings: {
+            'Comfy.CustomColorPalettes': {
+              radius_preset: {
+                id: 'radius_preset',
+                name: 'Custom radius',
+                colors: {
+                  node_slot: {},
+                  litegraph_base: {},
+                  comfy_base: {},
+                  theme: { 'node-radius': radius },
+                },
+              },
+            },
+          },
+        })
+
+        test('masks the frame with that radius', async ({ comfyPage }) => {
+          await comfyPage.settings.setSetting(
+            'Comfy.ColorPalette',
+            'radius_preset',
+          )
+          await expect
+            .poll(
+              () =>
+                comfyPage.page.evaluate(() =>
+                  getComputedStyle(document.documentElement).getPropertyValue(
+                    '--node-radius',
+                  ),
+                ),
+              { message: 'the custom palette sets the node radius' },
+            )
+            .toBe(radius)
+          const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
+          const target = await nodeIdOfType(comfyPage, 'KSampler')
+          await (
+            await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+          ).select()
+          await paintCovering(comfyPage, painter, target)
+
+          await expect
+            .poll(() => overlayPixelAt(comfyPage, target, 'beside'))
+            .toBe(FOREGROUND_MARKER)
+          expect(await overlayPixelAt(comfyPage, target, where)).toBe(expected)
+          expect(await overlayPixelAt(comfyPage, target, 'center')).toBe(
+            CLEAR_PIXEL,
+          )
+        })
+      })
+    }
+
+    test('a hook that returns a rejected promise is reported once and stops running', async ({
+      comfyPage,
+    }) => {
+      const rejecting = await nodeIdOfType(comfyPage, 'KSampler')
+      using consoleErrors = collectConsoleErrors(comfyPage.page)
+      await comfyPage.page.evaluate((rejecting) => {
+        Object.assign(window.app!.graph.getNodeById(rejecting)!, {
+          onDrawForeground: async (ctx: CanvasRenderingContext2D) => {
+            const { dataset } = ctx.canvas
+            dataset.rejectingHookCalls = String(
+              Number(dataset.rejectingHookCalls ?? 0) + 1,
+            )
+            throw new Error('async foreground hook failure')
+          },
+        })
+        window.app!.canvas.setDirty(true, true)
+      }, rejecting)
+      const rejectingHookCalls = () =>
+        comfyPage.page.evaluate(
+          () => window.app!.canvas.overlayCanvas!.dataset.rejectingHookCalls,
+        )
+
+      await expect.poll(rejectingHookCalls).toBe('1')
+      await expect
+        .poll(() =>
+          consoleErrors.errors.filter((error) =>
+            error.startsWith(
+              `${REPORTED_ERROR_PREFIX}error_rendering_node_foreground`,
+            ),
+          ),
+        )
+        .toHaveLength(1)
+      await comfyPage.page.evaluate(() =>
+        window.app!.canvas.setDirty(true, true),
+      )
+      await comfyPage.nextFrame()
+      await comfyPage.nextFrame()
+      expect(await rejectingHookCalls()).toBe('1')
+    })
+
     test('a throwing hook that unbalances save and restore does not stop other nodes drawing', async ({
       comfyPage,
     }) => {
@@ -236,31 +399,53 @@ test.describe(
       ).select()
       await paintMarkers(comfyPage, painter, broken)
       using consoleErrors = collectConsoleErrors(comfyPage.page)
-      await comfyPage.page.evaluate((broken) => {
-        window.app!.graph.getNodeById(broken)!.onDrawForeground = (ctx) => {
-          const { dataset } = ctx.canvas
-          dataset.brokenHookCalls = String(
-            Number(dataset.brokenHookCalls ?? 0) + 1,
-          )
-          ctx.fillStyle = '#f00'
-          ctx.fillRect(0, 0, 20, 20)
-          ctx.restore()
-          ctx.restore()
-          ctx.restore()
-          ctx.translate(10_000, 10_000)
-          ctx.save()
-          ctx.save()
-          throw new Error('foreground hook failure')
-        }
-        window.app!.canvas.setDirty(true, true)
-      }, broken)
+      await comfyPage.page.evaluate(
+        ({ painter, broken }) => {
+          const graph = window.app!.graph
+          const healthy = graph.getNodeById(painter)!
+          const paint = healthy.onDrawForeground!
+          healthy.onDrawForeground = function (ctx, canvas, element) {
+            paint.call(this, ctx, canvas, element)
+            const { dataset } = ctx.canvas
+            dataset.healthyFrames = `${dataset.healthyFrames ?? ''} ${canvas.frame}`
+          }
+          graph.getNodeById(broken)!.onDrawForeground = (ctx, canvas) => {
+            const { dataset } = ctx.canvas
+            dataset.brokenHookCalls = String(
+              Number(dataset.brokenHookCalls ?? 0) + 1,
+            )
+            dataset.brokenFrame = String(canvas.frame)
+            ctx.fillStyle = '#f00'
+            ctx.fillRect(0, 0, 20, 20)
+            ctx.restore()
+            ctx.restore()
+            ctx.restore()
+            ctx.translate(10_000, 10_000)
+            ctx.save()
+            ctx.save()
+            throw new Error('foreground hook failure')
+          }
+          window.app!.canvas.setDirty(true, true)
+        },
+        { painter, broken },
+      )
       const brokenHookCalls = () =>
         comfyPage.page.evaluate(
           () => window.app!.canvas.overlayCanvas!.dataset.brokenHookCalls,
         )
 
-      await test.step('the healthy node still draws', async () => {
+      await test.step('the healthy node still draws in the same frame', async () => {
         await expect.poll(brokenHookCalls).toBe('1')
+        const { brokenFrame, healthyFrames } = await comfyPage.page.evaluate(
+          () => {
+            const { dataset } = window.app!.canvas.overlayCanvas!
+            return {
+              brokenFrame: dataset.brokenFrame,
+              healthyFrames: (dataset.healthyFrames ?? '').trim().split(' '),
+            }
+          },
+        )
+        expect(healthyFrames).toContain(brokenFrame)
         await expect
           .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
           .toBe(FOREGROUND_MARKER)

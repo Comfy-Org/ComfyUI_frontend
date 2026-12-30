@@ -19,27 +19,54 @@ interface ForegroundStyle {
   titleHeight: number
 }
 
+type FrameRadius = number | DOMPointInit
+
+type FrameRect = [x: number, y: number, width: number, height: number]
+
 interface VueFrameStyle {
-  radius: number
+  radius: (width: number, height: number) => FrameRadius
   collapsedHeight: number
 }
 
 const ROOT_FONT_SIZE_PX = 16
 
+function frameRadius(token: string): VueFrameStyle['radius'] {
+  const length = Math.max(0, parseFloat(token) || 0)
+  if (token.endsWith('%'))
+    return (width, height) => ({
+      x: (width * length) / 100,
+      y: (height * length) / 100,
+    })
+  const px = token.endsWith('rem') ? length * ROOT_FONT_SIZE_PX : length
+  return () => px
+}
+
 function vueFrameStyle(): VueFrameStyle {
   const tokens = useThemeStore().activeTheme.cssTokens
-  const radius = tokens['node-radius'] ?? '0.75rem'
-  const length = parseFloat(radius) || 0
   return {
-    radius: radius.endsWith('rem') ? length * ROOT_FONT_SIZE_PX : length,
+    radius: frameRadius(tokens['node-radius'] ?? '0.75rem'),
     collapsedHeight: themePx(tokens, 'node-header-height'),
   }
 }
 
-function vueFrameRadii(shape: RenderShape | undefined, radius: number) {
+function vueFrameRadii(shape: RenderShape | undefined, radius: FrameRadius) {
   if (shape === RenderShape.BOX) return [0]
   if (shape === RenderShape.CARD) return [radius, 0, radius, 0]
   return [radius]
+}
+
+function vueFrameRect(
+  node: LGraphNode,
+  style: ForegroundStyle,
+  frame: VueFrameStyle,
+): FrameRect {
+  const [x, y] = readNodePosition(node)
+  const [width, height] = node.renderingSize
+  const frameHeight =
+    node.flags.collapsed && height === 0
+      ? frame.collapsedHeight
+      : height + style.titleHeight
+  return [x, y - style.titleHeight, width, frameHeight]
 }
 
 const failedCallbacks = new WeakMap<
@@ -61,41 +88,52 @@ function renderedOpacity(node: LGraphNode, style: ForegroundStyle) {
   )
 }
 
-function frameMayBeVisible(
-  node: LGraphNode,
+function overlapsArea(
+  [x, y, width, height]: FrameRect,
   area: LGraphCanvas['visible_area'],
-  titleHeight: number,
 ) {
-  const bounds = node.renderArea
   return (
-    bounds[0] < area[0] + area[2] &&
-    bounds[0] + bounds[2] > area[0] &&
-    bounds[1] - titleHeight < area[1] + area[3] &&
-    bounds[1] + bounds[3] > area[1]
+    x < area[0] + area[2] &&
+    x + width > area[0] &&
+    y < area[1] + area[3] &&
+    y + height > area[1]
   )
 }
 
 function hideBehind(
   ctx: CanvasRenderingContext2D,
   node: LGraphNode,
-  style: ForegroundStyle,
+  [x, y, width, height]: FrameRect,
   frame: VueFrameStyle,
 ) {
-  const [x, y] = readNodePosition(node)
-  const [width, height] = node.renderingSize
   ctx.globalCompositeOperation = 'destination-out'
   ctx.fillStyle = '#000'
   ctx.beginPath()
   ctx.roundRect(
     x,
-    y - style.titleHeight,
+    y,
     width,
-    node.flags.collapsed ? frame.collapsedHeight : height + style.titleHeight,
-    vueFrameRadii(node.shape, frame.radius),
+    height,
+    vueFrameRadii(node.shape, frame.radius(width, height)),
   )
   ctx.fill()
   ctx.beginPath()
   ctx.globalCompositeOperation = 'source-over'
+}
+
+function disableForeground(
+  canvas: LGraphCanvas,
+  node: LGraphNode,
+  hook: LGraphNode['onDrawForeground'],
+  error: unknown,
+) {
+  failedCallbacks.set(node, hook)
+  canvas.setDirty(true)
+  reportError(error, {
+    surface: 'graph',
+    errorType: 'error_rendering_node_foreground',
+    tags: { node_type: node.type },
+  })
 }
 
 function drawForeground(
@@ -133,15 +171,13 @@ function drawForeground(
     restore.call(ctx)
   }
   try {
-    hook.call(node, ctx, canvas, canvas.canvas)
+    const drawn: unknown = hook.call(node, ctx, canvas, ctx.canvas)
+    if (drawn instanceof Promise)
+      drawn.catch((error: unknown) =>
+        disableForeground(canvas, node, hook, error),
+      )
   } catch (error) {
-    failedCallbacks.set(node, hook)
-    canvas.setDirty(true)
-    reportError(error, {
-      surface: 'graph',
-      errorType: 'error_rendering_node_foreground',
-      tags: { node_type: node.type },
-    })
+    disableForeground(canvas, node, hook, error)
   } finally {
     ctx.save = save
     ctx.restore = restore
@@ -167,9 +203,10 @@ export function drawNodeForegrounds(
   let drewBelow = false
   for (const node of nodesInRenderOrder(graph)) {
     const culled = !visible.has(node)
-    if (culled && !frameMayBeVisible(node, area, style.titleHeight)) continue
+    const rect = vueFrameRect(node, style, frame)
+    if (culled && !overlapsArea(rect, area)) continue
     ctx.setTransform(graphSpace)
-    if (drewBelow) hideBehind(ctx, node, style, frame)
+    if (drewBelow) hideBehind(ctx, node, rect, frame)
     if (culled || !hasForeground(node)) continue
     drawForeground(ctx, canvas, node, style)
     drewBelow = true
