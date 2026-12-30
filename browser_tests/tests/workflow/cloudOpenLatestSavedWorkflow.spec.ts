@@ -2,6 +2,7 @@ import {
   cloudAppFixture as test,
   waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
+import { deferred } from '@e2e/fixtures/utils/agentDeferred'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
@@ -93,3 +94,45 @@ test.describe('Cloud opens latest saved workflow', { tag: '@cloud' }, () => {
     await expect(page.getByRole('tab', { name: 'older-flow' })).toHaveCount(0)
   })
 })
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25958#discussion_r5085101778
+test(
+  'a stalled restore releases the editor and cannot replace a later edit',
+  { tag: '@cloud' },
+  async ({ page }) => {
+    const started = deferred<void>()
+    const release = deferred<void>()
+    await mockCloudBoot(page, {
+      features: { open_latest_saved_workflow_enabled: true },
+      settings: RETURNING_USER_SETTINGS,
+    })
+    await mockSavedWorkflows(page)
+    await page.route('**/api/userdata/*newest-flow.json*', async (route) => {
+      started.resolve()
+      await release.promise
+      await route.fulfill(jsonRoute(BLANK_WORKFLOW))
+    })
+    await bootCloud(page)
+    await page.goto(APP_URL)
+    try {
+      await started.promise
+      const overlay = page.getByTestId('app-loading-overlay')
+      await expect(overlay).toBeVisible()
+      await expect(overlay).toBeHidden({ timeout: 8000 })
+      const prompt = page.locator('textarea:visible').first()
+      await prompt.fill('keep this edit', { timeout: 5000 })
+      const response = page.waitForResponse(
+        '**/api/userdata/*newest-flow.json*',
+      )
+      release.resolve()
+      await (await response).finished()
+      await prompt.blur()
+      await expect(prompt).toHaveValue('keep this edit')
+      await expect(
+        page.getByRole('tab', { name: /Unsaved Workflow/ }),
+      ).toHaveAttribute('aria-selected', 'true')
+    } finally {
+      release.resolve()
+    }
+  },
+)

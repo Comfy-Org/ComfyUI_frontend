@@ -708,6 +708,7 @@ describe('useWorkflowPersistenceV2', () => {
 
       expect(openWorkflowMock).toHaveBeenCalledTimes(1)
       expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        contentTimeoutMs: expect.any(Number),
         isCurrent: expect.any(Function),
       })
       expect(outcome).toBe('restored')
@@ -796,6 +797,7 @@ describe('useWorkflowPersistenceV2', () => {
       await expect(pending).resolves.toBe('restored')
       expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
       expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        contentTimeoutMs: expect.any(Number),
         isCurrent: expect.any(Function),
       })
     })
@@ -856,6 +858,7 @@ describe('useWorkflowPersistenceV2', () => {
       await expect(initializeWorkflow()).resolves.toBe('restored')
       expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
       expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        contentTimeoutMs: expect.any(Number),
         isCurrent: expect.any(Function),
       })
     })
@@ -896,6 +899,7 @@ describe('useWorkflowPersistenceV2', () => {
 
       await expect(pending).resolves.toBe('restored')
       expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        contentTimeoutMs: expect.any(Number),
         isCurrent: expect.any(Function),
       })
     })

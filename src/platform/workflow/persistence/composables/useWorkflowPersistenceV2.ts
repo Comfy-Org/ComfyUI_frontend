@@ -9,7 +9,7 @@
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { tryOnScopeDispose, until, whenever } from '@vueuse/core'
-import { debounce } from 'es-toolkit'
+import { debounce, TimeoutError } from 'es-toolkit'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -421,13 +421,21 @@ export function useWorkflowPersistenceV2() {
     if (candidates.length === 0) return false
     if (useNewUserService().isNewUser() === true) return false
     if (!(await latestSavedEnabledForWorkspace())) return false
+    const deadline = performance.now() + 5_000
     for (const candidate of candidates) {
       if (!isCurrent()) return false
       try {
-        if (await useWorkflowService().openWorkflow(candidate, { isCurrent }))
+        const contentTimeoutMs = deadline - performance.now()
+        if (contentTimeoutMs <= 0) return false
+        if (
+          await useWorkflowService().openWorkflow(candidate, {
+            isCurrent,
+            contentTimeoutMs,
+          })
+        )
           return true
       } catch (error) {
-        if (!isCurrent()) return false
+        if (!isCurrent() || error instanceof TimeoutError) return false
         reportError(error, {
           surface: 'graph',
           errorType: 'failure_opening_latest_saved_workflow',
