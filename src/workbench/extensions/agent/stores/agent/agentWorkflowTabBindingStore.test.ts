@@ -1630,6 +1630,16 @@ describe('agentWorkflowTabBindingStore', () => {
       expect(bindings.workflowIdFor(path)).toBeUndefined()
       await reload(OTHER_GRAPH_ID)
       expect(bindings.workflowIdFor(path)).toBe('wf-saved')
+
+      const renamed = 'workflows/Renamed.json'
+      vi.spyOn(api, 'moveUserData').mockResolvedValue(
+        new Response(JSON.stringify(renamed), { status: 200 }),
+      )
+      await useWorkflowStore().renameWorkflow(tab, renamed)
+      await nextTick()
+      await reload(OTHER_GRAPH_ID)
+      expect(bindings.workflowIdFor(renamed)).toBe('wf-saved')
+      expect(bindings.workflowIdFor(path)).toBeUndefined()
     },
   )
 

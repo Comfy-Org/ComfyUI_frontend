@@ -422,6 +422,7 @@ export const useWorkflowService = () => {
       return
     }
 
+    if (activeWorkflow.hasForeignDraft && !activeWorkflow.isModified) return
     const activeState = activeWorkflow.activeState
     if (!activeState) return
 
@@ -449,6 +450,7 @@ export const useWorkflowService = () => {
           isTemporary: activeWorkflow.isTemporary,
         },
         {
+          baseContent: activeWorkflow.originalContent,
           minUpdatedAt: activeWorkflow.lastModified,
           evictionPolicy: createDraftEvictionPolicy(workflowStore),
         },

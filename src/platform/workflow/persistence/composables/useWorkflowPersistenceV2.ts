@@ -180,6 +180,7 @@ export function useWorkflowPersistenceV2() {
     const activeWorkflow = workflowStore.activeWorkflow
     if (!activeWorkflow) return
 
+    if (activeWorkflow.hasForeignDraft && !activeWorkflow.isModified) return
     const workflowPath = activeWorkflow.path
     const draftKey = projectWorkflowDraftKey(activeWorkflow)
     const cacheKey = persistenceCacheKey(draftKey)
@@ -202,6 +203,7 @@ export function useWorkflowPersistenceV2() {
       workflowJson,
       { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
       {
+        baseContent: activeWorkflow.originalContent,
         minUpdatedAt: activeWorkflow.lastModified,
         evictionPolicy,
       },

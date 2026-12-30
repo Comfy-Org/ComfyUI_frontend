@@ -748,7 +748,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         const sameDocument =
           graphId === undefined ||
           record.graphId === null ||
-          areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
+          matchesDocument(record, tab, graphId)
         if (sameDocument) return [{ workflowId, tab, path, record }]
         boundInstances.delete(workflowId)
         refusedInstances.set(workflowId, {

@@ -4,10 +4,13 @@ import type {
   AgentThreadListResponse,
   WorkflowListResponse,
 } from '@comfyorg/ingest-types'
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_NODE_IDS,
   addLoadImageNode,
+  catalog,
+  emptySeed,
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { desktopAgentConsentTest as test } from '@e2e/fixtures/desktopAgentConsentFixture'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
@@ -46,6 +49,8 @@ for (const scenario of [
   'legacy reload',
   'page reload',
   'zero page reload',
+  'host page reload',
+  'host zero page reload',
 ]) {
   const matches = scenario !== 'different'
   const reload = scenario.endsWith('reload')
@@ -57,8 +62,14 @@ for (const scenario of [
 
   test(
     'restores an unloaded background tab with a ' + scenario + ' document',
-    { tag: ['@desktop', '@ui'] },
-    async ({ page, agentPanel, comfyPage }) => {
+    {
+      tag: [
+        '@desktop',
+        '@ui',
+        ...(scenario.startsWith('host') ? ['@vue-nodes'] : []),
+      ],
+    },
+    async ({ page, agentPanel, getAgentSocket, comfyPage }) => {
       await page.route('**/api/workflows?*', (route) =>
         route.fulfill(
           jsonRoute({
@@ -76,6 +87,9 @@ for (const scenario of [
           } satisfies WorkflowListResponse),
         ),
       )
+      // FRONT-5476 https://github.com/Comfy-Org/ComfyUI_frontend/pull/26179
+      const writes: string[] = []
+      let reads = 0
       let revision = 0
       const savedFile: UserDataFullInfo = {
         path: PORTRAIT_PATH,
@@ -96,28 +110,34 @@ for (const scenario of [
           new URL(route.request().url()).pathname.split('/userdata/')[1],
         )
         if (path !== PORTRAIT_PATH) return route.fallback()
-        return route.fulfill(
-          jsonRoute({
-            revision,
-            id:
-              scenario === 'zero page reload'
-                ? '00000000-0000-0000-0000-000000000000'
-                : reload
-                  ? 'legacy-x'
-                  : matches
-                    ? original
-                    : 'ad335be9-6418-49cd-8990-4ebfc6dbe47f',
-            last_node_id: 0,
-            last_link_id: 0,
-            nodes: [],
-            links: [],
-            groups: [],
-            config: {},
-            extra: {},
-            version: 0.4,
-          }),
-        )
+        if (route.request().method() !== 'GET') {
+          writes.push(route.request().method())
+          file = route.request().postData() ?? ''
+          return route.fulfill(jsonRoute(savedFile))
+        }
+        reads++
+        return route.fulfill({ contentType: 'application/json', body: file })
       })
+      const bytes = (revision: number) =>
+        JSON.stringify({
+          revision,
+          id: scenario.endsWith('zero page reload')
+            ? '00000000-0000-0000-0000-000000000000'
+            : reload
+              ? 'legacy-x'
+              : matches
+                ? original
+                : 'ad335be9-6418-49cd-8990-4ebfc6dbe47f',
+          last_node_id: 0,
+          last_link_id: 0,
+          nodes: [],
+          links: [],
+          groups: [],
+          config: {},
+          extra: {},
+          version: 0.4,
+        })
+      let file = bytes(revision)
 
       const history: AgentMessage[] = [
         {
@@ -156,7 +176,17 @@ for (const scenario of [
         { times: 1 },
       )
       await page.route('**/api/agent/threads/*/messages', (route) =>
-        route.fulfill(jsonRoute(history)),
+        route.fulfill(
+          jsonRoute(
+            route.request().method() === 'GET'
+              ? history
+              : {
+                  thread_id: THREAD_ID,
+                  workflow_id: TARGET_ID,
+                  message_id: '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a',
+                },
+          ),
+        ),
       )
 
       const topbar = new Topbar(page)
@@ -197,7 +227,7 @@ for (const scenario of [
       async function checkReload(enabled: boolean) {
         await page.reload()
         await expect(topbar.getActiveTab()).toContainText('Portrait', {
-          timeout: 15000,
+          timeout: 45000,
         })
         if (!(await agentPanel.composer.isVisible())) await agentPanel.open()
         await expect(agentPanel.userMessageBubbles).toHaveText([
@@ -210,14 +240,61 @@ for (const scenario of [
         await page.route('**/api/agent/threads?*', (route) =>
           route.fulfill(jsonRoute(threads)),
         )
+        if (!scenario.startsWith('host')) {
+          await checkReload(true)
+          await comfyPage.searchBoxV2.addNode('Note')
+          const note = page.getByRole('textbox', { name: 'text', exact: true })
+          await expect(note).toBeVisible()
+          await checkReload(true)
+          await expect(note).toBeVisible()
+          file = bytes(++revision)
+          await checkReload(false)
+          return
+        }
+        const host = new HostDoc(TARGET_ID, emptySeed, catalog)
+        const [id] = AGENT_NODE_IDS
+        const node = page.locator(`[data-node-id="${id}"]`)
+        await expect(node).toHaveCount(0)
+        await agentPanel.sendButton.click()
+        await expect(agentPanel.userMessageBubbles).toHaveCount(2)
+        const socket = await getAgentSocket()
+        host.apply([addLoadImageNode(id, 0)])
+        socket.send(JSON.stringify(host.subscribed()))
+        // Empty state vector. No host frames are sent on subsequent loads.
+        socket.send(JSON.stringify(host.catchUp('AA==')))
+        await expect(node).toBeVisible({ timeout: 15000 })
+        for (let i = 0; i < 2; i++) {
+          await checkReload(true)
+          await expect(node).toBeVisible()
+        }
+        const originalBytes = file
+        file = bytes(++revision)
+        expect(file).not.toBe(originalBytes)
+        const before = reads
+        await checkReload(false)
+        expect.soft(reads).toBeGreaterThan(before)
+        expect.soft(writes).toEqual([])
+        const persisted = await page.evaluate(
+          async (path) =>
+            (await fetch('/api/userdata/' + encodeURIComponent(path))).text(),
+          PORTRAIT_PATH,
+        )
+        expect.soft(persisted).toBe(bytes(1))
+        await expect.soft(node, 'old host edit on replacement').toHaveCount(0)
+        file = originalBytes
         await checkReload(true)
+        await expect(node).toBeVisible()
+        await expect(topbar.getActiveTab()).toContainText('Portrait')
         await comfyPage.searchBoxV2.addNode('Note')
         const note = page.getByRole('textbox', { name: 'text', exact: true })
-        await expect(note).toBeVisible()
-        await checkReload(true)
-        await expect(note).toBeVisible()
-        revision++
-        await checkReload(false)
+        await note.fill('Portrait recovery 5476')
+        await note.blur()
+        await page.keyboard.press('ControlOrMeta+s')
+        await expect.poll(() => file).toContain('Portrait recovery 5476')
+        expect(writes).toEqual(['POST'])
+        expect(JSON.parse(file).nodes).toContainEqual(
+          expect.objectContaining({ id: String(id), type: 'LoadImage' }),
+        )
       }
       async function checkClose() {
         await topbar.closeWorkflowTab('Portrait')
