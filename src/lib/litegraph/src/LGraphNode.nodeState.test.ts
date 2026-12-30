@@ -71,6 +71,7 @@ describe('LGraphNode node-data adoption', () => {
 
     node.setProperty('model', 'rejected')
     expect(node.properties.model).toBe('new')
+    expect(widget.value).toBe('new')
   })
 
   it('configures and round-trips properties through the store authority', () => {
