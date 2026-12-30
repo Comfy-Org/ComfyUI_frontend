@@ -175,7 +175,7 @@ function refusalBody(
     : translate(bodyKey, { wait: waitCopy(wait, translate), support })
 }
 
-function refusalCopy(
+export function refusalCopy(
   refusal: AddCreditsRefusal,
   translate: AddCreditsTranslate,
 ): AddCreditsNoticeCopy {

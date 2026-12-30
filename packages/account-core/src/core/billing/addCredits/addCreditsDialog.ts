@@ -35,6 +35,7 @@ export type AddCreditsState =
       readonly step: 'checkout_blocked'
       readonly amount: AddCreditsAmount
       readonly amountCents: number
+      readonly refusal?: AddCreditsRefusal
       /** `checkout_opened` while an earlier checkout from this dialog can still be paid. */
       readonly origin: 'amount' | 'checkout_opened'
       /** Absent when the checkout URL works once and is requested again from this step. */

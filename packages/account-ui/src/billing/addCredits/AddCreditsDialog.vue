@@ -36,12 +36,10 @@
     </div>
 
     <AddCreditsBlockedStep
-      v-if="blockedUrl !== null"
-      :checkout-url="blockedUrl"
-      :reissues="
-        state.step === 'checkout_blocked' && state.checkoutUrl === undefined
-      "
+      v-if="blockedCheckout"
+      v-bind="blockedCheckout"
       :can-reissue="dialog.canReopen.value"
+      :support-url
       :translate
       :ui
       @follow="dialog.followBlockedLink"
@@ -348,10 +346,17 @@ watch(
 
 const format = computed(() => addCreditsFormat(locale))
 
-const blockedUrl = computed(() => {
+const blockedCheckout = computed(() => {
   const current = state.value
-  if (current.step === 'checkout_blocked') return current.checkoutUrl
-  return current.step === 'opening' && !current.tabReserved ? undefined : null
+  if (current.step === 'checkout_blocked')
+    return {
+      checkoutUrl: current.checkoutUrl,
+      reissues: current.checkoutUrl === undefined,
+      refusal: current.refusal,
+    }
+  if (current.step === 'opening' && !current.tabReserved)
+    return { checkoutUrl: undefined, refusal: undefined }
+  return undefined
 })
 
 const title = computed(() => {
@@ -369,7 +374,7 @@ const title = computed(() => {
       opensIn === 'browser' ? 'opened.titleBrowser' : 'opened.title',
     )
   }
-  return translate(blockedUrl.value === null ? 'title' : 'blocked.title')
+  return translate(blockedCheckout.value ? 'blocked.title' : 'title')
 })
 
 const openedCredits = computed(() => {

@@ -409,10 +409,12 @@ export function useFullPageTopup() {
     return { ...purchaseRecovery(read, requiresNewPurchase), purchase }
   }
 
-  function showTaxRefusalForEndedPurchase(code: string) {
+  function showTaxRefusalForStoppedPurchase(code: string) {
     if (
       !taxClassificationRefused ||
-      (code !== 'PURCHASE_EXPIRED' && code !== 'PURCHASE_SUPERSEDED')
+      (code !== 'PURCHASE_EXPIRED' &&
+        code !== 'PURCHASE_SUPERSEDED' &&
+        code !== PURCHASE_NOT_PAYABLE_HERE)
     )
       return false
     page.value = { kind: 'refused', server: TAX_CLASSIFICATION_REFUSAL.server }
@@ -422,9 +424,10 @@ export function useFullPageTopup() {
   function endPurchase(code: string) {
     purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
-    if (showTaxRefusalForEndedPurchase(code)) return
+    if (showTaxRefusalForStoppedPurchase(code)) return
     if (
       code === 'PURCHASE_SUPERSEDED' ||
+      code === PURCHASE_NOT_PAYABLE_HERE ||
       page.value.kind !== 'capture' ||
       hostedTax.value
     ) {
@@ -457,14 +460,9 @@ export function useFullPageTopup() {
     }
     purchaseOperationId = operationId
     if (recovery.kind === 'ended') return endPurchase(recovery.code)
+    if (recovery.kind === 'restart')
+      return endPurchase(PURCHASE_NOT_PAYABLE_HERE)
     carriedBalanceOffer.value = undefined
-    if (recovery.kind === 'restart') {
-      page.value = {
-        kind: 'refused',
-        server: { code: PURCHASE_NOT_PAYABLE_HERE },
-      }
-      return
-    }
     if (recovery.kind === 'paid') {
       page.value = { kind: 'terminal', attribution: 'settled' }
       if (
@@ -677,7 +675,7 @@ export function useFullPageTopup() {
       page.value.kind === 'refused' &&
       'server' in page.value
     ) {
-      showTaxRefusalForEndedPurchase(page.value.server.code)
+      showTaxRefusalForStoppedPurchase(page.value.server.code)
       return
     }
     if (revisited(page.value)) return dispatch({ type: 'notAllowed' })

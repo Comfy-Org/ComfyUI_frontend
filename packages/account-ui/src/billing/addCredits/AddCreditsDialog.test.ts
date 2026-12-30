@@ -900,6 +900,28 @@ describe('AddCreditsDialog checkout hand-off', () => {
     )
   })
 
+  it('keeps an issued link while a refused refresh blocks creating another checkout', async () => {
+    const { ports, user, rerender } = renderDialog()
+    ports.popupsBlocked = true
+    await user.click(continueButton())
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const link = screen.getByTestId('add-credits-open-checkout')
+    expect(link).toHaveAttribute('href', CHECKOUT_URL)
+    link.addEventListener('click', (event) => event.preventDefault())
+    await user.click(link)
+
+    expect(notice()).toHaveTextContent(/tax category/)
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    expect(ports.checkouts).toHaveLength(1)
+  })
+
   it('offers a plain link to the session when the pop-up is blocked', async () => {
     const { ports, user } = renderDialog()
     ports.popupsBlocked = true
@@ -1109,6 +1131,61 @@ describe('AddCreditsDialog with a single-use checkout', () => {
         name: 'Checkout opened in a new tab',
       }),
     ).toBeVisible()
+  })
+
+  async function refuseBlockedRefresh({
+    ports,
+    user,
+    rerender,
+  }: ReturnType<typeof renderDialog>) {
+    const open = screen.getByTestId('add-credits-open-checkout')
+    expect(open).toBeEnabled()
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+
+    await waitFor(() => expect(notice()).toHaveTextContent(/tax category/))
+    expect(within(notice()).getByRole('link')).toHaveAttribute(
+      'href',
+      SUPPORT_URL,
+    )
+    expect(open).toBeDisabled()
+    expect(screen.queryByText(/open checkout to finish paying/i)).toBeNull()
+    await user.click(open)
+    return open
+  }
+
+  it('shows support after a tax refusal on a blocked popup until the workspace changes', async () => {
+    const dialog = renderDialog({ quoteScope: 'workspace-a' })
+    dialog.ports.singleUseCheckout = true
+    dialog.ports.popupsBlocked = true
+    await dialog.user.click(continueButton())
+
+    const open = await refuseBlockedRefresh(dialog)
+
+    expect(dialog.ports.checkouts).toHaveLength(0)
+    await dialog.rerender({ quoteScope: 'workspace-b' })
+    expect(screen.queryByTestId('add-credits-notice')).toBeNull()
+    expect(open).toBeEnabled()
+  })
+
+  it('shows support for a tax-refused blocked reopen while observing the first payment', async () => {
+    const dialog = renderDialog()
+    const { ports, user, emitted } = dialog
+    ports.singleUseCheckout = true
+    await user.click(continueButton())
+    ports.popupsBlocked = true
+    await user.click(screen.getByTestId('add-credits-reopen'))
+
+    await refuseBlockedRefresh(dialog)
+
+    expect(ports.checkouts).toHaveLength(1)
+    expect(ports.watchStopped).toBe(false)
+    ports.landed?.()
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
   })
 
   it('disables the blocked step Open checkout while top-up is not allowed', async () => {

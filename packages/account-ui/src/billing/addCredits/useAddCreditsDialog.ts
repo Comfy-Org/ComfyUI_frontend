@@ -423,7 +423,10 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
 
   return {
     state: computed<AddCreditsState>(() =>
-      state.value.step === 'checkout_opened' && taxClassificationRefused.value
+      taxClassificationRefused.value &&
+      (state.value.step === 'checkout_opened' ||
+        (state.value.step === 'checkout_blocked' &&
+          state.value.checkoutUrl === undefined))
         ? { ...state.value, refusal: TOPUP_TAX_REFUSAL.refusal }
         : state.value,
     ),

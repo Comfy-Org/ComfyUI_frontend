@@ -1615,6 +1615,41 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     },
   )
 
+  it('shows tax guidance when the purchase read requested a restart before the quote settled', async () => {
+    const { fake } = renderPurchase(
+      purchaseRead('open'),
+      { topupQuote: refusal },
+      `${TOPUP_PATH}&purchase=tpp_another`,
+    )
+
+    await expectSupportOnly()
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
+  it('keeps tax guidance when a refused hosted checkout re-reads a different purchase', async () => {
+    const { fake, purchase } = renderPurchase(purchaseRead('open'), {
+      topupQuote: HOSTED_QUOTE,
+    })
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockImplementation(async () => {
+        purchase.read = {
+          status: 'ok',
+          value: { purchaseId: 'tpp_other', amountCents: 2500, status: 'open' },
+        }
+        return refusal
+      })
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Continue to Stripe Checkout',
+      }),
+    )
+
+    await expectSupportOnly()
+    expect(hosted).toHaveBeenCalledOnce()
+  })
+
   it('keeps a missing purchase distinct from expired or superseded purchases', async () => {
     renderPurchase(purchaseRefused('PURCHASE_NOT_FOUND', 404), {
       topupQuote: refusal,
