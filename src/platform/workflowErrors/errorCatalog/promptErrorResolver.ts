@@ -55,6 +55,24 @@ function partialBatchLine(
   return `${t('subscription.plansLink.budgetRefused.batchQueued', { queued, n: requested }, requested)} ${t('subscription.plansLink.budgetRefused.batchNotRun', { n: requested - queued })}`
 }
 
+function resolveCloudRefusal(error: unknown): ResolvedErrorMessage | undefined {
+  if (promptErrorNeedsGoogleSignIn(error)) {
+    return {
+      displayTitle: t('subscription.plansLink.runRefusedGoogleSignInTitle'),
+      displayMessage: t('subscription.plansLink.runRefusedGoogleSignIn'),
+    }
+  }
+
+  const refusalMessageKey = promptRefusalMessageKey(error)
+  if (refusalMessageKey) {
+    return {
+      displayTitle: t('subscription.plansLink.runRefusedTitle'),
+      displayMessage: t(refusalMessageKey),
+    }
+  }
+  return undefined
+}
+
 export function resolvePromptErrorMessage(
   error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error'],
   context: ErrorResolveContext,
@@ -77,22 +95,8 @@ export function resolvePromptErrorMessage(
     }
   }
 
-  if (context.isCloud && promptErrorNeedsGoogleSignIn(error)) {
-    return {
-      displayTitle: t('subscription.plansLink.runRefusedGoogleSignInTitle'),
-      displayMessage: t('subscription.plansLink.runRefusedGoogleSignIn'),
-    }
-  }
-
-  const refusalMessageKey = context.isCloud
-    ? promptRefusalMessageKey(error)
-    : undefined
-  if (refusalMessageKey) {
-    return {
-      displayTitle: t('subscription.plansLink.runRefusedTitle'),
-      displayMessage: t(refusalMessageKey),
-    }
-  }
+  const refusal = context.isCloud ? resolveCloudRefusal(error) : undefined
+  if (refusal) return refusal
 
   const promptExceptionMessage = getPromptExceptionMessage(error)
   const runtimeMatch = resolveRuntimeCatalogMatch({
