@@ -503,10 +503,13 @@ describe('useSubscriptionCheckout', () => {
     return journey.journey_id
   }
 
-  function holdOperation(overrides: Partial<BillingOperation> = {}) {
+  function holdOperation(...held: Partial<BillingOperation>[]) {
     const store = useBillingOperationStore()
-    const operation = billingOperation(overrides)
-    store.operations = new Map([[operation.opId, operation]])
+    store.operations = new Map(
+      held
+        .map(billingOperation)
+        .map((operation) => [operation.opId, operation]),
+    )
     vi.mocked(store.getOperation).mockImplementation((opId) =>
       store.operations.get(opId),
     )
@@ -3176,6 +3179,24 @@ describe('useSubscriptionCheckout', () => {
         await vi.waitFor(() => expect(confirmStep()).toBeNull())
         expect(screen.queryByRole('link', PLANS_LINK)).toBeNull()
         expect(mockSubscribe).not.toHaveBeenCalled()
+      },
+    )
+
+    it.for(DIALOGS)(
+      'returns the $dialog to the app for a newer payment after the one it followed fails',
+      async ({ open }) => {
+        const failed = { opId: 'op-first', status: 'failed' } as const
+        holdOperation({ opId: 'op-first', phase: 'awaiting_payment_method' })
+        answerPreview('new_subscription')
+        open()
+        await vi.waitFor(() => expect(confirmStep()).toBeVisible())
+        holdOperation(failed)
+        await expectPlansLink("Plans page didn't open")
+
+        holdOperation(failed, { opId: 'op-second', phase: 'in_progress' })
+
+        await vi.waitFor(() => expect(confirmStep()).toBeVisible())
+        expect(screen.queryByRole('link', PLANS_LINK)).toBeNull()
       },
     )
 

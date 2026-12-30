@@ -248,10 +248,14 @@ export function useSubscriptionCheckout(
   const observedSignupOperationId = ref<string | null>(null)
   watch(
     () => {
-      const isSignup = previewData.value?.transition_type === 'new_subscription'
-      if (!isSignup || activeCheckoutOperationId.value) return undefined
+      if (previewData.value?.transition_type !== 'new_subscription') {
+        return undefined
+      }
+      const operation = activeCheckoutOperation.value
+      const hasFailed = operation?.status === 'failed'
+      if (activeCheckoutOperationId.value && !hasFailed) return undefined
       return (
-        activeCheckoutOperation.value ??
+        (hasFailed ? undefined : operation) ??
         subscriptionRail?.unsettledSubscriptionOperation ??
         billingOperationStore.unsettledSubscriptionOperation
       )?.opId
@@ -968,11 +972,11 @@ export function useSubscriptionCheckout(
   }
 
   /**
-   * Team-plan checkout entry. A fresh subscribe has nothing to prorate and shows
-   * the display-only "Confirm your payment" step. An existing subscriber changing
-   * their credit commitment gets a prorated transition preview when the backend
-   * can describe it; until `preview-subscribe` accepts a team stop the attempt
-   * falls back to the same display-only step.
+   * Team-plan checkout entry. When hosted checkout does not open, a fresh
+   * subscribe goes to the Plans link; the "Confirm your payment" step appears
+   * only while an earlier payment is in progress. An existing subscriber changing
+   * their credit commitment gets a prorated transition preview, or an error on
+   * the pricing step when the backend cannot describe the change.
    */
   async function handleSubscribeTeamClick(payload: {
     stop: TeamPlanSelection
