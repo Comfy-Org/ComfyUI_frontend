@@ -28,9 +28,6 @@
               <li v-for="item in list.items" :key="item">{{ item }}</li>
             </ul>
           </section>
-          <p v-if="extraFiles > 0" role="alert" class="m-0 text-destructive">
-            {{ t('assetLineage.export.tooMany', { max, count: extraFiles }) }}
-          </p>
         </div>
         <DialogFooter>
           <Button variant="textonly" @click="emit('close')">
@@ -39,7 +36,6 @@
           <Button
             variant="inverted"
             :loading="exporting || fileCount === undefined"
-            :disabled="extraFiles > 0"
             @click="emit('confirm')"
           >
             {{ t('assetLineage.export.title') }}
@@ -66,8 +62,6 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { MAX_HISTORY_EXPORT_FILES as max } from '@/platform/assets/lineage/exportHistory'
-
 const { open, exporting, fileCount } = defineProps<{
   open: boolean
   exporting: boolean
@@ -78,7 +72,6 @@ const emit = defineEmits<{ confirm: []; close: [] }>()
 
 const { t } = useI18n()
 
-const extraFiles = computed(() => (fileCount ?? 0) - max)
 const intro = computed(() =>
   fileCount === 1
     ? t('assetLineage.export.description')
