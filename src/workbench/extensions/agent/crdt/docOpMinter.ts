@@ -81,6 +81,7 @@ import {
 } from './lifecycleTiming'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
+import { replaceRefusedWrite } from './refusedPromotedWrites'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 import { reportLostEdit } from './reportLostEdit'
 import {
@@ -1635,6 +1636,27 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           findSubgraphByUuid(ownerRoot, event.graphId) !== null,
       })
       return
+    }
+    if (owner?.isSubgraphNode() && owner.graph?.isRootGraph) {
+      if ('reason' in routed && routed.reason === 'layout_drift') {
+        const input = owner.inputs.find((slot) => slot.name === event.name)
+        replaceRefusedWrite(owner, event.name, {
+          previous: event.previous,
+          active: () =>
+            !detached &&
+            deps.isEnabled() &&
+            deps.isDocBound() &&
+            deps.getGraph() === graph &&
+            graph.getNodeById(event.nodeId) === owner &&
+            deps.boundRootGraphId() === rootGraphId &&
+            input !== undefined &&
+            owner.inputs.find((slot) => slot.name === event.name) === input,
+          replay: () => routeSetWidget(event, null),
+        })
+        refuseWidgetWrite(rootGraphId, event, routed)
+        return
+      }
+      replaceRefusedWrite(owner, event.name)
     }
     if ('reason' in routed) {
       holdOrRefuseWidgetWrite(rootGraphId, event, routed, held)

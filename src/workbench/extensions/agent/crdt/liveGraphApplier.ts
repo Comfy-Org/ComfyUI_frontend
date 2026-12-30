@@ -123,6 +123,7 @@ import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import type { ProxyHostPairing } from './proxyWidgetHostPairing'
 import { pairHostValuesByProxyWidgets } from './proxyWidgetHostPairing'
+import { holdsRefusedWrite } from './refusedPromotedWrites'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 export type NodeChange = 'add' | 'update' | 'delete'
@@ -4185,6 +4186,13 @@ export class LiveGraphApplier {
     for (const [name, value] of entries) {
       if (!isWidgetValue(value)) continue
       if (this.holdsLocalWrite(node, name, value)) continue
+      if (
+        holdsRefusedWrite(node, name, value, {
+          normalized:
+            !Array.isArray(widgets) || widgets.length === entries.length,
+        })
+      )
+        continue
       this.noteHostLayoutRebuild(
         node,
         widgets,
@@ -4266,6 +4274,7 @@ export class LiveGraphApplier {
     return pairHostValuesByProxyWidgets(
       node,
       promotedInputs(node),
+      this.docPromotedNames(node),
       isPlainObject(properties)
         ? (properties as Record<string, unknown>).proxyWidgets
         : undefined,

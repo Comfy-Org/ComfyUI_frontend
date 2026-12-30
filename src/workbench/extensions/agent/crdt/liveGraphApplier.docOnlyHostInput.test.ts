@@ -442,39 +442,44 @@ describe('LiveGraphApplier host value array paired by legacy proxyWidgets positi
       )
   }
 
-  it('places each live input at its proxyWidgets index when the array is longer than the promoted inputs', () => {
+  it.for([
+    {
+      names: ['steps', 'seed'],
+      proxies: ['seed', 'steps', 'preview'],
+      values: [50, 35, ''],
+    },
+    {
+      names: ['seed', 'steps'],
+      proxies: ['seed', 'control_after_generate', 'steps'],
+      values: [42, 50, 35],
+    },
+  ])(
+    'refuses conflicting declared and proxy positions for $names',
+    ({ names, proxies, values }) => {
+      vi.mocked(reportError).mockClear()
+      const { graph, host, interior } = buildHost()
+      const minted = mintHostDocWithExtraInput(host, names)
+      setDocProxyWidgets(
+        minted,
+        proxies.map((name) => [String(interior.id), name]),
+      )
+      applyHostArray(graph, minted, values)
+      expect(hostValue(host, 'seed')).toBe(1)
+      expect(hostValue(host, 'steps')).toBe(20)
+      expect(mismatchReported()).toBe(true)
+    },
+  )
+
+  it('accepts unique input names when both orders agree', () => {
     vi.mocked(reportError).mockClear()
-    const { graph, host, interior } = buildHost()
-    const id = String(interior.id)
+    const { graph, host } = buildHost()
     const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
     setDocProxyWidgets(minted, [
-      [id, 'seed'],
-      [id, 'control_after_generate'],
-      [id, 'steps'],
+      ['-1', 'seed'],
+      ['-1', 'steps'],
+      ['-1', 'preview'],
     ])
-
-    const outcome = applyHostArray(graph, minted, [42, 'randomize', 35])
-
-    expect(outcome).toMatchObject({ failureCount: 0 })
-    expect(hostValue(host, 'seed')).toBe(42)
-    expect(hostValue(host, 'steps')).toBe(35)
-    expect(mismatchReported()).toBe(false)
-  })
-
-  it('treats a short array as trailing holes, as workflow load does', () => {
-    vi.mocked(reportError).mockClear()
-    const { graph, host, interior } = buildHost()
-    const id = String(interior.id)
-    const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
-    setDocProxyWidgets(minted, [
-      [id, 'seed'],
-      [id, 'control_after_generate'],
-      [id, 'steps'],
-      [id, '$$canvas-image-preview'],
-    ])
-
-    applyHostArray(graph, minted, [42, 'fixed', 35])
-
+    applyHostArray(graph, minted, [42, 35, ''])
     expect(hostValue(host, 'seed')).toBe(42)
     expect(hostValue(host, 'steps')).toBe(35)
     expect(mismatchReported()).toBe(false)

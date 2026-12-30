@@ -34,6 +34,7 @@ function readProxyWidgets(property: unknown) {
 export function pairHostValuesByProxyWidgets(
   host: SubgraphNode,
   liveInputs: readonly INodeInputSlot[],
+  declared: readonly string[] | null,
   proxyWidgetsProperty: unknown,
   values: readonly unknown[],
 ): ProxyHostPairing {
@@ -41,7 +42,17 @@ export function pairHostValuesByProxyWidgets(
   if (!tuples) return { refusal: 'no_proxy_widgets' }
   if (values.length > tuples.length)
     return { refusal: 'values_exceed_proxy_widgets' }
+  if (
+    !declared ||
+    new Set(liveInputs.map((input) => input.name)).size !== liveInputs.length
+  )
+    return { refusal: 'proxy_positions_differ' }
   const keys = tuples.map(([nodeId, widgetName, disambiguator]) => {
+    if (nodeId === '-1') {
+      const target = resolveSubgraphInputTarget(host, widgetName)
+      if (!target || disambiguator != null) return null
+      return `${String(target.nodeId)}\u0000${target.widgetName}`
+    }
     const entry = normalizeLegacyProxyWidgetEntry(
       host,
       nodeId,
@@ -57,7 +68,12 @@ export function pairHostValuesByProxyWidgets(
     if (!target) return { refusal: 'proxy_positions_differ' }
     const key = `${String(target.nodeId)}\u0000${target.widgetName}`
     const index = keys.indexOf(key)
-    if (index < 0 || keys.lastIndexOf(key) !== index || used.has(index))
+    if (
+      index !== declared.indexOf(input.name) ||
+      index < 0 ||
+      keys.lastIndexOf(key) !== index ||
+      used.has(index)
+    )
       return { refusal: 'proxy_positions_differ' }
     used.add(index)
     if (index < values.length && Object.hasOwn(values, index))
