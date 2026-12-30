@@ -112,6 +112,10 @@ export function useAgentPromptQueue(options: {
     await pump()
   }
 
+  // The panel that started the request may have unmounted before it failed.
+  // Let the current panel resume the queue using its own busy state.
+  queue.onDispatchFailed(() => void pump())
+
   watch(
     () => queue.editingId,
     (editingId, previous) => {

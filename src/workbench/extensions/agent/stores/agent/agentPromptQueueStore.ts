@@ -1,3 +1,4 @@
+import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 
@@ -30,6 +31,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   let nextId = 0
   /** Shared across composable instances so a remount keeps the in-flight id. */
   const dispatchingIds = ref<ReadonlySet<string>>(new Set())
+  const dispatchFailed = createEventHook<void>()
 
   const items = computed(() => visiblePromptQueueItems(state.value))
   const count = computed(() => items.value.length)
@@ -162,7 +164,9 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   }
 
   function finish(id: string): void {
+    const failedDispatch = state.value.runningId === id && isDispatching(id)
     applyToRunningQueue(id, { type: 'finished', id })
+    if (failedDispatch) void dispatchFailed.trigger()
   }
 
   /**
@@ -335,6 +339,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     begin,
     release,
     finish,
+    onDispatchFailed: dispatchFailed.on,
     withdraw,
     startEdit,
     submitEdit,
