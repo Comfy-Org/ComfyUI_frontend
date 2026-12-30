@@ -1,5 +1,11 @@
 <template>
+  <PlatformPlansLinkDialog
+    v-if="signupPlansLink"
+    v-bind="signupPlansLink"
+    :on-close
+  />
   <div
+    v-else
     class="relative flex h-full max-h-[90vh] w-[calc(100vw-1rem)] flex-col gap-6 overflow-y-auto rounded-2xl border bg-secondary p-4 pt-8 shadow-2xl sm:max-w-7xl md:px-16 md:py-8"
   >
     <Button
@@ -129,6 +135,7 @@ import type { SubscriptionCheckoutSelection } from '@/platform/billing/composabl
 import { useSubscriptionCheckout } from '@/platform/billing/composables/useSubscriptionCheckout'
 
 import CreditsLockedNotice from './CreditsLockedNotice.vue'
+import PlatformPlansLinkDialog from './PlatformPlansLinkDialog.vue'
 import PricingTableWorkspace from './PricingTableWorkspace.vue'
 import SubscriptionAddPaymentPreviewWorkspace from './SubscriptionAddPaymentPreviewWorkspace.vue'
 import SubscriptionSuccessWorkspace from './SubscriptionSuccessWorkspace.vue'
@@ -141,6 +148,7 @@ const {
   creditsLocked,
   isPersonal = false,
   initialCheckout,
+  resumingCheckout,
 } = defineProps<{
   onClose: () => void
   reason?: PaymentIntentSource
@@ -148,6 +156,7 @@ const {
   creditsLocked?: boolean
   isPersonal?: boolean
   initialCheckout?: SubscriptionCheckoutSelection
+  resumingCheckout?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -156,6 +165,7 @@ const emit = defineEmits<{
 
 const {
   checkoutStep,
+  signupPlansLink,
   isLoadingPreview,
   loadingTier,
   isSubscribing,
@@ -179,6 +189,7 @@ const {
   handleSuccessClose,
 } = useSubscriptionCheckout(emit, paymentIntentSource, {
   tierPlanType: isPersonal ? 'personal' : 'team',
+  resumingCheckout,
 })
 
 onMounted(() => {

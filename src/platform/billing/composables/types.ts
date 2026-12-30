@@ -61,7 +61,7 @@ export interface SubscriptionDialogOptions {
   creditsLocked?: boolean
   /** Server `error.type` of the refused run, reported with the paywall opening. */
   refusalType?: string
-  /** A failed checkout is being restored: the in-app table reopens, unless the new billing UX hands every entry to the platform Plans page. */
+  /** A failed checkout is being restored: the in-app table reopens for a plan change, and a first subscription goes to the platform Plans page. */
   resumingCheckout?: boolean
   /** A run was refused without a click, so a dialog explains why and links to the Plans page. */
   runRefused?: boolean

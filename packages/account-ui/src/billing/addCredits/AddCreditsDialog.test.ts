@@ -1342,6 +1342,32 @@ describe('AddCreditsDialog refusals', () => {
     expect(amount).toHaveFocus()
   })
 
+  it('scrolls to a refusal that arrived while typing once the field blurs', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const { rerender, user } = renderDialog()
+    await user.type(field(), '30')
+    await rerender({ canTopUp: false })
+    expect(scroll).not.toHaveBeenCalled()
+
+    await user.tab()
+
+    expect(scroll.mock.contexts).toEqual([screen.getByRole('alert')])
+    expect(screen.getByRole('alert')).not.toHaveFocus()
+  })
+
+  it('never scrolls to a refusal that is gone before the field blurs', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const { rerender, user } = renderDialog()
+    await user.type(field(), '30')
+    await rerender({ canTopUp: false })
+    await rerender({ canTopUp: true })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.tab()
+
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
   it('shows the above-limit notice without a numeric limit', async () => {
     const { ports, user } = renderDialog()
     ports.refuse({ kind: 'amount_above_max' })

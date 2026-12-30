@@ -1305,6 +1305,46 @@ describe('useSubscriptionDialog', () => {
       },
     )
 
+    it.for([
+      {
+        plan: 'Standard',
+        selection: {
+          planMode: 'personal',
+          tierKey: 'standard',
+          billingCycle: 'yearly',
+        },
+      },
+      {
+        plan: 'Team',
+        selection: {
+          planMode: 'team',
+          teamCreditStopId: 'team_700',
+          billingCycle: 'yearly',
+        },
+      },
+    ] as const)(
+      'reopens a failed $plan checkout once, marked as resuming',
+      async ({ selection }) => {
+        mockStartOperation.mockResolvedValue({ status: 'failed' })
+        savePendingSubscriptionCheckout({
+          operationId: 'op-failed',
+          workspaceId: 'workspace-1',
+          ownerUid: 'user-1',
+          selection,
+          attemptedAt: Date.now(),
+        })
+
+        await useSubscriptionDialog().resumePendingPricingFlow()
+        await useSubscriptionDialog().resumePendingPricingFlow()
+
+        expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
+        expect(shownDialogProps()).toMatchObject({
+          initialPlanMode: selection.planMode,
+          resumingCheckout: true,
+        })
+      },
+    )
+
     it('drops a stale pointer the SDK rail finds nothing to adopt for', async () => {
       const recoverPendingOperationSpy = vi.mocked(
         useBillingSdkStore().recoverPendingOperation,

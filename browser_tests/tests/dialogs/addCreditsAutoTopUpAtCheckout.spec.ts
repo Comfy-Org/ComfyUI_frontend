@@ -1,14 +1,29 @@
+import type { CreateTopupCheckoutError } from '@comfyorg/ingest-types'
 import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import {
   AUTO_TOP_UP_ACTIVATED,
   AUTO_TOP_UP_CHECKOUT,
   BALANCE_AFTER_FIFTY_DOLLARS,
+  CHECKOUT_REFUSED,
 } from '@e2e/fixtures/data/autoTopUpAtCheckout'
-import { mockAutoTopUpPurchase } from '@e2e/fixtures/utils/autoTopUpCheckoutMocks'
+import {
+  mockAutoTopUpPurchase,
+  mockPausableTopUps,
+} from '@e2e/fixtures/utils/autoTopUpCheckoutMocks'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
-import type { Request } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import { expect } from '@playwright/test'
+
+async function pressToVisibleControl(
+  page: Page,
+  key: 'Tab' | 'Shift+Tab',
+  control: Locator,
+) {
+  await page.keyboard.press(key)
+  await expect(control).toBeFocused()
+  await expect(control).toBeInViewport({ ratio: 1 })
+}
 
 test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
   let checkoutRequests: Request[]
@@ -87,7 +102,10 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
               return route.fulfill({
                 status,
                 headers,
-                json: { code, message: 'refused' },
+                json: {
+                  code,
+                  message: 'refused',
+                } satisfies CreateTopupCheckoutError,
               })
             },
             { times: 1 },
@@ -100,7 +118,7 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
           const dialog = new TopUpCreditsDialog(page)
           await dialog.openFromTopupLink()
 
-          await dialog.continueButton.click()
+          await dialog.continueToCheckout(AUTO_TOP_UP_CHECKOUT.checkout_url)
 
           await expect(dialog.openedHeading).toBeVisible()
           expect(checkoutKeys).toHaveLength(2)
@@ -126,12 +144,8 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
           await expect(dialog.autoTopUpCheckbox).toBeChecked()
           expect(checkoutKeys).toHaveLength(1)
 
-          const checkoutPage = page.context().waitForEvent('page')
-          await dialog.continueButton.click()
+          await dialog.continueToCheckout(AUTO_TOP_UP_CHECKOUT.checkout_url)
 
-          await expect(await checkoutPage).toHaveURL(
-            AUTO_TOP_UP_CHECKOUT.checkout_url,
-          )
           await expect(dialog.openedHeading).toBeVisible()
           expect(checkoutKeys).toHaveLength(2)
           expect(new Set(checkoutKeys).size).toBe(2)
@@ -202,10 +216,7 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
       let refusals = 0
       await page.route('**/api/billing/topup/checkout', (route) => {
         refusals++
-        return route.fulfill({
-          status: 400,
-          json: { code: 'INVALID_REQUEST', message: 'refused' },
-        })
+        return route.fulfill({ status: 400, json: CHECKOUT_REFUSED })
       })
       const dialog = new TopUpCreditsDialog(page)
       await dialog.openFromTopupLink()
@@ -226,6 +237,92 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
         await expect(dialog.notice).toBeInViewport({ ratio: 1 })
         await expect(dialog.notice).toBeFocused()
       })
+    })
+  })
+
+  test.describe('on a short window when top-ups pause while the buyer types', () => {
+    test.use({ viewport: { width: 1280, height: 720 } })
+
+    let dialog: TopUpCreditsDialog
+
+    test.beforeEach(async ({ page }) => {
+      await mockAutoTopUpPurchase(page, {
+        activation: AUTO_TOP_UP_ACTIVATED,
+        atCheckout: true,
+      })
+      const pauseTopUps = await mockPausableTopUps(page)
+      dialog = new TopUpCreditsDialog(page)
+      await dialog.openFromTopupLink()
+      await dialog.autoTopUpCheckbox.click()
+      await dialog.amountInput.click()
+      await page.keyboard.type('30')
+      pauseTopUps()
+      await expect(dialog.notice).toHaveAttribute(
+        'data-notice',
+        'purchases_paused',
+        { timeout: 20_000 },
+      )
+      await expect(dialog.autoTopUpCheckbox).toBeChecked()
+    })
+
+    for (const height of [720, 600]) {
+      test(`keeps the control the keyboard is on in view at ${height}px tall`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 1280, height })
+        await expect(dialog.amountInput).toBeInViewport({ ratio: 1 })
+        await expect(dialog.amountInput).toBeFocused()
+
+        await page.keyboard.type('1')
+        await expect(dialog.amountInput).toHaveValue('301')
+        await expect(dialog.notice).not.toBeInViewport()
+
+        await test.step('Space toggles a checkbox the buyer can see', async () => {
+          await pressToVisibleControl(page, 'Tab', dialog.autoTopUpCheckbox)
+          await page.keyboard.press('Space')
+          await expect(dialog.autoTopUpCheckbox).not.toBeChecked()
+          await page.keyboard.press('Space')
+          await expect(dialog.autoTopUpCheckbox).toBeChecked()
+          await expect(dialog.autoTopUpCheckbox).toBeInViewport({ ratio: 1 })
+        })
+
+        const threshold = dialog.root.getByTestId(
+          'add-credits-auto-top-up-threshold',
+        )
+        const target = dialog.root.getByTestId('add-credits-auto-top-up-target')
+        const limitSwitch = dialog.root.getByTestId(
+          'add-credits-auto-top-up-limit-switch',
+        )
+        const billingLink = dialog.root.getByRole('link', { name: 'Billing' })
+
+        await test.step('tabbing on reaches the warning', async () => {
+          await pressToVisibleControl(page, 'Tab', threshold)
+          await pressToVisibleControl(page, 'Tab', target)
+          await pressToVisibleControl(page, 'Tab', limitSwitch)
+          await pressToVisibleControl(page, 'Tab', billingLink)
+          await expect(dialog.notice).toBeInViewport({ ratio: 1 })
+        })
+
+        await test.step('tabbing back keeps each control in view', async () => {
+          await pressToVisibleControl(page, 'Shift+Tab', limitSwitch)
+          await pressToVisibleControl(page, 'Shift+Tab', target)
+          await pressToVisibleControl(page, 'Shift+Tab', threshold)
+          await pressToVisibleControl(
+            page,
+            'Shift+Tab',
+            dialog.autoTopUpCheckbox,
+          )
+        })
+      })
+    }
+
+    test('lets a click that leaves the field land before the warning scrolls into view', async () => {
+      await expect(dialog.notice).not.toBeInViewport()
+
+      await dialog.preset100.click()
+
+      await expect(dialog.notice).toBeInViewport({ ratio: 1 })
+      await expect(dialog.preset100).toBeChecked()
     })
   })
 
@@ -271,7 +368,7 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
       await expect(
         dialog.root.getByTestId('add-credits-auto-top-up'),
       ).toHaveCount(0)
-      await dialog.continueButton.click()
+      await dialog.continueToCheckout(AUTO_TOP_UP_CHECKOUT.checkout_url)
 
       await expect.poll(() => checkoutRequests.length).toBe(1)
       expect(checkoutRequests[0].postDataJSON()).not.toHaveProperty(
