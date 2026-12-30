@@ -39,7 +39,7 @@ below; `package.json` lists all of them.
 | `./billing`            | Billing calls that should travel on the session cookie                                |
 | `./firebase`           | The package-owned Firebase identity entry                                             |
 
-`docs/web-session.md` covers the shared web session in full, including the error vocabulary and
+[The web-session guide](https://github.com/Comfy-Org/ComfyUI_frontend/blob/main/packages/account-core/docs/web-session.md) (in the repository, not the published package) covers the shared web session in full, including the error vocabulary and
 which host uses which entry point.
 
 ## Signing a user in to Comfy Cloud
