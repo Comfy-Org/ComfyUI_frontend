@@ -40,16 +40,25 @@ test.use({
     [THREAD_KEY]: THREAD_ID,
   },
 })
-for (const scenario of ['different', 'matching', 'legacy reload']) {
+for (const scenario of [
+  'different',
+  'matching',
+  'legacy reload',
+  'page reload',
+  'zero page reload',
+]) {
   const matches = scenario !== 'different'
-  const reload = scenario === 'legacy reload'
+  const reload = scenario.endsWith('reload')
   const expectedId = reload ? 'ad335be9-6418-49cd-8990-4ebfc6dbe47a' : original
   const afterClose = matches ? undefined : original
+  const check = scenario.endsWith('page reload')
+    ? 'checkPageReloads'
+    : 'checkClose'
 
   test(
     'restores an unloaded background tab with a ' + scenario + ' document',
     { tag: ['@desktop', '@ui'] },
-    async ({ page, agentPanel }) => {
+    async ({ page, agentPanel, comfyPage }) => {
       await page.route('**/api/workflows?*', (route) =>
         route.fulfill(
           jsonRoute({
@@ -67,6 +76,7 @@ for (const scenario of ['different', 'matching', 'legacy reload']) {
           } satisfies WorkflowListResponse),
         ),
       )
+      let revision = 0
       const savedFile: UserDataFullInfo = {
         path: PORTRAIT_PATH,
         modified: Date.now(),
@@ -88,11 +98,15 @@ for (const scenario of ['different', 'matching', 'legacy reload']) {
         if (path !== PORTRAIT_PATH) return route.fallback()
         return route.fulfill(
           jsonRoute({
-            id: reload
-              ? 'legacy-x'
-              : matches
-                ? original
-                : 'ad335be9-6418-49cd-8990-4ebfc6dbe47f',
+            revision,
+            id:
+              scenario === 'zero page reload'
+                ? '00000000-0000-0000-0000-000000000000'
+                : reload
+                  ? 'legacy-x'
+                  : matches
+                    ? original
+                    : 'ad335be9-6418-49cd-8990-4ebfc6dbe47f',
             last_node_id: 0,
             last_link_id: 0,
             nodes: [],
@@ -180,9 +194,38 @@ for (const scenario of ['different', 'matching', 'legacy reload']) {
           [BINDING_KEY, TARGET_ID] as const,
         )
       expect(await savedId()).toBe(expectedId)
-      await topbar.closeWorkflowTab('Portrait')
-      await expect(topbar.getWorkflowTab('Portrait')).toHaveCount(0)
-      await expect.poll(savedId).toBe(afterClose)
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26179#pullrequestreview-6555439701
+      async function checkReload(enabled: boolean) {
+        await page.reload()
+        await expect(topbar.getActiveTab()).toContainText('Portrait', {
+          timeout: 15000,
+        })
+        if (!(await agentPanel.composer.isVisible())) await agentPanel.open()
+        await expect(agentPanel.userMessageBubbles).toHaveText([
+          'Earlier request',
+        ])
+        await agentPanel.composer.fill('Check restored target')
+        await expect(agentPanel.sendButton).toBeEnabled({ enabled })
+      }
+      async function checkPageReloads() {
+        await page.route('**/api/agent/threads?*', (route) =>
+          route.fulfill(jsonRoute(threads)),
+        )
+        await checkReload(true)
+        await comfyPage.searchBoxV2.addNode('Note')
+        const note = page.getByRole('textbox', { name: 'text', exact: true })
+        await expect(note).toBeVisible()
+        await checkReload(true)
+        await expect(note).toBeVisible()
+        revision++
+        await checkReload(false)
+      }
+      async function checkClose() {
+        await topbar.closeWorkflowTab('Portrait')
+        await expect(topbar.getWorkflowTab('Portrait')).toHaveCount(0)
+        await expect.poll(savedId).toBe(afterClose)
+      }
+      await { checkPageReloads, checkClose }[check]()
     },
   )
 }
