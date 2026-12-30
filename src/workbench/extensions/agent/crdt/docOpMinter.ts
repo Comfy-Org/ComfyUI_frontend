@@ -1426,8 +1426,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   /**
    * The route and document id for deleting live interior `nodeId`. A node
-   * this tab added and the document has not echoed keeps its own id, even
-   * when a pairing the echo has yet to clear names another document id.
+   * this tab added and the document has not echoed keeps its own id.
    */
   function interiorDeleteRoute(
     graph: LGraph,

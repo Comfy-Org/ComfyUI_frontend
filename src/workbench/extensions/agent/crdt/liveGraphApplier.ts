@@ -3120,11 +3120,6 @@ export class LiveGraphApplier {
       : undefined
   }
 
-  /**
-   * Whether live `liveId` may be deleted under its own id: the document still
-   * has that id with the live node's type and no pairing gives it to another
-   * live node.
-   */
   private keepsOwnDocId(
     definitionId: string,
     liveId: string,
@@ -3157,11 +3152,7 @@ export class LiveGraphApplier {
     )
   }
 
-  /**
-   * Drops every recorded interior pairing. Pairings are keyed by definition
-   * alone, and workflows can share a definition, so a workflow's pairings
-   * must not outlive its binding.
-   */
+  /** Drops every recorded interior pairing. */
   forgetInteriorPairings(): void {
     this.interiorIds.clear()
   }
@@ -5076,19 +5067,9 @@ class InteriorMapping extends Map<string, NodeId> {
    * a deletion.
    */
   readonly unproven = new Set<string>()
-  /**
-   * Document ids paired by content with another live id while another
-   * document node of their type has the same widget values. Only position
-   * tells the two apart, and a move changes it, so a deletion must not
-   * follow such a pair.
-   */
   readonly twinned = new Set<string>()
 }
 
-/**
- * Whether a deletion must not follow `mapping`'s pairing of `docId`: a
- * content or count guess, or content shared with a same-type twin.
- */
 function deleteUnproven(
   mapping: InteriorMapping | undefined,
   docId: string,
@@ -5201,7 +5182,6 @@ class InteriorPairing {
     this.lives = liveNodes.filter((node) => !claimed.has(node.id))
   }
 
-  /** Whether another document node of `node`'s type has its widgets. */
   private hasTwin(interior: DocInterior, node: LGraphNode): boolean {
     return this.allDocs.some(
       (doc) =>
