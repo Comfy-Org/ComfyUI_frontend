@@ -270,13 +270,18 @@ async function verifyReopenedLinks(page: Page, names: string[]) {
         .definitions?.subgraphs?.find((s) => s.id === id),
     definition.id,
   )
-  expect(exported?.inputs?.slice(-2).map((i) => i.name)).toEqual(names)
+  expect(
+    exported?.inputs?.slice(definition.inputs.length).map((i) => i.name),
+  ).toEqual(names)
   const boundary = exported?.links?.filter(
     (l) => l.origin_id === -10 && l.origin_slot >= definition.inputs.length,
   )
-  expect(boundary).toHaveLength(2)
+  expect(boundary).toHaveLength(names.length)
   for (const link of boundary ?? []) {
     const input = exported?.inputs?.[link.origin_slot]
+    expect(exported?.nodes?.find((n) => n.id === link.target_id)?.type).toBe(
+      'KSampler',
+    )
     expect(input?.linkIds).toEqual([link.id])
     expect(
       exported?.nodes?.find((n) => n.id === link.target_id)?.inputs?.[
@@ -339,8 +344,11 @@ async function reopenAndReattach(
 }
 
 /** Loads the seed workflow and binds the Agent follower to it. */
-async function bootLiveDefinition(page: Page, agentFlagEnabled: boolean) {
-  const host = new HostDoc(WORKFLOW_ID, subgraphWorkflow, catalog)
+async function bootLiveDefinition(
+  page: Page,
+  agentFlagEnabled: boolean,
+  host = new HostDoc(WORKFLOW_ID, subgraphWorkflow, catalog),
+) {
   const hostSocket = new AgentFollowerHostSocket(
     page,
     WORKFLOW_ID,
@@ -360,12 +368,14 @@ async function bootLiveDefinition(page: Page, agentFlagEnabled: boolean) {
       })
     },
   })
+  const saved = await mockSavedWorkflowPersistence(page, WORKFLOW_ID)
+  await mockAgentSavedWorkflowSidebarFile(page, WORKFLOW_ID, saved)
   await loadSeedIntoActiveTab(page, subgraphWorkflow)
   await attach(page, hostSocket, 'Expose the sampler steps', {
     message: MESSAGE_ID,
     thread: THREAD_ID,
   })
-  return { host, hostSocket }
+  return { page, host, hostSocket, saved }
 }
 
 function liveDefinition(page: Page) {
@@ -383,6 +393,33 @@ function liveDefinition(page: Page) {
   }, definition.id)
 }
 
+type LiveTab = Awaited<ReturnType<typeof bootLiveDefinition>>
+
+const control = (canvas: Page, name: string) =>
+  canvas.getByRole('spinbutton', { name, exact: true })
+
+async function verifyAndReopen(tab: LiveTab, index: number) {
+  const verify = async () => {
+    for (const [name, value] of Object.entries({
+      seed: AGENT_SUBGRAPH_INITIAL_SEED,
+      steps: AGENT_STEPS,
+      cfg: AGENT_CFG,
+    })) {
+      const input = control(tab.page, name)
+      await expect(input).toHaveCount(1)
+      await expect(input).toBeVisible()
+      await expect(input).toBeEditable()
+      await expect(input).toHaveValue(String(value))
+    }
+    await verifyReopenedLinks(tab.page, ['steps', 'cfg'])
+  }
+  await verify()
+  const name = 'Delayed promotion ' + index
+  await new Topbar(tab.page).saveWorkflowAs(name)
+  await reopenAndReattach(tab.page, tab.hostSocket, tab.saved, name)
+  await verify()
+}
+
 test.describe(
   'FRONT-5168: an input the Agent adds to a live subgraph definition',
   {
@@ -393,6 +430,73 @@ test.describe(
     },
   },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26126
+    test('a delayed replay keeps the late cfg input wired once on both reopened canvases', async ({
+      browser,
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180_000)
+      const peer = await browser.newContext()
+      try {
+        const first = await bootLiveDefinition(page, agentFlagEnabled)
+        const second = await bootLiveDefinition(
+          await peer.newPage(),
+          agentFlagEnabled,
+          first.host,
+        )
+
+        const steps = first.host.appendPromotedInput({
+          ...PROMOTION,
+          hostValues: PROMOTED_VALUES,
+        })
+        const showSteps = async (tab: LiveTab) => {
+          tab.hostSocket.send(steps)
+          await expect(control(tab.page, 'steps')).toHaveValue(
+            String(AGENT_STEPS),
+          )
+          await expect(control(tab.page, 'cfg')).toHaveCount(0)
+        }
+        await showSteps(first)
+        await showSteps(second)
+        const cfg = first.host.appendPromotedInput({
+          ...PROMOTION,
+          input: CFG_INPUT,
+          linkId: STEPS_LINK_ID + 1,
+          hostValues: [...PROMOTED_VALUES, AGENT_CFG],
+        })
+        first.hostSocket.send(cfg)
+        await expect(control(page, 'cfg')).toHaveValue(String(AGENT_CFG))
+        await expect(control(second.page, 'cfg')).toHaveCount(0)
+        second.hostSocket.send(cfg)
+        await expect(control(second.page, 'cfg')).toHaveValue(String(AGENT_CFG))
+        const replay = first.host.redeliver(steps)
+        const repeatedCfg = first.host.redeliver(cfg)
+        // A later rename proves each follower has processed the ordered replay.
+        const name = 'Replayed sampler'
+        const renamed = first.host.setDefinitionField(
+          definition.id,
+          'name',
+          name,
+        )
+        const replayOn = async (tab: LiveTab) => {
+          tab.hostSocket.send(replay)
+          tab.hostSocket.send(repeatedCfg)
+          tab.hostSocket.send(renamed)
+          await expect
+            .poll(async () => (await liveDefinition(tab.page)).name)
+            .toBe(name)
+          await nextFrame(tab.page)
+        }
+        await replayOn(first)
+        await replayOn(second)
+        await verifyAndReopen(first, 1)
+        await verifyAndReopen(second, 2)
+      } finally {
+        await peer.close()
+      }
+    })
+
     for (const arrival of ['complete', 'incremental'] as const) {
       test(`${arrival}: the new control is editable and survives reopening once`, async ({
         page,
