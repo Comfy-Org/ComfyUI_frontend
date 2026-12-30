@@ -6,7 +6,7 @@
     :reference="menuReference"
     :data-menu-look="classicLook ? 'classic' : undefined"
     update-position-strategy="always"
-    @contextmenu.prevent
+    @contextmenu="keepBrowserMenuOffClassicMenu"
     @activate="
       useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
     "
@@ -87,6 +87,17 @@ const classicPlacementProps = computed(() => {
     sticky: 'always',
   }
 })
+
+function keepBrowserMenuOffClassicMenu(event: MouseEvent) {
+  if (!classicPlacement.value) return
+  const target = event.target
+  if (
+    target instanceof Element &&
+    target.closest('input, textarea, [contenteditable]')
+  )
+    return
+  event.preventDefault()
+}
 
 function isCanvasPress(event: Event) {
   return event.type === 'pointerdown'

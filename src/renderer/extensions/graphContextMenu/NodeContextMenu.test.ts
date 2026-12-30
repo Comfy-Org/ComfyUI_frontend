@@ -128,7 +128,12 @@ describe('NodeContextMenu', () => {
     {
       style = 'classic',
       vueNodes = false,
-    }: { style?: NodeMenuStyle; vueNodes?: boolean } = {},
+      opener = 'contextmenu',
+    }: {
+      style?: NodeMenuStyle
+      vueNodes?: boolean
+      opener?: 'contextmenu' | 'pointerdown'
+    } = {},
   ) {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
@@ -151,9 +156,7 @@ describe('NodeContextMenu', () => {
         ],
       },
     })
-    showNodeOptions(
-      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
-    )
+    showNodeOptions(new MouseEvent(opener, { clientX: 100, clientY: 120 }))
     return screen.findByRole('menu')
   }
 
@@ -242,15 +245,38 @@ describe('NodeContextMenu', () => {
     },
   )
 
-  it('keeps the browser context menu closed over the node menu', async () => {
-    const menu = await openNodeMenu([new LGraphNode('Node')])
+  it.for([
+    {
+      name: 'the classic menu',
+      opener: 'pointerdown',
+      target: (menu: HTMLElement) => menu,
+      opens: false,
+    },
+    {
+      name: 'a text field in the classic menu',
+      opener: 'pointerdown',
+      target: (menu: HTMLElement) =>
+        menu.appendChild(document.createElement('input')),
+      opens: true,
+    },
+    {
+      name: 'a menu placed at the cursor',
+      opener: 'contextmenu',
+      target: (menu: HTMLElement) => menu,
+      opens: true,
+    },
+  ] as const)(
+    'leaves the browser context menu open over $name: $opens',
+    async ({ opener, target, opens }) => {
+      const menu = await openNodeMenu([new LGraphNode('Node')], { opener })
 
-    expect(
-      menu.dispatchEvent(
-        new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
-      ),
-    ).toBe(false)
-  })
+      expect(
+        target(menu).dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+        ),
+      ).toBe(opens)
+    },
+  )
 
   it('sets every selected node to the mode chosen from the classic Mode submenu', async () => {
     const user = userEvent.setup()
