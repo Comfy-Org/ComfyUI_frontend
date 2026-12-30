@@ -151,6 +151,7 @@ const attempts = createSubscriptionCheckoutTelemetry({ ui: 'embedded' })
 const quotedPlan = ref<string | undefined>()
 const quotedTeamCreditStopId = ref<string | undefined>()
 const quoteIsCurrent = ref(false)
+const hasUnpricedPromoEdit = ref(false)
 const needsTaxRefresh = ref(false)
 const applyingPromotionCode = ref(false)
 const submitFailure = ref<string | undefined>()
@@ -308,18 +309,16 @@ watch(
   },
 )
 
-watch(preview, () => {
+watch(preview, (priced) => {
   submitFailure.value = undefined
+  if (!priced) hasUnpricedPromoEdit.value = false
 })
-
-function invalidateQuote() {
-  needsTaxRefresh.value = false
-  quoteIsCurrent.value = false
-}
 
 async function applyPromotionCode(code: string) {
   applyingPromotionCode.value = true
   submitFailure.value = undefined
+  hasUnpricedPromoEdit.value =
+    code.trim() !== (preview.value?.promotion_code ?? '')
   const result = await quotePlan(
     planSlug.value,
     teamCreditStopId.value,
@@ -327,7 +326,10 @@ async function applyPromotionCode(code: string) {
     'promotion',
   )
   applyingPromotionCode.value = false
-  if (result?.status === 'error') submitFailure.value = refusal(result)
+  if (!result) return
+  if (result.status === 'error') submitFailure.value = refusal(result)
+  if (result.status === 'ok' || promoRejectionOf(result) === 'invalid')
+    hasUnpricedPromoEdit.value = false
 }
 
 /**
@@ -1008,7 +1010,11 @@ const canRetryTransitionTax = computed(
     !applyingPromotionCode.value,
 )
 const currentSubscriptionQuote = computed(
-  () => quoteIsCurrent.value && taxReady.value && !taxFormFailed.value,
+  () =>
+    quoteIsCurrent.value &&
+    !hasUnpricedPromoEdit.value &&
+    taxReady.value &&
+    !taxFormFailed.value,
 )
 const canPay = computed(
   () =>
@@ -1180,7 +1186,8 @@ useEventListener(window, 'pagehide', () => {
                 pay({ confirmationToken: token, methodType })
             "
             @apply-promotion-code="applyPromotionCode"
-            @invalidate-quote="invalidateQuote"
+            @invalidate-quote="hasUnpricedPromoEdit = true"
+            @restore-quote="hasUnpricedPromoEdit = false"
             @payment-phase="onPaymentPhase"
             @back="leaveForHost('back')"
           >
@@ -1220,7 +1227,8 @@ useEventListener(window, 'pagehide', () => {
             @cancel-payment="cancelPayment"
             @confirm="pay({ confirmReactivation: $event })"
             @apply-promotion-code="applyPromotionCode"
-            @invalidate-quote="quoteIsCurrent = false"
+            @invalidate-quote="hasUnpricedPromoEdit = true"
+            @restore-quote="hasUnpricedPromoEdit = false"
             @back="leaveForHost('back')"
           >
             <template #summary>
