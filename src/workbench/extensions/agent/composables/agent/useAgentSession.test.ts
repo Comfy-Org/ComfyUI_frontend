@@ -532,6 +532,46 @@ describe('useAgentSession (v1 composition root)', () => {
     session.stop()
   })
 
+  it('drops the first account prompt instead of keeping it failed when the account changes while its target is lost', async () => {
+    let context: WorkflowTurnContext = {
+      id: 'wf-a',
+      tabPath: 'workflows/a.json',
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => context,
+        adopted: vi.fn(),
+        prepare: async () => {
+          setStorageAccountSubject('user-2')
+          context = { id: 'wf-b', tabPath: 'workflows/a.json' }
+        },
+      },
+    })
+    session.start()
+
+    const sent = await session.sendMessage(
+      'continue on this workflow',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-target-lost',
+    )
+
+    expect(sent).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(
+      session.entries.value.filter(
+        (entry) =>
+          entry.role === 'user' && entry.text === 'continue on this workflow',
+      ),
+    ).toEqual([])
+    session.stop()
+  })
+
   it('does not retry the first account prompt when the account changes during a model refresh', async () => {
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
@@ -11595,6 +11635,24 @@ describe('thread resume (B17)', () => {
       session.stop()
     },
   )
+
+  it('keeps the next account thread when a new chat starts while signed out', async () => {
+    localStorage.setItem(StorageKeys.agentThread('user-2:personal'), 'th-bob')
+    const session = useAgentSession({
+      rest: fakeRest(),
+      events: fakeEvents().source,
+    })
+    session.start()
+    setStorageAccountSubject(null)
+    session.newChat()
+    setStorageAccountSubject('user-2')
+    await nextTick()
+
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-2:personal')),
+    ).toBe('th-bob')
+    session.stop()
+  })
 
   it('keeps a new chat empty when the account resolves after startup', async () => {
     setStorageAccountSubject(undefined)

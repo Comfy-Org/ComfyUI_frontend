@@ -775,6 +775,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return typeof subject === 'string' ? subject : null
   }
   const owner = ref(resolvedAccount())
+  let accountEverResolved = owner.value !== null
   const pendingThread = ref<string | null>()
 
   function ownedThreadKey(): string | null {
@@ -793,7 +794,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadId: string | null,
   ): StorageWriteOutcome | null {
     if (owner.value === null) {
-      pendingThread.value = threadId
+      if (!accountEverResolved) pendingThread.value = threadId
       return null
     }
     const key = ownedThreadKey()
@@ -815,6 +816,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (owner.value !== null) return
       owner.value = resolvedAccount()
       if (owner.value === null) return
+      accountEverResolved = true
       if (pendingThread.value === undefined) return
       writeStoredThread(pendingThread.value)
       pendingThread.value = undefined
@@ -3555,6 +3557,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         clientMessageId,
         resolved.turnOrigin,
       )
+      if (isDisownedSince(accountGenerationAtSend)) {
+        dropDisownedSend(sendId)
+        return false
+      }
       const wfContext = withOriginBinding(
         workflow?.current(resolved.turnOrigin),
         resolved.originContext,
