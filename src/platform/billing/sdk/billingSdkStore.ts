@@ -58,6 +58,7 @@ import type {
 } from '@/platform/billing/customerAttention'
 import {
   isParkedCheckout,
+  isUnsettled,
   needsCustomerAttention,
   progressToastKind,
 } from '@/platform/billing/customerAttention'
@@ -235,6 +236,15 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
         record.kind === 'subscription' &&
         record.workspaceId === workspaceStore.activeWorkspaceId &&
         needsCustomerAttention(record),
+    ),
+  )
+
+  const unsettledSubscriptionOperation = computed(() =>
+    operationRecords.value.find(
+      (record) =>
+        record.kind === 'subscription' &&
+        record.workspaceId === workspaceStore.activeWorkspaceId &&
+        isUnsettled(record),
     ),
   )
 
@@ -708,6 +718,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     hasPendingOperations,
     isSettingUp,
     subscriptionActionOperation,
+    unsettledSubscriptionOperation,
     subscriptionRouteAvailable,
     getOperation,
     recoverPendingOperation,

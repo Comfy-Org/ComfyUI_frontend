@@ -40,6 +40,7 @@ import { useBillingOperationStore } from '@/platform/billing/stores/billingOpera
 import { useBillingDialogsAccess } from '@/platform/billing/subscription/composables/billingDialogsAccess'
 import { getTeamPlanSlug } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
+import { signupPlansLinkCopy } from '@/platform/billing/subscription/utils/plansLinkCopy'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
@@ -75,6 +76,7 @@ interface SelectedTeamCheckout {
 interface SubscriptionCheckoutOptions {
   tierPlanType?: 'personal' | 'team'
   rendersPastDueNotice?: () => boolean
+  resumingCheckout?: boolean
 }
 
 /**
@@ -142,6 +144,7 @@ export function useSubscriptionCheckout(
   {
     tierPlanType = 'personal',
     rendersPastDueNotice = () => false,
+    resumingCheckout = false,
   }: SubscriptionCheckoutOptions = {},
 ) {
   const { t } = useI18n()
@@ -222,15 +225,80 @@ export function useSubscriptionCheckout(
       subscriptionRail?.subscriptionActionUrl ??
       null,
   )
+  const reconcilingSignupOperationId = computed(() => {
+    const operation = activeCheckoutOperation.value
+    return previewData.value?.transition_type === 'new_subscription' &&
+      operation?.status === 'reconciliation_needed' &&
+      !activeCheckoutActionUrl.value
+      ? operation.opId
+      : null
+  })
   // The server says whether the operation is parked; the client no longer
   // guesses. Only awaiting_payment_method offers this recovery — an operation
   // parked on an invoice needs authentication, which actionUrl already drives.
   // A null phase is no claim, so the poll simply continues.
   const parkedCheckoutRecovery = computed(
-    () => activeCheckoutOperation.value?.phase === 'awaiting_payment_method',
+    () =>
+      !reconcilingSignupOperationId.value &&
+      activeCheckoutOperation.value?.phase === 'awaiting_payment_method',
   )
   const authenticationState = computed(
     () => activeCheckoutOperation.value?.authenticationState ?? null,
+  )
+  const requiresHostedSignup = computed(() => {
+    const operation = activeCheckoutOperation.value
+    return (
+      previewData.value?.transition_type === 'new_subscription' &&
+      (operation
+        ? operation.status === 'failed'
+        : !activeCheckoutOperationId.value) &&
+      !activeCheckoutActionUrl.value
+    )
+  })
+  const observedSignupOperationId = ref<string | null>(null)
+  watch(
+    () => {
+      if (previewData.value?.transition_type !== 'new_subscription') {
+        return undefined
+      }
+      const operation = activeCheckoutOperation.value
+      const hasFailed = operation?.status === 'failed'
+      if (activeCheckoutOperationId.value && !hasFailed) return undefined
+      return (
+        (hasFailed ? undefined : operation) ??
+        subscriptionRail?.unsettledSubscriptionOperation ??
+        billingOperationStore.unsettledSubscriptionOperation
+      )?.opId
+    },
+    (opId) => {
+      if (!opId) return
+      observedSignupOperationId.value = opId
+      activeCheckoutOperationId.value = opId
+    },
+    { flush: 'sync' },
+  )
+  watch(
+    () =>
+      checkoutStep.value === 'preview' &&
+      !isSubscribing.value &&
+      observedSignupOperationId.value !== null &&
+      observedSignupOperationId.value === activeCheckoutOperationId.value &&
+      activeCheckoutOperation.value?.status === 'succeeded',
+    (observedPaymentSucceeded) => {
+      if (observedPaymentSucceeded) resetToPricing()
+    },
+  )
+  function trackOwnOperation(opId: string) {
+    observedSignupOperationId.value = null
+    activeCheckoutOperationId.value = opId
+  }
+  const signupPlansLink = computed(() =>
+    checkoutStep.value === 'preview' && requiresHostedSignup.value
+      ? {
+          ...signupPlansLinkCopy(resumingCheckout),
+          onFollow: handOffCheckoutJourney,
+        }
+      : null,
   )
   // Busy from submit until the checkout presents a terminal step. A pending
   // operation only releases the confirm action while it is parked on the
@@ -288,9 +356,19 @@ export function useSubscriptionCheckout(
   // there would hand a third attempt a lock it does not own and let two submits
   // run concurrently. So a release only counts from the holder.
   function beginCheckoutMutation(): number {
-    if (checkoutMutationOwner !== 0) return 0
+    if (checkoutMutationOwner !== 0 || reconcilingSignupOperationId.value) {
+      return 0
+    }
     checkoutMutationOwner = ++checkoutMutationSeq
     return checkoutMutationOwner
+  }
+
+  function isSubmitStale(submittedOperationId: string | null): boolean {
+    return (
+      activeCheckoutOperationId.value !== submittedOperationId ||
+      requiresHostedSignup.value ||
+      reconcilingSignupOperationId.value !== null
+    )
   }
 
   function finishCheckoutMutation(token: number) {
@@ -720,6 +798,7 @@ export function useSubscriptionCheckout(
         !!previewData.value &&
         amountDueTodayChanged(previewData.value, freshPreview)
       installPreview(freshPreview)
+      if (requiresHostedSignup.value) return true
       if (!amountChanged) return false
       toast.error(t('g.error'), {
         description: t('subscription.preview.reactivation.amountChanged'),
@@ -913,11 +992,11 @@ export function useSubscriptionCheckout(
   }
 
   /**
-   * Team-plan checkout entry. A fresh subscribe has nothing to prorate and shows
-   * the display-only "Confirm your payment" step. An existing subscriber changing
-   * their credit commitment gets a prorated transition preview when the backend
-   * can describe it; until `preview-subscribe` accepts a team stop the attempt
-   * falls back to the same display-only step.
+   * Team-plan checkout entry. When hosted checkout does not open, a fresh
+   * subscribe goes to the Plans link; the "Confirm your payment" step appears
+   * only while an earlier payment is in progress. An existing subscriber changing
+   * their credit commitment gets a prorated transition preview, or an error on
+   * the pricing step when the backend cannot describe the change.
    */
   async function handleSubscribeTeamClick(payload: {
     stop: TeamPlanSelection
@@ -997,7 +1076,10 @@ export function useSubscriptionCheckout(
     }
 
     if (previewRequestId !== teamPreviewRequestId) return
-    if (isUsableTeamPreview(response, checkoutType)) {
+    if (
+      isUsableTeamPreview(response, checkoutType) ||
+      (response?.allowed && response.transition_type === 'new_subscription')
+    ) {
       installPreview(response)
       checkoutStep.value = 'preview'
       return
@@ -1036,6 +1118,7 @@ export function useSubscriptionCheckout(
     if (!canSelectTierPlan()) return
     const mutationToken = beginCheckoutMutation()
     if (!mutationToken) return
+    const submittedOperationId = activeCheckoutOperationId.value
 
     const tierKey = selectedTierKey.value
     if (!tierKey) {
@@ -1069,6 +1152,7 @@ export function useSubscriptionCheckout(
       if (!confirmReactivation && requiresReactivationConfirmation()) {
         if (await refreshPreviewOnReactivationBlock(planSlug)) return
       }
+      if (isSubmitStale(submittedOperationId)) return
       const attemptStartedAt = trackSubscriptionStarted({
         tier: tierKey,
         cycle: billingCycle,
@@ -1076,6 +1160,7 @@ export function useSubscriptionCheckout(
       })
       if (confirmReactivation && requiresReactivationConfirmation()) {
         await assertReactivationAmountUnchanged(planSlug)
+        if (isSubmitStale(submittedOperationId)) return
       }
       const submittingJourney = getActiveCheckoutJourney()
       if (submittingJourney) {
@@ -1455,7 +1540,7 @@ export function useSubscriptionCheckout(
     paymentMethodUrl: string | undefined,
     mutationToken: number,
   ) {
-    activeCheckoutOperationId.value = opId
+    trackOwnOperation(opId)
     const metadata = {
       tier: context.tier,
       cycle: context.cycle,
@@ -1490,7 +1575,7 @@ export function useSubscriptionCheckout(
         if (!operation) return
         stop()
         if (checkoutMutationOwner !== mutationToken) return
-        activeCheckoutOperationId.value = operation.opId
+        trackOwnOperation(operation.opId)
         releaseSubmit(mutationToken)
       },
     )
@@ -1514,6 +1599,7 @@ export function useSubscriptionCheckout(
     }
     const mutationToken = beginCheckoutMutation()
     if (!mutationToken) return
+    const submittedOperationId = activeCheckoutOperationId.value
 
     const teamCheckout = selectedTeamCheckout.value
     if (!teamCheckout.stop.id) {
@@ -1537,6 +1623,7 @@ export function useSubscriptionCheckout(
         })
         if (blocked) return
       }
+      if (isSubmitStale(submittedOperationId)) return
       const attemptStartedAt = trackSubscriptionStarted({
         tier: 'team',
         cycle: billingCycle,
@@ -1546,6 +1633,7 @@ export function useSubscriptionCheckout(
         await assertReactivationAmountUnchanged(planSlug, {
           teamCreditStopId: stop.id,
         })
+        if (isSubmitStale(submittedOperationId)) return
       }
       const submittingJourney = getActiveCheckoutJourney()
       if (submittingJourney) {
@@ -1690,6 +1778,7 @@ export function useSubscriptionCheckout(
 
   return {
     checkoutStep,
+    signupPlansLink,
     isLoadingPreview,
     loadingTier,
     isSubscribing,
@@ -1703,6 +1792,7 @@ export function useSubscriptionCheckout(
     activeCheckoutActionUrl,
     authenticationState,
     parkedCheckoutRecovery,
+    reconcilingSignupOperationId,
     isPolling,
     paymentCancelable,
     isCancelingPayment,

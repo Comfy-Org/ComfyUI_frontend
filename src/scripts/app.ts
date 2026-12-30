@@ -38,7 +38,7 @@ import type {
   WorkflowOpenSource,
 } from '@comfyorg/telemetry/types'
 import { SUPPORTED_MESH_EXTENSIONS } from '@comfyorg/viewport3d/load3d/constants'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
@@ -49,6 +49,7 @@ import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
+import { restoreDynamicGroupInputs } from '@/core/graph/widgets/restoreDynamicGroupInputs'
 import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { setBackendNodeText, st, t } from '@/i18n'
@@ -110,25 +111,24 @@ import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
 import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
 import {
-  getDefaultWorkflow,
-  initDefaultWorkflow,
-} from '@/platform/workflow/core/services/defaultWorkflowService'
-import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
-import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
-import {
   buildSubgraphExecutionPaths,
   collectSubgraphDefinitions,
   parseFlattenableSubgraphDefinitions,
 } from '@/platform/workflow/core/utils/workflowFlattening'
 import type { FlattenableWorkflowNode } from '@/platform/workflow/core/utils/workflowFlattening'
+import {
+  getDefaultWorkflow,
+  initDefaultWorkflow,
+} from '@/platform/workflow/management/services/defaultWorkflowService'
+import { presentRootGraph } from '@/platform/workflow/management/services/presentRootGraph'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { disposeRootGraph } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
   ComfyWorkflow,
   useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { updatePendingWarnings } from '@/platform/workflow/management/utils/pendingWarnings'
 import { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { runMissingMediaPipeline } from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
@@ -160,6 +160,7 @@ import {
 } from '@/renderer/core/canvas/canvasViewport'
 import { createCanvasInteractionMode } from '@/renderer/core/canvas/interaction/canvasInteractionMode'
 import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
+import { useCanvasResize } from '@/renderer/core/canvas/useCanvasResize'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
   pasteAudioNode,
@@ -1190,6 +1191,15 @@ export class ComfyApp implements IComfyApp {
     return isOwnedByWorkflow(current) ? this.createRootGraph() : current
   }
 
+  private canvasResize?: { canvas: HTMLCanvasElement; stop?: () => void }
+
+  /** Stops re-measuring `canvas`, unless a later setup already replaced it. */
+  disposeCanvasResize(canvas: HTMLCanvasElement) {
+    if (this.canvasResize?.canvas !== canvas) return
+    this.canvasResize.stop?.()
+    this.canvasResize = undefined
+  }
+
   /**
    * Set up the app on the page
    */
@@ -1200,6 +1210,9 @@ export class ComfyApp implements IComfyApp {
     this.bodyBottom = document.getElementById('comfyui-body-bottom')!
     this.canvasContainer = document.getElementById('graph-canvas-container')!
 
+    this.canvasResize?.stop?.()
+    const owner = { canvas: canvasEl }
+    this.canvasResize = owner
     this.canvasElRef.value = canvasEl
 
     const defaultWorkflowReady = isSignedOutPreview()
@@ -1209,6 +1222,8 @@ export class ComfyApp implements IComfyApp {
     await bootstrapTracer.settle('bootstrap/sync-workflows', () =>
       useWorkspaceStore().workflow.syncWorkflows(),
     )
+
+    if (this.canvasResize !== owner) return
 
     this.addProcessKeyHandler()
     this.addConfigureHandler()
@@ -1270,11 +1285,10 @@ export class ComfyApp implements IComfyApp {
       },
     )
 
-    useResizeObserver(this.canvasElRef, ([canvasEl]) => {
-      if (canvasEl.target instanceof HTMLCanvasElement) {
-        this.resizeCanvas(canvasEl.target)
-      }
-    })
+    if (this.canvasResize !== owner) return
+    this.canvasResize.stop = useCanvasResize(this.canvasElRef, (el) =>
+      this.resizeCanvas(el),
+    )
 
     await useSettingStore().activateExtensionSettingCallbacks()
 

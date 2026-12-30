@@ -3521,6 +3521,35 @@ describe('billingOperationStore', () => {
     })
   })
 
+  describe('unsettledSubscriptionOperation', () => {
+    it.for([
+      { type: 'subscription', status: 'pending', expected: 'op-1' },
+      {
+        type: 'subscription',
+        status: 'reconciliation_needed',
+        expected: 'op-1',
+      },
+      { type: 'subscription', status: 'succeeded', expected: undefined },
+      { type: 'subscription', status: 'failed', expected: undefined },
+      { type: 'topup', status: 'pending', expected: undefined },
+    ] as const)(
+      'is $expected for a $type that is $status',
+      async ({ type, status, expected }) => {
+        vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+          id: 'op-1',
+          status,
+          started_at: new Date().toISOString(),
+        })
+        const store = useBillingOperationStore()
+
+        void store.startOperation('op-1', type)
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(store.unsettledSubscriptionOperation?.opId).toBe(expected)
+      },
+    )
+  })
+
   describe('isSettingUp', () => {
     it('returns true when there is a pending subscription operation', () => {
       vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({

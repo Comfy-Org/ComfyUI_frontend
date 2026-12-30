@@ -6,9 +6,41 @@ import {
   SOURCE_AGENT_ID,
   IMAGE_1_NAME,
   IMAGE_2_NAME,
+  IMAGE_3_NAME,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+
+async function saveAndReopen(
+  page: Page,
+  expected: { name: string; originNodeId: string }[],
+) {
+  const saved = await page.evaluate(async () => {
+    const app = window.app!
+    const active = (app.extensionManager as WorkspaceStore).workflow
+      .activeWorkflow
+    if (!active) throw new Error('No active workflow')
+    const { workflow } = await app.graphToPrompt()
+    const snapshot = structuredClone(workflow)
+    await app.loadGraphData(workflow, true, true, active)
+    return snapshot
+  })
+  const target = saved.nodes.find(
+    (node) => String(node.id) === String(GPT_NODE_ID),
+  )
+  for (const { name, originNodeId } of expected) {
+    const slot = target?.inputs?.findIndex((input) => input.name === name)
+    expect(saved.links).toContainEqual([
+      target?.inputs?.[slot ?? -1]?.link,
+      Number(originNodeId),
+      0,
+      GPT_NODE_ID,
+      slot,
+      'IMAGE',
+    ])
+  }
+}
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#pullrequestreview-6557009574
 for (const holdConnect of [true, false]) {
@@ -76,44 +108,71 @@ test.describe(
   () => {
     test.use({ holdConnect: true, holdImageUpdates: true })
 
-    test('restores both cables when a peer takes the requested name', async ({
-      autogrowHandWiredLink: ctx,
-    }) => {
-      const { page, hostSocket, vueNodes, beforeConnect } = ctx
-      await expect
-        .poll(() => hostSocket.heldClientOps().length)
-        .toBeGreaterThan(0)
-      ctx.deliverUpdate(
-        ctx.host.apply([
-          {
-            op: 'connect',
-            link_id: 9004,
-            from_node: SOURCE_AGENT_ID,
-            from_slot: 0,
-            to_node: GPT_NODE_ID,
-            to_slot: null,
-            grow: { name: IMAGE_2_NAME, type: 'IMAGE' },
-            link_type: 'IMAGE',
-          },
-        ]),
-      )
-      await page.evaluate(async (workflow) => {
-        const app = window.app!
-        const active = (app.extensionManager as WorkspaceStore).workflow
-          .activeWorkflow
-        if (!active) throw new Error('No active workflow')
-        await app.loadGraphData(workflow, true, true, active)
-      }, beforeConnect)
-      const output = vueNodes.getOutputSlotRow(String(SOURCE_HAND_ID), 0)
-      await expect(output).not.toHaveClass(/lg-slot--connected/)
-      hostSocket.releaseEveryHeldClientOp()
-      ctx.releaseUpdates()
-      await expect.poll(ctx.readImageInputs).toHaveLength(4)
-      await expect(output).toHaveClass(/lg-slot--connected/, { timeout: 10000 })
-      await expect(
-        vueNodes.getOutputSlotRow(String(SOURCE_AGENT_ID), 0),
-      ).toHaveClass(/lg-slot--connected/)
-    })
+    for (const peerFirst of [true, false]) {
+      const expected = [
+        {
+          name: IMAGE_2_NAME,
+          originNodeId: String(peerFirst ? SOURCE_AGENT_ID : SOURCE_HAND_ID),
+        },
+        {
+          name: IMAGE_3_NAME,
+          originNodeId: String(peerFirst ? SOURCE_HAND_ID : SOURCE_AGENT_ID),
+        },
+      ]
+      const releaseLocalFirst = (release: () => void) => {
+        if (!peerFirst) release()
+      }
+
+      test(`restores both cables with the ${peerFirst ? 'peer' : 'local'} grow first`, async ({
+        autogrowHandWiredLink: ctx,
+      }) => {
+        const { page, hostSocket, vueNodes, beforeConnect } = ctx
+        await expect
+          .poll(() => hostSocket.heldClientOps().length)
+          .toBeGreaterThan(0)
+        releaseLocalFirst(() => hostSocket.releaseEveryHeldClientOp())
+        ctx.deliverUpdate(
+          ctx.host.apply([
+            {
+              op: 'connect',
+              link_id: 9004,
+              from_node: SOURCE_AGENT_ID,
+              from_slot: 0,
+              to_node: GPT_NODE_ID,
+              to_slot: null,
+              grow: { name: IMAGE_2_NAME, type: 'IMAGE' },
+              link_type: 'IMAGE',
+            },
+          ]),
+        )
+        await page.evaluate(async (workflow) => {
+          const app = window.app!
+          const active = (app.extensionManager as WorkspaceStore).workflow
+            .activeWorkflow
+          if (!active) throw new Error('No active workflow')
+          await app.loadGraphData(workflow, true, true, active)
+        }, beforeConnect)
+        const output = vueNodes.getOutputSlotRow(String(SOURCE_HAND_ID), 0)
+        await expect(output).not.toHaveClass(/lg-slot--connected/)
+        hostSocket.releaseEveryHeldClientOp()
+        ctx.releaseUpdates()
+        await expect.poll(ctx.readImageInputs).toHaveLength(4)
+        await expect(output).toHaveClass(/lg-slot--connected/, {
+          timeout: 10000,
+        })
+        await expect(
+          vueNodes.getOutputSlotRow(String(SOURCE_AGENT_ID), 0),
+        ).toHaveClass(/lg-slot--connected/)
+        const grown = async () => (await ctx.readImageInputs()).slice(1, 3)
+        await expect.poll(grown).toEqual(expected)
+        await saveAndReopen(page, expected)
+        await expect.poll(grown).toEqual(expected)
+        await expect(output).toHaveClass(/lg-slot--connected/)
+        await expect(
+          vueNodes.getOutputSlotRow(String(SOURCE_AGENT_ID), 0),
+        ).toHaveClass(/lg-slot--connected/)
+      })
+    }
   },
 )
 
@@ -156,9 +215,7 @@ test.describe(
       await page.evaluate(
         ({ source, target, slot }) => {
           const graph = window.app!.graph
-          graph
-            .getNodeById(source)!
-            .connect(0, graph.getNodeById(target), slot)
+          graph.getNodeById(source)!.connect(0, graph.getNodeById(target), slot)
         },
         { source: toNodeId(SOURCE_AGENT_ID), target, slot },
       )
@@ -180,6 +237,16 @@ test.describe(
         .toBe(true)
       hostSocket.releaseEveryHeldClientOp()
       await expect(output).toHaveClass(/lg-slot--connected/, { timeout: 10000 })
+      await saveAndReopen(page, [
+        { name: IMAGE_1_NAME, originNodeId: String(SOURCE_AGENT_ID) },
+      ])
+      await expect(output).toHaveClass(/lg-slot--connected/)
+      await expect
+        .poll(async () => (await ctx.readImageInputs())[0])
+        .toEqual({
+          name: IMAGE_1_NAME,
+          originNodeId: String(SOURCE_AGENT_ID),
+        })
     })
   },
 )

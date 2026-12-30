@@ -36,7 +36,7 @@
   </div>
 
   <div
-    v-if="totalDueToday"
+    v-if="showChargeDetails"
     :class="
       cn(
         'flex flex-col gap-2 border-t border-border/50 pt-8',
@@ -52,7 +52,10 @@
       <span>{{ row.label }}</span>
       <span class="tabular-nums">{{ row.amount }}</span>
     </div>
-    <div class="flex items-center justify-between text-base text-foreground">
+    <div
+      v-if="totalDueToday"
+      class="flex items-center justify-between text-base text-foreground"
+    >
       <span>
         {{ copy.totalDueToday }}
       </span>
@@ -60,7 +63,7 @@
         {{ totalDueToday }}
       </span>
     </div>
-    <span v-if="!tax?.pending" class="text-sm text-muted-foreground">
+    <span v-if="renewalTerms" class="text-sm text-muted-foreground">
       {{ renewalTerms }}
     </span>
   </div>
@@ -160,8 +163,14 @@ const refillCredits = computed(() =>
   ),
 )
 
+const totalDueToday = computed(
+  () =>
+    tax?.pending ??
+    (previewData ? formatAmountDueToday(previewData, locale) : ''),
+)
+
 const taxRows = computed(() => {
-  if (!tax || !previewData) return []
+  if (!tax || !previewData || !totalDueToday.value) return []
   const money = (cents: number) =>
     formatQuoteMoney(cents, previewData?.currency, locale)
   const amount =
@@ -178,26 +187,35 @@ const taxRows = computed(() => {
     taxRow,
   ]
 })
-const totalDueToday = computed(
-  () =>
-    tax?.pending ??
-    (previewData ? formatAmountDueToday(previewData, locale) : ''),
-)
 
-const renewalTerms = computed(() => {
-  if (!previewData) return ''
-  const amount = formatRenewalAmount(previewData, locale)
-  if (!amount) return ''
+const renewalDate = computed(() => {
+  if (!previewData) return undefined
   const renewsAt = resolveRenewalDate(previewData)
-  if (!renewsAt) return copy.renewsAtAmount(amount)
-  const date = new Date(renewsAt).toLocaleDateString(locale, {
+  if (!renewsAt) return undefined
+  const date = new Date(renewsAt)
+  if (Number.isNaN(date.getTime())) return undefined
+  return date.toLocaleDateString(locale, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     timeZone: 'UTC',
   })
-  return copy.renewsAt(amount, date)
 })
+
+const renewalTerms = computed(() => {
+  if (!previewData || tax?.pending) return ''
+  if (previewData.automatic_tax)
+    return tax?.renewalTerms ?? copy.renewalTaxTerms?.(renewalDate.value)
+  const amount = formatRenewalAmount(previewData, locale)
+  if (!amount) return ''
+  return renewalDate.value
+    ? copy.renewsAt(amount, renewalDate.value)
+    : copy.renewsAtAmount(amount)
+})
+
+const showChargeDetails = computed(() =>
+  Boolean(totalDueToday.value || renewalTerms.value),
+)
 
 const discounts = computed(() =>
   (previewData?.discounts ?? []).map((discount) => ({

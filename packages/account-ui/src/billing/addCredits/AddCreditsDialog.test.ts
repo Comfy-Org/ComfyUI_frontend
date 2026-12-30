@@ -1012,6 +1012,64 @@ describe('AddCreditsDialog with a single-use checkout', () => {
 })
 
 describe('AddCreditsDialog refusals', () => {
+  it('moves focus to the refusal of a checkout the customer asked for', async () => {
+    const { ports, user } = renderDialog()
+    ports.refuse({ kind: 'checkout_failed' })
+
+    await user.click(continueButton())
+
+    expect(await screen.findByRole('alert')).toHaveFocus()
+  })
+
+  it('moves focus to a refusal that replaces the notice of an earlier top-up', async () => {
+    const { ports, user } = renderDialog({
+      pendingTopup: { kind: 'processing' },
+    })
+    ports.refuse({ kind: 'checkout_failed' })
+    expect(screen.getByRole('status')).toBeVisible()
+
+    await user.click(continueButton())
+
+    expect(await screen.findByRole('alert')).toHaveFocus()
+  })
+
+  it('keeps focus in the amount field when a refusal arrives while typing', async () => {
+    const { rerender, user } = renderDialog()
+    const amount = screen.getByTestId('add-credits-amount-input')
+    await user.type(amount, '30')
+
+    await rerender({ canTopUp: false })
+
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(amount).toHaveFocus()
+  })
+
+  it('scrolls to a refusal that arrived while typing once the field blurs', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const { rerender, user } = renderDialog()
+    await user.type(field(), '30')
+    await rerender({ canTopUp: false })
+    expect(scroll).not.toHaveBeenCalled()
+
+    await user.tab()
+
+    expect(scroll.mock.contexts).toEqual([screen.getByRole('alert')])
+    expect(screen.getByRole('alert')).not.toHaveFocus()
+  })
+
+  it('never scrolls to a refusal that is gone before the field blurs', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const { rerender, user } = renderDialog()
+    await user.type(field(), '30')
+    await rerender({ canTopUp: false })
+    await rerender({ canTopUp: true })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.tab()
+
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
   it('shows the above-limit notice without a numeric limit', async () => {
     const { ports, user } = renderDialog()
     ports.refuse({ kind: 'amount_above_max' })
@@ -1468,10 +1526,14 @@ describe('AddCreditsDialog auto top-up with the purchase', () => {
   })
 
   it.for([
-    { budget: null, expected: 'No monthly limit.' },
     { budget: 200000, expected: 'Up to $2,000 a month.' },
+    { budget: 12345, expected: 'Up to $123.45 a month.' },
+    { budget: null, expected: 'Check your monthly limit in Billing.' },
+    { budget: 0, expected: 'Check your monthly limit in Billing.' },
+    { budget: -5000, expected: 'Check your monthly limit in Billing.' },
+    { budget: 1050.5, expected: 'Check your monthly limit in Billing.' },
   ])(
-    'shows the served auto top-up settings with $expected',
+    'shows a served monthly limit of $budget as $expected',
     async ({ budget, expected }) => {
       const { user, ports } = renderOffered()
       await user.click(checkbox())

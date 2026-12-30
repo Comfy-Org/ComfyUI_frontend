@@ -1510,6 +1510,7 @@
     "resyncError": "Unable to resync logs after the backend reconnected. Reopen the console to retry."
   },
   "workflowService": {
+    "imageExportWorkflowChanged": "You switched workflows. Return to the original workflow and export the image again.",
     "pendingAgentExport": "Wait for Agent to confirm your edits, then export again.",
     "exportWorkflow": "Export Workflow",
     "enterFilename": "Enter the filename",
@@ -3732,6 +3733,7 @@
       "openPlansPage": "Open Plans page",
       "checkoutUnfinishedTitle": "Your checkout didn't finish",
       "checkoutUnfinishedBody": "Open the Plans page to try again. Your browser blocked it from opening on its own.",
+      "checkoutRetryBody": "Open the Plans page to try again.",
       "runRefusedTitle": "Your workflow didn't run",
       "runRefusedNoPlan": "Running workflows on Cloud needs a plan.",
       "runRefusedEnded": "Your plan has ended. Resubscribe to keep running workflows on Cloud.",
@@ -4011,6 +4013,8 @@
       "applyPromoCode": "Apply",
       "renewsAt": "Renews at {amount} on {date}. Cancel anytime.",
       "renewsAtAmount": "Renews at {amount}. Cancel anytime.",
+      "renewalTax": "Renews on {date}. Tax is calculated at renewal. Cancel anytime.",
+      "renewalTaxUndated": "Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.",
       "discountComposition": "Discounts",
       "discount": {
         "plan": "Plan discount",
@@ -4669,6 +4673,11 @@
   },
   "projects": {
     "newProject": "New project",
+    "defaultRunRestricted": {
+      "message": "Your workspace admin only lets members run inside projects. Switch to one of your projects to run.",
+      "noProjectMessage": "Your workspace admin only lets members run inside projects. Ask them to add you to a project.",
+      "switchProject": "Switch project"
+    },
     "assetsVisibilityNotice": "Everyone with access to this project can see media uploaded or generated here.",
     "assetOpenError": "Couldn't open this item",
     "notFound": {
@@ -5738,7 +5747,16 @@
       "ids": "Asset IDs and content hashes",
       "people": "Names of people who ran each step",
       "excluded": "Not included",
-      "prompts": "Prompts"
+      "prompts": "Prompts",
+      "descriptionMany": "Download the history of these {count} files as one ZIP to keep or share.",
+      "tooMany": "You can export the history of up to {max} files at a time. Unselect {count} file to continue. | You can export the history of up to {max} files at a time. Unselect {count} files to continue.",
+      "exportingHistory": "Exporting history",
+      "historyOf": "History of {count} file | History of {count} files",
+      "preparing": "Preparing the ZIP for {count} file… | Preparing the ZIP for {count} files…",
+      "preparingSeveral": "Preparing {count} ZIPs…",
+      "keepWorking": "You can keep working. The ZIP downloads when it is ready.",
+      "cancelExport": "Cancel export",
+      "canceled": "Export canceled. Nothing was downloaded."
     },
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",
@@ -5756,6 +5774,7 @@
       "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
     },
     "identicalTo": "This file is identical to {file}.",
+    "identicalToSameName": "This file is identical to another file named {file}.",
     "noInputs": "Made without any files",
     "notChecked": "Not checked",
     "openedFiles": "Files you opened",
@@ -8069,7 +8088,7 @@
       "title": "Auto top-up is on",
       "summary": "Below {threshold} credits, tops up to {target}.",
       "limit": "Up to {limit} a month.",
-      "noLimit": "No monthly limit.",
+      "checkLimit": "Check your monthly limit in Billing.",
       "done": "Done"
     },
     "autoTopUpFailed": {
