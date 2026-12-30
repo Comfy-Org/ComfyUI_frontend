@@ -1560,11 +1560,11 @@
     "inputs": {
       "text_prompt": {
         "name": "textprompt",
-        "tooltip": "Beskriv röst(er), känsla, tempo, atmosfär, bakgrundsmusik och ljudeffekter och inkludera replikerna (ange karaktärernas namn i replikerna för dialog). I läget 'audio reference' hänvisar du till anslutna klipp i ordning som @Audio1, @Audio2 och @Audio3. Med den flerspråkiga modellen kan en citerad replik börja med ett tidsstämpelintervall som styr när och hur länge den uttalas, t.ex. \"[5.5s:8.0s] Vänta på mig!\". Skriv prompten på samma språk som replikerna. Högst 3 000 tecken."
+        "tooltip": "Beskriv röst(er), känsla, tempo, atmosfär, bakgrundsmusik och ljudeffekter och inkludera replikerna (ange karaktärernas namn i replikerna för dialog). I läget 'audio reference' hänvisar du till anslutna klipp i ordning som {'@'}Audio1, {'@'}Audio2 och {'@'}Audio3. Med den flerspråkiga modellen kan en citerad replik börja med ett tidsstämpelintervall som styr när och hur länge den uttalas, t.ex. \"[5.5s:8.0s] Vänta på mig!\". Skriv prompten på samma språk som replikerna. Högst 3 000 tecken."
       },
       "reference_mode": {
         "name": "referensläge",
-        "tooltip": "Hur rösten ska konditioneras: 'text only' (beskriv allt i prompten), 'audio reference' (klona upp till tre röster, märkta @Audio1–3), 'image reference' (härled en röst från en karaktärsbild) eller 'preset voice' (välj en inbyggd namngiven röst som läser prompten)."
+        "tooltip": "Hur rösten ska konditioneras: 'text only' (beskriv allt i prompten), 'audio reference' (klona upp till tre röster, märkta {'@'}Audio1–3), 'image reference' (härled en röst från en karaktärsbild) eller 'preset voice' (välj en inbyggd namngiven röst som läser prompten)."
       },
       "sample_rate": {
         "name": "samplingsfrekvens",
@@ -1688,7 +1688,7 @@
       },
       "4": {
         "name": "begränsningsrutor",
-        "tooltip": "En placeringsruta per lager, indexjusterad med lagerpartiet (mata båda samt masker till Lager från begränsningsrutor för att återskapa placeringen per lager): {x, y, width, height, metadata: {name, desc, z_index, native_size, content_rect, flags}}. content_rect = [vänster, överkant, bredd, höjd] är lagrets innehållsområde i dess egen bildruta; det hamnar på arbetsytan vid rutans position plus den förskjutningen."
+        "tooltip": "En placeringsruta per lager, indexjusterad med lagerpartiet (mata båda samt masker till Lager från begränsningsrutor för att återskapa placeringen per lager): {'{'}x, y, width, height, metadata: {'{'}name, desc, z_index, native_size, content_rect, flags{'}'}{'}'}. content_rect = [vänster, överkant, bredd, höjd] är lagrets innehållsområde i dess egen bildruta; det hamnar på arbetsytan vid rutans position plus den förskjutningen."
       },
       "5": {
         "name": "lagerstapel",
@@ -4935,7 +4935,7 @@
     "inputs": {
       "text": {
         "name": "text",
-        "tooltip": "Texten som ska konverteras till tal. När två eller fler röster är anslutna markerar du talarbyten med @Voice1, @Voice2 osv."
+        "tooltip": "Texten som ska konverteras till tal. När två eller fler röster är anslutna markerar du talarbyten med {'@'}Voice1, {'@'}Voice2 osv."
       },
       "model": {
         "name": "modell",
@@ -18995,11 +18995,11 @@
       },
       "positive_coords": {
         "name": "positiva koordinater",
-        "tooltip": "Positiva punktprompter som JSON [{\"x\": int, \"y\": int}, ...] (pixelkoordinater)"
+        "tooltip": "Positiva punktprompter som JSON [{'{'}\"x\": int, \"y\": int{'}'}, ...] (pixelkoordinater)"
       },
       "negative_coords": {
         "name": "negativa koordinater",
-        "tooltip": "Negativa punktprompter som JSON [{\"x\": int, \"y\": int}, ...] (pixelkoordinater)"
+        "tooltip": "Negativa punktprompter som JSON [{'{'}\"x\": int, \"y\": int{'}'}, ...] (pixelkoordinater)"
       }
     },
     "outputs": {
@@ -24846,7 +24846,7 @@
       },
       "subjects": {
         "name": "motiv",
-        "tooltip": "Ange högst 3 referensbilder för varje motiv (sammanlagt 7 bilder för alla motiv). Referera till dem i promptar via @subject{subject_id}."
+        "tooltip": "Ange högst 3 referensbilder för varje motiv (sammanlagt 7 bilder för alla motiv). Referera till dem i promptar via {'@'}subject{'{'}subject_id{'}'}."
       },
       "prompt": {
         "name": "prompt",
@@ -28110,7 +28110,7 @@
       },
       "4": {
         "name": "bboxes",
-        "tooltip": "En placeringsruta per lager, indexjusterad med lagerbatchen. Mata in båda, tillsammans med masker, i Layers From Bounding Boxes för att återskapa placeringen per lager: {x, y, width, height, metadata: {name, desc, z_index, native_size, content_rect, flags}}. content_rect = [left, top, width, height] är lagrets innehållsområde i dess egen bildruta. Det placeras på arbetsytan vid rutans position plus förskjutningen."
+        "tooltip": "En placeringsruta per lager, indexjusterad med lagerbatchen. Mata in båda, tillsammans med masker, i Layers From Bounding Boxes för att återskapa placeringen per lager: {'{'}x, y, width, height, metadata: {'{'}name, desc, z_index, native_size, content_rect, flags{'}'}{'}'}. content_rect = [left, top, width, height] är lagrets innehållsområde i dess egen bildruta. Det placeras på arbetsytan vid rutans position plus förskjutningen."
       },
       "5": {
         "name": "layer_stack",
