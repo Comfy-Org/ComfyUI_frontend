@@ -24,7 +24,9 @@ import {
   readInteriorInputNames,
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
+  readBoundaryDeclarations,
   readSubgraphInteriorTypes,
+  resolveBoundaryInput,
 } from './agentSubgraphDefinitions'
 
 const CATALOG: WidgetCatalog = {
@@ -1139,5 +1141,252 @@ describe('interior node reads', () => {
       expect.objectContaining({ origin_id: 7, target_id: 2, target_slot: 0 }),
     )
     expect(doc.getMap<unknown>('links').has('8')).toBe(false)
+  })
+})
+
+describe('resolveBoundaryInput', () => {
+  const first = { id: 'a', name: 'value', type: 'INT' }
+  const second = { ...first, id: 'b' }
+  const resolve = ({
+    doc,
+    definitionId,
+    index,
+    slots,
+  }: {
+    doc: Y.Doc
+    definitionId: string
+    index: number
+    slots: readonly { id: string | undefined; name: string; type: unknown }[]
+  }) =>
+    resolveBoundaryInput({
+      declarations: readBoundaryDeclarations(doc),
+      definitionId,
+      index,
+      slots,
+    })
+
+  function nestedInputs(inputs: unknown[]) {
+    const inner = createTestSubgraphData()
+    const outer = createTestSubgraphData({
+      definitions: { subgraphs: [inner] },
+    })
+    const doc = seed(outer)
+    const definitions = storedDefinition(doc, outer.id).get('definitions')
+    assert.instanceOf(definitions, Y.Map)
+    const subgraphs = definitions.get('subgraphs')
+    assert.instanceOf(subgraphs, Y.Map)
+    const nested = subgraphs.get(inner.id)
+    assert.instanceOf(nested, Y.Map)
+    nested.set('inputs', inputs)
+    return { doc, inner, outer, nested }
+  }
+
+  it('finds the second nested input after reorder and refuses its surviving sibling', () => {
+    const { doc, inner } = nestedInputs([first, second])
+    expect(
+      resolve({
+        doc,
+        definitionId: inner.id,
+        index: 1,
+        slots: [second, first],
+      }),
+    ).toBe(second)
+    expect(
+      resolve({ doc, definitionId: inner.id, index: 1, slots: [first] }),
+    ).toBeUndefined()
+    expect(
+      resolve({
+        doc,
+        definitionId: inner.id,
+        index: 1,
+        slots: [{ ...second, type: 'STRING' }, first],
+      }),
+    ).toBeUndefined()
+  })
+
+  it('keeps empty names distinct from missing declarations and rejects ambiguous replacements', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    const empty = { ...first, name: '' }
+    storedDefinition(doc, definition.id).set('inputs', [{}, empty, second])
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [empty] }),
+    ).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 1, slots: [empty] }),
+    ).toBe(empty)
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 3, slots: [empty] }),
+    ).toBeUndefined()
+    const fresh = [
+      { ...first, id: 'c' },
+      { ...first, id: 'd' },
+    ]
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 2, slots: fresh }),
+    ).toBeUndefined()
+    expect(
+      resolve({
+        doc,
+        definitionId: definition.id,
+        index: 2,
+        slots: [first, fresh[0]],
+      }),
+    ).toBe(fresh[0])
+  })
+
+  it('never lets a live input owned by another declaration take a name fallback', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    const x = { id: 'a', name: 'x', type: 'INT' }
+    const y = { id: 'b', name: 'y', type: 'INT' }
+    storedDefinition(doc, definition.id).set('inputs', [x, y])
+    const renamed = { ...x, name: 'y' }
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [renamed] }),
+    ).toBe(renamed)
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 1, slots: [renamed] }),
+    ).toBeUndefined()
+    const recreated = { id: 'c', name: 'y', type: 'INT' }
+    expect(
+      resolve({
+        doc,
+        definitionId: definition.id,
+        index: 1,
+        slots: [renamed, recreated],
+      }),
+    ).toBe(recreated)
+  })
+
+  it('restores an old workflow whose declarations carry no IDs by unique name', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    storedDefinition(doc, definition.id).set('inputs', [
+      { name: 'x', type: 'INT' },
+      { name: 'y', type: 'INT' },
+    ])
+    const live = [
+      { id: undefined, name: 'x', type: 'INT' },
+      { id: undefined, name: 'y', type: 'INT' },
+    ]
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 1, slots: live }),
+    ).toBe(live[1])
+    expect(
+      resolve({
+        doc,
+        definitionId: definition.id,
+        index: 0,
+        slots: [live[1], live[0]],
+      }),
+    ).toBe(live[0])
+  })
+
+  it('refuses a name fallback when two declarations share the name', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    storedDefinition(doc, definition.id).set('inputs', [first, second])
+    const fresh = { ...first, id: 'c' }
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [fresh] }),
+    ).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 1, slots: [fresh] }),
+    ).toBeUndefined()
+  })
+
+  it('refuses a declaration whose ID another declaration repeats', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    const x = { id: 'a', name: 'x', type: 'INT' }
+    storedDefinition(doc, definition.id).set('inputs', [x, { ...x, name: 'y' }])
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [x] }),
+    ).toBeUndefined()
+  })
+
+  it('reads definition and declaration fields stored as shared types', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    const stored = storedDefinition(doc, definition.id)
+    const declaration = new Y.Map<unknown>()
+    const inputs = new Y.Array<unknown>()
+    doc.transact(() => {
+      stored.set('id', new Y.Text(definition.id))
+      inputs.push([declaration])
+      stored.set('inputs', inputs)
+      declaration.set('id', new Y.Text('a'))
+      declaration.set('name', new Y.Text('value'))
+      declaration.set('type', new Y.Text('INT'))
+    })
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [first] }),
+    ).toBe(first)
+    const renamed = { ...first, id: 'c' }
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [renamed] }),
+    ).toBe(renamed)
+  })
+
+  it('accepts any live type for a sparse declaration without one', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    storedDefinition(doc, definition.id).set('inputs', [
+      { id: 'a', name: 'value' },
+    ])
+    const live = { ...first, type: 'STRING' }
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [live] }),
+    ).toBe(live)
+    expect(
+      resolve({
+        doc,
+        definitionId: definition.id,
+        index: 0,
+        slots: [{ ...live, id: 'c' }],
+      }),
+    ).toEqual({
+      ...live,
+      id: 'c',
+    })
+    storedDefinition(doc, definition.id).set('inputs', [
+      { id: 'a', name: 'value', type: 7 },
+    ])
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [live] }),
+    ).toBeUndefined()
+  })
+
+  it('resolves a nested definition carried twice only while both copies agree', () => {
+    const { doc, inner } = nestedInputs([first, second])
+    doc.getMap<unknown>('definitions').set('not-a-definition', 'opaque')
+    const topLevel = new Y.Map<unknown>()
+    doc.transact(() => {
+      doc.getMap<unknown>('definitions').set(`${inner.id}-copy`, topLevel)
+      topLevel.set('id', inner.id)
+      topLevel.set('inputs', [first, second])
+    })
+    expect(
+      resolve({ doc, definitionId: inner.id, index: 1, slots: [second] }),
+    ).toBe(second)
+    topLevel.set('inputs', [second, first])
+    expect(
+      resolve({ doc, definitionId: inner.id, index: 1, slots: [second] }),
+    ).toBeUndefined()
+  })
+
+  it('compares duplicated definition copies whose types JSON cannot encode', () => {
+    const odd = { ...first, type: 1n }
+    const { doc, inner } = nestedInputs([odd])
+    const topLevel = new Y.Map<unknown>()
+    doc.transact(() => {
+      doc.getMap<unknown>('definitions').set(`${inner.id}-copy`, topLevel)
+      topLevel.set('id', inner.id)
+      topLevel.set('inputs', [odd])
+    })
+    expect(
+      resolve({ doc, definitionId: inner.id, index: 0, slots: [first] }),
+    ).toBeUndefined()
   })
 })

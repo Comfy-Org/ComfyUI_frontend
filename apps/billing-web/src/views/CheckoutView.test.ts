@@ -753,6 +753,38 @@ describe('CheckoutView', () => {
     )
   })
 
+  it('qualifies a zero-tax renewal and removes the estimate when the address changes', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      preview: { status: 'ok', value: cardQuote({ automatic_tax: true }) },
+    })
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    const quote = cardQuote({
+      automatic_tax: true,
+      tax_cents: 0,
+      amount_due_cents: 2000,
+      renewal_at: '2027-01-29T00:00:00Z',
+    })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: { ...quote, renewal_amount_cents: 2000 },
+    })
+    reportAddress('94105')
+    const estimate =
+      'Renews on January 29, 2027. Estimated total is $20.00. Tax may change. Cancel anytime.'
+    expect(await screen.findByText(estimate)).toBeInTheDocument()
+    fake.previewSubscribe.mockResolvedValueOnce({ status: 'ok', value: quote })
+    reportAddress('94102')
+    await nextTick()
+    expect(screen.queryByText(estimate)).not.toBeInTheDocument()
+    expect(screen.getAllByText('Pending tax calculation')).not.toHaveLength(0)
+    expect(
+      await screen.findByText(
+        'Renews on January 29, 2027. Tax is calculated at renewal. Cancel anytime.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Renews at/)).toBeNull()
+  })
+
   it('returns to ordinary checkout when the replacement no longer requires tax', async () => {
     const fake = await renderCheckout(CHECKOUT_PATH, {
       preview: { status: 'ok', value: cardQuote({ automatic_tax: true }) },
@@ -764,6 +796,9 @@ describe('CheckoutView', () => {
     })
     reportAddress('94105')
     await waitFor(() => expect(formProps.value.canSubmit).toBe(true))
+    expect(
+      screen.getByText('Renews at $28.00. Cancel anytime.'),
+    ).toBeInTheDocument()
     reportConfirm('ctoken_ordinary')
     await waitFor(() =>
       expect(fake.subscribe).toHaveBeenCalledWith(

@@ -393,7 +393,11 @@ export function useFullPageTopup() {
   function endPurchase(code: string) {
     purchaseOperationId = undefined
     carriedBalanceOffer.value = undefined
-    if (page.value.kind !== 'capture' || hostedTax.value) {
+    if (
+      code === 'PURCHASE_SUPERSEDED' ||
+      page.value.kind !== 'capture' ||
+      hostedTax.value
+    ) {
       page.value = { kind: 'refused', server: { code } }
       return
     }

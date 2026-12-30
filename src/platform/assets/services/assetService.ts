@@ -37,6 +37,10 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { st } from '@/i18n'
 import { ASSETS_SEED_FAST_COMPLETE_EVENT } from '@/platform/assets/constants/assetEvents'
 import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
+import {
+  LOAD_VAE_NODE,
+  VAE_APPROX_FOLDER,
+} from '@/platform/assets/utils/loadVaeModels'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
 import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
@@ -65,9 +69,12 @@ export interface WorkspaceLibraryModels {
 
 interface AssetRequestOptions extends PaginationOptions {
   includeTags: string[]
+  anyTags?: string[]
   excludeTags?: string[]
   includePublic?: boolean
   workspaceLibrary?: boolean
+  /** Skips Cloud's count query, which makes the response `total` a lower bound. */
+  skipTotal?: boolean
   after?: string
   signal?: AbortSignal
 }
@@ -321,12 +328,14 @@ function createAssetService() {
   ): Promise<AssetResponse> {
     const {
       includeTags,
+      anyTags,
       excludeTags = DEFAULT_EXCLUDED_ASSET_TAGS,
       limit = DEFAULT_LIMIT,
       offset,
       after,
       includePublic,
       workspaceLibrary,
+      skipTotal,
       signal,
     } = options
     const normalizedIncludeTags = normalizeAssetTags(includeTags)
@@ -337,6 +346,7 @@ function createAssetService() {
       limit: limit.toString(),
       ...cappedTotalParams(),
     })
+    if (anyTags) queryParams.set('tags_any', anyTags.join(','))
     if (normalizedExcludeTags.length > 0) {
       queryParams.set('exclude_tags', normalizedExcludeTags.join(','))
     }
@@ -350,6 +360,9 @@ function createAssetService() {
     }
     if (workspaceLibrary) {
       queryParams.set(WORKSPACE_LIBRARY_PARAM, 'true')
+    }
+    if (skipTotal) {
+      queryParams.set('include_total', 'false')
     }
 
     const url = `${ASSETS_ENDPOINT}?${queryParams.toString()}`
@@ -604,7 +617,7 @@ function createAssetService() {
    *
    * Unlike {@link getAssetsForNodeType}, the full response envelope is
    * returned so callers can drive keyset cursor pagination from
-   * `next_cursor`/`has_more`.
+   * `next_cursor`/`has_more`. On Cloud `total` is only a lower bound.
    *
    * @param nodeType - The ComfyUI node type (e.g., 'CheckpointLoaderSimple')
    * @param options - Pagination options
@@ -634,13 +647,16 @@ function createAssetService() {
       return EMPTY_PAGE
     }
 
+    const listsVideoTaes = nodeType === LOAD_VAE_NODE
     return await handleAssetRequest(
       {
-        includeTags: [MODELS_TAG, category],
+        includeTags: listsVideoTaes ? [MODELS_TAG] : [MODELS_TAG, category],
+        anyTags: listsVideoTaes ? [category, VAE_APPROX_FOLDER] : undefined,
         limit,
         offset,
         after,
         includePublic: true,
+        skipTotal: true,
         signal,
       },
       `assets for ${nodeType}`,

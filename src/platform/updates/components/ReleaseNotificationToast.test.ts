@@ -13,12 +13,13 @@ beforeEach(() => {
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, toValue } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { gateUpdateToastDelivery } from '@/platform/messaging/updateToastDelivery'
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 
 import ReleaseNotificationToast from './ReleaseNotificationToast.vue'
@@ -115,6 +116,40 @@ describe('ReleaseNotificationToast', () => {
     ).toBeInTheDocument()
     /* oxlint-enable testing-library/no-container, testing-library/no-node-access */
   })
+
+  it.for([
+    {
+      position: 'bottom-left',
+      edge: 'left-[calc(anchor(--graph-canvas-panel_left,',
+    },
+    {
+      position: 'bottom-right',
+      edge: 'right-[calc(anchor(--graph-canvas-panel_right,',
+    },
+  ] as const)(
+    'bounds the $position toast to the visible graph canvas',
+    ({ position, edge }) => {
+      Object.assign(useReleaseStore(), {
+        recentRelease: {
+          id: 1,
+          project: 'comfyui',
+          version: '1.2.3',
+          content: '# Test Release',
+          published_at: '2023-12-01T00:00:00Z',
+          attention: 'high',
+        } satisfies ReleaseNote,
+      })
+
+      renderComponent({ position })
+
+      const toast = screen.getByRole('status')
+      expect(toast).toHaveAttribute('data-position', position)
+      expect(toast.className).toContain(
+        'max-w-[calc(anchor-size(--graph-canvas-panel_width,100%)-2rem)]',
+      )
+      expect(toast.className).toContain(edge)
+    },
+  )
 
   it('displays release version', () => {
     Object.assign(useReleaseStore(), {
@@ -417,6 +452,26 @@ describe('ReleaseNotificationToast', () => {
     expect(vi.getTimerCount()).toBe(0)
     expect(screen.queryByText('New update is out!')).not.toBeInTheDocument()
     expect(delivery.dismiss).not.toHaveBeenCalled()
+  })
+
+  it('asks for the delivery slot only once visible and keeps it while hidden after showing', async () => {
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        version: '1.2.3',
+        content: '# Test Release',
+      } as ReleaseNote,
+      shouldShowToast: true,
+    })
+
+    const { rerender } = renderComponent({ isVisible: false })
+    const [wanted] = vi.mocked(gateUpdateToastDelivery).mock.lastCall!
+    expect(toValue(wanted)).toBeNull()
+
+    await rerender({ isVisible: true })
+    expect(toValue(wanted)).toBe('1.2.3')
+
+    await rerender({ isVisible: false })
+    expect(toValue(wanted)).toBe('1.2.3')
   })
 
   it('restarts auto-hide after being hidden longer than the timeout', async () => {

@@ -59,7 +59,7 @@ vi.mock(
 const openWorkflowMock = vi.fn()
 const loadBlankWorkflowMock = vi.fn()
 vi.mock<unknown>(
-  import('@/platform/workflow/core/services/workflowService'),
+  import('@/platform/workflow/management/services/workflowService'),
   () => ({
     useWorkflowService: () => ({
       openWorkflow: openWorkflowMock,
@@ -807,6 +807,100 @@ describe('useWorkflowPersistenceV2', () => {
       expect(openWorkflowMock).toHaveBeenCalledWith(workflowB)
     })
 
+    it.for(['reject', 'false'])(
+      'falls back to another surviving tab when the last open fails (%s)',
+      async (failure) => {
+        const workflowStore = useWorkflowStore()
+        const draftStore = useWorkflowDraftStoreV2()
+        vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
+        const workflowA = workflowStore.createTemporary('WorkflowA.json')
+        const workflowB = workflowStore.createTemporary('WorkflowB.json')
+        draftStore.saveDraft(workflowA.path, JSON.stringify({ title: 'A' }), {
+          name: 'WorkflowA.json',
+          isTemporary: true,
+        })
+        draftStore.saveDraft(workflowB.path, JSON.stringify({ title: 'B' }), {
+          name: 'WorkflowB.json',
+          isTemporary: true,
+        })
+        // Active path has no workflow, so the fallback walks surviving tabs.
+        writeTabState(
+          [workflowA.path, 'workflows/Lost.json', workflowB.path],
+          1,
+        )
+        openWorkflowMock.mockImplementation(async (w) => {
+          if (w.path === workflowB.path) {
+            if (failure === 'reject') throw new Error('content request failed')
+            return false
+          }
+          return true
+        })
+
+        const { restoreWorkflowTabsState } = mountWorkflowPersistence()
+        await expect(restoreWorkflowTabsState()).resolves.toBeUndefined()
+
+        expect(openWorkflowMock.mock.calls.map(([w]) => w.path)).toEqual([
+          workflowB.path,
+          workflowA.path,
+        ])
+      },
+    )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26147#discussion_r5077456666
+    it.for(['reject', 'false'])(
+      'stops restoring surviving tabs across an account switch (%s)',
+      async (failure) => {
+        distributionMocks.isCloud = true
+        Object.assign(useTeamWorkspaceStore(), {
+          initState: 'ready',
+          activeWorkspaceId: 'personal',
+        })
+        const workflowStore = useWorkflowStore()
+        vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
+        const { restoreWorkflowTabsState } = mountWorkflowPersistence()
+        const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+          .calls[0][0]
+        onUserResolved({ id: 'user-a' })
+        const first = workflowStore.createTemporary('First.json')
+        const last = workflowStore.createTemporary('Last.json')
+        writeTabState([first.path, 'workflows/Lost.json', last.path], 1)
+        const gate = createDeferred()
+        openWorkflowMock.mockImplementationOnce(async () => {
+          await gate.promise
+          if (failure === 'reject') throw new Error('content request failed')
+          return false
+        })
+
+        const pending = restoreWorkflowTabsState()
+        await vi.waitFor(() => expect(openWorkflowMock).toHaveBeenCalledOnce())
+        onUserResolved({ id: 'user-b' })
+        gate.resolve()
+        await pending
+        await vi.runAllTimersAsync()
+
+        expect(openWorkflowMock.mock.calls.map(([w]) => w.path)).toEqual([
+          last.path,
+        ])
+        expect(openWorkflowMock.mock.calls[0][1].isCurrent()).toBe(false)
+      },
+    )
+
+    it('continues startup when every surviving tab fails to open', async () => {
+      const workflowStore = useWorkflowStore()
+      const draftStore = useWorkflowDraftStoreV2()
+      vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
+      const workflowA = workflowStore.createTemporary('WorkflowA.json')
+      draftStore.saveDraft(workflowA.path, JSON.stringify({ title: 'A' }), {
+        name: 'WorkflowA.json',
+        isTemporary: true,
+      })
+      writeTabState([workflowA.path, 'workflows/Lost.json'], 1)
+      openWorkflowMock.mockRejectedValue(new Error('content request failed'))
+
+      const { restoreWorkflowTabsState } = mountWorkflowPersistence()
+      await expect(restoreWorkflowTabsState()).resolves.toBeUndefined()
+    })
+
     it('keeps the draft of an unsaved background tab when it is first loaded', async () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       onTestFinished(() => {
@@ -1385,6 +1479,7 @@ describe('useWorkflowPersistenceV2', () => {
     await vi.advanceTimersByTimeAsync(512)
 
     expect(payloadWrites()).toHaveLength(1)
+    expect(toastError.mock.calls[0]?.[0]).toBe(workflow.key)
     expect(toastError).toHaveBeenCalledOnce()
 
     await vi.advanceTimersByTimeAsync(5_000)
@@ -1666,6 +1761,31 @@ describe('useWorkflowPersistenceV2', () => {
       data: '{}',
       updatedAt: 3,
     })
+  })
+
+  it('clears drafts again when a user signs out after signing back in', async () => {
+    distributionMocks.isCloud = true
+    mountWorkflowPersistence()
+    const onLogout = vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]
+    const onUserResolved = vi.mocked(useCurrentUser().onUserResolved).mock
+      .calls[0][0]
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-a',
+      initState: 'ready',
+    })
+    onLogout()
+    onUserResolved({ id: 'user-a' })
+    expect(
+      storageIO.writePayload('workspace-a', 'second-session', {
+        data: '{}',
+        updatedAt: 1,
+      }),
+    ).toBe(true)
+
+    onLogout()
+    onUserResolved({ id: 'user-a' })
+
+    expect(storageIO.readPayload('workspace-a', 'second-session')).toBeNull()
   })
 
   it('keeps storage fenced when the workspace becomes ready after a second logout', async () => {

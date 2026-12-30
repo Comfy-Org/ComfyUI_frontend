@@ -84,6 +84,7 @@ export function agentRequestPath(route: string): AgentRequestPath {
  * - `TimeoutError` / `AbortError` — `DOMException`s from `fetchApi`'s header
  *   deadline and from caller cancellation respectively.
  * - `TypeError` — the request never reached the server ("Failed to fetch").
+ * - `AuthStoreError` — no sign-in credential to attach, so no request was sent.
  */
 export const AGENT_REQUEST_ERROR_NAMES = [
   'AgentApiError',
@@ -92,6 +93,7 @@ export const AGENT_REQUEST_ERROR_NAMES = [
   'TimeoutError',
   'AbortError',
   'TypeError',
+  'AuthStoreError',
   'other',
 ] as const
 

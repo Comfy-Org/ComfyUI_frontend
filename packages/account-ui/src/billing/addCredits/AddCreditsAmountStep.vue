@@ -87,6 +87,7 @@
     >
       <AddCreditsNotice
         v-if="noticeCopy"
+        :key="noticeCopy.tone"
         :copy="noticeCopy"
         :kind="noticeKindOf(view.notice)"
         :support-url

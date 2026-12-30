@@ -12,12 +12,17 @@ import type {
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  isWidgetId,
+  parseWidgetId,
+  widgetId,
+} from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import { computed, hasInjectionContext, inject, toRaw, toValue } from 'vue'
@@ -130,9 +135,28 @@ export function widgetLive(
   return widget ? { node, widget } : undefined
 }
 
-/** The widget's display name, falling back to the name in its id. */
+let reportedInvalidWidgetName = false
+
+/**
+ * The widget's display name, falling back to the name in its id.
+ *
+ * Render paths call this, so it never throws: an id that does not parse
+ * (e.g. a widget registered with an empty name) yields an empty name and is
+ * reported once per page.
+ */
 export function widgetName(id: WidgetId): string {
-  return widgetStore().getWidget(id)?.name ?? parseWidgetId(id).name
+  const name = widgetStore().getWidget(id)?.name
+  if (name !== undefined) return name
+  if (isWidgetId(id)) return parseWidgetId(id).name
+  if (reportedInvalidWidgetName) return ''
+  reportedInvalidWidgetName = true
+  reportError(new Error('Invalid widget id'), {
+    errorType: 'invalid_widget_id_in_widget_name',
+    surface: 'graph',
+    level: 'warning',
+    sentryMode: 'once_per_page',
+  })
+  return ''
 }
 
 export function widgetLabel(id: WidgetId): string | undefined {

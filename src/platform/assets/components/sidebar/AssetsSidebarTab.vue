@@ -109,8 +109,10 @@
         v-if="hasSelection"
         :count="totalOutputCount"
         :show-delete="shouldShowDeleteButton"
+        :show-export-history="flags.lineagePanelEnabled"
         @deselect="handleDeselectAll"
         @download="handleBulkDownload(selectedAssets)"
+        @export-history="assetsToExport = selectedAssets"
         @delete="handleBulkDelete(selectedAssets)"
       />
     </template>
@@ -122,6 +124,11 @@
       :style="marqueeStyle"
     />
   </Teleport>
+  <ExportSelectedHistoryDialog
+    v-if="assetsToExport"
+    :assets="assetsToExport"
+    @close="assetsToExport = undefined"
+  />
   <MediaLightbox
     v-model:active-index="galleryActiveIndex"
     :all-gallery-items="galleryItems"
@@ -171,6 +178,7 @@ import {
   onMounted,
   onUnmounted,
   ref,
+  shallowRef,
   toValue,
   useId,
   useTemplateRef,
@@ -212,6 +220,7 @@ import { useProjectOutputsRefresh } from '@/platform/assets/composables/useProje
 import { useServerSortedAssets } from '@/platform/assets/composables/useServerSortedAssets'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
 import { openDedicatedViewer } from '@/platform/assets/integration/openDedicatedViewer'
+import ExportSelectedHistoryDialog from '@/platform/assets/lineage/ExportSelectedHistoryDialog.vue'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -221,9 +230,9 @@ import {
   isHostedInDetailsModal,
 } from '@/platform/assets/utils/assetViewer'
 import { loadRestOfJobs } from '@/platform/assets/utils/loadRestOfJobs'
+import { supportsWorkflowMetadata } from '@/platform/assets/utils/workflowExtractionUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
-import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -544,6 +553,7 @@ const previewableVisibleAssets = computed(() =>
 )
 
 const selectedAssets = computed(() => getSelectedAssets(visibleAssets.value))
+const assetsToExport = shallowRef<AssetItem[]>()
 
 const totalOutputCount = computed(() =>
   getTotalOutputCount(selectedAssets.value),

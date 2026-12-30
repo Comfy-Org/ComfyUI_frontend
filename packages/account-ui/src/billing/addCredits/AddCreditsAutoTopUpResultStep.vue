@@ -15,18 +15,15 @@
           })
         }}
       </span>
-      <span
-        v-if="settings.monthly_budget_cents !== null"
-        class="text-muted-foreground"
-      >
+      <span v-if="monthlyLimitCents" class="text-muted-foreground">
         {{
           translate('autoTopUpOn.limit', {
-            limit: format.dollars(settings.monthly_budget_cents),
+            limit: format.dollars(monthlyLimitCents),
           })
         }}
       </span>
       <span v-else class="text-muted-foreground">
-        {{ translate('autoTopUpOn.noLimit') }}
+        {{ translate('autoTopUpOn.checkLimit') }}
       </span>
     </div>
     <p
@@ -88,6 +85,7 @@ import type {
 } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
 import type {
@@ -116,4 +114,9 @@ const {
 }>()
 
 const emit = defineEmits<{ close: []; openBilling: [] }>()
+
+const monthlyLimitCents = computed(() => {
+  const cents = settings?.monthly_budget_cents
+  return cents && cents > 0 && Number.isSafeInteger(cents) ? cents : undefined
+})
 </script>

@@ -7,9 +7,9 @@ import { computed, ref, toValue, watch } from 'vue'
 
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { locateWidgetNode } from '@/composables/widgetHistoryScope'
-import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useSavedInputImage } from '@/renderer/extensions/vueNodes/widgets/composables/useSavedInputImage'
 
 type ResizeDirection =
   | 'top'
@@ -39,6 +39,7 @@ const CORNER_DOT_CLASS =
 /** Minimum crop width/height in source image pixel space. */
 const MIN_CROP_SIZE = 16
 const CROP_BOX_BORDER = 1
+const INPUT_IMAGE_OUTPUT = 'input_images'
 
 /**
  * Next `isLoading` when `imageUrl` transitions. `null` means do not change
@@ -197,16 +198,18 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     }
   })
 
-  const inputImageUrl = useWidgetInputImageUrl(
-    node,
-    () => node.value && imageInputName(node.value),
-    nodeId,
-  )
+  const { isConnected: isInputConnected, imageUrl: inputImageUrl } =
+    useSavedInputImage(
+      node,
+      () => node.value && imageInputName(node.value),
+      INPUT_IMAGE_OUTPUT,
+      nodeId,
+    )
 
   watch(
     inputImageUrl,
     (url) => {
-      imageUrl.value = url
+      imageUrl.value = url ?? null
     },
     { immediate: true },
   )
@@ -596,6 +599,7 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
 
   return {
     imageUrl,
+    isInputConnected,
     isLoading,
 
     cropX,
