@@ -544,6 +544,59 @@ describe('clipboard paste of a node the graph refuses', () => {
     expect(finalizeNode).toHaveBeenCalledOnce()
     expect(canvas.selectedItems.size).toBe(1)
   })
+
+  it('does not connect an existing node in place of a refused source', () => {
+    const nodeType = 'test/clipboard-plain-connect'
+    const lockedType = 'test/clipboard-locked-source'
+    registerClipboardNodeType(nodeType)
+    class LockedSourceNode extends LGraphNode {
+      constructor() {
+        super('Locked source')
+        this.addOutput('output', '*')
+        Object.defineProperty(this, 'id', {
+          value: -1,
+          writable: true,
+          configurable: false,
+        })
+      }
+    }
+    LiteGraph.registerNodeType(lockedType, LockedSourceNode)
+    vi.mocked(console.warn).mockImplementation(() => {})
+    const previous = LiteGraph.ctrl_shift_v_paste_connect_unselected_outputs
+    LiteGraph.ctrl_shift_v_paste_connect_unselected_outputs = true
+    onTestFinished(() => {
+      LiteGraph.ctrl_shift_v_paste_connect_unselected_outputs = previous
+    })
+    const rootGraph = new LGraph()
+    const existing = LiteGraph.createNode(nodeType)!
+    existing.id = toNodeId(7)
+    rootGraph.add(existing)
+    const canvas = createCanvas(rootGraph)
+
+    canvas._deserializeItems(
+      {
+        nodes: [
+          createSerializedNode(7, lockedType),
+          createSerializedNode(8, nodeType),
+        ],
+        links: [
+          {
+            id: 1,
+            origin_id: 7,
+            origin_slot: 0,
+            target_id: 8,
+            target_slot: 0,
+            type: '*',
+            parentId: undefined,
+          },
+        ],
+      },
+      { connectInputs: true },
+    )
+
+    expect(rootGraph.nodes).toHaveLength(2)
+    expect(rootGraph.links.size).toBe(0)
+  })
 })
 
 describe('link presentation transfer across recreation flows', () => {
