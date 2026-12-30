@@ -370,6 +370,43 @@ describe('NodeSearchContent', () => {
       })
     })
 
+    it('should find category matches that rank past the result cap', async () => {
+      const stringInput = { required: { text: ['STRING'] } }
+      useNodeDefStore().updateNodeDefs([
+        ...Array.from({ length: 70 }, (_, i) =>
+          createMockNodeDef({
+            name: `OtherNode${i}`,
+            display_name: `Other Node ${i}`,
+            category: 'loaders',
+            input: stringInput,
+          }),
+        ),
+        createMockNodeDef({
+          name: 'SamplingNode',
+          display_name: 'Sampling Node',
+          category: 'sampling',
+          input: stringInput,
+        }),
+      ])
+
+      const { user } = renderComponent({
+        filters: [
+          {
+            filterDef: useNodeDefStore().nodeSearchService.inputTypeFilter,
+            value: 'STRING',
+          },
+        ],
+      })
+      await user.click(await screen.findByTestId('category-sampling'))
+
+      await waitFor(() => {
+        const texts = screen
+          .queryAllByTestId('node-item')
+          .map((i) => i.textContent)
+        expect(texts).toContain('Sampling Node')
+      })
+    })
+
     it('should preserve search query when category changes', async () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({ name: 'TestNode', display_name: 'Test Node' }),
