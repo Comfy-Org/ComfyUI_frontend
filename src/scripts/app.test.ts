@@ -4053,6 +4053,7 @@ describe('ComfyApp', () => {
       definitions.removeNodeDef('VAEDecode')
       definitions.removeNodeDef('VAEDecodeTiled')
       await app.queuePrompt(0)
+      expect(post).toHaveBeenCalledTimes(4)
       expect(post.mock.lastCall?.[1].output).toEqual(original)
     })
 
