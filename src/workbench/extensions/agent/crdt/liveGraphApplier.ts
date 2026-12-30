@@ -6390,13 +6390,22 @@ function liveIoSlot(
   if (byId !== undefined) return byId
   const name = documentNames.at(slot)
   if (name === undefined) return slot
+  const id = documentIds?.at(slot)
+  function canMatch(index: number): boolean {
+    const liveId = live.at(index)?.id
+    if (liveId === undefined || liveId === id) return true
+    return id === undefined && !documentIds?.includes(liveId)
+  }
   const matches = live.flatMap((candidate, index) =>
-    candidate.name === name ? [index] : [],
+    candidate.name === name && canMatch(index) ? [index] : [],
   )
   const declared = documentNames.filter((candidate) => candidate === name)
-  // A name declared more than once cannot pick one slot; keep the index.
-  if (matches.length > 1 || declared.length > 1) return slot
-  return matches.at(0) ?? renamedInPlace(live, documentNames, slot)
+  if (matches.length > 1 || declared.length > 1)
+    return canMatch(slot) ? slot : -1
+  return (
+    matches.at(0) ??
+    (canMatch(slot) ? renamedInPlace(live, documentNames, slot) : -1)
+  )
 }
 
 /**

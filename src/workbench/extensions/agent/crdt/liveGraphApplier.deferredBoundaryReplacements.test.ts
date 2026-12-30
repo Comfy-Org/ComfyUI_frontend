@@ -549,6 +549,29 @@ describe('LiveGraphApplier over boundary output replacements', () => {
     f.dispose()
   })
 
+  it('drops the old cable when a new output takes its index', () => {
+    const f = follower(['first'], (subgraph, pipe) => {
+      subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+    })
+    f.apply((next) => {
+      const [first] = outputsOf(next)
+      const link = linkInto(next, 0)
+      link.id = 40
+      outputsOf(next).unshift({
+        ...first,
+        id: crypto.randomUUID(),
+        name: 'new',
+        linkIds: [40],
+      })
+      first.name = 'renamed'
+      first.linkIds = []
+    })
+
+    expect(sinks(f.subgraph)).toEqual({ first: [] })
+    expectSinksAfterReload(f.graph, { first: [] })
+    f.dispose()
+  })
+
   it('matches outputs by id when one is removed and the next renamed', () => {
     const f = follower(['first', 'second', 'third'], (subgraph, pipe) => {
       for (const output of subgraph.outputs)
