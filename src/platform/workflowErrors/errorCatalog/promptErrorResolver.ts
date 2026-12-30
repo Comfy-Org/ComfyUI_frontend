@@ -2,6 +2,7 @@ import { i18n, st, t } from '@/i18n'
 
 import {
   budgetCapRefusalMessage,
+  promptErrorNeedsGoogleSignIn,
   promptRefusalMessageKey,
 } from './accountPreconditionRouting'
 import type { ErrorResolveContext } from './catalogI18n'
@@ -73,6 +74,13 @@ export function resolvePromptErrorMessage(
       displayMessage: batchLine ? `${batchLine}\n${refusal}` : refusal,
       toastUnclamped: true,
       ...(batchLine && { toastTitle: batchLine, toastMessage: refusal }),
+    }
+  }
+
+  if (context.isCloud && promptErrorNeedsGoogleSignIn(error)) {
+    return {
+      displayTitle: t('subscription.plansLink.runRefusedGoogleSignInTitle'),
+      displayMessage: t('subscription.plansLink.runRefusedGoogleSignIn'),
     }
   }
 

@@ -65,3 +65,16 @@ describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
     ).toBeUndefined()
   })
 })
+
+it('preserves the Google sign-in reason when the plans dialog cannot open', () => {
+  const error = {
+    type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+    reason: 'google_sign_in_required',
+    message: 'Subscription required',
+    details: '',
+  }
+  expect(resolvePromptErrorMessage(error, { isCloud: true })).toMatchObject({
+    displayTitle: 'Free runs need Google sign-in',
+    displayMessage: expect.stringContaining('Sign in with Google'),
+  })
+})
