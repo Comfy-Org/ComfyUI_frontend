@@ -231,6 +231,13 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     dispatch({ type: 'toggled' })
   }
 
+  function resetForNewChat(): void {
+    cancelEdit()
+    const held = state.value.items.filter((item) => item.held)
+    state.value = { ...emptyPromptQueue(), items: held }
+    composer.holdAssets(heldAssetIds())
+  }
+
   function clear(): void {
     dispatch({ type: 'cleared' })
   }
@@ -304,6 +311,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     deleteItem,
     toggle,
     clear,
+    resetForNewChat,
     clearAccountQueues,
     activateQueue,
     rekeyQueue,

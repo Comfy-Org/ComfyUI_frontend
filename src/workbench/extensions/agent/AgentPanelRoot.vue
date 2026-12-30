@@ -1962,12 +1962,15 @@ function onNewChat(
     agentPanelStore.startFollowingVisibleWorkflow()
     return
   }
-  discardBlankComposerBeforeNewChat()
+  if (!promptQueueStore.items.some((item) => item.held))
+    discardBlankComposerBeforeNewChat()
   resetComposerForChatSwitch()
   advanceBlankTabIfPending()
   openBlankChat(source)
-  composerStore.clearDraft()
-  promptQueueStore.clear()
+  // Opening the workflow blank chat can restore a skipped prompt and
+  // the newer draft that prevented it from returning to the composer.
+  promptQueueStore.resetForNewChat()
+  if (!promptQueueStore.count) composerStore.clearDraft()
   void proactive.refresh()
   agentPanelStore.startFollowingVisibleWorkflow()
 }
