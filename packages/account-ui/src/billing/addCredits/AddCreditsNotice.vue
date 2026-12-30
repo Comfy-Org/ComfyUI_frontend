@@ -65,6 +65,17 @@ const activeElement = useActiveElement()
 const { pressed } = useMousePressed({ capture: true })
 const isTyping = computed(() => activeElement.value instanceof HTMLInputElement)
 
+function wouldHideKeyboardFocus() {
+  const focused = activeElement.value
+  const scroller = notice.value?.parentElement
+  if (!notice.value || !focused || !scroller?.contains(focused)) return false
+  if (!focused.matches(':focus-visible')) return false
+  const span =
+    notice.value.getBoundingClientRect().bottom -
+    focused.getBoundingClientRect().top
+  return span > scroller.clientHeight
+}
+
 function scrollIntoView() {
   notice.value?.scrollIntoView({ block: 'nearest' })
 }
@@ -72,9 +83,11 @@ function scrollIntoView() {
 onMounted(() => {
   if (copy.tone !== 'warning') return
   if (isTyping.value) {
-    watch(() => !isTyping.value && !pressed.value, scrollIntoView, {
-      once: true,
-    })
+    watch(
+      () => !pressed.value && !isTyping.value && !wouldHideKeyboardFocus(),
+      scrollIntoView,
+      { once: true },
+    )
     return
   }
   scrollIntoView()

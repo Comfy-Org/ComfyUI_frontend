@@ -12,8 +12,18 @@ import {
   mockPausableTopUps,
 } from '@e2e/fixtures/utils/autoTopUpCheckoutMocks'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
-import type { Request } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import { expect } from '@playwright/test'
+
+async function pressToVisibleControl(
+  page: Page,
+  key: 'Tab' | 'Shift+Tab',
+  control: Locator,
+) {
+  await page.keyboard.press(key)
+  await expect(control).toBeFocused()
+  await expect(control).toBeInViewport({ ratio: 1 })
+}
 
 test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
   let checkoutRequests: Request[]
@@ -255,20 +265,56 @@ test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
       await expect(dialog.autoTopUpCheckbox).toBeChecked()
     })
 
-    test('keeps the field in view until the buyer leaves it', async ({
-      page,
-    }) => {
-      await expect(dialog.amountInput).toBeInViewport({ ratio: 1 })
-      await expect(dialog.amountInput).toBeFocused()
+    for (const height of [720, 600]) {
+      test(`keeps the control the keyboard is on in view at ${height}px tall`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 1280, height })
+        await expect(dialog.amountInput).toBeInViewport({ ratio: 1 })
+        await expect(dialog.amountInput).toBeFocused()
 
-      await page.keyboard.type('1')
-      await expect(dialog.amountInput).toHaveValue('301')
-      await expect(dialog.notice).not.toBeInViewport()
+        await page.keyboard.type('1')
+        await expect(dialog.amountInput).toHaveValue('301')
+        await expect(dialog.notice).not.toBeInViewport()
 
-      await page.keyboard.press('Tab')
-      await expect(dialog.notice).toBeInViewport({ ratio: 1 })
-      await expect(dialog.autoTopUpCheckbox).toBeFocused()
-    })
+        await test.step('Space toggles a checkbox the buyer can see', async () => {
+          await pressToVisibleControl(page, 'Tab', dialog.autoTopUpCheckbox)
+          await page.keyboard.press('Space')
+          await expect(dialog.autoTopUpCheckbox).not.toBeChecked()
+          await page.keyboard.press('Space')
+          await expect(dialog.autoTopUpCheckbox).toBeChecked()
+          await expect(dialog.autoTopUpCheckbox).toBeInViewport({ ratio: 1 })
+        })
+
+        const threshold = dialog.root.getByTestId(
+          'add-credits-auto-top-up-threshold',
+        )
+        const target = dialog.root.getByTestId('add-credits-auto-top-up-target')
+        const limitSwitch = dialog.root.getByTestId(
+          'add-credits-auto-top-up-limit-switch',
+        )
+        const billingLink = dialog.root.getByRole('link', { name: 'Billing' })
+
+        await test.step('tabbing on reaches the warning', async () => {
+          await pressToVisibleControl(page, 'Tab', threshold)
+          await pressToVisibleControl(page, 'Tab', target)
+          await pressToVisibleControl(page, 'Tab', limitSwitch)
+          await pressToVisibleControl(page, 'Tab', billingLink)
+          await expect(dialog.notice).toBeInViewport({ ratio: 1 })
+        })
+
+        await test.step('tabbing back keeps each control in view', async () => {
+          await pressToVisibleControl(page, 'Shift+Tab', limitSwitch)
+          await pressToVisibleControl(page, 'Shift+Tab', target)
+          await pressToVisibleControl(page, 'Shift+Tab', threshold)
+          await pressToVisibleControl(
+            page,
+            'Shift+Tab',
+            dialog.autoTopUpCheckbox,
+          )
+        })
+      })
+    }
 
     test('lets a click that leaves the field land before the warning scrolls into view', async () => {
       await expect(dialog.notice).not.toBeInViewport()
