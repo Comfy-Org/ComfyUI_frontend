@@ -1673,6 +1673,28 @@ describe('agentWorkflowTabBindingStore', () => {
     })
   })
 
+  it('requires a file id before persisting the tracker id as a save', async () => {
+    const path = 'workflows/Portrait.json'
+    const { bindings, tab, read } = openUnreadTab(path)
+    read.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })),
+    )
+    const loaded = await tab.load()
+    bindings.bind('wf-saved', path)
+    await nextTick()
+    loaded.changeTracker.reset({ ...blankGraph, id: OTHER_GRAPH_ID })
+    tab.originalContent = JSON.stringify({ ...blankGraph, id: undefined })
+    await nextTick()
+    expect(storedBindings()).toMatchObject({
+      'wf-saved': { graphId: DRAFT_GRAPH_ID },
+    })
+    tab.originalContent = JSON.stringify({ ...blankGraph, id: OTHER_GRAPH_ID })
+    await nextTick()
+    expect(storedBindings()).toMatchObject({
+      'wf-saved': { graphId: OTHER_GRAPH_ID },
+    })
+  })
+
   it('reclaims a reloaded document before close', async () => {
     const path = 'workflows/Reloaded.json'
     const { workflows, bindings, tab, read } = openUnreadTab(path)
