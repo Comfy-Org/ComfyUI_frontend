@@ -335,10 +335,6 @@
     "name": "Visa versionsuppdateringar",
     "tooltip": "Visa uppdateringar för nya modeller och stora nya funktioner."
   },
-  "Comfy_Pointer_ClickBufferTime": {
-    "name": "Fördröjning för avvikelse vid pekarklick",
-    "tooltip": "Efter att en pekarknapp trycks ned är detta den längsta tid (i millisekunder) som pekarrörelser kan ignoreras.\n\nHjälper till att förhindra att objekt oavsiktligt flyttas när pekaren rör sig under klick.\n\nAvståndströskeln (avvikelse vid pekarklick) skiljer redan klick från dragningar; denna tidströskel spelar bara roll när pekaren hålls stilla och sedan släpps. En lång fördröjning gör att varje knappnedtryckning måste vänta innan dragning börjar, vilket känns trögt när en omarkerad nod klickas och dras. Ungefär två bildrutor vid 60 fps räcker."
-  },
   "Comfy_Pointer_ClickDrift": {
     "name": "Avvikelse vid pekarklick (maximalt avstånd)",
     "tooltip": "Om pekaren flyttas mer än detta avstånd medan en knapp hålls ned räknas det som en dragning (i stället för ett klick).\n\nHjälper till att förhindra att objekt oavsiktligt flyttas när pekaren rör sig under klick."
@@ -461,9 +457,6 @@
   "Comfy_Workflow_Persist": {
     "name": "Bevara arbetsflödets tillstånd och återställ vid (om)laddning av sidan"
   },
-  "Comfy_Workflow_ShowMissingModelsWarning": {
-    "name": "Visa varning för saknade modeller"
-  },
   "Comfy_Workflow_SortNodeIdOnSave": {
     "name": "Sortera nod-ID:n när arbetsflöde sparas"
   },
@@ -514,10 +507,6 @@
   "Comfy_Workflow_ShowMissingMediaWarning": {
     "name": "Visa saknade mediefiler på fliken Problem",
     "tooltip": "När alternativet är inaktiverat listas inte indatabilder, videor och ljudfiler som inte hittas på fliken Problem och deras noder markeras inte."
-  },
-  "Comfy_Workflow_ShowMissingNodesWarning": {
-    "name": "Visa saknade noder på fliken Problem",
-    "tooltip": "När alternativet är inaktiverat listas inte saknade nodpaket på fliken Problem och deras noder markeras inte. Arbetsflödet kan ändå inte köras förrän de är installerade."
   },
   "Comfy_Canvas_SmartGuides_Enabled": {
     "name": "Fäst vid närliggande noder, grupper och ledningar när du drar och ändrar storlek",

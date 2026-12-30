@@ -278,9 +278,6 @@
   "Comfy_Subgraph_SetSearchAliases": {
     "label": "Ange sökalias för delgraf"
   },
-  "Comfy_ToggleAssetAPI": {
-    "label": "Experimentellt: aktivera AssetAPI"
-  },
   "Comfy_ToggleCanvasInfo": {
     "label": "Arbetsytans prestanda"
   },

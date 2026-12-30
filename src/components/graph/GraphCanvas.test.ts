@@ -53,8 +53,12 @@ import {
   forgetDeploymentSwitchProject,
   writeDeploymentSwitchProject,
 } from '@/platform/workspace/deploymentSwitchProject'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  BOOT_PROJECT_WAIT_MS,
+  useProjectsStore,
+} from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
@@ -186,6 +190,7 @@ vi.mock<unknown>(import('@/scripts/app'), async () => {
       nodePreviewImages: {},
       ui: { settings: { dispatchChange: vi.fn() } },
       setup: vi.fn(),
+      disposeCanvasResize: vi.fn(),
       loadGraphData: vi.fn(),
     },
   }
@@ -533,6 +538,60 @@ describe('GraphCanvas legacy settings bridge', () => {
     await useSettingStore().set('Comfy.Locale', 'zh')
 
     expect(app.ui.settings.dispatchChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('GraphCanvas canvas resize lifetime', () => {
+  function holdSetup() {
+    const pending: {
+      canvas?: HTMLCanvasElement
+      finish: () => void
+      fail: () => void
+    } = { finish: () => {}, fail: () => {} }
+    vi.mocked(app.setup).mockImplementationOnce(
+      (canvas) =>
+        new Promise<void>((resolve, reject) => {
+          pending.canvas = canvas
+          pending.finish = resolve
+          pending.fail = () => reject(new Error('setup failed'))
+        }),
+    )
+    return pending
+  }
+
+  it('stops re-measuring its canvas when the graph view unmounts', async () => {
+    await mountGraphCanvas()
+    const [canvas] = vi.mocked(app.setup).mock.lastCall!
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    cleanup()
+
+    expect(app.disposeCanvasResize).toHaveBeenCalledWith(canvas)
+  })
+
+  it('stops re-measuring its canvas when setup finishes after unmount', async () => {
+    const setup = holdSetup()
+    await mountGraphCanvas()
+    cleanup()
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    setup.finish()
+    await vi.waitFor(() => {
+      expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    })
+  })
+
+  it('stops re-measuring its canvas when setup rejects after unmount', async () => {
+    const setup = holdSetup()
+    const errorHandler = vi.fn()
+    await mountGraphCanvas({}, errorHandler)
+    cleanup()
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    setup.fail()
+    await vi.waitFor(() => {
+      expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    })
   })
 })
 
@@ -2279,6 +2338,32 @@ describe('deployment model options at startup', () => {
     await mountGraphCanvas()
     expect(app.setup).toHaveBeenCalledOnce()
     expect(useDeploymentPickStore().loadOnce).not.toHaveBeenCalled()
+  })
+
+  async function mountWithUnansweredProjects(type: 'personal' | 'team') {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-1',
+      activeWorkspace: { id: 'ws-1', type },
+    })
+    vi.spyOn(projectsApi, 'list').mockReturnValue(new Promise(() => {}))
+    void useProjectsStore().load()
+    await mountGraphCanvas()
+  }
+
+  it('loads extensions without waiting for projects in a personal workspace', async () => {
+    await mountWithUnansweredProjects('personal')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(loadExtensions).toHaveBeenCalledOnce()
+  })
+
+  it('holds extensions back briefly in a team workspace', async () => {
+    await mountWithUnansweredProjects('team')
+    await vi.advanceTimersByTimeAsync(BOOT_PROJECT_WAIT_MS - 1)
+    expect(loadExtensions).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(loadExtensions).toHaveBeenCalledOnce()
   })
 
   it('boots on Comfy Cloud models if the deployment lookup never settles', async () => {

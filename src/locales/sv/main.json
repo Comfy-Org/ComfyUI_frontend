@@ -21,7 +21,6 @@
     "increment": "Öka",
     "removeImage": "Ta bort bild",
     "removeVideo": "Ta bort video",
-    "removeTag": "Ta bort tagg",
     "remove": "Ta bort",
     "chart": "Diagram",
     "chartLowercase": "diagram",
@@ -239,7 +238,6 @@
     "community": "Gemenskap",
     "all": "Alla",
     "versionMismatchWarning": "Varning för versionskompatibilitet",
-    "versionMismatchWarningMessage": "{warning}: {detail} Besök https://docs.comfy.org/installation/update_comfyui#common-update-issues för uppdateringsinstruktioner.",
     "frontendOutdated": "Frontendversionen {frontendVersion} är inaktuell. Bakänden kräver {requiredVersion} eller senare.",
     "frontendNewer": "Frontendversionen {frontendVersion} kanske inte är kompatibel med bakändeversionen {backendVersion}.",
     "comfyPackageOutdated": "Den installerade versionen {name} {installedVersion} är lägre än den nödvändiga versionen {requiredVersion}.",
@@ -374,11 +372,6 @@
     "nodeSlotsError": "Fel i nodplatser",
     "nodeWidgetsError": "Fel i nodwidgetar",
     "frameNodes": "Rama in noder",
-    "arrange": "Ordna",
-    "arrangeVertically": "Ordna lodrätt",
-    "arrangeHorizontally": "Ordna vågrätt",
-    "arrangeAsGrid": "Ordna som rutnät",
-    "arrangeSpacing": "Avstånd vid ordning",
     "listening": "Lyssnar...",
     "ready": "Klar",
     "play": "Spela upp",
@@ -397,7 +390,6 @@
     "1x": "1×",
     "2x": "2×",
     "beta": "BETA",
-    "comfyCloud": "Comfy Cloud",
     "nightly": "NIGHTLY",
     "profile": "Profil",
     "noItems": "Inga objekt",
@@ -699,7 +691,10 @@
     "updateFailed": "Det gick inte att ändra paketversionen. Försök igen.",
     "latestStableVersion": "Senaste stabila",
     "loadMoreFailed": "Det gick inte att läsa in fler resultat.",
-    "someTasksFailed": "{count} uppgift misslyckades | {count} uppgifter misslyckades"
+    "someTasksFailed": "{count} uppgift misslyckades | {count} uppgifter misslyckades",
+    "restartCompleted": "Omstarten är klar. Installerade tillägg kan nu användas.",
+    "restartCompletedSomeTasksFailed": "Omstarten är klar. Installerade tillägg kan nu användas. {count} uppgift misslyckades | Omstarten är klar. Installerade tillägg kan nu användas. {count} uppgifter misslyckades",
+    "restartToApplyChangesSomeTasksFailed": "Starta om ComfyUI för att tillämpa ändringarna. {count} uppgift misslyckades | Starta om ComfyUI för att tillämpa ändringarna. {count} uppgifter misslyckades"
   },
   "importFailed": {
     "title": "Importen misslyckades",
@@ -766,7 +761,6 @@
     "Duplicate": "Duplicera",
     "Paste": "Klistra in",
     "Node Info": "Nodinformation",
-    "Adjust Size": "Justera storlek",
     "Minimize Node": "Minimera nod",
     "Expand Node": "Fäll ut nod",
     "Shape": "Form",
@@ -1073,7 +1067,6 @@
     "noGeneratedFiles": "Inga genererade filer hittades",
     "generatedAssetsHeader": "Genererade resurser",
     "importedAssetsHeader": "Importerade resurser",
-    "activeJobStatus": "Aktivt jobb: {status}",
     "noFilesFoundMessage": "Ladda upp filer eller generera innehåll för att se dem här",
     "browseTemplates": "Bläddra bland exempelmallar",
     "openWorkflow": "Öppna arbetsflöde i det lokala filsystemet",
@@ -1361,8 +1354,7 @@
       "alphabetical": "A → Ö",
       "newest": "Senaste",
       "searchPlaceholder": "Sök …",
-      "modelSizeLowToHigh": "Modellstorlek (liten till stor)",
-      "default": "Standard"
+      "modelSizeLowToHigh": "Modellstorlek (liten till stor)"
     },
     "error": {
       "templateNotFound": "Mallen ”{templateName}” hittades inte",
@@ -1397,18 +1389,12 @@
       "downloadPausedModel": "Hämtningen av {model} är pausad",
       "downloadPausedProgress": "Pausad · {progress}",
       "downloaded": "Hämtad",
-      "downloadFailed": "Hämtningen misslyckades",
-      "downloadCancelled": "Hämtningen avbröts",
       "retryDownload": "Försök igen",
-      "downloadFailedHint": "Hämtningen kunde inte slutföras. Välj Försök igen för att försöka på nytt.",
       "retryDownloadNamed": "Försök hämta {model} igen",
       "getItManually": "Hämta den manuellt",
       "usedBy": "Används av {nodes}",
-      "downloadModelsAndOpen": "Hämta modeller och öppna",
-      "downloadModelsAndOpenWithSize": "Hämta modeller och öppna ({size})",
       "descriptionMore": "Visa mer",
       "descriptionLess": "Visa mindre",
-      "openNow": "Öppna nu",
       "backToTemplates": "Tillbaka till {category}",
       "breadcrumbLabel": "Mallnavigering",
       "downloadFailedStatus": "Hämtningen misslyckades",
@@ -1498,7 +1484,9 @@
     "unreadableWorkflowTitle": "Det går inte att öppna arbetsflödet",
     "unsavedChangesLost": "De osparade ändringarna i {name} var inte längre tillgängliga, så den sparade filen lämnades oförändrad.",
     "unsavedChangesLostTitle": "De osparade ändringarna kunde inte sparas",
-    "workflowNameAdjusted": "Namnet ändrades till ”{name}” eftersom tecken som inte får användas i filnamn togs bort eller ersattes."
+    "workflowNameAdjusted": "Namnet ändrades till ”{name}” eftersom tecken som inte får användas i filnamn togs bort eller ersattes.",
+    "imageExportWorkflowChanged": "Du bytte arbetsflöde. Återgå till det ursprungliga arbetsflödet och exportera bilden igen.",
+    "pendingAgentExport": "Vänta tills agenten har bekräftat dina ändringar och exportera sedan igen."
   },
   "subgraphStore": {
     "confirmDeleteTitle": "Ta bort ritning?",
@@ -1611,7 +1599,6 @@
   "maskEditor": {
     "title": "Maskredigerare",
     "openMaskEditor": "Öppna i maskredigeraren",
-    "invert": "Invertera",
     "clear": "Rensa",
     "undo": "Ångra",
     "redo": "Gör om",
@@ -1627,7 +1614,6 @@
     "opacity": "Opacitet",
     "hardness": "Hårdhet",
     "stepSize": "Stegstorlek",
-    "smoothingPrecision": "Utjämningsprecision",
     "resetToDefault": "Återställ till standard",
     "paintBucketSettings": "Inställningar för färghink",
     "tolerance": "Tolerans",
@@ -1642,11 +1628,8 @@
     "layers": "Lager",
     "maskLayer": "Masklager",
     "maskOpacity": "Maskopacitet",
-    "imageLayer": "Bildlager",
-    "maskBlendingOptions": "Blandningsalternativ för mask",
     "paintLayer": "Målarlager",
     "baseImageLayer": "Basbildslager",
-    "activateLayer": "Aktivera lager",
     "baseLayerPreview": "Förhandsvisning av baslager",
     "black": "Svart",
     "white": "Vit",
@@ -1676,25 +1659,6 @@
     "toolPaintBucket": "Färghink",
     "toolPaintPen": "Målarpenna",
     "toolPen": "Penna"
-  },
-  "commands": {
-    "runWorkflow": "Kör arbetsflöde",
-    "runWorkflowFront": "Kör arbetsflöde (först i kön)",
-    "run": "Kör",
-    "execute": "Kör",
-    "interrupt": "Avbryt aktuell körning",
-    "refresh": "Uppdatera noddefinitioner",
-    "clipspace": "Öppna Clipspace",
-    "resetView": "Återställ arbetsytevy",
-    "clear": "Rensa arbetsflöde",
-    "toggleBottomPanel": "Växla bottenpanel",
-    "theme": "Tema",
-    "dark": "Mörkt",
-    "light": "Ljust",
-    "manageExtensions": "Tillägg",
-    "settings": "Inställningar",
-    "help": "Hjälp",
-    "queue": "Köpanel"
   },
   "queue": {
     "initializingAlmostReady": "Initierar – nästan klar",
@@ -1877,7 +1841,6 @@
     "Show Settings Dialog": "Visa inställningsdialog",
     "Set Subgraph Description": "Ange delgrafbeskrivning",
     "Set Subgraph Search Aliases": "Ange sökalias för delgraf",
-    "Experimental: Enable AssetAPI": "Experimentellt: Aktivera AssetAPI",
     "Canvas Performance": "Arbetsytans prestanda",
     "Help Center": "Hjälpcenter",
     "Toggle App Mode": "Växla appläge",
@@ -1988,7 +1951,6 @@
     "Node Library": "Nodbibliotek",
     "PointCloud": "Punktmoln",
     "Billing": "Fakturering",
-    "SkillPacks": "Färdighetspaket",
     "Comfy Cloud": "Comfy Cloud",
     "Combo Widget": "Kombinationsfält",
     "Smart Guides": "Smarta hjälplinjer"
@@ -2178,7 +2140,6 @@
     "guidance": "styrning",
     "hunyuan image": "hunyuan image",
     "hunyuan video": "hunyuan video",
-    "hunyhuan video": "hunyhuan video",
     "mochi": "mochi",
     "ltxv": "ltxv",
     "minimax music": "minimax music",
@@ -2227,7 +2188,6 @@
     "kandinsky": "kandinsky",
     "autoregressive": "autoregressiv",
     "shader": "skuggning",
-    "trellis2": "trellis2",
     "trellis": "trellis",
     "mesh": "nät",
     "texturing": "texturering",
@@ -2272,7 +2232,6 @@
     "Rodin": "Rodin",
     "Runway": "Runway",
     "Sonilo": "Sonilo",
-    "Sora": "Sora",
     "sync_so": "sync.so",
     "Topaz": "Topaz",
     "Tripo": "Tripo",
@@ -2376,9 +2335,7 @@
     "LOAD3D_MODEL_INFO": "LOAD3D_MODEL_INFO",
     "LORA_MODEL": "LORA_MODEL",
     "LOSS_MAP": "LOSS_MAP",
-    "LUMA_CONCEPTS": "LUMA_CONCEPTS",
     "LUMA_RAY32_KEYFRAME": "LUMA_RAY32_KEYFRAME",
-    "LUMA_REF": "LUMA_REF",
     "MASK": "MASK",
     "MESH": "MESH",
     "MESHY_RIGGED_TASK_ID": "MESHY_RIGGED_TASK_ID",
@@ -2804,7 +2761,6 @@
     "unableToGetModelFilePath": "Det gick inte att hämta modellfilens sökväg",
     "couldNotDetermineFileType": "Det gick inte att avgöra filtyp",
     "errorLoadingModel": "Fel vid inläsning av modell",
-    "failedToDownloadFile": "Det gick inte att hämta fil",
     "updateRequested": "Uppdatering begärd",
     "nodeDefinitionsUpdated": "Noddefinitionerna har uppdaterats",
     "nodeDefinitionsUpdateFailed": "Det gick inte att uppdatera noddefinitionerna",
@@ -2817,14 +2773,10 @@
     "migrateToLitegraphReroute": "Omdirigeringsnoder tas bort i framtida versioner. Klicka för att migrera till LiteGraphs inbyggda omdirigering.",
     "legacyMaskEditorDeprecated": "Den äldre maskredigeraren är föråldrad och tas snart bort.",
     "userNotAuthenticated": "Användaren är inte autentiserad",
-    "failedToFetchBalance": "Det gick inte att hämta saldo: {error}",
     "failedToCreateCustomer": "Det gick inte att skapa kund: {error}",
-    "failedToInitiateCreditPurchase": "Det gick inte att påbörja kreditköp: {error}",
     "failedToAccessBillingPortal": "Det gick inte att öppna faktureringsportalen: {error}",
     "invalidBillingPortalUrl": "Ogiltig portal-URL",
-    "failedToPurchaseCredits": "Det gick inte att köpa krediter: {error}",
     "failedToFetchSubscription": "Det gick inte att hämta prenumerationsstatus: {error}",
-    "failedToInitiateSubscription": "Det gick inte att påbörja prenumeration: {error}",
     "unauthorizedDomain": "Din domän {domain} har inte behörighet att använda denna tjänst. Kontakta {email} för att lägga till domänen i tillåtelselistan.",
     "useApiKeyTip": "Tips: Kan du inte använda vanlig inloggning? Använd alternativet Comfy API-nyckel.",
     "nothingSelected": "Inget markerat",
@@ -2906,7 +2858,6 @@
       "appTypeNative": "Inbyggd app",
       "appTypeWeb": "Webbapp",
       "signedInAs": "Inloggad som",
-      "notYou": "Inte du?",
       "switchAccount": "Byt konto",
       "errorExpired": "Den här samtyckesbegäran har upphört eller redan använts. Starta om från klientappen.",
       "errorScopeBroadening": "De tidigare godkända behörigheterna täcker inte denna begäran. Du måste ge auktorisering på nytt med de nya behörigheterna.",
@@ -3075,8 +3026,6 @@
     "errors": {
       "auth/invalid-email": "Ange en giltig e-postadress.",
       "auth/user-disabled": "Det här kontot har inaktiverats. Kontakta supporten.",
-      "auth/user-not-found": "Inget konto hittades med denna e-postadress. Vill du skapa ett nytt konto?",
-      "auth/wrong-password": "Lösenordet du angav är felaktigt. Försök igen.",
       "auth/email-already-in-use": "Det finns redan ett konto med denna e-postadress. Försök logga in i stället.",
       "auth/weak-password": "Lösenordet är för svagt. Använd ett starkare lösenord med minst 6 tecken.",
       "auth/too-many-requests": "För många inloggningsförsök. Vänta en stund och försök igen.",
@@ -3271,10 +3220,6 @@
       "addMoreCreditsToRun": "Lägg till fler krediter för att köra",
       "insufficientWorkflowMessage": "Du har inte tillräckligt med krediter för att köra detta arbetsflöde.",
       "creditsDescription": "Krediter används för att köra arbetsflöden eller partnernoder.",
-      "chargedImmediatelyNote": "Din sparade betalningsmetod debiteras omedelbart.",
-      "paymentDetailsRequiredNote": "Du ombeds lägga till en betalningsmetod för att slutföra köpet.",
-      "noPaymentMethodError": "Ingen betalningsmetod är sparad för denna arbetsyta. Lägg till en via Inställningar → Plan och krediter → Hantera fakturering och försök sedan fylla på igen.",
-      "manageBillingError": "Det gick inte att öppna faktureringsportalen. Försök igen.",
       "confirmSubtitle": "Krediter läggs till i denna arbetsyta så snart betalningen är genomförd.",
       "confirmTitle": "Bekräfta",
       "howManyCredits": "Hur många krediter vill du lägga till?",
@@ -3349,7 +3294,9 @@
       },
       "planRequiredContactSales": "Att köpa krediter startar inte om ditt Cloud-abonnemang. Kontakta säljteamet för att förnya det.",
       "stillNegativeAfterTopup": "Saldot är fortfarande −{credits} kredit efter påfyllningen. | Saldot är fortfarande −{credits} krediter efter påfyllningen.",
-      "verifyByBody": "Din bank väntar på att du ska bekräfta betalningen. Bekräfta den senast {date} kl. {time} för att slutföra påfyllningen."
+      "verifyByBody": "Din bank väntar på att du ska bekräfta betalningen. Bekräfta den senast {date} kl. {time} för att slutföra påfyllningen.",
+      "taxClassificationRequired": "Vi kan inte avgöra arbetsytans skattekategori.",
+      "taxClassificationSupport": "Kontakta supporten för att lägga till krediter."
     },
     "creditsAvailable": "Tillgängliga krediter",
     "refreshes": "Fylls på {date}",
@@ -3409,7 +3356,6 @@
     "expiredCardDetail": "Detta kort har upphört att gälla. Använd en annan betalningsmetod.",
     "incorrectCvcDetail": "Kortets säkerhetskod är felaktig. Kontrollera den och försök igen.",
     "processingErrorDetail": "Din betalning kunde inte behandlas. Försök igen eller använd en annan betalningsmetod.",
-    "authenticationUnavailable": "Säker betalningsautentisering är inte tillgänglig. Ladda om och försök igen.",
     "authenticationFailedDetail": "Vi kunde inte slutföra betalningsverifieringen. Försök igen.",
     "reconciliationTitle": "Betalning mottagen – bekräftelse väntar",
     "reconciliationDetail": "Din betalning mottogs, men vi kunde inte slutföra uppdateringen av arbetsytan. Kontakta supporten och ange detta åtgärds-ID:",
@@ -3431,8 +3377,6 @@
     "plansForWorkspace": "Planer för {workspace}",
     "personalWorkspace": "Personlig arbetsyta",
     "teamWorkspace": "Teamarbetsyta",
-    "soloUseOnly": "Endast för enskild användning",
-    "needTeamWorkspace": "Behöver du teamarbetsyta?",
     "inviteUpTo": "Bjud in upp till",
     "title": "Prenumeration",
     "titleUnsubscribed": "Prenumerera på Comfy Cloud",
@@ -3468,17 +3412,10 @@
       "description": "Du kommer inte att debiteras igen. Dina funktioner förblir aktiva fram till {date}.",
       "descriptionWithoutDate": "Du kommer inte att debiteras igen. Dina funktioner förblir aktiva fram till slutet av din faktureringsperiod."
     },
-    "cancelSuccess": "Prenumerationen avslutades framgångsrikt.",
     "cancelDialog": {
-      "title": "Avsluta prenumeration",
-      "description": "Din åtkomst fortsätter tills {date}. Du kommer inte att debiteras igen. Din arbetsyta och dina krediter bevaras. Du kan prenumerera igen när som helst.",
       "endOfBillingPeriod": "faktureringsperiodens slut",
-      "keepSubscription": "Behåll prenumeration",
-      "confirmCancel": "Avsluta prenumeration",
       "failed": "Det gick inte att avsluta prenumerationen.",
-      "workspaceChanged": "Din aktiva arbetsyta har ändrats. Växla tillbaka och försök igen.",
-      "offerUnavailable": "Det här alternativet är inte tillgängligt. Välj ett annat alternativ.",
-      "finishOnStripe": "Ditt abonnemang har inte avslutats ännu. Slutför avslutet på sidan hos Stripe som just öppnades. Tills dess förnyas abonnemanget som vanligt."
+      "workspaceChanged": "Din aktiva arbetsyta har ändrats. Växla tillbaka och försök igen."
     },
     "downgrade": {
       "title": "Byt till {plan}-plan?",
@@ -3563,12 +3500,6 @@
     "invoiceHistory": "Fakturahistorik",
     "fullUsageActivity": "Full användningsaktivitet",
     "refreshCredits": "Uppdatera krediter",
-    "benefits": {
-      "benefit1": "Månatliga krediter för partnernoder. Fyll på vid behov.",
-      "benefit1FreeTier": "Månatliga krediter, fyll på när som helst",
-      "benefit2": "Upp till 1 timmes drifttid per jobb på Pro",
-      "benefit3": "Ta med egna modeller (Creator & Pro)"
-    },
     "tiers": {
       "free": {
         "name": "Fri"
@@ -3594,7 +3525,6 @@
       }
     },
     "required": {
-      "title": "Prenumerera på",
       "waitingForSubscription": "Slutför din prenumeration på den nya fliken. Vi upptäcker automatiskt när du är klar!",
       "subscribe": "Prenumerera",
       "pollingSuccess": "Prenumerationen har aktiverats!",
@@ -3632,7 +3562,6 @@
     "subscribeToRun": "Prenumerera",
     "subscribeToRunFull": "Prenumerera för att köra",
     "subscribeForMore": "Uppgradera",
-    "upgradeToAddCredits": "Uppgradera för att lägga till krediter",
     "subscribe": "Prenumerera",
     "subscribeNow": "Prenumerera nu",
     "subscribeToComfyCloud": "Prenumerera på Comfy Cloud",
@@ -3696,7 +3625,6 @@
     "monthlyCreditsLabel": "Månatliga krediter",
     "monthlyCreditsPerMemberLabel": "Månatliga krediter per medlem",
     "maxMembersLabel": "Högst antal medlemmar",
-    "yearlyCreditsLabel": "Totala årliga krediter",
     "memberCount": "{count} medlem | {count} medlemmar",
     "maxDurationLabel": "Längsta körtid",
     "gpuLabel": "RTX 6000 Pro (96GB VRAM)",
@@ -3794,9 +3722,6 @@
       },
       "promoCodePlaceholder": "Kampanjkod",
       "applyPromoCode": "Använd",
-      "applyQuoteBeforeContinuing": "Använd kampanjkoden för att uppdatera offerten innan du fortsätter.",
-      "quoteStale": "Din offert har ändrats. Granska det uppdaterade beloppet och försök igen.",
-      "quoteRefreshFailed": "Din offert har gått ut och kunde inte uppdateras. Välj plan igen.",
       "renewsAt": "Förnyas för {amount} {date}. Avsluta när som helst.",
       "renewsAtAmount": "Förnyas för {amount}. Avsluta när du vill.",
       "discountComposition": "Rabatter",
@@ -3812,7 +3737,9 @@
       "pendingVerificationDetail": "En betalning som du startade tidigare behöver fortfarande din uppmärksamhet. När du slutför den aktiveras abonnemanget du valde då. Du kan välja ett annat abonnemang när den är klar.",
       "completePayment": "Slutför betalningen",
       "parkedCheckoutDetail": "Din tidigare betalning väntar fortfarande på en betalningsmetod. Slutför betalningen för att aktivera abonnemanget.",
-      "billingAddress": "Faktureringsadress"
+      "billingAddress": "Faktureringsadress",
+      "renewalTax": "Förnyas {date}. Skatten beräknas vid förnyelsen. Du kan säga upp när som helst.",
+      "renewalTaxUndated": "Ditt abonnemang förnyas automatiskt. Skatten beräknas vid förnyelsen. Du kan säga upp när som helst."
     },
     "success": {
       "allSet": "Allt är klart",
@@ -3849,7 +3776,6 @@
       "appliedBadge": "Tillämpad",
       "pricePerMonth": "{price}/månad",
       "savings": "Du sparar {savings} på den här betalningen. | Du sparar {savings} på de här {months} betalningarna.",
-      "renewsAt": "Förnyas till {regular} den {date}.",
       "failedTitle": "Det gick inte att tillämpa rabatten",
       "failedBody": "Något gick fel hos oss och ditt abonnemang {plan} har inte ändrats. Försök igen eller fortsätt att avsluta abonnemanget.",
       "declinedBody": "Ditt abonnemang {plan} har inte ändrats. Du kan behålla det till nuvarande pris eller fortsätta att avsluta abonnemanget.",
@@ -4000,7 +3926,8 @@
       "runRefusedProjectCap": "Projektet har nått sin utgiftsgräns.",
       "runRefusedTitle": "Ditt arbetsflöde kördes inte",
       "runRefusedUserCap": "Du har nått din utgiftsgräns i arbetsytan.",
-      "runRefusedWorkspaceCap": "Arbetsytan har nått sin utgiftsgräns."
+      "runRefusedWorkspaceCap": "Arbetsytan har nått sin utgiftsgräns.",
+      "checkoutRetryBody": "Öppna sidan Abonnemang för att försöka igen."
     },
     "signupPaymentRecovery": {
       "contactSupport": "Kontakta supporten",
@@ -4041,31 +3968,9 @@
     "updatePassword": "Uppdatera lösenord"
   },
   "workspacePanel": {
-    "activity": {
-      "columns": {
-        "creditsUsed": "Krediter",
-        "date": "Datum",
-        "eventDetails": "Händelseuppgifter",
-        "eventType": "Händelsetyp",
-        "user": "Användare"
-      },
-      "empty": "Ingen aktivitet ännu.",
-      "fullActivity": "Fullständig aktivitet",
-      "hoverCard": {
-        "lastActivity": "Senaste aktivitet",
-        "partnerNodeUsed": "Partnernod användes",
-        "totalCreditsUsed": "Totalt antal använda krediter"
-      }
-    },
     "billingStatus": {
-      "warning": {
-        "title": "Betalningen misslyckades",
-        "bodyNoDate": "Din betalning kunde inte behandlas. Uppdatera betalningsuppgifterna för att undvika ett avbrott."
-      },
       "paused": {
-        "title": "Prenumerationen är pausad",
         "body": "Prenumerationen för denna arbetsyta är pausad. Uppdatera betalningsuppgifterna för att återuppta den.",
-        "memberBody": "Be ägaren av arbetsytan att återställa prenumerationen.",
         "invoiceBody": "Arbetsytans abonnemang är pausat. Betala fakturan på {amount} för att återuppta det eller uppdatera betalningsmetoden."
       },
       "outOfCredits": {
@@ -4075,7 +3980,6 @@
         "memberBody": "Ditt team har använt alla krediter. Be ägaren av arbetsytan att lägga till fler krediter eller vänta tills krediterna fylls på {date}.",
         "addCredits": "Lägg till krediter",
         "dismiss": "Stäng",
-        "upgradeBody": "Uppgradera planen för att lägga till krediter och fortsätta generera.",
         "personalBody": "Du har använt alla dina krediter. Lägg till fler krediter eller vänta tills krediterna fylls på {date}.",
         "personalBodyNoDate": "Du har använt alla dina krediter. Lägg till fler krediter.",
         "pastDueBody": "Ditt team har använt alla sina krediter. Uppdatera betalningsmetoden för att lägga till fler.",
@@ -4191,21 +4095,12 @@
       }
     },
     "tabs": {
-      "dashboard": "Översikt",
-      "planCredits": "Plan och krediter",
-      "membersCount": "Medlemmar ({count})"
+      "dashboard": "Översikt"
     },
     "dashboard": {
       "placeholder": "Inställningar för arbetsytans översikt"
     },
     "members": {
-      "activity": {
-        "daysAgo": "för {count} dag sedan | för {count} dagar sedan",
-        "hoursAgo": "för {n} tim sedan",
-        "justNow": "just nu",
-        "minutesAgo": "för {n} min sedan"
-      },
-      "header": "Medlemmar",
       "membersCount": "{count} av {maxSeats} medlemmar",
       "pendingInvitesCount": "{count} väntande inbjudan | {count} väntande inbjudningar",
       "tabs": {
@@ -4239,7 +4134,6 @@
         "update": "Uppdatera gräns"
       },
       "upsellBanner": "Uppgradera planen för att lägga till teammedlemmar.",
-      "upsellBannerReactivate": "Återaktivera planen för att lägga till fler teammedlemmar.",
       "upgradeToTeam": "Uppgradera till Team",
       "reactivateTeam": "Återaktivera Team",
       "needMoreMembers": "Behöver du fler medlemmar?",
@@ -4439,7 +4333,6 @@
           "off": "Av",
           "on": "På",
           "onHold": "Vilande",
-          "paused": "Pausad",
           "limitReached": "Gränsen har nåtts",
           "maximumReached": "Maximum har nåtts"
         },
@@ -4470,8 +4363,6 @@
         "plan": "Abonnemang",
         "planOfPool": "{remaining} av {total}",
         "planTooltip": "Abonnemangskrediter används före påfyllningskrediter.",
-        "rateInfo": "Om krediter",
-        "rateTooltip": "Krediter betalar för körningar. {credits} krediter = 1 USD.",
         "tooltipLabel": "Om krediter",
         "tooltip": "Krediter fungerar i Comfy Cloud, ComfyUI och Comfy API.",
         "title": "Krediter",
@@ -5152,9 +5043,6 @@
       "failed": "Hämtningen misslyckades",
       "inProgress": "Hämtar {assetName} …"
     },
-    "rename": {
-      "failed": "Det gick inte att byta namn på resursen."
-    },
     "downloadFailed": "Det gick inte att hämta {name}",
     "fileUpload": {
       "checkAgain": "Kontrollera igen",
@@ -5211,7 +5099,6 @@
     "assetDelete": {
       "error": "Det gick inte att ta bort objekten",
       "success": "Borttagningen lyckades",
-      "warn": "Vissa objekt kunde inte tas bort",
       "warning": "Vissa objekt kunde inte tas bort"
     },
     "assetsDeleted": "{n} / {total} tillgångar togs bort",
@@ -5287,7 +5174,6 @@
       "signInCaption": "Partnernoder kräver ett konto",
       "signInToRun": "Logga in för att köra"
     },
-    "share": "Dela",
     "shareTooltip": "Dela arbetsflöde",
     "freeTierMaxDuration": "max @:subscription.maxDuration.free per körning",
     "freeTierMaxDurationHint": "Varje körning stoppas efter @:subscription.maxDuration.free och räknas ändå som en körning"
@@ -5664,7 +5550,6 @@
     "resolveErrorsBeforeRun": "Lös felen innan arbetsflödet körs",
     "setupRequired": "Konfiguration krävs",
     "finishSetupBeforeRun": "Slutför konfigurationen innan arbetsflödet körs",
-    "severityCountsStatus": "{errors} blockerande, {setup} kräver konfiguration",
     "errorsFilter": "{count} fel | {count} fel",
     "errorsFilterActive": "{count} fel upptäckt | {count} fel upptäckta",
     "setupFilter": "{count} kräver konfiguration",
@@ -5775,17 +5660,12 @@
     "warningsFromRun": "Noder rapporterade varningar under körningen"
   },
   "errorOverlay": {
-    "multipleErrorCount": "{count} fel hittades | {count} fel hittades",
-    "multipleErrorsMessage": "Lös dem innan arbetsflödet körs.",
     "viewDetails": "Visa information",
     "missingNodes": "Vissa noder saknas och måste installeras",
     "missingModels": "{count} modell som krävs saknas | {count} modeller som krävs saknas",
     "missingMedia": "Vissa noder saknar indata som krävs",
     "multipleIssueCount": "{count} problem hittades | {count} problem hittades",
     "multipleIssuesMessage": "Lös problemen innan arbetsflödet körs.",
-    "runsOn": "Kör på {deployment}",
-    "switchDeployment": "Byt",
-    "moreDeployments": "{count} till",
     "askAgent": "Fråga agenten",
     "checkingBuilds": "Kontrollerar vilka byggen som kan köra arbetsflödet",
     "createCustomBuild": "Skapa anpassat bygge",
@@ -6404,7 +6284,6 @@
   },
   "workspace": {
     "inviteAccepted": "Inbjudan accepterad",
-    "addedToWorkspace": "Du har lagts till i:",
     "inviteFailed": "Det gick inte att acceptera inbjudan",
     "viewWorkspace": "Visa arbetsyta",
     "switchFailed": "Det gick inte att byta arbetsyta. Försök igen.",
@@ -6706,9 +6585,6 @@
   "agent": {
     "title": "Comfy Agent",
     "loadFailed": "Agentpanelen kunde inte läsas in.",
-    "askComfyAgent": "Fråga Comfy Agent",
-    "caption": "AI-agenten kan göra fel",
-    "captionExpanded": "AI-agenten kan göra fel. Kontrollera svaret en extra gång.",
     "runNotice": "Agenten kan ändra grafen. Du måste klicka på Kör för att köra arbetsflödet.",
     "runNoticeExpanded": "Agenten kan ändra ditt arbetsflöde. Du måste klicka på Kör för att köra det.",
     "runApproval": {
@@ -6740,7 +6616,6 @@
     "dismiss": "Stäng",
     "latest": "Senaste",
     "copyUnavailable": "Endast den aktuella konversationen kan kopieras i denna version",
-    "alpha": "ALFA",
     "newChat": "Ny chatt",
     "newChatTitle": "Namnlös",
     "maximize": "Maximera panelen",
@@ -6749,10 +6624,6 @@
     "history": "Chatthistorik",
     "showChatHistory": "Visa chatthistorik",
     "backToPreviousChat": "Tillbaka till föregående chatt",
-    "historyCurrent": "Aktuell",
-    "historyToday": "I dag",
-    "historyYesterday": "I går",
-    "historyEarlier": "Tidigare",
     "historyEmpty": "Inga konversationer ännu",
     "copyMarkdown": "Kopiera som Markdown",
     "delete": "Ta bort",
@@ -6803,14 +6674,7 @@
     "attachmentTooLarge": "{name} är större än {limit}",
     "attachmentUploadFailed": "{name} kunde inte laddas upp",
     "mention": "Nämn en nod",
-    "changeWorkflowForChat": "Byt arbetsflöde för denna chatt",
     "chatOptions": "Chattalternativ",
-    "chooseWorkflow": "Välj ett arbetsflöde",
-    "chooseWorkflowForChat": "Välj ett arbetsflöde för denna chatt",
-    "dontWorkInWorkflow": "Arbeta inte i ett arbetsflöde",
-    "searchWorkflows": "Sök arbetsflöden",
-    "selectWorkflowToGenerate": "Välj ett arbetsflöde att generera i",
-    "switchWorkflow": "Byt arbetsflöde",
     "modelAuto": "Automatiskt",
     "runModeTriggerAsk": "Fråga",
     "runModeTriggerAuto": "Automatiskt",
@@ -6824,17 +6688,12 @@
     "runModeAutoDescription": "Comfy kör arbetsflöden utan att be om godkännande",
     "runModeLimit": "Automatisk körning med gränser",
     "runModeLimitDescription": "Comfy ber bara om bekräftelse när en körning av arbetsflödet överskrider din kreditgräns",
-    "credits": "krediter",
-    "saveChanges": "Spara ändringar",
     "runModeSaveFailed": "Det gick inte att spara körbehörigheterna. Försök igen.",
-    "addPromptToSend": "Lägg till en prompt att skicka",
     "send": "Skicka",
     "stop": "Stoppa",
     "thinking": "Tänker …",
     "helpful": "Hjälpsamt",
     "notHelpful": "Inte hjälpsamt",
-    "ranToolCalls": "Körde {count} verktygsanrop | Körde {count} verktygsanrop",
-    "ranToolCallsTimed": "Körde {count} verktygsanrop i {seconds} sekunder | Körde {count} verktygsanrop i {seconds} sekunder",
     "copy": "Kopiera",
     "copied": "Kopierat!",
     "remove": "Ta bort",
@@ -6849,8 +6708,6 @@
     "malformedEvent": "Agenten skickade en händelse som panelen inte kunde läsa",
     "coachTitle": "Träffa agenten",
     "coachBody": "Be den bygga eller redigera grafer.",
-    "thought": "Tanke",
-    "thoughtTimed": "Tänkte i {seconds} sekunder",
     "downloadAssets": "Hämta resurser",
     "toolOpenedNewTab": "Öppnade en ny flik",
     "toolSwitchedTabs": "Bytte flik",
@@ -6877,10 +6734,7 @@
     "entryStartingReason": "ComfyUI startar agenten: {reason}",
     "feedbackCaption": "Ge återkoppling",
     "freeUseNoticeLabel": "Information om kostnadsfri användning",
-    "freeUseNotice": "Prova din första chatt utan kostnad!",
     "creditTransitionNotice": "Du har använt dina kostnadsfria agentkrediter. Fortsatt användning av agenten använder arbetsytans krediter, som kan omfatta betalda krediter.",
-    "workflowEditNotice": "Agenten kan nu redigera {workflow}. Den arbetar med ett arbetsflöde i taget och du kan byta arbetsflöde under chatten.",
-    "targetFollowsVisibleWorkflow": "Målarbetsflödet följer den synliga fliken tills du väljer ett mål, referensnoder eller skickar ett meddelande.",
     "viewingDifferentWorkflow": "Du visar ett annat arbetsflöde än målet.",
     "showTarget": "Visa mål",
     "targetWorkflowUnavailable": "Målarbetsflödet är inte längre tillgängligt.",
@@ -6920,7 +6774,6 @@
     },
     "beta": "BETA",
     "takeTour": "Ta rundturen",
-    "targetForThisChat": "Agentmål för den här chatten",
     "historyOpenFailed": "Det gick inte att öppna. Välj den här chatten för att försöka igen.",
     "placeholderWithoutSkills": "Beskriv vad du vill skapa",
     "skills": "Färdigheter",
@@ -6943,9 +6796,6 @@
     "attachmentsAlreadyAdded": "{name} finns redan i objektraden | {count} dubblettobjekt hoppades över",
     "selectWorkflowForNodes": "Välj först ett arbetsflöde",
     "switchWorkflowForNodes": "Byt till {workflowName} för att lägga till noder.",
-    "selectWorkflowForAgent": "Välj ett arbetsflöde som agenten ska arbeta i",
-    "currentTab": "Aktuell flik",
-    "otherOpenWorkflows": "Andra öppna arbetsflöden",
     "savingWorkflow": "Sparar arbetsflöde",
     "unsavedWorkflow": "Inte sparat",
     "sendBlockedByInvalidAttachments": "{count} filer kan inte skickas. Ta bort dem för att skicka.",
@@ -6971,11 +6821,8 @@
     "coachProgress": "{current} av {total}",
     "coachWorkflowTitle": "Agenten redigerar arbetsflödet du visar",
     "coachWorkflowBody": "Det följer dina flikar tills du skickar ett meddelande, väljer ett arbetsflöde eller lägger till en nodreferens.",
-    "coachGraphTitle": "Låt agenten köra medan du redigerar",
-    "coachGraphBody": "Du kan fortfarande redigera grafen eller byta flik medan agenten arbetar.",
     "coachHistoryTitle": "Fortsätt där du slutade",
     "coachHistoryBody": "Tidigare chattar sparas här. Öppna en för att granska den eller fortsätt arbeta med agenten.",
-    "coachHoldNotice": "Meddelandet skickas när du avslutar eller hoppar över rundturen.",
     "toolOpeningNewTab": "Öppnar en ny flik",
     "toolLoadedSkill": "Läste in {skill}",
     "toolFailedSkill": "Det gick inte att läsa in {skill}",
@@ -7016,11 +6863,9 @@
       "reject": "Hoppa över just nu",
       "accept": "Börja använda Comfy Agent",
       "agreeAndContinue": "Godkänn och fortsätt",
-      "signInNext": "Du loggar in härnäst.",
       "body2BeforeSignIn": "För att bygga arbetsflödena behandlar Comfy Agent vissa av dina data. Dina data används aldrig för att träna AI-modeller. Genom att klicka på Godkänn och fortsätt godkänner du användningen.",
       "videoPlaceholder": "Video är inte tillgänglig",
       "loadError": "Det gick inte att läsa in din inställning för Agent. Försök igen.",
-      "signInError": "Det gick inte att öppna inloggningen. Försök igen.",
       "saveError": "Det gick inte att spara din inställning. Försök igen.",
       "tryAgain": "Försök igen",
       "contactForm": "kontaktformuläret",
@@ -7285,7 +7130,8 @@
     "turnWaitStarting": "Väntar på att starta …",
     "unknownNodeInstance": "Det går inte att identifiera den här nodinstansen. Gå in i dess undergraf och välj den igen.",
     "yourSkills": "Dina färdigheter",
-    "deleteSkillMessage": "Är du säker på att du vill ta bort ”{name}”? Åtgärden kan inte ångras."
+    "deleteSkillMessage": "Är du säker på att du vill ta bort ”{name}”? Åtgärden kan inte ångras.",
+    "canvasConfirmed": "Bekräftat på arbetsytans rityta"
   },
   "dynamicGroup": {
     "add": "Lägg till {group}",
@@ -7359,8 +7205,6 @@
     "deployment": "{build} v{version}",
     "unnamedDeployment": "Driftsättning {id}",
     "namedDeployment": "{name}",
-    "fullLabel": "{build} · {deployment}",
-    "nameWithVersion": "{name} · v{version}",
     "status": {
       "stopped": "Stoppad",
       "starting": "Startar",
@@ -7387,7 +7231,6 @@
     "defaultGoneOwner": "Arbetsytans standardval togs bort, så medlemmarna startar på Comfy Cloud. Välj ett nytt under Arbetsytans standardval.",
     "noDeployments": "Den här arbetsytan har inga driftsättningar ännu.",
     "createCustomDeployment": "Skapa en anpassad driftsättning",
-    "createCustomDeploymentTooltip": "Kör redigeraren med egna anpassade noder och modeller. Ställ in den på Developer Platform.",
     "releaseChanged": "Den här driftsättningen kör nu en annan Release. Läs in sidan igen för att hämta dess noder.",
     "deploymentChanged": "Webbläsaren kör nu på {deployment}. Läs in sidan igen för att hämta dess noder.",
     "reload": "Läs in igen",
@@ -7550,33 +7393,7 @@
     "failedDetail": "Introduktionsstatusen kunde inte återställas. Försök igen."
   },
   "skillPacks": {
-    "title": "Agentens färdighetspaket",
-    "panelDescription": "Skriv ner en inställning en gång så läser agenten in den när utlösningsraden matchar. Paketen är privata för dig.",
-    "yourPacks": "Dina paket",
-    "addPack": "Lägg till färdighetspaket",
-    "editPack": "Redigera färdighetspaket",
-    "publish": "Publicera",
-    "noPacks": "Inga färdighetspaket ännu. Lägg till ett för att lära agenten en inställning som du upprepar ofta.",
-    "name": "Namn",
-    "namePlaceholder": "till exempel mina-renderstandarder",
-    "nameHint": "Bokstäver, siffror, ”.”, ”_” och ”-”. Det här är namnet som agenten använder för att läsa in paketet.",
-    "triggerLine": "Utlösningsrad",
-    "triggerLinePlaceholder": "Läs in mig när användaren frågar om uppskalning",
-    "triggerLineHint": "En rad som anger när det här paketet ska läsas in. Den skickas med i varje prompt, oavsett om paketet används eller inte, så håll den kort.",
-    "body": "Instruktioner",
-    "bodyPlaceholder": "Instruktionerna som agenten följer när paketet har lästs in.",
-    "bodySize": "{bytes} byte",
-    "packSize": "{bytes} byte",
-    "atLimitTitle": "Du har nått gränsen",
-    "atLimitHint": "Ta bort ett paket för att göra plats för detta.",
-    "deleteConfirmTitle": "Ta bort färdighetspaket",
-    "deleteConfirmMessage": "Vill du ta bort ”{name}”? Åtgärden kan inte ångras.",
     "errors": {
-      "nameRequired": "Namn krävs",
-      "nameTooLong": "Namnet får vara högst {max} tecken långt",
-      "nameCharset": "Namnet får bara innehålla bokstäver, siffror, ”.”, ”_” och ”-”, och måste innehålla minst ett tecken som inte är en punkt",
-      "nameReserved": "”{name}” är namnet på ett inbyggt paket och kan inte användas",
-      "nameAlreadyExists": "Ett färdighetspaket med namnet ”{name}” finns redan. Redigera det paketet i stället.",
       "descriptionRequired": "Utlösningsrad krävs",
       "descriptionSingleLine": "Utlösningsraden måste bestå av en rad utan styrtecken",
       "descriptionTooLong": "Utlösningsraden får vara högst {max} tecken lång",
@@ -7705,9 +7522,9 @@
     "autoTopUpOn": {
       "done": "Klar",
       "limit": "Högst {limit} per månad.",
-      "noLimit": "Ingen månadsgräns.",
       "summary": "Vid färre än {threshold} krediter fylls saldot på till {target}.",
-      "title": "Automatisk påfyllning är aktiverad"
+      "title": "Automatisk påfyllning är aktiverad",
+      "checkLimit": "Kontrollera månadsgränsen under Fakturering."
     },
     "choosePlan": "Välj abonnemang",
     "amountAboveMax": {
@@ -7734,7 +7551,11 @@
     "plansOpenFailed": "Det gick inte att öppna abonnemangen. Försök igen.",
     "plusTaxAtCheckout": "{amount} plus skatt i kassan",
     "purchaseReplaced": "En nyare betalning ersatte den här. Granska påfyllningen innan du fortsätter.",
-    "stillNegativeAfter": "Fortfarande negativt saldo efter påfyllningen. Det saknas {credits} krediter."
+    "stillNegativeAfter": "Fortfarande negativt saldo efter påfyllningen. Det saknas {credits} krediter.",
+    "taxClassification": {
+      "body": "För att lägga till krediter behöver du {support}.",
+      "title": "Vi kan inte avgöra arbetsytans skattekategori"
+    }
   },
   "assetDetails": {
     "createdOn": "Skapad {date}",
@@ -7787,7 +7608,16 @@
       "prompts": "Prompter",
       "steps": "Alla steg och när de kördes",
       "title": "Exportera historik",
-      "workflows": "Arbetsflödenas namn och versioner"
+      "workflows": "Arbetsflödenas namn och versioner",
+      "cancelExport": "Avbryt exporten",
+      "canceled": "Exporten avbröts. Ingenting laddades ned.",
+      "descriptionMany": "Ladda ned historiken för dessa {count} filer som en enda ZIP-fil för att spara eller dela den.",
+      "exportingHistory": "Exporterar historiken",
+      "historyOf": "Historik för {count} fil | Historik för {count} filer",
+      "keepWorking": "Du kan fortsätta arbeta. ZIP-filen laddas ned när den är klar.",
+      "preparing": "Förbereder ZIP-filen för {count} fil … | Förbereder ZIP-filen för {count} filer …",
+      "preparingSeveral": "Förbereder {count} ZIP-filer …",
+      "tooMany": "Du kan exportera historiken för högst {max} filer åt gången. Avmarkera {count} fil för att fortsätta. | Du kan exportera historiken för högst {max} filer åt gången. Avmarkera {count} filer för att fortsätta."
     },
     "notChecked": "Inte kontrollerad",
     "showMore": "Visa mer",
@@ -7833,7 +7663,8 @@
     "uploaded": "Filen laddades upp och skapades inte i Comfy, så det finns ingen körning att visa.",
     "version": "v{version}",
     "versionEdited": "Version {version}, redigerad",
-    "versionNotChecked": "Version {version}, inte kontrollerad"
+    "versionNotChecked": "Version {version}, inte kontrollerad",
+    "identicalToSameName": "Den här filen är identisk med en annan fil som heter {file}."
   },
   "chat": {
     "reset": "Återställ",
@@ -8230,6 +8061,11 @@
     "notFound": {
       "itemMessage": "Det här objektet kan ha tagits bort eller vara otillgängligt för dig.",
       "itemTitle": "Objektet hittades inte"
+    },
+    "defaultRunRestricted": {
+      "message": "Din arbetsyteadministratör tillåter bara körningar inom projekt. Byt till ett av dina projekt för att köra.",
+      "noProjectMessage": "Din arbetsyteadministratör tillåter bara körningar inom projekt. Be administratören lägga till dig i ett projekt.",
+      "switchProject": "Byt projekt"
     }
   },
   "signedOutPreview": {

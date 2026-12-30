@@ -1,3 +1,4 @@
+import { areWorkflowIdsEquivalent } from '@comfyorg/graph-model/workflowId'
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowReactive, toRaw, watch } from 'vue'
@@ -8,7 +9,6 @@ import {
   lenientJsonSerializer,
   useSafeLocalStorage,
 } from '@/platform/storage/useSafeStorage'
-import { areWorkflowIdsEquivalent } from '@/platform/workflow/core/utils/workflowId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { WorkflowSavedAsEvent } from '@/platform/workflow/management/stores/workflowStoreTypes'
@@ -27,6 +27,8 @@ interface PersistedBinding {
   graphId: string | null
   confirmedAt: number
   followsSaveAs?: true
+  /** The copy's own cloud ID, recorded once a turn or chip has named it. */
+  copyId?: string
   /** The original a Save As copy came from, so a reload can find it again. */
   saveAsSource?: SaveAsSource
 }
@@ -73,13 +75,14 @@ function isSaveAsSource(value: unknown): value is SaveAsSource {
 
 function isPersistedBinding(value: unknown): value is PersistedBinding {
   if (typeof value !== 'object' || value === null) return false
-  const { tabPath, graphId, confirmedAt, followsSaveAs, saveAsSource } =
+  const { tabPath, graphId, confirmedAt, followsSaveAs, copyId, saveAsSource } =
     value as Record<string, unknown>
   return (
     typeof tabPath === 'string' &&
     (graphId === null || isNonEmptyString(graphId)) &&
     typeof confirmedAt === 'number' &&
     (followsSaveAs === undefined || followsSaveAs === true) &&
+    (copyId === undefined || isNonEmptyString(copyId)) &&
     (saveAsSource === undefined ||
       (followsSaveAs === true && isSaveAsSource(saveAsSource)))
   )
@@ -604,6 +607,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           graphId: graphIdOf(tab) ?? record.graphId,
           confirmedAt: Date.now(),
           ...(record.followsSaveAs && { followsSaveAs: true }),
+          ...(record.copyId !== undefined && { copyId: record.copyId }),
           ...(record.saveAsSource && { saveAsSource: record.saveAsSource }),
         }
       }
@@ -700,11 +704,65 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           ...(saveAsSource && { saveAsSource }),
         },
       }
+      const { copyId } = record
+      if (
+        copyId === undefined ||
+        copyId === workflowId ||
+        recordFor(copyId) !== undefined
+      )
+        return
+      boundInstances.set(copyId, toRaw(source))
+      refusedInstances.delete(copyId)
+      tabByWorkflow.value = {
+        ...tabByWorkflow.value,
+        [copyId]: {
+          tabPath: source.path,
+          graphId: graphIdOf(source) ?? null,
+          confirmedAt: Date.now(),
+        },
+      }
     }
     onScopeDispose(workflows.onWorkflowSavedAs(followSavedAs).off)
 
     function followsSaveAs(workflowId: string): boolean {
       return recordFor(workflowId)?.followsSaveAs === true
+    }
+
+    /** The workflow whose Save As record carries its chat on this document. */
+    function saveAsCarrierFor(tab: ComfyWorkflow): string | undefined {
+      const workflowId = recordIdFor(tab.path)
+      if (workflowId === undefined || !isVerifiedOwner(workflowId, tab))
+        return undefined
+      const record = tabByWorkflow.value[workflowId]
+      const graphId = graphIdOf(tab)
+      return record.followsSaveAs === true &&
+        record.graphId !== null &&
+        graphId !== undefined &&
+        areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
+        ? workflowId
+        : undefined
+    }
+
+    /** Routes the copy's own id to its tab without moving the chat. */
+    function routeSaveAsCopy(tab: ComfyWorkflow, copyId: string): void {
+      const carrier = saveAsCarrierFor(tab)
+      if (carrier === undefined || carrier === copyId) return
+      const record = tabByWorkflow.value[carrier]
+      if (record.copyId === copyId) return
+      tabByWorkflow.value = {
+        ...tabByWorkflow.value,
+        [carrier]: { ...record, copyId },
+      }
+    }
+
+    /** The open copy tab a verified Save As record routes `copyId` to. */
+    function saveAsCopyTabFor(copyId: string): ComfyWorkflow | undefined {
+      for (const [workflowId, record] of Object.entries(tabByWorkflow.value)) {
+        if (record.copyId !== copyId) continue
+        const tab = workflows.getWorkflowByPath(record.tabPath)
+        if (tab !== null && saveAsCarrierFor(tab) === workflowId) return tab
+      }
+      return undefined
     }
 
     function matchesWorkflow(
@@ -718,18 +776,28 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       const current = recordFor(workflowId)
       const keepsSaveAs =
         current?.followsSaveAs === true && current.tabPath === tabPath
+      const workflow = workflows.getWorkflowByPath(tabPath)
+      const graphId = workflow ? graphIdOf(workflow) : undefined
+      const copyId =
+        keepsSaveAs &&
+        workflow !== null &&
+        current.graphId !== null &&
+        graphId !== undefined &&
+        areWorkflowIdsEquivalent(graphId, current.graphId, workflow.legacyId)
+          ? current.copyId
+          : undefined
       unbind(tabPath)
       refusedInstances.delete(workflowId)
-      const workflow = workflows.getWorkflowByPath(tabPath)
       if (workflow) boundInstances.set(workflowId, toRaw(workflow))
       else boundInstances.delete(workflowId)
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
         [workflowId]: {
           tabPath,
-          graphId: workflow ? (graphIdOf(workflow) ?? null) : null,
+          graphId: graphId ?? null,
           confirmedAt: Date.now(),
           ...(keepsSaveAs && { followsSaveAs: true }),
+          ...(copyId !== undefined && { copyId }),
           ...(keepsSaveAs &&
             current.saveAsSource && { saveAsSource: current.saveAsSource }),
         },
@@ -765,6 +833,16 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         : undefined
     }
 
+    /** The workflow id whose edits live in `tabPath`'s document, not merely its chat. */
+    function documentWorkflowIdFor(tabPath: string): string | undefined {
+      const chatId = workflowIdFor(tabPath)
+      if (chatId !== undefined)
+        return followsSaveAs(chatId) ? undefined : chatId
+      return Object.keys(tabByWorkflow.value).find(
+        (id) => followsSaveAs(id) && tabPathFor(id, 'document') === tabPath,
+      )
+    }
+
     function workflowIdForGraph(rootGraph: LGraph): string | undefined {
       const exactOwners = workflows.openWorkflows.filter(
         (tab) => tab.graph === rootGraph,
@@ -788,11 +866,15 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     return {
       bind,
       followsSaveAs,
+      saveAsCarrierFor,
+      routeSaveAsCopy,
+      saveAsCopyTabFor,
       unbind,
       unbindWorkflow,
       matchesWorkflow,
       tabPathFor,
       workflowIdFor,
+      documentWorkflowIdFor,
       workflowIdForGraph,
     }
   },

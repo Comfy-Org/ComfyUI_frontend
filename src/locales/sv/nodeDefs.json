@@ -970,6 +970,9 @@
       },
       "control_after_generate": {
         "name": "styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
       }
     },
     "outputs": {
@@ -1498,96 +1501,6 @@
       }
     }
   },
-  "ByteDanceImageNode": {
-    "display_name": "ByteDance-bild",
-    "description": "Generera bilder med ByteDance-modeller via API utifrån en prompt.",
-    "inputs": {
-      "model": {
-        "name": "modell"
-      },
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Textprompten som används för att generera bilden."
-      },
-      "size_preset": {
-        "name": "förinställd storlek",
-        "tooltip": "Välj en rekommenderad storlek. Välj Anpassad för att använda bredden och höjden nedan."
-      },
-      "width": {
-        "name": "bredd",
-        "tooltip": "Anpassad bredd för bilden. Värdet används endast om `size_preset` är `Custom`."
-      },
-      "height": {
-        "name": "höjd",
-        "tooltip": "Anpassad höjd för bilden. Värdet används endast om `size_preset` är `Custom`."
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Frö som ska användas för generering."
-      },
-      "guidance_scale": {
-        "name": "vägledningsskala",
-        "tooltip": "Ett högre värde gör att bilden följer prompten närmare."
-      },
-      "watermark": {
-        "name": "vattenstämpel",
-        "tooltip": "Om vattenstämpeln \"AI-genererad\" ska läggas till i bilden."
-      },
-      "control_after_generate": {
-        "name": "styrning efter generering"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "ByteDanceImageReferenceNode": {
-    "display_name": "ByteDance referensbilder till video",
-    "description": "Generera video med prompt och referensbilder.",
-    "inputs": {
-      "model": {
-        "name": "modell"
-      },
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Textprompten som används för att generera videon."
-      },
-      "images": {
-        "name": "bilder",
-        "tooltip": "En till fyra bilder."
-      },
-      "resolution": {
-        "name": "upplösning",
-        "tooltip": "Upplösningen för resultatvideon."
-      },
-      "aspect_ratio": {
-        "name": "bildförhållande",
-        "tooltip": "Bildförhållandet för resultatvideon."
-      },
-      "duration": {
-        "name": "längd",
-        "tooltip": "Resultatvideons längd i sekunder."
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Frö som ska användas för generering."
-      },
-      "watermark": {
-        "name": "vattenstämpel",
-        "tooltip": "Om vattenstämpeln \"AI-genererad\" ska läggas till i videon."
-      },
-      "control_after_generate": {
-        "name": "styrning efter generering"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
   "ByteDanceImageToVideoNode": {
     "display_name": "ByteDance bild till video",
     "description": "Generera video med ByteDance-modeller via API utifrån en bild och prompt.",
@@ -1899,23 +1812,20 @@
       "model_height": {
         "name": "höjd"
       },
-      "model_prompt_optimization": {
-        "name": "promptoptimering"
-      },
       "model_seed": {
         "name": "frö"
       },
       "model_size_preset": {
         "name": "förinställd storlek"
       },
-      "model_thinking": {
-        "name": "resonemang"
-      },
       "model_watermark": {
         "name": "vattenstämpel"
       },
       "model_width": {
         "name": "bredd"
+      },
+      "model_background": {
+        "name": "bakgrund"
       }
     },
     "outputs": {
@@ -3534,6 +3444,9 @@
       },
       "camera_info_state": {
         "name": "camera_info_tillstånd"
+      },
+      "mesh": {
+        "name": "Polygonnät"
       }
     },
     "outputs": {
@@ -4373,15 +4286,6 @@
       },
       "model_similarity_boost": {
         "name": "likhetsförstärkning"
-      },
-      "model_speed": {
-        "name": "hastighet"
-      },
-      "model_style": {
-        "name": "stil"
-      },
-      "model_use_speaker_boost": {
-        "name": "använd talarförstärkning"
       }
     },
     "outputs": {
@@ -5005,6 +4909,9 @@
       "precise_timestamps": {
         "name": "exakta tidsstämplar",
         "tooltip": "Returnera segment med tidsstämplar på ordnivå."
+      },
+      "model": {
+        "name": "Modell"
       }
     },
     "outputs": {
@@ -5046,12 +4953,6 @@
       },
       "model_speed": {
         "name": "hastighet"
-      },
-      "model_temperature": {
-        "name": "temperatur"
-      },
-      "model_top_p": {
-        "name": "topp-P"
       },
       "model_volume": {
         "name": "volym"
@@ -6159,14 +6060,8 @@
       "model_max_output_tokens": {
         "name": "max_utdatatoken"
       },
-      "model_temperature": {
-        "name": "temperatur"
-      },
       "model_thinking_level": {
         "name": "tankennivå"
-      },
-      "model_top_p": {
-        "name": "top_p"
       }
     },
     "outputs": {
@@ -7579,6 +7474,9 @@
       },
       "std": {
         "name": "standardavvikelse"
+      },
+      "alpha": {
+        "name": "alfa"
       }
     },
     "outputs": {
@@ -9241,40 +9139,6 @@
       }
     }
   },
-  "KlingVideoExtendNode": {
-    "display_name": "Kling: förläng video",
-    "description": "Kling-nod för videoförlängning. Förlänger videor skapade av andra Kling-noder. video_id skapas av andra Kling-noder.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Positiv textprompt för att styra videoförlängningen."
-      },
-      "negative_prompt": {
-        "name": "negativ prompt",
-        "tooltip": "Negativ textprompt för element som ska undvikas i den förlängda videon."
-      },
-      "cfg_scale": {
-        "name": "CFG-skala"
-      },
-      "video_id": {
-        "name": "video-ID",
-        "tooltip": "ID för videon som ska förlängas. Stöder videor genererade genom text-till-video, bild-till-video och tidigare videoförlängningar. Får inte överstiga tre minuters total längd efter förlängningen."
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      },
-      "1": {
-        "name": "video-ID",
-        "tooltip": null
-      },
-      "2": {
-        "name": "längd",
-        "tooltip": null
-      }
-    }
-  },
   "KlingVideoNode": {
     "display_name": "Kling 3.0-video",
     "description": "Genererar videor med Kling V3. Stöder text-till-video och bild-till-video med valfria storyboard-promptar för flera klipp och ljudgenerering.",
@@ -9374,8 +9238,7 @@
         "tooltip": "Referensbild vars stil påverkar genereringen."
       },
       "strength": {
-        "name": "styrka",
-        "tooltip": "Referensstyrka; negativa värden inverterar stilpåverkan."
+        "name": "styrka"
       },
       "style_reference": {
         "name": "stilsreferens",
@@ -10688,70 +10551,6 @@
       }
     }
   },
-  "LtxvApiImageToVideo": {
-    "display_name": "LTXV: bild till video",
-    "description": "Videor med professionell kvalitet med anpassningsbar längd och upplösning utifrån en startbild.",
-    "inputs": {
-      "image": {
-        "name": "bild",
-        "tooltip": "Första bildrutan för videon."
-      },
-      "model": {
-        "name": "modell"
-      },
-      "prompt": {
-        "name": "prompt"
-      },
-      "duration": {
-        "name": "längd"
-      },
-      "resolution": {
-        "name": "upplösning"
-      },
-      "fps": {
-        "name": "fps"
-      },
-      "generate_audio": {
-        "name": "generera ljud",
-        "tooltip": "När detta är sant innehåller den genererade videon AI-genererat ljud som matchar scenen."
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "LtxvApiTextToVideo": {
-    "display_name": "LTXV: text till video",
-    "description": "Videor med professionell kvalitet med anpassningsbar längd och upplösning.",
-    "inputs": {
-      "model": {
-        "name": "modell"
-      },
-      "prompt": {
-        "name": "prompt"
-      },
-      "duration": {
-        "name": "längd"
-      },
-      "resolution": {
-        "name": "upplösning"
-      },
-      "fps": {
-        "name": "fps"
-      },
-      "generate_audio": {
-        "name": "generera ljud",
-        "tooltip": "När detta är sant innehåller den genererade videon AI-genererat ljud som matchar scenen."
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
   "LTXVAudioVAEDecode": {
     "display_name": "Avkoda LTXV-ljud-VAE",
     "inputs": {
@@ -11271,34 +11070,6 @@
       }
     }
   },
-  "LumaConceptsNode": {
-    "display_name": "Luma-koncept",
-    "description": "Kamerakoncept för användning med noderna Luma Text to Video och Luma Image to Video.",
-    "inputs": {
-      "concept1": {
-        "name": "koncept1"
-      },
-      "concept2": {
-        "name": "koncept2"
-      },
-      "concept3": {
-        "name": "koncept3"
-      },
-      "concept4": {
-        "name": "koncept4"
-      },
-      "luma_concepts": {
-        "name": "Luma-koncept",
-        "tooltip": "Valfria kamerakoncept att lägga till bland dem som väljs här."
-      }
-    },
-    "outputs": {
-      "0": {
-        "name": "Luma-koncept",
-        "tooltip": null
-      }
-    }
-  },
   "LumaImageEditNode2": {
     "display_name": "Luma UNI-1: redigera bild",
     "description": "Redigerar en befintlig bild med en textprompt med modellen Luma UNI-1.",
@@ -11335,82 +11106,6 @@
       }
     }
   },
-  "LumaImageModifyNode": {
-    "display_name": "Luma: bild till bild",
-    "description": "Ändrar bilder synkront utifrån prompt och bildförhållande.",
-    "inputs": {
-      "image": {
-        "name": "bild"
-      },
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Prompt för bildgenereringen."
-      },
-      "image_weight": {
-        "name": "bildvikt",
-        "tooltip": "Bildens vikt; ju närmare 1,0, desto mindre ändras bilden."
-      },
-      "model": {
-        "name": "modell"
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
-      },
-      "control_after_generate": {
-        "name": "styr efter generering"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "LumaImageNode": {
-    "display_name": "Luma: text till bild",
-    "description": "Genererar bilder synkront utifrån prompt och bildförhållande.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Prompt för bildgenereringen."
-      },
-      "model": {
-        "name": "modell"
-      },
-      "aspect_ratio": {
-        "name": "bildförhållande"
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
-      },
-      "style_image_weight": {
-        "name": "stilbildsvikt",
-        "tooltip": "Stilbildens vikt. Ignoreras om ingen stilbild har angetts."
-      },
-      "image_luma_ref": {
-        "name": "Luma-bildreferens",
-        "tooltip": "Anslutning till Luma Reference-noden för att påverka genereringen med indatabilder; upp till 4 bilder kan beaktas."
-      },
-      "style_image": {
-        "name": "stilbild",
-        "tooltip": "Stilreferensbild; endast en bild används."
-      },
-      "character_image": {
-        "name": "karaktärsbild",
-        "tooltip": "Referensbilder för karaktären; kan vara en batch med flera bilder, upp till 4 bilder kan beaktas."
-      },
-      "control_after_generate": {
-        "name": "styr efter generering"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
   "LumaImageNode2": {
     "display_name": "Luma UNI-1-bild",
     "description": "Genererar bilder från text med modellen Luma UNI-1.",
@@ -11438,52 +11133,6 @@
       },
       "model_web_search": {
         "name": "webbsökning"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "LumaImageToVideoNode": {
-    "display_name": "Luma: bild till video",
-    "description": "Genererar videor synkront utifrån prompt, indatabilder och output_size.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Prompt för videogenereringen."
-      },
-      "model": {
-        "name": "modell"
-      },
-      "resolution": {
-        "name": "upplösning"
-      },
-      "duration": {
-        "name": "längd"
-      },
-      "loop": {
-        "name": "slinga"
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
-      },
-      "first_image": {
-        "name": "första bild",
-        "tooltip": "Första bildrutan i den genererade videon."
-      },
-      "last_image": {
-        "name": "sista bild",
-        "tooltip": "Sista bildrutan i den genererade videon."
-      },
-      "luma_concepts": {
-        "name": "Luma-koncept",
-        "tooltip": "Valfria kamerakoncept som styr kamerarörelsen via noden Luma Concepts."
-      },
-      "control_after_generate": {
-        "name": "styr efter generering"
       }
     },
     "outputs": {
@@ -11744,70 +11393,6 @@
       },
       "1": {
         "name": "genererings-ID",
-        "tooltip": null
-      }
-    }
-  },
-  "LumaReferenceNode": {
-    "display_name": "Luma-referens",
-    "description": "Innehåller en bild och vikt för användning med noden Luma Generate Image.",
-    "inputs": {
-      "image": {
-        "name": "bild",
-        "tooltip": "Bild att använda som referens."
-      },
-      "weight": {
-        "name": "vikt",
-        "tooltip": "Bildreferensens vikt."
-      },
-      "luma_ref": {
-        "name": "luma_ref"
-      }
-    },
-    "outputs": {
-      "0": {
-        "name": "luma_ref",
-        "tooltip": null
-      }
-    }
-  },
-  "LumaVideoNode": {
-    "display_name": "Luma: text till video",
-    "description": "Genererar videor synkront baserat på prompt och output_size.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Prompt för videogenereringen."
-      },
-      "model": {
-        "name": "modell"
-      },
-      "aspect_ratio": {
-        "name": "bildförhållande"
-      },
-      "resolution": {
-        "name": "upplösning"
-      },
-      "duration": {
-        "name": "längd"
-      },
-      "loop": {
-        "name": "slinga"
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
-      },
-      "luma_concepts": {
-        "name": "Luma-koncept",
-        "tooltip": "Valfria kamerakoncept som styr kamerarörelsen via noden Luma Concepts."
-      },
-      "control_after_generate": {
-        "name": "styr efter generering"
-      }
-    },
-    "outputs": {
-      "0": {
         "tooltip": null
       }
     }
@@ -12384,7 +11969,8 @@
         "tooltip": "När den är false returneras ett obearbetat triangelnät."
       },
       "symmetry_mode": {
-        "name": "symmetriläge"
+        "name": "symmetriläge",
+        "tooltip": "Modellens UV-uppackade basfärgstexturbild."
       },
       "should_texture": {
         "name": "skapa textur",
@@ -12458,7 +12044,8 @@
         "tooltip": "När den är false returneras ett obearbetat triangelnät."
       },
       "symmetry_mode": {
-        "name": "symmetriläge"
+        "name": "symmetriläge",
+        "tooltip": "Modellens UV-uppackade basfärgstexturbild."
       },
       "should_texture": {
         "name": "skapa textur",
@@ -12493,6 +12080,9 @@
       "ultra_mode": {
         "name": "ultraläge",
         "tooltip": "Kör ett extra förfiningspass vid 2048³ för geometri med högre precision och finare ytdetaljer."
+      },
+      "ultra_resolution": {
+        "name": "ultraupplösning"
       }
     },
     "outputs": {
@@ -12574,6 +12164,9 @@
       "texture_image": {
         "name": "texturbild",
         "tooltip": "Modellens UV-uppackade basfärgstexturbild."
+      },
+      "animation_type": {
+        "name": "Animeringstyp"
       }
     },
     "outputs": {
@@ -16044,78 +15637,6 @@
       }
     }
   },
-  "OpenAIDalle2": {
-    "display_name": "OpenAI DALL·E 2",
-    "description": "Genererar bilder synkront via OpenAI:s DALL·E 2-slutpunkt.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Textprompt för DALL·E"
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Ännu inte implementerat i backend."
-      },
-      "size": {
-        "name": "storlek",
-        "tooltip": "Bildstorlek"
-      },
-      "n": {
-        "name": "antal",
-        "tooltip": "Hur många bilder som ska genereras."
-      },
-      "image": {
-        "name": "bild",
-        "tooltip": "Valfri referensbild för bildredigering."
-      },
-      "mask": {
-        "name": "mask",
-        "tooltip": "Valfri mask för inpainting (vita områden ersätts)."
-      },
-      "control_after_generate": {
-        "name": "styr efter generering"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "OpenAIDalle3": {
-    "display_name": "OpenAI DALL·E 3",
-    "description": "Genererar bilder synkront via OpenAI:s DALL·E 3-slutpunkt.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Textprompt för DALL·E"
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Ännu inte implementerat i backend."
-      },
-      "quality": {
-        "name": "kvalitet",
-        "tooltip": "Bildkvalitet."
-      },
-      "style": {
-        "name": "stil",
-        "tooltip": "Vivid gör att modellen tenderar att skapa hyperrealistiska och dramatiska bilder. Natural gör att modellen skapar mer naturliga och mindre hyperrealistiska bilder."
-      },
-      "size": {
-        "name": "storlek",
-        "tooltip": "Bildstorlek"
-      },
-      "control_after_generate": {
-        "name": "styr efter generering"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
   "OpenAIGPTImage1": {
     "display_name": "OpenAI GPT Image 2",
     "description": "Genererar bilder synkront via OpenAI:s GPT Image-slutpunkt.",
@@ -16209,6 +15730,9 @@
       },
       "model_size": {
         "name": "storlek"
+      },
+      "model_complexity": {
+        "name": "Komplexitet"
       }
     },
     "outputs": {
@@ -16228,40 +15752,6 @@
       "OPENAI_INPUT_FILES": {
         "name": "OPENAI_INPUT_FILES",
         "tooltip": "Valfria ytterligare filer att batcha tillsammans med filen som läses in från den här noden. Möjliggör kedjekoppling av indatafiler så att ett enda meddelande kan inkludera flera indatafiler."
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "OpenAIVideoSora2": {
-    "display_name": "OpenAI Sora: video (FÖRÅLDRAD)",
-    "description": "OpenAI-video- och ljudgenerering.\n\nUTFASELSMEDDELANDE: OpenAI slutar tillhandahålla Sora v2-API:t i september 2026. Den här noden tas då bort från ComfyUI.",
-    "inputs": {
-      "model": {
-        "name": "modell"
-      },
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Vägledande text; kan vara tom om en indatabild finns."
-      },
-      "size": {
-        "name": "storlek"
-      },
-      "duration": {
-        "name": "längd"
-      },
-      "image": {
-        "name": "bild"
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
-      },
-      "control_after_generate": {
-        "name": "styr efter generering"
       }
     },
     "outputs": {
@@ -17376,9 +16866,6 @@
       "value": {
         "name": "värde"
       },
-      "fixed": {
-        "name": "styr efter generering"
-      },
       "control_after_generate": {
         "name": "kontroll efter generering"
       }
@@ -18253,6 +17740,9 @@
     "inputs": {
       "image": {
         "name": "bild"
+      },
+      "version": {
+        "name": "version"
       }
     },
     "outputs": {
@@ -18322,6 +17812,10 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "matchningar",
         "tooltip": null
       }
     }
@@ -18453,6 +17947,9 @@
       "image": {
         "name": "bild",
         "tooltip": "Indatabild att ta bort bakgrunden från."
+      },
+      "resolution": {
+        "name": "upplösning"
       }
     },
     "outputs": {
@@ -18489,6 +17986,9 @@
       "camera_info": {
         "name": "kamerainfo",
         "tooltip": "Kamera från en Load3D-/Preview3D-visare eller noden Create Camera Info. Om ingen ansluts ramas en standardvy framifrån in automatiskt."
+      },
+      "texture": {
+        "name": "textur"
       }
     },
     "outputs": {
@@ -19100,6 +18600,9 @@
       "0": {
         "name": "modellfil",
         "tooltip": null
+      },
+      "1": {
+        "tooltip": null
       }
     }
   },
@@ -19176,6 +18679,9 @@
     "outputs": {
       "0": {
         "name": "modellfil",
+        "tooltip": null
+      },
+      "1": {
         "tooltip": null
       }
     }
@@ -19394,74 +18900,6 @@
       "prompt_images": {
         "name": "promptbilder",
         "tooltip": "Styrbilder förankrade i utdatavideon, från Aleph2-promptbilder (upp till 5). Använd nyckelbildrutor eller promptbilder, inte båda."
-      },
-      "control_after_generate": {
-        "name": "styr efter generering"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayFirstLastFrameNode": {
-    "display_name": "Runway första–sista bildruta till video",
-    "description": "Ladda upp första och sista nyckelbildrutan, skriv en prompt och generera en video. Mer komplexa övergångar, till exempel när den sista bildrutan är helt olik den första, kan gynnas av den längre längden på 10 s. Då får genereringen mer tid att göra en mjuk övergång mellan de två indata. Läs först dessa goda råd så att indatavalet ger genereringen bästa förutsättningar: https://help.runwayml.com/hc/en-us/articles/34170748696595-Creating-with-Keyframes-on-Gen-3.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Textprompt för genereringen"
-      },
-      "start_frame": {
-        "name": "startbildruta",
-        "tooltip": "Startbildruta som ska användas för videon"
-      },
-      "end_frame": {
-        "name": "slutbildruta",
-        "tooltip": "Slutbildruta som ska användas för videon. Stöds endast för gen3a_turbo."
-      },
-      "duration": {
-        "name": "längd"
-      },
-      "ratio": {
-        "name": "förhållande"
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Slumpfrö för generering"
-      },
-      "control_after_generate": {
-        "name": "styr efter generering"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayImageToVideoNodeGen3a": {
-    "display_name": "Runway bild till video (Gen3a Turbo)",
-    "description": "Generera en video från en enda startbildruta med modellen Gen3a Turbo. Läs först dessa goda råd så att indatavalet ger genereringen bästa förutsättningar: https://help.runwayml.com/hc/en-us/articles/33927968552339-Creating-with-Act-One-on-Gen-3-Alpha-and-Turbo.",
-    "inputs": {
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Textprompt för genereringen"
-      },
-      "start_frame": {
-        "name": "startbildruta",
-        "tooltip": "Startbildruta som ska användas för videon"
-      },
-      "duration": {
-        "name": "längd"
-      },
-      "ratio": {
-        "name": "förhållande"
-      },
-      "seed": {
-        "name": "frö",
-        "tooltip": "Slumpfrö för generering"
       },
       "control_after_generate": {
         "name": "styr efter generering"
@@ -20539,6 +19977,9 @@
       },
       "format_input_color_space": {
         "name": "indatafärgrymd"
+      },
+      "format_channels": {
+        "name": "kanaler"
       }
     },
     "outputs": {
@@ -21021,9 +20462,6 @@
     "inputs": {
       "seed": {
         "name": "frö"
-      },
-      "fixed": {
-        "name": "styr efter generering"
       },
       "control_after_generate": {
         "name": "kontroll efter generering"
@@ -22956,6 +22394,9 @@
       "system_prompt": {
         "name": "system_prompt",
         "tooltip": "Ersätter systemprompten i modellens chattmall. Ignoreras när standardmallen inte används."
+      },
+      "model_state": {
+        "name": "Modelltillstånd"
       }
     },
     "outputs": {
@@ -22964,7 +22405,11 @@
         "tooltip": null
       },
       "1": {
-        "name": "resonemang"
+        "name": "resonemang",
+        "tooltip": null
+      },
+      "2": {
+        "name": "Modelltillstånd"
       }
     }
   },
@@ -23037,7 +22482,8 @@
         "tooltip": null
       },
       "1": {
-        "name": "resonemang"
+        "name": "resonemang",
+        "tooltip": null
       }
     }
   },
@@ -23846,6 +23292,9 @@
       "auto_size": {
         "name": "automatisk storlek",
         "tooltip": "Skala texturerade modeller till deras verkliga storlek i meter. Tripo lagrar storleken som modellens scenomvandling och bakar in den när modellen konverteras, riggas eller mappas om. Ignoreras utan textur."
+      },
+      "upscale": {
+        "name": "förstora"
       }
     },
     "outputs": {
@@ -24002,6 +23451,9 @@
       "auto_size": {
         "name": "automatisk storlek",
         "tooltip": "Skala texturerade modeller till deras verkliga storlek i meter. Tripo lagrar storleken som modellens scenomvandling och bakar in den när modellen konverteras, riggas eller mappas om. Ignoreras utan textur."
+      },
+      "upscale": {
+        "name": "förstora"
       }
     },
     "outputs": {
@@ -24510,6 +23962,9 @@
       "auto_size": {
         "name": "automatisk storlek",
         "tooltip": "Skala texturerade modeller till deras verkliga storlek i meter. Tripo lagrar storleken som modellens scenomvandling och bakar in den när modellen konverteras, riggas eller mappas om. Ignoreras utan textur."
+      },
+      "upscale": {
+        "name": "förstora"
       }
     },
     "outputs": {
@@ -24560,8 +24015,7 @@
         "tooltip": "Valfri textstyrning för texturering. Krävs i praktiken för importerade modeller (Tripo: importera modell), som saknar källbild för att härleda färger från."
       },
       "model_version": {
-        "name": "modellversion",
-        "tooltip": "Texturmodell: v3.0 för nät som skapats med v3.x och v2.5 för nät som skapats med v2.5."
+        "name": "modellversion"
       },
       "style_image": {
         "name": "stilbild",
@@ -28179,9 +27633,6 @@
       "verbose": {
         "name": "verbose",
         "tooltip": "Loggar om varje uppmärksamhetsform använde gles uppmärksamhet eller varför den förblev tät."
-      },
-      "selection_tau": {
-        "name": "tau"
       }
     },
     "outputs": {
@@ -28218,6 +27669,9 @@
       "1": {
         "name": "structured_prompt",
         "tooltip": "Strukturerad beskrivning av den redigerade bilden för en uppföljande redigering med Bria FIBO 2.0 Image Edit."
+      },
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28241,6 +27695,9 @@
       "1": {
         "name": "structured_prompt",
         "tooltip": "Strukturerad beskrivning av den redigerade bilden för en uppföljande redigering med Bria FIBO 2.0 Image Edit."
+      },
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28254,6 +27711,11 @@
       "moderation": {
         "name": "moderering",
         "tooltip": "Modereringsinställningar"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28271,6 +27733,11 @@
       "moderation": {
         "name": "moderering",
         "tooltip": "Modereringsinställningar"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28311,6 +27778,9 @@
       "1": {
         "name": "structured_prompt",
         "tooltip": "Strukturerad beskrivning av den genererade bilden, för att återskapa eller förfina den med denna nod."
+      },
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28343,6 +27813,11 @@
       "control_after_generate": {
         "name": "styr efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "BriaRelight": {
@@ -28369,6 +27844,9 @@
       "1": {
         "name": "structured_prompt",
         "tooltip": "Strukturerad beskrivning av den redigerade bilden, för en efterföljande redigering med Bria FIBO 2.0 Image Edit."
+      },
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28412,6 +27890,9 @@
       "1": {
         "name": "refined_prompt",
         "tooltip": "Prompten som Bria genererade från, tom när sökvägen med referensbild används."
+      },
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28442,6 +27923,9 @@
       "1": {
         "name": "structured_prompt",
         "tooltip": "Strukturerad beskrivning av den redigerade bilden, för en efterföljande redigering med Bria FIBO 2.0 Image Edit."
+      },
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28465,6 +27949,9 @@
       "1": {
         "name": "structured_prompt",
         "tooltip": "Strukturerad beskrivning av den redigerade bilden, för en efterföljande redigering med Bria FIBO 2.0 Image Edit."
+      },
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28484,6 +27971,9 @@
       "1": {
         "name": "structured_prompt",
         "tooltip": "Strukturerad beskrivning av den redigerade bilden, för en efterföljande redigering med Bria FIBO 2.0 Image Edit."
+      },
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28506,6 +27996,11 @@
       "mask_video": {
         "name": "mask_video",
         "tooltip": "En redan kodad maskvideo med samma mått och antal bildrutor som videon. Ange antingen en mask eller en maskvideo, inte båda."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28538,6 +28033,11 @@
       "control_after_generate": {
         "name": "styr efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "ByteDance2DraftToFinalVideoNode": {
@@ -28551,6 +28051,14 @@
       "watermark": {
         "name": "vattenstämpel",
         "tooltip": "Om en vattenstämpel ska läggas till i videon."
+      },
+      "resolution": {
+        "name": "upplösning"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28570,9 +28078,6 @@
       "model_prompt": {
         "name": "prompt"
       },
-      "model_prompt_optimization": {
-        "name": "prompt_optimization"
-      },
       "model_seed": {
         "name": "frö"
       },
@@ -28581,6 +28086,9 @@
       },
       "model_watermark": {
         "name": "vattenstämpel"
+      },
+      "model_max_images": {
+        "name": "max bilder"
       }
     },
     "outputs": {
@@ -28636,10 +28144,12 @@
     },
     "outputs": {
       "0": {
-        "name": "kamerainformation"
+        "name": "kamerainformation",
+        "tooltip": null
       },
       "1": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": null
       }
     }
   },
@@ -28657,6 +28167,11 @@
       "model_scale_factor": {
         "name": "skalfaktor"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "ClarityCrystalVideoUpscaleNode": {
@@ -28669,6 +28184,11 @@
       },
       "model_scale_factor": {
         "name": "skalfaktor"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28696,6 +28216,11 @@
       "control_after_generate": {
         "name": "kontroll efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "ComfyCloudMageFlowTextToImageNode": {
@@ -28722,6 +28247,11 @@
       "control_after_generate": {
         "name": "kontroll efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "ComfyCloudMageFlowTurboTextToImageNode": {
@@ -28747,6 +28277,11 @@
       },
       "control_after_generate": {
         "name": "kontroll efter generering"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28780,6 +28315,11 @@
       "control_after_generate": {
         "name": "kontroll efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "ComfyCloudMiniMaxH3ImageToVideoNode": {
@@ -28809,6 +28349,11 @@
       "control_after_generate": {
         "name": "kontroll efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "ComfyCloudMiniMaxH3TextToVideoNode": {
@@ -28834,6 +28379,11 @@
       },
       "control_after_generate": {
         "name": "kontroll efter generering"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28862,6 +28412,11 @@
       "control_after_generate": {
         "name": "kontroll efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "ComfyCloudZImageTurboNode": {
@@ -28883,6 +28438,11 @@
       },
       "control_after_generate": {
         "name": "kontroll efter generering"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28916,6 +28476,11 @@
       "conditioning_name": {
         "name": "konditioneringsnamn"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "EmptyYuE2LatentAudio": {
@@ -28926,6 +28491,11 @@
       },
       "batch_size": {
         "name": "batchstorlek"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -28995,6 +28565,11 @@
       "control_after_generate": {
         "name": "kontroll efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "Flux3LayoutPrompt": {
@@ -29012,7 +28587,8 @@
     },
     "outputs": {
       "0": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": null
       }
     }
   },
@@ -29059,6 +28635,11 @@
       "control_after_generate": {
         "name": "kontroll efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "Flux3MaxTextToVideoNode": {
@@ -29096,6 +28677,11 @@
       "control_after_generate": {
         "name": "kontroll efter generering"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "FluxVideoEditNode": {
@@ -29124,6 +28710,11 @@
       },
       "control_after_generate": {
         "name": "kontroll efter generering"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29155,6 +28746,11 @@
       },
       "model_video_processing": {
         "name": "videobearbetning"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29190,6 +28786,11 @@
       },
       "index": {
         "name": "index"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29242,6 +28843,14 @@
       },
       "model_seed": {
         "name": "slumptal"
+      },
+      "model_auto_duration": {
+        "name": "Automatisk längd"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29269,6 +28878,14 @@
       },
       "model_seed": {
         "name": "slumptal"
+      },
+      "model_auto_duration": {
+        "name": "Automatisk längd"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29301,7 +28918,8 @@
     },
     "outputs": {
       "0": {
-        "name": "röstidentifierare"
+        "name": "röstidentifierare",
+        "tooltip": null
       }
     }
   },
@@ -29324,6 +28942,11 @@
       "model_voice_id": {
         "name": "röstidentifierare"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "HiggsfieldMotionTransferNode": {
@@ -29345,6 +28968,11 @@
       },
       "model_seed": {
         "name": "slumptal"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29383,6 +29011,11 @@
       "model_width": {
         "name": "bredd"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "HunyuanImageTextToImageApi": {
@@ -29417,6 +29050,11 @@
       "model_width": {
         "name": "bredd"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "IdeogramEditApi": {
@@ -29447,6 +29085,14 @@
       },
       "model_width": {
         "name": "bredd"
+      },
+      "model_background": {
+        "name": "bakgrund"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29469,6 +29115,11 @@
       },
       "model_seed": {
         "name": "slumptal"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29497,12 +29148,24 @@
       },
       "model_size": {
         "name": "storlek"
+      },
+      "model_background": {
+        "name": "bakgrund"
+      },
+      "model_height": {
+        "name": "höjd"
+      },
+      "model_width": {
+        "name": "bredd"
       }
     },
     "outputs": {
       "1": {
         "name": "slutlig_prompt",
         "tooltip": "Den strukturerade beskrivning som bilden skapades från. Skicka tillbaka den med magic_prompt inställd på off och samma slumptal för att återskapa bilden."
+      },
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29529,6 +29192,11 @@
       "model_seed": {
         "name": "slumptal"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "IdeogramVectorImageToSVGApi": {
@@ -29541,6 +29209,11 @@
       },
       "model_mode": {
         "name": "läge"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29559,6 +29232,11 @@
         "name": "mål",
         "tooltip": "Färgrymd för utdatapixlarna. Ställ in sparnoden på samma färgrymd. Konvertera LogC3 eller ACEScct till linjärt före du sparar EXR eller till sRGB, HDR eller HDR PQ före du sparar video."
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "ImageSDRToHDR": {
@@ -29575,6 +29253,11 @@
       },
       "algorithm_target_luminance": {
         "name": "målsluminans"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29600,6 +29283,11 @@
       },
       "control_after_generate": {
         "name": "kontroll efter generering"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29631,6 +29319,11 @@
       "model_thinking_mode": {
         "name": "resonemangsläge"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "LatentOperationBlend": {
@@ -29643,6 +29336,11 @@
       "strength": {
         "name": "styrka",
         "tooltip": "0 lämnar latenten oförändrad. 1 matchar den storleksändrade referenslatenten."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29741,6 +29439,23 @@
       "current_iteration_value": {
         "name": "aktuellt_iterationsvärde"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      },
+      "3": {
+        "tooltip": null
+      },
+      "4": {
+        "tooltip": null
+      }
     }
   },
   "LoopProgress": {
@@ -29754,6 +29469,11 @@
       },
       "total": {
         "name": "totalt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -29849,13 +29569,16 @@
     },
     "outputs": {
       "0": {
-        "name": "positiv"
+        "name": "positiv",
+        "tooltip": null
       },
       "1": {
-        "name": "negativ"
+        "name": "negativ",
+        "tooltip": null
       },
       "2": {
-        "name": "latent"
+        "name": "latent",
+        "tooltip": null
       }
     }
   },
@@ -29870,7 +29593,8 @@
     },
     "outputs": {
       "0": {
-        "name": "latent"
+        "name": "latent",
+        "tooltip": null
       }
     }
   },
@@ -29966,6 +29690,11 @@
       "prediction": {
         "name": "prediktion"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "MeshyImageToModelSmartTopologyNode": {
@@ -30007,13 +29736,16 @@
     },
     "outputs": {
       "0": {
-        "name": "Meshyuppgiftsidentifierare"
+        "name": "Meshyuppgiftsidentifierare",
+        "tooltip": null
       },
       "1": {
-        "name": "GLB"
+        "name": "GLB",
+        "tooltip": null
       },
       "2": {
-        "name": "FBX"
+        "name": "FBX",
+        "tooltip": null
       }
     }
   },
@@ -30044,13 +29776,16 @@
     },
     "outputs": {
       "0": {
-        "name": "Meshyuppgiftsidentifierare"
+        "name": "Meshyuppgiftsidentifierare",
+        "tooltip": null
       },
       "1": {
-        "name": "GLB"
+        "name": "GLB",
+        "tooltip": null
       },
       "2": {
-        "name": "FBX"
+        "name": "FBX",
+        "tooltip": null
       }
     }
   },
@@ -30077,6 +29812,11 @@
       "model_seed": {
         "name": "slumptal"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "MireloVideoToSFX": {
@@ -30101,11 +29841,15 @@
       },
       "model_seed": {
         "name": "slumptal"
+      },
+      "model_auto_downscale": {
+        "name": "Skala ned automatiskt"
       }
     },
     "outputs": {
       "0": {
-        "name": "ljud"
+        "name": "ljud",
+        "tooltip": null
       },
       "1": {
         "name": "tal",
@@ -30149,10 +29893,12 @@
     },
     "outputs": {
       "0": {
-        "name": "positiv"
+        "name": "positiv",
+        "tooltip": null
       },
       "1": {
-        "name": "negativ"
+        "name": "negativ",
+        "tooltip": null
       }
     }
   },
@@ -30183,7 +29929,8 @@
     },
     "outputs": {
       "0": {
-        "name": "prompt"
+        "name": "prompt",
+        "tooltip": null
       }
     }
   },
@@ -30224,6 +29971,11 @@
       "model_seed": {
         "name": "slumptal"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "PadImageNode": {
@@ -30262,7 +30014,8 @@
     },
     "outputs": {
       "0": {
-        "name": "bild"
+        "name": "bild",
+        "tooltip": null
       }
     }
   },
@@ -30296,10 +30049,12 @@
     },
     "outputs": {
       "0": {
-        "name": "positiv"
+        "name": "positiv",
+        "tooltip": null
       },
       "1": {
-        "name": "negativ"
+        "name": "negativ",
+        "tooltip": null
       }
     }
   },
@@ -30337,6 +30092,11 @@
       },
       "model_seed": {
         "name": "slumptal"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -30378,6 +30138,11 @@
       "model_seed": {
         "name": "slumptal"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "QuiverImageToSVGNodeV2": {
@@ -30417,6 +30182,11 @@
       },
       "model_width": {
         "name": "bredd"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -30458,6 +30228,11 @@
       "model_width": {
         "name": "bredd"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "QwenImage21Cache": {
@@ -30474,6 +30249,11 @@
       "dtype": {
         "name": "datatyp",
         "tooltip": "Lagringsprecision. default är förlustfri. int8 halverar cachen vid ungefär bf16-noggrannhet. int4 delar den i fyra men fördubblar ungefär felet per steg."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -30500,7 +30280,8 @@
     },
     "outputs": {
       "0": {
-        "name": "positiv"
+        "name": "positiv",
+        "tooltip": null
       },
       "1": {
         "name": "negativ",
@@ -30525,7 +30306,8 @@
     },
     "outputs": {
       "0": {
-        "name": "konditionering"
+        "name": "konditionering",
+        "tooltip": null
       }
     }
   },
@@ -30546,7 +30328,8 @@
     },
     "outputs": {
       "0": {
-        "name": "abc"
+        "name": "abc",
+        "tooltip": null
       }
     }
   },
@@ -30631,13 +30414,16 @@
     },
     "outputs": {
       "0": {
-        "name": "positiv"
+        "name": "positiv",
+        "tooltip": null
       },
       "1": {
-        "name": "negativ"
+        "name": "negativ",
+        "tooltip": null
       },
       "2": {
-        "name": "latent"
+        "name": "latent",
+        "tooltip": null
       }
     }
   },
@@ -30657,6 +30443,11 @@
       "vae": {
         "name": "VAE",
         "tooltip": "Utan en VAE konditionerar bilderna bara textkodaren genom visionstornet."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -30679,6 +30470,11 @@
       },
       "images": {
         "name": "bilder"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -30708,10 +30504,12 @@
     },
     "outputs": {
       "0": {
-        "name": "positiv"
+        "name": "positiv",
+        "tooltip": null
       },
       "1": {
-        "name": "negativ"
+        "name": "negativ",
+        "tooltip": null
       },
       "2": {
         "name": "latent",
@@ -30771,11 +30569,15 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Skalar texturerade modeller till sin verkliga storlek i meter. Tripo sparar storleken som modellens scenomvandling och bäddar in den när modellen konverteras, riggas eller återanpassas. Ignoreras utan textur."
+      },
+      "upscale": {
+        "name": "förstora"
       }
     },
     "outputs": {
       "0": {
-        "name": "modellens task_id"
+        "name": "modellens task_id",
+        "tooltip": null
       },
       "1": {
         "name": "GLB",
@@ -30837,7 +30639,8 @@
     },
     "outputs": {
       "0": {
-        "name": "modellens task_id"
+        "name": "modellens task_id",
+        "tooltip": null
       },
       "1": {
         "name": "GLB",
@@ -30896,7 +30699,8 @@
     },
     "outputs": {
       "0": {
-        "name": "modellens task_id"
+        "name": "modellens task_id",
+        "tooltip": null
       },
       "1": {
         "name": "GLB",
@@ -30958,7 +30762,8 @@
     },
     "outputs": {
       "0": {
-        "name": "modellens task_id"
+        "name": "modellens task_id",
+        "tooltip": null
       },
       "1": {
         "name": "GLB",
@@ -30987,14 +30792,16 @@
     },
     "outputs": {
       "0": {
-        "name": "segmentets task_id"
+        "name": "segmentets task_id",
+        "tooltip": null
       },
       "1": {
         "name": "modellens task_id",
         "tooltip": "Modellen som segmenterades, genererad från bilden eller importerad."
       },
       "2": {
-        "name": "GLB"
+        "name": "GLB",
+        "tooltip": null
       },
       "3": {
         "name": "delnamn",
@@ -31005,7 +30812,8 @@
         "tooltip": "Tripos beskrivning av delarna som hittades."
       },
       "5": {
-        "name": "mask"
+        "name": "mask",
+        "tooltip": null
       }
     }
   },
@@ -31061,11 +30869,15 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Skalar texturerade modeller till sin verkliga storlek i meter. Tripo sparar storleken som modellens scenomvandling och bäddar in den när modellen konverteras, riggas eller återanpassas. Ignoreras utan textur."
+      },
+      "upscale": {
+        "name": "förstora"
       }
     },
     "outputs": {
       "0": {
-        "name": "modellens task_id"
+        "name": "modellens task_id",
+        "tooltip": null
       },
       "1": {
         "name": "GLB",
@@ -31102,8 +30914,7 @@
         "tooltip": "Valfri textvägledning för texturering. Krävs i praktiken för importerade modeller (Tripo: Import Model), som saknar källbild att härleda färger från. Kan inte kombineras med referensbilder."
       },
       "model_version": {
-        "name": "modellversion",
-        "tooltip": "Texturmodell: v3.0 för nät som genererats med v3.x, v2.5 för nät som genererats med v2.5."
+        "name": "modellversion"
       },
       "style_image": {
         "name": "stilbild",
@@ -31120,7 +30931,8 @@
     },
     "outputs": {
       "0": {
-        "name": "modellens task_id"
+        "name": "modellens task_id",
+        "tooltip": null
       },
       "1": {
         "name": "GLB",
@@ -31150,6 +30962,11 @@
       "loudness_target_lufs": {
         "name": "mål_lufs"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "VeedCleanVideoAudioNode": {
@@ -31170,6 +30987,11 @@
       "loudness_target_lufs": {
         "name": "mål_lufs"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "VeedFabricNode": {
@@ -31181,6 +31003,11 @@
       },
       "model_resolution": {
         "name": "upplösning"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -31196,6 +31023,11 @@
       },
       "model_seed": {
         "name": "slumptal"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -31216,7 +31048,8 @@
     },
     "outputs": {
       "0": {
-        "name": "bilder"
+        "name": "bilder",
+        "tooltip": null
       },
       "1": {
         "name": "mask",
@@ -31254,6 +31087,11 @@
       "model_seed": {
         "name": "slumptal"
       }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
     }
   },
   "Vidu4ReferenceVideoNode": {
@@ -31284,6 +31122,11 @@
       },
       "model_seed": {
         "name": "slumptal"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -31332,7 +31175,8 @@
     },
     "outputs": {
       "0": {
-        "name": "abc"
+        "name": "abc",
+        "tooltip": null
       }
     }
   },
@@ -31386,7 +31230,4966 @@
     },
     "outputs": {
       "1": {
+        "name": "sekunder",
+        "tooltip": null
+      },
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "AceMusicFlashGenerateABC": {
+    "inputs": {
+      "abc_penalty_window": {
+        "name": "Fönster för ABC-upprepningsstraff"
+      },
+      "abc_repetition_penalty": {
+        "name": "Upprepningsstraff för ABC"
+      },
+      "abc_temperature": {
+        "name": "ABC-temperatur"
+      },
+      "abc_top_k": {
+        "name": "Topp K för ABC"
+      },
+      "abc_top_p": {
+        "name": "Topp P för ABC"
+      },
+      "caption": {
+        "name": "beskrivning"
+      },
+      "clip": {
+        "name": "CLIP"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "loop_depth": {
+        "name": "Slingdjup"
+      },
+      "lyrics": {
+        "name": "sångtext"
+      },
+      "max_abc_tokens": {
+        "name": "max_abc_token"
+      },
+      "plan_mode": {
+        "name": "Planläge"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "Fönster för planens upprepningsstraff"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "Upprepningsstraff för plan"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "Plantemperatur"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "Topp K för plan"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "Topp P för plan"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "abc",
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      }
+    }
+  },
+  "BakeTextureFromViews": {
+    "inputs": {
+      "camera_info": {
+        "name": "Kamerainformation"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "mask": {
+        "name": "mask"
+      },
+      "mesh": {
+        "name": "Polygonnät"
+      },
+      "resolution": {
+        "name": "upplösning"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "bild",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Konfidens"
+      }
+    }
+  },
+  "BatchCameras": {
+    "outputs": {
+      "0": {
+        "name": "Kamerainformation",
+        "tooltip": null
+      }
+    }
+  },
+  "BranchNode": {
+    "outputs": {
+      "0": {
+        "name": "Utdata",
+        "tooltip": null
+      }
+    }
+  },
+  "BreezeTextToSpeech": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "language": {
+        "name": "språk"
+      },
+      "language_model": {
+        "name": "Modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "speed": {
+        "name": "hastighet"
+      },
+      "text": {
+        "name": "text"
+      },
+      "voice": {
+        "name": "röst"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "BreezeVoiceClone": {
+    "inputs": {
+      "audio": {
+        "name": "ljud"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "remove_background_noise": {
+        "name": "Ta bort bakgrundsbrus"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "röst",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Förhandsvisning",
+        "tooltip": null
+      }
+    }
+  },
+  "BreezeVoiceDesign": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "language": {
+        "name": "språk"
+      },
+      "language_model": {
+        "name": "Modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "strength": {
+        "name": "styrka"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "röst",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Förhandsvisning",
+        "tooltip": null
+      }
+    }
+  },
+  "BreezeVoiceLocalize": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "language": {
+        "name": "språk"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "voice": {
+        "name": "röst"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "röst",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Förhandsvisning",
+        "tooltip": null
+      }
+    }
+  },
+  "BreezeVoiceRemix": {
+    "inputs": {
+      "change_prompt": {
+        "name": "prompt"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "strength": {
+        "name": "styrka"
+      },
+      "voice": {
+        "name": "röst"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "röst",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Förhandsvisning",
+        "tooltip": null
+      }
+    }
+  },
+  "BreezeVoiceSelector": {
+    "inputs": {
+      "language": {
+        "name": "språk"
+      },
+      "language_voice": {
+        "name": "röst"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "röst",
+        "tooltip": null
+      }
+    }
+  },
+  "BriaUpscaleExact": {
+    "inputs": {
+      "auto_downscale": {
+        "name": "Skala ned automatiskt"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "moderation": {
+        "name": "moderering"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "upscale_factor": {
+        "name": "uppskalningsfaktor"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToMesh": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "file_format": {
+        "name": "Filformat"
+      },
+      "geometry_quality": {
+        "name": "geometrikvalitet"
+      },
+      "geometry_quality_face_count": {
+        "name": "antal ytor"
+      },
+      "image_back": {
+        "name": "bild bak"
+      },
+      "image_bottom": {
+        "name": "Bild nederst"
+      },
+      "image_front": {
+        "name": "Bild framifrån"
+      },
+      "image_left": {
+        "name": "bild vänster"
+      },
+      "image_right": {
+        "name": "bild höger"
+      },
+      "image_top": {
+        "name": "Bild överst"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D-modell",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToModel": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "file_format": {
+        "name": "Filformat"
+      },
+      "geometry_quality": {
+        "name": "geometrikvalitet"
+      },
+      "geometry_quality_face_count": {
+        "name": "antal ytor"
+      },
+      "image_back": {
+        "name": "bild bak"
+      },
+      "image_bottom": {
+        "name": "Bild nederst"
+      },
+      "image_front": {
+        "name": "Bild framifrån"
+      },
+      "image_left": {
+        "name": "bild vänster"
+      },
+      "image_right": {
+        "name": "bild höger"
+      },
+      "image_top": {
+        "name": "Bild överst"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "texture_resolution": {
+        "name": "texturupplösning"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D-modell",
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "Metallisk",
+        "tooltip": null
+      },
+      "3": {
+        "name": "grovhet",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "pitch_rate": {
+        "name": "tonhöjd"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "reference_mode": {
+        "name": "referensläge"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "speech_rate": {
+        "name": "talhastighet"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "Undertexter",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "inputs": {
+      "audio": {
+        "name": "ljud"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "pitch_rate": {
+        "name": "tonhöjd"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "reference_mode": {
+        "name": "referensläge"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "Undertexter",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "target_language": {
+        "name": "Målspråk"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "Undertexter",
+        "tooltip": null
+      },
+      "3": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedTTS3": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "language": {
+        "name": "språk"
+      },
+      "pitch": {
+        "name": "lutning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "speed": {
+        "name": "hastighet"
+      },
+      "text": {
+        "name": "text"
+      },
+      "voice": {
+        "name": "röst"
+      },
+      "volume": {
+        "name": "volym"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "Undertexter"
+      }
+    }
+  },
+  "ByteDanceTalkingAvatarNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Chat": {
+    "inputs": {
+      "filename": {
+        "name": "Filnamn"
+      },
+      "model_state": {
+        "name": "Modelltillstånd"
+      },
+      "text": {
+        "name": "text"
+      }
+    }
+  },
+  "ChatInput": {
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Modelltillstånd",
+        "tooltip": null
+      }
+    }
+  },
+  "ConditioningEmpty": {
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "CreateCameraOrbit": {
+    "inputs": {
+      "camera_info": {
+        "name": "Kamerainformation"
+      },
+      "count": {
+        "name": "antal"
+      },
+      "pitch": {
+        "name": "lutning"
+      },
+      "yaw": {
+        "name": "girning"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Kamerainformation",
+        "tooltip": null
+      }
+    }
+  },
+  "CreatifyAurora2AvatarNode": {
+    "inputs": {
+      "audio": {
+        "name": "ljud"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "text_prompt": {
+        "name": "textprompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "CreatifyBorealH3ReferenceVideoNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "prompt_enhancement": {
+        "name": "Promptförbättring"
+      },
+      "reference_audios": {
+        "name": "Referensljud"
+      },
+      "reference_images": {
+        "name": "referensbilder"
+      },
+      "reference_videos": {
+        "name": "referensvideor"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "CreatifyBorealH3VideoNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "first_frame": {
+        "name": "Första bildrutan"
+      },
+      "last_frame": {
+        "name": "Sista bildrutan"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "prompt_enhancement": {
+        "name": "Promptförbättring"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Conditioning": {
+    "inputs": {
+      "mesh": {
+        "name": "Polygonnät"
+      },
+      "resolution": {
+        "name": "upplösning"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positiv",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negativ",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3Decode": {
+    "inputs": {
+      "samples": {
+        "name": "samplingar"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Polygonnät",
+        "tooltip": null
+      }
+    }
+  },
+  "Direct3DV3UpsampleStage": {
+    "inputs": {
+      "positive": {
+        "name": "positiv"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "samples": {
+        "name": "samplingar"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positiv",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negativ",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "EmptyAceMusicFlashLatentAudio": {
+    "inputs": {
+      "seconds": {
         "name": "sekunder"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "bounding_boxes": {
+        "name": "begränsningsrutor"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "grounding": {
+        "name": "förankring"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "mask": {
+        "name": "mask"
+      },
+      "mode": {
+        "name": "läge"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "safety_tolerance": {
+        "name": "säkerhetstolerans"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageToVideoNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd",
+        "tooltip": "Klipplängd i sekunder."
+      },
+      "mode": {
+        "name": "läge"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Hur scenen ska röra sig och låta; prompten tolkas och utökas före generering."
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "safety_tolerance": {
+        "name": "säkerhetstolerans"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "start_frame": {
+        "name": "startbildruta"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ReferenceToVideoNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "audios": {
+        "name": "Ljud"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd",
+        "tooltip": "Klipplängd i sekunder."
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "mode": {
+        "name": "läge"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "safety_tolerance": {
+        "name": "säkerhetstolerans"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "videos": {
+        "name": "videor"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31TextToVideoNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd",
+        "tooltip": "Klipplängd i sekunder."
+      },
+      "mode": {
+        "name": "läge"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Vad du vill ha, med vanligt språk; prompten tolkas och utökas före generering. Beskriv omgivningsljud, musik och tal var för sig för lagerindelat ljud."
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "safety_tolerance": {
+        "name": "säkerhetstolerans"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "FluxVideoUpscaleNodeV2": {
+    "inputs": {
+      "auto_downscale": {
+        "name": "Skala ned automatiskt"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "mode": {
+        "name": "läge",
+        "tooltip": "\"creative\" återställer och skapar fina detaljer, bäst för genererat material, texturer och landskap. \"precise\" skärper källan utan att ändra den, för ansikten, produkter och verkligt filmmaterial."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Valfri beskrivning av klippet som styr de förbättrade detaljerna. Lämna tomt för neutral uppskalning."
+      },
+      "safety_tolerance": {
+        "name": "säkerhetstolerans"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "target_resolution": {
+        "name": "målupplösning"
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Källklipp på 1 till 20 sekunder med bildförhållande mellan 1:4 och 4:1. Utdata återges med 24 bilder/s och begränsas till ungefär 14,4 megapixlar per bildruta."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiDecisionChoice": {
+    "inputs": {
+      "audio": {
+        "name": "ljud"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "options": {
+        "name": "Alternativ"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "val",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Alternativindex"
+      },
+      "2": {
+        "name": "Konfidens",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiDecisionPickImage": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "index",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Konfidens",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiDecisionScore": {
+    "inputs": {
+      "audio": {
+        "name": "ljud"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      },
+      "threshold": {
+        "name": "tröskelvärde"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Resultat",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Poäng",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiDecisionYesNo": {
+    "inputs": {
+      "audio": {
+        "name": "ljud"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      },
+      "threshold": {
+        "name": "tröskelvärde"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Resultat",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Svar",
+        "tooltip": null
+      },
+      "2": {
+        "name": "Sannolikhet",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3": {
+    "inputs": {
+      "background": {
+        "name": "bakgrund"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "mask": {
+        "name": "mask"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "resolution_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "response_modalities": {
+        "name": "svarsformat"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "system_prompt": {
+        "name": "Systemprompt"
+      },
+      "thinking_level": {
+        "name": "Resonemangsnivå"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "bilder"
+      },
+      "1": {
+        "name": "text",
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiNanoBanana3SVG": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "system_prompt": {
+        "name": "Systemprompt",
+        "tooltip": "Grundläggande instruktioner som styr en AI:s beteende."
+      },
+      "thinking_level": {
+        "name": "Resonemangsnivå"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "svg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "bild"
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "inputs": {
+      "image": {
+        "name": "bild"
+      },
+      "resolution": {
+        "name": "upplösning"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "bilder"
+      }
+    }
+  },
+  "GeminiTextToDialog": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "speaker_1_language_voice": {
+        "name": "röst"
+      },
+      "speaker_2_language_voice": {
+        "name": "röst"
+      },
+      "text": {
+        "name": "text"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToSpeech": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "language": {
+        "name": "språk"
+      },
+      "language_voice": {
+        "name": "röst"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "style": {
+        "name": "stil"
+      },
+      "text": {
+        "name": "text"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanImageToVideoApi": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_audio": {
+        "name": "ljud"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "Förhållande"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_watermark": {
+        "name": "vattenstämpel"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "Sista bildrutan",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_audio": {
+        "name": "ljud"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "Förhållande"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_watermark": {
+        "name": "vattenstämpel"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "Sista bildrutan",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_audio": {
+        "name": "ljud"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_watermark": {
+        "name": "vattenstämpel"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "Sista bildrutan",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_audio": {
+        "name": "ljud"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_watermark": {
+        "name": "vattenstämpel"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "Sista bildrutan",
+        "tooltip": null
+      }
+    }
+  },
+  "HeyGenAvatar6IdentityToVideoNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "avatar": {
+        "name": "avatar"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "motion_expressiveness": {
+        "name": "Rörelsens uttrycksfullhet"
+      },
+      "motion_prompt": {
+        "name": "Rörelseprompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "speech": {
+        "name": "tal",
+        "tooltip": "Driv avataren med ett textmanus (HeyGen talsyntes) eller eget ljud."
+      },
+      "speech_custom_voice_id": {
+        "name": "anpassat röst-ID"
+      },
+      "speech_text": {
+        "name": "text"
+      },
+      "speech_voice": {
+        "name": "röst"
+      },
+      "speech_voice_speed": {
+        "name": "rösthastighet"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "HeyGenAvatar6ReferenceToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_motion_expressiveness": {
+        "name": "Rörelsens uttrycksfullhet"
+      },
+      "model_motion_prompt": {
+        "name": "Rörelseprompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "HeyGenDecisionChoice": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "options": {
+        "name": "Alternativ"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "val",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Alternativindex"
+      },
+      "2": {
+        "name": "Konfidens",
+        "tooltip": null
+      }
+    }
+  },
+  "HeyGenDecisionScore": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      },
+      "threshold": {
+        "name": "tröskelvärde"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Resultat",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Poäng",
+        "tooltip": null
+      }
+    }
+  },
+  "HeyGenDecisionYesNo": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      },
+      "threshold": {
+        "name": "tröskelvärde"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Resultat",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Svar",
+        "tooltip": null
+      },
+      "2": {
+        "name": "Sannolikhet",
+        "tooltip": null
+      }
+    }
+  },
+  "HeyGenVoiceCloneTextToSpeechNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_expressiveness_boost": {
+        "name": "förstärkt_uttrycksfullhet"
+      },
+      "model_language": {
+        "name": "språk"
+      },
+      "model_remove_background_noise": {
+        "name": "Ta bort bakgrundsbrus"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_similarity": {
+        "name": "likhet"
+      },
+      "model_text": {
+        "name": "text"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToModelNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_format": {
+        "name": "format"
+      },
+      "model_remove_background": {
+        "name": "ta bort bakgrund"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_texture": {
+        "name": "textur"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D-modell",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "inputs": {
+      "background": {
+        "name": "bakgrund"
+      },
+      "background_strength": {
+        "name": "styrka"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "format": {
+        "name": "format"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "style": {
+        "name": "stil"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D-modell",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "inputs": {
+      "back": {
+        "name": "bak"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "front": {
+        "name": "fram"
+      },
+      "left": {
+        "name": "vänster"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_face_count": {
+        "name": "antal ytor"
+      },
+      "model_format": {
+        "name": "format"
+      },
+      "model_remove_background": {
+        "name": "ta bort bakgrund"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_texture": {
+        "name": "textur"
+      },
+      "right": {
+        "name": "höger"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D-modell",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "inputs": {
+      "colors": {
+        "name": "färger"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "format": {
+        "name": "format"
+      },
+      "model_3d": {
+        "name": "3D-modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D-modell",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "mode": {
+        "name": "läge"
+      },
+      "mode_template": {
+        "name": "mall"
+      },
+      "model_3d": {
+        "name": "3D-modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "inputs": {
+      "back": {
+        "name": "bak"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "front": {
+        "name": "fram"
+      },
+      "left": {
+        "name": "vänster"
+      },
+      "model_3d": {
+        "name": "3D-modell"
+      },
+      "pbr": {
+        "name": "PBR"
+      },
+      "right": {
+        "name": "höger"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_3d": {
+        "name": "3D-modell"
+      },
+      "pbr": {
+        "name": "PBR"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46MagicPrompt": {
+    "inputs": {
+      "clip": {
+        "name": "CLIP"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "height": {
+        "name": "höjd"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "max_length": {
+        "name": "maxlängd"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "temperature": {
+        "name": "temperatur"
+      },
+      "top_k": {
+        "name": "Topp K"
+      },
+      "top_p": {
+        "name": "Topp P"
+      },
+      "width": {
+        "name": "bredd"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "beskrivning",
+        "tooltip": null
+      }
+    }
+  },
+  "Ideogram46Snapback": {
+    "inputs": {
+      "feather": {
+        "name": "utjämning"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "mask": {
+        "name": "mask"
+      },
+      "reference": {
+        "name": "referens"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageOffset": {
+    "inputs": {
+      "image": {
+        "name": "bild"
+      },
+      "unit": {
+        "name": "enhet"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "KandinskyImageSRScheduler": {
+    "inputs": {
+      "creativity": {
+        "name": "kreativitet"
+      },
+      "scale": {
+        "name": "skala"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45DraftToFinalNode": {
+    "inputs": {
+      "model": {
+        "name": "Modell"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45ImageToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling45TextToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling4EditVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_audio": {
+        "name": "ljud"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling4ImageNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "reference_images": {
+        "name": "referensbilder"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "series_amount": {
+        "name": "antal i serie"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling4ImageToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling4LongImageNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "skill_prompt": {
+        "name": "prompt"
+      },
+      "skill_resolution": {
+        "name": "upplösning"
+      },
+      "skill_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling4ReferenceToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Kling4TextToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoAlphaGen": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "seed": {
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoCompositing": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoReframe": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "placement": {
+        "name": "placering"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoSdrToHdr": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "seed": {
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoShotEdit": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoUpscale": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ImageToVideoApi": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "first_frame": {
+        "name": "Första bildrutan"
+      },
+      "generate_audio": {
+        "name": "Generera ljud"
+      },
+      "last_frame": {
+        "name": "Sista bildrutan"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "generate_audio": {
+        "name": "Generera ljud"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "reference_audios": {
+        "name": "Referensljud"
+      },
+      "reference_images": {
+        "name": "referensbilder"
+      },
+      "reference_videos": {
+        "name": "referensvideor"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "generate_audio": {
+        "name": "Generera ljud"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyEditModelNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model_3d": {
+        "name": "3D-modell"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "reference_images": {
+        "name": "referensbilder"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB"
+      }
+    }
+  },
+  "MeshyImageToReliefNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "3": {
+        "name": "FBX",
+        "tooltip": null
+      },
+      "4": {
+        "tooltip": null
+      },
+      "5": {
+        "tooltip": null
+      },
+      "6": {
+        "name": "djupkarta"
+      },
+      "7": {
+        "name": "Förhandsvisning",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyRiggingCheckNode": {
+    "outputs": {
+      "0": {
+        "name": "kan riggas",
+        "tooltip": null
+      },
+      "2": {
+        "name": "Animeringstyp"
+      }
+    }
+  },
+  "MeshyTextureN1Node": {
+    "inputs": {
+      "enable_original_uv": {
+        "name": "använd ursprungliga UV:er",
+        "tooltip": "Använder modellens ursprungliga UV:er i stället för att generera nya. När detta är aktiverat bevarar Meshy befintliga texturer från den uppladdade modellen. Om modellen saknar ursprungliga UV:er kan utdatans kvalitet bli sämre."
+      },
+      "extra_views": {
+        "name": "Extra vyer"
+      },
+      "model": {
+        "name": "Modell"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyVideoToMotionNode": {
+    "inputs": {
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoApi": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda."
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "Förhållande"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoEditApi": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda."
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "Förhållande"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoExtendApi": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda."
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "Förhållande"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MiniMaxH3ContextWindows": {
+    "inputs": {
+      "context_length": {
+        "name": "kontextlängd"
+      },
+      "context_overlap": {
+        "name": "kontextöverlappning"
+      },
+      "model": {
+        "name": "Modell"
+      }
+    }
+  },
+  "MiniMaxH3ImageConditioning": {
+    "inputs": {
+      "clip": {
+        "name": "CLIP"
+      },
+      "height": {
+        "name": "höjd"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "vae": {
+        "name": "VAE"
+      },
+      "width": {
+        "name": "bredd"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positiv",
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      }
+    }
+  },
+  "MiniMaxH3LatentUpscaleWithModel": {
+    "inputs": {
+      "height": {
+        "name": "höjd"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "samples": {
+        "name": "samplingar"
+      },
+      "width": {
+        "name": "bredd"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MinimaxH3ImageNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "enhance_prompt": {
+        "name": "Förbättra prompt"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "size": {
+        "name": "storlek"
+      },
+      "size_aspect_ratio": {
+        "name": "bildförhållande"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      }
+    }
+  },
+  "MinimaxHailuo03MaxCameraControlNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda för videogenerering."
+      },
+      "model_azimuth": {
+        "name": "azimut"
+      },
+      "model_distance": {
+        "name": "avstånd"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_elevation": {
+        "name": "elevation"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MinimaxHailuo03MaxExtendVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda för videogenerering."
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_output": {
+        "name": "Utdata"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_prompt_expansion": {
+        "name": "Promptutökning"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MinimaxHailuo03MaxInsertVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda för videogenerering."
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_prompt_expansion": {
+        "name": "Promptutökning"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_start_time": {
+        "name": "starttid"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MinimaxHailuo03MaxLipSyncNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda för videogenerering."
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MinimaxHailuo03MaxRecastNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda för videogenerering."
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MinimaxHailuo03MaxReframeVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda för videogenerering."
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ModelMergeMOSSImage": {
+    "inputs": {
+      "model1": {
+        "name": "modell 1"
+      },
+      "model2": {
+        "name": "modell 2"
+      },
+      "time_embedding_": {
+        "name": "time_embedding."
+      }
+    }
+  },
+  "ModelMergeMiniMaxH3": {
+    "inputs": {
+      "blocks_0_": {
+        "name": "blocks.0."
+      },
+      "blocks_10_": {
+        "name": "blocks.10."
+      },
+      "blocks_11_": {
+        "name": "blocks.11."
+      },
+      "blocks_12_": {
+        "name": "blocks.12."
+      },
+      "blocks_13_": {
+        "name": "blocks.13."
+      },
+      "blocks_14_": {
+        "name": "blocks.14."
+      },
+      "blocks_15_": {
+        "name": "blocks.15."
+      },
+      "blocks_16_": {
+        "name": "blocks.16."
+      },
+      "blocks_17_": {
+        "name": "blocks.17."
+      },
+      "blocks_18_": {
+        "name": "blocks.18."
+      },
+      "blocks_19_": {
+        "name": "blocks.19."
+      },
+      "blocks_1_": {
+        "name": "blocks.1."
+      },
+      "blocks_20_": {
+        "name": "blocks.20."
+      },
+      "blocks_21_": {
+        "name": "blocks.21."
+      },
+      "blocks_22_": {
+        "name": "blocks.22."
+      },
+      "blocks_23_": {
+        "name": "blocks.23."
+      },
+      "blocks_24_": {
+        "name": "blocks.24."
+      },
+      "blocks_25_": {
+        "name": "blocks.25."
+      },
+      "blocks_26_": {
+        "name": "blocks.26."
+      },
+      "blocks_27_": {
+        "name": "blocks.27."
+      },
+      "blocks_28_": {
+        "name": "blocks.28."
+      },
+      "blocks_29_": {
+        "name": "blocks.29."
+      },
+      "blocks_2_": {
+        "name": "blocks.2."
+      },
+      "blocks_30_": {
+        "name": "blocks.30."
+      },
+      "blocks_31_": {
+        "name": "blocks.31."
+      },
+      "blocks_32_": {
+        "name": "blocks.32."
+      },
+      "blocks_33_": {
+        "name": "blocks.33."
+      },
+      "blocks_34_": {
+        "name": "blocks.34."
+      },
+      "blocks_35_": {
+        "name": "blocks.35."
+      },
+      "blocks_36_": {
+        "name": "blocks.36."
+      },
+      "blocks_37_": {
+        "name": "blocks.37."
+      },
+      "blocks_38_": {
+        "name": "blocks.38."
+      },
+      "blocks_39_": {
+        "name": "blocks.39."
+      },
+      "blocks_3_": {
+        "name": "blocks.3."
+      },
+      "blocks_40_": {
+        "name": "blocks.40."
+      },
+      "blocks_41_": {
+        "name": "blocks.41."
+      },
+      "blocks_42_": {
+        "name": "blocks.42."
+      },
+      "blocks_43_": {
+        "name": "blocks.43."
+      },
+      "blocks_44_": {
+        "name": "blocks.44."
+      },
+      "blocks_45_": {
+        "name": "blocks.45."
+      },
+      "blocks_46_": {
+        "name": "blocks.46."
+      },
+      "blocks_47_": {
+        "name": "blocks.47."
+      },
+      "blocks_4_": {
+        "name": "blocks.4."
+      },
+      "blocks_5_": {
+        "name": "blocks.5."
+      },
+      "blocks_6_": {
+        "name": "blocks.6."
+      },
+      "blocks_7_": {
+        "name": "blocks.7."
+      },
+      "blocks_8_": {
+        "name": "blocks.8."
+      },
+      "blocks_9_": {
+        "name": "blocks.9."
+      },
+      "model1": {
+        "name": "modell 1"
+      },
+      "model2": {
+        "name": "modell 2"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MossImageNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "bounding_boxes": {
+        "name": "begränsningsrutor"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "guidance_scale": {
+        "name": "vägledningsskala"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "steps": {
+        "name": "steg"
+      },
+      "watermark": {
+        "name": "vattenstämpel",
+        "tooltip": "Om vattenstämpeln \"AI-genererad\" ska läggas till i bilden."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "OpenAIChatNodeV2": {
+    "display_name": "OpenAI ChatGPT",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_system_prompt": {
+        "name": "Systemprompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "OpenAIGPTImageGIFNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_background": {
+        "name": "bakgrund"
+      },
+      "model_complexity": {
+        "name": "Komplexitet"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "kvalitet"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_size": {
+        "name": "storlek"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "bildrutor",
+        "tooltip": null
+      },
+      "1": {
+        "name": "fps",
+        "tooltip": null
+      }
+    }
+  },
+  "OpenAIGPTImageNodeV3": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_background": {
+        "name": "bakgrund"
+      },
+      "model_complexity": {
+        "name": "Komplexitet"
+      },
+      "model_custom_height": {
+        "name": "egen höjd"
+      },
+      "model_custom_width": {
+        "name": "egen bredd"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "kvalitet"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_size": {
+        "name": "storlek"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "OpenAIGPTImageSVGNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_background": {
+        "name": "bakgrund"
+      },
+      "model_complexity": {
+        "name": "Komplexitet"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "kvalitet"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_size": {
+        "name": "storlek"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "OpenModelState": {
+    "inputs": {
+      "filename": {
+        "name": "Filnamn"
+      },
+      "mode": {
+        "name": "läge"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Modelltillstånd",
+        "tooltip": null
+      }
+    }
+  },
+  "PH3ImageConditioning": {
+    "inputs": {
+      "clip": {
+        "name": "CLIP"
+      },
+      "height": {
+        "name": "höjd"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "vae": {
+        "name": "VAE"
+      },
+      "width": {
+        "name": "bredd"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positiv",
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      }
+    }
+  },
+  "PatinaMaterialExtractNode": {
+    "inputs": {
+      "basecolor": {
+        "name": "Grundfärg"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "height": {
+        "name": "höjd"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "image_size": {
+        "name": "Bildstorlek"
+      },
+      "metalness": {
+        "name": "Metalliskhet"
+      },
+      "normal": {
+        "name": "normal"
+      },
+      "num_inference_steps": {
+        "name": "Antal inferenssteg"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "prompt_expansion": {
+        "name": "Promptutökning"
+      },
+      "roughness": {
+        "name": "grovhet"
+      },
+      "safety_checker": {
+        "name": "Säkerhetskontroll"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "strength": {
+        "name": "styrka"
+      },
+      "tile_size": {
+        "name": "Bildrutestorlek"
+      },
+      "tile_stride": {
+        "name": "Steglängd för bildrutor"
+      },
+      "tiling_mode": {
+        "name": "Läggningsläge"
+      },
+      "upscale_factor": {
+        "name": "uppskalningsfaktor"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "textur",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Grundfärg",
+        "tooltip": null
+      },
+      "2": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "3": {
+        "name": "grovhet",
+        "tooltip": null
+      },
+      "4": {
+        "name": "Metalliskhet",
+        "tooltip": null
+      },
+      "5": {
+        "name": "höjd",
+        "tooltip": null
+      },
+      "6": {
+        "name": "Utökad prompt",
+        "tooltip": null
+      }
+    }
+  },
+  "PatinaMaterialNode": {
+    "inputs": {
+      "basecolor": {
+        "name": "Grundfärg"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "height": {
+        "name": "höjd"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "image_size": {
+        "name": "Bildstorlek"
+      },
+      "mask": {
+        "name": "mask"
+      },
+      "metalness": {
+        "name": "Metalliskhet"
+      },
+      "normal": {
+        "name": "normal"
+      },
+      "num_inference_steps": {
+        "name": "Antal inferenssteg"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "prompt_expansion": {
+        "name": "Promptutökning"
+      },
+      "roughness": {
+        "name": "grovhet"
+      },
+      "safety_checker": {
+        "name": "Säkerhetskontroll"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "strength": {
+        "name": "styrka"
+      },
+      "tile_size": {
+        "name": "Bildrutestorlek"
+      },
+      "tile_stride": {
+        "name": "Steglängd för bildrutor"
+      },
+      "tiling_mode": {
+        "name": "Läggningsläge"
+      },
+      "upscale_factor": {
+        "name": "uppskalningsfaktor"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "textur",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Grundfärg",
+        "tooltip": null
+      },
+      "2": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "3": {
+        "name": "grovhet",
+        "tooltip": null
+      },
+      "4": {
+        "name": "Metalliskhet",
+        "tooltip": null
+      },
+      "5": {
+        "name": "höjd",
+        "tooltip": null
+      },
+      "6": {
+        "name": "Utökad prompt",
+        "tooltip": null
+      }
+    }
+  },
+  "PatinaPBRMapsNode": {
+    "inputs": {
+      "auto_downscale": {
+        "name": "Skala ned automatiskt"
+      },
+      "basecolor": {
+        "name": "Grundfärg"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "height": {
+        "name": "höjd"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "metalness": {
+        "name": "Metalliskhet"
+      },
+      "normal": {
+        "name": "normal"
+      },
+      "roughness": {
+        "name": "grovhet"
+      },
+      "safety_checker": {
+        "name": "Säkerhetskontroll"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Grundfärg",
+        "tooltip": null
+      },
+      "1": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "2": {
+        "name": "grovhet",
+        "tooltip": null
+      },
+      "3": {
+        "name": "Metalliskhet",
+        "tooltip": null
+      },
+      "4": {
+        "name": "höjd",
+        "tooltip": null
+      }
+    }
+  },
+  "PikaH3FlexReferenceVideoNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "reference_audios": {
+        "name": "Referensljud"
+      },
+      "reference_images": {
+        "name": "referensbilder"
+      },
+      "reference_videos": {
+        "name": "referensvideor"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "rewrite_prompt": {
+        "name": "Skriv om prompt"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PikaH3FlexVideoNode": {
+    "inputs": {
+      "aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "first_frame": {
+        "name": "Första bildrutan"
+      },
+      "last_frame": {
+        "name": "Sista bildrutan"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "rewrite_prompt": {
+        "name": "Skriv om prompt"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PikaMusicNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "mode": {
+        "name": "läge"
+      },
+      "mode_duration": {
+        "name": "längd"
+      },
+      "mode_lyrics": {
+        "name": "sångtext"
+      },
+      "mode_prompt": {
+        "name": "prompt"
+      },
+      "mode_rewrite_prompt": {
+        "name": "Skriv om prompt"
+      },
+      "mode_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PikaSFXNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PikaSoundtrackNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "instruction": {
+        "name": "instruktion"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ImageToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell- och genereringsinställningar."
+      },
+      "model_duration_seconds": {
+        "name": "Längd i sekunder"
+      },
+      "model_generate_audio": {
+        "name": "Generera ljud"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "kvalitet"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7ReferenceToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell- och genereringsinställningar."
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_duration_seconds": {
+        "name": "Längd i sekunder"
+      },
+      "model_generate_audio": {
+        "name": "Generera ljud"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "kvalitet"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PixverseV7TextToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell- och genereringsinställningar."
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_duration_seconds": {
+        "name": "Längd i sekunder"
+      },
+      "model_generate_audio": {
+        "name": "Generera ljud"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_quality": {
+        "name": "kvalitet"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PrunaAvatarNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "enhance_prompt": {
+        "name": "Förbättra prompt"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "speech": {
+        "name": "tal"
+      },
+      "speech_language": {
+        "name": "språk"
+      },
+      "speech_voice": {
+        "name": "röst"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PrunaPVideoUpscaleNode": {
+    "inputs": {
+      "fps": {
+        "name": "fps"
+      },
+      "turbo": {
+        "name": "turbo"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PrunaReferenceToVideoNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Modell att använda."
+      },
+      "model_aspect_ratio": {
+        "name": "bildförhållande"
+      },
+      "model_duration": {
+        "name": "längd"
+      },
+      "model_enhance_prompt": {
+        "name": "Förbättra prompt"
+      },
+      "model_mode": {
+        "name": "läge"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "upplösning"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "QuiverIconsNode": {
+    "inputs": {
+      "colors": {
+        "name": "färger"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "height": {
+        "name": "höjd"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "seed": {
+        "name": "Slumpfrö",
+        "tooltip": "Frö som avgör om noden ska köras igen; resultaten är inte deterministiska oavsett frö."
+      },
+      "style_ref": {
+        "name": "Stilreferens"
+      },
+      "subjects": {
+        "name": "motiv"
+      },
+      "width": {
+        "name": "bredd"
+      }
+    },
+    "outputs": {
+      "1": {
+        "name": "Stilreferens"
+      }
+    }
+  },
+  "RecastProNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "reference_images": {
+        "name": "referensbilder"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "RelayVSRConditioning": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positiv",
+        "tooltip": null
+      },
+      "1": {
+        "name": "latent",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_PolyGen": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "source": {
+        "name": "källa"
+      },
+      "source_face_count": {
+        "name": "antal ytor"
+      },
+      "source_geometry_file_format": {
+        "name": "format för geometrifil"
+      },
+      "source_material": {
+        "name": "material"
+      },
+      "source_resolution": {
+        "name": "upplösning"
+      },
+      "source_texture_mode": {
+        "name": "texturläge"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "modellfil",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_Rigging": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model_3d": {
+        "name": "3D-modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "modellfil",
+        "tooltip": null
+      }
+    }
+  },
+  "SampleAceMusicFlash": {
+    "inputs": {
+      "conditioning": {
+        "name": "Villkorning"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "sampler": {
+        "name": "sampler"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "steps": {
+        "name": "steg"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SaveModelState": {
+    "inputs": {
+      "filename": {
+        "name": "Filnamn"
+      },
+      "model_state": {
+        "name": "Modelltillstånd"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Modelltillstånd"
+      }
+    }
+  },
+  "SeamlessTiling": {
+    "inputs": {
+      "model": {
+        "name": "Modell"
+      },
+      "tile_x": {
+        "name": "Bildruta X"
+      },
+      "tile_y": {
+        "name": "Bildruta Y"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SeamlessTilingVAE": {
+    "inputs": {
+      "tile_x": {
+        "name": "Bildruta X"
+      },
+      "tile_y": {
+        "name": "Bildruta Y"
+      },
+      "vae": {
+        "name": "VAE"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SenseNovaConditioning": {
+    "inputs": {
+      "clip": {
+        "name": "CLIP"
+      },
+      "conditioning": {
+        "name": "Villkorning"
+      },
+      "max_tokens": {
+        "name": "max token"
+      },
+      "negative": {
+        "name": "negativ"
+      },
+      "task": {
+        "name": "Uppgift"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Villkorning",
+        "tooltip": null
+      },
+      "1": {
+        "name": "genererad text"
+      },
+      "2": {
+        "name": "negativ"
+      },
+      "3": {
+        "tooltip": null
+      }
+    }
+  },
+  "SenseNovaInterleaveDecode": {
+    "inputs": {
+      "clip": {
+        "name": "CLIP"
+      },
+      "conditioning": {
+        "name": "Villkorning"
+      },
+      "samples": {
+        "name": "samplingar"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "bilder",
+        "tooltip": null
+      },
+      "2": {
+        "name": "resonemang",
+        "tooltip": null
+      }
+    }
+  },
+  "SoniloMusic15": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "SplitImageChannels": {
+    "inputs": {
+      "image": {
+        "name": "bild"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "röd",
+        "tooltip": null
+      },
+      "1": {
+        "name": "grön",
+        "tooltip": null
+      },
+      "2": {
+        "name": "blå",
+        "tooltip": null
+      },
+      "3": {
+        "name": "alfa",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "face_count": {
+        "name": "antal ytor"
+      },
+      "generate_type": {
+        "name": "genereringstyp"
+      },
+      "generate_type_bake_lighting": {
+        "name": "Baka in belysning"
+      },
+      "generate_type_pbr": {
+        "name": "PBR"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texturupplösning"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "image_back": {
+        "name": "bild bak"
+      },
+      "image_left": {
+        "name": "bild vänster"
+      },
+      "image_right": {
+        "name": "bild höger"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texturbild",
+        "tooltip": null
+      },
+      "3": {
+        "name": "Metallisk",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "grovhet",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "face_count": {
+        "name": "antal ytor"
+      },
+      "generate_type": {
+        "name": "genereringstyp"
+      },
+      "generate_type_bake_lighting": {
+        "name": "Baka in belysning"
+      },
+      "generate_type_pbr": {
+        "name": "PBR"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texturupplösning"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Upp till 1 024 tecken."
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "style": {
+        "name": "stil"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texturbild",
+        "tooltip": null
+      },
+      "3": {
+        "name": "Metallisk",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "grovhet",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHyNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_max_tokens": {
+        "name": "max token"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_system_prompt": {
+        "name": "Systemprompt"
+      },
+      "model_temperature": {
+        "name": "temperatur"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TextEncodeAceMusicFlash": {
+    "inputs": {
+      "abc": {
+        "name": "abc"
+      },
+      "abc_penalty_window": {
+        "name": "Fönster för ABC-upprepningsstraff"
+      },
+      "abc_repetition_penalty": {
+        "name": "Upprepningsstraff för ABC"
+      },
+      "abc_temperature": {
+        "name": "ABC-temperatur"
+      },
+      "abc_top_k": {
+        "name": "Topp K för ABC"
+      },
+      "abc_top_p": {
+        "name": "Topp P för ABC"
+      },
+      "caption": {
+        "name": "beskrivning"
+      },
+      "clip": {
+        "name": "CLIP"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "duration": {
+        "name": "längd"
+      },
+      "loop_depth": {
+        "name": "Slingdjup"
+      },
+      "lyrics": {
+        "name": "sångtext"
+      },
+      "plan_mode": {
+        "name": "Planläge"
+      },
+      "plan_mode_plan_penalty_window": {
+        "name": "Fönster för planens upprepningsstraff"
+      },
+      "plan_mode_plan_repetition_penalty": {
+        "name": "Upprepningsstraff för plan"
+      },
+      "plan_mode_plan_temperature": {
+        "name": "Plantemperatur"
+      },
+      "plan_mode_plan_top_k": {
+        "name": "Topp K för plan"
+      },
+      "plan_mode_plan_top_p": {
+        "name": "Topp P för plan"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "sekunder",
+        "tooltip": null
+      }
+    }
+  },
+  "TextGenerateV2": {
+    "inputs": {
+      "audios": {
+        "name": "Ljud"
+      },
+      "clip": {
+        "name": "CLIP"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "max_length": {
+        "name": "maxlängd"
+      },
+      "model_state": {
+        "name": "Modelltillstånd"
+      },
+      "mtp": {
+        "name": "mtp",
+        "tooltip": "Spekulativ avkodning med kontrollpunktens huvud för förutsägelse av flera token. Har ingen effekt utan MTP-vikter. auto anpassar utkastets djup och bredd efter observerade tokenmatchningar och körkostnad. 2–5 låser ett konstant utkastdjup. Trädlägen låser både bredd och djup. Samplad utdata förblir korrekt fördelad men skiljer sig från utdata utan MTP för samma slumptal."
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "sampling_mode": {
+        "name": "samplingsläge"
+      },
+      "sampling_mode_min_p": {
+        "name": "min_p"
+      },
+      "sampling_mode_presence_penalty": {
+        "name": "närvarostraff"
+      },
+      "sampling_mode_seed": {
+        "name": "Slumpfrö"
+      },
+      "sampling_mode_temperature": {
+        "name": "temperatur"
+      },
+      "sampling_mode_top_k": {
+        "name": "Topp K"
+      },
+      "sampling_mode_top_p": {
+        "name": "Topp P"
+      },
+      "system_prompt": {
+        "name": "Systemprompt",
+        "tooltip": "Ersätter systemprompten i modellens chattmall. Ignoreras när standardmallen inte används."
+      },
+      "thinking": {
+        "name": "resonemang",
+        "tooltip": "Arbeta i resonemangsläge om modellen stöder det."
+      },
+      "use_default_template": {
+        "name": "använd standardmall",
+        "tooltip": "Använd inbyggd systemprompt/-mall om modellen har en."
+      },
+      "videos": {
+        "name": "videor"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "genererad text",
+        "tooltip": null
+      },
+      "1": {
+        "name": "resonemang",
+        "tooltip": null
+      },
+      "2": {
+        "name": "Modelltillstånd"
+      }
+    }
+  },
+  "TripoSmartUVNode": {
+    "inputs": {
+      "bake": {
+        "name": "baka"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB"
+      },
+      "2": {
+        "name": "FBX"
+      },
+      "3": {
+        "tooltip": null
+      }
+    }
+  },
+  "TypeSafeJevChoice": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "options": {
+        "name": "Alternativ"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "val",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Alternativindex"
+      },
+      "2": {
+        "name": "Konfidens"
+      }
+    }
+  },
+  "TypeSafeJevPickImage": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "index"
+      },
+      "1": {
+        "name": "Konfidens"
+      }
+    }
+  },
+  "TypeSafeJevScore": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      },
+      "threshold": {
+        "name": "tröskelvärde"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Resultat",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Poäng",
+        "tooltip": null
+      }
+    }
+  },
+  "TypeSafeJevYesNo": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "question": {
+        "name": "Fråga"
+      },
+      "text": {
+        "name": "text"
+      },
+      "threshold": {
+        "name": "tröskelvärde"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Resultat",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Svar",
+        "tooltip": null
+      },
+      "2": {
+        "name": "Sannolikhet",
+        "tooltip": null
+      }
+    }
+  },
+  "UltraTexConditioning": {
+    "inputs": {
+      "conditioning": {
+        "name": "Villkorning"
+      },
+      "extra_views": {
+        "name": "Extra vyer"
+      },
+      "masks": {
+        "name": "masker"
+      },
+      "reference": {
+        "name": "referens"
+      },
+      "vae": {
+        "name": "VAE"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VAEComputeDtype": {
+    "inputs": {
+      "vae": {
+        "name": "VAE"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VSRDecode": {
+    "inputs": {
+      "images": {
+        "name": "bilder"
+      },
+      "samples": {
+        "name": "samplingar"
+      },
+      "vae": {
+        "name": "VAE"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedDubbingNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_seed": {
+        "name": "Slumpfrö"
+      },
+      "model_target_language": {
+        "name": "Målspråk"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "inputs": {
+      "audio": {
+        "name": "ljud"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabricH3Node": {
+    "inputs": {
+      "audio": {
+        "name": "ljud"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "upplösning"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VideoDeflicker": {
+    "inputs": {
+      "direction": {
+        "name": "riktning"
+      },
+      "images": {
+        "name": "bilder"
+      },
+      "optical_flow": {
+        "name": "optiskt flöde"
+      },
+      "strength": {
+        "name": "styrka"
+      },
+      "threshold": {
+        "name": "tröskelvärde"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleRemakeNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "mode": {
+        "name": "läge"
+      },
+      "mode_seed": {
+        "name": "Slumpfrö"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixNode": {
+    "inputs": {
+      "background": {
+        "name": "bakgrund"
+      },
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixTransparentNode": {
+    "inputs": {
+      "control_after_generate": {
+        "name": "Styrning efter generering"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "seed": {
+        "name": "Slumpfrö"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "bilder"
+      },
+      "1": {
+        "name": "mask"
+      }
+    }
+  },
+  "WeVisOneDetect": {
+    "inputs": {
+      "bboxes": {
+        "name": "Avgränsningsrutor"
+      },
+      "clip": {
+        "name": "CLIP"
+      },
+      "image": {
+        "name": "bild"
+      },
+      "individual_masks": {
+        "name": "enskilda masker"
+      },
+      "max_length": {
+        "name": "maxlängd"
+      },
+      "task": {
+        "name": "Uppgift"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "masker",
+        "tooltip": null
+      },
+      "1": {
+        "name": "Avgränsningsrutor",
+        "tooltip": null
+      },
+      "3": {
+        "name": "text"
+      }
+    }
+  },
+  "YuE2EncodeAceMusicFlashAudioCodes": {
+    "inputs": {
+      "clip": {
+        "name": "CLIP"
+      },
+      "conditioning": {
+        "name": "Villkorning"
+      },
+      "lyrics": {
+        "name": "sångtext"
+      },
+      "style": {
+        "name": "stil"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "sekunder",
+        "tooltip": null
       }
     }
   }
