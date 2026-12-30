@@ -78,28 +78,30 @@ export function normalizeLegacyGroupIds(
 ): void {
   if (!Array.isArray(groups)) return
   const records = groups.filter(isRecord)
-  const used = new Set<number>()
-  for (const group of records) {
-    if (typeof group.id === 'number') used.add(group.id)
-  }
+  const used = new Set(records.map((group) => group.id).filter(isNumber))
+  const pending = records.filter(
+    (group) => !isNumber(group.id) && (fillMissing || group.id !== undefined),
+  )
   let next = Math.max(0, ...used) + 1
-  for (const group of records) {
-    if (typeof group.id === 'number') continue
-    if (group.id === undefined && !fillMissing) continue
-    const numeric =
-      typeof group.id === 'string' && /^\d+$/.test(group.id)
-        ? Number(group.id)
-        : undefined
-    let id: number
-    if (numeric !== undefined && !used.has(numeric)) {
-      id = numeric
-    } else {
+  for (const group of pending) {
+    let id = parseNumericId(group.id)
+    if (id === undefined || used.has(id)) {
       while (used.has(next)) next++
       id = next
     }
     group.id = id
     used.add(id)
   }
+}
+
+function parseNumericId(value: unknown): number | undefined {
+  return typeof value === 'string' && /^\d+$/.test(value)
+    ? Number(value)
+    : undefined
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number'
 }
 
 function dropLegacySlotIndexNulls(slots: unknown): void {
