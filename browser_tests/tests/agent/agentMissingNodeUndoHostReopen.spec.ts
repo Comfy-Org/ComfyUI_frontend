@@ -105,7 +105,7 @@ async function exportFromOtherTab(
   createContext: () => Promise<BrowserContext>,
   agentFlagEnabled: boolean,
   host: HostDoc,
-  label: 'fresh' | 'attached',
+  label: 'fresh' | 'attached' | 'muted' | 'rebuilt',
 ): Promise<SavedFile> {
   const context = await createContext()
   try {
@@ -151,6 +151,19 @@ async function exportFromOtherTab(
   }
 }
 
+async function deleteAndUndo(page: Page, host: HostDoc) {
+  await page.locator('[data-node-id="1"] .lg-node-header').click()
+  await page.keyboard.press('Delete')
+  await expect(page.locator('[data-node-id="1"]')).toHaveCount(0)
+  await expect.poll(() => host.projection().nodes.length).toBe(2)
+  await expect(new MotionGraph(page).connectedInput).toHaveCount(0)
+  await page.locator('[data-node-id="2"] .lg-node-header').click()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible()
+  await expect.poll(() => host.projection().nodes.length).toBe(3)
+  await expect(new MotionGraph(page).connectedInput).toBeVisible()
+}
+
 test(
   'a missing node restored by undo while attached reaches another tab with its values, as a fresh import does',
   {
@@ -169,16 +182,7 @@ test(
     await test.step('delete the missing node and undo while attached', async () => {
       await expect(new MotionGraph(page).connectedInput).toBeVisible()
       await expect(widget(page, 'memo')).toHaveValue('original')
-      await page.locator('[data-node-id="1"] .lg-node-header').click()
-      await page.keyboard.press('Delete')
-      await expect(page.locator('[data-node-id="1"]')).toHaveCount(0)
-      await expect.poll(() => host.projection().nodes.length).toBe(2)
-      await expect(new MotionGraph(page).connectedInput).toHaveCount(0)
-      await page.locator('[data-node-id="2"] .lg-node-header').click()
-      await page.keyboard.press('ControlOrMeta+z')
-      await expect(page.locator('[data-node-id="1"]')).toBeVisible()
-      await expect.poll(() => host.projection().nodes.length).toBe(3)
-      await expect(new MotionGraph(page).connectedInput).toBeVisible()
+      await deleteAndUndo(page, host)
       await expect(widget(page, 'memo')).toHaveValue('original')
     })
 
@@ -211,3 +215,44 @@ test(
     expect(restored).toEqual(imported)
   },
 )
+
+function missingNodeSetup(scenario: 'muted' | 'rebuilt') {
+  const seed = structuredClone(connected) as WorkflowJSON
+  if (scenario === 'muted') seed.nodes[0].mode = 2
+  const host = new HostDoc(workflowId, structuredClone(seed), catalog)
+  // Force the follower to reconstruct the placeholder from named values alone.
+  if (scenario === 'rebuilt') {
+    seed.nodes = seed.nodes.filter((node) => node.type !== MISSING)
+  }
+  return { seed, host }
+}
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26130
+for (const [scenario, mode] of [
+  ['muted', 2],
+  ['rebuilt', 0],
+] as const) {
+  test(
+    `Undo preserves ${scenario} missing node values when another tab exports and reopens`,
+    { tag: ['@cloud', '@agent', '@vue-nodes'] },
+    async ({ page, createContext, agentFlagEnabled }) => {
+      test.setTimeout(120_000)
+      const { seed, host } = missingNodeSetup(scenario)
+      const { saved } = await openAttached(page, agentFlagEnabled, host, seed)
+      await expect(new MotionGraph(page).connectedInput).toBeVisible()
+      await deleteAndUndo(page, host)
+      await widget(page, 'memo').fill('restored')
+      await widget(page, 'memo').blur()
+      await page.keyboard.press('ControlOrMeta+s')
+      await expect.poll(() => saved.savedContent()).toContain('"restored"')
+      const file = await exportFromOtherTab(
+        createContext,
+        agentFlagEnabled,
+        host,
+        scenario,
+      )
+      expect(missingValues(file)).toEqual([{ a: 17, b: 42 }])
+      expect(file.nodes.find((node) => node.type === MISSING)?.mode).toBe(mode)
+    },
+  )
+}
