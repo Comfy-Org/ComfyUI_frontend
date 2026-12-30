@@ -199,6 +199,8 @@ const layout = computed(() => {
       // the shell. Mobile keeps the stacked flow.
       split &&
         'xl:min-h-0 xl:w-full xl:max-w-none xl:flex-1 xl:flex-row xl:items-stretch xl:gap-0 xl:overflow-visible',
+      split &&
+        'max-xl:h-auto max-xl:w-full max-xl:shrink-0 max-xl:grow max-xl:overflow-visible',
     ),
     summary: cn(
       split &&
