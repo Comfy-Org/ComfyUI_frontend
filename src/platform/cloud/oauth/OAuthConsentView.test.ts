@@ -54,6 +54,7 @@ const i18n = createI18n({
           accountSignInNotice:
             'Only continue if you started this sign-in from {client}.',
           workspaceLabel: 'Your Workspaces',
+          workspaceHint: 'Choose a workspace to continue',
           detailsHeader: 'Details',
           permissionsHeader: 'Permissions',
           redirectNotice: "You'll be redirected to",
@@ -174,6 +175,32 @@ describe('OAuthConsentView', () => {
     expect(screen.getByTestId('client-icon')).toHaveClass(
       'icon-[lucide--app-window]',
     )
+  })
+
+  it('shows the Comfy Router for Mac app icon for its first-party redirect', () => {
+    renderConsent({
+      client_display_name: 'Comfy Router for Mac',
+      redirect_uri: 'org.comfy.router.mac://oauth-callback',
+    })
+
+    const icon = screen.getByTestId('client-icon')
+    expect(icon.tagName).toBe('IMG')
+    expect(icon).toHaveAttribute(
+      'src',
+      '/assets/images/comfy-router-mac-icon.png',
+    )
+  })
+
+  it('does not show the Router icon for a dynamic client that registers the same redirect scheme', () => {
+    renderConsent({
+      client_display_name: 'Not Actually Router',
+      client_provenance: 'dynamic',
+      redirect_uri: 'org.comfy.router.mac://oauth-callback',
+    })
+
+    const icon = screen.getByTestId('client-icon')
+    expect(icon.tagName).toBe('I')
+    expect(icon).toHaveClass('icon-[lucide--app-window]')
   })
 
   it('does not mark a first-party client as unverified', () => {
@@ -512,6 +539,30 @@ describe('OAuthConsentView', () => {
     renderConsent()
     const allow = screen.getByRole('button', { name: 'Continue' })
     expect(allow).toBeDisabled()
+  })
+
+  it('hints that a workspace must be chosen until one is, and shows an unselected radio on every row', async () => {
+    const user = userEvent.setup()
+    renderConsent()
+
+    expect(screen.getByTestId('workspace-hint')).toHaveTextContent(
+      'Choose a workspace to continue',
+    )
+    const radios = screen.getAllByRole('radio')
+    expect(radios).toHaveLength(2)
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'false',
+    ])
+
+    await user.click(screen.getByRole('radio', { name: /Personal/ }))
+
+    expect(screen.queryByTestId('workspace-hint')).not.toBeInTheDocument()
+  })
+
+  it('shows no workspace hint when only one workspace is available', () => {
+    renderConsent({ workspaces: [challenge.workspaces[0]] })
+    expect(screen.queryByTestId('workspace-hint')).not.toBeInTheDocument()
   })
 
   it('submits deny when the user cancels', async () => {

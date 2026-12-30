@@ -5,6 +5,7 @@
     <OAuthConsentAccountSignIn
       v-if="challenge?.account_sign_in"
       :client-name="challenge.client_display_name"
+      :client-icon-src="clientIconSrc"
       :account="signedInAccount"
       :can-switch="canSwitchAccount"
       :submitting="submitting === 'allow'"
@@ -15,7 +16,7 @@
     />
     <section v-else-if="challenge" class="flex flex-col gap-8">
       <header class="flex flex-col items-center gap-4 text-center">
-        <OAuthConsentAppIcons />
+        <OAuthConsentAppIcons :client-icon-src="clientIconSrc" />
         <div class="flex flex-col items-center gap-2">
           <h1 class="m-0 text-2xl/tight font-semibold text-foreground">
             {{
@@ -77,9 +78,18 @@
       />
 
       <section class="flex flex-col gap-2">
-        <p class="m-0 text-sm font-medium">
-          {{ t('oauth.consent.workspaceLabel') }}
-        </p>
+        <div class="flex items-baseline justify-between gap-2">
+          <p class="m-0 text-sm font-medium">
+            {{ t('oauth.consent.workspaceLabel') }}
+          </p>
+          <p
+            v-if="showWorkspaceHint"
+            class="m-0 text-xs text-muted-foreground"
+            data-testid="workspace-hint"
+          >
+            {{ t('oauth.consent.workspaceHint') }}
+          </p>
+        </div>
         <div
           v-if="challenge.workspaces.length === 0"
           class="rounded-lg bg-ink-400 p-3 text-sm text-muted-foreground"
@@ -117,11 +127,18 @@
                 {{ workspaceSecondaryLabel(workspace) }}
               </span>
             </div>
-            <i
-              v-if="selectedWorkspaceId === workspace.id"
-              class="icon-[lucide--check] text-foreground"
+            <span
+              class="flex size-4 shrink-0 items-center justify-center rounded-full border border-muted-foreground"
+              :class="
+                selectedWorkspaceId === workspace.id && 'border-foreground'
+              "
               aria-hidden="true"
-            />
+            >
+              <span
+                v-if="selectedWorkspaceId === workspace.id"
+                class="size-2 rounded-full bg-foreground"
+              />
+            </span>
           </RadioGroupItem>
         </RadioGroupRoot>
       </section>
@@ -240,6 +257,7 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   OAuthApiError,
   fetchOAuthConsentChallenge,
+  firstPartyClientIcon,
   isFirstPartyClient,
   redirectHost,
   submitOAuthConsentDecision,
@@ -306,6 +324,10 @@ const signedInAccount = computed(() => {
   }
 })
 
+const clientIconSrc = computed(() =>
+  challenge.value ? firstPartyClientIcon(challenge.value) : undefined,
+)
+
 const resourceName = computed(
   () =>
     challenge.value?.resource_display_name ??
@@ -338,6 +360,14 @@ const selectedWorkspaceIsValid = computed(() =>
 
 const canAllow = computed(
   () => Boolean(accountSignIn.value) || selectedWorkspaceIsValid.value,
+)
+
+// Multiple unmarked radio rows give no visual cue that one must be picked
+// before Continue enables. Nudge once there's a real choice to make.
+const showWorkspaceHint = computed(
+  () =>
+    (challenge.value?.workspaces.length ?? 0) > 1 &&
+    !selectedWorkspaceIsValid.value,
 )
 
 function scopeLabel(scope: string): string {

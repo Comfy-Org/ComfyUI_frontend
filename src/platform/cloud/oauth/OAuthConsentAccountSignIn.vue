@@ -1,7 +1,7 @@
 <template>
   <section class="flex flex-col gap-8">
     <header class="flex flex-col items-center gap-4 text-center">
-      <OAuthConsentAppIcons />
+      <OAuthConsentAppIcons :client-icon-src="clientIconSrc" />
       <div class="flex flex-col items-center gap-2">
         <h1 class="m-0 text-2xl/tight font-semibold text-foreground">
           {{ t('oauth.consent.accountSignInTitle', { client: clientName }) }}
@@ -54,15 +54,23 @@ import OAuthConsentAppIcons from '@/platform/cloud/oauth/OAuthConsentAppIcons.vu
  * (`account_sign_in`): the app, the account and one Continue button. The click
  * stays; it is the only sign that the user started the sign-in.
  */
-const { clientName, account, canSwitch, submitting, switching, errorMessage } =
-  defineProps<{
-    clientName: string
-    account: OAuthConsentAccount | null
-    canSwitch: boolean
-    submitting: boolean
-    switching: boolean
-    errorMessage: string
-  }>()
+const {
+  clientName,
+  clientIconSrc,
+  account,
+  canSwitch,
+  submitting,
+  switching,
+  errorMessage,
+} = defineProps<{
+  clientName: string
+  clientIconSrc?: string
+  account: OAuthConsentAccount | null
+  canSwitch: boolean
+  submitting: boolean
+  switching: boolean
+  errorMessage: string
+}>()
 
 const emit = defineEmits<{ continue: []; switch: [] }>()
 

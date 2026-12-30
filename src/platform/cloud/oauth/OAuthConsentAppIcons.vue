@@ -1,6 +1,17 @@
 <template>
   <div class="flex items-center gap-4">
-    <div class="flex size-14 items-center justify-center rounded-2xl bg-white">
+    <img
+      v-if="clientIconSrc"
+      :src="clientIconSrc"
+      alt=""
+      class="size-14"
+      aria-hidden="true"
+      data-testid="client-icon"
+    />
+    <div
+      v-else
+      class="flex size-14 items-center justify-center rounded-2xl bg-white"
+    >
       <i
         class="icon-[lucide--app-window] size-8 text-black"
         aria-hidden="true"
@@ -18,3 +29,14 @@
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+/**
+ * clientIconSrc is already clipped to its own rounded-squircle shape with a
+ * transparent surround (see oauthApi.ts firstPartyClientIcon), so it's
+ * rendered as-is — no extra bg/rounding tile, or it'd double up.
+ */
+defineProps<{
+  clientIconSrc?: string
+}>()
+</script>
