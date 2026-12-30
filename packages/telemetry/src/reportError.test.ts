@@ -149,6 +149,87 @@ describe('reportError', () => {
     expect(console.error).toHaveBeenCalledOnce()
   })
 
+  it('consumes a distinct reentrant key with console-only admission', async () => {
+    const { reportError, flushErrorReports } = await loadReportError()
+    installDesktopBridge()
+    const nested = new Error('nested')
+    const options = { ...eligible, oncePerPage: 'platform:nested_failure' }
+    captureException.mockImplementationOnce(() => {
+      reportError(nested, options)
+      return ''
+    })
+
+    reportError(new Error('outer'), {
+      ...eligible,
+      oncePerPage: 'platform:outer_failure',
+    })
+    reportError(new Error('nested again'), options)
+    flushErrorReports()
+
+    expect(console.error).toHaveBeenCalledWith(
+      `${REPORTED_ERROR_PREFIX}resource_load_error (suppressed: raised while reporting)`,
+      nested,
+    )
+    expect(console.error).toHaveBeenCalledTimes(2)
+    expect(datadogMessages()).toEqual(['outer'])
+    expect(captureException).toHaveBeenCalledOnce()
+    expect(captureDesktopException).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a dropped keyed report suppressed after buffer overflow and sink setup', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    const { reportError, flushErrorReports, configureErrorReporter } =
+      await loadReportError()
+    reportEach(reportError, numbered('storm', 200), eligible)
+    vi.mocked(console.error).mockClear()
+    const options = { ...eligible, oncePerPage: 'platform:overflow_failure' }
+
+    reportError(new Error('dropped'), options)
+    installDesktopBridge()
+    sentryLive(true)
+    datadogLive(true)
+    configureReporter(configureErrorReporter)
+    flushErrorReports()
+    expect(datadogMessages()).not.toContain('dropped')
+
+    reportError(new Error('duplicate after setup'), options)
+    flushErrorReports()
+
+    expect(datadogMessages()).not.toContain('duplicate after setup')
+    expect(captureException).not.toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'duplicate after setup' }),
+      expect.anything(),
+    )
+    expect(captureDesktopException).not.toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'duplicate after setup' }),
+      expect.anything(),
+    )
+    expect(console.error).toHaveBeenCalledOnce()
+  })
+
+  it('rejects marked errors before admission without consuming their key', async () => {
+    const { markErrorReported, reportError } = await loadReportError()
+    installDesktopBridge()
+    const marked = new Error('already reported')
+    const options = { ...eligible, oncePerPage: 'platform:marked_failure' }
+    markErrorReported(marked)
+
+    reportError(marked, options)
+
+    expect(console.error).not.toHaveBeenCalled()
+    expect(captureException).not.toHaveBeenCalled()
+    expect(addError).not.toHaveBeenCalled()
+    expect(captureDesktopException).not.toHaveBeenCalled()
+
+    reportError(new Error('fresh'), options)
+
+    expect(datadogMessages()).toEqual(['fresh'])
+    expect(console.error).toHaveBeenCalledOnce()
+    expect(captureException).toHaveBeenCalledOnce()
+    expect(captureDesktopException).toHaveBeenCalledOnce()
+  })
+
   it('retains a single pending report across duplicates, sink configuration and flushes', async () => {
     sentryLive(false)
     datadogLive(false)

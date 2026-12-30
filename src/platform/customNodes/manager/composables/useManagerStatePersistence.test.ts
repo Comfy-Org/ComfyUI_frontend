@@ -1,10 +1,26 @@
-import { describe, expect, it, vi } from 'vitest'
+import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { reportedError } from '@/testing/reportedError'
 
 import { useManagerStatePersistence } from './useManagerStatePersistence'
 
 vi.unmock(import('@comfyorg/telemetry/reportError'))
+const { configureErrorReporter } =
+  await import('@comfyorg/telemetry/reportError')
+const captureException = vi.fn<ErrorReporterDependencies['captureException']>()
 
 describe('useManagerStatePersistence', () => {
+  beforeEach(() => {
+    configureErrorReporter({
+      captureException,
+      isSentryEnabled: () => true,
+      isCloud: () => false,
+      isHostTelemetryEnabled: () => false,
+      getDesktopTelemetry: () => undefined,
+    })
+  })
+
   it('reports an unexpected write failure once', () => {
     const failure = new Error('Storage driver failed')
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
@@ -15,9 +31,12 @@ describe('useManagerStatePersistence', () => {
     reset()
     reset()
 
-    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
-      '[Reported error]: error_persisting_manager_ui_state',
-      failure,
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      ...reportedError(failure, {
+        errorType: 'error_persisting_manager_ui_state',
+        surface: 'platform',
+        level: 'warning',
+      }),
     )
   })
 
@@ -32,6 +51,6 @@ describe('useManagerStatePersistence', () => {
 
     reset()
 
-    expect(console.warn).not.toHaveBeenCalled()
+    expect(captureException).not.toHaveBeenCalled()
   })
 })

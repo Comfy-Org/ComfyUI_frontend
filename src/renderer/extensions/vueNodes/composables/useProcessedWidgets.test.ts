@@ -39,6 +39,7 @@ import { useLinkStore } from '@/stores/linkStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
+import { reportedError } from '@/testing/reportedError'
 
 vi.mock(import('@/scripts/app'))
 vi.unmock(import('@comfyorg/telemetry/reportError'))
@@ -764,13 +765,10 @@ describe('promoted subgraph widgets', () => {
 
       expect(processHostWidget(graph, hostNode).sizing).toBeUndefined()
       expect(captureException).toHaveBeenCalledExactlyOnceWith(
-        cause,
-        expect.objectContaining({
-          tags: {
-            error_type: 'error_measuring_widget',
-            surface: 'graph',
-            outcome: 'degraded',
-          },
+        ...reportedError(cause, {
+          errorType: 'error_measuring_widget',
+          surface: 'graph',
+          tags: { outcome: 'degraded' },
         }),
       )
 

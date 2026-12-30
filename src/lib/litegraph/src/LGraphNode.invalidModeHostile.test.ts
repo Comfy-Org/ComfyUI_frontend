@@ -1,6 +1,8 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { expect, it, vi } from 'vitest'
 
+import { reportedError } from '@/testing/reportedError'
+
 import { LGraph, LGraphNode } from './litegraph'
 
 vi.unmock(import('@comfyorg/telemetry/reportError'))
@@ -32,13 +34,13 @@ it('inspects only the first rejected mode when its constructor getter reenters a
   expect(getter).toHaveBeenCalledOnce()
   expect(nestedGetter).not.toHaveBeenCalled()
   expect(node.mode).toBe(LGraphEventMode.ALWAYS)
-  expect(console.warn).toHaveBeenCalledOnce()
-  expect(captureException).toHaveBeenCalledOnce()
-  expect(captureException).toHaveBeenCalledWith(
-    expect.any(Error),
-    expect.objectContaining({
-      tags: expect.objectContaining({ error_type: 'invalid_node_mode' }),
-      extra: { nodeType: node.type, valueType: 'object' },
+  expect(captureException).toHaveBeenCalledExactlyOnceWith(
+    ...reportedError(expect.any(Error), {
+      errorType: 'invalid_node_mode',
+      surface: 'graph',
+      level: 'warning',
+      tags: { source: 'runtime', outcome: 'ignored' },
+      context: { nodeType: node.type, valueType: 'object' },
     }),
   )
 })

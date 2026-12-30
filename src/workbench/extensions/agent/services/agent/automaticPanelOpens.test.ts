@@ -1,6 +1,8 @@
 import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { reportedError } from '@/testing/reportedError'
+
 import {
   automaticActivationVisitsComplete,
   claimAutomaticActivationVisit,
@@ -58,17 +60,11 @@ describe('endAutomaticActivationVisits', () => {
     endAutomaticActivationVisits()
     endAutomaticActivationVisits()
 
-    expect(console.error).toHaveBeenCalledExactlyOnceWith(
-      '[Reported error]: agent_panel_auto_open_end_not_saved',
-      denied,
-    )
-    expect(captureException).toHaveBeenCalledExactlyOnceWith(denied, {
-      tags: {
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      ...reportedError(denied, {
         surface: 'agent',
-        error_type: 'agent_panel_auto_open_end_not_saved',
-      },
-      extra: {},
-      level: undefined,
-    })
+        errorType: 'agent_panel_auto_open_end_not_saved',
+      }),
+    )
   })
 })

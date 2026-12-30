@@ -20,10 +20,18 @@ Offer explicit page-lifetime suppression at the shared reporter's admission
 boundary, independently of destination-specific delivery policies. Callers own
 the suppression key and retain eligibility checks, recovery, and user feedback.
 
+Draw `oncePerPage` keys from a bounded set of stable, namespaced diagnostic
+categories or registered type names, never per-occurrence IDs or error
+messages. Keys live for the page lifetime, so occurrence-specific values
+defeat suppression and grow retained state without a bound.
+
 Consume a key on admission rather than successful delivery. This preserves the
 existing reporting latches' behavior when sinks are unavailable or a bounded
 buffer drops a report. Delivery retries for an admitted report keep their
-existing policy.
+existing policy. A first reentrant report with a distinct key is console-only
+(unless console logging is disabled) and still consumes its key; it is not
+buffered or delivered to telemetry sinks. An error rejected by
+`markErrorReported` is not admitted and does not consume its key.
 
 Keep operation-scoped, recovery-reset, and quota-based reporting outside this
 policy. Do not infer keys from error messages, which can contain user data and
@@ -35,6 +43,13 @@ Callers can delete reporting-only page-lifetime state without coupling their
 recovery paths to telemetry destinations. Shared keys require deliberate
 namespacing, and the first admitted failure supplies the retained context.
 
-Per-caller latches remain appropriate when they also control user feedback or
-operation state. A general reporting-budget API would add lifetime and reset
-contracts that this migration does not need.
+Per-caller latches remain appropriate when they also control user feedback,
+operation state, or context construction that must not repeat. Shared admission
+runs only after the caller constructs its arguments, so it cannot guard
+inspection of hostile getters that can throw or reenter the caller. Keep an
+early local latch in those paths. A local latch can also skip repeated
+diagnostic options, context, and fingerprint allocation on hot failure paths;
+keep it inside failure handling so measurement and recovery still run.
+
+A general reporting-budget API would add lifetime and reset contracts that
+this migration does not need.

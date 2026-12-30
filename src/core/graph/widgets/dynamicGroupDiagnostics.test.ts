@@ -8,6 +8,7 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useLinkStore } from '@/stores/linkStore'
+import { reportedError } from '@/testing/reportedError'
 import { followedDoc } from '@/workbench/extensions/agent/crdt/__fixtures__/followedDoc'
 import { LiveGraphApplier } from '@/workbench/extensions/agent/crdt/liveGraphApplier'
 
@@ -81,20 +82,20 @@ describe('DynamicGroup row refusal reports', () => {
     requested: number,
     actual: number,
   ) {
-    return [
+    return reportedError(
       expect.objectContaining({ message: 'Refused a DynamicGroup row change' }),
       {
         level: 'warning',
+        errorType: 'failure_resizing_dynamic_group_rows',
+        surface: 'graph',
         tags: {
-          error_type: 'failure_resizing_dynamic_group_rows',
-          surface: 'graph',
           node_type: type,
           operation,
           in_subgraph: false,
         },
-        extra: { requested, actual },
+        context: { requested, actual },
       },
-    ]
+    )
   }
 
   type Widget = ReturnType<typeof group>['widget']
@@ -181,12 +182,9 @@ describe('DynamicGroup row refusal reports', () => {
       widget('rows').value = 3
 
       expect(captureException.mock.calls).toEqual(
-        reported.map((errorType) => [
-          expect.any(Error),
-          expect.objectContaining({
-            tags: expect.objectContaining({ error_type: errorType }),
-          }),
-        ]),
+        reported.map((errorType) =>
+          reportedError(expect.any(Error), { errorType }),
+        ),
       )
     },
   )
@@ -206,9 +204,8 @@ describe('remote DynamicGroup row count writes', () => {
     })
 
     expect(captureException).toHaveBeenCalledExactlyOnceWith(
-      expect.any(Error),
-      expect.objectContaining({
-        tags: expect.objectContaining({ node_type: 'LocalDuringRemote' }),
+      ...reportedError(expect.any(Error), {
+        tags: { node_type: 'LocalDuringRemote' },
       }),
     )
   })
@@ -328,17 +325,15 @@ describe('remote DynamicGroup row count reports', () => {
     expect(add).not.toHaveBeenCalled()
     expect(rows.value).toBe(1)
     expect(captureException.mock.calls).toEqual([
-      [
+      reportedError(
         expect.objectContaining({
           message: 'Remote DynamicGroup row count did not apply',
         }),
-        expect.objectContaining({
-          tags: expect.objectContaining({
-            error_type: 'agent_graph_dynamic_group_rows_mismatch',
-          }),
-          extra: { requested: 1e9, actual: 1 },
-        }),
-      ],
+        {
+          errorType: 'agent_graph_dynamic_group_rows_mismatch',
+          context: { requested: 1e9, actual: 1 },
+        },
+      ),
     ])
   })
 
@@ -393,15 +388,14 @@ describe('remote DynamicGroup row count reports', () => {
     expect([setRows(3), setRows(2)]).toEqual([1, 1])
     expect(rows.value).toBe(1)
     expect(captureException.mock.calls).toEqual([
-      [
+      reportedError(
         expect.objectContaining({
           message: 'Remote DynamicGroup row count did not apply',
         }),
         {
-          level: undefined,
+          errorType: 'agent_graph_dynamic_group_rows_mismatch',
+          surface: 'agent',
           tags: {
-            error_type: 'agent_graph_dynamic_group_rows_mismatch',
-            surface: 'agent',
             subsystem: 'agent-crdt',
             layer: 'graph-api',
             outcome: 'degraded',
@@ -409,9 +403,9 @@ describe('remote DynamicGroup row count reports', () => {
             operation: 'remote_apply',
             in_subgraph: false,
           },
-          extra: { requested: 3, actual: 1 },
+          context: { requested: 3, actual: 1 },
         },
-      ],
+      ),
     ])
   })
 
@@ -531,19 +525,19 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     actual: number,
     operation = 'remote_apply',
   ) {
-    return [
+    return reportedError(
       expect.objectContaining({
         message: 'Remote DynamicGroup row count did not apply',
       }),
-      expect.objectContaining({
-        tags: expect.objectContaining({
-          error_type: 'agent_graph_dynamic_group_rows_mismatch',
+      {
+        errorType: 'agent_graph_dynamic_group_rows_mismatch',
+        tags: {
           node_type: type,
           operation,
-        }),
-        extra: { requested, actual },
-      }),
-    ]
+        },
+        context: { requested, actual },
+      },
+    )
   }
 
   const comboOrder = [

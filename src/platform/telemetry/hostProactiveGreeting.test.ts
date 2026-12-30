@@ -1,6 +1,8 @@
 import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import { reportedError } from '@/testing/reportedError'
+
 vi.unmock(import('@comfyorg/telemetry/reportError'))
 const { configureErrorReporter } =
   await import('@comfyorg/telemetry/reportError')
@@ -134,16 +136,15 @@ it('fails closed and reports a sanitized warning once when host admission throws
     'denied',
   )
   expect(captureException).toHaveBeenCalledExactlyOnceWith(
-    new Error('Desktop proactive greeting bridge call failed'),
-    {
-      level: 'warning',
-      extra: {},
-      tags: {
-        error_type: 'failure_in_desktop_proactive_greeting_bridge',
+    ...reportedError(
+      new Error('Desktop proactive greeting bridge call failed'),
+      {
+        level: 'warning',
+        errorType: 'failure_in_desktop_proactive_greeting_bridge',
         surface: 'agent',
-        operation: 'admission',
+        tags: { operation: 'admission' },
       },
-    },
+    ),
   )
 })
 
@@ -169,16 +170,15 @@ it('warns once when subscription setup or disposal throws', () => {
   expect(subscribeToHostProactiveGreetingAdmission(vi.fn())).toBeUndefined()
   expect(subscribeToHostProactiveGreetingAdmission(vi.fn())).toBeUndefined()
   expect(captureException).toHaveBeenCalledExactlyOnceWith(
-    new Error('Desktop proactive greeting bridge call failed'),
-    {
-      level: 'warning',
-      extra: {},
-      tags: {
-        error_type: 'failure_in_desktop_proactive_greeting_bridge',
+    ...reportedError(
+      new Error('Desktop proactive greeting bridge call failed'),
+      {
+        level: 'warning',
+        errorType: 'failure_in_desktop_proactive_greeting_bridge',
         surface: 'agent',
-        operation: 'subscribe',
+        tags: { operation: 'subscribe' },
       },
-    },
+    ),
   )
 })
 

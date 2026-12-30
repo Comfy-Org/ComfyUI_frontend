@@ -6,6 +6,7 @@ import { nextTick, ref } from 'vue'
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
+import { reportedError } from '@/testing/reportedError'
 
 import type { CoachStep } from './useOnboarding'
 import type * as OnboardingModule from './useOnboarding'
@@ -313,15 +314,11 @@ describe('useOnboarding settings write failures', () => {
     )
     expect(reportFailure).toHaveBeenCalledTimes(1)
     expect(reportFailure).toHaveBeenCalledWith(
-      new Error('Failed to store onboarded scopes (400)'),
-      {
-        tags: {
-          surface: 'agent',
-          error_type: 'failure_persisting_agent_onboarding_completion',
-        },
-        extra: {},
+      ...reportedError(new Error('Failed to store onboarded scopes (400)'), {
+        surface: 'agent',
+        errorType: 'failure_persisting_agent_onboarding_completion',
         level: 'warning',
-      },
+      }),
     )
   })
 

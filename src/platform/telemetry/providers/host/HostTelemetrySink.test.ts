@@ -8,6 +8,8 @@ import type {
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { reportedError } from '@/testing/reportedError'
+
 import {
   HostTelemetrySink,
   enrollHostProactiveGreeting,
@@ -1409,17 +1411,15 @@ describe('proactive greeting host delivery', () => {
         throw new Error('IPC unavailable for user-a, workspace-a')
       },
       warnings: [
-        [
+        reportedError(
           new Error('Desktop proactive greeting bridge call failed'),
-          expect.objectContaining({
+          {
             level: 'warning',
-            tags: {
-              error_type: 'failure_in_desktop_proactive_greeting_bridge',
-              surface: 'agent',
-              operation: 'enroll',
-            },
-          }),
-        ],
+            errorType: 'failure_in_desktop_proactive_greeting_bridge',
+            surface: 'agent',
+            tags: { operation: 'enroll' },
+          },
+        ),
       ],
     },
   ])('rejects enrollment after $behavior', async ({ enroll, warnings }) => {
@@ -1462,15 +1462,15 @@ describe('proactive greeting host delivery', () => {
     ).toThrow('IPC unavailable')
     expect(capture).toHaveBeenCalledTimes(3)
     expect(captureException).toHaveBeenCalledExactlyOnceWith(
-      new Error('Desktop proactive greeting bridge call failed'),
-      expect.objectContaining({
-        level: 'warning',
-        tags: {
-          error_type: 'failure_in_desktop_proactive_greeting_bridge',
+      ...reportedError(
+        new Error('Desktop proactive greeting bridge call failed'),
+        {
+          level: 'warning',
+          errorType: 'failure_in_desktop_proactive_greeting_bridge',
           surface: 'agent',
-          operation: 'capture',
+          tags: { operation: 'capture' },
         },
-      }),
+      ),
     )
   })
 })

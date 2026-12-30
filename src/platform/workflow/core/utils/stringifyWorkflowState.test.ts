@@ -1,10 +1,13 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { ErrorReporterDependencies } from '@comfyorg/telemetry/reportError'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { reportedError } from '@/testing/reportedError'
+
 vi.unmock(import('@comfyorg/telemetry/reportError'))
 
-const captureException = vi.fn(() => '')
+const captureException = vi.fn<ErrorReporterDependencies['captureException']>()
 
 function cyclicWorkflow() {
   const node: Record<string, unknown> = { id: 1, type: 'KSampler' }
@@ -50,20 +53,15 @@ describe('stringifyWorkflowState', () => {
 
     expect(captureException).toHaveBeenCalledTimes(2)
     expect(captureException).toHaveBeenCalledWith(
-      expect.any(TypeError),
-      expect.objectContaining({
-        tags: expect.objectContaining({
-          surface: 'graph',
-          error_type: 'failure_serializing_workflow_state',
-          site: 'persist',
-          outcome: 'skipped',
-        }),
+      ...reportedError(expect.any(TypeError), {
+        surface: 'graph',
+        errorType: 'failure_serializing_workflow_state',
+        tags: { site: 'persist', outcome: 'skipped' },
       }),
     )
     expect(captureException).toHaveBeenCalledWith(
-      expect.any(TypeError),
-      expect.objectContaining({
-        tags: expect.objectContaining({ site: 'squash' }),
+      ...reportedError(expect.any(TypeError), {
+        tags: { site: 'squash' },
       }),
     )
   })
@@ -92,9 +90,14 @@ describe('stringifyWorkflowState', () => {
       },
     }
     expect(stringifyWorkflowState(state, 'hostile')).toBeUndefined()
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining('failure_serializing_workflow_state'),
-      hostile,
+    expect(captureException).toHaveBeenCalledOnce()
+    expect(captureException.mock.calls[0]?.[0]).toBe(hostile)
+    expect(captureException.mock.calls[0]?.[1]).toEqual(
+      reportedError(hostile, {
+        errorType: 'failure_serializing_workflow_state',
+        surface: 'graph',
+        tags: { site: 'hostile', outcome: 'skipped' },
+      })[1],
     )
   })
 
