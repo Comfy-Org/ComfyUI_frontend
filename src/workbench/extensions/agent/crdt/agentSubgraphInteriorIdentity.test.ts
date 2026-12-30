@@ -1189,6 +1189,39 @@ describe('delete lookup for interiors with identical widget values', () => {
       ),
     ).toBeUndefined()
   })
+  it('names no reused own id that a peer node holds', () => {
+    const state = start()
+    const { left } = sharedValue(state)
+    apply(state, promptAdd(Number(left.id), 1, [600, 600]), 2)
+    reopen(state)
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    const follower = new FollowerDoc()
+    fresh.bind('workflow', follower)
+    const update = Y.encodeStateAsUpdate(state.hostDoc)
+    follower.applyRemoteUpdate(update)
+    fresh.applyFrame({ workflowId: 'workflow', seq: 1, update })
+    expect(
+      fresh.docInteriorIdOfLive(
+        state.hostDoc,
+        state.subgraph.id,
+        String(left.id),
+        left,
+      ),
+    ).toBeUndefined()
+  })
+
+  it('keeps a moved twin when a peer deletes the document node at its position', () => {
+    const state = start()
+    const { left } = sharedValue(state)
+    const send = reopen(state)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+      2,
+    )
+    send()
+    expect(state.subgraph.nodes).toContain(left)
+  })
 })
 
 describe('interior pairings across workflows sharing a definition', () => {

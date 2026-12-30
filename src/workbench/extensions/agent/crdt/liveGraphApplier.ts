@@ -2831,7 +2831,7 @@ export class LiveGraphApplier {
     nodeId: string,
   ): LGraphNode | null {
     const mapping = this.interiorIds.get(definitionId)
-    if (!pairedWithoutProof(mapping, nodeId))
+    if (!deleteUnproven(mapping, nodeId))
       return this.takeInteriorNode(subgraph, definitionId, nodeId)
     mapping?.delete(nodeId)
     return null
@@ -3122,8 +3122,8 @@ export class LiveGraphApplier {
 
   /**
    * Whether live `liveId` may be deleted under its own id: the document still
-   * has that id with the live node's type and no proven pairing gives it to
-   * another live node.
+   * has that id with the live node's type and no pairing gives it to another
+   * live node.
    */
   private keepsOwnDocId(
     definitionId: string,
@@ -3141,11 +3141,7 @@ export class LiveGraphApplier {
             ?.getNodeById(toNodeId(liveId))
     if (!node || docTypes?.get(liveId) !== node.type) return false
     const claimed = mapping?.get(liveId)
-    return (
-      claimed === undefined ||
-      String(claimed) === liveId ||
-      deleteUnproven(mapping, liveId)
-    )
+    return claimed === undefined || String(claimed) === liveId
   }
 
   /** {@link pairedLiveInteriorId} without recording a pairing. */
