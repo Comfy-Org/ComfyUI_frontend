@@ -7136,7 +7136,7 @@
       },
       "images": {
         "name": "bilder",
-        "tooltip": "Referensbilder. 1 bild = instruktionsredigering; 2–10 bilder = flera referenser."
+        "tooltip": "Referensbilderna används i kontakternas nummerordning."
       }
     },
     "outputs": {
@@ -15620,7 +15620,7 @@
       },
       "reasoning_effort": {
         "name": "resonemangsnivå",
-        "tooltip": "Hur mycket modellen resonerar före svaret. default lämnar valet till modellen. Tillgängliga nivåer varierar per modell: GPT-6 Astra har low till max. GPT-6 Sol och Luna samt GPT-5.6 har none till max, utan minimal. GPT-5.5 har none till xhigh. GPT-5.5 Pro har medium till xhigh. GPT-5 har minimal till high, o-serien har low till high och GPT-4.1 saknar resonemang. Nivåer utan stöd avvisas innan begäran skickas."
+        "tooltip": "Nivåerna med stöd varierar mellan modeller. En nivå som saknar stöd stoppar körningen och visar de giltiga nivåerna. default låter modellen välja."
       }
     },
     "outputs": {
@@ -17929,7 +17929,7 @@
       },
       "band": {
         "name": "band",
-        "tooltip": "Smalbandsbredd i voxelenheter. I UDF-läge förskjuter den även ytan."
+        "tooltip": "Smalbandsbredd i voxelenheter. I UDF-läge förskjuter den även ytan. I solid-läge är den slutningsradien. Veck rundas av och mellanrum överbryggas med denna storlek. Ytan ligger en halv voxel utanför."
       },
       "project_back": {
         "name": "projicera tillbaka",
@@ -18001,7 +18001,7 @@
       },
       "mode": {
         "name": "läge",
-        "tooltip": "Vad som ska renderas. auto: textur om sådan finns, annars vertexfärger, annars skuggad lera."
+        "tooltip": "Vad som ska renderas. auto använder textur om sådan finns, annars hörnfärger eller sist skuggad lera. normal visar normaler i vyrummet. world normal visar världsnormaler som vrids med den första kamerans girvinkel, som om nätet vridits i stället för kameran."
       },
       "width": {
         "name": "bredd"
@@ -22397,7 +22397,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "Videobildrutor som bildbatch. Förutsätts vara 24 FPS; nedprovas internt till 1 FPS."
+        "tooltip": "Videobildrutor som en bildbatch. Bildfrekvensen antas vara 24 bilder/s. Bildrutor samplas ned internt till modellens bildfrekvens."
       },
       "audio": {
         "name": "ljud"
@@ -22479,7 +22479,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "Videobildrutor som bildbatch. Förutsätts vara 24 FPS; nedprovas internt till 1 FPS."
+        "tooltip": "Videobildrutor som en bildbatch. Bildfrekvensen antas vara 24 bilder/s. Bildrutor samplas ned internt till modellens bildfrekvens."
       },
       "audio": {
         "name": "ljud"
@@ -23355,11 +23355,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Tom när quad är aktiverat."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Fylls endast när quad är aktiverat."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       }
     }
   },
@@ -23515,11 +23515,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Tom när quad är aktiverat."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Fylls endast när quad är aktiverat."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       }
     }
   },
@@ -23763,11 +23763,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Tom när quad är aktiverat."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Fylls endast när quad är aktiverat."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       }
     }
   },
@@ -24027,11 +24027,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Tom när quad är aktiverat."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Fylls endast när quad är aktiverat."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       }
     }
   },
@@ -24061,7 +24061,7 @@
       },
       "texture_prompt": {
         "name": "texturprompt",
-        "tooltip": "Valfri textstyrning för texturering. Krävs i praktiken för importerade modeller (Tripo: importera modell), som saknar källbild för att härleda färger från."
+        "tooltip": "Valfri textstyrning för texturering. Krävs i praktiken för importerade modeller (Tripo: Import Model), som saknar källbild för att härleda färger. Kan inte kombineras med referensbilder."
       },
       "model_version": {
         "name": "modellversion"
@@ -24242,7 +24242,7 @@
       },
       "resolution": {
         "name": "upplösning",
-        "tooltip": "Målatlasupplösning för automatisk skalning av texteltäthet (0 = anpassa till innehåll)."
+        "tooltip": "Målupplösning för atlasen vid automatisk skalning av texeltätheten (0 = anpassa till innehållet)."
       },
       "padding": {
         "name": "utfyllnad",
@@ -26341,7 +26341,7 @@
       },
       "audio_inject_scale": {
         "name": "skala för ljudinjicering",
-        "tooltip": "Skalan för ljudfunktionerna när de injiceras i videomodellen."
+        "tooltip": "Skalan för ljudegenskaperna när de förs in i videomodellen."
       }
     },
     "outputs": {
@@ -26812,7 +26812,7 @@
       },
       "shot_type": {
         "name": "bildtyp",
-        "tooltip": "Anger bildtypen för den genererade videon, alltså om videon är en enskild kontinuerlig tagning eller flera tagningar med klipp. Parametern påverkar endast när prompt_extend är True."
+        "tooltip": "Anger tagningstyp för den genererade videon, alltså om den består av en enda obruten tagning eller flera tagningar med klipp. Parametern gäller bara när prompt_extend är True."
       },
       "control_after_generate": {
         "name": "styr efter generering"
@@ -27382,7 +27382,7 @@
       },
       "shot_type": {
         "name": "bildtyp",
-        "tooltip": "Anger bildtypen för den genererade videon, alltså om videon är en enskild kontinuerlig tagning eller flera tagningar med klipp. Parametern påverkar endast när prompt_extend är True."
+        "tooltip": "Anger tagningstyp för den genererade videon, alltså om den består av en enda obruten tagning eller flera tagningar med klipp. Parametern gäller bara när prompt_extend är True."
       },
       "control_after_generate": {
         "name": "styr efter generering"
@@ -30643,11 +30643,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Tom när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Fylls bara i när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       }
     }
   },
@@ -30706,11 +30706,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Tom när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Fylls bara i när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       }
     }
   },
@@ -30766,11 +30766,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Tom när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Fylls bara i när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       }
     }
   },
@@ -30829,11 +30829,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Tom när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Fylls bara i när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       }
     }
   },
@@ -30944,11 +30944,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Tom när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Fylls bara i när fyrhörning är aktiverad."
+        "tooltip": "Modellen direkt från Tripo. Formatet är FBX när quad är aktiverat, annars GLB. GLB och FBX innehåller samma fil."
       }
     }
   },
@@ -30974,7 +30974,7 @@
       },
       "texture_prompt": {
         "name": "texturprompt",
-        "tooltip": "Valfri textvägledning för texturering. Krävs i praktiken för importerade modeller (Tripo: Import Model), som saknar källbild att härleda färger från. Kan inte kombineras med referensbilder."
+        "tooltip": "Valfri textstyrning för texturering. Krävs i praktiken för importerade modeller (Tripo: Import Model), som saknar källbild för att härleda färger. Kan inte kombineras med referensbilder."
       },
       "model_version": {
         "name": "modellversion"
@@ -32040,7 +32040,7 @@
       }
     },
     "display_name": "Chatt",
-    "description": "Chattutskrift, inbäddade medier och lagring av modelltillstånd. En arbetsflödeskörning motsvarar en tur."
+    "description": "Chattutskrift, inbäddade medier och lagring av modelltillstånd. En körning av arbetsflödet motsvarar en tur."
   },
   "ChatInput": {
     "outputs": {
@@ -34461,7 +34461,7 @@
       },
       "seed": {
         "name": "Slumpfrö",
-        "tooltip": "Genomsnittlig RGB-skillnad (0–255) efter oskärpa, från vilken en bildpunkt räknas som ändrad."
+        "tooltip": "Slumpfröet styr om noden ska köras igen. Resultaten är icke-deterministiska oavsett frö. Ändra det för att begära ett resultat via en utdataanslutning som kopplades in efter den senaste körningen."
       },
       "relief_type": {
         "name": "Relieftyp",
@@ -35825,7 +35825,7 @@
       },
       "mask": {
         "name": "mask",
-        "tooltip": "Mörk grafik på ljus bakgrund höjs. Genomskinlighet tas bort före uppladdning. Lägg därför en genomskinlig logotyp på vit bakgrund först."
+        "tooltip": "Valfri mask för lokal omgenerering (kräver en bild). Vitt = generera om, svart = behåll."
       },
       "metalness": {
         "name": "Metalliskhet",
@@ -35860,7 +35860,7 @@
       },
       "strength": {
         "name": "styrka",
-        "tooltip": "Upp till 5 bilder som visar hur ändringen ska se ut."
+        "tooltip": "Hur mycket indatabilden ska förändras. Används bara när en bild anges."
       },
       "tile_size": {
         "name": "Bildrutestorlek",
@@ -35982,7 +35982,7 @@
     "inputs": {
       "aspect_ratio": {
         "name": "bildförhållande",
-        "tooltip": "Upplösning för ultrasteget. 2k kör det i 2048³ och 4k i 4096³ för finast ytstruktur. 4k kräver meshy-7.5 eller senare. Används bara när ultra_mode är aktiverat."
+        "tooltip": "auto följer en referensvideo om en sådan finns, annars prompten. Referensbilder påverkar inte bildförhållandet."
       },
       "control_after_generate": {
         "name": "Styrning efter generering"
