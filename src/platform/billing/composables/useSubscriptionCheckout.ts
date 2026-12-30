@@ -40,7 +40,7 @@ import { useBillingOperationStore } from '@/platform/billing/stores/billingOpera
 import { useBillingDialogsAccess } from '@/platform/billing/subscription/composables/billingDialogsAccess'
 import { getTeamPlanSlug } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
-import { blockedPlansLinkCopy } from '@/platform/billing/subscription/utils/plansLinkCopy'
+import { signupPlansLinkCopy } from '@/platform/billing/subscription/utils/plansLinkCopy'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
@@ -246,7 +246,7 @@ export function useSubscriptionCheckout(
   const signupPlansLink = computed(() =>
     checkoutStep.value === 'preview' && requiresHostedSignup.value
       ? {
-          ...blockedPlansLinkCopy(resumingCheckout),
+          ...signupPlansLinkCopy(resumingCheckout),
           onFollow: handOffCheckoutJourney,
         }
       : null,
@@ -714,6 +714,7 @@ export function useSubscriptionCheckout(
       const recovery = await recoverOutstandingPayment(error)
       if (recovery === 'failed') resetToPricing()
       if (recovery) return true
+      // Treated the same as an incapable preview below.
     }
     if (
       freshPreview?.requires_reactivation_confirmation !== false &&
@@ -724,12 +725,17 @@ export function useSubscriptionCheckout(
       notifyReactivationConfirmationRequired()
       return true
     }
+    // A first subscription has no prior plan to reactivate, so a valid
+    // new_subscription quote answers the block rather than failing it.
     if (
       freshPreview?.allowed &&
       freshPreview.transition_type === 'new_subscription' &&
       !isSubscriptionCanceled() &&
       !previewRequiresReactivation(freshPreview)
     ) {
+      // No installed quote means no amount the user has already seen; drop the
+      // `!!` and the empty-preview case this branch exists for compares a real
+      // amount against `undefined` and blocks again.
       const amountChanged =
         !!previewData.value &&
         amountDueTodayChanged(previewData.value, freshPreview)

@@ -2959,11 +2959,13 @@ describe('useSubscriptionCheckout', () => {
         entry: 'blocked tab',
         resumingCheckout: false,
         title: "Plans page didn't open",
+        body: 'Your browser blocked the new tab. Open the Plans page to choose a plan.',
       },
       {
         entry: 'failed resume',
         resumingCheckout: true,
         title: "Your checkout didn't finish",
+        body: 'Open the Plans page to try again.',
       },
     ]
 
@@ -2971,7 +2973,7 @@ describe('useSubscriptionCheckout', () => {
       PLANS.flatMap((plan) => ENTRIES.map((entry) => ({ ...plan, ...entry }))),
     )(
       'sends a $plan signup to Plans instead of the in-app payment step after a $entry',
-      async ({ selection, resumingCheckout, title }) => {
+      async ({ selection, resumingCheckout, title, body }) => {
         answerPreview('new_subscription')
 
         renderDialog(SubscriptionRequiredDialogContentUnified, {
@@ -2980,12 +2982,13 @@ describe('useSubscriptionCheckout', () => {
         })
 
         await expectPlansLink(title)
+        expect(screen.getByText(body)).toBeVisible()
       },
     )
 
     it.for(ENTRIES)(
       'sends a signup from the legacy Team dialog to Plans after a $entry',
-      async ({ resumingCheckout, title }) => {
+      async ({ resumingCheckout, title, body }) => {
         answerPreview('new_subscription')
 
         renderDialog(SubscriptionRequiredDialogContentWorkspace, {
@@ -2995,6 +2998,7 @@ describe('useSubscriptionCheckout', () => {
         })
 
         await expectPlansLink(title)
+        expect(screen.getByText(body)).toBeVisible()
       },
     )
 

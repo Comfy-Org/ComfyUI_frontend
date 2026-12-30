@@ -18,3 +18,11 @@ export function blockedPlansLinkCopy(resumingCheckout: boolean): PlansLinkCopy {
     linkLabel: t('subscription.plansLink.openPlansPage'),
   }
 }
+
+/** What `PlatformPlansLinkDialog` says when the in-app dialog cannot take a first subscription. */
+export function signupPlansLinkCopy(resumingCheckout: boolean): PlansLinkCopy {
+  const copy = blockedPlansLinkCopy(resumingCheckout)
+  return resumingCheckout
+    ? { ...copy, body: t('subscription.plansLink.checkoutRetryBody') }
+    : copy
+}
