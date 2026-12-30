@@ -7910,7 +7910,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       )
     const setDirty = () => this.setDirty(true)
 
-    const removeSlot = (info: NonNullable<IContextMenuValue['slot']>) => {
+    function removeSlot(info: NonNullable<IContextMenuValue['slot']>) {
       if (!node?.graph) throw new NullGraphError()
 
       node.graph.beforeChange()
@@ -7922,10 +7922,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       node.graph.afterChange()
     }
 
-    const renameSlot = (
+    function renameSlot(
       info: NonNullable<IContextMenuValue['slot']>,
       dialogOptions: IDialogOptions,
-    ) => {
+    ) {
       if (!node)
         throw new TypeError(
           '`node` was null when processing the context menu.',
@@ -7940,8 +7940,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (input && slot_info) {
         input.value = slot_info.label || ''
       }
-      const inner = function () {
-        if (!node.graph) throw new NullGraphError()
+      function saveSlotLabel() {
+        if (!node?.graph) throw new NullGraphError()
 
         node.graph.beforeChange()
         if (input?.value) {
@@ -7953,7 +7953,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         dialog.close()
         node.graph.afterChange()
       }
-      dialog.querySelector('button')?.addEventListener('click', inner)
+      dialog.querySelector('button')?.addEventListener('click', saveSlotLabel)
       if (!input)
         throw new TypeError(
           'Input element was null when processing context menu.',
@@ -7962,11 +7962,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       input.addEventListener('keydown', function (e) {
         dialog.is_modified = true
         if (e.key == 'Escape') {
-          // ESC
           dialog.close()
         } else if (e.key == 'Enter') {
-          // save
-          inner()
+          saveSlotLabel()
         } else if ((e.target as Element).localName != 'textarea') {
           return
         }
