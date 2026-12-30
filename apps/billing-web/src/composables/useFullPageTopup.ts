@@ -300,6 +300,7 @@ export function useFullPageTopup() {
   type FollowedPurchase = Extract<CheckedPurchase, { kind: 'follow' }>
   const paidRecovery = shallowRef<FollowedPurchase>()
   let purchaseOperationId: string | undefined
+  let operationsBeforePay: Set<string> | undefined
   let requiresNewPurchase = false
   let purchaseOnly = purchaseId !== undefined
   const receiptLookup = useTimeoutFn(
@@ -334,6 +335,16 @@ export function useFullPageTopup() {
         ...lifecycle,
         subscribe: (notify) =>
           lifecycle.subscribe((operation) => {
+            if (
+              operationsBeforePay &&
+              operation.kind === 'topup' &&
+              operation.phase === 'pending' &&
+              operation.awaitedHere &&
+              !operationsBeforePay.has(operation.id)
+            ) {
+              purchaseOperationId = operation.id
+              operationsBeforePay = undefined
+            }
             if (tracksOperation(operation)) notify(operation)
           }),
       },
@@ -403,6 +414,8 @@ export function useFullPageTopup() {
 
   let generation = 0
   let latest: Promise<void> = Promise.resolve()
+  let purchaseRecoveryRead: AbortController | undefined
+  onScopeDispose(() => purchaseRecoveryRead?.abort())
 
   async function recoveryOf(): Promise<CheckedPurchase> {
     if (purchaseId === undefined)
@@ -451,10 +464,16 @@ export function useFullPageTopup() {
 
   function recoverPayment(recovery: FollowedPurchase) {
     purchaseOnly = recovery.status !== undefined
-    if (purchaseId !== undefined)
+    if (purchaseId !== undefined) {
       purchaseOperationId = recovery.options.operation?.id
+      purchaseRecoveryRead = new AbortController()
+    }
     if (recovery.status === 'paid') paidRecovery.value = recovery
-    return lifecycle.recover({ includeSettled: true, ...recovery.options })
+    return lifecycle.recover({
+      includeSettled: true,
+      ...recovery.options,
+      ...(purchaseRecoveryRead && { signal: purchaseRecoveryRead.signal }),
+    })
   }
 
   function stopPurchase(
@@ -464,7 +483,10 @@ export function useFullPageTopup() {
     if (page.value.kind === 'terminal') return
     purchaseOnly = true
     if (recovery.kind === 'unreadable') {
-      if (page.value.kind !== 'waiting' || purchaseOperationId === undefined)
+      if (
+        page.value.kind !== 'waiting' ||
+        (purchaseOperationId === undefined && !refusesOpenPurchase())
+      )
         return dispatch(recovery.event)
       page.value = { kind: 'unconfirmed' }
       return
@@ -512,6 +534,7 @@ export function useFullPageTopup() {
 
   async function reconcileOnce(): Promise<RecoveredOperation | undefined> {
     const mine = ++generation
+    purchaseRecoveryRead?.abort()
     const checked = paidRecovery.value ?? (await recoveryOf())
     if (mine !== generation) return undefined
     const recovery = acceptPurchase(checked)
@@ -678,7 +701,16 @@ export function useFullPageTopup() {
     ])
     if (quoted.status === 'ok') quote.value = quoted.value
     await latest
-    taxClassificationRefused ||= isTopupTaxRefusal(quoted)
+    if (isTopupTaxRefusal(quoted)) {
+      taxClassificationRefused = true
+      const current = page.value
+      if (
+        purchaseId !== undefined &&
+        current.kind === 'waiting' &&
+        !tracksOperation(current.operation)
+      )
+        await reconcile()
+    }
     const refusal = taxClassificationRefused
       ? TAX_CLASSIFICATION_REFUSAL
       : await readMonthlyLimit()
@@ -901,17 +933,23 @@ export function useFullPageTopup() {
     attempt: HeldAttempt,
     amount: number,
   ): Promise<TopupResult> {
-    const result = await topup.createInteractiveTopup({
-      amountCents: amount,
-      payment: attempt.payment,
-      idempotencyKey: attempt.idempotencyKey,
-      ...(purchaseId === undefined ? {} : { purchaseId }),
-      ...(autoTopUp === undefined
-        ? {}
-        : { autoTopUp: topupAutoTopUpOf(autoTopUp) }),
-    })
-    if (held === attempt && settlesAttempt(result)) held = undefined
-    return result
+    if (purchaseId !== undefined)
+      operationsBeforePay = new Set(lifecycle.getSnapshot().map(({ id }) => id))
+    try {
+      const result = await topup.createInteractiveTopup({
+        amountCents: amount,
+        payment: attempt.payment,
+        idempotencyKey: attempt.idempotencyKey,
+        ...(purchaseId === undefined ? {} : { purchaseId }),
+        ...(autoTopUp === undefined
+          ? {}
+          : { autoTopUp: topupAutoTopUpOf(autoTopUp) }),
+      })
+      if (held === attempt && settlesAttempt(result)) held = undefined
+      return result
+    } finally {
+      operationsBeforePay = undefined
+    }
   }
 
   function sendFor(

@@ -36,6 +36,7 @@ import type {
   FakeBillingClientOptions,
 } from '@/test/fakeBillingClient'
 import {
+  challengedPendingOperation,
   createFakeBillingClient,
   failedOperation,
   hostedPendingOperation,
@@ -975,6 +976,7 @@ describe('FullPageTopupView paying once', () => {
     expect(fake.recover).toHaveBeenCalledWith({
       includeSettled: true,
       operation: { id: 'op_topup', kind: 'topup' },
+      signal: expect.any(AbortSignal),
     })
   })
 
@@ -1699,34 +1701,248 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     return { promise, resolve }
   }
 
+  function renderWithPendingQuote(
+    options: FakeBillingClientOptions,
+    initial = purchaseRead('open'),
+  ) {
+    const firstQuote = deferred<TopupQuoteResult>()
+    const read = vi
+      .fn<FakeBillingClient['client']['topup']['readTopupPurchase']>()
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValue(purchaseRead('open'))
+    const fake = renderTopup(options, PURCHASE_PATH, (built) => {
+      built.quoteTopup.mockReturnValueOnce(firstQuote.promise)
+      built.client.topup.readTopupPurchase = read
+    })
+    return { fake, firstQuote, read }
+  }
+
+  function watchWorkspacePayment() {
+    const pending = topupInFlight({
+      authenticationState: 'processing',
+      serverPhase: 'in_progress',
+    })
+    return renderWithPendingQuote({
+      recover: { status: 'ok', value: pending },
+    })
+  }
+
+  it.for([
+    unrelatedReceipt,
+    { ...failedOperation('card_declined', 'op_topup'), kind: 'topup' },
+  ] as const)(
+    'leaves an unbound wait when a quote refuses and the workspace payment $phase',
+    async (operation) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const { fake, firstQuote } = watchWorkspacePayment()
+      await screen.findByRole('heading', { name: 'Payment in progress' })
+
+      firstQuote.resolve(refusal)
+      await vi.advanceTimersByTimeAsync(0)
+      fake.publishOperation(operation)
+
+      await expectSupportOnly()
+      expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    },
+  )
+
+  it('rechecks an unbound wait when the purchase read after a refused quote fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { firstQuote, read } = watchWorkspacePayment()
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    read.mockResolvedValueOnce({
+      status: 'error',
+      code: 'REQUEST_FAILED',
+      httpStatus: 503,
+    })
+
+    firstQuote.resolve(refusal)
+    await screen.findByRole('heading', {
+      name: "We couldn't confirm your payment",
+    })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+
+    await expectSupportOnly()
+  })
+
+  it('follows only the newly bound payment after refusing an unbound wait', async () => {
+    const { fake, firstQuote, read } = watchWorkspacePayment()
+    await screen.findByRole('heading', { name: 'Payment in progress' })
+    const bound = {
+      ...topupInFlight({
+        authenticationState: 'processing',
+        serverPhase: 'in_progress',
+      }),
+      id: 'op_bound',
+    }
+    read.mockResolvedValue(purchaseRead('processing', bound.id))
+    fake.recover.mockResolvedValue({ status: 'ok', value: bound })
+
+    firstQuote.resolve(refusal)
+    await waitFor(() =>
+      expect(fake.recover).toHaveBeenCalledWith({
+        includeSettled: true,
+        operation: { kind: 'topup', id: bound.id },
+        signal: expect.any(AbortSignal),
+      }),
+    )
+    fake.publishOperation(unrelatedReceipt)
+    await nextTick()
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    fake.publishOperation({
+      ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+      id: bound.id,
+    })
+
+    expect(
+      await screen.findByTestId('checkout-ending-receipt'),
+    ).toHaveTextContent('$25.00')
+  })
+
+  async function retryWhileQuotePending(topupQuote: TopupQuoteResult) {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const scenario = renderWithPendingQuote(
+      { topupQuote, paymentMethods: { status: 'ok', value: [VISA] } },
+      { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 },
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' }),
+    )
+    return scenario
+  }
+
+  async function submitWhileQuotePending() {
+    const { fake, firstQuote } = await retryWhileQuotePending(PAYS_ONCE)
+    const submitted = deferred<TopupResult>()
+    fake.createInteractiveTopup.mockReturnValueOnce(submitted.promise)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    const previous = {
+      ...challengedPendingOperation('cs_earlier', 'op_earlier'),
+      kind: 'topup',
+      authenticationState: 'requires_action',
+      awaitedHere: true,
+    } as const
+    vi.spyOn(fake.client.lifecycle, 'getSnapshot').mockReturnValueOnce([
+      previous,
+    ])
+    await userEvent.click(payButton())
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+    return { fake, firstQuote, submitted, previous }
+  }
+
+  const submittedChallenge = {
+    ...challengedPendingOperation('cs_pay', 'op_submitted'),
+    kind: 'topup',
+    authenticationState: 'requires_action',
+    awaitedHere: true,
+  } as const
+
+  function delayWorkspaceRecovery(fake: FakeBillingClient) {
+    const slowRecovery = deferred<void>()
+    fake.recover.mockImplementationOnce(async (options) => {
+      await slowRecovery.promise
+      if (options?.signal?.aborted)
+        return { status: 'error', code: 'SUPERSEDED' }
+      const earlier = { ...submittedChallenge, id: 'op_earlier' }
+      fake.publishOperation(earlier)
+      return { status: 'ok', value: earlier }
+    })
+    return slowRecovery.resolve
+  }
+
+  it('cancels a slower workspace recovery before Pay can adopt its earlier challenge', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { fake, firstQuote } = renderWithPendingQuote(
+      {
+        topupQuote: PAYS_ONCE,
+        paymentMethods: { status: 'ok', value: [VISA] },
+      },
+      purchaseRead('processing'),
+    )
+    await screen.findByRole('heading', {
+      name: "We couldn't confirm your payment",
+    })
+    const resumeRecovery = delayWorkspaceRecovery(fake)
+    await vi.advanceTimersByTimeAsync(2 * OPERATION_POLL_TIMING.parkedMs)
+    const submitted = deferred<TopupResult>()
+    fake.createInteractiveTopup.mockReturnValueOnce(submitted.promise)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    await userEvent.click(payButton())
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+
+    firstQuote.resolve(refusal)
+    await vi.advanceTimersByTimeAsync(0)
+    resumeRecovery()
+    await vi.advanceTimersByTimeAsync(0)
+    fake.publishOperation(submittedChallenge)
+    await nextTick()
+
+    expect(fake.reportChallengeStarted).toHaveBeenCalledExactlyOnceWith(
+      'op_submitted',
+    )
+    submitted.resolve(SUCCEEDED)
+  })
+
+  it('authenticates a submitted payment despite a late quote refusal', async () => {
+    const { fake, firstQuote, submitted, previous } =
+      await submitWhileQuotePending()
+    firstQuote.resolve(refusal)
+    await vi.advanceTimersByTimeAsync(0)
+    fake.publishOperation(previous)
+    fake.publishOperation({ ...unrelatedReceipt, awaitedHere: true })
+    await nextTick()
+    expect(fake.reportChallengeStarted).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    fake.publishOperation(submittedChallenge)
+    await nextTick()
+
+    expect(fake.reportChallengeStarted).toHaveBeenCalledExactlyOnceWith(
+      'op_submitted',
+    )
+    fake.publishOperation(unrelatedReceipt)
+    await nextTick()
+    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+    const operation = {
+      ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
+      id: 'op_submitted',
+    }
+    fake.publishOperation(operation)
+    submitted.resolve({ status: 'ok', operation, creditsReconciled: true })
+    expect(
+      await screen.findByTestId('checkout-ending-receipt'),
+    ).toHaveTextContent('$25.00')
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a declined submitted payment blocked after a late quote refusal', async () => {
+    const { fake, firstQuote, submitted } = await submitWhileQuotePending()
+    fake.publishOperation(submittedChallenge)
+    await nextTick()
+    expect(fake.reportChallengeStarted).toHaveBeenCalledExactlyOnceWith(
+      'op_submitted',
+    )
+    firstQuote.resolve(refusal)
+    await vi.advanceTimersByTimeAsync(0)
+    const operation = {
+      ...failedOperation('card_declined', 'op_submitted'),
+      kind: 'topup',
+    } as const
+    fake.publishOperation(operation)
+    submitted.resolve({ status: 'declined', operation })
+
+    await expectSupportOnly()
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+  })
+
   it.for(refusedPurchaseStates)(
     'does not send the $state purchase when the first quote refuses during hosted preflight',
     async ({ state, heading, reference }) => {
-      vi.useFakeTimers({ shouldAdvanceTime: true })
-      const firstQuote = deferred<TopupQuoteResult>()
+      const { fake, firstQuote, read } =
+        await retryWhileQuotePending(HOSTED_QUOTE)
       const preflight = deferred<TopupPurchaseResult>()
-      const read = vi
-        .fn<FakeBillingClient['client']['topup']['readTopupPurchase']>()
-        .mockResolvedValueOnce({
-          status: 'error',
-          code: 'REQUEST_FAILED',
-          httpStatus: 503,
-        })
-        .mockResolvedValue(purchaseRead('open'))
-      const fake = renderTopup(
-        { topupQuote: HOSTED_QUOTE },
-        PURCHASE_PATH,
-        (built) => {
-          built.quoteTopup.mockReturnValueOnce(firstQuote.promise)
-          built.client.topup.readTopupPurchase = read
-        },
-      )
       const hosted = vi
         .spyOn(fake.client.topup, 'createHostedTopupCheckout')
         .mockResolvedValue(refusal)
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Try again' }),
-      )
       const checkout = await screen.findByRole('button', {
         name: 'Continue to Stripe Checkout',
       })
@@ -2912,6 +3128,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(fake.recover).toHaveBeenLastCalledWith({
       operation: { id: verification.id, kind: 'topup' },
       includeSettled: true,
+      signal: expect.any(AbortSignal),
     })
     const verify = await screen.findByRole('button', {
       name: 'Complete verification',
@@ -3502,6 +3719,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(fake.recover).toHaveBeenCalledWith({
       includeSettled: true,
       operation: { id: pending.id, kind: 'topup' },
+      signal: expect.any(AbortSignal),
     })
 
     const failed: FailedBillingOperation = {

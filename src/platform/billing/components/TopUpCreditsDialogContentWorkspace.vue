@@ -106,7 +106,10 @@
       <DialogTitle class="m-0 text-center text-xl lg:text-2xl">
         {{ $t('credits.topUp.checkoutBlockedTitle') }}
       </DialogTitle>
-      <p class="m-0 text-sm text-balance text-muted-foreground">
+      <p
+        v-if="!taxClassificationRequired"
+        class="m-0 text-sm text-balance text-muted-foreground"
+      >
         {{ $t('credits.topUp.checkoutBlockedBody') }}
       </p>
     </div>

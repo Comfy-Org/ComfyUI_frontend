@@ -1313,6 +1313,25 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(mockClearPendingTopup).not.toHaveBeenCalled()
     })
 
+    it('withdraws the popup retry instructions when the pending quote refuses tax', async () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null)
+      const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
+      const { proceed, refuse } = await recoverWithPendingQuote()
+      await userEvent.click(proceed)
+      const retry = await screen.findByRole('button', { name: 'Open checkout' })
+      expect(retry).toBeEnabled()
+      expect(screen.getByText(/Open checkout to finish paying/)).toBeVisible()
+
+      refuse()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+      expect(screen.queryByText(/Open checkout to finish paying/)).toBeNull()
+      expect(retry).toBeDisabled()
+      await userEvent.click(retry)
+      expect(open).toHaveBeenCalledOnce()
+      expect(checkout).not.toHaveBeenCalled()
+    })
+
     it('stops Reopen when the pending balance quote refuses tax after checkout opens', async () => {
       const { open } = stubCheckoutTab()
       checkoutOpensAt(checkoutUrl)
