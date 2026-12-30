@@ -22,6 +22,7 @@ import {
   CheckoutSubscribeConfirm,
   CheckoutTeamSuccess,
   CheckoutTransitionConfirm,
+  formatQuoteMoney,
   isAnnualDuration,
 } from '@comfyorg/account-ui/billing/checkout'
 import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
@@ -49,10 +50,12 @@ import {
   teamCheckoutPlan,
   tierCheckoutPlan,
 } from '@/checkout/checkoutRequest'
+import { longDate } from '@/checkout/longDate'
 import { createNamedSignup } from '@/checkout/namedSignup'
 import { operationPlanLabel, operationPlanOf } from '@/checkout/operationPlan'
 import { supportLinkWithCode } from '@/checkout/payVerdict'
 import { promoRejectionOf } from '@/checkout/promoEntry'
+import { taxRenewalTerms } from '@/checkout/subscriptionTax'
 import {
   cancellationSettled,
   useUnsettledCancellation,
@@ -883,18 +886,27 @@ watch([requiresAddress, planSlug, teamCreditStopId, billedWorkspace], () => {
   taxFormFailed.value = false
 })
 
-const tax = computed(() =>
-  requiresAddress.value
-    ? {
-        label: t('checkout.fullPage.summary.tax'),
-        formFailed: taxFormFailed.value,
-        subtotal: t('checkout.fullPage.summary.subtotal'),
-        pending: taxReady.value
-          ? undefined
-          : t('checkout.fullPage.summary.taxPending'),
-      }
-    : undefined,
-)
+const tax = computed(() => {
+  const quote = preview.value
+  if (!requiresAddress.value || !quote) return undefined
+  return {
+    label: t('checkout.fullPage.summary.tax'),
+    formFailed: taxFormFailed.value,
+    subtotal: t('checkout.fullPage.summary.subtotal'),
+    renewalTerms: taxReady.value
+      ? taxRenewalTerms({
+          quote,
+          t,
+          money: (cents) =>
+            formatQuoteMoney(cents, quote.currency, locale.value),
+          date: (iso) => longDate(iso, locale.value),
+        })
+      : undefined,
+    pending: taxReady.value
+      ? undefined
+      : t('checkout.fullPage.summary.taxPending'),
+  }
+})
 
 const canRefreshAddress = computed(
   () =>

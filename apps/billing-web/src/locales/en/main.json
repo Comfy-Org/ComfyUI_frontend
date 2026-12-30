@@ -95,6 +95,10 @@
       "totalDueToday": "Total due today",
       "renewsAt": "Renews at {amount} on {date}. Cancel anytime.",
       "renewsAtAmount": "Renews at {amount}. Cancel anytime.",
+      "renewalEstimate": "Renews on {date}. Estimated total is {amount}. Tax may change. Cancel anytime.",
+      "renewalEstimateUndated": "Estimated renewal total is {amount}. Tax may change. Cancel anytime.",
+      "renewalTax": "Renews on {date}. Tax is calculated at renewal. Cancel anytime.",
+      "renewalTaxUndated": "Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.",
       "promoCodePlaceholder": "Promo code",
       "applyPromoCode": "Apply",
       "pendingVerificationDetail": "A payment you started earlier still needs your attention. Completing it activates the plan you chose then. You can choose a different plan once it finishes.",
@@ -506,6 +510,7 @@
           "creditsOverlap": "This month's credits stay valid until {date}",
           "keepUntil": "You'll keep {plan} until {date}",
           "keepCommitmentUntil": "You'll keep {plan} at {rate} until {date}",
+          "zeroDueWithTax": "You won't be charged today. Your payment method will be used at renewal.",
           "zeroDue": "You won't be charged today. Your payment method renews the plan at {amount} on {date}.",
           "zeroDueUndated": "You won't be charged today. Your payment method renews the plan at {amount}."
         }

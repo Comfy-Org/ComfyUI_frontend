@@ -55,6 +55,11 @@ The headline shows the plan price before tax, including all seats. Only
 `/billing/preview-subscribe` receives the selected address. Editing hides
 the previous tax and total and disables Pay until the latest preview supplies
 `tax_cents`, a quote ID and a version. Zero tax is a completed result.
+
+For a new subscription with automatic tax, show the renewal date separately
+from today's charge. Treat `renewal_amount_cents` as an estimate because tax
+can change. If the estimate is missing, omit the price. The catalog rate
+does not establish the total due at renewal.
 Subscribe sends the accepted quote ID and version. If the price changes,
 the buyer must review the replacement before paying again. A replacement
 Stripe form must confirm the address again, even if the old form failed
