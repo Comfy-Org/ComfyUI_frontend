@@ -93,7 +93,11 @@ import {
 import { createOpCoalescer } from './opCoalescer'
 import { admittedWire, createOpSender } from './opSender'
 import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
-import { addressedLinkInputs, linkInputKey } from './rejectedOpChanges'
+import {
+  addressedLinkInputs,
+  grownInputKey,
+  linkInputKey,
+} from './rejectedOpChanges'
 import type { OwnsLinkInput } from './rejectedOpChanges'
 import { createRejectedOpNotifier } from './rejectedOpNotice'
 import type { LostEdits } from './rejectedOpNotice'
@@ -979,12 +983,26 @@ function startAgentCrdtFollower(
 
   // The sender drops accepted edits before the document necessarily echoes them.
   const acceptedInputs = new Map<string, Map<string, number>>()
-  const pendingLinkInputs = (workflowId: string): OwnsLinkInput => {
+  const matchesInput = (
+    inputs: Set<string>,
+    nodeId: string,
+    slot: number,
+  ): boolean => {
+    if (!inputs.size) return false
+    if (inputs.has(linkInputKey(nodeId, slot))) return true
+    const name = readDocSlotNames(bridge.follower.doc, nodeId, 'inputs')?.[slot]
+    return name !== undefined && inputs.has(grownInputKey(nodeId, name))
+  }
+  const protectedInputs = (workflowId: string): Set<string> => {
     const inputs = addressedLinkInputs(pendingOpsOf(workflowId))
     for (const [key, seq] of acceptedInputs.get(workflowId) ?? []) {
       if (seq > bridge.lastSequence) inputs.add(key)
     }
-    return (nodeId, slot) => inputs.has(linkInputKey(nodeId, slot))
+    return inputs
+  }
+  const pendingLinkInputs = (workflowId: string): OwnsLinkInput => {
+    const inputs = protectedInputs(workflowId)
+    return (nodeId, slot) => matchesInput(inputs, nodeId, slot)
   }
 
   const drainRejectedOps = (workflowId: string): void => {
@@ -1257,6 +1275,9 @@ function startAgentCrdtFollower(
       const held = acceptedInputs.get(workflowId) ?? new Map<string, number>()
       for (const key of inputs) held.set(key, Math.max(seq, held.get(key) ?? 0))
       if (held.size) acceptedInputs.set(workflowId, held)
+      // A document update can arrive before the sender gets its result.
+      if (seq <= bridge.lastSequence && isCurrentWorkflow(workflowId))
+        retryReload(workflowId, releaseEchoedInputs(workflowId))
     }
   }
 
@@ -1279,6 +1300,25 @@ function startAgentCrdtFollower(
     recordUnsynced()
   }
 
+  const settleProjection = (outcome: BatchOutcome, workflowId: string) => {
+    const readBack = projection.settleLocalWrites({
+      operations: outcome.ops,
+      workflowId,
+      readBack:
+        outcome.state === 'acknowledged' && isCurrentWorkflow(workflowId),
+    })
+    if (readBack && outcome.state === 'acknowledged')
+      reportAgentProjection(
+        {
+          opIds: outcome.ops.map((op) => op.op_id),
+          seq: outcome.result.seq ?? 0,
+        },
+        'read_back',
+        readBack,
+      )
+    if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
+  }
+
   const settleHumanOps = (
     outcome: BatchOutcome,
     workflowId: string | null,
@@ -1289,24 +1329,7 @@ function startAgentCrdtFollower(
       trackAcknowledgedDeletes(outcome)
       recordDevEvent('human_ops_settled', outcome)
     }
-    if (workflowId !== null) {
-      const readBack = projection.settleLocalWrites({
-        operations: outcome.ops,
-        workflowId,
-        readBack:
-          outcome.state === 'acknowledged' && isCurrentWorkflow(workflowId),
-      })
-      if (readBack && outcome.state === 'acknowledged')
-        reportAgentProjection(
-          {
-            opIds: outcome.ops.map((op) => op.op_id),
-            seq: outcome.result.seq ?? 0,
-          },
-          'read_back',
-          readBack,
-        )
-      if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
-    }
+    if (workflowId !== null) settleProjection(outcome, workflowId)
     if (outcome.state === 'acknowledged') {
       if (workflowId !== null && disposition !== 'discarded')
         holdAcceptedInputs(outcome, workflowId)
@@ -1874,6 +1897,21 @@ function startAgentCrdtFollower(
     return released
   }
 
+  function retryReload(workflowId: string, released: Set<string>): void {
+    if (released.size && deferredReload) {
+      const bound = configuredWorkflow(deferredReload.graph, false)
+      if (bound === workflowId) {
+        const owns = pendingLinkInputs(bound)
+        repairConfiguredLinks(
+          bound,
+          (node, slot) =>
+            !matchesInput(released, node, slot) || owns(node, slot),
+        )
+      }
+      if (!deferredReload.inputs.size) deferredReload = null
+    }
+  }
+
   const onUpdate: EventListener = (event) => {
     if (!(event instanceof CustomEvent)) return
     const update = event.detail as ClassifiedDocUpdate
@@ -1895,18 +1933,7 @@ function startAgentCrdtFollower(
     armRefusedDeleteRetry(outcome)
     drainRejectedOps(update.workflowId)
     settleCatchUpProjection(update, outcome)
-    if (released.size && deferredReload) {
-      const bound = configuredWorkflow(deferredReload.graph, false)
-      if (bound === update.workflowId) {
-        const owns = pendingLinkInputs(bound)
-        repairConfiguredLinks(
-          bound,
-          (node, slot) =>
-            !released.has(linkInputKey(node, slot)) || owns(node, slot),
-        )
-      }
-      if (!deferredReload.inputs.size) deferredReload = null
-    }
+    retryReload(update.workflowId, released)
     notifyAppliedUpdate(update, outcome, events)
     const nodes = outcome.nodes
     const created = outcome.applied ? outcome.createdNodeIds : []
@@ -1949,6 +1976,14 @@ function startAgentCrdtFollower(
     lastFrameType.value = event.type
     recordDevEvent('doc_ops_result', event.detail ?? null)
   }
+  function retireWorkflowEdits(workflowId: string): void {
+    if (workflowId === subscribedWorkflowId.value) deferredReload = null
+    acceptedInputs.delete(workflowId)
+    const retiredDropped = workflowsWithUnsentIntent.delete(workflowId)
+    forgetUnacknowledgedOps(workflowId)
+    if (unresolvedEdits.delete(workflowId) || retiredDropped) recordUnsynced()
+  }
+
   const onDocReset: EventListener = (event) => {
     const detail =
       event instanceof CustomEvent
@@ -1956,12 +1991,7 @@ function startAgentCrdtFollower(
         : undefined
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
-    if (detail.workflowId === subscribedWorkflowId.value) deferredReload = null
-    acceptedInputs.delete(detail.workflowId)
-    const retiredDropped = workflowsWithUnsentIntent.delete(detail.workflowId)
-    forgetUnacknowledgedOps(detail.workflowId)
-    if (unresolvedEdits.delete(detail.workflowId) || retiredDropped)
-      recordUnsynced()
+    retireWorkflowEdits(detail.workflowId)
     if (!isBoundWorkflow(detail.workflowId)) return
     acknowledgedSeqs.delete(detail.workflowId)
     lifecycle.clearForNewDocument()
@@ -2142,12 +2172,11 @@ function startAgentCrdtFollower(
     if (deferredReload?.graph === graph) deferredReload = null
     const bound = configuredWorkflow(graph, restoreHistory)
     if (bound === null) return
-    const inputs = new Set<string>()
-    for (const [key, seq] of acceptedInputs.get(bound) ?? []) {
-      if (seq > bridge.lastSequence) inputs.add(key)
-    }
+    const inputs = protectedInputs(bound)
     deferredReload = inputs.size ? { graph, inputs } : null
-    repairConfiguredLinks(bound, pendingLinkInputs(bound))
+    repairConfiguredLinks(bound, (node, slot) =>
+      matchesInput(inputs, node, slot),
+    )
   }
   function repairConfiguredLinks(bound: string, owns: OwnsLinkInput): void {
     const repairWasHeld = projection.hasRecordedRepair(bound)

@@ -626,7 +626,7 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  async function reloadAcceptedConnect() {
+  async function reloadAcceptedConnect({ pending = false, grow = false } = {}) {
     const graph = fromPartial<LGraph>({})
     let current = graph
     const { unmount, enqueue } = mountFollower('wf-1', true, () => current)
@@ -647,26 +647,31 @@ describe('useAgentCrdtFollower', () => {
         link_type: 'IMAGE',
         link_id: 1,
         to_node: 2,
-        to_slot: 0,
+        ...(grow
+          ? { to_slot: null, grow: { name: 'image_2', type: 'IMAGE' } }
+          : { to_slot: 0 }),
       },
     ])
     await Promise.resolve()
     const [, , ops] = clientState.sendOps.mock.lastCall!
-    dispatchFrame('doc_ops_result', {
-      workflowId: 'wf-1',
-      ok: true,
-      seq: 42,
-      applied: [ops[0].op_id],
-      skipped: [],
-    })
+    const acknowledge = () =>
+      dispatchFrame('doc_ops_result', {
+        workflowId: 'wf-1',
+        ok: true,
+        seq: 42,
+        applied: [ops[0].op_id],
+        skipped: [],
+      })
 
+    if (!pending) acknowledge()
     reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
 
     expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
-      true,
+      !grow,
     )
     onTestFinished(unmount)
     return {
+      acknowledge,
       graph,
       enqueue,
       switchGraph() {
@@ -674,6 +679,16 @@ describe('useAgentCrdtFollower', () => {
       },
       echo() {
         projectionState.reconcileLinks.mockClear()
+        if (grow)
+          bridge().follower.doc.getMap = () => ({
+            toJSON: () => ({}),
+            get: (id) =>
+              id === '2'
+                ? new Map([
+                    ['inputs', [{ name: 'image_1' }, { name: 'image_2' }]],
+                  ])
+                : undefined,
+          })
         bridge().lastSequence = 42
         dispatchFrame('doc_update', {
           workflowId: 'wf-1',
@@ -684,6 +699,34 @@ describe('useAgentCrdtFollower', () => {
       },
     }
   }
+
+  it('retries a pre-ack reload when the echo follows acknowledgement', async () => {
+    const { acknowledge, echo } = await reloadAcceptedConnect({ pending: true })
+    acknowledge()
+    echo()
+    expect(projectionState.reconcileLinks).toHaveBeenCalledTimes(1)
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+  })
+  it('retries a pre-ack reload when acknowledgement follows the echo', async () => {
+    const { acknowledge, echo } = await reloadAcceptedConnect({ pending: true })
+    echo()
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+    acknowledge()
+    expect(projectionState.reconcileLinks).toHaveBeenCalledTimes(1)
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+  })
+  it('resolves the grown input by name when its echo assigns a slot', async () => {
+    const { echo } = await reloadAcceptedConnect({ grow: true })
+    echo()
+    const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
+    expect(owns?.('2', 1)).toBe(false)
+    expect(owns?.('2', 0)).toBe(true)
+    expect(owns?.('3', 1)).toBe(true)
+  })
   it('retries only the reloaded input on its own connect echo', async () => {
     const { echo } = await reloadAcceptedConnect()
     echo()

@@ -491,7 +491,7 @@ function addInteriorWidget(
   interiors.set(definitionId, nodes)
 }
 
-/** The `node:slot` document inputs the batch's link ops address. */
+/** Root inputs by document slot, or by name until a grow has a slot. */
 export function addressedLinkInputs(ops: readonly Op[]): Set<string> {
   const inputs = new Set<string>()
   for (const op of ops) {
@@ -501,10 +501,16 @@ export function addressedLinkInputs(ops: readonly Op[]): Set<string> {
       typeof op.to_slot === 'number'
     )
       inputs.add(linkInputKey(String(op.to_node), op.to_slot))
+    else if (op.op === 'connect')
+      inputs.add(grownInputKey(String(op.to_node), op.grow.name))
   }
   return inputs
 }
 
 export function linkInputKey(nodeId: string, slot: number): string {
   return `${nodeId}:${slot}`
+}
+
+export function grownInputKey(nodeId: string, name: string): string {
+  return JSON.stringify([nodeId, name])
 }

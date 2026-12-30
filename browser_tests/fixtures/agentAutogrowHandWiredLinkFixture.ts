@@ -198,6 +198,7 @@ async function readImageInputs(page: Page) {
 async function setUpFixture(
   page: Page,
   holdUpdates: boolean,
+  holdConnect: boolean,
   controlledClock: boolean,
   crdtDebugEnabled: boolean,
 ) {
@@ -222,7 +223,7 @@ async function setUpFixture(
     page,
     WORKFLOW_ID,
     host,
-    'apply',
+    holdConnect ? 'hold' : 'apply',
     deliverUpdate,
   )
   await hostSocket.install()
@@ -293,6 +294,10 @@ async function setUpFixture(
       ])
   })
 
+  const beforeConnect = await page.evaluate(
+    async () => (await window.app!.graphToPrompt()).workflow,
+  )
+
   await test.step('the user hand-wires a source into the free slot on the live canvas', async () => {
     const freeIndex = await page.evaluate((id) => {
       const node = window.app!.graph.getNodeById(id)!
@@ -335,6 +340,7 @@ async function setUpFixture(
     host,
     hostSocket,
     deliverUpdate,
+    beforeConnect,
     releaseUpdates() {
       holding = false
       for (const send of queued.splice(0)) send()
@@ -401,20 +407,23 @@ async function sendSecondTurnAndReconnectFirstSlot(
 }
 
 export const autogrowHandWiredLinkTest = test.extend<{
+  holdConnect: boolean
   holdImageUpdates: boolean
   controlledClock: boolean
   autogrowHandWiredLink: AutogrowHandWiredLinkContext
 }>({
+  holdConnect: [false, { option: true }],
   holdImageUpdates: [false, { option: true }],
   controlledClock: [false, { option: true }],
   autogrowHandWiredLink: async (
-    { page, holdImageUpdates, controlledClock, crdtDebugEnabled },
+    { page, holdConnect, holdImageUpdates, controlledClock, crdtDebugEnabled },
     use,
   ) => {
     await use(
       await setUpFixture(
         page,
         holdImageUpdates,
+        holdConnect,
         controlledClock,
         crdtDebugEnabled,
       ),
