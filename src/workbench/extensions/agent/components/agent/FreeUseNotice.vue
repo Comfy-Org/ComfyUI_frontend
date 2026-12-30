@@ -19,7 +19,7 @@ const { isAuthInitialized } = useCurrentUser()
 const dismissed = useSafeLocalStorage(
   () => StorageKeys.agentFreeUseNoticeDismissed(getAccountStorageScope()),
   false,
-  { writeDefaults: false, listenToStorageChanges: false },
+  { writeDefaults: false, listenToStorageChanges: false, flush: 'sync' },
 )
 
 const visible = computed(() => isAuthInitialized.value && !dismissed.value)

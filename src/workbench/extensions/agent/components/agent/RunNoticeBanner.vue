@@ -28,7 +28,7 @@ const emit = defineEmits<{ showTarget: []; newChat: [] }>()
 const dismissed = useSafeLocalStorage(
   () => StorageKeys.agentRunNoticeDismissed(getAccountStorageScope()),
   false,
-  { writeDefaults: false, listenToStorageChanges: false },
+  { writeDefaults: false, listenToStorageChanges: false, flush: 'sync' },
 )
 const contextMessages = {
   mismatch: 'agent.viewingDifferentWorkflow',

@@ -35,6 +35,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     {
       writeDefaults: false,
       listenToStorageChanges: false,
+      flush: 'sync',
       serializer: {
         read: (value) => {
           try {

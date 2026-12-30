@@ -100,7 +100,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const hasEverOpened = useSafeLocalStorage(
     () => StorageKeys.agentPanelDiscovered(getAccountStorageScope()),
     false,
-    { writeDefaults: false, listenToStorageChanges: false },
+    { writeDefaults: false, listenToStorageChanges: false, flush: 'sync' },
   )
   const gateSettled = ref(false)
   const heldSendGate = ref<HeldGate | null>(null)

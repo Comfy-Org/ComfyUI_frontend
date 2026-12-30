@@ -141,6 +141,36 @@ describe('agentRunModeStore', () => {
     },
   )
 
+  it('writes a saved preference to the account that saved it when the account switches in the same tick', async () => {
+    distribution.isCloud = true
+    setStorageAccountSubject('user-1')
+    onTestFinished(() => {
+      distribution.isCloud = false
+      setStorageAccountSubject(undefined)
+    })
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      jsonResponse(404, { error: 'not found' }),
+    )
+    const store = useAgentRunModeStore()
+    store.onUserSaved(() => setStorageAccountSubject('user-2'))
+
+    await store.save('auto', null)
+    await nextTick()
+
+    expect(
+      JSON.parse(
+        localStorage.getItem(
+          StorageKeys.agentRunModePreference('user-1:personal'),
+        ) ?? 'null',
+      ),
+    ).toEqual({ mode: 'auto', credit_limit: null })
+    expect(
+      localStorage.getItem(
+        StorageKeys.agentRunModePreference('user-2:personal'),
+      ),
+    ).toBeNull()
+  })
+
   it('loads the server preference as the source of truth', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 }),

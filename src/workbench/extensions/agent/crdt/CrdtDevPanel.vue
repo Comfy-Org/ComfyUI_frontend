@@ -318,7 +318,7 @@ const simulation = shallowRef<MergeSimulation | null>(null)
 const testerNote = useSafeLocalStorage(
   () => StorageKeys.agentCrdtNote(getAccountStorageScope()),
   '',
-  { writeDefaults: false, listenToStorageChanges: false },
+  { writeDefaults: false, listenToStorageChanges: false, flush: 'sync' },
 )
 
 function selectScenario(id: string) {
