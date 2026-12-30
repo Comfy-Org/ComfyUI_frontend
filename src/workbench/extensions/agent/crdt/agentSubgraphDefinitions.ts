@@ -481,7 +481,7 @@ function isLaterStamp(candidate: unknown, current: unknown): boolean {
 /** Interior ids the document deleted and then added again. */
 export function readReaddedInteriors(
   doc: Y.Doc,
-  { beforeRootRemoval = false }: { beforeRootRemoval?: boolean } = {},
+  beforeRootRemoval?: (definitionId: string, key: string) => boolean,
 ): Map<string, Set<string>> {
   const result = new Map<string, Set<string>>()
   someDefinition(doc, (definition) => {
@@ -491,7 +491,10 @@ export function readReaddedInteriors(
     const ids = new Set<string>()
     for (const [key, item] of nodes._map)
       if (!item.deleted && hasDeletedPredecessor(item)) {
-        if (beforeRootRemoval && firstAddedAfterRootRemoval(doc, key, item))
+        if (
+          beforeRootRemoval?.(id, key) &&
+          firstAddedAfterRootRemoval(doc, key, item)
+        )
           continue
         ids.add(key)
       }

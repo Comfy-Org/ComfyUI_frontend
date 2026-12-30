@@ -299,10 +299,10 @@ function rootNode(id: number): GraphOperation {
   }
 }
 
-function interiorSink(id: number, pos: number[]): GraphOperation {
+function interiorSink(id: number, pos: number[], host = '1'): GraphOperation {
   return {
     op: 'add_node',
-    path: ['1'],
+    path: [host],
     node_id: id,
     class_type: 'sink',
     pos,
@@ -1629,8 +1629,12 @@ describe.for([false, true])('reopen with reversed traversal %s', (reverse) => {
     expect(Number(sink.inputs[0].link)).toBe(41)
   })
 
-  it('keeps a renumbered stamped prompt after another definition deletes its colliding id and its host is deleted', () => {
+  function promptAfterCollision(undo: boolean) {
     const s = start(['prompt', 'sink'], { otherDefinition: true })
+    if (undo) {
+      apply(s, rootNode(50), 0)
+      apply(s, { op: 'delete_node', node_id: 50, removed_links: [] }, 1)
+    }
     const otherInstance = s.graph.getNodeById(toNodeId(2)) as SubgraphNode
     const otherId = otherInstance.subgraph.id
     apply(
@@ -1649,27 +1653,24 @@ describe.for([false, true])('reopen with reversed traversal %s', (reverse) => {
           outputs: [],
         },
       },
-      1,
+      3,
     )
-    apply(
-      s,
-      {
-        op: 'add_node',
-        path: ['2'],
-        node_id: 50,
-        class_type: 'prompt',
+    const prompt: GraphOperation = {
+      op: 'add_node',
+      path: ['2'],
+      node_id: 50,
+      class_type: 'prompt',
+      pos: [100, 500],
+      node: {
+        id: 50,
+        type: 'prompt',
         pos: [100, 500],
-        node: {
-          id: 50,
-          type: 'prompt',
-          pos: [100, 500],
-          inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
-          outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
-          widgets_values: [5],
-        },
+        inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
+        outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+        widgets_values: [5],
       },
-      2,
-    )
+    }
+    apply(s, prompt, 4)
     reopen(s)
     const autosaved = s.graph.serialize()
     traverse(autosaved.definitions?.subgraphs)
@@ -1684,62 +1685,139 @@ describe.for([false, true])('reopen with reversed traversal %s', (reverse) => {
     apply(
       s,
       { op: 'delete_node', path: ['1'], node_id: 50, removed_links: [] },
-      3,
-    )
-    subgraph.remove(subgraph.nodes.find((n) => n.pos[1] === 600)!)
-    apply(s, { op: 'delete_node', node_id: 1, removed_links: [] }, 4)
-    s.graph.remove(s.graph.getNodeById(toNodeId(1))!)
-    apply(
-      s,
-      { op: 'delete_node', path: ['2'], node_id: 8, removed_links: [] },
       5,
     )
-    otherSubgraph.remove(otherSubgraph.nodes.find((n) => n.type === 'sink')!)
-    reopen(s)
-    expect(otherSubgraph.nodes.filter((n) => n.type === 'prompt')).toHaveLength(
-      1,
-    )
-  })
+    subgraph.remove(subgraph.nodes.find((n) => n.pos[1] === 600)!)
+    if (undo) {
+      apply(
+        s,
+        { op: 'delete_node', path: ['2'], node_id: 50, removed_links: [] },
+        6,
+      )
+      apply(s, prompt, 7)
+      apply(s, interiorSink(60, [900, 900], '2'), 8)
+      apply(
+        s,
+        { op: 'delete_node', path: ['2'], node_id: 60, removed_links: [] },
+        9,
+      )
+    } else {
+      apply(s, { op: 'delete_node', node_id: 1, removed_links: [] }, 6)
+      s.graph.remove(s.graph.getNodeById(toNodeId(1))!)
+      apply(
+        s,
+        { op: 'delete_node', path: ['2'], node_id: 8, removed_links: [] },
+        7,
+      )
+      otherSubgraph.remove(otherSubgraph.nodes.find((n) => n.type === 'sink')!)
+    }
+    return { s, otherSubgraph }
+  }
+  it.for([false, true])(
+    'keeps a renumbered prompt after another definition frees its id (undo %s)',
+    (undo) => {
+      const { s, otherSubgraph } = promptAfterCollision(undo)
+      reopen(s)
+      expect(
+        otherSubgraph.nodes.filter((n) => n.type === 'prompt'),
+      ).toHaveLength(1)
+    },
+  )
 
-  it('keeps a moved seed separate from a redone peer sink', () => {
-    const s = start(['prompt', 'sink'])
+  function redoneSink(history: string) {
+    const s = start(['prompt', 'sink'], {
+      otherDefinition: history === 'other',
+    })
     const seed = s.subgraph.nodes.find((n) => n.type === 'sink')!
     seed.pos = [100, 500]
     const del = { op: 'delete_node' as const, node_id: 50, removed_links: [] }
     const add = interiorSink(50, [100, 500])
 
-    apply(s, rootNode(50), 1)
-    apply(s, interiorSink(60, [900, 900]), 2)
-    apply(s, { ...del, path: ['1'], node_id: 60 }, 3)
-    apply(s, del, 4)
-    apply(s, add, 5)
-    apply(s, { ...del, path: ['1'] }, 6)
-    apply(s, add, 7)
+    apply(s, interiorSink(60, [900, 900]), 0)
+    apply(s, { ...del, path: ['1'], node_id: 60 }, 1)
+    if (history === 'prior') {
+      apply(s, interiorSink(50, [900, 900]), 2)
+      apply(s, { ...del, path: ['1'] }, 3)
+    }
+    if (history === 'other') {
+      apply(s, interiorSink(50, [900, 900], '2'), 3)
+      apply(s, { ...del, path: ['2'] }, 4)
+    } else {
+      apply(s, rootNode(50), 4)
+      apply(s, del, 5)
+    }
+    if (history === 'writer') {
+      const doc = new Y.Doc()
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(s.hostDoc))
+      s.hostDoc = doc
+    }
+    apply(s, add, 6)
+    apply(s, { ...del, path: ['1'] }, 7)
+    apply(s, add, 8)
     traverse(s.subgraph.nodes)
 
-    const send = reopen(s)
-    apply(
-      s,
-      {
-        op: 'connect',
-        path: ['1'],
-        link_id: 40,
-        from_node: 7,
-        from_slot: 0,
-        to_node: 50,
-        to_slot: 0,
-        link_type: 'NUMBER',
-      },
-      8,
-    )
-    send()
+    return { s, seed }
+  }
+  it.for(['root', 'prior', 'writer', 'other'])(
+    'keeps a moved seed separate from a redone peer sink (%s)',
+    (history) => {
+      const { s, seed } = redoneSink(history)
+      const send = reopen(s)
+      apply(
+        s,
+        {
+          op: 'connect',
+          path: ['1'],
+          link_id: 40,
+          from_node: 7,
+          from_slot: 0,
+          to_node: 50,
+          to_slot: 0,
+          link_type: 'NUMBER',
+        },
+        9,
+      )
+      send()
 
-    expect(seed.inputs[0].link).toBeNull()
-    expect(s.subgraph.nodes.filter((n) => n.type === 'sink')).toHaveLength(2)
-    expect(
-      s.subgraph.nodes.some(
-        (n) => n !== seed && Number(n.inputs[0].link) === 40,
-      ),
-    ).toBe(true)
-  })
+      expect(seed.inputs[0].link).toBeNull()
+      expect(s.subgraph.nodes.filter((n) => n.type === 'sink')).toHaveLength(2)
+      expect(
+        s.subgraph.nodes.some(
+          (n) => n !== seed && Number(n.inputs[0].link) === 40,
+        ),
+      ).toBe(true)
+    },
+  )
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5098159382
+it('retains the local sink when a peer reuses its link id then deletes its sink', () => {
+  const s = start(['prompt', 'sink'])
+  const [prompt, sink] = s.subgraph.nodes
+  const link = prompt.connect(0, sink, 0)!
+  const id = Number(link.id)
+  apply(s, interiorSink(50, [600, 600]), 1)
+  apply(
+    s,
+    {
+      op: 'connect',
+      path: ['1'],
+      link_id: id,
+      from_node: 7,
+      from_slot: 0,
+      to_node: 50,
+      to_slot: 0,
+      link_type: 'NUMBER',
+    },
+    2,
+  )
+  const send = reopen(s)
+  expect(s.subgraph.nodes.filter((n) => n.type === 'sink')).toHaveLength(2)
+  apply(
+    s,
+    { op: 'delete_node', path: ['1'], node_id: 50, removed_links: [id] },
+    3,
+  )
+  send()
+  expect(s.subgraph.nodes.filter((n) => n.type === 'sink')).toEqual([sink])
 })

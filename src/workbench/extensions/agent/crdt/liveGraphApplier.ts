@@ -3345,14 +3345,20 @@ export class LiveGraphApplier {
         key: string,
       ) => stampKeyOf(stamps.get(JSON.stringify([kind, definitionId, key])))
       const recovered = nodes?.get(definitionId) ?? new Set<string>()
+      const removedElsewhere = removedOutside(doc, removed, definitionId)
       const mapping = this.recoveredInteriorPairing(definitionId, {
-        docInteriors: readDocInteriors(doc, definitionId, types),
+        docInteriors: readDocInteriors(
+          doc,
+          definitionId,
+          types,
+          removedElsewhere,
+        ),
         recovered,
         liveNodes: subgraph.nodes,
         stampOf: (key) => stampOf('interior_node_order', key),
         takenElsewhere: nodeIdsOutside(graph.rootGraph, definitionId),
         removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
-        removedElsewhere: removedOutside(doc, removed, definitionId),
+        removedElsewhere,
         evidenceOf: (node, pairs) =>
           linkedInteriors(subgraph, node, {
             linksById: linkIndex(definitionId),
@@ -4904,14 +4910,21 @@ function readDocInteriors(
   doc: Y.Doc | undefined,
   definitionId: string,
   docTypes: ReadonlyMap<string, string | undefined>,
+  removedElsewhere?: ReadonlyMap<string, StampKey | undefined>,
 ): DocInterior[] {
   const records = doc && readSubgraphInteriorNodes(doc).get(definitionId)
   const stamps = doc?.getMap<unknown>('__stamps')
   const fixed = doc
     ? readReaddedPositionalInteriors(doc, definitionId)
     : new Set<string>()
+  // An older root deletion cannot rule out undo after a later collision
+  // with another definition. Use the same removal as the pairing pass.
   const readded = doc
-    ? readReaddedInteriors(doc, { beforeRootRemoval: true }).get(definitionId)
+    ? readReaddedInteriors(doc, (host, key) => {
+        if (host !== definitionId) return false
+        const root = stampKeyOf(stamps?.get(JSON.stringify(['node', key])))
+        return !isLaterRemoval(removedElsewhere?.get(key), root)
+      }).get(definitionId)
     : undefined
   return [...docTypes].map(([id, type]) => {
     const record = records?.get(id)
@@ -5202,6 +5215,12 @@ class InteriorPairing {
     return (
       interior.readded === true &&
       !this.removedMayBeRenumbered &&
+      // A redo can reuse a freed id and even the position of a moved seed.
+      // A surviving seed still needs the only live node of its type.
+      !(
+        this.docs.some((doc) => !doc.stamped && doc.type === node.type) &&
+        this.lives.every((live) => live === node || live.type !== node.type)
+      ) &&
       String(node.id) !== interior.id
     )
   }
@@ -5256,7 +5275,26 @@ class InteriorPairing {
           )
         }),
       )
-      if (node) this.pair(interior, node)
+      if (!node) continue
+      // A local connection can reuse the peer's link id. Keep a unique
+      // matching seed when the peer's endpoint is at a different position.
+      if (interior.stamped && !interiorEvidence(interior, node)) {
+        const seed = only(
+          this.docs.filter(
+            (doc) => !doc.stamped && interiorEvidence(doc, node) > 0,
+          ),
+        )
+        if (
+          seed &&
+          only(
+            this.lives.filter((live) => interiorEvidence(seed, live) > 0),
+          ) === node
+        ) {
+          this.pairUnproven(seed, node)
+          continue
+        }
+      }
+      this.pair(interior, node)
     }
   }
 

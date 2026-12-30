@@ -880,80 +880,100 @@ test.describe(
       })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930
-    test('a redone peer sink takes the next wire instead of a moved seed', async ({
-      browser,
-      agentFlagEnabled,
-    }) => {
-      test.setTimeout(90000)
-      const saved = structuredClone(seed)
-      const definition = saved.definitions.subgraphs[0]
-      const promptLinks = removeInterior(definition, 10)
-      const moved = definition.nodes.find((n) => n.id === LOWER_ID)!
-      moved.id = 15
-      moved.pos[1] += 200
-      saved.last_node_id = definition.state.lastNodeId = 15
-      const doc = agentSubgraphHostDocFor(structuredClone(seed))
-      const add = addSink(LOWER_ID)
-      add.node.id = add.node_id = 50
-      add.pos[1] = add.node.pos[1] = moved.pos[1]
-      doc.apply([
-        {
-          op: add.op,
-          node_id: 50,
-          class_type: add.class_type,
-          pos: add.pos,
-          node: { ...add.node, inputs: [], outputs: [] },
-        },
-      ])
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25930#discussion_r5098159393
+    function reuseSinkId(doc: HostDoc, add: ReturnType<typeof addSink>) {
+      doc.apply([structuredClone(add)])
       doc.apply([
         {
           op: 'delete_node',
           path: [HOST_ID],
-          node_id: 10,
-          removed_links: promptLinks,
+          node_id: 50,
+          removed_links: [],
         },
       ])
-      doc.apply([{ op: 'delete_node', node_id: 50, removed_links: [] }])
-      doc.apply([add])
-      doc.apply([
-        { op: 'delete_node', path: [HOST_ID], node_id: 50, removed_links: [] },
-      ])
-      doc.apply([add])
-      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
-      try {
-        fresh.broadcast(feedSink(doc, 50, 40))
-        await Promise.all(
-          fresh.tabs.map(({ page }) =>
-            expect
-              .poll(
-                () =>
-                  page.evaluate(() =>
-                    window
-                      .app!.canvas.graph!.nodes.filter(
-                        (n) => n.type === 'AgentLatentSink',
-                      )
-                      .map((n) => [
-                        String(n.id) === '15',
-                        n.inputs[0]?.link != null,
-                      ])
-                      .sort(
-                        ([a, fedA], [b, fedB]) =>
-                          Number(a) - Number(b) || Number(fedA) - Number(fedB),
-                      ),
-                  ),
-                { timeout: 15000 },
-              )
-              .toEqual([
-                [false, false],
-                [false, true],
-                [true, false],
-              ]),
-          ),
-        )
-      } finally {
-        await fresh.close()
-      }
-    })
+    }
+    for (const reuse of [undefined, reuseSinkId])
+      test(`a redone peer sink takes the next wire instead of a moved seed (prior reuse ${Boolean(reuse)})`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(90000)
+        const saved = structuredClone(seed)
+        const definition = saved.definitions.subgraphs[0]
+        const promptLinks = removeInterior(definition, 10)
+        const moved = definition.nodes.find((n) => n.id === LOWER_ID)!
+        moved.id = 15
+        moved.pos[1] += 200
+        saved.last_node_id = definition.state.lastNodeId = 15
+        const doc = agentSubgraphHostDocFor(structuredClone(seed))
+        const add = addSink(LOWER_ID)
+        add.node.id = add.node_id = 50
+        add.pos[1] = add.node.pos[1] = moved.pos[1]
+        reuse?.(doc, add)
+        doc.apply([
+          {
+            op: add.op,
+            node_id: 50,
+            class_type: add.class_type,
+            pos: add.pos,
+            node: { ...add.node, inputs: [], outputs: [] },
+          },
+        ])
+        doc.apply([
+          {
+            op: 'delete_node',
+            path: [HOST_ID],
+            node_id: 10,
+            removed_links: promptLinks,
+          },
+        ])
+        doc.apply([{ op: 'delete_node', node_id: 50, removed_links: [] }])
+        doc.apply([add])
+        doc.apply([
+          {
+            op: 'delete_node',
+            path: [HOST_ID],
+            node_id: 50,
+            removed_links: [],
+          },
+        ])
+        doc.apply([add])
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+        try {
+          fresh.broadcast(feedSink(doc, 50, 40))
+          await Promise.all(
+            fresh.tabs.map(({ page }) =>
+              expect
+                .poll(
+                  () =>
+                    page.evaluate(() =>
+                      window
+                        .app!.canvas.graph!.nodes.filter(
+                          (n) => n.type === 'AgentLatentSink',
+                        )
+                        .map((n) => [
+                          String(n.id) === '15',
+                          n.inputs[0]?.link != null,
+                        ])
+                        .sort(
+                          ([a, fedA], [b, fedB]) =>
+                            Number(a) - Number(b) ||
+                            Number(fedA) - Number(fedB),
+                        ),
+                    ),
+                  { timeout: 15000 },
+                )
+                .toEqual([
+                  [false, false],
+                  [false, true],
+                  [true, false],
+                ]),
+            ),
+          )
+        } finally {
+          await fresh.close()
+        }
+      })
 
     for (const { arm, readdedId, layout } of [
       {
