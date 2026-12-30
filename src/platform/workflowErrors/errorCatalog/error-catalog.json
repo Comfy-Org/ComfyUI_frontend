@@ -33,6 +33,9 @@
     "file_not_found": ["errorCatalog.runtimeErrors.file_not_found"],
     "free_tier_exhausted": ["errorCatalog.runtimeErrors.free_tier_exhausted"],
     "generation_stalled": ["errorCatalog.runtimeErrors.generation_stalled"],
+    "google_sign_in_required": [
+      "errorCatalog.runtimeErrors.google_sign_in_required"
+    ],
     "gpu_error": ["errorCatalog.runtimeErrors.gpu_error"],
     "image_alpha_channel": ["errorCatalog.runtimeErrors.image_alpha_channel"],
     "image_not_loaded": [

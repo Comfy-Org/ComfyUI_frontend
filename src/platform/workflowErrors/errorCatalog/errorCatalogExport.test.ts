@@ -58,3 +58,17 @@ it.for(
 )('has English copy at %s', (path) => {
   expect({ errorCatalog }).toHaveProperty(path, expect.stringMatching(/\S/))
 })
+
+it('keeps both runtime and missing-resource copy for missing models', () => {
+  expect(catalog.entries.missing_model).toEqual([
+    'errorCatalog.runtimeErrors.missing_model',
+    'errorCatalog.missingErrors.missing_model',
+  ])
+})
+
+it('keeps runtime and validation copy for unloaded images', () => {
+  expect(catalog.entries.image_not_loaded).toEqual([
+    'errorCatalog.runtimeErrors.image_not_loaded',
+    'errorCatalog.validationErrors.image_not_loaded',
+  ])
+})

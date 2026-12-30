@@ -6850,6 +6850,13 @@
         "toastTitle": "You’ve used all your free runs",
         "toastMessage": "Choose a plan to continue running workflows on Cloud."
       },
+      "google_sign_in_required": {
+        "title": "Free runs need Google sign-in",
+        "message": "Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "Free runs need Google sign-in",
+        "toastMessage": "Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud."
+      },
       "plan_required": {
         "title": "A plan is required",
         "message": "Choose a Cloud plan to run this workflow.",

@@ -7,6 +7,7 @@ import {
 } from './accountPreconditionRouting'
 import type { ErrorResolveContext } from './catalogI18n'
 import { translateCatalogMessage } from './catalogI18n'
+import { GOOGLE_SIGN_IN_REQUIRED_CATALOG_ID } from './catalogIds'
 import { resolveRuntimeCatalogCopy } from './runtimeErrorCopy'
 import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
 import type { ResolvedErrorMessage, RunErrorMessageSource } from './types'
@@ -58,6 +59,7 @@ function partialBatchLine(
 function resolveCloudRefusal(error: unknown): ResolvedErrorMessage | undefined {
   if (promptErrorNeedsGoogleSignIn(error)) {
     return {
+      catalogId: GOOGLE_SIGN_IN_REQUIRED_CATALOG_ID,
       displayTitle: t('subscription.plansLink.runRefusedGoogleSignInTitle'),
       displayMessage: t('subscription.plansLink.runRefusedGoogleSignIn'),
     }

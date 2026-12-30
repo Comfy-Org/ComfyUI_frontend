@@ -74,6 +74,7 @@ it('preserves the Google sign-in reason when the plans dialog cannot open', () =
     details: '',
   }
   expect(resolvePromptErrorMessage(error, { isCloud: true })).toMatchObject({
+    catalogId: 'google_sign_in_required',
     displayTitle: 'Free runs need Google sign-in',
     displayMessage: expect.stringContaining('Sign in with Google'),
   })

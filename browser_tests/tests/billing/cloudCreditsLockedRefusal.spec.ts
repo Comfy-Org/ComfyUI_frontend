@@ -395,7 +395,9 @@ test.describe('Run refused without a plan', { tag: '@cloud' }, () => {
       )
     })
 
-    test('explains that the owner has used all free runs', async ({ page }) => {
+    test('shows the plan requirement even when the free balance is zero', async ({
+      page,
+    }) => {
       await runAndGetRefused(page, true)
 
       const dialog = page.getByTestId('platform-plans-link-dialog')
