@@ -527,65 +527,118 @@ test.describe(
     )
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5066234258
-    reconnectTest(
-      'a queued prompt withdrawn by Skip keeps a newer draft and is not resent after a later consent',
-      async ({
-        agentPanel,
-        postedMessages,
-        acceptedTurns,
-        getAgentSocket,
-        page,
-        reconnect,
-      }) => {
-        const { complete } = await reconnect(false)
-        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
-        const draft = 'Explain a different workflow'
-        await agentPanel.composer.fill(draft)
-        await complete()
-        await agentPanel.consentRejectButton.click()
-        await expect(agentPanel.consentDialog).toBeHidden()
-        await expect(agentPanel.composer).toHaveText(draft)
-        await expect(queue).toContainText(QUEUED_PROMPT)
-        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+    for (const order of ['before', 'after'] as const) {
+      reconnectTest(
+        `a queued prompt withdrawn by Skip keeps a newer draft and is not resent after a later consent (completion frames ${order} 202)`,
+        async ({
+          agentPanel,
+          postedMessages,
+          acceptedTurns,
+          getAgentSocket,
+          page,
+          reconnect,
+        }) => {
+          const { complete } = await reconnect(false)
+          const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+          const draft = 'Explain a different workflow'
+          const expectHeldPrompt = async () => {
+            const row = queue.locator('[data-status]')
+            await expect(row).toHaveCount(1)
+            await expect(row).toHaveAttribute('data-status', 'held')
+            await expect(row).toContainText(QUEUED_PROMPT)
+          }
+          await agentPanel.composer.fill(draft)
+          await complete()
+          await agentPanel.consentRejectButton.click()
+          await expect(agentPanel.consentDialog).toBeHidden()
+          await expect(agentPanel.composer).toHaveText(draft)
+          await expectHeldPrompt()
+          expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
 
-        await consentCanBeGivenLater(page)
-        await agentPanel.sendButton.click()
-        await agentPanel.consentAcceptButton.click()
-        await expect
-          .poll(() => postedContents(postedMessages))
-          .toEqual([RUNNING_PROMPT, draft])
-        await expect.poll(() => acceptedTurns.length).toBe(2)
-        pushAgentEvent(await getAgentSocket(), {
-          type: 'agent_message_done',
-          data: {
-            message_id: acceptedTurns[1].message_id,
-            thread_id: acceptedTurns[1].thread_id,
-          },
-        })
-        await expect(agentPanel.stopButton).toBeHidden()
-        const settledAt = Date.now()
-        await expect
-          .poll(() => Date.now() - settledAt)
-          .toBeGreaterThanOrEqual(1500)
-        expect(queuedSends(postedMessages)).toBe(0)
-        await expect(queue).toContainText(QUEUED_PROMPT)
-        await expect(
-          queue.getByText(enMessages.agent.queue.held),
-        ).toBeAttached()
-
-        await test.step('editing and sending the held prompt sends it once', async () => {
-          await queue
-            .getByRole('button', { name: enMessages.agent.queue.edit })
-            .click()
-          await expect(agentPanel.composer).toHaveText(QUEUED_PROMPT)
+          await consentCanBeGivenLater(page)
+          let release!: () => void
+          const ack = new Promise<void>((resolve) => {
+            release = resolve
+          })
+          const turn = { ...acceptedTurns[0], message_id: 'draft-turn' }
+          await page.route('**/api/agent/threads/*/messages', async (route) => {
+            if (
+              route.request().method() !== 'POST' ||
+              postedMessages.length !== 1
+            )
+              return route.fallback()
+            postedMessages.push(route.request().postData() ?? '')
+            acceptedTurns.push(turn)
+            await ack
+            await route.fulfill({ ...jsonRoute(turn), status: 202 })
+          })
           await agentPanel.sendButton.click()
+          await agentPanel.consentAcceptButton.click()
           await expect
             .poll(() => postedContents(postedMessages))
-            .toEqual([RUNNING_PROMPT, draft, QUEUED_PROMPT])
-          await expect(queue).toHaveCount(0)
-        })
-      },
-    )
+            .toEqual([RUNNING_PROMPT, draft])
+          await expect(agentPanel.sendingSpinner).toBeVisible()
+          await expectHeldPrompt()
+          const socket = await getAgentSocket()
+          const { message_id, thread_id } = turn
+          const delta = 'Here is the other workflow'
+          const reply = agentPanel.root.getByText(delta)
+          const progress = () =>
+            pushAgentEvent(socket, {
+              type: 'agent_message_delta',
+              data: { message_id, thread_id, delta },
+            })
+          const finish = () =>
+            pushAgentEvent(socket, {
+              type: 'agent_message_done',
+              data: { message_id, thread_id },
+            })
+          const deliver = {
+            before: async () => {
+              progress()
+              finish()
+              await expect(agentPanel.sendingSpinner).toBeVisible()
+              await expect(reply).toBeHidden()
+              await expectHeldPrompt()
+              release()
+            },
+            after: async () => {
+              release()
+              await expect(agentPanel.sendingSpinner).toBeHidden()
+              progress()
+              await expect(reply).toBeVisible()
+              finish()
+            },
+          }
+          await deliver[order]()
+          await expect(reply).toBeVisible()
+          await expect(agentPanel.sendingSpinner).toBeHidden()
+          await expect(agentPanel.stopButton).toBeHidden()
+          await expectHeldPrompt()
+          const settledAt = Date.now()
+          await expect
+            .poll(() => Date.now() - settledAt)
+            .toBeGreaterThanOrEqual(1500)
+          expect(queuedSends(postedMessages)).toBe(0)
+          await expectHeldPrompt()
+          await expect(
+            queue.getByText(enMessages.agent.queue.held),
+          ).toBeAttached()
+
+          await test.step('editing and sending the held prompt sends it once', async () => {
+            await queue
+              .getByRole('button', { name: enMessages.agent.queue.edit })
+              .click()
+            await expect(agentPanel.composer).toHaveText(QUEUED_PROMPT)
+            await agentPanel.sendButton.click()
+            await expect
+              .poll(() => postedContents(postedMessages))
+              .toEqual([RUNNING_PROMPT, draft, QUEUED_PROMPT])
+            await expect(queue).toHaveCount(0)
+          })
+        },
+      )
+    }
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26121#discussion_r5066234258
     reconnectTest(
