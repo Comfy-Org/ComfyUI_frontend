@@ -22,6 +22,7 @@ export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
   isLoading: MaybeRefOrGetter<boolean> = false,
   more?: MoreAssets,
+  hasError: MaybeRefOrGetter<boolean> = false,
 ) {
   const openAsset = shallowRef<AssetItem | null>(null)
   let lastIndex = -1
@@ -47,9 +48,10 @@ export function useAssetDetails(
       index,
       () => toValue(assets).length,
       () => toValue(isLoading),
+      () => toValue(hasError),
       () => toValue(assets)[index.value],
     ],
-    ([current, length, loading]) => {
+    ([current, length, loading, failed]) => {
       if (!openAsset.value) return
       if (current !== -1) {
         lastIndex = current
@@ -64,8 +66,11 @@ export function useAssetDetails(
         heldThroughReload = true
         return
       }
-      if (length === 0) close()
-      else if (!heldThroughReload) show(neighbor(toValue(assets)))
+      if (length === 0) {
+        if (!failed) close()
+      } else if (!heldThroughReload) {
+        show(neighbor(toValue(assets)))
+      }
     },
   )
 

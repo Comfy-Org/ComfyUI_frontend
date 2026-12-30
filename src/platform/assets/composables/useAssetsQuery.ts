@@ -48,6 +48,7 @@ function assetsQueryInternal(
   let loadGeneration = 0
   const morePages = ref(true)
   const isComplete = ref(false)
+  const hasError = ref(false)
   const backingOff = refAutoReset(false, BACKOFF_MS)
   const hasMore = computed(() => morePages.value && !backingOff.value)
   const items = ref<AssetItem[]>([])
@@ -207,6 +208,7 @@ function assetsQueryInternal(
     await preempt(async () => {
       morePages.value = true
       isComplete.value = false
+      hasError.value = false
       nextCursor = undefined
       seenCursors.clear()
       items.value = []
@@ -239,6 +241,7 @@ function assetsQueryInternal(
 
   function handleFetchError(error: unknown, signal?: AbortSignal) {
     if (isAbortError(error)) return
+    hasError.value = true
     onError('asset fetch failed', error)
     if (!signal?.aborted) backingOff.value = true
   }
@@ -261,6 +264,7 @@ function assetsQueryInternal(
       return
     }
     if (!resp.ok) {
+      hasError.value = true
       onError('asset request failed', resp)
       if (resp.status === 429 || resp.status >= 500) backingOff.value = true
       else morePages.value = false
@@ -275,21 +279,25 @@ function assetsQueryInternal(
       onError('failed to decode asset json response', e)
     }
     if (!jsonresp) {
+      hasError.value = true
       morePages.value = false
       return
     }
 
     const parseResult = assetResponseSchema.safeParse(jsonresp)
     if (!parseResult.success) {
+      hasError.value = true
       onError('Failed to parse asset response', fromZodError(parseResult.error))
       morePages.value = false
       return
     }
+    hasError.value = false
     return parseResult.data
   }
 
   void loadMore()
   return {
+    hasError,
     hasMore,
     invalidate,
     isComplete,
@@ -317,6 +325,7 @@ export function useAssetsQuery(
 ): PagedList<AssetItem> {
   const list = getPagedList(params, sharedState)
   return {
+    hasError: list.hasError,
     hasMore: list.hasMore,
     isComplete: list.isComplete,
     isLoading: list.isLoading,

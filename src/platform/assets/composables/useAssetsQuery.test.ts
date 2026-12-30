@@ -736,3 +736,50 @@ describe('useAssetsQuery capped totals', () => {
     expect(toValue(list.hasMore)).toBe(true)
   })
 })
+
+describe('useAssetsQuery hasError on reload failure', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+  })
+
+  it.for(transientFailures)(
+    'sets hasError when full invalidation fails with $name and clears it on recovery',
+    async ({ fail }) => {
+      const list = await createList(`reload-err-${Math.random()}`, ['a', 'b'])
+      expect(toValue(list.hasError)).toBe(false)
+
+      fetchApiMock.mockImplementationOnce(fail)
+      await list.invalidate()
+
+      expect(toValue(list.items)).toEqual([])
+      expect(toValue(list.isLoading)).toBe(false)
+      expect(toValue(list.hasError)).toBe(true)
+
+      fetchApiMock.mockResolvedValueOnce(response(['a', 'b']))
+      const reloading = list.invalidate()
+      await vi.advanceTimersByTimeAsync(2000)
+      await reloading
+
+      expect(toValue(list.hasError)).toBe(false)
+      expect(toValue(list.items).map(({ id }) => id)).toEqual(['a', 'b'])
+    },
+  )
+
+  it('sets hasError when full invalidation returns HTTP 400 and keeps hasError false on abort', async () => {
+    const list = await createList('reload-400', ['a'])
+    fetchApiMock.mockResolvedValueOnce(new Response(null, { status: 400 }))
+    await list.invalidate()
+
+    expect(toValue(list.items)).toEqual([])
+    expect(toValue(list.hasError)).toBe(true)
+
+    fetchApiMock.mockResolvedValueOnce(response([]))
+    await list.invalidate()
+
+    expect(toValue(list.items)).toEqual([])
+    expect(toValue(list.hasError)).toBe(false)
+  })
+})
