@@ -45,7 +45,8 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { onMounted, useTemplateRef } from 'vue'
+import { useActiveElement, useMousePressed } from '@vueuse/core'
+import { computed, onMounted, useTemplateRef, watch } from 'vue'
 
 import type { AddCreditsNoticeCopy } from './addCreditsPresentation'
 import { SUPPORT_TOKEN } from './addCreditsPresentation'
@@ -60,10 +61,36 @@ const { copy, kind, supportUrl, supportLabel, noticeClass } = defineProps<{
 
 const notice = useTemplateRef<HTMLDivElement>('notice')
 
+const activeElement = useActiveElement()
+const { pressed } = useMousePressed({ capture: true })
+const isTyping = computed(() => activeElement.value instanceof HTMLInputElement)
+
+function wouldHideKeyboardFocus() {
+  const focused = activeElement.value
+  const scroller = notice.value?.parentElement
+  if (!notice.value || !focused || !scroller?.contains(focused)) return false
+  if (!focused.matches(':focus-visible')) return false
+  const span =
+    notice.value.getBoundingClientRect().bottom -
+    focused.getBoundingClientRect().top
+  return span > scroller.clientHeight
+}
+
+function scrollIntoView() {
+  notice.value?.scrollIntoView({ block: 'nearest' })
+}
+
 onMounted(() => {
   if (copy.tone !== 'warning') return
-  notice.value?.scrollIntoView({ block: 'nearest' })
-  const isTyping = document.activeElement instanceof HTMLInputElement
-  if (!isTyping) notice.value?.focus({ preventScroll: true })
+  if (isTyping.value) {
+    watch(
+      () => !pressed.value && !isTyping.value && !wouldHideKeyboardFocus(),
+      scrollIntoView,
+      { once: true },
+    )
+    return
+  }
+  scrollIntoView()
+  notice.value?.focus({ preventScroll: true })
 })
 </script>
