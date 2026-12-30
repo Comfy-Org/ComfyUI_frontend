@@ -2,6 +2,8 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest, pushAgentEvent } from '@e2e/tests/agent/agentPanelMocks'
 import { expect, mergeTests } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
 const test = mergeTests(agentTest, webSocketFixture)
 
 // Regression for https://github.com/Comfy-Org/ComfyUI_frontend/pull/24875
@@ -15,7 +17,12 @@ test.describe('Model download activity', { tag: ['@cloud', '@ui'] }, () => {
   }) => {
     await agentPanel.open()
     await agentPanel.sendMessage('Download flux1-dev.safetensors')
-    await expect.poll(() => acceptedTurns).toHaveLength(1)
+    await expect(
+      agentPanel.conversation.getByText(enMessages.agent.thinking, {
+        exact: true,
+      }),
+    ).toBeVisible()
+    expect(acceptedTurns).toHaveLength(1)
 
     const ws = await getAgentSocket()
     const file = 'flux1-dev.safetensors'
@@ -38,26 +45,24 @@ test.describe('Model download activity', { tag: ['@cloud', '@ui'] }, () => {
         },
       })
 
+    const expectDownload = async (label: string) => {
+      await expect(agentPanel.activityRows).toHaveText([label])
+      await expect(agentPanel.activityRows).toBeVisible()
+    }
+
     progress(mb)
-    await expect(
-      agentPanel.activityRow(`Downloading ${file} (1 MB)`),
-    ).toBeVisible()
+    await expectDownload(`Downloading ${file} (1 MB)`)
 
     progress(2 * mb, 8 * mb)
-    await expect(
-      agentPanel.activityRow(`Downloading ${file} (25%)`),
-    ).toBeVisible()
+    await expectDownload(`Downloading ${file} (25%)`)
 
     progress(6 * mb, 8 * mb)
-    await expect(
-      agentPanel.activityRow(`Downloading ${file} (75%)`),
-    ).toBeVisible()
+    await expectDownload(`Downloading ${file} (75%)`)
 
     pushAgentEvent(ws, {
       type: 'agent_tool_call',
       data: { ...call, status: 'success' },
     })
-    await expect(agentPanel.activityRow(`Downloaded ${file}`)).toBeVisible()
-    await expect(agentPanel.activityRows).toHaveCount(1)
+    await expectDownload(`Downloaded ${file}`)
   })
 })
