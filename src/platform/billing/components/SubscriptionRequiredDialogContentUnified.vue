@@ -79,6 +79,7 @@
         :is-loading="isPreviewLoading"
         :action-url="activeCheckoutActionUrl"
         :authentication-state
+        :reconciliation-operation-id="reconcilingSignupOperationId"
         :payment-cancelable
         :canceling-payment="isCancelingPayment"
         :cancel-payment-error
