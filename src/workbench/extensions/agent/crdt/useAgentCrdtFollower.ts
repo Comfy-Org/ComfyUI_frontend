@@ -1269,7 +1269,6 @@ function startAgentCrdtFollower(
     if (outcome.state === 'acknowledged') {
       resolveDroppedInputs(outcome, workflowId)
       if (!hasUnresolvedEdits(workflowId)) waitingEdits.acknowledged(workflowId)
-      holdAcceptedInputs(outcome, workflowId)
     } else {
       workflowsWithUnsyncedOps.add(workflowId)
       if (outcome.state === 'undeliverable')
@@ -1308,7 +1307,11 @@ function startAgentCrdtFollower(
         )
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
     }
-    if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
+    if (outcome.state === 'acknowledged') {
+      if (workflowId !== null && disposition !== 'discarded')
+        holdAcceptedInputs(outcome, workflowId)
+      compensateAcknowledgedOps(outcome)
+    }
     if (disposition === 'discarded') recordUnsynced()
     else noteSettledHumanOps(outcome, workflowId)
   }

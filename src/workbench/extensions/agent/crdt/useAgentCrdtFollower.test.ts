@@ -174,8 +174,11 @@ const projectionState = vi.hoisted(() => {
       (_workflowId: string): DocumentAbsence => 'none',
     ),
     revertRejected: vi.fn(
-      (_workflowId: string, _ops: readonly Op[]): FrameOutcome =>
-        applied([], NO_NODES, 0, true),
+      (
+        _workflowId: string,
+        _ops: readonly Op[],
+        _ownsInput?: (nodeId: string, slot: number) => boolean,
+      ): FrameOutcome => applied([], NO_NODES, 0, true),
     ),
     replaceOnNextFrame: vi.fn(),
     discardPending: vi.fn((_workflowId: string): DocNodeDelta => NO_NODES),
@@ -4019,6 +4022,44 @@ describe('useAgentCrdtFollower', () => {
       expect.any(String),
       [expect.objectContaining({ op: 'delete_node', node_id: '1' })],
     )
+    unmount()
+  })
+
+  it('protects an accepted disconnect while reverting a rejected replacement', async () => {
+    const graph = fromPartial<LGraph>({})
+    const { unmount, enqueue } = mountFollower('wf-1', true, () => graph)
+    bridge().isSubscribeBaselineIntegrated = true
+    enqueue([
+      { op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 },
+      {
+        op: 'connect',
+        link_id: 2,
+        from_node: 3,
+        from_slot: 0,
+        to_node: 2,
+        to_slot: 0,
+        link_type: 'IMAGE',
+      },
+    ])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.calls[0]
+    const result: DocOpsResult = {
+      workflowId: 'wf-1',
+      ok: false,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+      failed: {
+        index: 1,
+        op_id: ops[1].op_id,
+        code: 'unknown_node',
+        message: 'Unknown node',
+      },
+    }
+    dispatchFrame('doc_ops_result', result)
+    const owns = projectionState.revertRejected.mock.lastCall?.[2]
+    expect(owns?.('2', 0)).toBe(true)
+    expect(owns?.('2', 1)).toBe(false)
     unmount()
   })
 
