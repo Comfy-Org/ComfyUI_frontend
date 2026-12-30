@@ -3,6 +3,7 @@ import {
   DISK_ERROR_CATALOG_ID,
   FILE_NOT_FOUND_CATALOG_ID,
   GPU_ERROR_CATALOG_ID,
+  IMAGE_ALPHA_CHANNEL_CATALOG_ID,
   INVALID_CLIP_INPUT_CATALOG_ID,
   INVALID_VAE_INPUT_CATALOG_ID,
   MISSING_MODEL_CATALOG_ID,
@@ -121,6 +122,10 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bmixing scaled FP8 with GGUF\b/i,
       /\bcontrolnet file is invalid\b/i,
     ],
+  },
+  {
+    catalogId: IMAGE_ALPHA_CHANNEL_CATALOG_ID,
+    patterns: [/^Unexpected numpy array shape (`?)\(\d+,\s*\d+,\s*4\)\1$/i],
   },
   {
     // Usually models from different families mixed in one graph.

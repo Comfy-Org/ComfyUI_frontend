@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "entries": {
+    "PARTNER_NODE_DISABLED": [
+      "errorCatalog.validationErrors.PARTNER_NODE_DISABLED"
+    ],
+    "access_required": ["errorCatalog.runtimeErrors.access_required"],
+    "bad_linked_input": ["errorCatalog.validationErrors.bad_linked_input"],
+    "budget_exceeded": ["errorCatalog.runtimeErrors.budget_exceeded"],
+    "budget_exceeded_apiKey": [
+      "errorCatalog.runtimeErrors.budget_exceeded_apiKey"
+    ],
+    "budget_exceeded_deployment": [
+      "errorCatalog.runtimeErrors.budget_exceeded_deployment"
+    ],
+    "budget_exceeded_user": ["errorCatalog.runtimeErrors.budget_exceeded_user"],
+    "budget_exceeded_workspace": [
+      "errorCatalog.runtimeErrors.budget_exceeded_workspace"
+    ],
+    "content_blocked": ["errorCatalog.runtimeErrors.content_blocked"],
+    "custom_validation_failed": [
+      "errorCatalog.validationErrors.custom_validation_failed"
+    ],
+    "dependency_cycle": ["errorCatalog.validationErrors.dependency_cycle"],
+    "disk_error": ["errorCatalog.runtimeErrors.disk_error"],
+    "exception_during_inner_validation": [
+      "errorCatalog.validationErrors.exception_during_inner_validation"
+    ],
+    "exception_during_validation": [
+      "errorCatalog.validationErrors.exception_during_validation"
+    ],
+    "execution_failed": ["errorCatalog.runtimeErrors.execution_failed"],
+    "file_not_found": ["errorCatalog.runtimeErrors.file_not_found"],
+    "free_tier_exhausted": ["errorCatalog.runtimeErrors.free_tier_exhausted"],
+    "generation_stalled": ["errorCatalog.runtimeErrors.generation_stalled"],
+    "gpu_error": ["errorCatalog.runtimeErrors.gpu_error"],
+    "image_alpha_channel": ["errorCatalog.runtimeErrors.image_alpha_channel"],
+    "image_not_loaded": [
+      "errorCatalog.runtimeErrors.image_not_loaded",
+      "errorCatalog.validationErrors.image_not_loaded"
+    ],
+    "insufficient_credits": ["errorCatalog.runtimeErrors.insufficient_credits"],
+    "invalid_clip_input": ["errorCatalog.runtimeErrors.invalid_clip_input"],
+    "invalid_input_type": ["errorCatalog.validationErrors.invalid_input_type"],
+    "invalid_prompt": ["errorCatalog.runtimeErrors.invalid_prompt"],
+    "invalid_vae_input": ["errorCatalog.runtimeErrors.invalid_vae_input"],
+    "invalid_workflow_request": [
+      "errorCatalog.runtimeErrors.invalid_workflow_request"
+    ],
+    "missing_connection": [
+      "errorCatalog.validationErrors.required_input_missing"
+    ],
+    "missing_media": ["errorCatalog.missingErrors.missing_media"],
+    "missing_model": [
+      "errorCatalog.runtimeErrors.missing_model",
+      "errorCatalog.missingErrors.missing_model"
+    ],
+    "missing_node": ["errorCatalog.missingErrors.missing_node"],
+    "missing_python_package": [
+      "errorCatalog.runtimeErrors.missing_python_package"
+    ],
+    "model_access_error": ["errorCatalog.runtimeErrors.model_access_error"],
+    "model_compiler_error": ["errorCatalog.runtimeErrors.model_compiler_error"],
+    "model_download_failed": [
+      "errorCatalog.runtimeErrors.model_download_failed"
+    ],
+    "model_file_unreadable": [
+      "errorCatalog.runtimeErrors.model_file_unreadable"
+    ],
+    "model_incompatible": ["errorCatalog.runtimeErrors.model_incompatible"],
+    "network_error": ["errorCatalog.runtimeErrors.network_error"],
+    "node_code_error": ["errorCatalog.runtimeErrors.node_code_error"],
+    "out_of_memory": ["errorCatalog.runtimeErrors.out_of_memory"],
+    "personal_wallet_insufficient_credits": [
+      "errorCatalog.runtimeErrors.personal_wallet_insufficient_credits"
+    ],
+    "plan_required": ["errorCatalog.runtimeErrors.plan_required"],
+    "preprocessing_failed": ["errorCatalog.runtimeErrors.preprocessing_failed"],
+    "preprocessing_timeout": [
+      "errorCatalog.runtimeErrors.preprocessing_timeout"
+    ],
+    "rate_limited": ["errorCatalog.runtimeErrors.rate_limited"],
+    "request_failed": ["errorCatalog.runtimeErrors.request_failed"],
+    "return_type_mismatch": [
+      "errorCatalog.validationErrors.return_type_mismatch"
+    ],
+    "run_cancelled": ["errorCatalog.runtimeErrors.run_cancelled"],
+    "run_ended_unexpectedly": [
+      "errorCatalog.runtimeErrors.run_ended_unexpectedly"
+    ],
+    "run_start_failed": ["errorCatalog.runtimeErrors.run_start_failed"],
+    "run_stopped_by_node": ["errorCatalog.runtimeErrors.run_stopped_by_node"],
+    "server_busy": ["errorCatalog.runtimeErrors.server_busy"],
+    "server_crashed": ["errorCatalog.runtimeErrors.server_crashed"],
+    "server_out_of_memory": ["errorCatalog.runtimeErrors.server_out_of_memory"],
+    "sign_in_required": ["errorCatalog.runtimeErrors.sign_in_required"],
+    "subscription_required": [
+      "errorCatalog.runtimeErrors.subscription_required"
+    ],
+    "subscription_upgrade_required": [
+      "errorCatalog.runtimeErrors.subscription_upgrade_required"
+    ],
+    "swap_nodes": ["errorCatalog.missingErrors.swap_nodes"],
+    "tensor_shape_mismatch": [
+      "errorCatalog.runtimeErrors.tensor_shape_mismatch"
+    ],
+    "timeout": ["errorCatalog.runtimeErrors.timeout"],
+    "unexpected_service_error": [
+      "errorCatalog.runtimeErrors.unexpected_service_error"
+    ],
+    "unknown_validation_error": [
+      "errorCatalog.validationErrors.unknown_validation_error"
+    ],
+    "value_bigger_than_max": [
+      "errorCatalog.validationErrors.value_bigger_than_max"
+    ],
+    "value_not_in_list": ["errorCatalog.validationErrors.value_not_in_list"],
+    "value_smaller_than_min": [
+      "errorCatalog.validationErrors.value_smaller_than_min"
+    ],
+    "workspace_insufficient_credits": [
+      "errorCatalog.runtimeErrors.workspace_insufficient_credits"
+    ]
+  }
+}

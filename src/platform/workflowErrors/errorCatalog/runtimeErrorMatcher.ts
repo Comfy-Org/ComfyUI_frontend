@@ -3,6 +3,8 @@ import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { CatalogParams } from './catalogI18n'
 import {
   ACCESS_REQUIRED_CATALOG_ID,
+  FREE_TIER_EXHAUSTED_CATALOG_ID,
+  PLAN_REQUIRED_CATALOG_ID,
   BUDGET_EXCEEDED_CATALOG_ID,
   BUDGET_EXCEEDED_API_KEY_CATALOG_ID,
   BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID,
@@ -80,8 +82,6 @@ const SUBSCRIPTION_REQUIRED_MESSAGES = new Set([
   'Subscription required to queue workflows',
 ])
 const EXECUTE_PROMPT_SUBSCRIPTION_TYPES = new Set([
-  'CLOUD_SUBSCRIPTION_REQUIRED',
-  'FREE_TIER_EXHAUSTED',
   'PARTNER_NODE_PAYMENT_REQUIRED',
   'MODEL_PAYMENT_REQUIRED',
 ])
@@ -491,6 +491,10 @@ export function resolveRuntimeCatalogMatch(
 ): RuntimeCatalogMatch | undefined {
   const message = info.exceptionMessage.trim()
 
+  if (info.exceptionType === 'FREE_TIER_EXHAUSTED')
+    return catalogMatch(FREE_TIER_EXHAUSTED_CATALOG_ID)
+  if (info.exceptionType === 'CLOUD_SUBSCRIPTION_REQUIRED')
+    return catalogMatch(PLAN_REQUIRED_CATALOG_ID)
   if (EXECUTE_PROMPT_SUBSCRIPTION_TYPES.has(info.exceptionType)) {
     return catalogMatch(SUBSCRIPTION_REQUIRED_CATALOG_ID)
   }
