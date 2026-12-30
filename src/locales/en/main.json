@@ -4669,7 +4669,6 @@
     }
   },
   "projects": {
-    "newProject": "New project",
     "defaultRunRestricted": {
       "message": "Your workspace admin only lets members run inside projects. Switch to one of your projects to run.",
       "noProjectMessage": "Your workspace admin only lets members run inside projects. Ask them to add you to a project.",

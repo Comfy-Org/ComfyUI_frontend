@@ -5388,7 +5388,6 @@
       "searchLabel": "搜尋工作區成員",
       "searchPlaceholder": "以電子郵件邀請"
     },
-    "newProject": "新增專案",
     "notFound": {
       "itemMessage": "此項目可能已被刪除，或您無權存取。",
       "itemTitle": "找不到項目"

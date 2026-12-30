@@ -33,10 +33,8 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const state = vi.hoisted(() => {
@@ -95,7 +93,6 @@ vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/composables/useFeatureFlags'))
-vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 vi.mock<unknown>(import('@/platform/billing/billingWeb'), () => ({
   getBillingWebUrl: () => state.billingWebUrl,
@@ -375,36 +372,13 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(emitted('close')).toHaveLength(1)
   })
 
-  describe('create project entry', () => {
-    it('is offered next to the workspace selector when projects are on', async () => {
-      renderComponent()
+  it('has no New project button', async () => {
+    renderComponent()
 
-      expect(
-        await screen.findByRole('button', { name: 'New project' }),
-      ).toBeInTheDocument()
-    })
-
-    it('is absent when the server says projects are off', async () => {
-      vi.mocked(projectsApi.list).mockRejectedValueOnce(
-        new WorkspaceApiError('refused', 403, 'projects_not_available'),
-      )
-      renderComponent()
-
-      await screen.findByTestId('workspace-switcher-trigger')
-      await waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
-      expect(
-        screen.queryByRole('button', { name: 'New project' }),
-      ).not.toBeInTheDocument()
-    })
-
-    it('is absent when only account actions are shown', () => {
-      renderComponent('personal', true)
-
-      expect(
-        screen.queryByRole('button', { name: 'New project' }),
-      ).not.toBeInTheDocument()
-      expect(projectsApi.list).not.toHaveBeenCalled()
-    })
+    await screen.findByTestId('workspace-switcher-trigger')
+    expect(
+      screen.queryByRole('button', { name: 'New project' }),
+    ).not.toBeInTheDocument()
   })
 
   describe('with a Desktop host session', () => {

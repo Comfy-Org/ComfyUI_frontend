@@ -2,6 +2,7 @@ import {
   cloudAppFixture as test,
   waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
+import { CurrentUserPopover } from '@e2e/fixtures/components/CurrentUserPopover'
 import {
   PROJECTS_AVAILABLE,
   PROJECTS_NOT_AVAILABLE,
@@ -18,7 +19,7 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     await new CloudWorkspaceMockHelper(page).setup()
   })
 
-  test('shows the project entry in the account menu when the workspace has Projects', async ({
+  test('does not show a New project button in the account menu when the workspace has Projects', async ({
     page,
   }) => {
     await page.route('**/api/projects', (route) =>
@@ -30,13 +31,12 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     await expect(page.getByTestId('assets-tab-button')).toBeVisible()
     await expect(page.getByTestId('projects-tab-button')).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Current user' }).click()
+    const popover = new CurrentUserPopover(page)
+    await popover.open()
 
     await expect(
-      page
-        .getByTestId('current-user-popover')
-        .getByRole('button', { name: 'New project', exact: true }),
-    ).toBeVisible()
+      popover.root.getByRole('button', { name: 'New project', exact: true }),
+    ).toHaveCount(0)
   })
 
   test('hides the project entry without an error when Projects is not available', async ({

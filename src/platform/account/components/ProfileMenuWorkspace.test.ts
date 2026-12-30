@@ -30,10 +30,8 @@ import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__m
 import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
@@ -43,7 +41,6 @@ vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
-vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const WorkspaceSwitcherFlyoutStub = defineComponent({
@@ -620,21 +617,9 @@ describe('ProfileMenuWorkspace', () => {
     expect(within(identity).queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('offers Create project in the redesigned menu when projects are on', async () => {
+  it('has no New project button', () => {
     renderMenu()
 
-    expect(
-      await screen.findByRole('button', { name: 'New project' }),
-    ).toBeInTheDocument()
-  })
-
-  it('has no Create project entry when the server says projects are off', async () => {
-    vi.mocked(projectsApi.list).mockRejectedValueOnce(
-      new WorkspaceApiError('refused', 403, 'projects_not_available'),
-    )
-    renderMenu()
-
-    await vi.waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
     expect(
       screen.queryByRole('button', { name: 'New project' }),
     ).not.toBeInTheDocument()

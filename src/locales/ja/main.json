@@ -5388,7 +5388,6 @@
       "searchLabel": "ワークスペースメンバーを検索",
       "searchPlaceholder": "メールアドレスで招待"
     },
-    "newProject": "新しいプロジェクト",
     "notFound": {
       "itemMessage": "この項目は削除されたか、あなたは利用できない可能性があります。",
       "itemTitle": "項目が見つかりません"
