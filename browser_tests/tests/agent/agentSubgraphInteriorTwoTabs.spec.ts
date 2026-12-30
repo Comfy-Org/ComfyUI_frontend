@@ -2408,34 +2408,20 @@ test.describe(
         (link) =>
           String(link.target_id) !== id && String(link.origin_id) !== id,
       )
-      // A sampler of the user's own that the document has never seen.
-      interior.nodes.push(unlinkedNode(sampler, 14))
     }
-    const replaceSeedSampler = (page: Page, seedIds: string[]) =>
-      page.evaluate((seedIds) => {
-        const graph = window.app!.canvas.graph!
-        const seedSampler = graph.nodes.find(
-          (node) =>
-            node.type === 'KSampler' && seedIds.includes(String(node.id)),
-        )
-        if (seedSampler) graph.remove(seedSampler)
-        const node = window.LiteGraph!.createNode('KSampler')!
-        node.pos = [800, 300]
-        graph.add(node)
-      }, seedIds)
     const variants = [
       {
         variant: 'the seed never loaded on this canvas',
+        hasSeed: false,
         prepareWorkflow: withoutSeedSampler,
-        prepareTab: async () => {},
       },
       {
         variant: 'the user replaced the seed with their own sampler',
+        hasSeed: true,
         prepareWorkflow: () => {},
-        prepareTab: replaceSeedSampler,
       },
     ]
-    for (const { variant, prepareWorkflow, prepareTab } of variants)
+    for (const { variant, hasSeed, prepareWorkflow } of variants)
       test(`FE-5428 keeps an unrelated local sampler when the Agent deletes a renumbered seed sampler that is not on the canvas: ${variant}`, async ({
         browser,
         agentFlagEnabled,
@@ -2444,6 +2430,9 @@ test.describe(
         const host = agentSubgraphHostDoc()
         const { definition, sampler, encoder } = seedNodes(host)
         const replacement = 60
+        assert(Array.isArray(sampler.widgets_values))
+        const replacementSteps = sampler.widgets_values[2]
+        expect(replacementSteps).toBe(20)
         const seed = structuredClone(subgraphWorkflow) as SeedWorkflow
         // Extra encoder: the counts differ, so no pairing is recorded.
         seed.definitions.subgraphs[0].nodes.push(unlinkedNode(encoder, 13))
@@ -2465,20 +2454,50 @@ test.describe(
           host,
           seed,
         )
-        try {
-          await Promise.all(
-            tabs.map(({ page, seedIds }) => prepareTab(page, seedIds)),
+        let saved: { workflow: WorkflowJSON; localId: string }[]
+        async function expectSamplers(tab: Tab, localId: string) {
+          const ids = await tab.page.evaluate(() =>
+            window
+              .app!.canvas.graph!.nodes.filter((n) => n.type === 'KSampler')
+              .map((n) => String(n.id)),
           )
+          expect(ids).toHaveLength(2)
+          expect(ids).toEqual(
+            expect.arrayContaining([localId, String(replacement)]),
+          )
+          for (const id of ids)
+            await expect(tab.nodes.getNodeLocator(id)).toBeVisible()
+          expect(await steps(tab.page, localId)).toEqual([
+            'KSampler',
+            LOCAL_STEPS,
+          ])
+          expect(await steps(tab.page, String(replacement))).toEqual([
+            'KSampler',
+            replacementSteps,
+          ])
+        }
+        try {
+          // An unmatched node present at subscribe has no safe document
+          // address. Add through the graph API so this is a real local edit.
           const localIds = await Promise.all(
             tabs.map(({ page }) =>
-              page.evaluate((steps) => {
-                const graph = window.app!.canvas.graph!
-                const local = graph.nodes.find(
-                  (node) => node.type === 'KSampler',
-                )!
-                local.widgets!.find((w) => w.name === 'steps')!.value = steps
-                return String(local.id)
-              }, LOCAL_STEPS),
+              page.evaluate(
+                ({ steps, hasSeed }) => {
+                  const graph = window.app!.canvas.graph!
+                  const seeds = graph.nodes.filter(
+                    (node) => node.type === 'KSampler',
+                  )
+                  if (seeds.length !== Number(hasSeed))
+                    throw new Error('Unexpected seed sampler count')
+                  if (seeds[0]) graph.remove(seeds[0])
+                  const local = window.LiteGraph!.createNode('KSampler')!
+                  local.pos = [800, 300]
+                  graph.add(local)
+                  local.widgets!.find((w) => w.name === 'steps')!.value = steps
+                  return String(local.id)
+                },
+                { steps: LOCAL_STEPS, hasSeed },
+              ),
             ),
           )
           expect(
@@ -2515,16 +2534,35 @@ test.describe(
             ),
           )
           await Promise.all(tabs.map(({ page }) => redraw(page)))
-          const survivors = await Promise.all(
-            tabs.map(({ page }, index) => steps(page, localIds[index])),
+          saved = await Promise.all(
+            tabs.map(async (tab, index) => {
+              const localId = localIds[index]
+              await expectSamplers(tab, localId)
+              return { workflow: await savedCanvas(tab.page), localId }
+            }),
           )
-          expect(survivors).toEqual([
-            ['KSampler', LOCAL_STEPS],
-            ['KSampler', LOCAL_STEPS],
-          ])
         } finally {
           await close()
         }
+        async function checkReopened({
+          workflow,
+          localId,
+        }: (typeof saved)[number]) {
+          const reopened = await openTab(
+            browser,
+            agentFlagEnabled,
+            agentSubgraphHostDoc(workflow),
+            [],
+            workflow,
+          )
+          try {
+            await expectSamplers(reopened.tab, localId)
+          } finally {
+            await reopened.close()
+          }
+        }
+        await checkReopened(saved[0])
+        await checkReopened(saved[1])
       })
 
     test('a node pair and link added inside the subgraph on one tab reach the other tab', async ({

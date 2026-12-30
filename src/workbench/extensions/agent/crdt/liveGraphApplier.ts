@@ -3262,7 +3262,7 @@ export class LiveGraphApplier {
             }),
         },
       )
-      for (const [id, liveId] of built ?? []) mapping.set(id, liveId)
+      if (built) mapping.recordBuilt(built)
       this.setInteriorIds(definitionId, mapping)
     }
   }
@@ -5170,6 +5170,10 @@ class InteriorMapping extends Map<string, NodeId> {
    * node: a replacement the user placed where the seed was matches as well.
    */
   readonly byContent = new Set<string>()
+
+  recordBuilt(built: ReadonlyMap<string, NodeId>): void {
+    for (const [id, liveId] of built) this.set(id, liveId)
+  }
 
   override delete(id: string): boolean {
     this.unproven.delete(id)
