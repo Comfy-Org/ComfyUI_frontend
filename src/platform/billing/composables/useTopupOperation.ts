@@ -3,6 +3,7 @@ import {
   TOPUP_TAX_CLASSIFICATION_REQUIRED,
   TOPUP_TAX_REFUSAL,
 } from '@comfyorg/account-core/billing'
+import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import type { TopupAutoTopUpSettings } from '@comfyorg/ingest-types'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
@@ -99,6 +100,7 @@ export function useTopupOperation() {
     signal: AbortSignal | undefined,
     autoTopUp: TopupAutoTopUpSettings | undefined,
   ): Promise<HostedCheckoutSession> {
+    throwIfAborted(signal)
     if (sdkStore) {
       return sdkStore.createHostedTopupCheckout(
         amountCents,

@@ -10,6 +10,7 @@ import type {
   TopupCommand,
 } from '@comfyorg/account-core/billing'
 import {
+  addCreditsRefusalBlocks,
   addCreditsRefusalFor,
   isTopupTaxRefusal,
   reduceAddCredits,
@@ -253,6 +254,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     { flush: 'sync' },
   )
 
+  let checkoutScope: AbortController | undefined
   let quoteScope: AbortController | undefined
   watch(
     quoteKey,
@@ -269,8 +271,10 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
       if (
         result.status === 'error' &&
         result.refusal?.kind === 'tax_classification_required'
-      )
+      ) {
         taxClassificationRefused.value = true
+        if (state.value.step === 'opening') checkoutScope?.abort()
+      }
       quoteRead.value = {
         key,
         quote: result.status === 'ok' ? result : { status: 'unavailable' },
@@ -279,7 +283,6 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     { immediate: true },
   )
 
-  let checkoutScope: AbortController | undefined
   let stopWatch: (() => void) | undefined
   let disposed = false
   let acceptedRequest: AddCreditsAutoTopUpRequest = { kind: 'not_offered' }
@@ -291,6 +294,10 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     () =>
       toValue(options.facts).canTopUp &&
       !taxClassificationRefused.value &&
+      !(
+        state.value.step === 'checkout_opened' &&
+        addCreditsRefusalBlocks(state.value.refusal)
+      ) &&
       (payment.value === undefined ||
         payment.value === 'failed' ||
         ports.ownsCheckout?.() === false),

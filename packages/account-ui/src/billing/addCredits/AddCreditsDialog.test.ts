@@ -60,6 +60,7 @@ class FakePorts implements AddCreditsPorts {
     url: CHECKOUT_URL,
   }
   checkoutHeld: ((answer: AddCreditsCheckoutResult) => void) | undefined
+  checkoutSignal: AbortSignal | undefined
   landed: ((activation?: AutoTopUpActivationOutcome) => void) | undefined
   watchStopped = false
   autoTopUpSetupUrl: AddCreditsPorts['autoTopUpSetupUrl']
@@ -98,9 +99,10 @@ class FakePorts implements AddCreditsPorts {
 
   createCheckout = (
     amountCents: number,
-    _signal: AbortSignal,
+    signal: AbortSignal,
     autoTopUp?: AutoTopUpActivation,
   ) => {
+    this.checkoutSignal = signal
     this.checkouts.push(amountCents)
     this.autoTopUps.push(autoTopUp)
     if (this.checkoutRejects)
@@ -882,6 +884,27 @@ describe('AddCreditsDialog checkout hand-off', () => {
     expect(continueButton()).toBeDisabled()
     await user.click(continueButton())
     expect(ports.checkouts).toHaveLength(1)
+  })
+
+  it('cancels a pending reopen on a fresh tax refusal without losing the first payment', async () => {
+    const { ports, user, rerender, emitted } = renderDialog()
+    await user.click(continueButton())
+    ports.checkoutAnswer = undefined
+    await user.click(screen.getByTestId('add-credits-reopen'))
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 250 })
+    ports.heldQuotes[0].answer({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    await waitFor(() => expect(ports.checkoutSignal?.aborted).toBe(true))
+    ports.checkoutHeld?.({ status: 'ok', url: CHECKOUT_URL })
+    await waitFor(() => expect(ports.tabs[1].closed).toBe(true))
+    expect(ports.tabs[1].url).toBeUndefined()
+    expect(notice()).toHaveTextContent(/tax category/)
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    ports.landed?.()
+    await waitFor(() => expect(emitted().close).toHaveLength(1))
   })
 
   it('blocks reissue after a balance quote refuses without dropping a payment already opened', async () => {

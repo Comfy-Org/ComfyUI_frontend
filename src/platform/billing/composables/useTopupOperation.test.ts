@@ -605,6 +605,25 @@ describe('useTopupOperation', () => {
     })
 
     it.for(rails)(
+      'skips the $rail checkout if the scope was cancelled during preflight',
+      async ({ flagOn, mint }) => {
+        flagState.billingSdkRailEnabled = flagOn
+        const mintCheckout = mint(['https://stripe/other-scope'])
+        const scope = new AbortController()
+        scope.abort()
+
+        await expect(
+          useTopupOperation().createHostedCheckout(
+            1000,
+            returnUrl,
+            scope.signal,
+          ),
+        ).rejects.toBe(scope.signal.reason)
+        expect(mintCheckout).not.toHaveBeenCalled()
+      },
+    )
+
+    it.for(rails)(
       'sends no retry once the scope aborts during the backoff on the $rail rail',
       async ({ flagOn, mint }) => {
         flagState.billingSdkRailEnabled = flagOn

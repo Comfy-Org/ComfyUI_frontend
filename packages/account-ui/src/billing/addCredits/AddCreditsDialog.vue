@@ -108,9 +108,7 @@
       :credits="openedCredits"
       :tax-at-checkout="taxAddedAtCheckout(dialog.openedQuote.value)"
       :refusal="state.refusal"
-      :can-reopen="
-        dialog.canReopen.value && !addCreditsRefusalBlocks(state.refusal)
-      "
+      :can-reopen="dialog.canReopen.value"
       :support-url
       :translate
       :format
@@ -150,7 +148,6 @@ import type {
 import {
   ADD_CREDITS_DEFAULT_CENTS,
   ADD_CREDITS_FALLBACK_BOUNDS,
-  addCreditsRefusalBlocks,
   addCreditsRefusalForDenial,
   initialAddCreditsAmount,
   translateAddCreditsDefault,

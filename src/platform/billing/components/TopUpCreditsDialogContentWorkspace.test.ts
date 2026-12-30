@@ -825,6 +825,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     }
   }
 
+  function userWithControlledClock() {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    return userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  }
+
   it('stops a refused balance quote before confirming the top-up', async () => {
     vi.spyOn(billingApi, 'quoteTopup').mockRejectedValue(
       new WorkspaceApiError(
@@ -839,6 +847,33 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await screen.findByText(/Contact support to add credits/),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled()
+  })
+
+  it('drops a superseded refusal when the amount returns to its original value before debounce', async () => {
+    const { quote, refuse } = holdBalanceQuote()
+    quote.mockResolvedValue({
+      amount_cents: 5000,
+      credits: 10_550,
+      expires_at: '2027-11-02T00:00:00Z',
+      balance_after_credits: -10_550,
+      runs_paused_after: true,
+    })
+    renderWithBalance({ ...NEGATIVE_BALANCE, suggestedTopupAmountCents: 5000 })
+    await waitFor(() => expect(quote).toHaveBeenCalledOnce())
+    const user = userWithControlledClock()
+
+    await user.click(screen.getByRole('button', { name: '$25' }))
+    await user.click(screen.getByRole('button', { name: '$50' }))
+    refuse()
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(quote).toHaveBeenCalledTimes(2)
+    expect(quote).toHaveBeenLastCalledWith(5000, expect.any(AbortSignal))
+    expect(
+      screen.getByText('Still negative after this top-up: −10,550 credits.'),
+    ).toBeVisible()
+    expect(screen.queryByText(/tax category/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeEnabled()
   })
 
   it('retains the refused workspace tax category when the amount changes', async () => {
@@ -1251,6 +1286,31 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(proceed).toBeDisabled()
       await userEvent.click(proceed)
       expect(checkout).not.toHaveBeenCalled()
+    })
+
+    it('cancels checkout backoff when the pending balance quote refuses tax', async () => {
+      const { tab } = stubCheckoutTab()
+      const checkout = vi
+        .spyOn(billingApi, 'createTopupCheckout')
+        .mockRejectedValueOnce(
+          new WorkspaceApiError('busy', 409, 'TOPUP_CHECKOUT_BUSY'),
+        )
+        .mockResolvedValue({ checkout_url: checkoutUrl })
+      const { proceed, refuse } = await recoverWithPendingQuote()
+      const user = userWithControlledClock()
+      await user.click(proceed)
+      await vi.advanceTimersByTimeAsync(500)
+      expect(checkout).toHaveBeenCalledOnce()
+
+      refuse()
+      await vi.advanceTimersByTimeAsync(3000)
+
+      expect(screen.getByRole('alert')).toHaveTextContent(/tax category/)
+      expect(checkout).toHaveBeenCalledOnce()
+      expect(tab.close).toHaveBeenCalledOnce()
+      expect(tab.location.href).toBe('')
+      expect(mockStartPendingTopup).not.toHaveBeenCalled()
+      expect(mockClearPendingTopup).not.toHaveBeenCalled()
     })
 
     it('stops Reopen when the pending balance quote refuses tax after checkout opens', async () => {

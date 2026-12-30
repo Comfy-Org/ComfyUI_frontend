@@ -338,6 +338,31 @@ describe('the payment watch', () => {
     expect(dialog.state.value.step).toBe('landed')
   })
 
+  it('stops retrying a tax-refused reopen while watching the original payment', async () => {
+    const navigate = vi.fn()
+    const { dialog, land, onLanded } = watchedDialog({
+      tabs: [tab(), tab(), { navigate, close: () => {} }],
+      checkouts: [
+        OPENED,
+        { status: 'error', refusal: { kind: 'tax_classification_required' } },
+        OPENED,
+      ],
+    })
+    await continueOnceQuoted(dialog)
+    await dialog.reopenCheckout()
+    await dialog.reopenCheckout()
+
+    expect(navigate).not.toHaveBeenCalled()
+    expect(dialog.canReopen.value).toBe(false)
+    expect(dialog.state.value).toMatchObject({
+      step: 'checkout_opened',
+      refusal: { kind: 'tax_classification_required' },
+    })
+
+    land()
+    await vi.waitFor(() => expect(onLanded).toHaveBeenCalledOnce())
+  })
+
   it('watches again for a later checkout after a landing it dropped', async () => {
     let owns = false
     const { dialog, watchPayment, land } = watchedDialog({

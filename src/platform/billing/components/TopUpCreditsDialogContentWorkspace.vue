@@ -422,7 +422,6 @@ import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { watchDebounced } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -705,37 +704,31 @@ const balanceQuoteRequest = computed(() =>
     : null,
 )
 const balanceQuoteKey = computed(() => balanceQuoteRequest.value?.key ?? null)
-const balanceQuote = shallowRef<{
-  key: string
-  balanceAfter?: TopupBalanceAfter
-} | null>(null)
-let balanceQuoteScope: AbortController | undefined
-watchDebounced(
+const balanceAfter = shallowRef<TopupBalanceAfter>()
+let checkoutScope: AbortController | null = null
+watch(
   balanceQuoteKey,
-  async () => {
-    balanceQuoteScope?.abort()
+  (_key, _previous, onCleanup) => {
+    balanceAfter.value = undefined
     const request = balanceQuoteRequest.value
     if (request === null) return
     const scope = new AbortController()
-    balanceQuoteScope = scope
-    const quoted = await quoteTopup(request.amountCents, scope.signal)
-    if (scope.signal.aborted || request.key !== balanceQuoteKey.value) return
-    if (quoted && 'refusal' in quoted) {
-      refusedTaxWorkspace.value = request.workspace
-      balanceQuote.value = null
-      return
-    }
-    balanceQuote.value = {
-      key: request.key,
-      balanceAfter: quoted?.balanceAfter,
-    }
+    const timer = setTimeout(async () => {
+      const quoted = await quoteTopup(request.amountCents, scope.signal)
+      if (scope.signal.aborted || request.key !== balanceQuoteKey.value) return
+      if (quoted && 'refusal' in quoted) {
+        refusedTaxWorkspace.value = request.workspace
+        checkoutScope?.abort()
+        return
+      }
+      balanceAfter.value = quoted?.balanceAfter
+    }, 300)
+    onCleanup(() => {
+      clearTimeout(timer)
+      scope.abort()
+    })
   },
-  { debounce: 300, immediate: true },
-)
-const balanceAfter = computed(() =>
-  balanceQuote.value?.key === balanceQuoteKey.value
-    ? balanceQuote.value.balanceAfter
-    : undefined,
+  { flush: 'sync', immediate: true },
 )
 const taxClassificationRequired = computed(
   () =>
@@ -985,7 +978,6 @@ function isNoPaymentMethodRefusal(error: unknown): boolean {
 
 let unmounted = false
 let stopDefaultCardReturnRefresh: (() => void) | null = null
-let checkoutScope: AbortController | null = null
 watch(
   () => workspaceStore.workspaceTransitionGeneration,
   () => {
@@ -997,7 +989,6 @@ watch(
 onUnmounted(() => {
   unmounted = true
   checkoutScope?.abort()
-  balanceQuoteScope?.abort()
   stopPayOfferOnCardReturn()
 })
 
