@@ -363,20 +363,43 @@ export function useWorkflowPersistenceV2() {
   })
 
   const LATEST_SAVED_ATTEMPTS = 3
+  const LATEST_SAVED_CONFIG_TIMEOUT_MS = 5_000
 
+  /**
+   * The gate's authenticated `/features` read carries no workspace, so a
+   * per-workspace flag is only trustworthy after the workspace is initialized
+   * and the config is read again. An optional restore must not block the
+   * editor, so a slow answer counts as disabled.
+   */
   async function latestSavedEnabledForWorkspace(): Promise<boolean> {
     const remoteConfigStore = useRemoteConfigStore()
-    if (remoteConfigStore.authenticatedLoadState === 'loading') {
-      await until(
-        () => remoteConfigStore.authenticatedLoadState !== 'loading',
-      ).toBe(true)
-    } else if (!remoteConfigStore.isAuthenticatedConfigLoaded) {
+    const resolveWorkspaceAnswer = async () => {
+      await waitForWorkspaceInitialization()
+      if (remoteConfigStore.authenticatedLoadState === 'loading') {
+        await until(
+          () => remoteConfigStore.authenticatedLoadState !== 'loading',
+        ).toBe(true)
+      }
       await refreshRemoteConfig()
+      return (
+        remoteConfigStore.isAuthenticatedConfigLoaded &&
+        flags.openLatestSavedWorkflowEnabled
+      )
     }
-    return (
-      remoteConfigStore.isAuthenticatedConfigLoaded &&
-      flags.openLatestSavedWorkflowEnabled
-    )
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        resolveWorkspaceAnswer(),
+        new Promise<boolean>((resolve) => {
+          timeoutId = setTimeout(
+            () => resolve(false),
+            LATEST_SAVED_CONFIG_TIMEOUT_MS,
+          )
+        }),
+      ])
+    } finally {
+      clearTimeout(timeoutId)
+    }
   }
 
   async function openLatestSavedWorkflow(
