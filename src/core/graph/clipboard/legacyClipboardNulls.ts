@@ -66,11 +66,8 @@ export function dropLegacyClipboardNulls(payload: unknown): unknown {
 }
 
 /**
- * Legacy saves can carry string group ids. Numeric strings become numbers;
- * any other id (or a duplicate) gets a fresh id unique within the array, so
- * same-owner deduplication keeps every group. Missing ids are left for the
- * schema to default to -1 unless `fillMissing` (subgraph definitions, where
- * several -1 ids would be deduplicated away).
+ * Rewrites non-number group ids (and missing ids when `fillMissing`): unused
+ * numeric strings become numbers, the rest take the lowest unused id.
  */
 export function normalizeLegacyGroupIds(
   groups: unknown,
@@ -82,7 +79,7 @@ export function normalizeLegacyGroupIds(
   const pending = records.filter(
     (group) => !isNumber(group.id) && (fillMissing || group.id !== undefined),
   )
-  let next = Math.max(0, ...used) + 1
+  let next = 1
   for (const group of pending) {
     let id = parseNumericId(group.id)
     if (id === undefined || used.has(id)) {

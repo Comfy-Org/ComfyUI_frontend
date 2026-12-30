@@ -12,6 +12,7 @@ import {
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createUuidv4 } from '@/utils/uuid'
 
+import { normalizeLegacyGroupIds } from './legacyClipboardNulls'
 import { workflowToClipboardItems } from './workflowToClipboardItems'
 
 describe('workflowToClipboardItems with legacy saved workflows', () => {
@@ -155,11 +156,23 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
 
     expect(items.groups?.map(({ id }) => id)).toEqual([2, 1])
     expect(items.subgraphs?.[0]?.groups?.map(({ id }) => id)).toEqual([
-      4, 8, 9, 7, 10, 11,
+      4, 1, 2, 7, 3, 5,
     ])
 
     const [created] = new LGraph().createSubgraphs(items.subgraphs ?? [])
     expect(created.groups).toHaveLength(6)
+  })
+
+  it('allocates the lowest unused group ids next to a max safe integer id', () => {
+    const groups = [
+      legacyGroup(Number.MAX_SAFE_INTEGER),
+      legacyGroup('a'),
+      legacyGroup('b'),
+    ]
+
+    normalizeLegacyGroupIds(groups)
+
+    expect(groups.map(({ id }) => id)).toEqual([Number.MAX_SAFE_INTEGER, 1, 2])
   })
 })
 
