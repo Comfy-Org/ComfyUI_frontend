@@ -3651,6 +3651,89 @@ describe('ComfyApp', () => {
       return workflow
     }
 
+    function preparePendingBalanceRead() {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      useAuthStore().currentUser = fromPartial({ uid: 'owner' })
+      const config = useRemoteConfigStore()
+      config.acceptConfig(
+        {
+          free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
+        },
+        true,
+      )
+      const quota = useFreeTierQuota()
+      let resolveRead!: (response: Response) => void
+      const pending = new Promise<Response>((resolve) => {
+        resolveRead = resolve
+      })
+      const read = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation((_route, options) => {
+          options?.onAuthHeader?.(true)
+          return pending
+        })
+      return { config, quota, read, resolveRead }
+    }
+
+    it.for([
+      {
+        scenario: 'several prompts are accepted during a slow read',
+        batchCount: 3,
+        second: async () => ({ prompt_id: 'second' }),
+        firstRead: () =>
+          Response.json({
+            free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
+          }),
+      },
+      {
+        scenario: 'Cloud reports exhaustion while a read is failing',
+        batchCount: 2,
+        second: async () => {
+          throw new PromptExecutionError(
+            {
+              error: {
+                type: 'FREE_TIER_EXHAUSTED',
+                message: 'No free runs left',
+                details: '',
+              },
+              node_errors: {},
+            },
+            402,
+          )
+        },
+        firstRead: () => new Response(null, { status: 503 }),
+      },
+    ])(
+      'gets the final balance in one trailing read when $scenario',
+      async ({ batchCount, second, firstRead }) => {
+        const { quota, read, resolveRead } = preparePendingBalanceRead()
+        const post = vi
+          .spyOn(api, 'queuePrompt')
+          .mockResolvedValueOnce({ prompt_id: 'first' })
+          .mockImplementationOnce(second)
+          .mockResolvedValueOnce({ prompt_id: 'third' })
+        vi.mocked(
+          useBillingDialogs().showSubscriptionRequiredDialog,
+        ).mockResolvedValueOnce(true)
+
+        await app.queuePrompt(0, batchCount)
+        await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+        expect(post).toHaveBeenCalledTimes(batchCount)
+        expect(quota.available.value).toBe(1)
+        read.mockImplementationOnce(async (_route, options) => {
+          options?.onAuthHeader?.(true)
+          return Response.json({
+            free_tier_balance: { allowance: 5, used: 5, remaining: 0 },
+          })
+        })
+        resolveRead(firstRead())
+
+        await vi.waitFor(() => expect(quota.available.value).toBe(0))
+        expect(read).toHaveBeenCalledTimes(2)
+      },
+    )
+
     it.for([
       {
         destination: 'custom deployment',
@@ -3667,28 +3750,8 @@ describe('ComfyApp', () => {
     ])(
       'uses the confirmed balance for $destination after a partial batch',
       async ({ remaining, second }) => {
-        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
-        prepareEmptyPromptQueue()
-        useAuthStore().currentUser = fromPartial({ uid: 'owner' })
-        const config = useRemoteConfigStore()
-        config.acceptConfig(
-          {
-            free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
-          },
-          true,
-        )
-        const quota = useFreeTierQuota()
+        const { config, quota, read, resolveRead } = preparePendingBalanceRead()
         const initial = config.config.free_tier_balance
-        let resolveRead!: (response: Response) => void
-        const pending = new Promise<Response>((resolve) => {
-          resolveRead = resolve
-        })
-        const read = vi
-          .spyOn(api, 'fetchApi')
-          .mockImplementation((_route, options) => {
-            options?.onAuthHeader?.(true)
-            return pending
-          })
         const post = vi
           .spyOn(api, 'queuePrompt')
           .mockResolvedValueOnce({ prompt_id: 'accepted' })

@@ -323,6 +323,26 @@ function startRunImageOutput(
   )
 }
 
+function createBatchBalanceRefresh(isCurrent: () => boolean) {
+  let inFlight = false
+  let queued = false
+
+  return function refresh() {
+    if (!isCurrent()) return
+    if (inFlight) {
+      queued = true
+      return
+    }
+    inFlight = true
+    void refreshFreeTierBalance(isCurrent).finally(() => {
+      inFlight = false
+      if (!queued) return
+      queued = false
+      refresh()
+    })
+  }
+}
+
 export class QueueSubmission {
   private queueItems: (QueueingScope & {
     number: number
@@ -480,6 +500,16 @@ export class QueueSubmission {
         return false
       }
 
+      const refreshBalance = createBatchBalanceRefresh(
+        () =>
+          isCloud &&
+          Boolean(submittingUserId) &&
+          auth.userId === submittingUserId &&
+          teamWorkspaceStore.identityGeneration === submittingIdentity &&
+          teamWorkspaceStore.activeWorkspaceId === executionWorkspaceId &&
+          teamWorkspaceStore.workspaceTransitionGeneration ===
+            executionWorkspaceGeneration,
+      )
       while (this.queueItems.length) {
         const {
           number,
@@ -814,6 +844,7 @@ export class QueueSubmission {
                 ? (normalizePromptError(error.response.error) ??
                   unshapedPromptFailure(error))
                 : null
+            if (promptError?.type === 'FREE_TIER_EXHAUSTED') refreshBalance()
             const promptPrecondition = promptError
               ? (resolveAccountPrecondition({
                   exceptionType: promptError.type,
@@ -922,18 +953,7 @@ export class QueueSubmission {
           queuedCount++
           if (submissionAccepted) {
             acceptedCount++
-            if (isCloud && submittingUserId) {
-              void refreshFreeTierBalance(
-                () =>
-                  auth.userId === submittingUserId &&
-                  teamWorkspaceStore.identityGeneration ===
-                    submittingIdentity &&
-                  teamWorkspaceStore.activeWorkspaceId ===
-                    executionWorkspaceId &&
-                  teamWorkspaceStore.workspaceTransitionGeneration ===
-                    executionWorkspaceGeneration,
-              )
-            }
+            refreshBalance()
           }
 
           executeWidgetsCallback(queuedNodes, 'afterQueued', {
