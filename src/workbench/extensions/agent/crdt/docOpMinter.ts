@@ -57,7 +57,7 @@ import type {
   NodeFieldWrite,
 } from '@/lib/litegraph/src/graphIntents'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
@@ -419,15 +419,14 @@ export function wireNodeSnapshot(
   if (!named || node.isSubgraphNode()) return snapshot
   const positional = serialized.widgets_values
   const values = replicatedWidgetValues(node, named)
-  if (
-    isPlaceholderWithoutValueWidgets(node, values) &&
-    Array.isArray(positional)
-  )
-    return {
-      ...snapshot,
-      widgets_values: positional,
-      widgets_values_named: named,
-    }
+  if (isPlaceholderWithoutValueWidgets(node, values))
+    return Array.isArray(positional)
+      ? {
+          ...snapshot,
+          widgets_values: positional,
+          widgets_values_named: named,
+        }
+      : { ...snapshot, widgets_values_named: named }
   const form = provenWidgetValuesForm(node, values, serialized)
   if (!form && node.isVirtualNode) return snapshot
   const namedCount = Object.keys(named).length
@@ -453,7 +452,7 @@ function isPlaceholderWithoutValueWidgets(
   replicated: Record<string, unknown>,
 ): boolean {
   return (
-    node.has_errors === true &&
+    node.constructor === LGraphNode &&
     node.last_serialization !== undefined &&
     Object.keys(replicated).length === 0
   )
