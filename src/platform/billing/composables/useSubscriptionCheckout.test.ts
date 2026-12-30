@@ -3277,6 +3277,7 @@ describe('useSubscriptionCheckout', () => {
       { replacement: 'processing', phase: 'in_progress' },
       { replacement: 'waiting for a card', phase: 'awaiting_payment_method' },
     ] as const
+    const CONFIRM_UPGRADE = 'subscription.preview.confirmUpgradeCta'
     const FIRST_FAILED = { opId: 'op-first', status: 'failed' } as const
 
     function deferred<T>() {
@@ -3290,10 +3291,11 @@ describe('useSubscriptionCheckout', () => {
     const flushPromises = () =>
       new Promise<void>((resolve) => setTimeout(resolve, 0))
 
-    async function expectSubscribeHeld(opId: string) {
-      const subscribeButton = await screen.findByRole('button', {
-        name: 'subscription.preview.subscribeToPlan',
-      })
+    async function expectSubscribeHeld(
+      opId: string,
+      name = 'subscription.preview.subscribeToPlan',
+    ) {
+      const subscribeButton = await screen.findByRole('button', { name })
       await userEvent.click(subscribeButton)
 
       expect(mockSubscribe).not.toHaveBeenCalled()
@@ -3348,6 +3350,50 @@ describe('useSubscriptionCheckout', () => {
         })
 
         await expectSubscribeHeld('op-second')
+      },
+    )
+
+    function openEndedTeamChange() {
+      mockSubscription.value = { isCancelled: false }
+      answerPreview('new_subscription')
+      renderDialog(SubscriptionRequiredDialogContentUnified, {
+        initialCheckout: { ...TEAM, isChange: true },
+      })
+    }
+
+    it.for(BILLING_PATHS)(
+      'holds a Team change whose plan already ended while a $path payment is in reconciliation',
+      async ({ hold }) => {
+        hold({ opId: 'op-held', status: 'reconciliation_needed' })
+        openEndedTeamChange()
+
+        await expectSubscribeHeld('op-held', CONFIRM_UPGRADE)
+
+        hold({ opId: 'op-held', status: 'failed' })
+
+        await expectPlansLink("Plans page didn't open")
+      },
+    )
+
+    it.for(BILLING_PATHS)(
+      'holds a Team change whose plan already ended when a newer $path payment arrives already in reconciliation',
+      async ({ hold }) => {
+        hold({ opId: 'op-first', phase: 'awaiting_payment_method' })
+        openEndedTeamChange()
+        await screen.findByRole('button', { name: CONFIRM_UPGRADE })
+        hold(FIRST_FAILED)
+        await expectPlansLink("Plans page didn't open")
+
+        hold(FIRST_FAILED, {
+          opId: 'op-second',
+          status: 'reconciliation_needed',
+        })
+
+        await expectSubscribeHeld('op-second', CONFIRM_UPGRADE)
+
+        hold(FIRST_FAILED, { opId: 'op-second', status: 'failed' })
+
+        await expectPlansLink("Plans page didn't open")
       },
     )
 
