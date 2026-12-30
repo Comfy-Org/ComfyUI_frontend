@@ -1637,6 +1637,23 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       })
       return
     }
+    trackRefusedWrite(owner, graph, rootGraphId, event, routed)
+    if ('reason' in routed) {
+      holdOrRefuseWidgetWrite(rootGraphId, event, routed, held)
+      return
+    }
+    if (refusedSharedInteriorWrite(routed, owner, event)) return
+    rememberPendingWidgetValue(routed, event)
+    schedule(scheduledWidgetOperation(routed, owner, rootGraphId, event))
+  }
+
+  function trackRefusedWrite(
+    owner: LGraphNode | null,
+    graph: LGraph,
+    rootGraphId: string,
+    event: IntentOf<'set_widget'>,
+    routed: GraphOperation | PromotedWriteRefusal,
+  ): void {
     if (owner?.isSubgraphNode() && owner.graph?.isRootGraph) {
       if ('reason' in routed && routed.reason === 'layout_drift') {
         const input = owner.inputs.find((slot) => slot.name === event.name)
@@ -1653,18 +1670,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
             owner.inputs.find((slot) => slot.name === event.name) === input,
           replay: () => routeSetWidget(event, null),
         })
-        refuseWidgetWrite(rootGraphId, event, routed)
         return
       }
       replaceRefusedWrite(owner, event.name)
     }
-    if ('reason' in routed) {
-      holdOrRefuseWidgetWrite(rootGraphId, event, routed, held)
-      return
-    }
-    if (refusedSharedInteriorWrite(routed, owner, event)) return
-    rememberPendingWidgetValue(routed, event)
-    schedule(scheduledWidgetOperation(routed, owner, rootGraphId, event))
   }
 
   function scheduledWidgetOperation(
