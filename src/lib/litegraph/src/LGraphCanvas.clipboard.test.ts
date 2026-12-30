@@ -494,6 +494,58 @@ function createCanvas(graph: LGraph): LGraphCanvas {
   return new LGraphCanvas(el, graph, { skip_render: true, skip_events: true })
 }
 
+describe('clipboard paste of a node the graph refuses', () => {
+  it('does not report or link a refused node', () => {
+    const nodeType = 'test/clipboard-plain'
+    const lockedType = 'test/clipboard-locked-id'
+    registerClipboardNodeType(nodeType)
+    class LockedClipboardNode extends LGraphNode {
+      constructor() {
+        super('Locked')
+        this.addInput('input', '*')
+        Object.defineProperty(this, 'id', {
+          value: -1,
+          writable: true,
+          configurable: false,
+        })
+      }
+    }
+    LiteGraph.registerNodeType(lockedType, LockedClipboardNode)
+    vi.mocked(console.warn).mockImplementation(() => {})
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    const finalizeNode = vi.fn()
+
+    const result = canvas._deserializeItems(
+      {
+        nodes: [
+          createSerializedNode(1, nodeType),
+          createSerializedNode(2, lockedType),
+        ],
+        links: [
+          {
+            id: 1,
+            origin_id: 1,
+            origin_slot: 0,
+            target_id: 2,
+            target_slot: 0,
+            type: '*',
+            parentId: undefined,
+          },
+        ],
+      },
+      { finalizeNode },
+    )
+
+    expect(result?.created).toHaveLength(1)
+    expect(result?.nodes.size).toBe(1)
+    expect(rootGraph.nodes).toHaveLength(1)
+    expect(rootGraph.links.size).toBe(0)
+    expect(finalizeNode).toHaveBeenCalledOnce()
+    expect(canvas.selectedItems.size).toBe(1)
+  })
+})
+
 describe('link presentation transfer across recreation flows', () => {
   it.for([
     {
