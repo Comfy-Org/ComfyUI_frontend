@@ -67,5 +67,5 @@ Two things catch people out:
   port variance, so a registered port-less loopback URI admits any dev port.
 
 Access tokens last 15 minutes. Refresh tokens last 30 days, rotate on every use, and replaying an
-old one revokes the whole family, so store only the newest value returned. `refreshAccessToken`
-already does this.
+old one revokes the whole family, so store only the newest value returned. `refreshAccessToken` does not
+store tokens: the caller must save `result.tokens.refreshToken` after each successful refresh.
