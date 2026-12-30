@@ -1703,6 +1703,120 @@ describe('historical workflow restoration', () => {
       )
     })
 
+    const subgraphId = '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d'
+    const stringifiedDraft = (definition: Record<string, unknown> = {}) => ({
+      version: 1,
+      state: { lastGroupId: 3, lastNodeId: 1, lastLinkId: 0, lastRerouteId: 0 },
+      nodes: [sparseNode],
+      links: [],
+      definitions: {
+        subgraphs: [
+          {
+            id: subgraphId,
+            revision: 0,
+            name: 'Blueprint',
+            version: 1,
+            state: {
+              lastGroupId: 0,
+              lastNodeId: 1,
+              lastLinkId: 0,
+              lastRerouteId: 0,
+            },
+            inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+            outputNode: { id: -20, bounding: [0, 0, 10, 10] },
+            nodes: [sparseNode],
+            links: [],
+            ...definition,
+          },
+        ],
+      },
+    })
+    const group = (id: unknown) => ({
+      id,
+      title: 'Group',
+      bounding: [0, 0, 100, 100],
+    })
+
+    it.for([
+      [
+        'subgraph group ids are numeric strings',
+        stringifiedDraft({ groups: [group('1'), group('2')] }),
+        { definitions: { subgraphs: [{ groups: [{ id: 1 }, { id: 2 }] }] } },
+      ],
+      [
+        'a subgraph state counter is a numeric string',
+        stringifiedDraft({
+          state: {
+            lastGroupId: 0,
+            lastNodeId: '12',
+            lastLinkId: 0,
+            lastRerouteId: 0,
+            label: '7',
+          },
+        }),
+        {
+          definitions: {
+            subgraphs: [{ state: { lastNodeId: 12, label: '7' } }],
+          },
+        },
+      ],
+      [
+        'the graph id is not a GUID',
+        { ...sparseDraft, id: 'workflow-1' },
+        { id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-/) },
+      ],
+      [
+        'a link has no fields set',
+        {
+          ...sparseDraft,
+          links: [[null, null, null, null, null, null]],
+        },
+        { links: [] },
+      ],
+    ] as const)(
+      'rebuilds an agent draft when %s',
+      async ([, draft, restored]) => {
+        const { selection, panel, serverDrafts } = setup()
+        serverDrafts.set('wf-draft', draft)
+
+        expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+          ready: true,
+          committedWorkflowId: 'wf-draft',
+        })
+
+        expect(panel.targetUnavailable).toBe(false)
+        expect(reportError).not.toHaveBeenCalled()
+        expect(panel.selectedWorkflow?.activeState).toMatchObject(restored)
+      },
+    )
+
+    it.for([
+      [
+        'a group id is not a number',
+        stringifiedDraft({ groups: [group('first')] }),
+      ],
+      [
+        'a link is only partly empty',
+        { ...sparseDraft, links: [[1, null, 0, 2, 0, 'IMAGE']] },
+      ],
+    ] as const)('still calls a draft invalid when %s', async ([, draft]) => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', draft)
+
+      expect(
+        (await selection.restoreTarget('wf-draft', () => true))
+          .committedWorkflowId,
+      ).toBeNull()
+
+      expect(panel.targetUnavailable).toBe(true)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_workflow_rebuild_invalid',
+        }),
+      )
+    })
+
     it.for([
       ['has no name', [{ url: 'https://example.com/m.safetensors' }]],
       ['has a url that is not a url', [{ name: 'm', url: 'not a url' }]],
