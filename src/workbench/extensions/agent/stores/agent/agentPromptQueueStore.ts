@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -28,6 +28,8 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   let activeChatKey: string | null = null
   const state = shallowRef(emptyPromptQueue())
   let nextId = 0
+  /** Shared across composable instances so a remount keeps the in-flight id. */
+  const dispatchingId = ref<string | null>(null)
 
   const items = computed(() => visiblePromptQueueItems(state.value))
   const count = computed(() => items.value.length)
@@ -35,6 +37,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   const runningId = computed(() => state.value.runningId)
   const editingId = computed(() => state.value.editingId)
   const nextItem = computed(() => nextPromptQueueItem(state.value))
+  const hasHeld = computed(() => state.value.items.some((item) => item.held))
   const hasWaiting = computed(() =>
     items.value.some((item) => item.id !== state.value.runningId),
   )
@@ -116,6 +119,10 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     return item
   }
 
+  function markDispatching(id: string | null): void {
+    dispatchingId.value = id
+  }
+
   function begin(id: string): boolean {
     if (state.value.runningId) return false
     dispatch({ type: 'started', id })
@@ -154,15 +161,23 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   /**
    * Keeps a prompt whose send was withdrawn before it reached the Agent. An
    * empty composer gets it back; otherwise it stays queued but held, so it
-   * is never sent without the user sending it again.
+   * is never sent without the user sending it again. It also stays held in
+   * place when prompts are waiting behind it, so sending it again keeps the
+   * order the user queued.
    */
   function withdraw(id: string): void {
     const item =
       state.value.runningId === id
         ? state.value.items.find((queued) => queued.id === id)
         : undefined
+    const hasWaitingBehind =
+      item !== undefined &&
+      state.value.items
+        .slice(state.value.items.indexOf(item) + 1)
+        .some((queued) => !queued.held)
     if (
       item &&
+      !hasWaitingBehind &&
       state.value.editingId === null &&
       !composer.hasDraft &&
       composer.gateHold === null
@@ -236,6 +251,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     const held = state.value.items.filter((item) => item.held)
     state.value = { ...emptyPromptQueue(), items: held }
     composer.holdAssets(heldAssetIds())
+    composer.releaseUnusedAssets()
   }
 
   function clear(): void {
@@ -296,6 +312,9 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     items,
     count,
     hasWaiting,
+    hasHeld,
+    dispatchingId,
+    markDispatching,
     expanded,
     runningId,
     editingId,

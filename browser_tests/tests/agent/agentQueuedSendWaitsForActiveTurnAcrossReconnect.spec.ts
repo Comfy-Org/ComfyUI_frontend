@@ -405,9 +405,8 @@ test.describe(
           await agentPanel.composer.fill(edited)
           await agentPanel.sendButton.click()
           await agentPanel.consentRejectButton.click({ timeout: 5000 })
-          // The queue then offers the waiting prompt, which is skipped too.
-          await agentPanel.consentRejectButton.click({ timeout: 5000 })
-          await expect(held).toHaveCount(2)
+          // Skip does not offer the waiting prompt; it stays queued, not held.
+          await expect(held).toHaveCount(1)
           await expect(rows).toHaveText([
             new RegExp(edited),
             new RegExp(middle),
@@ -416,11 +415,11 @@ test.describe(
           expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
         })
 
-        await test.step('a socket reconnect keeps both held and sends nothing', async () => {
+        await test.step('a socket reconnect keeps the held prompt and sends nothing', async () => {
           const connected = nextAgentSocket()
           await (await getAgentSocket()).close()
           await connected
-          await expect(held).toHaveCount(2)
+          await expect(held).toHaveCount(1)
           await expect(rows).toHaveText([
             new RegExp(edited),
             new RegExp(middle),
