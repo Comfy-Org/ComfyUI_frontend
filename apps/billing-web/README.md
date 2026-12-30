@@ -75,7 +75,8 @@ If Cloud returns `TOPUP_TAX_CLASSIFICATION_REQUIRED` at quote or payment,
 direct the buyer to support. Keep Pay and retries closed. Cancel any
 unsent payment while eligibility, balance or authorization is loading.
 After submission, keep watching that payment through authentication and
-settlement. If an unrelated receipt arrives during recovery, recheck the
+settlement. If a late refusal arrives while the purchase is open and
+workspace recovery returns no operation or an unrelated one, recheck the
 original purchase. A paid or processing purchase keeps its own outcome.
 
 For a fresh Cloud purchase, direct payment sends the purchase ID to

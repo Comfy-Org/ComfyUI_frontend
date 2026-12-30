@@ -7,7 +7,7 @@
     :max-topup-cents="balance?.maxTopupCents"
     :suggested-topup-cents="balance?.suggestedTopupAmountCents"
     :negative-balance-credits="negativeBalanceCredits"
-    :quote-scope="`${workspaceIdentity.workspaceTransitionGeneration}:${workspaceIdentity.activeWorkspaceId}`"
+    :quote-scope="activeWorkspaceKey"
     :pending-topup="pendingTopup"
     :plan-line="planLine"
     :can-choose-plan="canOpenPlans"
@@ -126,6 +126,10 @@ const toast = useToast()
 const { flags } = useFeatureFlags()
 const telemetry = useTelemetry()
 const workspaceIdentity = useWorkspaceIdentity()
+const activeWorkspaceKey = computed(
+  () =>
+    `${workspaceIdentity.workspaceTransitionGeneration}:${workspaceIdentity.activeWorkspaceId}`,
+)
 const { balance, fetchBalance, fetchStatus } = useBillingContext()
 const { canTopUp, topUpDenial, canOpenPlans } = useBillingCapabilities()
 const autoTopUpOffer = useAutoTopUpSetupOffer()
@@ -191,7 +195,7 @@ function trackTopupCheckoutFailed(startedAt: number): void {
 }
 
 interface OwnedCheckout {
-  readonly generation: number
+  readonly workspaceKey: string
   readonly purchaseId?: string
   readonly activationSessionId?: string
   readonly enrollmentRequested?: boolean
@@ -200,9 +204,7 @@ let ownedCheckout: OwnedCheckout | undefined
 function ownsCheckout(
   checkout: OwnedCheckout | undefined,
 ): checkout is OwnedCheckout {
-  return (
-    checkout?.generation === workspaceIdentity.workspaceTransitionGeneration
-  )
+  return checkout?.workspaceKey === activeWorkspaceKey.value
 }
 
 const opensHandoff = opensLocalBillingHandoff()
@@ -226,12 +228,12 @@ async function createHandoffCheckout(
   signal: AbortSignal,
   autoTopUp: AutoTopUpActivation | undefined,
 ): ReturnType<AddCreditsPorts['createCheckout']> {
-  const generation = workspaceIdentity.workspaceTransitionGeneration
+  const workspaceKey = activeWorkspaceKey.value
   const issued = await issueLocalBillingHandoff(
     { intent: 'top-up', amountCents, autoTopUp },
     signal,
   )
-  if (signal.aborted || !ownsCheckout({ generation }))
+  if (signal.aborted || !ownsCheckout({ workspaceKey }))
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
   if (issued.status === 'error') {
     return {
@@ -244,7 +246,7 @@ async function createHandoffCheckout(
       },
     }
   }
-  ownedCheckout = { generation, enrollmentRequested: autoTopUp !== undefined }
+  ownedCheckout = { workspaceKey, enrollmentRequested: autoTopUp !== undefined }
   return { status: 'ok', url: issued.url }
 }
 
@@ -252,14 +254,14 @@ let popupBlocked = false
 let quotedPayment:
   | {
       amountCents: number
-      generation: number
+      workspaceKey: string
       configured: boolean
       hostedCheckoutRequired: boolean | undefined
     }
   | undefined
 interface CheckoutPurchase {
   required: boolean
-  generation: number
+  workspaceKey: string
   amountCents: number
   selection: AutoTopUpActivation | undefined
   link: { purchaseId: string; url: string } | undefined
@@ -364,7 +366,7 @@ async function openBillingWebCheckout(
   requiresPurchase: boolean,
 ): ReturnType<AddCreditsPorts['createCheckout']> {
   const checkout = {
-    generation: workspaceIdentity.workspaceTransitionGeneration,
+    workspaceKey: activeWorkspaceKey.value,
     enrollmentRequested: autoTopUp !== undefined,
   }
   if (!balance.value) await Promise.allSettled([fetchBalance()])
@@ -383,7 +385,7 @@ async function openBillingWebCheckout(
     requiresPurchase || link
       ? {
           required: requiresPurchase,
-          generation: checkout.generation,
+          workspaceKey: checkout.workspaceKey,
           amountCents,
           selection: autoTopUp,
           link,
@@ -409,10 +411,10 @@ async function createHostedTopupCheckout(
   if (!returnUrl) {
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
   }
-  const generation = workspaceIdentity.workspaceTransitionGeneration
+  const workspaceKey = activeWorkspaceKey.value
   try {
     if (!balance.value) await Promise.allSettled([fetchBalance()])
-    if (signal.aborted || !ownsCheckout({ generation }))
+    if (signal.aborted || !ownsCheckout({ workspaceKey }))
       return { status: 'error', refusal: { kind: 'checkout_failed' } }
     const { url, sessionId } = await createHostedCheckout(
       amountCents,
@@ -421,7 +423,7 @@ async function createHostedTopupCheckout(
       autoTopUp,
     )
     const checkout = {
-      generation,
+      workspaceKey,
       activationSessionId: autoTopUp && sessionId,
     }
     if (signal.aborted || !ownsCheckout(checkout)) {
@@ -435,7 +437,7 @@ async function createHostedTopupCheckout(
     if (
       autoTopUp &&
       !signal.aborted &&
-      generation === workspaceIdentity.workspaceTransitionGeneration &&
+      workspaceKey === activeWorkspaceKey.value &&
       'serverCode' in failure &&
       matchesServerCode(failure, 'TOPUP_ENROLLMENT_PURCHASE_REQUIRED')
     )
@@ -464,18 +466,15 @@ function createNewCheckout(
 const ports: AddCreditsPorts = {
   async quote(amountCents, signal) {
     quotedPayment = undefined
-    const generation = workspaceIdentity.workspaceTransitionGeneration
+    const workspaceKey = activeWorkspaceKey.value
     const quoted = await quoteTopup(amountCents, signal)
-    if (
-      signal.aborted ||
-      generation !== workspaceIdentity.workspaceTransitionGeneration
-    )
+    if (signal.aborted || workspaceKey !== activeWorkspaceKey.value)
       return { status: 'error' }
     if (quoted === null) return { status: 'error' }
     if ('refusal' in quoted) return quoted
     quotedPayment = {
       amountCents,
-      generation,
+      workspaceKey,
       configured: quoted.paymentConfigured,
       hostedCheckoutRequired: quoted.hostedCheckoutRequired,
     }
@@ -533,10 +532,7 @@ const ports: AddCreditsPorts = {
     paymentWatched = true
     usePendingTopup().startPendingTopup()
     const scope = new AbortController()
-    const stopOnWorkspaceChange = watch(
-      () => workspaceIdentity.workspaceTransitionGeneration,
-      () => scope.abort(),
-    )
+    const stopOnWorkspaceChange = watch(activeWorkspaceKey, () => scope.abort())
     async function finishActivation(
       checkout: OwnedCheckout,
       read: () => Promise<AutoTopUpActivationOutcome | 'retry' | undefined>,

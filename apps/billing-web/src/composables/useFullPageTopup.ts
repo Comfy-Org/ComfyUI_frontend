@@ -584,13 +584,13 @@ export function useFullPageTopup() {
       stopPurchase({ kind: recovery.status }, purchaseOperationId)
       return undefined
     }
-    if (recovered.status === 'ok' && recovered.value) {
-      if (!tracksOperation(recovered.value)) {
+    if (recovered.status === 'ok') {
+      const operation = recovered.value
+      if (!operation || !tracksOperation(operation)) {
         if (recovery.purchase?.status === 'open' && refusesOpenPurchase())
           return reconcileOnce()
-        return undefined
-      }
-      if (unboundReceipt(recovered.value)) {
+        if (operation) return undefined
+      } else if (unboundReceipt(operation)) {
         const noOperation = { status: 'ok', value: undefined } as const
         applyRecoveredOperation(noOperation, recovery.options)
         return noOperation

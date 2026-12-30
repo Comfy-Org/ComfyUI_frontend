@@ -982,7 +982,7 @@ function isNoPaymentMethodRefusal(error: unknown): boolean {
 let unmounted = false
 let stopDefaultCardReturnRefresh: (() => void) | null = null
 watch(
-  () => workspaceStore.workspaceTransitionGeneration,
+  billingWorkspace,
   () => {
     checkoutScope?.abort()
     stopPayOfferOnCardReturn()
@@ -1024,11 +1024,11 @@ function stopPayOfferOnCardReturn() {
 
 function offerPayOnCardReturn() {
   stopPayOfferOnCardReturn()
-  const launchedGeneration = workspaceStore.workspaceTransitionGeneration
+  const launchedWorkspace = billingWorkspace.value
   stopDefaultCardReturnRefresh = registerRefreshOnReturn(async () => {
     stopPayOfferOnCardReturn()
     if (step.value !== 'confirm') return
-    if (workspaceStore.workspaceTransitionGeneration !== launchedGeneration) {
+    if (billingWorkspace.value !== launchedWorkspace) {
       return
     }
     checkoutRecovery.value = null
@@ -1097,7 +1097,8 @@ async function retryBlockedCheckout() {
 async function reopenCheckout() {
   if (!canTopUp.value || loading.value) return
   checkoutReopenFailed.value = false
-  checkoutReopenFailed.value = (await openCheckoutInReservedTab()) === 'failed'
+  if ((await openCheckoutInReservedTab()) === 'failed')
+    checkoutReopenFailed.value = true
 }
 
 async function openCheckoutInReservedTab(): Promise<

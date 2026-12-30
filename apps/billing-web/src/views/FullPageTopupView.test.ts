@@ -2102,6 +2102,7 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
   })
 
   async function refuseDuringPayRecovery(
+    workspaceOperation: BillingOperationState | undefined,
     recheck: TopupPurchaseResult,
     bound?: BillingOperationState,
   ) {
@@ -2121,59 +2122,78 @@ describe('FullPageTopupView when the workspace tax category is unknown', () => {
     }))
     firstQuote.resolve(refusal)
     await vi.advanceTimersByTimeAsync(0)
-    earlier.resolve({ status: 'ok', value: unrelatedReceipt })
+    earlier.resolve({ status: 'ok', value: workspaceOperation })
     await vi.advanceTimersByTimeAsync(0)
     return fake
   }
 
-  it('shows support when a quote refuses during Pay recovery and the purchase stays open', async () => {
-    const fake = await refuseDuringPayRecovery(purchaseRead('open'))
+  const workspaceRecoveries = [
+    { source: 'an unrelated receipt', operation: unrelatedReceipt },
+    { source: 'no operation', operation: undefined },
+  ]
 
-    await expectSupportOnly()
-    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
-    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
-  })
+  it.for(workspaceRecoveries)(
+    'shows support when a quote refuses while recovery returns $source and the purchase stays open',
+    async ({ operation }) => {
+      const fake = await refuseDuringPayRecovery(
+        operation,
+        purchaseRead('open'),
+      )
+
+      await expectSupportOnly()
+      expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+      expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+    },
+  )
 
   const paidAfterRetry = {
     ...settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 }),
     id: 'op_bound',
   }
 
-  it('shows only the newly bound receipt when a quote refuses during Pay recovery', async () => {
-    const fake = await refuseDuringPayRecovery(
-      purchaseRead('paid', paidAfterRetry.id),
-      paidAfterRetry,
-    )
+  it.for(workspaceRecoveries)(
+    'shows only the newly bound receipt when a quote refuses while recovery returns $source',
+    async ({ operation }) => {
+      const fake = await refuseDuringPayRecovery(
+        operation,
+        purchaseRead('paid', paidAfterRetry.id),
+        paidAfterRetry,
+      )
 
-    const receipt = await screen.findByTestId('checkout-ending-receipt')
-    expect(receipt).toHaveTextContent('$25.00')
-    expect(receipt).toHaveTextContent('+5,275')
-    expect(screen.queryByText(/workspace's tax category/)).toBeNull()
-    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
-  })
+      const receipt = await screen.findByTestId('checkout-ending-receipt')
+      expect(receipt).toHaveTextContent('$25.00')
+      expect(receipt).toHaveTextContent('+5,275')
+      expect(screen.queryByText(/workspace's tax category/)).toBeNull()
+      expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+    },
+  )
 
-  it('keeps watching a newly bound payment when a quote refuses during Pay recovery', async () => {
-    const fake = await refuseDuringPayRecovery(
-      purchaseRead('processing', paidAfterRetry.id),
-      {
-        ...topupInFlight({
-          authenticationState: 'processing',
-          serverPhase: 'in_progress',
-        }),
-        id: paidAfterRetry.id,
-      },
-    )
-    await screen.findByRole('heading', { name: 'Payment in progress' })
-    expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
-    expect(screen.queryByText(/workspace's tax category/)).toBeNull()
+  it.for(workspaceRecoveries)(
+    'keeps watching a newly bound payment when a quote refuses while recovery returns $source',
+    async ({ operation }) => {
+      const fake = await refuseDuringPayRecovery(
+        operation,
+        purchaseRead('processing', paidAfterRetry.id),
+        {
+          ...topupInFlight({
+            authenticationState: 'processing',
+            serverPhase: 'in_progress',
+          }),
+          id: paidAfterRetry.id,
+        },
+      )
+      await screen.findByRole('heading', { name: 'Payment in progress' })
+      expect(screen.queryByTestId('checkout-ending-receipt')).toBeNull()
+      expect(screen.queryByText(/workspace's tax category/)).toBeNull()
 
-    fake.publishOperation(paidAfterRetry)
+      fake.publishOperation(paidAfterRetry)
 
-    expect(
-      await screen.findByTestId('checkout-ending-receipt'),
-    ).toHaveTextContent('$25.00')
-    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
-  })
+      expect(
+        await screen.findByTestId('checkout-ending-receipt'),
+      ).toHaveTextContent('$25.00')
+      expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+    },
+  )
 
   it.for(refusedPurchaseStates)(
     'does not send the $state purchase when the first quote refuses during hosted preflight',

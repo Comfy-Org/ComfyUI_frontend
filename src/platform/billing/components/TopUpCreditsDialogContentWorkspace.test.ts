@@ -1626,33 +1626,37 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     })
 
-    it('closes the reserved tab on a workspace switch before the starting balance returns', async () => {
-      refuseForNoPaymentMethod()
-      const { tab } = stubCheckoutTab()
-      const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
-      const { continueButton } = await payAndGetRefused()
-      let release!: () => void
-      const pending = new Promise<void>((resolve) => {
-        release = resolve
-      })
-      const balance = vi.mocked(mockBillingContext().fetchBalance)
-      balance.mockClear().mockReturnValueOnce(pending)
-      await userEvent.click(continueButton)
-      expect(balance).toHaveBeenCalledOnce()
-      Object.assign(useTeamWorkspaceStore(), {
-        workspaceTransitionGeneration: 1,
-      })
-      await nextTick()
-      expect.soft(tab.close).toHaveBeenCalledOnce()
-      expect.soft(continueButton).toBeEnabled()
+    it.for([
+      { change: 'identity', next: { activeWorkspaceId: 'workspace-2' } },
+      { change: 'generation', next: { workspaceTransitionGeneration: 1 } },
+    ])(
+      'closes the reserved tab when workspace $change changes before the starting balance returns',
+      async ({ next }) => {
+        refuseForNoPaymentMethod()
+        const { tab } = stubCheckoutTab()
+        const checkout = vi.spyOn(billingApi, 'createTopupCheckout')
+        const { continueButton } = await payAndGetRefused()
+        let release!: () => void
+        const pending = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        const balance = vi.mocked(mockBillingContext().fetchBalance)
+        balance.mockClear().mockReturnValueOnce(pending)
+        await userEvent.click(continueButton)
+        expect(balance).toHaveBeenCalledOnce()
+        Object.assign(useTeamWorkspaceStore(), next)
+        await nextTick()
+        expect.soft(tab.close).toHaveBeenCalledOnce()
+        expect.soft(continueButton).toBeEnabled()
 
-      release()
-      await pending
-      await nextTick()
-      expect(tab.close).toHaveBeenCalledOnce()
-      expect(checkout).not.toHaveBeenCalled()
-      expect(mockStartPendingTopup).not.toHaveBeenCalled()
-    })
+        release()
+        await pending
+        await nextTick()
+        expect(tab.close).toHaveBeenCalledOnce()
+        expect(checkout).not.toHaveBeenCalled()
+        expect(mockStartPendingTopup).not.toHaveBeenCalled()
+      },
+    )
 
     it('abandons a checkout still opening once this tab starts switching workspace, then opens the next attempt', async () => {
       refuseForNoPaymentMethod()
@@ -1733,6 +1737,49 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         expect(
           screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
         ).toBeInTheDocument()
+      })
+
+      it('keeps a newer Reopen error when an abandoned balance read finishes', async () => {
+        refuseForNoPaymentMethod()
+        const create = vi
+          .spyOn(billingApi, 'createTopupCheckout')
+          .mockResolvedValueOnce({ checkout_url: checkoutUrl })
+          .mockRejectedValueOnce(new WorkspaceApiError('Checkout down', 502))
+        const canceled = newCheckoutTab()
+        vi.spyOn(window, 'open')
+          .mockReturnValueOnce(newCheckoutTab() as never)
+          .mockReturnValueOnce(canceled as never)
+          .mockReturnValueOnce(newCheckoutTab() as never)
+        await userEvent.click((await payAndGetRefused()).continueButton)
+        const reopen = await screen.findByRole('button', {
+          name: 'Reopen checkout',
+        })
+        let release!: () => void
+        const pending = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        vi.mocked(mockBillingContext().fetchBalance).mockReturnValueOnce(
+          pending,
+        )
+        await userEvent.click(reopen)
+        expect(reopen).toBeDisabled()
+        Object.assign(useTeamWorkspaceStore(), {
+          workspaceTransitionGeneration: 1,
+        })
+        await waitFor(() => expect(canceled.close).toHaveBeenCalledOnce())
+        await userEvent.click(reopen)
+        const error = await screen.findByRole('alert')
+        expect(error).toHaveTextContent("The payment page couldn't open")
+
+        vi.useFakeTimers()
+        try {
+          release()
+          await vi.advanceTimersByTimeAsync(0)
+        } finally {
+          vi.useRealTimers()
+        }
+        expect(error).toBeVisible()
+        expect(create).toHaveBeenCalledTimes(2)
       })
 
       it('mints no session when the reopened tab is blocked', async () => {

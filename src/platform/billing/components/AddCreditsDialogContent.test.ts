@@ -1063,6 +1063,68 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
     expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
   })
 
+  async function openEnrolledHandoff() {
+    const workspace = useTeamWorkspaceStore()
+    Object.assign(workspace, { activeWorkspaceId: 'workspace-a' })
+    const generation = workspace.workspaceTransitionGeneration
+    const secondTab = handoffTab()
+    hoisted.handoffTabs = [handoffTab(), secondTab, handoffTab()]
+    setLocalAutoTopUpAtCheckoutEnabled(true)
+    onTestFinished(() => setLocalAutoTopUpAtCheckoutEnabled(false))
+    const { user } = renderDialog({ atCheckout: false, inGlobalDialog: true })
+    await user.click(
+      await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+    )
+    await user.click(continueButton())
+    await screen.findByTestId('add-credits-reopen')
+    expect(hoisted.issueHandoff).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        amountCents: 5000,
+        autoTopUp: expect.any(Object),
+      }),
+      expect.any(AbortSignal),
+    )
+    return {
+      secondTab,
+      async switchId() {
+        Object.assign(workspace, { activeWorkspaceId: 'workspace-b' })
+        await nextTick()
+        expect(workspace.workspaceTransitionGeneration).toBe(generation)
+      },
+      async reopen() {
+        await user.click(await screen.findByTestId('add-credits-reopen'))
+      },
+    }
+  }
+
+  it('restarts selection instead of reissuing consent after an ID-only switch', async () => {
+    const { switchId, reopen, secondTab } = await openEnrolledHandoff()
+    await switchId()
+    await hoisted.balanceIncreased!()
+    await reopen()
+
+    await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
+    expect(hoisted.issueHandoff).toHaveBeenCalledOnce()
+    expect(secondTab.navigate).not.toHaveBeenCalled()
+  })
+
+  it('discards a pending Reopen and its consent across an ID-only switch', async () => {
+    const { switchId, reopen, secondTab } = await openEnrolledHandoff()
+    const pending =
+      deferred<Awaited<ReturnType<typeof issueLocalBillingHandoff>>>()
+    hoisted.issueHandoff.mockReturnValueOnce(pending.promise)
+    await reopen()
+    expect(hoisted.issueHandoff).toHaveBeenCalledTimes(2)
+    await switchId()
+    await waitFor(() => expect(secondTab.close).toHaveBeenCalledOnce())
+    pending.resolve({ status: 'ok', url: ENTRY_URL })
+    await reopen()
+
+    await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
+    expect(hoisted.issueHandoff).toHaveBeenCalledTimes(2)
+    expect(secondTab.navigate).not.toHaveBeenCalled()
+  })
+
   it('offers no checkbox on local when Cloud does not serve auto top-up at checkout, even with the flag on for Cloud', async () => {
     renderDialog({ atCheckout: true })
     await nextTick()
