@@ -6611,7 +6611,36 @@
     "openInTab": "Öppna",
     "partner": "Partner",
     "recent": "Senaste",
-    "templates": "Mallar"
+    "templates": "Mallar",
+    "addNodeHint": "Dubbelklicka var som helst för att lägga till en nod",
+    "askAgent": "Fråga agenten",
+    "askAgentHint": "Beskriv vad du vill skapa",
+    "askTheAgentAbout": "Fråga agenten ”{query}”",
+    "audioGeneration": "Ljudgenerering",
+    "clearSearch": "Rensa sökningen",
+    "downloadSize": "{size} att hämta",
+    "editedAgo": "Redigerad {time}",
+    "emptyWorkflow": "Tomt arbetsflöde",
+    "finding": "Söker …",
+    "imageGeneration": "Bildgenerering",
+    "justNow": "just nu",
+    "noMatchesAskAgent": "Inga träffar. Du kan fråga agenten i stället.",
+    "openFile": "Öppna en fil",
+    "openFileHint": "Läs in ett arbetsflöde från en .json-fil, bild eller video",
+    "popularTemplates": "Populära mallar",
+    "resultCount": "{count} träff | {count} träffar",
+    "resultCountOrAskAgent": "{count} träff, eller fråga agenten | {count} träffar, eller fråga agenten",
+    "results": "Arbetsflöden och mallar",
+    "screenLabel": "Startskärm",
+    "searchLabel": "Sök bland arbetsflöden och mallar",
+    "searchPlaceholder": "Sök bland arbetsflöden och mallar",
+    "seeAll": "Visa alla",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
+    "startFromScratch": "Börja från början",
+    "templatesHint": "Bläddra bland färdiga arbetsflöden",
+    "threeDGeneration": "3D-generering",
+    "videoGeneration": "Videogenerering"
   },
   "nodeSearch": {
     "askAgent": {
@@ -6641,7 +6670,9 @@
   },
   "projects": {
     "edit": {
-      "submit": "Spara"
+      "submit": "Spara",
+      "saved": "Projektet har uppdaterats",
+      "title": "Redigera projekt"
     },
     "form": {
       "customBuildRemove": "Ta bort",
@@ -6651,22 +6682,110 @@
       "namePlaceholder": "Namnlös",
       "runOn": "Kör på",
       "runOnShared": "Comfy Cloud",
-      "workspace": "Arbetsyta"
+      "workspace": "Arbetsyta",
+      "customBuild": "Anpassat bygge",
+      "customBuildAdd": "Lägg till ett anpassat bygge",
+      "customBuildCloudHint": "Valfritt. Körningar kan använda Comfy Cloud eller projektets bygge.",
+      "customBuildOwnHint": "Körningar i det här projektet använder endast dess egna byggen. Lägg till ett nu eller senare via Driftsätt.",
+      "customBuildPending": "Ett anpassat bygge läggs till när projektet har skapats.",
+      "customBuildRemoveLabel": "Ta bort anpassat bygge",
+      "descriptionPlaceholder": "Vad är syftet med projektet?",
+      "runOnOwn": "Endast byggen som lagts till i projektet",
+      "untitledDefault": "Namnlöst {number}"
     },
     "frozen": {
-      "manage": "Hantera plan"
+      "manage": "Hantera plan",
+      "message": "Du kan visa ditt arbete, men redigering och körning är inte tillgängliga medan projektet är fryst.",
+      "title": "Projektet är skrivskyddat",
+      "workspaceMessage": "Ditt abonnemang omfattar inte längre projekt, så du kan inte skapa fler. Uppgradera för att skapa projekt igen.",
+      "workspaceTitle": "Projekten är skrivskyddade"
     },
     "limit": {
       "notNow": "Inte nu",
-      "upgrade": "Uppgradera abonnemang"
+      "upgrade": "Uppgradera abonnemang",
+      "message": "Ditt abonnemang omfattar ett projekt. Uppgradera för att skapa fler. | Ditt abonnemang omfattar {count} projekt. Uppgradera för att skapa fler.",
+      "messageNoCount": "Du har nått abonnemangets projektgräns. Uppgradera för att skapa fler.",
+      "title": "Du har nått projektgränsen"
     },
     "members": {
       "invite": "Bjud in",
       "owner": "Ägare",
-      "remove": "Ta bort {name}"
+      "remove": "Ta bort {name}",
+      "clearSearch": "Rensa sökningen",
+      "noMatches": "Inga matchande medlemmar",
+      "ownersSeeOutputs": "Arbetsytans ägare kan se projektets resurser.",
+      "roleFor": "Roll för {name}",
+      "roles": {
+        "admin": "Projektadministratör",
+        "editor": "Redigerare",
+        "viewer": "Läsare"
+      },
+      "searchLabel": "Sök medlemmar i arbetsytan",
+      "searchPlaceholder": "Bjud in via e-post"
     },
     "switcher": {
-      "defaultBadge": "Standard"
+      "defaultBadge": "Standard",
+      "defaultName": "Projekt",
+      "disabledReason": "Byter projekt …",
+      "escHint": "ESC",
+      "label": "Byt projekt, aktuellt projekt: {name}",
+      "manageProject": "Hantera projekt",
+      "noResults": "Inga projekt matchar ”{query}”.",
+      "searchPlaceholder": "Sök projekt",
+      "unsaved": {
+        "message": "Dessa arbetsflöden har ändringar som inte har sparats ännu.",
+        "tabsStayWithProject": "Öppna flikar stannar kvar i respektive projekt."
+      }
+    },
+    "assetOpenError": "Det gick inte att öppna objektet",
+    "assetsVisibilityNotice": "Alla med åtkomst till projektet kan se medier som laddas upp eller skapas här.",
+    "copy": {
+      "copied": "Kopierad till {project}",
+      "copiedDescription": "{name} finns nu i {project}. Originalet är oförändrat.",
+      "copiedHeading": "Kopierat",
+      "hint": "Endast projekt där du kan lägga till arbetsflöden visas.",
+      "intro": "Kopiera ”{name}” till ett projekt. Originalet lämnas oförändrat.",
+      "menuItem": "Kopiera till projekt …",
+      "noProjects": "Inga projekt tillgängliga",
+      "noProjectsMessage": "Du kan kopiera ett arbetsflöde till ett projekt där du är byggare eller projektadministratör. Du ingår inte i något projekt ännu.",
+      "notCopiedHeading": "Inte kopierat",
+      "notSynced": "Det här arbetsflödet har inte sparats på ditt konto ännu. Spara det och försök sedan igen.",
+      "openCopy": "Öppna kopian",
+      "outputs": "utdata",
+      "project": "Projekt",
+      "runs": "körningar",
+      "search": "Sök projekt",
+      "selectProject": "Välj projekt",
+      "shareLinks": "delningslänkar",
+      "theWorkflow": "arbetsflödet",
+      "title": "Kopiera till projekt"
+    },
+    "create": {
+      "buildNotAdded": "Projektet skapades, men det anpassade bygget kunde inte läggas till.",
+      "created": "Projektet har skapats",
+      "submit": "Skapa projekt",
+      "switchFailed": "Projektet är klart, men det gick inte att byta till det. Välj det i projektmenyn högst upp.",
+      "title": "Skapa projekt"
+    },
+    "deleteWorkflow": {
+      "confirm": "Ta bort arbetsflöde",
+      "restoreNotice": "Du kan kontakta supporten för att återställa det inom 30 dagar. Därefter raderas det permanent."
+    },
+    "errors": {
+      "contentNotPublishable": "Innehåll i ett projekt kan inte publiceras. Byt till standardprojektet för att publicera.",
+      "invalidRequest": "Kontrollera projektuppgifterna och försök igen.",
+      "nameTaken": "Det finns redan ett projekt med det namnet. Välj ett annat namn.",
+      "notFound": "Det här projektet hittades inte. Det kan ha tagits bort eller så har du inte längre åtkomst till det.",
+      "notWorkspaceMember": "Dessa personer ingår inte längre i arbetsytan och har tagits bort från listan: {names}. Granska medlemmarna och försök igen.",
+      "notWorkspaceMemberUnknown": "Några av de valda personerna ingår inte längre i arbetsytan. Granska medlemmarna och försök igen.",
+      "permissionDenied": "Du saknar behörighet att göra detta i arbetsytan.",
+      "plansUnavailable": "Det gick inte att öppna abonnemangen. Försök igen.",
+      "unknown": "Något gick fel. Försök igen."
+    },
+    "newProject": "Nytt projekt",
+    "notFound": {
+      "itemMessage": "Det här objektet kan ha tagits bort eller vara otillgängligt för dig.",
+      "itemTitle": "Objektet hittades inte"
     }
   },
   "signedOutPreview": {
