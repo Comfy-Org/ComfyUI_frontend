@@ -3605,17 +3605,23 @@ export class LiveGraphApplier {
     return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
   }
 
-  private buildInteriorInputLink({
-    boundaries,
+  private rememberBoundary(
+    slot: object,
+    declarations: BoundaryDeclarations,
+    definitionId: string,
+    index: number,
+  ): void {
+    const id = declarations.get(definitionId)?.[index]?.id
+    if (id) this.boundaryIds.set(slot, id)
+  }
+
+  private interiorInputEnds({
     subgraph,
     definitionId,
-    key,
     link,
     slotNames,
-    rollback,
-    reselected,
-  }: InteriorLinkBuild): void {
-    if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
+    boundaries,
+  }: InteriorLinkBuild) {
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const targetSlot = target
       ? resolveLiveInputSlot(
@@ -3625,7 +3631,7 @@ export class LiveGraphApplier {
         )
       : -1
     const input = target?.inputs[targetSlot]
-    if (input?.link != null) return
+    if (input?.link != null) return undefined
     const source = resolveBoundaryInput({
       declarations: boundaries,
       definitionId,
@@ -3636,29 +3642,56 @@ export class LiveGraphApplier {
       !!source &&
       !!input &&
       LiteGraph.isValidConnection(source.type, input.type)
+    return { target, input, source, typeCompatible }
+  }
+
+  private reportUnresolvedInput(
+    {
+      definitionId,
+      link,
+      rollback,
+      reselected,
+      boundaries,
+      key,
+    }: InteriorLinkBuild,
+    {
+      target,
+      input,
+      source,
+      typeCompatible,
+    }: NonNullable<ReturnType<LiveGraphApplier['interiorInputEnds']>>,
+  ): void {
+    const unresolved = [
+      `interior-link:${definitionId}:${link.id}`,
+      `Cannot resolve document interior link ${link.id} on the canvas`,
+      'agent_graph_link_unresolved',
+      {
+        definitionId,
+        linkId: link.id,
+        originFound: !!source,
+        targetFound: !!target,
+        inputFound: !!input,
+        typeCompatible,
+      },
+    ] as const
+    if (!target && !rollback && !reselected) this.reportOnce(...unresolved)
+    else this.reportTerminal(...unresolved)
+    if (target && !rollback && boundaries.get(definitionId) === null)
+      addInteriorKey(this.ambiguousFeeds, definitionId, key)
+  }
+
+  private buildInteriorInputLink(build: InteriorLinkBuild): void {
+    const { definitionId, link, boundaries } = build
+    if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
+    const ends = this.interiorInputEnds(build)
+    if (!ends) return
+    const { target, input, source, typeCompatible } = ends
     if (!target || !input || !source || !typeCompatible) {
-      const unresolved = [
-        `interior-link:${definitionId}:${link.id}`,
-        `Cannot resolve document interior link ${link.id} on the canvas`,
-        'agent_graph_link_unresolved',
-        {
-          definitionId,
-          linkId: link.id,
-          originFound: !!source,
-          targetFound: !!target,
-          inputFound: !!input,
-          typeCompatible,
-        },
-      ] as const
-      if (!target && !rollback && !reselected) this.reportOnce(...unresolved)
-      else this.reportTerminal(...unresolved)
-      if (target && !rollback && boundaries.get(definitionId) === null)
-        addInteriorKey(this.ambiguousFeeds, definitionId, key)
+      this.reportUnresolvedInput(build, ends)
       return
     }
     if (source.connect(input, target)) {
-      const id = boundaries.get(definitionId)?.[link.originSlot]?.id
-      if (id) this.boundaryIds.set(source, id)
+      this.rememberBoundary(source, boundaries, definitionId, link.originSlot)
       return
     }
     this.reportTerminal(
@@ -3702,8 +3735,12 @@ export class LiveGraphApplier {
       feedsBoundaryOutput(output, origin, originSlot) ||
       connectBoundaryOutput(output, slot, origin)
     ) {
-      const id = build.outputBoundaries.get(definitionId)?.[link.targetSlot]?.id
-      if (id) this.boundaryIds.set(output, id)
+      this.rememberBoundary(
+        output,
+        build.outputBoundaries,
+        definitionId,
+        link.targetSlot,
+      )
       return
     }
     this.reportTerminal(
@@ -6405,18 +6442,14 @@ function liveIoSlot(
   const name = documentNames.at(slot)
   if (name === undefined) return slot
   const id = documentIds?.at(slot)
-  if (id && documentIds?.filter((value) => value === id).length === 1) {
-    const remembered = live.filter(
-      (candidate) => boundaryIds?.get(candidate) === id,
-    )
-    if (remembered.length === 1) {
-      const candidate = remembered[0]
-      if (candidate.id && documentIds.includes(candidate.id)) return -1
-      return type === undefined || candidate.type === type
-        ? live.indexOf(candidate)
-        : -1
-    }
-  }
+  const remembered = rememberedBoundarySlot(
+    live,
+    id,
+    documentIds,
+    boundaryIds,
+    type,
+  )
+  if (remembered !== undefined) return remembered
   function canMatch(index: number): boolean {
     const liveId = live.at(index)?.id
     if (liveId === undefined || liveId === id) return true
@@ -6436,6 +6469,27 @@ function liveIoSlot(
     matches.at(0) ??
     (canMatch(slot) ? renamedInPlace(live, documentNames, slot) : -1)
   )
+}
+
+function rememberedBoundarySlot(
+  live: readonly { id?: string; type?: unknown }[],
+  id: string | undefined,
+  documentIds: readonly (string | undefined)[] | undefined,
+  boundaryIds: WeakMap<object, string> | undefined,
+  type: unknown,
+): number | undefined {
+  if (
+    !id ||
+    !boundaryIds ||
+    documentIds?.filter((value) => value === id).length !== 1
+  )
+    return
+  const matches = live.filter((candidate) => boundaryIds.get(candidate) === id)
+  if (matches.length !== 1) return
+  const candidate = matches[0]
+  if (candidate.id && documentIds.includes(candidate.id)) return -1
+  if (type !== undefined && candidate.type !== type) return -1
+  return live.indexOf(candidate)
 }
 
 /**

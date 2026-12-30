@@ -613,15 +613,24 @@ function movedLink(
     const from = end === 'origin' ? before.originSlot : before.targetSlot
     const to = end === 'origin' ? after.originSlot : after.targetSlot
     if (before[end] !== boundary) return from === to
-    const oldId = io.before.ids?.[kind].at(from)
-    const nextId = io.after.ids?.[kind].at(to)
-    if (oldId !== undefined && nextId !== undefined) return oldId === nextId
-    const old = io.before[kind].at(from)
-    const next = io.after[kind].at(to)
-    if (old === undefined || next === undefined) return from === to
-    return old === next || (from === to && !io.after[kind].includes(old))
+    return sameBoundarySlot(io, kind, from, to)
   }
   return !sameSlot('origin', 'inputs') || !sameSlot('target', 'outputs')
+}
+
+function sameBoundarySlot(
+  io: { before: DefinitionIoNames; after: DefinitionIoNames },
+  kind: 'inputs' | 'outputs',
+  from: number,
+  to: number,
+): boolean {
+  const oldId = io.before.ids?.[kind].at(from)
+  const nextId = io.after.ids?.[kind].at(to)
+  if (oldId !== undefined && nextId !== undefined) return oldId === nextId
+  const old = io.before[kind].at(from)
+  const next = io.after[kind].at(to)
+  if (old === undefined || next === undefined) return from === to
+  return old === next || (from === to && !io.after[kind].includes(old))
 }
 
 const BOUNDARY_INPUT = String(SUBGRAPH_INPUT_ID)
