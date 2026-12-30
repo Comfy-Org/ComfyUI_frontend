@@ -3768,6 +3768,8 @@ const DUAL_CASES: DualCase[] = [
       [false, true].map((split) => ({ unlinked, first, split, local: false })),
     ),
   ),
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+  { unlinked: 9, first: 11, split: true, local: true },
   { unlinked: 0, first: 9, split: false, local: true },
   { unlinked: 0, first: 11, split: true, local: true },
 ]

@@ -5147,6 +5147,7 @@ class InteriorPairing {
     node: LGraphNode,
   ) => boolean
   private docs: DocInterior[]
+  private readonly pairedByLink = new Set<string>()
   private readonly allDocs: readonly DocInterior[]
   private lives: LGraphNode[]
   private readonly evidenceOf: (node: LGraphNode) => ReadonlySet<string>
@@ -5202,6 +5203,7 @@ class InteriorPairing {
     const twin = this.allDocs.some(
       (doc) =>
         doc !== interior &&
+        !this.pairedByLink.has(doc.id) &&
         doc.type === node.type &&
         widgetsMatch(doc.widgets, node),
     )
@@ -5236,7 +5238,11 @@ class InteriorPairing {
           )
         }),
       )
-      if (node) this.pair(interior, node)
+      if (node) {
+        // Its links identify this twin independently of position and widgets.
+        this.pairedByLink.add(interior.id)
+        this.pair(interior, node)
+      }
     }
   }
 
