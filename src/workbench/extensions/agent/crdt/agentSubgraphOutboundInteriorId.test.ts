@@ -303,6 +303,27 @@ describe('outbound document id of a live interior', () => {
     ).toBe(false)
   })
 
+  it('forgets old pairings when the same root id loads a saved copy', () => {
+    const state = start([8])
+    const node = byValue(state, 2)
+    expect(outbound(state, node)).toBe('8')
+    const saved = state.graph.serialize()
+    state.projection.unbind('workflow')
+    state.graph.configure(structuredClone(saved))
+    const subgraph = state.graph.subgraphs.get(state.subgraph.id)!
+    const follower = new FollowerDoc()
+    state.projection.bind('second', follower)
+    const update = Y.encodeStateAsUpdate(
+      mint(saved as unknown as WorkflowJSON, CATALOG),
+    )
+    follower.applyRemoteUpdate(update)
+    state.projection.applyFrame({ workflowId: 'second', seq: 1, update })
+    const restored = subgraph.getNodeById(node.id)!
+    expect(
+      outbound({ projection: state.projection, follower, subgraph }, restored),
+    ).toBe(String(node.id))
+  })
+
   it('addresses an interior LiteGraph renumbered under its document id', () => {
     const state = start([7])
     const seed = byValue(state, 1)

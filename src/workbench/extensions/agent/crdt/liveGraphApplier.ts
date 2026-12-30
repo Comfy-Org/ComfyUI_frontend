@@ -1621,6 +1621,7 @@ export class LiveGraphApplier {
    * guessed again.
    */
   private readonly interiorPairingRootIds = new Map<string, string>()
+  private readonly pairedSubgraphs = new Map<string, Subgraph | undefined>()
   /**
    * Interior links this applier built through a pairing without proof, per
    * definition: link id to {@link linkEnds} at build time. Such a link is the
@@ -3195,11 +3196,17 @@ export class LiveGraphApplier {
   private forgetPairingsOfOtherWorkflows(rootGraph: LGraph): Set<string> {
     const dropped = new Set<string>()
     for (const [definitionId, rootId] of this.interiorPairingRootIds) {
-      if (rootId === rootGraph.id) continue
+      if (
+        rootId === rootGraph.id &&
+        this.pairedSubgraphs.get(definitionId) ===
+          rootGraph.subgraphs.get(definitionId)
+      )
+        continue
       dropped.add(definitionId)
       this.interiorIds.delete(definitionId)
       this.interiorPairingRoots.delete(definitionId)
       this.interiorPairingRootIds.delete(definitionId)
+      this.pairedSubgraphs.delete(definitionId)
       this.decidedSeedDeletes.delete(definitionId)
       this.unprovenBuiltLinks.delete(definitionId)
     }
@@ -3271,9 +3278,14 @@ export class LiveGraphApplier {
     if (rootGraph) {
       this.interiorPairingRoots.set(definitionId, rootGraph)
       this.interiorPairingRootIds.set(definitionId, rootGraph.id)
+      this.pairedSubgraphs.set(
+        definitionId,
+        rootGraph.subgraphs.get(definitionId),
+      )
     } else {
       this.interiorPairingRoots.delete(definitionId)
       this.interiorPairingRootIds.delete(definitionId)
+      this.pairedSubgraphs.delete(definitionId)
     }
   }
 
