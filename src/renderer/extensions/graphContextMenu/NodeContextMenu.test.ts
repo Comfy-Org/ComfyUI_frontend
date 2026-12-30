@@ -11,11 +11,13 @@ import { setBackendNodeText } from '@/i18n'
 import {
   LGraph,
   LGraphCanvas,
+  LGraphEventMode,
   LGraphGroup,
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   showGraphMenuItems,
@@ -110,6 +112,98 @@ describe('NodeContextMenu', () => {
       screen.getAllByRole('menuitem', { name: 'Copier' })[0],
     )
     expect(node.title).toBe('Extension executed')
+  })
+
+  async function openClassicNodeMenu(nodes: LGraphNode[]) {
+    const graph = new LGraph()
+    const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
+      skip_events: true,
+      skip_render: true,
+    })
+    for (const node of nodes) graph.add(node)
+    const canvasStore = useCanvasStore()
+    canvasStore.canvas = canvas
+    canvasStore.currentGraph = graph
+    canvas.selectItems(nodes)
+    useSettingStore().settingValues['Comfy.NodeMenu.Style'] = 'classic'
+    await nextTick()
+    render(NodeContextMenu, {
+      global: {
+        plugins: [
+          createI18n({ legacy: false, locale: 'en', messages: { en } }),
+        ],
+      },
+    })
+    showNodeOptions(
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
+    )
+    await screen.findByRole('menu')
+  }
+
+  it('renders the original litegraph menu below extension items under the classic style', async () => {
+    const node = new LGraphNode('Classic node')
+    node.getExtraMenuOptions = () => [{ content: 'Extension action' }]
+    node.addProperty('label', 'start', 'string')
+
+    await openClassicNodeMenu([node])
+
+    expect(
+      screen
+        .getAllByRole('menuitem')
+        .map((item) => item.getAttribute('aria-label')),
+    ).toEqual([
+      'Extension action',
+      'Convert to Subgraph',
+      'Properties',
+      'Properties Panel',
+      'Title',
+      'Mode',
+      'Resize',
+      'Collapse',
+      'Pin',
+      'Colors',
+      'Shapes',
+      'Bypass',
+      'Copy (Clipspace)',
+      'Clone',
+      'Remove',
+    ])
+  })
+
+  it('sets every selected node to the mode chosen from the classic Mode submenu', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const first = new LGraphNode('First')
+    const second = new LGraphNode('Second')
+
+    await openClassicNodeMenu([first, second])
+    await user.hover(screen.getByRole('menuitem', { name: 'Mode' }))
+    await user.keyboard('{ArrowRight}')
+    await screen.findByRole('menuitem', { name: 'Never' })
+    await user.keyboard('n{Enter}')
+
+    expect([first.mode, second.mode]).toEqual([
+      LGraphEventMode.NEVER,
+      LGraphEventMode.NEVER,
+    ])
+  })
+
+  it('shows property values in the classic Properties submenu and sets a chosen enum value', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const node = new LGraphNode('Properties node')
+    node.addProperty('quality', 'low', 'enum', { values: ['low', 'high'] })
+    node.addProperty('enabled', false, 'boolean')
+
+    await openClassicNodeMenu([node])
+    await user.hover(screen.getByRole('menuitem', { name: 'Properties' }))
+    await user.keyboard('{ArrowRight}')
+    expect(
+      await screen.findByRole('menuitem', { name: /enabled/ }),
+    ).toHaveTextContent('false')
+    await user.keyboard('q{ArrowRight}')
+    await screen.findByRole('menuitem', { name: 'high' })
+    await user.keyboard('h{Enter}')
+
+    expect(node.properties.quality).toBe('high')
   })
 
   it('opens the litegraph properties panel for the right-clicked node', async () => {

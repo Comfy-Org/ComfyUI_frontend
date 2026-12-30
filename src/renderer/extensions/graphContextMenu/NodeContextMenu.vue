@@ -4,7 +4,7 @@
     :items="menuItems"
     :label="menuTitle"
     :reference="menuReference"
-    :data-menu-look="shouldRenderVueNodes ? undefined : 'classic'"
+    :data-menu-look="classicLook ? 'classic' : undefined"
     update-position-strategy="always"
     @activate="
       useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
@@ -18,13 +18,14 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import { resolveNodeDefText } from '@/i18n'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -42,6 +43,12 @@ const { menuOptions, invocationContext, bump } = useMoreOptionsMenu()
 const { getCurrentShape } = useNodeCustomization()
 const canvasStore = useCanvasStore()
 const { shouldRenderVueNodes } = useVueFeatureFlags()
+const settingStore = useSettingStore()
+const classicLook = computed(
+  () =>
+    !shouldRenderVueNodes.value ||
+    settingStore.get('Comfy.NodeMenu.Style') === 'classic',
+)
 
 const worldPosition = ref({ x: 0, y: 0 })
 
@@ -63,9 +70,28 @@ const menuReference = {
 const menuItems = shallowRef<MenuItem[]>([])
 const menuTitle = ref<string>()
 
+const CLASSIC_CURSOR_INSET = 10
+const CLASSIC_TITLE_HEIGHT = 20
+
+function classicMenuOrigin({ x, y }: { x: number; y: number }) {
+  const titleHeight = menuTitle.value ? CLASSIC_TITLE_HEIGHT : 0
+  return {
+    x: x - CLASSIC_CURSOR_INSET,
+    y: y - CLASSIC_CURSOR_INSET - titleHeight,
+  }
+}
+
+function opensBeforeRelease(event: Event) {
+  return event.type === 'contextmenu'
+}
+
 function placeAtEvent(event: Event) {
   if (event.type === 'contextmenu') event.preventDefault()
-  const { x, y } = getMenuAnchorPosition(event)
+  const anchor = getMenuAnchorPosition(event)
+  const { x, y } =
+    classicLook.value && !opensBeforeRelease(event)
+      ? classicMenuOrigin(anchor)
+      : anchor
   const { left, top } = lgCanvas.canvas.getBoundingClientRect()
   const { scale, offset } = lgCanvas.ds
   worldPosition.value = {
@@ -108,9 +134,9 @@ function prepare() {
     : selected[0]
   if (node) LGraphCanvas.active_node = node
   menuTitle.value =
-    shouldRenderVueNodes.value || !node
-      ? undefined
-      : resolveNodeDefText('display_name', node.displayType)
+    classicLook.value && node
+      ? resolveNodeDefText('display_name', node.displayType)
+      : undefined
   menuItems.value = projectNodeMenu(collectNodeMenu(node), node ?? undefined)
 }
 

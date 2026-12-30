@@ -45,6 +45,7 @@ export function useNodeMenuOptions() {
   ): MenuOption[] => [
     {
       id: 'collapse',
+      toggled: states.collapsed,
       label: states.collapsed
         ? t('contextMenu.Expand Node')
         : t('contextMenu.Minimize Node'),

@@ -717,6 +717,17 @@ export const CORE_SETTINGS: SettingParams[] = [
     },
   },
   {
+    id: 'Comfy.NodeMenu.Style',
+    category: ['LiteGraph', 'Node', 'NodeMenuStyle'],
+    name: 'Node context menu style',
+    tooltip:
+      'Auto follows the node renderer. Classic restores the order and wording of the original litegraph node menu.',
+    type: 'combo',
+    options: ['auto', 'standard', 'classic'],
+    defaultValue: 'auto',
+    versionAdded: '1.64.0',
+  },
+  {
     id: 'Comfy.Graph.CanvasMenu',
     category: ['LiteGraph', 'Canvas', 'CanvasMenu'],
     name: 'Show graph canvas menu',

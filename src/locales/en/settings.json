@@ -269,6 +269,15 @@
       "title": "title"
     }
   },
+  "Comfy_NodeMenu_Style": {
+    "name": "Node context menu style",
+    "tooltip": "Auto follows the node renderer. Classic restores the order and wording of the original litegraph node menu.",
+    "options": {
+      "auto": "auto",
+      "standard": "standard",
+      "classic": "classic"
+    }
+  },
   "Comfy_Node_AllowImageSizeDraw": {
     "name": "Show width × height below the image preview"
   },
