@@ -70,6 +70,10 @@ for (const scenario of [
       ],
     },
     async ({ page, agentPanel, getAgentSocket, comfyPage }) => {
+      // These cases boot Desktop up to five times, including draft recovery.
+      test.setTimeout(
+        { checkPageReloads: 120_000, checkClose: test.info().timeout }[check],
+      )
       await page.route('**/api/workflows?*', (route) =>
         route.fulfill(
           jsonRoute({
@@ -223,7 +227,7 @@ for (const scenario of [
             JSON.parse(localStorage.getItem(key) ?? '{}')[id]?.graphId,
           [BINDING_KEY, TARGET_ID] as const,
         )
-      expect(await savedId()).toBe(expectedId)
+      await expect.poll(savedId).toBe(expectedId)
       async function checkReload(enabled: boolean) {
         await page.reload()
         await expect(topbar.getActiveTab()).toContainText('Portrait', {
@@ -247,8 +251,15 @@ for (const scenario of [
           await expect(note).toBeVisible()
           await checkReload(true)
           await expect(note).toBeVisible()
+          const originalBytes = file
           file = bytes(++revision)
           await checkReload(false)
+          await expect(note).toHaveCount(0)
+          expect(file).toBe(bytes(1))
+          file = originalBytes
+          await checkReload(true)
+          await expect(note).toBeVisible()
+          expect(writes).toEqual([])
           return
         }
         const host = new HostDoc(TARGET_ID, emptySeed, catalog)

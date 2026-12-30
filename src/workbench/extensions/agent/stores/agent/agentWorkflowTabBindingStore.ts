@@ -23,6 +23,7 @@ import {
   getAccountStorageScope,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { lastPersistedDraft } from '@/platform/workflow/persistence/lastPersistedDraft'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { api } from '@/scripts/api'
@@ -344,8 +345,15 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         isValidUuid(graphId) &&
         graphId !== zeroUuid
       ) {
+        const persisted =
+          tab.changeTracker && lastPersistedDraft.get(tab.changeTracker)
         tabByWorkflow.value[workflowId] = {
           ...record,
+          ...(persisted &&
+            useWorkflowDraftStoreV2().getDraft(tab.path)?.data ===
+              persisted && {
+              draftFingerprint: uuidv5(persisted, uuidv5.URL),
+            }),
           legacyFingerprint: fingerprint,
           graphId,
         }
