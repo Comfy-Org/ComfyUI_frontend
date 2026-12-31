@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { agentSettingsCredentialRail } from '@/platform/auth/agentAuth'
+import { isWorkspaceBoundCredential } from '@/platform/auth/agentAuth'
 import {
   setStorageAccountSubject,
   StorageKeys,
@@ -416,7 +416,7 @@ describe('agentRunModeStore', () => {
   it.for(['uninitialized', 'error'] as const)(
     'does not file an API-key load under the personal scope while the workspace lookup is %s',
     async (initState) => {
-      vi.mocked(agentSettingsCredentialRail).mockReturnValue('api_key')
+      vi.mocked(isWorkspaceBoundCredential).mockReturnValue(true)
       useTeamWorkspaceStore().initState = initState
       localStorage.setItem(
         STORAGE_KEY,
@@ -437,15 +437,10 @@ describe('agentRunModeStore', () => {
     },
   )
 
-  it.for([
-    { rail: 'api_key', initState: 'uninitialized' },
-    { rail: 'api_key', initState: 'error' },
-    { rail: 'desktop_host', initState: 'ready' },
-    { rail: 'desktop_host', initState: 'error' },
-  ] as const)(
-    'neither shows nor stores the personal run mode for a $rail session while the workspace lookup is $initState without an active workspace',
-    async ({ rail, initState }) => {
-      vi.mocked(agentSettingsCredentialRail).mockReturnValue(rail)
+  it.for(['uninitialized', 'error', 'ready'] as const)(
+    'neither shows nor stores the personal run mode for a workspace-bound credential while the workspace lookup is %s without an active workspace',
+    async (initState) => {
+      vi.mocked(isWorkspaceBoundCredential).mockReturnValue(true)
       useTeamWorkspaceStore().initState = initState
       localStorage.setItem(
         STORAGE_KEY,
@@ -468,7 +463,7 @@ describe('agentRunModeStore', () => {
   )
 
   it('shows an API-key save made before the workspace resolves once a load that read the older mode settles', async () => {
-    vi.mocked(agentSettingsCredentialRail).mockReturnValue('api_key')
+    vi.mocked(isWorkspaceBoundCredential).mockReturnValue(true)
     let completePut!: (response: Response) => void
     vi.mocked(api.fetchApi)
       .mockReturnValueOnce(
@@ -495,7 +490,7 @@ describe('agentRunModeStore', () => {
   })
 
   it('sends an API-key save made before the workspace lookup settles without filing it under the personal scope', async () => {
-    vi.mocked(agentSettingsCredentialRail).mockReturnValue('api_key')
+    vi.mocked(isWorkspaceBoundCredential).mockReturnValue(true)
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ mode: 'ask_approval', credit_limit: null }),

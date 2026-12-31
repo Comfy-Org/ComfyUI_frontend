@@ -1,4 +1,4 @@
-import { agentSettingsCredentialRail } from '@/platform/auth/agentAuth'
+import { isWorkspaceBoundCredential } from '@/platform/auth/agentAuth'
 import {
   accountWorkspaceScope,
   getStorageAccountIdentity,
@@ -21,15 +21,10 @@ export function agentStorageScope(): string {
   )
 }
 
-function isWorkspaceBoundRail(): boolean {
-  const rail = agentSettingsCredentialRail()
-  return rail === 'api_key' || rail === 'desktop_host'
-}
-
 function isWorkspaceLookupSettled(): boolean {
   const store = useTeamWorkspaceStore()
   if (store.initState === 'loading') return false
-  if (!isWorkspaceBoundRail()) return true
+  if (!isWorkspaceBoundCredential()) return true
   return store.initState === 'ready' && store.activeWorkspaceId !== null
 }
 
