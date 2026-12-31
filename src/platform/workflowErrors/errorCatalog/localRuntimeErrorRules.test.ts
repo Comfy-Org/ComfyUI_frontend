@@ -198,6 +198,12 @@ const LOCAL_CORPUS: {
       '视频生成失败：The request failed because the output audio may be related to copyright restrictions',
   },
   {
+    expected: 'content_blocked',
+    exceptionType: 'Exception',
+    exceptionMessage:
+      'The provider rejected the audio track this model generated for the video (possible copyright match). The video itself was fine. Turn off generate_audio to get a silent video, or adjust the prompt and try again.',
+  },
+  {
     expected: 'gpu_error',
     exceptionMessage:
       'CUDA error: no kernel image is available for execution on the device',
@@ -267,6 +273,16 @@ describe('resolveRuntimeCatalogMatch local ComfyUI errors', () => {
       ).toEqual({ catalogId: expected, detailsFallback: exceptionMessage })
     },
   )
+
+  it('does not read a missing audio input as blocked content', () => {
+    expect(
+      resolveRuntimeCatalogMatch({
+        exceptionType: 'Exception',
+        exceptionMessage:
+          'PreviewAudio: input audio is None (source video may have no audio track).',
+      })?.catalogId,
+    ).not.toBe('content_blocked')
+  })
 
   it('matches case-insensitively', () => {
     expect(

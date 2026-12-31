@@ -108,6 +108,8 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\brefused by the model's content policy\b/i,
       /\b(?:input|output) (?:image|video) may contain sensitive information\b/i,
       /\bmay be related to copyright restrictions\b/i,
+      // Video models whose provider refused only the generated audio.
+      /\brejected the audio track\b/i,
     ],
   },
   {
