@@ -6,10 +6,6 @@ Date: 2026-11-17
 
 Accepted
 
-This decision supersedes the output ownership and lifetime rules in
-[Named-slot live previews](NODE-PREVIEW-live-previews-derive-from-named-slot-sources.md).
-Its preview derivation design remains unchanged.
-
 ## Context
 
 Every instance of a subgraph definition shares one `Subgraph` object, and so
