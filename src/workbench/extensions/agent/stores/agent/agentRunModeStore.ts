@@ -4,10 +4,7 @@ import { computed } from 'vue'
 
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
-import {
-  getAccountStorageScope,
-  StorageKeys,
-} from '@/platform/workflow/persistence/base/storageKeys'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { zAgentRunMode } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AgentRunModePreference,
@@ -70,13 +67,13 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   }
 
   async function load(): Promise<void> {
-    const owner = getAccountStorageScope()
+    const owner = agentStorageScope()
     const revision = saveRevision
     const appliedRevision = appliedSaveRevision
     try {
       const serverPreference = await api.getRunMode()
       if (
-        owner === getAccountStorageScope() &&
+        owner === agentStorageScope() &&
         revision === saveRevision &&
         appliedRevision === appliedSaveRevision
       )
@@ -91,14 +88,14 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     nextMode: AgentRunModeValue,
     nextLimit: number | null,
   ): Promise<void> {
-    const owner = getAccountStorageScope()
+    const owner = agentStorageScope()
     const next = zAgentRunMode.parse({
       mode: nextMode,
       credit_limit: nextLimit,
     })
     const revision = ++saveRevision
     const applySaved = (savedPreference: AgentRunModePreference) => {
-      if (owner !== getAccountStorageScope() || revision <= appliedSaveRevision)
+      if (owner !== agentStorageScope() || revision <= appliedSaveRevision)
         return
       appliedSaveRevision = revision
       apply(savedPreference)
@@ -107,8 +104,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     try {
       const sendGate = useAgentSendGateStore()
       if (sendGate.isSending) await until(() => sendGate.isSending).toBe(false)
-      if (owner !== getAccountStorageScope() || revision !== saveRevision)
-        return
+      if (owner !== agentStorageScope() || revision !== saveRevision) return
       applySaved(await api.putRunMode(next))
     } catch (error) {
       if (!(error instanceof AgentApiError && error.status === 404)) throw error

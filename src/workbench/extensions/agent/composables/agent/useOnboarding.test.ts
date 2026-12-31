@@ -1,5 +1,5 @@
 import type { reportError } from '@comfyorg/telemetry/reportError'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { nextTick, ref } from 'vue'
 
@@ -11,6 +11,8 @@ import {
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
+import { initializeApiKeyTeamWorkspace } from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 import type { CoachStep } from './useOnboarding'
 import type * as OnboardingModule from './useOnboarding'
@@ -21,7 +23,9 @@ import {
   useOnboarding,
 } from './useOnboarding'
 
-vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
+const distribution = vi.hoisted(() => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => distribution)
+vi.mock(import('firebase/auth'))
 
 const KEY = 'test.onboarded'
 const STEPS: CoachStep[] = Array.from({ length: 4 }, (_, index) => ({
@@ -216,7 +220,7 @@ describe('useOnboarding', () => {
     setStorageAccountSubject('user-a')
     localStorage.setItem('Comfy.AgentPanel.onboarded.user-a.personal', 'true')
 
-    adoptUserScopedAgentFlags('user-a', { id: 'personal', isPersonal: true })
+    adoptUserScopedAgentFlags('user-a', 'personal', agentStorageScope())
 
     expect(
       localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
@@ -233,46 +237,58 @@ describe('useOnboarding', () => {
       'true',
     )
 
-    adoptUserScopedAgentFlags('user-a', { id: 'personal', isPersonal: true })
+    adoptUserScopedAgentFlags('user-a', 'personal', agentStorageScope())
 
     expect(
       localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
     ).toBeNull()
   })
 
-  it('keeps an API-key team flag in place when the session scope has not reached the team', () => {
+  it('carries an API-key team flag onto that team and keeps it seen there', async () => {
     setStorageAccountSubject('user-a')
     localStorage.setItem('Comfy.AgentPanel.onboarded.user-a.ws-team', 'true')
+    await initializeApiKeyTeamWorkspace('ws-team')
 
-    adoptUserScopedAgentFlags('user-a', { id: 'ws-team', isPersonal: false })
+    adoptUserScopedAgentFlags('user-a', 'ws-team', agentStorageScope())
 
+    expect(scopedOnboardingKey('user-a', 'ws-team')).toBe(
+      StorageKeys.agentOnboarded('user-a:ws-team'),
+    )
+    expect(hasSeenCoach(scopedOnboardingKey('user-a', 'ws-team')!)).toBe(true)
     expect(
       localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
     ).toBeNull()
-    expect(
-      localStorage.getItem('Comfy.AgentPanel.onboarded.user-a.ws-team'),
-    ).toBe('true')
   })
 
-  it('runs the tour again for another account in the same browser and workspace', async () => {
-    setStorageAccountSubject('user-a')
-    const first = useOnboarding(
-      STEPS,
-      scopedOnboardingKey('user-a', 'personal')!,
-    )
-    first.finish()
-    expect(first.active.value).toBe(false)
-    await nextTick()
+  it.for([
+    { distributionName: 'Cloud', isCloud: true },
+    { distributionName: 'Local', isCloud: false },
+  ])(
+    'runs the tour again for another account in the same $distributionName browser and workspace',
+    async ({ isCloud }) => {
+      distribution.isCloud = isCloud
+      onTestFinished(() => {
+        distribution.isCloud = true
+      })
+      setStorageAccountSubject('user-a')
+      const first = useOnboarding(
+        STEPS,
+        scopedOnboardingKey('user-a', 'personal')!,
+      )
+      first.finish()
+      expect(first.active.value).toBe(false)
+      await nextTick()
 
-    setStorageAccountSubject('user-b')
-    const second = useOnboarding(
-      STEPS,
-      scopedOnboardingKey('user-b', 'personal')!,
-    )
+      setStorageAccountSubject('user-b')
+      const second = useOnboarding(
+        STEPS,
+        scopedOnboardingKey('user-b', 'personal')!,
+      )
 
-    expect(second.active.value).toBe(true)
-    expect(second.index.value).toBe(0)
-  })
+      expect(second.active.value).toBe(true)
+      expect(second.index.value).toBe(0)
+    },
+  )
 
   it('does not complete when there are no cards', () => {
     const tour = useOnboarding([], KEY)

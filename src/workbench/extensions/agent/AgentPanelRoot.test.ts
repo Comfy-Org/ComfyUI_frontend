@@ -14788,7 +14788,14 @@ describe('AgentPanelRoot workflow binding', () => {
       Object.assign(useTeamWorkspaceStore(), {
         activeWorkspaceId: 'workspace-a',
       })
-      localStorage.setItem(StorageKeys.agentOnboarded('personal'), 'true')
+      localStorage.setItem(
+        StorageKeys.agentOnboarded('unauthenticated:workspace-a'),
+        'true',
+      )
+      localStorage.setItem(
+        StorageKeys.agentOnboarded('account-a:workspace-a'),
+        'true',
+      )
       useAuthStore().currentUser = null
       vi.mocked(useAuthStore().getUserAuthHeader).mockResolvedValue(null)
       let finishSignIn!: (signedIn: boolean) => void
@@ -24314,6 +24321,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
   it('drops failed thread-origin pending sends and blocks Retry when workspace changes', async () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-a' })
+    localStorage.setItem(
+      StorageKeys.agentOnboarded('account-a:workspace-a'),
+      'true',
+    )
     bindTab('wf-42')
     let shouldFail = true
     let postCalls = 0

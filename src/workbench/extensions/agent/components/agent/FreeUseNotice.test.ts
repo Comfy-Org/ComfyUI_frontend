@@ -16,17 +16,16 @@ const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
-function onCloud() {
-  distribution.isCloud = true
+function onDistribution(isCloud: boolean) {
+  distribution.isCloud = isCloud
   onTestFinished(() => {
     distribution.isCloud = false
     setStorageAccountSubject(undefined)
   })
 }
 
-function signIn(id: string) {
-  onCloud()
-  setStorageAccountSubject(id)
+function onCloud() {
+  onDistribution(true)
 }
 
 /**
@@ -96,20 +95,27 @@ describe('FreeUseNotice', () => {
     expect(emitted('notice')).toBeUndefined()
   })
 
-  it('keeps a dismissal to the account that made it', async () => {
-    signIn('first-user')
-    const first = mount()
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-    first.unmount()
+  it.for([
+    { distributionName: 'Cloud', isCloud: true },
+    { distributionName: 'Local', isCloud: false },
+  ])(
+    'keeps a dismissal to the $distributionName account that made it',
+    async ({ isCloud }) => {
+      onDistribution(isCloud)
+      setStorageAccountSubject('first-user')
+      const first = mount()
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+      first.unmount()
 
-    signIn('second-user')
-    const { emitted } = mount()
+      setStorageAccountSubject('second-user')
+      const { emitted } = mount()
 
-    expect(screen.getByRole('note')).toBeInTheDocument()
-    expect(emitted('notice')).toEqual([
-      [{ action: 'shown', placement: 'near-composer' }],
-    ])
-  })
+      expect(screen.getByRole('note')).toBeInTheDocument()
+      expect(emitted('notice')).toEqual([
+        [{ action: 'shown', placement: 'near-composer' }],
+      ])
+    },
+  )
 
   it('renders after auth settles, for a late user who had not dismissed it', async () => {
     onCloud()

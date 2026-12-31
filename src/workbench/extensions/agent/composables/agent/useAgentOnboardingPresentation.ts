@@ -20,6 +20,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import type OnboardingCoach from '@/workbench/extensions/agent/components/agent/OnboardingCoach.vue'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 import { resolveProactiveGreetingCopyLocale } from '@/workbench/extensions/agent/utils/proactiveGreetingCopy'
 
 import {
@@ -69,10 +70,7 @@ export function useAgentOnboardingPresentation({
       const user = userId()
       const workspaceId = workspaceStore.activeWorkspaceId
       if (key && user && workspaceId)
-        adoptUserScopedAgentFlags(user, {
-          id: workspaceId,
-          isPersonal: workspaceStore.isInPersonalWorkspace,
-        })
+        adoptUserScopedAgentFlags(user, workspaceId, agentStorageScope())
     },
     { immediate: true },
   )

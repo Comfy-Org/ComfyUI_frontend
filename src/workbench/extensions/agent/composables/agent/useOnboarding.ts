@@ -11,10 +11,8 @@ import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
-import {
-  getAccountStorageScope,
-  StorageKeys,
-} from '@/platform/workflow/persistence/base/storageKeys'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 export interface CoachStep {
   card: AgentOnboardingCard
@@ -31,7 +29,7 @@ export function scopedOnboardingKey(
   workspaceId: string | null | undefined,
 ): string | null {
   if (!userId || !workspaceId) return null
-  return StorageKeys.agentOnboarded(getAccountStorageScope())
+  return StorageKeys.agentOnboarded(agentStorageScope())
 }
 
 const reportedMissingTargets = new Set<string>()

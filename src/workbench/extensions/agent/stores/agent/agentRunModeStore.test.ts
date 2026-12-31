@@ -5,12 +5,13 @@ import {
   setStorageAccountSubject,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
+import { initializeApiKeyTeamWorkspace } from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/platform/auth/agentAuth'))
 
@@ -172,13 +173,12 @@ describe('agentRunModeStore', () => {
     ).toBeNull()
   })
 
-  it('saves to the team workspace that resolved after the preference was first read', async () => {
+  it('saves an API-key team preference to that team, not to personal storage', async () => {
     distribution.isCloud = true
     setStorageAccountSubject('user-1')
     onTestFinished(() => {
       distribution.isCloud = false
       setStorageAccountSubject(undefined)
-      sessionStorage.clear()
     })
     const personalKey = StorageKeys.agentRunModePreference('user-1:personal')
     localStorage.setItem(
@@ -191,11 +191,7 @@ describe('agentRunModeStore', () => {
     const store = useAgentRunModeStore()
     expect(store.mode).toBe('ask_approval')
 
-    sessionStorage.setItem(
-      'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'ws-team' }),
-    )
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-team' })
+    await initializeApiKeyTeamWorkspace('ws-team')
     await store.save('auto', null)
 
     expect(JSON.parse(localStorage.getItem(personalKey) ?? 'null')).toEqual({

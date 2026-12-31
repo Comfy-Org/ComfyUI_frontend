@@ -48,19 +48,29 @@ export function setStorageApiKeySubject(subject: string | null): void {
   apiKeySubject.value = subject
 }
 
-/** The signed-in account Cloud storage is scoped to; null when signed out, undefined before auth reports. */
-export function getAccountStorageSubject(): string | null | undefined {
-  if (!isCloud) return undefined
+/** The signed-in or API-key account on every distribution; null when signed out, undefined before auth reports. */
+export function getStorageAccountIdentity(): string | null | undefined {
   const identity = accountSubject.value
   return identity === undefined ? undefined : (identity ?? apiKeySubject.value)
 }
 
-/** The workspace and, on Cloud, the signed-in account; reactive to account changes. */
-export function getAccountStorageScope(): string {
-  const workspaceId = getWorkspaceId()
-  const subject = getAccountStorageSubject()
+/** The signed-in account Cloud storage is scoped to; null when signed out, undefined before auth reports. */
+export function getAccountStorageSubject(): string | null | undefined {
+  return isCloud ? getStorageAccountIdentity() : undefined
+}
+
+/** Joins an account subject and a workspace into a storage scope; the workspace alone before auth reports. */
+export function accountWorkspaceScope(
+  subject: string | null | undefined,
+  workspaceId: string,
+): string {
   if (subject === undefined) return workspaceId
   return `${encodeURIComponent(subject ?? 'unauthenticated')}:${workspaceId}`
+}
+
+/** The workspace and, on Cloud, the signed-in account; reactive to account changes. */
+export function getAccountStorageScope(): string {
+  return accountWorkspaceScope(getAccountStorageSubject(), getWorkspaceId())
 }
 
 /** Scopes workflow drafts and tab pointers to the workspace and, outside the default project, to the selected project. */

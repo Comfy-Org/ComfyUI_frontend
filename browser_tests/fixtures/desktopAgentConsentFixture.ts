@@ -1,6 +1,7 @@
 import type { ComfyDesktop2AuthState } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
 import { agentConsentTest } from '@e2e/fixtures/agentConsentFixture'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { mergeTests } from '@playwright/test'
@@ -16,9 +17,9 @@ declare global {
   }
 }
 
-/** Desktop agent storage is scoped to the workspace alone, not the Cloud account. */
+/** Desktop agent storage is scoped to the signed-in account and the workspace. */
 export const DESKTOP_AGENT_COACH_SEEN_KEY =
-  StorageKeys.agentOnboarded('personal')
+  StorageKeys.agentOnboarded(agentStorageScope())
 
 const SIGNED_IN: ComfyDesktop2AuthState = {
   status: 'signed_in',

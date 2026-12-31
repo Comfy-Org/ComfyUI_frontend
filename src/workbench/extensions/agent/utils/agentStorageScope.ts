@@ -1,8 +1,21 @@
-import { getAccountStorageScope } from '@/platform/workflow/persistence/base/storageKeys'
+import {
+  accountWorkspaceScope,
+  getStorageAccountIdentity,
+  getWorkspaceId,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-/** The account storage scope, re-read by a reactive caller when the account or the active workspace changes. */
+function resolvedWorkspaceId(): string {
+  const store = useTeamWorkspaceStore()
+  const workspaceId = store.activeWorkspaceId
+  if (!workspaceId) return getWorkspaceId()
+  return store.activeWorkspace?.type === 'personal' ? 'personal' : workspaceId
+}
+
+/** The account and the workspace store's resolved workspace on every distribution; reactive to both. */
 export function agentStorageScope(): string {
-  void useTeamWorkspaceStore().activeWorkspaceId
-  return getAccountStorageScope()
+  return accountWorkspaceScope(
+    getStorageAccountIdentity(),
+    resolvedWorkspaceId(),
+  )
 }
