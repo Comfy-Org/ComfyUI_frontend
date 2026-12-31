@@ -11900,7 +11900,9 @@ describe('AgentPanelRoot history', () => {
         )
         await userEvent.click(firstChatOptions)
         await userEvent.click(
-          await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') }),
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         expect(useAgentChatHistoryStore().isDeleted('th-first')).toBe(true)
