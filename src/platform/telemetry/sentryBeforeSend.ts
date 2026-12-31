@@ -57,7 +57,6 @@ function hasCallerErrorLevel(hint: EventHint): boolean {
   const context = hint.captureContext
   return (
     typeof context === 'object' &&
-    context !== null &&
     'level' in context &&
     context.level === 'error'
   )
