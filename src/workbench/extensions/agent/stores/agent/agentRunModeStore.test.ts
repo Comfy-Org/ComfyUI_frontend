@@ -319,11 +319,15 @@ describe('agentRunModeStore', () => {
         JSON.stringify({ mode: 'auto', credit_limit: null }),
       )
       let complete!: (response: Response) => void
-      vi.mocked(api.fetchApi).mockReturnValue(
-        new Promise((resolve) => {
-          complete = resolve
-        }),
-      )
+      vi.mocked(api.fetchApi)
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            complete = resolve
+          }),
+        )
+        .mockResolvedValue(
+          jsonResponse(200, { mode: 'ask_approval', credit_limit: null }),
+        )
       const store = useAgentRunModeStore()
       const saved = vi.fn()
       store.onUserSaved(saved)
@@ -761,6 +765,63 @@ describe('agentRunModeStore', () => {
   // PM-1660: the composer clears on the send click but the POST waits on the
   // cloud-workflow refresh, so a mode saved in that window used to reach the
   // server first and re-authorize the turn the user had already sent.
+  it('saves a mode change held behind a send to the API-key workspace that resolves meanwhile', async () => {
+    vi.mocked(isWorkspaceBoundCredential).mockReturnValue(true)
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      jsonResponse(200, { mode: 'auto', credit_limit: null }),
+    )
+    const releaseSend = useAgentSendGateStore().begin()
+    const store = useAgentRunModeStore()
+
+    const save = store.save('auto', null)
+    await initializeApiKeyTeamWorkspace('ws-team', 'user-1')
+    releaseSend()
+    await save
+
+    expect(api.fetchApi).toHaveBeenCalledWith(
+      '/agent/run-mode',
+      expect.objectContaining({ method: 'PUT' }),
+    )
+    expect(store.mode).toBe('auto')
+    expect(
+      JSON.parse(
+        localStorage.getItem(
+          StorageKeys.agentRunModePreference('user-1:ws-team'),
+        ) ?? 'null',
+      ),
+    ).toEqual({ mode: 'auto', credit_limit: null })
+  })
+
+  it('shows a save whose account was left and re-entered once the server holds it, after a return load read the older mode', async () => {
+    setStorageAccountSubject('user-1')
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    let completePut!: (response: Response) => void
+    vi.mocked(api.fetchApi)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          completePut = resolve
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, { mode: 'ask_approval', credit_limit: null }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, { mode: 'auto', credit_limit: null }),
+      )
+    const store = useAgentRunModeStore()
+
+    const save = store.save('auto', null)
+    await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+    setStorageAccountSubject('user-2')
+    setStorageAccountSubject('user-1')
+    await store.load()
+    expect(store.mode).toBe('ask_approval')
+    completePut(jsonResponse(200, { mode: 'auto', credit_limit: null }))
+    await save
+
+    expect(store.mode).toBe('auto')
+  })
+
   it('holds a mode change back until the in-flight send settles', async () => {
     localStorage.setItem(
       STORAGE_KEY,

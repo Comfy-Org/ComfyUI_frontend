@@ -48,10 +48,12 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   })
   const preference = shallowRef(readPreference(storageKey.value))
   let syncRevision = 0
+  let scopeRevision = 0
   watch(
     storageKey,
     (key) => {
       syncRevision++
+      scopeRevision++
       preference.value = readPreference(key)
     },
     { flush: 'sync' },
@@ -102,32 +104,48 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     nextMode: AgentRunModeValue,
     nextLimit: number | null,
   ): Promise<void> {
-    const owner = settledAgentStorageScope()
+    let owner = settledAgentStorageScope()
     const next = zAgentRunMode.parse({
       mode: nextMode,
       credit_limit: nextLimit,
     })
     const revision = ++saveRevision
-    const storageRevision = syncRevision
+    let storageRevision = syncRevision
+    const startScopeRevision = scopeRevision
+    let applied: boolean
     const isCurrent = () =>
       owner === settledAgentStorageScope() && storageRevision === syncRevision
-    const applySaved = (savedPreference: AgentRunModePreference) => {
+    const applySaved = (savedPreference: AgentRunModePreference): boolean => {
       if (owner === null || !isCurrent() || revision <= appliedSaveRevision)
-        return
+        return false
       appliedSaveRevision = revision
       apply(savedPreference)
       void userSaved.trigger(savedPreference)
+      return true
     }
     try {
       const sendGate = useAgentSendGateStore()
-      if (sendGate.isSending) await until(() => sendGate.isSending).toBe(false)
+      if (sendGate.isSending) {
+        await until(() => sendGate.isSending).toBe(false)
+        if (owner === null) {
+          owner = settledAgentStorageScope()
+          storageRevision = syncRevision
+        }
+      }
       if (!isCurrent() || revision !== saveRevision) return
-      applySaved(await api.putRunMode(next))
+      applied = applySaved(await api.putRunMode(next))
     } catch (error) {
       if (!(error instanceof AgentApiError && error.status === 404)) throw error
-      applySaved(next)
+      applied = applySaved(next)
     }
-    if (owner === null) await load()
+    const reenteredOwner =
+      scopeRevision !== startScopeRevision &&
+      owner === settledAgentStorageScope()
+    if (
+      owner === null ||
+      (!applied && revision === saveRevision && reenteredOwner)
+    )
+      await load()
   }
 
   return { mode, creditLimit, load, save, onUserSaved: userSaved.on }
