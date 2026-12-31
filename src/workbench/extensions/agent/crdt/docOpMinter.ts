@@ -31,8 +31,13 @@ import { toRaw } from 'vue'
 import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import type { DocumentSlotNames } from '@/core/graph/widgets/documentSlots'
 import {
+  documentInputBindingSlots,
+  ensureDocumentInputBinding,
+  hasDocumentInputBinding,
+  isNumberedBlankGrow,
   documentInputIndex,
   documentInputSlot,
+  restoreDocumentInputBinding,
 } from '@/core/graph/widgets/documentSlots'
 import {
   getNodeWidgetValue,
@@ -52,13 +57,13 @@ import type {
   NodeFieldWrite,
 } from '@/lib/litegraph/src/graphIntents'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { onGraphRestored } from '@/scripts/graphRestore'
-import type { GraphRestore } from '@/scripts/graphRestore'
+import { onGraphRestored, onGraphStateCaptured } from '@/scripts/graphRestore'
+import type { GraphRestore, GraphStateCapture } from '@/scripts/graphRestore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { DynamicComboSelection } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -123,6 +128,12 @@ export interface DocOpMinterDeps {
    * flight, or no document is subscribed).
    */
   docInputNames(nodeId: NodeId): readonly (string | undefined)[] | null
+  /**
+   * The document input slot that link `linkId` enters on node `nodeId`, once
+   * that exact link has arrived; undefined when the document holds no such
+   * link into that node.
+   */
+  docGrowSlot?(nodeId: NodeId, linkId: string): number | undefined
   /**
    * The bound document's value for a node's widget. The dynamic-combo
    * selection gate cannot tell a stale document from one that lacks the
@@ -241,12 +252,14 @@ export interface DocOpMinter {
    * True while a local connect or disconnect on this input of root graph
    * `graphId` waits for the bound document to learn the grown slot. The live
    * graph already shows that edit, so a remote frame must not rewrite the
-   * input before it mints.
+   * input before it mints. `inputSlot` is the live index; it tells apart
+   * inputs that share the empty name.
    */
   defersLinkIntent(
     graphId: string,
     nodeId: NodeId | string,
     inputName: string,
+    inputSlot: number,
   ): boolean
   detach(): void
 }
@@ -275,6 +288,7 @@ interface LinkTarget {
 
 type DisconnectTarget = Omit<LinkTarget, 'input'> & {
   input: Pick<INodeInputSlot, 'name'> | undefined
+  layout?: readonly Pick<INodeInputSlot, 'name'>[]
 }
 
 type PendingLinkOp =
@@ -361,9 +375,13 @@ interface PendingPromotedWrite {
 }
 
 interface PendingGrownSlot {
+  key: string
   rootGraphId: string
   nodeId: NodeId
   inputName: string
+  input: INodeInputSlot
+  /** How many inputs the document held when the grow was minted. */
+  documentInputCount: number
   growLinkId: WireNodeId
   /** The link's source; a document without it applies the grow as a no-op. */
   sourceNodeId: NodeId
@@ -399,10 +417,22 @@ export function wireNodeSnapshot(
   } = wireSerialized
   const snapshot = { ...rest, flags } satisfies WorkflowNode
   if (!named || node.isSubgraphNode()) return snapshot
+  const positional = serialized.widgets_values
   const values = replicatedWidgetValues(node, named)
+  if (isPlaceholderWithoutValueWidgets(node, values))
+    return Array.isArray(positional)
+      ? {
+          ...snapshot,
+          widgets_values: positional,
+          widgets_values_named: named,
+        }
+      : (() => {
+          const { widgets_values: _nonPositional, ...withoutWidgetValues } =
+            snapshot
+          return { ...withoutWidgetValues, widgets_values_named: named }
+        })()
   const form = provenWidgetValuesForm(node, values, serialized)
   if (!form && node.isVirtualNode) return snapshot
-  const positional = serialized.widgets_values
   const namedCount = Object.keys(named).length
   if (Array.isArray(positional) && positional.length > namedCount)
     onPositionalDropped?.({ positional: positional.length, named: namedCount })
@@ -413,6 +443,23 @@ export function wireNodeSnapshot(
   return form
     ? { ...snapshot, widgets_values: wireValues, widgets_values_form: form }
     : { ...snapshot, widgets_values: values }
+}
+
+/**
+ * A placeholder for a node type this session cannot construct has no value
+ * widget to prove a form against, so its saved values travel as saved: the
+ * positional array the host keeps opaque, as it does for a fresh import, and
+ * the named map beside it. Neither is a widget write.
+ */
+function isPlaceholderWithoutValueWidgets(
+  node: LGraphNode,
+  replicated: Record<string, unknown>,
+): boolean {
+  return (
+    node.constructor === LGraphNode &&
+    node.last_serialization !== undefined &&
+    Object.keys(replicated).length === 0
+  )
 }
 
 function hasDynamicComboInput(node: LGraphNode): boolean {
@@ -819,6 +866,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   } | null = null
   const pendingAdds = new Map<string, LGraphNode>()
   const pendingGrownSlots = new Map<string, PendingGrownSlot>()
+  const confirmedBlankSlots = new WeakMap<PendingLinkOp, number>()
   const releasedLinkOps = new WeakMap<PendingLinkOp, DeferredLinkInput>()
   const pendingWidgetValues = new Map<string, PendingWidgetValue>()
   const reported = new Set<string>()
@@ -832,12 +880,68 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   let flushScheduled = false
   let detached = false
 
+  // A blank name can repeat, and a live index can be reused before the
+  // host confirms the grow. Keep the key stable across both changes.
+  const blankInputIds = new WeakMap<Pick<INodeInputSlot, 'name'>, number>()
+  let nextBlankInputId = 0
+
   function grownSlotKey(
     rootGraphId: string,
     nodeId: NodeId,
-    inputName: string,
+    input: Pick<INodeInputSlot, 'name'>,
   ): string {
-    return JSON.stringify([rootGraphId, String(nodeId), inputName])
+    const key = [rootGraphId, String(nodeId), input.name]
+    if (input.name !== '') return JSON.stringify(key)
+    let id = blankInputIds.get(input)
+    if (id === undefined) {
+      id = nextBlankInputId++
+      blankInputIds.set(input, id)
+    }
+    return JSON.stringify([...key, id])
+  }
+
+  function uniqueBlankSlot(
+    node: LGraphNode | undefined | null,
+    input: Pick<INodeInputSlot, 'name'> | undefined,
+  ): number | undefined {
+    if (!node || input?.name !== '') return undefined
+    const inputs = node.inputs
+    const slot = inputs.indexOf(input as INodeInputSlot)
+    return slot >= 0 && inputs.lastIndexOf(input as INodeInputSlot) === slot
+      ? slot
+      : undefined
+  }
+
+  function addressesGrownInput(
+    state: PendingGrownSlot,
+    inputName: string,
+    inputSlot: number,
+  ): boolean {
+    if (state.inputName !== inputName) return false
+    if (inputName !== '') return true
+    const node = deps.getGraph()?.getNodeById(state.nodeId)
+    return uniqueBlankSlot(node, state.input) === inputSlot
+  }
+
+  function isBlankGrowName(name: string | undefined): boolean {
+    return name === '' || isNumberedBlankGrow(name)
+  }
+
+  // Several blank grows can be in flight. A new blank alone cannot
+  // identify which one arrived, or its document index after a live shift.
+  function confirmedGrowSlot(state: PendingGrownSlot): number | undefined {
+    const names = deps.docInputNames(state.nodeId)
+    if (!names) return undefined
+    if (state.inputName !== '') {
+      const slot = names.indexOf(state.inputName)
+      return slot < 0 ? undefined : slot
+    }
+    const slot = deps.docGrowSlot?.(state.nodeId, String(state.growLinkId))
+    return slot !== undefined &&
+      slot >= state.documentInputCount &&
+      isBlankGrowName(names[slot])
+      ? slot
+      : undefined
   }
 
   function widgetValueKey(nodeId: NodeId, widgetName: string): string {
@@ -889,10 +993,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function releaseGrownSlot(state: PendingGrownSlot): boolean {
-    if (!deps.docInputNames(state.nodeId)?.includes(state.inputName))
-      return false
-    pendingGrownSlots.delete(pendingSlotKey(state))
+    const slot = confirmedGrowSlot(state)
+    if (slot === undefined) return false
+    pendingGrownSlots.delete(state.key)
     for (const deferred of state.deferred) {
+      if (state.inputName === '') confirmedBlankSlots.set(deferred, slot)
       releasedLinkOps.set(deferred, deferredLinkInput(state))
       schedule(deferred)
     }
@@ -917,16 +1022,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       deps.onWorkflowEditsDropped?.(state.workflowId, deferredLinkInput(state))
   }
 
-  function pendingSlotKey(state: PendingGrownSlot): string {
-    return grownSlotKey(state.rootGraphId, state.nodeId, state.inputName)
-  }
-
   function dropRetargetedGrownSlot(state: PendingGrownSlot): boolean {
     const boundRootGraphId =
       deps.boundRootGraphId() ?? deps.getGraph()?.rootGraph.id ?? null
     if (boundRootGraphId === null || boundRootGraphId === state.rootGraphId)
       return false
-    const key = pendingSlotKey(state)
+    const key = state.key
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
     const sameWorkflow =
@@ -957,7 +1058,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function dropExpiredGrownSlot(state: PendingGrownSlot): boolean {
     if (performance.now() - state.since < PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
       return false
-    const key = pendingSlotKey(state)
+    const key = state.key
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
     noteDroppedEdits(state)
@@ -2006,6 +2107,20 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     )
   }
 
+  function addressConfirmedBlank(
+    entry: PendingLinkOp,
+    confirmed: number,
+    names: DocumentSlotNames | null,
+  ): GraphOperation[] {
+    const { node, input } = entry.target
+    if (
+      !isBlankGrowName(names?.[confirmed]) ||
+      uniqueBlankSlot(node, input) === undefined
+    )
+      return []
+    return [{ ...entry.operation, to_slot: confirmed }]
+  }
+
   function addressLinkOperation(entry: PendingLinkOp): GraphOperation[] {
     if (entry.kind === 'connect' && entry.interior) {
       const { path, toSlot, link, sourcePending, targetPending } =
@@ -2021,10 +2136,34 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         },
       ]
     }
+    return addressRootLinkOperation(entry)
+  }
+
+  function restoredDisconnectSlot(entry: PendingLinkOp): number | undefined {
+    if (entry.kind !== 'disconnect' || !entry.target.layout) return undefined
+    return deps.docGrowSlot?.(
+      entry.target.nodeId,
+      String(entry.operation.link_id),
+    )
+  }
+
+  function addressRootLinkOperation(entry: PendingLinkOp): GraphOperation[] {
     const { target } = entry
     const docNames = deps.docInputNames(target.nodeId)
+    const confirmed = confirmedBlankSlots.get(entry)
+    if (confirmed !== undefined)
+      return addressConfirmedBlank(entry, confirmed, docNames)
     if (entry.kind === 'disconnect') {
-      const slot = documentInputIndex(docNames, target.input, target.liveSlot)
+      const restored = restoredDisconnectSlot(entry)
+      if (restored !== undefined)
+        return [{ ...entry.operation, to_slot: restored }]
+      const slot = documentInputIndex(
+        docNames,
+        target.input,
+        target.liveSlot,
+        target.node,
+        entry.target.layout,
+      )
       if (slot !== undefined) return [{ ...entry.operation, to_slot: slot }]
     } else {
       const address = addressConnectInput(entry.target, docNames)
@@ -2053,7 +2192,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): PendingGrownSlot | undefined {
     if (!target.input) return undefined
     const state = pendingGrownSlots.get(
-      grownSlotKey(rootGraphId, target.nodeId, target.input.name),
+      grownSlotKey(rootGraphId, target.nodeId, target.input),
     )
     return state && !releaseGrownSlot(state) ? state : undefined
   }
@@ -2073,6 +2212,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): boolean {
     const { target, operation } = entry
     const state = pendingGrownSlotOf(rootGraphId, entry)
+    // A shift can make a pending blank look like an existing document slot.
+    if (state?.inputName === '') return deferToGrownSlot(state, entry)
     const address = addressConnectInput(
       target,
       deps.docInputNames(target.nodeId),
@@ -2087,23 +2228,24 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
     if (state) return deferToGrownSlot(state, entry)
     schedule(entry)
-    pendingGrownSlots.set(
-      grownSlotKey(rootGraphId, target.nodeId, target.input.name),
-      {
-        rootGraphId,
-        nodeId: target.nodeId,
-        inputName: target.input.name,
-        growLinkId: operation.link_id,
-        sourceNodeId: toNodeId(String(operation.from_node)),
-        since: performance.now(),
-        sent: false,
-        deferred: [],
-        workflowId:
-          deps.boundRootGraphId() === rootGraphId
-            ? (deps.boundWorkflowId?.() ?? null)
-            : null,
-      },
-    )
+    const key = grownSlotKey(rootGraphId, target.nodeId, target.input)
+    pendingGrownSlots.set(key, {
+      key,
+      rootGraphId,
+      nodeId: target.nodeId,
+      inputName: target.input.name,
+      input: target.input,
+      documentInputCount: deps.docInputNames(target.nodeId)?.length ?? 0,
+      growLinkId: operation.link_id,
+      sourceNodeId: toNodeId(String(operation.from_node)),
+      since: performance.now(),
+      sent: false,
+      deferred: [],
+      workflowId:
+        deps.boundRootGraphId() === rootGraphId
+          ? (deps.boundWorkflowId?.() ?? null)
+          : null,
+    })
     retryGrownSlotsSoon()
     return true
   }
@@ -2118,7 +2260,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (state.sent || state.growLinkId !== linkId)
       return deferToGrownSlot(state, entry)
     pending = pending.filter((queued) => !isQueuedConnect(queued, linkId))
-    pendingGrownSlots.delete(pendingSlotKey(state))
+    pendingGrownSlots.delete(state.key)
     return true
   }
 
@@ -2191,7 +2333,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const toSlot = isInFlight(target.node)
       ? target.liveSlot
       : docNames
-        ? documentInputIndex(docNames, target.input, target.liveSlot)
+        ? documentInputIndex(
+            docNames,
+            target.input,
+            target.liveSlot,
+            target.node,
+          )
         : undefined
     if (toSlot === undefined) return 'input_not_in_doc'
     if (deps.docFeedsInteriorInputFromIo?.(address, toSlot) !== false)
@@ -2270,6 +2417,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function onRestore(restore: GraphRestore): void {
     if (!deps.isEnabled() || !deps.isBoundWorkflow(restore.workflow)) return
+    bindRestoredNodes(restore)
     if (deps.isDocBound()) {
       mintRestore(restore)
       return
@@ -2283,6 +2431,101 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           }
         : { workflow: restore.workflow, operations }
     deps.onUnboundLocalIntent?.('held')
+  }
+
+  // Which document input each live input of a mixed-input node stood for in
+  // a tracked state. A shifted layout and the one before the shift can
+  // serialize the same, so the tracker may keep one state object for both;
+  // only the binding last seen while that object was active tells them apart.
+  type InputBindingRecord = { names: DocumentSlotNames; slots: number[] }
+  type InputBindingRecords = Map<string, InputBindingRecord>
+  const stateInputBindings = new WeakMap<object, InputBindingRecords>()
+  // An undo replaces the live nodes before it is announced, so the nodes seen
+  // at the last record are kept to describe the state the undo leaves.
+  let lastRecordedNodes: { graphId: string; nodes: LGraphNode[] } | null = null
+
+  function liveInputBindings(
+    nodes: readonly LGraphNode[],
+  ): InputBindingRecords {
+    const records: InputBindingRecords = new Map()
+    for (const node of nodes) {
+      if (!hasDocumentInputBinding(node)) continue
+      const names = deps.docInputNames(node.id)
+      const slots = documentInputBindingSlots(node, names)
+      if (names && slots) records.set(String(node.id), { names, slots })
+    }
+    return records
+  }
+
+  function recordLiveInputBindings(state: object, graph: LGraph): void {
+    stateInputBindings.set(state, liveInputBindings(graph.nodes))
+    lastRecordedNodes = { graphId: graph.id, nodes: [...graph.nodes] }
+  }
+
+  function refreshInputBindings(
+    state: object,
+    live: InputBindingRecords,
+    applies: (nodeId: string) => boolean = () => true,
+  ): void {
+    const records = new Map(stateInputBindings.get(state))
+    for (const [id, record] of live) if (applies(id)) records.set(id, record)
+    stateInputBindings.set(state, records)
+  }
+
+  function serializedInputsOf(state: RestoredScope, nodeId: string): string {
+    const node = state.nodes.find(
+      (candidate) => String(candidate.id) === nodeId,
+    )
+    return JSON.stringify(node?.inputs ?? null)
+  }
+
+  function onCapture({
+    workflow,
+    graph,
+    state,
+    previous,
+  }: GraphStateCapture): void {
+    if (!deps.isEnabled() || !deps.isBoundWorkflow(workflow)) return
+    if (!graph.isRootGraph) return
+    if (state === previous) {
+      recordLiveInputBindings(state, graph)
+      return
+    }
+    // The state the tracker pushes for undo stood for the live graph until
+    // this edit, and its inputs still do wherever this edit left them alone.
+    refreshInputBindings(
+      previous,
+      liveInputBindings(graph.nodes),
+      (id) =>
+        serializedInputsOf(previous, id) === serializedInputsOf(state, id),
+    )
+    recordLiveInputBindings(state, graph)
+  }
+
+  function bindRestoredNodes({
+    graph,
+    previous,
+    entry,
+    next,
+  }: GraphRestore): void {
+    if (lastRecordedNodes?.graphId === graph.id)
+      refreshInputBindings(previous, liveInputBindings(lastRecordedNodes.nodes))
+    const recorded = entry && stateInputBindings.get(entry)
+    for (const node of graph.nodes) {
+      const names = deps.docInputNames(node.id)
+      const record = recorded?.get(String(node.id))
+      if (
+        names &&
+        record &&
+        isEqual(record.names, names) &&
+        restoreDocumentInputBinding(node, names, record.slots)
+      )
+        continue
+      ensureDocumentInputBinding(node, names, (linkId) =>
+        deps.docGrowSlot?.(node.id, String(linkId)),
+      )
+    }
+    recordLiveInputBindings(next, graph)
   }
 
   function restoreOperationsAtAccept(restore: GraphRestore): GraphOperation[] {
@@ -2364,6 +2607,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           node: target,
           input: serializedInput(before, link),
           liveSlot: link.target_slot,
+          layout: before.nodes.get(link.target_id)?.inputs,
         },
       })
     }
@@ -2508,6 +2752,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   const detachIntents = onGraphIntent(onIntent)
   const detachRestores = onGraphRestored(onRestore)
+  const detachCaptures = onGraphStateCaptured(onCapture)
 
   // The same gate also answers litegraph's mint-time question: a graph whose
   // edits reach the doc is a graph the agent mints into too, and must mint
@@ -2529,13 +2774,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graphId: string,
     nodeId: NodeId | string,
     inputName: string,
+    inputSlot: number,
   ): boolean {
     for (const state of pendingGrownSlots.values()) {
       if (
         state.deferred.length > 0 &&
         state.rootGraphId === graphId &&
         String(state.nodeId) === String(nodeId) &&
-        state.inputName === inputName
+        addressesGrownInput(state, inputName, inputSlot)
       )
         return true
     }
@@ -2565,6 +2811,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       heldDeleteRetryTimer = null
       detachIntents()
       detachRestores()
+      detachCaptures()
       unregisterDocBoundProbe()
     },
   }

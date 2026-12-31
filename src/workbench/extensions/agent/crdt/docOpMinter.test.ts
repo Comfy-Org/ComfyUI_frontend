@@ -26,6 +26,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
+import { placeholderInputSlot } from '@/core/graph/widgets/documentSlots'
 import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   emitGraphIntent,
@@ -43,7 +44,10 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { emitGraphRestored } from '@/scripts/graphRestore'
+import {
+  emitGraphRestored,
+  emitGraphStateCaptured,
+} from '@/scripts/graphRestore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -81,6 +85,20 @@ class TestSource extends LGraphNode {
   }
 }
 
+function shrinkingSink(inputs: readonly string[]): LGraphNode {
+  const sink = new LGraphNode('Shrinking Sink')
+  inputs.forEach((name) => sink.addInput(name, 'IMAGE'))
+  return sink
+}
+
+function connectEach(
+  source: LGraphNode,
+  sink: LGraphNode,
+  slots: readonly number[],
+): void {
+  slots.forEach((slot) => source.connect(0, sink, slot))
+}
+
 class TestSink extends LGraphNode {
   constructor() {
     super('Test Sink')
@@ -110,6 +128,26 @@ class TestAutogrowSink extends LGraphNode {
         { name: IMAGES_GROUP, isOptional: false },
       ),
     )
+  }
+}
+
+/**
+ * A custom node whose first input is unnamed (read as '') and whose next is a
+ * widget input the document lacks, also named ''.
+ */
+class TestEmptyNamedSink extends LGraphNode {
+  constructor() {
+    super('Test Empty Named Sink')
+    this.addInput('', '*')
+    this.addInput('', '*', { widget: { name: '' } })
+  }
+}
+
+class TestPlaceholderSink extends LGraphNode {
+  constructor() {
+    super('Test Placeholder Sink')
+    this.addInput('', '*')
+    this.addInput('', '*')
   }
 }
 
@@ -1120,6 +1158,38 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual(expected.reported)
     })
 
+    it('reports a restored interior disconnect on shrunk inputs as unrepresentable, not as a slot the document lacks', async () => {
+      const { subgraph, host, source } = seedSubgraphInterior()
+      const sink = shrinkingSink([
+        'images.image1',
+        'images.image2',
+        'videos.video1',
+      ])
+      withGraphIntentSource('load', () => {
+        subgraph.add(sink)
+        connectEach(source, sink, [0, 1, 2])
+      })
+      docRoutesInterior = (hostId, definitionId) =>
+        hostId === host.id && definitionId === subgraph.id
+      const previous = await workflowJson(graph)
+      withGraphIntentSource('load', () => {
+        source.disconnectOutput(0)
+        sink.removeInput(1)
+      })
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph),
+      })
+      await afterFlush()
+
+      expect(minted.filter((op) => op.op === 'disconnect')).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_disconnect',
+      ])
+    })
+
     it('mints a restored interior node removal through the routable host', async () => {
       const { subgraph, host, sink } = seedSubgraphInterior()
       docRoutesInterior = (hostId, definitionId) =>
@@ -1516,6 +1586,89 @@ describe('attachDocOpMinter', () => {
         expect.objectContaining({ op: 'disconnect', to_slot: 1 }),
         expect.objectContaining({ op: 'connect', to_slot: 1 }),
       ])
+    })
+
+    it.for([
+      {
+        label: 'named inputs, an input ahead removed',
+        inputs: ['images.image1', 'images.image2', 'videos.video1', 'tail'],
+        document: ['images.image1', 'images.image2', 'videos.video1', 'tail'],
+        linked: [0, 1, 2],
+        removed: [1],
+      },
+      {
+        label: 'repeated names, an input between them removed',
+        inputs: ['dup', 'x', 'dup', 'tail'],
+        document: ['dup', 'x', 'dup', 'tail'],
+        linked: [0, 2],
+        removed: [1],
+      },
+      {
+        label: 'repeated names, the first of them removed',
+        inputs: ['dup', 'dup', 'tail'],
+        document: ['dup', 'dup', 'tail'],
+        linked: [1],
+        removed: [0],
+      },
+      {
+        label: 'unprimed unnamed and blank inputs, the unnamed one removed',
+        inputs: ['', '', 'z', 'tail'],
+        document: [undefined, '', 'z', 'tail'],
+        linked: [1, 2],
+        removed: [0],
+      },
+      {
+        label: 'an unchanged layout',
+        inputs: ['images.image1', 'images.image2', 'videos.video1', 'tail'],
+        document: ['images.image1', 'images.image2', 'videos.video1', 'tail'],
+        linked: [0, 1, 2],
+        removed: [],
+      },
+    ])(
+      'a restore that disconnects and shrinks the inputs addresses each removed link by its own document input: $label',
+      async ({ inputs, document, linked, removed }) => {
+        const source = new TestSource()
+        const sink = shrinkingSink(inputs)
+        withGraphIntentSource('load', () => {
+          graph.add(source)
+          graph.add(sink)
+          connectEach(source, sink, linked)
+        })
+        docInputNames = (nodeId) => (nodeId === sink.id ? document : null)
+
+        await restoreThrough(() => {
+          source.disconnectOutput(0)
+          removed.toReversed().forEach((slot) => sink.removeInput(slot))
+        })
+        await afterFlush()
+
+        const slots = minted.flatMap((op) =>
+          op.op === 'disconnect' && typeof op.to_slot === 'number'
+            ? [op.to_slot]
+            : [],
+        )
+        expect(slots.toSorted((a, b) => a - b)).toEqual(linked)
+        expect(reportedErrorTypes()).toEqual([])
+      },
+    )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5081410254
+    it('a restore that disconnects an input the document lacks sends only the named input it holds', async () => {
+      const source = new TestSource()
+      const sink = shrinkingSink(['a', 'b', 'extra'])
+      withGraphIntentSource('load', () => {
+        graph.add(source)
+        graph.add(sink)
+        connectEach(source, sink, [2, 0])
+      })
+      docInputNames = (nodeId) => (nodeId === sink.id ? ['a', 'b'] : null)
+
+      await restoreThrough(() => source.disconnectOutput(0))
+      await afterFlush()
+
+      expect(
+        minted.flatMap((op) => (op.op === 'disconnect' ? [op.to_slot] : [])),
+      ).toEqual([0])
     })
 
     it('mints nothing for a link on a slot the document lacks, reporting once', async () => {
@@ -3184,7 +3337,7 @@ describe('attachDocOpMinter', () => {
     it('reports the input only while an edit on it waits for the grown slot', async () => {
       const { sources, sink, doc, grow } = await sentGrow()
       const defers = (graphId: string = graph.id) =>
-        minter.defersLinkIntent(graphId, sink.id, IMAGE_3)
+        minter.defersLinkIntent(graphId, sink.id, IMAGE_3, 3)
       expect(defers()).toBe(false)
 
       sources[0].connect(0, sink, 3)
@@ -3192,7 +3345,9 @@ describe('attachDocOpMinter', () => {
       expect(minted).toEqual([])
       expect(defers()).toBe(true)
       expect(defers('another-root-graph')).toBe(false)
-      expect(minter.defersLinkIntent(graph.id, sink.id, 'image_1')).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, 'image_1', 1)).toBe(
+        false,
+      )
 
       expect(applyMinted(doc, grow)).toEqual(['applied'])
       expect(defers()).toBe(true)
@@ -3214,11 +3369,11 @@ describe('attachDocOpMinter', () => {
       const { sources, sink, doc } = await sentGrow()
       sources[0].connect(0, sink, 3)
       await afterFlush()
-      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3, 3)).toBe(true)
 
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
 
-      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3, 3)).toBe(false)
       expect(minted).toEqual([])
       expect(endedLinkIntents).toEqual([
         { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 },
@@ -3230,7 +3385,7 @@ describe('attachDocOpMinter', () => {
       const { sink, doc, grow } = await sentGrow()
       sink.disconnectInput(3)
       await afterFlush()
-      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3, 3)).toBe(true)
 
       expect(applyMinted(doc, grow)).toEqual(['applied'])
       let released = false
@@ -3244,12 +3399,425 @@ describe('attachDocOpMinter', () => {
       }
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
 
-      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3, 3)).toBe(false)
       expect(minted).toEqual([])
       expect(endedLinkIntents).toEqual([
         { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 },
       ])
       doc.destroy()
+    })
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431166
+  describe('a deferred link edit on an empty-named input beside an unnamed one', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+    })
+
+    async function deferredOnGrownInput() {
+      const sources = [new TestSource(), new TestSource(), new TestSource()]
+      const sink = new TestEmptyNamedSink()
+      withGraphIntentSource('load', () => {
+        for (const source of sources) graph.add(source)
+        graph.add(sink)
+        sources[0].connect(0, sink, 0)
+      })
+      let sinkInputs: (string | undefined)[] = [undefined]
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? sinkInputs : []
+      sources[1].connect(0, sink, 1)
+      await afterFlush()
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'connect', grow: expect.anything() }),
+      ])
+      const growId = String(sink.inputs[1].link)
+      deps.docGrowSlot = (_node, id) => (id === growId ? 1 : undefined)
+      minted.length = 0
+      sources[2].connect(0, sink, 1)
+      await afterFlush()
+      expect(minted).toEqual([])
+      return {
+        sources,
+        sink,
+        setDocumentInputs: (names: (string | undefined)[]) => {
+          sinkInputs = names
+        },
+      }
+    }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5060180966
+    it('follows a retained blank input and refuses the new occupant of its index', async () => {
+      const { sink, sources } = await deferredOnGrownInput()
+      sink.removeInput(0)
+      sink.addInput('', '*', { widget: { name: '' } })
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 0)).toBe(true)
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(false)
+      sources[0].connect(0, sink, 0)
+      await afterFlush()
+      expect(minted).toEqual([])
+    })
+
+    it('does not transfer a removed blank input hold to its replacement', async () => {
+      const { sink, setDocumentInputs } = await deferredOnGrownInput()
+      sink.removeInput(1)
+      sink.addInput('', '*', { widget: { name: '' } })
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(false)
+      setDocumentInputs([undefined, ''])
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      expect(minted).toEqual([])
+    })
+
+    it('keeps two pending blank grows separate after a shift', async () => {
+      const { sink, sources, setDocumentInputs } = await deferredOnGrownInput()
+      sink.removeInput(0)
+      sink.addInput('', '*', { widget: { name: '' } })
+      sources[1].connect(0, sink, 1)
+      await afterFlush()
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'connect', grow: expect.anything() }),
+      ])
+      sources[2].connect(0, sink, 1)
+      await afterFlush()
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 0)).toBe(true)
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(true)
+      setDocumentInputs([undefined, ''])
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 0)).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(true)
+      expect(minted).toContainEqual(
+        expect.objectContaining({
+          op: 'connect',
+          from_node: sources[2].id,
+          to_slot: 1,
+        }),
+      )
+    })
+
+    it('holds only the grown input, not the unnamed input before it', async () => {
+      const { sink } = await deferredOnGrownInput()
+
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(true)
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 0)).toBe(false)
+    })
+
+    it('waits for the grown input rather than an empty name the document already shows', async () => {
+      const { sources, sink, setDocumentInputs } = await deferredOnGrownInput()
+
+      // The document now names the first input '', but has not grown.
+      setDocumentInputs([''])
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      expect(minted).toEqual([])
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(true)
+
+      setDocumentInputs(['', ''])
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      expect(minter.defersLinkIntent(graph.id, sink.id, '', 1)).toBe(false)
+      expect(minted).toContainEqual(
+        expect.objectContaining({
+          op: 'connect',
+          from_node: sources[2].id,
+          to_node: sink.id,
+          to_slot: 1,
+        }),
+      )
+    })
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6513476386
+  describe('a link edit after a custom node shifts its unnamed inputs', () => {
+    const DOCUMENT_INPUTS = [undefined, '']
+
+    function shiftedSink() {
+      const sources = [new TestSource(), new TestSource()]
+      const sink = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        for (const source of sources) graph.add(source)
+        graph.add(sink)
+        sources[0].connect(0, sink, 1)
+      })
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? DOCUMENT_INPUTS : []
+      expect(placeholderInputSlot(sink, DOCUMENT_INPUTS, 1)).toBe(1)
+      const surviving = sink.inputs[1]
+      withGraphIntentSource('load', () => {
+        sink.removeInput(0)
+        sink.addInput('', '*')
+      })
+      expect(sink.inputs[0]).toBe(surviving)
+      return { sources, sink }
+    }
+
+    it('addresses the surviving input by the document slot it came from', async () => {
+      const { sources, sink } = shiftedSink()
+
+      sources[1].connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toContainEqual(
+        expect.objectContaining({
+          op: 'connect',
+          from_node: sources[1].id,
+          to_node: sink.id,
+          to_slot: 1,
+        }),
+      )
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'connect', to_slot: 0 }),
+      )
+    })
+
+    it('does not send a cable on the appended input onto the surviving one', async () => {
+      const { sources, sink } = shiftedSink()
+
+      sources[1].connect(0, sink, 1)
+      await afterFlush()
+
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'connect', from_node: sources[1].id }),
+      )
+    })
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5085307231
+  describe('an undo of a cable on a blank input after a custom node shifts its inputs', () => {
+    async function restoreThrough(change: () => void) {
+      const previous = await workflowJson(graph)
+      withGraphIntentSource('load', change)
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph),
+      })
+    }
+
+    function shiftedSinkWithCable() {
+      const documentInputs = [undefined, '']
+      const source = new TestSource()
+      const sink = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        graph.add(source)
+        graph.add(sink)
+      })
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? documentInputs : []
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(1)
+      withGraphIntentSource('load', () => {
+        sink.removeInput(0)
+        sink.addInput('', '*')
+        source.connect(0, sink, 0)
+      })
+      const linkId = sink.inputs[0].link!
+      deps.docGrowSlot = (nodeId, id) =>
+        String(nodeId) === String(sink.id) && id === String(linkId)
+          ? 1
+          : undefined
+      return { sink, linkId }
+    }
+
+    it('disconnects the document input that holds the link', async () => {
+      const { sink, linkId } = shiftedSinkWithCable()
+
+      await restoreThrough(() => sink.disconnectInput(0))
+      await afterFlush()
+
+      expect(minted).toContainEqual(
+        expect.objectContaining({
+          op: 'disconnect',
+          link_id: linkId,
+          to_slot: 1,
+        }),
+      )
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'disconnect', to_slot: 0 }),
+      )
+    })
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5087334597
+  describe('an undo that rebuilds a node whose inputs shifted without a new undo step', () => {
+    const DOCUMENT_INPUTS = [undefined, '']
+
+    // The shift leaves the layout reading ['', ''], so the tracker keeps the
+    // pre-shift state; the next edit pushes that same object for undo.
+    async function shiftThenUnrelatedEdit() {
+      const source = new TestSource()
+      const sink = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        graph.add(source)
+        graph.add(sink)
+      })
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? DOCUMENT_INPUTS : []
+      expect(placeholderInputSlot(sink, DOCUMENT_INPUTS, 1)).toBe(1)
+      const beforeShift = await workflowJson(graph)
+      emitGraphStateCaptured({
+        workflow: boundWorkflow,
+        graph,
+        state: beforeShift,
+        previous: await workflowJson(graph),
+      })
+      withGraphIntentSource('load', () => {
+        sink.removeInput(0)
+        sink.addInput('', '*')
+      })
+      source.pos = [0, 600]
+      const afterEdit = await workflowJson(graph)
+      emitGraphStateCaptured({
+        workflow: boundWorkflow,
+        graph,
+        state: afterEdit,
+        previous: beforeShift,
+      })
+      return { source, sink, entry: beforeShift, previous: afterEdit }
+    }
+
+    async function undoRebuildingSink(
+      sink: LGraphNode,
+      entry: Awaited<ReturnType<typeof workflowJson>>,
+      previous: Awaited<ReturnType<typeof workflowJson>>,
+    ): Promise<LGraphNode> {
+      const rebuilt = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        graph.remove(sink)
+        rebuilt.id = sink.id
+        graph.add(rebuilt)
+      })
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph),
+        entry,
+      })
+      return rebuilt
+    }
+
+    it('sends a local cable on the surviving input to document slot 1', async () => {
+      const { source, sink, entry, previous } = await shiftThenUnrelatedEdit()
+      const rebuilt = await undoRebuildingSink(sink, entry, previous)
+      minted.length = 0
+
+      source.connect(0, rebuilt, 0)
+      await afterFlush()
+
+      expect(minted).toContainEqual(
+        expect.objectContaining({ op: 'connect', to_slot: 1 }),
+      )
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'connect', to_slot: 0 }),
+      )
+    })
+
+    it('leaves the appended input without a document slot', async () => {
+      const { sink, entry, previous } = await shiftThenUnrelatedEdit()
+      const rebuilt = await undoRebuildingSink(sink, entry, previous)
+
+      expect(placeholderInputSlot(rebuilt, DOCUMENT_INPUTS, 1)).toBe(0)
+      expect(placeholderInputSlot(rebuilt, DOCUMENT_INPUTS, 0)).toBe(-1)
+    })
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5060415796
+  describe('a disconnect queued before a custom node shifts its unnamed inputs', () => {
+    const DOCUMENT_INPUTS = [undefined, '']
+
+    function boundSink() {
+      const source = new TestSource()
+      const sink = new TestPlaceholderSink()
+      withGraphIntentSource('load', () => {
+        graph.add(source)
+        graph.add(sink)
+        source.connect(0, sink, 1)
+      })
+      docInputNames = (nodeId) =>
+        String(nodeId) === String(sink.id) ? DOCUMENT_INPUTS : []
+      expect(placeholderInputSlot(sink, DOCUMENT_INPUTS, 1)).toBe(1)
+      return sink
+    }
+
+    it('disconnects the document input the captured input is bound to', async () => {
+      const sink = boundSink()
+      const disconnected = sink.inputs[1]
+
+      sink.disconnectInput(1)
+      withGraphIntentSource('load', () => {
+        sink.removeInput(0)
+        sink.addInput('', '*')
+      })
+      expect(sink.inputs[0]).toBe(disconnected)
+      await afterFlush()
+
+      expect(minted).toContainEqual(
+        expect.objectContaining({ op: 'disconnect', to_slot: 1 }),
+      )
+    })
+
+    it('refuses the disconnect when the captured input is gone at flush', async () => {
+      const sink = boundSink()
+
+      sink.disconnectInput(1)
+      withGraphIntentSource('load', () => {
+        sink.removeInput(1)
+        sink.addInput('', '*')
+      })
+      await afterFlush()
+
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'disconnect' }),
+      )
+    })
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5060415792
+  describe('a named input a custom node replaces beside an unnamed one', () => {
+    function boundNamedSink(documentInputs: (string | undefined)[]) {
+      const sink = new LGraphNode('Test Named Sink')
+      for (const name of documentInputs) sink.addInput(name ?? '', '*')
+      withGraphIntentSource('load', () => graph.add(sink))
+      for (const [slot] of documentInputs.entries())
+        expect(placeholderInputSlot(sink, documentInputs, slot)).toBe(slot)
+      return sink
+    }
+
+    it('resolves the replacement that carries the same unique name', () => {
+      const documentInputs = [undefined, 'image']
+      const sink = boundNamedSink(documentInputs)
+      sink.removeInput(1)
+      sink.addInput('mask', '*')
+      sink.addInput('image', '*')
+
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(2)
+      expect(placeholderInputSlot(sink, documentInputs, 0)).toBe(0)
+    })
+
+    it('does not guess between replacements for a name the document repeats', () => {
+      const documentInputs = [undefined, 'image', 'image']
+      const sink = boundNamedSink(documentInputs)
+      sink.removeInput(1)
+      sink.addInput('image', '*')
+
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(-1)
+      expect(placeholderInputSlot(sink, documentInputs, 2)).toBe(1)
+    })
+
+    it('does not guess between two live inputs with the missing name', () => {
+      const documentInputs = [undefined, 'image']
+      const sink = boundNamedSink(documentInputs)
+      sink.removeInput(1)
+      sink.addInput('image', '*')
+      sink.addInput('image', '*')
+
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(-1)
+    })
+
+    it('still refuses a missing input with no name', () => {
+      const documentInputs = [undefined, '']
+      const sink = boundNamedSink(documentInputs)
+      sink.removeInput(1)
+      sink.addInput('', '*')
+
+      expect(placeholderInputSlot(sink, documentInputs, 1)).toBe(-1)
     })
   })
 
@@ -6635,6 +7203,76 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     new LGraph().add(node)
 
     expect(wireNodeSnapshot(node)).not.toHaveProperty('widgets_values_form')
+  })
+
+  describe('missing-node placeholders keep their saved values', () => {
+    function placeholder(
+      saved: Partial<ISerialisedNode>,
+      configure?: (node: LGraphNode) => void,
+    ) {
+      const node = new LGraphNode('GoneType', 'GoneType')
+      node.serialize_widgets = true
+      node.last_serialization = {
+        id: 1,
+        type: 'GoneType',
+        pos: [0, 0],
+        size: [100, 50],
+        flags: {},
+        order: 0,
+        mode: 0,
+        ...saved,
+      }
+      new LGraph().add(node)
+      configure?.(node)
+      return node
+    }
+
+    it('keeps positional and named values for a fresh placeholder', () => {
+      const node = placeholder({
+        widgets_values: [17, 42],
+        widgets_values_named: { a: 17, b: 42 },
+      })
+      expect(wireNodeSnapshot(node)).toMatchObject({
+        widgets_values: [17, 42],
+        widgets_values_named: { a: 17, b: 42 },
+      })
+    })
+
+    it('keeps values for a muted placeholder whose error flag was cleared', () => {
+      const node = placeholder(
+        {
+          widgets_values: [17, 42],
+          widgets_values_named: { a: 17, b: 42 },
+        },
+        (n) => {
+          n.has_errors = false
+          n.mode = 2
+        },
+      )
+      expect(wireNodeSnapshot(node)).toMatchObject({
+        widgets_values: [17, 42],
+        widgets_values_named: { a: 17, b: 42 },
+      })
+    })
+
+    it('keeps the named map when the placeholder has no positional array', () => {
+      const node = placeholder({ widgets_values_named: { a: 17, b: 42 } })
+      const snapshot = wireNodeSnapshot(node)
+      expect(snapshot?.widgets_values_named).toEqual({ a: 17, b: 42 })
+    })
+
+    it('drops a name-keyed widgets_values so the host sees only the named map', () => {
+      const node = placeholder({
+        widgets_values: {
+          a: 17,
+          b: 42,
+        } as unknown as ISerialisedNode['widgets_values'],
+        widgets_values_named: { a: 17, b: 42 },
+      })
+      const snapshot = wireNodeSnapshot(node)
+      expect(snapshot).not.toHaveProperty('widgets_values')
+      expect(snapshot?.widgets_values_named).toEqual({ a: 17, b: 42 })
+    })
   })
 
   describe('FRONT-3710: widgets the pinned catalog does not list', () => {

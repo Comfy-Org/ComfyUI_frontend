@@ -9,11 +9,13 @@ import { defineComponent, nextTick } from 'vue'
 import { i18n } from '@/i18n'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/management/services/workflowService'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   getAccountStorageScope,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
@@ -1939,6 +1941,120 @@ describe('historical workflow restoration', () => {
       )
     })
 
+    const subgraphId = '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d'
+    const stringifiedDraft = (definition: Record<string, unknown> = {}) => ({
+      version: 1,
+      state: { lastGroupId: 3, lastNodeId: 1, lastLinkId: 0, lastRerouteId: 0 },
+      nodes: [sparseNode],
+      links: [],
+      definitions: {
+        subgraphs: [
+          {
+            id: subgraphId,
+            revision: 0,
+            name: 'Blueprint',
+            version: 1,
+            state: {
+              lastGroupId: 0,
+              lastNodeId: 1,
+              lastLinkId: 0,
+              lastRerouteId: 0,
+            },
+            inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+            outputNode: { id: -20, bounding: [0, 0, 10, 10] },
+            nodes: [sparseNode],
+            links: [],
+            ...definition,
+          },
+        ],
+      },
+    })
+    const group = (id: unknown) => ({
+      id,
+      title: 'Group',
+      bounding: [0, 0, 100, 100],
+    })
+
+    it.for([
+      [
+        'subgraph group ids are numeric strings',
+        stringifiedDraft({ groups: [group('1'), group('2')] }),
+        { definitions: { subgraphs: [{ groups: [{ id: 1 }, { id: 2 }] }] } },
+      ],
+      [
+        'a subgraph state counter is a numeric string',
+        stringifiedDraft({
+          state: {
+            lastGroupId: 0,
+            lastNodeId: '12',
+            lastLinkId: 0,
+            lastRerouteId: 0,
+            label: '7',
+          },
+        }),
+        {
+          definitions: {
+            subgraphs: [{ state: { lastNodeId: 12, label: '7' } }],
+          },
+        },
+      ],
+      [
+        'the graph id is not a GUID',
+        { ...sparseDraft, id: 'workflow-1' },
+        { id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-/) },
+      ],
+      [
+        'a link has no fields set',
+        {
+          ...sparseDraft,
+          links: [[null, null, null, null, null, null]],
+        },
+        { links: [] },
+      ],
+    ] as const)(
+      'rebuilds an agent draft when %s',
+      async ([, draft, restored]) => {
+        const { selection, panel, serverDrafts } = setup()
+        serverDrafts.set('wf-draft', draft)
+
+        expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+          ready: true,
+          committedWorkflowId: 'wf-draft',
+        })
+
+        expect(panel.targetUnavailable).toBe(false)
+        expect(reportError).not.toHaveBeenCalled()
+        expect(panel.selectedWorkflow?.activeState).toMatchObject(restored)
+      },
+    )
+
+    it.for([
+      [
+        'a group id is not a number',
+        stringifiedDraft({ groups: [group('first')] }),
+      ],
+      [
+        'a link is only partly empty',
+        { ...sparseDraft, links: [[1, null, 0, 2, 0, 'IMAGE']] },
+      ],
+    ] as const)('still calls a draft invalid when %s', async ([, draft]) => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', draft)
+
+      expect(
+        (await selection.restoreTarget('wf-draft', () => true))
+          .committedWorkflowId,
+      ).toBeNull()
+
+      expect(panel.targetUnavailable).toBe(true)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_workflow_rebuild_invalid',
+        }),
+      )
+    })
+
     it.for([
       ['has no name', [{ url: 'https://example.com/m.safetensors' }]],
       ['has a url that is not a url', [{ name: 'm', url: 'not a url' }]],
@@ -2494,6 +2610,81 @@ describe('restoring a chat target on Desktop/Local', () => {
       expect(panel.selectedWorkflow?.path ?? null).toBe(selectedPath)
       expect(panel.targetUnavailable).toBe(unavailable)
       expect(bindings.workflowIdFor(saved.path)).toBe(boundId)
+    },
+  )
+
+  const savedPath = 'workflows/saved.json'
+  const listed = listing([{ id: 'wf-saved', name: 'saved' }])
+  const matching = {
+    id: 'graph-a',
+    committed: 'wf-saved',
+    openPath: savedPath,
+    closedPath: undefined,
+  }
+  const replacement = {
+    id: 'graph-b',
+    committed: null,
+    openPath: undefined,
+    closedPath: savedPath,
+  }
+  it.for([
+    { ...matching, kind: 'saved', version: 1, rows: listed },
+    { ...replacement, kind: 'saved', version: 1, rows: listed },
+    { ...matching, kind: 'copy', version: 1, rows: listed },
+    { ...replacement, kind: 'copy', version: 1, rows: listed },
+    { ...matching, kind: 'draft', version: 0, rows: listing([]) },
+    { ...replacement, kind: 'draft', version: 0, rows: listing([]) },
+  ])(
+    'verifies an unloaded $kind background tab on restore and close (loads $id)',
+    async (
+      { kind, version, rows, id, committed, openPath, closedPath },
+      { onTestFinished },
+    ) => {
+      const path = savedPath
+      const key = StorageKeys.agentWorkflowTabBindings(getAccountStorageScope())
+      const record = {
+        tabPath: path,
+        graphId: 'graph-a',
+        ...(kind === 'copy' && {
+          followsSaveAs: true,
+          saveAsSource: {
+            tabPath: 'workflows/source.json',
+            graphId: 'graph-source',
+          },
+        }),
+      }
+      localStorage.setItem(
+        key,
+        JSON.stringify({ 'wf-saved': { ...record, confirmedAt: Date.now() } }),
+      )
+      const {
+        selection,
+        workflows,
+        bindings,
+        panel,
+        cloudRows,
+        listCloudWorkflows,
+      } = setup()
+      cloudRows.set('wf-saved', version)
+      listCloudWorkflows.mockResolvedValue(rows)
+      const saved = new ComfyWorkflow({ path, modified: 1, size: 1 })
+      workflows.attachWorkflow(saved)
+      workflows.openWorkflowsInBackground({ right: [path] })
+      await nextTick()
+      expect(saved.isLoaded).toBe(false)
+      const read = vi
+        .spyOn(api, 'getUserData')
+        .mockResolvedValue(new Response(JSON.stringify({ ...blankGraph, id })))
+      onTestFinished(() => {
+        read.mockRestore()
+      })
+      const result = await selection.restoreTarget('wf-saved', () => true)
+      expect(result.committedWorkflowId).toBe(committed)
+      expect(panel.targetUnavailable).toBe(committed === null)
+      expect(bindings.tabPathFor('wf-saved')).toBe(openPath)
+      await workflows.closeWorkflow(saved)
+      await nextTick()
+      expect(bindings.tabPathFor('wf-saved')).toBe(closedPath)
     },
   )
 

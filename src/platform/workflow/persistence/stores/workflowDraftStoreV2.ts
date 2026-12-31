@@ -1,6 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
+import { v5 as uuidv5 } from 'uuid'
 import { ref } from 'vue'
 
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -60,6 +61,7 @@ interface DraftMeta {
 }
 
 interface SaveDraftOptions {
+  baseContent?: string | null
   evict?: boolean
   minUpdatedAt?: number
   evictionPolicy?: DraftEvictionPolicy
@@ -100,6 +102,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     name: string
     isTemporary: boolean
     updatedAt: number
+    baseFingerprint?: string
     lineage?: DraftLineage
   } | null {
     const index = readIndex(legacyScope)
@@ -111,6 +114,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const payload = readPayload(legacyScope, draftKey)
     if (!payload) return null
     return {
+      baseFingerprint: payload.baseFingerprint,
       data: payload.data,
       name: entry.name,
       isTemporary: entry.isTemporary,
@@ -278,7 +282,12 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     path: string,
     data: string,
     meta: DraftMeta,
-    { evict = true, minUpdatedAt = 0, evictionPolicy }: SaveDraftOptions = {},
+    {
+      baseContent,
+      evict = true,
+      minUpdatedAt = 0,
+      evictionPolicy,
+    }: SaveDraftOptions = {},
   ): boolean {
     if (!isStorageAvailable() || !isDraftPayloadStoreReady()) return false
 
@@ -304,6 +313,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       !evict,
       previousPayload,
     )
+
+    if (baseContent) payload.baseFingerprint = uuidv5(baseContent, uuidv5.URL)
 
     let baseIndex = index
     let evictedDrafts = 0
@@ -622,6 +633,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     name: string
     isTemporary: boolean
     updatedAt: number
+    baseFingerprint?: string
     lineage?: DraftLineage
   } | null {
     const workspaceId = currentWorkspaceId()
@@ -641,6 +653,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       lineageByDraft.set(lineageKey(workspaceId, draftKey), payload.lineage)
 
     return {
+      baseFingerprint: payload.baseFingerprint,
       data: payload.data,
       name: entry.name,
       isTemporary: entry.isTemporary,
@@ -657,6 +670,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     name: string
     isTemporary: boolean
     updatedAt: number
+    baseFingerprint?: string
     lineage?: DraftLineage
   } | null {
     const current = readDraftInCurrentScope(path, fresh)

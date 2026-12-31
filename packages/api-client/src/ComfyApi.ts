@@ -1528,8 +1528,15 @@ export class ComfyApi extends EventTarget {
   /**
    * Gets a list of extension urls
    */
-  async getExtensions(): Promise<GetExtensionsResponse> {
-    const resp = await this.fetchApi('/extensions', { cache: 'no-store' })
+  async getExtensions({
+    contentScoped = false,
+  }: { contentScoped?: boolean } = {}): Promise<GetExtensionsResponse> {
+    const resp = await this.fetchApi('/extensions', {
+      cache: 'no-store',
+      headers: contentScoped
+        ? { Accept: 'application/json; extensions=content-scoped-v1' }
+        : undefined,
+    })
     return zGetExtensionsResponse.parse(await resp.json())
   }
 
@@ -1636,8 +1643,19 @@ export class ComfyApi extends EventTarget {
     return await this.fetchApi('/object_info', { cache: 'no-store' })
   }
 
+  /** The node definitions, fetched once more when the first body is not valid JSON (corrupted or cut off in transit). */
   async getNodeDefs(): Promise<Record<string, ComfyNodeDef>> {
-    return await (await this.fetchNodeDefs()).json()
+    const parsed = await (await this.fetchNodeDefs()).json().then(
+      (defs: Record<string, ComfyNodeDef>) => ({ valid: true as const, defs }),
+      (error: unknown) =>
+        error instanceof SyntaxError
+          ? { valid: false as const }
+          : Promise.reject(error),
+    )
+    if (parsed.valid) return parsed.defs
+    return await (
+      await this.fetchApi('/object_info', { cache: 'no-store' })
+    ).json()
   }
 
   /**

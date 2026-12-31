@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
   afterEach,
@@ -16,6 +17,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -188,6 +190,12 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
+
+const refreshRemoteConfigMock = vi.hoisted(() => vi.fn<() => Promise<void>>())
+vi.mock(import('@/platform/remoteConfig/refreshRemoteConfig'), () => ({
+  refreshRemoteConfig: refreshRemoteConfigMock,
+}))
 
 type WorkflowPersistence = ReturnType<typeof useWorkflowPersistenceV2>
 
@@ -582,6 +590,32 @@ describe('useWorkflowPersistenceV2', () => {
       expect(outcome).not.toBe('restored')
     })
 
+    it('keeps the newer session when a stale restore rejects after logout', async () => {
+      distributionMocks.isCloud = true
+      const workflowStore = useWorkflowStore()
+      vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
+      const savedWorkflow = workflowStore.createTemporary('SavedWorkflow.json')
+      writeActivePath(savedWorkflow.path)
+      let rejectOpen!: (error: Error) => void
+      openWorkflowMock.mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectOpen = reject
+          }),
+      )
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() => expect(openWorkflowMock).toHaveBeenCalledOnce())
+
+      vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]()
+      rejectOpen(new Error('request aborted'))
+
+      await expect(pending).resolves.toBe('restored')
+      expect(loadBlankWorkflowMock).not.toHaveBeenCalled()
+      expect(mocks.loadGraphDataMock).not.toHaveBeenCalled()
+    })
+
     it('prefers draft over saved workflow when draft exists', async () => {
       const workflowStore = useWorkflowStore()
       vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
@@ -623,6 +657,371 @@ describe('useWorkflowPersistenceV2', () => {
 
       // Should load via fallbackToLatestDraft
       expect(mocks.loadGraphDataMock).toHaveBeenCalled()
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('latest saved workflow fallback (BE-30101)', () => {
+    function publishWorkspaceAnswer(enabled: boolean) {
+      Object.assign(useFeatureFlags().flags, {
+        openLatestSavedWorkflowEnabled: enabled,
+      })
+      useRemoteConfigStore().acceptConfig(
+        { open_latest_saved_workflow_enabled: enabled },
+        true,
+      )
+    }
+
+    beforeEach(() => {
+      Object.assign(useTeamWorkspaceStore(), {
+        initState: 'ready',
+        activeWorkspaceId: 'ws-personal',
+      })
+      useRemoteConfigStore().invalidate()
+      Object.assign(useFeatureFlags().flags, {
+        openLatestSavedWorkflowEnabled: false,
+      })
+      refreshRemoteConfigMock.mockImplementation(async () =>
+        publishWorkspaceAnswer(true),
+      )
+    })
+
+    function attachSaved(name: string, modified: number) {
+      const workflow = new ComfyWorkflow({
+        path: `workflows/${name}`,
+        modified,
+        size: 1,
+      })
+      useWorkflowStore().attachWorkflow(workflow)
+      return workflow
+    }
+
+    it('opens the most recently saved workflow on Cloud when nothing is stored locally', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Older.json', 1_000)
+      const latest = attachSaved('Latest.json', 3_000)
+      attachSaved('Middle.json', 2_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const outcome = await initializeWorkflow()
+
+      expect(openWorkflowMock).toHaveBeenCalledTimes(1)
+      expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        contentTimeoutMs: expect.any(Number),
+        isCurrent: expect.any(Function),
+      })
+      expect(outcome).toBe('restored')
+    })
+
+    it('keeps a local draft ahead of the latest saved workflow', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+      vi.spyOn(
+        useWorkflowDraftStoreV2(),
+        'loadPersistedWorkflow',
+      ).mockResolvedValue(true)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('leaves a link that opens its own workflow alone', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+      routeMocks.query = { template: 'default' }
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('decides on the workspace-scoped answer, not the startup config', async () => {
+      distributionMocks.isCloud = true
+      Object.assign(useFeatureFlags().flags, {
+        openLatestSavedWorkflowEnabled: true,
+      })
+      refreshRemoteConfigMock.mockImplementation(async () =>
+        publishWorkspaceAnswer(false),
+      )
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('falls back to a fresh workflow when no newer answer ever arrives', async () => {
+      vi.useFakeTimers()
+      try {
+        distributionMocks.isCloud = true
+        refreshRemoteConfigMock.mockResolvedValue()
+        vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+        attachSaved('Latest.json', 3_000)
+
+        const { initializeWorkflow } = mountWorkflowPersistence()
+        const pending = initializeWorkflow()
+        await vi.advanceTimersByTimeAsync(6_000)
+
+        await expect(pending).resolves.toBe('fresh')
+        expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
+        expect(openWorkflowMock).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('joins the authenticated config load already in progress', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      const latest = attachSaved('Latest.json', 3_000)
+      useRemoteConfigStore().beginAuthenticatedLoad()
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() =>
+        expect(useRemoteConfigStore().authenticatedLoadState).toBe('loading'),
+      )
+
+      expect(refreshRemoteConfigMock).not.toHaveBeenCalled()
+      useRemoteConfigStore().acceptConfig({}, true)
+
+      await expect(pending).resolves.toBe('restored')
+      expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
+      expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        contentTimeoutMs: expect.any(Number),
+        isCurrent: expect.any(Function),
+      })
+    })
+
+    it('preserves first-run onboarding when a new user can see saved workflows', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useNewUserService(), 'isNewUser').mockReturnValue(true)
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('TeamWorkflow.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+
+      await expect(initializeWorkflow()).resolves.toBe('fresh')
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+      expect(refreshRemoteConfigMock).not.toHaveBeenCalled()
+    })
+
+    it('does not open a saved workflow after the composable is disposed', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+      let finishRefresh!: () => void
+      refreshRemoteConfigMock.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            finishRefresh = resolve
+          }),
+      )
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() =>
+        expect(refreshRemoteConfigMock).toHaveBeenCalledOnce(),
+      )
+      const mounted = mountedApps.pop()
+      assert.exists(mounted, 'Failed to find mounted persistence app')
+      mounted.app.unmount()
+      mounted.container.remove()
+      publishWorkspaceAnswer(true)
+      finishRefresh()
+
+      await expect(pending).resolves.toBe('restored')
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+      expect(loadBlankWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('reads the workspace-scoped answer even when the gate already loaded an authenticated config', async () => {
+      distributionMocks.isCloud = true
+      useRemoteConfigStore().acceptConfig(
+        { open_latest_saved_workflow_enabled: false },
+        true,
+      )
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      const latest = attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+
+      await expect(initializeWorkflow()).resolves.toBe('restored')
+      expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
+      expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        contentTimeoutMs: expect.any(Number),
+        isCurrent: expect.any(Function),
+      })
+    })
+
+    it('falls back to a fresh workflow when the workspace config answer is slow', async () => {
+      vi.useFakeTimers()
+      try {
+        distributionMocks.isCloud = true
+        refreshRemoteConfigMock.mockImplementation(
+          () => new Promise<void>(() => {}),
+        )
+        vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+        attachSaved('Latest.json', 3_000)
+
+        const { initializeWorkflow } = mountWorkflowPersistence()
+        const pending = initializeWorkflow()
+        await vi.advanceTimersByTimeAsync(6_000)
+
+        await expect(pending).resolves.toBe('fresh')
+        expect(openWorkflowMock).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('waits for the answer of a newer refresh that replaced its own', async () => {
+      distributionMocks.isCloud = true
+      refreshRemoteConfigMock.mockResolvedValue()
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      const latest = attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() =>
+        expect(refreshRemoteConfigMock).toHaveBeenCalledOnce(),
+      )
+      publishWorkspaceAnswer(true)
+
+      await expect(pending).resolves.toBe('restored')
+      expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        contentTimeoutMs: expect.any(Number),
+        isCurrent: expect.any(Function),
+      })
+    })
+
+    it('stops waiting for a newer refresh when the config load fails', async () => {
+      distributionMocks.isCloud = true
+      refreshRemoteConfigMock.mockResolvedValue()
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() =>
+        expect(refreshRemoteConfigMock).toHaveBeenCalledOnce(),
+      )
+      useRemoteConfigStore().failLoad(true)
+
+      await expect(pending).resolves.toBe('fresh')
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('skips the config refresh when there is no saved workflow', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(refreshRemoteConfigMock).not.toHaveBeenCalled()
+    })
+
+    it('stays off on Cloud while the flag is off', async () => {
+      distributionMocks.isCloud = true
+      refreshRemoteConfigMock.mockImplementation(async () =>
+        publishWorkspaceAnswer(false),
+      )
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('tries the next saved workflow when the newest one fails to open', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('notes.txt', 9_000)
+      const newest = attachSaved('Deleted.json', 3_000)
+      const next = attachSaved('Next.json', 2_000)
+      openWorkflowMock.mockImplementation(async (workflow: ComfyWorkflow) => {
+        if (workflow.path === newest.path) throw new Error('not found')
+        return true
+      })
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const outcome = await initializeWorkflow()
+
+      expect(
+        openWorkflowMock.mock.calls.map(([workflow]) => workflow.path),
+      ).toEqual([newest.path, next.path])
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'failure_opening_latest_saved_workflow',
+        level: 'warning',
+      })
+      expect(outcome).toBe('restored')
+    })
+
+    it('stops when the restore is invalidated before a pending open rejects', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+      attachSaved('Older.json', 1_000)
+      let rejectOpen!: (error: Error) => void
+      openWorkflowMock.mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectOpen = reject
+          }),
+      )
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() => expect(openWorkflowMock).toHaveBeenCalledOnce())
+
+      vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]()
+      rejectOpen(new Error('request aborted'))
+
+      await expect(pending).resolves.toBe('restored')
+      expect(openWorkflowMock).toHaveBeenCalledOnce()
+      expect(loadBlankWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      { asset: 'a-1' },
+      { project: 'project-b' },
+      { workspace: 'workspace-b' },
+      { workspace: 'workspace-b', deployment: 'deployment-b' },
+    ])(
+      'leaves a workflow-opening or scope-switching link alone (%o)',
+      async (query) => {
+        distributionMocks.isCloud = true
+        vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+        attachSaved('Latest.json', 3_000)
+        routeMocks.query = query
+
+        const { initializeWorkflow } = mountWorkflowPersistence()
+        await initializeWorkflow()
+
+        expect(openWorkflowMock).not.toHaveBeenCalled()
+      },
+    )
+
+    it('does not change startup outside Cloud', async () => {
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
       expect(openWorkflowMock).not.toHaveBeenCalled()
     })
   })
@@ -1491,11 +1890,47 @@ describe('useWorkflowPersistenceV2', () => {
     expect(toastError).toHaveBeenCalledOnce()
   })
 
+  it('removes the replacement draft after undo back to clean', async () => {
+    const path = 'workflows/Saved.json'
+    const file = { ...blankGraph, id: 'legacy-x' }
+    vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(file))
+    const workflow = await new ComfyWorkflow({
+      path,
+      modified: 1,
+      size: 1,
+    }).load()
+    workflow.hasForeignDraft = true
+    useWorkflowStore().activeWorkflow = workflow
+    mountWorkflowPersistence()
+    await nextTick()
+    workflow.isModified = true
+    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'edit' } }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toContain('marker')
+    workflow.isModified = false
+    mocks.state.currentGraph = blankGraph
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+    expect(useWorkflowDraftStoreV2().getDraft(path)).toBeNull()
+    vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(file))
+    const reopened = await new ComfyWorkflow({
+      path,
+      modified: 1,
+      size: 1,
+    }).load()
+    expect(reopened.activeState.extra?.marker).toBeUndefined()
+  })
+
   it('keeps a pending edit recoverable when the server clock is ahead', async () => {
     const path = 'workflows/Saved.json'
     const modified = Date.now() + 60_000
     vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(blankGraph))
-    const workflow = await new ComfyWorkflow({ path, modified, size: 1 }).load()
+    const workflow = await new ComfyWorkflow({
+      path,
+      modified,
+      size: 1,
+    }).load()
     workflow.isModified = true
     useWorkflowStore().activeWorkflow = workflow
     mountWorkflowPersistence()
@@ -1509,7 +1944,11 @@ describe('useWorkflowPersistenceV2', () => {
     window.dispatchEvent(new PageTransitionEvent('pagehide'))
 
     vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(blankGraph))
-    const reopened = await new ComfyWorkflow({ path, modified, size: 1 }).load()
+    const reopened = await new ComfyWorkflow({
+      path,
+      modified,
+      size: 1,
+    }).load()
     expect(reopened.activeState.extra?.marker).toBe('new edit')
   })
 
@@ -1744,7 +2183,9 @@ describe('useWorkflowPersistenceV2', () => {
       }),
     ).toBe(false)
 
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-a' })
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-a',
+    })
     Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
     await nextTick()
 
@@ -1799,7 +2240,9 @@ describe('useWorkflowPersistenceV2', () => {
     onUserResolved({ id: 'user-b' })
     onLogout()
 
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-b',
+    })
     Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
     await nextTick()
 
@@ -2200,8 +2643,14 @@ describe('useWorkflowPersistenceV2', () => {
     })
     setSelectedProjectId('proj-studio')
     const workflowStore = useWorkflowStore()
-    const originalGraph = { ...blankGraph, extra: { marker: 'original-draft' } }
-    const holdingBlankGraph = { ...blankGraph, extra: { marker: 'blank-edit' } }
+    const originalGraph = {
+      ...blankGraph,
+      extra: { marker: 'original-draft' },
+    }
+    const holdingBlankGraph = {
+      ...blankGraph,
+      extra: { marker: 'blank-edit' },
+    }
     const workflow = await workflowStore
       .createTemporary('Unsaved Workflow.json')
       .load()
@@ -2241,7 +2690,10 @@ describe('useWorkflowPersistenceV2', () => {
     setSelectedProjectId('proj-studio')
     const workflowStore = useWorkflowStore()
     const workflow = workflowStore.createTemporary('Unsaved Workflow.json')
-    const originalGraph = { ...blankGraph, extra: { marker: 'original-draft' } }
+    const originalGraph = {
+      ...blankGraph,
+      extra: { marker: 'original-draft' },
+    }
     const nextEditGraph = { ...blankGraph, extra: { marker: 'manual-edit' } }
     draftStore.saveDraft(workflow.path, JSON.stringify(originalGraph), {
       name: workflow.key,

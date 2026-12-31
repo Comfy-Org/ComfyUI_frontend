@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -350,7 +350,10 @@ async function exportGraph(page: Page, name: string, image = false) {
 async function reopenExport(
   page: Page,
   { seedInput, vueNodes, copyBNodeId }: WidgetEditHandles,
-  source: Awaited<ReturnType<typeof exportGraph>>,
+  source: {
+    file: string
+    graph: { nodes: ReturnType<typeof zComfyWorkflow.parse>['nodes'] }
+  },
   expectedSeed: number,
   expectedText = EDITED_TEXT,
 ) {
@@ -743,11 +746,33 @@ test.describe(
         }),
       ).toBeVisible()
       await expect(handles.seedInput).toHaveValue(String(SEED_VALUE))
+      await expect(
+        handles.vueNodes.nodes.locator('textarea').first(),
+      ).toHaveValue(EDITED_TEXT)
       const retry = await exportGraph(page, 'retry')
+      const save = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          decodeURIComponent(new URL(response.url()).pathname).endsWith(
+            '/userdata/workflows/AfterStop.json',
+          ),
+      )
+      await new Topbar(page).saveWorkflow('AfterStop')
+      const response = await save
+      expect(response.ok()).toBe(true)
+      const saved = zComfyWorkflow.parse(response.request().postDataJSON())
+      const widgets = (nodes: typeof saved.nodes) =>
+        nodes
+          .map(({ id, widgets_values }) => ({ id, widgets_values }))
+          .sort((a, b) => String(a.id).localeCompare(String(b.id)))
+      expect(widgets(saved.nodes)).toStrictEqual(widgets(retry.graph.nodes))
       const settled = await exportGraph(page, 'settled')
       expect(retry.graph).toEqual(settled.graph)
       await reopenExport(page, handles, retry, SEED_VALUE)
       await reopenExport(page, handles, settled, SEED_VALUE)
+      const file = test.info().outputPath('AfterStop.json')
+      await writeFile(file, response.request().postDataBuffer()!)
+      await reopenExport(page, handles, { file, graph: saved }, SEED_VALUE)
       expect(downloads).toHaveLength(2)
       expect(prompts).toEqual([])
     })

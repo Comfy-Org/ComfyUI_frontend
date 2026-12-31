@@ -38,6 +38,7 @@ import type {
   NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
+  EmbeddedWorkflowLiftMetadata,
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
@@ -206,6 +207,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) =>
       provider.trackAgentReplyMediaLoadFailed?.(metadata),
     )
+  }
+
+  trackEmbeddedWorkflowLift(metadata: EmbeddedWorkflowLiftMetadata): void {
+    this.dispatch((provider) => provider.trackEmbeddedWorkflowLift?.(metadata))
   }
 
   trackAssetDownload(metadata: AssetDownloadMetadata): void {

@@ -110,12 +110,6 @@ function resumeModeFor(
   }
 }
 
-/**
- * Whether the server has answered that this actor may not see the workspace
- * balance. A denied capabilities read is an answer too: it carries no resolved
- * snapshot, so gating on the snapshot alone read the balance anyway and threw
- * its 403.
- */
 function isBalanceHidden(
   capabilities: ReturnType<typeof useBillingCapabilities>,
 ): boolean {
@@ -901,12 +895,22 @@ export function useWorkspaceBilling(): WorkspaceBilling {
 
   async function topup(
     amountCents: number,
+    dispatchSignal?: AbortSignal,
   ): Promise<CreateTopupResponse | undefined> {
     isLoading.value = true
     error.value = null
     try {
-      return await billingApi.createTopup(amountCents, crypto.randomUUID())
+      const key = crypto.randomUUID()
+      return await (dispatchSignal
+        ? billingApi.createTopup(amountCents, key, dispatchSignal)
+        : billingApi.createTopup(amountCents, key))
     } catch (err) {
+      if (
+        dispatchSignal?.aborted &&
+        (err === dispatchSignal.reason ||
+          (err instanceof Error && err.name === 'AbortError'))
+      )
+        return
       error.value =
         err instanceof Error ? err.message : 'Failed to top up credits'
       throw err

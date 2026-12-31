@@ -37,7 +37,6 @@ import {
   trackMemberBudgetRefusalViewed,
 } from '@/platform/billing/budgetRefusalDialog'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
-import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
 import { lineageWorkflowPath } from '@/platform/queue/submission/lineageWorkflowPath'
 import {
@@ -45,6 +44,7 @@ import {
   isAbortError,
   isProjectChangedAbort,
 } from '@/platform/remote/ingest/selectedProject'
+import { refreshFreeTierBalance } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   forwardDesktopRunImageOutput,
@@ -323,6 +323,26 @@ function startRunImageOutput(
   )
 }
 
+function createBatchBalanceRefresh(isCurrent: () => boolean) {
+  let inFlight = false
+  let queued = false
+
+  return function refresh() {
+    if (!isCurrent()) return
+    if (inFlight) {
+      queued = true
+      return
+    }
+    inFlight = true
+    void refreshFreeTierBalance(isCurrent).finally(() => {
+      inFlight = false
+      if (!queued) return
+      queued = false
+      refresh()
+    })
+  }
+}
+
 export class QueueSubmission {
   private queueItems: (QueueingScope & {
     number: number
@@ -431,11 +451,14 @@ export class QueueSubmission {
         this.processingQueue = false
         return false
       }
+      const auth = useAuthStore()
+      const submittingUserId = auth.userId
+      const submittingIdentity = teamWorkspaceStore.identityGeneration
       const workspaceIdBeforeAuthentication =
         teamWorkspaceStore.activeWorkspaceId
       const workspaceGenerationBeforeAuthentication =
         teamWorkspaceStore.workspaceTransitionGeneration
-      const workspaceAuthToken = await useAuthStore().getWorkspaceAuthToken()
+      const workspaceAuthToken = await auth.getWorkspaceAuthToken()
       const executionWorkspaceId = teamWorkspaceStore.activeWorkspaceId
       const executionWorkspaceGeneration =
         teamWorkspaceStore.workspaceTransitionGeneration
@@ -477,6 +500,16 @@ export class QueueSubmission {
         return false
       }
 
+      const refreshBalance = createBatchBalanceRefresh(
+        () =>
+          isCloud &&
+          Boolean(submittingUserId) &&
+          auth.userId === submittingUserId &&
+          teamWorkspaceStore.identityGeneration === submittingIdentity &&
+          teamWorkspaceStore.activeWorkspaceId === executionWorkspaceId &&
+          teamWorkspaceStore.workspaceTransitionGeneration ===
+            executionWorkspaceGeneration,
+      )
       while (this.queueItems.length) {
         const {
           number,
@@ -811,6 +844,7 @@ export class QueueSubmission {
                 ? (normalizePromptError(error.response.error) ??
                   unshapedPromptFailure(error))
                 : null
+            if (promptError?.type === 'FREE_TIER_EXHAUSTED') refreshBalance()
             const promptPrecondition = promptError
               ? (resolveAccountPrecondition({
                   exceptionType: promptError.type,
@@ -919,6 +953,7 @@ export class QueueSubmission {
           queuedCount++
           if (submissionAccepted) {
             acceptedCount++
+            refreshBalance()
           }
 
           executeWidgetsCallback(queuedNodes, 'afterQueued', {
@@ -927,7 +962,6 @@ export class QueueSubmission {
           for (const node of queuedNodes) {
             applyPromotedWidgetControl(node, 'afterQueued')
           }
-          useFreeTierQuota().trackRun()
         }
 
         activeSubmission?.settle('rejected')

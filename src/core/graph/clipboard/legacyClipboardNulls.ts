@@ -24,6 +24,7 @@ export function dropLegacySubgraphNulls<T>(subgraph: T): T {
   if (Array.isArray(subgraph.nodes)) dropLegacyNodeNulls(subgraph.nodes)
   dropLegacySlotIndexNulls(subgraph.inputs)
   dropLegacySlotIndexNulls(subgraph.outputs)
+  normalizeLegacyGroupIds(subgraph.groups, { fillMissing: true })
   const fields: Record<string, unknown> = subgraph
   if (Array.isArray(fields.links))
     fields.links = dropLegacyLinkNulls(fields.links)
@@ -56,11 +57,48 @@ export function dropLegacyLinkNulls<T>(links: T[]): T[] {
 export function dropLegacyClipboardNulls(payload: unknown): unknown {
   if (!isRecord(payload)) return payload
   if (Array.isArray(payload.nodes)) dropLegacyNodeNulls(payload.nodes)
+  normalizeLegacyGroupIds(payload.groups)
   if (Array.isArray(payload.links))
     payload.links = dropLegacyLinkNulls(payload.links)
   if (Array.isArray(payload.subgraphs))
     payload.subgraphs.forEach(dropLegacySubgraphNulls)
   return payload
+}
+
+/**
+ * Rewrites non-number group ids (and missing ids when `fillMissing`): unused
+ * numeric strings become numbers, the rest take the lowest unused id.
+ */
+export function normalizeLegacyGroupIds(
+  groups: unknown,
+  { fillMissing = false }: { fillMissing?: boolean } = {},
+): void {
+  if (!Array.isArray(groups)) return
+  const records = groups.filter(isRecord)
+  const used = new Set(records.map((group) => group.id).filter(isNumber))
+  const pending = records.filter(
+    (group) => !isNumber(group.id) && (fillMissing || group.id !== undefined),
+  )
+  let next = 1
+  for (const group of pending) {
+    let id = parseNumericId(group.id)
+    if (id === undefined || used.has(id)) {
+      while (used.has(next)) next++
+      id = next
+    }
+    group.id = id
+    used.add(id)
+  }
+}
+
+function parseNumericId(value: unknown): number | undefined {
+  return typeof value === 'string' && /^\d+$/.test(value)
+    ? Number(value)
+    : undefined
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number'
 }
 
 function dropLegacySlotIndexNulls(slots: unknown): void {

@@ -9,7 +9,13 @@ export function hasCompleteSentryUploadConfig(env: NodeJS.ProcessEnv) {
   return REQUIRED_KEYS.every((key) => Boolean(env[key]))
 }
 
-export function resolveSentryUploadConfig(env: NodeJS.ProcessEnv) {
+const COMMIT_SHA = /^[0-9a-f]{7,40}$/
+
+/** `commit` must match the `release` the cloud runtime reports. */
+export function resolveSentryUploadConfig(
+  env: NodeJS.ProcessEnv,
+  commit?: string,
+) {
   const missingKeys = REQUIRED_KEYS.filter((key) => !env[key])
   if (missingKeys.length === REQUIRED_KEYS.length) return
 
@@ -33,6 +39,9 @@ export function resolveSentryUploadConfig(env: NodeJS.ProcessEnv) {
     authToken,
     org,
     project: [stagingProject, productionProject],
-    release: { inject: false },
+    release: {
+      ...(commit && COMMIT_SHA.test(commit) ? { name: commit } : {}),
+      inject: false,
+    },
   }
 }

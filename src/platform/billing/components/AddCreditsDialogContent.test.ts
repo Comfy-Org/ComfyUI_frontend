@@ -828,6 +828,58 @@ describe('AddCreditsDialogContent auto top-up with the purchase', () => {
     expect(screen.queryByTestId('add-credits-auto-top-up-on')).toBeNull()
   })
 
+  async function holdBalanceBeforeCheckout() {
+    const { user } = renderDialog({ atCheckout: true, inGlobalDialog: true })
+    const pending = deferred<void>()
+    const fetchBalance = vi.mocked(useBillingContext().fetchBalance)
+    fetchBalance.mockReturnValueOnce(pending.promise)
+    await user.click(
+      await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+    )
+    await user.click(continueButton())
+    expect(fetchBalance).toHaveBeenCalledOnce()
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+    return pending
+  }
+
+  it('drops unsent auto top-up consent on a workspace switch during the balance read', async () => {
+    const pending = await holdBalanceBeforeCheckout()
+    const release = switchWorkspaceInThisTab()
+    try {
+      pending.resolve()
+      await waitFor(() => expect(openedTabs[0].close).toHaveBeenCalledOnce())
+      expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+      expect(hoisted.cloudTabNavigate).not.toHaveBeenCalled()
+      expect(watchForTopupBalanceUpdate).not.toHaveBeenCalled()
+      expect(
+        await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+      ).not.toBeChecked()
+    } finally {
+      await release()
+    }
+  })
+
+  it('sends the selected settings once when the balance read finishes in the same workspace', async () => {
+    const pending = await holdBalanceBeforeCheckout()
+    pending.resolve()
+    await waitFor(() =>
+      expect(hoisted.cloudTabNavigate).toHaveBeenCalledExactlyOnceWith(
+        CHECKOUT_URL,
+      ),
+    )
+    expect(hoisted.createHostedCheckout).toHaveBeenCalledExactlyOnceWith(
+      5000,
+      RETURN_URL,
+      expect.any(AbortSignal),
+      {
+        threshold_credits: 1000,
+        target_credits: 11_550,
+        monthly_budget_cents: null,
+      },
+    )
+    expect(watchForTopupBalanceUpdate).toHaveBeenCalledOnce()
+  })
+
   it('drops a checkout minted for the workspace this tab left', async () => {
     const { user } = renderDialog({ atCheckout: true })
     vi.mocked(billingApi.getTopupCheckout).mockResolvedValue(
@@ -851,7 +903,9 @@ describe('AddCreditsDialogContent auto top-up with the purchase', () => {
     try {
       mint({ url: CHECKOUT_URL, sessionId: 'cs_1' })
 
-      expect(await screen.findByText("Couldn't open checkout")).toBeVisible()
+      await waitFor(() => expect(openedTabs[0].close).toHaveBeenCalledOnce())
+      expect(hoisted.createHostedCheckout.mock.calls[0][2].aborted).toBe(true)
+      expect(hoisted.cloudTabNavigate).not.toHaveBeenCalled()
       expect(hoisted.balanceIncreased).toBeUndefined()
     } finally {
       await releaseSwitch()
@@ -918,6 +972,56 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
     },
   )
 
+  it.for([
+    { status: 'ok', url: ENTRY_URL },
+    { status: 'error', message: 'Superseded' },
+  ] as const)(
+    'discards a late $status handoff after switching workspaces during a blocked popup retry',
+    async (result) => {
+      const first = handoffTab()
+      const second = handoffTab()
+      hoisted.handoffTabs = [null, first, second]
+      setLocalAutoTopUpAtCheckoutEnabled(true)
+      onTestFinished(() => setLocalAutoTopUpAtCheckoutEnabled(false))
+      const pending =
+        deferred<Awaited<ReturnType<typeof issueLocalBillingHandoff>>>()
+      hoisted.issueHandoff.mockReturnValueOnce(pending.promise)
+      const { user } = renderDialog({ atCheckout: false })
+      await user.click(
+        await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+      )
+      await user.click(continueButton())
+      await user.click(await screen.findByTestId('add-credits-open-checkout'))
+      expect(hoisted.issueHandoff).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          amountCents: 5000,
+          autoTopUp: expect.any(Object),
+        }),
+        expect.any(AbortSignal),
+      )
+      const release = switchWorkspaceInThisTab()
+      try {
+        await waitFor(() => expect(first.close).toHaveBeenCalledOnce())
+        pending.resolve(result)
+        expect(
+          await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+        ).not.toBeChecked()
+        expect(continueButton()).toBeDisabled()
+        await user.click(screen.getByRole('radio', { name: '$25' }))
+        await waitFor(() => expect(continueButton()).toBeEnabled())
+        await user.click(continueButton())
+        expect(first.navigate).not.toHaveBeenCalled()
+        expect(hoisted.issueHandoff).toHaveBeenLastCalledWith(
+          { intent: 'top-up', amountCents: 2500 },
+          expect.any(AbortSignal),
+        )
+        expect(second.navigate).toHaveBeenCalledExactlyOnceWith(ENTRY_URL)
+      } finally {
+        await release()
+      }
+    },
+  )
+
   it('offers the checkbox when Cloud serves auto top-up at checkout to the local account, carries the ticked settings through the handoff, and after paying sends the owner to Billing instead of claiming it turned on', async () => {
     hoisted.balanceIncreased = undefined
     hoisted.handoffTabs = [handoffTab()]
@@ -957,6 +1061,68 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
     ).toBeNull()
     expect(hoisted.setupUrl).not.toHaveBeenCalled()
     expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+  })
+
+  async function openEnrolledHandoff() {
+    const workspace = useTeamWorkspaceStore()
+    Object.assign(workspace, { activeWorkspaceId: 'workspace-a' })
+    const generation = workspace.workspaceTransitionGeneration
+    const secondTab = handoffTab()
+    hoisted.handoffTabs = [handoffTab(), secondTab, handoffTab()]
+    setLocalAutoTopUpAtCheckoutEnabled(true)
+    onTestFinished(() => setLocalAutoTopUpAtCheckoutEnabled(false))
+    const { user } = renderDialog({ atCheckout: false, inGlobalDialog: true })
+    await user.click(
+      await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+    )
+    await user.click(continueButton())
+    await screen.findByTestId('add-credits-reopen')
+    expect(hoisted.issueHandoff).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        amountCents: 5000,
+        autoTopUp: expect.any(Object),
+      }),
+      expect.any(AbortSignal),
+    )
+    return {
+      secondTab,
+      async switchId() {
+        Object.assign(workspace, { activeWorkspaceId: 'workspace-b' })
+        await nextTick()
+        expect(workspace.workspaceTransitionGeneration).toBe(generation)
+      },
+      async reopen() {
+        await user.click(await screen.findByTestId('add-credits-reopen'))
+      },
+    }
+  }
+
+  it('restarts selection instead of reissuing consent after an ID-only switch', async () => {
+    const { switchId, reopen, secondTab } = await openEnrolledHandoff()
+    await switchId()
+    await hoisted.balanceIncreased!()
+    await reopen()
+
+    await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
+    expect(hoisted.issueHandoff).toHaveBeenCalledOnce()
+    expect(secondTab.navigate).not.toHaveBeenCalled()
+  })
+
+  it('discards a pending Reopen and its consent across an ID-only switch', async () => {
+    const { switchId, reopen, secondTab } = await openEnrolledHandoff()
+    const pending =
+      deferred<Awaited<ReturnType<typeof issueLocalBillingHandoff>>>()
+    hoisted.issueHandoff.mockReturnValueOnce(pending.promise)
+    await reopen()
+    expect(hoisted.issueHandoff).toHaveBeenCalledTimes(2)
+    await switchId()
+    await waitFor(() => expect(secondTab.close).toHaveBeenCalledOnce())
+    pending.resolve({ status: 'ok', url: ENTRY_URL })
+    await reopen()
+
+    await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
+    expect(hoisted.issueHandoff).toHaveBeenCalledTimes(2)
+    expect(secondTab.navigate).not.toHaveBeenCalled()
   })
 
   it('offers no checkbox on local when Cloud does not serve auto top-up at checkout, even with the flag on for Cloud', async () => {
@@ -1145,6 +1311,62 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     await user.click(continueButton())
     return user
   }
+
+  it('holds Continue on a refused tax quote only for that workspace', async () => {
+    hoisted.quoteTopup.mockResolvedValueOnce({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    const { user } = renderDialog({ atCheckout: false })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+    expect(screen.getByRole('link', { name: 'message support' })).toBeVisible()
+    expect(continueButton()).toBeDisabled()
+    await user.click(continueButton())
+    expect(hoisted.openTopupPurchase).not.toHaveBeenCalled()
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+
+    hoisted.quoteTopup.mockResolvedValue(HOSTED_QUOTE)
+    const release = switchWorkspaceInThisTab()
+    try {
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      expect(screen.queryByText(/tax category/)).not.toBeInTheDocument()
+    } finally {
+      await release()
+    }
+  })
+
+  it('does not fall back to Stripe after a tax refusal creating the purchase', async () => {
+    vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
+    servesHostedCheckout(true)
+    hoisted.openTopupPurchase.mockResolvedValueOnce({
+      status: 'error',
+      refusal: { kind: 'tax_classification_required' },
+    })
+    const { user } = renderDialog({ atCheckout: false })
+    await screen.findByText('10,550 credits')
+    await user.click(continueButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tax category/)
+    expect(continueButton()).toBeDisabled()
+    expect(hoisted.cloudTabNavigate).not.toHaveBeenCalled()
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+    const amount = screen.getByLabelText('Or enter an amount')
+    await user.type(amount, '3')
+    expect(screen.getByRole('alert')).toHaveTextContent(/tax category/)
+    expect(continueButton()).toBeDisabled()
+    await user.clear(amount)
+    expect(screen.getByRole('link', { name: 'message support' })).toBeVisible()
+    await user.type(amount, '20')
+    expect(continueButton()).toBeDisabled()
+    expect(hoisted.openTopupPurchase).toHaveBeenCalledOnce()
+    const release = switchWorkspaceInThisTab()
+    try {
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      expect(screen.queryByText(/tax category/)).not.toBeInTheDocument()
+    } finally {
+      await release()
+    }
+  })
 
   it('drops the previous workspace hosted quote once the new quote fails', async () => {
     servesHostedCheckout(true)

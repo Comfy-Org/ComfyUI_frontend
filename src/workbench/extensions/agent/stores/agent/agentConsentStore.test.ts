@@ -126,8 +126,25 @@ describe('agentConsentStore', () => {
     expect(accountApi.get).not.toHaveBeenCalled()
     expect(agentConsentFailureReport(error, LOAD)).toEqual({
       level: 'warning',
-      tags: { consent_stage: 'workspace_scope' },
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'workspace_scope',
+      },
       fingerprint: ['agent-consent-workspace-scope', LOAD, 'AuthStoreError'],
+    })
+  })
+
+  it('names the workspace-scope stage in failure_code, the tag Desktop telemetry forwards', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new AuthStoreError('User not authenticated'),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD).tags).toMatchObject({
+      failure_code: 'workspace_scope',
     })
   })
 
@@ -141,7 +158,10 @@ describe('agentConsentStore', () => {
     const error = await store.load().catch((caught: unknown) => caught)
 
     expect(agentConsentFailureReport(error, LOAD)).toEqual({
-      tags: { consent_stage: 'workspace_scope' },
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'workspace_scope',
+      },
     })
   })
 
@@ -159,7 +179,10 @@ describe('agentConsentStore', () => {
     const error = await store.load().catch((caught: unknown) => caught)
 
     expect(agentConsentFailureReport(error, LOAD)).toEqual({
-      tags: { consent_stage: 'workspace_scope' },
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'workspace_scope',
+      },
       sentryMode: 'never',
     })
   })
@@ -174,7 +197,10 @@ describe('agentConsentStore', () => {
     const error = await store.load().catch((caught: unknown) => caught)
 
     expect(agentConsentFailureReport(error, LOAD)).toEqual({
-      tags: { consent_stage: 'workspace_scope' },
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'workspace_scope',
+      },
     })
   })
 

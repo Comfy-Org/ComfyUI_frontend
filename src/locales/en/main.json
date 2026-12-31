@@ -3377,6 +3377,8 @@
       "reopenCheckout": "Reopen checkout",
       "checkoutOpenFailed": "The payment page couldn't open. Nothing was charged. Try again.",
       "amountAboveMax": "This amount is above your workspace's top-up limit. Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.",
+      "taxClassificationRequired": "We can't determine this workspace's tax category.",
+      "taxClassificationSupport": "Contact support to add credits.",
       "setDefaultCard": "Set a default card",
       "setDefaultCardError": "Couldn't open card settings",
       "defaultCardBlockedTitle": "Payment page didn't open",
@@ -3733,6 +3735,7 @@
       "openPlansPage": "Open Plans page",
       "checkoutUnfinishedTitle": "Your checkout didn't finish",
       "checkoutUnfinishedBody": "Open the Plans page to try again. Your browser blocked it from opening on its own.",
+      "checkoutRetryBody": "Open the Plans page to try again.",
       "runRefusedTitle": "Your workflow didn't run",
       "runRefusedNoPlan": "Running workflows on Cloud needs a plan.",
       "runRefusedEnded": "Your plan has ended. Resubscribe to keep running workflows on Cloud.",
@@ -4012,6 +4015,8 @@
       "applyPromoCode": "Apply",
       "renewsAt": "Renews at {amount} on {date}. Cancel anytime.",
       "renewsAtAmount": "Renews at {amount}. Cancel anytime.",
+      "renewalTax": "Renews on {date}. Tax is calculated at renewal. Cancel anytime.",
+      "renewalTaxUndated": "Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.",
       "discountComposition": "Discounts",
       "discount": {
         "plan": "Plan discount",
@@ -8018,6 +8023,10 @@
     "purchasesPaused": {
       "title": "Buying credits isn't available right now",
       "body": "Try again later, or {support}."
+    },
+    "taxClassification": {
+      "title": "We can't determine this workspace's tax category",
+      "body": "To add credits, {support}."
     },
     "messageSupport": "message support",
     "wait": {

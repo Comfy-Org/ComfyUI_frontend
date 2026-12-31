@@ -441,8 +441,6 @@ describe('useWorkspaceBilling', () => {
     })
 
     it('treats a refused balance as hidden when the capabilities refresh is denied', async () => {
-      // Sentry CLOUD-FRONTEND-PROD-3X2: capabilities 200, balance 403, then the
-      // capabilities refresh is refused too, leaving no resolved snapshot.
       const denied = ref(false)
       Object.assign(useBillingCapabilities(), {
         hasResolvedCapabilities: computed(() => !denied.value),
@@ -466,6 +464,36 @@ describe('useWorkspaceBilling', () => {
       expect(billing.balanceReadFailed.value).toBe(false)
       expect(billing.error.value).toBeNull()
       expect(billing.isInitialized.value).toBe(true)
+    })
+
+    it('absorbs a refused balance when only the refresh reports the denial', async () => {
+      let denied = false
+      Object.assign(useBillingCapabilities(), {
+        hasResolvedCapabilities: {
+          get value() {
+            return !denied
+          },
+        },
+        snapshotAuthoritative: computed(() => true),
+        canViewWorkspaceUsage: {
+          get value() {
+            return receiveServerFact('can_view_workspace_usage', !denied)
+          },
+        },
+        refresh: vi.fn(async () => {
+          denied = true
+        }),
+      })
+      mockWorkspaceApi.getBillingBalance.mockRejectedValue(
+        new mockWorkspaceApiError('ACCESS_DENIED', 403, 'ACCESS_DENIED'),
+      )
+
+      const billing = setupBilling()
+      await billing.fetchBalance()
+
+      expect(billing.balance.value).toBeNull()
+      expect(billing.balanceReadFailed.value).toBe(false)
+      expect(billing.error.value).toBeNull()
     })
 
     it('drops a balance it holds when the capabilities read turns denied', async () => {
@@ -2371,6 +2399,30 @@ describe('useWorkspaceBilling', () => {
       expect(mockWorkspaceApi.getBillingBalance).not.toHaveBeenCalled()
       expect(billing.error.value).toBeNull()
       expect(billing.isLoading.value).toBe(false)
+    })
+
+    it('does not surface an unsent payment canceled by its own guard as a billing error', async () => {
+      const billing = setupBilling()
+      const scope = new AbortController()
+      mockWorkspaceApi.createTopup.mockImplementationOnce(async () => {
+        scope.abort()
+        return Promise.reject(scope.signal.reason)
+      })
+      await expect(billing.topup(500, scope.signal)).resolves.toBeUndefined()
+      expect(billing.error.value).toBeNull()
+      expect(billing.isLoading.value).toBe(false)
+    })
+
+    it('preserves a real payment failure even when a late quote cancels further dispatch', async () => {
+      const billing = setupBilling()
+      const scope = new AbortController()
+      mockWorkspaceApi.createTopup.mockImplementationOnce(async () => {
+        scope.abort()
+        return Promise.reject(new Error('card declined'))
+      })
+      await expect(billing.topup(500, scope.signal)).rejects.toThrow(
+        'card declined',
+      )
     })
 
     it('sets error and rethrows when the API call fails', async () => {

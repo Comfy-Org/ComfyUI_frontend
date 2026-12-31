@@ -544,6 +544,86 @@ describe('SubgraphNode Synchronization', () => {
     )
   })
 
+  it.for([
+    { global: false, options: undefined, expected: [17, 47] },
+    { global: false, options: { restoreNamed: true }, expected: [83, 6] },
+    { global: true, options: undefined, expected: [83, 6] },
+    { global: true, options: { restoreNamed: false }, expected: [83, 6] },
+    {
+      global: false,
+      options: undefined,
+      fallbackNames: ['seed'],
+      expected: [83, 47],
+    },
+  ])(
+    'restores promoted values with global=$global, options=$options and fallback=$fallbackNames',
+    ({ global, options, fallbackNames, expected }) => {
+      const original = LiteGraph.namedValuesRestore
+      onTestFinished(() => {
+        LiteGraph.namedValuesRestore = original
+      })
+      LiteGraph.namedValuesRestore = global
+      const subgraph = createTestSubgraph({
+        inputs: [
+          { name: 'seed', type: 'INT' },
+          { name: 'steps', type: 'FLOAT' },
+        ],
+      })
+      const interior = new LGraphNode('Interior')
+      const input = interior.addInput('value', 'INT')
+      input.widget = { name: 'value' }
+      interior.addWidget('number', 'value', 0, () => {})
+      const stepsNode = new LGraphNode('Steps')
+      const steps = stepsNode.addInput('steps', 'FLOAT')
+      steps.widget = { name: 'steps' }
+      stepsNode.addWidget('number', 'steps', 6, () => {})
+      subgraph.add(interior)
+      subgraph.add(stepsNode)
+      const [seedSlot, stepsSlot] = subgraph.inputNode.slots
+      assert.exists(seedSlot.connect(input, interior))
+      assert.exists(stepsSlot.connect(steps, stepsNode))
+      class Host extends SubgraphNode {
+        static override nodeData = {
+          name: 'Host',
+          fallbackWidgetsValuesNames: fallbackNames,
+        }
+      }
+      const host = new Host(
+        subgraph.rootGraph,
+        subgraph,
+        fromPartial<ExportedSubgraphInstance>({
+          id: 3,
+          type: subgraph.id,
+        }),
+      )
+
+      expect(host.widgets.map(({ name }) => name)).toEqual(['seed', 'steps'])
+
+      host.configure(
+        {
+          ...host.serialize(),
+          widgets_values: [17, 47],
+          widgets_values_named: { seed: 83 },
+        },
+        options,
+      )
+
+      expect(host.widgets.map(({ name, value }) => ({ name, value }))).toEqual([
+        { name: 'seed', value: expected[0] },
+        { name: 'steps', value: expected[1] },
+      ])
+      expect(LiteGraph.namedValuesRestore).toBe(global)
+
+      host.configure({
+        ...host.serialize(),
+        widgets_values_named: undefined,
+        widgets_values: [29, 53],
+      })
+
+      expect(host.widgets.map(({ value }) => value)).toEqual([29, 53])
+    },
+  )
+
   it('keeps the renamed label after an in-place reconfigure', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'seed', type: 'INT' }],
@@ -1017,6 +1097,56 @@ describe('SubgraphNode Edge Cases', () => {
     for (const dto of flattened) {
       expect(dto.id).toMatch(/^\d+:\d+$/)
     }
+  })
+})
+
+describe('SubgraphNode.getInputLink', () => {
+  function createHostWithMoreInputsThanOutputs() {
+    const subgraph = createTestSubgraph({
+      inputs: [
+        { name: 'u_float0', type: 'FLOAT' },
+        { name: 'u_float1', type: 'FLOAT' },
+        { name: 'u_float2', type: 'FLOAT' },
+      ],
+      outputs: [{ name: 'IMAGE', type: 'IMAGE' }],
+    })
+    const subgraphNode = createTestSubgraphNode(subgraph)
+    subgraph.rootGraph.add(subgraphNode)
+    return { subgraph, subgraphNode }
+  }
+
+  it.for([0, 1, 2])(
+    'does not throw for input %i when the subgraph has one output',
+    (slot) => {
+      const { subgraphNode } = createHostWithMoreInputsThanOutputs()
+
+      expect(subgraphNode.outputs).toHaveLength(1)
+      expect(() => subgraphNode.getInputLink(slot)).not.toThrow()
+      expect(subgraphNode.getInputLink(slot)).toBeNull()
+      expect(subgraphNode.getInputNode(slot)).toBeNull()
+    },
+  )
+
+  it('returns the outer link wired into the input, like any other node', () => {
+    const { subgraph, subgraphNode } = createHostWithMoreInputsThanOutputs()
+    const source = new LGraphNode('Source')
+    source.addOutput('value', 'FLOAT')
+    subgraph.rootGraph.add(source)
+
+    const link = source.connect(0, subgraphNode, 2)
+    assert.exists(link)
+
+    expect(subgraphNode.getInputLink(2)).toBe(link)
+    expect(subgraphNode.getInputNode(2)).toBe(source)
+    expect(subgraphNode.getInputLink(0)).toBeNull()
+  })
+
+  it('returns null without a warning for an unwired input', () => {
+    const { subgraphNode } = createHostWithMoreInputsThanOutputs()
+    vi.mocked(console.warn).mockClear()
+
+    expect(subgraphNode.getInputLink(0)).toBeNull()
+    expect(console.warn).not.toHaveBeenCalled()
   })
 })
 

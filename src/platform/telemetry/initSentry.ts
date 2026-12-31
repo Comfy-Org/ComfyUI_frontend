@@ -214,11 +214,15 @@ export function initSentry({
     app,
     dsn,
     enabled,
-    release: __COMFYUI_FRONTEND_VERSION__,
+    release: isCloud
+      ? __COMFYUI_FRONTEND_COMMIT__
+      : __COMFYUI_FRONTEND_VERSION__,
     initialScope: {
       tags: {
         frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
-        ...(isCloud ? {} : localHostTags()),
+        ...(isCloud
+          ? { frontend_version: __COMFYUI_FRONTEND_VERSION__ }
+          : localHostTags()),
       },
     },
     environment: isCloud

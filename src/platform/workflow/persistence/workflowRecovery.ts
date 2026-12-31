@@ -82,7 +82,11 @@ export function checkpointWorkflowRecovery(): boolean {
           name: active.key,
           isTemporary: active.isTemporary,
         },
-        { evict: false, minUpdatedAt: active.lastModified },
+        {
+          evict: false,
+          minUpdatedAt: active.lastModified,
+          baseContent: active.originalContent,
+        },
       )
     )
       return false

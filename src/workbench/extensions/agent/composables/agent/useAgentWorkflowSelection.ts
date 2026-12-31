@@ -185,6 +185,42 @@ function fillSparseNodes(draft: DraftRecord): void {
   }
 }
 
+function integerFromString(value: unknown): unknown {
+  if (typeof value !== 'string' || !/^-?\d+$/.test(value)) return value
+  const parsed = Number(value)
+  return Number.isSafeInteger(parsed) ? parsed : value
+}
+
+function isEmptyLinkTuple(link: unknown): boolean {
+  return Array.isArray(link) && link.length > 0 && link.every((v) => v === null)
+}
+
+const GRAPH_STATE_COUNTERS = [
+  'lastGroupId',
+  'lastNodeId',
+  'lastLinkId',
+  'lastRerouteId',
+] as const
+
+function integerFieldsFromStrings(
+  holder: DraftRecord,
+  keys: readonly string[],
+): void {
+  for (const key of keys)
+    if (holder[key] !== undefined) holder[key] = integerFromString(holder[key])
+}
+
+function fillStringifiedCounters(draft: DraftRecord): void {
+  for (const graph of draftGraphs(draft)) {
+    for (const group of records(graph.groups))
+      integerFieldsFromStrings(group, ['id'])
+    if (isDraftRecord(graph.state))
+      integerFieldsFromStrings(graph.state, GRAPH_STATE_COUNTERS)
+    if (Array.isArray(graph.links))
+      graph.links = graph.links.filter((link) => !isEmptyLinkTuple(link))
+  }
+}
+
 function setAsideDeclaredModels(draft: DraftRecord): Map<number, unknown[]> {
   const declaredModels = new Map<number, unknown[]>()
   modelHolders(draft).forEach((holder, index) => {
@@ -197,8 +233,8 @@ function setAsideDeclaredModels(draft: DraftRecord): Map<number, unknown[]> {
   return declaredModels
 }
 
-const zSubgraphSlotId = z.guid()
-const SUBGRAPH_SLOT_ID_STAND_IN = '00000000-0000-4000-8000-000000000000'
+const zGuid = z.guid()
+const GUID_STAND_IN = '00000000-0000-4000-8000-000000000000'
 
 function subgraphSlots(draft: unknown): DraftRecord[] {
   return draftGraphs(draft)
@@ -213,9 +249,9 @@ function setAsideSubgraphSlotIds(draft: DraftRecord): Map<number, string> {
   const slotIds = new Map<number, string>()
   subgraphSlots(draft).forEach((slot, index) => {
     if (typeof slot.id !== 'string' || slot.id === '') return
-    if (zSubgraphSlotId.safeParse(slot.id).success) return
+    if (zGuid.safeParse(slot.id).success) return
     slotIds.set(index, slot.id)
-    slot.id = SUBGRAPH_SLOT_ID_STAND_IN
+    slot.id = GUID_STAND_IN
   })
   return slotIds
 }
@@ -223,8 +259,11 @@ function setAsideSubgraphSlotIds(draft: DraftRecord): Map<number, string> {
 function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
   const draft = structuredClone(content)
   fillSparseNodes(draft)
+  fillStringifiedCounters(draft)
   const declaredModels = setAsideDeclaredModels(draft)
   const slotIds = setAsideSubgraphSlotIds(draft)
+  if (typeof draft.id === 'string' && !zGuid.safeParse(draft.id).success)
+    delete draft.id
   const parsed = (
     draft.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
   ).safeParse(draft)
@@ -502,13 +541,15 @@ export function useAgentWorkflowSelection({
     target: ComfyWorkflow | null,
     skipExactPath: boolean,
   ): 'none' | 'binding' | 'lookup' {
+    if (boundLocally(workflowId, target) && !target?.isTemporary)
+      return 'binding'
     if (
       skipExactPath ||
       target?.isTemporary ||
       followsSaveAsCopy(workflowId, target)
     )
       return 'none'
-    return boundLocally(workflowId, target) ? 'binding' : 'lookup'
+    return 'lookup'
   }
 
   // A closed tab passes the binding check by path alone. Once loaded, a

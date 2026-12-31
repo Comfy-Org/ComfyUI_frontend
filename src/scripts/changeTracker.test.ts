@@ -68,8 +68,8 @@ import {
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import { onGraphRestored } from '@/scripts/graphRestore'
-import type { GraphRestore } from '@/scripts/graphRestore'
+import { onGraphRestored, onGraphStateCaptured } from '@/scripts/graphRestore'
+import type { GraphRestore, GraphStateCapture } from '@/scripts/graphRestore'
 
 let nodeIdCounter = 0
 let workflowPathCounter = 0
@@ -1785,6 +1785,41 @@ describe('ChangeTracker', () => {
         expect(tracker.activeState).toEqual(final)
       })
 
+      it('announces the captured state and the state it pushed for undo', () => {
+        const initial = createState(1)
+        const tracker = createTracker(initial)
+        const captures: GraphStateCapture[] = []
+        onTestFinished(
+          onGraphStateCaptured((capture) => captures.push(capture)),
+        )
+        mockCanvasState(createState(2))
+
+        tracker.captureCanvasState()
+
+        expect(captures).toHaveLength(1)
+        expect(captures[0].workflow).toBe(tracker.workflow)
+        expect(captures[0].state).toBe(tracker.activeState)
+        expect(captures[0].previous).toBe(initial)
+        expect(tracker.undoQueue.at(-1)).toBe(initial)
+      })
+
+      it('announces an unchanged capture with the active state as both states', () => {
+        const tracker = createTracker(createState(1))
+        const active = tracker.activeState
+        const captures: GraphStateCapture[] = []
+        onTestFinished(
+          onGraphStateCaptured((capture) => captures.push(capture)),
+        )
+        mockCanvasState(structuredClone(active))
+
+        tracker.captureCanvasState()
+
+        expect(captures).toHaveLength(1)
+        expect(captures[0].state).toBe(active)
+        expect(captures[0].previous).toBe(active)
+        expect(tracker.undoQueue).toHaveLength(0)
+      })
+
       it('caps undoQueue at MAX_HISTORY', () => {
         const tracker = createTracker(createState(1))
         for (let i = 0; i < ChangeTracker.MAX_HISTORY; i++) {
@@ -2065,8 +2100,11 @@ describe('ChangeTracker', () => {
             graph: app.rootGraph,
             previous: changed,
             next: restored,
+            entry: restored,
           },
         ])
+        expect(restores[0].previous).toBe(changed)
+        expect(restores[0].entry).toBe(restored)
       },
     )
 
