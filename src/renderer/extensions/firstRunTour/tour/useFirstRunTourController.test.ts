@@ -698,6 +698,7 @@ describe('useFirstRunTourController', () => {
     })
 
     it('leaves the workflow undimmed before taking the screen over', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
       mocks.steps = [runStep()]
       const controller = await freshController()
       void controller.beginTour('image_z_image_turbo')
