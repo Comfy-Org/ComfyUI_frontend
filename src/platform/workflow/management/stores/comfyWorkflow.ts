@@ -37,7 +37,85 @@ function ownedGraphOf(workflow: ComfyWorkflow): ShallowRef<Raw<LGraph> | null> {
   ownedGraphs.set(raw, owned)
   return owned
 }
-const pendingLoads = new WeakMap<ComfyWorkflow, Promise<LoadedComfyWorkflow>>()
+interface SharedLoad {
+  readonly workflow: ComfyWorkflow
+  promise: Promise<LoadedComfyWorkflow>
+  settled: boolean
+  waiting: number
+  abandoned: boolean
+}
+const pendingLoads = new WeakMap<ComfyWorkflow, SharedLoad>()
+
+function abandonIfUnwanted(load: SharedLoad): void {
+  if (--load.waiting > 0 || load.settled) return
+  load.abandoned = true
+  if (pendingLoads.get(load.workflow) === load) {
+    pendingLoads.delete(load.workflow)
+  }
+}
+
+function awaitSharedLoad(
+  load: SharedLoad,
+  contentTimeoutMs: number | undefined,
+): Promise<LoadedComfyWorkflow> {
+  load.waiting++
+  if (contentTimeoutMs === undefined) return load.promise
+  return withTimeout(() => load.promise, contentTimeoutMs).catch(
+    (error: unknown) => {
+      if (!load.settled) abandonIfUnwanted(load)
+      return Promise.reject(error)
+    },
+  )
+}
+
+function startSharedLoad(workflow: ComfyWorkflow, force: boolean): SharedLoad {
+  const key = toRaw(workflow)
+  const load: SharedLoad = {
+    workflow: key,
+    promise: Promise.resolve(workflow as LoadedComfyWorkflow),
+    settled: false,
+    waiting: 0,
+    abandoned: false,
+  }
+  const loading = (async () => {
+    if (!force && workflow.isLoaded && workflow.changeTracker) {
+      return workflow as LoadedComfyWorkflow
+    }
+
+    const runtime = workflowRuntime()
+    const draft =
+      !force && runtime.isDraftPersistenceEnabled()
+        ? readUsableDraft(runtime, workflow)
+        : null
+
+    const published = await loadStoredWorkflowContent(
+      workflow,
+      runtime,
+      force,
+      () => !load.abandoned,
+    )
+    if (!published)
+      return Promise.reject(
+        new DOMException('Workflow read was abandoned', 'AbortError'),
+      )
+
+    const initialState = parseStoredWorkflow(workflow)
+    const previousTracker = workflow.changeTracker
+    workflow.changeTracker = markRaw(
+      runtime.createChangeTracker(workflow, initialState),
+    )
+    if (previousTracker && isCanvasOwner(previousTracker))
+      bindCanvasTracker(workflow.changeTracker)
+    applyLoadedDraft(workflow, runtime, initialState, draft)
+    return workflow as LoadedComfyWorkflow
+  })()
+  load.promise = loading.finally(() => {
+    load.settled = true
+    if (pendingLoads.get(key) === load) pendingLoads.delete(key)
+  })
+  if (!force) pendingLoads.set(key, load)
+  return load
+}
 
 /** Releases `graph`'s per-root state and clears it. */
 export function disposeRootGraph(graph: LGraph): void {
@@ -136,7 +214,10 @@ export interface WorkflowRuntime {
   isDraftPersistenceEnabled(): boolean
   promptSave(workflow: ComfyWorkflow): Promise<string | null>
   forgetNodeHistories(rootGraphId: string): void
-  loadRemote?(workflow: ComfyWorkflow): Promise<{
+  loadRemote?(
+    workflow: ComfyWorkflow,
+    read: { isCurrent: () => boolean },
+  ): Promise<{
     content: string
     lastModified: number
     applyMetadata: () => void
@@ -406,31 +487,23 @@ async function loadStoredWorkflowContent(
   workflow: ComfyWorkflow,
   runtime: WorkflowRuntime,
   force: boolean,
-  contentTimeoutMs?: number,
-): Promise<void> {
-  if (workflow.isTemporary || (!force && workflow.isLoaded)) return
+  isCurrent: () => boolean,
+): Promise<boolean> {
+  if (workflow.isTemporary || (!force && workflow.isLoaded)) return true
 
-  // Only publish a winning read. A timed-out response must never seed the
-  // scan cache or overwrite a subsequent manual open.
-  const read = async () => {
-    const remote = await runtime.loadRemote?.(workflow)
-    return {
-      content: remote?.content ?? (await readUserFileContent(workflow.path)),
-      remote,
-    }
-  }
   workflow.isLoading = true
   try {
-    const result =
-      contentTimeoutMs === undefined
-        ? await read()
-        : await withTimeout(read, contentTimeoutMs)
-    workflow.content = result.content
-    workflow.originalContent = result.content
-    if (result.remote) {
-      workflow.lastModified = result.remote.lastModified
-      result.remote.applyMetadata()
+    const remote = await runtime.loadRemote?.(workflow, { isCurrent })
+    const content =
+      remote?.content ?? (await readUserFileContent(workflow.path))
+    if (!isCurrent()) return false
+    workflow.content = content
+    workflow.originalContent = content
+    if (remote) {
+      workflow.lastModified = remote.lastModified
+      remote.applyMetadata()
     }
+    return true
   } finally {
     workflow.isLoading = false
   }
@@ -588,37 +661,11 @@ export class ComfyWorkflow extends UserFile {
     this & LoadedComfyWorkflow
   > {
     const key = toRaw(this)
-    const pending = force ? undefined : pendingLoads.get(key)
-    if (pending) return pending as Promise<this & LoadedComfyWorkflow>
-    const loading = (async () => {
-      if (!force && this.isLoaded && this.changeTracker) {
-        return this as this & LoadedComfyWorkflow
-      }
-
-      const runtime = workflowRuntime()
-      const draft =
-        !force && runtime.isDraftPersistenceEnabled()
-          ? readUsableDraft(runtime, this)
-          : null
-
-      await loadStoredWorkflowContent(this, runtime, force, contentTimeoutMs)
-
-      const initialState = parseStoredWorkflow(this)
-      const previousTracker = this.changeTracker
-      this.changeTracker = markRaw(
-        runtime.createChangeTracker(this, initialState),
-      )
-      if (previousTracker && isCanvasOwner(previousTracker))
-        bindCanvasTracker(this.changeTracker)
-      applyLoadedDraft(this, runtime, initialState, draft)
-      return this as this & LoadedComfyWorkflow
-    })()
-    if (force) return loading
-    const shared = loading.finally(() => {
-      if (pendingLoads.get(key) === shared) pendingLoads.delete(key)
-    })
-    pendingLoads.set(key, shared)
-    return shared
+    const load =
+      (!force && pendingLoads.get(key)) || startSharedLoad(this, force)
+    return awaitSharedLoad(load, contentTimeoutMs) as Promise<
+      this & LoadedComfyWorkflow
+    >
   }
 
   /** Take ownership of `graph`, disposing any previously owned instance. */

@@ -119,6 +119,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const detachMissingWorkflow = (workflow: ComfyWorkflow) => {
     if (isActive(workflow)) return
+    if (toRaw(workflowLookup.value[workflow.path]) !== toRaw(workflow)) return
     deleteProjectWorkflowMeta(workflow.instanceId)
     detachWorkflow(workflow)
   }
@@ -204,7 +205,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         return null
       }
     },
-    async loadRemote(workflow) {
+    async loadRemote(workflow, read) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (!meta) return null
       const restoreRevisionBeforeLoad = getDeleteRestorableRevision(
@@ -215,7 +216,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
           projectWorkflowsApi.get(meta.id),
           projectWorkflowsApi.getContent(meta.id),
         ]),
-        () => detachMissingWorkflow(workflow),
+        () => {
+          if (read.isCurrent()) detachMissingWorkflow(workflow)
+        },
       )
       return {
         content: JSON.stringify(versionContent.workflow_json),

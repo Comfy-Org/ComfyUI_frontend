@@ -8,7 +8,7 @@ import { deferred } from '@e2e/fixtures/utils/agentDeferred'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
@@ -139,74 +139,75 @@ test(
   },
 )
 
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25958#discussion_r5104284264
-async function reopenAndSwitch(page: Page, timing: 'pending' | 'late') {
-  const release = deferred<void>()
-  await mockCloudBoot(page, {
-    features: { open_latest_saved_workflow_enabled: true },
-    settings: RETURNING_USER_SETTINGS,
-  })
-  await mockSavedWorkflows(page)
-  const url = '**/api/userdata/*newest-flow.json*'
-  await page.route(url, (route) => route.fulfill(jsonRoute(missingNodes)))
-  await page.route(
-    url,
-    async (route) => {
-      await release.promise
-      await route.fulfill(jsonRoute(missingNodes))
-    },
-    { times: 1 },
-  )
-  await bootCloud(page)
-  const started = page.waitForRequest(url)
-  await page.goto(APP_URL)
-  try {
-    const request = await started
-    await expect(page.getByTestId('app-loading-overlay')).toBeHidden({
-      timeout: 8000,
-    })
-    if (timing === 'late') {
-      release.resolve()
+const startupReads = [
+  { timing: 'pending', beforeReopen: async () => {} },
+  {
+    timing: 'late',
+    beforeReopen: async (release: () => void, request: Request) => {
+      release()
       await (await request.response())?.finished()
-    }
-    const sidebar = new WorkflowsSidebarTab(page)
-    await sidebar.openSavedWorkflow('newest-flow')
-    await expect(
-      page.getByRole('tab', { name: 'newest-flow' }),
-    ).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByTestId('error-overlay')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await sidebar.getPersistedItem('older-flow').click()
-    await expect(page.getByRole('tab', { name: 'older-flow' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    release.resolve()
-    await (await request.response())?.finished()
-  } finally {
-    release.resolve()
-  }
-}
+    },
+  },
+]
 
-for (const timing of ['pending', 'late'] as const) {
+for (const { timing, beforeReopen } of startupReads) {
   test(
     `manual reopen after a ${timing} startup read`,
     { tag: '@cloud' },
     async ({ page }) => {
-      await reopenAndSwitch(page, timing)
-      await expect(
-        page.getByRole('tab', { name: 'older-flow' }),
-      ).toHaveAttribute('aria-selected', 'true')
+      const release = deferred<void>()
+      await mockCloudBoot(page, {
+        features: { open_latest_saved_workflow_enabled: true },
+        settings: RETURNING_USER_SETTINGS,
+      })
+      await mockSavedWorkflows(page)
+      const url = '**/api/userdata/*newest-flow.json*'
+      await page.route(url, (route) => route.fulfill(jsonRoute(missingNodes)))
+      await page.route(
+        url,
+        async (route) => {
+          await release.promise
+          await route.fulfill(jsonRoute(missingNodes))
+        },
+        { times: 1 },
+      )
+      await bootCloud(page)
+      const started = page.waitForRequest(url)
+      await page.goto(APP_URL)
+      try {
+        const request = await started
+        await expect(page.getByTestId('app-loading-overlay')).toBeHidden({
+          timeout: 8000,
+        })
+        await beforeReopen(release.resolve, request)
+        const sidebar = new WorkflowsSidebarTab(page)
+        await sidebar.openSavedWorkflow('newest-flow')
+        await expect(
+          page.getByRole('tab', { name: 'newest-flow' }),
+        ).toHaveAttribute('aria-selected', 'true')
+        await expect(page.getByTestId('error-overlay')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await sidebar.getPersistedItem('older-flow').click()
+        await expect(
+          page.getByRole('tab', { name: 'older-flow' }),
+        ).toHaveAttribute('aria-selected', 'true')
+        release.resolve()
+        await (await request.response())?.finished()
+        await expect(
+          page.getByRole('tab', { name: 'older-flow' }),
+        ).toHaveAttribute('aria-selected', 'true')
+      } finally {
+        release.resolve()
+      }
     },
   )
 }
 
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26247#discussion_r5106341880
 for (const body of ['', '<html>Unavailable</html>', 'null']) {
   test(
     `retry opens a workflow after receiving ${body || 'an empty body'}`,
     { tag: '@cloud' },
-    async ({ page }) => {
+    async ({ page, toast }) => {
       await bootWithFlag(page, false)
       await page.route(
         '**/api/userdata/*newest-flow.json*',
@@ -215,9 +216,7 @@ for (const body of ['', '<html>Unavailable</html>', 'null']) {
       )
       const sidebar = new WorkflowsSidebarTab(page)
       await sidebar.openSavedWorkflow('newest-flow')
-      await expect(
-        page.getByText("Can't open this workflow", { exact: true }),
-      ).toBeVisible()
+      await expect(toast.withText("Can't open this workflow")).toBeVisible()
       await sidebar.getPersistedItem('newest-flow').click()
       await expect(
         page.getByRole('tab', { name: 'newest-flow' }),
