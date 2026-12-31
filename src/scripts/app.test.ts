@@ -5278,17 +5278,46 @@ describe('ComfyApp', () => {
         vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
           undefined,
         )
-        const queuePrompt = vi
-          .spyOn(api, 'queuePrompt')
-          .mockImplementation(() => {
-            expect(api.authToken).toBeUndefined()
-            return Promise.resolve({ prompt_id: 'job-1' })
-          })
+        let sentAuthToken: string | undefined = 'not submitted'
+        vi.spyOn(api, 'queuePrompt').mockImplementation(() => {
+          sentAuthToken = api.authToken
+          return Promise.resolve({ prompt_id: 'job-1' })
+        })
         const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
 
         await expect(app.queuePrompt(0)).resolves.toBe(true)
-        expect(queuePrompt).toHaveBeenCalledOnce()
+        expect(sentAuthToken).toBeUndefined()
         expect(showDialog).not.toHaveBeenCalled()
+      })
+
+      it('does not send a stored API key with a local run that has no account token', async () => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
+        prepareEmptyPromptQueue()
+        useAuthStore().currentUser = fromPartial({ uid: 'firebase-user' })
+        vi.mocked(useApiKeyAuthStore().getApiKey).mockReturnValue('api-key')
+        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
+          undefined,
+        )
+        let sentApiKey: string | undefined = 'not submitted'
+        vi.spyOn(api, 'queuePrompt').mockImplementation(() => {
+          sentApiKey = api.apiKey
+          return Promise.resolve({ prompt_id: 'job-1' })
+        })
+
+        await expect(app.queuePrompt(0)).resolves.toBe(true)
+        expect(sentApiKey).toBeUndefined()
+      })
+
+      it('still refuses a Cloud run with no partner nodes', async () => {
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+        prepareEmptyPromptQueue()
+        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockResolvedValueOnce(
+          undefined,
+        )
+        const queuePrompt = vi.spyOn(api, 'queuePrompt')
+
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
+        expect(queuePrompt).not.toHaveBeenCalled()
       })
 
       it('still refuses a workflow with a partner node', async () => {

@@ -481,17 +481,14 @@ export class QueueSubmission {
         !useAuthStore().currentUser &&
         !useAuthStore().sessionOnlyUser &&
         useApiKeyAuthStore().isAuthenticated
-      // A local run only needs the account token for partner nodes; a stale
-      // workspace sign-in must not block a local-only workflow.
+      const missingAccountToken =
+        Boolean(executionWorkspaceId) &&
+        !comfyOrgAuthToken &&
+        !isApiKeySessionExecution
       const hasPartnerNodes = this.queueItems.some(
         ({ queueingGraph }) => partnerNodesIn(queueingGraph).length > 0,
       )
-      if (
-        (isCloud || hasPartnerNodes) &&
-        executionWorkspaceId &&
-        !comfyOrgAuthToken &&
-        !isApiKeySessionExecution
-      ) {
+      if (missingAccountToken && (isCloud || hasPartnerNodes)) {
         reportError(new Error('Run refused: no account token for workspace'), {
           surface: 'auth',
           errorType: 'queue_refused_missing_account_token',
@@ -678,7 +675,9 @@ export class QueueSubmission {
           executionStore.beginQueueSubmission()
           try {
             api.authToken = comfyOrgAuthToken
-            api.apiKey = comfyOrgApiKey ?? undefined
+            api.apiKey = missingAccountToken
+              ? undefined
+              : (comfyOrgApiKey ?? undefined)
             api.loadedReleaseId = loadedReleaseId()
             executionErrorStore.recordNodeErrors(queuedRootGraphId, null)
             imageRun?.beginSubmission(
