@@ -88,7 +88,7 @@ const {
 }>()
 
 const compactActionClass =
-  'max-w-full self-start justify-start p-0 text-left text-inherit font-normal whitespace-normal underline underline-offset-4'
+  'max-w-full self-start justify-start p-0 text-left text-xs text-inherit font-normal whitespace-normal underline underline-offset-4'
 
 const emit = defineEmits<{ choosePlan: [] }>()
 </script>
