@@ -259,6 +259,19 @@ for (const scenario of [
           file = originalBytes
           await checkReload(true)
           await expect(note).toBeVisible()
+          file = bytes(++revision)
+          await checkReload(false)
+          await expect(note).toHaveCount(0)
+          await comfyPage.searchBoxV2.addNode('Note')
+          await expect(note).toBeVisible()
+          await page.evaluate(() => {
+            window.dispatchEvent(new PageTransitionEvent('pagehide'))
+          })
+          await page.keyboard.press('Escape')
+          await page.keyboard.press('ControlOrMeta+z')
+          await expect(note).toHaveCount(0)
+          await checkReload(false)
+          await expect(note).toHaveCount(0)
           expect(writes).toEqual([])
           return
         }

@@ -439,6 +439,7 @@ export const useWorkflowService = () => {
         ChangeTracker.graphEqual(savedState, activeState)
       ) {
         workflowDraftStore.removeDraft(draftKey)
+        activeWorkflow.hasForeignDraft = false
         return
       }
 
@@ -456,7 +457,9 @@ export const useWorkflowService = () => {
         },
       )
 
-      if (!saved) {
+      if (saved) {
+        activeWorkflow.hasForeignDraft = false
+      } else {
         showDraftSaveFailedToast(activeWorkflow.key)
       }
     } catch (err) {

@@ -428,6 +428,7 @@ function applyLoadedDraft(
   draft: ReturnType<typeof readUsableDraft>,
 ): void {
   workflow.hasForeignDraft = false
+  workflow.loadedDraftBaseFingerprint = undefined
   if (!draft?.state || !draft.content || !workflow.changeTracker) return
   if (
     (getLegacyWorkflowId(initialState.id) ||
@@ -439,6 +440,7 @@ function applyLoadedDraft(
     workflow.hasForeignDraft = true
     return
   }
+  workflow.loadedDraftBaseFingerprint = draft.baseFingerprint
   const state = withTabId(draft.state, initialState)
   const draftId: unknown = draft.state.id
   if (state !== draft.state && typeof draftId === 'string') {
@@ -462,6 +464,7 @@ function reconcilePostSaveDraft(
   const postSaveDraftKey = runtime.getDraftKey(workflow)
   if (!workflow.isModified) {
     runtime.removeDraft(postSaveDraftKey)
+    workflow.hasForeignDraft = false
     if (preSaveDraftKey !== postSaveDraftKey) {
       runtime.removeDraft(preSaveDraftKey)
     }
@@ -469,6 +472,7 @@ function reconcilePostSaveDraft(
   }
   if (!runtime.isDraftPersistenceEnabled()) return
   const saved = runtime.saveDraft(workflow, tracker.activeState)
+  if (saved) workflow.hasForeignDraft = false
   if (saved && preSaveDraftKey !== postSaveDraftKey) {
     runtime.removeDraft(preSaveDraftKey)
   }
@@ -514,6 +518,7 @@ export class ComfyWorkflow extends UserFile {
   templateName?: string
   legacyId?: string
   hasForeignDraft = false
+  loadedDraftBaseFingerprint?: string
   readonly saveNamePrompt: SaveNamePrompt = {
     title: 'workflowService.saveWorkflow',
     message: 'workflowService.enterFilenamePrompt',

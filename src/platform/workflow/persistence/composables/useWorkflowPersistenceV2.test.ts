@@ -1491,6 +1491,38 @@ describe('useWorkflowPersistenceV2', () => {
     expect(toastError).toHaveBeenCalledOnce()
   })
 
+  it('removes the replacement draft after undo back to clean', async () => {
+    const path = 'workflows/Saved.json'
+    const file = { ...blankGraph, id: 'legacy-x' }
+    vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(file))
+    const workflow = await new ComfyWorkflow({
+      path,
+      modified: 1,
+      size: 1,
+    }).load()
+    workflow.hasForeignDraft = true
+    useWorkflowStore().activeWorkflow = workflow
+    mountWorkflowPersistence()
+    await nextTick()
+    workflow.isModified = true
+    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'edit' } }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+    expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toContain('marker')
+    workflow.isModified = false
+    mocks.state.currentGraph = blankGraph
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+    expect(useWorkflowDraftStoreV2().getDraft(path)).toBeNull()
+    vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(file))
+    const reopened = await new ComfyWorkflow({
+      path,
+      modified: 1,
+      size: 1,
+    }).load()
+    expect(reopened.activeState.extra?.marker).toBeUndefined()
+  })
+
   it('keeps a pending edit recoverable when the server clock is ahead', async () => {
     const path = 'workflows/Saved.json'
     const modified = Date.now() + 60_000

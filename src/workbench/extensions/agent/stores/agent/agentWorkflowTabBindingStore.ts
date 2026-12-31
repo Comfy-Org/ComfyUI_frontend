@@ -149,6 +149,13 @@ function legacyFingerprint(tab: ComfyWorkflow): string | undefined {
     : undefined
 }
 
+function bindingGraphId(
+  graphId: string | undefined,
+  previous: string | null,
+): string | null {
+  return isValidUuid(graphId) && graphId !== zeroUuid ? graphId : previous
+}
+
 function graphIdOf(tab: ComfyWorkflow): string | undefined {
   const activeId = tab.activeState?.id
   if (activeId !== undefined) return activeId
@@ -339,12 +346,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       const record = recordFor(workflowId)
       const fingerprint = legacyFingerprint(tab)
       const graphId = graphIdOf(tab)
-      if (
-        record &&
-        fingerprint &&
-        isValidUuid(graphId) &&
-        graphId !== zeroUuid
-      ) {
+      if (record && fingerprint) {
         const persisted =
           tab.changeTracker && lastPersistedDraft.get(tab.changeTracker)
         tabByWorkflow.value[workflowId] = {
@@ -355,7 +357,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
               draftFingerprint: uuidv5(persisted, uuidv5.URL),
             }),
           legacyFingerprint: fingerprint,
-          graphId,
+          graphId: bindingGraphId(graphId, record.graphId),
         }
       }
       refusedInstances.delete(workflowId)
@@ -423,6 +425,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       const fingerprint = record.legacyFingerprint
       if (fingerprint && tab.isLoaded && legacyFingerprint(tab) !== fingerprint)
         return (
+          isValidUuid(record.graphId) &&
+          record.graphId !== zeroUuid &&
           graphIdIn(tab.originalContent) === record.graphId &&
           graphId === record.graphId
         )
@@ -443,6 +447,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         tab.isLoaded &&
         ((tab.content === tab.originalContent &&
           tab.initialState?.id === graphId) ||
+          (tab.loadedDraftBaseFingerprint !== undefined &&
+            tab.loadedDraftBaseFingerprint === record.legacyFingerprint) ||
           (record.draftFingerprint !== undefined &&
             tab.content !== null &&
             uuidv5(tab.content, uuidv5.URL) === record.draftFingerprint))
@@ -783,7 +789,9 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         rememberOwner(workflowId, tab)
         next[workflowId] = {
           tabPath: path,
-          graphId: graphIdOf(tab) ?? record.graphId,
+          graphId: record.legacyFingerprint
+            ? bindingGraphId(graphIdOf(tab), record.graphId)
+            : (graphIdOf(tab) ?? record.graphId),
           confirmedAt: Date.now(),
           ...(record.legacyFingerprint !== undefined && {
             legacyFingerprint: record.legacyFingerprint,
@@ -844,7 +852,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         graphIdIn(tab.originalContent) === graphId &&
         (graphId === zeroUuid || !isValidUuid(graphId))
       ) {
-        // Saved in place with its legacy id: the file changed, the runtime id did not.
         const fingerprint = legacyFingerprint(tab)
         if (
           fingerprint !== undefined &&
@@ -1035,7 +1042,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return !workflow.isTemporary || isVerifiedOwner(workflowId, workflow)
     }
 
-    // A draft saved before the chat was bound is still the verified tab's own.
     function savedDraftFingerprint(tab: ComfyWorkflow): string | undefined {
       const draft = useWorkflowDraftStoreV2().getDraft(tab.path)
       if (!draft || tab.content === null || draft.data !== tab.content)
@@ -1087,7 +1093,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         ...tabByWorkflow.value,
         [workflowId]: {
           tabPath,
-          graphId: graphId ?? null,
+          graphId:
+            fingerprints.legacyFingerprint && current
+              ? bindingGraphId(graphId, current.graphId)
+              : (graphId ?? null),
           confirmedAt: Date.now(),
           ...fingerprints,
           ...(keepsSaveAs && { followsSaveAs: true }),

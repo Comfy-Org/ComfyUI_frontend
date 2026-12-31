@@ -240,6 +240,7 @@ export function useWorkflowPersistenceV2() {
       return
     }
 
+    activeWorkflow.hasForeignDraft = false
     clearPersistenceFailure(cacheKey)
     tabState.setActivePath(workflowPath)
 
