@@ -2241,9 +2241,6 @@ describe('following a build after the dialog closes', () => {
   })
 
   function resumeOntoLanded() {
-    // The suite's fake clock also follows real time (shouldAdvanceTime), which
-    // would move the 1 ms boundary these tests check by however long the
-    // machine takes. Only the test advances this clock.
     vi.useFakeTimers({ shouldAdvanceTime: false })
     const { store, load } = startBuild()
     reloadEditor(store)
