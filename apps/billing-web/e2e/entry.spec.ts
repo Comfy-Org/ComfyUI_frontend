@@ -1,3 +1,8 @@
+import type {
+  GetFeaturesResponse,
+  GetSessionErrors,
+} from '@comfyorg/ingest-types'
+
 import { E2E_FIREBASE_CONFIG } from './fixtures/env'
 import { entryPath, expect, test } from './fixtures/test'
 
@@ -50,15 +55,16 @@ test('[SO6] a signed-out visitor sees the malformed link error instead of sign-i
       firebase_config: E2E_FIREBASE_CONFIG,
       web_session_probe: true,
       unified_web_session: true,
-    },
+    } satisfies GetFeaturesResponse,
   }))
   cloud.reply('GET', '/auth/session', () => ({
     status: 401,
-    body: { code: 'no_session', message: 'No session' },
+    body: {
+      code: 'no_session',
+      message: 'No session',
+    } satisfies GetSessionErrors[401],
   }))
 
-  // A malformed entry can render before session boot. Prove the signed-out
-  // path with a valid link in the same tab first.
   const signIn = page.getByRole('heading', { name: 'Sign in to your account' })
   const session = page.waitForResponse('**/api/auth/session')
   await page.goto(entryPath('subscription', { workspace: 'ws_1' }))
