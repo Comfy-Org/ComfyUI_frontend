@@ -1,3 +1,4 @@
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -19,6 +20,11 @@ class IntSource extends LGraphNode {
 
 class HiddenFromLists extends LGraphNode {
   static override type = 'ConnectionMenuHidden'
+  static override skip_list = true
+}
+
+class Reroute extends LGraphNode {
+  static override type = FrontendOnlyNodeType.Reroute
   static override skip_list = true
 }
 
@@ -70,6 +76,43 @@ describe('LGraphCanvas.showConnectionMenu slot defaults', () => {
         (entry) => entry.textContent,
       )
       expect(entries.includes(HiddenFromLists.type)).toBe(listed)
+    },
+  )
+})
+
+describe('LGraphCanvas.showSearchBox', () => {
+  it.for([
+    { preferLinkReroutes: false, rerouteListed: true },
+    { preferLinkReroutes: true, rerouteListed: false },
+  ])(
+    'lists Reroute: $rerouteListed while preserving unrelated types when preferring link reroutes is $preferLinkReroutes',
+    ({ preferLinkReroutes, rerouteListed }) => {
+      const previousPreference = LiteGraph.prefer_link_reroutes
+      onTestFinished(() => {
+        LiteGraph.prefer_link_reroutes = previousPreference
+      })
+      LiteGraph.registerNodeType(HiddenFromLists.type, HiddenFromLists)
+      LiteGraph.registerNodeType(Reroute.type, Reroute)
+      LiteGraph.prefer_link_reroutes = preferLinkReroutes
+      const canvas = createCanvas(new LGraph())
+
+      const dialog = canvas.showSearchBox(null, {
+        slot_from: null,
+        show_all_on_open: true,
+        show_all_if_empty: true,
+        do_type_filter: false,
+      })
+      onTestFinished(() => {
+        dialog
+          .querySelector('input')
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      })
+
+      const types = [
+        ...dialog.querySelectorAll<HTMLElement>('.lite-search-item'),
+      ].map((item) => item.dataset['type'])
+      expect(types).toContain(HiddenFromLists.type)
+      expect(types.includes(Reroute.type)).toBe(rerouteListed)
     },
   )
 })

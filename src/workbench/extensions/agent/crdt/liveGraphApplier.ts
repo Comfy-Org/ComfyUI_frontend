@@ -44,10 +44,15 @@ import { z } from 'zod'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import {
+  bindDocumentInputs,
+  ensureDocumentInputBinding,
+  isNumberedBlankGrow,
   findLiveInputSlot,
   liveOutputSlot,
+  placeholderInputSlot,
   resolveLiveInputSlot,
 } from '@/core/graph/widgets/documentSlots'
+import type { DocumentSlotNames } from '@/core/graph/widgets/documentSlots'
 import {
   applyRemoteDynamicGroupRowCount,
   dynamicGroupRowAllocationBound,
@@ -101,6 +106,8 @@ import {
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets,
   removedKeys,
+  unbackedInputNames,
+  uniqueUnbackedNames,
 } from './agentSubgraphDefinitions'
 import type {
   DocItemId,
@@ -251,6 +258,8 @@ export interface HeldLinkInput {
   graphId: string
   nodeId: string
   inputName: string
+  /** The live index, which tells apart inputs that share the empty name. */
+  inputSlot: number
   linkId: number
 }
 
@@ -974,12 +983,40 @@ export function docLinksIncident(doc: Y.Doc, nodeId: string): DocLink[] {
   return links
 }
 
+function documentInputSlot(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null | undefined,
+  documentSlot: number,
+): number {
+  return (
+    placeholderInputSlot(target, documentNames, documentSlot) ??
+    resolveLiveInputSlot(target, documentNames, documentSlot)
+  )
+}
+
+function matchedDocumentInputSlot(
+  target: LGraphNode,
+  documentNames: readonly (string | undefined)[] | null | undefined,
+  documentSlot: number,
+): number {
+  return (
+    placeholderInputSlot(target, documentNames, documentSlot) ??
+    findLiveInputSlot(target, documentNames, documentSlot)
+  )
+}
+
+function documentInputNames(docNode: DocNode): DocumentSlotNames {
+  return (docNode.serialised.inputs ?? []).map((input, index) =>
+    docNode.unnamedSlots?.includes(`inputs.${index}`) ? undefined : input.name,
+  )
+}
+
 function liveTargetInput(
   target: LGraphNode,
   documentNames: readonly (string | undefined)[] | null,
   documentSlot: number,
 ): { slot: number; name: string | undefined } {
-  const slot = resolveLiveInputSlot(target, documentNames, documentSlot)
+  const slot = documentInputSlot(target, documentNames, documentSlot)
   return {
     slot,
     name:
@@ -2070,6 +2107,7 @@ export class LiveGraphApplier {
     graph: LGraph,
     target: LGraphNode,
     inputName: string | undefined,
+    inputSlot: number,
     linkId: number,
   ): boolean {
     if (
@@ -2078,6 +2116,7 @@ export class LiveGraphApplier {
         graphId: graph.id,
         nodeId: String(target.id),
         inputName,
+        inputSlot,
         linkId,
       })
     )
@@ -2097,6 +2136,7 @@ export class LiveGraphApplier {
         graphId: graph.id,
         nodeId: String(link.target_id),
         inputName,
+        inputSlot: link.target_slot,
         linkId: link.id,
       }) ??
         false)
@@ -2361,6 +2401,8 @@ export class LiveGraphApplier {
         trustOrder: true,
       }),
     )
+    const doc = this.frameDocs.at(-1)
+    if (doc) this.bindPairedInteriors(live, definition.id, doc)
   }
 
   private recordInteriorMapping(
@@ -2390,6 +2432,26 @@ export class LiveGraphApplier {
         evidenceOf,
       }),
     )
+    if (subgraph && doc) this.bindPairedInteriors(subgraph, definitionId, doc)
+  }
+
+  private bindPairedInteriors(
+    subgraph: LGraph,
+    definitionId: string,
+    doc: Y.Doc,
+  ): void {
+    const names = readSubgraphInteriorSlotNames(doc).get(definitionId)
+    const linksById = indexInteriorLinks(readSubgraphInteriorLinks(doc))(
+      definitionId,
+    )
+    for (const [docId, liveId] of this.interiorIds.get(definitionId) ?? []) {
+      const node = subgraph.getNodeById(liveId)
+      if (!node) continue
+      ensureDocumentInputBinding(node, names?.get(docId)?.inputs, (linkId) => {
+        const link = linksById.get(String(linkId))
+        return link?.target === docId ? link.targetSlot : undefined
+      })
+    }
   }
 
   private deleteNode(graph: LGraph, id: string): void {
@@ -2447,7 +2509,7 @@ export class LiveGraphApplier {
     if (!live) return this.createAbsentNode(graph, docNode, mode, context)
     const replacement = this.createPlaceholderReplacement(graph, live, docNode)
     if (live.type === docNode.type && !replacement) {
-      this.updateLiveNode(live, docNode, mode)
+      this.updateLiveNode(live, docNode, mode, doc)
       return 'updated'
     }
     if (replacement) {
@@ -2586,7 +2648,12 @@ export class LiveGraphApplier {
     live: LGraphNode,
     docNode: DocNode,
     mode: ApplyMode,
+    doc: Y.Doc,
   ): void {
+    ensureDocumentInputBinding(live, documentInputNames(docNode), (linkId) => {
+      const link = readDocLink(doc, String(linkId))
+      return link?.target === docNode.id ? link.targetSlot : undefined
+    })
     this.applyFields(live, docNode)
     if (docNode.widgetRecord) restoreWidgetRecord(live, docNode.widgetRecord)
     else this.applyWidgets(live, docNode.widgets, mode)
@@ -2640,6 +2707,7 @@ export class LiveGraphApplier {
       this.configureOrdinaryNodeWidgets(node, docNode, info, mode)
     }
     floorSizeToContent(node)
+    bindDocumentInputs(node, documentInputNames(docNode))
     return node
   }
 
@@ -3246,7 +3314,10 @@ export class LiveGraphApplier {
     )
       frame.recoveredAdditions = { interiorAdds, interiorLinkAdds }
     if (interiorAdds?.size || interiorLinkAdds?.size)
-      this.pairExistingInteriors(graph, doc, { interiorAdds, interiorLinkAdds })
+      this.pairExistingInteriors(graph, doc, {
+        interiorAdds,
+        interiorLinkAdds,
+      })
     if (interiorAdds?.size) {
       const docNodes = readSubgraphInteriorNodes(doc)
       const linkIndex = indexInteriorLinks(readSubgraphInteriorLinks(doc))
@@ -3435,6 +3506,7 @@ export class LiveGraphApplier {
             )
           : mapping,
       )
+      this.bindPairedInteriors(subgraph, definitionId, doc)
     }
   }
 
@@ -3588,7 +3660,7 @@ export class LiveGraphApplier {
     if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const targetSlot = target
-      ? resolveLiveInputSlot(
+      ? documentInputSlot(
           target,
           slotNames?.get(link.target)?.inputs,
           link.targetSlot,
@@ -3646,11 +3718,7 @@ export class LiveGraphApplier {
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const names = (id: string) => slotNames?.get(id)
     const targetSlot = target
-      ? resolveLiveInputSlot(
-          target,
-          names(link.target)?.inputs,
-          link.targetSlot,
-        )
+      ? documentInputSlot(target, names(link.target)?.inputs, link.targetSlot)
       : -1
     const originSlot = origin
       ? liveOutputSlot(origin, names(link.origin)?.outputs, link.originSlot)
@@ -4249,8 +4317,18 @@ export class LiveGraphApplier {
     const declaredLive = new Set(
       node.subgraph.inputs.map((input) => input.name),
     )
+    const unbackedLive = uniqueUnbackedNames(node.subgraph.inputs)
+    const doc = this.frameDocs.at(-1)
+    const unbackedDoc = new Set(doc ? unbackedInputNames(doc, node.type) : [])
     const promotedLive = new Set(liveNames)
-    if (names.some((name) => !promotedLive.has(name) && declaredLive.has(name)))
+    const staleSlot = (name: string) =>
+      unbackedLive.has(name) && unbackedDoc.has(name)
+    if (
+      names.some(
+        (name) =>
+          !promotedLive.has(name) && declaredLive.has(name) && !staleSlot(name),
+      )
+    )
       return { refusal: 'extra_name_declared_live' }
     const indexByName = new Map(names.map((name, index) => [name, index]))
     const entries: [string, unknown][] = []
@@ -4591,12 +4669,31 @@ export class LiveGraphApplier {
       readDocSlotNames(doc, link.target, 'inputs'),
       link.targetSlot,
     )
-    if (this.holdsDocLink(graph, target, targetName, link.id)) return 'held'
+    if (this.holdsDocLink(graph, target, targetName, targetSlot, link.id))
+      return 'held'
     const originSlot = liveOutputSlot(
       origin,
       readDocSlotNames(doc, link.origin, 'outputs'),
       link.originSlot,
     )
+    // A saved blank can move before the host numbers its grow. Preserve
+    // the exact cable on reopen without guessing from the old slot index.
+    if (targetSlot < 0 && isNumberedBlankGrow(targetName)) {
+      const saved = graph.links.get(link.id)
+      if (
+        saved?.target_id === target.id &&
+        target.inputs[saved.target_slot]?.name === '' &&
+        isLinkPresent(
+          graph,
+          origin,
+          originSlot,
+          target,
+          saved.target_slot,
+          link.id,
+        )
+      )
+        return 'present'
+    }
     if (originSlot < 0 || targetSlot < 0) {
       graph.removeLink(link.id)
       return 'unresolved'
@@ -5598,7 +5695,7 @@ function linkedInteriors(
     if (
       String(live.target_id) === liveId &&
       live.target_slot ===
-        resolveLiveInputSlot(
+        matchedDocumentInputSlot(
           node,
           slotNames?.get(link.target)?.inputs,
           link.targetSlot,
@@ -5957,7 +6054,7 @@ function joinsInteriorLink(
         link.originSlot,
       ) &&
     live.target_slot ===
-      resolveLiveInputSlot(
+      matchedDocumentInputSlot(
         target,
         slotNames?.get(link.target)?.inputs,
         link.targetSlot,
@@ -6209,7 +6306,7 @@ function liveJoinOfDocLink(
       )
     : liveIoSlot(subgraph.inputs, names.inputs, link.originSlot)
   const targetSlot = target
-    ? findLiveInputSlot(
+    ? matchedDocumentInputSlot(
         target,
         slotNames?.get(link.target)?.inputs,
         link.targetSlot,

@@ -43,10 +43,13 @@ const { title, body, linkLabel, onClose } = defineProps<{
   onClose: () => void
 }>()
 
+const emit = defineEmits<{ follow: [] }>()
+
 const link = platformPlansLink()
 
 function follow() {
   link.onFollow()
+  emit('follow')
   onClose()
 }
 </script>

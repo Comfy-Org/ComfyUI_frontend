@@ -177,10 +177,23 @@ export class Topbar {
       | 'Export (API)'
       | 'Export (Workflow Image)' = 'Save',
   ) {
-    await this.triggerTopbarCommand(['File', command])
-    await this.getSaveDialog().fill(workflowName)
+    await this.fillSaveDialog(workflowName, command)
     await this.page.keyboard.press('Enter')
     await this.getSaveDialog().waitFor({ state: 'hidden' })
+  }
+
+  /** Opens the filename dialog for `command` and types a name without submitting it. */
+  async fillSaveDialog(
+    workflowName: string,
+    command:
+      | 'Save'
+      | 'Save As'
+      | 'Export'
+      | 'Export (API)'
+      | 'Export (Workflow Image)',
+  ) {
+    await this.triggerTopbarCommand(['File', command])
+    await this.getSaveDialog().fill(workflowName)
   }
 
   async _saveWorkflow(

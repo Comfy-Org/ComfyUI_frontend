@@ -94,6 +94,10 @@ export interface SubscriptionRail {
    * state off this, so on this rail it has to come from the lifecycle.
    */
   readonly subscriptionActionOperation: BillingOperationRecordView | undefined
+  /** A subscribe that can still settle as paid, whether or not it waits on the customer. */
+  readonly unsettledSubscriptionOperation:
+    | BillingOperationRecordView
+    | undefined
   /** False once this tab's backend answered that the routes are not deployed. */
   readonly subscriptionRouteAvailable: boolean
   /** One operation by id, unscoped: the caller compares the workspace itself. */

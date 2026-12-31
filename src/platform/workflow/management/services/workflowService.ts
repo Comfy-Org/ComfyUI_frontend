@@ -19,6 +19,7 @@ import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { withTimeout } from 'es-toolkit'
 import { toRaw } from 'vue'
 
 import { downloadBlob } from '@/base/common/downloadUtil'
@@ -455,11 +456,11 @@ export const useWorkflowService = () => {
       )
 
       if (!saved) {
-        showDraftSaveFailedToast()
+        showDraftSaveFailedToast(activeWorkflow.key)
       }
     } catch (err) {
       console.error('Failed to persist active workflow draft', err)
-      showDraftSaveFailedToast()
+      showDraftSaveFailedToast(activeWorkflow.key)
     }
   }
 
@@ -553,11 +554,21 @@ export const useWorkflowService = () => {
   }: ExportWorkflowImageOptions): Promise<void> {
     if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
+    // A same-name import can reuse the tab while replacing its graph.
+    const originalGraph = useApp().rootGraphOrUndefined
     if (workflow?.path) {
       filename = workflow.filename
     }
     const file = await promptFilename(`${filename}.png`, '.png')
     if (!file) return
+    if (
+      workflowStore.activeWorkflow !== workflow ||
+      useApp().rootGraphOrUndefined !== originalGraph ||
+      isCanvasCaptureBlocked()
+    ) {
+      toast.warning(t('workflowService.imageExportWorkflowChanged'))
+      return
+    }
 
     let json = ''
     let render: WorkflowImageRender
@@ -991,6 +1002,7 @@ export const useWorkflowService = () => {
       initiator?: 'user'
       keepSavedBaseline?: boolean
       opening?: WorkflowOpening
+      contentTimeoutMs?: number
       /** Receives the reason when the open resolves false. */
       failure?: { reason?: OpenWorkflowFailure }
     } = {},
@@ -1045,7 +1057,13 @@ export const useWorkflowService = () => {
         const loadFromRemote = !workflow.isLoaded
         const wasModified = workflow.isModified
         if (loadFromRemote) {
-          await workflow.load()
+          // Bound only the read, inside the queue. A late shared load can
+          // populate the file cache but cannot continue to canvas activation.
+          if (options.contentTimeoutMs !== undefined) {
+            await withTimeout(() => workflow.load(), options.contentTimeoutMs)
+          } else {
+            await workflow.load()
+          }
         }
         if (options.isCurrent?.() === false) {
           if (loadFromRemote) discardSupersededLoad(workflow, wasModified)

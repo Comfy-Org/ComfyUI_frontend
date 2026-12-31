@@ -80,6 +80,7 @@ async function retryCatalog(): Promise<void> {
 
 /** Follows the PostHog flag on Cloud. Start it before PostHog's first flag delivery. */
 export async function watchCatalogTemplatesFlag(): Promise<void> {
+  if (__DISTRIBUTION__ !== 'cloud') return
   if (!isCloud) return
   try {
     const { default: posthog } = await import('posthog-js')

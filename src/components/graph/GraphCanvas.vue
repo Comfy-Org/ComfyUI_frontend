@@ -789,6 +789,7 @@ useEventListener(
 )
 
 let disposed = false
+let setupCanvas: HTMLCanvasElement | undefined
 const lateCustomNodeWork = new AbortController()
 const startupOwner = Symbol()
 
@@ -1323,6 +1324,9 @@ onMounted(async () => {
       )
     }
 
+    // Extensions and everything after them load in the boot project.
+    await projectsStore.settleBootProject()
+
     await bootstrapTracer.settle('bootstrap/extensions-load', () =>
       loadExtensions(lateCustomNodeWork.signal),
     )
@@ -1333,7 +1337,12 @@ onMounted(async () => {
       hasLinkedTemplateNavigation,
     )
     if (disposed) return
-    await comfyApp.setup(canvas)
+    setupCanvas = canvas
+    try {
+      await comfyApp.setup(canvas)
+    } finally {
+      if (disposed) comfyApp.disposeCanvasResize(canvas)
+    }
     await themeService.loadCustomThemePresets()
     if (disposed) return
     canvasStore.canvas = comfyApp.canvas
@@ -1400,6 +1409,7 @@ onUnmounted(() => {
   })
   cleanupErrorHooks?.()
   cleanupErrorHooks = null
+  if (setupCanvas) comfyApp.disposeCanvasResize(setupCanvas)
 })
 
 useEventListener(

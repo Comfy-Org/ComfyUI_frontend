@@ -3,7 +3,7 @@ import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 
 import { longDate, monthDay } from '@/checkout/longDate'
 
-import { requiresSubscriptionTax } from './subscriptionTax'
+import { requiresSubscriptionTax, taxRenewalTerms } from './subscriptionTax'
 
 /** The four summary families of the checkout guidebook; `top_up` is built by `topupLedger`. */
 type SummaryFamily = 'charge_now' | 'prorated_change' | 'scheduled' | 'top_up'
@@ -443,6 +443,12 @@ function grantIsAllowance({ quote }: QuoteReading): boolean {
 }
 
 function chargeNowTrailing(r: QuoteReading): string[] {
+  if (r.automaticTax && r.quote.transition_type === 'new_subscription') {
+    const terms = taxRenewalTerms(r)
+    return r.dueCents === 0
+      ? [terms, r.t(`${S}.trailing.zeroDueWithTax`, {})]
+      : [terms]
+  }
   const { current } = r
   const overlapUntil =
     r.cadenceChanges && current?.duration === 'MONTHLY'
