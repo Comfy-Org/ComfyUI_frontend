@@ -23,7 +23,7 @@ function deniedOnlyForAllowance(response: CapabilityRead) {
     response.capabilities?.can_run_workflows === false &&
       response.denied_reasons?.can_run_workflows === 'free_tier_exhausted' &&
       (response.payment_recovery_available === undefined ||
-        response.payment_recovery_available === false),
+        !response.payment_recovery_available),
   )
 }
 
