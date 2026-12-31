@@ -159,7 +159,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
           draftKey,
           JSON.stringify(state),
           { name: workflow.key, isTemporary: workflow.isTemporary },
-          { minUpdatedAt: workflow.lastModified },
+          {
+            baseContent: workflow.originalContent,
+            minUpdatedAt: workflow.lastModified,
+          },
         )
         if (saved) return true
       } catch (error) {

@@ -82,6 +82,9 @@ export const NO_PERSONAL_WORKSPACE = 'no_personal_workspace'
 /** `AuthStoreError.code` when no user is signed in to supply an auth header or token. */
 export const NOT_AUTHENTICATED = 'not_authenticated'
 
+/** `AuthStoreError.code` when a user is signed in but no auth header or token could be minted. */
+export const AUTH_HEADER_UNAVAILABLE = 'auth_header_unavailable'
+
 export class AuthStoreError extends Error {
   readonly status: number | undefined
   readonly code: string | undefined
@@ -591,7 +594,7 @@ export const useAuthStore = defineStore('auth', () => {
     new AuthStoreError(
       t('toastMessages.userNotAuthenticated'),
       undefined,
-      currentUserIdentity() ? undefined : NOT_AUTHENTICATED,
+      currentUserIdentity() ? AUTH_HEADER_UNAVAILABLE : NOT_AUTHENTICATED,
     )
 
   const getAuthHeaderOrThrow = async (): Promise<AuthHeader> => {

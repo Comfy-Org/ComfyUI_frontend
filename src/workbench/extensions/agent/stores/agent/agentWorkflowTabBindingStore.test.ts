@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick, toRaw } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/LGraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   setStorageAccountSubject,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { api } from '@/scripts/api'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 
 import { useAgentWorkflowTabBindingStore } from './agentWorkflowTabBindingStore'
@@ -701,7 +704,10 @@ describe('agentWorkflowTabBindingStore', () => {
       'wf-source': { copyId: 'wf-copy' },
     })
 
-    copy.originalContent = JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })
+    copy.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: DRAFT_GRAPH_ID,
+    })
     expect(reloaded.saveAsCopyTabFor('wf-copy')).toBeUndefined()
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26119#discussion_r5066093775
@@ -1464,6 +1470,450 @@ describe('agentWorkflowTabBindingStore', () => {
     })
   })
 
+  function openUnreadTab(path: string) {
+    const workflows = useWorkflowStore()
+    workflows.provideChangeTracker(ChangeTracker)
+    const bindings = useAgentWorkflowTabBindingStore()
+    workflows.attachWorkflow(
+      new ComfyWorkflow({ path, modified: 1, size: 1 }),
+      0,
+    )
+    const tab = workflows.getWorkflowByPath(path)!
+    const read = vi.spyOn(api, 'getUserData')
+    onTestFinished(() => {
+      read.mockRestore()
+    })
+    return { workflows, bindings, tab, read }
+  }
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'keeps a draft reopened before first binding to %s across two restores and rename',
+    async (id) => {
+      const path = 'workflows/Drafted.json'
+      useSettingStore().settingsById['Comfy.Workflow.Persist'] = {
+        id: 'Comfy.Workflow.Persist',
+        name: 'Persist workflow state',
+        type: 'boolean',
+        defaultValue: true,
+      }
+      useWorkflowDraftStoreV2().saveDraft(
+        path,
+        JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID }),
+        { name: 'Drafted.json', isTemporary: false },
+      )
+      const { workflows, bindings, tab, read } = openUnreadTab(path)
+      async function reopen(revision = 0) {
+        read.mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...blankGraph, id, revision })),
+        )
+        await tab.load()
+        await nextTick()
+      }
+      await reopen()
+      expect(tab.activeState?.id).toBe(DRAFT_GRAPH_ID)
+      expect(bindings.workflowIdFor(path)).toBeUndefined()
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      let current = bindings
+      async function restoreBinding() {
+        current.$dispose()
+        tab.unload()
+        await reopen()
+        current = useAgentWorkflowTabBindingStore()
+        expect(current.workflowIdFor(path)).toBe('wf-saved')
+        expect(current.tabPathFor('wf-saved')).toBe(path)
+      }
+      await restoreBinding()
+      await restoreBinding()
+      const renamed = 'workflows/Renamed.json'
+      vi.spyOn(api, 'moveUserData').mockResolvedValue(
+        new Response(JSON.stringify(renamed)),
+      )
+      await workflows.renameWorkflow(tab, renamed)
+      await nextTick()
+      current.$dispose()
+      tab.unload()
+      await reopen()
+      const restored = useAgentWorkflowTabBindingStore()
+      expect(restored.workflowIdFor(renamed)).toBe('wf-saved')
+      expect(restored.workflowIdFor(path)).toBeUndefined()
+      tab.unload()
+      await reopen(1)
+      expect(restored.workflowIdFor(renamed)).toBeUndefined()
+    },
+  )
+
+  it('waits for the matching draft before deciding who owns a legacy file', async () => {
+    const path = 'workflows/Drafted.json'
+    seedBindings({
+      'wf-saved': {
+        tabPath: path,
+        graphId: DRAFT_GRAPH_ID,
+        confirmedAt: Date.now(),
+      },
+    })
+    useSettingStore().settingsById['Comfy.Workflow.Persist'] = {
+      id: 'Comfy.Workflow.Persist',
+      name: 'Persist workflow state',
+      type: 'boolean',
+      defaultValue: true,
+    }
+    useWorkflowDraftStoreV2().saveDraft(
+      path,
+      JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID }),
+      { name: 'Drafted.json', isTemporary: false },
+    )
+    const { workflows, bindings, tab, read } = openUnreadTab(path)
+    await nextTick()
+    read.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ...blankGraph, id: 'legacy-x' })),
+    )
+    await tab.load()
+    await nextTick()
+    expect(tab.activeState?.id).toBe(DRAFT_GRAPH_ID)
+    expect(bindings.tabPathFor('wf-saved')).toBe(path)
+    await workflows.closeWorkflow(tab)
+    await nextTick()
+    expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
+  })
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'keeps the verified UUID across background rename and rebind of %s',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const { workflows, bindings, tab, read } = openUnreadTab(path)
+      async function load(revision: number) {
+        read.mockResolvedValueOnce(
+          Response.json({ ...blankGraph, id, revision }),
+        )
+        return tab.load()
+      }
+      const loaded = await load(0)
+      loaded.changeTracker.reset({ ...blankGraph, id: DRAFT_GRAPH_ID })
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      tab.unload()
+      await load(0)
+      await nextTick()
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      expect.soft(storedBindings()).toMatchObject({
+        'wf-saved': { graphId: DRAFT_GRAPH_ID },
+      })
+      const renamed = 'workflows/Renamed.json'
+      vi.spyOn(api, 'moveUserData').mockResolvedValue(Response.json(renamed))
+      await workflows.renameWorkflow(tab, renamed)
+      await nextTick()
+      expect.soft(storedBindings()).toMatchObject({
+        'wf-saved': { graphId: DRAFT_GRAPH_ID, tabPath: renamed },
+      })
+      tab.unload()
+      await load(1)
+      await nextTick()
+      expect(bindings.workflowIdFor(renamed)).toBeUndefined()
+    },
+  )
+
+  it('follows a zero UUID bound before rotation through rename and reload', async () => {
+    const path = 'workflows/Portrait.json'
+    const { workflows, bindings, tab, read } = openUnreadTab(path)
+    const file = { ...blankGraph, id: '00000000-0000-0000-0000-000000000000' }
+    read.mockResolvedValueOnce(Response.json(file))
+    const loaded = await tab.load()
+    bindings.bind('wf-saved', path)
+    await nextTick()
+    loaded.changeTracker.reset({ ...blankGraph, id: DRAFT_GRAPH_ID })
+    await nextTick()
+    const renamed = 'workflows/Renamed.json'
+    vi.spyOn(api, 'moveUserData').mockResolvedValue(Response.json(renamed))
+    await workflows.renameWorkflow(tab, renamed)
+    await nextTick()
+    bindings.$dispose()
+    tab.unload()
+    read.mockResolvedValueOnce(Response.json(file))
+    await tab.load()
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(renamed)).toBe(
+      'wf-saved',
+    )
+  })
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'accepts an edit made with the panel closed on the same %s file',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      useSettingStore().settingsById['Comfy.Workflow.Persist'] = {
+        id: 'Comfy.Workflow.Persist',
+        name: 'Persist workflow state',
+        type: 'boolean',
+        defaultValue: true,
+      }
+      const { bindings, tab, read } = openUnreadTab(path)
+      const baseContent = JSON.stringify({ ...blankGraph, id })
+      read.mockResolvedValueOnce(new Response(baseContent))
+      const loaded = await tab.load()
+      loaded.changeTracker.reset({ ...blankGraph, id: DRAFT_GRAPH_ID })
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      bindings.$dispose()
+      tab.unload()
+      useWorkflowDraftStoreV2().saveDraft(
+        path,
+        JSON.stringify({ ...blankGraph, id: OTHER_GRAPH_ID, revision: 2 }),
+        { name: 'Portrait.json', isTemporary: false },
+        { baseContent },
+      )
+      read.mockResolvedValueOnce(new Response(baseContent))
+      await tab.load()
+      expect(tab.activeState?.id).toBe(OTHER_GRAPH_ID)
+      expect(useAgentWorkflowTabBindingStore().workflowIdFor(path)).toBe(
+        'wf-saved',
+      )
+    },
+  )
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'never promotes the background placeholder %s to a saved identity',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const { workflows, bindings, tab, read } = openUnreadTab(path)
+      async function load(revision: number) {
+        read.mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...blankGraph, id, revision })),
+        )
+        return tab.load()
+      }
+      const loaded = await load(0)
+      loaded.changeTracker.reset({ ...blankGraph, id: DRAFT_GRAPH_ID })
+      bindings.bind('wf-saved', path)
+      tab.unload()
+      await load(0)
+      await nextTick()
+      const other = workflows.createTemporary('Other.json')
+      workflows.openWorkflowsInBackground({ right: [other.path] })
+      await nextTick()
+      expect(storedBindings()).toMatchObject({
+        'wf-saved': { graphId: DRAFT_GRAPH_ID },
+      })
+      tab.unload()
+      await load(1)
+      await nextTick()
+      expect(bindings.documentWorkflowIdFor(path)).toBeUndefined()
+      expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
+    },
+  )
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'restores %s in fresh stores and remembers the verified draft UUID',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const file = JSON.stringify({ ...blankGraph, id, revision: 12 })
+      const { bindings, tab, read } = openUnreadTab(path)
+      async function load(runtime: string) {
+        read.mockResolvedValueOnce(new Response(file))
+        const loaded = await tab.load()
+        loaded.changeTracker.reset({ ...blankGraph, id: runtime })
+        await nextTick()
+      }
+      await load(DRAFT_GRAPH_ID)
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      bindings.$dispose()
+      tab.unload()
+      await load(OTHER_GRAPH_ID)
+      const restored = useAgentWorkflowTabBindingStore()
+      expect(restored.workflowIdFor(path)).toBe('wf-saved')
+      await nextTick()
+      expect(storedBindings()).toMatchObject({
+        'wf-saved': { graphId: OTHER_GRAPH_ID },
+      })
+      expect(localStorage.getItem(STORAGE_KEY)).not.toContain('revision')
+      restored.$dispose()
+      tab.content = JSON.stringify({
+        ...blankGraph,
+        id: OTHER_GRAPH_ID,
+        revision: 13,
+      })
+      tab.isModified = true
+      expect(useAgentWorkflowTabBindingStore().workflowIdFor(path)).toBe(
+        'wf-saved',
+      )
+    },
+  )
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'keeps both lookups after the canvas re-identifies %s',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const { bindings, tab, read } = openUnreadTab(path)
+      read.mockResolvedValueOnce(
+        new Response(JSON.stringify({ ...blankGraph, id })),
+      )
+      const loaded = await tab.load()
+      loaded.changeTracker.reset({ ...blankGraph, id: DRAFT_GRAPH_ID })
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      expect(bindings.tabPathFor('wf-saved')).toBe(path)
+      expect(bindings.workflowIdFor(path)).toBe('wf-saved')
+    },
+  )
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'recognizes unchanged %s across fresh trackers and rejects replacement content',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const { bindings, tab, read } = openUnreadTab(path)
+      async function reload(runtimeId: string, revision = 0) {
+        tab.unload()
+        read.mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...blankGraph, id, revision })),
+        )
+        const loaded = await tab.load()
+        loaded.changeTracker.reset({ ...blankGraph, id: runtimeId, revision })
+        await nextTick()
+      }
+      await reload(DRAFT_GRAPH_ID)
+      bindings.bind('wf-saved', path)
+      await reload(OTHER_GRAPH_ID)
+      expect(bindings.tabPathFor('wf-saved')).toBe(path)
+      expect(bindings.workflowIdFor(path)).toBe('wf-saved')
+      await reload(OTHER_GRAPH_ID, 1)
+      expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
+      expect(bindings.workflowIdFor(path)).toBeUndefined()
+      await reload(OTHER_GRAPH_ID)
+      expect(bindings.workflowIdFor(path)).toBe('wf-saved')
+
+      const renamed = 'workflows/Renamed.json'
+      vi.spyOn(api, 'moveUserData').mockResolvedValue(
+        new Response(JSON.stringify(renamed), { status: 200 }),
+      )
+      await useWorkflowStore().renameWorkflow(tab, renamed)
+      await nextTick()
+      await reload(OTHER_GRAPH_ID)
+      expect(bindings.workflowIdFor(renamed)).toBe('wf-saved')
+      expect(bindings.workflowIdFor(path)).toBeUndefined()
+    },
+  )
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'keeps the chat when a reloaded %s file is saved and reloaded again',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const { bindings, tab, read } = openUnreadTab(path)
+      async function reload(fileId: string, runtimeId: string) {
+        tab.unload()
+        read.mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...blankGraph, id: fileId })),
+        )
+        const loaded = await tab.load()
+        loaded.changeTracker.reset({ ...blankGraph, id: runtimeId })
+        await nextTick()
+      }
+      await reload(id, DRAFT_GRAPH_ID)
+      bindings.bind('wf-saved', path)
+      await reload(id, OTHER_GRAPH_ID)
+      tab.originalContent = JSON.stringify({
+        ...blankGraph,
+        id: OTHER_GRAPH_ID,
+      })
+      await nextTick()
+      await reload(OTHER_GRAPH_ID, OTHER_GRAPH_ID)
+      expect(bindings.tabPathFor('wf-saved')).toBe(path)
+      expect(bindings.workflowIdFor(path)).toBe('wf-saved')
+    },
+  )
+
+  it.for(['legacy-x', '00000000-0000-0000-0000-000000000000'])(
+    'keeps the saved %s identity when the same verified owner is rebound',
+    async (id) => {
+      const path = 'workflows/Portrait.json'
+      const { bindings, tab, read } = openUnreadTab(path)
+      async function reload(runtimeId: string) {
+        tab.unload()
+        read.mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...blankGraph, id })),
+        )
+        const loaded = await tab.load()
+        loaded.changeTracker.reset({ ...blankGraph, id: runtimeId })
+        await nextTick()
+      }
+      await reload(DRAFT_GRAPH_ID)
+      bindings.bind('wf-saved', path)
+      await reload(OTHER_GRAPH_ID)
+      expect(storedBindings()).toMatchObject({
+        'wf-saved': { legacyFingerprint: expect.any(String) },
+      })
+      bindings.bind('wf-saved', path)
+      await nextTick()
+      expect(storedBindings()).toMatchObject({
+        'wf-saved': { legacyFingerprint: expect.any(String) },
+      })
+      await reload(DRAFT_GRAPH_ID)
+      expect(bindings.workflowIdFor(path)).toBe('wf-saved')
+    },
+  )
+
+  it('keeps the binding when a replacement closes before the watcher runs', async () => {
+    const path = 'workflows/Portrait.json'
+    const { workflows, bindings, tab } = openUnreadTab(path)
+    tab.originalContent = JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })
+    bindings.bind('wf-saved', path)
+    await nextTick()
+    tab.originalContent = JSON.stringify({ ...blankGraph, id: OTHER_GRAPH_ID })
+    await workflows.closeWorkflow(tab)
+    await nextTick()
+    expect(storedBindings()).toMatchObject({
+      'wf-saved': { graphId: DRAFT_GRAPH_ID },
+    })
+  })
+
+  it('requires a file id before persisting the tracker id as a save', async () => {
+    const path = 'workflows/Portrait.json'
+    const { bindings, tab, read } = openUnreadTab(path)
+    read.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })),
+    )
+    const loaded = await tab.load()
+    bindings.bind('wf-saved', path)
+    await nextTick()
+    loaded.changeTracker.reset({ ...blankGraph, id: OTHER_GRAPH_ID })
+    tab.originalContent = JSON.stringify({ ...blankGraph, id: undefined })
+    await nextTick()
+    expect(storedBindings()).toMatchObject({
+      'wf-saved': { graphId: DRAFT_GRAPH_ID },
+    })
+    tab.originalContent = JSON.stringify({ ...blankGraph, id: OTHER_GRAPH_ID })
+    await nextTick()
+    expect(storedBindings()).toMatchObject({
+      'wf-saved': { graphId: OTHER_GRAPH_ID },
+    })
+  })
+
+  it('reclaims a reloaded document before close', async () => {
+    const path = 'workflows/Reloaded.json'
+    const { workflows, bindings, tab, read } = openUnreadTab(path)
+    async function load(id: string) {
+      read.mockResolvedValueOnce(
+        new Response(JSON.stringify({ ...blankGraph, id })),
+      )
+      await tab.load({ force: true })
+      await nextTick()
+    }
+    await load(DRAFT_GRAPH_ID)
+    bindings.bind('wf-saved', path)
+    await load(OTHER_GRAPH_ID)
+    workflows.attachWorkflow(
+      savedTab('workflows/Other.json', OTHER_GRAPH_ID),
+      1,
+    )
+    await nextTick()
+    expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
+    await load(DRAFT_GRAPH_ID)
+    expect(bindings.tabPathFor('wf-saved')).toBe(path)
+    await workflows.closeWorkflow(tab)
+    await nextTick()
+    expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
+  })
+
   it('does not move a record when the renamed owner now holds another document', async () => {
     const path = 'workflows/Saved.json'
     seedBindings({
@@ -1483,7 +1933,7 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.tabPathFor('wf-saved')).toBe(path)
     const tab = workflows.getWorkflowByPath(path)!
     tab.originalContent = JSON.stringify({ ...blankGraph, id: OTHER_GRAPH_ID })
-    expect(bindings.tabPathFor('wf-saved')).toBe(path)
+    expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
     vi.spyOn(api, 'moveUserData').mockImplementation(
       async (_from, to) => new Response(JSON.stringify(to), { status: 200 }),
     )

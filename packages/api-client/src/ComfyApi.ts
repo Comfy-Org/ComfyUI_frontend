@@ -1528,8 +1528,15 @@ export class ComfyApi extends EventTarget {
   /**
    * Gets a list of extension urls
    */
-  async getExtensions(): Promise<GetExtensionsResponse> {
-    const resp = await this.fetchApi('/extensions', { cache: 'no-store' })
+  async getExtensions({
+    contentScoped = false,
+  }: { contentScoped?: boolean } = {}): Promise<GetExtensionsResponse> {
+    const resp = await this.fetchApi('/extensions', {
+      cache: 'no-store',
+      headers: contentScoped
+        ? { Accept: 'application/json; extensions=content-scoped-v1' }
+        : undefined,
+    })
     return zGetExtensionsResponse.parse(await resp.json())
   }
 

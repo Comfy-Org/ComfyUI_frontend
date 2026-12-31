@@ -541,13 +541,15 @@ export function useAgentWorkflowSelection({
     target: ComfyWorkflow | null,
     skipExactPath: boolean,
   ): 'none' | 'binding' | 'lookup' {
+    if (boundLocally(workflowId, target) && !target?.isTemporary)
+      return 'binding'
     if (
       skipExactPath ||
       target?.isTemporary ||
       followsSaveAsCopy(workflowId, target)
     )
       return 'none'
-    return boundLocally(workflowId, target) ? 'binding' : 'lookup'
+    return 'lookup'
   }
 
   // A closed tab passes the binding check by path alone. Once loaded, a

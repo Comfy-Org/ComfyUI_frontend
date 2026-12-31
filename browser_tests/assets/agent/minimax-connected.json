@@ -1,0 +1,48 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MiniMaxH3MotionContext",
+      "pos": [80, 80],
+      "size": [300, 110],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [1]
+        }
+      ],
+      "widgets_values": [17, 42],
+      "widgets_values_named": {
+        "a": 17,
+        "b": 42
+      }
+    },
+    {
+      "id": 2,
+      "type": "UnrelatedNote",
+      "pos": [80, 240],
+      "size": [300, 110],
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": ["original"]
+    },
+    {
+      "id": 3,
+      "type": "ImageSink",
+      "pos": [440, 80],
+      "size": [220, 100],
+      "inputs": [
+        {
+          "name": "source",
+          "type": "IMAGE",
+          "link": 1
+        }
+      ],
+      "outputs": [],
+      "widgets_values": []
+    }
+  ],
+  "links": [[1, 1, 0, 3, 0, "IMAGE"]]
+}

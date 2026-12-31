@@ -469,28 +469,38 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     })
   }
 
-  test('confirms an upload whose response was lost once the status read says it is under review', async ({
-    comfyPage,
-  }) => {
-    const { page } = comfyPage
-    const { section, reads, uploads } = await openBillingTab({
-      page,
-      statuses: ['none', 'under_review'],
-      upload: (route) => route.abort('connectionreset'),
+  for (const { name, file } of [
+    { name: 'the sent file', file: PDF },
+    { name: 'another tab’s file', file: SECOND_PDF },
+  ]) {
+    test(`says a certificate is under review, without claiming receipt, when the upload response is lost and ${name} is on record`, async ({
+      comfyPage,
+    }) => {
+      const { page } = comfyPage
+      const { section, reads, uploads } = await openBillingTab({
+        page,
+        statuses: ['none', 'under_review'],
+        upload: (route) => route.abort('connectionreset'),
+      })
+
+      const dialog = await sendCertificate(page, 'Upload certificate', file)
+
+      await expect(dialog).toHaveCount(0)
+      const toasts = page.getByTestId('toast')
+      await expect(
+        toasts.getByText('A certificate is already under review.', {
+          exact: false,
+        }),
+      ).toBeVisible()
+      await expect(
+        toasts.getByText('We received your certificate.', { exact: false }),
+      ).toHaveCount(0)
+      await expect(section).toContainText(FILE_NAME)
+      await expect(section).toContainText(UNDER_REVIEW)
+      expect(reads).toHaveLength(2)
+      expect(uploads).toHaveLength(1)
     })
-
-    const dialog = await sendCertificate(page, 'Upload certificate')
-
-    await expect(dialog).toHaveCount(0)
-    await expect(
-      page.getByTestId('toast').getByText('We received your certificate.', {
-        exact: false,
-      }),
-    ).toBeVisible()
-    await expect(section).toContainText(UNDER_REVIEW)
-    expect(reads).toHaveLength(2)
-    expect(uploads).toHaveLength(1)
-  })
+  }
 
   const readFailures: {
     name: string

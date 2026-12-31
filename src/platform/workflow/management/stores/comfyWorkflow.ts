@@ -5,6 +5,7 @@ import { getLegacyWorkflowId } from '@comfyorg/graph-model/workflowId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { withTimeout } from 'es-toolkit'
+import { v5 as uuidv5 } from 'uuid'
 import { markRaw, shallowRef, toRaw } from 'vue'
 import type { Raw, ShallowRef } from 'vue'
 
@@ -109,6 +110,7 @@ export interface ChangeTrackerConstructor {
 }
 
 interface WorkflowDraft {
+  baseFingerprint?: string
   data: string
   updatedAt: number
 }
@@ -264,7 +266,11 @@ export function reportWorkflowStateAnomaly(
 function readUsableDraft(
   runtime: WorkflowRuntime,
   workflow: ComfyWorkflow,
-): { state: ComfyWorkflowJSON; content: string } | null {
+): {
+  state: ComfyWorkflowJSON
+  content: string
+  baseFingerprint?: string
+} | null {
   const draftKey = runtime.getDraftKey(workflow)
   const draft = runtime.getDraft(draftKey)
   if (!draft) return null
@@ -273,7 +279,11 @@ function readUsableDraft(
     return null
   }
   try {
-    return { state: JSON.parse(draft.data), content: draft.data }
+    return {
+      state: JSON.parse(draft.data),
+      content: draft.data,
+      baseFingerprint: draft.baseFingerprint,
+    }
   } catch (err) {
     console.warn('Failed to parse workflow draft, clearing it', err)
     runtime.removeDraft(draftKey)
@@ -432,7 +442,20 @@ function applyLoadedDraft(
   initialState: ComfyWorkflowJSON,
   draft: ReturnType<typeof readUsableDraft>,
 ): void {
+  workflow.hasForeignDraft = false
+  workflow.loadedDraftBaseFingerprint = undefined
   if (!draft?.state || !draft.content || !workflow.changeTracker) return
+  if (
+    (getLegacyWorkflowId(initialState.id) ||
+      initialState.id === '00000000-0000-0000-0000-000000000000') &&
+    draft.baseFingerprint &&
+    workflow.originalContent &&
+    uuidv5(workflow.originalContent, uuidv5.URL) !== draft.baseFingerprint
+  ) {
+    workflow.hasForeignDraft = true
+    return
+  }
+  workflow.loadedDraftBaseFingerprint = draft.baseFingerprint
   const state = withTabId(draft.state, initialState)
   const draftId: unknown = draft.state.id
   if (state !== draft.state && typeof draftId === 'string') {
@@ -456,6 +479,7 @@ function reconcilePostSaveDraft(
   const postSaveDraftKey = runtime.getDraftKey(workflow)
   if (!workflow.isModified) {
     runtime.removeDraft(postSaveDraftKey)
+    workflow.hasForeignDraft = false
     if (preSaveDraftKey !== postSaveDraftKey) {
       runtime.removeDraft(preSaveDraftKey)
     }
@@ -463,6 +487,7 @@ function reconcilePostSaveDraft(
   }
   if (!runtime.isDraftPersistenceEnabled()) return
   const saved = runtime.saveDraft(workflow, tracker.activeState)
+  if (saved) workflow.hasForeignDraft = false
   if (saved && preSaveDraftKey !== postSaveDraftKey) {
     runtime.removeDraft(preSaveDraftKey)
   }
@@ -507,6 +532,8 @@ export class ComfyWorkflow extends UserFile {
   searchSessionId?: string
   templateName?: string
   legacyId?: string
+  hasForeignDraft = false
+  loadedDraftBaseFingerprint?: string
   readonly saveNamePrompt: SaveNamePrompt = {
     title: 'workflowService.saveWorkflow',
     message: 'workflowService.enterFilenamePrompt',

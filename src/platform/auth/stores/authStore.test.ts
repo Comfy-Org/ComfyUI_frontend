@@ -22,6 +22,7 @@ import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import {
+  AUTH_HEADER_UNAVAILABLE,
   AuthStoreError,
   NOT_AUTHENTICATED,
   useAuthStore,
@@ -1295,15 +1296,17 @@ describe('useAuthStore', () => {
       })
     })
 
-    it('leaves the code off when a signed-in user has no token yet', async () => {
+    it('marks a signed-in user with no token yet as a missing header, not a sign-out', async () => {
       mockUser.getIdToken.mockResolvedValueOnce(undefined)
 
       const error = await store
         .getFirebaseAuthHeaderOrThrow()
         .catch((e: unknown) => e)
 
-      expect(error).toMatchObject({ name: 'AuthStoreError' })
-      expect(error).not.toMatchObject({ code: NOT_AUTHENTICATED })
+      expect(error).toMatchObject({
+        name: 'AuthStoreError',
+        code: AUTH_HEADER_UNAVAILABLE,
+      })
     })
   })
 

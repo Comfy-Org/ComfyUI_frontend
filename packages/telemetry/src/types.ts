@@ -1011,7 +1011,34 @@ interface CustomDeploymentOfferProperties {
   readonly workspace_id: string | null
 }
 
+export type BuilderExitReason =
+  | 'close_button'
+  | 'page_unload'
+  | 'back_to_cloud'
+  | 'dismissed'
+  | 'build_started'
+  | 'open_on_platform'
+export type BuilderCompatibility =
+  | 'empty'
+  | 'supported'
+  | 'unsupported'
+  | 'unknown'
+export type BuilderGuidance = 'empty' | 'cloud' | 'none'
+
 export type CustomDeploymentTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_EXITED
+      readonly properties: {
+        readonly entry: CustomDeploymentEntry
+        readonly workspace_id: string | null
+        readonly builder_session_id: string | null
+        readonly reason: BuilderExitReason
+        readonly had_user_action: boolean | null
+        readonly continued: boolean | null
+        readonly cloud_compatibility: BuilderCompatibility
+        readonly guidance_shown: BuilderGuidance
+      }
+    }
   | {
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_OPENED
       readonly properties: {
@@ -3159,6 +3186,7 @@ export const TelemetryEvents = {
   LOCAL_MCP_PATH_SELECTED: 'app:local_mcp_path_selected',
   LOCAL_MCP_CONNECTED: 'app:local_mcp_connected',
 
+  CUSTOM_DEPLOYMENT_DIALOG_EXITED: 'platform:editor_deploy_exited',
   CUSTOM_DEPLOYMENT_DIALOG_OPENED: 'platform:editor_deploy_opened',
   CUSTOM_DEPLOYMENT_CREATE_CLICKED: 'platform:deployment_create_clicked',
   CUSTOM_DEPLOYMENT_LINK_CLICKED: 'platform:deployment_link_clicked',

@@ -14,6 +14,7 @@ type PlatformFrameStep =
 export interface PlatformFrameRequest {
   step: PlatformFrameStep
   startAtNodes?: boolean
+  canvas?: 'empty' | 'workflow'
   deploymentId?: string
   handsOverWorkflow?: boolean
   projectId?: string
@@ -40,6 +41,8 @@ export function platformFrameUrl(
   url.searchParams.set('step', request.step)
   if (request.step === 'new' && request.startAtNodes)
     url.searchParams.set('start', 'nodes')
+  if (request.step === 'new' && request.canvas)
+    url.searchParams.set('canvas', request.canvas)
   if (workspaceId) url.searchParams.set('workspace', workspaceId)
   if (request.step === 'new' && request.projectId)
     url.searchParams.set('project', request.projectId)

@@ -134,7 +134,7 @@ import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame
 import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import type { BuildStage } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
-import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
+import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
@@ -487,7 +487,7 @@ function createCustomDeployment() {
   const projectId = isNonDefaultProject.value
     ? projectsStore.selectedProject?.id
     : undefined
-  if (frames.open({ ...NEW_DEPLOYMENT_FROM_NODES, projectId }, 'run_on_row'))
+  if (frames.open({ ...NEW_DEPLOYMENT_FOR_WORKFLOW, projectId }, 'run_on_row'))
     return
   void openCreateCustomDeploymentDialog()
 }
