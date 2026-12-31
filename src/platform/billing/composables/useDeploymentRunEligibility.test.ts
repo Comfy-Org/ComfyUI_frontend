@@ -303,19 +303,29 @@ describe('Run on a Free deployment', () => {
     },
     { change: 'pick', move: () => select('dep-2') },
     { change: 'default', move: () => select('dep-1', 'dep-1') },
-  ])('discards a late reply after a $change switch', async ({ move }) => {
-    let resolve!: (response: BillingCapabilitiesResponse) => void
-    read.mockReturnValueOnce(
-      new Promise((done) => {
-        resolve = done
-      }),
-    )
-    read.mockResolvedValue({ ...answer(), denied_reasons: {} })
-    const billing = await start()
-    move()
-    resolve(answer())
-    await vi.advanceTimersByTimeAsync(0)
-    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
-    expect(read).toHaveBeenCalledTimes(2)
-  })
+  ])(
+    'discards a late reply after a $change switch',
+    async ({ change, move }) => {
+      let resolve!: (response: BillingCapabilitiesResponse) => void
+      read.mockReturnValueOnce(
+        new Promise((done) => {
+          resolve = done
+        }),
+      )
+      read.mockResolvedValue({ ...answer(), denied_reasons: {} })
+      const billing = await start()
+      move()
+      if (change === 'workspace') {
+        await vi.advanceTimersByTimeAsync(0)
+        expect(useDeploymentPickStore().state.phase).toBe('idle')
+        expect(read).toHaveBeenCalledOnce()
+        expect(read.mock.calls[0]?.[0]?.aborted).toBe(true)
+        select('dep-1')
+      }
+      resolve(answer())
+      await vi.advanceTimersByTimeAsync(0)
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+      expect(read).toHaveBeenCalledTimes(2)
+    },
+  )
 })
