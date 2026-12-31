@@ -39,7 +39,6 @@ const zPreviewOutput = z
     mediaType: z.string(),
     content: z.string().optional(),
     display_name: z.string().optional(),
-    /** Missing when the server knows no asset for the file, or is too old to say. */
     asset_id: z.string().optional().catch(undefined),
   })
   .passthrough()

@@ -5,7 +5,6 @@ import { parseTaskOutput } from '@comfyorg/api-client/results/resultItemParsing'
 
 import type { APITaskType, JobListItem, TaskType } from './jobTypes'
 
-/** Outputs feed `/view` URLs with every field they carry, so the asset id stays on the job. */
 function previewTaskOutput(preview: JobListItem['preview_output']): TaskOutput {
   if (!preview) return {}
   const { asset_id: _, ...file } = preview
