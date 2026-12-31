@@ -1,4 +1,5 @@
-import { expect, test } from './fixtures/test'
+import { E2E_FIREBASE_CONFIG } from './fixtures/env'
+import { entryPath, expect, test } from './fixtures/test'
 
 const BAD_LINKS = [
   {
@@ -39,6 +40,41 @@ for (const { link, path, reason } of BAD_LINKS) {
     expect(shown).toBe(path)
   })
 }
+
+test('[SO6] a signed-out visitor sees the malformed link error instead of sign-in', async ({
+  page,
+  cloud,
+}) => {
+  cloud.reply('GET', '/features', () => ({
+    body: {
+      firebase_config: E2E_FIREBASE_CONFIG,
+      web_session_probe: true,
+      unified_web_session: true,
+    },
+  }))
+  cloud.reply('GET', '/auth/session', () => ({
+    status: 401,
+    body: { code: 'no_session', message: 'No session' },
+  }))
+
+  // A malformed entry can render before session boot. Prove the signed-out
+  // path with a valid link in the same tab first.
+  const signIn = page.getByRole('heading', { name: 'Sign in to your account' })
+  const session = page.waitForResponse('**/api/auth/session')
+  await page.goto(entryPath('subscription', { workspace: 'ws_1' }))
+  expect((await session).status()).toBe(401)
+  await expect(signIn).toBeVisible()
+
+  await page.goto(entryPath('subscription', { workspace: 'ws/1' }))
+
+  await expect(
+    page.getByRole('heading', { name: "We couldn't open that billing page" }),
+  ).toBeVisible()
+  await expect(
+    page.getByText("That link names a workspace we can't read."),
+  ).toBeVisible()
+  await expect(signIn).toHaveCount(0)
+})
 
 test('sends a pricing link back to the host, where plans are chosen', async ({
   page,
