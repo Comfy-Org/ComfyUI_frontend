@@ -201,6 +201,12 @@ const LOCAL_CORPUS: {
     expected: 'content_blocked',
     exceptionType: 'Exception',
     exceptionMessage:
+      "API Error: The request failed because the input text 'content[0]' may contain sensitive information. Request id: 0217",
+  },
+  {
+    expected: 'content_blocked',
+    exceptionType: 'Exception',
+    exceptionMessage:
       'The provider rejected the audio track this model generated for the video (possible copyright match). The video itself was fine. Turn off generate_audio to get a silent video, or adjust the prompt and try again.',
   },
   {
