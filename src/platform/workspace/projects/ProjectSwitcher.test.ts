@@ -60,6 +60,35 @@ describe('ProjectSwitcher', () => {
     expect(trigger).not.toHaveTextContent('Default')
   })
 
+  it('shows the create item when the caller can create', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await useProjectsStore().load()
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    await user.click(await screen.findByTestId('project-switcher-trigger'))
+
+    expect(
+      await screen.findByTestId('project-switcher-create'),
+    ).toBeInTheDocument()
+  })
+
+  it('hides the create item when the caller cannot create', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.viewer)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await useProjectsStore().load()
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    await user.click(await screen.findByTestId('project-switcher-trigger'))
+    await screen.findByRole('menuitemradio', { name: /^Studio/ })
+
+    expect(
+      screen.queryByTestId('project-switcher-create'),
+    ).not.toBeInTheDocument()
+  })
+
   it('opens the menu when something asks for the switcher', async () => {
     listProjects.mockResolvedValue(listProjectsByRole.owner)
     await useProjectsStore().load()

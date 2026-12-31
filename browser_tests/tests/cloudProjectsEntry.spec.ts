@@ -31,6 +31,9 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     await expect(page.getByTestId('assets-tab-button')).toBeVisible()
     await expect(page.getByTestId('projects-tab-button')).toHaveCount(0)
 
+    await page.getByTestId('project-switcher-trigger').click()
+    await expect(page.getByTestId('project-switcher-create')).toBeVisible()
+
     const popover = new CurrentUserPopover(page)
     await popover.open()
 
@@ -56,6 +59,7 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
 
     await expect(page.getByTestId('assets-tab-button')).toBeVisible()
     await expect(page.getByTestId('projects-tab-button')).toHaveCount(0)
+    await expect(page.getByTestId('project-switcher')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Current user' }).click()
 
