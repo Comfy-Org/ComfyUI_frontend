@@ -464,22 +464,22 @@ describe('TaxExemptionSection', () => {
 
   it.for<{ name: string; onRecord: string; answer: () => Promise<Response> }>([
     {
-      name: 'another tab’s file is on record and this upload never arrived',
+      name: 'another tab’s file is on record, own upload never arrived',
       onRecord: OTHER_TAB_FILE,
       answer: () => Promise.reject(new TypeError('Failed to fetch')),
     },
     {
-      name: 'another tab’s file is on record and this upload got a 503',
+      name: 'another tab’s file is on record, own upload got a 503',
       onRecord: OTHER_TAB_FILE,
       answer: async () => new Response(null, { status: 503 }),
     },
     {
-      name: 'this upload arrived and only its response was lost',
+      name: 'own upload arrived, only its response was lost',
       onRecord: PDF.name,
       answer: () => Promise.reject(new TypeError('Failed to fetch')),
     },
   ])(
-    'says a certificate is under review, without claiming receipt, when $name',
+    '$name: shows under review without claiming receipt',
     async ({ onRecord, answer }) => {
       const uploadSettles = deferred<void>()
       let fileOnRecord: string | null = null
