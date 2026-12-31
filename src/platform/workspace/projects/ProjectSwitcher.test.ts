@@ -98,6 +98,10 @@ describe('ProjectSwitcher', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     await useProjectsStore().load()
     render(ProjectSwitcher, { global: { plugins: [i18n] } })
+    const trigger = await screen.findByTestId('project-switcher-trigger')
+    await user.click(trigger)
+    await waitFor(() => expect(listProjects).toHaveBeenCalledTimes(2))
+    await user.keyboard('{Escape}')
     listProjects.mockResolvedValue({
       ...listProjectsByRole.owner,
       projects: [
@@ -106,7 +110,7 @@ describe('ProjectSwitcher', () => {
       ],
     })
 
-    await user.click(await screen.findByTestId('project-switcher-trigger'))
+    await user.click(trigger)
 
     expect(
       await screen.findByRole('menuitemradio', { name: /^Teammate/ }),
