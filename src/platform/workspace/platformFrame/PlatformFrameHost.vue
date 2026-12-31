@@ -81,16 +81,15 @@
             />
           </Button>
         </div>
-        <DialogClose>
-          <Button
-            variant="muted-textonly"
-            size="icon"
-            :aria-label="$t('g.close')"
-            class="absolute top-3 right-3 z-20"
-          >
-            <i class="icon-[lucide--x]" aria-hidden="true" />
-          </Button>
-        </DialogClose>
+        <Button
+          variant="muted-textonly"
+          size="icon"
+          :aria-label="$t('g.close')"
+          class="absolute top-3 right-3 z-20"
+          @click="closeFromButton"
+        >
+          <i class="icon-[lucide--x]" aria-hidden="true" />
+        </Button>
       </DialogContent>
     </DialogPortal>
   </Dialog>
@@ -99,12 +98,12 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
-import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -192,8 +191,19 @@ watch(
   () => store.followListed(),
 )
 
+useEventListener(window, 'pagehide', (event) => {
+  if (!event.persisted) store.reportBuilderExit('page_unload')
+})
+
+function closeFromButton() {
+  store.reportBuilderExit('close_button')
+  store.dismiss()
+}
+
 function dismissWhenClosed(open: boolean) {
-  if (!open) store.dismiss()
+  if (open) return
+  store.reportBuilderExit('dismissed')
+  store.dismiss()
 }
 
 function keepOpenOnOutsidePointer(event: Event) {
@@ -206,6 +216,7 @@ const handsOverToNewBuild = computed(() => {
 })
 
 function openOnPlatform(event: MouseEvent) {
+  store.reportBuilderExit('open_on_platform')
   if (handsOverToNewBuild.value)
     handOverWorkflowOnClick(event, 'custom-deployment-card')
   store.dismiss()

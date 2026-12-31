@@ -2912,29 +2912,56 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
   })
 
-  it('opens a new deployment at its nodes from Create a Custom Build', async () => {
-    Object.assign(useFeatureFlags().flags, {
-      customDeploymentsEditorEnabled: true,
-    })
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
-      ...listing,
-      items: [],
-    })
-    const user = renderSwitcher()
-    await openList(user)
+  it.for([
+    { canvas: 'empty', types: [], expected: null },
+    {
+      canvas: 'workflow',
+      types: ['KSampler'],
+      expected: {
+        filename: 'portrait.json',
+        workflow: { nodes: [{ id: 1, type: 'KSampler' }] },
+      },
+    },
+  ])(
+    'opens Create a custom build at import with canvas=$canvas',
+    async ({ canvas, types, expected }) => {
+      Object.assign(useFeatureFlags().flags, {
+        customDeploymentsEditorEnabled: true,
+      })
+      mockWorkspaceApi.listDeployments.mockResolvedValue({
+        ...listing,
+        items: [],
+      })
+      hoisted.rootGraph = workflowWith(...types)
+      const nodes = types.map((type) => ({ id: 1, type }))
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'portrait.json',
+        activeState: { nodes },
+        changeTracker: { prepareForSave: () => true },
+      })
+      const user = renderSwitcher()
+      await openList(user)
 
-    await user.click(
-      screen.getByRole('menuitem', { name: 'Create a custom build' }),
-    )
+      await user.click(
+        screen.getByRole('menuitem', { name: 'Create a custom build' }),
+      )
 
-    expect(framedAt()).toMatchObject({ step: 'new', start: 'nodes' })
-    expect(
-      useDialogStore().isDialogOpen('global-create-custom-deployment'),
-    ).toBe(false)
-    expect(usePlatformFrameStore().session?.url).toMatch(
-      new RegExp(`^${escapeRegExp(getComfyPlatformBaseUrl())}/embed/`),
-    )
-  })
+      expect(framedAt()).toMatchObject({ step: 'new', canvas })
+      expect(framedAt()).not.toHaveProperty('start')
+      const session = usePlatformFrameStore().session
+      expect(session?.workflow).toEqual(expected)
+      expect(useTelemetry()!.trackCustomDeploymentEvent).toHaveBeenCalledWith({
+        name: 'platform:editor_deploy_opened',
+        properties: expect.objectContaining({ entry: 'run_on_row' }),
+      })
+      expect(
+        useDialogStore().isDialogOpen('global-create-custom-deployment'),
+      ).toBe(false)
+      expect(session?.url).toMatch(
+        new RegExp(`^${escapeRegExp(getComfyPlatformBaseUrl())}/embed/`),
+      )
+    },
+  )
 
   function following(
     stage: BuildStage,

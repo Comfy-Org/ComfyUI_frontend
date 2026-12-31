@@ -1220,6 +1220,40 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it.for([
+      {
+        reason: 'page_unload',
+        options: [{ transport: 'sendBeacon', send_instantly: true }],
+      },
+      { reason: 'close_button', options: [] },
+    ] as const)(
+      'sends a custom build exit on $reason, using a beacon only on unload',
+      async ({ reason, options }) => {
+        const provider = createProvider()
+        await vi.dynamicImportSettled()
+        const event: CustomDeploymentTelemetryEvent = {
+          name: 'platform:editor_deploy_exited',
+          properties: {
+            entry: 'run_on_row',
+            workspace_id: 'ws-1',
+            builder_session_id: null,
+            reason,
+            had_user_action: false,
+            continued: false,
+            cloud_compatibility: 'empty',
+            guidance_shown: 'empty',
+          },
+        }
+        provider.trackCustomDeploymentEvent(event)
+
+        expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+          event.name,
+          event.properties,
+          ...options,
+        )
+      },
+    )
+
     it('captures projects telemetry events with and without properties', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
