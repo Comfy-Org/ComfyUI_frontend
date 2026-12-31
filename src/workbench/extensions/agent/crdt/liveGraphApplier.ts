@@ -169,6 +169,8 @@ export interface FrameChanges {
   /** Interior node ids each definition's document `nodes` map gained. */
   interiorAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
+  /** Intermediate boundary layouts seen before a later replacement in this batch. */
+  boundarySnapshots?: ReadonlyMap<string, readonly DroppedInteriorLink[]>
   /** Interior link keys each definition's document `links` map gained. */
   interiorLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1838,6 +1840,7 @@ export class LiveGraphApplier {
       }
       this.forgetLinkPairings(scope, ownDeletions)
       this.recordLinkPairings(scope, docTypes.get(id), {
+        boundaryIds: this.boundaryIds,
         nodes: slotNames.get(id),
         ...definitionIo(doc, id),
       })
@@ -1881,6 +1884,7 @@ export class LiveGraphApplier {
       const itemKey = itemKeyOf(item)
       const join = liveJoinOfDocLink(link, subgraph, names, resolve)
       const live = join === undefined ? undefined : liveByJoin.get(join)
+      if (live) this.pairBoundaryCable(live, link, names)
       if (join === undefined || !live || String(live.id) === key) {
         this.linkPairings.delete(itemKey)
         continue
@@ -2012,7 +2016,11 @@ export class LiveGraphApplier {
           subgraph,
           pairing.mapping,
           docLinks.get(id),
-          { nodes: slotNames.get(id), ...definitionIo(doc, id) },
+          {
+            boundaryIds: this.boundaryIds,
+            nodes: slotNames.get(id),
+            ...definitionIo(doc, id),
+          },
           removedHere.links,
           this.deletedLinkPairings(id, linkItems.get(id), removedHere.links),
         ),
@@ -2183,6 +2191,27 @@ export class LiveGraphApplier {
     changes: FrameChanges,
     context: RemoteApplyContext,
   ): void {
+    // A second replacement can rename the new slot before the canvas sees it.
+    for (const [id, snapshots] of changes.boundarySnapshots ?? []) {
+      const subgraph = graph.rootGraph.subgraphs.get(id)
+      if (!subgraph) continue
+      const cables = new Map(
+        [...subgraph.links.values()].map((cable) => [
+          liveJoinKey(cable),
+          cable,
+        ]),
+      )
+      for (const { link, io } of snapshots) {
+        const join = liveJoinOfDocLink(
+          link,
+          subgraph,
+          { ...io, nodes: undefined, boundaryIds: this.boundaryIds },
+          (node) => this.liveInteriorNode(subgraph, id, node),
+        )
+        const cable = join === undefined ? undefined : cables.get(join)
+        if (cable) this.pairBoundaryCable(cable, link, io)
+      }
+    }
     this.applyInteriorDeletes(graph, doc, changes, context)
     this.applyInteriorLinkDeletes(
       graph,
@@ -3603,6 +3632,20 @@ export class LiveGraphApplier {
   ): LGraphNode | null {
     const liveId = this.liveInteriorId(definitionId, nodeId)
     return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
+  }
+
+  private pairBoundaryCable(
+    live: LLink,
+    link: InteriorLink,
+    io: DefinitionIoNames,
+  ): void {
+    const id =
+      link.origin === String(SUBGRAPH_INPUT_ID)
+        ? io.ids?.inputs[link.originSlot]
+        : link.target === String(SUBGRAPH_OUTPUT_ID)
+          ? io.ids?.outputs[link.targetSlot]
+          : undefined
+    if (id) this.boundaryIds.set(live, id)
   }
 
   private rememberBoundary(
@@ -6446,13 +6489,20 @@ function liveIoSlot(
   documentIds?: readonly (string | undefined)[],
   boundaryIds?: WeakMap<LLink, string>,
   type?: unknown,
+  matchesCable?: (link: LLink) => boolean,
 ): number {
   const byId = liveIoSlotById(live, documentIds, slot)
   if (byId !== undefined) return byId
   const name = documentNames.at(slot)
   if (name === undefined) return slot
   const id = documentIds?.at(slot)
-  const remembered = rememberedBoundarySlot(live, id, documentIds, boundaryIds)
+  const remembered = rememberedBoundarySlot(
+    live,
+    id,
+    documentIds,
+    boundaryIds,
+    matchesCable,
+  )
   if (remembered !== undefined) return remembered
   function canMatch(index: number): boolean {
     const liveId = live.at(index)?.id
@@ -6480,6 +6530,7 @@ function rememberedBoundarySlot(
   id: string | undefined,
   documentIds: readonly (string | undefined)[] | undefined,
   boundaryIds: WeakMap<LLink, string> | undefined,
+  matchesCable?: (link: LLink) => boolean,
 ): number | undefined {
   if (
     !id ||
@@ -6489,7 +6540,12 @@ function rememberedBoundarySlot(
     return
   // A rewire creates a different link, even if it reuses the same slot.
   const matches = live.filter((candidate) =>
-    candidate.getLinks().some((link) => boundaryIds.get(link) === id),
+    candidate
+      .getLinks()
+      .some(
+        (link) =>
+          boundaryIds.get(link) === id && (!matchesCable || matchesCable(link)),
+      ),
   )
   if (matches.length !== 1) return
   const candidate = matches[0]
@@ -6543,20 +6599,6 @@ function liveJoinOfDocLink(
   const target = toOutput ? null : resolve(link.target)
   const originId = fromInput ? SUBGRAPH_INPUT_ID : origin?.id
   const targetId = toOutput ? SUBGRAPH_OUTPUT_ID : target?.id
-  const originSlot = origin
-    ? liveOutputSlot(
-        origin,
-        slotNames?.get(link.origin)?.outputs,
-        link.originSlot,
-      )
-    : liveIoSlot(
-        subgraph.inputs,
-        names.inputs,
-        link.originSlot,
-        names.ids?.inputs,
-        names.boundaryIds,
-        names.types?.inputs[link.originSlot],
-      )
   const targetSlot = target
     ? findLiveInputSlot(
         target,
@@ -6570,6 +6612,22 @@ function liveJoinOfDocLink(
         names.ids?.outputs,
         names.boundaryIds,
         names.types?.outputs[link.targetSlot],
+      )
+  const originSlot = origin
+    ? liveOutputSlot(
+        origin,
+        slotNames?.get(link.origin)?.outputs,
+        link.originSlot,
+      )
+    : liveIoSlot(
+        subgraph.inputs,
+        names.inputs,
+        link.originSlot,
+        names.ids?.inputs,
+        names.boundaryIds,
+        names.types?.inputs[link.originSlot],
+        (cable) =>
+          cable.target_id === targetId && cable.target_slot === targetSlot,
       )
   if (originId === undefined || targetId === undefined) return undefined
   if (originSlot < 0 || targetSlot < 0) return undefined

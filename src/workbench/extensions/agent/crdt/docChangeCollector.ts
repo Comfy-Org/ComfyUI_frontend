@@ -62,6 +62,7 @@ export class DocChangeCollector {
     Map<string, DroppedInteriorLink[]>
   >()
   private readonly interiorAdds = new Map<string, Set<string>>()
+  private readonly boundarySnapshots = new Map<string, DroppedInteriorLink[]>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
   private readonly interiorRecoveredAdds = new Map<string, Set<string>>()
   private readonly interiorRecoveredLinkAdds = new Map<string, Set<string>>()
@@ -147,6 +148,14 @@ export class DocChangeCollector {
         ]),
       ),
       interiorAdds: copyKeyed(this.interiorAdds),
+      ...(this.boundarySnapshots.size && {
+        boundarySnapshots: new Map(
+          [...this.boundarySnapshots].map(([id, snapshots]) => [
+            id,
+            [...snapshots],
+          ]),
+        ),
+      }),
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
       interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
       interiorRecoveredLinkAdds: copyKeyed(this.interiorRecoveredLinkAdds),
@@ -175,6 +184,7 @@ export class DocChangeCollector {
     this.interiorLinkDeletes.clear()
     this.interiorLinkDeleteRecords.clear()
     this.interiorAdds.clear()
+    this.boundarySnapshots.clear()
     this.interiorLinkAdds.clear()
     this.interiorRecoveredAdds.clear()
     this.interiorRecoveredLinkAdds.clear()
@@ -396,8 +406,16 @@ export class DocChangeCollector {
     const after = definition && definitionKeys(definition)
     for (const key of before.nodes)
       if (!after?.nodes.has(key)) addKeyed(this.interiorDeletes, id, key)
-    if (after) this.collectReplacementAdditions(id, before, after)
     for (const [key, link] of before.links) {
+      if (
+        link &&
+        this.interiorLinkAdds.get(id)?.has(key) &&
+        (link.origin === BOUNDARY_INPUT || link.target === BOUNDARY_OUTPUT)
+      ) {
+        const snapshots = this.boundarySnapshots.get(id) ?? []
+        snapshots.push({ link, io: before.io })
+        this.boundarySnapshots.set(id, snapshots)
+      }
       // A surviving key that now joins other slots leaves the cable of its
       // previous record on the canvas; it is a delete candidate the applier
       // keeps when the key still joins it.
@@ -418,6 +436,7 @@ export class DocChangeCollector {
       records.set(key, [...(records.get(key) ?? []), { link, io: before.io }])
       this.interiorLinkDeleteRecords.set(id, records)
     }
+    if (after) this.collectReplacementAdditions(id, before, after)
   }
 
   /**

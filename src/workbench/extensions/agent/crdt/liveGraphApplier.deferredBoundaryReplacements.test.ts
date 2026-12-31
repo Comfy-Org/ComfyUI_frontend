@@ -445,15 +445,18 @@ describe('LiveGraphApplier over boundary output replacements', () => {
       },
       { types: {} },
     )
-    const doc = new Y.Doc()
-    const collector = new DocChangeCollector(doc)
-    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    let doc = new Y.Doc()
+    let collector = new DocChangeCollector(doc)
+    let applier = new LiveGraphApplier({ getGraph: () => graph })
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(host))
     applier.applyChanges(doc, collector.take(), PEER, 'merge')
-    const apply = (reshape: (next: ExportedSubgraph) => void) => {
+    const queue = (reshape: (next: ExportedSubgraph) => void) => {
       const next = structuredClone(base)
       reshape(next)
       Y.applyUpdate(doc, replace(host, next))
+    }
+    const apply = (reshape: (next: ExportedSubgraph) => void) => {
+      queue(reshape)
       return applier.applyChanges(doc, collector.take(), PEER, 'merge')
     }
     const dispose = () => {
@@ -461,7 +464,35 @@ describe('LiveGraphApplier over boundary output replacements', () => {
       doc.destroy()
       host.destroy()
     }
-    return { graph, subgraph, pipe, other, base, apply, dispose }
+    function reload() {
+      const reopened = new LGraph()
+      reopened.configure({ ...structuredClone(graph.serialize()), nodes: [] })
+      reopened.add(
+        createTestSubgraphNode(reopened.subgraphs.get(subgraph.id)!, {
+          id: 10,
+        }),
+      )
+      collector.destroy()
+      doc.destroy()
+      doc = new Y.Doc()
+      collector = new DocChangeCollector(doc)
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(host))
+      applier = new LiveGraphApplier({ getGraph: () => reopened })
+      applier.applyChanges(doc, collector.take(), PEER, 'merge')
+      return reopened.subgraphs.get(subgraph.id)!
+    }
+    return {
+      graph,
+      subgraph,
+      pipe,
+      other,
+      base,
+      apply,
+      queue,
+      reload,
+      absence: () => applier.absenceFrom(doc),
+      dispose,
+    }
   }
 
   const linksOf = (next: ExportedSubgraph) =>
@@ -619,6 +650,65 @@ describe('LiveGraphApplier over boundary output replacements', () => {
       f.dispose()
     },
   )
+
+  it.for(['inputs', 'outputs'] as const)(
+    'pairs recreated %s across reload and widening',
+    (side) => {
+      const f = follower(['first'], (subgraph, pipe) => {
+        if (side === 'inputs') {
+          subgraph.addInput('first', 'INT')
+          subgraph.inputs[0].connect(pipe.inputs[0], pipe)
+        } else subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+      })
+      const id = crypto.randomUUID()
+      f.apply((next) => Object.assign(next[side]![0], { id }))
+      const reopened = f.reload()
+      expect(reopened.links.size).toBe(1)
+      f.apply((next) => Object.assign(next[side]![0], { id, type: '*' }))
+      expect(f.absence()).toBe('none')
+      f.apply((next) => {
+        Object.assign(next[side]![0], { id, type: '*', linkIds: [] })
+        linksOf(next).splice(0)
+      })
+      expect(reopened.links.size).toBe(0)
+      f.dispose()
+    },
+  )
+
+  it('retains a cable recreated and renamed in one batch', () => {
+    const f = follower(['first'], (g, p) =>
+      g.outputs[0].connect(p.outputs[0], p),
+    )
+    const id = crypto.randomUUID()
+    f.queue((next) => Object.assign(outputsOf(next)[0], { id }))
+    f.apply((next) => Object.assign(outputsOf(next)[0], { id, name: 'new' }))
+    expect(f.subgraph.links.size).toBe(1)
+    f.dispose()
+  })
+
+  it('does not transfer a remembered input to a refused second branch', () => {
+    const f = follower([], (g, p) => {
+      g.addInput('first', 'INT')
+      g.inputs[0].connect(p.inputs[0], p)
+    })
+    const id = crypto.randomUUID()
+    f.apply((next) => Object.assign(next.inputs![0], { id }))
+    const rename = (next: ExportedSubgraph) =>
+      Object.assign(next.inputs![0], { id, name: 'new' })
+    f.apply(rename)
+    f.apply((next) => {
+      rename(next)
+      const links = linksOf(next)
+      links.push({ ...links[0], id: 99, target_id: f.other.id })
+      Object.assign(next.inputs![0], { linkIds: [links[0].id, 99] })
+    })
+    expect(f.subgraph.links.size).toBe(1)
+    f.subgraph.inputs[0].connect(f.other.inputs[0], f.other)
+    f.apply(rename)
+    expect(f.subgraph.links.size).toBe(2)
+    expect(f.reload().links.size).toBe(2)
+    f.dispose()
+  })
 
   it('keeps a local cable when a peer drops a refused reconnect', () => {
     const f = follower(['first'], (subgraph, pipe) => {
