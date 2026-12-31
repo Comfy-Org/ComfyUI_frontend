@@ -1,8 +1,10 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
+  BuilderExitReason,
   CustomDeploymentEntry,
   CustomDeploymentFailedStep,
 } from '@comfyorg/telemetry/types'
+import { isPlainObject } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, getCurrentScope, ref, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
@@ -23,6 +25,7 @@ import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitch
 import {
   trackDeploymentCreateClicked,
   trackDeploymentDialogOpened,
+  trackBuilderExit,
   trackBuildFailed,
   trackDeploymentSwitchClicked,
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
@@ -116,6 +119,7 @@ interface PlatformFrameSession {
   nonce: string
   workflow: HandedWorkflow | null
   owner: BuildOwner
+  entry?: CustomDeploymentEntry
   shownStep?: 'models'
 }
 
@@ -145,6 +149,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const parkedBuilds = shallowRef<FollowedBuild[]>([])
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
+  let exitedSession: number | undefined
+  let builderState: Extract<FrameMessage, { type: 'builder-state' }> | undefined
   let stopBridge: (() => void) | undefined
   let unansweredTimer: ReturnType<typeof setTimeout> | undefined
   let retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -270,6 +276,23 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (session.value) isHidden.value = false
   }
 
+  function reportBuilderExit(reason: BuilderExitReason) {
+    const current = session.value
+    if (
+      !current?.entry ||
+      !current.request.canvas ||
+      exitedSession === current.id
+    )
+      return
+    exitedSession = current.id
+    trackBuilderExit(
+      current.entry,
+      current.owner.workspaceId,
+      reason,
+      builderState,
+    )
+  }
+
   function dismiss() {
     if (!holdsFrame(build.value)) closeThenFollowParked()
     else if (followsBuild.value) isHidden.value = true
@@ -346,7 +369,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   ) {
     detach()
     const owner = currentOwner()
-    mount(request, origin, owner)
+    mount(request, origin, owner, entry)
     isHidden.value = false
     if (isInFlight(build.value)) checkWhileQuiet()
     trackDeploymentDialogOpened(entry, request, owner.workspaceId)
@@ -356,15 +379,36 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     request: PlatformFrameRequest,
     origin: string,
     owner: BuildOwner,
+    entry?: CustomDeploymentEntry,
   ) {
+    builderState = undefined
+    const captured = request.handsOverWorkflow ? captureOpenWorkflow() : null
+    const graph = captured?.workflow
+    const isImport =
+      request.step === 'new' &&
+      !request.startAtNodes &&
+      request.handsOverWorkflow
+    const empty =
+      isImport &&
+      isPlainObject(graph) &&
+      Array.isArray(graph.nodes) &&
+      graph.nodes.length === 0
+    const target: PlatformFrameRequest = isImport
+      ? {
+          ...request,
+          canvas: empty ? 'empty' : 'workflow',
+          handsOverWorkflow: !empty,
+        }
+      : request
     session.value = {
       id: ++sessions,
-      request,
-      url: platformFrameUrl(request, owner.workspaceId),
+      entry,
+      request: target,
+      url: platformFrameUrl(target, owner.workspaceId),
       locale: i18n.global.locale.value,
       platformOrigin: origin,
       nonce: createUuidv4(),
-      workflow: request.handsOverWorkflow ? captureOpenWorkflow() : null,
+      workflow: empty ? null : captured,
       owner,
     }
     contentHeight.value = null
@@ -401,7 +445,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     }
     close()
     const owner = currentOwner()
-    mount(request, origin, owner)
+    mount(request, origin, owner, entry)
     trackDeploymentDialogOpened(entry, request, owner.workspaceId)
     return true
   }
@@ -869,6 +913,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       startFollowing(message, running, currentOwner()),
     )
     buildSessionId.value = session.value?.id ?? null
+    reportBuilderExit('build_started')
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
     keepForBrowser(build.value)
@@ -1079,6 +1124,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function take(message: FrameMessage) {
+    if (message.type === 'builder-state') {
+      builderState = message
+      return
+    }
     if (message.type === 'ready') takeReady(message.signedIn)
     if (message.type === 'step-shown') showStep(message.step)
     else if (message.type === 'content-height')
@@ -1088,9 +1137,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     else if (
       message.type === 'dismiss' &&
       (followsBuild.value || session.value?.request.canvas)
-    )
+    ) {
+      reportBuilderExit('back_to_cloud')
       dismiss()
-    else follow(message)
+    } else follow(message)
   }
 
   function showStep(step: 'models') {
@@ -1150,6 +1200,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     followListed,
     attach,
     reveal,
+    reportBuilderExit,
     dismiss,
     close,
   }

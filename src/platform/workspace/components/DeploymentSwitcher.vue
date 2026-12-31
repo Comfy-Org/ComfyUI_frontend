@@ -144,7 +144,6 @@ import {
   DEPLOYMENT_SWITCH_CANCELED,
   useDeploymentPickStore,
 } from '@/platform/workspace/stores/deploymentPickStore'
-import { useApp } from '@/scripts/appInstance'
 
 const { onTeamPlan = false, canSetBudgets = false } = defineProps<{
   onTeamPlan?: boolean
@@ -488,15 +487,7 @@ function createCustomDeployment() {
   const projectId = isNonDefaultProject.value
     ? projectsStore.selectedProject?.id
     : undefined
-  const app = useApp()
-  const empty = app.isGraphReady && app.rootGraph.nodes.length === 0
-  const request = empty ? { step: 'new' as const } : NEW_DEPLOYMENT_FOR_WORKFLOW
-  if (
-    frames.open(
-      { ...request, projectId, canvas: empty ? 'empty' : 'workflow' },
-      'run_on_row',
-    )
-  )
+  if (frames.open({ ...NEW_DEPLOYMENT_FOR_WORKFLOW, projectId }, 'run_on_row'))
     return
   void openCreateCustomDeploymentDialog()
 }

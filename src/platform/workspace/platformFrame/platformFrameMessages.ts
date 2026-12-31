@@ -1,4 +1,19 @@
+import type {
+  BuilderCompatibility,
+  BuilderGuidance,
+} from '@comfyorg/telemetry/types'
+
+export interface BuilderState {
+  type: 'builder-state'
+  sessionId: string
+  compatibility: BuilderCompatibility
+  guidance: BuilderGuidance
+  acted: boolean
+  continued: boolean
+}
+
 export type FrameMessage =
+  | BuilderState
   | { type: 'ready'; signedIn: false }
   | { type: 'ready'; signedIn: true; userId: string | null }
   | { type: 'token-wanted'; userId: string }
@@ -147,9 +162,40 @@ function readRelease(data: Fields): FrameMessage | null {
   return null
 }
 
+function readBuilderState(data: Fields): BuilderState | null {
+  const { sessionId, compatibility, guidance, acted, continued } = data
+  if (
+    typeof sessionId !== 'string' ||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
+      sessionId,
+    )
+  )
+    return null
+  if (
+    compatibility !== 'empty' &&
+    compatibility !== 'supported' &&
+    compatibility !== 'unsupported' &&
+    compatibility !== 'unknown'
+  )
+    return null
+  if (guidance !== 'empty' && guidance !== 'cloud' && guidance !== 'none')
+    return null
+  if (typeof acted !== 'boolean' || typeof continued !== 'boolean') return null
+  return {
+    type: 'builder-state',
+    sessionId,
+    compatibility,
+    guidance,
+    acted,
+    continued,
+  }
+}
+
 export function readFrameMessage(data: unknown): FrameMessage | null {
   if (!isRecord(data)) return null
   switch (data.type) {
+    case 'builder-state':
+      return readBuilderState(data)
     case 'ready':
       return readReady(data)
     case 'token-wanted':
