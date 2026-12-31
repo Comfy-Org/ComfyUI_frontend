@@ -11636,23 +11636,48 @@ describe('thread resume (B17)', () => {
     },
   )
 
-  it('keeps the next account thread when a new chat starts while signed out', async () => {
-    localStorage.setItem(StorageKeys.agentThread('user-2:personal'), 'th-bob')
-    const session = useAgentSession({
-      rest: fakeRest(),
-      events: fakeEvents().source,
-    })
-    session.start()
-    setStorageAccountSubject(null)
-    session.newChat()
-    setStorageAccountSubject('user-2')
-    await nextTick()
+  it.for<{
+    case: string
+    atStart: string | null | undefined
+    beforeNewChat: string | null | undefined
+  }>([
+    {
+      case: 'after signing out',
+      atStart: 'user-1',
+      beforeNewChat: null,
+    },
+    {
+      case: 'when signed out at start',
+      atStart: null,
+      beforeNewChat: null,
+    },
+    {
+      case: 'before auth resolves as signed out',
+      atStart: undefined,
+      beforeNewChat: undefined,
+    },
+  ])(
+    'keeps the next account thread when a new chat starts $case',
+    async ({ atStart, beforeNewChat }) => {
+      setStorageAccountSubject(atStart)
+      localStorage.setItem(StorageKeys.agentThread('user-2:personal'), 'th-bob')
+      const session = useAgentSession({
+        rest: fakeRest(),
+        events: fakeEvents().source,
+      })
+      session.start()
+      setStorageAccountSubject(beforeNewChat)
+      session.newChat()
+      setStorageAccountSubject(null)
+      setStorageAccountSubject('user-2')
+      await nextTick()
 
-    expect(
-      localStorage.getItem(StorageKeys.agentThread('user-2:personal')),
-    ).toBe('th-bob')
-    session.stop()
-  })
+      expect(
+        localStorage.getItem(StorageKeys.agentThread('user-2:personal')),
+      ).toBe('th-bob')
+      session.stop()
+    },
+  )
 
   it('keeps a new chat empty when the account resolves after startup', async () => {
     setStorageAccountSubject(undefined)

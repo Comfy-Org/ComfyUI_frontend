@@ -794,7 +794,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadId: string | null,
   ): StorageWriteOutcome | null {
     if (owner.value === null) {
-      if (!accountEverResolved) pendingThread.value = threadId
+      if (!accountEverResolved && getAccountStorageSubject() === undefined)
+        pendingThread.value = threadId
       return null
     }
     const key = ownedThreadKey()
@@ -813,6 +814,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         accountGeneration++
         loadGeneration++
       }
+      if (next === null && pendingThread.value === null)
+        pendingThread.value = undefined
       if (owner.value !== null) return
       owner.value = resolvedAccount()
       if (owner.value === null) return
