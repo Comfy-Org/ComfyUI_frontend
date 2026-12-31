@@ -42,6 +42,10 @@ beforeEach(() => {
   vi.spyOn(api, 'fetchApi').mockImplementation(fetchApi)
 })
 
+async function flushPromises() {
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -216,10 +220,15 @@ describe('DockedAgentPanel', () => {
     await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledOnce())
 
     await initializeApiKeyTeamWorkspace('ws-team', 'user-1')
-    completeFirstLoad(jsonResponse(200, { mode: 'auto', credit_limit: null }))
-
     const runMode = useAgentRunModeStore()
     await vi.waitFor(() => expect(runMode.mode).toBe('auto'))
+    completeFirstLoad(
+      jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 }),
+    )
+    await flushPromises()
+
+    expect(runMode.mode).toBe('auto')
+    expect(runMode.creditLimit).toBeNull()
   })
 
   it('reloads the run mode after the account bounces away and back in one tick', async () => {
@@ -241,10 +250,15 @@ describe('DockedAgentPanel', () => {
 
     setStorageAccountSubject('user-2')
     setStorageAccountSubject('user-1')
-    completeFirstLoad(jsonResponse(200, { mode: 'auto', credit_limit: null }))
-
     const runMode = useAgentRunModeStore()
     await vi.waitFor(() => expect(runMode.mode).toBe('auto'))
+    completeFirstLoad(
+      jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 }),
+    )
+    await flushPromises()
+
+    expect(runMode.mode).toBe('auto')
+    expect(runMode.creditLimit).toBeNull()
   })
 
   it('reports non-404 run mode load failures', async () => {
