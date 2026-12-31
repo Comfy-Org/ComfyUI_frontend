@@ -30,6 +30,18 @@ test.describe('Platform frame from the keyboard', { tag: '@cloud' }, () => {
     await expect(first).toBeFocused()
   })
 
+  test('Option+Tab from Close moves to the stop before the frame', async ({
+    page,
+    platformFrame,
+  }) => {
+    const close = platformFrame.closeButton
+    await close.focus()
+
+    await page.keyboard.press('Alt+Tab')
+
+    await expect(platformFrame.frameStart).toBeFocused()
+  })
+
   test('Escape inside the frame closes it', async ({ page, platformFrame }) => {
     const last = platformFrame.framedButton('Choose models')
     await last.focus()

@@ -30,6 +30,7 @@ interface DialogBox {
 interface PlatformFrame {
   host: Locator
   closeButton: Locator
+  frameStart: Locator
   framedButton: (name: string) => Locator
   servePage: (body: string) => Promise<void>
   openBuildWizard: () => Promise<void>
@@ -119,6 +120,7 @@ export const platformFrameTest = base.extend<{
     await use({
       host: dialogOf(page),
       closeButton: dialogOf(page).getByRole('button', { name: 'Close' }),
+      frameStart: page.getByTestId('platform-frame-start'),
       framedButton: (name) =>
         page
           .getByTestId('platform-frame')

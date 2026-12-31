@@ -95,7 +95,7 @@
           :aria-label="$t('g.close')"
           class="absolute top-3 right-3 z-20"
           @click="closeFromButton"
-          @keydown.tab.exact="frameStart?.focus()"
+          @keydown.tab="enterFrame"
         >
           <i class="icon-[lucide--x]" aria-hidden="true" />
         </Button>
@@ -215,6 +215,10 @@ function dismissWhenClosed(open: boolean) {
   if (open) return
   store.reportBuilderExit('dismissed')
   store.dismiss()
+}
+
+function enterFrame(event: KeyboardEvent) {
+  if (!event.shiftKey) frameStart.value?.focus()
 }
 
 function wrapBackToClose(event: FocusEvent) {
