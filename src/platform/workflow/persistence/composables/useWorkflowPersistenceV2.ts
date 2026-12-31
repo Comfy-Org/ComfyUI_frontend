@@ -53,6 +53,7 @@ import {
 } from '@/platform/workflow/persistence/base/storageIO'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { lastPersistedDraft } from '@/platform/workflow/persistence/lastPersistedDraft'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import {
   pendingOrphanPaths,
@@ -183,6 +184,7 @@ export function useWorkflowPersistenceV2() {
     const activeWorkflow = workflowStore.activeWorkflow
     if (!activeWorkflow) return
 
+    if (activeWorkflow.hasForeignDraft && !activeWorkflow.isModified) return
     const workflowPath = activeWorkflow.path
     const draftKey = projectWorkflowDraftKey(activeWorkflow)
     const cacheKey = persistenceCacheKey(draftKey)
@@ -205,6 +207,7 @@ export function useWorkflowPersistenceV2() {
       workflowJson,
       { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
       {
+        baseContent: activeWorkflow.originalContent,
         minUpdatedAt: activeWorkflow.lastModified,
         evictionPolicy,
       },
@@ -240,6 +243,7 @@ export function useWorkflowPersistenceV2() {
       return
     }
 
+    activeWorkflow.hasForeignDraft = false
     clearPersistenceFailure(cacheKey)
     tabState.setActivePath(workflowPath)
 
@@ -247,7 +251,9 @@ export function useWorkflowPersistenceV2() {
 
     if (!activeWorkflow.isTemporary && !activeWorkflow.isModified) {
       draftStore.removeDraft(draftKey)
+      return
     }
+    lastPersistedDraft.set(activeWorkflow.changeTracker, workflowJson)
   }
 
   // Debounced version for graphChanged events
