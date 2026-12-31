@@ -7205,6 +7205,76 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     expect(wireNodeSnapshot(node)).not.toHaveProperty('widgets_values_form')
   })
 
+  describe('missing-node placeholders keep their saved values', () => {
+    function placeholder(
+      saved: Partial<ISerialisedNode>,
+      configure?: (node: LGraphNode) => void,
+    ) {
+      const node = new LGraphNode('GoneType', 'GoneType')
+      node.serialize_widgets = true
+      node.last_serialization = {
+        id: 1,
+        type: 'GoneType',
+        pos: [0, 0],
+        size: [100, 50],
+        flags: {},
+        order: 0,
+        mode: 0,
+        ...saved,
+      }
+      new LGraph().add(node)
+      configure?.(node)
+      return node
+    }
+
+    it('keeps positional and named values for a fresh placeholder', () => {
+      const node = placeholder({
+        widgets_values: [17, 42],
+        widgets_values_named: { a: 17, b: 42 },
+      })
+      expect(wireNodeSnapshot(node)).toMatchObject({
+        widgets_values: [17, 42],
+        widgets_values_named: { a: 17, b: 42 },
+      })
+    })
+
+    it('keeps values for a muted placeholder whose error flag was cleared', () => {
+      const node = placeholder(
+        {
+          widgets_values: [17, 42],
+          widgets_values_named: { a: 17, b: 42 },
+        },
+        (n) => {
+          n.has_errors = false
+          n.mode = 2
+        },
+      )
+      expect(wireNodeSnapshot(node)).toMatchObject({
+        widgets_values: [17, 42],
+        widgets_values_named: { a: 17, b: 42 },
+      })
+    })
+
+    it('keeps the named map when the placeholder has no positional array', () => {
+      const node = placeholder({ widgets_values_named: { a: 17, b: 42 } })
+      const snapshot = wireNodeSnapshot(node)
+      expect(snapshot?.widgets_values_named).toEqual({ a: 17, b: 42 })
+    })
+
+    it('drops a name-keyed widgets_values so the host sees only the named map', () => {
+      const node = placeholder({
+        widgets_values: {
+          a: 17,
+          b: 42,
+        } as unknown as ISerialisedNode['widgets_values'],
+        widgets_values_named: { a: 17, b: 42 },
+      })
+      const snapshot = wireNodeSnapshot(node)
+      expect(snapshot).not.toHaveProperty('widgets_values')
+      expect(snapshot?.widgets_values_named).toEqual({ a: 17, b: 42 })
+    })
+  })
+
   describe('FRONT-3710: widgets the pinned catalog does not list', () => {
     function addThenEdit(
       node: LGraphNode,
