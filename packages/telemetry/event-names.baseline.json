@@ -221,6 +221,7 @@
     "TelemetryEvents.LOCAL_MCP_OPENED": "app:local_mcp_opened",
     "TelemetryEvents.LOCAL_MCP_PATH_SELECTED": "app:local_mcp_path_selected",
     "TelemetryEvents.LOCAL_MCP_CONNECTED": "app:local_mcp_connected",
+    "TelemetryEvents.LOCAL_MCP_DESKTOP_TOOLS_FAILED": "app:local_mcp_desktop_tools_failed",
     "TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_EXITED": "platform:editor_deploy_exited",
     "TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_OPENED": "platform:editor_deploy_opened",
     "TelemetryEvents.CUSTOM_DEPLOYMENT_CREATE_CLICKED": "platform:deployment_create_clicked",
