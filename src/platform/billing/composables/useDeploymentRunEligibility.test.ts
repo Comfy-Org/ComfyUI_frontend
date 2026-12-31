@@ -293,39 +293,44 @@ describe('Run on a Free deployment', () => {
     expect(read).toHaveBeenCalledTimes(2)
   })
 
+  async function startWithPendingRead() {
+    let resolve!: (response: BillingCapabilitiesResponse) => void
+    read.mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done
+      }),
+    )
+    read.mockResolvedValue({ ...answer(), denied_reasons: {} })
+    const billing = await start()
+    return { billing, resolve }
+  }
+
+  it('aborts the old workspace read and waits for a new selection', async () => {
+    const { billing, resolve } = await startWithPendingRead()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(useDeploymentPickStore().state.phase).toBe('idle')
+    expect(read).toHaveBeenCalledOnce()
+    expect(read.mock.calls[0]?.[0]?.aborted).toBe(true)
+
+    select('dep-1')
+    resolve(answer())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+
   it.for([
     { change: 'project', move: () => setSelectedProjectId('another') },
     { change: 'account', move: () => signIn('user-2') },
-    {
-      change: 'workspace',
-      move: () =>
-        Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' }),
-    },
     { change: 'pick', move: () => select('dep-2') },
     { change: 'default', move: () => select('dep-1', 'dep-1') },
-  ])(
-    'discards a late reply after a $change switch',
-    async ({ change, move }) => {
-      let resolve!: (response: BillingCapabilitiesResponse) => void
-      read.mockReturnValueOnce(
-        new Promise((done) => {
-          resolve = done
-        }),
-      )
-      read.mockResolvedValue({ ...answer(), denied_reasons: {} })
-      const billing = await start()
-      move()
-      if (change === 'workspace') {
-        await vi.advanceTimersByTimeAsync(0)
-        expect(useDeploymentPickStore().state.phase).toBe('idle')
-        expect(read).toHaveBeenCalledOnce()
-        expect(read.mock.calls[0]?.[0]?.aborted).toBe(true)
-        select('dep-1')
-      }
-      resolve(answer())
-      await vi.advanceTimersByTimeAsync(0)
-      expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
-      expect(read).toHaveBeenCalledTimes(2)
-    },
-  )
+  ])('discards a late reply after a $change switch', async ({ move }) => {
+    const { billing, resolve } = await startWithPendingRead()
+    move()
+    resolve(answer())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).toHaveBeenCalledTimes(2)
+  })
 })
