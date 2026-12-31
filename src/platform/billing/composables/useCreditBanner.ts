@@ -236,10 +236,15 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     )
   }
 
+  const shownAddressSkipId = computed(() =>
+    kind.value === 'autoTopUpSkipped' &&
+    skippedReload.value?.reason === 'billing_address_missing'
+      ? skippedReload.value.id
+      : undefined,
+  )
   const addressBannerExplainsSkip = computed(
     () =>
-      kind.value === 'autoTopUpSkipped' &&
-      skippedReload.value?.reason === 'billing_address_missing' &&
+      shownAddressSkipId.value !== undefined &&
       workspace.activeWorkspaceId !== null &&
       billingAddressEditorWorkspaceId.value === workspace.activeWorkspaceId,
   )
@@ -363,6 +368,6 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     isUpdatingPayment,
     dismiss,
     act,
-    addressBannerExplainsSkip,
+    shownAddressSkipId,
   }
 }

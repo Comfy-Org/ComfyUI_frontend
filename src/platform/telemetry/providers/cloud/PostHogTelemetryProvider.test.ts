@@ -1015,6 +1015,53 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures pushed-message lifecycle steps with metadata', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackMessageLifecycleRecorded({
+        message_id: 'survey:onboarding',
+        message_version: 2,
+        kind: 'dismissed',
+        attempt_id: 'attempt-2',
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED,
+        {
+          message_id: 'survey:onboarding',
+          message_version: 2,
+          kind: 'dismissed',
+          attempt_id: 'attempt-2',
+        },
+      )
+    })
+
+    it('captures one lifecycle step with its reason', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      hoisted.mockCapture.mockClear()
+
+      provider.trackMessageLifecycleRecorded({
+        message_id: 'whats_new:0.50.0',
+        message_version: 1,
+        kind: 'collision',
+        attempt_id: 'attempt-3',
+        reason: 'slot_held',
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED,
+        {
+          message_id: 'whats_new:0.50.0',
+          message_version: 1,
+          kind: 'collision',
+          attempt_id: 'attempt-3',
+          reason: 'slot_held',
+        },
+      )
+    })
+
     it('captures version update surface resolutions with metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -2980,6 +3027,35 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.$set_once).toHaveProperty('plan', 'free')
     })
 
+    it('redacts the invite token in URL properties and keeps the rest of the query', async () => {
+      createProvider()
+      await vi.dynamicImportSettled()
+
+      const loginUrl = 'https://cloud.comfy.org/cloud/login'
+      const result = runBeforeSend({
+        uuid: 'test',
+        event: '$pageview',
+        properties: {
+          $current_url: `${loginUrl}?previousFullPath=%252F%253Finvite%253Dabc`,
+          utm_source: 'google',
+        },
+        $set: { $current_url: `${loginUrl}?utm_source=google&invite=abc` },
+        $set_once: { $initial_current_url: `${loginUrl}?invite=abc#top` },
+      })
+      assert.exists(result)
+
+      expect(result.properties).toMatchObject({
+        $current_url: `${loginUrl}?previousFullPath=%252F%253Finvite%253D[redacted]`,
+        utm_source: 'google',
+      })
+      expect(result.$set).toEqual({
+        $current_url: `${loginUrl}?utm_source=google&invite=[redacted]`,
+      })
+      expect(result.$set_once).toEqual({
+        $initial_current_url: `${loginUrl}?invite=[redacted]#top`,
+      })
+    })
+
     it('strips the retired starter prompt flag while preserving other flags', async () => {
       createProvider()
       await vi.dynamicImportSettled()
@@ -3002,6 +3078,29 @@ describe('PostHogTelemetryProvider', () => {
         'control',
       )
     })
+
+    it.for([
+      { remote: { maskAllInputs: true }, recordBody: false },
+      { remote: { maskAllInputs: true, recordBody: true }, recordBody: true },
+    ])(
+      'records request bodies in replay only when remote config asks: $recordBody',
+      async ({ remote, recordBody }) => {
+        useRemoteConfigStore().acceptConfig(
+          {
+            posthog_project_token: 'phc_test_token',
+            posthog_config: { session_recording: remote },
+          },
+          false,
+        )
+
+        createProvider()
+        await vi.dynamicImportSettled()
+
+        expect(
+          hoisted.mockInit.mock.calls[0][1]?.session_recording,
+        ).toMatchObject({ maskAllInputs: true, recordBody })
+      },
+    )
 
     it('remoteConfig.posthog_config cannot override before_send (PII stripping)', async () => {
       const remoteBefore_send = vi.fn()

@@ -13,10 +13,14 @@ import Button from '@comfyorg/design-system/button/Button'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, toValue } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import {
+  gateWhatsNewDelivery,
+  whatsNewDeliveryKey,
+} from '@/platform/messaging/whatsNewDelivery'
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 
 import WhatsNewPopup from './WhatsNewPopup.vue'
@@ -141,6 +145,67 @@ describe('WhatsNewPopup', () => {
     expect(
       useReleaseStore().reportSurfaceShown,
     ).toHaveBeenCalledExactlyOnceWith('whats_new_popup', '1.2.3')
+  })
+
+  it('asks for the delivery slot only once visible and keeps it while hidden after showing', async () => {
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        project: 'comfyui',
+        version: '1.2.3',
+        content: '# Test Release',
+        published_at: '2023-12-01T00:00:00Z',
+        attention: 'high',
+      } satisfies ReleaseNote,
+    })
+
+    const { rerender } = renderComponent({ isVisible: false })
+    const [wanted] = vi.mocked(gateWhatsNewDelivery).mock.lastCall!
+    expect(toValue(wanted)).toBeNull()
+
+    await rerender({ isVisible: true })
+    expect(toValue(wanted)).toBe('1.2.3')
+
+    await rerender({ isVisible: false })
+    expect(screen.queryByText(/Test Release/)).not.toBeInTheDocument()
+    expect(toValue(wanted)).toBe('1.2.3')
+  })
+
+  it('waits until visible before asking for a second note of the same version', async () => {
+    vi.mocked(whatsNewDeliveryKey).mockImplementation(
+      ({ version, document_id }) =>
+        document_id ? `${version}:${document_id}` : version,
+    )
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        version: '1.2.3',
+        document_id: 'doc-general',
+        content: '# General note',
+      } as ReleaseNote,
+    })
+
+    const { rerender } = renderComponent({ isVisible: true })
+    const [wanted] = vi.mocked(gateWhatsNewDelivery).mock.lastCall!
+    expect(toValue(wanted)).toBe('1.2.3:doc-general')
+
+    await rerender({ isVisible: false })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 2,
+        version: '1.2.3',
+        document_id: 'doc-team',
+        content: '# Team note',
+      } as ReleaseNote,
+    })
+    await nextTick()
+    expect(toValue(wanted)).toBeNull()
+
+    await rerender({ isVisible: true })
+    expect(toValue(wanted)).toBe('1.2.3:doc-team')
+    expect(screen.getByText(/Team note/)).toBeInTheDocument()
   })
 
   it('calls handleWhatsNewSeen when close button is clicked', async () => {

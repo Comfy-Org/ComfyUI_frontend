@@ -9,7 +9,7 @@ import {
   removePendingMissingNodeTypesByExecutionIdPrefix,
   removePendingMissingNodeTypesByNodeId,
   removePendingMissingNodeTypesByType,
-} from '@/platform/workflow/core/utils/pendingWarnings'
+} from '@/platform/workflow/management/utils/pendingWarnings'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import {
@@ -40,6 +40,7 @@ export const useDeprecatedNodesStore = defineStore('deprecatedNodes', () => {
       return
     }
     nodeTypes.value = mapUniqueNodes(rootGraph, (node) => {
+      if (!nodeDefinition(node)?.deprecated) return undefined
       const nodeId = getExecutionIdByNode(rootGraph, node)
       if (!nodeId || !isExecutionPathActive(rootGraph, nodeId)) return undefined
       return entryFor(node, nodeId)

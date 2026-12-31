@@ -30,6 +30,7 @@ import {
   isBlockedOnCustomerPhase,
   isParkedCheckout,
   legacyOperationActionHold,
+  isUnsettled,
   needsCustomerAttention,
   progressToastKind,
 } from '@/platform/billing/customerAttention'
@@ -274,6 +275,15 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         op.type === 'subscription' &&
         op.workspaceId === workspaceStore.activeWorkspaceId &&
         needsCustomerAttention(op),
+    ),
+  )
+
+  const unsettledSubscriptionOperation = computed(() =>
+    [...operations.value.values()].find(
+      (op) =>
+        op.type === 'subscription' &&
+        op.workspaceId === workspaceStore.activeWorkspaceId &&
+        isUnsettled(op),
     ),
   )
 
@@ -1281,6 +1291,7 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     isSettingUp,
     isAddingCredits,
     subscriptionActionOperation,
+    unsettledSubscriptionOperation,
     topupActionOperation,
     getOperation,
     startOperation,

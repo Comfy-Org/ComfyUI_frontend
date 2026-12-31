@@ -344,6 +344,10 @@ describe('sentryBeforeSend', () => {
       case: 'a top-level eval frame with no file',
       frames: [{ function: 'eval', lineno: 1, colno: 206 }],
     },
+    {
+      case: 'a handler frame from a script with no URL',
+      frames: [{ function: 'i.onchange', lineno: 24, colno: 23 }],
+    },
   ])('tags an error thrown only from evaluated code: $case', ({ frames }) => {
     expect(
       sentryBeforeSend(eventWithFrames('fetchApi is not defined', frames), {}),
@@ -361,19 +365,10 @@ describe('sentryBeforeSend', () => {
     expect(result?.tags?.error_origin).toBeUndefined()
   })
 
-  it.for([
-    {
-      case: 'a fileless frame without a line number',
-      frame: { function: 'eval' },
-    },
-    {
-      case: 'a fileless frame that is not eval',
-      frame: { function: 'loadWorkflow', lineno: 1, colno: 206 },
-    },
-  ])('leaves $case untagged', ({ frame }) => {
+  it('leaves a fileless frame without a line number untagged', () => {
     const result = sentryBeforeSend(
       eventWithFrames("Cannot read properties of undefined (reading 'up')", [
-        frame,
+        { function: 'eval' },
       ]),
       {},
     )

@@ -86,11 +86,18 @@ const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
 
-const wantedNote = computed(() =>
-  releaseStore.shouldShowPopup && !isDismissed.value && latestRelease.value
-    ? whatsNewDeliveryKey(latestRelease.value)
-    : null,
-)
+const shownKey = ref<string | null>(null)
+
+const wantedNote = computed(() => {
+  if (
+    !releaseStore.shouldShowPopup ||
+    isDismissed.value ||
+    !latestRelease.value
+  )
+    return null
+  const note = whatsNewDeliveryKey(latestRelease.value)
+  return isVisible || shownKey.value === note ? note : null
+})
 
 const delivery = gateWhatsNewDelivery(wantedNote, defaultWhatsNewDeliveryDeps())
 onScopeDispose(delivery.stop)
@@ -106,6 +113,7 @@ watch(
   shouldShow,
   async (visible) => {
     if (!visible) return
+    shownKey.value = wantedNote.value
     await nextTick()
     delivery.confirmShown()
   },

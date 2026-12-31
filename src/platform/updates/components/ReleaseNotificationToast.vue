@@ -5,7 +5,7 @@
       :title="$t('releaseToast.newVersionAvailable')"
       :subtitle="latestRelease?.version"
       :position
-      class="max-w-[calc(100%-var(--sidebar-default-connected-width)-var(--workspace-inset-right,0px)-2rem)] data-[position=bottom-left]:left-[calc(var(--sidebar-default-connected-width)+1rem)] data-[position=bottom-right]:right-[calc(var(--sidebar-default-connected-width)+var(--workspace-inset-right,0px)+1rem)]"
+      class="max-w-[calc(100%-var(--sidebar-default-connected-width)-var(--workspace-inset-right,0px)-2rem)] data-[position=bottom-left]:left-[calc(var(--sidebar-default-connected-width)+1rem)] data-[position=bottom-right]:right-[calc(var(--sidebar-default-connected-width)+var(--workspace-inset-right,0px)+1rem)] supports-[left:anchor(--a_left)]:max-w-[calc(anchor-size(--graph-canvas-panel_width,100%)-2rem)] supports-[left:anchor(--a_left)]:data-[position=bottom-left]:left-[calc(anchor(--graph-canvas-panel_left,var(--sidebar-default-connected-width))+1rem)] supports-[left:anchor(--a_left)]:data-[position=bottom-right]:right-[calc(anchor(--graph-canvas-panel_right,calc(var(--sidebar-default-connected-width)+var(--workspace-inset-right,0px)))+1rem)]"
     >
       <SanitizedHtml
         class="pl-14 text-sm leading-[1.21] font-normal text-muted-foreground"
@@ -86,8 +86,12 @@ const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
 
+const hasShown = ref(false)
+
 const wantedVersion = computed(() =>
-  releaseStore.shouldShowToast && !isDismissed.value
+  releaseStore.shouldShowToast &&
+  !isDismissed.value &&
+  (isVisible || hasShown.value)
     ? (latestRelease.value?.version ?? null)
     : null,
 )
@@ -109,6 +113,7 @@ watch(
   shouldShow,
   async (visible) => {
     if (!visible) return
+    hasShown.value = true
     await nextTick()
     delivery.confirmShown()
   },

@@ -9,7 +9,7 @@
  * so each one carries the CORS headers a real Cloud would, and a preflight is
  * answered before the request it guards.
  */
-import type { BrowserContext, Request, Route } from '@playwright/test'
+import type { BrowserContext, Page, Request, Route } from '@playwright/test'
 
 import {
   CLOUD_ORIGIN,
@@ -43,8 +43,42 @@ export interface MockCloud {
   readonly scenario: CloudScenario
   /** Every billing and token request the app made, oldest first. */
   readonly requests: RecordedRequest[]
+  /** Drops the next matching request before any scripted/default reply. */
+  dropOnce: (method: string, path: string) => void
   /** Overrides the built-in answer for one method and path. */
   reply: (method: string, path: string, handler: ReplyHandler) => void
+}
+
+export async function holdNextCloudReply(
+  page: Page,
+  path: string,
+  reply: Reply,
+) {
+  const url = `${CLOUD_ORIGIN}/api${path}`
+  let resume = () => {}
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.context().route(
+    url,
+    async (route) => {
+      await gate
+      if (route.request().failure()) return
+      await json(route, reply)
+    },
+    { times: 1 },
+  )
+  const started = page.waitForRequest(url)
+  return {
+    started,
+    async release() {
+      resume()
+      const request = await started
+      const response = await request.response()
+      await response?.finished()
+      return response
+    },
+  }
 }
 
 const CORS_HEADERS = {
@@ -278,6 +312,7 @@ export async function installMockCloud(
   const scenario = defaultScenario()
   const requests: RecordedRequest[] = []
   const overrides = new Map<string, ReplyHandler>()
+  const oneShotDrops = new Set<string>()
   const issued = new Set<string>()
 
   await context.route('**/*', (route) => {
@@ -310,7 +345,9 @@ export async function installMockCloud(
       body: parseBody(request),
     }
     requests.push(recorded)
-    const handler = overrides.get(`${recorded.method} ${recorded.path}`)
+    const routeKey = `${recorded.method} ${recorded.path}`
+    if (oneShotDrops.delete(routeKey)) return route.abort('connectionreset')
+    const handler = overrides.get(routeKey)
     const reply =
       handler?.(recorded) ?? builtInReply(scenario, recorded, issued)
     const operationId = issuedOperationId(reply)
@@ -349,6 +386,9 @@ export async function installMockCloud(
   return {
     scenario,
     requests,
+    dropOnce: (method, path) => {
+      oneShotDrops.add(`${method} ${path}`)
+    },
     reply: (method, path, handler) => {
       overrides.set(`${method} ${path}`, handler)
     },

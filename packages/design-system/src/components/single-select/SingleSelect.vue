@@ -22,7 +22,7 @@
     <template #icon><slot name="icon" /></template>
   </SearchableSingleSelect>
 
-  <SelectRoot v-else v-model="selectedItem" v-model:open="isOpen" :disabled>
+  <SelectRoot v-else v-model="rootValue" v-model:open="isOpen" :disabled>
     <SelectTrigger
       v-bind="attrsWithoutClass"
       :aria-label="accessibleLabel"
@@ -74,7 +74,7 @@
           <SelectItem
             v-for="opt in options"
             :key="opt.value"
-            :value="opt.value"
+            :value="toItemValue(opt.value)"
             :class="selectItemVariants({ layout: 'single' })"
           >
             <SelectItemText class="truncate">
@@ -117,7 +117,7 @@ import {
   SelectViewport,
   SelectPortal,
 } from 'reka-ui'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import SearchableSingleSelect from './SearchableSingleSelect.vue'
 import type { SingleSelectProps } from './types'
@@ -147,6 +147,26 @@ const {
 
 const selectedItem = defineModel<string | number | undefined>({
   required: true,
+})
+
+const EMPTY_OPTION_VALUE = '__comfy_single_select_empty__'
+
+const hasEmptyOption = computed(() =>
+  options.some((option) => option.value === ''),
+)
+
+function toItemValue(value: string | number) {
+  return value === '' ? EMPTY_OPTION_VALUE : value
+}
+
+const rootValue = computed({
+  get: () =>
+    selectedItem.value === '' && hasEmptyOption.value
+      ? EMPTY_OPTION_VALUE
+      : selectedItem.value,
+  set: (value: string | number | undefined) => {
+    selectedItem.value = value === EMPTY_OPTION_VALUE ? '' : value
+  },
 })
 
 const isOpen = ref(false)

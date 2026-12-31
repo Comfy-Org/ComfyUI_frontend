@@ -510,6 +510,8 @@ export interface ComfyApiPorts {
     | undefined
   readonly onProjectNotFound?: (projectId: string) => void
   readonly socketPolicy?: ServerSocketPolicy
+  /** Sees every response `fetchApi` resolves with. */
+  readonly onResponse?: (response: Response) => void
 }
 
 export interface ServerSocketPolicy {
@@ -572,6 +574,8 @@ export class ComfyApi extends EventTarget {
    * identity always wins and superseded attempts never open a leaked socket.
    */
   private socketGeneration = 0
+  /** The status poll started when no socket could open; one per client. */
+  private queuePollTimer: ReturnType<typeof setInterval> | undefined
   private socketRetryDelayMs = 1_000
   private consecutiveFailedConnects = 0
   private lastServerCloseReason: string | undefined
@@ -938,6 +942,7 @@ export class ComfyApi extends EventTarget {
         )
     return response
       .then((res) => {
+        this.ports.onResponse?.(res)
         if (project && res.status === 404) {
           this.ports.onProjectNotFound?.(project.projectId)
         }
@@ -1098,17 +1103,32 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Poll status  for colab and other things that don't support websockets.
+   * One poll per client; it stops once the server refuses the credentials
+   * (401/403), since every later read would be refused the same way.
    */
   private _pollQueue() {
-    setInterval(async () => {
+    if (this.queuePollTimer !== undefined) return
+    // A tick still in flight when the poll stops must not dispatch after it.
+    const timer = setInterval(async () => {
+      const active = () => this.queuePollTimer === timer
       try {
         const resp = await this.fetchApi('/prompt')
+        if (!active()) return
+        if (resp.status === 401 || resp.status === 403) {
+          clearInterval(timer)
+          this.queuePollTimer = undefined
+          this.dispatchCustomEvent('status', null)
+          return
+        }
         const status = (await resp.json()) as StatusWsMessageStatus
+        if (!active()) return
         this.dispatchCustomEvent('status', status)
       } catch {
+        if (!active()) return
         this.dispatchCustomEvent('status', null)
       }
     }, 1000)
+    this.queuePollTimer = timer
   }
 
   /** False when the web session is on and no one is signed in to open it. */
@@ -1602,6 +1622,11 @@ export class ComfyApi extends EventTarget {
     this.nodeDefsPrefetch.catch(() => undefined)
   }
 
+  /** Drops a prefetch made before the boot project was known. */
+  discardPrefetchedNodeDefs(): void {
+    this.nodeDefsPrefetch = undefined
+  }
+
   /** The `/object_info` response: the prefetched one when its status and body both arrived, else a fresh one whatever its HTTP status. */
   async fetchNodeDefs(): Promise<Response> {
     const prefetched = this.nodeDefsPrefetch
@@ -1611,8 +1636,19 @@ export class ComfyApi extends EventTarget {
     return await this.fetchApi('/object_info', { cache: 'no-store' })
   }
 
+  /** The node definitions, fetched once more when the first body is not valid JSON (corrupted or cut off in transit). */
   async getNodeDefs(): Promise<Record<string, ComfyNodeDef>> {
-    return await (await this.fetchNodeDefs()).json()
+    const parsed = await (await this.fetchNodeDefs()).json().then(
+      (defs: Record<string, ComfyNodeDef>) => ({ valid: true as const, defs }),
+      (error: unknown) =>
+        error instanceof SyntaxError
+          ? { valid: false as const }
+          : Promise.reject(error),
+    )
+    if (parsed.valid) return parsed.defs
+    return await (
+      await this.fetchApi('/object_info', { cache: 'no-store' })
+    ).json()
   }
 
   /**

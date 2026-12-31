@@ -114,9 +114,13 @@ export function getPreviewableOutputsFromJobDetail(
 export async function getJobDetail(
   jobId: string,
 ): Promise<JobDetail | undefined> {
-  const cached = jobDetailCache.get(jobId)
-  if (cached) return cached
+  return jobDetailCache.get(jobId) ?? rereadJobDetail(jobId)
+}
 
+/** Reads a job again. A detail cached before stays until the new read succeeds. */
+export async function rereadJobDetail(
+  jobId: string,
+): Promise<JobDetail | undefined> {
   const inFlight = inFlightJobDetails.get(jobId)
   if (inFlight) return inFlight
 

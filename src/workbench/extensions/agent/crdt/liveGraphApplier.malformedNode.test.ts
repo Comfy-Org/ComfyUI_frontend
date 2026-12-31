@@ -1,5 +1,6 @@
 import {
   applyOps,
+  mint,
   nodesMap,
   OPAQUE_WIDGETS_KEY,
 } from '@comfyorg/comfy-multi-player'
@@ -15,6 +16,11 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { LiveGraphApplier } from './liveGraphApplier'
@@ -26,7 +32,47 @@ class TestSink extends LGraphNode {
   }
 }
 
-const CATALOG: WidgetCatalog = { types: { TestSink: { widget_order: [] } } }
+/** Shaped like cg-use-everywhere's node: one declared input, grown on connect. */
+class AnythingEverywhere extends LGraphNode {
+  constructor() {
+    super('Anything Everywhere')
+    this.addInput('anything', '*')
+  }
+}
+
+class TestSource extends LGraphNode {
+  constructor() {
+    super('Test Source')
+    this.addOutput('value', '*')
+  }
+}
+
+const SAM3_INPUTS = [
+  ['sam3_model', 'SAM3_MODEL'],
+  ['images', 'IMAGE'],
+  ['positive_points', 'STRING'],
+  ['negative_points', 'STRING'],
+  ['bbox', 'BBOX'],
+  ['mask', 'MASK'],
+  ['frame_index', 'INT'],
+] as const
+
+/** Seven declared inputs, as the core SAM3_VideoTrack node has. */
+class Sam3VideoTrack extends LGraphNode {
+  constructor() {
+    super('SAM3_VideoTrack')
+    for (const [name, type] of SAM3_INPUTS) this.addInput(name, type)
+  }
+}
+
+const CATALOG: WidgetCatalog = {
+  types: {
+    TestSink: { widget_order: [] },
+    TestSource: { widget_order: [] },
+    'Anything Everywhere': { widget_order: [] },
+    SAM3_VideoTrack: { widget_order: [] },
+  },
+}
 const CONTEXT = { actor: 'agent:test:turn-1', opIds: ['op-1'] }
 const HUMAN_ACTOR = 'human:user-1:tab-1'
 const NODE_ID = 149
@@ -79,8 +125,17 @@ function diagnosticStringChars(value: unknown): number {
   )
 }
 
+function stampAsOperation(doc: Y.Doc, actor = HUMAN_ACTOR) {
+  doc
+    .getMap('__stamps')
+    .set(JSON.stringify(['node', String(NODE_ID)]), [1, actor, 'op-1'])
+}
+
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSink', TestSink)
+  LiteGraph.registerNodeType('TestSource', TestSource)
+  LiteGraph.registerNodeType('Anything Everywhere', AnythingEverywhere)
+  LiteGraph.registerNodeType('SAM3_VideoTrack', Sam3VideoTrack)
 })
 
 describe('LiveGraphApplier malformed node report', () => {
@@ -111,6 +166,78 @@ describe('LiveGraphApplier malformed node report', () => {
       },
     })
     expect(nodesMap(doc).get('149')?.toJSON().inputs).toEqual([slot])
+  })
+
+  it('names the keys a slot does carry when its name is absent', () => {
+    const { doc, applyCollected } = setup({
+      nodes: [
+        sinkNode({
+          type: 'INT',
+          link: null,
+          widget: { name: 'seed' },
+          label: 'seed',
+        }),
+      ],
+      links: [],
+    })
+    stampAsOperation(doc)
+
+    applyCollected()
+
+    expect(onlyReportContext()).toMatchObject({
+      valueShapes: 'inputs.0.name invalid_type absent',
+      absentKeyParents:
+        'inputs.0 {label:string,link:null,type:string,widget:object:1}',
+    })
+  })
+
+  it('counts keys outside the slot schema instead of naming them', () => {
+    const { doc, applyCollected } = setup({
+      nodes: [sinkNode({ type: 'INT', link: null, customerProjectAlpha: 1 })],
+      links: [],
+    })
+    stampAsOperation(doc)
+
+    applyCollected()
+
+    const parents = String(onlyReportContext().absentKeyParents)
+    expect(parents).toBe('inputs.0 {link:null,type:string,other:1}')
+    expect(parents).not.toContain('customerProjectAlpha')
+  })
+
+  it('leaves absentKeyParents empty when no required key is absent', () => {
+    const { applyCollected } = setup({
+      nodes: [sinkNode({ name: 'image', type: null, link: null })],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(onlyReportContext()).toMatchObject({ absentKeyParents: '' })
+  })
+
+  it('shapes each parent once and a bounded number of parents', () => {
+    const { doc, applyCollected } = setup({
+      nodes: [
+        {
+          ...sinkNode({}),
+          inputs: Array.from({ length: 10 }, () => ({ link: null })),
+        },
+      ],
+      links: [],
+    })
+    stampAsOperation(doc)
+
+    applyCollected()
+
+    const parents = String(onlyReportContext().absentKeyParents).split('; ')
+    expect(parents).toEqual([
+      'inputs.0 {link:null}',
+      'inputs.1 {link:null}',
+      'inputs.2 {link:null}',
+      'inputs.3 {link:null}',
+      '+6',
+    ])
   })
 
   it('creates a node whose slot type is a list of types', () => {
@@ -415,5 +542,358 @@ describe('LiveGraphApplier malformed node report', () => {
     expect(calls[1]?.[1]).toMatchObject({
       context: { valueShapes: 'inputs.0.type invalid_union object:0' },
     })
+  })
+})
+
+describe('LiveGraphApplier unnamed slots in a user workflow', () => {
+  function onlyToleranceReport() {
+    const [error, options] = onlyReport()
+    expect(options).toMatchObject({
+      errorType: 'agent_graph_node_unnamed_slot_tolerated',
+      level: 'warning',
+      sentryMode: 'never',
+    })
+    return { error, options }
+  }
+
+  it('creates an Anything Everywhere node whose grown inputs carry only a link', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          id: NODE_ID,
+          type: 'Anything Everywhere',
+          pos: [400, 0],
+          size: [200, 100],
+          inputs: [
+            { name: 'anything', type: '*', link: null },
+            { link: 31 },
+            { link: 32 },
+          ],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    expect(node?.inputs.map(({ name, type }) => [name, type])).toEqual([
+      ['anything', '*'],
+      ['', '*'],
+      ['', '*'],
+    ])
+    const { options } = onlyToleranceReport()
+    expect(options.context).toMatchObject({
+      nodeId: String(NODE_ID),
+      classType: 'Anything Everywhere',
+      slots: 'inputs.1; inputs.2',
+    })
+  })
+
+  it('lands links on the unnamed inputs at their document index', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        { id: 1, type: 'TestSource', pos: [0, 0], size: [100, 50] },
+        { id: 2, type: 'TestSource', pos: [0, 100], size: [100, 50] },
+        {
+          id: NODE_ID,
+          type: 'Anything Everywhere',
+          pos: [400, 0],
+          size: [200, 100],
+          inputs: [
+            { name: 'anything', type: '*', link: null },
+            { link: 31 },
+            { link: 32 },
+          ],
+        },
+      ],
+      links: [
+        [31, 1, 0, NODE_ID, 1, '*'],
+        [32, 2, 0, NODE_ID, 2, '*'],
+      ],
+    })
+
+    applyCollected()
+
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    const origins = node?.inputs.map((input) =>
+      input.link == null ? null : graph.links.get(input.link)?.origin_id,
+    )
+    expect(origins).toEqual([null, toNodeId(1), toNodeId(2)])
+  })
+
+  it('lands a link on an empty-named input after an unnamed one at its document index', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        { id: 1, type: 'TestSource', pos: [0, 0], size: [100, 50] },
+        {
+          id: NODE_ID,
+          type: 'Anything Everywhere',
+          pos: [400, 0],
+          size: [200, 100],
+          inputs: [{ link: null }, { name: '', type: '*', link: 31 }],
+        },
+      ],
+      links: [[31, 1, 0, NODE_ID, 1, '*']],
+    })
+
+    applyCollected()
+
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    const origins = node?.inputs.map((input) =>
+      input.link == null ? null : graph.links.get(input.link)?.origin_id,
+    )
+    expect(origins).toEqual([null, toNodeId(1)])
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431166
+  it('asks about a held link by the input it lands on, not only its empty name', () => {
+    const graph = new LGraph()
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [
+          { id: 1, type: 'TestSource', pos: [0, 0], size: [100, 50] },
+          {
+            id: NODE_ID,
+            type: 'Anything Everywhere',
+            pos: [400, 0],
+            size: [200, 100],
+            inputs: [{ link: 31 }],
+          },
+        ],
+        links: [[31, 1, 0, NODE_ID, 0, '*']],
+      },
+      CATALOG,
+    )
+    // A pending local edit on another input that is also named ''.
+    const holdsLocalLink = vi.fn(
+      ({ inputName, inputSlot }: { inputName: string; inputSlot: number }) =>
+        inputName === '' && inputSlot === 1,
+    )
+    const applier = new LiveGraphApplier({
+      getGraph: () => graph,
+      holdsLocalLink,
+    })
+
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    expect(holdsLocalLink).toHaveBeenCalledWith(
+      expect.objectContaining({ inputName: '', inputSlot: 0, linkId: 31 }),
+    )
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    expect(node?.inputs[0].link).toBe(31)
+  })
+
+  it('still skips an unnamed user-workflow slot whose type is null', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [sinkNode({ type: null, link: null })],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(graph.getNodeById(toNodeId(NODE_ID))).toBeNull()
+    expect(onlyReport()[1]).toMatchObject({
+      errorType: 'agent_graph_node_malformed',
+    })
+  })
+
+  it('creates a SAM3_VideoTrack node whose extra eighth input has no name', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          id: NODE_ID,
+          type: 'SAM3_VideoTrack',
+          pos: [400, 0],
+          size: [200, 100],
+          inputs: [
+            ...SAM3_INPUTS.map(([name, type]) => ({ name, type, link: null })),
+            { type: 'INT', link: null },
+          ],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    expect(node?.inputs).toHaveLength(8)
+    expect(node?.inputs[6]?.name).toBe('frame_index')
+    expect(node?.inputs[7]).toMatchObject({ name: '', type: 'INT' })
+    const { options } = onlyToleranceReport()
+    expect(options.context).toMatchObject({ slots: 'inputs.7' })
+  })
+
+  it('tolerates an unnamed output as it does an unnamed input', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          ...sinkNode({ name: 'image', type: 'IMAGE', link: null }),
+          outputs: [{ links: [] }],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(graph.getNodeById(toNodeId(NODE_ID))?.outputs[0]).toMatchObject({
+      name: '',
+      type: '*',
+    })
+    expect(onlyToleranceReport().options.context).toMatchObject({
+      slots: 'outputs.0',
+    })
+  })
+
+  it('tolerates the node once, not once per frame that reads it', () => {
+    const { doc, collector, applier, applyCollected } = setup({
+      nodes: [sinkNode({ type: 'IMAGE', link: null })],
+      links: [],
+    })
+    applyCollected()
+
+    doc.transact(() => {
+      nodesMap(doc).get(String(NODE_ID))?.set('title', 'renamed')
+    })
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    onlyToleranceReport()
+  })
+
+  it.for<[string, string]>([
+    ['an agent', 'agent:thread-1:turn-1'],
+    ['a human', HUMAN_ACTOR],
+  ])(
+    'still skips and reports a node %s operation wrote with an unnamed slot',
+    ([, actor]) => {
+      const { graph, doc, applyCollected } = setup({
+        nodes: [sinkNode({ type: 'IMAGE', link: null })],
+        links: [],
+      })
+      stampAsOperation(doc, actor)
+
+      applyCollected()
+
+      expect(graph.getNodeById(toNodeId(NODE_ID))).toBeNull()
+      expect(onlyReport()[1]).toMatchObject({
+        errorType: 'agent_graph_node_malformed',
+      })
+    },
+  )
+})
+
+describe('LiveGraphApplier unnamed slots inside a subgraph', () => {
+  function addInterior(subgraph: Subgraph, id: number, type: string) {
+    const node = LiteGraph.createNode(type)
+    assert(node)
+    node.id = toNodeId(id)
+    subgraph.add(node)
+    return node
+  }
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#pullrequestreview-6513476386
+  it('confirms an interior cable on an empty-named input after an unnamed one', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    graph.add(createTestSubgraphNode(subgraph, { id: 10 }))
+    const source = addInterior(subgraph, 1, 'TestSource')
+    const target = addInterior(subgraph, 2, 'Anything Everywhere')
+    target.inputs[0].name = ''
+    target.addInput('', '*')
+    const link = source.connect(0, target, 1)
+    assert(link)
+    const definition = subgraph.asSerialisable()
+    definition.nodes = definition.nodes.map((node) =>
+      String(node.id) === String(target.id)
+        ? {
+            ...node,
+            inputs: node.inputs?.map((input, index) =>
+              index === 0 ? ({ link: null } as typeof input) : input,
+            ),
+          }
+        : node,
+    )
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [{ id: 10, type: subgraph.id }],
+        links: [],
+        definitions: { subgraphs: [definition] },
+      },
+      CATALOG,
+    )
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    expect(target.inputs.map((input) => input.link ?? null)).toEqual([
+      null,
+      link.id,
+    ])
+    expect(applier.absenceFrom(doc)).toBe('none')
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059337207
+  it('removes an interior cable the document drops from an empty-named input after an unnamed one', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    graph.add(createTestSubgraphNode(subgraph, { id: 10 }))
+    const source = addInterior(subgraph, 1, 'TestSource')
+    const target = addInterior(subgraph, 2, 'Anything Everywhere')
+    // Live as the applier configures a tolerated node: unnamed reads as ''.
+    target.inputs[0].name = ''
+    target.addInput('', '*')
+    const link = source.connect(0, target, 1)
+    assert(link)
+    const definition = subgraph.asSerialisable()
+    // The document keeps the workflow's unnamed first input.
+    definition.nodes = definition.nodes.map((node) =>
+      String(node.id) === String(target.id)
+        ? {
+            ...node,
+            inputs: node.inputs?.map((input, index) =>
+              index === 0 ? ({ link: null } as typeof input) : input,
+            ),
+          }
+        : node,
+    )
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [{ id: 10, type: subgraph.id }],
+        links: [],
+        definitions: { subgraphs: [definition] },
+      },
+      CATALOG,
+    )
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+    expect(target.inputs[1].link).toBe(link.id)
+
+    const dropped = {
+      ...definition,
+      links: [],
+      nodes: definition.nodes.map((node) => ({
+        ...node,
+        inputs: node.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: node.outputs?.map((output) => ({ ...output, links: [] })),
+      })),
+    }
+    const minted = mint(
+      { nodes: [], links: [], definitions: { subgraphs: [dropped] } },
+      CATALOG,
+    )
+      .getMap<unknown>('definitions')
+      .get(subgraph.id)
+    assert(minted instanceof Y.Map)
+    doc.getMap<unknown>('definitions').set(subgraph.id, minted.clone())
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    expect(target.inputs.map((input) => input.link ?? null)).toEqual([
+      null,
+      null,
+    ])
+    expect(subgraph.links.has(link.id)).toBe(false)
   })
 })

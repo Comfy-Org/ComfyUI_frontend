@@ -13,10 +13,15 @@ import type {
   SsoTelemetryEvent,
   WebSessionTelemetryEvent,
 } from '@comfyorg/account-core/telemetry'
-import { createPostHogBeforeSend } from '@comfyorg/shared-frontend-utils/piiUtil'
+import {
+  createPostHogBeforeSend,
+  createPostHogInviteTokenScrub,
+} from '@comfyorg/shared-frontend-utils/piiUtil'
 import {
   COMFY_POSTHOG_OPTIONS,
   DEFAULT_POSTHOG_API_HOST,
+  redactInvitePathToken,
+  redactInviteToken,
 } from '@comfyorg/shared-frontend-utils/telemetry'
 import type {
   AddCreditsClickMetadata,
@@ -70,6 +75,7 @@ import type {
   AuthMetadata,
   ImageLoadFailureMetadata,
   AgentReplyMediaLoadFailureMetadata,
+  EmbeddedWorkflowLiftMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
   BeginCheckoutMetadata,
@@ -132,6 +138,7 @@ import type {
   UiButtonClickMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -148,7 +155,7 @@ import {
   OnboardingTourEvents,
   TelemetryEvents,
 } from '@comfyorg/telemetry/types'
-import type { CaptureResult, PostHog } from 'posthog-js'
+import type { CapturedNetworkRequest, CaptureResult, PostHog } from 'posthog-js'
 import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
@@ -160,6 +167,10 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
 import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import {
+  IN_APP_SURVEY_EVENTS,
+  inAppSurveyProperties,
+} from '@/platform/telemetry/utils/inAppSurvey'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 const EXECUTION_EVENT_SOURCE = 'web-sdk'
@@ -196,10 +207,13 @@ function filterProactiveGreetingExposure(
   return event
 }
 
-const IN_APP_SURVEY_EVENTS: Record<InAppSurveyStage, TelemetryEventName> = {
-  shown: TelemetryEvents.IN_APP_SURVEY_SHOWN,
-  sent: TelemetryEvents.IN_APP_SURVEY_SENT,
-  dismissed: TelemetryEvents.IN_APP_SURVEY_DISMISSED,
+function redactReplayUrl(
+  request: CapturedNetworkRequest,
+): CapturedNetworkRequest {
+  return {
+    ...request,
+    name: redactInvitePathToken(redactInviteToken(request.name)),
+  }
 }
 
 const DEFAULT_DISABLED_EVENTS = [
@@ -322,15 +336,17 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
               ...COMFY_POSTHOG_OPTIONS,
               debug: import.meta.env.VITE_POSTHOG_DEBUG === 'true',
               ...serverConfig,
-              // cookie_domain omitted: posthog-js sets a first-party cross-subdomain cookie
-              // automatically when persistence includes 'cookie' (the default).
-              // Explicit override interacts badly with posthog-js#3578 where reset() fails
-              // to clear localStorage on other subdomains, causing identity bleed on logout.
+              session_recording: {
+                recordBody: false,
+                ...serverConfig.session_recording,
+                maskCapturedNetworkRequestFn: redactReplayUrl,
+              },
               before_send: [
                 stampPlatformAxes,
                 stripRetiredStarterPromptFlag,
                 filterProactiveGreetingExposure,
                 createPostHogBeforeSend(),
+                createPostHogInviteTokenScrub(),
               ],
             })
             this.isInitialized = true
@@ -350,15 +366,6 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
                 this.setSubscriptionProperties()
               }
             })
-            // Anchored to session state rather than the logout button so it
-            // also covers token revocation, account deletion, and cross-tab
-            // sign-out (browserLocalPersistence). A logout that lands during
-            // the posthog-js dynamic-import window will not be observed here:
-            // events buffered pre-init are intentionally NOT queue-cleared on
-            // logout, which leaves a narrow race where a logout + different
-            // login both inside the import window would flush pre-init events
-            // under the new identity. Accepted as a known edge — re-adding
-            // pre-init logout handling would defeat the simplification.
             currentUser.onUserLogout(() => {
               this.posthog?.reset(true)
               this.registerDesktopEntryProps()
@@ -597,6 +604,14 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
   }
 
+  // fallow-ignore-next-line unused-class-member
+  trackEmbeddedWorkflowLift(metadata: EmbeddedWorkflowLiftMetadata): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED,
+      metadata,
+    )
+  }
+
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
     this.trackEvent(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
   }
@@ -819,21 +834,8 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     }
   }
 
-  trackInAppSurvey(
-    stage: InAppSurveyStage,
-    { surveyId, responses = {}, properties = {} }: InAppSurveyEvent,
-  ): void {
-    const responseProperties = Object.fromEntries(
-      Object.entries(responses).map(([questionId, answer]) => [
-        `$survey_response_${questionId}`,
-        answer,
-      ]),
-    )
-    this.captureRaw(IN_APP_SURVEY_EVENTS[stage], {
-      ...properties,
-      ...responseProperties,
-      $survey_id: surveyId,
-    })
+  trackInAppSurvey(stage: InAppSurveyStage, event: InAppSurveyEvent): void {
+    this.captureRaw(IN_APP_SURVEY_EVENTS[stage], inAppSurveyProperties(event))
   }
 
   trackEmailVerification(stage: 'opened' | 'requested' | 'completed'): void {
@@ -1312,6 +1314,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void {
     this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
+  }
+
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.trackEvent(TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED, metadata)
   }
 
   trackNamedValuesShadowDiffMismatch(

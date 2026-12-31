@@ -1,5 +1,6 @@
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { deferred } from '#/core/__fixtures__/sessionFakes'
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
 
@@ -31,6 +32,7 @@ import {
   TOPUP_ROUTE,
   createTopupCommand,
 } from './topup'
+import { createSessionBillingTransport } from './transport'
 
 const NOW = 1_000_000
 
@@ -594,6 +596,179 @@ describe('createInteractiveTopup', () => {
     confirmationToken: 'ctoken_1',
     returnUrl: 'https://billing.comfy.org/v1/top-up?amount_cents=1000',
   }
+  const savedCard = {
+    amountCents: 1000,
+    payment: { savedPaymentMethodId: 'pm_chosen' },
+    purchaseId: 'tpp_1',
+    idempotencyKey: 'attempt-key',
+  }
+
+  function submitWithPreflight(
+    command: ReturnType<typeof createTopupCommand>,
+    paymentRoute: string,
+    signal: AbortSignal,
+  ) {
+    if (paymentRoute === TOPUP_ROUTE)
+      return command.createTopupCheckout({
+        amountCents: 1000,
+        dispatchSignal: signal,
+      })
+    return command.createInteractiveTopup({ ...savedCard, signal })
+  }
+
+  it.for(
+    [TOPUP_ROUTE, INTERACTIVE_TOPUP_ROUTE].flatMap((paymentRoute) =>
+      ['/billing/capabilities', '/billing/balance', '/billing/status'].map(
+        (route) => ({ paymentRoute, route }),
+      ),
+    ),
+  )(
+    'sends no $paymentRoute payment if canceled during $route',
+    async ({ paymentRoute, route }) => {
+      const { command, transport, calls, lifecycle } = harness()
+      const controller = new AbortController()
+      const answer = vi.mocked(transport).getMockImplementation()
+      vi.mocked(transport).mockImplementation(async (request) => {
+        if (request.route === route) controller.abort()
+        return answer ? answer(request) : NO_RESPONSE
+      })
+
+      const result = await settle(
+        submitWithPreflight(command, paymentRoute, controller.signal),
+      )
+
+      expect(postedBodies(calls)).toEqual([])
+      expect(result).toEqual({ status: 'error', code: 'SUPERSEDED' })
+      expect(lifecycle.getSnapshot()).toEqual([])
+    },
+  )
+
+  function payThroughSession(
+    cancelDuring: 'authorization' | 'post' | 'never',
+    initialStatus = 200,
+    paymentRoute: string = INTERACTIVE_TOPUP_ROUTE,
+  ) {
+    const { command, lifecycle, transport, answer } = harness({
+      embedded: true,
+    })
+    const controller = new AbortController()
+    const session = credential()
+    const keys: (string | null)[] = []
+    const send = createSessionBillingTransport({
+      session: {
+        getSnapshot: () => authenticated(session),
+        subscribe: () => vi.fn(),
+        ensureFresh: async () => {
+          if (cancelDuring === 'authorization') controller.abort()
+          return { status: 'ok', session }
+        },
+        remint: async () => ({ status: 'ok', session }),
+      },
+      resolveUrl: (route) => `https://cloud.test${route}`,
+      fetchImpl: async (_, init) => {
+        keys.push(new Headers(init?.headers).get('Idempotency-Key'))
+        if (cancelDuring === 'post') controller.abort()
+        init?.signal?.throwIfAborted()
+        return keys.length === 1 && initialStatus === 401
+          ? Response.json({}, { status: 401 })
+          : Response.json(topupResponse())
+      },
+    })
+    const read = vi.mocked(transport).getMockImplementation()
+    vi.mocked(transport).mockImplementation(async (request) => {
+      if (request.route === paymentRoute) return send(request)
+      return read ? read(request) : NO_RESPONSE
+    })
+    const result = submitWithPreflight(command, paymentRoute, controller.signal)
+    return { result, keys, lifecycle, answer }
+  }
+
+  it('stops a default-card payment during authorization', async () => {
+    const { result, keys } = payThroughSession(
+      'authorization',
+      200,
+      TOPUP_ROUTE,
+    )
+    await expect(settle(result)).resolves.toEqual({
+      status: 'error',
+      code: 'SUPERSEDED',
+    })
+    expect(keys).toEqual([])
+  })
+
+  it('observes a default-card payment sent before a late refusal', async () => {
+    const { result, keys } = payThroughSession('post', 200, TOPUP_ROUTE)
+    await expect(settle(result)).resolves.toMatchObject({
+      status: 'ok',
+      operation: { id: 'op-1', phase: 'succeeded' },
+    })
+    expect(keys).toEqual(['key-1'])
+  })
+
+  it('does not resubmit a default-card payment after refusal', async () => {
+    const { result, keys } = payThroughSession('post', 401, TOPUP_ROUTE)
+    await expect(settle(result)).resolves.toEqual({
+      status: 'error',
+      code: 'SUPERSEDED',
+    })
+    expect(keys).toEqual(['key-1'])
+  })
+
+  it('stops the first payment request when canceled during authorization', async () => {
+    const { result, keys, lifecycle } = payThroughSession('authorization')
+    await expect(settle(result)).resolves.toEqual({
+      status: 'error',
+      code: 'SUPERSEDED',
+    })
+    expect(keys).toEqual([])
+    expect(lifecycle.getSnapshot()).toEqual([])
+  })
+
+  it('keeps tracking an accepted payment through 3DS after cancellation', async () => {
+    const { result, keys, lifecycle, answer } = payThroughSession('post')
+    answer(
+      'GET',
+      operationRoute('op-1'),
+      httpOk(
+        opStatus({
+          authentication_state: 'requires_action',
+          payment_intent_client_secret: 'pi_secret',
+        }),
+      ),
+      httpOk(opStatus({ status: 'succeeded' })),
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    const handleNextAction = vi.fn(async () => ({
+      paymentIntent: { status: 'processing' },
+    }))
+    await expect(
+      driveEmbeddedChallenge(lifecycle, 'op-1', { handleNextAction }),
+    ).resolves.toBe('completed')
+    await expect(settle(result)).resolves.toMatchObject({
+      status: 'ok',
+      operation: { id: 'op-1', phase: 'succeeded' },
+    })
+    expect(keys).toEqual(['attempt-key'])
+  })
+
+  it('does not replay a rejected payment after cancellation', async () => {
+    const { result, keys, lifecycle } = payThroughSession('post', 401)
+    await expect(settle(result)).resolves.toEqual({
+      status: 'error',
+      code: 'SUPERSEDED',
+    })
+    expect(keys).toEqual(['attempt-key'])
+    expect(lifecycle.getSnapshot()).toEqual([])
+  })
+
+  it('preserves the original key on a 401 replay without cancellation', async () => {
+    const { result, keys } = payThroughSession('never', 401)
+    await expect(settle(result)).resolves.toMatchObject({
+      status: 'ok',
+      operation: { id: 'op-1', phase: 'succeeded' },
+    })
+    expect(keys).toEqual(['attempt-key', 'attempt-key'])
+  })
 
   it.for([
     {
@@ -839,23 +1014,34 @@ describe('createHostedTopupCheckout', () => {
     expect(routes()).toEqual(['GET /billing/capabilities'])
   })
 
-  it('sends no POST once the caller aborts during the pre-purchase reads', async () => {
-    const { command, transport, routes } = harness()
+  it('releases a canceled checkout while another caller still needs the balance', async () => {
+    const { command, transport, calls, credits } = harness()
     const scope = new AbortController()
+    const started = deferred<void>()
+    const pending = deferred<Answer>()
     const answerRead = vi.mocked(transport).getMockImplementation()
     vi.mocked(transport).mockImplementation(async (request) => {
-      if (request.route === '/billing/balance') scope.abort()
-      return answerRead ? answerRead(request) : NO_RESPONSE
+      if (request.route !== '/billing/balance')
+        return answerRead ? answerRead(request) : NO_RESPONSE
+      started.resolve()
+      const balance = await pending.promise
+      return request.signal?.aborted ? NO_RESPONSE : balance
     })
-
-    await expect(
-      command.createHostedTopupCheckout({
-        amountCents: 1000,
-        returnUrl: RETURN_URL,
-        signal: scope.signal,
-      }),
-    ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
-    expect(routes()).not.toContain(`POST ${TOPUP_CHECKOUT_ROUTE}`)
+    const checkout = command.createHostedTopupCheckout({
+      amountCents: 1000,
+      returnUrl: RETURN_URL,
+      signal: scope.signal,
+    })
+    await started.promise
+    const balanceRead = credits.read()
+    scope.abort()
+    await vi.advanceTimersByTimeAsync(0)
+    const outcome = await Promise.race([checkout, Promise.resolve('waiting')])
+    pending.resolve(httpOk(balance(BASELINE_MICROS)))
+    await expect(balanceRead).resolves.toMatchObject({ status: 'ok' })
+    await checkout
+    expect(outcome).toEqual({ status: 'error', code: 'REQUEST_FAILED' })
+    expect(postedBodies(calls)).toEqual([])
   })
 
   it('posts only to the purchase route even if an older server rejects it', async () => {

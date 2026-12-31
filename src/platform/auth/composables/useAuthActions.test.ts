@@ -1,4 +1,5 @@
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError as reportTelemetryError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { FirebaseError } from 'firebase/app'
 import { AuthErrorCodes } from 'firebase/auth'
@@ -17,7 +18,7 @@ import {
   useAuthStore,
 } from '@/platform/auth/stores/authStore'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
@@ -76,12 +77,13 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 vi.mock(import('@/platform/workflow/persistence/base/storageIO'), () => ({
   clearAllWorkspaceStorage: mockClearAllWorkspaceStorage,
 }))
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 vi.mock(import('@/services/dialogService'))
 
@@ -203,6 +205,17 @@ describe('useAuthActions.logout', () => {
     const warning = vi.mocked(useToast().warning).mock.calls.at(-1)?.[1]
     expect(warning?.description).toBe('auth.signOut.cleanupFailed')
     expect(warning?.closable).toBe(false)
+    expect(reportTelemetryError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message: 'Sign-out left saved workspace data in this browser',
+      }),
+      {
+        surface: 'platform',
+        errorType: 'signout_cleanup_failure',
+        level: 'warning',
+        sentryMode: 'never',
+      },
+    )
     expect(navigation).not.toHaveBeenCalled()
     expect(warning?.action?.label).toBe('auth.signOut.continueToSignIn')
     warning?.action?.onClick()

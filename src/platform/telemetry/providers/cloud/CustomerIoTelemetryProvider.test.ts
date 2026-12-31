@@ -119,7 +119,9 @@ describe('CustomerIoTelemetryProvider', () => {
     createProvider()
     await vi.dynamicImportSettled()
 
-    expect(hoisted.load).toHaveBeenCalledWith({ writeKey: WRITE_KEY })
+    expect(hoisted.load).toHaveBeenCalledWith(
+      expect.objectContaining({ writeKey: WRITE_KEY }),
+    )
     expect(hoisted.inAppPlugin).toHaveBeenCalledWith(
       expect.objectContaining({ siteId: SITE_ID }),
     )

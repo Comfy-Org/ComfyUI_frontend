@@ -91,7 +91,6 @@
       ]
     }
   ],
-  "adrs": [],
   "compatibilityPromises": [
     "Existing imports and runtime behavior remain unchanged; model-viewer, camera, and light cross-domain imports remain untracked and gain no dependency permissions.",
     "Classification does not move model loading, animation, recording, serialization, or graph node state into the viewport capability."

@@ -38,6 +38,7 @@ import type {
   NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
+  EmbeddedWorkflowLiftMetadata,
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
@@ -73,6 +74,7 @@ import type {
   HelpCenterOpenedMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   HelpResourceClickedMetadata,
   ImageLoadFailureMetadata,
   InAppSurveyEvent,
@@ -205,6 +207,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) =>
       provider.trackAgentReplyMediaLoadFailed?.(metadata),
     )
+  }
+
+  trackEmbeddedWorkflowLift(metadata: EmbeddedWorkflowLiftMetadata): void {
+    this.dispatch((provider) => provider.trackEmbeddedWorkflowLift?.(metadata))
   }
 
   trackAssetDownload(metadata: AssetDownloadMetadata): void {
@@ -537,6 +543,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
   ): void {
     this.dispatch((provider) =>
       provider.trackVersionUpdateSurfaceResolved?.(metadata),
+    )
+  }
+
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackMessageLifecycleRecorded?.(metadata),
     )
   }
 

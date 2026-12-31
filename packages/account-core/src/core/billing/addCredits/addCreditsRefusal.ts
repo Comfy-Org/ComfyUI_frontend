@@ -1,11 +1,19 @@
-import { matchesServerCode } from '#/core/billing/billingContracts'
+import {
+  matchesServerCode,
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
+} from '#/core/billing/billingContracts'
 import type { CapabilityDenialReason } from '#/core/billing/capabilityDenials'
-import type { HostedTopupCheckoutFailure } from '#/core/billing/topup'
+import type {
+  HostedTopupCheckoutFailure,
+  TopupPurchaseResult,
+  TopupQuoteResult,
+} from '#/core/billing/topup'
 
 /** Why the server would not open a checkout; each kind has its own notice copy. */
 export type AddCreditsRefusal =
   | { readonly kind: 'rate_limited'; readonly retryAfterSeconds?: number }
   | { readonly kind: 'purchases_paused' }
+  | { readonly kind: 'tax_classification_required' }
   | { readonly kind: 'not_allowed' }
   | { readonly kind: 'amount_above_max' }
   | { readonly kind: 'checkout_failed'; readonly serverMessage?: string }
@@ -13,6 +21,21 @@ export type AddCreditsRefusal =
 export type AddCreditsWait =
   | { readonly unit: 'later' }
   | { readonly unit: 'minute' | 'hour' | 'day'; readonly count: number }
+
+export const TOPUP_TAX_REFUSAL = {
+  status: 'error',
+  refusal: { kind: 'tax_classification_required' },
+} as const
+
+export function isTopupTaxRefusal(
+  result: TopupQuoteResult | TopupPurchaseResult | HostedTopupCheckoutFailure,
+) {
+  return (
+    result.status === 'error' &&
+    'serverCode' in result &&
+    matchesServerCode(result, TOPUP_TAX_CLASSIFICATION_REQUIRED)
+  )
+}
 
 const RATE_LIMITED = 'TOPUP_RATE_LIMITED'
 const PURCHASES_PAUSED = 'TOPUP_PURCHASES_PAUSED'
@@ -40,6 +63,7 @@ export function addCreditsRefusalFor(
   if ('serverCode' in failure && matchesServerCode(failure, PURCHASES_PAUSED)) {
     return { kind: 'purchases_paused' }
   }
+  if (isTopupTaxRefusal(failure)) return TOPUP_TAX_REFUSAL.refusal
   if (failure.code === 'ACCESS_DENIED') {
     return addCreditsRefusalForDenial(
       'denial' in failure ? failure.denial : undefined,

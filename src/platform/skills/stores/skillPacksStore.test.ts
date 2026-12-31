@@ -59,6 +59,7 @@ function deferredCatalog() {
 
 describe('skillPacksStore', () => {
   beforeEach(() => {
+    vi.stubGlobal('__DISTRIBUTION__', 'cloud')
     vi.mocked(listSkillPacks).mockResolvedValue([])
     mocks.isFeatureEnabled.mockReturnValue(true)
   })
@@ -393,6 +394,19 @@ describe('skillPacksStore', () => {
     expect(listSkillPacks).toHaveBeenCalledOnce()
   })
 
+  it('skips loading PostHog outside Cloud while still enabling a hosted agent', async () => {
+    vi.stubGlobal('__DISTRIBUTION__', 'localhost')
+    hostAgent('ready')
+    const store = useSkillPacksStore()
+
+    await store.startFlagGate()
+
+    expect(mocks.isFeatureEnabled).not.toHaveBeenCalled()
+    expect(mocks.onFeatureFlags).not.toHaveBeenCalled()
+    expect(store.enabled).toBe(true)
+    expect(listSkillPacks).toHaveBeenCalledOnce()
+  })
+
   it('probes the routes once the hosted agent becomes ready after the gate starts', async () => {
     mocks.isFeatureEnabled.mockReturnValue(undefined)
     const agent = hostAgent('starting')
@@ -530,6 +544,7 @@ describe('skillPacksStore', () => {
     await store.refreshPacks()
 
     expect(store.loadFailed).toBe(true)
+    expect(store.loopbackRefused).toBe(true)
     expect(store.loadFailureReason).toBe(
       'Open http://127.0.0.1:8188 to use the agent.',
     )
@@ -541,10 +556,11 @@ describe('skillPacksStore', () => {
 
     vi.mocked(listSkillPacks).mockResolvedValueOnce([])
     await store.ensurePacks()
+    expect(store.loopbackRefused).toBe(false)
     expect(store.loadFailureReason).toBeUndefined()
   })
 
-  it('falls back to the generic error when the local refusal has no reason', async () => {
+  it('keeps loopbackRefused and falls back to the generic error when the local refusal has no reason', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError('   ', 403, 'agent_loopback_only'),
     )
@@ -554,6 +570,7 @@ describe('skillPacksStore', () => {
     await store.refreshPacks()
 
     expect(store.loadFailed).toBe(true)
+    expect(store.loopbackRefused).toBe(true)
     expect(store.loadFailureReason).toBeUndefined()
   })
 

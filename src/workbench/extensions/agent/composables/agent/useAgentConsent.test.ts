@@ -725,7 +725,10 @@ describe('useAgentConsent', () => {
       surface: 'agent',
       errorType: 'agent_consent_setting_load_failure',
       level: 'warning',
-      tags: { consent_stage: 'workspace_scope' },
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'workspace_scope',
+      },
       fingerprint: [
         'agent-consent-workspace-scope',
         'agent_consent_setting_load_failure',

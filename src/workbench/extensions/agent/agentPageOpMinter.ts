@@ -9,7 +9,11 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
-import type { DocOpMinter, InteriorNodeAddress } from './crdt/docOpMinter'
+import type {
+  DeferredLinkInput,
+  DocOpMinter,
+  InteriorNodeAddress,
+} from './crdt/docOpMinter'
 import { attachDocOpMinter } from './crdt/docOpMinter'
 import { reportLostEdit } from './crdt/reportLostEdit'
 import { retainedAgentFollowerSessionRef } from './crdt/useAgentCrdtFollower'
@@ -74,8 +78,13 @@ export function retainDocOpMinterForPage(
     existing.inputs = inputs
     return {
       deliverHeldRestores: () => existing.minter?.deliverHeldRestores(),
-      defersLinkIntent: (graphId, nodeId, inputName) =>
-        existing.minter?.defersLinkIntent(graphId, nodeId, inputName) ?? false,
+      defersLinkIntent: (graphId, nodeId, inputName, inputSlot) =>
+        existing.minter?.defersLinkIntent(
+          graphId,
+          nodeId,
+          inputName,
+          inputSlot,
+        ) ?? false,
     }
   }
   const owner: PageOpMinter = {
@@ -90,10 +99,12 @@ export function retainDocOpMinterForPage(
     isEnabled: () => owner.inputs.isEnabled(),
     isDocBound: () =>
       owner.inputs.isTargetActive() && (session()?.subscriptionSent() ?? false),
-    onUnboundLocalIntent: () => session()?.noteUnboundLocalIntent(),
-    onUnboundVisibleIntent: (rootGraph: LGraph) => {
+    onUnboundLocalIntent: (reason) =>
+      session()?.noteUnboundLocalIntent(undefined, reason),
+    onUnboundVisibleIntent: (rootGraph: LGraph, reason) => {
       const workflowId = owner.inputs.visibleWorkflowIdFor(rootGraph)
-      if (workflowId !== null) session()?.noteUnboundLocalIntent(workflowId)
+      if (workflowId !== null)
+        session()?.noteUnboundLocalIntent(workflowId, reason)
     },
     isBoundWorkflow: (workflow: ComfyWorkflow) =>
       owner.inputs.isBoundWorkflow(workflow),
@@ -125,6 +136,7 @@ export function retainDocOpMinterForPage(
         !holders.some((workflow) => owner.inputs.isBoundWorkflow(workflow))
       )
     },
+    docGrowSlot: (nodeId, linkId) => session()?.docGrowSlot(nodeId, linkId),
     docInputNames: (nodeId: NodeId) => session()?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>
       session()?.docWidgetValue(nodeId, widgetName),
@@ -162,8 +174,8 @@ export function retainDocOpMinterForPage(
       session()?.notifyWidgetWriteRefused(nodeId, widgetName),
     onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
     boundWorkflowId: () => owner.inputs.boundWorkflowId?.() ?? null,
-    onWorkflowEditsDropped: (workflowId: string) =>
-      session()?.noteUnboundLocalIntent(workflowId),
+    onWorkflowEditsDropped: (workflowId: string, input: DeferredLinkInput) =>
+      session()?.noteDroppedEdits(workflowId, input),
   })
   owner.minter = attached
   minters.set(transport, owner)
@@ -197,8 +209,8 @@ export function retainDocOpMinterForPage(
   })
   return {
     deliverHeldRestores: () => attached.deliverHeldRestores(),
-    defersLinkIntent: (graphId, nodeId, inputName) =>
-      attached.defersLinkIntent(graphId, nodeId, inputName),
+    defersLinkIntent: (graphId, nodeId, inputName, inputSlot) =>
+      attached.defersLinkIntent(graphId, nodeId, inputName, inputSlot),
   }
 }
 
