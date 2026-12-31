@@ -39,8 +39,6 @@ function groupWorkspaceApiError(
   }
 }
 
-// Mirrors the `AuthStoreError` codes in authStore; importing the store here
-// would pull Firebase and Pinia into the Sentry setup path.
 const SIGNED_OUT_CODE = 'not_authenticated'
 const NOT_AUTHENTICATED_CODES: ReadonlySet<unknown> = new Set([
   SIGNED_OUT_CODE,
@@ -55,12 +53,16 @@ function hasDefaultFingerprint(event: ErrorEvent): boolean {
   )
 }
 
-/**
- * Groups a missing auth header by caller and sign-in state instead of by its
- * translated message and stack, so every language and build of one caller
- * shares one Sentry issue. A read with no signed-in user is expected and
- * reports as a warning. A grouping or level the caller set is kept.
- */
+function hasCallerErrorLevel(hint: EventHint): boolean {
+  const context = hint.captureContext
+  return (
+    typeof context === 'object' &&
+    context !== null &&
+    'level' in context &&
+    context.level === 'error'
+  )
+}
+
 function groupNotAuthenticatedError(
   event: ErrorEvent,
   hint: EventHint,
@@ -83,6 +85,7 @@ function groupNotAuthenticatedError(
       ],
     }),
     ...(code === SIGNED_OUT_CODE &&
+      !hasCallerErrorLevel(hint) &&
       (event.level ?? 'error') === 'error' && { level: 'warning' }),
   }
 }

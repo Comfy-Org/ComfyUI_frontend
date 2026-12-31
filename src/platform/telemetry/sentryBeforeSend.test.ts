@@ -81,6 +81,21 @@ describe('sentryBeforeSend missing auth header', () => {
     ])
   })
 
+  it('keeps an explicit caller error level for a signed-out read', () => {
+    const error = new AuthStoreError(
+      'User not authenticated',
+      undefined,
+      'not_authenticated',
+    )
+
+    const result = sentryBeforeSend(authEventFor(error), {
+      originalException: error,
+      captureContext: { level: 'error' },
+    })
+
+    expect(result?.level).toBe('error')
+  })
+
   it('keeps a grouping the caller already chose', () => {
     const error = new AuthStoreError(
       'User not authenticated',
