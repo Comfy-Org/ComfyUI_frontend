@@ -6523,16 +6523,14 @@ function applyProperties(
   properties: ISerialisedNode['properties'],
 ): void {
   for (const [key, value] of Object.entries(properties ?? {})) {
+    if (value === undefined) continue
     if (node.properties[key] !== value) node.setProperty(key, value)
   }
   if (!node.isSubgraphNode()) return
   if (!(HIDDEN_INPUTS_PROPERTY in (properties ?? {})))
     node.setProperty(HIDDEN_INPUTS_PROPERTY, [])
-  // The document re-lays a legacy host in declared-input order and drops
-  // proxyWidgets (comfy-multi-player#316). A stale live copy would make the
-  // next save pair values by the old entries on reload.
   if (
-    !(LEGACY_PROXY_WIDGETS_PROPERTY in (properties ?? {})) &&
+    properties?.[LEGACY_PROXY_WIDGETS_PROPERTY] === undefined &&
     LEGACY_PROXY_WIDGETS_PROPERTY in node.properties
   )
     Reflect.deleteProperty(node.properties, LEGACY_PROXY_WIDGETS_PROPERTY)

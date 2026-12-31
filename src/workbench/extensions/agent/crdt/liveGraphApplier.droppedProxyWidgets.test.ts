@@ -1,5 +1,5 @@
 import { nodesMap } from '@comfyorg/comfy-multi-player'
-import { assert, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -9,10 +9,6 @@ import {
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { LiveGraphApplier } from './liveGraphApplier'
-
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn(),
-}))
 
 const HOST_ID = 57
 const CONTEXT = { actor: 'agent:test', opIds: ['op-1'] }
@@ -41,10 +37,12 @@ function openTab() {
     interior.addWidget('number', name, value, () => {})
   }
   subgraph.add(interior)
-  for (const [index, name] of ['seed', 'steps'].entries()) {
+  for (const name of ['seed', 'steps']) {
     const target = interior.inputs.find((input) => input.name === name)
+    const slot = subgraph.inputNode.slots.find((s) => s.name === name)
     assert.exists(target)
-    subgraph.inputNode.slots[index].connect(target, interior)
+    assert.exists(slot)
+    slot.connect(target, interior)
   }
   const host = createTestSubgraphNode(subgraph, { id: HOST_ID })
   graph.add(host)
@@ -52,9 +50,6 @@ function openTab() {
   return { graph, host }
 }
 
-// https://github.com/Comfy-Org/comfy-multi-player/issues/316: the document
-// re-lays a legacy host in declared order and drops `proxyWidgets`. An open
-// tab must drop it too, or its next save re-pairs values by stale entries.
 describe('LiveGraphApplier when the document drops legacy proxyWidgets', () => {
   it('removes proxyWidgets from the live host and keeps the quarantine', () => {
     const { graph, host } = openTab()
