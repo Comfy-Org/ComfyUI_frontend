@@ -397,6 +397,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     // The document id is the proof. A saved workflow may still claim a record
     // that predates ids, and a tab refused as a draft does not become the owner
     // by being saved in place at the record's path.
+    function isUnreadUnfingerprinted(record: PersistedBinding): boolean {
+      return record.graphId === null && record.legacyFingerprint === undefined
+    }
+
     function claimable(
       workflowId: string,
       record: PersistedBinding,
@@ -408,7 +412,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         refusal?.tab === toRaw(tab) &&
         (refusal.reason === 'refused' ||
           !tab.isLoaded ||
-          record.graphId === null ||
+          isUnreadUnfingerprinted(record) ||
           graphId === undefined)
       )
         return false
@@ -421,16 +425,20 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       tab: ComfyWorkflow,
       graphId: string,
     ): boolean {
-      if (record.graphId === null) return !tab.isTemporary
+      if (isUnreadUnfingerprinted(record)) return !tab.isTemporary
       const fingerprint = record.legacyFingerprint
       if (fingerprint && tab.isLoaded && legacyFingerprint(tab) !== fingerprint)
         return (
+          record.graphId !== null &&
           isValidUuid(record.graphId) &&
           record.graphId !== zeroUuid &&
           graphIdIn(tab.originalContent) === record.graphId &&
           graphId === record.graphId
         )
-      if (areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId))
+      if (
+        record.graphId !== null &&
+        areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
+      )
         return true
       return (
         fingerprint !== undefined && matchesLegacyState(record, tab, graphId)
@@ -761,7 +769,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         const graphId = graphIdOf(tab)
         const sameDocument =
           graphId === undefined ||
-          record.graphId === null ||
+          isUnreadUnfingerprinted(record) ||
           matchesDocument(record, tab, graphId)
         if (sameDocument) return [{ workflowId, tab, path, record }]
         boundInstances.delete(workflowId)
@@ -868,7 +876,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       if (
         !isValidUuid(graphId) ||
         graphId === zeroUuid ||
-        record.graphId === null
+        isUnreadUnfingerprinted(record)
       )
         return
       if (graphIdIn(tab.originalContent) === graphId) {
