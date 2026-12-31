@@ -1,6 +1,7 @@
 import { installTouchPointerGuards } from '@/extensions/core/touchPointerGuards'
 import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import {
+  getExtensionPath,
   getExtensionSourcePath,
   loadCustomNodeScripts,
   shouldLoadCustomNodeScript,
@@ -33,16 +34,20 @@ export async function loadExtensions(
   const firstCpuServerReading = lateLoadingApplies()
     ? askCpuServer()
     : undefined
-  const extensions = await api.getExtensions()
+  const isCloudBuild = __DISTRIBUTION__ === 'cloud'
+  const extensions = isCloudBuild
+    ? await api.getExtensions()
+    : await api.getExtensions({ contentScoped: true })
+  const getSettingsPath = isCloudBuild
+    ? getExtensionSourcePath
+    : getExtensionPath
   extensionStore.loadExtensionPaths(
     extensions
       .filter((extension) =>
-        shouldLoadCustomNodeScript(extension, {
-          isCloudBuild: __DISTRIBUTION__ === 'cloud',
-        }),
+        shouldLoadCustomNodeScript(extension, { isCloudBuild }),
       )
       .flatMap((extension) => {
-        const extensionPath = getExtensionSourcePath(extension)
+        const extensionPath = getSettingsPath(extension)
         return extensionPath === undefined ? [] : [extensionPath]
       }),
     disabledExtensionPaths,
