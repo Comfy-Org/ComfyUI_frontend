@@ -814,8 +814,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         accountGeneration++
         loadGeneration++
       }
-      if (next === null && pendingThread.value === null)
-        pendingThread.value = undefined
+      if (next === null) pendingThread.value = undefined
       if (owner.value !== null) return
       owner.value = resolvedAccount()
       if (owner.value === null) return
