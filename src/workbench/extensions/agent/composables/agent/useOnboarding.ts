@@ -92,9 +92,20 @@ async function writeSeen(scopedKey: string, seen: boolean): Promise<void> {
     unsavedScopes.delete(scopedKey)
     return
   }
-  const next = seen
-    ? [...new Set([...scopes, scopedKey])]
-    : scopes.filter((scope) => scope !== scopedKey)
+  await saveScopes(
+    scopedKey,
+    seen,
+    seen
+      ? [...new Set([...scopes, scopedKey])]
+      : scopes.filter((scope) => scope !== scopedKey),
+  )
+}
+
+async function saveScopes(
+  scopedKey: string,
+  seen: boolean,
+  next: string[],
+): Promise<void> {
   const outcome = await useSettingStore().setWithOutcome(
     AGENT_ONBOARDED_SCOPES_SETTING_ID,
     next,
@@ -120,6 +131,28 @@ function persistSeenToSettings(scopedKey: string, seen: boolean): void {
   else replayRequested.add(scopedKey)
   settingsWrites = settingsWrites
     .then(() => writeSeen(scopedKey, seen))
+    .catch(reportWriteFailure)
+}
+
+/** Moves completion that the onboarded-scopes setting records under a per-user key onto the account scope. */
+export function adoptLegacyOnboardedScope(
+  legacyKey: string,
+  scopedKey: string,
+): void {
+  if (!onboardedScopes().includes(legacyKey)) return
+  safeLocalStorage.setItem(scopedKey, 'true')
+  replayRequested.delete(scopedKey)
+  settingsWrites = settingsWrites
+    .then(async () => {
+      const scopes = onboardedScopes()
+      if (!scopes.includes(legacyKey)) return
+      await saveScopes(scopedKey, true, [
+        ...new Set([
+          ...scopes.filter((scope) => scope !== legacyKey),
+          scopedKey,
+        ]),
+      ])
+    })
     .catch(reportWriteFailure)
 }
 

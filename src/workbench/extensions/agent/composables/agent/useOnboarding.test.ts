@@ -5,7 +5,10 @@ import { nextTick, ref } from 'vue'
 
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { adoptUserScopedAgentFlags } from '@/platform/workflow/persistence/base/storageIO'
+import {
+  adoptUserScopedAgentFlags,
+  legacyUserScopedOnboardedKey,
+} from '@/platform/workflow/persistence/base/storageIO'
 import {
   setStorageAccountSubject,
   StorageKeys,
@@ -17,6 +20,7 @@ import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStora
 import type { CoachStep } from './useOnboarding'
 import type * as OnboardingModule from './useOnboarding'
 import {
+  adoptLegacyOnboardedScope,
   hasSeenCoach,
   resetCoach,
   scopedOnboardingKey,
@@ -96,6 +100,38 @@ describe('useOnboarding', () => {
         ['other.onboarded'],
       ),
     )
+  })
+
+  it('keeps a tour finished on another origin under the per-user setting entry finished for the account scope', async () => {
+    const legacyKey = legacyUserScopedOnboardedKey('user-a', 'ws-1')
+    Object.assign(useSettingStore().settingValues, {
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: ['other.onboarded', legacyKey],
+    })
+
+    adoptLegacyOnboardedScope(legacyKey, KEY)
+
+    expect(useOnboarding(STEPS, KEY).active.value).toBe(false)
+    await vi.waitFor(() =>
+      expect(api.storeSetting).toHaveBeenCalledWith(
+        AGENT_ONBOARDED_SCOPES_SETTING_ID,
+        ['other.onboarded', KEY],
+      ),
+    )
+  })
+
+  it('leaves a scope without a per-user setting entry to run the tour', () => {
+    Object.assign(useSettingStore().settingValues, {
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [
+        legacyUserScopedOnboardedKey('user-b', 'ws-1'),
+      ],
+    })
+
+    adoptLegacyOnboardedScope(
+      legacyUserScopedOnboardedKey('user-a', 'ws-1'),
+      KEY,
+    )
+
+    expect(useOnboarding(STEPS, KEY).active.value).toBe(true)
   })
 
   it('copies a completion recorded only in localStorage into settings', async () => {

@@ -698,6 +698,14 @@ function moveLegacyAgentValue(legacyKey: string, scopedKey: string): void {
   safeLocalStorage.removeItem(legacyKey)
 }
 
+/** The onboarding key kept per user and workspace before agent storage was account scoped. */
+export function legacyUserScopedOnboardedKey(
+  userId: string,
+  workspaceId: string,
+): string {
+  return `Comfy.AgentPanel.onboarded.${userId}.${workspaceId}`
+}
+
 /** Moves agent flags kept per user and workspace before agent storage was account scoped into the given scope. */
 export function adoptUserScopedAgentFlags(
   userId: string,
@@ -705,7 +713,7 @@ export function adoptUserScopedAgentFlags(
   scope: string,
 ): void {
   moveLegacyAgentValue(
-    `Comfy.AgentPanel.onboarded.${userId}.${workspaceId}`,
+    legacyUserScopedOnboardedKey(userId, workspaceId),
     StorageKeys.agentOnboarded(scope),
   )
   moveLegacyAgentValue(

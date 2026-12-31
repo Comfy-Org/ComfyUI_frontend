@@ -13,7 +13,10 @@ import {
 } from '@/platform/telemetry/hostProactiveGreeting'
 import { enrollHostProactiveGreeting } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { adoptUserScopedAgentFlags } from '@/platform/workflow/persistence/base/storageIO'
+import {
+  adoptUserScopedAgentFlags,
+  legacyUserScopedOnboardedKey,
+} from '@/platform/workflow/persistence/base/storageIO'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -24,6 +27,7 @@ import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStora
 import { resolveProactiveGreetingCopyLocale } from '@/workbench/extensions/agent/utils/proactiveGreetingCopy'
 
 import {
+  adoptLegacyOnboardedScope,
   hasSeenCoach,
   resetCoach,
   scopedOnboardingKey,
@@ -69,8 +73,12 @@ export function useAgentOnboardingPresentation({
     (key) => {
       const user = userId()
       const workspaceId = workspaceStore.activeWorkspaceId
-      if (key && user && workspaceId)
-        adoptUserScopedAgentFlags(user, workspaceId, agentStorageScope())
+      if (!key || !user || !workspaceId) return
+      adoptUserScopedAgentFlags(user, workspaceId, agentStorageScope())
+      adoptLegacyOnboardedScope(
+        legacyUserScopedOnboardedKey(user, workspaceId),
+        key,
+      )
     },
     { immediate: true },
   )
