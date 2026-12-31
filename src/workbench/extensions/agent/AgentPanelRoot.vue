@@ -1958,7 +1958,9 @@ function onNewChat(
   }
   // Failed-send cleanup always runs; uploads and scope teardown are kept while
   // a held prompt (including one being edited) still owns them.
-  discardBlankComposerBeforeNewChat({ keepUploads: promptQueueStore.hasHeld })
+  discardBlankComposerBeforeNewChat({
+    keepUploads: source === 'history_delete' || promptQueueStore.hasHeld,
+  })
   resetComposerForChatSwitch()
   advanceBlankTabIfPending()
   openBlankChat(source)

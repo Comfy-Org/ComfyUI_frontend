@@ -11850,6 +11850,63 @@ describe('AgentPanelRoot history', () => {
         expect(queue.items).toMatchObject([{ text: 'held prompt', held: true }])
         expect(useAgentComposerStore().draft).toBe('newer draft')
       })
+
+      it('keeps a blank-chat upload in progress when deleting a chat after another fails to load', async () => {
+        workflowStore.activeWorkflow = addTab('workflows/first.json')
+        stubWorkflowBoundHistory(
+          ['First', 'Second'].map((name) =>
+            agentThread({
+              id: `th-${name.toLowerCase()}`,
+              title: `${name} chat`,
+              last_message_at: '2026-09-22T09:00:00Z',
+              workflow_id: 'wf-first',
+            }),
+          ),
+          {
+            'th-first': { workflowId: 'wf-first' },
+            'th-second': { response: async () => json(404, { error: 'gone' }) },
+          },
+        )
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (init?.method === 'DELETE')
+            return new Response(null, { status: 204 })
+          if (String(input).endsWith('/api/upload/image'))
+            return new Promise<Response>(() => {})
+          return delegate(input, init)
+        })
+        renderWithSelectedTarget()
+        await typeInComposer('draft')
+        await userEvent.upload(
+          screen.getByTestId('agent-file-input'),
+          new File(['x'], 'cat.png', { type: 'image/png' }),
+        )
+        const composer = useAgentComposerStore()
+        await vi.waitFor(() =>
+          expect(composer.attachments).toMatchObject([{ uploading: true }]),
+        )
+
+        await openFromHistory('First chat')
+        await vi.waitFor(() =>
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
+        )
+        await openFromHistory('Second chat')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBeNull(),
+        )
+        const [firstChatOptions] = within(await recentHistory()).getAllByRole(
+          'button',
+          { name: i18n.global.t('agent.chatOptions') },
+        )
+        await userEvent.click(firstChatOptions)
+        await userEvent.click(
+          await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') }),
+        )
+
+        expect(useAgentChatHistoryStore().isDeleted('th-first')).toBe(true)
+        expect(composer.draft).toBe('draft')
+        expect(composer.attachments).toMatchObject([{ name: 'cat.png' }])
+      })
     })
     it.for([
       { outcome: 'opens', answer: () => json(200, []) },
