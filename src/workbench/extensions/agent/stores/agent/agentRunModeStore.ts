@@ -1,8 +1,8 @@
-import { createEventHook, until } from '@vueuse/core'
+import { createEventHook, until, useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 
-import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { zAgentRunMode } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -24,29 +24,38 @@ const DEFAULT_PREFERENCE: AgentRunModePreference = {
   credit_limit: null,
 }
 
+function parsePreference(value: string | null): AgentRunModePreference {
+  if (value === null) return DEFAULT_PREFERENCE
+  try {
+    return zAgentRunMode.catch(DEFAULT_PREFERENCE).parse(JSON.parse(value))
+  } catch {
+    return DEFAULT_PREFERENCE
+  }
+}
+
 export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   const api = createAgentRestClient()
   clearLegacyAgentStorage()
-  const preference = useSafeLocalStorage<AgentRunModePreference>(
-    () => StorageKeys.agentRunModePreference(agentStorageScope()),
-    DEFAULT_PREFERENCE,
-    {
-      writeDefaults: false,
-      flush: 'sync',
-      serializer: {
-        read: (value) => {
-          try {
-            return zAgentRunMode
-              .catch(DEFAULT_PREFERENCE)
-              .parse(JSON.parse(value))
-          } catch {
-            return DEFAULT_PREFERENCE
-          }
-        },
-        write: JSON.stringify,
-      },
-    },
+  const storageKey = computed(() =>
+    StorageKeys.agentRunModePreference(agentStorageScope()),
   )
+  const preference = shallowRef(
+    parsePreference(safeLocalStorage.getItem(storageKey.value)),
+  )
+  let syncRevision = 0
+  watch(
+    storageKey,
+    (key) => {
+      preference.value = parsePreference(safeLocalStorage.getItem(key))
+    },
+    { flush: 'sync' },
+  )
+  useEventListener(window, 'storage', (event) => {
+    if (!safeLocalStorage.isStorageArea(event.storageArea)) return
+    if (event.key !== null && event.key !== storageKey.value) return
+    syncRevision++
+    preference.value = parsePreference(event.newValue)
+  })
   const mode = computed(() => preference.value.mode)
   const creditLimit = computed(() => preference.value.credit_limit)
   let saveRevision = 0
@@ -55,31 +64,25 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
 
   function apply(nextPreference: AgentRunModePreference): void {
     preference.value = nextPreference
-  }
-
-  function localPreference(): AgentRunModePreference {
-    const parsed = zAgentRunMode.safeParse(preference.value)
-    if (parsed.success) return parsed.data
-
-    apply(DEFAULT_PREFERENCE)
-    return DEFAULT_PREFERENCE
+    safeLocalStorage.setItem(storageKey.value, JSON.stringify(nextPreference))
   }
 
   async function load(): Promise<void> {
     const owner = agentStorageScope()
     const revision = saveRevision
     const appliedRevision = appliedSaveRevision
+    const storageRevision = syncRevision
     try {
       const serverPreference = await api.getRunMode()
       if (
         owner === agentStorageScope() &&
         revision === saveRevision &&
-        appliedRevision === appliedSaveRevision
+        appliedRevision === appliedSaveRevision &&
+        storageRevision === syncRevision
       )
         apply(serverPreference)
     } catch (error) {
       if (!(error instanceof AgentApiError && error.status === 404)) throw error
-      localPreference()
     }
   }
 
@@ -93,9 +96,11 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
       credit_limit: nextLimit,
     })
     const revision = ++saveRevision
+    const storageRevision = syncRevision
+    const isCurrent = () =>
+      owner === agentStorageScope() && storageRevision === syncRevision
     const applySaved = (savedPreference: AgentRunModePreference) => {
-      if (owner !== agentStorageScope() || revision <= appliedSaveRevision)
-        return
+      if (!isCurrent() || revision <= appliedSaveRevision) return
       appliedSaveRevision = revision
       apply(savedPreference)
       void userSaved.trigger(savedPreference)
@@ -103,15 +108,13 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     try {
       const sendGate = useAgentSendGateStore()
       if (sendGate.isSending) await until(() => sendGate.isSending).toBe(false)
-      if (owner !== agentStorageScope() || revision !== saveRevision) return
+      if (!isCurrent() || revision !== saveRevision) return
       applySaved(await api.putRunMode(next))
     } catch (error) {
       if (!(error instanceof AgentApiError && error.status === 404)) throw error
       applySaved(next)
     }
   }
-
-  localPreference()
 
   return { mode, creditLimit, load, save, onUserSaved: userSaved.on }
 })

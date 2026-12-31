@@ -242,6 +242,93 @@ describe('agentRunModeStore', () => {
     },
   )
 
+  it.for([
+    { operation: 'load', run: (store) => store.load() },
+    { operation: 'save', run: (store) => store.save('auto', null) },
+  ] satisfies {
+    operation: string
+    run: (store: ReturnType<typeof useAgentRunModeStore>) => Promise<void>
+  }[])(
+    'keeps another tab switching to ask approval during an in-flight $operation',
+    async ({ run }) => {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ mode: 'auto', credit_limit: null }),
+      )
+      let complete!: (response: Response) => void
+      vi.mocked(api.fetchApi).mockReturnValue(
+        new Promise((resolve) => {
+          complete = resolve
+        }),
+      )
+      const store = useAgentRunModeStore()
+      const saved = vi.fn()
+      store.onUserSaved(saved)
+      const pending = run(store)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalled())
+
+      const newValue = JSON.stringify({
+        mode: 'ask_approval',
+        credit_limit: null,
+      })
+      localStorage.setItem(STORAGE_KEY, newValue)
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: STORAGE_KEY,
+          newValue,
+          storageArea: localStorage,
+        }),
+      )
+      complete(jsonResponse(200, { mode: 'auto', credit_limit: null }))
+      await pending
+      await nextTick()
+
+      expect(store.mode).toBe('ask_approval')
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
+        mode: 'ask_approval',
+        credit_limit: null,
+      })
+      expect(saved).not.toHaveBeenCalled()
+    },
+  )
+
+  it('stores the latest of two saves that apply in the same tick', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      jsonResponse(404, { error: 'not found' }),
+    )
+    const store = useAgentRunModeStore()
+
+    await Promise.all([
+      store.save('auto_limited', 20),
+      store.save('auto', null),
+    ])
+    await nextTick()
+
+    expect(store.mode).toBe('auto')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
+      mode: 'auto',
+      credit_limit: null,
+    })
+  })
+
+  it('falls back to ask approval without rewriting storage when another tab clears it', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ mode: 'auto', credit_limit: null }),
+    )
+    const store = useAgentRunModeStore()
+    expect(store.mode).toBe('auto')
+
+    localStorage.clear()
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: null, storageArea: localStorage }),
+    )
+    await nextTick()
+
+    expect(store.mode).toBe('ask_approval')
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
   it('loads the server preference as the source of truth', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 }),
