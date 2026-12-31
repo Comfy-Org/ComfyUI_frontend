@@ -1656,7 +1656,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): void {
     if (owner?.isSubgraphNode() && owner.graph?.isRootGraph) {
       if ('reason' in routed && routed.reason === 'layout_drift') {
-        const input = owner.inputs.find((slot) => slot.name === event.name)
         const identity = deps.boundDoc?.()?.identity
         replaceRefusedWrite(owner, event.name, {
           previous: event.previous,
@@ -1665,17 +1664,27 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
             deps.isEnabled() &&
             deps.isDocBound() &&
             deps.boundDoc?.()?.identity === identity &&
-            deps.getGraph() === graph &&
-            graph.getNodeById(event.nodeId) === owner &&
+            deps.getGraph()?.rootGraph.id === graph.rootGraph.id &&
             deps.boundRootGraphId() === rootGraphId &&
-            input !== undefined &&
-            owner.inputs.find((slot) => slot.name === event.name) === input,
+            hostStillTakes(deps.getGraph(), event),
           replay: () => routeSetWidget(event, null),
         })
         return
       }
       replaceRefusedWrite(owner, event.name)
     }
+  }
+
+  function hostStillTakes(
+    graph: LGraph | null,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    const host = graph?.getNodeById(event.nodeId)
+    return (
+      !!host?.isSubgraphNode() &&
+      !!host.graph?.isRootGraph &&
+      host.inputs.some((slot) => slot.name === event.name)
+    )
   }
 
   function scheduledWidgetOperation(

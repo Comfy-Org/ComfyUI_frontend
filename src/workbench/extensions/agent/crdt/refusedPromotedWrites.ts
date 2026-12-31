@@ -8,20 +8,27 @@ interface RefusedWrite {
   replay: () => void
 }
 
-const writes = new WeakMap<LGraphNode, Map<string, RefusedWrite>>()
+const writes = new Map<string, Map<string, RefusedWrite>>()
+
+function hostKey(node: LGraphNode): string | null {
+  const rootGraphId = node.graph?.rootGraph.id
+  return rootGraphId === undefined ? null : `${rootGraphId}:${node.id}`
+}
 
 export function replaceRefusedWrite(
   node: LGraphNode,
   name: string,
   next?: RefusedWrite,
 ): void {
-  const pending = writes.get(node) ?? new Map<string, RefusedWrite>()
+  const key = hostKey(node)
+  if (key === null) return
+  const pending = writes.get(key) ?? new Map<string, RefusedWrite>()
   const prior = pending.get(name)
   pending.delete(name)
   if (!next) return
   if (prior?.active()) next.previous = prior.previous
   pending.set(name, next)
-  writes.set(node, pending)
+  writes.set(key, pending)
 }
 
 export function holdsRefusedWrite(
@@ -30,18 +37,21 @@ export function holdsRefusedWrite(
   value: unknown,
   { normalized }: { normalized: boolean },
 ): boolean {
-  const pending = writes.get(node)
+  const key = hostKey(node)
+  const pending = key === null ? undefined : writes.get(key)
   const write = pending?.get(name)
-  if (!pending || !write) return false
+  if (!key || !pending || !write) return false
   if (!write.active()) {
     pending.delete(name)
+    if (pending.size === 0) writes.delete(key)
+    return false
+  }
+  if (!isEqual(write.previous, value)) {
+    pending.delete(name)
+    if (pending.size === 0) writes.delete(key)
     return false
   }
   if (!normalized) return true
-  if (!isEqual(write.previous, value)) {
-    pending.delete(name)
-    return false
-  }
   queueMicrotask(() => {
     if (pending.get(name) !== write) return
     pending.delete(name)
