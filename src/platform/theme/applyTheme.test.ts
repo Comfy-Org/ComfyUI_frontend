@@ -157,6 +157,29 @@ describe('applyTheme', () => {
     ]).toEqual(['#123456', '', '#123456', '#123456', ''])
   })
 
+  it.for(['minus', 'plus', 'previous', 'next'])(
+    'draws the %s stepper glyph in the muted foreground of the current theme',
+    (glyph) => {
+      const style = document.createElement('div').style
+      const themeWithMutedForeground = (color: string) =>
+        resolveTheme({
+          ...fixtureTheme().preset,
+          colors: {
+            ...fixtureTheme().preset.colors,
+            theme: { 'muted-foreground': color },
+          },
+        })
+      const glyphImage = () =>
+        decodeURIComponent(style.getPropertyValue(`--stepper-${glyph}`))
+
+      applyTheme(themeWithMutedForeground('#abcdef'), { style })
+      expect(glyphImage()).toContain('stroke="#abcdef"')
+
+      applyTheme(themeWithMutedForeground('#fedcba'), { style })
+      expect(glyphImage()).toContain('stroke="#fedcba"')
+    },
+  )
+
   it('keeps canvas globals unchanged for a style-only target', () => {
     const previous = LiteGraph.NODE_TITLE_COLOR
     applyTheme(fixtureTheme(), { style: document.createElement('div').style })

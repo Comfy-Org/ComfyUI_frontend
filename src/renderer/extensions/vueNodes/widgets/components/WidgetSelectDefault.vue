@@ -26,7 +26,7 @@
         @click="stepOption(-1)"
       >
         <i
-          class="icon-[lucide--chevron-left]"
+          class="size-4 shrink-0 bg-(image:--stepper-previous) bg-contain"
           data-part="widget-stepper-icon"
           aria-hidden="true"
         />
@@ -106,7 +106,7 @@
             @click="stepOption(1)"
           >
             <i
-              class="icon-[lucide--chevron-right]"
+              class="size-4 shrink-0 bg-(image:--stepper-next) bg-contain"
               data-part="widget-stepper-icon"
               aria-hidden="true"
             />

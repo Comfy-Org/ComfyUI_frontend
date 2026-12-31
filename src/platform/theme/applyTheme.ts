@@ -23,6 +23,13 @@ const THEME_ALIASED_LEGACY_KEYS: ReadonlySet<string> = new Set([
   'content-hover-fg',
 ])
 
+const STEPPER_GLYPH_PATHS = {
+  minus: 'M5 12h14',
+  plus: 'M5 12h14m-7-7v14',
+  previous: 'm15 18l-6-6l6-6',
+  next: 'm9 18l6-6l-6-6',
+}
+
 type ThemeTarget = {
   style: CSSStyleDeclaration
   canvas?: LGraphCanvas
@@ -41,6 +48,16 @@ function applyCssTokens(theme: Theme, style: CSSStyleDeclaration) {
     `${theme.preset.colors.litegraph_base.NODE_WIDGET_GAP}px`,
   )
   style.colorScheme = theme.colorScheme
+}
+
+function applyStepperGlyphs(color: string, style: CSSStyleDeclaration) {
+  for (const [name, path] of Object.entries(STEPPER_GLYPH_PATHS)) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="none" stroke="${color}" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${path}"/></svg>`
+    style.setProperty(
+      `--stepper-${name}`,
+      `url("data:image/svg+xml,${encodeURIComponent(svg)}")`,
+    )
+  }
 }
 
 function applyLegacyCssVars(theme: Theme, target: ThemeTarget) {
@@ -123,6 +140,7 @@ export function applyTheme(theme: Theme, target: ThemeTarget) {
     applyCanvasColors(theme, target.canvas, wallpaper)
   }
   applyCssTokens(theme, target.style)
+  applyStepperGlyphs(theme.cssTokens['muted-foreground'] ?? '', target.style)
   applyDataTypeColors(theme, target)
   applyLegacyCssVars(theme, target)
   target.canvas?.setDirty(true, true)

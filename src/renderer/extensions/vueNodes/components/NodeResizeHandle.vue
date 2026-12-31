@@ -20,7 +20,7 @@ const { t } = useI18n()
     :aria-label="t(handle.i18nKey)"
     :class="
       cn(
-        'pointer-events-auto absolute z-30 size-5 touch-none opacity-0 group-hover/node:opacity-100 focus-visible:outline-2 focus-visible:outline-white/40',
+        'pointer-events-auto absolute z-30 size-5 touch-none focus-visible:outline-2 focus-visible:outline-white/40',
         handle.positionClasses,
         handle.cursorClass,
       )
@@ -31,7 +31,12 @@ const { t } = useI18n()
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 12 12"
-      :class="cn('absolute size-2/5', handle.svgPositionClasses)"
+      :class="
+        cn(
+          'absolute size-2/5 [stroke-opacity:0] group-hover/node:[stroke-opacity:1]',
+          handle.svgPositionClasses,
+        )
+      "
     >
       <path
         d="M11 1L1 11M11 6L6 11"

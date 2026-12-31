@@ -45,6 +45,22 @@ test.describe('Vue Node Selection', { tag: '@vue-nodes' }, () => {
     })
   }
 
+  test('clicking the canvas right beside a selected node deselects it', async ({
+    comfyPage,
+  }) => {
+    const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+    await node.header.click()
+    await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
+
+    const box = await node.boundingBox()
+    assert(box, 'KSampler must be visible')
+    await comfyPage.page.mouse.click(
+      box.x + box.width / 2,
+      box.y + box.height + 10,
+    )
+    await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
+  })
+
   test('should select all nodes with ctrl+a', async ({ comfyPage }) => {
     await expect
       .poll(() => comfyPage.vueNodes.getNodeCount())

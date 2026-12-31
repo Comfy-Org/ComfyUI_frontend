@@ -27,7 +27,10 @@
           tabindex="-1"
           @click="stepTo(modelValue - step)"
         >
-          <i class="icon-[lucide--minus]" data-part="widget-stepper-icon" />
+          <i
+            class="size-4 shrink-0 bg-(image:--stepper-minus) bg-contain"
+            data-part="widget-stepper-icon"
+          />
         </Button>
         <slot name="label" />
         <slot name="between" />
@@ -72,7 +75,10 @@
           tabindex="-1"
           @click="stepTo(modelValue + step)"
         >
-          <i class="icon-[lucide--plus]" data-part="widget-stepper-icon" />
+          <i
+            class="size-4 shrink-0 bg-(image:--stepper-plus) bg-contain"
+            data-part="widget-stepper-icon"
+          />
         </Button>
       </div>
     </TooltipTrigger>

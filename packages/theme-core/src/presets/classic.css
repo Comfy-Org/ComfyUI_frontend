@@ -171,7 +171,9 @@
     }
 
     [data-part='widget-stepper-icon'] {
-      mask-image: url('../../../design-system/src/icons/play.svg');
+      background: currentColor;
+      mask: url('../../../design-system/src/icons/play.svg') center / contain
+        no-repeat;
       width: calc(var(--spacing) * 2.5);
       height: calc(var(--spacing) * 2.5);
     }
