@@ -325,12 +325,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     () => enabled.value && isOpen.value && !restoredOpenHeld.value,
   )
 
+  watch([isVisible, hasEverOpened], ([visible, seen]) => {
+    if (visible && !seen) hasEverOpened.value = true
+  })
+
   watch(isVisible, (visible) => {
     if (!visible) {
       openedAt = null
       return
     }
-    hasEverOpened.value = true
     if (openedAt !== null) return
     startOpenEpoch()
     useTelemetry()?.trackAgentPanelOpened({
