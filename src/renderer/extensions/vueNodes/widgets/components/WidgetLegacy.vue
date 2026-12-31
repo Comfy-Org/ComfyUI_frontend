@@ -1,3 +1,7 @@
+<script lang="ts">
+const widgetDrawCallbacks = new WeakMap<IBaseWidget, Set<() => void>>()
+</script>
+
 <script setup lang="ts">
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -66,7 +70,7 @@ const overdraw = computed(() => {
 })
 
 function bindWidget() {
-  if (widgetInstance) widgetInstance.triggerDraw = () => {}
+  if (widgetInstance) widgetDrawCallbacks.get(widgetInstance)?.delete(draw)
   pointer?.reset()
 
   const resolved = findLegacyWidget()
@@ -84,7 +88,15 @@ function bindWidget() {
         this.triggerDraw?.()
       },
     )
-  widgetInstance.triggerDraw = draw
+  let callbacks = widgetDrawCallbacks.get(widgetInstance)
+  if (!callbacks) {
+    const drawCallbacks = new Set<() => void>()
+    widgetDrawCallbacks.set(widgetInstance, drawCallbacks)
+    widgetInstance.triggerDraw = () =>
+      drawCallbacks.forEach((redraw) => redraw())
+    callbacks = drawCallbacks
+  }
+  callbacks.add(draw)
   draw()
 }
 
@@ -103,7 +115,7 @@ watch(
   { flush: 'post' },
 )
 onBeforeUnmount(() => {
-  if (widgetInstance) widgetInstance.triggerDraw = () => {}
+  if (widgetInstance) widgetDrawCallbacks.get(widgetInstance)?.delete(draw)
 })
 
 whenever(() => !canvasStore.linearMode, bindWidget)
