@@ -667,6 +667,43 @@ describe('LGraphNode', () => {
     },
   )
 
+  it('leaves audio output to the audio player widget on PreviewAudio', () => {
+    const rootGraph: Record<string, unknown> = {
+      id: 'graph-test',
+      getNodeById: () => mockData.mockLgraphNode,
+      subgraphs: new Map(),
+    }
+    rootGraph.rootGraph = rootGraph
+    useCanvasStore().currentGraph = fromAny(rootGraph)
+    mockData.mockLgraphNode = {
+      ...baseLgraphNodeMock,
+      graph: rootGraph,
+      constructor: {
+        comfyClass: 'PreviewAudio',
+        nodeData: { isCoreNode: true },
+      },
+    }
+    useWidgetValueStore().registerWidget(
+      widgetId('graph-test', mockNodeData.id, 'audioUI'),
+      { type: 'audioUI', value: '', options: {} },
+    )
+    const outputs = seedNodeOutputs([])
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
+      audio: [{ filename: 'preview.flac', type: 'temp' }],
+    })
+
+    renderLGraphNode({
+      nodeData: {
+        ...mockNodeData,
+        graphId: 'graph-test',
+        type: 'PreviewAudio',
+      },
+    })
+
+    expect(screen.getByTestId('node-widgets')).toHaveTextContent('audioUI')
+    expect(screen.queryByTestId('node-content')).not.toBeInTheDocument()
+  })
+
   it('resolves a replacement graph node when node state is rebuilt with the same id', async () => {
     mockData.mockLgraphNode = {
       ...baseLgraphNodeMock,

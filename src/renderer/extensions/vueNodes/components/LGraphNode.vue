@@ -1141,12 +1141,21 @@ const showAdvancedInputsButton = computed(() => {
   return hasAdvancedWidgets && !alwaysShowAdvanced
 })
 
-const VIDEO_PREVIEW_WIDGET_TYPES = new Set(['videoedit', 'videoconcat'])
+const MEDIA_TYPE_SHOWN_BY_WIDGET_TYPE = new Map<string, NodeMediaPart['type']>([
+  ['videoedit', 'video'],
+  ['videoconcat', 'video'],
+  ['audioUI', 'audio'],
+])
 
-const hasVideoPreviewWidget = computed(() =>
-  widgetIds.value.some((id) =>
-    VIDEO_PREVIEW_WIDGET_TYPES.has(widgetValueStore.getWidget(id)?.type ?? ''),
-  ),
+const mediaTypesShownByWidgets = computed(
+  () =>
+    new Set(
+      renderedWidgetIds.value.map((id) =>
+        MEDIA_TYPE_SHOWN_BY_WIDGET_TYPE.get(
+          widgetValueStore.getWidget(id)?.type ?? '',
+        ),
+      ),
+    ),
 )
 
 const nodeMediaParts = computed((): NodeMediaPart[] => {
@@ -1165,8 +1174,7 @@ const nodeMediaParts = computed((): NodeMediaPart[] => {
 
   return nodePreview(node).filter(
     (part): part is NodeMediaPart =>
-      part.kind === 'media' &&
-      !(part.type === 'video' && hasVideoPreviewWidget.value),
+      part.kind === 'media' && !mediaTypesShownByWidgets.value.has(part.type),
   )
 })
 
