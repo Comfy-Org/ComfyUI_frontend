@@ -11,6 +11,7 @@ import { i18n } from '@/i18n'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { api } from '@/scripts/api'
+import { initializeApiKeyTeamWorkspace } from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
 import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -21,6 +22,7 @@ import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types
 import DockedAgentPanel from './DockedAgentPanel.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 const billingContext = useBillingContext()
@@ -195,6 +197,28 @@ describe('DockedAgentPanel', () => {
       '/agent/run-mode',
       expect.objectContaining({ method: 'GET' }),
     )
+  })
+
+  it('shows the server run mode when the workspace resolves during the first load', async () => {
+    let completeFirstLoad!: (response: Response) => void
+    fetchApi
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          completeFirstLoad = resolve
+        }),
+      )
+      .mockImplementation(async () =>
+        jsonResponse(200, { mode: 'auto', credit_limit: null }),
+      )
+    openPanel()
+    renderPanel()
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledOnce())
+
+    await initializeApiKeyTeamWorkspace('ws-team')
+    completeFirstLoad(jsonResponse(200, { mode: 'auto', credit_limit: null }))
+
+    const runMode = useAgentRunModeStore()
+    await vi.waitFor(() => expect(runMode.mode).toBe('auto'))
   })
 
   it('reports non-404 run mode load failures', async () => {

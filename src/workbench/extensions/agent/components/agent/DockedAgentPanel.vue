@@ -70,6 +70,7 @@ import {
   onBeforeUnmount,
   onErrorCaptured,
   ref,
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -78,6 +79,7 @@ import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/com
 import { useAgentPanelRenderStore } from '@/workbench/extensions/agent/stores/agent/agentPanelRenderStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 import AgentPanelLoading from './AgentPanelLoading.vue'
 
@@ -197,12 +199,18 @@ useWorkspaceInsetRight(() =>
 )
 const agentRunModeStore = useAgentRunModeStore()
 
-void agentRunModeStore.load().catch((error: unknown) => {
-  reportError(error, {
-    surface: 'agent',
-    errorType: 'agent_run_mode_load_failure',
-  })
-})
+watch(
+  agentStorageScope,
+  () => {
+    void agentRunModeStore.load().catch((error: unknown) => {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_run_mode_load_failure',
+      })
+    })
+  },
+  { immediate: true },
+)
 
 const isResizing = ref(false)
 let resizeStartX = 0
