@@ -4,6 +4,7 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { getLegacyWorkflowId } from '@comfyorg/graph-model/workflowId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { withTimeout } from 'es-toolkit'
 import { markRaw, shallowRef, toRaw } from 'vue'
 import type { Raw, ShallowRef } from 'vue'
 
@@ -15,7 +16,10 @@ import {
   bindCanvasTracker,
   isCanvasOwner,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { UserFile } from '@/platform/workflow/management/stores/userFile'
+import {
+  readUserFileContent,
+  UserFile,
+} from '@/platform/workflow/management/stores/userFile'
 import type { UserFileSaveOptions } from '@/platform/workflow/management/stores/userFile'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
@@ -390,22 +394,27 @@ async function loadStoredWorkflowContent(
   workflow: ComfyWorkflow,
   runtime: WorkflowRuntime,
   force: boolean,
-  loadUserData: () => Promise<unknown>,
+  contentTimeoutMs?: number,
 ): Promise<void> {
-  if (workflow.isTemporary || (!force && workflow.content !== null)) {
-    await loadUserData()
-    return
+  if (workflow.isTemporary || (!force && workflow.content !== null)) return
+
+  // Only publish a winning read. A timed-out response must never seed the
+  // scan cache or overwrite a subsequent manual open.
+  const read = async () => {
+    const remote = await runtime.loadRemote?.(workflow)
+    if (remote) return remote
+    return { content: await readUserFileContent(workflow.path) }
   }
   workflow.isLoading = true
   try {
-    const remote = await runtime.loadRemote?.(workflow)
-    if (!remote) {
-      await loadUserData()
-      return
-    }
-    workflow.content = remote.content
-    workflow.originalContent = remote.content
-    workflow.lastModified = remote.lastModified
+    const result =
+      contentTimeoutMs === undefined
+        ? await read()
+        : await withTimeout(read, contentTimeoutMs)
+    workflow.content = result.content
+    workflow.originalContent = result.content
+    if ('lastModified' in result && typeof result.lastModified === 'number')
+      workflow.lastModified = result.lastModified
   } finally {
     workflow.isLoading = false
   }
@@ -539,7 +548,10 @@ export class ComfyWorkflow extends UserFile {
    * @param force Whether to force loading the content even if it is already loaded.
    * @returns this
    */
-  override load({ force = false }: { force?: boolean } = {}): Promise<
+  override load({
+    force = false,
+    contentTimeoutMs,
+  }: { force?: boolean; contentTimeoutMs?: number } = {}): Promise<
     this & LoadedComfyWorkflow
   > {
     const key = toRaw(this)
@@ -556,9 +568,7 @@ export class ComfyWorkflow extends UserFile {
           ? readUsableDraft(runtime, this)
           : null
 
-      await loadStoredWorkflowContent(this, runtime, force, () =>
-        super.load({ force }),
-      )
+      await loadStoredWorkflowContent(this, runtime, force, contentTimeoutMs)
 
       const initialState = parseStoredWorkflow(this)
       const previousTracker = this.changeTracker

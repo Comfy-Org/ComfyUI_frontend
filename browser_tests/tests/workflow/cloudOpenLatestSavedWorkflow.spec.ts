@@ -1,7 +1,9 @@
+import missingNodes from '@e2e/assets/missing/missing_nodes.json' with { type: 'json' }
 import {
   cloudAppFixture as test,
   waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { deferred } from '@e2e/fixtures/utils/agentDeferred'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -136,3 +138,65 @@ test(
     }
   },
 )
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25958#discussion_r5104284264
+async function reopenAndSwitch(page: Page, timing: 'pending' | 'late') {
+  const release = deferred<void>()
+  await mockCloudBoot(page, {
+    features: { open_latest_saved_workflow_enabled: true },
+    settings: RETURNING_USER_SETTINGS,
+  })
+  await mockSavedWorkflows(page)
+  const url = '**/api/userdata/*newest-flow.json*'
+  await page.route(url, (route) => route.fulfill(jsonRoute(missingNodes)))
+  await page.route(
+    url,
+    async (route) => {
+      await release.promise
+      await route.fulfill(jsonRoute(missingNodes))
+    },
+    { times: 1 },
+  )
+  await bootCloud(page)
+  const started = page.waitForRequest(url)
+  await page.goto(APP_URL)
+  try {
+    const request = await started
+    await expect(page.getByTestId('app-loading-overlay')).toBeHidden({
+      timeout: 8000,
+    })
+    if (timing === 'late') {
+      release.resolve()
+      await (await request.response())?.finished()
+    }
+    const sidebar = new WorkflowsSidebarTab(page)
+    await sidebar.openSavedWorkflow('newest-flow')
+    await expect(
+      page.getByRole('tab', { name: 'newest-flow' }),
+    ).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('error-overlay')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await sidebar.getPersistedItem('older-flow').click()
+    await expect(page.getByRole('tab', { name: 'older-flow' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    release.resolve()
+    await (await request.response())?.finished()
+  } finally {
+    release.resolve()
+  }
+}
+
+for (const timing of ['pending', 'late'] as const) {
+  test(
+    `manual reopen after a ${timing} startup read`,
+    { tag: '@cloud' },
+    async ({ page }) => {
+      await reopenAndSwitch(page, timing)
+      await expect(
+        page.getByRole('tab', { name: 'older-flow' }),
+      ).toHaveAttribute('aria-selected', 'true')
+    },
+  )
+}
