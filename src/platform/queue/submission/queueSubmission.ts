@@ -483,17 +483,22 @@ export class QueueSubmission {
         useApiKeyAuthStore().isAuthenticated
       // A local run only needs the account token for partner nodes; a stale
       // workspace sign-in must not block a local-only workflow.
-      const runNeedsAccountToken =
-        isCloud ||
-        this.queueItems.some(
-          ({ queueingGraph }) => partnerNodesIn(queueingGraph).length > 0,
-        )
+      const hasPartnerNodes = this.queueItems.some(
+        ({ queueingGraph }) => partnerNodesIn(queueingGraph).length > 0,
+      )
       if (
-        runNeedsAccountToken &&
+        (isCloud || hasPartnerNodes) &&
         executionWorkspaceId &&
         !comfyOrgAuthToken &&
         !isApiKeySessionExecution
       ) {
+        reportError(new Error('Run refused: no account token for workspace'), {
+          surface: 'auth',
+          errorType: 'queue_refused_missing_account_token',
+          level: 'warning',
+          sentryMode: 'once_per_page',
+          tags: { hasPartnerNodes, desktopHostAuth },
+        })
         useDialogService().showErrorDialog(
           new Error(t('toastMessages.userNotAuthenticated')),
           {

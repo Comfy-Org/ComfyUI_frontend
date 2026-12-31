@@ -5299,10 +5299,19 @@ describe('ComfyApp', () => {
         )
         const queuePrompt = vi.spyOn(api, 'queuePrompt')
         const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
+        vi.mocked(reportError).mockClear()
 
         await expect(app.queuePrompt(0)).resolves.toBe(false)
         expect(queuePrompt).not.toHaveBeenCalled()
         expect(showDialog).toHaveBeenCalledOnce()
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            surface: 'auth',
+            errorType: 'queue_refused_missing_account_token',
+            tags: expect.objectContaining({ hasPartnerNodes: true }),
+          }),
+        )
       })
     })
 
