@@ -1,4 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
   autogrowHandWiredLinkTest as test,
   GPT_NODE_ID,
@@ -198,12 +199,14 @@ test.describe(
         .poll(() => hostSocket.humanOpOutcomes().length)
         .toBeGreaterThan(0)
       const target = toNodeId(GPT_NODE_ID)
-      const slot = await page.evaluate(
+      const { slot, disconnected } = await page.evaluate(
         ({ target, name }) => {
           const node = window.app!.graph.getNodeById(target)!
           const index = node.inputs.findIndex((input) => input.name === name)
           node.disconnectInput(index)
-          return index
+          // Autogrow packs image_2 into the gap on the next animation frame.
+          // Capture the empty input before waiting for the disconnect batch.
+          return { slot: index, disconnected: window.app!.graph.serialize() }
         },
         { target, name: IMAGE_1_NAME },
       )
@@ -212,9 +215,6 @@ test.describe(
           hostSocket.heldClientOps().some((op) => op.op === 'disconnect'),
         )
         .toBe(true)
-      const disconnected = await page.evaluate(
-        async () => (await window.app!.graphToPrompt()).workflow,
-      )
       await page.evaluate(
         ({ source, target, slot }) => {
           const graph = window.app!.graph
@@ -230,7 +230,7 @@ test.describe(
           .activeWorkflow
         if (!active) throw new Error('No active workflow')
         await app.loadGraphData(workflow, true, true, active)
-      }, disconnected)
+      }, zComfyWorkflow.parse(disconnected))
       await expect(output).not.toHaveClass(/lg-slot--connected/)
       hostSocket.releaseHeldClientOps()
       await expect
@@ -240,16 +240,27 @@ test.describe(
         .toBe(true)
       hostSocket.releaseEveryHeldClientOp()
       await expect(output).toHaveClass(/lg-slot--connected/, { timeout: 10000 })
-      await saveAndReopen(page, [
+      const expected = [
         { name: IMAGE_1_NAME, originNodeId: String(SOURCE_AGENT_ID) },
-      ])
-      await expect(output).toHaveClass(/lg-slot--connected/)
-      await expect
-        .poll(async () => (await ctx.readImageInputs())[0])
-        .toEqual({
-          name: IMAGE_1_NAME,
-          originNodeId: String(SOURCE_AGENT_ID),
-        })
+        { name: IMAGE_2_NAME, originNodeId: String(SOURCE_HAND_ID) },
+      ]
+      const checkCables = async () => {
+        await expect(output).toHaveClass(/lg-slot--connected/)
+        await expect(
+          vueNodes.getOutputSlotRow(String(SOURCE_HAND_ID), 0),
+        ).toHaveClass(/lg-slot--connected/)
+        for (const index of [1, 2]) {
+          await expect(
+            vueNodes.getInputSlotRow(ctx.gptNodeId, index),
+          ).toHaveClass(/lg-slot--connected/)
+        }
+        await expect
+          .poll(ctx.readImageInputs)
+          .toEqual([...expected, { name: IMAGE_3_NAME, originNodeId: null }])
+      }
+      await checkCables()
+      await saveAndReopen(page, expected)
+      await checkCables()
     })
   },
 )
