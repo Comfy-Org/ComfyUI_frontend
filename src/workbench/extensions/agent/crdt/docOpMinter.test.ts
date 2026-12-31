@@ -1320,54 +1320,132 @@ describe('attachDocOpMinter', () => {
       storedSerialize: true,
       expectedOps: []
     }
-  ])('reports $name once across separate writes', async ({
-    liveSerialize,
-    storedSerialize,
-    expectedOps
-  }) => {
-    const { source } = seedGraph(graph)
-    const widget = source.widgets![0]
-    const stored = useWidgetValueStore().getWidget(
-      widgetId(graph.id, source.id, widget.name)
+  ])(
+    'reports $name once across separate writes',
+    async ({ liveSerialize, storedSerialize, expectedOps }) => {
+      const { source } = seedGraph(graph)
+      const widget = source.widgets![0]
+      const stored = useWidgetValueStore().getWidget(
+        widgetId(graph.id, source.id, widget.name)
+      )
+      assert.exists(stored)
+      stored.serialize = storedSerialize
+      widget.serialize = liveSerialize
+
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId: graph.id,
+        nodeId: source.id,
+        name: 'steps',
+        value: 21,
+        previous: 20
+      })
+      await afterFlush()
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId: graph.id,
+        nodeId: source.id,
+        name: 'steps',
+        value: 22,
+        previous: 21
+      })
+      await afterFlush()
+
+      expect(minted.map(({ op }) => op)).toEqual(expectedOps)
+      const reports = vi
+        .mocked(reportError)
+        .mock.calls.filter(
+          ([, metadata]) =>
+            metadata.errorType === 'agent_crdt_widget_serialize_drift'
+        )
+      expect(reports).toHaveLength(1)
+      expect(reports[0]?.[1].context).toEqual({
+        graphId: graph.id,
+        nodeId: source.id,
+        widget: 'steps',
+        liveSerialize: liveSerialize ?? null,
+        storedSerialize
+      })
+    }
+  )
+
+  it('reports distinct widgets whose node IDs and names contain colons', async () => {
+    const first = new TestSource()
+    const firstWidget = first.addWidget('number', 'value', 20, () => {})
+    first.id = toNodeId('node:7')
+    graph.add(first)
+    const second = new TestSource()
+    const secondWidget = second.addWidget('number', '7:value', 30, () => {})
+    second.id = toNodeId('node')
+    graph.add(second)
+
+    const store = useWidgetValueStore()
+    const firstStored = store.getWidget(widgetId(graph.id, first.id, 'value'))
+    const secondStored = store.getWidget(
+      widgetId(graph.id, second.id, '7:value')
     )
-    assert.exists(stored)
-    stored.serialize = storedSerialize
-    widget.serialize = liveSerialize
+    assert.exists(firstStored)
+    assert.exists(secondStored)
+    firstStored.serialize = false
+    secondStored.serialize = false
+    firstWidget.serialize = true
+    secondWidget.serialize = true
+    await afterFlush()
 
     emitGraphIntent({
       type: 'set_widget',
       graphId: graph.id,
-      nodeId: source.id,
-      name: 'steps',
+      nodeId: first.id,
+      name: 'value',
       value: 21,
       previous: 20
     })
-    await afterFlush()
     emitGraphIntent({
       type: 'set_widget',
       graphId: graph.id,
-      nodeId: source.id,
-      name: 'steps',
-      value: 22,
-      previous: 21
+      nodeId: second.id,
+      name: '7:value',
+      value: 31,
+      previous: 30
     })
     await afterFlush()
 
-    expect(minted.map(({ op }) => op)).toEqual(expectedOps)
+    expect(minted).toEqual([
+      expect.objectContaining({ op: 'add_node', node_id: first.id }),
+      expect.objectContaining({ op: 'add_node', node_id: second.id }),
+      expect.objectContaining({
+        op: 'set_widget',
+        node_id: first.id,
+        widget: 'value'
+      }),
+      expect.objectContaining({
+        op: 'set_widget',
+        node_id: second.id,
+        widget: '7:value'
+      })
+    ])
     const reports = vi
       .mocked(reportError)
       .mock.calls.filter(
         ([, metadata]) =>
           metadata.errorType === 'agent_crdt_widget_serialize_drift'
       )
-    expect(reports).toHaveLength(1)
-    expect(reports[0]?.[1].context).toEqual({
-      graphId: graph.id,
-      nodeId: source.id,
-      widget: 'steps',
-      liveSerialize: liveSerialize ?? null,
-      storedSerialize
-    })
+    expect(reports.map(([, metadata]) => metadata.context)).toEqual([
+      {
+        graphId: graph.id,
+        nodeId: first.id,
+        widget: 'value',
+        liveSerialize: true,
+        storedSerialize: false
+      },
+      {
+        graphId: graph.id,
+        nodeId: second.id,
+        widget: '7:value',
+        liveSerialize: true,
+        storedSerialize: false
+      }
+    ])
   })
 
   it('reports a serialize disagreement while filtering an add-node snapshot', async () => {

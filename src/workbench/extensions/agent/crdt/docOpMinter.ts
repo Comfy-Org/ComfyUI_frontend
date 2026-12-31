@@ -474,7 +474,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     storedSerialize: boolean | undefined
   ): void {
     reportOnce(
-      `widget_serialize:${graphId}:${String(nodeId)}:${name}`,
+      `widget_serialize:${widgetId(graphId, nodeId, name)}`,
       `Widget ${name} on node ${String(nodeId)} has a live serialize flag that disagrees with its registered metadata`,
       'agent_crdt_widget_serialize_drift',
       {
