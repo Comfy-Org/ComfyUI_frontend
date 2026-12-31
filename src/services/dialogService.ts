@@ -200,7 +200,7 @@ export const useDialogService = (): CoreDialogService => {
     const filename =
       'fileName' in error
         ? (error.fileName as string)
-        : throwingFrame(error.stack)?.match(/(\/extensions\/[^\s:]*?\.js)/)?.[1]
+        : throwingFrame(error.stack)?.match(/(\/extensions\/[^\s:]*\.js)/)?.[1]
 
     const extensionFile = filename
       ? filename.substring(filename.indexOf('/extensions/'))
