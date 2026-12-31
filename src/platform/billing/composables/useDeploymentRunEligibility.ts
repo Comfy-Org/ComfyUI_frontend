@@ -18,11 +18,12 @@ import { useProjectPermissions } from '@/platform/workspace/projects/useProjectP
 type CapabilityRead = Partial<BillingCapabilitiesResponse>
 
 function deniedOnlyForAllowance(response: CapabilityRead) {
-  return (
+  return pendingServerFact(
+    'BE-30471',
     response.capabilities?.can_run_workflows === false &&
-    response.denied_reasons?.can_run_workflows === 'free_tier_exhausted' &&
-    (response.payment_recovery_available === undefined ||
-      response.payment_recovery_available === false)
+      response.denied_reasons?.can_run_workflows === 'free_tier_exhausted' &&
+      (response.payment_recovery_available === undefined ||
+        response.payment_recovery_available === false),
   )
 }
 
@@ -135,10 +136,13 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
       if (!(remaining > 0)) return
       expiresAt = Date.now() + remaining
       allowed.value = true
-      const timer = setTimeout(() => {
-        allowed.value = false
-        if (remaining >= 5_000) invalidate()
-      }, Math.min(remaining, 3_600_000))
+      const timer = setTimeout(
+        () => {
+          allowed.value = false
+          if (remaining >= 5_000) invalidate()
+        },
+        Math.min(remaining, 3_600_000),
+      )
       onCleanup(() => clearTimeout(timer))
     },
     { immediate: true, flush: 'sync' },

@@ -200,9 +200,7 @@ function useBillingContextInternal(): BillingContext {
   const showsSubscribeToRunPrompt = computed<boolean>(() =>
     pendingServerFact(
       'BE-30471',
-      isInitialized.value &&
-        !canRunWorkflows.value &&
-        !canRunDeployment?.value,
+      isInitialized.value && !canRunWorkflows.value && !canRunDeployment?.value,
     ),
   )
 

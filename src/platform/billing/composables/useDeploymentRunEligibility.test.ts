@@ -131,8 +131,9 @@ describe('Run on a Free deployment', () => {
     setSubscription(true)
     setAllowance(0)
     vi.mocked(graphCreditsBadges).mockReturnValue([])
-    useBillingCapabilities().runWorkflowsDenial =
-      runWorkflowsDenialFact('free_tier_exhausted')
+    useBillingCapabilities().runWorkflowsDenial = runWorkflowsDenialFact(
+      'free_tier_exhausted',
+    )
     read.mockResolvedValue(answer())
   })
 
