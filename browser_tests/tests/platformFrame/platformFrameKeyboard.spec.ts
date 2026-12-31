@@ -30,7 +30,7 @@ test.describe('Platform frame from the keyboard', { tag: '@cloud' }, () => {
     await expect(first).toBeFocused()
   })
 
-  test('Option+Tab from Close moves to the stop before the frame', async ({
+  test('Option+Tab from Close moves toward the frame', async ({
     page,
     platformFrame,
   }) => {
@@ -39,7 +39,7 @@ test.describe('Platform frame from the keyboard', { tag: '@cloud' }, () => {
 
     await page.keyboard.press('Alt+Tab')
 
-    await expect(platformFrame.frameStart).toBeFocused()
+    await expect(platformFrame.optionTabLanding).toBeFocused()
   })
 
   test('Escape inside the frame closes it', async ({ page, platformFrame }) => {

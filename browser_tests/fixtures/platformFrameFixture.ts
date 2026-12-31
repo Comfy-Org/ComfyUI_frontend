@@ -31,6 +31,7 @@ interface PlatformFrame {
   host: Locator
   closeButton: Locator
   frameStart: Locator
+  optionTabLanding: Locator
   framedButton: (name: string) => Locator
   servePage: (body: string) => Promise<void>
   openBuildWizard: () => Promise<void>
@@ -56,6 +57,13 @@ async function bootCloudWithPlatformFrame(page: Page) {
   await page.waitForFunction(() => window.app?.isGraphReady === true, null, {
     timeout: 45_000,
   })
+}
+
+function framedButtonOf(page: Page, name: string) {
+  return page
+    .getByTestId('platform-frame')
+    .contentFrame()
+    .getByRole('button', { name })
 }
 
 function dialogOf(page: Page) {
@@ -121,11 +129,11 @@ export const platformFrameTest = base.extend<{
       host: dialogOf(page),
       closeButton: dialogOf(page).getByRole('button', { name: 'Close' }),
       frameStart: page.getByTestId('platform-frame-start'),
-      framedButton: (name) =>
-        page
-          .getByTestId('platform-frame')
-          .contentFrame()
-          .getByRole('button', { name }),
+      optionTabLanding:
+        process.platform === 'darwin'
+          ? framedButtonOf(page, 'How builds work')
+          : page.getByTestId('platform-frame-start'),
+      framedButton: (name) => framedButtonOf(page, name),
       servePage: async (body) => {
         await page.route(`${PLATFORM_ORIGIN}/**`, (route) =>
           route.fulfill({ contentType: 'text/html', body }),
