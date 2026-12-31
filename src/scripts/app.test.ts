@@ -3649,6 +3649,23 @@ describe('ComfyApp', () => {
       return workflow
     }
 
+    it('submits a local root graph when no workflow tab is active', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
+      prepareEmptyPromptQueue()
+      useWorkflowStore().activeWorkflow = null
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: { '1': { class_type: 'SaveImage', inputs: {} } },
+      })
+      const post = vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: 'root-graph-job',
+      })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+      expect(post).toHaveBeenCalledOnce()
+      expect(post.mock.calls[0][2]).not.toHaveProperty('workflowInstanceId')
+    })
+
     function prepareVisibleImageRunRefusal() {
       const graph = new LGraph()
       const node = new LGraphNode('SaveImage')

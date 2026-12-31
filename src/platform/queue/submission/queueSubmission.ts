@@ -513,8 +513,7 @@ export class QueueSubmission {
             stoppedOnWorkflowChange = true
             break
           }
-          const queuedWorkflow = useWorkspaceStore().workflow
-            .activeWorkflow as ComfyWorkflow
+          const queuedWorkflow = useWorkspaceStore().workflow.activeWorkflow
           const queuedCloudWorkflow = projectWorkflowRunIds(queuedWorkflow)
           let executionContext: ExecutionContext | undefined
           let submissionAccepted = false
@@ -648,8 +647,12 @@ export class QueueSubmission {
                 previewMethod,
                 promptId: submission?.promptId,
                 cloudWorkflow: queuedCloudWorkflow,
+                ...(!isCloud &&
+                  queuedWorkflow && {
+                    workflowInstanceId: queuedWorkflow.instanceId,
+                  }),
                 workflowPath: isCloud
-                  ? lineageWorkflowPath(queuedWorkflow)
+                  ? lineageWorkflowPath(queuedWorkflow ?? undefined)
                   : undefined,
               },
             )
@@ -681,7 +684,7 @@ export class QueueSubmission {
               )
             queueResultOverride = null
             try {
-              if (res.prompt_id) {
+              if (res.prompt_id && queuedWorkflow) {
                 executionStore.storeJob({
                   id: res.prompt_id,
                   nodes: Object.keys(output),

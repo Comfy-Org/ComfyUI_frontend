@@ -28,7 +28,10 @@ export type JobId = string
  * `tsconfig.types.json`, so this reference is inlined rather than emitted as an
  * import of a private package that an external consumer could not resolve.
  */
-type StampedWorkflowId = { workflow_id?: PromptWorkflowMetadata[string] }
+type StampedWorkflowId = {
+  workflow_id?: PromptWorkflowMetadata[string]
+  workflow_instance_id?: PromptWorkflowMetadata[string]
+}
 
 export const zResultItem = z.object({
   filename: z.string().optional(),
