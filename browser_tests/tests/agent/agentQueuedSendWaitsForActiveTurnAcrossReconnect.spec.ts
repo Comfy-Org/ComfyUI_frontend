@@ -1,6 +1,12 @@
 import { agentConsentAccountSwitchTest } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import {
+  agentThreadPage,
+  agentThreadSummary,
+  agentUserTranscript,
+} from '@e2e/fixtures/data/agent/agentThreadList'
+import { deferred } from '@e2e/fixtures/utils/agentDeferred'
 import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -125,6 +131,23 @@ async function serveRunningTranscript(
   })
 }
 
+async function reconnectSession(page: Page) {
+  await answerSocketHandshakes(page)
+  const key = await page.evaluate(
+    () =>
+      Object.keys(localStorage).find((k) =>
+        k.startsWith('firebase:authUser:'),
+      ) ?? '',
+  )
+  expect(key).not.toBe('')
+  await inAnotherTab(page, (otherTab) =>
+    otherTab.evaluate((k) => localStorage.removeItem(k), key),
+  )
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  )
+}
+
 test.describe(
   'Agent queued prompt across a same-account reconnect',
   {
@@ -136,6 +159,124 @@ test.describe(
   },
   () => {
     test.use({ agentConsentWebSession: false, connectWebSocketToServer: false })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26128#pullrequestreview-6568938374
+    const historyTest = test.extend<{
+      blankSend: {
+        fail: () => Promise<void>
+        visitHistory: () => Promise<void>
+        attempts: string[]
+        draft: string
+      }
+    }>({
+      blankSend: async ({ page, comfyPage, agentPanel: panel }, use) => {
+        const pending = deferred<void>()
+        const attempts: string[] = []
+        const draft = 'Explain a different workflow'
+        const queue = panel.root.getByTestId('agent-prompt-queue')
+        const row = queue.locator('[data-status]')
+        const title = 'Previous chat'
+        const previous = 'A previous prompt'
+        const id = 'e43232b2-1f56-4f7f-a905-a808dce1b811'
+        await page.route('**/api/agent/threads?*', (route) =>
+          route.fulfill(
+            jsonRoute(agentThreadPage([agentThreadSummary(id, title)])),
+          ),
+        )
+        await page.route('**/api/agent/threads/*/messages', async (route) => {
+          const request = route.request()
+          if (request.method() !== 'POST') {
+            if (!request.url().includes(id)) return route.fallback()
+            return route.fulfill(
+              jsonRoute(agentUserTranscript(id, '', previous)),
+            )
+          }
+          attempts.push(request.postData() ?? '')
+          await pending.promise
+          return route.fulfill({
+            status: 500,
+            body: 'Agent temporarily unavailable',
+          })
+        })
+        await comfyPage.featureFlags.setServerFlagsPersistent({
+          agent: { state: 'ready' },
+        })
+        await panel.open()
+        try {
+          await panel.sendMessage(RUNNING_PROMPT)
+          await expect
+            .poll(() => postedContents(attempts))
+            .toEqual([RUNNING_PROMPT])
+          await panel.sendMessage(QUEUED_PROMPT)
+          await expect(queue).toContainText(QUEUED_PROMPT)
+          await panel.composer.fill(draft)
+          await use({
+            attempts,
+            draft,
+            fail: async () => {
+              await page.route(
+                `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
+                (route) =>
+                  route.fulfill(
+                    jsonRoute({
+                      key: AGENT_CONSENT_SETTING_ID,
+                      value: false,
+                      updated_at: '2026-09-09T00:00:00Z',
+                    }),
+                  ),
+              )
+              const consent = page.waitForResponse((response) =>
+                response
+                  .url()
+                  .endsWith('/global-settings/' + AGENT_CONSENT_SETTING_ID),
+              )
+              await reconnectSession(page)
+              await consent
+              pending.resolve()
+              await panel.consentRejectButton.click()
+              await expect(panel.consentDialog).toBeHidden()
+              await expect(row).toHaveAttribute('data-status', 'held')
+              await expect(panel.composer).toHaveText(draft)
+            },
+            visitHistory: async () => {
+              await panel.openChatFromHistory(title)
+              await panel.expectUserMessages([previous])
+              await panel.newChatButton.click()
+              await panel.expectUserMessages([])
+            },
+          })
+        } finally {
+          pending.resolve()
+        }
+      },
+    })
+
+    historyTest(
+      'History then New Chat after a failed blank send',
+      async ({ blankSend, agentPanel: panel }) => {
+        await blankSend.fail()
+        await blankSend.visitHistory()
+        const row = panel.root
+          .getByTestId('agent-prompt-queue')
+          .locator('[data-status]')
+        await expect(row).toHaveAttribute('data-status', 'held')
+        await expect(row).toContainText(QUEUED_PROMPT)
+        await expect(panel.composer).toHaveText(blankSend.draft)
+        expect(postedContents(blankSend.attempts)).toEqual([RUNNING_PROMPT])
+      },
+    )
+
+    historyTest(
+      'History then New Chat during an active blank send',
+      async ({ blankSend, agentPanel: panel }) => {
+        await blankSend.visitHistory()
+        await expect(panel.root.getByTestId('agent-prompt-queue')).toHaveCount(
+          0,
+        )
+        await expect(panel.composer).toHaveText('')
+        expect(postedContents(blankSend.attempts)).toEqual([RUNNING_PROMPT])
+      },
+    )
 
     const reconnectTest = test.extend<{
       reconnect: (accepted: boolean) => Promise<{
@@ -188,20 +329,7 @@ test.describe(
 
           await test.step('the Firebase sign-in drops in another tab while the web session stays live', async () => {
             await serveRunningTranscript(page, acceptedTurns[0], turn, reads)
-            await answerSocketHandshakes(page)
-            const key = await page.evaluate(
-              () =>
-                Object.keys(localStorage).find((k) =>
-                  k.startsWith('firebase:authUser:'),
-                ) ?? '',
-            )
-            expect(key).not.toBe('')
-            await inAnotherTab(page, (otherTab) =>
-              otherTab.evaluate((k) => localStorage.removeItem(k), key),
-            )
-            await page.evaluate(() =>
-              document.dispatchEvent(new Event('visibilitychange')),
-            )
+            await reconnectSession(page)
           })
 
           await test.step('the remounted panel still shows the running turn and holds the queue', async () => {
