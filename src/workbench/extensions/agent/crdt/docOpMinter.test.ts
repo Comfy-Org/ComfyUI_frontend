@@ -2789,12 +2789,18 @@ describe('attachDocOpMinter', () => {
     const held = () =>
       holdsRefusedWrite(host, 'text', previous, { normalized: false })
     expect(held()).toBe(true)
-    return { held, widget }
+    return { held, widget, previous }
   }
 
   it('drops a refused edit after a document reset', async () => {
     const { held } = await refusePromotedEdit()
     boundDoc = { identity: {}, caughtUp: true, integrated: true }
+    expect(held()).toBe(false)
+  })
+
+  it('drops a refused edit when the canvas no longer shows it', async () => {
+    const { held, widget, previous } = await refusePromotedEdit()
+    widget.value = previous
     expect(held()).toBe(false)
   })
 

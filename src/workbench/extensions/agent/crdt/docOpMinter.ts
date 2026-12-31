@@ -1666,13 +1666,21 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
             deps.boundDoc?.()?.identity === identity &&
             deps.getGraph()?.rootGraph.id === graph.rootGraph.id &&
             deps.boundRootGraphId() === rootGraphId &&
-            hostStillTakes(deps.getGraph(), event),
+            hostStillTakes(deps.getGraph(), event) &&
+            canvasStillHolds(deps.getGraph(), event),
           replay: () => routeSetWidget(event, null),
         })
         return
       }
       replaceRefusedWrite(owner, event.name)
     }
+  }
+
+  function canvasStillHolds(
+    graph: LGraph | null,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    return !!graph && !canvasReplaced(graph, event)
   }
 
   function hostStillTakes(
