@@ -940,6 +940,35 @@ describe('following a build after the dialog closes', () => {
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
   })
 
+  it('counts one exit when the frame reloads for sign-in after the build starts', () => {
+    vi.useFakeTimers()
+    Object.assign(useAuthStore(), {
+      currentUser: null,
+      sessionUser: { id: 'user-ana', email: 'ana@example.com' },
+    })
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', canvas: 'empty' }, 'run_on_row')
+    store.attach(frame)
+    const first = store.session?.id
+    receive({ ...started, kind: 'new' }, frame)
+    receive({ type: 'ready', signedIn: false }, frame)
+    vi.advanceTimersByTime(PLATFORM_FRAME_SIGN_IN_RETRY_MS)
+    expect(store.session?.id).not.toBe(first)
+    store.reportBuilderExit('close_button')
+
+    expect(
+      funnelEvents().filter(
+        (event) => event.name === 'platform:editor_deploy_exited',
+      ),
+    ).toEqual([
+      {
+        name: 'platform:editor_deploy_exited',
+        properties: expect.objectContaining({ reason: 'build_started' }),
+      },
+    ])
+  })
+
   it('returns to the canvas from the new build in Run on', () => {
     const store = usePlatformFrameStore()
     const { frame } = framedWindow()

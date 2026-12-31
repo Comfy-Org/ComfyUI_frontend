@@ -994,6 +994,13 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
+    if (
+      event.name === TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_EXITED &&
+      event.properties.reason === 'page_unload'
+    ) {
+      this.captureOnTeardown(event.name, event.properties)
+      return
+    }
     this.trackEvent(event.name, event.properties)
   }
 

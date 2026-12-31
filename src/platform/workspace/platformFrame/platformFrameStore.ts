@@ -171,7 +171,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const parkedBuilds = shallowRef<FollowedBuild[]>([])
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
-  let exitedSession: number | undefined
+  let exitedNonce: string | undefined
   let builderState: Extract<FrameMessage, { type: 'builder-state' }> | undefined
   let stopBridge: (() => void) | undefined
   let unansweredTimer: ReturnType<typeof setTimeout> | undefined
@@ -303,10 +303,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (
       !current?.entry ||
       !current.request.canvas ||
-      exitedSession === current.id
+      exitedNonce === current.nonce
     )
       return
-    exitedSession = current.id
+    exitedNonce = current.nonce
     trackBuilderExit(
       current.entry,
       current.owner.workspaceId,
