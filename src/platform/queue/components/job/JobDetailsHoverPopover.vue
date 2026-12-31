@@ -28,17 +28,17 @@
 </template>
 
 <script setup lang="ts">
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { PopoverRoot } from 'reka-ui'
 import { computed } from 'vue'
 
 import JobDetailsPopover from '@/platform/queue/components/job/JobDetailsPopover.vue'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 
 const {
   open,
   jobId = null,
   workflowId,
-  referenceElement = null
+  referenceElement = null,
 } = defineProps<{
   open: boolean
   jobId?: string | null

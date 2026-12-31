@@ -2,7 +2,7 @@ import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import type { FakeWebSessionState } from '@comfyorg/account-core/testing'
 import {
   createFakeWebSessionEndpoint,
-  fakeWebSessionUser
+  fakeWebSessionUser,
 } from '@comfyorg/account-core/testing'
 import type { User } from 'firebase/auth'
 
@@ -24,7 +24,7 @@ const LIVE: FakeWebSessionState = { kind: 'live', user: fakeWebSessionUser() }
 function firebaseUser(uid: string): User {
   const user: Pick<User, 'uid' | 'getIdToken'> = {
     uid,
-    getIdToken: async () => `proof-${uid}`
+    getIdToken: async () => `proof-${uid}`,
   }
   return user as User
 }
@@ -37,14 +37,14 @@ function rememberedFirebase(initial: User | null) {
       queueMicrotask(() => callback(remembered))
       return () => undefined
     },
-    signOut
+    signOut,
   }
   return {
     signOut,
     remember: (user: User) => {
       remembered = user
     },
-    loadFirebase: vi.fn(async () => identity as FirebaseIdentity)
+    loadFirebase: vi.fn(async () => identity as FirebaseIdentity),
   }
 }
 
@@ -52,8 +52,8 @@ function unsettledAfter<T>(settling: Promise<T>, ms: number) {
   return Promise.race([
     settling,
     new Promise<'unsettled'>((resolve) =>
-      setTimeout(() => resolve('unsettled'), ms)
-    )
+      setTimeout(() => resolve('unsettled'), ms),
+    ),
   ])
 }
 
@@ -76,8 +76,8 @@ const TEAM = new Response(
     id: 'ws-team',
     name: 'Team',
     type: 'team',
-    role: 'member'
-  })
+    role: 'member',
+  }),
 )
 
 function trackedWebSessionEvents() {
@@ -90,7 +90,7 @@ function trackedWebSessionEvents() {
 function bootstrapEvent(outcome: string) {
   return {
     name: 'session_bootstrap',
-    properties: { outcome, origin: globalThis.location.origin }
+    properties: { outcome, origin: globalThis.location.origin },
   }
 }
 
@@ -100,7 +100,7 @@ function setup({
   workspace = workspaceRoute(TEAM),
   workspaceId = undefined as string | undefined,
   creationOutages = 0,
-  creationRefusal = undefined as object | undefined
+  creationRefusal = undefined as object | undefined,
 } = {}) {
   const endpoint = createFakeWebSessionEndpoint({ state })
   const outage = { remaining: creationOutages }
@@ -109,7 +109,7 @@ function setup({
     if (outage.remaining > 0) {
       outage.remaining -= 1
       return new Response(JSON.stringify({ code: 'unavailable' }), {
-        status: 503
+        status: 503,
       })
     }
     return creationRefusal
@@ -123,8 +123,8 @@ function setup({
       path: url.pathname,
       credentials: init.credentials,
       headers: Object.fromEntries(
-        [...new Headers(init.headers)].map(([k, v]) => [k.toLowerCase(), v])
-      )
+        [...new Headers(init.headers)].map(([k, v]) => [k.toLowerCase(), v]),
+      ),
     })
     if (url.pathname === '/api/workspaces/current') return workspace()
     if (init.method === 'POST' && url.pathname === '/api/auth/session') {
@@ -142,7 +142,7 @@ function setup({
     apiBaseUrl: API,
     fetchImpl,
     loadFirebase: firebase.loadFirebase,
-    workspaceId: () => entry.workspaceId
+    workspaceId: () => entry.workspaceId,
   })
   const paths = () => sent.map((r) => `${r.method} ${r.path}`)
   return { session, sent, firebase, paths, entry, outage }
@@ -152,7 +152,7 @@ describe('billing-web on the shared web session', () => {
   it('signs in from a live session without touching Firebase (SS1)', async () => {
     const tracked = trackedWebSessionEvents()
     const { session, firebase, sent, paths } = setup({
-      workspaceId: 'ws-team'
+      workspaceId: 'ws-team',
     })
 
     await expect(session.settledPhase()).resolves.toBe('authenticated')
@@ -162,28 +162,28 @@ describe('billing-web on the shared web session', () => {
     expect(tracked()).toEqual([bootstrapEvent('signed_in')])
     expect(paths()).toEqual([
       'GET /api/auth/session',
-      'GET /api/workspaces/current'
+      'GET /api/workspaces/current',
     ])
     expect(sent[1]).toMatchObject({
       credentials: 'include',
       headers: {
         'x-comfy-client': expect.stringMatching(/^@comfyorg\/account-core\//),
-        'x-comfy-workspace-id': 'ws-team'
-      }
+        'x-comfy-workspace-id': 'ws-team',
+      },
     })
     expect(sent[1]?.headers).not.toHaveProperty('authorization')
   })
 
   it("shows the session's account even when this origin remembers another (SS3)", async () => {
     const { session, firebase } = setup({
-      remembered: firebaseUser('someone-else')
+      remembered: firebaseUser('someone-else'),
     })
 
     await session.settledPhase()
 
     expect(session.billedScope.value).toEqual({
       uid: 'user-1',
-      workspace: expect.objectContaining({ id: 'ws-team', name: 'Team' })
+      workspace: expect.objectContaining({ id: 'ws-team', name: 'Team' }),
     })
     expect(firebase.loadFirebase).not.toHaveBeenCalled()
   })
@@ -194,49 +194,49 @@ describe('billing-web on the shared web session', () => {
       state: { kind: 'dead', code: 'no_session' },
       remembered: null,
       phase: 'signed-out',
-      outcome: 'signed_out'
+      outcome: 'signed_out',
     },
     {
       name: 'expired session, nothing remembered: sign-in',
       state: { kind: 'dead', code: 'session_expired' },
       remembered: null,
       phase: 'signed-out',
-      outcome: 'signed_out'
+      outcome: 'signed_out',
     },
     {
       name: 'no session, a remembered login: silent restore',
       state: { kind: 'dead', code: 'no_session' },
       remembered: 'user-1',
       phase: 'authenticated',
-      outcome: 'restored'
+      outcome: 'restored',
     },
     {
       name: 'revoked session: sign-in',
       state: { kind: 'dead', code: 'session_revoked' },
       remembered: 'user-1',
       phase: 'signed-out',
-      outcome: 'revoked'
-    }
+      outcome: 'revoked',
+    },
   ] as const)(
     '$name, consulting Firebase only then',
     async ({ state, remembered, phase, outcome }) => {
       const tracked = trackedWebSessionEvents()
       const { session, firebase } = setup({
         state,
-        remembered: remembered === null ? null : firebaseUser(remembered)
+        remembered: remembered === null ? null : firebaseUser(remembered),
       })
 
       await expect(session.settledPhase()).resolves.toBe(phase)
 
       expect(firebase.loadFirebase).toHaveBeenCalled()
       expect(tracked()).toEqual([bootstrapEvent(outcome)])
-    }
+    },
   )
 
   it('signs a revoked login out on this origin too', async () => {
     const { session, firebase } = setup({
       state: { kind: 'dead', code: 'session_revoked' },
-      remembered: firebaseUser('user-1')
+      remembered: firebaseUser('user-1'),
     })
 
     await session.settledPhase()
@@ -246,17 +246,17 @@ describe('billing-web on the shared web session', () => {
 
   it('creates the shared session from an interactive sign-in', async () => {
     const { session, sent } = setup({
-      state: { kind: 'dead', code: 'no_session' }
+      state: { kind: 'dead', code: 'no_session' },
     })
     await expect(session.settledPhase()).resolves.toBe('signed-out')
     await expect(session.signInPort.loadIdentity()).resolves.toBeDefined()
 
     await expect(
-      session.signInPort.establish(firebaseUser('user-1'))
+      session.signInPort.establish(firebaseUser('user-1')),
     ).resolves.toEqual({ status: 'ok' })
 
     expect(sent.find((r) => r.method === 'POST')?.headers).toMatchObject({
-      authorization: 'Bearer proof-user-1'
+      authorization: 'Bearer proof-user-1',
     })
     expect(session.billedScope.value?.workspace.id).toBe('ws-team')
   })
@@ -266,20 +266,20 @@ describe('billing-web on the shared web session', () => {
       name: 'a workspace the account is not in',
       status: 403,
       code: 'workspace_access_denied',
-      failure: 'ACCESS_DENIED'
+      failure: 'ACCESS_DENIED',
     },
     {
       name: 'a malformed workspace id',
       status: 400,
       code: 'workspace_id_invalid',
-      failure: 'WORKSPACE_NOT_FOUND'
-    }
+      failure: 'WORKSPACE_NOT_FOUND',
+    },
   ])(
     '$name shows its refusal and never the personal workspace (SO4)',
     async ({ status, code, failure }) => {
       const { session, firebase } = setup({
         workspace: () =>
-          new Response(JSON.stringify({ code, message: code }), { status })
+          new Response(JSON.stringify({ code, message: code }), { status }),
       })
 
       await expect(session.settledPhase()).resolves.toBe('error')
@@ -288,12 +288,12 @@ describe('billing-web on the shared web session', () => {
       expect(session.billedScope.value).toBeUndefined()
       await expect(session.signInPort.loadIdentity()).resolves.toBeUndefined()
       expect(firebase.loadFirebase).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     { entry: 'ws-team', header: 'ws-team' },
-    { entry: undefined, header: 'ws-team' }
+    { entry: undefined, header: 'ws-team' },
   ])(
     'sends the resolved workspace on every billing request (entry $entry)',
     async ({ entry, header }) => {
@@ -308,10 +308,10 @@ describe('billing-web on the shared web session', () => {
       expect(billing?.path).toBe('/api/billing/status')
       expect(billing).toMatchObject({
         credentials: 'include',
-        headers: { 'x-comfy-workspace-id': header }
+        headers: { 'x-comfy-workspace-id': header },
       })
       expect(billing?.headers).not.toHaveProperty('authorization')
-    }
+    },
   )
 
   it.for([
@@ -319,22 +319,22 @@ describe('billing-web on the shared web session', () => {
       name: 'a rebind to another workspace exposes none while it resolves',
       from: 'ws-team',
       to: 'ws-other',
-      during: undefined
+      during: undefined,
     },
     {
       name: 'a re-resolve of the same personal binding keeps its workspace',
       from: undefined,
       to: undefined,
-      during: 'ws-team'
-    }
+      during: 'ws-team',
+    },
   ])('$name', async ({ from, to, during }) => {
     const answers: (() => Response | Promise<Response>)[] = [
       () => TEAM.clone(),
-      () => new Promise<Response>(() => {})
+      () => new Promise<Response>(() => {}),
     ]
     const { session, entry } = setup({
       workspaceId: from,
-      workspace: () => answers.shift()?.() ?? TEAM.clone()
+      workspace: () => answers.shift()?.() ?? TEAM.clone(),
     })
     await session.settledPhase()
 
@@ -352,12 +352,12 @@ describe('billing-web on the shared web session', () => {
         new Response(
           JSON.stringify({
             code: 'workspace_access_denied',
-            message: 'denied'
+            message: 'denied',
           }),
-          { status: 403 }
+          { status: 403 },
         ),
       established: { status: 'error', code: 'ACCESS_DENIED' },
-      scope: undefined
+      scope: undefined,
     },
     {
       name: 'resolved',
@@ -368,12 +368,12 @@ describe('billing-web on the shared web session', () => {
             id: 'ws-b',
             name: 'B',
             type: 'team',
-            role: 'owner'
-          })
+            role: 'owner',
+          }),
         ),
       established: { status: 'ok' },
-      scope: 'ws-b'
-    }
+      scope: 'ws-b',
+    },
   ])(
     'a lookup superseded by binding B reports B once B is $name',
     async ({ answerB, established, scope }) => {
@@ -382,10 +382,10 @@ describe('billing-web on the shared web session', () => {
       const answers: (() => Response | Promise<Response>)[] = [
         () => TEAM.clone(),
         () => answerA.promise,
-        () => lookupB.promise
+        () => lookupB.promise,
       ]
       const { session, entry } = setup({
-        workspace: () => answers.shift()?.() ?? TEAM.clone()
+        workspace: () => answers.shift()?.() ?? TEAM.clone(),
       })
       await session.settledPhase()
 
@@ -401,43 +401,43 @@ describe('billing-web on the shared web session', () => {
       lookupB.resolve(answerB())
       await vi.waitFor(() => expect(outcome).toHaveBeenCalledWith(established))
       expect(session.scopeSource.getScope()?.workspaceId).toBe(scope)
-    }
+    },
   )
 
   it.for([
     {
       name: 'naming its organization',
       body: { organization_id: 'org_acme' },
-      failure: { code: 'SSO_REQUIRED', organizationId: 'org_acme' }
+      failure: { code: 'SSO_REQUIRED', organizationId: 'org_acme' },
     },
     {
       name: 'without an organization',
       body: {},
-      failure: { code: 'SSO_REQUIRED' }
-    }
+      failure: { code: 'SSO_REQUIRED' },
+    },
   ])(
     'an account its SSO organization holds is refused as SSO_REQUIRED, $name',
     async ({ body, failure }) => {
       const { session } = setup({
         state: { kind: 'dead', code: 'no_session' },
-        creationRefusal: { code: 'sso_required', message: 'use SSO', ...body }
+        creationRefusal: { code: 'sso_required', message: 'use SSO', ...body },
       })
       await expect(session.settledPhase()).resolves.toBe('signed-out')
       await session.signInPort.loadIdentity()
 
       await expect(
-        session.signInPort.establish(firebaseUser('user-1'))
+        session.signInPort.establish(firebaseUser('user-1')),
       ).resolves.toEqual({ status: 'error', code: 'SSO_REQUIRED' })
 
       expect(session.signInPort.failure.value).toEqual(failure)
-    }
+    },
   )
 
   describe('when creating the shared session is unavailable', () => {
     it('Try again creates it for the Firebase user who just signed in', async () => {
       const { session, firebase, paths } = setup({
         state: { kind: 'dead', code: 'no_session' },
-        creationOutages: 1
+        creationOutages: 1,
       })
       await expect(session.settledPhase()).resolves.toBe('signed-out')
       await session.signInPort.loadIdentity()
@@ -446,14 +446,14 @@ describe('billing-web on the shared web session', () => {
 
       await expect(session.signInPort.establish(user)).resolves.toEqual({
         status: 'error',
-        code: 'TOKEN_EXCHANGE_FAILED'
+        code: 'TOKEN_EXCHANGE_FAILED',
       })
       await expect(session.signInPort.establish()).resolves.toEqual({
-        status: 'ok'
+        status: 'ok',
       })
 
       expect(
-        paths().filter((path) => path === 'POST /api/auth/session')
+        paths().filter((path) => path === 'POST /api/auth/session'),
       ).toHaveLength(2)
       expect(session.billedScope.value?.workspace.id).toBe('ws-team')
     })
@@ -462,30 +462,30 @@ describe('billing-web on the shared web session', () => {
       const { session, outage } = setup({
         state: { kind: 'dead', code: 'no_session' },
         remembered: firebaseUser('user-1'),
-        creationOutages: Number.POSITIVE_INFINITY
+        creationOutages: Number.POSITIVE_INFINITY,
       })
 
       await expect(unsettledAfter(session.settledPhase(), 100)).resolves.toBe(
-        'signed-out'
+        'signed-out',
       )
 
       outage.remaining = 0
       await expect(session.signInPort.establish()).resolves.toEqual({
-        status: 'ok'
+        status: 'ok',
       })
       expect(session.billedScope.value?.workspace.id).toBe('ws-team')
     })
 
     it('Try again without any Firebase user asks for sign-in without a request', async () => {
       const { session, sent } = setup({
-        state: { kind: 'dead', code: 'no_session' }
+        state: { kind: 'dead', code: 'no_session' },
       })
       await session.settledPhase()
       const before = sent.length
 
       await expect(session.signInPort.establish()).resolves.toEqual({
         status: 'error',
-        code: 'NOT_AUTHENTICATED'
+        code: 'NOT_AUTHENTICATED',
       })
       expect(sent).toHaveLength(before)
     })

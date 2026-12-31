@@ -14,8 +14,8 @@ function useWorkspaceTierLabel(): ReturnType<typeof createWorkspaceTierLabel> {
       setup() {
         result = createWorkspaceTierLabel()
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(
     createI18n({
@@ -32,12 +32,12 @@ function useWorkspaceTierLabel(): ReturnType<typeof createWorkspaceTierLabel> {
               creator: { name: 'Creator' },
               pro: { name: 'Pro' },
               founder: { name: "Founder's Edition" },
-              enterprise: { name: 'Enterprise' }
-            }
-          }
-        }
-      }
-    })
+              enterprise: { name: 'Enterprise' },
+            },
+          },
+        },
+      },
+    }),
   )
   app.mount(document.createElement('div'))
   apps.push(app)
@@ -78,7 +78,7 @@ describe('useWorkspaceTierLabel', () => {
 
     it('maps FOUNDERS_EDITION to founder label', () => {
       expect(formatTierName('FOUNDERS_EDITION', false)).toBe(
-        "Founder's Edition"
+        "Founder's Edition",
       )
     })
 
@@ -101,7 +101,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: false,
         subscriptionPlan: 'PRO_MONTHLY',
-        subscriptionTier: 'PRO'
+        subscriptionTier: 'PRO',
       })
       expect(result).toBeNull()
     })
@@ -110,7 +110,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: null,
-        subscriptionTier: 'CREATOR'
+        subscriptionTier: 'CREATOR',
       })
       expect(result).toBe('Creator')
     })
@@ -119,7 +119,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: 'PRO_YEARLY',
-        subscriptionTier: 'PRO'
+        subscriptionTier: 'PRO',
       })
       expect(result).toBe('Pro')
     })
@@ -128,7 +128,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: 'CREATOR_MONTHLY',
-        subscriptionTier: null
+        subscriptionTier: null,
       })
       expect(result).toBe('Creator')
     })
@@ -137,7 +137,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: null,
-        subscriptionTier: null
+        subscriptionTier: null,
       })
       expect(result).toBeNull()
     })
@@ -146,7 +146,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: 'enterprise_monthly',
-        subscriptionTier: null
+        subscriptionTier: null,
       })
       expect(result).toBe('Enterprise')
     })
@@ -155,7 +155,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: 'ENTERPRISE_CUSTOM',
-        subscriptionTier: null
+        subscriptionTier: null,
       })
       expect(result).toBe('Enterprise')
     })
@@ -164,7 +164,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: 'ULTRA_CUSTOM',
-        subscriptionTier: null
+        subscriptionTier: null,
       })
       expect(result).toBeNull()
     })
@@ -173,7 +173,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: null,
-        subscriptionTier: 'FOUNDERS_EDITION'
+        subscriptionTier: 'FOUNDERS_EDITION',
       })
       expect(result).toBe("Founder's Edition")
     })
@@ -182,7 +182,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: 'STANDARD_YEARLY',
-        subscriptionTier: null
+        subscriptionTier: null,
       })
       expect(result).toBe('Standard Yearly')
     })
@@ -191,7 +191,7 @@ describe('useWorkspaceTierLabel', () => {
       const result = getTierLabel({
         isSubscribed: true,
         subscriptionPlan: 'FOUNDERS_EDITION_MONTHLY',
-        subscriptionTier: null
+        subscriptionTier: null,
       })
       expect(result).toBe("Founder's Edition")
     })

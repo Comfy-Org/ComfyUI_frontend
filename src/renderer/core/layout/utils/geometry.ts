@@ -1,6 +1,6 @@
 import type {
   Bounds,
-  Point2D as Point
+  Point2D as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 export function toPoint(x: number, y: number): Point {

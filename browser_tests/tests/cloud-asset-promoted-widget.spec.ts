@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   assetRequestIncludesTag,
-  createCloudAssetsFixture
+  createCloudAssetsFixture,
 } from '@e2e/fixtures/assetApiFixture'
 import {
   STABLE_CHECKPOINT,
-  STABLE_CHECKPOINT_2
+  STABLE_CHECKPOINT_2,
 } from '@e2e/fixtures/data/assetFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const WORKFLOW = 'missing/missing_model_promoted_widget'
 const HOST_NODE_ID = toNodeId(2)
@@ -32,10 +31,10 @@ async function getHostWidgetSnapshot(page: Page): Promise<WidgetSnapshot> {
 
       return {
         type: widget?.type ?? '',
-        value: String(widget?.value ?? '')
+        value: String(widget?.value ?? ''),
       }
     },
-    { nodeId: HOST_NODE_ID, widgetName: WIDGET_NAME }
+    { nodeId: HOST_NODE_ID, widgetName: WIDGET_NAME },
   )
 }
 
@@ -49,7 +48,7 @@ test.describe(
 
     test('legacy asset browser selection updates the promoted host widget value', async ({
       cloudAssetRequests,
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
@@ -57,9 +56,9 @@ test.describe(
         .poll(
           () =>
             cloudAssetRequests.some((url) =>
-              assetRequestIncludesTag(url, 'checkpoints')
+              assetRequestIncludesTag(url, 'checkpoints'),
             ),
-          { timeout: 10_000 }
+          { timeout: 10_000 },
         )
         .toBe(true)
       const hostNode = await comfyPage.nodeOps.getNodeRefById(HOST_NODE_ID)
@@ -67,7 +66,7 @@ test.describe(
       await expect
         .poll(() => getHostWidgetSnapshot(comfyPage.page))
         .toMatchObject({
-          type: 'asset'
+          type: 'asset',
         })
       const initialWidget = await getHostWidgetSnapshot(comfyPage.page)
       expect(initialWidget.value).not.toBe(SELECTED_MODEL)
@@ -88,9 +87,9 @@ test.describe(
       await expect(modal).toBeHidden()
       await expect
         .poll(() =>
-          getHostWidgetSnapshot(comfyPage.page).then((widget) => widget.value)
+          getHostWidgetSnapshot(comfyPage.page).then((widget) => widget.value),
         )
         .toBe(SELECTED_MODEL)
     })
-  }
+  },
 )

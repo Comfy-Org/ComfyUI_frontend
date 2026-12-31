@@ -2,17 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('firebase/auth'))
 
-import {
-  fakeBillingSdk,
-  pendingSubscription
-} from '@/platform/billing/sdk/billingSdkTestUtils'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { billingOperation } from '@/platform/billing/composables/billingOperationTestUtils'
 import { useSubscriptionOperationView } from '@/platform/billing/composables/useSubscriptionRail'
+import {
+  fakeBillingSdk,
+  pendingSubscription,
+} from '@/platform/billing/sdk/billingSdkTestUtils'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -21,7 +22,7 @@ vi.mock(import('@comfyorg/telemetry'))
 
 const mockCreateBillingSdk = vi.hoisted(() => vi.fn<() => BillingSdk>())
 vi.mock(import('@comfyorg/billing-core/sdk'), () => ({
-  createBillingSdk: mockCreateBillingSdk
+  createBillingSdk: mockCreateBillingSdk,
 }))
 
 let harness: ReturnType<typeof fakeBillingSdk>
@@ -46,8 +47,8 @@ describe('useSubscriptionOperationView', () => {
       isSettingUp: true,
       subscriptionActionOperation: billingOperation({
         workspaceId: 'ws-1',
-        actionUrl: HOSTED_STEP
-      })
+        actionUrl: HOSTED_STEP,
+      }),
     })
 
     const view = useSubscriptionOperationView()
@@ -61,7 +62,7 @@ describe('useSubscriptionOperationView', () => {
     vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
     Object.assign(useBillingOperationStore(), {
       isSettingUp: false,
-      subscriptionActionOperation: undefined
+      subscriptionActionOperation: undefined,
     })
 
     const view = useSubscriptionOperationView()

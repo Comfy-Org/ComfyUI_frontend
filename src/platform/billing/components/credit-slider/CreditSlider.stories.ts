@@ -9,10 +9,10 @@ const meta: Meta<typeof CreditSlider> = {
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
   argTypes: {
-    disabled: { control: 'boolean' }
+    disabled: { control: 'boolean' },
   },
   args: {
-    disabled: false
+    disabled: false,
   },
   decorators: [
     (story) => ({
@@ -20,9 +20,9 @@ const meta: Meta<typeof CreditSlider> = {
       // Previews at the real layout width: the Figma "Team Plan" card column is
       // 512px wide with 32px padding (DES-197), i.e. a 448px content area — the
       // width the slider actually renders into inside PricingTableWorkspace.
-      template: '<div class="w-[512px] px-8"><story /></div>'
-    })
-  ]
+      template: '<div class="w-[512px] px-8"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -35,8 +35,8 @@ export const Default: Story = {
       const value = ref(700)
       return { args, value }
     },
-    template: '<CreditSlider v-model="value" :disabled="args.disabled" />'
-  })
+    template: '<CreditSlider v-model="value" :disabled="args.disabled" />',
+  }),
 }
 
 export const Disabled: Story = {
@@ -47,8 +47,8 @@ export const Disabled: Story = {
       const value = ref(700)
       return { args, value }
     },
-    template: '<CreditSlider v-model="value" :disabled="args.disabled" />'
-  })
+    template: '<CreditSlider v-model="value" :disabled="args.disabled" />',
+  }),
 }
 
 // Sample `GET /api/billing/plans → team_credit_stops` payload (DES-197 yearly).
@@ -60,29 +60,29 @@ const apiTeamCreditStops = {
     {
       id: 'team_200',
       credits: 42_200,
-      yearly: { price_cents: 20_000, discount_percent: 0 }
+      yearly: { price_cents: 20_000, discount_percent: 0 },
     },
     {
       id: 'team_400',
       credits: 84_400,
-      yearly: { price_cents: 38_000, discount_percent: 5 }
+      yearly: { price_cents: 38_000, discount_percent: 5 },
     },
     {
       id: 'team_700',
       credits: 147_700,
-      yearly: { price_cents: 63_000, discount_percent: 10 }
+      yearly: { price_cents: 63_000, discount_percent: 10 },
     },
     {
       id: 'team_1400',
       credits: 295_400,
-      yearly: { price_cents: 119_000, discount_percent: 15 }
+      yearly: { price_cents: 119_000, discount_percent: 15 },
     },
     {
       id: 'team_2500',
       credits: 527_500,
-      yearly: { price_cents: 200_000, discount_percent: 20 }
-    }
-  ]
+      yearly: { price_cents: 200_000, discount_percent: 20 },
+    },
+  ],
 }
 
 // Reference adapter (FE-934 will own this in the data layer): API → CreditStop[].
@@ -91,8 +91,8 @@ const mappedStops = apiTeamCreditStops.stops.map((s) => ({
   credits: s.credits,
   discountPercentYearly: s.yearly.discount_percent,
   usd: Math.round(
-    s.yearly.price_cents / 100 / (1 - s.yearly.discount_percent / 100)
-  )
+    s.yearly.price_cents / 100 / (1 - s.yearly.discount_percent / 100),
+  ),
 }))
 
 export const BackendDrivenStops: Story = {
@@ -105,6 +105,6 @@ export const BackendDrivenStops: Story = {
       return { args, value, mappedStops, defaultStopIndex }
     },
     template:
-      '<CreditSlider v-model="value" :stops="mappedStops" :default-stop-index="defaultStopIndex" :disabled="args.disabled" />'
-  })
+      '<CreditSlider v-model="value" :stops="mappedStops" :default-stop-index="defaultStopIndex" :disabled="args.disabled" />',
+  }),
 }

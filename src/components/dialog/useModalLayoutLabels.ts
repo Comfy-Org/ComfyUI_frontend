@@ -8,6 +8,6 @@ export function useModalLayoutLabels() {
     hideLeftPanel: t('g.hideLeftPanel'),
     showRightPanel: t('g.showRightPanel'),
     hideRightPanel: t('g.hideRightPanel'),
-    close: t('g.closeDialog')
+    close: t('g.closeDialog'),
   }))
 }

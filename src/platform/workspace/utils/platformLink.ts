@@ -1,6 +1,7 @@
+import type { LocalHandoffDestination } from '@comfyorg/account-core/billing'
 import {
   isWorkspaceId,
-  withWorkspaceLink
+  withWorkspaceLink,
 } from '@comfyorg/account-core/workspaceLink'
 import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 
@@ -11,7 +12,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 const PLATFORM_LINK_SOURCE = {
   localhost: 'comfyui',
   desktop: 'comfy_desktop',
-  cloud: 'comfy_cloud'
+  cloud: 'comfy_cloud',
 } as const satisfies Record<Distribution, string>
 
 /** The place in the app a link to Platform sits, sent as `utm_content`. */
@@ -43,8 +44,8 @@ function runningBuild(): Distribution {
 
 function tagged(
   url: URL,
-  surface?: PlatformLinkSurface,
-  correlationId?: string
+  surface?: PlatformLinkSurface | LocalHandoffDestination['target'],
+  correlationId?: string,
 ): URL {
   url.searchParams.set('utm_source', PLATFORM_LINK_SOURCE[runningBuild()])
   url.searchParams.set('utm_medium', 'app')
@@ -53,11 +54,11 @@ function tagged(
   return url
 }
 
-/** A Platform URL built elsewhere, tagged with this build and `surface`, and carrying `correlationId` when given; returned unchanged when it is not a URL. */
+/** A Platform or billing-web URL built elsewhere, tagged with this build and `surface`, or the destination a billing handoff opens, and carrying `correlationId` when given; returned unchanged when it is not a URL. */
 export function tagPlatformUrl(
   href: string,
-  surface?: PlatformLinkSurface,
-  correlationId?: string
+  surface?: PlatformLinkSurface | LocalHandoffDestination['target'],
+  correlationId?: string,
 ): string {
   const url = parseUrl(href)
   return url ? tagged(url, surface, correlationId).href : href
@@ -73,14 +74,14 @@ export function inActiveWorkspace(url: URL): string {
 /** A platform URL for `path`, tagged with this build, that opens in the cloud app's active workspace, when there is one, and carries `correlationId` when given. */
 export function platformLink(
   path: `/${string}`,
-  correlationId?: string
+  correlationId?: string,
 ): string {
   return inActiveWorkspace(
     tagged(
       new URL(`${getComfyPlatformBaseUrl()}${path}`),
       undefined,
-      correlationId
-    )
+      correlationId,
+    ),
   )
 }
 
@@ -88,13 +89,13 @@ export function platformLink(
 export function platformSurfaceLink(
   path: `/${string}`,
   surface: PlatformLinkSurface,
-  correlationId?: string
+  correlationId?: string,
 ): string {
   return inActiveWorkspace(
     tagged(
       new URL(`${getComfyPlatformBaseUrl()}${path}`),
       surface,
-      correlationId
-    )
+      correlationId,
+    ),
   )
 }

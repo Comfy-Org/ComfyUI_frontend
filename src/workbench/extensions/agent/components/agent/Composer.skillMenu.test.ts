@@ -1,22 +1,22 @@
+import userEvent from '@testing-library/user-event'
+import type { UserEvent } from '@testing-library/user-event'
 import {
   getDefaultNormalizer,
   render,
   screen,
-  within
+  within,
 } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import type { UserEvent } from '@testing-library/user-event'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
 import {
   listBuiltinSkills,
-  listSkillPacks
+  listSkillPacks,
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
-
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
@@ -39,7 +39,7 @@ function pack(name: string, description: string): SkillPack {
     body: 'Private instructions never needed by the picker',
     body_hash: 'hash',
     created_at: '2026-10-06T00:00:00Z',
-    updated_at: '2026-10-06T00:00:00Z'
+    updated_at: '2026-10-06T00:00:00Z',
   }
 }
 
@@ -52,7 +52,7 @@ function mount() {
   vi.spyOn(skills, 'startFlagGate').mockResolvedValue()
   render(Composer, {
     props: { hasWorkflowTarget: true },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return useAgentComposerStore()
 }
@@ -70,14 +70,14 @@ async function openMenu(trigger: '/' | '@') {
 
 function shownDescription(text: string) {
   return screen.queryByText(text, {
-    normalizer: getDefaultNormalizer({ collapseWhitespace: false })
+    normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
   })
 }
 
 function skillRow(name: string) {
   return within(screen.getByRole('menu', { name: 'Skills' })).getByRole(
     'menuitem',
-    { name }
+    { name },
   )
 }
 
@@ -94,14 +94,14 @@ describe('Composer skill menu description', () => {
     vi.useFakeTimers()
     vi.mocked(listSkillPacks).mockResolvedValue([
       pack('landscape', LANDSCAPE),
-      pack('portrait', PORTRAIT)
+      pack('portrait', PORTRAIT),
     ])
     vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
   })
 
   it.for([
     { input: 'typing a filter', keys: 'po', description: PORTRAIT },
-    { input: 'an arrow key', keys: '{ArrowDown}', description: LANDSCAPE }
+    { input: 'an arrow key', keys: '{ArrowDown}', description: LANDSCAPE },
   ])(
     'describes the highlighted skill after $input, only after the delay and without a title',
     async ({ keys, description }) => {
@@ -114,7 +114,7 @@ describe('Composer skill menu description', () => {
       expect(shownDescription(description)).toBeVisible()
       expect(screen.getByRole('menuitem', { description })).toBeVisible()
       expect(screen.queryByText(/^\/(portrait|landscape)$/)).toBeNull()
-    }
+    },
   )
 
   it('describes nothing at a bare slash, including after deleting a filter back to it', async () => {
@@ -134,12 +134,12 @@ describe('Composer skill menu description', () => {
   it.for([
     {
       input: 'keyboard',
-      activateLandscape: (user: UserEvent) => user.keyboard('{ArrowUp}')
+      activateLandscape: (user: UserEvent) => user.keyboard('{ArrowUp}'),
     },
     {
       input: 'mouse',
-      activateLandscape: (user: UserEvent) => user.hover(skillRow('landscape'))
-    }
+      activateLandscape: (user: UserEvent) => user.hover(skillRow('landscape')),
+    },
   ])(
     'moves the description to the row activated by $input after the delay',
     async ({ activateLandscape }) => {
@@ -152,7 +152,7 @@ describe('Composer skill menu description', () => {
       expect(shownDescription(LANDSCAPE)).toBeVisible()
       expect(skillRow('landscape')).toHaveAccessibleDescription(LANDSCAPE)
       expect(shownDescription(PORTRAIT)).toBeNull()
-    }
+    },
   )
 
   it('hides a hovered description once the pointer leaves the menu', async () => {
@@ -193,12 +193,12 @@ describe('Composer skill menu description', () => {
       closeDescription: async (user: UserEvent, description: HTMLElement) => {
         await user.unhover(description)
         await elapse(HOVER_CLOSE_DELAY_MS)
-      }
+      },
     },
     {
       cause: 'another row is hovered',
-      closeDescription: (user: UserEvent) => user.hover(skillRow('landscape'))
-    }
+      closeDescription: (user: UserEvent) => user.hover(skillRow('landscape')),
+    },
   ])(
     'keeps a hovered description open under the pointer and returns focus to the prompt when it closes because $cause',
     async ({ closeDescription }) => {
@@ -216,18 +216,18 @@ describe('Composer skill menu description', () => {
       expect(shownDescription(PORTRAIT)).toBeNull()
       expect(screen.getByRole('textbox')).toHaveFocus()
       expect(screen.getByRole('menu', { name: 'Skills' })).toBeVisible()
-    }
+    },
   )
 
   it.for([
     {
       action: 'Escape',
-      dismiss: (user: UserEvent) => user.keyboard('{Escape}')
+      dismiss: (user: UserEvent) => user.keyboard('{Escape}'),
     },
     {
       action: 'focus leaving the composer',
-      dismiss: (user: UserEvent) => user.click(document.body)
-    }
+      dismiss: (user: UserEvent) => user.click(document.body),
+    },
   ])(
     'hides the description on $action and keeps it hidden',
     async ({ dismiss }) => {
@@ -237,7 +237,7 @@ describe('Composer skill menu description', () => {
       await elapse(DESCRIPTION_DELAY_MS * 2)
       expect(shownDescription(PORTRAIT)).toBeNull()
       expect(shownDescription(LANDSCAPE)).toBeNull()
-    }
+    },
   )
 
   it('lets the description be focused for selection and keeps the menu open when focus returns to the prompt', async () => {
@@ -284,7 +284,7 @@ describe('Composer skill menu description', () => {
     expect(
       screen
         .getAllByRole('menuitem')
-        .filter((row) => row.hasAttribute('aria-describedby'))
+        .filter((row) => row.hasAttribute('aria-describedby')),
     ).toEqual([])
   })
 })

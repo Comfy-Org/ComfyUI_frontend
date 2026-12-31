@@ -7,11 +7,23 @@ import { api } from '@/scripts/api'
 import {
   invalidateRemoteConfig,
   loadRemoteConfigUntilReady,
-  refreshRemoteConfig
+  refreshFreeTierBalance,
+  refreshRemoteConfig,
 } from './refreshRemoteConfig'
 import { useRemoteConfigStore } from './remoteConfigStore'
 
 vi.mock(import('@/scripts/api'))
+
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  DISTRIBUTION: 'localhost' as const,
+  isDesktop: false,
+  isNightly: false,
+  get isCloud() {
+    return distribution.isCloud
+  },
+}))
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => {}
@@ -35,13 +47,13 @@ describe('refreshRemoteConfig', () => {
   function mockSuccessResponse(config: Record<string, unknown> = mockConfig) {
     return {
       ok: true,
-      json: async () => config
+      json: async () => config,
     } as Response
   }
 
   function storageEntries(store: Storage): Record<string, string | null> {
     return Object.fromEntries(
-      Object.keys(store).map((key) => [key, store.getItem(key)])
+      Object.keys(store).map((key) => [key, store.getItem(key)]),
     )
   }
 
@@ -49,7 +61,7 @@ describe('refreshRemoteConfig', () => {
     return {
       ok: false,
       status,
-      statusText
+      statusText,
     } as Response
   }
 
@@ -62,11 +74,135 @@ describe('refreshRemoteConfig', () => {
 
   beforeEach(() => {
     vi.mocked(api.apiURL).mockImplementation(
-      (route: string) => `/ComfyUI/api${route}`
+      (route: string) => `/ComfyUI/api${route}`,
     )
     const store = useRemoteConfigStore()
     store.acceptConfig({}, false)
     store.invalidate()
+  })
+
+  describe('balance after a prompt is accepted', () => {
+    const one = { allowance: 5, used: 4, remaining: 1 }
+    const zero = { allowance: 5, used: 5, remaining: 0 }
+
+    beforeEach(() => {
+      useRemoteConfigStore().acceptConfig(
+        { free_tier_balance: one, assets: true },
+        true,
+      )
+    })
+
+    function pendingRead() {
+      const pending = deferred<Response>()
+      vi.mocked(api.fetchApi).mockImplementationOnce((_route, options) => {
+        options?.onAuthHeader?.(true)
+        return pending.promise
+      })
+      return pending
+    }
+
+    it('uses only the returned balance and survives a project switch', async () => {
+      mockAuthenticatedFetch(
+        mockSuccessResponse({ free_tier_balance: zero, assets: false }),
+      )
+      await refreshFreeTierBalance(() => true)
+      expect(api.fetchApi).toHaveBeenCalledWith(
+        '/features',
+        expect.objectContaining({ cache: 'no-store', omitProject: true }),
+      )
+      expect(useRemoteConfigStore().config).toEqual({
+        free_tier_balance: zero,
+        assets: true,
+      })
+      expect(window.__CONFIG__).toEqual(useRemoteConfigStore().config)
+    })
+
+    const readBalance = () => refreshFreeTierBalance(() => true)
+    it.for([
+      {
+        source: 'config',
+        first: refreshRemoteConfig,
+        second: readBalance,
+        assets: false,
+      },
+      {
+        source: 'balance',
+        first: readBalance,
+        second: refreshRemoteConfig,
+        assets: true,
+      },
+    ])(
+      'keeps a newer balance when an older $source arrives last',
+      async ({ first, second, assets }) => {
+        const pending = pendingRead()
+        const old = first()
+        await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+        mockAuthenticatedFetch(
+          mockSuccessResponse({ free_tier_balance: zero, assets: true }),
+        )
+        await second()
+        pending.resolve(
+          mockSuccessResponse({ free_tier_balance: one, assets: false }),
+        )
+        await old
+        expect(useRemoteConfigStore().config).toEqual({
+          free_tier_balance: zero,
+          assets,
+        })
+      },
+    )
+
+    it('drops a pending read on sign-out, even after another login', async () => {
+      const pending = pendingRead()
+      const old = refreshFreeTierBalance(() => true)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+      invalidateRemoteConfig()
+      useRemoteConfigStore().acceptConfig({ free_tier_balance: one }, true)
+      pending.resolve(mockSuccessResponse({ free_tier_balance: zero }))
+      await old
+      expect(useRemoteConfigStore().config.free_tier_balance).toEqual(one)
+    })
+
+    it('does not start or apply reads outside the submitting workspace', async () => {
+      await refreshFreeTierBalance(() => false)
+      expect(api.fetchApi).not.toHaveBeenCalled()
+      let current = true
+      const pending = pendingRead()
+      const read = refreshFreeTierBalance(() => current)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+      current = false
+      pending.resolve(mockSuccessResponse({ free_tier_balance: zero }))
+      await read
+      expect(useRemoteConfigStore().config.free_tier_balance).toEqual(one)
+    })
+
+    it.for([undefined, { remaining: 0 }, { ...one, remaining: 0 }])(
+      'preserves the confirmed balance on an incomplete or inconsistent answer %j',
+      async (balance) => {
+        mockAuthenticatedFetch(
+          mockSuccessResponse({ free_tier_balance: balance }),
+        )
+        await refreshFreeTierBalance(() => true)
+        expect(useRemoteConfigStore().config.free_tier_balance).toEqual(one)
+      },
+    )
+
+    it('keeps a confirmed zero and skips further reads', async () => {
+      useRemoteConfigStore().acceptConfig({ free_tier_balance: zero }, true)
+      await refreshFreeTierBalance(() => true)
+      expect(api.fetchApi).not.toHaveBeenCalled()
+    })
+
+    it('keeps an earlier accepted read when a later refresh fails', async () => {
+      const pending = pendingRead()
+      const old = refreshFreeTierBalance(() => true)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+      mockAuthenticatedFetch(mockErrorResponse(503, 'Unavailable'))
+      await refreshFreeTierBalance(() => true)
+      pending.resolve(mockSuccessResponse({ free_tier_balance: zero }))
+      await old
+      expect(useRemoteConfigStore().config.free_tier_balance).toEqual(zero)
+    })
   })
 
   it('retains base URLs while invalidating identity-specific config', () => {
@@ -77,9 +213,9 @@ describe('refreshRemoteConfig', () => {
         'agent-in-app-experience': true,
         comfy_api_base_url: 'https://api.example.com',
         comfy_cloud_base_url: 'https://cloud.example.com',
-        comfy_platform_base_url: 'https://platform.example.com'
+        comfy_platform_base_url: 'https://platform.example.com',
       },
-      true
+      true,
     )
     expect(store.agentGrant).toBe(true)
 
@@ -88,7 +224,7 @@ describe('refreshRemoteConfig', () => {
     expect(store.config).toEqual({
       comfy_api_base_url: 'https://api.example.com',
       comfy_cloud_base_url: 'https://cloud.example.com',
-      comfy_platform_base_url: 'https://platform.example.com'
+      comfy_platform_base_url: 'https://platform.example.com',
     })
     expect(window.__CONFIG__).toEqual(store.config)
     expect(store.loadState).toBe('unloaded')
@@ -101,8 +237,8 @@ describe('refreshRemoteConfig', () => {
     mockAuthenticatedFetch(
       mockSuccessResponse({
         billing_control_enabled: true,
-        v1_payment_recovery: true
-      })
+        v1_payment_recovery: true,
+      }),
     )
 
     await refreshRemoteConfig()
@@ -120,7 +256,7 @@ describe('refreshRemoteConfig', () => {
 
       expect(api.fetchApi).toHaveBeenCalledWith(
         '/features',
-        expect.objectContaining({ cache: 'no-store' })
+        expect.objectContaining({ cache: 'no-store' }),
       )
       expect(global.fetch).not.toHaveBeenCalled()
       expect(useRemoteConfigStore().config).toEqual(mockConfig)
@@ -160,7 +296,7 @@ describe('refreshRemoteConfig', () => {
             options?.signal?.addEventListener('abort', () => {
               reject(new DOMException('Aborted', 'AbortError'))
             })
-          })
+          }),
       )
       const controller = new AbortController()
 
@@ -188,7 +324,7 @@ describe('refreshRemoteConfig', () => {
         const latestConfig = {
           subscription_required: true,
           billing_control_enabled: false,
-          v1_payment_recovery: false
+          v1_payment_recovery: false,
         }
         let resolveFirst: ((response: Response) => void) | undefined
         vi.mocked(api.fetchApi)
@@ -197,7 +333,7 @@ describe('refreshRemoteConfig', () => {
               new Promise<Response>((resolve) => {
                 options?.onAuthHeader?.(true)
                 resolveFirst = resolve
-              })
+              }),
           )
           .mockImplementationOnce(async (_route, options) => {
             options?.onAuthHeader?.(true)
@@ -214,10 +350,10 @@ describe('refreshRemoteConfig', () => {
           new Response(
             JSON.stringify({
               billing_control_enabled: true,
-              v1_payment_recovery: true
+              v1_payment_recovery: true,
             }),
-            { status }
-          )
+            { status },
+          ),
         )
         await firstRefresh
 
@@ -226,7 +362,7 @@ describe('refreshRemoteConfig', () => {
         expect(store.errorStatus).toBeNull()
         expect(store.cachedBillingControlEnabled).toBe(false)
         expect(store.cachedV1PaymentRecovery).toBe(false)
-      }
+      },
     )
 
     it('preserves shared state when the caller cancels the refresh', async () => {
@@ -244,13 +380,13 @@ describe('refreshRemoteConfig', () => {
             options?.signal?.addEventListener('abort', () => {
               reject(new DOMException('Aborted', 'AbortError'))
             })
-          })
+          }),
       )
       const controller = new AbortController()
 
       const refresh = refreshRemoteConfig({
         useAuth: true,
-        signal: controller.signal
+        signal: controller.signal,
       })
       controller.abort()
       await refresh
@@ -270,7 +406,7 @@ describe('refreshRemoteConfig', () => {
           new Promise<Response>((resolve) => {
             options?.onAuthHeader?.(true)
             resolveRefresh = resolve
-          })
+          }),
       )
 
       const refresh = refreshRemoteConfig()
@@ -291,7 +427,7 @@ describe('refreshRemoteConfig', () => {
       expect(api.apiURL).toHaveBeenCalledWith('/features')
       expect(global.fetch).toHaveBeenCalledWith(
         '/ComfyUI/api/features',
-        expect.objectContaining({ cache: 'no-store' })
+        expect.objectContaining({ cache: 'no-store' }),
       )
       expect(api.fetchApi).not.toHaveBeenCalled()
       expect(useRemoteConfigStore().config).toEqual(mockConfig)
@@ -319,7 +455,7 @@ describe('refreshRemoteConfig', () => {
           new Promise<Response>((resolve) => {
             options?.onAuthHeader?.(true)
             resolveAuthenticated = resolve
-          })
+          }),
       )
       vi.mocked(global.fetch).mockResolvedValue(mockSuccessResponse())
 
@@ -336,12 +472,12 @@ describe('refreshRemoteConfig', () => {
     it('does not erase authenticated config or its grant on an anonymous 401', async () => {
       const existingConfig = {
         subscription_required: false,
-        'agent-in-app-experience': true
+        'agent-in-app-experience': true,
       }
       const store = useRemoteConfigStore()
       store.acceptConfig(existingConfig, true)
       vi.mocked(global.fetch).mockResolvedValue(
-        mockErrorResponse(401, 'Unauthorized')
+        mockErrorResponse(401, 'Unauthorized'),
       )
 
       await refreshRemoteConfig({ useAuth: false })
@@ -370,7 +506,7 @@ describe('refreshRemoteConfig', () => {
       const store = useRemoteConfigStore()
       store.acceptConfig(existingConfig, false)
       vi.mocked(global.fetch).mockImplementation((_input, init) =>
-        rejectOnAbort(init?.signal)
+        rejectOnAbort(init?.signal),
       )
 
       const refresh = refreshRemoteConfig({ useAuth: false })
@@ -387,7 +523,7 @@ describe('refreshRemoteConfig', () => {
 
     it('falls back to empty config when the request aborts', async () => {
       vi.mocked(global.fetch).mockRejectedValue(
-        new DOMException('Aborted', 'AbortError')
+        new DOMException('Aborted', 'AbortError'),
       )
 
       await refreshRemoteConfig({ useAuth: false })
@@ -402,7 +538,7 @@ describe('refreshRemoteConfig', () => {
       vi.mocked(global.fetch).mockImplementation(async (_input, init) =>
         init?.signal?.aborted
           ? Promise.reject(new DOMException('Aborted', 'AbortError'))
-          : mockSuccessResponse()
+          : mockSuccessResponse(),
       )
       const controller = new AbortController()
       controller.abort()
@@ -410,7 +546,7 @@ describe('refreshRemoteConfig', () => {
       await refreshRemoteConfig({ useAuth: false, signal: controller.signal })
 
       expect(vi.mocked(global.fetch).mock.calls[0][1]?.signal?.aborted).toBe(
-        true
+        true,
       )
       expect(useRemoteConfigStore().loadState).toBe('unloaded')
     })
@@ -428,7 +564,7 @@ describe('refreshRemoteConfig', () => {
 
         const refresh = refreshRemoteConfig({
           useAuth: false,
-          signal: controller.signal
+          signal: controller.signal,
         })
         await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledOnce())
         if (stage === 'the request is in flight') {
@@ -445,12 +581,12 @@ describe('refreshRemoteConfig', () => {
 
         expect(store.config).toEqual(existingConfig)
         expect(store.loadState).toBe('anonymous')
-      }
+      },
     )
 
     it('cancels an in-flight read on invalidation without reporting a failure', async () => {
       vi.mocked(global.fetch).mockImplementation((_input, init) =>
-        rejectOnAbort(init?.signal)
+        rejectOnAbort(init?.signal),
       )
 
       const refresh = refreshRemoteConfig({ useAuth: false })
@@ -458,7 +594,7 @@ describe('refreshRemoteConfig', () => {
       invalidateRemoteConfig()
 
       expect(vi.mocked(global.fetch).mock.calls[0][1]?.signal?.aborted).toBe(
-        true
+        true,
       )
       await refresh
       const store = useRemoteConfigStore()
@@ -470,7 +606,7 @@ describe('refreshRemoteConfig', () => {
       const body = deferred<Record<string, unknown>>()
       const json = vi.fn(() => body.promise)
       vi.mocked(global.fetch).mockResolvedValue(
-        fromPartial<Response>({ ok: true, json })
+        fromPartial<Response>({ ok: true, json }),
       )
 
       const refresh = refreshRemoteConfig({ useAuth: false })
@@ -501,7 +637,7 @@ describe('refreshRemoteConfig', () => {
       const localStorageBefore = storageEntries(localStorage)
       const sessionStorageBefore = storageEntries(sessionStorage)
       mockAuthenticatedFetch(
-        mockSuccessResponse({ 'agent-in-app-experience': true })
+        mockSuccessResponse({ 'agent-in-app-experience': true }),
       )
 
       await refreshRemoteConfig()
@@ -516,7 +652,7 @@ describe('refreshRemoteConfig', () => {
     it('reactively expires the transient session grant', async () => {
       vi.useFakeTimers()
       mockAuthenticatedFetch(
-        mockSuccessResponse({ 'agent-in-app-experience': true })
+        mockSuccessResponse({ 'agent-in-app-experience': true }),
       )
 
       await refreshRemoteConfig()
@@ -559,7 +695,7 @@ describe('refreshRemoteConfig', () => {
     it('preserves config on fetch error', async () => {
       const existingConfig = {
         subscription_required: true,
-        comfy_cloud_base_url: 'https://cloud.example.com'
+        comfy_cloud_base_url: 'https://cloud.example.com',
       }
       const store = useRemoteConfigStore()
       store.acceptConfig(existingConfig, false)
@@ -604,7 +740,7 @@ describe('refreshRemoteConfig', () => {
           vi
             .mocked(global.fetch)
             .mockResolvedValue(mockErrorResponse(500, 'Internal Server Error')),
-        expected: { reason: 'http', status: 500 }
+        expected: { reason: 'http', status: 500 },
       },
       {
         name: 'a network error',
@@ -612,8 +748,8 @@ describe('refreshRemoteConfig', () => {
           vi
             .mocked(global.fetch)
             .mockRejectedValue(new TypeError('Failed to fetch')),
-        expected: { reason: 'network' }
-      }
+        expected: { reason: 'network' },
+      },
     ])('records $name', async ({ respond, expected }) => {
       respond()
 
@@ -640,7 +776,7 @@ describe('refreshRemoteConfig', () => {
 
       const refreshing = refreshRemoteConfig({
         useAuth: false,
-        signal: controller.signal
+        signal: controller.signal,
       })
       controller.abort()
       await refreshing
@@ -687,12 +823,39 @@ describe('refreshRemoteConfig', () => {
       vi.useRealTimers()
     })
 
+    it('waits out Retry-After between startup reads while the backend is under maintenance', async () => {
+      vi.useFakeTimers()
+      distribution.isCloud = true
+      const serverConfig = { firebase_config: { projectId: 'dreamboothy' } }
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 503,
+            headers: { 'X-Comfy-Maintenance': '1', 'Retry-After': '120' },
+          }),
+        )
+        .mockResolvedValueOnce(Response.json(serverConfig))
+      const loaded = vi.fn()
+
+      void loadRemoteConfigUntilReady().then(loaded)
+      await vi.advanceTimersByTimeAsync(119_000)
+      expect(global.fetch).toHaveBeenCalledOnce()
+
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(global.fetch).toHaveBeenCalledTimes(2)
+      expect(loaded).toHaveBeenCalledOnce()
+      expect(useRemoteConfigStore().config).toEqual(serverConfig)
+
+      distribution.isCloud = false
+      vi.useRealTimers()
+    })
+
     it('keeps retrying a 200 that omits firebase_config instead of booting on the build default', async () => {
       vi.useFakeTimers()
       const serverConfig = { firebase_config: { projectId: 'dreamboothy' } }
       vi.mocked(global.fetch)
         .mockResolvedValueOnce(
-          mockSuccessResponse({ subscription_required: true })
+          mockSuccessResponse({ subscription_required: true }),
         )
         .mockResolvedValueOnce(mockSuccessResponse(serverConfig))
 
@@ -709,7 +872,7 @@ describe('refreshRemoteConfig', () => {
       vi.useFakeTimers()
       vi.stubGlobal('location', { hostname: '127.0.0.1' })
       vi.mocked(global.fetch).mockResolvedValue(
-        mockSuccessResponse({ subscription_required: true })
+        mockSuccessResponse({ subscription_required: true }),
       )
 
       const loading = loadRemoteConfigUntilReady()
@@ -725,7 +888,7 @@ describe('refreshRemoteConfig', () => {
       vi.useFakeTimers()
       vi.stubGlobal('location', { hostname: 'cloud.comfy.org' })
       vi.mocked(global.fetch).mockResolvedValue(
-        mockSuccessResponse({ subscription_required: true })
+        mockSuccessResponse({ subscription_required: true }),
       )
       const reachedFirebaseStartup = vi.fn()
 
@@ -736,7 +899,7 @@ describe('refreshRemoteConfig', () => {
       expect(vi.mocked(global.fetch).mock.calls.length).toBeGreaterThan(5)
 
       vi.mocked(global.fetch).mockResolvedValue(
-        mockSuccessResponse({ firebase_config: { projectId: 'dreamboothy' } })
+        mockSuccessResponse({ firebase_config: { projectId: 'dreamboothy' } }),
       )
       await vi.advanceTimersByTimeAsync(BOOTSTRAP_RELEASE_MS)
       expect(reachedFirebaseStartup).toHaveBeenCalledOnce()
@@ -749,7 +912,7 @@ describe('refreshRemoteConfig', () => {
       vi.useFakeTimers()
       const serverConfig = { firebase_env: 'dev' as const }
       vi.mocked(global.fetch).mockResolvedValue(
-        mockSuccessResponse(serverConfig)
+        mockSuccessResponse(serverConfig),
       )
 
       const loading = loadRemoteConfigUntilReady()

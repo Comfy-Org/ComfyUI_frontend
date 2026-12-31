@@ -8,7 +8,7 @@
 import type { OAuthTokenResponse } from '@comfyorg/ingest-types'
 import {
   zOAuthTokenError,
-  zOAuthTokenResponse
+  zOAuthTokenResponse,
 } from '@comfyorg/ingest-types/zod'
 
 import { timedSignal } from './core/requestTimeout'
@@ -37,7 +37,7 @@ function randomToken(): string {
 export async function codeChallengeS256(verifier: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(verifier)
+    new TextEncoder().encode(verifier),
   )
   return base64Url(new Uint8Array(digest))
 }
@@ -54,7 +54,7 @@ export async function createPkceRequest(): Promise<PkceRequest> {
   return {
     verifier,
     challenge: await codeChallengeS256(verifier),
-    state: randomToken()
+    state: randomToken(),
   }
 }
 
@@ -82,7 +82,7 @@ export function authorizeUrl(options: AuthorizeUrlOptions): string {
     code_challenge: options.challenge,
     code_challenge_method: 'S256',
     state: options.state,
-    resource: new URL(CLOUD_RESOURCE_PATH, options.issuer).href
+    resource: new URL(CLOUD_RESOURCE_PATH, options.issuer).href,
   }).toString()
   return url.href
 }
@@ -99,7 +99,7 @@ export type AuthorizationResponse =
  */
 export function readAuthorizationResponse(
   params: URLSearchParams,
-  expectedState: string | undefined
+  expectedState: string | undefined,
 ): AuthorizationResponse {
   const code = params.get('code')
   const error = params.get('error')
@@ -152,7 +152,7 @@ function toTokens(body: OAuthTokenResponse, now: number): OAuthTokens {
     accessToken: body.access_token,
     refreshToken: body.refresh_token,
     expiresAt: now + body.expires_in * 1000,
-    scope: body.scope
+    scope: body.scope,
   }
 }
 
@@ -178,7 +178,7 @@ function classify(status: number, body: unknown, now: number): TokenResult {
   return {
     ok: false,
     reason: error.data.error === 'invalid_grant' ? 'invalid_grant' : 'rejected',
-    error: error.data.error
+    error: error.data.error,
   }
 }
 
@@ -191,11 +191,11 @@ function oauthEndpoint(path: string, issuer: string): URL | undefined {
 
 async function postTokenGrant(
   form: Record<string, string>,
-  options: TokenRequestOptions
+  options: TokenRequestOptions,
 ): Promise<TokenResult> {
   const { signal, release } = timedSignal(
     options.signal,
-    options.timeoutMs ?? DEFAULT_TOKEN_TIMEOUT_MS
+    options.timeoutMs ?? DEFAULT_TOKEN_TIMEOUT_MS,
   )
   try {
     const endpoint = oauthEndpoint(TOKEN_PATH, options.issuer)
@@ -204,7 +204,7 @@ async function postTokenGrant(
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ ...form, client_id: options.clientId }),
-      signal
+      signal,
     })
     return classify(response.status, await readJson(response), options.now())
   } catch {
@@ -221,16 +221,16 @@ export function exchangeAuthorizationCode(
     readonly verifier: string
     readonly redirectUri: string
   },
-  options: TokenRequestOptions
+  options: TokenRequestOptions,
 ): Promise<TokenResult> {
   return postTokenGrant(
     {
       grant_type: 'authorization_code',
       code: grant.code,
       code_verifier: grant.verifier,
-      redirect_uri: grant.redirectUri
+      redirect_uri: grant.redirectUri,
     },
-    options
+    options,
   )
 }
 
@@ -241,11 +241,11 @@ export function exchangeAuthorizationCode(
  */
 export function refreshAccessToken(
   refreshToken: string,
-  options: TokenRequestOptions
+  options: TokenRequestOptions,
 ): Promise<TokenResult> {
   return postTokenGrant(
     { grant_type: 'refresh_token', refresh_token: refreshToken },
-    options
+    options,
   )
 }
 
@@ -255,11 +255,11 @@ export function refreshAccessToken(
  */
 export async function revokeRefreshToken(
   refreshToken: string,
-  options: TokenRequestOptions
+  options: TokenRequestOptions,
 ): Promise<boolean> {
   const { signal, release } = timedSignal(
     options.signal,
-    options.timeoutMs ?? DEFAULT_TOKEN_TIMEOUT_MS
+    options.timeoutMs ?? DEFAULT_TOKEN_TIMEOUT_MS,
   )
   try {
     const endpoint = oauthEndpoint(REVOKE_PATH, options.issuer)
@@ -270,11 +270,11 @@ export async function revokeRefreshToken(
       body: new URLSearchParams({
         token: refreshToken,
         token_type_hint: 'refresh_token',
-        client_id: options.clientId
+        client_id: options.clientId,
       }),
       signal,
       keepalive: true,
-      redirect: 'error'
+      redirect: 'error',
     })
     return response.ok
   } catch {

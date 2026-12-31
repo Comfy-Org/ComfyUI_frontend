@@ -18,22 +18,22 @@ describe('SearchFilterChip', () => {
         setup: () => ({ removeInput, removeOutput }),
         template: `
           <SearchFilterChip text="MODEL" badge="I" badge-class="i-badge" @remove="removeInput" />
-          <SearchFilterChip text="MODEL" badge="O" badge-class="o-badge" @remove="removeOutput" />`
+          <SearchFilterChip text="MODEL" badge="O" badge-class="o-badge" @remove="removeOutput" />`,
       },
       {
         global: {
           plugins: [
-            createI18n({ legacy: false, locale: 'en', messages: { en } })
-          ]
-        }
-      }
+            createI18n({ legacy: false, locale: 'en', messages: { en } }),
+          ],
+        },
+      },
     )
 
     expect(
-      screen.getByRole('button', { name: 'Remove O: MODEL filter' })
+      screen.getByRole('button', { name: 'Remove O: MODEL filter' }),
     ).toBeVisible()
     await user.click(
-      screen.getByRole('button', { name: 'Remove I: MODEL filter' })
+      screen.getByRole('button', { name: 'Remove I: MODEL filter' }),
     )
 
     expect(removeInput).toHaveBeenCalledOnce()

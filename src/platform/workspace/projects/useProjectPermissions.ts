@@ -1,48 +1,14 @@
 import type {
   ProjectPermissionLevel,
-  ProjectPermissions
+  ProjectPermissions,
 } from '@comfyorg/ingest-types'
 import { computed } from 'vue'
 
-import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { satisfiesProjectPermission } from '@/platform/workspace/projects/satisfiesProjectPermission'
 
 export type ProjectPermissionResource = keyof ProjectPermissions
-
-type PermissionVerb = 'read' | 'write'
-type PermissionScope = 'own' | 'all' | 'unrestricted'
-
-interface ParsedPermissionLevel {
-  verb: PermissionVerb
-  scope: PermissionScope
-}
-
-const PARSED_LEVELS: Record<ProjectPermissionLevel, ParsedPermissionLevel> = {
-  read: { verb: 'read', scope: 'unrestricted' },
-  write: { verb: 'write', scope: 'unrestricted' },
-  read_own: { verb: 'read', scope: 'own' },
-  read_all: { verb: 'read', scope: 'all' },
-  write_own: { verb: 'write', scope: 'own' },
-  write_all: { verb: 'write', scope: 'all' }
-}
-
-/** Whether a granted permission level satisfies the required level (write >= read, all >= own; unqualified levels are unrestricted; unknown levels fail closed). */
-export function satisfiesProjectPermission(
-  actual: ProjectPermissionLevel | undefined,
-  required: ProjectPermissionLevel
-): boolean {
-  if (!actual) return false
-  const granted = Object.hasOwn(PARSED_LEVELS, actual)
-    ? PARSED_LEVELS[actual]
-    : undefined
-  const needed = Object.hasOwn(PARSED_LEVELS, required)
-    ? PARSED_LEVELS[required]
-    : undefined
-  if (!granted || !needed) return false
-  if (needed.verb === 'write' && granted.verb !== 'write') return false
-  if (needed.scope === 'own') return true
-  return granted.scope !== 'own'
-}
 
 /** Reactive permission checks for the selected project or a workflow's recorded project; returns true when Projects is unavailable and fails closed when permissions are missing. */
 export function useProjectPermissions() {
@@ -51,12 +17,12 @@ export function useProjectPermissions() {
   const permissions = computed<ProjectPermissions | undefined>(() =>
     projectsStore.available
       ? projectsStore.selectedProject?.permissions
-      : undefined
+      : undefined,
   )
 
   function can(
     resource: ProjectPermissionResource,
-    required: ProjectPermissionLevel
+    required: ProjectPermissionLevel,
   ): boolean {
     if (!projectsStore.available) return true
     if (!permissions.value) return false
@@ -66,7 +32,7 @@ export function useProjectPermissions() {
   function canIn(
     projectId: string | undefined,
     resource: ProjectPermissionResource,
-    required: ProjectPermissionLevel
+    required: ProjectPermissionLevel,
   ): boolean {
     if (!projectsStore.available) return true
     if (projectId === undefined) return can(resource, required)
@@ -76,7 +42,7 @@ export function useProjectPermissions() {
   }
 
   function canWriteWorkflow(
-    workflow?: { instanceId: string; isPersisted?: boolean } | null
+    workflow?: { instanceId: string; isPersisted?: boolean } | null,
   ): boolean {
     if (!projectsStore.available) return true
     if (!workflow) return can('project.workflow', 'write_own')
@@ -84,7 +50,7 @@ export function useProjectPermissions() {
     if (meta) return canIn(meta.projectId, 'project.workflow', 'write_own')
     if (workflow.isPersisted) {
       const defaultProject = projectsStore.projects.find(
-        ({ is_default }) => is_default
+        ({ is_default }) => is_default,
       )
       return defaultProject
         ? canIn(defaultProject.id, 'project.workflow', 'write_own')
@@ -98,7 +64,7 @@ export function useProjectPermissions() {
       instanceId: string
       isModified?: boolean
       isTemporary?: boolean
-    } | null
+    } | null,
   ): boolean {
     if (!projectsStore.available) return true
     if (workflow && !workflow.isModified && !workflow.isTemporary) {
@@ -113,6 +79,11 @@ export function useProjectPermissions() {
     const canCancelRuns = projectsStore.selectedProject?.can_cancel_runs
     if (typeof canCancelRuns === 'boolean') return canCancelRuns
     return false
+  }
+
+  function canShareWorkflow(): boolean {
+    if (!projectsStore.available) return true
+    return projectsStore.selectedProject?.can_publish === true
   }
 
   function canCancelJob(job?: { can_cancel?: boolean } | null): boolean {
@@ -138,7 +109,7 @@ export function useProjectPermissions() {
   }
 
   function canEditAssetMetadata(
-    asset?: { is_immutable?: boolean; can_modify?: boolean } | null
+    asset?: { is_immutable?: boolean; can_modify?: boolean } | null,
   ): boolean {
     if (asset?.is_immutable === true) return false
     if (typeof asset?.can_modify === 'boolean') return asset.can_modify
@@ -153,9 +124,10 @@ export function useProjectPermissions() {
     canWriteWorkflow,
     canDuplicateWorkflow,
     canCancelQueue,
+    canShareWorkflow,
     canCancelJob,
     canDeleteJob,
     canModifyAsset,
-    canEditAssetMetadata
+    canEditAssetMetadata,
   }
 }

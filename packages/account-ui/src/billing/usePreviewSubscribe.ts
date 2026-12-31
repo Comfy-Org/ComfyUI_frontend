@@ -1,12 +1,11 @@
-import { ref, shallowReadonly } from 'vue'
-import type { Ref } from 'vue'
-
 import type {
   PreviewSubscribeInput,
   PreviewSubscribeResult,
   SubscriptionCommandFailure,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
+import { ref, shallowReadonly } from 'vue'
+import type { Ref } from 'vue'
 
 import type { BillingClient } from './billingClient'
 import { useBillingClient } from './billingClient'
@@ -29,13 +28,13 @@ export interface SubscriptionQuote {
    * answer for a plan the user has moved off never lands on screen.
    */
   readonly quote: (
-    input: PreviewSubscribeInput
+    input: PreviewSubscribeInput,
   ) => Promise<PreviewSubscribeResult>
   readonly reset: () => void
 }
 
 export function usePreviewSubscribe(
-  options: SubscriptionQuoteOptions = {}
+  options: SubscriptionQuoteOptions = {},
 ): SubscriptionQuote {
   const { commands } = useBillingClient(options.client)
   const preview = ref<SubscriptionPreview | undefined>()
@@ -56,7 +55,7 @@ export function usePreviewSubscribe(
     latest = attempt
     loading.value = true
     const result = await commands.previewSubscribe(input, {
-      signal: attempt.signal
+      signal: attempt.signal,
     })
     if (attempt !== latest) return result
 
@@ -85,6 +84,6 @@ export function usePreviewSubscribe(
     loading: shallowReadonly(loading),
     failure: shallowReadonly(failure),
     quote,
-    reset
+    reset,
   }
 }

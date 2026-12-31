@@ -4,7 +4,7 @@
     :class="
       cn(
         'grid w-full items-center border-b border-border/30 p-2 last:border-0',
-        isSingleSeatPlan ? 'grid-cols-1' : gridCols
+        isSingleSeatPlan ? 'grid-cols-1' : gridCols,
       )
     "
   >
@@ -84,15 +84,15 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Menu from '@comfyorg/design-system/menu/Menu'
-import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
-import Button from '@comfyorg/design-system/button/Button'
 import type { WorkspaceMember } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   member,
@@ -100,7 +100,7 @@ const {
   showCreditsColumn = false,
   canManageMembers = false,
   isSingleSeatPlan = false,
-  menuItems = []
+  menuItems = [],
 } = defineProps<{
   member: WorkspaceMember
   isCurrentUser: boolean
@@ -122,7 +122,7 @@ const roleLabel = computed(() => {
 const hasCreditLimit = computed(
   () =>
     member.monthlyCreditLimit !== null &&
-    member.monthlyCreditLimit !== undefined
+    member.monthlyCreditLimit !== undefined,
 )
 const hasCreditUsage = computed(() => member.creditsUsedThisMonth !== undefined)
 const creditsLabel = computed(() => {
@@ -143,11 +143,11 @@ const creditUsagePercent = computed(() => {
 const creditUsageValueText = computed(() =>
   t('subscription.monthlyUsageProgress', {
     used: n(member.creditsUsedThisMonth ?? 0),
-    total: n(member.monthlyCreditLimit ?? 0)
-  })
+    total: n(member.monthlyCreditLimit ?? 0),
+  }),
 )
 
 const memberInitial = computed(() =>
-  (member.name?.trim() || member.email).charAt(0).toUpperCase()
+  (member.name?.trim() || member.email).charAt(0).toUpperCase(),
 )
 </script>

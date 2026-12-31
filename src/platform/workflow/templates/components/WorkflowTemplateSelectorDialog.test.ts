@@ -1,18 +1,17 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 
-import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-
-import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { i18n } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import { app } from '@/scripts/app'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -20,7 +19,7 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/scripts/app'))
 
 const sourceMocks = vi.hoisted(() => ({
-  source: 'static' as 'catalog' | 'static'
+  source: 'static' as 'catalog' | 'static',
 }))
 
 vi.mock(
@@ -35,9 +34,9 @@ vi.mock(
       retryCatalog: () => {},
       attempt: () => 0,
       endpointUrl: '/api/v1/catalog/templates',
-      usageSource: 'comfy-cloud'
-    })
-  })
+      usageSource: 'comfy-cloud',
+    }),
+  }),
 )
 
 function deferred<T>() {
@@ -53,7 +52,7 @@ function deferred<T>() {
 function renderPicker(
   askAgentPort?: AskAgentPort,
   initialCategory?: string,
-  { initialTemplate }: { initialTemplate?: string } = {}
+  { initialTemplate }: { initialTemplate?: string } = {},
 ) {
   const pinia = getActivePinia()
   assert.exists(pinia)
@@ -62,24 +61,24 @@ function renderPicker(
   useWorkflowTemplateSelectorDialog().show('appbuilder', {
     afterClose,
     initialCategory,
-    initialTemplate
+    initialTemplate,
   })
   render(
     defineComponent({
       setup() {
         return () =>
           dialogStore.dialogStack.map((dialog) =>
-            h(dialog.component, dialog.contentProps)
+            h(dialog.component, dialog.contentProps),
           )
-      }
+      },
     }),
     {
       global: {
         plugins: [pinia, i18n],
         stubs: { ProgressSpinner: true },
-        provide: askAgentPort ? { [AskAgentPortKey]: askAgentPort } : {}
-      }
-    }
+        provide: askAgentPort ? { [AskAgentPortKey]: askAgentPort } : {},
+      },
+    },
   )
   return { afterClose }
 }
@@ -91,10 +90,10 @@ beforeEach(() => {
     'Comfy.Templates.SelectedUseCases': [],
     'Comfy.Templates.SelectedRunsOn': [],
     'Comfy.Templates.SortBy': 'newest',
-    'Comfy.Templates.HasOpenedLibrary': true
+    'Comfy.Templates.HasOpenedLibrary': true,
   }
   vi.mocked(fetch).mockImplementation(async () =>
-    Response.json({ version: 0.4, nodes: [], links: [] })
+    Response.json({ version: 0.4, nodes: [], links: [] }),
   )
   const store = useWorkflowTemplatesStore()
   store.isLoaded = true
@@ -105,8 +104,8 @@ beforeEach(() => {
       title: 'Example',
       description: 'Example workflow',
       mediaType: 'image',
-      mediaSubtype: 'png'
-    }
+      mediaSubtype: 'png',
+    },
   ]
   Object.assign(store, { enhancedTemplates: templates })
   vi.mocked(store.loadWorkflowTemplates).mockResolvedValue(undefined)
@@ -115,7 +114,7 @@ beforeEach(() => {
 describe('template picker close lifecycle', () => {
   it.for([
     { state: 'cold', isLoaded: false },
-    { state: 'warm', isLoaded: true }
+    { state: 'warm', isLoaded: true },
   ])(
     'falls back when the requested category was removed ($state store)',
     async ({ isLoaded }) => {
@@ -128,9 +127,9 @@ describe('template picker close lifecycle', () => {
       renderPicker(undefined, 'removed-category')
 
       expect(
-        await screen.findByRole('heading', { name: 'Popular' })
+        await screen.findByRole('heading', { name: 'Popular' }),
       ).toBeVisible()
-    }
+    },
   )
 
   it.for([{ requested: 'popular' }, { requested: 'removed-category' }])(
@@ -142,17 +141,17 @@ describe('template picker close lifecycle', () => {
       renderPicker(undefined, requested)
       await screen.findByRole('button', { name: 'Basics' })
       await waitFor(() =>
-        expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull(),
       )
       store.isLoaded = true
 
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Popular' })).toHaveAttribute(
           'aria-current',
-          'true'
-        )
+          'true',
+        ),
       )
-    }
+    },
   )
 
   it.for(['All Templates', 'Basics'])(
@@ -164,62 +163,63 @@ describe('template picker close lifecycle', () => {
         navGroupedTemplates: [
           { id: 'all', label: 'All Templates', icon: '' },
           { id: 'popular', label: 'Popular', icon: '' },
-          { id: 'basics-basics', label: 'Basics', icon: '' }
-        ]
+          { id: 'basics-basics', label: 'Basics', icon: '' },
+        ],
       })
       const catalogLoad = deferred<void>()
       vi.mocked(store.loadWorkflowTemplates).mockReturnValue(
-        catalogLoad.promise
+        catalogLoad.promise,
       )
       renderPicker(undefined, 'removed-category')
 
       await userEvent.click(
-        await screen.findByRole('button', { name: category })
+        await screen.findByRole('button', { name: category }),
       )
       store.isLoaded = true
       catalogLoad.resolve()
 
       expect(
-        await screen.findByRole('heading', { name: category })
+        await screen.findByRole('heading', { name: category }),
       ).toBeVisible()
       await waitFor(() =>
         expect(screen.getByRole('button', { name: category })).toHaveAttribute(
           'aria-current',
-          'true'
-        )
+          'true',
+        ),
       )
-    }
+    },
   )
 
   it.for([
     {
       outcome: 'success',
       loaded: true,
-      settle: (load: ReturnType<typeof deferred<boolean>>) => load.resolve(true)
+      settle: (load: ReturnType<typeof deferred<boolean>>) =>
+        load.resolve(true),
     },
     {
       outcome: 'rejection',
       loaded: false,
       settle: (load: ReturnType<typeof deferred<boolean>>) => {
         load.reject(new Error('Graph load failed'))
-      }
+      },
     },
     {
       outcome: 'false result',
       loaded: false,
       settle: (load: ReturnType<typeof deferred<boolean>>) =>
-        load.resolve(false)
-    }
+        load.resolve(false),
+    },
   ])('finishes the closed session after graph load $outcome', async (row) => {
     const graphLoad = deferred<boolean>()
     vi.mocked(app.loadGraphData).mockReturnValueOnce(graphLoad.promise)
     const { afterClose } = renderPicker()
 
     await userEvent.click(
-      await screen.findByTestId('template-workflow-example')
+      await screen.findByTestId('template-workflow-example'),
     )
     await waitFor(() =>
-      expect(screen.queryByTestId('template-workflow-example')).toBeNull()
+      expect(screen.queryByTestId('template-workflow-example')).toBeNull(),
     )
     expect(afterClose).not.toHaveBeenCalled()
 
@@ -227,16 +227,16 @@ describe('template picker close lifecycle', () => {
 
     await waitFor(() => expect(afterClose).toHaveBeenCalledOnce())
     expect(
-      useTelemetry()?.trackTemplateLibraryClosed
+      useTelemetry()?.trackTemplateLibraryClosed,
     ).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ template_selected: row.loaded })
+      expect.objectContaining({ template_selected: row.loaded }),
     )
   })
 
   it('opens the initial template as if it had been picked', async () => {
     vi.mocked(app.loadGraphData).mockResolvedValue(true)
     const { afterClose } = renderPicker(undefined, undefined, {
-      initialTemplate: 'example'
+      initialTemplate: 'example',
     })
 
     await waitFor(() => expect(afterClose).toHaveBeenCalledOnce())
@@ -251,7 +251,7 @@ describe('template picker close lifecycle', () => {
 
     useWorkflowTemplateSelectorDialog().hide()
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull(),
     )
     store.isLoaded = true
     await new Promise((resolve) => setTimeout(resolve))
@@ -266,7 +266,7 @@ describe('template picker close lifecycle', () => {
 
     await userEvent.click(template)
     await waitFor(() =>
-      expect(useWorkflowTemplatesStore().loadingTemplateId).toBeNull()
+      expect(useWorkflowTemplatesStore().loadingTemplateId).toBeNull(),
     )
 
     expect(screen.getByTestId('template-workflow-example')).toBeInTheDocument()
@@ -280,8 +280,8 @@ describe('template picker close lifecycle', () => {
       name: 'throwing',
       isRemote: () => {
         throw new Error('Host detection failed')
-      }
-    }
+      },
+    },
   ])(
     'cancels a selection after $name host detection and allows retry',
     async ({ isRemote }) => {
@@ -290,7 +290,7 @@ describe('template picker close lifecycle', () => {
       vi.stubGlobal('__comfyDesktop2', {
         isRemote,
         getTemplateInputAssets,
-        downloadTemplateInputAsset
+        downloadTemplateInputAsset,
       })
       vi.mocked(app.loadGraphData).mockResolvedValue(true)
       const { afterClose } = renderPicker()
@@ -300,8 +300,8 @@ describe('template picker close lifecycle', () => {
       await waitFor(() =>
         expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
           surface: 'graph',
-          errorType: 'error_loading_template'
-        })
+          errorType: 'error_loading_template',
+        }),
       )
 
       expect(useWorkflowTemplatesStore().loadingTemplateId).toBeNull()
@@ -312,12 +312,12 @@ describe('template picker close lifecycle', () => {
       expect(downloadTemplateInputAsset).not.toHaveBeenCalled()
       expect(fetch).not.toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ method: 'POST' })
+        expect.objectContaining({ method: 'POST' }),
       )
 
       vi.stubGlobal('__comfyDesktop2', {
         isRemote: () => false,
-        getTemplateInputAssets
+        getTemplateInputAssets,
       })
       await userEvent.click(card)
       await waitFor(() => expect(afterClose).toHaveBeenCalledOnce())
@@ -325,7 +325,7 @@ describe('template picker close lifecycle', () => {
       expect(useWorkflowTemplatesStore().loadingTemplateId).toBeNull()
       expect(app.loadGraphData).toHaveBeenCalledOnce()
       expect(downloadTemplateInputAsset).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('keeps a reopened picker open when another graph load is busy', async () => {
@@ -336,7 +336,7 @@ describe('template picker close lifecycle', () => {
     const { afterClose } = renderPicker()
 
     await userEvent.click(
-      await screen.findByTestId('template-workflow-example')
+      await screen.findByTestId('template-workflow-example'),
     )
 
     expect(screen.getByTestId('template-workflow-example')).toBeInTheDocument()
@@ -352,20 +352,20 @@ describe('template tags', () => {
     Object.assign(store, {
       enhancedTemplates: store.enhancedTemplates.map((template) => ({
         ...template,
-        tags: ['Image', 'Upscale', 'Video', 'R&D']
-      }))
+        tags: ['Image', 'Upscale', 'Video', 'R&D'],
+      })),
     })
     renderPicker()
 
     await userEvent.pointer({
       keys: '[TouchA]',
       target: await screen.findByRole('button', {
-        name: '+2 more: Video, R&D'
-      })
+        name: '+2 more: Video, R&D',
+      }),
     })
 
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'Video, R&D'
+      'Video, R&D',
     )
     expect(useWorkflowTemplatesStore().loadingTemplateId).toBeNull()
   })
@@ -375,7 +375,7 @@ describe('template search with no results', () => {
   function askAgentPort(canAskAgent = true) {
     return {
       canAskAgent: ref(canAskAgent),
-      askAgentAboutIssues: vi.fn(async () => {})
+      askAgentAboutIssues: vi.fn(async () => {}),
     }
   }
 
@@ -391,7 +391,7 @@ describe('template search with no results', () => {
 
     expect(screen.getByText(/Try other words, or/)).toBeVisible()
     await userEvent.click(
-      screen.getByRole('button', { name: 'ask agent for help' })
+      screen.getByRole('button', { name: 'ask agent for help' }),
     )
 
     expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
@@ -401,30 +401,30 @@ describe('template search with no results', () => {
         problems: [
           expect.objectContaining({
             category: 'search_no_results',
-            message: expect.stringContaining('gguf')
-          })
-        ]
-      })
+            message: expect.stringContaining('gguf'),
+          }),
+        ],
+      }),
     )
     await waitFor(() => expect(afterClose).toHaveBeenCalled())
   })
 
   it('tells the agent which filters were on', async () => {
     useSettingStore().settingValues['Comfy.Templates.SelectedRunsOn'] = [
-      'ComfyUI'
+      'ComfyUI',
     ]
     const port = askAgentPort()
     renderPicker(port)
     await searchFor('gguf')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'ask agent for help' })
+      screen.getByRole('button', { name: 'ask agent for help' }),
     )
 
     expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
       expect.objectContaining({
-        problems: [expect.objectContaining({ details: 'Runs on: ComfyUI' })]
-      })
+        problems: [expect.objectContaining({ details: 'Runs on: ComfyUI' })],
+      }),
     )
   })
 
@@ -433,10 +433,10 @@ describe('template search with no results', () => {
     await searchFor('gguf')
 
     expect(
-      screen.getByText('Try adjusting your search or filters')
+      screen.getByText('Try adjusting your search or filters'),
     ).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'ask agent for help' })
+      screen.queryByRole('button', { name: 'ask agent for help' }),
     ).toBeNull()
   })
 })
@@ -452,7 +452,7 @@ const catalogItem = {
   thumbnailUrls: [],
   inputUrls: {},
   inputSha256: {},
-  category: { key: 'foundation-image', title: 'Image' }
+  category: { key: 'foundation-image', title: 'Image' },
 }
 
 async function settleMicrotasks() {
@@ -476,7 +476,7 @@ describe('template source', () => {
 
     await user.type(
       await screen.findByRole('textbox', { name: /search/i }),
-      'example'
+      'example',
     )
     await vi.advanceTimersByTimeAsync(1000)
 
@@ -495,29 +495,29 @@ describe('template source', () => {
               categories: [
                 { key: 'all', count: 1 },
                 { key: 'popular', count: 1 },
-                { key: 'foundation-image', title: 'Image', count: 1 }
+                { key: 'foundation-image', title: 'Image', count: 1 },
               ],
               models: [],
               tags: [],
-              runs_on: []
-            }
+              runs_on: [],
+            },
           })
-        : Response.json({})
+        : Response.json({}),
     )
     renderPicker(undefined, 'foundation-image')
     await screen.findByTestId('template-workflow-from-catalog')
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Image' })).toHaveAttribute(
         'aria-current',
-        'true'
-      )
+        'true',
+      ),
     )
     await nextTick()
 
     expect(
       catalogCalls().map((url) =>
-        new URL(url, 'https://x').searchParams.get('category')
-      )
+        new URL(url, 'https://x').searchParams.get('category'),
+      ),
     ).toEqual(['foundation-image'])
   })
 
@@ -532,12 +532,12 @@ describe('template source', () => {
         facets: {
           categories: [
             { key: 'all', count: 1 },
-            { key: 'basics-product-&-ads', title: 'Product & Ads', count: 1 }
+            { key: 'basics-product-&-ads', title: 'Product & Ads', count: 1 },
           ],
           models: [],
           tags: [],
-          runs_on: []
-        }
+          runs_on: [],
+        },
       })
     vi.mocked(fetch).mockImplementation(async (input) => {
       if (!String(input).includes('/api/v1/catalog/templates'))
@@ -554,9 +554,9 @@ describe('template source', () => {
     await waitFor(() =>
       expect(
         catalogCalls().map((url) =>
-          new URL(url, 'https://x').searchParams.get('category')
-        )
-      ).toContain('basics-product-&-ads')
+          new URL(url, 'https://x').searchParams.get('category'),
+        ),
+      ).toContain('basics-product-&-ads'),
     )
   })
 
@@ -570,16 +570,16 @@ describe('template source', () => {
         title: 'Custom example',
         description: 'From a custom node pack',
         mediaType: 'image',
-        mediaSubtype: 'png'
-      }
+        mediaSubtype: 'png',
+      },
     ]
     Object.assign(store, {
-      enhancedTemplates: [...store.enhancedTemplates, ...custom]
+      enhancedTemplates: [...store.enhancedTemplates, ...custom],
     })
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).includes('/api/v1/catalog/templates')
         ? Response.json({ snapshot_id: 's', total: 1, items: [catalogItem] })
-        : Response.json({})
+        : Response.json({}),
     )
     const user = userEvent.setup()
     renderPicker()
@@ -589,7 +589,7 @@ describe('template source', () => {
 
     expect(screen.getByText('Extensions')).toBeTruthy()
     expect(
-      await screen.findByTestId('template-workflow-custom-example')
+      await screen.findByTestId('template-workflow-custom-example'),
     ).toBeTruthy()
     expect(catalogCalls()).toHaveLength(1)
   })
@@ -600,11 +600,11 @@ describe('template source', () => {
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).includes('/api/v1/catalog/templates')
         ? answer.promise
-        : Response.json({})
+        : Response.json({}),
     )
     const templatesLoad = deferred<void>()
     vi.mocked(
-      useWorkflowTemplatesStore().loadWorkflowTemplates
+      useWorkflowTemplatesStore().loadWorkflowTemplates,
     ).mockReturnValue(templatesLoad.promise)
     renderPicker()
     await waitFor(() => expect(catalogCalls()).toHaveLength(1))
@@ -618,12 +618,12 @@ describe('template source', () => {
       Response.json({
         snapshot_id: 's',
         total: 1,
-        items: [catalogItem]
-      })
+        items: [catalogItem],
+      }),
     )
 
     expect(
-      await screen.findByTestId('template-workflow-from-catalog')
+      await screen.findByTestId('template-workflow-from-catalog'),
     ).toBeTruthy()
     expect(screen.queryByTestId('template-workflow-example')).toBeNull()
   })

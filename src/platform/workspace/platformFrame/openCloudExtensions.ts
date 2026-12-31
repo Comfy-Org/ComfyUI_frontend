@@ -15,7 +15,7 @@ export async function openCloudExtensions(): Promise<boolean> {
   if (picked)
     return frames.open(
       { step: 'nodes', deploymentId: picked.deployment_id },
-      'extensions'
+      'extensions',
     )
   if (pickStore.deployments.length > 0)
     return frames.open(NEW_DEPLOYMENT_FROM_NODES, 'extensions')

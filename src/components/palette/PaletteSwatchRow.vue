@@ -51,6 +51,6 @@ const container = useTemplateRef<HTMLDivElement>('container')
 const { updateAt, remove, addColor, onPointerDown } = usePaletteSwatchRow({
   modelValue,
   container,
-  onEditEnd: (mergeKey) => emit('editEnd', mergeKey)
+  onEditEnd: (mergeKey) => emit('editEnd', mergeKey),
 })
 </script>

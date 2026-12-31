@@ -2,7 +2,7 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import {
   routeObjectInfoFromSetupApi,
-  setComboInputOptions
+  setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
 
 export const folderComboTest = comfyPageFixture.extend<{
@@ -15,8 +15,8 @@ export const folderComboTest = comfyPageFixture.extend<{
         'studio/models/landscape.safetensors',
         'studio/models/portrait.safetensors',
         'studio/models/sdxl/portrait.safetensors',
-        'v1-5-pruned-emaonly-fp16.safetensors'
-      ])
+        'v1-5-pruned-emaonly-fp16.safetensors',
+      ]),
     )
     await use(page)
   },
@@ -25,8 +25,8 @@ export const folderComboTest = comfyPageFixture.extend<{
     await use(
       new WidgetSelectDefaultFixture(
         comfyPage.vueNodes.getNodeByTitle('Load Checkpoint'),
-        'ckpt_name'
-      )
+        'ckpt_name',
+      ),
     )
-  }
+  },
 })

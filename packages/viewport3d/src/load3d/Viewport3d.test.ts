@@ -45,7 +45,7 @@ function makeViewportInstance() {
       position: new THREE.Vector3(),
       target: new THREE.Vector3(),
       zoom: 1,
-      cameraType: 'perspective' as const
+      cameraType: 'perspective' as const,
     })),
     setCameraState: vi.fn(),
     setFOV: vi.fn(),
@@ -54,7 +54,7 @@ function makeViewportInstance() {
     updateAspectRatio: vi.fn(),
     dispose: vi.fn(),
     setUseCustomUp: vi.fn(),
-    activeCamera: new THREE.PerspectiveCamera()
+    activeCamera: new THREE.PerspectiveCamera(),
   }
   const sceneManager: SceneStub = {
     captureScene: vi.fn(),
@@ -70,7 +70,7 @@ function makeViewportInstance() {
     updateBackgroundSize: vi.fn(),
     backgroundTexture: null,
     backgroundMesh: null,
-    scene: new THREE.Scene()
+    scene: new THREE.Scene(),
   }
   const controlsManager = {
     updateCamera: vi.fn(),
@@ -78,23 +78,23 @@ function makeViewportInstance() {
     dispose: vi.fn(),
     reset: vi.fn(),
     detach: vi.fn(),
-    attach: vi.fn()
+    attach: vi.fn(),
   }
   const lightingManager = {
     setLightIntensity: vi.fn(),
-    dispose: vi.fn()
+    dispose: vi.fn(),
   }
   const viewHelperManager = {
     recreateViewHelper: vi.fn(),
     update: vi.fn(),
     visibleViewHelper: vi.fn(),
     viewHelper: { render: vi.fn() },
-    dispose: vi.fn()
+    dispose: vi.fn(),
   }
   const eventManager = {
     emitEvent: vi.fn(),
     addEventListener: vi.fn(),
-    removeEventListener: vi.fn()
+    removeEventListener: vi.fn(),
   }
 
   const viewport = Object.create(Viewport3d.prototype) as Viewport3d
@@ -106,7 +106,7 @@ function makeViewportInstance() {
     viewHelperManager,
     eventManager,
     forceRender: vi.fn(),
-    handleResize: vi.fn()
+    handleResize: vi.fn(),
   })
 
   return {
@@ -117,7 +117,7 @@ function makeViewportInstance() {
     lightingManager,
     viewHelperManager,
     eventManager,
-    forceRender: viewport.forceRender as ReturnType<typeof vi.fn>
+    forceRender: viewport.forceRender as ReturnType<typeof vi.fn>,
   }
 }
 
@@ -133,10 +133,10 @@ describe('Viewport3d', () => {
       ctx.viewport.toggleCamera('orthographic')
 
       expect(ctx.cameraManager.toggleCamera).toHaveBeenCalledWith(
-        'orthographic'
+        'orthographic',
       )
       expect(ctx.controlsManager.updateCamera).toHaveBeenCalledWith(
-        ctx.cameraManager.activeCamera
+        ctx.cameraManager.activeCamera,
       )
       expect(ctx.viewHelperManager.recreateViewHelper).toHaveBeenCalledOnce()
     })
@@ -148,7 +148,7 @@ describe('Viewport3d', () => {
         STATUS_MOUSE_ON_NODE: false,
         STATUS_MOUSE_ON_SCENE: false,
         STATUS_MOUSE_ON_VIEWER: false,
-        INITIAL_RENDER_DONE: true
+        INITIAL_RENDER_DONE: true,
       })
       expect(ctx.viewport.isActive()).toBe(false)
     })
@@ -158,7 +158,7 @@ describe('Viewport3d', () => {
         STATUS_MOUSE_ON_NODE: false,
         STATUS_MOUSE_ON_SCENE: true,
         STATUS_MOUSE_ON_VIEWER: false,
-        INITIAL_RENDER_DONE: true
+        INITIAL_RENDER_DONE: true,
       })
       expect(ctx.viewport.isActive()).toBe(true)
     })
@@ -184,7 +184,7 @@ describe('Viewport3d', () => {
   describe('POV swap (setExternalActiveCamera)', () => {
     it('getRenderCamera returns the orbit camera when no external camera is set', () => {
       expect(ctx.viewport.getRenderCamera()).toBe(
-        ctx.cameraManager.activeCamera
+        ctx.cameraManager.activeCamera,
       )
     })
 
@@ -201,7 +201,7 @@ describe('Viewport3d', () => {
 
       expect(ctx.controlsManager.detach).toHaveBeenCalledOnce()
       expect(ctx.viewHelperManager.visibleViewHelper).toHaveBeenCalledWith(
-        false
+        false,
       )
       expect(ctx.forceRender).toHaveBeenCalled()
     })
@@ -218,7 +218,7 @@ describe('Viewport3d', () => {
       expect(ctx.controlsManager.attach).toHaveBeenCalledOnce()
       expect(ctx.viewHelperManager.visibleViewHelper).toHaveBeenCalledWith(true)
       expect(ctx.viewport.getRenderCamera()).toBe(
-        ctx.cameraManager.activeCamera
+        ctx.cameraManager.activeCamera,
       )
     })
 
@@ -240,7 +240,7 @@ describe('Viewport3d', () => {
         detach: vi.fn(),
         update: vi.fn(),
         onActiveCameraChange: vi.fn(),
-        dispose: vi.fn()
+        dispose: vi.fn(),
       }
     }
 
@@ -250,7 +250,7 @@ describe('Viewport3d', () => {
 
       expect(overlay.attach).toHaveBeenCalledWith(ctx.sceneManager.scene)
       expect(overlay.onActiveCameraChange).toHaveBeenCalledWith(
-        ctx.cameraManager.activeCamera
+        ctx.cameraManager.activeCamera,
       )
     })
 
@@ -289,7 +289,7 @@ describe('Viewport3d', () => {
       ctx.viewport.toggleCamera('orthographic')
 
       expect(overlay.onActiveCameraChange).toHaveBeenCalledWith(
-        ctx.cameraManager.activeCamera
+        ctx.cameraManager.activeCamera,
       )
     })
 
@@ -330,7 +330,7 @@ describe('Viewport3d', () => {
       Object.assign(ctx.viewport, {
         targetWidth: 0,
         targetHeight: 0,
-        targetAspectRatio: 1
+        targetAspectRatio: 1,
       })
     })
 
@@ -348,12 +348,12 @@ describe('Viewport3d', () => {
       ['negative width', -100, 100],
       ['negative height', 100, -100],
       ['NaN width', Number.NaN, 100],
-      ['Infinity height', 100, Number.POSITIVE_INFINITY]
+      ['Infinity height', 100, Number.POSITIVE_INFINITY],
     ] as const)('rejects %s without touching prior state', ([, w, h]) => {
       Object.assign(ctx.viewport, {
         targetWidth: 800,
         targetHeight: 400,
-        targetAspectRatio: 2
+        targetAspectRatio: 2,
       })
 
       applyTargetSize(w, h)
@@ -367,7 +367,7 @@ describe('Viewport3d', () => {
       Object.assign(ctx.viewport, {
         targetWidth: 800,
         targetHeight: 400,
-        targetAspectRatio: 2
+        targetAspectRatio: 2,
       })
 
       ctx.viewport.setTargetSize(0, 0)
@@ -390,7 +390,7 @@ describe('Viewport3d', () => {
         bottom: rect.top + rect.height,
         x: rect.left,
         y: rect.top,
-        toJSON: () => ({})
+        toJSON: () => ({}),
       })
       Object.assign(ctx.viewport, { view: { canvas } })
     }
@@ -400,7 +400,7 @@ describe('Viewport3d', () => {
         targetWidth: 100,
         targetHeight: 100,
         targetAspectRatio: 1,
-        isViewerMode: false
+        isViewerMode: false,
       })
     })
 
@@ -410,12 +410,12 @@ describe('Viewport3d', () => {
       expect(ctx.viewport.clientPointToNdc(300, 150)).toEqual({
         x: expect.closeTo(0),
         y: expect.closeTo(0),
-        inside: true
+        inside: true,
       })
       expect(ctx.viewport.clientPointToNdc(150, 150)).toEqual({
         x: expect.closeTo(-1.5),
         y: expect.closeTo(0),
-        inside: false
+        inside: false,
       })
     })
 
@@ -432,7 +432,7 @@ describe('Viewport3d', () => {
       expect(ctx.viewport.clientPointToNdc(100, 50)).toEqual({
         x: expect.closeTo(-1),
         y: expect.closeTo(1),
-        inside: true
+        inside: true,
       })
     })
   })
@@ -440,7 +440,7 @@ describe('Viewport3d', () => {
   describe('letterbox dimmer lifecycle', () => {
     type DimmerInternals = {
       dimLetterboxBars(
-        bars: { x: number; y: number; width: number; height: number }[]
+        bars: { x: number; y: number; width: number; height: number }[],
       ): void
       disposeManagers(): void
       letterboxDimmer: {
@@ -457,8 +457,8 @@ describe('Viewport3d', () => {
         view: {
           setViewport: vi.fn(),
           setScissor: vi.fn(),
-          renderer: { render }
-        }
+          renderer: { render },
+        },
       })
       const internals = ctx.viewport as unknown as DimmerInternals
 
@@ -473,13 +473,13 @@ describe('Viewport3d', () => {
       const setScissor = vi.fn()
       const render = vi.fn()
       Object.assign(ctx.viewport, {
-        view: { setViewport, setScissor, renderer: { render } }
+        view: { setViewport, setScissor, renderer: { render } },
       })
       const internals = ctx.viewport as unknown as DimmerInternals
 
       internals.dimLetterboxBars([
         { x: 0, y: 0, width: 100, height: 20 },
-        { x: 0, y: 80, width: 100, height: 20 }
+        { x: 0, y: 80, width: 100, height: 20 },
       ])
 
       const dimmer = internals.letterboxDimmer
@@ -495,8 +495,8 @@ describe('Viewport3d', () => {
         view: {
           setViewport: vi.fn(),
           setScissor: vi.fn(),
-          renderer: { render: vi.fn() }
-        }
+          renderer: { render: vi.fn() },
+        },
       })
       const internals = ctx.viewport as unknown as DimmerInternals
 
@@ -523,9 +523,9 @@ describe('Viewport3d', () => {
         disposeContextMenuGuard: null,
         view: {
           canvas: document.createElement('canvas'),
-          dispose: vi.fn()
+          dispose: vi.fn(),
         },
-        disposeManagers: vi.fn()
+        disposeManagers: vi.fn(),
       })
     })
 
@@ -555,7 +555,7 @@ describe('Viewport3d', () => {
         setClearColor: vi.fn(),
         clear: vi.fn(),
         render: vi.fn(),
-        state: { reset: vi.fn() }
+        state: { reset: vi.fn() },
       }
       const view = {
         canvas: document.createElement('canvas'),
@@ -570,35 +570,35 @@ describe('Viewport3d', () => {
         beginRender: vi.fn(),
         blit: vi.fn(),
         setSize: vi.fn(),
-        dispose: vi.fn()
+        dispose: vi.fn(),
       }
       const controlsManager = { init: vi.fn(), update: vi.fn() }
       const viewHelperManager = {
         createViewHelper: vi.fn(),
         init: vi.fn(),
         update: vi.fn<(delta: number) => void>(),
-        render: vi.fn()
+        render: vi.fn(),
       }
       const deps = {
         view,
         eventManager: {
           addEventListener: vi.fn(),
           removeEventListener: vi.fn(),
-          emitEvent: vi.fn()
+          emitEvent: vi.fn(),
         },
         sceneManager: {
           init: vi.fn(),
           scene: new THREE.Scene(),
           renderBackground: vi.fn(),
-          hasSplats: () => hasSplats
+          hasSplats: () => hasSplats,
         },
         cameraManager: {
           init: vi.fn(),
-          activeCamera: new THREE.PerspectiveCamera()
+          activeCamera: new THREE.PerspectiveCamera(),
         },
         controlsManager,
         lightingManager: { init: vi.fn() },
-        viewHelperManager
+        viewHelperManager,
       } as unknown as Viewport3dDeps
 
       const viewport = new Viewport3d(document.createElement('div'), deps)
@@ -636,7 +636,7 @@ describe('Viewport3d', () => {
         viewport.forceRender()
 
         expect(view.beginRender).toHaveBeenCalledWith(hasSplats)
-      }
+      },
     )
 
     it('resyncs the shared GL state before every frame so texture uploads keep flipY', () => {
@@ -646,7 +646,7 @@ describe('Viewport3d', () => {
 
       expect(renderer.state.reset).toHaveBeenCalledOnce()
       expect(renderer.state.reset.mock.invocationCallOrder[0]).toBeLessThan(
-        renderer.render.mock.invocationCallOrder[0]
+        renderer.render.mock.invocationCallOrder[0],
       )
     })
   })
@@ -711,10 +711,10 @@ describe('Viewport3d', () => {
           setScissorTest: vi.fn(),
           renderer: { state: { reset: vi.fn() } },
           beginRender: () => order.push('begin'),
-          blit: vi.fn()
+          blit: vi.fn(),
         },
         renderMainScene: () => order.push('main'),
-        viewHelperManager: { render: vi.fn() }
+        viewHelperManager: { render: vi.fn() },
       })
       const vp = ctx.viewport as unknown as CallbackAccess & {
         renderView(): void

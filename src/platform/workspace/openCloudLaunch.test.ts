@@ -8,9 +8,9 @@ describe('readOpenCloudLaunch', () => {
     { name: 'a triple-slash path', path: '///' },
     {
       name: 'a question mark in the first key',
-      path: '/??workspace_open=1&workspace=ws-1'
+      path: '/??workspace_open=1&workspace=ws-1',
     },
-    { name: 'a plain app path', path: '/workflows?id=7#top' }
+    { name: 'a plain app path', path: '/workflows?id=7#top' },
   ])('returns null for $name', ({ path }) => {
     expect(readOpenCloudLaunch(path)).toBeNull()
   })
@@ -20,27 +20,27 @@ describe('readOpenCloudLaunch', () => {
     { name: 'a double-slash path', path: '//?workspace_open=1&workspace=ws-1' },
     {
       name: 'a full URL',
-      path: 'https://cloud.comfy.org/?workspace_open=1&workspace=ws-1#top'
-    }
+      path: 'https://cloud.comfy.org/?workspace_open=1&workspace=ws-1#top',
+    },
   ])('reads the launch target from $name', ({ path }) => {
     expect(readOpenCloudLaunch(path)).toEqual({
       switching: false,
-      targetId: 'ws-1'
+      targetId: 'ws-1',
     })
   })
 
   it('reads a launch without a target from a double-slash path', () => {
     expect(readOpenCloudLaunch('//?workspace_open=1')).toEqual({
       switching: false,
-      targetId: null
+      targetId: null,
     })
   })
 
   it('reads the switch target and ignores a query-like hash', () => {
     expect(
       readOpenCloudLaunch(
-        '//?workspace_open=switching&workspace_open_target=ws-2#?workspace_open=1'
-      )
+        '//?workspace_open=switching&workspace_open_target=ws-2#?workspace_open=1',
+      ),
     ).toEqual({ switching: true, targetId: 'ws-2' })
   })
 

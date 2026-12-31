@@ -14,7 +14,7 @@ export function forgetDeploymentSwitchProject(): void {
 }
 
 export function writeDeploymentSwitchProject(
-  selection?: ReloadProjectSelection | null
+  selection?: ReloadProjectSelection | null,
 ): StorageWriteOutcome['result'] {
   if (!selection) {
     forgetDeploymentSwitchProject()
@@ -23,7 +23,7 @@ export function writeDeploymentSwitchProject(
   if (!safeSessionStorage.isPersistent) return 'failed'
   return safeSessionStorage.setItem(
     SWITCH_PROJECT_KEY,
-    JSON.stringify(selection)
+    JSON.stringify(selection),
   )
 }
 
@@ -32,7 +32,7 @@ function nonEmptyString(value: unknown): string | null {
 }
 
 function parseReloadProjectSelection(
-  raw: string | null
+  raw: string | null,
 ): ReloadProjectSelection | null {
   if (raw === null) return null
   try {
@@ -59,7 +59,7 @@ export function hasPendingDeploymentSwitchProject(): boolean {
 /** Reads the saved reload project selection without clearing it. */
 export function peekDeploymentSwitchProject(): ReloadProjectSelection | null {
   return parseReloadProjectSelection(
-    safeSessionStorage.getItem(SWITCH_PROJECT_KEY)
+    safeSessionStorage.getItem(SWITCH_PROJECT_KEY),
   )
 }
 

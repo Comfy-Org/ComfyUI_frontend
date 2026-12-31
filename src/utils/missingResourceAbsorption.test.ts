@@ -1,33 +1,33 @@
-import { describe, expect, it } from 'vitest'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { assert, describe, expect, it } from 'vitest'
 
 import { liftNodeErrorsToBoundary } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import {
   createBoundaryLinkedSubgraph,
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { scanAllModelCandidates } from '@/platform/workflowErrors/missingModel/missingModelScan'
 import {
   createMissingMediaCandidate,
   createPromotedMediaRuntime,
-  seedMediaNodeDefs
+  seedMediaNodeDefs,
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import { scanAllMediaCandidates } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
-import {
-  getExecutionIdByNode,
-  isCandidateScopeActive
-} from '@/utils/graphTraversalUtil'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import { scanAllModelCandidates } from '@/platform/workflowErrors/missingModel/missingModelScan'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import type { NodeValidationError } from '@/utils/executionErrorUtil'
+import {
+  getExecutionIdByNode,
+  isCandidateScopeActive,
+} from '@/utils/graphTraversalUtil'
 
 import { classifyPanelErrors } from './errorSeverityClassification'
 import { classifyValidationErrorAbsorption } from './missingResourceAbsorption'
@@ -40,7 +40,7 @@ if (!nodeId || !liftedHostNodeId || !liftedSourceNodeId) {
 }
 
 function missingModel(
-  overrides: Partial<MissingModelCandidate> = {}
+  overrides: Partial<MissingModelCandidate> = {},
 ): MissingModelCandidate {
   return {
     nodeId,
@@ -50,30 +50,30 @@ function missingModel(
     name: 'model.safetensors',
     directory: 'checkpoints',
     isMissing: true,
-    ...overrides
+    ...overrides,
   }
 }
 
 function missingMedia(
-  overrides: Partial<MissingMediaCandidate> = {}
+  overrides: Partial<MissingMediaCandidate> = {},
 ): MissingMediaCandidate {
   return createMissingMediaCandidate([toNodeId(12), toNodeId(4)], {
     name: 'portrait.png',
-    ...overrides
+    ...overrides,
   })
 }
 
 function liftValidationError(
   boundaryName: string,
   inputName: string,
-  error: NodeValidationError
+  error: NodeValidationError,
 ): NodeValidationError {
   const { rootGraph } = createBoundaryLinkedSubgraph({
     boundaryName,
-    inputName
+    inputName,
   })
   const lifted = liftNodeErrorsToBoundary(rootGraph, {
-    [liftedSourceNodeId]: nodeError([error])
+    [liftedSourceNodeId]: nodeError([error]),
   })[liftedHostNodeId]?.errors.at(0)
   if (!lifted) {
     throw new Error('Expected validation error to be lifted')
@@ -90,12 +90,12 @@ function createDuplicatePromotedModelFixture(secondModelValue = 'None') {
   function addPromotedModelNode(id: number) {
     const node = new LGraphNode(
       'CheckpointLoaderSimple',
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     node.id = toNodeId(id)
     const input = node.addInput('ckpt_name', 'COMBO')
     const widget = node.addWidget('combo', 'ckpt_name', '', () => {}, {
-      values: ['present.safetensors']
+      values: ['present.safetensors'],
     })
     input.widget = { name: widget.name }
     subgraph.add(node)
@@ -120,20 +120,20 @@ function createDuplicatePromotedModelFixture(secondModelValue = 'None') {
     candidates: scanAllModelCandidates(rootGraph, () => false),
     nodeErrors: liftNodeErrorsToBoundary(rootGraph, {
       '12:5': nodeError([validationError('value_not_in_list', 'ckpt_name')]),
-      '12:7': nodeError([validationError('value_not_in_list', 'ckpt_name')])
-    })
+      '12:7': nodeError([validationError('value_not_in_list', 'ckpt_name')]),
+    }),
   }
 }
 
 function createPromotedModelFanout(nested = false) {
   const inner = createTestSubgraph({
-    inputs: [{ name: 'shared_model', type: 'COMBO' }]
+    inputs: [{ name: 'shared_model', type: 'COMBO' }],
   })
   const rootGraph = inner.rootGraph
   const sources = [42, 43, 44].map((id) => {
     const node = new LGraphNode(
       'CheckpointLoaderSimple',
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     node.id = toNodeId(id)
     const input = node.addInput('ckpt_name', 'COMBO')
@@ -143,8 +143,8 @@ function createPromotedModelFanout(nested = false) {
       'present.safetensors',
       () => {},
       {
-        values: ['present.safetensors']
-      }
+        values: ['present.safetensors'],
+      },
     )
     input.widget = { name: widget.name }
     inner.add(node)
@@ -157,11 +157,11 @@ function createPromotedModelFanout(nested = false) {
   if (nested) {
     subgraph = createTestSubgraph({
       rootGraph,
-      inputs: [{ name: 'outer_model', type: 'COMBO' }]
+      inputs: [{ name: 'outer_model', type: 'COMBO' }],
     })
     const middle = createTestSubgraphNode(inner, {
       parentGraph: subgraph,
-      id: 77
+      id: 77,
     })
     subgraph.add(middle)
     if (!subgraph.inputNode.slots[0].connect(middle.inputs[0], middle)) {
@@ -171,7 +171,7 @@ function createPromotedModelFanout(nested = false) {
   const hosts = [65, 66].map((id) => {
     const host = createTestSubgraphNode(subgraph, {
       parentGraph: rootGraph,
-      id
+      id,
     })
     rootGraph.add(host)
     host.widgets[0].value = 'missing.safetensors'
@@ -189,8 +189,8 @@ it.for([
       [65, 44],
       [66, 42],
       [66, 43],
-      [66, 44]
-    ]
+      [66, 44],
+    ],
   },
   {
     nested: true,
@@ -200,9 +200,9 @@ it.for([
       [65, 77, 44],
       [66, 77, 42],
       [66, 77, 43],
-      [66, 77, 44]
-    ]
-  }
+      [66, 77, 44],
+    ],
+  },
 ] as const)(
   'absorbs every promoted model consumer without crossing host instances: nested=$nested',
   ({ nested, paths }) => {
@@ -213,32 +213,32 @@ it.for([
     expect
       .soft(candidates.flatMap((candidate) => candidate.promotedSources))
       .toEqual(
-        ids.map((executionId) => ({ executionId, widgetName: 'ckpt_name' }))
+        ids.map((executionId) => ({ executionId, widgetName: 'ckpt_name' })),
       )
     const error = validationError('value_not_in_list', 'ckpt_name')
     expect(
       ids.map((id) =>
-        classifyValidationErrorAbsorption(candidates, [], error, id)
-      )
+        classifyValidationErrorAbsorption(candidates, [], error, id),
+      ),
     ).toEqual(Array(6).fill('missing_model'))
     expect(
-      classifyValidationErrorAbsorption([candidates[0]], [], error, ids[3])
+      classifyValidationErrorAbsorption([candidates[0]], [], error, ids[3]),
     ).toBeNull()
     const result = classifyPanelErrors({
       promptError: null,
       executionError: null,
       nodeErrors: liftNodeErrorsToBoundary(
         rootGraph,
-        Object.fromEntries(ids.map((id) => [id, nodeError([error])]))
+        Object.fromEntries(ids.map((id) => [id, nodeError([error])])),
       ),
       missingModels: candidates,
       missingMedia: [],
-      hasMissingNodes: false
+      hasMissingNodes: false,
     })
     expect(
       result.nodeErrors.flatMap(({ errors }) =>
-        errors.map(({ absorption }) => absorption)
-      )
+        errors.map(({ absorption }) => absorption),
+      ),
     ).toEqual(Array(6).fill('missing_model'))
     expect(result.hasBlockingError).toBe(false)
     expect(
@@ -246,12 +246,12 @@ it.for([
         candidates,
         [],
         validationError('value_not_in_list', 'other_model', {
-          received_value: 'missing.safetensors'
+          received_value: 'missing.safetensors',
         }),
-        ids[0]
-      )
+        ids[0],
+      ),
     ).toBeNull()
-  }
+  },
 )
 
 it.for([LGraphEventMode.BYPASS, LGraphEventMode.NEVER])(
@@ -264,15 +264,15 @@ it.for([LGraphEventMode.BYPASS, LGraphEventMode.NEVER])(
       {
         name: 'missing.safetensors',
         url: 'https://example.com/stored-model.safetensors',
-        directory: 'checkpoints'
-      }
+        directory: 'checkpoints',
+      },
     ]
     sources[1].properties.models = [
       {
         name: 'missing.safetensors',
         url: 'https://example.com/other-model.safetensors',
-        directory: 'checkpoints'
-      }
+        directory: 'checkpoints',
+      },
     ]
     const candidates = scanAllModelCandidates(rootGraph, () => false)
     expect(candidates).toMatchObject([
@@ -280,24 +280,24 @@ it.for([LGraphEventMode.BYPASS, LGraphEventMode.NEVER])(
         nodeId: '65',
         nodeType: 'CheckpointLoaderSimple',
         sourceExecutionId: '65:42',
-        url: 'https://example.com/stored-model.safetensors'
+        url: 'https://example.com/stored-model.safetensors',
       },
       {
         nodeId: '66',
         nodeType: 'CheckpointLoaderSimple',
         sourceExecutionId: '66:42',
-        url: 'https://example.com/stored-model.safetensors'
-      }
+        url: 'https://example.com/stored-model.safetensors',
+      },
     ])
     expect(
-      candidates.flatMap((candidate) => candidate.promotedSources)
+      candidates.flatMap((candidate) => candidate.promotedSources),
     ).toEqual([
       { executionId: '65:43', widgetName: 'ckpt_name' },
       { executionId: '65:44', widgetName: 'ckpt_name' },
       { executionId: '66:43', widgetName: 'ckpt_name' },
-      { executionId: '66:44', widgetName: 'ckpt_name' }
+      { executionId: '66:44', widgetName: 'ckpt_name' },
     ])
-  }
+  },
 )
 
 it('keeps a pending promoted model active until its last consumer is inactive', () => {
@@ -305,12 +305,12 @@ it('keeps a pending promoted model active until its last consumer is inactive', 
   const candidates = scanAllModelCandidates(rootGraph, () => false)
   sources[0].mode = LGraphEventMode.BYPASS
   expect(
-    candidates.map((candidate) => isCandidateScopeActive(rootGraph, candidate))
+    candidates.map((candidate) => isCandidateScopeActive(rootGraph, candidate)),
   ).toEqual([true, true])
   sources[1].mode = LGraphEventMode.NEVER
   sources[2].mode = LGraphEventMode.BYPASS
   expect(
-    candidates.map((candidate) => isCandidateScopeActive(rootGraph, candidate))
+    candidates.map((candidate) => isCandidateScopeActive(rootGraph, candidate)),
   ).toEqual([false, false])
 })
 
@@ -319,7 +319,7 @@ describe('missing resource validation error absorption', () => {
     const error = validationError('value_not_in_list', 'ckpt_name')
 
     expect(
-      classifyValidationErrorAbsorption([missingModel()], [], error, nodeId)
+      classifyValidationErrorAbsorption([missingModel()], [], error, nodeId),
     ).toBe('missing_model')
   })
 
@@ -335,8 +335,8 @@ describe('missing resource validation error absorption', () => {
     subgraph.add(interior)
     const error = liftNodeErrorsToBoundary(rootGraph, {
       [sourceExecutionId]: nodeError([
-        validationError('value_not_in_list', 'ckpt_name')
-      ])
+        validationError('value_not_in_list', 'ckpt_name'),
+      ]),
     })[sourceExecutionId]?.errors[0]
 
     expect(
@@ -344,13 +344,13 @@ describe('missing resource validation error absorption', () => {
         [
           missingModel({
             nodeId: '5',
-            sourceExecutionId
-          })
+            sourceExecutionId,
+          }),
         ],
         [],
         error,
-        sourceExecutionId
-      )
+        sourceExecutionId,
+      ),
     ).toBe('missing_model')
   })
 
@@ -359,7 +359,7 @@ describe('missing resource validation error absorption', () => {
       type: 'value_not_in_list',
       message: 'value_not_in_list message',
       details: 'value_not_in_list details',
-      extra_info: { received_value: 'SDXL\\model.safetensors' }
+      extra_info: { received_value: 'SDXL\\model.safetensors' },
     }
 
     expect(
@@ -367,8 +367,8 @@ describe('missing resource validation error absorption', () => {
         [missingModel({ name: 'SDXL/model.safetensors' })],
         [],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBe('missing_model')
   })
 
@@ -376,7 +376,7 @@ describe('missing resource validation error absorption', () => {
     // The candidate tracks ckpt_name; the error names a different input whose
     // received value happens to collide. Value equality alone must not absorb.
     const error = validationError('value_not_in_list', 'other_widget', {
-      received_value: 'SDXL\\model.safetensors'
+      received_value: 'SDXL\\model.safetensors',
     })
 
     expect(
@@ -384,8 +384,8 @@ describe('missing resource validation error absorption', () => {
         [missingModel({ name: 'SDXL/model.safetensors' })],
         [],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBeNull()
   })
 
@@ -394,7 +394,7 @@ describe('missing resource validation error absorption', () => {
       type: 'custom_validation_failed',
       message: 'Invalid image file',
       details: 'custom_validation_failed details',
-      extra_info: { received_value: 'inputs\\portrait.png' }
+      extra_info: { received_value: 'inputs\\portrait.png' },
     }
 
     expect(
@@ -402,8 +402,8 @@ describe('missing resource validation error absorption', () => {
         [],
         [missingMedia({ name: 'inputs/portrait.png' })],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBe('missing_media')
   })
 
@@ -412,7 +412,7 @@ describe('missing resource validation error absorption', () => {
       'custom_validation_failed',
       'other_widget',
       { received_value: 'inputs\\portrait.png' },
-      'Invalid image file'
+      'Invalid image file',
     )
 
     expect(
@@ -420,15 +420,15 @@ describe('missing resource validation error absorption', () => {
         [],
         [missingMedia({ name: 'inputs/portrait.png' })],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBeNull()
   })
 
   it('does not absorb an input-name collision on a different node', () => {
     const otherNode = createNodeExecutionId([99])
     const error = validationError('value_not_in_list', 'ckpt_name', {
-      received_value: 'model.safetensors'
+      received_value: 'model.safetensors',
     })
 
     expect(
@@ -436,8 +436,8 @@ describe('missing resource validation error absorption', () => {
         [missingModel({ nodeId: otherNode, sourceExecutionId: undefined })],
         [],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBeNull()
   })
 
@@ -447,7 +447,7 @@ describe('missing resource validation error absorption', () => {
       'custom_validation_failed',
       'image',
       { received_value: 'portrait.png' },
-      'Invalid image file'
+      'Invalid image file',
     )
 
     expect(
@@ -455,14 +455,14 @@ describe('missing resource validation error absorption', () => {
         [],
         [missingMedia({ nodeId: otherNode })],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBeNull()
   })
 
   it('does not absorb while a candidate is still pending verification', () => {
     const error = validationError('value_not_in_list', 'ckpt_name', {
-      received_value: 'model.safetensors'
+      received_value: 'model.safetensors',
     })
 
     expect(
@@ -470,8 +470,8 @@ describe('missing resource validation error absorption', () => {
         [missingModel({ isMissing: undefined })],
         [],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBeNull()
   })
 
@@ -480,7 +480,7 @@ describe('missing resource validation error absorption', () => {
       type: 'value_not_in_list',
       message: 'value_not_in_list message',
       details: 'value_not_in_list details',
-      extra_info: { received_value: 'SDXL/Model.safetensors' }
+      extra_info: { received_value: 'SDXL/Model.safetensors' },
     }
 
     expect(
@@ -489,13 +489,13 @@ describe('missing resource validation error absorption', () => {
           missingModel({ name: 'sdxl/model.safetensors' }),
           missingModel({
             name: 'SDXL/Model.safetensors',
-            isMissing: false
-          })
+            isMissing: false,
+          }),
         ],
         [],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBeNull()
   })
 
@@ -503,7 +503,7 @@ describe('missing resource validation error absorption', () => {
     const error = liftValidationError(
       'image',
       'image',
-      validationError('value_not_in_list', 'image')
+      validationError('value_not_in_list', 'image'),
     )
 
     expect(
@@ -511,8 +511,8 @@ describe('missing resource validation error absorption', () => {
         [],
         [missingMedia({ nodeId: liftedSourceNodeId })],
         error,
-        liftedHostNodeId
-      )
+        liftedHostNodeId,
+      ),
     ).toBe('missing_media')
   })
 
@@ -520,31 +520,7 @@ describe('missing resource validation error absorption', () => {
     const error = liftValidationError(
       'source_image',
       'image',
-      validationError('value_not_in_list', 'image')
-    )
-
-    expect(
-      classifyValidationErrorAbsorption(
-        [],
-        [
-          missingMedia({
-            nodeId: liftedSourceNodeId,
-            widgetName: 'image'
-          })
-        ],
-        error,
-        liftedHostNodeId
-      )
-    ).toBe('missing_media')
-  })
-
-  it('does not rely on received value to absorb a renamed media input', () => {
-    const error = liftValidationError(
-      'source_image',
-      'image',
-      validationError('value_not_in_list', 'image', {
-        received_value: 'different-cloud-asset-hash'
-      })
+      validationError('value_not_in_list', 'image'),
     )
 
     expect(
@@ -554,20 +530,21 @@ describe('missing resource validation error absorption', () => {
           missingMedia({
             nodeId: liftedSourceNodeId,
             widgetName: 'image',
-            name: 'expected-cloud-asset-hash'
-          })
+          }),
         ],
         error,
-        liftedHostNodeId
-      )
+        liftedHostNodeId,
+      ),
     ).toBe('missing_media')
   })
 
-  it('does not absorb a lifted error with no matching interior input', () => {
+  it('does not rely on received value to absorb a renamed media input', () => {
     const error = liftValidationError(
       'source_image',
       'image',
-      validationError('value_not_in_list', 'image')
+      validationError('value_not_in_list', 'image', {
+        received_value: 'different-cloud-asset-hash',
+      }),
     )
 
     expect(
@@ -576,12 +553,35 @@ describe('missing resource validation error absorption', () => {
         [
           missingMedia({
             nodeId: liftedSourceNodeId,
-            widgetName: 'audio'
-          })
+            widgetName: 'image',
+            name: 'expected-cloud-asset-hash',
+          }),
         ],
         error,
-        liftedHostNodeId
-      )
+        liftedHostNodeId,
+      ),
+    ).toBe('missing_media')
+  })
+
+  it('does not absorb a lifted error with no matching interior input', () => {
+    const error = liftValidationError(
+      'source_image',
+      'image',
+      validationError('value_not_in_list', 'image'),
+    )
+
+    expect(
+      classifyValidationErrorAbsorption(
+        [],
+        [
+          missingMedia({
+            nodeId: liftedSourceNodeId,
+            widgetName: 'audio',
+          }),
+        ],
+        error,
+        liftedHostNodeId,
+      ),
     ).toBeNull()
   })
 
@@ -595,8 +595,8 @@ describe('missing resource validation error absorption', () => {
         nodeType: 'CheckpointLoaderSimple',
         widgetName: 'ckpt_name',
         name: 'missing.safetensors',
-        isMissing: true
-      }
+        isMissing: true,
+      },
     ])
 
     const result = classifyPanelErrors({
@@ -605,13 +605,13 @@ describe('missing resource validation error absorption', () => {
       nodeErrors,
       missingModels: candidates,
       missingMedia: [],
-      hasMissingNodes: false
+      hasMissingNodes: false,
     })
 
     expect(
       result.nodeErrors.flatMap(({ errors }) =>
-        errors.map(({ absorption }) => absorption)
-      )
+        errors.map(({ absorption }) => absorption),
+      ),
     ).toEqual(['missing_model', null])
     expect(result.hasBlockingError).toBe(true)
   })
@@ -626,13 +626,13 @@ describe('missing resource validation error absorption', () => {
       nodeErrors,
       missingModels: candidates,
       missingMedia: [],
-      hasMissingNodes: false
+      hasMissingNodes: false,
     })
 
     expect(
       result.nodeErrors.flatMap(({ errors }) =>
-        errors.map(({ absorption }) => absorption)
-      )
+        errors.map(({ absorption }) => absorption),
+      ),
     ).toEqual(['missing_model', 'missing_model'])
     expect(result.hasBlockingError).toBe(false)
   })
@@ -642,7 +642,7 @@ describe('missing resource validation error absorption', () => {
       'custom_validation_failed',
       'image',
       {},
-      'Invalid image file'
+      'Invalid image file',
     )
 
     expect(
@@ -650,8 +650,8 @@ describe('missing resource validation error absorption', () => {
         [],
         [missingMedia({ nodeId: liftedSourceNodeId })],
         error,
-        liftedSourceNodeId
-      )
+        liftedSourceNodeId,
+      ),
     ).toBe('missing_media')
   })
 
@@ -659,13 +659,13 @@ describe('missing resource validation error absorption', () => {
     const error = validationError('value_bigger_than_max', 'ckpt_name')
 
     expect(
-      classifyValidationErrorAbsorption([missingModel()], [], error, nodeId)
+      classifyValidationErrorAbsorption([missingModel()], [], error, nodeId),
     ).toBeNull()
   })
 
   it('does not absorb an untracked resource', () => {
     const error = validationError('value_not_in_list', 'other_widget', {
-      received_value: 'loras/model.safetensors'
+      received_value: 'loras/model.safetensors',
     })
 
     expect(classifyValidationErrorAbsorption([], [], error, nodeId)).toBeNull()
@@ -679,18 +679,18 @@ describe('missing resource validation error absorption', () => {
         [missingModel({ isMissing: false })],
         [],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBeNull()
   })
 
   it('does not absorb a different model value', () => {
     const error = validationError('value_not_in_list', 'other_widget', {
-      received_value: 'loras/model.safetensors'
+      received_value: 'loras/model.safetensors',
     })
 
     expect(
-      classifyValidationErrorAbsorption([missingModel()], [], error, nodeId)
+      classifyValidationErrorAbsorption([missingModel()], [], error, nodeId),
     ).toBeNull()
   })
 
@@ -699,7 +699,7 @@ describe('missing resource validation error absorption', () => {
       'custom_validation_failed',
       'image',
       {},
-      'Invalid image file'
+      'Invalid image file',
     )
 
     expect(
@@ -707,8 +707,8 @@ describe('missing resource validation error absorption', () => {
         [],
         [missingMedia({ isMissing: false })],
         error,
-        nodeId
-      )
+        nodeId,
+      ),
     ).toBeNull()
   })
 })
@@ -719,23 +719,23 @@ it.for([1, 2] as const)(
     seedMediaNodeDefs()
     const { rootGraph, sourceNodes } = createPromotedMediaRuntime({
       sourceIds: [42, 43, 44],
-      depth
+      depth,
     })
     const candidates = scanAllMediaCandidates(rootGraph)
     expect(candidates).toHaveLength(1)
 
     for (const node of sourceNodes) {
       const executionId = getExecutionIdByNode(rootGraph, node)
-      if (!executionId) throw new Error('Expected a source execution id')
+      assert.exists(executionId, 'Expected a source execution id')
       const errors = liftNodeErrorsToBoundary(rootGraph, {
         [executionId]: nodeError([
           validationError(
             'custom_validation_failed',
             'image',
             {},
-            'Invalid image file'
-          )
-        ])
+            'Invalid image file',
+          ),
+        ]),
       })
       const classification = classifyPanelErrors({
         promptError: null,
@@ -743,9 +743,9 @@ it.for([1, 2] as const)(
         nodeErrors: errors,
         missingModels: null,
         missingMedia: candidates,
-        hasMissingNodes: false
+        hasMissingNodes: false,
       })
       expect.soft(classification.hasBlockingError, executionId).toBe(false)
     }
-  }
+  },
 )

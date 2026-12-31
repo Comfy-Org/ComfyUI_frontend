@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
+
 import { lt, maxSatisfying, prerelease, valid, validRange } from 'semver'
 import { z } from 'zod'
 
@@ -13,14 +14,14 @@ const inputsSchema = z.object({
     .string()
     .min(1)
     .refine(
-      (tag) => encodeURIComponent(tag) === tag && validRange(tag) === null
-    )
+      (tag) => encodeURIComponent(tag) === tag && validRange(tag) === null,
+    ),
 })
 
 export function resolveNpmDistTag({
   version,
   requestedTag,
-  versions
+  versions,
 }: {
   version: string
   requestedTag: string
@@ -35,7 +36,7 @@ export function resolveNpmDistTag({
 function main() {
   const { NAME, VERSION, DIST_TAG } = inputsSchema.parse(process.env)
   const result = spawnSync('npm', ['view', NAME, 'versions', '--json'], {
-    encoding: 'utf8'
+    encoding: 'utf8',
   })
   if (result.error) throw result.error
   const response: unknown = result.stdout.trim()
@@ -50,7 +51,7 @@ function main() {
   const tag = resolveNpmDistTag({
     version: VERSION,
     requestedTag: DIST_TAG,
-    versions
+    versions,
   })
   setOutput('tag', tag)
   process.stdout.write(`Publishing ${NAME}@${VERSION} with dist-tag ${tag}\n`)

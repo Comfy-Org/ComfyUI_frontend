@@ -8,7 +8,7 @@
         cn(
           'text-2xl font-medium text-foreground',
           state.kind === 'unavailable' && 'text-muted-foreground',
-          classes?.available
+          classes?.available,
         )
       "
       data-testid="billing-credits-available"
@@ -20,7 +20,7 @@
       :class="
         cn(
           'm-0 flex items-center gap-1 text-sm text-muted-foreground',
-          classes?.note
+          classes?.note,
         )
       "
       role="alert"
@@ -55,10 +55,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type { CreditsCardState } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
 import PlanRequiredCallout from '#/billing/PlanRequiredCallout.vue'
@@ -67,7 +66,7 @@ import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
 import {
   centsToCredits,
   formatWholeCredits,
-  pendingUsageLine
+  pendingUsageLine,
 } from './creditsCardCopy'
 import type { CreditsCardCopy } from './creditsCardCopy'
 
@@ -84,7 +83,7 @@ const emit = defineEmits<{ retry: []; choosePlan: [] }>()
 const available = computed(() =>
   state.kind === 'unavailable'
     ? '—'
-    : formatWholeCredits(centsToCredits(state.availableCents), locale)
+    : formatWholeCredits(centsToCredits(state.availableCents), locale),
 )
 
 const overdrawnLine = computed(() => {
@@ -98,6 +97,6 @@ const overdrawnLine = computed(() => {
 const pendingUsage = computed(() =>
   state.kind === 'plan'
     ? pendingUsageLine(state.pendingChargesCents, copy, locale)
-    : undefined
+    : undefined,
 )
 </script>

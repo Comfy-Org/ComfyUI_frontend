@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -7,14 +8,14 @@ import {
   EXPECTED_PROMPT_NAN_COERCED,
   EXPECTED_WORKFLOW,
   mockFileReaderAbort,
-  mockFileReaderError
+  mockFileReaderError,
 } from './__fixtures__/helpers'
 import { getOggMetadata } from './ogg'
 
 const fixturePath = path.resolve(__dirname, '__fixtures__/with_metadata.opus')
 const nanFixturePath = path.resolve(
   __dirname,
-  '__fixtures__/with_nan_metadata.opus'
+  '__fixtures__/with_nan_metadata.opus',
 )
 
 describe('OGG/Opus metadata', () => {
@@ -40,7 +41,7 @@ describe('OGG/Opus metadata', () => {
 
   it('returns undefined fields for non-OGG data', async () => {
     const file = new File([new Uint8Array(16)], 'fake.ogg', {
-      type: 'audio/ogg'
+      type: 'audio/ogg',
     })
 
     const result = await getOggMetadata(file)
@@ -81,11 +82,11 @@ describe('OGG/Opus metadata', () => {
     expect(result.workflow).toBeUndefined()
     expect(console.error).toHaveBeenCalledWith(
       'Failed to parse Ogg prompt metadata',
-      expect.any(SyntaxError)
+      expect.any(SyntaxError),
     )
     expect(console.error).toHaveBeenCalledWith(
       'Failed to parse Ogg workflow metadata',
-      expect.any(SyntaxError)
+      expect.any(SyntaxError),
     )
   })
 

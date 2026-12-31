@@ -8,6 +8,6 @@ export function mockPagedList<T>(overlay: Partial<PagedList<T>>): PagedList<T> {
     items: [],
     loadMore: async () => false,
     loadNew: async () => undefined,
-    ...overlay
+    ...overlay,
   }
 }

@@ -1,17 +1,16 @@
-import { render, screen } from '@testing-library/vue'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { TooltipProvider } from 'reka-ui'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import { i18n } from '@/i18n'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
 import JobDetailsPopover from './JobDetailsPopover.vue'
 
@@ -20,8 +19,8 @@ function renderFailedJob(canAskAgent = true) {
     activeWorkflow: fromPartial<LoadedComfyWorkflow>({
       path: 'workflows/portrait.json',
       filename: 'portrait',
-      activeState: { id: 'wf-9' }
-    })
+      activeState: { id: 'wf-9' },
+    }),
   })
   useQueueStore().historyTasks = [
     new TaskItemImpl({
@@ -37,20 +36,22 @@ function renderFailedJob(canAskAgent = true) {
         exception_type: 'RuntimeError',
         traceback: [],
         current_inputs: {},
-        current_outputs: {}
-      }
-    })
+        current_outputs: {},
+      },
+    }),
   ]
   const port = {
     canAskAgent: ref(canAskAgent),
-    askAgentAboutIssues: vi.fn(async () => {})
+    askAgentAboutIssues: vi.fn(async () => {}),
   }
   render(
     defineComponent({
       setup: () => () =>
-        h(TooltipProvider, null, () => h(JobDetailsPopover, { jobId: 'job-3' }))
+        h(TooltipProvider, null, () =>
+          h(JobDetailsPopover, { jobId: 'job-3' }),
+        ),
     }),
-    { global: { plugins: [i18n], provide: { [AskAgentPortKey]: port } } }
+    { global: { plugins: [i18n], provide: { [AskAgentPortKey]: port } } },
   )
   return port
 }
@@ -68,11 +69,11 @@ describe('JobDetailsPopover on a failed job', () => {
         problems: [
           expect.objectContaining({
             jobId: 'job-3',
-            message: 'RuntimeError: boom'
-          })
-        ]
+            message: 'RuntimeError: boom',
+          }),
+        ],
       }),
-      expect.objectContaining({ beforeAttach: expect.any(Function) })
+      expect.objectContaining({ beforeAttach: expect.any(Function) }),
     )
   })
 
@@ -80,7 +81,7 @@ describe('JobDetailsPopover on a failed job', () => {
     renderFailedJob()
 
     expect(
-      screen.getByRole('button', { name: 'Copy error message' })
+      screen.getByRole('button', { name: 'Copy error message' }),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Report error' })).toBeVisible()
   })

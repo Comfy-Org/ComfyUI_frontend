@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-direct-error-sink-call', noDirectErrorSinkCall, {
   valid: [
     {
@@ -19,7 +19,7 @@ expect(datadogRum.addError).toHaveBeenCalled()
 vi.mocked(datadogRum.addError).mockImplementation(() => {})
 expect(captureException).not.toHaveBeenCalled()
 datadogRum.addAction('checkout_opened')
-`
+`,
     },
     {
       name: 'parameters that shadow the imported sinks',
@@ -30,12 +30,12 @@ function run(captureException: () => void, datadogRum: { addError: () => void })
   captureException()
   datadogRum.addError()
 }
-`
+`,
     },
     {
       name: 'calls to globals declared without a definition',
       languageOptions: { globals: { describe: 'readonly' } },
-      code: `describe('suite', () => {})`
+      code: `describe('suite', () => {})`,
     },
     {
       name: 'same names from other modules',
@@ -44,8 +44,8 @@ import { captureException } from './fakeSentry'
 const datadogRum = { addError: (e: Error) => e }
 captureException(new Error('a'))
 datadogRum.addError(new Error('b'))
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -63,8 +63,8 @@ Sentry.captureException(new Error('d'))
         { messageId: 'call', data: { name: 'datadogRum.addError' } },
         { messageId: 'call', data: { name: 'datadogRum.addError' } },
         { messageId: 'call', data: { name: 'captureException' } },
-        { messageId: 'call', data: { name: 'captureException' } }
-      ]
+        { messageId: 'call', data: { name: 'captureException' } },
+      ],
     },
     {
       name: 'Datadog namespace import and a call above its import',
@@ -77,8 +77,8 @@ import { captureException } from '@sentry/vue'
 `,
       errors: [
         { messageId: 'call', data: { name: 'captureException' } },
-        { messageId: 'call', data: { name: 'datadogRum.addError' } }
-      ]
-    }
-  ]
+        { messageId: 'call', data: { name: 'datadogRum.addError' } },
+      ],
+    },
+  ],
 })

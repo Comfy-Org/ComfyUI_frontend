@@ -1,13 +1,12 @@
 import type {
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { partition } from 'es-toolkit'
 
 import type { CategoryMenuEntry } from '@/base/common/categoryMenu'
 import { buildCategoryMenu } from '@/base/common/categoryMenu'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
@@ -26,7 +25,7 @@ const contexts = new WeakMap<IContextMenuValue, AddNodeMenuContext>()
 function listedNodeTypes(canvas: LGraphCanvas): NodeClass[] {
   const filter = canvas.filter || canvas.graph?.filter
   return Object.values(LiteGraph.registered_node_types).filter(
-    (type) => type.filter == filter && !type.skip_list
+    (type) => type.filter == filter && !type.skip_list,
   )
 }
 
@@ -34,7 +33,7 @@ function addNodeAt(
   canvas: LGraphCanvas,
   type: string,
   position: Point,
-  onCreated?: (node: LGraphNode) => void
+  onCreated?: (node: LGraphNode) => void,
 ) {
   const { graph } = canvas
   if (!graph) return
@@ -55,7 +54,7 @@ function addNodeAt(
 
 function toEntries(
   entries: CategoryMenuEntry<NodeClass>[],
-  addNode: (type: string) => void
+  addNode: (type: string) => void,
 ): AddNodeEntry[] {
   return entries.map((entry) =>
     entry.kind === 'category'
@@ -63,51 +62,51 @@ function toEntries(
           content: entry.label,
           value: entry.path,
           has_submenu: true,
-          submenu: { options: toEntries(entry.children, addNode) }
+          submenu: { options: toEntries(entry.children, addNode) },
         }
       : {
           content: entry.label,
           value: entry.item.type,
           callback: () => {
             if (entry.item.type) addNode(entry.item.type)
-          }
-        }
+          },
+        },
   )
 }
 
 function categoryEntries(
   types: NodeClass[],
-  addNode: (type: string) => void
+  addNode: (type: string) => void,
 ): AddNodeEntry[] {
   return toEntries(
     buildCategoryMenu(
       types,
       (type) => type.category,
-      (type) => type.title ?? ''
+      (type) => type.title ?? '',
     ),
-    addNode
+    addNode,
   )
 }
 
 function createContext(
   canvas: LGraphCanvas,
   position: Point,
-  onCreated?: (node: LGraphNode) => void
+  onCreated?: (node: LGraphNode) => void,
 ): AddNodeMenuContext {
   return {
     types: listedNodeTypes(canvas),
     addNode: (type) => addNodeAt(canvas, type, position, onCreated),
-    connectsNewNode: onCreated !== undefined
+    connectsNewNode: onCreated !== undefined,
   }
 }
 
 function contextEntries({
   types,
-  addNode
+  addNode,
 }: AddNodeMenuContext): AddNodeEntry[] {
   const [coreTypes, customTypes] = partition(
     types,
-    (type) => type.nodeData?.isCoreNode === true
+    (type) => type.nodeData?.isCoreNode === true,
   )
   const core = categoryEntries(coreTypes, addNode)
   const custom = categoryEntries(customTypes, addNode)
@@ -118,7 +117,7 @@ function contextEntries({
 export function addNodeMenuEntries(
   canvas: LGraphCanvas,
   position: Point,
-  onCreated?: (node: LGraphNode) => void
+  onCreated?: (node: LGraphNode) => void,
 ): AddNodeEntry[] {
   return contextEntries(createContext(canvas, position, onCreated))
 }
@@ -127,13 +126,13 @@ export function addNodeMenuEntries(
 export function createAddNodeMenuItem(
   canvas: LGraphCanvas,
   position: Point,
-  onCreated?: (node: LGraphNode) => void
+  onCreated?: (node: LGraphNode) => void,
 ): IContextMenuValue<string> {
   const context = createContext(canvas, position, onCreated)
   const item: IContextMenuValue<string> = {
     content: 'Add Node',
     has_submenu: true,
-    submenu: { options: contextEntries(context) }
+    submenu: { options: contextEntries(context) },
   }
   contexts.set(item, context)
   return item
@@ -141,7 +140,7 @@ export function createAddNodeMenuItem(
 
 /** The context of an item built by `createAddNodeMenuItem`, or undefined for any other item. */
 export function getAddNodeMenuContext(
-  item: IContextMenuValue
+  item: IContextMenuValue,
 ): AddNodeMenuContext | undefined {
   return contexts.get(item)
 }

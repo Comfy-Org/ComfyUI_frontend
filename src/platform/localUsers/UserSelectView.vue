@@ -42,12 +42,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import Message from '@comfyorg/design-system/message/Message'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import type { User } from '@/platform/localUsers/userStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
@@ -58,13 +58,13 @@ const router = useRouter()
 
 const selectedUserId = ref<string>()
 const selectedUser = computed<User | undefined>(() =>
-  userStore.users.find((user) => user.userId === selectedUserId.value)
+  userStore.users.find((user) => user.userId === selectedUserId.value),
 )
 const userOptions = computed(() =>
   userStore.users.map(({ userId, username }) => ({
     name: username,
-    value: userId
-  }))
+    value: userId,
+  })),
 )
 const newUsername = ref('')
 const loginError = ref('')

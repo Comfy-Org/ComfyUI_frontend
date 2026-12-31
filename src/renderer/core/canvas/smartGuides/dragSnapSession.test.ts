@@ -14,7 +14,7 @@ const defaults: SmartGuidesConfig = {
   wires: true,
   spacing: true,
   distance: 8,
-  gap: 0
+  gap: 0,
 }
 
 const wiresOnly = { ...defaults, edges: false, spacing: false }
@@ -29,7 +29,7 @@ function canvasFor(graph: LGraph, scale = 1) {
   return createMockCanvas({
     graph,
     ds: { scale },
-    visible_area: new Float32Array([-1000, -1000, 3000, 3000])
+    visible_area: new Float32Array([-1000, -1000, 3000, 3000]),
   })
 }
 
@@ -93,7 +93,7 @@ function groupScene() {
 function subgraphScene(side: 'input' | 'output') {
   const slot = [{ name: 'io', type: 'STRING' }]
   const subgraph = createTestSubgraph(
-    side === 'input' ? { inputs: slot } : { outputs: slot }
+    side === 'input' ? { inputs: slot } : { outputs: slot },
   )
   const bar = side === 'input' ? subgraph.inputNode : subgraph.outputNode
   bar.pos = [0, 0]
@@ -167,10 +167,10 @@ describe.for(['input', 'output'] as const)('a subgraph %s bar', (side) => {
       expect(snap?.offset({ x: 4, y: 0 }, free).x).toBe(0)
       const unsnapped = providerWith({ ...defaults, spacing: false }).move(
         canvas,
-        [item]
+        [item],
       )
       expect(unsnapped?.offset({ x: 4, y: 0 }, free).x).toBe(4)
-    }
+    },
   )
 })
 
@@ -204,7 +204,7 @@ describe('createSmartGuidesProvider move', () => {
   it('does not snap when disabled', () => {
     const { canvas, source } = routedGraph()
     expect(
-      providerWith({ ...defaults, enabled: false }).move(canvas, [source])
+      providerWith({ ...defaults, enabled: false }).move(canvas, [source]),
     ).toBeUndefined()
   })
 
@@ -229,7 +229,7 @@ describe('createSmartGuidesProvider resize', () => {
     const snap = providerWith(defaults).resize(canvas, group)
     const out = snap?.resize({ x: 0, y: 0, width: 205, height: 400 }, 'SE', {
       ...free,
-      min: { width: 0, height: 0 }
+      min: { width: 0, height: 0 },
     })
     expect(out?.width).toBe(200)
   })
@@ -239,26 +239,26 @@ describe('createSmartGuidesProvider resize', () => {
       name: 'a group matches another group',
       resized: 'group',
       bounds: { x: 0, y: 0, width: 297, height: 400 },
-      width: 300
+      width: 300,
     },
     {
       name: 'a group ignores a node',
       resized: 'group',
       bounds: { x: 0, y: 0, width: 152, height: 400 },
-      width: 152
+      width: 152,
     },
     {
       name: 'a node matches another node',
       resized: 'dragged',
       bounds: { x: 600, y: 105, width: 147, height: 60 },
-      width: 150
+      width: 150,
     },
     {
       name: 'a node ignores a group',
       resized: 'dragged',
       bounds: { x: 600, y: 105, width: 297, height: 60 },
-      width: 297
-    }
+      width: 297,
+    },
   ] as const)(
     'matches widths of its own kind only: $name',
     ({ resized, bounds, width }) => {
@@ -266,9 +266,9 @@ describe('createSmartGuidesProvider resize', () => {
       const snap = providerWith(defaults).resize(scene.canvas, scene[resized])
       const out = snap?.resize(bounds, 'SE', {
         ...free,
-        min: { width: 0, height: 0 }
+        min: { width: 0, height: 0 },
       })
       expect(out?.width).toBe(width)
-    }
+    },
   )
 })

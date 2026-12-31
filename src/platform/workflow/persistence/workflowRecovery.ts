@@ -1,22 +1,22 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   ComfyWorkflow,
-  useWorkflowStore
+  useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
 import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
 import {
   getProjectWorkflowMeta,
-  projectWorkflowDraftKey
+  projectWorkflowDraftKey,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useApp } from '@/scripts/appInstance'
 import { getPathDetails } from '@/utils/formatUtil'
 
 import {
   isDraftPayloadStoreReady,
-  secureUnconfirmedPayloads
+  secureUnconfirmedPayloads,
 } from './base/draftPayloadStore'
 import { isStorageAvailable, readOpenPaths } from './base/storageIO'
 import { getWorkflowPersistenceScope } from './base/storageKeys'
@@ -42,7 +42,7 @@ export function checkpointWorkflowRecovery(): boolean {
   if (
     activeIndex < 0 ||
     workflowStore.modifiedWorkflows.some(
-      (workflow) => !paths.includes(workflow.path)
+      (workflow) => !paths.includes(workflow.path),
     )
   )
     return false
@@ -53,7 +53,7 @@ export function checkpointWorkflowRecovery(): boolean {
   try {
     if (
       workflowStore.modifiedWorkflows.some((workflow) =>
-        Boolean(getProjectWorkflowMeta(workflow.instanceId))
+        Boolean(getProjectWorkflowMeta(workflow.instanceId)),
       )
     ) {
       return false
@@ -71,7 +71,7 @@ export function checkpointWorkflowRecovery(): boolean {
       return false
     }
     const current = snapshots.find(
-      ({ workflow }) => workflow.path === active.path
+      ({ workflow }) => workflow.path === active.path,
     )
     if (
       current?.data &&
@@ -80,9 +80,9 @@ export function checkpointWorkflowRecovery(): boolean {
         current.data,
         {
           name: active.key,
-          isTemporary: active.isTemporary
+          isTemporary: active.isTemporary,
         },
-        { evict: false, minUpdatedAt: active.lastModified }
+        { evict: false, minUpdatedAt: active.lastModified },
       )
     )
       return false
@@ -90,7 +90,7 @@ export function checkpointWorkflowRecovery(): boolean {
 
     const preservedDraftKeys = preservePendingDraftKeys(
       paths,
-      tabState.getOpenPathDraftKeys()
+      tabState.getOpenPathDraftKeys(),
     )
     tabState.setOpenPaths(paths, activeIndex, preservedDraftKeys)
     const expected = { paths, activeIndex }
@@ -99,14 +99,14 @@ export function checkpointWorkflowRecovery(): boolean {
       !isEqual(readOpenPaths(null, getWorkflowPersistenceScope()), {
         workspaceId: getWorkflowPersistenceScope(),
         ...expected,
-        ...(preservedDraftKeys ? { draftKeys: preservedDraftKeys } : {})
+        ...(preservedDraftKeys ? { draftKeys: preservedDraftKeys } : {}),
       })
     )
       return false
 
     return snapshots.every(({ workflow, data }) => {
       const draft = draftStore.getDraft(projectWorkflowDraftKey(workflow), {
-        fresh: true
+        fresh: true,
       })
       return (
         data !== null &&
@@ -119,7 +119,7 @@ export function checkpointWorkflowRecovery(): boolean {
   } catch (error) {
     reportError(error, {
       surface: 'graph',
-      errorType: 'error_persisting_workflow_recovery'
+      errorType: 'error_persisting_workflow_recovery',
     })
     return false
   }
@@ -127,7 +127,7 @@ export function checkpointWorkflowRecovery(): boolean {
 
 function pickUnconflictedDraftName(
   baseName: string,
-  isOccupied: (path: string) => boolean
+  isOccupied: (path: string) => boolean,
 ): string {
   const fullBase = ComfyWorkflow.basePath + baseName
   if (!isOccupied(fullBase)) return baseName
@@ -145,7 +145,7 @@ function restoreRemappedTemporaryDraft(
   draft: { name: string; updatedAt: number },
   workflowData: Parameters<
     ReturnType<typeof useWorkflowStore>['createTemporary']
-  >[1]
+  >[1],
 ): string | null {
   const workflowStore = useWorkflowStore()
   const draftStore = useWorkflowDraftStoreV2()
@@ -156,10 +156,10 @@ function restoreRemappedTemporaryDraft(
       workflowStore.getWorkflowByPath(candidate) !== null ||
       (candidate !== path &&
         (draftStore.hasDraft(candidate) ||
-          isUnrecoveredDraftPath(scope, candidate)))
+          isUnrecoveredDraftPath(scope, candidate))),
   )
   const restored = workflowStore.createTemporary(targetName, workflowData, {
-    allowProtectedPath: path
+    allowProtectedPath: path,
   })
   if (restored.path === path) {
     restored.lastModified = draft.updatedAt
@@ -182,7 +182,7 @@ type RestoreDraftOutcome =
 
 function restoreSingleTemporaryDraft(
   path: string,
-  skipExistingPath?: string
+  skipExistingPath?: string,
 ): RestoreDraftOutcome {
   const workflowStore = useWorkflowStore()
   const draftStore = useWorkflowDraftStoreV2()
@@ -198,14 +198,14 @@ function restoreSingleTemporaryDraft(
       const restoredPath = restoreRemappedTemporaryDraft(
         path,
         draft,
-        workflowData
+        workflowData,
       )
       return restoredPath
         ? { status: 'restored', path: restoredPath }
         : { status: 'failed' }
     }
     const restored = workflowStore.createTemporary(draft.name, workflowData, {
-      allowProtectedPath: path
+      allowProtectedPath: path,
     })
     if (restored.path === path) {
       restored.lastModified = draft.updatedAt
@@ -216,7 +216,7 @@ function restoreSingleTemporaryDraft(
     draftStore.removeDraft(path)
     return {
       status: 'restored',
-      path: workflowStore.createTemporary(draft.name).path
+      path: workflowStore.createTemporary(draft.name).path,
     }
   }
 }
@@ -224,14 +224,14 @@ function restoreSingleTemporaryDraft(
 /** Recovers temporary workflows from their stored drafts and returns remapped and failed paths. */
 export function restoreTemporaryWorkflowsFromDrafts(
   paths: readonly string[],
-  options: { skipExistingPath?: string } = {}
+  options: { skipExistingPath?: string } = {},
 ): { restoredPaths: Map<string, string>; failedPaths: Set<string> } {
   const restoredPaths = new Map<string, string>()
   const failedPaths = new Set<string>()
   const orderedPaths = options.skipExistingPath
     ? [
         ...paths.filter((path) => path !== options.skipExistingPath),
-        ...paths.filter((path) => path === options.skipExistingPath)
+        ...paths.filter((path) => path === options.skipExistingPath),
       ]
     : paths
 
@@ -259,7 +259,7 @@ function resolveEntryDraftKey(
   targetDraftKeys: Record<string, string> | undefined,
   restoredPaths: ReadonlyMap<string, string>,
   failedPaths: ReadonlySet<string>,
-  holdingPath?: string
+  holdingPath?: string,
 ): string {
   if (failedPaths.has(originalPath)) return originalPath
   if (restoredPaths.has(originalPath)) return resolvedPath
@@ -278,7 +278,7 @@ function isEntryRecovered(
   rememberedDraftKey: string | undefined,
   restoredPaths: ReadonlyMap<string, string>,
   failedPaths: ReadonlySet<string>,
-  holdingPath?: string
+  holdingPath?: string,
 ): boolean {
   if (failedPaths.has(originalPath) || resolvedPath === holdingPath) {
     return false
@@ -298,7 +298,7 @@ function isUnrecoveredEntry(
   rememberedDraftKey: string | undefined,
   restoredPaths: ReadonlyMap<string, string>,
   failedPaths: ReadonlySet<string>,
-  holdingPath?: string
+  holdingPath?: string,
 ): boolean {
   if (failedPaths.has(originalPath)) return true
   if (
@@ -308,7 +308,7 @@ function isUnrecoveredEntry(
       rememberedDraftKey,
       restoredPaths,
       failedPaths,
-      holdingPath
+      holdingPath,
     )
   ) {
     return false
@@ -319,7 +319,7 @@ function isUnrecoveredEntry(
 /** Returns remembered draftKeys paths that are not in paths and still have a stored draft. */
 export function pendingOrphanPaths(
   paths: readonly string[],
-  draftKeys: Record<string, string> | undefined
+  draftKeys: Record<string, string> | undefined,
 ): string[] {
   if (!draftKeys) return []
   const draftStore = useWorkflowDraftStoreV2()
@@ -337,7 +337,7 @@ function collectOrphanRememberedDraftKeys(
   draftKeys: Record<string, string> | undefined,
   remappedDraftKeys: Record<string, string>,
   failedDraftKeys: Set<string>,
-  deferredDraftKeys: Set<string>
+  deferredDraftKeys: Set<string>,
 ): void {
   if (!draftKeys) return
   const draftStore = useWorkflowDraftStoreV2()
@@ -357,7 +357,7 @@ export function reconcileRememberedDraftKeys(
   { paths, activePath, draftKeys }: RememberedTabStrip,
   restoredPaths: ReadonlyMap<string, string>,
   failedPaths: ReadonlySet<string>,
-  holdingPath?: string
+  holdingPath?: string,
 ): {
   remappedStrip: RememberedTabStrip
   failedDraftKeys: Set<string>
@@ -380,7 +380,7 @@ export function reconcileRememberedDraftKeys(
       draftKeys,
       restoredPaths,
       failedPaths,
-      holdingPath
+      holdingPath,
     )
     const unrecovered = isUnrecoveredEntry(
       originalPath,
@@ -389,7 +389,7 @@ export function reconcileRememberedDraftKeys(
       remembered,
       restoredPaths,
       failedPaths,
-      holdingPath
+      holdingPath,
     )
     if (!remappedDraftKeys[resolvedPath] || unrecovered) {
       remappedDraftKeys[resolvedPath] = draftKey
@@ -408,27 +408,27 @@ export function reconcileRememberedDraftKeys(
     draftKeys,
     remappedDraftKeys,
     failedDraftKeys,
-    deferredDraftKeys
+    deferredDraftKeys,
   )
   const remappedStrip: RememberedTabStrip = {
     paths: remappedPaths,
     activePath: activePath ? resolvePath(activePath) : undefined,
     ...(Object.keys(remappedDraftKeys).length > 0
       ? { draftKeys: remappedDraftKeys }
-      : {})
+      : {}),
   }
   return {
     remappedStrip,
     failedDraftKeys,
     deferredDraftKeys,
-    recoveredDraftKeys
+    recoveredDraftKeys,
   }
 }
 
 /** Carries over still-unrecovered remembered draft keys when persisting open tab paths. */
 export function preservePendingDraftKeys(
   paths: readonly string[],
-  existingDraftKeys: Record<string, string> | undefined
+  existingDraftKeys: Record<string, string> | undefined,
 ): Record<string, string> | undefined {
   if (!existingDraftKeys) return undefined
   const draftStore = useWorkflowDraftStoreV2()

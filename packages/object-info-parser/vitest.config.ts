@@ -5,7 +5,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      include: ['src/**']
+      include: ['src/**'],
     },
     mockReset: true,
     restoreMocks: true,
@@ -19,7 +19,7 @@ export default defineConfig({
     setupFiles: [
       '../../vitest.console.setup.ts',
       '../../vitest.network.setup.ts',
-      '../../vitest.timer.setup.ts'
-    ]
-  }
+      '../../vitest.timer.setup.ts',
+    ],
+  },
 })

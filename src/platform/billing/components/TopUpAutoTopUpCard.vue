@@ -22,8 +22,8 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 
-import { useAutoTopUpSetupPrompt } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpSetupPrompt'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
+import { useAutoTopUpSetupPrompt } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpSetupPrompt'
 import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 
 const visible = useAutoTopUpSetupPrompt()
@@ -32,7 +32,7 @@ const { button, open } = usePlatformBillingLink(
   platformAutoTopUpPath('turn_on'),
   {
     target: 'auto_top_up',
-    action: 'turn_on'
-  }
+    action: 'turn_on',
+  },
 )
 </script>

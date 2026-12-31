@@ -28,7 +28,7 @@ const AGENT_GRANT_FALLBACK_MS = 15 * 60_000
 export function configValueOrDefault<K extends keyof RemoteConfig>(
   remoteConfig: RemoteConfig,
   key: K,
-  defaultValue: NonNullable<RemoteConfig[K]>
+  defaultValue: NonNullable<RemoteConfig[K]>,
 ): NonNullable<RemoteConfig[K]> {
   const configValue = remoteConfig[key]
   return configValue || defaultValue
@@ -37,6 +37,22 @@ export function configValueOrDefault<K extends keyof RemoteConfig>(
 /** Runtime configuration served by `/features`, changed only through its actions. */
 export const useRemoteConfigStore = defineStore('remoteConfig', () => {
   const config = shallowRef<RemoteConfig>({})
+  let balanceRead = 0
+  let lastBalanceWrite = 0
+
+  function beginBalanceRead() {
+    return ++balanceRead
+  }
+
+  function acceptFreeTierBalance(
+    balance: RemoteConfig['free_tier_balance'],
+    read = beginBalanceRead(),
+  ) {
+    if (read < lastBalanceWrite) return
+    lastBalanceWrite = read
+    publishConfig(withBalance(config.value, balance))
+  }
+
   const loadState = ref<RemoteConfigLoadState>('unloaded')
   const authenticatedLoadState =
     ref<AuthenticatedRemoteConfigLoadState>('unloaded')
@@ -49,13 +65,23 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
   const cachedBillingControlEnabled = useSafeLocalStorage<boolean | undefined>(
     'billing_control_enabled' satisfies `${ServerFeatureFlag.BILLING_CONTROL_ENABLED}`,
     undefined,
-    { serializer: StorageSerializers.boolean }
+    { serializer: StorageSerializers.boolean },
   )
   const cachedV1PaymentRecovery = useSafeLocalStorage<boolean | undefined>(
     'v1_payment_recovery' satisfies `${ServerFeatureFlag.V1_PAYMENT_RECOVERY}`,
     undefined,
-    { serializer: StorageSerializers.boolean }
+    { serializer: StorageSerializers.boolean },
   )
+
+  function withBalance(
+    source: RemoteConfig,
+    balance: RemoteConfig['free_tier_balance'],
+  ) {
+    const next = { ...source }
+    if (balance) next.free_tier_balance = balance
+    else delete next.free_tier_balance
+    return next
+  }
 
   function publishConfig(next: RemoteConfig): void {
     window.__CONFIG__ = next
@@ -85,12 +111,21 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
   }
 
   function abandonAuthenticatedLoad(
-    previous: AuthenticatedRemoteConfigLoadState
+    previous: AuthenticatedRemoteConfigLoadState,
   ): void {
     authenticatedLoadState.value = previous
   }
 
-  function acceptConfig(next: RemoteConfig, authenticated: boolean): void {
+  function acceptConfig(
+    next: RemoteConfig,
+    authenticated: boolean,
+    read = beginBalanceRead(),
+  ): void {
+    if (read < lastBalanceWrite) {
+      next = withBalance(next, config.value.free_tier_balance)
+    } else {
+      lastBalanceWrite = read
+    }
     publishConfig(next)
     errorStatus.value = null
     failure.value = null
@@ -108,13 +143,14 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
 
   function failLoad(
     authenticated: boolean,
-    reason: RemoteConfigFailure | null = null
+    reason: RemoteConfigFailure | null = null,
   ): void {
     failure.value = reason
     const status = reason?.reason === 'http' ? reason.status : undefined
     const identityRejected = authenticated && (status === 401 || status === 403)
     errorStatus.value = identityRejected ? status : null
     if (identityRejected) {
+      lastBalanceWrite = beginBalanceRead()
       const { assets } = config.value
       publishConfig(assets === undefined ? {} : { assets })
       clearAgentGrant()
@@ -124,17 +160,18 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
   }
 
   function invalidate(): void {
+    lastBalanceWrite = beginBalanceRead()
     const {
       assets,
       comfy_api_base_url,
       comfy_cloud_base_url,
-      comfy_platform_base_url
+      comfy_platform_base_url,
     } = config.value
     publishConfig({
       ...(assets !== undefined && { assets }),
       ...(comfy_api_base_url && { comfy_api_base_url }),
       ...(comfy_cloud_base_url && { comfy_cloud_base_url }),
-      ...(comfy_platform_base_url && { comfy_platform_base_url })
+      ...(comfy_platform_base_url && { comfy_platform_base_url }),
     })
     errorStatus.value = null
     failure.value = null
@@ -148,20 +185,22 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
     loadState: computed(() => loadState.value),
     authenticatedLoadState: computed(() => authenticatedLoadState.value),
     isAuthenticatedConfigLoaded: computed(
-      () => authenticatedLoadState.value === 'authenticated'
+      () => authenticatedLoadState.value === 'authenticated',
     ),
     errorStatus: computed(() => errorStatus.value),
     failure: computed(() => failure.value),
     agentGrant: computed(() => agentGrant.value),
     agentGrantValidUntil: computed(() => agentGrantValidUntil.value),
     cachedBillingControlEnabled: computed(
-      () => cachedBillingControlEnabled.value
+      () => cachedBillingControlEnabled.value,
     ),
     cachedV1PaymentRecovery: computed(() => cachedV1PaymentRecovery.value),
     beginAuthenticatedLoad,
     abandonAuthenticatedLoad,
+    beginBalanceRead,
+    acceptFreeTierBalance,
     acceptConfig,
     failLoad,
-    invalidate
+    invalidate,
   }
 })

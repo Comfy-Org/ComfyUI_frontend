@@ -13,23 +13,23 @@ type NodeSearchSurface = 'node search' | 'node library'
 export function nodeSearchAgentContext(
   query: string,
   surface: NodeSearchSurface,
-  { canInstallPacks }: { canInstallPacks: boolean }
+  { canInstallPacks }: { canInstallPacks: boolean },
 ): AgentErrorContext {
   const label = query.trim()
   const context = buildEntryPointContext('node_search', {
     label,
     problems: [
       {
-        message: `Searched the ${surface} for "${label}" and found no matching node.`
-      }
-    ]
+        message: `Searched the ${surface} for "${label}" and found no matching node.`,
+      },
+    ],
   })
   return canInstallPacks ? context : { ...context, prefersAlternative: true }
 }
 
 /** The node search row's copy: install a pack, or find an alternative. */
 export function nodeSearchRowKeys({
-  canInstallPacks
+  canInstallPacks,
 }: {
   canInstallPacks: boolean
 }) {

@@ -1,18 +1,18 @@
+import type { CameraConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import { nextTick } from 'vue'
 
 import {
   nodeToLoad3dMap,
   onLoad3dReady,
-  waitForLoad3d
+  waitForLoad3d,
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import { createExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
-import type { CameraConfig } from '@comfyorg/viewport3d/load3d/interfaces'
-import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import { findNumericWidget } from '@/extensions/core/load3d/findNumericWidget'
+import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import { snapshotLoad3dState } from '@/extensions/core/load3d/load3dSerialize'
+import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import type { ComfyExtension } from '@/types/comfy'
 
 export const load3dAdvancedExtension: ComfyExtension = {
@@ -52,7 +52,7 @@ export const load3dAdvancedExtension: ComfyExtension = {
         modelWidget,
         cameraState,
         width,
-        height
+        height,
       })
     })
 
@@ -69,5 +69,5 @@ export const load3dAdvancedExtension: ComfyExtension = {
         return snapshotLoad3dState(node, currentLoad3d)
       }
     })
-  }
+  },
 }

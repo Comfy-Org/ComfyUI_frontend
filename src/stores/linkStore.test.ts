@@ -1,28 +1,28 @@
-import { describe, expect, it } from 'vitest'
-import { computed } from 'vue'
-
-import { SUBGRAPH_OUTPUT_ID } from '@/lib/litegraph/src/constants'
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import { describe, expect, it } from 'vitest'
+import { computed } from 'vue'
+
+import { SUBGRAPH_OUTPUT_ID } from '@/lib/litegraph/src/constants'
 
 import { useLinkStore } from './linkStore'
 
 const graphA = {
   rootGraphId: toRootGraphId('graph-a'),
-  owningGraphId: toOwningGraphId('graph-a')
+  owningGraphId: toOwningGraphId('graph-a'),
 }
 const graphB = {
   rootGraphId: toRootGraphId('graph-b'),
-  owningGraphId: toOwningGraphId('graph-b')
+  owningGraphId: toOwningGraphId('graph-b'),
 }
 const graphASibling = {
   rootGraphId: graphA.rootGraphId,
-  owningGraphId: toOwningGraphId('graph-a-sibling')
+  owningGraphId: toOwningGraphId('graph-a-sibling'),
 }
 
 function link(
@@ -30,7 +30,7 @@ function link(
   originNode: number,
   originSlot: number,
   targetNode: number,
-  targetSlot: number
+  targetSlot: number,
 ): LinkTopology {
   return {
     id: toLinkId(id),
@@ -39,7 +39,7 @@ function link(
     originSlot,
     targetNodeId: toNodeId(targetNode),
     targetSlot,
-    type: 'INT'
+    type: 'INT',
   }
 }
 
@@ -64,7 +64,7 @@ describe('useLinkStore', () => {
     expect(store.registerLink(graphA, first)).toBeDefined()
     expect(store.registerLink(graphA, second)).toBeUndefined()
     expect(store.getInputSlotLink(graphA, SUBGRAPH_OUTPUT_ID, 0)?.id).toBe(
-      toLinkId(1)
+      toLinkId(1),
     )
   })
 
@@ -90,7 +90,7 @@ describe('useLinkStore', () => {
     expect(store.deleteLink(graphASibling, topology)).toBe(false)
     expect(store.getInputSlotLink(graphA, toNodeId(9), 2)).toBe(registered)
     expect([...store.getOutputSlotLinks(graphA, toNodeId(5), 0)]).toEqual([
-      topology
+      topology,
     ])
   })
 
@@ -130,7 +130,7 @@ describe('useLinkStore', () => {
     const registered = store.replaceLink(
       graphA,
       registeredIncumbent,
-      replacement
+      replacement,
     )
 
     expect(registered?.id).toBe(toLinkId(2))
@@ -138,7 +138,7 @@ describe('useLinkStore', () => {
     expect(store.getInputSlotLink(graphA, toNodeId(9), 2)).toBe(registered)
     expect([...store.getOutputSlotLinks(graphA, toNodeId(5), 0)]).toEqual([])
     expect([...store.getOutputSlotLinks(graphA, toNodeId(7), 0)]).toEqual([
-      replacement
+      replacement,
     ])
   })
 
@@ -154,7 +154,7 @@ describe('useLinkStore', () => {
       graphA,
       targetOccupant,
       replacement,
-      sameId
+      sameId,
     )
 
     expect(registered).toBeDefined()
@@ -173,7 +173,7 @@ describe('useLinkStore', () => {
 
     expect(store.replaceLink(graphA, stale, replacement)).toBeUndefined()
     expect(store.getInputSlotLink(graphA, toNodeId(9), 2)).toBe(
-      registeredIncumbent
+      registeredIncumbent,
     )
     expect(store.getTopology(graphA.rootGraphId, toLinkId(2))).toBeUndefined()
   })
@@ -187,10 +187,10 @@ describe('useLinkStore', () => {
     const replacement = link(2, 7, 1, 9, 2)
 
     expect(
-      store.replaceLink(graphA, registeredIncumbent, replacement)
+      store.replaceLink(graphA, registeredIncumbent, replacement),
     ).toBeUndefined()
     expect(store.getInputSlotLink(graphA, toNodeId(9), 2)).toBe(
-      registeredIncumbent
+      registeredIncumbent,
     )
     expect(store.getInputSlotLink(graphA, toNodeId(8), 1)?.id).toBe(toLinkId(2))
   })
@@ -200,7 +200,7 @@ describe('useLinkStore', () => {
     const inputFloating: LinkTopology = {
       ...link(1, 5, 0, 9, 2),
       originNodeId: UNASSIGNED_NODE_ID,
-      originSlot: -1
+      originSlot: -1,
     }
     expect(store.registerLink(graphA, inputFloating)).toBeDefined()
 
@@ -229,7 +229,7 @@ describe('useLinkStore', () => {
   it('re-evaluates connectedness when a graph gains its first link', () => {
     const store = useLinkStore()
     const connected = computed(() =>
-      store.isInputSlotConnected(graphA, toNodeId(9), 2)
+      store.isInputSlotConnected(graphA, toNodeId(9), 2),
     )
     expect(connected.value).toBe(false)
 
@@ -246,7 +246,7 @@ describe('useLinkStore', () => {
     const store = useLinkStore()
     store.registerLink(graphA, link(1, 5, 0, 9, 2))
     const connected = computed(() =>
-      store.isInputSlotConnected(graphA, toNodeId(9), 3)
+      store.isInputSlotConnected(graphA, toNodeId(9), 3),
     )
     expect(connected.value).toBe(false)
 
@@ -285,7 +285,7 @@ describe('useLinkStore', () => {
     expect(store.isInputSlotConnected(graphA, toNodeId(9), 2)).toBe(false)
     expect(store.isOutputSlotConnected(graphA, toNodeId(5), 0)).toBe(false)
     expect([...store.graphTopologies(graphASibling)]).toEqual([
-      registeredSibling
+      registeredSibling,
     ])
 
     store.clearGraph(graphA.rootGraphId)
@@ -299,7 +299,7 @@ describe('useLinkStore', () => {
     const sibling = store.registerLink(graphASibling, link(2, 5, 0, 9, 2))
     const current = computed(() => [...store.graphTopologies(graphA)][0])
     const siblingCurrent = computed(
-      () => [...store.graphTopologies(graphASibling)][0]
+      () => [...store.graphTopologies(graphASibling)][0],
     )
     expect(current.value).toBe(registered)
     expect(siblingCurrent.value).toBe(sibling)
@@ -332,7 +332,7 @@ describe('useLinkStore', () => {
     expect([...links].map((l) => l.id).sort((a, b) => a - b)).toEqual([
       toLinkId(1),
       toLinkId(2),
-      toLinkId(3)
+      toLinkId(3),
     ])
     expect(store.isOutputSlotConnected(graphA, toNodeId(5), 0)).toBe(true)
     expect(store.isOutputSlotConnected(graphA, toNodeId(5), 1)).toBe(false)
@@ -352,7 +352,7 @@ describe('useLinkStore', () => {
     const outputFloating: LinkTopology = {
       ...link(1, 5, 0, 9, 2),
       targetNodeId: UNASSIGNED_NODE_ID,
-      targetSlot: -1
+      targetSlot: -1,
     }
     expect(store.registerLink(graphA, outputFloating)).toBeDefined()
 
@@ -385,15 +385,15 @@ describe('useLinkStore', () => {
     expect(
       store.updateEndpoint(graphA, topology, {
         originSlot: 3,
-        targetSlot: 4
-      })
+        targetSlot: 4,
+      }),
     ).toBeDefined()
 
     expect(store.isInputSlotConnected(graphA, toNodeId(9), 2)).toBe(false)
     expect(store.getInputSlotLink(graphA, toNodeId(9), 4)?.id).toBe(toLinkId(1))
     expect(store.isOutputSlotConnected(graphA, toNodeId(5), 0)).toBe(false)
     expect([...store.getOutputSlotLinks(graphA, toNodeId(5), 3)]).toEqual([
-      topology
+      topology,
     ])
   })
 
@@ -406,14 +406,14 @@ describe('useLinkStore', () => {
       originNodeId: undefined,
       originSlot: undefined,
       targetNodeId: undefined,
-      targetSlot: undefined
+      targetSlot: undefined,
     })
 
     expect(topology).toMatchObject({
       originNodeId: toNodeId(5),
       originSlot: 0,
       targetNodeId: toNodeId(9),
-      targetSlot: 2
+      targetSlot: 2,
     })
     expect(store.getInputSlotLink(graphA, toNodeId(9), 2)?.id).toBe(toLinkId(1))
   })
@@ -429,8 +429,8 @@ describe('useLinkStore', () => {
       ok: false,
       error: {
         code: 'occupied-target',
-        message: 'Link target slot 9:2 is already occupied'
-      }
+        message: 'Link target slot 9:2 is already occupied',
+      },
     })
 
     expect(store.getInputSlotLink(graphA, toNodeId(9), 2)?.id).toBe(toLinkId(1))
@@ -444,13 +444,13 @@ describe('useLinkStore', () => {
     const registered = store.registerLink(graphA, topology)
 
     expect(
-      store.updateEndpoint(graphASibling, topology, { targetSlot: 3 })
+      store.updateEndpoint(graphASibling, topology, { targetSlot: 3 }),
     ).toEqual({
       ok: false,
       error: {
         code: 'unowned-topology',
-        message: 'Link 1 does not own its current placement'
-      }
+        message: 'Link 1 does not own its current placement',
+      },
     })
     expect(topology.targetSlot).toBe(2)
     expect(store.getInputSlotLink(graphA, toNodeId(9), 2)).toBe(registered)
@@ -459,11 +459,11 @@ describe('useLinkStore', () => {
 
   it.for([
     { name: 'pairwise swap', targets: [1, 0] },
-    { name: 'three-slot rotation', targets: [1, 2, 0] }
+    { name: 'three-slot rotation', targets: [1, 2, 0] },
   ])('keeps every link registered across a $name', ({ targets }) => {
     const store = useLinkStore()
     const topologies = targets.map((_, slot) =>
-      link(slot + 1, 5, slot, 9, slot)
+      link(slot + 1, 5, slot, 9, slot),
     )
     for (const topology of topologies) {
       store.registerLink(graphA, topology)
@@ -473,14 +473,14 @@ describe('useLinkStore', () => {
       graphA,
       topologies.map((topology, slot) => ({
         topology,
-        patch: { targetSlot: targets[slot] }
-      }))
+        patch: { targetSlot: targets[slot] },
+      })),
     )
 
     for (const targetSlot of targets) {
       const sourceSlot = targets.indexOf(targetSlot)
       expect(store.getInputSlotLink(graphA, toNodeId(9), targetSlot)?.id).toBe(
-        toLinkId(sourceSlot + 1)
+        toLinkId(sourceSlot + 1),
       )
     }
   })
@@ -496,8 +496,8 @@ describe('useLinkStore', () => {
       store.updateEndpoints(
         graphA,
         [{ topology: mover, patch: { targetSlot: 1 } }],
-        [removed]
-      )
+        [removed],
+      ),
     ).toEqual({ ok: true, value: [mover] })
 
     expect(store.getInputSlotLink(graphA, toNodeId(9), 0)).toBeUndefined()
@@ -515,14 +515,14 @@ describe('useLinkStore', () => {
     expect(
       store.updateEndpoints(graphA, [
         { topology: first, patch: { targetSlot: 2 } },
-        { topology: second, patch: { targetSlot: 2 } }
-      ])
+        { topology: second, patch: { targetSlot: 2 } },
+      ]),
     ).toEqual({
       ok: false,
       error: {
         code: 'duplicate-target',
-        message: 'Multiple links target input slot 9:2'
-      }
+        message: 'Multiple links target input slot 9:2',
+      },
     })
 
     expect(first.targetSlot).toBe(0)
@@ -536,19 +536,19 @@ describe('useLinkStore', () => {
     const floating: LinkTopology = {
       ...link(1, 5, 0, 9, 2),
       originNodeId: UNASSIGNED_NODE_ID,
-      originSlot: -1
+      originSlot: -1,
     }
     store.registerLink(graphA, floating)
 
     expect(
       store.updateEndpoint(graphA, floating, {
         originNodeId: toNodeId(5),
-        originSlot: 0
-      })
+        originSlot: 0,
+      }),
     ).toBeDefined()
 
     expect([...store.getOutputSlotLinks(graphA, toNodeId(5), 0)]).toEqual([
-      floating
+      floating,
     ])
   })
 })

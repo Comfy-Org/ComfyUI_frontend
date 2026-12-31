@@ -2,7 +2,7 @@ import type * as THREE from 'three'
 
 import type {
   RendererViewState,
-  SharedRendererHandle
+  SharedRendererHandle,
 } from './sharedWebGLRenderer'
 import {
   acquireSharedRenderer,
@@ -10,7 +10,7 @@ import {
   createRendererViewState,
   ensureRendererSize,
   ensureSharedHighPrecisionTarget,
-  resolveHighPrecisionTarget
+  resolveHighPrecisionTarget,
 } from './sharedWebGLRenderer'
 
 export class RendererView {
@@ -35,7 +35,7 @@ export class RendererView {
       'inset-0',
       'h-full',
       'w-full',
-      'outline-none'
+      'outline-none',
     )
     const context = this.canvas.getContext('2d')
     if (!context) {
@@ -64,14 +64,14 @@ export class RendererView {
         ? ensureSharedHighPrecisionTarget(this.width, this.height)
         : null,
       this.width,
-      this.height
+      this.height,
     )
   }
 
   bindOutput(
     target: THREE.WebGLRenderTarget | null,
     width: number,
-    height: number
+    height: number,
   ): void {
     this.outputTarget = target
     this.outputWidth = width
@@ -89,7 +89,7 @@ export class RendererView {
       this.renderer,
       this.outputTarget,
       this.outputWidth,
-      this.outputHeight
+      this.outputHeight,
     )
     this.outputTarget = null
   }
@@ -126,7 +126,7 @@ export class RendererView {
       0,
       0,
       this.width,
-      this.height
+      this.height,
     )
   }
 

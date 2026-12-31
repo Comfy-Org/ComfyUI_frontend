@@ -12,7 +12,7 @@ const n: number = 'x'
 `
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run(
   'ts-expect-error-asserts-compiler-error',
   tsExpectErrorAssertsCompilerError,
@@ -21,12 +21,12 @@ new RuleTester({
       {
         name: 'described assertion in a test',
         filename: 'a.test.ts',
-        code: assertion
+        code: assertion,
       },
       {
         name: 'described assertion in a tsx test',
         filename: 'a.test.tsx',
-        code: assertion
+        code: assertion,
       },
       {
         name: 'directive text inside a string or other comment',
@@ -34,39 +34,39 @@ new RuleTester({
         code: `
 const consumer = '// @ts-expect-error inside generated source'
 // mentions @ts-expect-error mid-sentence
-`
-      }
+`,
+      },
     ],
     invalid: [
       {
         name: 'production source',
         filename: 'a.ts',
         code: assertion,
-        errors: [{ messageId: 'outsideTest' }]
+        errors: [{ messageId: 'outsideTest' }],
       },
       {
         name: 'Playwright spec',
         filename: 'a.spec.ts',
         code: assertion,
-        errors: [{ messageId: 'outsideTest' }]
+        errors: [{ messageId: 'outsideTest' }],
       },
       {
         name: 'fixture beside tests',
         filename: '__fixtures__/graph.ts',
         code: assertion,
-        errors: [{ messageId: 'outsideTest' }]
+        errors: [{ messageId: 'outsideTest' }],
       },
       {
         name: 'directive with a suffix the compiler still honours',
         filename: 'a.ts',
         code: `// @ts-expect-error-explanation\nconst n: number = 'x'`,
-        errors: [{ messageId: 'outsideTest' }]
+        errors: [{ messageId: 'outsideTest' }],
       },
       {
         name: 'block comment directive',
         filename: 'a.ts',
         code: `/* @ts-expect-error */\nconst n: number = 'x'`,
-        errors: [{ messageId: 'outsideTest' }]
+        errors: [{ messageId: 'outsideTest' }],
       },
       {
         name: 'test directive without a description',
@@ -77,8 +77,8 @@ const a: number = 'x'
 // @ts-expect-error: -
 const b: number = 'x'
 `,
-        errors: [{ messageId: 'undescribed' }, { messageId: 'undescribed' }]
-      }
-    ]
-  }
+        errors: [{ messageId: 'undescribed' }, { messageId: 'undescribed' }],
+      },
+    ],
+  },
 )

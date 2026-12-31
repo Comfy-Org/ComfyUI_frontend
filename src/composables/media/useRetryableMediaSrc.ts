@@ -7,7 +7,7 @@ export type MediaSrcStatus = 'idle' | 'loading' | 'retrying' | 'failed'
 const RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 8000] as const
 
 export function useRetryableMediaSrc(
-  source: MaybeRefOrGetter<string | undefined>
+  source: MaybeRefOrGetter<string | undefined>,
 ) {
   const src = ref<string | undefined>()
   const status = ref<MediaSrcStatus>('idle')
@@ -25,7 +25,7 @@ export function useRetryableMediaSrc(
   }
 
   const { start, stop } = useTimeoutFn(reload, nextDelay, {
-    immediate: false
+    immediate: false,
   })
 
   const bind = (url: string | undefined) => {
@@ -65,6 +65,6 @@ export function useRetryableMediaSrc(
     src: readonly(src),
     status: readonly(status),
     onError,
-    retry
+    retry,
   }
 }

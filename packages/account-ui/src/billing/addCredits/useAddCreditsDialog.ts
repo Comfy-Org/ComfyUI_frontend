@@ -1,6 +1,3 @@
-import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
-import type { MaybeRefOrGetter } from 'vue'
-
 import type {
   AddCreditsAmount,
   AddCreditsEvent,
@@ -10,24 +7,36 @@ import type {
   AutoTopUpActivation,
   AutoTopUpActivationOutcome,
   TopupBalanceAfter,
-  TopupCommand
+  TopupCommand,
 } from '@comfyorg/account-core/billing'
 import {
+  addCreditsRefusalBlocks,
   addCreditsRefusalFor,
+  isTopupTaxRefusal,
   reduceAddCredits,
   startAddCredits,
-  viewAddCreditsAmount
+  TOPUP_TAX_REFUSAL,
+  viewAddCreditsAmount,
 } from '@comfyorg/account-core/billing'
+import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
 import type { AddCreditsAutoTopUpRequest } from './useAddCreditsAutoTopUp'
+
+type CheckoutPayment = 'processing' | 'paid' | 'failed'
 
 export type AddCreditsQuoteResult =
   | {
       readonly status: 'ok'
       readonly credits: number
       readonly balanceAfter?: TopupBalanceAfter
+      /** Served `hosted_checkout_required`: Stripe adds tax at checkout, so the amount is pre-tax. */
+      readonly hostedCheckoutRequired?: boolean
     }
-  | { readonly status: 'error' }
+  | {
+      readonly status: 'error'
+      readonly refusal?: typeof TOPUP_TAX_REFUSAL.refusal
+    }
 
 export type AddCreditsCheckoutResult =
   | { readonly status: 'ok'; readonly url: string }
@@ -41,20 +50,22 @@ export interface AddCreditsCheckoutTab {
 
 /** Everything the dialog reaches outside itself for; the host owns each one. */
 export interface AddCreditsPorts {
+  /** Holds Continue until it settles; after 10 seconds its signal aborts and it counts as failed. */
   readonly quote: (
     amountCents: number,
-    signal: AbortSignal
+    signal: AbortSignal,
   ) => Promise<AddCreditsQuoteResult>
   /** `autoTopUp` turns auto top-up on once this purchase is paid. */
   readonly createCheckout: (
     amountCents: number,
     signal: AbortSignal,
-    autoTopUp?: AutoTopUpActivation
+    autoTopUp?: AutoTopUpActivation,
   ) => Promise<AddCreditsCheckoutResult>
   readonly reserveTab: () => AddCreditsCheckoutTab | null
   /** Calls `landed` once the server reports the top-up went through, with the activation outcome when one was requested; returns its stop. */
   readonly watchPayment: (
-    landed: (activation?: AutoTopUpActivationOutcome) => void
+    landed: (activation?: AutoTopUpActivationOutcome) => void,
+    paymentChanged: (payment: CheckoutPayment) => void,
   ) => () => void
   /** True when a checkout URL works once: none is created without a reserved tab, and the blocked step requests one again in its own click. */
   readonly singleUseCheckout?: boolean
@@ -82,6 +93,7 @@ export interface AddCreditsDialogOptions {
   readonly balanceCredits?: MaybeRefOrGetter<number | undefined>
   /** Names the account behind the quote; a change requests a fresh quote. */
   readonly quoteScope?: MaybeRefOrGetter<string | undefined>
+  readonly onUnissuedCheckoutReset?: (amount: 'keep' | 'clear') => void
   readonly onLanded?: () => void
 }
 
@@ -93,27 +105,35 @@ export function addCreditsClientPorts(
       'quoteTopup' | 'createHostedTopupCheckout'
     >
   },
-  returnUrl: () => string
+  returnUrl: () => string,
 ): Pick<AddCreditsPorts, 'quote' | 'createCheckout'> {
   return {
     async quote(amountCents, signal) {
       const quoted = await client.topup.quoteTopup({ amountCents, signal })
-      if (quoted.status !== 'ok') return { status: 'error' }
-      const { credits, balanceAfter } = quoted.value
-      return balanceAfter === undefined
-        ? { status: 'ok', credits }
-        : { status: 'ok', credits, balanceAfter }
+      if (quoted.status !== 'ok')
+        return isTopupTaxRefusal(quoted)
+          ? TOPUP_TAX_REFUSAL
+          : { status: 'error' }
+      const { credits, balanceAfter, hostedCheckoutRequired } = quoted.value
+      return {
+        status: 'ok',
+        credits,
+        ...(balanceAfter === undefined ? {} : { balanceAfter }),
+        ...(hostedCheckoutRequired === undefined
+          ? {}
+          : { hostedCheckoutRequired }),
+      }
     },
     async createCheckout(amountCents, signal) {
       const session = await client.topup.createHostedTopupCheckout({
         amountCents,
         returnUrl: returnUrl(),
-        signal
+        signal,
       })
       return session.status === 'ok'
         ? { status: 'ok', url: session.url }
         : { status: 'error', refusal: addCreditsRefusalFor(session) }
-    }
+    },
   }
 }
 
@@ -124,25 +144,45 @@ export function reserveBrowserTab(): AddCreditsCheckoutTab | null {
   opened.opener = null
   return {
     navigate: (url) => opened.location.replace(url),
-    close: () => opened.close()
+    close: () => opened.close(),
   }
 }
 
 function landedEvent(
   setupUrl: string | null,
-  activation: AutoTopUpActivationOutcome | undefined
+  activation: AutoTopUpActivationOutcome | undefined,
 ): AddCreditsEvent {
   return {
     type: 'payment_landed',
     ...(setupUrl === null ? {} : { autoTopUpSetupUrl: setupUrl }),
-    ...(activation === undefined ? {} : { activation })
+    ...(activation === undefined ? {} : { activation }),
+  }
+}
+
+const QUOTE_TIMEOUT_MS = 10_000
+
+async function readQuote(
+  ports: AddCreditsPorts,
+  amountCents: number,
+  signal: AbortSignal,
+): Promise<AddCreditsQuoteResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timedOut = new Promise<AddCreditsQuoteResult>((resolve) => {
+    timer = setTimeout(() => resolve({ status: 'error' }), QUOTE_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([ports.quote(amountCents, signal), timedOut])
+  } catch {
+    return { status: 'error' }
+  } finally {
+    clearTimeout(timer)
   }
 }
 
 export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   const { ports } = options
   const state = shallowRef<AddCreditsState>(
-    startAddCredits(options.initialAmount)
+    startAddCredits(options.initialAmount),
   )
   const dispatch = (event: AddCreditsEvent) => {
     state.value = reduceAddCredits(state.value, event)
@@ -151,77 +191,161 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   const autoTopUpRequest = (): AddCreditsAutoTopUpRequest =>
     toValue(options.autoTopUp) ?? { kind: 'not_offered' }
 
-  const pickedView = computed(() =>
-    state.value.step === 'amount' || state.value.step === 'opening'
-      ? viewAddCreditsAmount(state.value, toValue(options.facts))
-      : undefined
-  )
+  const taxClassificationRefused = shallowRef(false)
+  const visibleState = computed<AddCreditsState>(() => {
+    const current = state.value
+    if (!taxClassificationRefused.value) return current
+    if (
+      current.step === 'amount' ||
+      current.step === 'checkout_opened' ||
+      (current.step === 'checkout_blocked' && current.checkoutUrl === undefined)
+    )
+      return { ...current, refusal: TOPUP_TAX_REFUSAL.refusal }
+    return current
+  })
 
-  const amountView = computed(() => {
-    const view = pickedView.value
-    return view && autoTopUpRequest().kind === 'invalid'
-      ? { ...view, canContinue: false }
-      : view
+  const pickedView = computed(() => {
+    const current = visibleState.value
+    return current.step === 'amount' || current.step === 'opening'
+      ? viewAddCreditsAmount(current, toValue(options.facts))
+      : undefined
   })
 
   const quotedCents = computed(() =>
-    amountView.value
-      ? amountView.value.amountCents
+    pickedView.value
+      ? pickedView.value.amountCents
       : 'amountCents' in state.value
         ? state.value.amountCents
-        : undefined
+        : undefined,
   )
 
-  const quoteKey = computed(() =>
-    quotedCents.value === undefined
-      ? undefined
-      : `${toValue(options.quoteScope)}:${quotedCents.value}:${toValue(options.balanceCredits)}`
-  )
+  const quoteKey = computed(() => {
+    const amountCents = quotedCents.value
+    if (amountCents === undefined) return
+    return {
+      amountCents,
+      workspace: toValue(options.quoteScope),
+      balanceCredits: toValue(options.balanceCredits),
+    }
+  })
   const quoteRead = shallowRef<{
-    readonly key: string
+    readonly key: NonNullable<typeof quoteKey.value>
     readonly quote: AddCreditsQuote
   }>()
   const quote = computed<AddCreditsQuote | undefined>(() => {
     const key = quoteKey.value
     if (key === undefined) return undefined
+    if (taxClassificationRefused.value) return { status: 'unavailable' }
     return quoteRead.value?.key === key
       ? quoteRead.value.quote
       : { status: 'loading' }
   })
 
+  const amountView = computed(() => {
+    const view = pickedView.value
+    return view &&
+      (autoTopUpRequest().kind === 'invalid' ||
+        quote.value?.status === 'loading')
+      ? { ...view, canContinue: false }
+      : view
+  })
+
+  let acceptedRequest: AddCreditsAutoTopUpRequest = { kind: 'not_offered' }
+  const acceptedQuote = shallowRef<AddCreditsQuote>()
+  const acceptedKey = shallowRef<typeof quoteKey.value>()
+  let cancelOpening: (() => void) | undefined
   let quoteScope: AbortController | undefined
+  watch(
+    () => toValue(options.quoteScope),
+    () => {
+      quoteScope?.abort()
+      taxClassificationRefused.value = false
+      const current = state.value
+      cancelOpening?.()
+      const unissuedOpening =
+        (current.step === 'opening' ||
+          (current.step === 'checkout_blocked' &&
+            current.checkoutUrl === undefined)) &&
+        current.origin === 'amount'
+      if (current.step === 'amount' || unissuedOpening) {
+        if (unissuedOpening)
+          state.value = startAddCredits({ kind: 'custom', input: '' })
+        acceptedRequest = { kind: 'not_offered' }
+        acceptedQuote.value = undefined
+        acceptedKey.value = undefined
+        options.onUnissuedCheckoutReset?.(unissuedOpening ? 'clear' : 'keep')
+        return
+      }
+      dispatch({ type: 'checkout_scope_changed' })
+    },
+    { flush: 'sync' },
+  )
+
   watch(
     quoteKey,
     async (key) => {
       quoteScope?.abort()
-      const cents = quotedCents.value
-      if (key === undefined || cents === undefined) return
+      quoteRead.value = undefined
+      if (key === undefined) return
       const scope = new AbortController()
       quoteScope = scope
-      const result = await ports
-        .quote(cents, scope.signal)
-        .catch((): AddCreditsQuoteResult => ({ status: 'error' }))
-      if (scope.signal.aborted) return
+      const result = await readQuote(ports, key.amountCents, scope.signal)
+      if (scope.signal.aborted || key !== quoteKey.value) return
+      scope.abort()
+      if (
+        result.status === 'error' &&
+        result.refusal?.kind === 'tax_classification_required'
+      ) {
+        taxClassificationRefused.value = true
+        cancelOpening?.()
+      }
       quoteRead.value = {
         key,
-        quote: result.status === 'ok' ? result : { status: 'unavailable' }
+        quote: result.status === 'ok' ? result : { status: 'unavailable' },
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
-  let checkoutScope: AbortController | undefined
   let stopWatch: (() => void) | undefined
   let disposed = false
-  let acceptedRequest: AddCreditsAutoTopUpRequest = { kind: 'not_offered' }
+
+  const payment = shallowRef<CheckoutPayment>()
+  const reopenAmountCents = computed(() => {
+    const current = state.value
+    return current.step === 'checkout_opened' ||
+      current.step === 'checkout_blocked'
+      ? current.amountCents
+      : undefined
+  })
+  const canReopen = computed(
+    () =>
+      reopenAmountCents.value !== undefined &&
+      toValue(options.facts).canTopUp &&
+      !taxClassificationRefused.value &&
+      !(
+        state.value.step === 'checkout_opened' &&
+        addCreditsRefusalBlocks(state.value.refusal)
+      ) &&
+      (payment.value === undefined ||
+        payment.value === 'failed' ||
+        ports.ownsCheckout?.() === false),
+  )
+
+  function paymentChanged(status: CheckoutPayment) {
+    if (ports.ownsCheckout?.() === false || payment.value === 'paid') return
+    payment.value = status
+    if (status !== 'failed') cancelOpening?.()
+  }
 
   function armPaymentWatch() {
     if (stopWatch) return
     stopWatch = ports.watchPayment((activation) => {
+      paymentChanged('paid')
       stopWatch?.()
       stopWatch = undefined
       void land(activation)
-    })
+    }, paymentChanged)
   }
 
   async function setupUrl(): Promise<string | null> {
@@ -231,8 +355,9 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   }
 
   function setupUrlAfterPaying(
-    activation: AutoTopUpActivationOutcome | undefined
+    activation: AutoTopUpActivationOutcome | undefined,
   ): Promise<string | null> {
+    if (activation?.status === 'consent_changed') return Promise.resolve(null)
     const asks =
       activation?.status === 'failed' || acceptedRequest.kind === 'not_offered'
     return asks ? setupUrl() : Promise.resolve(null)
@@ -246,9 +371,22 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     if (state.value.step === 'landed') options.onLanded?.()
   }
 
+  function refuseCheckout(refusal: AddCreditsRefusal) {
+    if (
+      refusal.kind === 'tax_classification_required' &&
+      state.value.step === 'opening' &&
+      state.value.origin === 'amount'
+    ) {
+      taxClassificationRefused.value = true
+      dispatch({ type: 'checkout_abandoned' })
+      return
+    }
+    dispatch({ type: 'checkout_refused', refusal })
+  }
+
   async function openCheckout(
     amountCents: number,
-    request: AddCreditsAutoTopUpRequest
+    request: AddCreditsAutoTopUpRequest,
   ) {
     const tab = ports.reserveTab()
     if (tab === null && ports.singleUseCheckout) {
@@ -258,28 +396,31 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     dispatch({
       type: 'checkout_requested',
       amountCents,
-      tabReserved: tab !== null
+      tabReserved: tab !== null,
     })
     const scope = new AbortController()
-    checkoutScope = scope
+    payment.value = undefined
+    cancelOpening = () => {
+      cancelOpening = undefined
+      scope.abort()
+      tab?.close()
+      dispatch({ type: 'checkout_abandoned' })
+    }
     const session = await ports
       .createCheckout(
         amountCents,
         scope.signal,
-        request.kind === 'checked' ? request.activation : undefined
+        request.kind === 'checked' ? request.activation : undefined,
       )
       .catch((): AddCreditsCheckoutResult => ({
         status: 'error',
-        refusal: { kind: 'checkout_failed' }
+        refusal: { kind: 'checkout_failed' },
       }))
-    if (scope.signal.aborted) {
-      tab?.close()
-      dispatch({ type: 'checkout_abandoned' })
-      return
-    }
+    if (scope.signal.aborted) return
+    cancelOpening = undefined
     if (session.status === 'error') {
       tab?.close()
-      dispatch({ type: 'checkout_refused', refusal: session.refusal })
+      refuseCheckout(session.refusal)
       return
     }
     if (tab) {
@@ -294,39 +435,44 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     const view = amountView.value
     if (!view?.canContinue || view.amountCents === undefined) return
     acceptedRequest = autoTopUpRequest()
+    acceptedQuote.value = quote.value
+    acceptedKey.value = quoteKey.value
     return openCheckout(view.amountCents, acceptedRequest)
   }
 
   function reopenCheckout() {
-    const current = state.value
-    if (
-      (current.step !== 'checkout_opened' &&
-        current.step !== 'checkout_blocked') ||
-      !toValue(options.facts).canTopUp
-    )
-      return
-    return openCheckout(current.amountCents, acceptedRequest)
+    const cents = reopenAmountCents.value
+    if (cents === undefined || !canReopen.value) return
+    return openCheckout(cents, acceptedRequest)
   }
 
   onScopeDispose(() => {
     disposed = true
     quoteScope?.abort()
-    checkoutScope?.abort()
+    cancelOpening?.()
     stopWatch?.()
   })
 
   return {
-    state,
+    state: visibleState,
     amountView,
     pickedCents: computed(() => pickedView.value?.amountCents),
     quote,
+    openedQuote: computed(() =>
+      acceptedQuote.value?.status === 'ok'
+        ? acceptedQuote.value
+        : quoteRead.value?.key === acceptedKey.value
+          ? quoteRead.value?.quote
+          : undefined,
+    ),
     pickPreset: (cents: number) => dispatch({ type: 'preset_picked', cents }),
     typeAmount: (input: string) => dispatch({ type: 'amount_typed', input }),
     continueToCheckout,
+    canReopen,
     reopenCheckout,
     followBlockedLink: () => {
       dispatch({ type: 'blocked_link_followed' })
       ports.checkoutOpened?.()
-    }
+    },
   }
 }

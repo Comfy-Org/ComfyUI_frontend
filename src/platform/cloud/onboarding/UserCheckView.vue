@@ -19,21 +19,23 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useAsyncState } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import Button from '@comfyorg/design-system/button/Button'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   getSurveyCompletedStatus,
-  getUserCloudStatus
+  getUserCloudStatus,
 } from '@/platform/cloud/onboarding/auth'
-import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { hasPendingDesktopLoginCode } from '@/platform/cloud/onboarding/desktopLoginRedemption'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { withSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 
 import CloudLoginViewSkeleton from './skeletons/CloudLoginViewSkeleton.vue'
@@ -45,7 +47,7 @@ const destination = () => getSafePreviousFullPath(route.query) ?? '/'
 const { wrapWithErrorHandlingAsync } = useErrorHandling()
 const { flags } = useFeatureFlags()
 const onboardingSurveyEnabled = computed(
-  () => flags.onboardingSurveyEnabled ?? true
+  () => flags.onboardingSurveyEnabled ?? true,
 )
 
 const skeletonType = ref<'login' | 'survey' | 'loading'>('loading')
@@ -56,13 +58,13 @@ const hasDesktopSignInToApprove = () =>
 const desktopLoginApprovalRoute = () => ({
   name: 'cloud-desktop-login',
   query: route.query,
-  hash: route.hash
+  hash: route.hash,
 })
 
 const {
   isLoading,
   error,
-  execute: checkUserStatus
+  execute: checkUserStatus,
 } = useAsyncState(
   wrapWithErrorHandlingAsync(async () => {
     await nextTick()
@@ -71,14 +73,23 @@ const {
       await router.replace(
         hasDesktopSignInToApprove()
           ? desktopLoginApprovalRoute()
-          : destination()
+          : destination(),
       )
+      return
+    }
+
+    await useAuthStore().awaitUnifiedMint()
+    if (useWorkspaceAuthStore().accountScheduledForDeletion) {
+      await useAuthActions().logout({
+        signInPath: router.resolve({ name: 'cloud-account-deleted' }).href,
+        continueToSignInOnError: true,
+      })
       return
     }
 
     const [cloudUserStats, surveyStatus] = await Promise.all([
       getUserCloudStatus(),
-      getSurveyCompletedStatus(useAuthStore().userId)
+      getSurveyCompletedStatus(useAuthStore().userId),
     ])
 
     // Navigate based on user status
@@ -104,7 +115,7 @@ const {
     globalThis.location.href = withSafeExtensionBoot(destination())
   }),
   null,
-  { resetOnExecute: false }
+  { resetOnExecute: false },
 )
 
 const errorMessage = computed(() => {

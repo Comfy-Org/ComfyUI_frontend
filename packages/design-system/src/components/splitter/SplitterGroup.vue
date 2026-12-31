@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { SplitterGroupEmits, SplitterGroupProps } from 'reka-ui'
 import { SplitterGroup, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   direction = 'horizontal',

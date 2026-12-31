@@ -6,7 +6,7 @@ import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 
 class TestNode extends LGraphNode {
@@ -36,7 +36,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     measureText: vi.fn().mockReturnValue({ width: 50 }),
     getTransform: vi
       .fn()
-      .mockReturnValue({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+      .mockReturnValue({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
   })
 
   el.getContext = vi.fn().mockReturnValue(ctx)
@@ -44,7 +44,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     left: 0,
     top: 0,
     width: 800,
-    height: 600
+    height: 600,
   })
 
   return new LGraphCanvas(el, graph, { skip_render: true })
@@ -66,7 +66,7 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
     originalContextMenu = LiteGraph.ContextMenu
     const MockContextMenu = vi.fn(function (
       this: unknown,
-      values: MenuEntry[]
+      values: MenuEntry[],
     ) {
       capturedEntries.push(values)
     }) as unknown as typeof LiteGraph.ContextMenu
@@ -96,14 +96,14 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
   function drillInto(label: string, entries = capturedEntries.at(-1)) {
     const entry = entries?.find((e) => e.content === label)
     expect(entry?.has_submenu, `submenu entry "${label}" should exist`).toBe(
-      true
+      true,
     )
     const options = entry?.submenu?.options ?? []
     capturedEntries.push(
       options.filter(
         (option): option is MenuEntry =>
-          typeof option === 'object' && option !== null
-      )
+          typeof option === 'object' && option !== null,
+      ),
     )
   }
 
@@ -118,7 +118,7 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
       .filter((e) => e.has_submenu)
       .map((e) => e.content)
     const ours = submenuLabels.filter((label) =>
-      ['Apple', 'middle', 'zebra'].includes(label ?? '')
+      ['Apple', 'middle', 'zebra'].includes(label ?? ''),
     )
     expect(ours).toEqual(['Apple', 'middle', 'zebra'])
   })
@@ -133,7 +133,7 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
     const ours = capturedEntries[0]
       .filter(
         (e) =>
-          e.has_submenu && ['Cat1', 'Cat2', 'Cat10'].includes(e.content ?? '')
+          e.has_submenu && ['Cat1', 'Cat2', 'Cat10'].includes(e.content ?? ''),
       )
       .map((e) => e.content)
     expect(ours).toEqual(['Cat1', 'Cat2', 'Cat10'])
@@ -163,7 +163,7 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
 
     const inside = capturedEntries[1]
     const ours = inside.filter((e) =>
-      ['inner', 'A Leaf', 'Z Leaf'].includes(e.content ?? '')
+      ['inner', 'A Leaf', 'Z Leaf'].includes(e.content ?? ''),
     )
     expect(ours[0].content).toBe('inner')
     expect(ours[0].has_submenu).toBe(true)
@@ -180,7 +180,7 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
     expect(root).toMatchObject([
       { content: 'split' },
       null,
-      { content: 'split' }
+      { content: 'split' },
     ])
 
     drillInto('split', root.slice(0, 1))

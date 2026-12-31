@@ -1,14 +1,13 @@
-import type { Locator, Page, Request } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { cloudAppExpect, cloudAppFixture } from '@e2e/fixtures/cloudAppFixture'
 import {
   CONSENT_LOGIN_REQUIRED,
-  OAUTH_REQUEST_ID
+  OAUTH_REQUEST_ID,
 } from '@e2e/fixtures/data/oauthConsent'
 import { APP_URL } from '@e2e/fixtures/utils/cloudAppSetup'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
+import type { Locator, Page, Request } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const CONSENT_COPY = enMessages.oauth.consent
 const SPA_DOCUMENT_ROUTES = ['**/cloud/oauth/consent?**', '**/cloud/login?**']
@@ -24,10 +23,10 @@ class OAuthConsentHelper {
       .getByRole('alert')
       .filter({ hasText: CONSENT_COPY.loginRequired })
     this.signInAgainButton = page.getByRole('button', {
-      name: CONSENT_COPY.signInAgain
+      name: CONSENT_COPY.signInAgain,
     })
     this.signInHeading = page.getByRole('heading', {
-      name: enMessages.auth.login.title
+      name: enMessages.auth.login.title,
     })
   }
 
@@ -45,7 +44,7 @@ class OAuthConsentHelper {
     await this.page.route('**/oauth/authorize?**', (route) =>
       route.request().resourceType() === 'document'
         ? route.fallback()
-        : route.fulfill({ status: 401, json: CONSENT_LOGIN_REQUIRED })
+        : route.fulfill({ status: 401, json: CONSENT_LOGIN_REQUIRED }),
     )
     const appShell = await this.page.request
       .get(APP_URL)
@@ -55,22 +54,22 @@ class OAuthConsentHelper {
       await this.page.route(pattern, (route) =>
         route.request().resourceType() === 'document'
           ? route.fulfill({ contentType: 'text/html', body: appShell })
-          : route.fallback()
+          : route.fallback(),
       )
     }
   }
 
   async open(): Promise<void> {
     await this.page.goto(
-      `${APP_URL}/cloud/oauth/consent?oauth_request_id=${OAUTH_REQUEST_ID}`
+      `${APP_URL}/cloud/oauth/consent?oauth_request_id=${OAUTH_REQUEST_ID}`,
     )
   }
 
   persistedFirebaseUsers(): Promise<string[]> {
     return this.page.evaluate(() =>
       Object.keys(localStorage).filter((key) =>
-        key.startsWith('firebase:authUser:')
-      )
+        key.startsWith('firebase:authUser:'),
+      ),
     )
   }
 }
@@ -82,7 +81,7 @@ export const oauthConsentFixture = cloudAppFixture.extend<{
     const oauthConsent = new OAuthConsentHelper(page)
     await oauthConsent.mockSignedInLoginRequired()
     await use(oauthConsent)
-  }
+  },
 })
 
 export { cloudAppExpect as expect }

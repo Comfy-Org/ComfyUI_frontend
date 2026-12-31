@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import type { CapabilitiesSnapshot } from '@comfyorg/account-core/billing'
+import { describe, expect, it } from 'vitest'
 
 import { projectBillingCapabilities } from './billingCapabilitiesView'
 
@@ -32,24 +31,24 @@ const SNAPSHOT: CapabilitiesSnapshot = {
     can_reactivate: false,
     can_revert_scheduled_change: false,
     can_subscribe_self_serve: true,
-    can_top_up: true
+    can_top_up: true,
   },
   denials: {
     can_delete_workspace: 'personal_workspace',
-    can_leave_workspace: 'personal_workspace_creator'
+    can_leave_workspace: 'personal_workspace_creator',
   },
   rolloutDefaultsApplied: {
     can_downgrade_to_personal: false,
     can_subscribe_self_serve: true,
-    can_top_up: false
+    can_top_up: false,
   },
   revision: 41,
   scope: {
     userId: 'canonical-user-1',
     workspaceId: 'workspace-1',
-    role: 'owner'
+    role: 'owner',
   },
-  freshUntil: Date.parse('2026-10-01T00:00:00.000Z')
+  freshUntil: Date.parse('2026-10-01T00:00:00.000Z'),
 }
 
 describe('projectBillingCapabilities', () => {
@@ -58,23 +57,23 @@ describe('projectBillingCapabilities', () => {
     (served) => {
       expect(
         projectBillingCapabilities({ ...SNAPSHOT, autoTopUpEnabled: served })
-          .auto_top_up_enabled
+          .auto_top_up_enabled,
       ).toBe(served)
-    }
+    },
   )
 
   it.for([
     { state: 'ready' },
     { state: 'frozen', reason: 'payment_past_due' },
-    { state: 'unavailable' }
+    { state: 'unavailable' },
   ] as const)(
     'passes auto_top_up_setup $state through to the capabilities read',
     (served) => {
       expect(
         projectBillingCapabilities({ ...SNAPSHOT, autoTopUpSetup: served })
-          .auto_top_up_setup
+          .auto_top_up_setup,
       ).toStrictEqual(served)
-    }
+    },
   )
 
   it('passes auto_top_up_member_view through to the capabilities read', () => {
@@ -83,12 +82,12 @@ describe('projectBillingCapabilities', () => {
       threshold_credits: 1000,
       target_credits: 6275,
       cycle_resets_at: null,
-      monthly_budget_is_default: false
+      monthly_budget_is_default: false,
     } as const
 
     expect(
       projectBillingCapabilities({ ...SNAPSHOT, autoTopUpMemberView: served })
-        .auto_top_up_member_view
+        .auto_top_up_member_view,
     ).toStrictEqual(served)
   })
 
@@ -97,11 +96,11 @@ describe('projectBillingCapabilities', () => {
       projectBillingCapabilities({
         ...SNAPSHOT,
         billingNoticeAudience: 'none',
-        endingNoticeStartsAt: '2026-11-12T00:00:00Z'
-      })
+        endingNoticeStartsAt: '2026-11-12T00:00:00Z',
+      }),
     ).toMatchObject({
       billing_notice_audience: 'none',
-      ending_notice_starts_at: '2026-11-12T00:00:00Z'
+      ending_notice_starts_at: '2026-11-12T00:00:00Z',
     })
   })
 
@@ -112,10 +111,10 @@ describe('projectBillingCapabilities', () => {
       expires_at: '2026-10-01T00:00:00.000Z',
       resolved_for: {
         user_id: 'canonical-user-1',
-        workspace_id: 'workspace-1'
+        workspace_id: 'workspace-1',
       },
       revision: 41,
-      rollout_defaults_applied: SNAPSHOT.rolloutDefaultsApplied
+      rollout_defaults_applied: SNAPSHOT.rolloutDefaultsApplied,
     })
   })
 
@@ -125,24 +124,24 @@ describe('projectBillingCapabilities', () => {
       expect(
         projectBillingCapabilities({
           ...SNAPSHOT,
-          paymentRecoveryAvailable: served
-        }).payment_recovery_available
+          paymentRecoveryAvailable: served,
+        }).payment_recovery_available,
       ).toBe(served)
-    }
+    },
   )
 
   it.for(['none', 'self_serve', 'sales_managed'] as const)(
     'passes plan_kind %s through to the capabilities read',
     (served) => {
       expect(
-        projectBillingCapabilities({ ...SNAPSHOT, planKind: served }).plan_kind
+        projectBillingCapabilities({ ...SNAPSHOT, planKind: served }).plan_kind,
       ).toBe(served)
-    }
+    },
   )
 
   it('omits plan_kind when the snapshot has no value', () => {
     expect(
-      projectBillingCapabilities({ ...SNAPSHOT, planKind: undefined })
+      projectBillingCapabilities({ ...SNAPSHOT, planKind: undefined }),
     ).not.toHaveProperty('plan_kind')
   })
 
@@ -152,18 +151,18 @@ describe('projectBillingCapabilities', () => {
       expect(
         projectBillingCapabilities({
           ...SNAPSHOT,
-          hasParkedBillingOperation: served
-        }).has_parked_billing_operation
+          hasParkedBillingOperation: served,
+        }).has_parked_billing_operation,
       ).toBe(served)
-    }
+    },
   )
 
   it('omits has_parked_billing_operation when the snapshot has no value', () => {
     expect(
       projectBillingCapabilities({
         ...SNAPSHOT,
-        hasParkedBillingOperation: undefined
-      })
+        hasParkedBillingOperation: undefined,
+      }),
     ).not.toHaveProperty('has_parked_billing_operation')
   })
 })

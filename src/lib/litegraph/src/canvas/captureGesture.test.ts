@@ -61,12 +61,12 @@ describe('captureGesture', () => {
   it.for([
     {
       name: 'same-realm DOMException',
-      error: new DOMException('No active pointer', 'NotFoundError')
+      error: new DOMException('No active pointer', 'NotFoundError'),
     },
     {
       name: 'foreign-realm error matched by name',
-      error: { name: 'NotFoundError', message: 'gone' }
-    }
+      error: { name: 'NotFoundError', message: 'gone' },
+    },
   ])(
     'still tracks the gesture when the pointer cannot be captured ($name)',
     ({ error }) => {
@@ -81,7 +81,7 @@ describe('captureGesture', () => {
 
       expect(onInterrupt).toHaveBeenCalledOnce()
       expect(release).not.toThrow()
-    }
+    },
   )
 
   it('rethrows errors that are not capture failures', () => {

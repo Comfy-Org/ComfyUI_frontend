@@ -1,24 +1,25 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { Ref } from 'vue'
-import { onScopeDispose, watch } from 'vue'
+import { onScopeDispose, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   readWorkflowDraftLineage,
-  writeWorkflowDraftLineage
-} from '@/platform/workflow/core/services/workflowService'
+  writeWorkflowDraftLineage,
+} from '@/platform/workflow/management/services/workflowService'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import { useApp } from '@/scripts/appInstance'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
 import type { LiveGraphApplierDeps } from '@/workbench/extensions/agent/crdt/liveGraphApplier'
 import {
   retainAgentFollowerSessionsForPage,
-  useAgentCrdtFollower
+  useAgentCrdtFollower,
 } from '@/workbench/extensions/agent/crdt/useAgentCrdtFollower'
 import {
   formatWorkflowSyncErrorDetail,
-  workflowSyncErrorTelemetryCode
+  workflowSyncErrorTelemetryCode,
 } from '@/workbench/extensions/agent/crdt/workflowSyncErrorDetail'
 import type { CanvasConfirmation } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import { areAgentWorkflowIdsEquivalent } from '@/workbench/extensions/agent/services/agent/agentWorkflowId'
@@ -26,7 +27,6 @@ import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/a
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { trackAgentError } from './useAgentSession'
 import type { useAgentWorkflowContext } from './useAgentWorkflowContext'
@@ -60,7 +60,7 @@ interface AgentDocumentSyncOptions {
 /**
  * Installs the Agent panel as the live consumer of the workflow document's
  * follower session and gates canvas confirmation on its status. See
- * `docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md`.
+ * `docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md`.
  */
 export function useAgentDocumentSync({
   transport,
@@ -73,7 +73,7 @@ export function useAgentDocumentSync({
   canvasFor,
   boundRootGraphId,
   visibleWorkflowIdFor,
-  openWorkflowsHoldingNode
+  openWorkflowsHoldingNode,
 }: AgentDocumentSyncOptions) {
   const { t } = useI18n()
   const toast = useToast()
@@ -83,20 +83,36 @@ export function useAgentDocumentSync({
   const graphActivity = useAgentGraphActivityStore()
   const tabActivity = useWorkflowTabActivityStore()
 
+  const followedWorkflowId = shallowRef<() => string | null>(() => null)
+
+  function boundCanvasGraph() {
+    if (!renderer.hasCanvas() || !useApp().isGraphReady) return null
+    const root = useApp().rootGraphOrUndefined ?? null
+    const followed = followedWorkflowId.value()
+    if (root === null || followed === null) return null
+    if (followed !== boundWorkflowId.value) return null
+    return boundOrOpenWorkflowFor(followed)?.graph === root ? root : null
+  }
+
+  function documentPathFor(workflowId: string): string | undefined {
+    return (
+      bindingStore.tabPathFor(workflowId) ??
+      bindingStore.saveAsCopyTabFor(workflowId)?.path
+    )
+  }
+
   const {
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
     retrySubscription,
-    canResumeHeldWorkflow
+    appliedDocSequence,
+    canResumeHeldWorkflow,
   } = useAgentCrdtFollower(boundWorkflowId, {
     transport,
     userId: () => userId.value,
     identityReady: () => userId.value !== null,
     isTargetActive: isBoundWorkflowActive,
-    getGraph: () =>
-      renderer.hasCanvas() && useApp().isGraphReady
-        ? (useApp().rootGraphOrUndefined ?? null)
-        : null,
+    getGraph: boundCanvasGraph,
     events: {
       onAppliedUpdate({ workflowId, opIds, isLive }) {
         conversationStore.notifyCanvasCaughtUp({ workflowId, opIds, isLive })
@@ -107,23 +123,25 @@ export function useAgentDocumentSync({
           graphActivity.recordMaterialized(
             { workflowId, rootGraphId: toRootGraphId(rootGraph.id) },
             nodeIds,
-            conversationStore.activeTurnId
+            conversationStore.activeTurnId,
           )
           if (isTurnIdle()) graphActivity.finishTurn()
         }
       },
       onReset: graphActivity.resetWorkflow,
       onLineageConfirmed({ workflowId, lineageSeq }) {
-        const path = bindingStore.tabPathFor(workflowId)
+        const path = documentPathFor(workflowId)
         if (path) writeWorkflowDraftLineage(path, { workflowId, lineageSeq })
       },
-      onSyncError: (message, code) => {
+      onSyncError: (message, code, catalog) => {
         toast.error(t('agent.workflowSyncFailedTitle'), {
-          description: formatWorkflowSyncErrorDetail(t, message, code)
+          description: formatWorkflowSyncErrorDetail(t, message, code),
         })
         trackAgentError('workflow_sync_failed', 'post_acceptance', 'toast', {
           retryable: false,
-          syncErrorCode: workflowSyncErrorTelemetryCode(code)
+          syncErrorCode: workflowSyncErrorTelemetryCode(code),
+          refusedClasses: catalog?.refusedClasses,
+          refusedTotal: catalog?.refusedTotal,
         })
       },
       onSyncGaveUp({ reason, refusalCode }) {
@@ -136,23 +154,26 @@ export function useAgentDocumentSync({
           {
             retryable: true,
             syncErrorCode: reason,
-            syncRefusalCode: refusalCode
-          }
+            syncRefusalCode: refusalCode,
+          },
         )
-      }
+      },
     },
     applierDeps: {
       getCanvas: () => useApp().canvas,
       withRemoteActor: renderer.withRemoteActor,
-      viewportBounds: renderer.viewportBounds
+      viewportBounds: renderer.viewportBounds,
+      holdsLocalLink: ({ graphId, nodeId, inputName, inputSlot }) =>
+        docOpMinter.defersLinkIntent(graphId, nodeId, inputName, inputSlot),
     },
     canvasFor,
     knownLineageFor(workflowId) {
-      const path = bindingStore.tabPathFor(workflowId)
+      const path = documentPathFor(workflowId)
       const lineage = path ? readWorkflowDraftLineage(path) : null
       return lineage?.workflowId === workflowId ? lineage.lineageSeq : null
-    }
+    },
   })
+  followedWorkflowId.value = () => crdtStatus.value.workflowId
   retainAgentFollowerSessionsForPage(transport)
   const docOpMinter = retainDocOpMinterForPage(transport, {
     isEnabled: () => agentPanelStore.enabled,
@@ -168,6 +189,7 @@ export function useAgentDocumentSync({
     getGraph: () =>
       useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
     boundRootGraphId,
+    boundWorkflowId: () => boundWorkflowId.value,
     boundGraph: () => {
       const bound = boundWorkflowId.value
       return bound === null
@@ -175,10 +197,10 @@ export function useAgentDocumentSync({
         : (boundOrOpenWorkflowFor(bound)?.graph ?? null)
     },
     tabPathForWorkflow: (workflowId) => bindingStore.tabPathFor(workflowId),
-    showWaitingEdits: (tabPaths) => tabActivity.setWaitingEditPaths(tabPaths)
+    showWaitingEdits: (tabPaths) => tabActivity.setWaitingEditPaths(tabPaths),
   })
   watch([() => crdtStatus.value.connected, boundWorkflowId], () =>
-    docOpMinter.deliverHeldRestores()
+    docOpMinter.deliverHeldRestores(),
   )
 
   function canvasConfirmationState(workflowId?: string): CanvasConfirmation {
@@ -197,7 +219,7 @@ export function useAgentDocumentSync({
   }
   conversationStore.setCanvasSyncGate(
     canvasConfirmationState,
-    () => crdtStatus.value.outcomes.appliedLive
+    () => crdtStatus.value.outcomes.appliedLive,
   )
   let gateInstalled = true
   function releaseCanvasSyncGate(): void {
@@ -211,7 +233,8 @@ export function useAgentDocumentSync({
     crdtStatus,
     crdtDebugSnapshot,
     retrySubscription,
+    appliedDocSequence,
     canResumeHeldWorkflow,
-    releaseCanvasSyncGate
+    releaseCanvasSyncGate,
   }
 }

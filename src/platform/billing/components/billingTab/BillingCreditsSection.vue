@@ -42,6 +42,6 @@ const { canViewWorkspaceUsage, hasResolvedCapabilities } =
 
 const { href: usageHref, open: openUsage } = usePlatformBillingLink(
   '/profile/usage',
-  { target: 'usage' }
+  { target: 'usage' },
 )
 </script>

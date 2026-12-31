@@ -46,7 +46,7 @@ function backoffFor(response: Response, fallbackMs: number): number {
  */
 export async function fetchGitHubJson(
   path: string,
-  retryDelayMs: number = RETRY_DELAY_MS
+  retryDelayMs: number = RETRY_DELAY_MS,
 ): Promise<unknown> {
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN
   if (!token) throw new Error('GH_TOKEN is required to reach the GitHub API.')
@@ -65,9 +65,9 @@ export async function fetchGitHubJson(
         headers: {
           accept: 'application/vnd.github+json',
           authorization: `Bearer ${token}`,
-          'x-github-api-version': '2022-11-28'
+          'x-github-api-version': '2022-11-28',
         },
-        signal: AbortSignal.timeout(30_000)
+        signal: AbortSignal.timeout(30_000),
       })
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error))

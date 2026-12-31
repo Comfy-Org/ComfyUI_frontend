@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   credential as makeCredential,
-  memoryStorage
+  memoryStorage,
 } from './__fixtures__/sessionFakes'
 import {
   createCredentialCache,
   decodeAdopted,
   decodeCached,
   encodeCached,
-  selectFreshCredential
+  selectFreshCredential,
 } from './credentialCache'
 import type { AccountCredential } from './sessionContracts'
 
@@ -21,30 +21,30 @@ describe('decodeCached', () => {
     { name: 'a record missing the contract fields', raw: '{"uid":"uid-1"}' },
     {
       name: 'a record for another user',
-      raw: encodeCached({ ...credential, uid: 'someone-else' }, undefined)
+      raw: encodeCached({ ...credential, uid: 'someone-else' }, undefined),
     },
     {
       name: 'an empty token',
-      raw: encodeCached({ ...credential, token: '' }, undefined)
+      raw: encodeCached({ ...credential, token: '' }, undefined),
     },
     {
       name: 'a non-finite expiry',
       raw: encodeCached(credential, undefined).replace(
         '"expiresAt":1000000',
-        '"expiresAt":1e999'
-      )
-    }
+        '"expiresAt":1e999',
+      ),
+    },
   ])('rejects $name', ({ raw }) => {
     expect(decodeCached(raw, 'uid-1')).toBeUndefined()
   })
 
   it.for<{ name: string; target: string | undefined }>([
     { name: 'a workspace target', target: 'ws-9' },
-    { name: 'the absent personal target', target: undefined }
+    { name: 'the absent personal target', target: undefined },
   ])('round-trips a credential with $name', ({ target }) => {
     expect(decodeCached(encodeCached(credential, target), 'uid-1')).toEqual({
       credential,
-      target
+      target,
     })
   })
 })
@@ -59,9 +59,9 @@ describe('decodeAdopted', () => {
     { name: 'a record missing the contract fields', message: { token: 'x' } },
     {
       name: 'a non-finite expiry',
-      message: { ...credential, expiresAt: Number.POSITIVE_INFINITY }
+      message: { ...credential, expiresAt: Number.POSITIVE_INFINITY },
     },
-    { name: 'an empty token', message: { ...credential, token: '' } }
+    { name: 'an empty token', message: { ...credential, token: '' } },
   ])('rejects $name', ({ message }) => {
     expect(decodeAdopted(message)).toBeUndefined()
   })
@@ -96,7 +96,7 @@ describe('createCredentialCache', () => {
       },
       clear: () => {
         throw new Error('blocked')
-      }
+      },
     })
 
     expect(cache.read('uid-1')).toBeUndefined()
@@ -125,7 +125,7 @@ describe('selectFreshCredential', () => {
       memoryTarget: 'ws-1',
       stored: { credential: makeCredential('stored'), target: 'ws-1' },
       target: 'ws-1',
-      expected: 'fresh'
+      expected: 'fresh',
     },
     {
       name: 'a stale in-memory credential falls through to fresh storage',
@@ -133,7 +133,7 @@ describe('selectFreshCredential', () => {
       memoryTarget: 'ws-1',
       stored: { credential: makeCredential('stored'), target: 'ws-1' },
       target: 'ws-1',
-      expected: 'stored'
+      expected: 'stored',
     },
     {
       name: 'an in-memory credential for another target is skipped',
@@ -141,7 +141,7 @@ describe('selectFreshCredential', () => {
       memoryTarget: 'ws-9',
       stored: { credential: makeCredential('stored'), target: 'ws-1' },
       target: 'ws-1',
-      expected: 'stored'
+      expected: 'stored',
     },
     {
       name: 'a stored credential for another target is skipped',
@@ -149,7 +149,7 @@ describe('selectFreshCredential', () => {
       memoryTarget: undefined,
       stored: { credential: makeCredential('stored'), target: 'ws-9' },
       target: undefined,
-      expected: undefined
+      expected: undefined,
     },
     {
       name: 'an in-memory credential for another user is skipped',
@@ -157,7 +157,7 @@ describe('selectFreshCredential', () => {
       memoryTarget: 'ws-1',
       stored: { credential: stale, target: 'ws-1' },
       target: 'ws-1',
-      expected: undefined
+      expected: undefined,
     },
     {
       name: 'nothing fresh anywhere yields no candidate',
@@ -165,15 +165,15 @@ describe('selectFreshCredential', () => {
       memoryTarget: 'ws-1',
       stored: { credential: stale, target: 'ws-1' },
       target: 'ws-1',
-      expected: undefined
-    }
+      expected: undefined,
+    },
   ])('$name', ({ memory, memoryTarget, stored, target, expected }) => {
     const selected = selectFreshCredential(
       [() => ({ credential: memory, target: memoryTarget }), () => stored],
       'uid-1',
       target,
       now,
-      margin
+      margin,
     )
 
     expect(selected?.token).toBe(expected)
@@ -186,15 +186,15 @@ describe('selectFreshCredential', () => {
         'uid-1',
         undefined,
         now,
-        margin
-      )
+        margin,
+      ),
     ).toBeUndefined()
   })
 
   it('does not consult a later candidate once an earlier one is fresh', () => {
     const stored = vi.fn(() => ({
       credential: makeCredential('stored'),
-      target: 'ws-1'
+      target: 'ws-1',
     }))
 
     selectFreshCredential(
@@ -202,7 +202,7 @@ describe('selectFreshCredential', () => {
       'uid-1',
       'ws-1',
       400_000,
-      300_000
+      300_000,
     )
 
     expect(stored).not.toHaveBeenCalled()

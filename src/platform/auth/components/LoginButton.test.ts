@@ -3,9 +3,9 @@ import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 
 import LoginButton from './LoginButton.vue'
 
@@ -13,7 +13,7 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 function renderButton({
-  billingNewUxEnabled
+  billingNewUxEnabled,
 }: {
   billingNewUxEnabled: boolean
 }) {
@@ -21,7 +21,7 @@ function renderButton({
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
   render(LoginButton, { global: { plugins: [i18n] } })
   return userEvent.setup()
@@ -32,11 +32,11 @@ describe('LoginButton', () => {
     const user = renderButton({ billingNewUxEnabled: true })
 
     const button = screen.getByRole('button', {
-      name: 'Sign in to use Partner Nodes'
+      name: 'Sign in to use Partner Nodes',
     })
     await user.hover(button)
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'Sign in to use Partner Nodes'
+      'Sign in to use Partner Nodes',
     )
     expect(screen.queryByTestId('login-button-popover')).toBeNull()
 
@@ -52,7 +52,7 @@ describe('LoginButton', () => {
 
     await user.hover(button)
     expect(
-      await screen.findByText('Login to be able to use "API Nodes"')
+      await screen.findByText('Login to be able to use "API Nodes"'),
     ).toBeInTheDocument()
   })
 })

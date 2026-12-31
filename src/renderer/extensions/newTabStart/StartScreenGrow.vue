@@ -4,7 +4,7 @@
     :class="
       cn(
         'transition-[height] duration-200 ease-out motion-reduce:transition-none',
-        lockedHeight !== undefined && 'overflow-hidden'
+        lockedHeight !== undefined && 'overflow-hidden',
       )
     "
     :style="
@@ -21,14 +21,13 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   useResizeObserver,
   usePreferredReducedMotion,
-  useTimeoutFn
+  useTimeoutFn,
 } from '@vueuse/core'
 import { nextTick, ref, useTemplateRef } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const SETTLE_FALLBACK_MS = 300
 
@@ -39,7 +38,7 @@ const lockedHeight = ref<number>()
 let settledHeight: number | undefined
 
 const fallback = useTimeoutFn(() => settle(), SETTLE_FALLBACK_MS, {
-  immediate: false
+  immediate: false,
 })
 
 function settle(event?: TransitionEvent): void {

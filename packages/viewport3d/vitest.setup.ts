@@ -6,6 +6,6 @@ vi.mock('@sparkjsdev/spark', async () => {
     SplatMesh: class SplatMesh {},
     SparkRenderer: class SparkRenderer extends three.Object3D {
       dispose(): void {}
-    }
+    },
   }
 })

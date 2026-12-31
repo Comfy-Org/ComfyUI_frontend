@@ -1,10 +1,10 @@
 import { whenever } from '@vueuse/core'
 import { computed, onUnmounted, ref } from 'vue'
 
-import type { components } from '@/types/comfyRegistryTypes'
 import { useNodePacks } from '@/platform/customNodes/manager/composables/nodePack/useNodePacks'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import type { UseNodePacksOptions } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import type { components } from '@/types/comfyRegistryTypes'
 
 export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
   const comfyManagerStore = useComfyManagerStore()
@@ -14,7 +14,7 @@ export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
   const lastFetchedIds = ref<string>('')
 
   const installedPackIds = computed(() =>
-    Array.from(comfyManagerStore.installedPacksIds)
+    Array.from(comfyManagerStore.installedPacksIds),
   )
 
   const { startFetch, cleanup, error, isLoading, nodePacks, isReady } =
@@ -63,7 +63,7 @@ export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
       if (id) {
         result.push({
           id,
-          version: pack.ver
+          version: pack.ver,
         })
       }
     }
@@ -78,6 +78,6 @@ export const useInstalledPacks = (options: UseNodePacksOptions = {}) => {
     installedPacks: nodePacks,
     installedPacksWithVersions,
     startFetchInstalled,
-    filterInstalledPack
+    filterInstalledPack,
   }
 }

@@ -4,7 +4,7 @@ import { checkModels } from './models'
 
 function objectInfo(names: unknown) {
   return {
-    CheckpointLoaderSimple: { input: { required: { ckpt_name: [names] } } }
+    CheckpointLoaderSimple: { input: { required: { ckpt_name: [names] } } },
   }
 }
 
@@ -14,9 +14,9 @@ describe('checkModels', () => {
       Promise.resolve(
         new Response(JSON.stringify(body), {
           status,
-          headers: { 'content-type': 'application/json' }
-        })
-      )
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
     )
   }
 
@@ -34,7 +34,7 @@ describe('checkModels', () => {
 
   it('stays quiet when the backend is unreachable, which backend reports', async () => {
     vi.mocked(fetch).mockImplementation(() =>
-      Promise.reject(new Error('ECONNREFUSED'))
+      Promise.reject(new Error('ECONNREFUSED')),
     )
     expect((await checkModels()).ok).toBe(true)
   })
@@ -44,7 +44,7 @@ describe('checkModels', () => {
     { CheckpointLoaderSimple: null },
     { CheckpointLoaderSimple: { input: {} } },
     objectInfo('not-an-array'),
-    objectInfo([1, 2])
+    objectInfo([1, 2]),
   ])('treats malformed object_info (%j) as no checkpoints', async (body) => {
     stubJson(body)
     expect((await checkModels()).ok).toBe(false)

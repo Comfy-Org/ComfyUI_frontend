@@ -1,10 +1,9 @@
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-import { expect } from '@playwright/test'
-import type { Route } from '@playwright/test'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
+import type { Route } from '@playwright/test'
 
 test.describe(
   'Agent composer while attachments upload',
@@ -27,13 +26,13 @@ test.describe(
       })
       holdUpload = async (route: Route) => {
         const filename = /filename="attachment-(\d+)\.png"/.exec(
-          route.request().postDataBuffer()?.toString('latin1') ?? ''
+          route.request().postDataBuffer()?.toString('latin1') ?? '',
         )?.[1]
         await uploadsHeld
         const uploaded: UploadImageResponse = {
           name: `uploaded-${filename ?? 'unknown'}.png`,
           subfolder: '',
-          type: 'input'
+          type: 'input',
         }
         await route.fulfill(jsonRoute(uploaded))
         if (++uploadsFulfilled === attachmentCount) allUploadsFulfilled()
@@ -48,7 +47,7 @@ test.describe(
 
     test('explains blocked Send and submits only resolved attachments', async ({
       agentPanel,
-      postedMessages
+      postedMessages,
     }) => {
       const uploadStatus = agentPanel.root.getByTestId('composer-upload-status')
       await agentPanel.open()
@@ -59,13 +58,13 @@ test.describe(
         Array.from({ length: attachmentCount }, (_, index) => ({
           name: `attachment-${index + 1}.png`,
           mimeType: 'image/png',
-          buffer: Buffer.from('image')
-        }))
+          buffer: Buffer.from('image'),
+        })),
       )
       await expect(agentPanel.attachmentChips).toHaveCount(attachmentCount)
       await expect(agentPanel.sendButton).toBeDisabled()
       await expect(uploadStatus).toHaveText(
-        `Uploading ${attachmentCount} attachments`
+        `Uploading ${attachmentCount} attachments`,
       )
 
       await agentPanel.composer.press('Enter')
@@ -92,9 +91,9 @@ test.describe(
       expect(sent.attachments).toEqual(
         Array.from(
           { length: attachmentCount },
-          (_, index) => `uploaded-${index + 1}.png`
-        )
+          (_, index) => `uploaded-${index + 1}.png`,
+        ),
       )
     })
-  }
+  },
 )

@@ -16,21 +16,21 @@ const PORTRAIT: SkillPack = {
   body: 'Original instructions',
   body_hash: 'hash',
   created_at: '2026-10-06T00:00:00Z',
-  updated_at: '2026-10-06T00:00:00Z'
+  updated_at: '2026-10-06T00:00:00Z',
 }
 
 function openEditForm(pack: SkillPack = PORTRAIT) {
   const form = reactive({
     name: pack.name,
     description: pack.description,
-    body: pack.body
+    body: pack.body,
   })
   const scope = effectScope()
   const draft = scope.run(() => useSkillDraft({ pack, form }))
   return {
     form,
     settle: (submitted = { ...form }) => draft?.settle(submitted),
-    close: () => scope.stop()
+    close: () => scope.stop(),
   }
 }
 
@@ -55,7 +55,7 @@ describe('useSkillDraft', () => {
       const submitted = {
         name: PORTRAIT.name,
         description: 'Compose a sharper portrait',
-        body: 'Saved instructions'
+        body: 'Saved instructions',
       }
       const first = openEditForm()
       onTestFinished(first.close)
@@ -71,9 +71,9 @@ describe('useSkillDraft', () => {
 
       expect(useSkillDraftStore().editDraftFor(PORTRAIT.name)).toEqual({
         ...submitted,
-        [field]: 'newer text'
+        [field]: 'newer text',
       })
-    }
+    },
   )
 
   it('writes the typed text when the page is being left before the save delay has passed', async () => {
@@ -85,7 +85,7 @@ describe('useSkillDraft', () => {
     window.dispatchEvent(new Event('pagehide'))
 
     expect(useSkillDraftStore().editDraftFor(PORTRAIT.name)?.body).toBe(
-      'typed just now'
+      'typed just now',
     )
   })
 })

@@ -1,11 +1,11 @@
 import type {
   ClipboardItems,
-  ISerialisedNode
+  ISerialisedNode,
 } from '@comfyorg/graph-model/serialisation'
 
 function templateNode(
   node: Pick<ISerialisedNode, 'id' | 'type' | 'title' | 'pos'> &
-    Partial<ISerialisedNode>
+    Partial<ISerialisedNode>,
 ): ISerialisedNode {
   return {
     size: [300, 200],
@@ -13,7 +13,7 @@ function templateNode(
     order: 0,
     mode: 0,
     properties: {},
-    ...node
+    ...node,
   }
 }
 
@@ -22,7 +22,7 @@ function link(
   origin: number,
   target: number,
   targetSlot: number,
-  type: string
+  type: string,
 ) {
   return {
     id,
@@ -30,7 +30,7 @@ function link(
     origin_slot: 0,
     target_id: target,
     target_slot: targetSlot,
-    type
+    type,
   }
 }
 
@@ -43,7 +43,7 @@ export const autogrowBeforeGroupSlot: ClipboardItems = {
       title: 'First image',
       pos: [0, 0],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
-      widgets_values: ['example.png', 'image']
+      widgets_values: ['example.png', 'image'],
     }),
     templateNode({
       id: 2,
@@ -51,7 +51,7 @@ export const autogrowBeforeGroupSlot: ClipboardItems = {
       title: 'Second image',
       pos: [0, 400],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
-      widgets_values: ['example.png', 'image']
+      widgets_values: ['example.png', 'image'],
     }),
     templateNode({
       id: 3,
@@ -60,15 +60,15 @@ export const autogrowBeforeGroupSlot: ClipboardItems = {
       pos: [400, 0],
       inputs: [
         { name: 'images.image0', type: 'IMAGE', link: null },
-        { name: 'images.image1', type: 'IMAGE', link: null }
+        { name: 'images.image1', type: 'IMAGE', link: null },
       ],
-      outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }]
-    })
+      outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
+    }),
   ],
   groups: [],
   reroutes: [],
   links: [link(1, 1, 3, 0, 'IMAGE'), link(2, 2, 3, 1, 'IMAGE')],
-  subgraphs: []
+  subgraphs: [],
 }
 
 /** KSampler saved when nodes listed only their link inputs, not widget inputs. */
@@ -82,8 +82,8 @@ export const linkInputsOnly: ClipboardItems = {
       outputs: [
         { name: 'MODEL', type: 'MODEL', links: [] },
         { name: 'CLIP', type: 'CLIP', links: [] },
-        { name: 'VAE', type: 'VAE', links: [] }
-      ]
+        { name: 'VAE', type: 'VAE', links: [] },
+      ],
     }),
     templateNode({
       id: 2,
@@ -92,7 +92,7 @@ export const linkInputsOnly: ClipboardItems = {
       pos: [0, 300],
       inputs: [{ name: 'clip', type: 'CLIP', link: null }],
       outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [] }],
-      widgets_values: ['']
+      widgets_values: [''],
     }),
     templateNode({
       id: 3,
@@ -100,7 +100,7 @@ export const linkInputsOnly: ClipboardItems = {
       title: 'Template latent',
       pos: [0, 600],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
-      widgets_values: [512, 512, 1]
+      widgets_values: [512, 512, 1],
     }),
     templateNode({
       id: 4,
@@ -111,20 +111,20 @@ export const linkInputsOnly: ClipboardItems = {
         { name: 'model', type: 'MODEL', link: null },
         { name: 'positive', type: 'CONDITIONING', link: null },
         { name: 'negative', type: 'CONDITIONING', link: null },
-        { name: 'latent_image', type: 'LATENT', link: null }
+        { name: 'latent_image', type: 'LATENT', link: null },
       ],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
-      widgets_values: [0, 'fixed', 20, 8, 'euler', 'normal', 1]
-    })
+      widgets_values: [0, 'fixed', 20, 8, 'euler', 'normal', 1],
+    }),
   ],
   groups: [],
   reroutes: [],
   links: [
     link(1, 1, 4, 0, 'MODEL'),
     link(2, 2, 4, 1, 'CONDITIONING'),
-    link(3, 3, 4, 3, 'LATENT')
+    link(3, 3, 4, 3, 'LATENT'),
   ],
-  subgraphs: []
+  subgraphs: [],
 }
 
 /**
@@ -141,7 +141,7 @@ export function toLegacyFormat({ nodes = [], links = [] }: ClipboardItems) {
       link.origin_slot,
       indexOf(link.target_id),
       link.target_slot,
-      link.type
-    ])
+      link.type,
+    ]),
   }
 }

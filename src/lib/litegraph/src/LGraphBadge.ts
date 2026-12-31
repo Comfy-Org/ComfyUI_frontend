@@ -1,4 +1,5 @@
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { LGraphIcon } from './LGraphIcon'
 import type { LGraphIconOptions } from './LGraphIcon'
 import { cachedMeasureText } from './utils/textMeasureCache'
@@ -50,7 +51,7 @@ export class LGraphBadge {
     onClick,
     xOffset = 0,
     yOffset = 0,
-    centerOnCapHeight = false
+    centerOnCapHeight = false,
   }: LGraphBadgeOptions) {
     this.text = text
     this.fgColor = fgColor

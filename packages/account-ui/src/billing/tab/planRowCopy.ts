@@ -1,7 +1,7 @@
 import { formatPlanDate } from '@comfyorg/account-core/billing'
 import type {
   PlanRowAction,
-  PlanRowState
+  PlanRowState,
 } from '@comfyorg/account-core/billing'
 
 /** Host-translated strings for the plan row; dates arrive already formatted. */
@@ -36,14 +36,14 @@ export function planRowText(
   state: PlanRowState,
   copy: PlanRowCopy,
   locale: string,
-  canManageSubscription: boolean
+  canManageSubscription: boolean,
 ): PlanRowText {
   const status = statusLine(state, copy, locale, canManageSubscription)
   return {
     title: titleFor(state, copy),
     line: canManageSubscription
       ? status
-      : [status, copy.managedByOwner].filter(Boolean).join(' ')
+      : [status, copy.managedByOwner].filter(Boolean).join(' '),
   }
 }
 
@@ -69,7 +69,7 @@ function statusLine(
   state: PlanRowState,
   copy: PlanRowCopy,
   locale: string,
-  canManageSubscription: boolean
+  canManageSubscription: boolean,
 ): string {
   switch (state.kind) {
     case 'activating':
@@ -94,18 +94,18 @@ function statusLine(
 function salesManagedLine(
   state: Extract<PlanRowState, { kind: 'salesManaged' }>,
   copy: PlanRowCopy,
-  locale: string
+  locale: string,
 ): string {
   if (!state.renewsAt) return copy.salesManagedLine
   return copy.salesManagedRenews(
-    formatPlanDate(state.renewsAt, locale, state.cadence)
+    formatPlanDate(state.renewsAt, locale, state.cadence),
   )
 }
 
 function endedLine(
   state: Extract<PlanRowState, { kind: 'ended' }>,
   copy: PlanRowCopy,
-  locale: string
+  locale: string,
 ): string {
   if (!state.endedAt) return copy.endedNoDate
   return copy.ended(formatPlanDate(state.endedAt, locale, state.cadence))
@@ -114,7 +114,7 @@ function endedLine(
 function activeLine(
   state: Extract<PlanRowState, { kind: 'active' }>,
   copy: PlanRowCopy,
-  locale: string
+  locale: string,
 ): string {
   const date = formatPlanDate(state.nextInvoice, locale, state.cadence)
   const billed =
@@ -124,14 +124,14 @@ function activeLine(
   if (!state.scheduledChange) return billed
   const change = copy.scheduledChange(
     state.scheduledChange.planName,
-    formatPlanDate(state.scheduledChange.effectiveAt, locale, state.cadence)
+    formatPlanDate(state.scheduledChange.effectiveAt, locale, state.cadence),
   )
   return `${billed} ${change}`
 }
 
 function noPlanLine(
   state: Extract<PlanRowState, { kind: 'noPlan' }>,
-  copy: PlanRowCopy
+  copy: PlanRowCopy,
 ): string {
   if (!state.freeRuns) return copy.noPlanLine
   return state.freeRuns.remaining > 0

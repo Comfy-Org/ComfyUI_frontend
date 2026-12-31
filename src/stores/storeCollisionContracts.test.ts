@@ -1,17 +1,17 @@
-import { assert, describe, expect, it } from 'vitest'
-
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { RerouteChain } from '@comfyorg/graph-model/rerouteChain'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { assert, describe, expect, it } from 'vitest'
+
 import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
 import type { UUID } from '@/utils/uuid'
 
@@ -22,7 +22,7 @@ import { useWidgetValueStore } from './widgetValueStore'
 
 /**
  * Pins the store collision contract recorded in docs/exceptions-log.md
- * (EX-002) and docs/adr/ECS-IDENTITY-0016-entity-id-collision-policy-and-recovery.md:
+ * (EX-002) and docs/adr/ECS-IDENTITY-entity-id-collision-policy-and-recovery.md:
  * the three identity-keyed stores (nodeDataStore, linkStore, rerouteStore)
  * reject a registration at an already-occupied identity key rather than
  * overwriting it, so the caller can re-mint a new id. The structural-keyed
@@ -35,17 +35,17 @@ import { useWidgetValueStore } from './widgetValueStore'
 const rootA: UUID = 'root-a'
 const scopeA: GraphScope = {
   rootGraphId: toRootGraphId(rootA),
-  owningGraphId: toOwningGraphId(rootA)
+  owningGraphId: toOwningGraphId(rootA),
 }
 const scopeSibling: GraphScope = {
   rootGraphId: toRootGraphId(rootA),
-  owningGraphId: toOwningGraphId('sub-1')
+  owningGraphId: toOwningGraphId('sub-1'),
 }
 
 function nodeState(
   id: number,
   graphId: UUID = rootA,
-  title = `Node ${id}`
+  title = `Node ${id}`,
 ): NodeState {
   return createNodeState({ id: toNodeId(id), graphId, title })
 }
@@ -58,7 +58,7 @@ function linkTopology(id: number, graphId: UUID = rootA): LinkTopology {
     originSlot: 0,
     targetNodeId: toNodeId(9),
     targetSlot: id,
-    type: 'INT'
+    type: 'INT',
   }
 }
 
@@ -90,7 +90,7 @@ describe('store collision contracts (EX-002)', () => {
 
     expect(result).toBeUndefined()
     expect(store.getTopology(scopeA.rootGraphId, toLinkId(1))?.graphId).toBe(
-      scopeA.owningGraphId
+      scopeA.owningGraphId,
     )
   })
 
@@ -113,7 +113,7 @@ describe('store collision contracts (EX-002)', () => {
     const resolved = store.registerWidget(id, {
       type: 'number',
       value: 999,
-      options: {}
+      options: {},
     })
 
     expect(resolved?.value).toBe(100)
@@ -128,7 +128,7 @@ describe('store collision contracts (EX-002)', () => {
     const resolved = store.registerWidget(id, {
       type: 'string',
       value: 'recycled',
-      options: {}
+      options: {},
     })
 
     expect(resolved?.type).toBe('string')
@@ -149,7 +149,7 @@ describe('store collision contracts (EX-002)', () => {
     const store = useNodeDataStore()
     const incumbent = store.registerNode(
       scopeA,
-      nodeState(1, rootA, 'Incumbent')
+      nodeState(1, rootA, 'Incumbent'),
     )
     assert(incumbent)
 

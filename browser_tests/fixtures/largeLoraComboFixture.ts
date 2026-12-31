@@ -3,7 +3,7 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import {
   routeObjectInfoFromSetupApi,
-  setComboInputOptions
+  setComboInputOptions,
 } from '@e2e/fixtures/utils/objectInfo'
 
 const FOLDERS = [
@@ -19,7 +19,7 @@ const FOLDERS = [
   'sdxl/clothing',
   'sdxl/concepts',
   'sdxl/styles',
-  'wan2.1/motion'
+  'wan2.1/motion',
 ]
 const ADJECTIVES = [
   'detailed',
@@ -31,7 +31,7 @@ const ADJECTIVES = [
   'painterly',
   'gritty',
   'pastel',
-  'dreamy'
+  'dreamy',
 ]
 const NOUNS = [
   'portrait',
@@ -44,7 +44,7 @@ const NOUNS = [
   'city',
   'forest',
   'robot',
-  'dress'
+  'dress',
 ]
 
 export const LORA_COUNT = 10_000
@@ -54,7 +54,7 @@ export const LONG_LORA = `sdxl/styles/${'extremely_long_descriptive_lora_name_'.
 export const SEARCH_HITS = [
   'sd15/anime/hatsune_miku_lowres.safetensors',
   'sdxl/characters/hatsune_miku_v2.safetensors',
-  'sdxl/characters/hatsune_miku_v3.safetensors'
+  'sdxl/characters/hatsune_miku_v3.safetensors',
 ]
 
 const EXPLICIT = [FIRST_LORA, DEEP_LORA, LONG_LORA, ...SEARCH_HITS]
@@ -76,8 +76,8 @@ function compareCaseInsensitive(a: string, b: string) {
 export const LORA_NAMES = [
   ...EXPLICIT,
   ...Array.from({ length: LORA_COUNT - EXPLICIT.length }, (_, i) =>
-    generatedName(i)
-  )
+    generatedName(i),
+  ),
 ].sort(compareCaseInsensitive)
 
 export const largeLoraComboTest = comfyPageFixture.extend({
@@ -89,20 +89,20 @@ export const largeLoraComboTest = comfyPageFixture.extend({
           objectInfo,
           'LoraLoader',
           'lora_name',
-          [...LORA_NAMES].sort()
-        )
+          [...LORA_NAMES].sort(),
+        ),
     )
     try {
       await use(page)
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 export function loraCombo(comfyPage: ComfyPage, nodeTitle: string) {
   return new WidgetSelectDefaultFixture(
     comfyPage.vueNodes.getNodeByTitle(nodeTitle),
-    'lora_name'
+    'lora_name',
   )
 }

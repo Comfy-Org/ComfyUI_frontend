@@ -1,12 +1,12 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { isImageResult } from '@comfyorg/api-client/results/resultItem'
 import { zJobDeployment } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
 import type { JobModelDownload } from '@/platform/queue/stores/jobModelDownloadStore'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { resultItemUrl } from '@/utils/resultItemUrl'
-import { isImageResult } from '@comfyorg/api-client/results/resultItem'
 import { formatDuration, formatSize } from '@/utils/formatUtil'
 import { clampPercentInt, formatPercent0 } from '@/utils/numberUtil'
+import { resultItemUrl } from '@/utils/resultItemUrl'
 export type BuildJobDisplayCtx = {
   t: (k: string, v?: Record<string, unknown>) => string
   locale: string
@@ -57,7 +57,7 @@ const buildTitle = (task: TaskItemImpl, t: (k: string) => string): string => {
 const buildQueuedTime = (
   task: TaskItemImpl,
   locale: string,
-  formatClockTimeFn: (ts: number, locale: string) => string
+  formatClockTimeFn: (ts: number, locale: string) => string,
 ): string => {
   const ts = task.createTime
   return formatClockTimeFn(ts, locale)
@@ -65,7 +65,7 @@ const buildQueuedTime = (
 
 const zDeploymentNames = z.object({
   build_name: zJobDeployment.shape.build_name.nullable().catch(undefined),
-  name: zJobDeployment.shape.name.nullable().catch(undefined)
+  name: zJobDeployment.shape.name.nullable().catch(undefined),
 })
 
 const deploymentBuildName = (task: TaskItemImpl): string | undefined => {
@@ -78,13 +78,13 @@ const deploymentBuildName = (task: TaskItemImpl): string | undefined => {
 type PlainTextTranslate = (
   key: string,
   named: Record<string, unknown>,
-  options: { escapeParameter: boolean }
+  options: { escapeParameter: boolean },
 ) => string
 
 export const withDeploymentBuildName = (
   secondary: string,
   task: TaskItemImpl,
-  t: PlainTextTranslate
+  t: PlainTextTranslate,
 ): string => {
   const build = deploymentBuildName(task)
   if (!build) return secondary
@@ -92,19 +92,19 @@ export const withDeploymentBuildName = (
   return t(
     'queue.onBuild',
     { detail: secondary, build },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
 }
 
 export const BUDGET_CAP_HOLD_REASONS: ReadonlySet<string> = new Set([
   'workspace_cap_exceeded',
   'user_cap_exceeded',
-  'api_key_cap_exceeded'
+  'api_key_cap_exceeded',
 ])
 
 const budgetHoldReasonText = (
   reason: string | undefined,
-  t: (k: string) => string
+  t: (k: string) => string,
 ): string => {
   if (reason === 'budget_check_unavailable')
     return t('queue.heldBudgetCheckUnavailable')
@@ -115,42 +115,42 @@ const budgetHoldReasonText = (
 
 const buildRunningJobDisplay = (
   state: JobState,
-  ctx: BuildJobDisplayCtx
+  ctx: BuildJobDisplayCtx,
 ): JobDisplay => {
   if (ctx.isActive) {
     const total = formatPercent0(ctx.locale, clampPercentInt(ctx.totalPercent))
     const curr = formatPercent0(
       ctx.locale,
-      clampPercentInt(ctx.currentNodePercent)
+      clampPercentInt(ctx.currentNodePercent),
     )
     const primary = ctx.t('sideToolbar.queueProgressOverlay.total', {
-      percent: total
+      percent: total,
     })
     const right = ctx.currentNodeName
       ? `${ctx.currentNodeName} ${ctx.t(
           'sideToolbar.queueProgressOverlay.colonPercent',
-          { percent: curr }
+          { percent: curr },
         )}`
       : ''
     return {
       iconName: iconForJobState(state),
       primary,
       secondary: right,
-      showClear: true
+      showClear: true,
     }
   }
   return {
     iconName: iconForJobState(state),
     primary: ctx.t('g.running'),
     secondary: '',
-    showClear: true
+    showClear: true,
   }
 }
 
 export const buildJobDisplay = (
   task: TaskItemImpl,
   state: JobState,
-  ctx: BuildJobDisplayCtx
+  ctx: BuildJobDisplayCtx,
 ): JobDisplay => {
   if (ctx.modelDownload) {
     const { name, index, count, bytesDownloaded, bytesTotal } =
@@ -166,9 +166,9 @@ export const buildJobDisplay = (
           ? formatSize(bytesDownloaded)
           : ctx.t('queue.downloadedOfTotal', {
               downloaded: formatSize(bytesDownloaded),
-              total: formatSize(bytesTotal)
+              total: formatSize(bytesTotal),
             }),
-      showClear: true
+      showClear: true,
     }
   }
   if (state === 'pending') {
@@ -177,14 +177,14 @@ export const buildJobDisplay = (
         iconName: 'icon-[lucide--check]',
         primary: ctx.t('queue.jobAddedToQueue'),
         secondary: buildQueuedTime(task, ctx.locale, ctx.formatClockTimeFn),
-        showClear: true
+        showClear: true,
       }
     }
     return {
       iconName: iconForJobState(state),
       primary: ctx.t('queue.inQueue'),
       secondary: buildQueuedTime(task, ctx.locale, ctx.formatClockTimeFn),
-      showClear: true
+      showClear: true,
     }
   }
   if (state === 'initialization') {
@@ -192,7 +192,7 @@ export const buildJobDisplay = (
       iconName: iconForJobState(state),
       primary: ctx.t('queue.initializingAlmostReady'),
       secondary: buildQueuedTime(task, ctx.locale, ctx.formatClockTimeFn),
-      showClear: true
+      showClear: true,
     }
   }
   if (state === 'running') return buildRunningJobDisplay(state, ctx)
@@ -201,7 +201,7 @@ export const buildJobDisplay = (
       iconName: iconForJobState(state),
       primary: ctx.t('queue.onHold'),
       secondary: budgetHoldReasonText(task.job.budget_hold?.reason, ctx.t),
-      showClear: false
+      showClear: false,
     }
   }
   if (state === 'completed') {
@@ -211,7 +211,7 @@ export const buildJobDisplay = (
       preview && isImageResult(preview) ? resultItemUrl(preview) : undefined
     const primary = ctx.isCloud
       ? ctx.t('queue.completedIn', {
-          duration: formatDuration(task.executionTime ?? 0)
+          duration: formatDuration(task.executionTime ?? 0),
         })
       : preview?.filename && preview.filename.length
         ? preview.filename
@@ -221,7 +221,7 @@ export const buildJobDisplay = (
       iconImageUrl,
       primary,
       secondary: time !== undefined ? `${time.toFixed(2)}s` : '',
-      showClear: false
+      showClear: false,
     }
   }
   if (state === 'cancelled') {
@@ -229,14 +229,14 @@ export const buildJobDisplay = (
       iconName: iconForJobState(state),
       primary: ctx.t('g.cancelled'),
       secondary: buildQueuedTime(task, ctx.locale, ctx.formatClockTimeFn),
-      showClear: true
+      showClear: true,
     }
   }
   return {
     iconName: iconForJobState(state),
     primary: ctx.t('g.failed'),
     secondary: ctx.t('g.failed'),
-    showClear: true
+    showClear: true,
   }
 }
 export type JobState =
@@ -279,7 +279,7 @@ export function isActiveJobState(state: JobState): boolean {
 }
 export const jobStateFromTask = (
   task: TaskItemImpl,
-  { isInitializing = false }: { isInitializing?: boolean } = {}
+  { isInitializing = false }: { isInitializing?: boolean } = {},
 ): JobState => {
   const status = task.displayStatus
   switch (status) {

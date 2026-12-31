@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { agentExecutionTest as test } from '@e2e/fixtures/agentExecutionFixture'
 import { SOURCE_NODE_ID } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
 import { runSuccessFrameFor } from '@e2e/fixtures/data/agent/agentRunOutputOwner'
+import { expect } from '@playwright/test'
 
 const OUTPUT_FILENAME = 'agent-run-finished-offline.png'
 const OUTPUT_SRC = /agent-run-finished-offline\.png/
@@ -12,7 +11,7 @@ test.describe(
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test('shows the output on its node once the socket reconnects', async ({
-      rig: { harness, execution }
+      rig: { harness, execution },
     }) => {
       const jobId = 'agent-exec-server-run-pm-2123'
 
@@ -24,7 +23,7 @@ test.describe(
       await test.step('the run finishes without a frame, then the socket drops', async () => {
         await execution.recordCompletedJob(jobId, {
           nodeId: String(SOURCE_NODE_ID),
-          filename: OUTPUT_FILENAME
+          filename: OUTPUT_FILENAME,
         })
         harness.hostSocket.send(runSuccessFrameFor(jobId))
         const connectionsBeforeDrop = harness.hostSocket.comfyConnectionCount()
@@ -40,5 +39,5 @@ test.describe(
         await expect(nodeImage).toHaveAttribute('src', OUTPUT_SRC)
       })
     })
-  }
+  },
 )

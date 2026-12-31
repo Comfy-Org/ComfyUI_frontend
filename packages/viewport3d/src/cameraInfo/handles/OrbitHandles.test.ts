@@ -36,7 +36,7 @@ describe('OrbitHandles', () => {
     handles.update({
       ...DEFAULT_CAMERA_INFO_STATE,
       mode: 'orbit',
-      orbit: { yaw: 0, pitch: 0, distance: 5 }
+      orbit: { yaw: 0, pitch: 0, distance: 5 },
     })
 
     const yawHandle = handles
@@ -54,7 +54,7 @@ describe('OrbitHandles', () => {
       ...DEFAULT_CAMERA_INFO_STATE,
       mode: 'orbit' as const,
       target: { x: 0, y: 0.5, z: 0 },
-      orbit: { yaw: 0, pitch: 0, distance: 1 }
+      orbit: { yaw: 0, pitch: 0, distance: 1 },
     }
     handles.update(state)
 
@@ -67,7 +67,7 @@ describe('OrbitHandles', () => {
     expect(world.y).toBeCloseTo(0.5 + 1.5 * Math.sin(latitude))
     expect(world.z).toBeCloseTo(1.5 * Math.cos(latitude))
     expect(handles.dragPlaneFor('yaw', state).constant).toBeCloseTo(
-      -(0.5 + 1.5 * Math.sin(latitude))
+      -(0.5 + 1.5 * Math.sin(latitude)),
     )
   })
 
@@ -76,7 +76,7 @@ describe('OrbitHandles', () => {
       ...DEFAULT_CAMERA_INFO_STATE,
       mode: 'orbit',
       target: { x: 0, y: 0, z: 0 },
-      orbit: { yaw: 90, pitch: 0, distance: 7 }
+      orbit: { yaw: 90, pitch: 0, distance: 7 },
     })
 
     const distanceHandle = handles
@@ -94,7 +94,7 @@ describe('OrbitHandles', () => {
       ...DEFAULT_CAMERA_INFO_STATE,
       mode: 'orbit',
       target: { x: 0, y: 0, z: 0 },
-      orbit: { yaw: 0, pitch: 45, distance: 10 }
+      orbit: { yaw: 0, pitch: 45, distance: 10 },
     })
 
     const distanceHandle = handles
@@ -111,7 +111,7 @@ describe('OrbitHandles', () => {
     handles.update({ ...DEFAULT_CAMERA_INFO_STATE, mode: 'look_at' })
 
     const root = scene.children.find(
-      (c) => c.name === 'CameraInfoOrbitHandles'
+      (c) => c.name === 'CameraInfoOrbitHandles',
     )!
     expect(root.visible).toBe(false)
   })
@@ -121,7 +121,7 @@ describe('OrbitHandles', () => {
     handles.setVisible(false)
 
     const root = scene.children.find(
-      (c) => c.name === 'CameraInfoOrbitHandles'
+      (c) => c.name === 'CameraInfoOrbitHandles',
     )!
     expect(root.visible).toBe(false)
   })
@@ -135,7 +135,7 @@ describe('OrbitHandles', () => {
   it('yaw drag plane is horizontal through target', () => {
     const plane = handles.dragPlaneFor('yaw', {
       ...DEFAULT_CAMERA_INFO_STATE,
-      target: { x: 0, y: 3, z: 0 }
+      target: { x: 0, y: 3, z: 0 },
     })
     expect(plane.normal.y).toBeCloseTo(1)
     expect(plane.constant).toBeCloseTo(-3)
@@ -144,7 +144,7 @@ describe('OrbitHandles', () => {
   it('pitch drag plane is vertical and orthogonal to yaw direction', () => {
     const plane = handles.dragPlaneFor('pitch', {
       ...DEFAULT_CAMERA_INFO_STATE,
-      orbit: { yaw: 0, pitch: 0, distance: 5 }
+      orbit: { yaw: 0, pitch: 0, distance: 5 },
     })
     expect(Math.abs(plane.normal.x)).toBeCloseTo(1)
     expect(plane.normal.y).toBeCloseTo(0)
@@ -179,10 +179,10 @@ describe('OrbitHandles', () => {
       expect(handleOf('yaw').position.z).toBeCloseTo(0.75)
       expect(handleOf('pitch').position.z).toBeCloseTo(0.75)
       expect(drawnExtent(handles, 'TorusGeometry')).toBeCloseTo(
-        drawnExtent(unscaled, 'TorusGeometry') / 2
+        drawnExtent(unscaled, 'TorusGeometry') / 2,
       )
       expect(drawnExtent(handles, 'TubeGeometry')).toBeCloseTo(
-        drawnExtent(unscaled, 'TubeGeometry') / 2
+        drawnExtent(unscaled, 'TubeGeometry') / 2,
       )
       unscaled.dispose()
     })

@@ -17,13 +17,13 @@ const action = z
           id: z.string(),
           if: z.string().optional(),
           run: z.string().optional(),
-          env: z.object({ EVALUATE: z.string() }).optional()
-        })
-      )
-    })
+          env: z.object({ EVALUATE: z.string() }).optional(),
+        }),
+      ),
+    }),
   })
   .parse(
-    parse(readFileSync('.github/actions/changes-filter/action.yaml', 'utf8'))
+    parse(readFileSync('.github/actions/changes-filter/action.yaml', 'utf8')),
   )
 
 function evaluateBoolean(expression: string, context: object) {
@@ -42,32 +42,32 @@ function selectChecks(eventName: string, relevant: Record<string, string>) {
     assert.exists(mode.run)
     const evaluate = evaluateBoolean(mode.env.EVALUATE, {
       github: { event_name: eventName },
-      inputs: { 'evaluate-candidate': 'true' }
+      inputs: { 'evaluate-candidate': 'true' },
     })
     const result = spawnSync('bash', ['-eo', 'pipefail', '-c', mode.run], {
       encoding: 'utf8',
       env: {
         PATH: process.env.PATH,
         EVALUATE: String(evaluate),
-        GITHUB_OUTPUT: output
-      }
+        GITHUB_OUTPUT: output,
+      },
     })
     expect(result).toMatchObject({ status: 0, stderr: '' })
     const modeOutputs = Object.fromEntries(
       readFileSync(output, 'utf8')
         .trim()
         .split('\n')
-        .map((line) => line.split('='))
+        .map((line) => line.split('=')),
     )
     const context = {
       steps: {
         mode: { outputs: modeOutputs },
         relevant: { outputs: {} },
-        filter: { outputs: {} }
-      }
+        filter: { outputs: {} },
+      },
     }
     const relevantStep = action.runs.steps.find(
-      (step) => step.id === 'relevant'
+      (step) => step.id === 'relevant',
     )
     assert.exists(relevantStep?.if)
     context.steps.relevant.outputs = evaluateBoolean(relevantStep.if, context)
@@ -76,8 +76,8 @@ function selectChecks(eventName: string, relevant: Record<string, string>) {
     return Object.fromEntries(
       Object.entries(action.outputs).map(([name, { value }]) => [
         name,
-        evaluateBoolean(value, context)
-      ])
+        evaluateBoolean(value, context),
+      ]),
     )
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -88,13 +88,13 @@ const unitTestOnly = {
   relevant: 'true',
   unit: 'true',
   e2e: 'false',
-  source: 'false'
+  source: 'false',
 }
 
 it('requires E2E for an earlier source change followed by a unit-test-only queue candidate', () => {
   const selected = selectChecks('merge_group', unitTestOnly)
   const workflow = parseDocument(
-    readFileSync('.github/workflows/ci-tests-e2e.yaml', 'utf8')
+    readFileSync('.github/workflows/ci-tests-e2e.yaml', 'utf8'),
   )
   const sequence = workflow.getIn(['jobs', 'e2e-status', 'steps'])
   assert(isSeq(sequence))
@@ -113,13 +113,13 @@ it('requires E2E for an earlier source change followed by a unit-test-only queue
       SHARDED: 'skipped',
       CLOUD: 'skipped',
       BROWSERS: 'skipped',
-      VIDEO: 'skipped'
-    }
+      VIDEO: 'skipped',
+    },
   })
 
   expect(result).toMatchObject({
     status: 1,
-    stdout: expect.stringContaining('E2E failed')
+    stdout: expect.stringContaining('E2E failed'),
   })
 })
 
@@ -138,9 +138,9 @@ it.for(['merge_group', 'push', 'workflow_dispatch'])(
       'packages-changes': true,
       'storybook-changes': true,
       'docs-changes': true,
-      'dependency-changes': true
+      'dependency-changes': true,
     })
-  }
+  },
 )
 
 it.for([
@@ -149,21 +149,21 @@ it.for([
     paths: { relevant: 'true', unit: 'true', e2e: 'true', source: 'true' },
     unit: true,
     e2e: true,
-    source: true
+    source: true,
   },
   {
     paths: { relevant: 'false', unit: 'false', e2e: 'false', source: 'false' },
     unit: false,
     e2e: false,
-    source: false
-  }
+    source: false,
+  },
 ])(
   'preserves PR path selection: unit=$unit e2e=$e2e source=$source',
   ({ paths, unit, e2e, source }) => {
     expect(selectChecks('pull_request', paths)).toMatchObject({
       'should-run-unit': unit,
       'should-run-e2e': e2e,
-      'should-run-source': source
+      'should-run-source': source,
     })
-  }
+  },
 )

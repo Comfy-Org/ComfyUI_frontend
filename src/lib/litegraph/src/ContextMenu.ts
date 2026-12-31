@@ -1,12 +1,12 @@
 import { isHtmlMenuLabel, sanitizeMenuLabelHtml } from '@/base/dom/menuLabel'
 
+import { graphMenuHooks } from './canvas/graphMenuHooks'
+import { litegraph } from './litegraphInstance'
 import type {
   ContextMenuDivElement,
   IContextMenuOptions,
-  IContextMenuValue
+  IContextMenuValue,
 } from './types/contextMenu'
-import { graphMenuHooks } from './canvas/graphMenuHooks'
-import { litegraph } from './litegraphInstance'
 
 const HOVER_OPEN_DELAY_MS = 150
 
@@ -45,7 +45,7 @@ export class ContextMenu<TValue = unknown> {
    */
   constructor(
     values: readonly (string | IContextMenuValue<TValue> | null)[],
-    options: IContextMenuOptions<TValue> = {}
+    options: IContextMenuOptions<TValue> = {},
   ) {
     graphMenuHooks.prepareMenu?.(values, options)
     this.options = options
@@ -72,7 +72,7 @@ export class ContextMenu<TValue = unknown> {
       eventClass !== 'PointerEvent'
     ) {
       console.error(
-        `Event passed to ContextMenu is not of type MouseEvent or CustomEvent. Ignoring it. (${eventClass})`
+        `Event passed to ContextMenu is not of type MouseEvent or CustomEvent. Ignoring it. (${eventClass})`,
       )
       options.event = undefined
     }
@@ -95,7 +95,7 @@ export class ContextMenu<TValue = unknown> {
             this.close()
           }
         },
-        eventOptions
+        eventOptions,
       )
     }
 
@@ -106,7 +106,7 @@ export class ContextMenu<TValue = unknown> {
       (e) => {
         if (e.button === 2) e.preventDefault()
       },
-      eventOptions
+      eventOptions,
     )
 
     root.addEventListener(
@@ -117,7 +117,7 @@ export class ContextMenu<TValue = unknown> {
           e.preventDefault()
         }
       },
-      eventOptions
+      eventOptions,
     )
 
     this.root = root
@@ -173,7 +173,7 @@ export class ContextMenu<TValue = unknown> {
       const root_rect = root.getBoundingClientRect()
       if (body_rect.height == 0)
         console.error(
-          'document.body height is 0. That is dangerous, set html,body { height: 100%; }'
+          'document.body height is 0. That is dangerous, set html,body { height: 100%; }',
         )
 
       if (
@@ -213,7 +213,7 @@ export class ContextMenu<TValue = unknown> {
   addItem(
     name: string | null,
     value: string | IContextMenuValue<TValue> | null,
-    options: IContextMenuOptions<TValue> = {}
+    options: IContextMenuOptions<TValue> = {},
   ): HTMLElement {
     const element: ContextMenuDivElement<TValue> = document.createElement('div')
     element.className = 'litemenu-entry submenu'
@@ -259,7 +259,7 @@ export class ContextMenu<TValue = unknown> {
 
     const setAriaExpanded = () => {
       const entries = this.root.querySelectorAll(
-        'div.litemenu-entry.has_submenu'
+        'div.litemenu-entry.has_submenu',
       )
       for (const entry of entries) {
         entry.setAttribute('aria-expanded', 'false')
@@ -287,7 +287,7 @@ export class ContextMenu<TValue = unknown> {
           options,
           e,
           this,
-          options.node
+          options.node,
         )
         if (r === true) close_parent = false
       }
@@ -304,7 +304,7 @@ export class ContextMenu<TValue = unknown> {
             options,
             e,
             this,
-            options.extra
+            options.extra,
           )
           if (r === true) close_parent = false
         }
@@ -316,7 +316,7 @@ export class ContextMenu<TValue = unknown> {
             ignore_item_callbacks: value.submenu.ignore_item_callbacks,
             title: value.submenu.title,
             extra: value.submenu.extra,
-            autoopen: options.autoopen
+            autoopen: options.autoopen,
           })
           close_parent = false
         }
@@ -344,7 +344,7 @@ export class ContextMenu<TValue = unknown> {
     if (options.autoopen) {
       element.addEventListener('pointerenter', inner_over)
       element.addEventListener('pointerleave', () =>
-        clearTimeout(this.hoverTimer)
+        clearTimeout(this.hoverTimer),
       )
     }
 
@@ -366,7 +366,7 @@ export class ContextMenu<TValue = unknown> {
         ContextMenu.trigger(
           this.parentMenu.root,
           `${litegraph().pointerevents_method}leave`,
-          e
+          e,
         )
       }
     }
@@ -378,7 +378,7 @@ export class ContextMenu<TValue = unknown> {
   static trigger(
     element: HTMLDivElement,
     event_name: string,
-    params: MouseEvent
+    params: MouseEvent,
   ): CustomEvent {
     const evt = document.createEvent('CustomEvent')
     evt.initCustomEvent(event_name, true, true, params)
@@ -401,7 +401,7 @@ export class ContextMenu<TValue = unknown> {
   /** @deprecated Unused. */
   static isCursorOverElement(
     event: MouseEvent,
-    element: HTMLDivElement
+    element: HTMLDivElement,
   ): boolean {
     const left = event.clientX
     const top = event.clientY
@@ -422,6 +422,6 @@ type RegisteredContextMenu<TValue = unknown> = ContextMenu<TValue>
 
 declare module '@comfyorg/graph-model/entityRegistry' {
   interface ContextMenu<
-    _TValue = unknown
+    _TValue = unknown,
   > extends RegisteredContextMenu<_TValue> {}
 }

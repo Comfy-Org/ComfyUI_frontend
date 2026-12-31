@@ -9,12 +9,12 @@ vi.mock<unknown>(import('@/scripts/widgets'), () => ({
     FLOAT: vi.fn(),
     STRING: vi.fn(),
     BOOLEAN: vi.fn(),
-    COMBO: vi.fn()
-  }
+    COMBO: vi.fn(),
+  },
 }))
 
 vi.mock<unknown>(import('@comfyorg/object-info-parser'), () => ({
-  getInputSpecType: (spec: unknown[]) => spec[0]
+  getInputSpecType: (spec: unknown[]) => spec[0],
 }))
 
 describe('widgetStore', () => {
@@ -54,14 +54,14 @@ describe('widgetStore', () => {
     it('returns true for v2 spec with known type', () => {
       const store = useWidgetStore()
       expect(store.inputIsWidget({ type: 'STRING', name: 'test_input' })).toBe(
-        true
+        true,
       )
     })
 
     it('returns false for v2 spec with unknown type', () => {
       const store = useWidgetStore()
       expect(store.inputIsWidget({ type: 'LATENT', name: 'test_input' })).toBe(
-        false
+        false,
       )
     })
 
@@ -69,7 +69,7 @@ describe('widgetStore', () => {
       const store = useWidgetStore()
       store.registerCustomWidgets({ MY_WIDGET: vi.fn() })
       expect(
-        store.inputIsWidget({ type: 'MY_WIDGET', name: 'test_input' })
+        store.inputIsWidget({ type: 'MY_WIDGET', name: 'test_input' }),
       ).toBe(true)
     })
   })

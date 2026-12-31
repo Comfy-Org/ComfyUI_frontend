@@ -1,15 +1,15 @@
+import type { ApiKeyAuthHeader } from '@comfyorg/api-client/authTypes'
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import { reportError as reportTelemetryError } from '@comfyorg/telemetry/reportError'
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthStoreAccess } from '@/platform/auth/authStoreAccess'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { reportError as reportTelemetryError } from '@comfyorg/telemetry/reportError'
-import type { ApiKeyAuthHeader } from '@comfyorg/api-client/authTypes'
-import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
 import { setStorageApiKeySubject } from '@/platform/workflow/persistence/base/storageKeys'
 import type { operations } from '@/types/comfyRegistryTypes'
 
@@ -21,7 +21,7 @@ const STORAGE_KEY = 'comfy_api_key'
 const SAVE_FAILURE_DETAIL = {
   gone: 'auth.apiKey.storedForSessionDetail',
   kept: 'auth.apiKey.storedForSessionPreviousKeptDetail',
-  unreadable: 'auth.apiKey.storedForSessionBlockedDetail'
+  unreadable: 'auth.apiKey.storedForSessionBlockedDetail',
 } as const
 
 export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
@@ -34,7 +34,7 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     reportTelemetryError(error, {
       surface: 'auth',
       errorType: 'api_key_storage_failed',
-      level: 'warning'
+      level: 'warning',
     })
   }
 
@@ -71,7 +71,7 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     }
     if (after.value === null) return 'gone'
     reportStorageFailure(
-      removal.ok ? new Error('API key storage removal failed') : removal.error
+      removal.ok ? new Error('API key storage removal failed') : removal.error,
     )
     return 'kept'
   }
@@ -83,7 +83,7 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
   watch(
     () => currentUser.value?.id ?? null,
     (id) => setStorageApiKeySubject(id),
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
 
   const initializeUserFromApiKey = async (watchedApiKey: string) => {
@@ -147,13 +147,13 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
       })().catch(() => {})
       validation = Promise.race([attempt, superseded])
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const reportError = (error: unknown) => {
     if (error instanceof Error && error.message === 'STORAGE_FAILED') {
       toast.error(t('auth.apiKey.storageFailed'), {
-        description: t('auth.apiKey.storageFailedDetail')
+        description: t('auth.apiKey.storageFailedDetail'),
       })
     } else {
       toastErrorHandler(error)
@@ -166,13 +166,13 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     if (!persisted) {
       toast.warning(t('auth.apiKey.storedForSession'), {
         description: t(SAVE_FAILURE_DETAIL[forgetPersistedKey()]),
-        duration: 8000
+        duration: 8000,
       })
       return true
     }
     toast.success(t('auth.apiKey.stored'), {
       description: t('auth.apiKey.storedDetail'),
-      duration: 5000
+      duration: 5000,
     })
     return true
   }, reportError)
@@ -185,15 +185,15 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
         description: t(
           removal === 'kept'
             ? 'auth.apiKey.clearedForSessionDetail'
-            : 'auth.apiKey.clearedForSessionBlockedDetail'
+            : 'auth.apiKey.clearedForSessionBlockedDetail',
         ),
-        duration: 8000
+        duration: 8000,
       })
       return true
     }
     toast.success(t('auth.apiKey.cleared'), {
       description: t('auth.apiKey.clearedDetail'),
-      duration: 5000
+      duration: 5000,
     })
     return true
   }, reportError)
@@ -208,7 +208,7 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     const comfyOrgApiKey = getApiKey()
     if (comfyOrgApiKey) {
       return {
-        'X-API-KEY': comfyOrgApiKey
+        'X-API-KEY': comfyOrgApiKey,
       }
     }
     return null
@@ -224,6 +224,6 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
     clearStoredApiKey,
     getAuthHeader,
     getApiKey,
-    whenValidated
+    whenValidated,
   }
 })

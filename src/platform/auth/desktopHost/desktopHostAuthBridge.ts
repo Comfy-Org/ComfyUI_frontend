@@ -1,6 +1,6 @@
 import type {
   ComfyDesktop2AuthBridge,
-  ComfyDesktop2AuthState
+  ComfyDesktop2AuthState,
 } from '@comfyorg/comfyui-desktop-bridge-types'
 
 type DesktopHostSignedIn = Extract<
@@ -26,18 +26,23 @@ export type DesktopHostBillingIntent = 'top-up' | 'subscription'
 
 /**
  * `switchWorkspace` is absent on Desktop builds before Comfy-Desktop #1671,
- * `getPartnerNodeToken` on builds before Comfy-Desktop #1983.
+ * `getPartnerNodeToken` on builds before Comfy-Desktop #1983. Builds before
+ * Comfy-Desktop #2758 ignore `getWorkspaceToken`'s `rejectedToken`.
  */
 export type DesktopHostAuthBridge = Omit<
   ComfyDesktop2AuthBridge,
-  'switchWorkspace'
+  'switchWorkspace' | 'getWorkspaceToken'
 > &
   Partial<Pick<ComfyDesktop2AuthBridge, 'switchWorkspace'>> & {
+    getWorkspaceToken(
+      workspaceId: string,
+      options?: { rejectedToken?: string },
+    ): Promise<string | null>
     issueBillingHandoff?(
       workspaceId: string,
       receiver: DesktopHostBillingReceiver,
       intent?: DesktopHostBillingIntent,
-      amountCents?: number
+      amountCents?: number,
     ): Promise<DesktopHostBillingHandoff>
     getPartnerNodeToken?: (workspaceId: string) => Promise<string | null>
   }

@@ -8,15 +8,15 @@ type RenderOptions = Parameters<typeof render>[1]
 
 export function renderWithTooltipProvider(
   component: Component,
-  options: RenderOptions = {}
+  options: RenderOptions = {},
 ) {
   const Host = defineComponent({
     setup:
       (_, { attrs, slots }) =>
       () =>
         h(TooltipProvider, { delayDuration: 0 }, () =>
-          h(component, attrs, slots)
-        )
+          h(component, attrs, slots),
+        ),
   })
 
   return render(Host, options)

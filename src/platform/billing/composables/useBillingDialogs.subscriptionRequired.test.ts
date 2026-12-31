@@ -7,21 +7,21 @@ const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 const refreshRemoteConfig = vi.hoisted(() => vi.fn())
 vi.mock(import('@/platform/remoteConfig/refreshRemoteConfig'), () => ({
-  refreshRemoteConfig
+  refreshRemoteConfig,
 }))
 
 const reportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError
+  reportError,
 }))
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -54,13 +54,13 @@ describe('showSubscriptionRequiredDialog', () => {
     useRemoteConfigStore().acceptConfig({ subscription_required: true }, true)
 
     const opened = await useBillingDialogs().showSubscriptionRequiredDialog({
-      reason: 'subscribe_now_button'
+      reason: 'subscribe_now_button',
     })
 
     expect(opened).toBe(true)
     expect(refreshRemoteConfig).not.toHaveBeenCalled()
     expect(useSubscriptionDialog().show).toHaveBeenCalledWith({
-      reason: 'subscribe_now_button'
+      reason: 'subscribe_now_button',
     })
   })
 
@@ -94,7 +94,7 @@ describe('showSubscriptionRequiredDialog', () => {
     expect(cause).toMatchObject({ message: 'offline' })
     expect(options).toMatchObject({
       surface: 'billing',
-      errorType: 'error_opening_subscription_dialog'
+      errorType: 'error_opening_subscription_dialog',
     })
   })
 
@@ -109,7 +109,7 @@ describe('showSubscriptionRequiredDialog', () => {
     const [, options] = reportError.mock.calls[0]
     expect(options).toMatchObject({
       surface: 'billing',
-      errorType: 'error_opening_subscription_dialog_gate_closed'
+      errorType: 'error_opening_subscription_dialog_gate_closed',
     })
   })
 })

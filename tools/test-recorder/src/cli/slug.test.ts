@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
+
 import { toSlug } from './slug'
 
 describe('toSlug', () => {
   it('lowercases and hyphenates words', () => {
     expect(toSlug('Collapsing a KSampler Node')).toBe(
-      'collapsing-a-ksampler-node'
+      'collapsing-a-ksampler-node',
     )
   })
 
   it('collapses runs of non-alphanumeric characters into one hyphen', () => {
     expect(toSlug('queuing  a workflow -- with a missing model!')).toBe(
-      'queuing-a-workflow-with-a-missing-model'
+      'queuing-a-workflow-with-a-missing-model',
     )
   })
 

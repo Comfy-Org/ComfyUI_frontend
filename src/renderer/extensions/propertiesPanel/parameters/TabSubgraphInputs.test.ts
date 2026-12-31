@@ -1,18 +1,18 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { render } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import TabSubgraphInputs from './TabSubgraphInputs.vue'
 
@@ -21,11 +21,13 @@ vi.mock(import('@/services/litegraphService'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { rightSidePanel: { inputs: 'Inputs', inputsNone: 'None' } } }
+  messages: {
+    en: { rightSidePanel: { inputs: 'Inputs', inputsNone: 'None' } },
+  },
 })
 
 const captured: { rows: { node: LGraphNode; widget: IBaseWidget }[] } = {
-  rows: []
+  rows: [],
 }
 
 const SectionWidgetsStub = {
@@ -36,7 +38,7 @@ const SectionWidgetsStub = {
       widget: IBaseWidget
     }[]
     return () => null
-  }
+  },
 }
 
 function buildHostWithPromotedSeed(): {
@@ -66,9 +68,9 @@ function renderPanel(node: SubgraphNode) {
       stubs: {
         SectionWidgets: SectionWidgetsStub,
         PanelSearchHeader: true,
-        CollapseToggleButton: true
-      }
-    }
+        CollapseToggleButton: true,
+      },
+    },
   })
 }
 
@@ -87,7 +89,7 @@ describe('TabSubgraphInputs', () => {
     expect(seedRow?.node.id).toBe(host.id)
     expect(seedRow?.widget.type).toBe('number')
     expect(seedRow?.widget.widgetId).toBe(
-      widgetId(host.rootGraph.id, host.id, 'seed')
+      widgetId(host.rootGraph.id, host.id, 'seed'),
     )
     expect(seedRow?.widget.value).toBe(42)
   })
@@ -118,20 +120,20 @@ describe('TabSubgraphInputs', () => {
     const id = widgetId(
       panelHiddenHost.rootGraph.id,
       panelHiddenHost.id,
-      'seed'
+      'seed',
     )
     const visibility = useWidgetValueStore().getWidgetVisibility(id)
-    if (!visibility) throw new Error('Missing promoted widget visibility')
+    assert.exists(visibility, 'Missing promoted widget visibility')
     visibility.surfaces.panel = 'never'
 
     renderPanel(panelHiddenHost)
     const panelHiddenRow = captured.rows.find(
-      (row) => row.widget.name === 'seed'
+      (row) => row.widget.name === 'seed',
     )
 
     expect({ connectedRow, panelHiddenRow }).toEqual({
       connectedRow: undefined,
-      panelHiddenRow: undefined
+      panelHiddenRow: undefined,
     })
   })
 
@@ -143,7 +145,7 @@ describe('TabSubgraphInputs', () => {
       'text',
       'panel-hidden',
       '',
-      () => {}
+      () => {},
     )
     hiddenWidget.options.hideInPanel = true
     subgraph.add(sourceNode)
@@ -151,7 +153,7 @@ describe('TabSubgraphInputs', () => {
     renderPanel(host)
 
     expect(captured.rows.map(({ widget }) => widget.name)).not.toContain(
-      'panel-hidden'
+      'panel-hidden',
     )
   })
 
@@ -166,7 +168,7 @@ describe('TabSubgraphInputs', () => {
     // reflects the store change via its live getter, keeping render keys stable.
     useWidgetValueStore().setValue(
       widgetId(host.rootGraph.id, host.id, 'seed'),
-      100
+      100,
     )
     expect(seedRow.widget.value).toBe(100)
   })

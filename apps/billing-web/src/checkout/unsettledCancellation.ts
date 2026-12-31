@@ -1,6 +1,5 @@
-import { shallowRef } from 'vue'
-
 import type { BillingOperationState } from '@comfyorg/account-core/billing'
+import { shallowRef } from 'vue'
 
 export function cancellationSettled(operation: BillingOperationState) {
   return operation.phase === 'failed' || operation.phase === 'succeeded'
@@ -21,7 +20,7 @@ export function useUnsettledCancellation(workspace: string | undefined) {
   const operationId = shallowRef(
     key === undefined
       ? undefined
-      : (trySessionStorage((storage) => storage.getItem(key)) ?? undefined)
+      : (trySessionStorage((storage) => storage.getItem(key)) ?? undefined),
   )
 
   function update(id: string | undefined) {
@@ -38,6 +37,6 @@ export function useUnsettledCancellation(workspace: string | undefined) {
     remember: (id: string) => update(id),
     clear(id: string) {
       if (operationId.value === id) update(undefined)
-    }
+    },
   }
 }

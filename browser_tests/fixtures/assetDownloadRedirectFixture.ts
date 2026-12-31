@@ -1,15 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 
-import type { TestInfo } from '@playwright/test'
-
 import type { ListAssetsResponse } from '@comfyorg/ingest-types'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { STABLE_OUTPUT } from '@e2e/fixtures/data/assetFixtures'
 import {
   NO_WEB_SESSION,
-  WEB_SESSION_COOKIE
+  WEB_SESSION_COOKIE,
 } from '@e2e/fixtures/data/webSession'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -17,13 +14,14 @@ import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import {
   MOCK_WORKSPACE_TOKEN,
   mockWorkspaceTokenMint,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
 import { webSessionTest } from '@e2e/fixtures/webSessionFixture'
+import type { TestInfo } from '@playwright/test'
 
 const STORAGE_COOKIE = 'storage_session=storage-only'
 const APP_HOST = new URL(
-  process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
+  process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188',
 ).hostname
 
 interface AssetRedirect {
@@ -48,12 +46,12 @@ export const assetDownloadRedirectTest = webSessionTest.extend<{
       const storage = createServer((request, response) => {
         response.setHeader(
           'Access-Control-Allow-Origin',
-          request.headers.origin ?? '*'
+          request.headers.origin ?? '*',
         )
         response.setHeader('Access-Control-Allow-Methods', 'GET')
         response.setHeader(
           'Access-Control-Allow-Headers',
-          request.headers['access-control-request-headers'] ?? '*'
+          request.headers['access-control-request-headers'] ?? '*',
         )
         if (request.method === 'OPTIONS') {
           response.writeHead(204).end()
@@ -75,7 +73,7 @@ export const assetDownloadRedirectTest = webSessionTest.extend<{
           async (origin) =>
             (await fetch(`${origin}/signed.png`, { credentials: 'omit' }))
               .status,
-          storageOrigin
+          storageOrigin,
         )
         const credentialed = await page.evaluate(async (origin) => {
           try {
@@ -94,7 +92,7 @@ export const assetDownloadRedirectTest = webSessionTest.extend<{
           !includeCookie?.includes(STORAGE_COOKIE)
         ) {
           throw new Error(
-            `storage stub must see the storage cookie only on credentialed fetches and reject them; the redirect regression depends on it (omit: ${anonymousStatus} cookie ${omitCookie}, include: ${credentialed} cookie ${includeCookie})`
+            `storage stub must see the storage cookie only on credentialed fetches and reject them; the redirect regression depends on it (omit: ${anonymousStatus} cookie ${omitCookie}, include: ${credentialed} cookie ${includeCookie})`,
           )
         }
       }
@@ -103,7 +101,7 @@ export const assetDownloadRedirectTest = webSessionTest.extend<{
         if (rail === 'token') {
           await page.context().clearCookies({ name: WEB_SESSION_COOKIE.name })
           await page.route('**/api/auth/session', (route) =>
-            route.fulfill({ status: 401, json: NO_WEB_SESSION })
+            route.fulfill({ status: 401, json: NO_WEB_SESSION }),
           )
           await mockWorkspaceTokenMint(page, workspace('personal', 'owner'))
         }
@@ -112,8 +110,8 @@ export const assetDownloadRedirectTest = webSessionTest.extend<{
           {
             name: cookieName,
             value: cookieValue,
-            url: storageOrigin
-          }
+            url: storageOrigin,
+          },
         ])
         await mockViewFiles(page, { [STABLE_OUTPUT.name]: {} })
         await page.route(/\/api\/assets(?:\?.*)?$/, (route) => {
@@ -122,16 +120,16 @@ export const assetDownloadRedirectTest = webSessionTest.extend<{
             ? [
                 {
                   ...STABLE_OUTPUT,
-                  preview_url: `/api/view?filename=${STABLE_OUTPUT.name}&type=output`
-                }
+                  preview_url: `/api/view?filename=${STABLE_OUTPUT.name}&type=output`,
+                },
               ]
             : []
           return route.fulfill(
             jsonRoute({
               assets,
               total: assets.length,
-              has_more: false
-            } satisfies ListAssetsResponse)
+              has_more: false,
+            } satisfies ListAssetsResponse),
           )
         })
         await page.route(
@@ -146,9 +144,9 @@ export const assetDownloadRedirectTest = webSessionTest.extend<{
                   `Bearer ${MOCK_WORKSPACE_TOKEN}`
                   ? {
                       status: 302,
-                      headers: { Location: `${storageOrigin}/signed.png` }
+                      headers: { Location: `${storageOrigin}/signed.png` },
                     }
-                  : { status: 401 }
+                  : { status: 401 },
               )
               return
             }
@@ -157,7 +155,7 @@ export const assetDownloadRedirectTest = webSessionTest.extend<{
               'ws-personal'
             if (
               !cookie?.includes(
-                `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`
+                `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`,
               )
             ) {
               await route.fulfill({ status: 401 })
@@ -169,29 +167,29 @@ export const assetDownloadRedirectTest = webSessionTest.extend<{
             }
             await route.fulfill({
               status: 302,
-              headers: { Location: `${storageOrigin}/signed.png` }
+              headers: { Location: `${storageOrigin}/signed.png` },
             })
-          }
+          },
         )
         await use({
           bytes,
           requestHeaders,
           storageCookies,
           storageAuthorizations,
-          assertStorageRejectsCredentials
+          assertStorageRejectsCredentials,
         })
       } finally {
         networkPolicy.origins.delete(storageOrigin)
         await new Promise<void>((resolve) => storage.close(() => resolve()))
       }
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 export async function downloadStableOutput(
   comfyPage: ComfyPage,
-  testInfo: TestInfo
+  testInfo: TestInfo,
 ) {
   const tab = comfyPage.menu.assetsTab
   await tab.open()
@@ -204,6 +202,6 @@ export async function downloadStableOutput(
   await download.saveAs(file)
   return {
     suggestedFilename: download.suggestedFilename(),
-    bytes: await readFile(file)
+    bytes: await readFile(file),
   }
 }

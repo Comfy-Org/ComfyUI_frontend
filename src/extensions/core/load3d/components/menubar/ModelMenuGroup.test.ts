@@ -1,16 +1,16 @@
-import { render, screen } from '@testing-library/vue'
+import type { ModelConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import ModelMenuGroup from '@/extensions/core/load3d/components/menubar/ModelMenuGroup.vue'
-import type { ModelConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function makeConfig(overrides: Partial<ModelConfig> = {}): ModelConfig {
@@ -18,16 +18,16 @@ function makeConfig(overrides: Partial<ModelConfig> = {}): ModelConfig {
     upDirection: 'original',
     materialMode: 'original',
     showSkeleton: false,
-    ...overrides
+    ...overrides,
   }
 }
 
 function renderGroup(
-  props: { config?: ModelConfig; hasSkeleton?: boolean } = {}
+  props: { config?: ModelConfig; hasSkeleton?: boolean } = {},
 ) {
   const result = render(ModelMenuGroup, {
     props: { config: makeConfig(), ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user: userEvent.setup() }
 }
@@ -35,7 +35,7 @@ function renderGroup(
 describe('ModelMenuGroup', () => {
   it.for([
     { trigger: 'Up Direction', selected: 'ORIGINAL' },
-    { trigger: 'Material', selected: 'Original' }
+    { trigger: 'Material', selected: 'Original' },
   ])(
     'marks the selected $trigger option semantically',
     async ({ trigger, selected }) => {
@@ -46,7 +46,7 @@ describe('ModelMenuGroup', () => {
       const option = screen.getByRole('button', { name: selected })
       expect(option).toHaveAttribute('aria-pressed', 'true')
       expect(option).toHaveClass('bg-muted')
-    }
+    },
   )
 
   it('sets the up direction from the popover', async () => {
@@ -78,12 +78,12 @@ describe('ModelMenuGroup', () => {
     await user.click(screen.getByRole('button', { name: 'Material' }))
     expect(screen.queryByRole('button', { name: '+Y' })).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Wireframe' })
+      screen.getByRole('button', { name: 'Wireframe' }),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Up Direction' }))
     expect(
-      screen.queryByRole('button', { name: 'Wireframe' })
+      screen.queryByRole('button', { name: 'Wireframe' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+Y' })).toBeInTheDocument()
 
@@ -106,7 +106,7 @@ describe('ModelMenuGroup', () => {
     const { user, rerender } = renderGroup({ config, hasSkeleton: false })
 
     expect(
-      screen.queryByRole('button', { name: 'Skeleton' })
+      screen.queryByRole('button', { name: 'Skeleton' }),
     ).not.toBeInTheDocument()
 
     await rerender({ config, hasSkeleton: true })

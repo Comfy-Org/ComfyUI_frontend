@@ -157,14 +157,14 @@ const m = await (
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + fb,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ workspace_id: wsId })
+    body: JSON.stringify({ workspace_id: wsId }),
   })
 ).json() // { token, workspace, role, … }
 await (
   await fetch('/api/billing/events', {
-    headers: { Authorization: 'Bearer ' + m.token }
+    headers: { Authorization: 'Bearer ' + m.token },
   })
 ).json()
 ```

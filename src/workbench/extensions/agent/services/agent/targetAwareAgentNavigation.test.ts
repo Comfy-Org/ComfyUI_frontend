@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   AgentTargetNavigationError,
-  createTargetAwareAgentNavigation
+  createTargetAwareAgentNavigation,
 } from './targetAwareAgentNavigation'
 
 interface TestNode {
@@ -22,7 +22,7 @@ function harness() {
   let active = tabB
   const graphs = new Map<TestTab, Map<string, TestNode>>([
     [tabA, new Map([['root-a:shared', nodeA]])],
-    [tabB, new Map([['root-b:shared', nodeB]])]
+    [tabB, new Map([['root-b:shared', nodeB]])],
   ])
   const focus = vi.fn()
   const open = vi.fn(async (tab: TestTab) => {
@@ -31,7 +31,7 @@ function harness() {
   })
   const tabs = new Map([
     ['wf-a', tabA],
-    ['wf-b', tabB]
+    ['wf-b', tabB],
   ])
   const navigation = createTargetAwareAgentNavigation<TestTab, TestNode>({
     tabForWorkflow: (workflowId) => tabs.get(workflowId),
@@ -39,7 +39,7 @@ function harness() {
     activate: open,
     activeTab: () => active,
     resolveIn: (tab, locatorId) => graphs.get(tab)?.get(locatorId),
-    focus
+    focus,
   })
 
   return {
@@ -53,7 +53,7 @@ function harness() {
     },
     tabA,
     tabB,
-    tabs
+    tabs,
   }
 }
 
@@ -63,7 +63,7 @@ describe('target-aware agent navigation', () => {
 
     const result = await navigation.navigate({
       workflowId: 'wf-a',
-      locatorId: 'root-a:shared'
+      locatorId: 'root-a:shared',
     })
 
     expect(result).toBe(nodeA)
@@ -76,7 +76,7 @@ describe('target-aware agent navigation', () => {
     const { navigation } = harness()
 
     await expect(
-      navigation.navigate({ workflowId: 'missing', locatorId: 'root:1' })
+      navigation.navigate({ workflowId: 'missing', locatorId: 'root:1' }),
     ).rejects.toMatchObject({ code: 'missing_target', recoverable: true })
   })
 
@@ -85,10 +85,10 @@ describe('target-aware agent navigation', () => {
     tabs.set('closed', { ...tabA })
 
     await expect(
-      navigation.navigate({ workflowId: 'closed', locatorId: 'root:1' })
+      navigation.navigate({ workflowId: 'closed', locatorId: 'root:1' }),
     ).rejects.toBeInstanceOf(AgentTargetNavigationError)
     await expect(
-      navigation.navigate({ workflowId: 'closed', locatorId: 'root:1' })
+      navigation.navigate({ workflowId: 'closed', locatorId: 'root:1' }),
     ).rejects.toMatchObject({ code: 'closed_target', recoverable: true })
   })
 
@@ -98,8 +98,8 @@ describe('target-aware agent navigation', () => {
     await expect(
       navigation.navigate({
         workflowId: 'wf-a',
-        locatorId: 'root-a:stale'
-      })
+        locatorId: 'root-a:stale',
+      }),
     ).rejects.toMatchObject({ code: 'missing_node', recoverable: true })
     expect(focus).not.toHaveBeenCalled()
   })
@@ -111,8 +111,8 @@ describe('target-aware agent navigation', () => {
     await expect(
       navigation.navigate({
         workflowId: 'wf-a',
-        locatorId: 'root-a:shared'
-      })
+        locatorId: 'root-a:shared',
+      }),
     ).rejects.toMatchObject({ code: 'activation_failed', recoverable: true })
   })
 })

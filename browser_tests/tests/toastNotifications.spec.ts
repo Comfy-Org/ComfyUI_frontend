@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Locator } from '@playwright/test'
@@ -21,23 +21,23 @@ test.describe('Toast Notifications', { tag: '@ui' }, () => {
     await comfyPage.page.evaluate(() => {
       window.app!.extensionManager.toast.error('Error', {
         description: 'Test execution error',
-        duration: 30000
+        duration: 30000,
       })
     })
   }
 
   test('Toasts outside the graph fall back to the workspace inset', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const workspaceInset = 240
     await comfyPage.page.evaluate((inset) => {
       document.documentElement.style.setProperty(
         '--workspace-inset-right',
-        `${inset}px`
+        `${inset}px`,
       )
       document
         .querySelectorAll<HTMLElement>(
-          '.graph-canvas-panel, .docked-agent-panel'
+          '.graph-canvas-panel, .docked-agent-panel',
         )
         .forEach((element) => {
           element.style.setProperty('anchor-name', 'none')
@@ -54,12 +54,12 @@ test.describe('Toast Notifications', { tag: '@ui' }, () => {
     expect(bounds).not.toBeNull()
     expect(viewport).not.toBeNull()
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
-      viewport!.width - workspaceInset
+      viewport!.width - workspaceInset,
     )
   })
 
   test('Toasts stay clear of the open properties panel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { propertiesPanel } = comfyPage.menu
     await propertiesPanel.toggleButton.click()
@@ -75,12 +75,12 @@ test.describe('Toast Notifications', { tag: '@ui' }, () => {
     expect(toastBounds).not.toBeNull()
     expect(panelBounds).not.toBeNull()
     expect(toastBounds!.x + toastBounds!.width).toBeLessThanOrEqual(
-      panelBounds!.x
+      panelBounds!.x,
     )
   })
 
   test('A toast raised before a dialog opens stays above it', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await triggerErrorToast(comfyPage)
     await comfyPage.settingDialog.open()
@@ -97,7 +97,7 @@ test.describe('Toast Notifications', { tag: '@ui' }, () => {
       dialog: 'Settings',
       open: (comfyPage: ComfyPage) => comfyPage.settingDialog.open(),
       closeButton: (comfyPage: ComfyPage) =>
-        comfyPage.settingDialog.root.getByRole('button', { name: 'Close' })
+        comfyPage.settingDialog.root.getByRole('button', { name: 'Close' }),
     },
     {
       dialog: 'a maximized dialog',
@@ -107,17 +107,17 @@ test.describe('Toast Notifications', { tag: '@ui' }, () => {
             key: 'maximized-toast-test',
             title: 'Maximized',
             component: { render: () => null },
-            dialogComponentProps: { maximizable: true, maximized: true }
+            dialogComponentProps: { maximizable: true, maximized: true },
           })
         }),
       closeButton: (comfyPage: ComfyPage) =>
         comfyPage.page
           .getByRole('dialog', { name: 'Maximized' })
-          .getByRole('button', { name: 'Close' })
-    }
+          .getByRole('button', { name: 'Close' }),
+    },
   ]) {
     test(`Toasts stay clear of the close button of ${dialog}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await open(comfyPage)
       await triggerErrorToast(comfyPage)
@@ -136,7 +136,7 @@ test.describe('Toast Notifications', { tag: '@ui' }, () => {
   test('Toast can be dismissed via close button', async ({ comfyPage }) => {
     await triggerErrorToast(comfyPage)
     const errorToast = comfyPage.toast.toastErrors.filter({
-      hasText: 'Test execution error'
+      hasText: 'Test execution error',
     })
     await expect(errorToast).toBeVisible()
 
@@ -146,23 +146,23 @@ test.describe('Toast Notifications', { tag: '@ui' }, () => {
   })
 
   test('Legacy extension toast messages still render', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       window.app!.extensionManager.toast.add({
         severity: 'warn',
         summary: 'Legacy summary',
         detail: 'Legacy detail',
-        life: 30000
+        life: 30000,
       })
       window.app!.extensionManager.toast.addAlert('Legacy alert')
     })
 
     await expect(
-      comfyPage.toast.toastWarnings.filter({ hasText: 'Legacy detail' })
+      comfyPage.toast.toastWarnings.filter({ hasText: 'Legacy detail' }),
     ).toBeVisible()
     await expect(
-      comfyPage.toast.toastWarnings.filter({ hasText: 'Legacy alert' })
+      comfyPage.toast.toastWarnings.filter({ hasText: 'Legacy alert' }),
     ).toBeVisible()
   })
 })

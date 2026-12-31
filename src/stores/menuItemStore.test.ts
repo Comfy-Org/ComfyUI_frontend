@@ -6,11 +6,11 @@ import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   clearProjectWorkflowMeta,
-  setProjectWorkflowMeta
+  setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 
 describe('menuItemStore', () => {
@@ -19,11 +19,11 @@ describe('menuItemStore', () => {
       id: 'Comfy.NewBlankWorkflow',
       label: 'New',
       icon: 'icon-plus',
-      function: () => undefined
+      function: () => undefined,
     })
 
     const item = useMenuItemStore().commandIdToMenuItem(
-      'Comfy.NewBlankWorkflow'
+      'Comfy.NewBlankWorkflow',
     )
 
     expect(item.icon).toBeUndefined()
@@ -36,18 +36,18 @@ describe('menuItemStore', () => {
       label: 'Group',
       radioGroup: {
         value: 'first',
-        options: [{ value: 'first', label: 'First', command: () => undefined }]
-      }
+        options: [{ value: 'first', label: 'First', command: () => undefined }],
+      },
     })
 
     store.registerMenuGroup(
       ['Group'],
-      [{ key: 'child', label: 'Child', command: () => undefined }]
+      [{ key: 'child', label: 'Child', command: () => undefined }],
     )
 
     expect(store.menuItems[0]).toMatchObject({
       label: 'Group',
-      items: [{ key: 'child', label: 'Child' }]
+      items: [{ key: 'child', label: 'Child' }],
     })
     expect(store.menuItems[0]).not.toHaveProperty('radioGroup')
   })
@@ -59,22 +59,22 @@ describe('menuItemStore', () => {
       'project_admin in project',
       listProjectsByRole.projectAdmin,
       'proj-studio',
-      true
+      true,
     ],
     [
       'workspace_admin in project',
       listProjectsByRole.workspaceAdmin,
       'proj-studio',
-      true
+      true,
     ],
     ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
     [
       'viewer in default project',
       listProjectsByRole.viewer,
       'proj-default',
-      true
+      true,
     ],
-    ['projects off', null, null, true]
+    ['projects off', null, null, true],
   ] as const)(
     'gates workflow write menu commands by project.workflow permission for %s',
     async ([, response, projectId, expected]) => {
@@ -84,12 +84,12 @@ describe('menuItemStore', () => {
           'Comfy.NewBlankWorkflow',
           'Comfy.SaveWorkflow',
           'Comfy.SaveWorkflowAs',
-          'Comfy.ExportWorkflow'
+          'Comfy.ExportWorkflow',
         ]) {
           commandStore.registerCommand({
             id,
             label: id,
-            function: () => undefined
+            function: () => undefined,
           })
         }
         if (response) {
@@ -103,7 +103,7 @@ describe('menuItemStore', () => {
         for (const id of [
           'Comfy.NewBlankWorkflow',
           'Comfy.SaveWorkflow',
-          'Comfy.SaveWorkflowAs'
+          'Comfy.SaveWorkflowAs',
         ]) {
           const item = menuItemStore.commandIdToMenuItem(id)
           const visible =
@@ -111,12 +111,12 @@ describe('menuItemStore', () => {
           expect(visible).toBe(expected)
         }
         expect(
-          menuItemStore.commandIdToMenuItem('Comfy.ExportWorkflow').visible
+          menuItemStore.commandIdToMenuItem('Comfy.ExportWorkflow').visible,
         ).toBeUndefined()
       } finally {
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 
   it.for([
@@ -125,22 +125,22 @@ describe('menuItemStore', () => {
       'proj-writable',
       'proj-readonly',
       false,
-      { save: true, rename: true, saveAs: false, duplicate: true }
+      { save: true, rename: true, saveAs: false, duplicate: true },
     ],
     [
       'modified workflow from writable project with read-only selected',
       'proj-writable',
       'proj-readonly',
       true,
-      { save: true, rename: true, saveAs: false, duplicate: false }
+      { save: true, rename: true, saveAs: false, duplicate: false },
     ],
     [
       'unmodified saved workflow from read-only project with writable selected',
       'proj-readonly',
       'proj-writable',
       false,
-      { save: false, rename: false, saveAs: true, duplicate: false }
-    ]
+      { save: false, rename: false, saveAs: true, duplicate: false },
+    ],
   ] as const)(
     'gates menu commands for %s',
     async ([, sourceProjectId, selectedProjectId, isModified, expected]) => {
@@ -150,32 +150,32 @@ describe('menuItemStore', () => {
           'Comfy.SaveWorkflow',
           'Comfy.RenameWorkflow',
           'Comfy.SaveWorkflowAs',
-          'Comfy.DuplicateWorkflow'
+          'Comfy.DuplicateWorkflow',
         ]) {
           commandStore.registerCommand({
             id,
             label: id,
-            function: () => undefined
+            function: () => undefined,
           })
         }
 
         const writableProject = {
           ...listProjectsByRole.editor.projects[1],
           id: 'proj-writable',
-          name: 'Writable'
+          name: 'Writable',
         }
         const readOnlyProject = {
           ...listProjectsByRole.viewer.projects[1],
           id: 'proj-readonly',
-          name: 'ReadOnly'
+          name: 'ReadOnly',
         }
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
           ...listProjectsByRole.editor,
           projects: [
             listProjectsByRole.editor.projects[0],
             writableProject,
-            readOnlyProject
-          ]
+            readOnlyProject,
+          ],
         })
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -188,12 +188,12 @@ describe('menuItemStore', () => {
           instanceId: 'wf-retained',
           isPersisted: true,
           isTemporary: false,
-          isModified
+          isModified,
         })
         setProjectWorkflowMeta('wf-retained', {
           id: 'remote-wf-1',
           projectId: sourceProjectId,
-          latestVersion: 1
+          latestVersion: 1,
         })
 
         const menuItemStore = useMenuItemStore()
@@ -212,7 +212,7 @@ describe('menuItemStore', () => {
         clearProjectWorkflowMeta()
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 
   it('hides leading, trailing, and adjacent separators when gated groups are hidden, while keeping all separators visible when all entries are visible', async () => {
@@ -222,12 +222,12 @@ describe('menuItemStore', () => {
         'Comfy.NewBlankWorkflow',
         'Comfy.OpenWorkflow',
         'Comfy.SaveWorkflowAs',
-        'Comfy.ExportWorkflow'
+        'Comfy.ExportWorkflow',
       ]) {
         commandStore.registerCommand({
           id,
           label: id,
-          function: () => undefined
+          function: () => undefined,
         })
       }
 
@@ -242,13 +242,13 @@ describe('menuItemStore', () => {
         menuItemStore.menuItems.filter((item) =>
           typeof item.visible === 'function'
             ? item.visible()
-            : item.visible !== false
+            : item.visible !== false,
         )
 
       expect(
         visibleEntries().map((item) =>
-          item.separator ? 'sep' : 'commandId' in item ? item.commandId : ''
-        )
+          item.separator ? 'sep' : 'commandId' in item ? item.commandId : '',
+        ),
       ).toEqual([
         'Comfy.NewBlankWorkflow',
         'sep',
@@ -258,11 +258,11 @@ describe('menuItemStore', () => {
         'sep',
         'Comfy.ExportWorkflow',
         'sep',
-        'Comfy.SaveWorkflowAs'
+        'Comfy.SaveWorkflowAs',
       ])
 
       vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-        listProjectsByRole.viewer
+        listProjectsByRole.viewer,
       )
       const projectsStore = useProjectsStore()
       await projectsStore.load()
@@ -270,8 +270,8 @@ describe('menuItemStore', () => {
 
       expect(
         visibleEntries().map((item) =>
-          item.separator ? 'sep' : 'commandId' in item ? item.commandId : ''
-        )
+          item.separator ? 'sep' : 'commandId' in item ? item.commandId : '',
+        ),
       ).toEqual(['Comfy.OpenWorkflow', 'sep', 'Comfy.ExportWorkflow'])
     } finally {
       setSelectedProjectId(undefined)
@@ -282,11 +282,11 @@ describe('menuItemStore', () => {
     const menuItemStore = useMenuItemStore()
     menuItemStore.registerMenuGroup(
       [],
-      [{ key: 'hidden', label: 'Hidden', visible: false, command: () => {} }]
+      [{ key: 'hidden', label: 'Hidden', visible: false, command: () => {} }],
     )
     menuItemStore.registerMenuGroup(
       [],
-      [{ key: 'shown', label: 'Shown', command: () => {} }]
+      [{ key: 'shown', label: 'Shown', command: () => {} }],
     )
     menuItemStore.registerMenuGroup([], [])
 

@@ -1,24 +1,23 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import type { ComfyMouse } from '@e2e/fixtures/ComfyMouse'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe('Sidebar splitter width independence', () => {
   test.use({
     initialSettings: {
-      'Comfy.NodeLibrary.NewDesign': false
-    }
+      'Comfy.NodeLibrary.NewDesign': false,
+    },
   })
 
   async function openSidebarAt(
     comfyPage: ComfyPage,
-    location: 'left' | 'right'
+    location: 'left' | 'right',
   ) {
     await comfyPage.settings.setSetting('Comfy.Sidebar.Location', location)
     await comfyPage.toast.closeToasts()
@@ -27,7 +26,7 @@ test.describe('Sidebar splitter width independence', () => {
 
   test('persists a resize started in the gutter margin after reload and reopen', async ({
     comfyMouse,
-    comfyPage
+    comfyPage,
   }) => {
     await openSidebarAt(comfyPage, 'left')
     const sidebar = comfyPage.menu.nodeLibraryTab.panel
@@ -42,8 +41,8 @@ test.describe('Sidebar splitter width independence', () => {
     await expect
       .poll(() =>
         comfyPage.page.evaluate(() =>
-          Number(localStorage.getItem('Comfy.Sidebar.LeftWidth'))
-        )
+          Number(localStorage.getItem('Comfy.Sidebar.LeftWidth')),
+        ),
       )
       .toBeCloseTo(resizedWidth, 0)
 
@@ -62,13 +61,13 @@ test.describe('Sidebar splitter width independence', () => {
 
   test('keeps sidebar search state and pixel width when the viewport resizes', async ({
     comfyMouse,
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.setViewportSize({ width: 1400, height: 900 })
     await openSidebarAt(comfyPage, 'left')
     await comfyPage.menu.nodeLibraryTab.resize(comfyMouse, 80)
     const sidebar = comfyPage.page.getByRole('complementary', {
-      name: enMessages.sideToolbar.sidebar
+      name: enMessages.sideToolbar.sidebar,
     })
     const width = (await sidebar.boundingBox())?.width
     const search = comfyPage.menu.nodeLibraryTab.nodeLibrarySearchBoxInput
@@ -86,7 +85,7 @@ test.describe('Sidebar splitter width independence', () => {
 
   test('keeps the properties panel visible when the sidebar consumes the center space', async ({
     comfyMouse,
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.menu.nodeLibraryTab.open()
     await comfyPage.actionbar.propertiesButton.click()
@@ -99,11 +98,11 @@ test.describe('Sidebar splitter width independence', () => {
 
   test('persists both side panels when one drag resizes across the center minimum', async ({
     comfyMouse,
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.setViewportSize({ width: 1400, height: 800 })
     await comfyPage.page.evaluate(() =>
-      localStorage.setItem('Comfy.RightSidePanel.Width', '420')
+      localStorage.setItem('Comfy.RightSidePanel.Width', '420'),
     )
     await comfyPage.workflow.reloadAndWaitForApp()
     await openSidebarAt(comfyPage, 'left')
@@ -123,16 +122,16 @@ test.describe('Sidebar splitter width independence', () => {
       .poll(() =>
         comfyPage.page.evaluate(() => ({
           left: Math.round(
-            Number(localStorage.getItem('Comfy.Sidebar.LeftWidth'))
+            Number(localStorage.getItem('Comfy.Sidebar.LeftWidth')),
           ),
           right: Math.round(
-            Number(localStorage.getItem('Comfy.RightSidePanel.Width'))
-          )
-        }))
+            Number(localStorage.getItem('Comfy.RightSidePanel.Width')),
+          ),
+        })),
       )
       .toEqual({
         left: Math.round(sidebarWidth),
-        right: Math.round(propertiesWidth)
+        right: Math.round(propertiesWidth),
       })
 
     await comfyPage.workflow.reloadAndWaitForApp()
@@ -148,7 +147,7 @@ test.describe('Sidebar splitter width independence', () => {
 
   test('left and right sidebars use separate localStorage keys', async ({
     comfyMouse,
-    comfyPage
+    comfyPage,
   }) => {
     // Open sidebar on the left and resize it
     await openSidebarAt(comfyPage, 'left')
@@ -179,7 +178,7 @@ test.describe('Sidebar splitter width independence', () => {
 
   test('localStorage keys include sidebar location', async ({
     comfyMouse,
-    comfyPage
+    comfyPage,
   }) => {
     await openSidebarAt(comfyPage, 'left')
     await comfyPage.menu.nodeLibraryTab.resize(comfyMouse, 50)
@@ -187,8 +186,8 @@ test.describe('Sidebar splitter width independence', () => {
     await expect
       .poll(() =>
         comfyPage.page.evaluate(() =>
-          localStorage.getItem('Comfy.Sidebar.LeftWidth')
-        )
+          localStorage.getItem('Comfy.Sidebar.LeftWidth'),
+        ),
       )
       .not.toBeNull()
 
@@ -199,34 +198,34 @@ test.describe('Sidebar splitter width independence', () => {
     await expect
       .poll(() =>
         comfyPage.page.evaluate(() =>
-          localStorage.getItem('Comfy.Sidebar.RightWidth')
-        )
+          localStorage.getItem('Comfy.Sidebar.RightWidth'),
+        ),
       )
       .not.toBeNull()
 
     await expect
       .poll(() =>
         comfyPage.page.evaluate(() =>
-          localStorage.getItem('Comfy.Sidebar.LeftWidth')
-        )
+          localStorage.getItem('Comfy.Sidebar.LeftWidth'),
+        ),
       )
       .not.toBeNull()
   })
 
   test('persists the resized sidebar width in pixels', async ({
     comfyMouse,
-    comfyPage
+    comfyPage,
   }) => {
     await openSidebarAt(comfyPage, 'left')
     await comfyPage.menu.nodeLibraryTab.resize(comfyMouse, 80)
     const width = await comfyPage.menu.nodeLibraryTab.panel.evaluate(
-      (panel) => panel.getBoundingClientRect().width
+      (panel) => panel.getBoundingClientRect().width,
     )
     await expect
       .poll(() =>
         comfyPage.page.evaluate(() =>
-          Number(localStorage.getItem('Comfy.Sidebar.LeftWidth'))
-        )
+          Number(localStorage.getItem('Comfy.Sidebar.LeftWidth')),
+        ),
       )
       .toBeCloseTo(width, 0)
   })
@@ -239,13 +238,13 @@ agentTest.describe(
     agentTest.use({
       initialSettings: {
         'Comfy.Sidebar.Location': 'left',
-        'Comfy.RightSidePanel.IsOpen': false
-      }
+        'Comfy.RightSidePanel.IsOpen': false,
+      },
     })
 
     function sidebarPanel(comfyPage: ComfyPage) {
       return comfyPage.page.getByRole('complementary', {
-        name: enMessages.sideToolbar.sidebar
+        name: enMessages.sideToolbar.sidebar,
       })
     }
 
@@ -266,7 +265,7 @@ agentTest.describe(
     async function expectWidthKept(
       comfyPage: ComfyPage,
       panel: Locator,
-      width: number
+      width: number,
     ) {
       await comfyPage.nextFrame()
       await expect
@@ -292,7 +291,7 @@ agentTest.describe(
 
         await agentPanel.open()
         await expectWidthKept(comfyPage, sidebar, draggedWidth)
-      }
+      },
     )
 
     agentTest(
@@ -305,11 +304,11 @@ agentTest.describe(
 
         await comfyPage.actionbar.propertiesButton.click()
         await expect(
-          comfyPage.page.getByTestId(TestIds.propertiesPanel.root)
+          comfyPage.page.getByTestId(TestIds.propertiesPanel.root),
         ).toBeVisible()
 
         await expectWidthKept(comfyPage, sidebar, openedWidth)
-      }
+      },
     )
-  }
+  },
 )

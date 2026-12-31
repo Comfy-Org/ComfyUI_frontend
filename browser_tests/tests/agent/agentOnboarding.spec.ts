@@ -1,46 +1,47 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
+import assert from 'node:assert/strict'
 
 import {
   AGENT_ONBOARDING_SCOPE_KEY as SCOPE_KEY,
   agentTest as test,
   bootAgentApp,
-  storedOnboardedScopes
+  storedOnboardedScopes,
 } from '@e2e/fixtures/agentPanelFixture'
+import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { isPlaced, settledBox } from '@e2e/fixtures/utils/agentTourGeometry'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
   test('returns to the previous card without completing the tour', async ({
     page,
-    agentFlagEnabled
+    agentFlagEnabled,
   }) => {
     await bootAgentApp(page, agentFlagEnabled, {
-      onboardingCompleted: false
+      onboardingCompleted: false,
     })
     await new AgentPanel(page).open()
 
     const firstCard = page.getByRole('dialog', {
-      name: enMessages.agent.coachTitle
+      name: enMessages.agent.coachTitle,
     })
     await expect(firstCard).toBeVisible()
     await expect(
       firstCard.getByRole('button', {
-        name: enMessages.onboardingCoachmarks.back
-      })
+        name: enMessages.onboardingCoachmarks.back,
+      }),
     ).toHaveCount(0)
     await firstCard.getByRole('button', { name: enMessages.g.next }).click()
 
     const secondCard = page.getByRole('dialog', {
-      name: enMessages.agent.coachWorkflowTitle
+      name: enMessages.agent.coachWorkflowTitle,
     })
     await expect(secondCard).toBeVisible()
     await secondCard
       .getByRole('button', {
-        name: enMessages.onboardingCoachmarks.back
+        name: enMessages.onboardingCoachmarks.back,
       })
       .click()
 
@@ -52,15 +53,15 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
 
   test('replays the tour from the header after it has been completed', async ({
     page,
-    agentFlagEnabled
+    agentFlagEnabled,
   }) => {
     await bootAgentApp(page, agentFlagEnabled, {
-      onboardingCompleted: true
+      onboardingCompleted: true,
     })
     await new AgentPanel(page).open()
 
     const firstCard = page.getByRole('dialog', {
-      name: enMessages.agent.coachTitle
+      name: enMessages.agent.coachTitle,
     })
     await expect(firstCard).toBeHidden()
 
@@ -71,8 +72,8 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
     await expect(firstCard).toBeVisible()
     await expect(
       firstCard.getByRole('button', {
-        name: enMessages.onboardingCoachmarks.back
-      })
+        name: enMessages.onboardingCoachmarks.back,
+      }),
     ).toHaveCount(0)
 
     await expect
@@ -82,22 +83,22 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
 
   test('replays a tour requested in App Mode after App Mode ends', async ({
     page,
-    agentFlagEnabled
+    agentFlagEnabled,
   }) => {
     await bootAgentApp(page, agentFlagEnabled, {
-      onboardingCompleted: true
+      onboardingCompleted: true,
     })
     await new AgentPanel(page).open()
     const toggleAppMode = () =>
       page.evaluate(() =>
-        window.app!.extensionManager.command.execute('Comfy.ToggleLinear')
+        window.app!.extensionManager.command.execute('Comfy.ToggleLinear'),
       )
     const firstCard = page.getByRole('dialog', {
-      name: enMessages.agent.coachTitle
+      name: enMessages.agent.coachTitle,
     })
     const takeTour = page.getByRole('button', {
       name: enMessages.agent.takeTour,
-      exact: true
+      exact: true,
     })
 
     await toggleAppMode()
@@ -113,26 +114,26 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
     await expect(firstCard).toBeVisible()
     await expect(
       firstCard.getByRole('button', {
-        name: enMessages.onboardingCoachmarks.back
-      })
+        name: enMessages.onboardingCoachmarks.back,
+      }),
     ).toHaveCount(0)
   })
 
   test(
     'walks every accessible card and persists completion',
     {
-      tag: '@screenshot'
+      tag: '@screenshot',
     },
     async ({ page, agentFlagEnabled }) => {
       await bootAgentApp(page, agentFlagEnabled, {
-        onboardingCompleted: false
+        onboardingCompleted: false,
       })
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
       const intro = await agentPanel.expectTourCard(
         enMessages.agent.coachTitle,
         enMessages.agent.coachBody,
-        '1 of 3'
+        '1 of 3',
       )
       await expect(agentPanel.tourSkipButton(intro)).toHaveCount(1)
 
@@ -144,42 +145,42 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
           const [arrowBox, spotlightBox, cardBox] = await Promise.all([
             arrow.boundingBox(),
             spotlight.boundingBox(),
-            intro.boundingBox()
+            intro.boundingBox(),
           ])
           if (!arrowBox || !spotlightBox || !cardBox) return null
           return {
             onCardRightEdge:
               Math.abs(
-                arrowBox.x + arrowBox.width / 2 - (cardBox.x + cardBox.width)
+                arrowBox.x + arrowBox.width / 2 - (cardBox.x + cardBox.width),
               ) < 4,
             leftOfSpotlight: arrowBox.x < spotlightBox.x,
             centersAligned:
               Math.abs(
                 arrowBox.y +
                   arrowBox.height / 2 -
-                  (spotlightBox.y + spotlightBox.height / 2)
-              ) < 4
+                  (spotlightBox.y + spotlightBox.height / 2),
+              ) < 4,
           }
         })
         .toEqual({
           onCardRightEdge: true,
           leftOfSpotlight: true,
-          centersAligned: true
+          centersAligned: true,
         })
       await expectRegionScreenshot(
         page,
         [intro, arrow],
         'agent-tour-card-arrow.png',
-        { padding: 16 }
+        { padding: 16 },
       )
 
       const spotlightBox = await spotlight.boundingBox()
-      if (!spotlightBox) throw new Error('spotlight has no box')
+      assert(spotlightBox, 'spotlight has no box')
       await page.clock.install()
       await page.clock.pauseAt(Date.now() + 1_000)
       await page.mouse.click(
         spotlightBox.x + spotlightBox.width / 2,
-        spotlightBox.y + spotlightBox.height / 2
+        spotlightBox.y + spotlightBox.height / 2,
       )
       await expect(intro).toBeFocused()
       await expect(intro).toHaveAttribute('data-nudged')
@@ -187,7 +188,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
         page,
         [intro, arrow],
         'agent-tour-card-nudged.png',
-        { padding: 16 }
+        { padding: 16 },
       )
       await page.clock.resume()
 
@@ -196,21 +197,21 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       const workflow = await agentPanel.expectTourCard(
         enMessages.agent.coachWorkflowTitle,
         enMessages.agent.coachWorkflowBody,
-        '2 of 3'
+        '2 of 3',
       )
       await expect(agentPanel.tourSkipButton(workflow)).toHaveCount(1)
       await expectRegionScreenshot(
         page,
         [workflow, page.locator('#agent-composer')],
         'agent-tour-workflow-card.png',
-        { padding: 16 }
+        { padding: 16 },
       )
       await workflow.getByRole('button', { name: enMessages.g.next }).click()
 
       const history = await agentPanel.expectTourCard(
         enMessages.agent.coachHistoryTitle,
         enMessages.agent.coachHistoryBody,
-        '3 of 3'
+        '3 of 3',
       )
       await expect(agentPanel.tourSkipButton(history)).toHaveCount(0)
       await history
@@ -222,9 +223,9 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
         .poll(() =>
           page.evaluate(() =>
             localStorage.getItem(
-              'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal'
-            )
-          )
+              'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal',
+            ),
+          ),
         )
         .toBe('true')
 
@@ -232,14 +233,14 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       await waitForCloudApp(page)
       await expect(page.locator('#agent-panel-root')).toBeVisible()
       await expect(
-        page.getByRole('dialog', { name: enMessages.agent.coachTitle })
+        page.getByRole('dialog', { name: enMessages.agent.coachTitle }),
       ).toHaveCount(0)
-    }
+    },
   )
 
   test('spotlights only the Agent panel and holds each card still', async ({
     page,
-    agentFlagEnabled
+    agentFlagEnabled,
   }) => {
     const MAX_CARD_TRAVEL_PX = 64
     const EDGE_TOLERANCE_PX = 2
@@ -247,7 +248,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
     const MAX_CARDS_WALKED = 8
 
     await bootAgentApp(page, agentFlagEnabled, {
-      onboardingCompleted: false
+      onboardingCompleted: false,
     })
     await new AgentPanel(page).open()
 
@@ -276,9 +277,9 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       const [panelBox, spotlightBox, cardBox] = await Promise.all([
         panel.boundingBox(),
         settledBox(spotlight, SETTLE_FRAMES),
-        settledBox(card, SETTLE_FRAMES)
+        settledBox(card, SETTLE_FRAMES),
       ])
-      if (!panelBox) throw new Error('the Agent panel has no box')
+      assert(panelBox, 'the Agent panel has no box')
 
       await test.step(`card "${title}" spotlights inside the panel and stays beside it`, () => {
         expect({
@@ -298,7 +299,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
             panelBox.y + panelBox.height + EDGE_TOLERANCE_PX,
           cardHugsPanelLeftEdge:
             Math.abs(cardBox.x + cardBox.width - panelBox.x) <=
-            MAX_CARD_TRAVEL_PX
+            MAX_CARD_TRAVEL_PX,
         }).toEqual({
           spotlightLeftOfPanelEdge: true,
           spotlightRightOfPanelEdge: true,
@@ -306,7 +307,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
           spotlightAbovePanelBottom: true,
           cardBelowPanelTop: true,
           cardAbovePanelBottom: true,
-          cardHugsPanelLeftEdge: true
+          cardHugsPanelLeftEdge: true,
         })
       })
 
@@ -328,20 +329,20 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
     expect(walked).toEqual([
       enMessages.agent.coachTitle,
       enMessages.agent.coachWorkflowTitle,
-      enMessages.agent.coachHistoryTitle
+      enMessages.agent.coachHistoryTitle,
     ])
     const lefts = cardOrigins.map((origin) => origin.x)
     expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(
-      MAX_CARD_TRAVEL_PX
+      MAX_CARD_TRAVEL_PX,
     )
   })
 
   test('Escape leaves the last card, which has no Skip button', async ({
     page,
-    agentFlagEnabled
+    agentFlagEnabled,
   }) => {
     await bootAgentApp(page, agentFlagEnabled, {
-      onboardingCompleted: false
+      onboardingCompleted: false,
     })
     const agentPanel = new AgentPanel(page)
 
@@ -350,21 +351,21 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       const intro = await agentPanel.expectTourCard(
         enMessages.agent.coachTitle,
         enMessages.agent.coachBody,
-        '1 of 3'
+        '1 of 3',
       )
       await intro.getByRole('button', { name: enMessages.g.next }).click()
 
       const workflow = await agentPanel.expectTourCard(
         enMessages.agent.coachWorkflowTitle,
         enMessages.agent.coachWorkflowBody,
-        '2 of 3'
+        '2 of 3',
       )
       await workflow.getByRole('button', { name: enMessages.g.next }).click()
 
       const history = await agentPanel.expectTourCard(
         enMessages.agent.coachHistoryTitle,
         enMessages.agent.coachHistoryBody,
-        '3 of 3'
+        '3 of 3',
       )
       await expect(agentPanel.tourSkipButton(history)).toHaveCount(0)
 
@@ -377,7 +378,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
     await test.step('Save completion without the local flag', async () => {
       await expect
         .poll(() =>
-          page.evaluate((key) => localStorage.getItem(key), SCOPE_KEY)
+          page.evaluate((key) => localStorage.getItem(key), SCOPE_KEY),
         )
         .toBe('true')
       await expect.poll(() => storedOnboardedScopes(page)).toContain(SCOPE_KEY)
@@ -390,8 +391,8 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       await page.evaluate(
         () =>
           new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve))
-          )
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
       )
       await expect(page.getByRole('dialog')).toHaveCount(0)
     })

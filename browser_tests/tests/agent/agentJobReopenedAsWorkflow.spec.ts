@@ -1,13 +1,13 @@
+import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
+import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { SOURCE_NODE_ID } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { agentExecutionStoryTest as test } from '@e2e/tests/agent/agentExecutionStoryFixture'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
-
-import { agentExecutionStoryTest as test } from '@e2e/tests/agent/agentExecutionStoryFixture'
-import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { SOURCE_NODE_ID } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
 
 const SERVER_RUN_JOB_ID = 'agent-run-job-79'
 const OUTPUT_FILENAME = 'agent-reopen-out.png'
@@ -46,10 +46,10 @@ const FRONTEND_WORKFLOW = {
       outputs: [
         { name: 'MODEL', type: 'MODEL', links: [] },
         { name: 'CLIP', type: 'CLIP', links: [] },
-        { name: 'VAE', type: 'VAE', links: [] }
+        { name: 'VAE', type: 'VAE', links: [] },
       ],
       properties: {},
-      widgets_values: ['v1-5-pruned-emaonly.safetensors']
+      widgets_values: ['v1-5-pruned-emaonly.safetensors'],
     },
     {
       id: 2,
@@ -63,14 +63,14 @@ const FRONTEND_WORKFLOW = {
       inputs: [{ name: 'images', type: 'IMAGE', link: null }],
       outputs: [],
       properties: {},
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 // The prompt/API format: a flat map of node id → { class_type, inputs }, with
@@ -78,9 +78,9 @@ const FRONTEND_WORKFLOW = {
 const API_FORMAT_PROMPT = {
   '1': {
     class_type: 'CheckpointLoaderSimple',
-    inputs: { ckpt_name: 'v1-5-pruned-emaonly.safetensors' }
+    inputs: { ckpt_name: 'v1-5-pruned-emaonly.safetensors' },
   },
-  '2': { class_type: 'PreviewImage', inputs: { images: ['1', 0] } }
+  '2': { class_type: 'PreviewImage', inputs: { images: ['1', 0] } },
 }
 
 function jobDetail(workflow: unknown): JobDetail {
@@ -93,8 +93,16 @@ function jobDetail(workflow: unknown): JobDetail {
     priority: 0,
     outputs_count: 1,
     preview_output: null,
-    workflow
+    workflow,
   }
+}
+
+async function expectDetailsToStayHidden(page: Page) {
+  await expect(
+    page
+      .getByTestId(TestIds.queue.jobDetailsPopover)
+      .waitFor({ state: 'visible', timeout: 1_500 }),
+  ).rejects.toThrow(/Timeout/)
 }
 
 /**
@@ -104,7 +112,7 @@ function jobDetail(workflow: unknown): JobDetail {
  */
 async function openJobMenu(
   queuePanel: QueuePanel,
-  jobId: string
+  jobId: string,
 ): Promise<void> {
   const row = queuePanel.jobRow(jobId)
   await expect(row).toBeVisible()
@@ -146,7 +154,7 @@ async function clickOpenAsWorkflow(page: Page, jobId: string): Promise<void> {
   const jobDetailFetched = page.waitForResponse(
     (response) =>
       response.url().endsWith(`/api/jobs/${encodeURIComponent(jobId)}`) &&
-      response.request().method().toUpperCase() === 'GET'
+      response.request().method().toUpperCase() === 'GET',
   )
   await item.click()
   await jobDetailFetched
@@ -172,12 +180,12 @@ const NO_NEW_TAB_WINDOW_MS = 5_000
  */
 async function expectNoTabOpened(
   topbar: Topbar,
-  tabsBefore: number
+  tabsBefore: number,
 ): Promise<void> {
   await expect(
     topbar.tabs
       .nth(tabsBefore)
-      .waitFor({ state: 'attached', timeout: NO_NEW_TAB_WINDOW_MS })
+      .waitFor({ state: 'attached', timeout: NO_NEW_TAB_WINDOW_MS }),
   ).rejects.toThrow(/Timeout/)
   await expect(topbar.tabs).toHaveCount(tabsBefore)
 }
@@ -209,7 +217,7 @@ test.describe(
   () => {
     test('opens a new tab with the graph the agent ran', async ({
       rig: { harness, execution },
-      page
+      page,
     }) => {
       const topbar = new Topbar(page)
       const tabsBefore = await topbar.tabs.count()
@@ -219,7 +227,7 @@ test.describe(
         await execution.startJob(SERVER_RUN_JOB_ID)
         await execution.completeJob(SERVER_RUN_JOB_ID, {
           nodeId: String(SOURCE_NODE_ID),
-          filename: OUTPUT_FILENAME
+          filename: OUTPUT_FILENAME,
         })
         // The browser never posted this job; it is here because the queue
         // reported it.
@@ -230,8 +238,8 @@ test.describe(
       await execution.mockJobDetail(
         SERVER_RUN_JOB_ID,
         jobDetail({
-          extra_data: { extra_pnginfo: { workflow: FRONTEND_WORKFLOW } }
-        })
+          extra_data: { extra_pnginfo: { workflow: FRONTEND_WORKFLOW } },
+        }),
       )
 
       const queuePanel = new QueuePanel(page)
@@ -242,7 +250,7 @@ test.describe(
       await test.step('a new tab holds the job’s graph', async () => {
         await expect(topbar.tabs).toHaveCount(tabsBefore + 1)
         await expect(
-          topbar.getActiveTab().filter({ hasText: `Job ${SERVER_RUN_JOB_ID}` })
+          topbar.getActiveTab().filter({ hasText: `Job ${SERVER_RUN_JOB_ID}` }),
         ).toBeVisible()
         // By title bound to id, not by id alone: `getNodeLocator` is a
         // page-wide `[data-node-id]` query and the seed occupies these very
@@ -253,15 +261,60 @@ test.describe(
           await expect(
             harness.vueNodes
               .getNodeByTitle(node.title)
-              .and(harness.vueNodes.getNodeLocator(String(node.id)))
+              .and(harness.vueNodes.getNodeLocator(String(node.id))),
           ).toBeVisible()
       })
+    })
+
+    function checkMenu(trigger: string, open: typeof openJobMenu) {
+      test(`keeps the job menu reachable after ${trigger} and pointer re-entry`, async ({
+        rig: { execution },
+        page,
+      }) => {
+        const topbar = new Topbar(page)
+        const tabsBefore = await topbar.tabs.count()
+
+        await execution.enqueueServerRun(SERVER_RUN_JOB_ID)
+        await execution.startJob(SERVER_RUN_JOB_ID)
+        await execution.completeJob(SERVER_RUN_JOB_ID, {
+          nodeId: String(SOURCE_NODE_ID),
+          filename: OUTPUT_FILENAME,
+        })
+        await execution.mockJobDetail(
+          SERVER_RUN_JOB_ID,
+          jobDetail({
+            extra_data: { extra_pnginfo: { workflow: FRONTEND_WORKFLOW } },
+          }),
+        )
+
+        const queuePanel = new QueuePanel(page)
+        await queuePanel.open()
+        const row = queuePanel.jobRow(SERVER_RUN_JOB_ID)
+        await open(queuePanel, SERVER_RUN_JOB_ID)
+        await expect(openAsWorkflowItem(page)).toBeVisible()
+        await expectDetailsToStayHidden(page)
+        await page.mouse.move(0, 0)
+        await row.hover({ position: { x: 8, y: 24 } })
+
+        await expectDetailsToStayHidden(page)
+
+        await clickOpenAsWorkflow(page, SERVER_RUN_JOB_ID)
+        await expect(topbar.tabs).toHaveCount(tabsBefore + 1)
+        await expect(
+          topbar.getActiveTab().filter({ hasText: `Job ${SERVER_RUN_JOB_ID}` }),
+        ).toBeVisible()
+      })
+    }
+
+    checkMenu('More', openJobMenu)
+    checkMenu('right-click', async (queuePanel, jobId) => {
+      await queuePanel.jobRow(jobId).click({ button: 'right' })
     })
 
     test('says why it cannot, when the agent ran a graph it cannot rebuild', async ({
       rig: { execution },
       page,
-      toast
+      toast,
     }) => {
       const topbar = new Topbar(page)
       const tabsBefore = await topbar.tabs.count()
@@ -270,13 +323,13 @@ test.describe(
       await execution.startJob(SERVER_RUN_JOB_ID)
       await execution.completeJob(SERVER_RUN_JOB_ID, {
         nodeId: String(SOURCE_NODE_ID),
-        filename: OUTPUT_FILENAME
+        filename: OUTPUT_FILENAME,
       })
 
       // Runnable, not editable: a prompt with no frontend graph beside it.
       await execution.mockJobDetail(
         SERVER_RUN_JOB_ID,
-        jobDetail({ extra_data: {}, prompt: API_FORMAT_PROMPT })
+        jobDetail({ extra_data: {}, prompt: API_FORMAT_PROMPT }),
       )
 
       const queuePanel = new QueuePanel(page)
@@ -287,10 +340,10 @@ test.describe(
 
       await expect(
         toast.toastWarnings.filter({
-          hasText: enMessages.queue.jobMenu.noWorkflowData
-        })
+          hasText: enMessages.queue.jobMenu.noWorkflowData,
+        }),
       ).toBeVisible()
       await expectNoTabOpened(topbar, tabsBefore)
     })
-  }
+  },
 )

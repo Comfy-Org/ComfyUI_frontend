@@ -60,6 +60,6 @@ export const DEFAULT_CAMERA_INFO_STATE: CameraInfoState = {
   lookAt: { position: { x: 4, y: 4, z: 4 } },
   quaternion: {
     position: { x: 4, y: 4, z: 4 },
-    quat: { x: 0, y: 0, z: 0, w: 1 }
-  }
+    quat: { x: 0, y: 0, z: 0, w: 1 },
+  },
 }

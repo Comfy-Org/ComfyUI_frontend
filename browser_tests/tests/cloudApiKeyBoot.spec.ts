@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
 
 const API_KEY = 'comfyui-e2e-cloud-api-key'
 
@@ -16,7 +15,7 @@ const test = comfyPageFixture.extend({
       return route.fulfill({ status: 201, json: { id: 'api-key-owner' } })
     })
     await use(page)
-  }
+  },
 })
 
 test.describe('Cloud boot on an API-key session', { tag: '@cloud' }, () => {
@@ -24,11 +23,11 @@ test.describe('Cloud boot on an API-key session', { tag: '@cloud' }, () => {
 
   test.use({
     firebaseLogin: false,
-    initialLocalStorage: { comfy_api_key: API_KEY }
+    initialLocalStorage: { comfy_api_key: API_KEY },
   })
 
   test('an API-key-only session boots into a usable app', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -36,7 +35,7 @@ test.describe('Cloud boot on an API-key session', { tag: '@cloud' }, () => {
     expect(page.url()).not.toContain('/cloud/login')
     expect(
       await page.evaluate(() => localStorage.getItem('comfy_api_key')),
-      'the key stays the login instead of being rejected'
+      'the key stays the login instead of being rejected',
     ).toBe(API_KEY)
   })
 })

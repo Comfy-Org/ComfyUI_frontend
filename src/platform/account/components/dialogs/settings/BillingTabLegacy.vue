@@ -79,7 +79,7 @@
           addCreditsAvailability({
             resolved: capabilities.hasResolvedCapabilities.value,
             canTopUp: capabilities.canTopUp.value,
-            denial: capabilities.topUpDenial.value
+            denial: capabilities.topUpDenial.value,
           })
         "
         :add-credits-variant="addCreditsVariant"
@@ -175,44 +175,44 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { computed, onMounted } from 'vue'
+
+import { useExternalLink } from '@/composables/useExternalLink'
+import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/WorkspaceHeaderMenu.vue'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { isCloud } from '@/platform/distribution/types'
-import { useExternalLink } from '@/composables/useExternalLink'
-import { useMessageSupport } from '@/platform/billing/subscription/composables/useSubscriptionActions'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
-import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/WorkspaceHeaderMenu.vue'
-import BillingLocalCreditBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingLocalCreditBanner.vue'
-import BillingPlanCheckoutBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingPlanCheckoutBanner.vue'
-import BillingParkedBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingParkedBanner.vue'
-import BillingPausedBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingPausedBanner.vue'
-import BillingTopupCheckoutBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingTopupCheckoutBanner.vue'
-import BillingStatusBanner from '@/platform/billing/legacy160/platform/billing/components/settings/BillingStatusBanner.vue'
-import { usePlanCheckoutBanner } from '@/platform/billing/legacy160/platform/billing/composables/usePlanCheckoutBanner'
+import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
+import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
+import { useRefreshBillingOnReturn } from '@/platform/billing/composables/useRefreshBillingOnReturn'
+import { addCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
 import BillingAutoTopUpCard from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingAutoTopUpCard.vue'
 import BillingAutoTopUpMemberCard from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingAutoTopUpMemberCard.vue'
 import BillingCreditsCard from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingCreditsCard.vue'
+import BillingLocalCreditBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingLocalCreditBanner.vue'
+import BillingParkedBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingParkedBanner.vue'
+import BillingPausedBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingPausedBanner.vue'
+import BillingPlanCheckoutBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingPlanCheckoutBanner.vue'
 import BillingPlanRow from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingPlanRow.vue'
-import { addCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
+import BillingTopupCheckoutBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingTopupCheckoutBanner.vue'
 import { addCreditsEmphasis } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
 import {
   deriveBillingTabLoad,
-  planRowAction
+  planRowAction,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 import { useBillingCreditsCard } from '@/platform/billing/legacy160/platform/billing/components/billingTab/useBillingCreditsCard'
 import { useBillingPlanRow } from '@/platform/billing/legacy160/platform/billing/components/billingTab/useBillingPlanRow'
+import BillingStatusBanner from '@/platform/billing/legacy160/platform/billing/components/settings/BillingStatusBanner.vue'
 import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useRefreshBillingOnReturn } from '@/platform/billing/composables/useRefreshBillingOnReturn'
-import { useTopUpPlanCreditCopy } from '@/platform/billing/legacy160/platform/billing/composables/useTopUpPlanCreditCopy'
-import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
+import { usePlanCheckoutBanner } from '@/platform/billing/legacy160/platform/billing/composables/usePlanCheckoutBanner'
 import { useTopupCheckoutBanner } from '@/platform/billing/legacy160/platform/billing/composables/useTopupCheckoutBanner'
-import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
+import { useTopUpPlanCreditCopy } from '@/platform/billing/legacy160/platform/billing/composables/useTopUpPlanCreditCopy'
+import { useMessageSupport } from '@/platform/billing/subscription/composables/useSubscriptionActions'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
+import { isCloud } from '@/platform/distribution/types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const billing = useBillingContext()
@@ -221,13 +221,13 @@ const capabilities = useBillingCapabilities()
 const { isPaused } = usePausedBanner()
 const planCheckout = usePlanCheckoutBanner()
 const topupCheckout = useTopupCheckoutBanner(
-  () => capabilities.canManageBilling.value
+  () => capabilities.canManageBilling.value,
 )
 const suppressCreditBanner = computed(
   () =>
     isPaused.value ||
     planCheckout.banner.value != null ||
-    topupCheckout.banner.value != null
+    topupCheckout.banner.value != null,
 )
 const { state: planRow } = useBillingPlanRow()
 const { state: creditsCard } = useBillingCreditsCard(planRow)
@@ -242,17 +242,17 @@ const { buildDocsUrl, docsPaths } = useExternalLink()
 const partnerNodesPricingHref = computed(() =>
   buildDocsUrl(docsPaths.partnerNodesPricing, {
     campaign: 'billing_settings',
-    includeLocale: true
-  })
+    includeLocale: true,
+  }),
 )
 
 const HANDOFF = {
   owner: { path: '/profile/billing', target: 'open_billing' },
-  member: { path: '/profile/usage', target: 'usage' }
+  member: { path: '/profile/usage', target: 'usage' },
 } as const
 
 const handoffAudience = computed(() =>
-  capabilities.canManageBilling.value ? 'owner' : 'member'
+  capabilities.canManageBilling.value ? 'owner' : 'member',
 )
 
 const load = computed(() =>
@@ -261,15 +261,15 @@ const load = computed(() =>
     billingError: billing.error.value,
     billingInitialized: billing.isInitialized.value,
     capabilitiesReady: capabilities.isReady.value,
-    capabilitiesResolved: capabilities.hasResolvedCapabilities.value
-  })
+    capabilitiesResolved: capabilities.hasResolvedCapabilities.value,
+  }),
 )
 
 const action = computed(() =>
   planRowAction(planRow.value, {
     canOpenPlans: capabilities.canOpenPlans.value,
-    planKind: capabilities.planKind.value
-  })
+    planKind: capabilities.planKind.value,
+  }),
 )
 
 const { state: autoTopUp } = useBillingAutoTopUpCard()
@@ -285,25 +285,26 @@ const addCreditsVariant = computed(() =>
         ? autoTopUp.value.settings.status
         : null,
     planActionIsPrimary:
-      action.value === 'subscribe' || (action.value === 'choosePlan' && isCloud)
-  })
+      action.value === 'subscribe' ||
+      (action.value === 'choosePlan' && isCloud),
+  }),
 )
 
 const creditBannerAddCreditsVariant = computed(() =>
-  planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value
+  planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value,
 )
 
 const salesVariant = computed(() =>
-  billing.subscriptionStatus.value === 'ended' ? 'inverted' : 'secondary'
+  billing.subscriptionStatus.value === 'ended' ? 'inverted' : 'secondary',
 )
 
 const {
   href: handoffHref,
   track: trackHandoff,
-  available: handoffAvailable
+  available: handoffAvailable,
 } = usePlatformHandoff(
   () => HANDOFF[handoffAudience.value].path,
-  () => ({ target: HANDOFF[handoffAudience.value].target })
+  () => ({ target: HANDOFF[handoffAudience.value].target }),
 )
 
 async function retryBalance() {
@@ -313,7 +314,7 @@ async function retryBalance() {
 function addCredits(source: 'credits_panel' | 'settings_billing_panel') {
   telemetry?.trackAddApiCreditButtonClicked({ source })
   void showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick(source)
+    source: paymentIntentSourceForAddCreditsClick(source),
   })
 }
 

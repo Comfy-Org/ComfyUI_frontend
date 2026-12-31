@@ -13,13 +13,13 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const candidate = {
   id: 'u-cara',
   name: 'Cara Singh',
-  email: 'cara@example.com'
+  email: 'cara@example.com',
 }
 
 const SearchAutocomplete = defineComponent({
@@ -31,15 +31,15 @@ const SearchAutocomplete = defineComponent({
       h(
         'button',
         { onClick: () => emit('update:selectedKeys', [candidate.id]) },
-        'late pick'
+        'late pick',
       )
-  }
+  },
 })
 
 const SingleSelect = defineComponent({
   props: {
     accessibleLabel: { type: String, default: '' },
-    disabled: Boolean
+    disabled: Boolean,
   },
   emits: ['update:model-value'],
   setup(props, { emit }) {
@@ -47,27 +47,27 @@ const SingleSelect = defineComponent({
       h(
         'button',
         { onClick: () => emit('update:model-value', projectRoles.admin) },
-        `late role ${props.accessibleLabel}`
+        `late role ${props.accessibleLabel}`,
       )
-  }
+  },
 })
 
 function renderField(disabled: boolean) {
   const members: ProjectMemberInput[] = [
-    { user_id: 'u-ben', role: projectRoles.viewer }
+    { user_id: 'u-ben', role: projectRoles.viewer },
   ]
   const result = render(ProjectMembersField, {
     props: {
       modelValue: members,
       candidates: [
         { id: 'u-ben', name: 'Ben Ortiz', email: 'ben@example.com' },
-        candidate
+        candidate,
       ],
       ownerName: 'Alice C',
       ownerEmail: 'alice@example.com',
-      disabled
+      disabled,
     },
-    global: { plugins: [i18n], stubs: { SearchAutocomplete, SingleSelect } }
+    global: { plugins: [i18n], stubs: { SearchAutocomplete, SingleSelect } },
   })
   return { ...result, user: userEvent.setup() }
 }
@@ -77,12 +77,14 @@ describe('ProjectMembersField', () => {
     const { emitted, user } = renderField(true)
 
     const removeButton = screen.getByRole('button', {
-      name: 'projects.members.remove'
+      name: 'projects.members.remove',
     })
     expect(removeButton).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'late pick' }))
     await user.click(
-      screen.getByRole('button', { name: 'late role projects.members.roleFor' })
+      screen.getByRole('button', {
+        name: 'late role projects.members.roleFor',
+      }),
     )
     removeButton.removeAttribute('disabled')
     await user.click(removeButton)
@@ -95,20 +97,20 @@ describe('ProjectMembersField', () => {
 
     await user.click(screen.getByRole('button', { name: 'late pick' }))
     await user.click(
-      screen.getByRole('button', { name: 'projects.members.invite' })
+      screen.getByRole('button', { name: 'projects.members.invite' }),
     )
     await user.click(
       screen.getAllByRole('button', {
-        name: 'late role projects.members.roleFor'
-      })[0]
+        name: 'late role projects.members.roleFor',
+      })[0],
     )
 
     expect(emitted()['update:modelValue']).toHaveLength(2)
     expect(emitted()['update:modelValue']?.[0]).toEqual([
       [
         { user_id: 'u-ben', role: projectRoles.viewer },
-        { user_id: 'u-cara', role: projectRoles.editor }
-      ]
+        { user_id: 'u-cara', role: projectRoles.editor },
+      ],
     ])
   })
 })
@@ -116,7 +118,7 @@ describe('ProjectMembersField', () => {
 const people = [
   { id: 'u-ben', name: 'Ben Ortiz', email: 'ben@example.com' },
   { id: 'u-cara', name: 'Cara Singh', email: 'cara@example.com' },
-  { id: 'u-dan', name: 'Dan Wu', email: 'dan@example.com' }
+  { id: 'u-dan', name: 'Dan Wu', email: 'dan@example.com' },
 ]
 
 const Picker = defineComponent({
@@ -134,13 +136,13 @@ const Picker = defineComponent({
             'button',
             {
               onClick: () =>
-                emit('update:selectedKeys', [...props.selectedKeys, person.id])
+                emit('update:selectedKeys', [...props.selectedKeys, person.id]),
             },
-            `pick ${person.name}`
-          )
-        )
+            `pick ${person.name}`,
+          ),
+        ),
       ])
-  }
+  },
 })
 
 function renderStatefulField(initial: ProjectMemberInput[]) {
@@ -155,15 +157,15 @@ function renderStatefulField(initial: ProjectMemberInput[]) {
           },
           candidates: people,
           ownerName: 'Alice C',
-          ownerEmail: 'alice@example.com'
+          ownerEmail: 'alice@example.com',
         })
-    }
+    },
   })
   render(Harness, {
     global: {
       plugins: [i18n],
-      stubs: { SearchAutocomplete: Picker, SingleSelect }
-    }
+      stubs: { SearchAutocomplete: Picker, SingleSelect },
+    },
   })
   return userEvent.setup()
 }
@@ -178,7 +180,7 @@ describe('ProjectMembersField focus', () => {
 
     await user.click(screen.getByRole('button', { name: 'pick Ben Ortiz' }))
     await user.click(
-      screen.getByRole('button', { name: 'projects.members.invite' })
+      screen.getByRole('button', { name: 'projects.members.invite' }),
     )
 
     const benRow = screen
@@ -192,25 +194,25 @@ describe('ProjectMembersField focus', () => {
   it('focuses the new row role select when no one is left to invite', async () => {
     const user = renderStatefulField([
       { user_id: 'u-ben', role: projectRoles.viewer },
-      { user_id: 'u-cara', role: projectRoles.viewer }
+      { user_id: 'u-cara', role: projectRoles.viewer },
     ])
 
     await user.click(screen.getByRole('button', { name: 'pick Dan Wu' }))
     await user.click(
-      screen.getByRole('button', { name: 'projects.members.invite' })
+      screen.getByRole('button', { name: 'projects.members.invite' }),
     )
 
     expect(
       screen
         .getAllByRole('button', { name: 'late role projects.members.roleFor' })
-        .at(-1)
+        .at(-1),
     ).toHaveFocus()
   })
 
   it('moves keyboard focus to the next remove button, then to the picker', async () => {
     const user = renderStatefulField([
       { user_id: 'u-ben', role: projectRoles.viewer },
-      { user_id: 'u-cara', role: projectRoles.viewer }
+      { user_id: 'u-cara', role: projectRoles.viewer },
     ])
 
     removeButtons()[0].focus()
@@ -225,7 +227,7 @@ describe('ProjectMembersField focus', () => {
   it('leaves focus alone after a pointer remove', async () => {
     const user = renderStatefulField([
       { user_id: 'u-ben', role: projectRoles.viewer },
-      { user_id: 'u-cara', role: projectRoles.viewer }
+      { user_id: 'u-cara', role: projectRoles.viewer },
     ])
 
     await user.click(removeButtons()[0])

@@ -1,7 +1,6 @@
+import { TestIds } from '@e2e/fixtures/selectors'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-
-import { TestIds } from '@e2e/fixtures/selectors'
 
 export class LoginButton {
   readonly trigger: Locator
@@ -12,7 +11,7 @@ export class LoginButton {
     this.trigger = page.getByTestId(TestIds.topbar.loginButton)
     this.popover = page.getByTestId(TestIds.topbar.loginButtonPopover)
     this.learnMore = page.getByTestId(
-      TestIds.topbar.loginButtonPopoverLearnMore
+      TestIds.topbar.loginButtonPopoverLearnMore,
     )
   }
 

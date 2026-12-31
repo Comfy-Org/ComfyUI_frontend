@@ -174,12 +174,13 @@ jobs:
           cp .github/scripts/preview-auth.mts "$RUNNER_TEMP/preview-auth/"
           cd "$RUNNER_TEMP/preview-auth"
           npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.63.0
-          ./node_modules/.bin/playwright install --with-deps chromium
+          ./node_modules/.bin/playwright install --with-deps chromium firefox
       - name: Verify live authentication on this revision
         working-directory: ${{ runner.temp }}/preview-auth
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BROWSERS: chromium,firefox
           SMOKE_UNIFIED_AUTH_TEST_EMAIL: ${{ vars.E2E_CLOUD_EMAIL }}
           SMOKE_UNIFIED_AUTH_TEST_PASSWORD: ${{ secrets.E2E_CLOUD_PASSWORD }}
         run: node --experimental-strip-types preview-auth.mts
@@ -188,10 +189,8 @@ jobs:
     if: (github.event.action != 'edited' || github.event.changes.base) && github.event_name == 'pull_request'
     uses: ./.github/workflows/ci-lint-format.yaml
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
-    secrets:
-      PR_GH_TOKEN: ${{ secrets.PR_GH_TOKEN }}
 
   lint-queue:
     if: github.event_name == 'merge_group'
@@ -302,7 +301,7 @@ jobs:
           cp .github/scripts/preview-auth{,.fixture}.mts "$RUNNER_TEMP/preview-fixture/"
           cd "$RUNNER_TEMP/preview-fixture"
           npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.63.0
-          ./node_modules/.bin/playwright install --with-deps chromium
+          ./node_modules/.bin/playwright install --with-deps chromium firefox
           node --experimental-strip-types preview-auth.fixture.mts
 
   setup:
@@ -680,7 +679,7 @@ jobs:
         changes,
         preflight,
         playwright-tests-chromium-sharded,
-        playwright-tests-cloud-sharded
+        playwright-tests-cloud-sharded,
       ]
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.changes.outputs.should-run == 'true' }}
@@ -777,7 +776,7 @@ jobs:
         preflight,
         playwright-tests-chromium-sharded,
         playwright-tests-cloud-sharded,
-        playwright-tests
+        playwright-tests,
       ]
     permissions:
       actions: read

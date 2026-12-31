@@ -46,7 +46,7 @@
         :class="
           cn(
             'relative flex h-12 min-h-6 w-full items-center gap-2.5 rounded-lg bg-secondary ring-inset',
-            store.activeLayer === 'mask' && 'ring-2 ring-primary ring-inset'
+            store.activeLayer === 'mask' && 'ring-2 ring-primary ring-inset',
           )
         "
       >
@@ -83,7 +83,7 @@
         :class="
           cn(
             'relative flex h-12 min-h-6 w-full items-center gap-2.5 rounded-lg bg-secondary ring-inset',
-            store.activeLayer === 'rgb' && 'ring-2 ring-primary ring-inset'
+            store.activeLayer === 'rgb' && 'ring-2 ring-primary ring-inset',
           )
         "
       >
@@ -182,7 +182,7 @@ const maskOpacityPercent = computed(() => Math.round(store.maskOpacity * 100))
 const blendModeLabels = computed((): Record<MaskBlendMode, string> => ({
   [MaskBlendMode.Black]: t('maskEditor.black'),
   [MaskBlendMode.White]: t('maskEditor.white'),
-  [MaskBlendMode.Negative]: t('maskEditor.negative')
+  [MaskBlendMode.Negative]: t('maskEditor.negative'),
 }))
 
 const blendModeMenuItems = computed<MenuItem[]>(() =>
@@ -192,8 +192,8 @@ const blendModeMenuItems = computed<MenuItem[]>(() =>
     checked: store.maskBlendMode === mode,
     command: () => {
       void onBlendModeSelect(mode)
-    }
-  }))
+    },
+  })),
 )
 
 function applyMaskCanvasOpacity() {
@@ -238,7 +238,7 @@ async function onBlendModeSelect(mode: MaskBlendMode) {
   } catch (error) {
     reportError(error, {
       errorType: 'error_updating_mask_color',
-      surface: 'graph'
+      surface: 'graph',
     })
   }
   applyMaskCanvasOpacity()

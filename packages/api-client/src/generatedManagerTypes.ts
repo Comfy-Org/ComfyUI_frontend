@@ -1642,7 +1642,7 @@ export interface components {
         {
           /** @description The display name of the pack */
           title_aux?: string
-        }
+        },
       ]
     }
     ModelMetadata: {

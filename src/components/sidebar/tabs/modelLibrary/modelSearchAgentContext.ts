@@ -20,7 +20,7 @@ interface ModelSearchTarget {
 function targetDetails({ folder, pick }: ModelSearchTarget) {
   const lines = [
     folder && folder !== GENERIC_MODELS_FOLDER && `Folder: ${folder}`,
-    pick && `Widget: ${pick.widgetName}`
+    pick && `Widget: ${pick.widgetName}`,
   ].filter(Boolean)
   return lines.length > 0 ? lines.join('\n') : undefined
 }
@@ -34,7 +34,7 @@ function searchMessage(label: string, pick: ModelPickTarget | undefined) {
 /** The Ask agent context for a model search; a node pick lets the agent finish it. */
 export function modelSearchAgentContext(
   query: string,
-  target: ModelSearchTarget = {}
+  target: ModelSearchTarget = {},
 ): AgentErrorContext {
   const label = query.trim()
   const { pick } = target
@@ -47,16 +47,16 @@ export function modelSearchAgentContext(
         ...(pick && {
           nodeId: pick.nodeId,
           nodeType: pick.nodeType,
-          ...(pick.nodeTitle && { nodeTitle: pick.nodeTitle })
+          ...(pick.nodeTitle && { nodeTitle: pick.nodeTitle }),
         }),
-        ...(details && { details })
-      }
-    ]
+        ...(details && { details }),
+      },
+    ],
   })
 }
 
 /** The model search row and link copy: download it, or find a similar one on Cloud. */
 export const MODEL_SEARCH_ROW_KEYS = entryPointRowKeys(
   'model_search',
-  isCloud ? 'cloud' : 'local'
+  isCloud ? 'cloud' : 'local',
 )

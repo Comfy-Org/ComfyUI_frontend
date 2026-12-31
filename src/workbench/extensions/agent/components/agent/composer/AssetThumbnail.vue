@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { MediaKind } from '@comfyorg/assets-core/media'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
@@ -23,23 +23,23 @@ function onImageError(event: Event): void {
     failedUrl.value = event.target.getAttribute('src') ?? undefined
 }
 const showNameTile = computed(
-  () => variant === 'tray' && kind.value === 'image'
+  () => variant === 'tray' && kind.value === 'image',
 )
 const isMediaIcon = computed(
-  () => kind.value === 'audio' || kind.value === 'video'
+  () => kind.value === 'audio' || kind.value === 'video',
 )
 const mediaLabel = computed(() =>
   kind.value === 'audio'
     ? 'sideToolbar.mediaAssets.filterAudio'
-    : 'sideToolbar.mediaAssets.filterVideo'
+    : 'sideToolbar.mediaAssets.filterVideo',
 )
 const iconSize = computed(
   () =>
     ({
       tray: 'size-6 text-muted-foreground',
       menu: 'size-3.5',
-      inline: 'size-3'
-    })[variant]
+      inline: 'size-3',
+    })[variant],
 )
 const icon = computed(() => {
   if (variant !== 'tray' && !isMediaIcon.value)

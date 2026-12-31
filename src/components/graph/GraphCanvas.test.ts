@@ -1,8 +1,11 @@
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
+import type { RenderOptions } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
-import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import type { RenderOptions } from '@testing-library/vue'
 import {
   assert,
   beforeEach,
@@ -10,49 +13,59 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type { Toast } from '@/components/ui/toast/toastStore'
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   createWorkspaceRunEntry,
-  workspaceRunEntry
+  workspaceRunEntry,
 } from '@/platform/telemetry/workspaceRunEntry'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import {
-  DEPLOYMENT_LISTING_BACKSTOP_MS,
-  DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
-} from '@/platform/workspace/api/deploymentListingTimeouts'
-import {
-  hasDeploymentLink,
-  readDeploymentHint
-} from '@/platform/workspace/deploymentHint'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
   ComfyWorkflow,
-  useWorkflowStore
+  useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import {
+  DEPLOYMENT_LISTING_BACKSTOP_MS,
+  DEPLOYMENT_LISTING_NO_HINT_WAIT_MS,
+} from '@/platform/workspace/api/deploymentListingTimeouts'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  hasDeploymentLink,
+  readDeploymentHint,
+} from '@/platform/workspace/deploymentHint'
+import {
+  forgetDeploymentSwitchProject,
+  writeDeploymentSwitchProject,
+} from '@/platform/workspace/deploymentSwitchProject'
+import {
+  BOOT_PROJECT_WAIT_MS,
+  useProjectsStore,
+} from '@/platform/workspace/projects/projectsStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
-import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { app } from '@/scripts/app'
-import { useBootstrapStore } from '@/stores/bootstrapStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 
 import GraphCanvas from './GraphCanvas.vue'
 const distribution = vi.hoisted(() => ({ isCloud: false }))
@@ -62,7 +75,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isNightly: false,
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 const agentDocked = { value: true }
 vi.mock<unknown>(
@@ -74,19 +87,22 @@ vi.mock<unknown>(
         docked: computed(() => agentDocked.value),
         DockedAgentPanel: defineComponent({
           name: 'DockedAgentPanel',
-          setup: () => () => h('div')
-        })
-      })
+          setup: () => () => h('div'),
+        }),
+      }),
     }
-  }
+  },
 )
 
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
+  spy: true,
+})
 
 vi.mock(import('@/platform/workspace/deploymentHint'), () => ({
   readDeploymentHint: vi.fn<typeof readDeploymentHint>(() => 'deployment'),
   hasDeploymentLink: vi.fn(() => false),
-  setDeploymentHint: vi.fn()
+  setDeploymentHint: vi.fn(),
 }))
 
 /**
@@ -112,7 +128,7 @@ const mocks = vi.hoisted(() => ({
   isLinkedTemplateRouteCurrent: vi.fn(() => true),
   hasNewerWorkflowLink: vi.fn(),
   loadCustomThemePresets: vi.fn(async () => {}),
-  setDirty: vi.fn()
+  setDirty: vi.fn(),
 }))
 
 vi.mock<unknown>(
@@ -122,9 +138,9 @@ vi.mock<unknown>(
       gettingStartedVisible: { value: false },
       handleStartupOutcome: mocks.handleStartupOutcome,
       handleUrlWorkflow: mocks.handleUrlWorkflow,
-      dismissGettingStarted: vi.fn()
-    })
-  })
+      dismissGettingStarted: vi.fn(),
+    }),
+  }),
 )
 
 vi.mock(
@@ -136,9 +152,9 @@ vi.mock(
       loadTemplateFromUrlIfPresent: mocks.loadTemplateFromUrlIfPresent,
       clearTemplateUrlIntent: mocks.clearTemplateUrlIntent,
       loadSharedWorkflowFromUrlIfPresent:
-        mocks.loadSharedWorkflowFromUrlIfPresent
-    })
-  })
+        mocks.loadSharedWorkflowFromUrlIfPresent,
+    }),
+  }),
 )
 
 vi.mock<unknown>(import('@/scripts/app'), async () => {
@@ -148,7 +164,7 @@ vi.mock<unknown>(import('@/scripts/app'), async () => {
     graph: null,
     onSelectionChange: null,
     setDirty: mocks.setDirty,
-    canvas: document.createElement('canvas')
+    canvas: document.createElement('canvas'),
   }
   const rootGraphInternal = shallowRef<LGraph>()
   return {
@@ -174,24 +190,25 @@ vi.mock<unknown>(import('@/scripts/app'), async () => {
       nodePreviewImages: {},
       ui: { settings: { dispatchChange: vi.fn() } },
       setup: vi.fn(),
-      loadGraphData: vi.fn()
-    }
+      disposeCanvasResize: vi.fn(),
+      loadGraphData: vi.fn(),
+    },
   }
 })
 
 vi.mock<unknown>(import('@/scripts/changeTracker'), () => ({
-  ChangeTracker: { init: vi.fn() }
+  ChangeTracker: { init: vi.fn() },
 }))
 
 vi.mock(import('@/platform/extensions/services/extensionLoader'), () => ({
-  loadExtensions: vi.fn(async () => {})
+  loadExtensions: vi.fn(async () => {}),
 }))
 
 vi.mock<unknown>(import('@/services/useNewUserService'), () => ({
   useNewUserService: () => ({
     initializeIfNewUser: vi.fn(),
-    isNewUser: () => false
-  })
+    isNewUser: () => false,
+  }),
 }))
 
 vi.mock(import('@/composables/useUrlActionLoaders'), () => ({
@@ -205,56 +222,56 @@ vi.mock(import('@/composables/useUrlActionLoaders'), () => ({
       isOnStartupHistoryEntry: () =>
         window.history.state?.position === position,
       isLinkedTemplateRouteCurrent: mocks.isLinkedTemplateRouteCurrent,
-      hasNewerWorkflowLink: mocks.hasNewerWorkflowLink
+      hasNewerWorkflowLink: mocks.hasNewerWorkflowLink,
     }
-  }
+  },
 }))
 
 vi.mock(import('@/composables/graph/useErrorClearingHooks'), () => ({
-  installErrorClearingHooks: () => vi.fn()
+  installErrorClearingHooks: () => vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/platform/theme/themeService'), () => ({
   useThemeService: () => ({
     setActiveTheme: vi.fn(),
-    loadCustomThemePresets: mocks.loadCustomThemePresets
+    loadCustomThemePresets: mocks.loadCustomThemePresets,
   }),
-  useLegacyColorPaletteService: () => ({ loadColorPalette: vi.fn() })
+  useLegacyColorPaletteService: () => ({ loadColorPalette: vi.fn() }),
 }))
 
 vi.mock(import('@/renderer/core/canvas/useCanvasInteractions'))
 
 vi.mock(import('@/composables/useCanvasDrop'), () => ({
-  useCanvasDrop: vi.fn()
+  useCanvasDrop: vi.fn(),
 }))
 vi.mock(import('@/platform/settings/composables/useLitegraphSettings'), () => ({
-  useLitegraphSettings: vi.fn()
+  useLitegraphSettings: vi.fn(),
 }))
 vi.mock(import('@/composables/node/useNodeBadge'), () => ({
-  useNodeBadge: vi.fn()
+  useNodeBadge: vi.fn(),
 }))
 vi.mock(import('@/composables/useGlobalLitegraph'), () => ({
-  useGlobalLitegraph: vi.fn()
+  useGlobalLitegraph: vi.fn(),
 }))
 vi.mock(
   import('@/renderer/extensions/graphContextMenu/useContextMenuTranslation'),
   () => ({
-    useContextMenuTranslation: vi.fn()
-  })
+    useContextMenuTranslation: vi.fn(),
+  }),
 )
 vi.mock(
   import('@/renderer/extensions/graphContextMenu/useCanvasContextMenus'),
   () => ({
-    useCanvasContextMenus: vi.fn()
-  })
+    useCanvasContextMenus: vi.fn(),
+  }),
 )
 
 vi.mock(import('@/renderer/core/clipboard/useGraphClipboard'), () => ({
-  useGraphClipboard: vi.fn()
+  useGraphClipboard: vi.fn(),
 }))
 vi.mock(
   import('@/platform/workflow/persistence/composables/useWorkflowAutoSave'),
-  () => ({ useWorkflowAutoSave: vi.fn() })
+  () => ({ useWorkflowAutoSave: vi.fn() }),
 )
 
 beforeEach(() => {
@@ -277,20 +294,20 @@ async function mountGraphCanvas(
   {
     settingsReady = true,
     onReady,
-    initialPath = '/'
+    initialPath = '/',
   }: {
     settingsReady?: boolean
     onReady?: () => void
     initialPath?: string
-  } = {}
+  } = {},
 ) {
   const pinia = getActivePinia()!
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: { render: () => null } },
-      { path: '/user-select', component: { render: () => null } }
-    ]
+      { path: '/user-select', component: { render: () => null } },
+    ],
   })
   await router.push(initialPath)
   vi.mocked(useReleaseStore().initialize).mockResolvedValue(undefined)
@@ -307,11 +324,11 @@ async function mountGraphCanvas(
       plugins: [
         pinia,
         router,
-        createI18n({ legacy: false, locale: 'en', missingWarn: false })
+        createI18n({ legacy: false, locale: 'en', missingWarn: false }),
       ],
       stubs,
-      config: errorHandler ? { errorHandler } : {}
-    }
+      config: errorHandler ? { errorHandler } : {},
+    },
   } as RenderOptions<typeof GraphCanvas>)
 
   for (let i = 0; i < 50; i++) {
@@ -327,7 +344,7 @@ it('keeps the canvas unavailable until saved custom themes are ready', async () 
   mocks.loadCustomThemePresets.mockReturnValue(
     new Promise<void>((resolve) => {
       finishLoading = resolve
-    })
+    }),
   )
 
   await mountGraphCanvas()
@@ -342,7 +359,7 @@ it('does not expose a disposed canvas after custom themes finish loading', async
   mocks.loadCustomThemePresets.mockReturnValue(
     new Promise<void>((resolve) => {
       finishLoading = resolve
-    })
+    }),
   )
   await mountGraphCanvas()
 
@@ -358,9 +375,29 @@ describe('GraphCanvas first-run tour wiring', () => {
     mocks.initializeWorkflow.mockResolvedValue('url-intent')
     mocks.loadTemplateFromUrlIfPresent.mockResolvedValue({
       id: 'image_to_image',
-      source: 'default'
+      source: 'default',
     })
     mocks.loadSharedWorkflowFromUrlIfPresent.mockResolvedValue(undefined)
+  })
+
+  it('opens a preview without restoring a default workflow or loading a template', async () => {
+    vi.spyOn(
+      workspaceRunEntry,
+      'hasLinkedTemplateNavigation',
+      'get',
+    ).mockReturnValue(true)
+    vi.mocked(isSignedOutPreview).mockReturnValue(true)
+    onTestFinished(() => {
+      vi.mocked(isSignedOutPreview).mockReset()
+    })
+    await mountGraphCanvas({}, undefined, {
+      initialPath: '/?share=abcdef123456&preview=1',
+    })
+
+    expect(mocks.initializeWorkflow).not.toHaveBeenCalled()
+    expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
+    expect(app.loadGraphData).not.toHaveBeenCalled()
+    expect(mocks.loadSharedWorkflowFromUrlIfPresent).toHaveBeenCalledOnce()
   })
 
   it('hands the startup outcome to the first-run entry point', async () => {
@@ -373,7 +410,7 @@ describe('GraphCanvas first-run tour wiring', () => {
     await mountGraphCanvas()
 
     expect(
-      mocks.runUrlActionLoaders.mock.invocationCallOrder[0]
+      mocks.runUrlActionLoaders.mock.invocationCallOrder[0],
     ).toBeGreaterThan(mocks.handleStartupOutcome.mock.invocationCallOrder[0])
   })
 
@@ -388,7 +425,7 @@ describe('GraphCanvas first-run tour wiring', () => {
     expect(errors).toEqual([failure])
     expect(useWorkflowStore().tabsRestored).toBe(true)
     expect(complete).toHaveBeenCalledExactlyOnceWith('failed', {
-      error: failure
+      error: failure,
     })
   })
 
@@ -398,7 +435,7 @@ describe('GraphCanvas first-run tour wiring', () => {
     expect(mocks.handleUrlWorkflow).toHaveBeenCalledWith(
       'url-intent',
       'image_to_image',
-      undefined
+      undefined,
     )
   })
 })
@@ -415,11 +452,11 @@ describe('GraphCanvas settings startup failure', () => {
 
     expect(noteFailure).toHaveBeenCalledExactlyOnceWith(
       'bootstrap/settings',
-      error
+      error,
     )
     expect(complete).toHaveBeenCalledExactlyOnceWith('failed', { error })
     expect(noteFailure.mock.invocationCallOrder[0]).toBeLessThan(
-      complete.mock.invocationCallOrder[0]
+      complete.mock.invocationCallOrder[0],
     )
     expect(window.location.reload).toHaveBeenCalledOnce()
   })
@@ -431,37 +468,37 @@ describe('GraphCanvas settings startup failure', () => {
       const complete = vi.spyOn(bootstrapTracer, 'complete')
       const removalError = new DOMException('denied', 'SecurityError')
       const removeItem = window.localStorage.removeItem.bind(
-        window.localStorage
+        window.localStorage,
       )
       vi.spyOn(window.localStorage, 'removeItem').mockImplementation(
         (storageKey) => {
           if (storageKey === key) throw removalError
           removeItem(storageKey)
-        }
+        },
       )
       useSettingStore().error = new UnauthorizedError('expired session')
       const errors: unknown[] = []
 
       await mountGraphCanvas({}, (error) => errors.push(error), {
-        settingsReady: false
+        settingsReady: false,
       })
 
       expect(errors).toEqual([removalError])
       expect(complete).toHaveBeenCalledExactlyOnceWith('failed', {
-        error: removalError
+        error: removalError,
       })
       expect(window.location.reload).not.toHaveBeenCalled()
-    }
+    },
   )
 })
 
 describe('GraphCanvas legacy settings bridge', () => {
   it('keeps title-editor touches within the canvas parent used by extensions', async () => {
     vi.spyOn(api, 'getSystemStats').mockResolvedValue(
-      fromPartial({ devices: [] })
+      fromPartial({ devices: [] }),
     )
     await mountGraphCanvas({
-      TitleEditor: { template: '<input aria-label="Node title" />' }
+      TitleEditor: { template: '<input aria-label="Node title" />' },
     })
     // oxlint-disable-next-line testing-library/no-node-access -- Extensions use this canvas ID.
     const canvas = document.getElementById('graph-canvas')
@@ -472,11 +509,11 @@ describe('GraphCanvas legacy settings bridge', () => {
     const receivedTouch = vi.fn()
     parent.addEventListener('touchstart', receivedTouch, true)
     onTestFinished(() =>
-      parent.removeEventListener('touchstart', receivedTouch, true)
+      parent.removeEventListener('touchstart', receivedTouch, true),
     )
 
     await fireEvent.touchStart(
-      screen.getByRole('textbox', { name: 'Node title' })
+      screen.getByRole('textbox', { name: 'Node title' }),
     )
 
     expect(receivedTouch).toHaveBeenCalledOnce()
@@ -488,7 +525,7 @@ describe('GraphCanvas legacy settings bridge', () => {
     expect(app.ui.settings.dispatchChange).toHaveBeenCalledWith(
       'Comfy.Locale',
       expect.anything(),
-      undefined
+      undefined,
     )
   })
 
@@ -501,6 +538,60 @@ describe('GraphCanvas legacy settings bridge', () => {
     await useSettingStore().set('Comfy.Locale', 'zh')
 
     expect(app.ui.settings.dispatchChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('GraphCanvas canvas resize lifetime', () => {
+  function holdSetup() {
+    const pending: {
+      canvas?: HTMLCanvasElement
+      finish: () => void
+      fail: () => void
+    } = { finish: () => {}, fail: () => {} }
+    vi.mocked(app.setup).mockImplementationOnce(
+      (canvas) =>
+        new Promise<void>((resolve, reject) => {
+          pending.canvas = canvas
+          pending.finish = resolve
+          pending.fail = () => reject(new Error('setup failed'))
+        }),
+    )
+    return pending
+  }
+
+  it('stops re-measuring its canvas when the graph view unmounts', async () => {
+    await mountGraphCanvas()
+    const [canvas] = vi.mocked(app.setup).mock.lastCall!
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    cleanup()
+
+    expect(app.disposeCanvasResize).toHaveBeenCalledWith(canvas)
+  })
+
+  it('stops re-measuring its canvas when setup finishes after unmount', async () => {
+    const setup = holdSetup()
+    await mountGraphCanvas()
+    cleanup()
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    setup.finish()
+    await vi.waitFor(() => {
+      expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    })
+  })
+
+  it('stops re-measuring its canvas when setup rejects after unmount', async () => {
+    const setup = holdSetup()
+    const errorHandler = vi.fn()
+    await mountGraphCanvas({}, errorHandler)
+    cleanup()
+    vi.mocked(app.disposeCanvasResize).mockClear()
+
+    setup.fail()
+    await vi.waitFor(() => {
+      expect(app.disposeCanvasResize).toHaveBeenCalledWith(setup.canvas)
+    })
   })
 })
 
@@ -519,7 +610,7 @@ describe('GraphCanvas late custom nodes', () => {
 describe('GraphCanvas execution progress updates', () => {
   async function mountProgressHarness({
     totalNodes = 1_000,
-    activeEntries = 500
+    activeEntries = 500,
   }: {
     totalNodes?: number
     activeEntries?: number
@@ -538,7 +629,7 @@ describe('GraphCanvas execution progress updates', () => {
           progressWrites++
           progress = value
           progressValues[index] = value
-        }
+        },
       })
       return node
     })
@@ -552,7 +643,7 @@ describe('GraphCanvas execution progress updates', () => {
 
     const workflowStore = useWorkflowStore()
     vi.mocked(workflowStore.nodeToNodeLocatorId).mockImplementation((node) =>
-      createNodeLocatorId(null, node.id)
+      createNodeLocatorId(null, node.id),
     )
 
     const executionStore = useExecutionStore()
@@ -567,10 +658,10 @@ describe('GraphCanvas execution progress updates', () => {
             prompt_id: 'job',
             state: 'running' as const,
             value: 25,
-            max: 100
-          }
+            max: 100,
+          },
         ]
-      })
+      }),
     )
 
     executionStore.nodeProgressStates = progressState
@@ -592,7 +683,7 @@ describe('GraphCanvas execution progress updates', () => {
       activeEntries,
       get progressWrites() {
         return progressWrites
-      }
+      },
     }
   }
 
@@ -600,7 +691,7 @@ describe('GraphCanvas execution progress updates', () => {
     { totalNodes: 1, activeEntries: 0 },
     { totalNodes: 1, activeEntries: 1 },
     { totalNodes: 8, activeEntries: 8 },
-    { totalNodes: 1_000, activeEntries: 500 }
+    { totalNodes: 1_000, activeEntries: 500 },
   ])(
     'pins equal-state fanout for $totalNodes nodes and $activeEntries active entries',
     async ({ totalNodes, activeEntries }) => {
@@ -609,21 +700,21 @@ describe('GraphCanvas execution progress updates', () => {
       harness.executionStore.nodeProgressStates = Object.fromEntries(
         Object.entries(harness.progressState).map(([nodeId, progress]) => [
           nodeId,
-          { ...progress }
-        ])
+          { ...progress },
+        ]),
       )
       await nextTick()
 
       expect(harness.workflowStore.nodeToNodeLocatorId).not.toHaveBeenCalled()
       expect(harness.progressWrites).toBe(0)
       expect(mocks.setDirty).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     { totalNodes: 1, activeEntries: 1 },
     { totalNodes: 8, activeEntries: 8 },
-    { totalNodes: 1_000, activeEntries: 500 }
+    { totalNodes: 1_000, activeEntries: 500 },
   ])(
     'pins single-change fanout for $totalNodes nodes and $activeEntries active entries',
     async ({ totalNodes, activeEntries }) => {
@@ -631,13 +722,13 @@ describe('GraphCanvas execution progress updates', () => {
       const clonedProgressState = Object.fromEntries(
         Object.entries(harness.progressState).map(([nodeId, progress]) => [
           nodeId,
-          { ...progress }
-        ])
+          { ...progress },
+        ]),
       )
 
       harness.executionStore.nodeProgressStates = {
         ...clonedProgressState,
-        '1': { ...clonedProgressState['1'], value: 50 }
+        '1': { ...clonedProgressState['1'], value: 50 },
       }
       await nextTick()
 
@@ -645,13 +736,13 @@ describe('GraphCanvas execution progress updates', () => {
       expect(harness.progressWrites).toBe(1)
       expect(harness.progressValues[0]).toBe(0.5)
       expect(mocks.setDirty).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('clears stale progress when an execution entry is removed', async () => {
     const harness = await mountProgressHarness({
       totalNodes: 1,
-      activeEntries: 1
+      activeEntries: 1,
     })
 
     harness.executionStore.nodeProgressStates = {}
@@ -686,8 +777,8 @@ describe('GraphCanvas execution progress updates', () => {
     harness.executionStore.nodeProgressStates = Object.fromEntries(
       Object.entries(harness.progressState).map(([nodeId, progress]) => [
         nodeId,
-        { ...progress }
-      ])
+        { ...progress },
+      ]),
     )
     await nextTick()
 
@@ -702,12 +793,12 @@ describe('GraphCanvas execution progress updates', () => {
     const clonedProgressState = Object.fromEntries(
       Object.entries(harness.progressState).map(([nodeId, progress]) => [
         nodeId,
-        { ...progress }
-      ])
+        { ...progress },
+      ]),
     )
     harness.executionStore.nodeProgressStates = {
       ...clonedProgressState,
-      '1': { ...clonedProgressState['1'], value: 50 }
+      '1': { ...clonedProgressState['1'], value: 50 },
     }
     await nextTick()
 
@@ -723,8 +814,8 @@ describe('GraphCanvas execution progress updates', () => {
     const removedNodeId = String(harness.activeEntries)
     const removedState = Object.fromEntries(
       Object.entries(harness.progressState).filter(
-        ([nodeId]) => nodeId !== removedNodeId
-      )
+        ([nodeId]) => nodeId !== removedNodeId,
+      ),
     )
 
     harness.executionStore.nodeProgressStates = removedState
@@ -749,8 +840,8 @@ describe('GraphCanvas execution progress updates', () => {
         prompt_id: 'job',
         state: 'running',
         value: 25,
-        max: 100
-      }
+        max: 100,
+      },
     }
     await nextTick()
 
@@ -777,7 +868,7 @@ describe('GraphCanvas widget control mode watcher', () => {
       'control_after_generate',
       'fixed',
       () => {},
-      { values: ['fixed'] }
+      { values: ['fixed'] },
     )
     controlWidget[IS_CONTROL_WIDGET] = true
 
@@ -839,7 +930,7 @@ describe('GraphCanvas vue nodes toggle', () => {
   function addComboWidgetNode(graph: LGraph) {
     const node = new LGraphNode('Test node')
     const widget = node.addWidget('combo', 'choice', 'a', () => {}, {
-      values: ['a']
+      values: ['a'],
     })
     graph.add(node)
     return vi.spyOn(widget, 'syncLiveVisibilityOptions')
@@ -855,7 +946,7 @@ describe('GraphCanvas vue nodes toggle', () => {
     const workflow = new ComfyWorkflow({
       path: 'workflows/background.json',
       modified: 0,
-      size: 0
+      size: 0,
     })
     workflow.adoptGraph(background)
     useWorkflowStore().attachWorkflow(workflow, 0)
@@ -897,9 +988,9 @@ describe('GraphCanvas agent dock', () => {
   // to render that slot for the guard to be observable.
   const dockStubs = {
     LiteGraphCanvasSplitterOverlay: {
-      template: '<div><slot name="agent-panel" /></div>'
+      template: '<div><slot name="agent-panel" /></div>',
     },
-    DockedAgentPanel: { template: '<div data-testid="docked-agent-panel" />' }
+    DockedAgentPanel: { template: '<div data-testid="docked-agent-panel" />' },
   }
 
   it('mounts the dock in graph mode', async () => {
@@ -934,9 +1025,35 @@ describe('deployment model options at startup', () => {
     vi.mocked(hasDeploymentLink).mockReturnValue(false)
   })
 
+  it('starts node definitions while the deployment listing is still pending', async () => {
+    vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise(() => {}),
+    )
+
+    await mountGraphCanvas()
+
+    expect(app.setup).not.toHaveBeenCalled()
+    expect(api.prefetchNodeDefs).toHaveBeenCalledOnce()
+  })
+
+  it('waits to start node definitions until a deployment switch reload restores its project', async () => {
+    vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    writeDeploymentSwitchProject({ workspaceId: 'ws-1', projectId: 'p-1' })
+    onTestFinished(forgetDeploymentSwitchProject)
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise(() => {}),
+    )
+
+    await mountGraphCanvas()
+
+    expect(app.setup).not.toHaveBeenCalled()
+    expect(api.prefetchNodeDefs).not.toHaveBeenCalled()
+  })
+
   it.for([
     { listing: 'never answers', answer: () => new Promise<void>(() => {}) },
-    { listing: 'fails', answer: () => Promise.resolve() }
+    { listing: 'fails', answer: () => Promise.resolve() },
   ])(
     'mounts the canvas at once, with no lookup toast, when the listing $listing and this browser last booted on Comfy Cloud',
     async ({ answer }) => {
@@ -950,27 +1067,27 @@ describe('deployment model options at startup', () => {
       expect(store.bootDeployment).toBeNull()
       await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
       expect(getActivePinia()?.state.value.toast?.toasts ?? []).toEqual([])
-    }
+    },
   )
 
   it.for([
     {
       why: 'the page opened from a deployment link, though this browser last booted on Comfy Cloud',
       hint: 'cloud' as const,
-      link: true
+      link: true,
     },
     {
       why: 'this browser last booted on a deployment',
       hint: 'deployment' as const,
-      link: false
-    }
+      link: false,
+    },
   ])(
     'waits for the listing, then shows the lookup toast, when $why',
     async ({ hint, link }) => {
       vi.mocked(readDeploymentHint).mockReturnValue(hint)
       vi.mocked(hasDeploymentLink).mockReturnValue(link)
       vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-        new Promise(() => {})
+        new Promise(() => {}),
       )
 
       await mountGraphCanvas()
@@ -981,11 +1098,11 @@ describe('deployment model options at startup', () => {
       expect(getActivePinia()?.state.value.toast?.toasts).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            title: 'deploymentSwitcher.lookupUnavailable'
-          })
-        ])
+            title: 'deploymentSwitcher.lookupUnavailable',
+          }),
+        ]),
       )
-    }
+    },
   )
 
   describe('when this browser has no hint for the workspace', () => {
@@ -994,7 +1111,7 @@ describe('deployment model options at startup', () => {
       release_id: 'r-1',
       status: 'ready',
       can_start: false,
-      created_at: ''
+      created_at: '',
     } as const
 
     function listingAnswersAt(ms: number, pickedDeploymentId: string | null) {
@@ -1011,18 +1128,18 @@ describe('deployment model options at startup', () => {
               gonePickedDeploymentId: null,
               pickRequired: false,
               goneDefaultDeploymentId: null,
-              buildsVisible: true
+              buildsVisible: true,
             }
             resolve()
           }, ms)
-        })
+        }),
       )
     }
 
     function lookupToasts() {
       const toasts: Toast[] = getActivePinia()?.state.value.toast?.toasts ?? []
       return toasts.filter(
-        (t) => t.title === 'deploymentSwitcher.lookupUnavailable'
+        (t) => t.title === 'deploymentSwitcher.lookupUnavailable',
       )
     }
 
@@ -1032,7 +1149,7 @@ describe('deployment model options at startup', () => {
 
     it('boots on Comfy Cloud models after the short wait, with no toast', async () => {
       vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-        new Promise(() => {})
+        new Promise(() => {}),
       )
 
       await mountGraphCanvas()
@@ -1047,18 +1164,18 @@ describe('deployment model options at startup', () => {
 
     function arrangeLateWorkspaceRunEntry(
       listed: string | null,
-      startupWait = DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
+      startupWait = DEPLOYMENT_LISTING_NO_HINT_WAIT_MS,
     ) {
       listingAnswersAt(startupWait + 2_000, listed)
       const entry = createWorkspaceRunEntry()
       entry.capture(
         new URL(
-          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
-        )
+          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace',
+        ),
       )
       vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
       vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
-        () => entry.isPending
+        () => entry.isPending,
       )
       const previousState: unknown = window.history.state
       const previousCanvas = app.canvas.canvas
@@ -1070,7 +1187,7 @@ describe('deployment model options at startup', () => {
         app.canvas.canvas = canvas
         setRootGraph(new LGraph())
         useWorkflowStore().activeWorkflow = fromPartial({
-          instanceId: 'fallback'
+          instanceId: 'fallback',
         })
       })
       return entry
@@ -1078,7 +1195,7 @@ describe('deployment model options at startup', () => {
 
     it.for([
       { listed: null, attribution: { workspace_target: 'workspace_web' } },
-      { listed: 'dep-1', attribution: undefined }
+      { listed: 'dep-1', attribution: undefined },
     ])(
       'only attributes fallback Runs when the late listing confirms the catalog ($listed)',
       async ({ listed, attribution }) => {
@@ -1093,14 +1210,14 @@ describe('deployment model options at startup', () => {
         await vi.advanceTimersByTimeAsync(2_000)
 
         expect(entry.forRun('fallback', app.rootGraph)).toEqual(attribution)
-      }
+      },
     )
 
     it('attributes the fallback Run when a listing confirms Cloud after the deployment backstop', async () => {
       vi.mocked(readDeploymentHint).mockReturnValue('deployment')
       const entry = arrangeLateWorkspaceRunEntry(
         null,
-        DEPLOYMENT_LISTING_BACKSTOP_MS
+        DEPLOYMENT_LISTING_BACKSTOP_MS,
       )
       const onReady = vi.fn()
       await mountGraphCanvas({}, undefined, { onReady })
@@ -1112,7 +1229,7 @@ describe('deployment model options at startup', () => {
       await vi.advanceTimersByTimeAsync(2_000)
 
       expect(entry.forRun('fallback', app.rootGraph)).toEqual({
-        workspace_target: 'workspace_web'
+        workspace_target: 'workspace_web',
       })
     })
 
@@ -1137,7 +1254,7 @@ describe('deployment model options at startup', () => {
     it.for([
       { hint: 'unknown' as const, picked: null },
       { hint: 'unknown' as const, picked: 'dep-1' },
-      { hint: 'deployment' as const, picked: 'dep-1' }
+      { hint: 'deployment' as const, picked: 'dep-1' },
     ])(
       'keeps a Workspace template pending across fallback boot until a $hint listing selects $picked',
       async ({ hint, picked }) => {
@@ -1151,13 +1268,13 @@ describe('deployment model options at startup', () => {
         vi.spyOn(
           workspaceRunEntry,
           'hasLinkedTemplateNavigation',
-          'get'
+          'get',
         ).mockReturnValue(true)
         vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockReturnValue(
-          true
+          true,
         )
         vi.mocked(app.setup).mockImplementationOnce(async () =>
-          setRootGraph(new LGraph())
+          setRootGraph(new LGraph()),
         )
         if (hint === 'deployment') {
           mocks.runEarlyUrlActionTargets.mockImplementationOnce(async () => {
@@ -1176,17 +1293,17 @@ describe('deployment model options at startup', () => {
 
         expect(store.bootDeployment).toBeNull()
         expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
-          picked ? 0 : 1
+          picked ? 0 : 1,
         )
         expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
-          picked ? 0 : 1
+          picked ? 0 : 1,
         )
-      }
+      },
     )
 
     it.for([
       { answer: 'names a deployment', picked: 'dep-1', toasts: 1 },
-      { answer: 'says Comfy Cloud', picked: null, toasts: 0 }
+      { answer: 'says Comfy Cloud', picked: null, toasts: 0 },
     ])(
       'shows the lookup toast only when a listing that answers late $answer',
       async ({ picked, toasts }) => {
@@ -1200,7 +1317,7 @@ describe('deployment model options at startup', () => {
 
         expect(lookupToasts()).toHaveLength(toasts)
         expect(useDeploymentPickStore().bootDeployment).toBeNull()
-      }
+      },
     )
   })
 
@@ -1209,18 +1326,18 @@ describe('deployment model options at startup', () => {
     async (nextRoute) => {
       const entry = createWorkspaceRunEntry()
       vi.spyOn(workspaceRunEntry, 'leaveRoute').mockImplementation(
-        entry.leaveRoute
+        entry.leaveRoute,
       )
       vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-        new Promise<void>(() => {})
+        new Promise<void>(() => {}),
       )
       const router = await mountGraphCanvas()
       await router.push(
-        '/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
+        '/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace',
       )
 
       entry.capture(
-        new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org')
+        new URL(router.currentRoute.value.fullPath, 'https://cloud.comfy.org'),
       )
       const workflowId = 'workspace-workflow'
       const graph = new LGraph()
@@ -1228,49 +1345,49 @@ describe('deployment model options at startup', () => {
         workflowId,
         graph,
         graphGeneration: 0,
-        deploymentConfirmed: true
+        deploymentConfirmed: true,
       })
 
       await router.replace({ hash: '#root' })
       await router.push({ hash: '#subgraph' })
       expect(entry.forRun(workflowId, graph)).toEqual({
-        workspace_target: 'workspace_web'
+        workspace_target: 'workspace_web',
       })
 
       await router.push({ hash: '#root' })
       expect(entry.forRun(workflowId, graph)).toEqual({
-        workspace_target: 'workspace_web'
+        workspace_target: 'workspace_web',
       })
 
       await router.push(nextRoute)
       expect(entry.forRun(workflowId, graph)).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     {
       bootTarget: 'linked',
       tabChange: 'stay',
-      expected: 'workspace_web'
+      expected: 'workspace_web',
     },
     { bootTarget: 'fallback', tabChange: 'stay', expected: undefined },
     { bootTarget: 'linked', tabChange: 'leave', expected: undefined },
-    { bootTarget: 'linked', tabChange: 'return', expected: undefined }
+    { bootTarget: 'linked', tabChange: 'return', expected: undefined },
   ])(
     'binds attribution only to the startup workflow and boot deployment ($bootTarget, tab: $tabChange)',
     async ({ bootTarget, tabChange, expected }) => {
       const entry = createWorkspaceRunEntry()
       entry.capture(
         new URL(
-          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=linked'
-        )
+          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=linked',
+        ),
       )
       vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
       vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
-        entry.trackStartupWorkflow
+        entry.trackStartupWorkflow,
       )
       vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
-        entry.leaveWorkflow
+        entry.leaveWorkflow,
       )
       const previousState: unknown = window.history.state
       const previousCanvas = app.canvas.canvas
@@ -1285,7 +1402,7 @@ describe('deployment model options at startup', () => {
         app.canvas.canvas = canvas
         setRootGraph(graph)
         workflowStore.activeWorkflow = fromPartial({
-          instanceId: 'startup-workflow'
+          instanceId: 'startup-workflow',
         })
       })
       const pickStore = useDeploymentPickStore()
@@ -1302,37 +1419,37 @@ describe('deployment model options at startup', () => {
       await mountGraphCanvas()
 
       expect(
-        entry.forRun(workflowStore.activeWorkflow?.instanceId, app.rootGraph)
+        entry.forRun(workflowStore.activeWorkflow?.instanceId, app.rootGraph),
       ).toEqual(expected && { workspace_target: expected })
-    }
+    },
   )
 
   function arrangeLinkedTemplate(bootTarget: string) {
     const entry = createWorkspaceRunEntry()
     entry.capture(
       new URL(
-        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=destination&template=linked'
-      )
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=destination&template=linked',
+      ),
     )
     vi.spyOn(
       workspaceRunEntry,
       'hasLinkedTemplateNavigation',
-      'get'
+      'get',
     ).mockReturnValue(true)
     vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
-      entry.canLoadLinkedTemplate
+      entry.canLoadLinkedTemplate,
     )
     const store = useDeploymentPickStore()
     store.bootDeployment = fromPartial({
       deployment_id: bootTarget,
-      release_id: 'old-release'
+      release_id: 'old-release',
     })
     return store
   }
 
   it.for([
     { bootTarget: 'outgoing', reloading: true, templateCalls: 0 },
-    { bootTarget: 'destination', reloading: false, templateCalls: 1 }
+    { bootTarget: 'destination', reloading: false, templateCalls: 1 },
   ])(
     'only opens the linked template in the destination editor ($bootTarget)',
     async ({ bootTarget, reloading, templateCalls }) => {
@@ -1342,10 +1459,10 @@ describe('deployment model options at startup', () => {
       await mountGraphCanvas()
 
       expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
-        templateCalls
+        templateCalls,
       )
       expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(templateCalls)
-    }
+    },
   )
 
   it('keeps the template pending when the booted release differs from the listing', async () => {
@@ -1356,9 +1473,9 @@ describe('deployment model options at startup', () => {
       deployments: [
         fromPartial({
           deployment_id: 'destination',
-          release_id: 'new-release'
-        })
-      ]
+          release_id: 'new-release',
+        }),
+      ],
     })
 
     await mountGraphCanvas()
@@ -1371,13 +1488,13 @@ describe('deployment model options at startup', () => {
     vi.spyOn(
       workspaceRunEntry,
       'hasLinkedTemplateNavigation',
-      'get'
+      'get',
     ).mockReturnValue(true)
     vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockReturnValue(true)
     const store = useDeploymentPickStore()
     const boot = fromPartial<NonNullable<typeof store.bootDeployment>>({
       deployment_id: 'destination',
-      release_id: 'old-release'
+      release_id: 'old-release',
     })
     store.bootDeployment = boot
     const showTemplate = vi.fn()
@@ -1386,12 +1503,12 @@ describe('deployment model options at startup', () => {
         store.state = fromPartial({
           phase: 'ready',
           pickedDeploymentId: boot.deployment_id,
-          deployments: [{ ...boot, release_id: 'new-release' }]
+          deployments: [{ ...boot, release_id: 'new-release' }],
         })
         if (options?.isCurrent?.() === false) return
         showTemplate()
         return { id: 'linked', source: 'default' }
-      }
+      },
     )
 
     await mountGraphCanvas()
@@ -1410,8 +1527,8 @@ describe('deployment model options at startup', () => {
       scenario: 'destination still pending',
       reloading: false,
       newer: 'none',
-      destinationPending: true
-    }
+      destinationPending: true,
+    },
   ])(
     'opens the delayed template only if the fallback is still current ($scenario)',
     async ({ reloading, newer, destinationPending }) => {
@@ -1425,14 +1542,14 @@ describe('deployment model options at startup', () => {
       vi.spyOn(
         workspaceRunEntry,
         'hasLinkedTemplateNavigation',
-        'get'
+        'get',
       ).mockReturnValue(true)
       vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockReturnValue(true)
       let confirmTarget: (reload: boolean) => void = () => {}
       mocks.runEarlyUrlActionTargets.mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           confirmTarget = resolve
-        })
+        }),
       )
 
       const onReady = vi.fn()
@@ -1455,31 +1572,31 @@ describe('deployment model options at startup', () => {
 
       expect(onReady).toHaveBeenCalledOnce()
       expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
-        reloading || destinationPending || newer !== 'none' ? 0 : 1
+        reloading || destinationPending || newer !== 'none' ? 0 : 1,
       )
       expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
-        reloading || destinationPending || newer === 'link' ? 0 : 1
+        reloading || destinationPending || newer === 'link' ? 0 : 1,
       )
-    }
+    },
   )
 
   it('cancels a deferred reload after leaving and returning to the fallback tab', async () => {
     const entry = createWorkspaceRunEntry()
     entry.capture(
       new URL(
-        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked'
-      )
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked',
+      ),
     )
     vi.spyOn(
       workspaceRunEntry,
       'hasLinkedTemplateNavigation',
-      'get'
+      'get',
     ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
     vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
-      entry.trackStartupWorkflow
+      entry.trackStartupWorkflow,
     )
     vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
-      entry.leaveWorkflow
+      entry.leaveWorkflow,
     )
     const previousState: unknown = window.history.state
     onTestFinished(() => window.history.replaceState(previousState, ''))
@@ -1492,7 +1609,7 @@ describe('deployment model options at startup', () => {
     })
     vi.mocked(hasDeploymentLink).mockReturnValue(true)
     vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-      new Promise<void>(() => {})
+      new Promise<void>(() => {}),
     )
     const reload = vi.fn()
     let finishPick = () => {}
@@ -1505,7 +1622,7 @@ describe('deployment model options at startup', () => {
         if (!isCurrent()) return false
         reload()
         return true
-      }
+      },
     )
 
     const onReady = vi.fn()
@@ -1525,30 +1642,30 @@ describe('deployment model options at startup', () => {
   function arrangeDeferredTemplate(entry = createWorkspaceRunEntry()) {
     entry.capture(
       new URL(
-        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked'
-      )
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked',
+      ),
     )
     vi.spyOn(
       workspaceRunEntry,
       'hasLinkedTemplateNavigation',
-      'get'
+      'get',
     ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
     vi.spyOn(
       workspaceRunEntry,
       'hasTemplateOnlyLaunch',
-      'get'
+      'get',
     ).mockImplementation(() => entry.hasTemplateOnlyLaunch)
     vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
-      entry.canLoadLinkedTemplate
+      entry.canLoadLinkedTemplate,
     )
     vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
-      () => entry.isPending
+      () => entry.isPending,
     )
     vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
-      entry.trackStartupWorkflow
+      entry.trackStartupWorkflow,
     )
     vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
-      entry.leaveWorkflow
+      entry.leaveWorkflow,
     )
     vi.spyOn(workspaceRunEntry, 'close').mockImplementation(entry.close)
     const previousState: unknown = window.history.state
@@ -1565,7 +1682,7 @@ describe('deployment model options at startup', () => {
     })
     vi.mocked(hasDeploymentLink).mockReturnValue(true)
     vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-      new Promise<void>(() => {})
+      new Promise<void>(() => {}),
     )
     return () => {
       const fallback = workflows.activeWorkflow
@@ -1629,7 +1746,7 @@ describe('deployment model options at startup', () => {
       phase: 'ready',
       pickedDeploymentId: null,
       deployments: [],
-      buildsVisible: true
+      buildsVisible: true,
     })
     mocks.runUrlActionLoaders.mockResolvedValueOnce(true)
 
@@ -1659,7 +1776,7 @@ describe('deployment model options at startup', () => {
 
     const toasts: Toast[] = getActivePinia()?.state.value.toast?.toasts ?? []
     expect(toasts.map((toast) => toast.title)).not.toContain(
-      'deploymentSwitcher.lookupUnavailable'
+      'deploymentSwitcher.lookupUnavailable',
     )
   })
 
@@ -1667,13 +1784,13 @@ describe('deployment model options at startup', () => {
     arrangeDeferredTemplate()
     const reload = vi.spyOn(window.location, 'reload').mockReturnValue()
     const router = await mountGraphCanvas({}, undefined, {
-      initialPath: '/?deployment=standard&template=linked'
+      initialPath: '/?deployment=standard&template=linked',
     })
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
     const toasts = (): Toast[] =>
       getActivePinia()?.state.value.toast?.toasts ?? []
     const lookupToast = toasts().find(
-      (toast) => toast.title === 'deploymentSwitcher.lookupUnavailable'
+      (toast) => toast.title === 'deploymentSwitcher.lookupUnavailable',
     )
     const [action] = lookupToast?.actions ?? []
     expect(action).toBeDefined()
@@ -1693,7 +1810,7 @@ describe('deployment model options at startup', () => {
       phase: 'ready',
       pickedDeploymentId: null,
       deployments: [],
-      buildsVisible: true
+      buildsVisible: true,
     })
     let completeDownload = () => {}
     const download = new Promise<void>((resolve) => {
@@ -1706,11 +1823,11 @@ describe('deployment model options at startup', () => {
         const ready = options?.isReady?.() !== false
         mayActivate(ready)
         return ready ? { id: 'linked', source: 'default' } : undefined
-      }
+      },
     )
 
     const router = await mountGraphCanvas({}, undefined, {
-      initialPath: '/?deployment=standard&template=linked'
+      initialPath: '/?deployment=standard&template=linked',
     })
     await router.push('/?deployment=another&template=newer')
     completeDownload()
@@ -1726,8 +1843,8 @@ describe('deployment model options at startup', () => {
       const entry = createWorkspaceRunEntry()
       entry.capture(
         new URL(
-          `https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&${query}`
-        )
+          `https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&${query}`,
+        ),
       )
       arrangeDeferredTemplate(entry)
       vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
@@ -1737,7 +1854,7 @@ describe('deployment model options at startup', () => {
         phase: 'ready',
         pickedDeploymentId: null,
         deployments: [],
-        buildsVisible: true
+        buildsVisible: true,
       })
       const replacement = new LGraph()
       mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
@@ -1745,7 +1862,7 @@ describe('deployment model options at startup', () => {
           const graph = new LGraph()
           const template = fromPartial<LoadedComfyWorkflow>({
             instanceId: 'template',
-            graph
+            graph,
           })
           setRootGraph(graph)
           const workflows = useWorkflowStore()
@@ -1754,20 +1871,20 @@ describe('deployment model options at startup', () => {
           await Promise.resolve()
           workflows.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
             instanceId: template.instanceId,
-            graph: replacement
+            graph: replacement,
           })
           setRootGraph(replacement)
           return { id: 'linked', source: 'default' }
-        }
+        },
       )
 
       await mountGraphCanvas({}, undefined, {
-        initialPath: `/?${query}`
+        initialPath: `/?${query}`,
       })
 
       expect(useWorkflowStore().activeWorkflow?.instanceId).toBe('template')
       expect(entry.forRun('template', replacement)).toBeUndefined()
-    }
+    },
   )
 
   it('cancels the deferred template after Back even if Forward restores the launch query', async () => {
@@ -1788,11 +1905,11 @@ describe('deployment model options at startup', () => {
         await download
         mayActivate(options?.isReady?.() !== false)
         return undefined
-      }
+      },
     )
 
     const router = await mountGraphCanvas({}, undefined, {
-      initialPath: '/?deployment=standard&template=linked&settings=About'
+      initialPath: '/?deployment=standard&template=linked&settings=About',
     })
     mocks.clearLinkedTemplateRetry.mockImplementation(async () => {
       const { query, hash } = router.currentRoute.value
@@ -1810,12 +1927,12 @@ describe('deployment model options at startup', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(mocks.runUrlActionLoaders).toHaveBeenCalledExactlyOnceWith({
-      skipStartupTargets: true
+      skipStartupTargets: true,
     })
     expect(mayActivate).toHaveBeenCalledExactlyOnceWith(false)
     expect(router.currentRoute.value.query).toEqual({ settings: 'About' })
     expect(window.history.state).toEqual(
-      expect.objectContaining({ workspaceRunEntryConsumed: true })
+      expect.objectContaining({ workspaceRunEntryConsumed: true }),
     )
   })
 
@@ -1824,7 +1941,7 @@ describe('deployment model options at startup', () => {
     timeOutDeploymentSelection()
     const launchPath = '/?deployment=standard&template=linked&settings=About'
     const router = await mountGraphCanvas({}, undefined, {
-      initialPath: launchPath
+      initialPath: launchPath,
     })
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
     await router.replace('/')
@@ -1861,7 +1978,7 @@ describe('deployment model options at startup', () => {
     expect(router.currentRoute.value.query).toEqual({ settings: 'About' })
     expect(mocks.loadTemplateFromUrlIfPresent).not.toHaveBeenCalled()
     expect(mocks.runUrlActionLoaders).toHaveBeenCalledExactlyOnceWith({
-      skipStartupTargets: true
+      skipStartupTargets: true,
     })
   })
 
@@ -1869,8 +1986,8 @@ describe('deployment model options at startup', () => {
     const entry = createWorkspaceRunEntry()
     entry.capture(
       new URL(
-        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&template=linked'
-      )
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&template=linked',
+      ),
     )
     arrangeDeferredTemplate(entry)
     useDeploymentPickStore().bootDeployment = null
@@ -1884,10 +2001,10 @@ describe('deployment model options at startup', () => {
         await download
         mayActivate(options?.isReady?.() !== false, deferCleanup)
         return undefined
-      }
+      },
     )
     const router = await mountGraphCanvas({}, undefined, {
-      initialPath: '/?template=linked'
+      initialPath: '/?template=linked',
     })
 
     await router.replace('/?template=other')
@@ -1933,7 +2050,7 @@ describe('deployment model options at startup', () => {
         const current = isCurrent()
         observedOwnership(current)
         return current
-      }
+      },
     )
 
     await mountAfterDeploymentWait()
@@ -1947,11 +2064,11 @@ describe('deployment model options at startup', () => {
     vi.spyOn(
       workspaceRunEntry,
       'hasLinkedTemplateNavigation',
-      'get'
+      'get',
     ).mockReturnValue(true)
     vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockReturnValue(false)
     useDeploymentPickStore().bootDeployment = fromPartial({
-      deployment_id: 'original'
+      deployment_id: 'original',
     })
     mocks.runUrlActionLoaders.mockImplementationOnce(async () => {
       mocks.hasRetryableDeploymentLink.mockReturnValue(true)
@@ -1970,23 +2087,23 @@ describe('deployment model options at startup', () => {
       const entry = createWorkspaceRunEntry()
       entry.capture(
         new URL(
-          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked'
-        )
+          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked',
+        ),
       )
       vi.spyOn(
         workspaceRunEntry,
         'hasLinkedTemplateNavigation',
-        'get'
+        'get',
       ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
       vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
-        entry.canLoadLinkedTemplate
+        entry.canLoadLinkedTemplate,
       )
       vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
       vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
-        entry.trackStartupWorkflow
+        entry.trackStartupWorkflow,
       )
       vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
-        entry.leaveWorkflow
+        entry.leaveWorkflow,
       )
 
       const previousState: unknown = window.history.state
@@ -1999,7 +2116,7 @@ describe('deployment model options at startup', () => {
       const pickStore = useDeploymentPickStore()
       vi.mocked(hasDeploymentLink).mockReturnValue(true)
       vi.spyOn(pickStore, 'loadOnce').mockReturnValue(
-        new Promise<void>(() => {})
+        new Promise<void>(() => {}),
       )
       vi.mocked(app.setup).mockImplementationOnce(async (canvas) => {
         app.canvas.canvas = canvas
@@ -2023,7 +2140,7 @@ describe('deployment model options at startup', () => {
           const graph = new LGraph()
           const template = fromPartial<LoadedComfyWorkflow>({
             instanceId: 'template',
-            graph
+            graph,
           })
           setRootGraph(graph)
           workflowStore.activeWorkflow = template
@@ -2034,7 +2151,7 @@ describe('deployment model options at startup', () => {
             workflowStore.activeWorkflow = fromPartial({ instanceId: 'other' })
           }
           return { id: 'linked', source: 'default' }
-        }
+        },
       )
 
       await mountGraphCanvas()
@@ -2045,14 +2162,16 @@ describe('deployment model options at startup', () => {
           ? 'template'
           : tabChoice === 'after-activation'
             ? 'other'
-            : 'fallback'
+            : 'fallback',
       )
       expect(
-        entry.forRun(workflowStore.activeWorkflow?.instanceId, app.rootGraph)
+        entry.forRun(workflowStore.activeWorkflow?.instanceId, app.rootGraph),
       ).toEqual(
-        tabChoice === 'stay' ? { workspace_target: 'workspace_web' } : undefined
+        tabChoice === 'stay'
+          ? { workspace_target: 'workspace_web' }
+          : undefined,
       )
-    }
+    },
   )
 
   it('waits for the deployment before constructing workflow widgets', async () => {
@@ -2089,7 +2208,7 @@ describe('deployment model options at startup', () => {
       expect(app.setup).not.toHaveBeenCalled()
       expect(mocks.initializeWorkflow).not.toHaveBeenCalled()
       expect(getActivePinia()?.state.value.toast?.toasts ?? []).toEqual([])
-    }
+    },
   )
 
   it.for([true, false])(
@@ -2100,7 +2219,7 @@ describe('deployment model options at startup', () => {
       vi.spyOn(store, 'loadOnce').mockReturnValue(
         new Promise<void>((resolve) => {
           finishListing = resolve
-        })
+        }),
       )
       const complete = vi.spyOn(bootstrapTracer, 'complete')
       await mountGraphCanvas()
@@ -2119,15 +2238,15 @@ describe('deployment model options at startup', () => {
       expect(useWorkspaceStore().spinner).toBe(false)
       expect(complete).not.toHaveBeenCalled()
       expect(app.setup).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     { name: 'immediate', remount: () => mountGraphCanvas() },
     {
       name: 'after a Vue flush',
-      remount: () => nextTick().then(() => mountGraphCanvas())
-    }
+      remount: () => nextTick().then(() => mountGraphCanvas()),
+    },
   ])(
     'lets the replacement editor finish startup: $name',
     async ({ remount }) => {
@@ -2136,13 +2255,13 @@ describe('deployment model options at startup', () => {
       vi.spyOn(store, 'loadOnce').mockReturnValue(
         new Promise<void>((resolve) => {
           finishListing = resolve
-        })
+        }),
       )
       let finishSetup = () => {}
       vi.mocked(app.setup).mockReturnValue(
         new Promise<void>((resolve) => {
           finishSetup = resolve
-        })
+        }),
       )
       const complete = vi.spyOn(bootstrapTracer, 'complete')
       await mountGraphCanvas()
@@ -2163,7 +2282,7 @@ describe('deployment model options at startup', () => {
       expect(useWorkspaceStore().spinner).toBe(false)
       expect(complete).toHaveBeenCalledExactlyOnceWith('completed', undefined)
       expect(mocks.initializeWorkflow).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('boots on Comfy Cloud models with a Reload toast after a failed lookup', async () => {
@@ -2175,15 +2294,15 @@ describe('deployment model options at startup', () => {
     expect(store.bootDeployment).toBeNull()
     const toasts: Toast[] = getActivePinia()?.state.value.toast?.toasts ?? []
     const toast = toasts.find(
-      (t) => t.title === 'deploymentSwitcher.lookupUnavailable'
+      (t) => t.title === 'deploymentSwitcher.lookupUnavailable',
     )
     expect(toast).toMatchObject({
       kind: 'error',
       description: 'deploymentSwitcher.lookupUnavailableDetail',
       duration: Number.POSITIVE_INFINITY,
       actions: [
-        { label: 'deploymentSwitcher.reload', onClick: expect.any(Function) }
-      ]
+        { label: 'deploymentSwitcher.reload', onClick: expect.any(Function) },
+      ],
     })
     toast?.actions[0]?.onClick()
     expect(reload).toHaveBeenCalledOnce()
@@ -2195,7 +2314,7 @@ describe('deployment model options at startup', () => {
       release_version: 1,
       status: 'ready',
       can_start: false,
-      created_at: ''
+      created_at: '',
     }
     await nextTick()
     expect(app.setup).toHaveBeenCalledOnce()
@@ -2214,16 +2333,42 @@ describe('deployment model options at startup', () => {
   it('does not wait for a deployment lookup on a local build', async () => {
     distribution.isCloud = false
     vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     await mountGraphCanvas()
     expect(app.setup).toHaveBeenCalledOnce()
     expect(useDeploymentPickStore().loadOnce).not.toHaveBeenCalled()
   })
 
+  async function mountWithUnansweredProjects(type: 'personal' | 'team') {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-1',
+      activeWorkspace: { id: 'ws-1', type },
+    })
+    vi.spyOn(projectsApi, 'list').mockReturnValue(new Promise(() => {}))
+    void useProjectsStore().load()
+    await mountGraphCanvas()
+  }
+
+  it('loads extensions without waiting for projects in a personal workspace', async () => {
+    await mountWithUnansweredProjects('personal')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(loadExtensions).toHaveBeenCalledOnce()
+  })
+
+  it('holds extensions back briefly in a team workspace', async () => {
+    await mountWithUnansweredProjects('team')
+    await vi.advanceTimersByTimeAsync(BOOT_PROJECT_WAIT_MS - 1)
+    expect(loadExtensions).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(loadExtensions).toHaveBeenCalledOnce()
+  })
+
   it('boots on Comfy Cloud models if the deployment lookup never settles', async () => {
     vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     await mountGraphCanvas()
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS - 1)
@@ -2233,9 +2378,9 @@ describe('deployment model options at startup', () => {
       expect.arrayContaining([
         expect.objectContaining({
           kind: 'error',
-          title: 'deploymentSwitcher.lookupUnavailable'
-        })
-      ])
+          title: 'deploymentSwitcher.lookupUnavailable',
+        }),
+      ]),
     )
     expect(useDeploymentPickStore().bootDeployment).toBeNull()
     await vi.waitFor(() => expect(app.setup).toHaveBeenCalledOnce())
@@ -2246,8 +2391,8 @@ describe('deployment model options at startup', () => {
     const entry = createWorkspaceRunEntry()
     entry.capture(
       new URL(
-        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
-      )
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace',
+      ),
     )
     const bind = vi
       .spyOn(workspaceRunEntry, 'bind')
@@ -2256,7 +2401,7 @@ describe('deployment model options at startup', () => {
       .spyOn(window.history, 'replaceState')
       .mockImplementation(() => {})
     vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
-      new Promise<void>(() => {})
+      new Promise<void>(() => {}),
     )
     const instanceId = 'workspace-workflow'
     vi.mocked(app.setup).mockImplementation(async (canvas) => {
@@ -2272,7 +2417,7 @@ describe('deployment model options at startup', () => {
     expect(useDeploymentPickStore().bootDeployment).toBeNull()
     expect(replaceHistory).toHaveBeenCalledWith(
       expect.objectContaining({ workspaceRunEntryConsumed: true }),
-      ''
+      '',
     )
     expect(entry.forRun(instanceId, app.rootGraph)).toBeUndefined()
   })
@@ -2287,7 +2432,7 @@ describe('deployment model options at startup', () => {
       release_version: 1,
       status: 'ready',
       can_start: false,
-      created_at: ''
+      created_at: '',
     } as const
     vi.spyOn(store, 'loadOnce').mockReturnValue(
       new Promise<void>((resolve) => {
@@ -2295,7 +2440,7 @@ describe('deployment model options at startup', () => {
           store.bootDeployment = deployment
           resolve()
         }, 3_000)
-      })
+      }),
     )
     let bootedOn: unknown = 'not booted'
     vi.mocked(app.setup).mockImplementation(async () => {
@@ -2320,22 +2465,22 @@ describe('deployment model options at startup', () => {
 describe('GraphCanvas project switcher placement', () => {
   const overlayStubs = {
     LiteGraphCanvasSplitterOverlay: {
-      template: '<div><slot name="workflow-tabs" /></div>'
+      template: '<div><slot name="workflow-tabs" /></div>',
     },
     ProjectSwitcher: {
       props: ['showDivider'],
       template:
-        '<div data-testid="project-switcher-stub" :data-show-divider="String(showDivider)" />'
+        '<div data-testid="project-switcher-stub" :data-show-divider="String(showDivider)" />',
     },
     WorkflowTabs: {
-      template: '<div data-testid="workflow-tabs-stub" />'
-    }
+      template: '<div data-testid="workflow-tabs-stub" />',
+    },
   }
 
   async function mountWithPlacement({
     position,
     available,
-    focusMode = false
+    focusMode = false,
   }: {
     position: 'Topbar' | 'Sidebar'
     available: boolean
@@ -2358,7 +2503,7 @@ describe('GraphCanvas project switcher placement', () => {
     expect(row).toContainElement(screen.getByTestId('project-switcher-stub'))
     expect(screen.getByTestId('project-switcher-stub')).toHaveAttribute(
       'data-show-divider',
-      'true'
+      'true',
     )
     expect(row).toContainElement(screen.getByTestId('workflow-tabs-stub'))
   })
@@ -2370,7 +2515,7 @@ describe('GraphCanvas project switcher placement', () => {
     expect(row).toContainElement(screen.getByTestId('project-switcher-stub'))
     expect(screen.getByTestId('project-switcher-stub')).toHaveAttribute(
       'data-show-divider',
-      'false'
+      'false',
     )
     expect(screen.queryByTestId('topbar-workflow-tabs')).not.toBeInTheDocument()
     expect(screen.queryByTestId('workflow-tabs-stub')).not.toBeInTheDocument()
@@ -2380,11 +2525,11 @@ describe('GraphCanvas project switcher placement', () => {
     await mountWithPlacement({ position: 'Sidebar', available: false })
 
     expect(
-      screen.queryByTestId('topbar-project-switcher')
+      screen.queryByTestId('topbar-project-switcher'),
     ).not.toBeInTheDocument()
     expect(screen.queryByTestId('topbar-workflow-tabs')).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('project-switcher-stub')
+      screen.queryByTestId('project-switcher-stub'),
     ).not.toBeInTheDocument()
   })
 
@@ -2393,7 +2538,7 @@ describe('GraphCanvas project switcher placement', () => {
       LiteGraphCanvasSplitterOverlay:
         overlayStubs.LiteGraphCanvasSplitterOverlay,
       ProjectSwitcher: false,
-      WorkflowTabs: overlayStubs.WorkflowTabs
+      WorkflowTabs: overlayStubs.WorkflowTabs,
     })
 
     expect(screen.getByTestId('topbar-workflow-tabs')).toBeInTheDocument()
@@ -2404,16 +2549,67 @@ describe('GraphCanvas project switcher placement', () => {
     await mountWithPlacement({
       position: 'Topbar',
       available: true,
-      focusMode: true
+      focusMode: true,
     })
 
     expect(screen.queryByTestId('topbar-workflow-tabs')).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('topbar-project-switcher')
+      screen.queryByTestId('topbar-project-switcher'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('project-switcher-stub')
+      screen.queryByTestId('project-switcher-stub'),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('GraphCanvas run error diagnostics', () => {
+  it('flags the node errors recorded on the graph shown when it mounts', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Errored node')
+    graph.add(node)
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
+      [String(node.id)]: nodeError([validationError('required_input_missing')]),
+    })
+    useCanvasStore().currentGraph = graph
+
+    await mountGraphCanvas()
+
+    expect(node.has_errors).toBe(true)
+  })
+
+  it('closes the error overlay when the canvas shows another root graph', async () => {
+    await mountGraphCanvas()
+    const errored = new LGraph()
+    useCanvasStore().currentGraph = errored
+    await nextTick()
+    useErrorOverlayStore().showErrorOverlay(toRootGraphId(errored.id))
+
+    useCanvasStore().currentGraph = new LGraph()
+    await nextTick()
+    useCanvasStore().currentGraph = errored
+    await nextTick()
+
+    expect(
+      useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(errored.id)),
+    ).toBe(false)
+  })
+
+  it("keeps a background root graph's overlay open for when the user returns", async () => {
+    await mountGraphCanvas()
+    const background = new LGraph()
+    const viewed = new LGraph()
+    useCanvasStore().currentGraph = viewed
+    await nextTick()
+
+    useErrorOverlayStore().showErrorOverlay(toRootGraphId(background.id))
+    useCanvasStore().currentGraph = background
+    await nextTick()
+
+    expect(
+      useErrorOverlayStore().isErrorOverlayOpenFor(
+        toRootGraphId(background.id),
+      ),
+    ).toBe(true)
   })
 })
 
@@ -2421,20 +2617,20 @@ describe('GraphCanvas Comfy menu placement', () => {
   const placementStubs = {
     LiteGraphCanvasSplitterOverlay: {
       template:
-        '<div><slot name="workflow-tabs" /><slot name="side-toolbar" /></div>'
+        '<div><slot name="workflow-tabs" /><slot name="side-toolbar" /></div>',
     },
     SideToolbar: {
       props: ['hideMenuButton'],
       template:
-        '<div data-testid="side-toolbar-stub" :data-hide-menu-button="String(hideMenuButton)" />'
-    }
+        '<div data-testid="side-toolbar-stub" :data-hide-menu-button="String(hideMenuButton)" />',
+    },
   }
 
   async function mountWithLayout({
     location = 'left',
     style = 'connected',
     tabs = 'Topbar',
-    pickingNodes = false
+    pickingNodes = false,
   }: {
     location?: 'left' | 'right'
     style?: 'connected' | 'floating'
@@ -2453,27 +2649,27 @@ describe('GraphCanvas Comfy menu placement', () => {
     await mountWithLayout()
 
     expect(screen.getByTestId('topbar-workflow-tabs')).toContainElement(
-      screen.getByTestId('topbar-comfy-menu-corner')
+      screen.getByTestId('topbar-comfy-menu-corner'),
     )
     expect(screen.getByTestId('side-toolbar-stub')).toHaveAttribute(
       'data-hide-menu-button',
-      'true'
+      'true',
     )
   })
 
   it.for([
     { layout: 'a floating sidebar', style: 'floating' as const },
     { layout: 'a sidebar on the right', location: 'right' as const },
-    { layout: 'workflow tabs in the sidebar', tabs: 'Sidebar' as const }
+    { layout: 'workflow tabs in the sidebar', tabs: 'Sidebar' as const },
   ])('keeps the menu in the sidebar with $layout', async (layout) => {
     await mountWithLayout(layout)
 
     expect(
-      screen.queryByTestId('topbar-comfy-menu-corner')
+      screen.queryByTestId('topbar-comfy-menu-corner'),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('side-toolbar-stub')).toHaveAttribute(
       'data-hide-menu-button',
-      'false'
+      'false',
     )
   })
 

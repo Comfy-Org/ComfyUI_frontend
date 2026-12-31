@@ -10,19 +10,19 @@ import type {
   WebSession,
   WebSessionCommandResult,
   WebSessionFailure,
-  WebSessionResult
+  WebSessionResult,
 } from './sessionContracts'
 import type { WebSessionOptions } from './webSession'
 import {
   createWebSession,
   deleteWebSession,
-  readWebSession
+  readWebSession,
 } from './webSession'
 
 export interface RememberedLogin {
   /** The remembered Comfy user ID, null if absent, or undefined if unavailable. */
   currentUserId: (
-    sessionUserId: string | null
+    sessionUserId: string | null,
   ) => Promise<string | null | undefined>
   /** Null when the provider has no usable login; a throw is transient. */
   getProof: () => Promise<string | null>
@@ -110,7 +110,7 @@ const signOutLocally: WebSessionIdentityEffect = { type: 'sign_out_locally' }
 
 function signOutDifferentLogin(
   session: WebSession,
-  rememberedUserId: string | null
+  rememberedUserId: string | null,
 ): WebSessionIdentityEffect[] {
   return rememberedUserId !== null && rememberedUserId !== session.user.id
     ? [signOutLocally]
@@ -120,33 +120,33 @@ function signOutDifferentLogin(
 function settleSignedIn(
   session: WebSession,
   rememberedUserId: string | null,
-  outcome: 'signed_in' | 'restored'
+  outcome: 'signed_in' | 'restored',
 ): WebSessionIdentityTransition {
   return {
     state: { phase: 'signed_in', session },
     effects: [
       ...signOutDifferentLogin(session, rememberedUserId),
-      { type: 'report', outcome }
-    ]
+      { type: 'report', outcome },
+    ],
   }
 }
 
 function settleSignedOut(
-  outcome: SignedOutOutcome
+  outcome: SignedOutOutcome,
 ): WebSessionIdentityTransition {
   return {
     state: { phase: 'signed_out', outcome },
     effects: [
       ...(outcome === 'revoked' ? [signOutLocally] : []),
-      { type: 'report', outcome }
-    ]
+      { type: 'report', outcome },
+    ],
   }
 }
 
 function waitToRetry(failures: number): WebSessionIdentityTransition {
   return {
     state: { phase: 'retry_wait', failures },
-    effects: [{ type: 'schedule_retry', failures }]
+    effects: [{ type: 'schedule_retry', failures }],
   }
 }
 
@@ -157,7 +157,7 @@ function isNoLiveSession(failure: WebSessionFailure): boolean {
 function applyReadAnswered(
   failures: number,
   result: WebSessionResult,
-  rememberedUserId: string | null
+  rememberedUserId: string | null,
 ): WebSessionIdentityTransition {
   if (result.status === 'ok') {
     return settleSignedIn(result.session, rememberedUserId, 'signed_in')
@@ -168,14 +168,14 @@ function applyReadAnswered(
   if (rememberedUserId === null) return settleSignedOut('signed_out')
   return {
     state: { phase: 'restoring', failures },
-    effects: [{ type: 'restore', expectedUserId: rememberedUserId }]
+    effects: [{ type: 'restore', expectedUserId: rememberedUserId }],
   }
 }
 
 function applyRestoreAnswered(
   failures: number,
   result: WebSessionResult,
-  rememberedUserId: string | null
+  rememberedUserId: string | null,
 ): WebSessionIdentityTransition {
   if (result.status === 'ok') {
     return settleSignedIn(result.session, rememberedUserId, 'restored')
@@ -187,21 +187,21 @@ function applyRestoreAnswered(
 
 function leaveAccount(
   outcome: SignedOutOutcome,
-  effects: readonly WebSessionIdentityEffect[] = []
+  effects: readonly WebSessionIdentityEffect[] = [],
 ): WebSessionIdentityTransition {
   return {
     state: { phase: 'signed_out', outcome },
     effects: [
       { type: 'account_changed', change: { reason: 'signed_out', outcome } },
-      ...effects
-    ]
+      ...effects,
+    ],
   }
 }
 
 function replaceSession(
   held: WebSession,
   session: WebSession,
-  effects: readonly WebSessionIdentityEffect[] = []
+  effects: readonly WebSessionIdentityEffect[] = [],
 ): WebSessionIdentityTransition {
   const state: WebSessionIdentityState = { phase: 'signed_in', session }
   if (session.user.id === held.user.id) return { state, effects }
@@ -209,8 +209,8 @@ function replaceSession(
     state,
     effects: [
       ...effects,
-      { type: 'account_changed', change: { reason: 'user_changed', session } }
-    ]
+      { type: 'account_changed', change: { reason: 'user_changed', session } },
+    ],
   }
 }
 
@@ -220,13 +220,13 @@ function observeWhileSignedIn(
   result: WebSessionResult,
   rememberedUserId: string | null,
   restored: boolean,
-  ownRead: boolean
+  ownRead: boolean,
 ): WebSessionIdentityTransition {
   if (result.status === 'ok') {
     return replaceSession(
       state.session,
       result.session,
-      signOutDifferentLogin(result.session, rememberedUserId)
+      signOutDifferentLogin(result.session, rememberedUserId),
     )
   }
   if (result.retryable) return { state, effects: [] }
@@ -235,7 +235,7 @@ function observeWhileSignedIn(
       'revoked',
       ownRead
         ? [signOutLocally, { type: 'report_signed_out_remotely' }]
-        : [signOutLocally]
+        : [signOutLocally],
     )
   }
   if (restored) return leaveAccount('restore_failed')
@@ -243,13 +243,13 @@ function observeWhileSignedIn(
   if (rememberedUserId === null) return leaveAccount('signed_out')
   return {
     state,
-    effects: [{ type: 'restore', expectedUserId: rememberedUserId }]
+    effects: [{ type: 'restore', expectedUserId: rememberedUserId }],
   }
 }
 
 function transitionSignedIn(
   state: Extract<WebSessionIdentityState, { phase: 'signed_in' }>,
-  event: WebSessionIdentityEvent
+  event: WebSessionIdentityEvent,
 ): WebSessionIdentityTransition {
   switch (event.type) {
     case 'session_observed':
@@ -258,7 +258,7 @@ function transitionSignedIn(
         event.result,
         event.rememberedUserId,
         false,
-        event.from === 'this_tab'
+        event.from === 'this_tab',
       )
     case 'restore_answered':
       return observeWhileSignedIn(
@@ -266,7 +266,7 @@ function transitionSignedIn(
         event.result,
         event.rememberedUserId,
         true,
-        true
+        true,
       )
     case 'session_created':
       return replaceSession(state.session, event.session)
@@ -286,14 +286,14 @@ type SettlingState = Exclude<
 
 function transitionRestoring(
   state: Extract<SettlingState, { readonly failures: number }>,
-  event: WebSessionIdentityEvent
+  event: WebSessionIdentityEvent,
 ): WebSessionIdentityTransition {
   switch (event.type) {
     case 'restore_answered':
       return applyRestoreAnswered(
         state.failures,
         event.result,
-        event.rememberedUserId
+        event.rememberedUserId,
       )
     case 'proof_missing':
       return settleSignedOut('restore_failed')
@@ -307,7 +307,7 @@ function transitionRestoring(
 
 function transitionBoot(
   state: SettlingState,
-  event: WebSessionIdentityEvent
+  event: WebSessionIdentityEvent,
 ): WebSessionIdentityTransition {
   switch (state.phase) {
     case 'reading':
@@ -316,7 +316,7 @@ function transitionBoot(
         ? applyReadAnswered(
             state.failures,
             event.result,
-            event.rememberedUserId
+            event.rememberedUserId,
           )
         : { state, effects: [] }
     case 'retry_wait':
@@ -332,7 +332,7 @@ function transitionBoot(
 
 function transitionSettling(
   state: SettlingState,
-  event: WebSessionIdentityEvent
+  event: WebSessionIdentityEvent,
 ): WebSessionIdentityTransition {
   switch (event.type) {
     case 'session_observed': {
@@ -343,20 +343,20 @@ function transitionSettling(
       if (result.status !== 'ok' || !adoptable) return { state, effects: [] }
       return {
         state: { phase: 'signed_in', session: result.session },
-        effects: signOutDifferentLogin(result.session, event.rememberedUserId)
+        effects: signOutDifferentLogin(result.session, event.rememberedUserId),
       }
     }
     case 'session_created':
       return {
         state: { phase: 'signed_in', session: event.session },
-        effects: []
+        effects: [],
       }
     case 'sign_out_requested':
       return state.phase === 'signed_out'
         ? { state, effects: [] }
         : {
             state: { phase: 'signed_out', outcome: 'signed_out' },
-            effects: [signOutLocally]
+            effects: [signOutLocally],
           }
     default:
       return transitionBoot(state, event)
@@ -366,14 +366,14 @@ function transitionSettling(
 /** Pure: an event that means nothing in the current phase changes nothing. */
 export function transitionWebSessionIdentity(
   state: WebSessionIdentityState,
-  event: WebSessionIdentityEvent
+  event: WebSessionIdentityEvent,
 ): WebSessionIdentityTransition {
   switch (state.phase) {
     case 'idle':
       if (event.type === 'session_created') {
         return {
           state: { phase: 'signed_in', session: event.session },
-          effects: []
+          effects: [],
         }
       }
       return event.type === 'boot'
@@ -412,12 +412,12 @@ export interface WebSessionIdentityOptions {
   readonly onSignedOutRemotely?: (event: { readonly origin: string }) => void
   /** The host drops pending actions and user-scoped state here. */
   readonly onAccountChanged?: (
-    change: WebSessionAccountChange & { readonly epoch: number }
+    change: WebSessionAccountChange & { readonly epoch: number },
   ) => void
   /** Reports a remembered-login sign-out that failed after an account change. */
   readonly onLocalSignOutFailed?: (
     error: unknown,
-    context: { readonly epoch: number }
+    context: { readonly epoch: number },
   ) => void
   readonly heartbeat?: WebSessionHeartbeatOptions
   readonly schedule?: ScheduleRetry
@@ -434,7 +434,7 @@ export interface WebSessionIdentity {
   /** Only after an interactive sign-in; a token refresh must never call it. */
   signedIn: (
     getProof: () => Promise<string>,
-    options?: { readonly expectedUserId?: string }
+    options?: { readonly expectedUserId?: string },
   ) => Promise<WebSessionResult>
   signOut: () => Promise<WebSessionCommandResult>
   /**
@@ -463,18 +463,18 @@ const zSharedResult = z.discriminatedUnion('status', [
         name: z.string().optional(),
         emailVerified: z.boolean(),
         signInProvider: z.string().optional(),
-        hasPersonalWorkspace: z.boolean().optional()
+        hasPersonalWorkspace: z.boolean().optional(),
       }),
       csrfToken: z.string(),
       expiresAt: z.number(),
-      absoluteExpiresAt: z.number()
-    })
+      absoluteExpiresAt: z.number(),
+    }),
   }),
   z.object({
     status: z.literal('error'),
     code: z.literal('SESSION_REVOKED'),
-    retryable: z.literal(false)
-  })
+    retryable: z.literal(false),
+  }),
 ])
 
 /**
@@ -484,7 +484,7 @@ const zSharedResult = z.discriminatedUnion('status', [
  */
 const zSharedMessage = z.object({
   from: z.enum(['heartbeat', 'sign_in', 'sign_out']),
-  result: zSharedResult
+  result: zSharedResult,
 })
 
 type SharedFrom = z.infer<typeof zSharedMessage>['from']
@@ -498,7 +498,7 @@ export interface WebSessionSharedMessage {
 const revoked: WebSessionResult = {
   status: 'error',
   code: 'SESSION_REVOKED',
-  retryable: false
+  retryable: false,
 }
 
 const scheduleWithTimer: ScheduleRetry = (run, delayMs) => {
@@ -522,18 +522,18 @@ function createApiKeyIdentity(): WebSessionIdentity {
     signedIn: async () => ({
       status: 'error',
       code: 'SESSION_REQUEST_REFUSED',
-      retryable: false
+      retryable: false,
     }),
     signOut: async () => ({ status: 'ok' }),
     refresh: async () => state,
     getEpoch: () => 0,
-    dispose: () => undefined
+    dispose: () => undefined,
   }
 }
 
 function createAccountIdentity(
   options: WebSessionIdentityOptions,
-  login: RememberedLogin
+  login: RememberedLogin,
 ): WebSessionIdentity {
   const schedule = options.schedule ?? scheduleWithTimer
   const retryBaseMs = options.retryBaseMs ?? 1000
@@ -590,7 +590,7 @@ function createAccountIdentity(
 
   function publishHeartbeat(
     answered: Answered,
-    result: WebSessionResult
+    result: WebSessionResult,
   ): void {
     if (
       answered.type === 'session_observed' &&
@@ -605,7 +605,7 @@ function createAccountIdentity(
     started: number,
     answered: Answered,
     request: () => Promise<WebSessionResult>,
-    live = true
+    live = true,
   ): Promise<void> {
     const version = observationVersion
     const signInAtStart = signIns
@@ -627,13 +627,13 @@ function createAccountIdentity(
     dispatch({
       ...answered,
       result,
-      rememberedUserId: remembered ?? null
+      rememberedUserId: remembered ?? null,
     })
   }
 
   function beat(): Promise<void> {
     return answer(epoch, { type: 'session_observed', from: 'this_tab' }, () =>
-      readWebSession(options.session)
+      readWebSession(options.session),
     )
   }
 
@@ -656,7 +656,7 @@ function createAccountIdentity(
       return
     const observed = {
       type: 'session_observed',
-      from: `sibling_${from}`
+      from: `sibling_${from}`,
     } as const
     const mustConfirm =
       result.status === 'ok' &&
@@ -715,7 +715,7 @@ function createAccountIdentity(
         if (visible && state.phase === 'signed_in') void beat()
         syncLeadership()
       }),
-      ...(crossTab ? [crossTab.onCredential(HEARTBEAT_KEY, adopt)] : [])
+      ...(crossTab ? [crossTab.onCredential(HEARTBEAT_KEY, adopt)] : []),
     ]
   }
 
@@ -730,7 +730,7 @@ function createAccountIdentity(
         () => {
           cancel()
           resolve(undefined)
-        }
+        },
       )
     })
   }
@@ -738,7 +738,7 @@ function createAccountIdentity(
   async function restore(
     started: number,
     expectedUserId: string,
-    retried: boolean
+    retried: boolean,
   ): Promise<void> {
     const signInAtStart = signIns
     const proof = await proofWithinTimeout()
@@ -762,7 +762,7 @@ function createAccountIdentity(
     const { value } = proof
     if (value === null) return dispatch({ type: 'proof_missing' })
     const write = createWebSession(options.session, async () => value, {
-      expectedUserId
+      expectedUserId,
     })
     restoreWrite = write
     try {
@@ -786,7 +786,7 @@ function createAccountIdentity(
     switch (effect.type) {
       case 'read':
         void answer(epoch, { type: 'read_answered' }, () =>
-          readWebSession(options.session)
+          readWebSession(options.session),
         )
         return
       case 'restore':
@@ -798,7 +798,7 @@ function createAccountIdentity(
             cancelRetry = undefined
             dispatch({ type: 'retry_due' })
           },
-          Math.min(retryBaseMs * 2 ** (effect.failures - 1), retryMaxMs)
+          Math.min(retryBaseMs * 2 ** (effect.failures - 1), retryMaxMs),
         )
         return
       case 'sign_out_locally':
@@ -820,7 +820,7 @@ function createAccountIdentity(
       case 'report':
         options.onBootstrap?.({
           outcome: effect.outcome,
-          origin: options.origin
+          origin: options.origin,
         })
         return
       case 'account_changed':
@@ -865,7 +865,7 @@ function createAccountIdentity(
         const result = await createWebSession(
           options.session,
           getProof,
-          confirmation
+          confirmation,
         )
         if (result.status !== 'ok') return result
         if (signOuts !== signOutsAtStart) {
@@ -913,13 +913,13 @@ function createAccountIdentity(
       stopHeartbeat()
       state = { phase: 'idle' }
       listeners.forEach((listener) => listener(state))
-    }
+    },
   }
 }
 
 /** Inert until `boot()`: constructing it sends no request and arms no timer. */
 export function createWebSessionIdentity(
-  options: WebSessionIdentityOptions
+  options: WebSessionIdentityOptions,
 ): WebSessionIdentity {
   return options.principal.kind === 'api_key'
     ? createApiKeyIdentity()

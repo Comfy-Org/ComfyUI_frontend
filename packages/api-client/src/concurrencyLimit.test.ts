@@ -23,8 +23,8 @@ describe('createConcurrencyLimit', () => {
       [1, 2, 3].map((n) =>
         limit(async () => {
           order.push(n)
-        })
-      )
+        }),
+      ),
     )
 
     expect(order).toEqual([1, 2, 3])

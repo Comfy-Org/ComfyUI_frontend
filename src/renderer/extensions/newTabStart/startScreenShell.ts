@@ -1,7 +1,6 @@
-import { computed, ref, watch } from 'vue'
-
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref, watch } from 'vue'
 
 const FOCUS_START_SCREEN_SEARCH = 'Comfy.NewTabStart.FocusSearch'
 const CHROME_TRANSITION =
@@ -32,8 +31,8 @@ export function useStartScreenChrome(edge: 'top' | 'bottom') {
     cn(
       CHROME_TRANSITION,
       startScreenShown.value &&
-        cn('opacity-0', edge === 'top' ? '-translate-y-2' : 'translate-y-2')
-    )
+        cn('opacity-0', edge === 'top' ? '-translate-y-2' : 'translate-y-2'),
+    ),
   )
   return { hidden: startScreenShown, chromeClass }
 }
@@ -64,7 +63,7 @@ export function useStartScreenSearchHint() {
   const keybindingStore = useKeybindingStore()
   return computed(() => {
     const combo = keybindingStore.getKeybindingByCommandId(
-      FOCUS_START_SCREEN_SEARCH
+      FOCUS_START_SCREEN_SEARCH,
     )?.combo
     if (!combo) return undefined
     const mac = /Mac|iPhone|iPad/.test(navigator.userAgent)

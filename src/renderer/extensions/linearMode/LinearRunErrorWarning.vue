@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
-import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
+
 import { useViewErrorsInGraph } from '@/composables/useViewErrorsInGraph'
+import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 import { LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID } from '@/renderer/extensions/linearMode/linearRunErrorWarningIds'
 
 const { t } = useI18n()
@@ -20,7 +20,7 @@ const { hasError, overlayMessage, overlayTitle, overlayGroupKeys } =
     :class="
       cn(
         'mb-3 flex w-full flex-col gap-2 overflow-hidden rounded-lg border border-l-4 bg-background p-3 shadow-md transition-colors duration-200 ease-in-out',
-        hasError ? 'border-l-destructive' : 'border-l-warning'
+        hasError ? 'border-l-destructive' : 'border-l-warning',
       )
     "
   >
@@ -37,7 +37,7 @@ const { hasError, overlayMessage, overlayTitle, overlayGroupKeys } =
               'mt-0.5',
               hasError
                 ? 'icon-[lucide--circle-x] text-destructive'
-                : 'icon-[lucide--triangle-alert] text-warning'
+                : 'icon-[lucide--triangle-alert] text-warning',
             )
           "
         />

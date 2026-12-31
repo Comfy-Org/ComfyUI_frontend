@@ -6,7 +6,7 @@ const OP_ENVELOPE: Record<keyof OpBase, true> = {
   op_id: true,
   actor: true,
   base_version: true,
-  stamp: true
+  stamp: true,
 }
 export const OP_ENVELOPE_KEYS = Object.keys(OP_ENVELOPE)
 
@@ -15,6 +15,6 @@ export const zGraphOperation = z
   .passthrough()
   .refine(
     (op) => OP_ENVELOPE_KEYS.every((key) => !(key in op)),
-    'a recorded op carries the semantic operation only; the wire envelope is minted at replay'
+    'a recorded op carries the semantic operation only; the wire envelope is minted at replay',
   )
 export type RecordedGraphOperation = z.infer<typeof zGraphOperation>

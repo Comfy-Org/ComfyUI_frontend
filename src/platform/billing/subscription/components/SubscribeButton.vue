@@ -11,21 +11,21 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   size = 'lg',
   fluid = true,
   buttonVariant = 'default',
   label,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   label?: string
   size?: 'sm' | 'lg'
@@ -49,13 +49,13 @@ watch(
       emit('subscribed')
       isAwaitingStripeSubscription.value = false
     }
-  }
+  },
 )
 
 const handleSubscribe = () => {
   useTelemetry()?.trackSubscription('subscribe_clicked', {
     current_tier: tier.value?.toLowerCase(),
-    reason: 'subscribe_now_button'
+    reason: 'subscribe_now_button',
   })
   isAwaitingStripeSubscription.value = true
   showSubscriptionDialog({ reason: 'subscribe_now_button' })

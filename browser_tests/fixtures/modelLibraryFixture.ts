@@ -12,6 +12,6 @@ export const modelLibraryFixture = base.extend<{
       await modelLibrary.mockFoldersWithFiles(modelFolders)
       await use(modelLibrary)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })

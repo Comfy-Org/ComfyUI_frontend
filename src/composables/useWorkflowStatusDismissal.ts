@@ -17,6 +17,6 @@ export function useWorkflowStatusDismissal() {
         executionStore.clearWorkflowStatus(workflow)
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

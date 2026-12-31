@@ -2,19 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
-import {
-  ensureSignedIn,
-  hasAgentCredential
-} from '@/workbench/extensions/agent/services/agent/agentAuth'
+import { ensureSignedIn, hasAgentCredential } from '@/platform/auth/agentAuth'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+
 import type { AgentSubmissionPrerequisitesOptions } from './useAgentSubmissionPrerequisites'
 import { useAgentSubmissionPrerequisites } from './useAgentSubmissionPrerequisites'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 type WithConsent = AgentSubmissionPrerequisitesOptions['withConsent']
 
@@ -40,7 +38,7 @@ function setup(overrides: Partial<AgentSubmissionPrerequisitesOptions> = {}) {
   const composer = useAgentComposerStore()
   const sendGates = { hold: vi.fn(), end: vi.fn() }
   const subscription = ref<{ agentHasFunds: boolean } | null>({
-    agentHasFunds: false
+    agentHasFunds: false,
   })
   const identity = ref('user-a:ws-1')
   const refresh = vi.fn(async () => undefined)
@@ -63,10 +61,10 @@ function setup(overrides: Partial<AgentSubmissionPrerequisitesOptions> = {}) {
         agentHasFunds: () => subscription.value?.agentHasFunds,
         identity: () => identity.value,
         subscription: () => subscription.value,
-        refresh
+        refresh,
       },
-      ...overrides
-    })
+      ...overrides,
+    }),
   )!
   return {
     prerequisites,
@@ -79,13 +77,13 @@ function setup(overrides: Partial<AgentSubmissionPrerequisitesOptions> = {}) {
     refresh,
     workspaceBilling,
     coachDeferred,
-    panelVisible
+    panelVisible,
   }
 }
 
 function holdSubmission(
   composer: ReturnType<typeof useAgentComposerStore>,
-  clientMessageId = 'client-1'
+  clientMessageId = 'client-1',
 ): number {
   return composer.startGateHold(clientMessageId)
 }
@@ -97,7 +95,7 @@ describe('useAgentSubmissionPrerequisites', () => {
       const id = holdSubmission(composer)
 
       await expect(
-        prerequisites.ensureSendAllowed(id, 'client-1', () => true)
+        prerequisites.ensureSendAllowed(id, 'client-1', () => true),
       ).resolves.toBe(true)
       expect(withConsent).not.toHaveBeenCalled()
       expect(sendGates.hold).not.toHaveBeenCalled()
@@ -114,12 +112,12 @@ describe('useAgentSubmissionPrerequisites', () => {
       const id = holdSubmission(composer)
 
       await expect(
-        prerequisites.ensureSendAllowed(id, 'client-1', () => true)
+        prerequisites.ensureSendAllowed(id, 'client-1', () => true),
       ).resolves.toBe(true)
       expect(sendGates.hold).toHaveBeenCalledWith('consent', 'client-1')
       expect(sendGates.end).toHaveBeenCalledWith(
         { gate: 'consent', outcome: 'released', reason: 'accepted' },
-        'client-1'
+        'client-1',
       )
     })
 
@@ -131,22 +129,46 @@ describe('useAgentSubmissionPrerequisites', () => {
           composer,
           consentStore,
           sendGates,
-          withConsent
+          withConsent,
         } = setup()
         Object.assign(consentStore, { accepted: false })
+        await Promise.resolve()
         withConsent.mockImplementation(async (_trigger, _onAccept, hooks) => {
           hooks?.onExit?.(exit)
         })
         const id = holdSubmission(composer)
 
         await expect(
-          prerequisites.ensureSendAllowed(id, 'client-1', () => true)
+          prerequisites.ensureSendAllowed(id, 'client-1', () => true),
         ).resolves.toBe(false)
+        expect(prerequisites.consentSkipped.value).toBe(true)
         expect(sendGates.end).toHaveBeenCalledWith(
           { gate: 'consent', outcome: 'dropped', reason: exit },
-          'client-1'
+          'client-1',
         )
-      }
+      },
+    )
+
+    it.for([false, true])(
+      'leaves composer notice visibility at %s after queued Skip',
+      async (visible) => {
+        const { prerequisites, consentStore, withConsent } = setup()
+        Object.assign(consentStore, { accepted: false })
+        await Promise.resolve()
+        withConsent.mockImplementation(async (_trigger, _onAccept, hooks) => {
+          hooks?.onExit?.('declined')
+        })
+        prerequisites.consentSkipped.value = visible
+        await expect(
+          prerequisites.ensureSendAllowed(undefined, 'queued', () => true),
+        ).resolves.toBe(false)
+        expect(prerequisites.consentSkipped.value).toBe(visible)
+        expect(prerequisites.queuedConsentSkipped.value).toBe(true)
+        Object.assign(consentStore, { identity: 'user-b' })
+        await Promise.resolve()
+        expect(prerequisites.queuedConsentSkipped.value).toBe(false)
+        expect(prerequisites.consentSkipped.value).toBe(false)
+      },
     )
 
     it('withdraws when the identity changes while consent is pending', async () => {
@@ -160,7 +182,7 @@ describe('useAgentSubmissionPrerequisites', () => {
       const id = holdSubmission(composer)
 
       await expect(
-        prerequisites.ensureSendAllowed(id, 'client-1', () => true)
+        prerequisites.ensureSendAllowed(id, 'client-1', () => true),
       ).resolves.toBe(false)
     })
 
@@ -175,7 +197,7 @@ describe('useAgentSubmissionPrerequisites', () => {
       const id = holdSubmission(composer)
 
       await expect(
-        prerequisites.ensureSendAllowed(id, 'client-1', () => true)
+        prerequisites.ensureSendAllowed(id, 'client-1', () => true),
       ).resolves.toBe(false)
     })
 
@@ -189,7 +211,7 @@ describe('useAgentSubmissionPrerequisites', () => {
       const id = holdSubmission(composer)
 
       await expect(
-        prerequisites.ensureSendAllowed(id, 'client-1', () => false)
+        prerequisites.ensureSendAllowed(id, 'client-1', () => false),
       ).resolves.toBe(false)
       expect(ensureSignedIn).not.toHaveBeenCalled()
     })
@@ -200,7 +222,7 @@ describe('useAgentSubmissionPrerequisites', () => {
       const id = holdSubmission(composer)
 
       await expect(
-        prerequisites.ensureSendAllowed(id, 'client-1', () => true)
+        prerequisites.ensureSendAllowed(id, 'client-1', () => true),
       ).resolves.toBe(true)
       expect(ensureSignedIn).toHaveBeenCalledOnce()
     })
@@ -212,7 +234,7 @@ describe('useAgentSubmissionPrerequisites', () => {
       const id = holdSubmission(composer)
 
       await expect(
-        prerequisites.ensureSendAllowed(id, 'client-1', () => true)
+        prerequisites.ensureSendAllowed(id, 'client-1', () => true),
       ).resolves.toBe(false)
     })
 
@@ -226,7 +248,7 @@ describe('useAgentSubmissionPrerequisites', () => {
       const id = holdSubmission(composer)
 
       await expect(
-        prerequisites.ensureSendAllowed(id, 'client-1', () => true)
+        prerequisites.ensureSendAllowed(id, 'client-1', () => true),
       ).resolves.toBe(false)
     })
   })
@@ -255,7 +277,7 @@ describe('useAgentSubmissionPrerequisites', () => {
       await expect(prerequisites.sendWithFundsRecheck(send)).resolves.toBe(true)
       expect(refresh).not.toHaveBeenCalled()
       expect(useAgentPanelStore().hasPendingFundsRecheck('user-a:ws-1')).toBe(
-        false
+        false,
       )
     })
 
@@ -278,11 +300,11 @@ describe('useAgentSubmissionPrerequisites', () => {
       const { prerequisites, refresh } = setup()
 
       await expect(
-        prerequisites.sendWithFundsRecheck(async () => false)
+        prerequisites.sendWithFundsRecheck(async () => false),
       ).resolves.toBe(false)
       expect(refresh).not.toHaveBeenCalled()
       expect(useAgentPanelStore().hasPendingFundsRecheck('user-a:ws-1')).toBe(
-        false
+        false,
       )
     })
   })
@@ -298,7 +320,7 @@ describe('useAgentSubmissionPrerequisites', () => {
       const allowed = prerequisites.ensureSendAllowed(
         id,
         'client-1',
-        () => true
+        () => true,
       )
       const withdraw = vi.fn()
 
@@ -307,10 +329,10 @@ describe('useAgentSubmissionPrerequisites', () => {
       expect(sendGates.end).toHaveBeenCalledWith({
         gate: 'consent',
         outcome: 'dropped',
-        reason: 'panel_closed'
+        reason: 'panel_closed',
       })
       expect(withdraw).toHaveBeenCalledWith(
-        expect.objectContaining({ id, clientMessageId: 'client-1' })
+        expect.objectContaining({ id, clientMessageId: 'client-1' }),
       )
       expect(composer.gateHold).toBeNull()
       consentOpen.resolve()
@@ -318,18 +340,28 @@ describe('useAgentSubmissionPrerequisites', () => {
     })
 
     it.for([
-      { panelVisible: true, kept: true },
-      { panelVisible: false, kept: false }
+      {
+        panelVisible: true,
+        kept: true,
+        calls: 0,
+        expectedId: (id: number) => id,
+      },
+      {
+        panelVisible: false,
+        kept: false,
+        calls: 1,
+        expectedId: () => undefined,
+      },
     ])(
       'with App Mode deferring the coach and panel visible=$panelVisible, keeps the submission: $kept',
-      ({ panelVisible: visible, kept }) => {
+      ({ panelVisible: visible, calls, expectedId }) => {
         const {
           prerequisites,
           composer,
           consentStore,
           withConsent,
           coachDeferred,
-          panelVisible
+          panelVisible,
         } = setup()
         Object.assign(consentStore, { accepted: false })
         withConsent.mockImplementation(() => new Promise(() => undefined))
@@ -341,9 +373,9 @@ describe('useAgentSubmissionPrerequisites', () => {
 
         prerequisites.dropConsentHoldOnPanelClose(withdraw)
 
-        expect(withdraw).toHaveBeenCalledTimes(kept ? 0 : 1)
-        expect(composer.gateHold?.id).toBe(kept ? id : undefined)
-      }
+        expect(withdraw).toHaveBeenCalledTimes(calls)
+        expect(composer.gateHold?.id).toBe(expectedId(id))
+      },
     )
 
     it('leaves a hold that is not waiting on consent', () => {

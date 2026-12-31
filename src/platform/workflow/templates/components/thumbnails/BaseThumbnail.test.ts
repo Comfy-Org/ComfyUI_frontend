@@ -1,18 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/vue'
-import type { ComponentProps } from 'vue-component-type-helpers'
 import { describe, expect, it } from 'vitest'
+import type { ComponentProps } from 'vue-component-type-helpers'
 
 import BaseThumbnail from '@/platform/workflow/templates/components/thumbnails/BaseThumbnail.vue'
 
 describe('BaseThumbnail', () => {
   function renderThumbnail(
-    props: Partial<ComponentProps<typeof BaseThumbnail>> = {}
+    props: Partial<ComponentProps<typeof BaseThumbnail>> = {},
   ) {
     return render(BaseThumbnail, {
       props: props,
       slots: {
-        default: '<img src="/test.jpg" alt="test" />'
-      }
+        default: '<img src="/test.jpg" alt="test" />',
+      },
     })
   }
 
@@ -45,7 +45,7 @@ describe('BaseThumbnail', () => {
     await fireEvent.error(img)
     expect(screen.getByRole('img')).toHaveAttribute(
       'src',
-      '/assets/images/default-template.png'
+      '/assets/images/default-template.png',
     )
   })
 })

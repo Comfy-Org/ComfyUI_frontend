@@ -7,7 +7,7 @@ import {
   agentAttachVerdict,
   isAgentAttachable,
   isFileDrag,
-  isValidAgentAttachment
+  isValidAgentAttachment,
 } from './attachableFiles'
 
 /* Dragged files often carry no MIME (glb, md) or a generic one, so the
@@ -24,7 +24,7 @@ describe('isAgentAttachable', () => {
     'song.mp3',
     'sound.wav',
     'picture.webp',
-    'music.flac'
+    'music.flac',
   ])('accepts %s regardless of MIME type', (name) => {
     expect(isAgentAttachable(fileNamed(name))).toBe(true)
   })
@@ -48,7 +48,7 @@ describe('isAgentAttachable', () => {
     'cloud.spz',
     'cloud.splat',
     'cloud.ksplat',
-    'plate.exr'
+    'plate.exr',
   ])('accepts %s', (name) => {
     expect(isAgentAttachable(fileNamed(name))).toBe(true)
   })
@@ -64,7 +64,7 @@ describe('isAgentAttachable', () => {
     'env.hdr',
     'track.aac',
     'track.aiff',
-    'track.wma'
+    'track.wma',
   ])('rejects %s', (name) => {
     expect(isAgentAttachable(fileNamed(name))).toBe(false)
   })
@@ -123,7 +123,7 @@ describe('agentAttachCapability', () => {
     ['cloud.splat', 'reference'],
     ['cloud.ksplat', 'reference'],
     ['plate.exr', 'reference'],
-    ['photo.avif', 'retain']
+    ['photo.avif', 'retain'],
   ] as const)('reports %s as %s', ([name, capability]) => {
     expect(agentAttachCapability(name)).toBe(capability)
   })
@@ -143,7 +143,7 @@ describe('agentAttachVerdict', () => {
     ['abcdef0123456789', 'unknown'],
     ['My renamed asset', 'unknown'],
     ['render v1.2', 'unknown'],
-    ['Empty Ace Step 1.0', 'unknown']
+    ['Empty Ace Step 1.0', 'unknown'],
   ] as const)('reports %s as %s', ([filename, verdict]) => {
     expect(agentAttachVerdict(filename)).toBe(verdict)
   })
@@ -160,7 +160,7 @@ describe('agentAttachRefVerdict', () => {
     ['blake3:abcdef0123456789', 'unknown'],
     ['abcdef0123456789', 'unknown'],
     ['my.folder/image', 'unknown'],
-    ['my.folder\\image', 'unknown']
+    ['my.folder\\image', 'unknown'],
   ] as const)('reports authoritative ref %s as %s', ([ref, verdict]) => {
     expect(agentAttachRefVerdict(ref)).toBe(verdict)
   })
@@ -179,8 +179,8 @@ describe('AGENT_ATTACH_ACCEPT', () => {
     expect(offered).not.toContain('.usdz')
     expect(
       offered.filter(
-        (extension) => !isAgentAttachable(fileNamed(`sample${extension}`))
-      )
+        (extension) => !isAgentAttachable(fileNamed(`sample${extension}`)),
+      ),
     ).toEqual([])
   })
 })
@@ -194,11 +194,11 @@ describe('isValidAgentAttachment', () => {
     { name: 'clip.mkv', bytes: [0x1a, 0x45, 0xdf, 0xa3] },
     {
       name: 'clip.avi',
-      bytes: [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x41, 0x56, 0x49, 0x20]
-    }
+      bytes: [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x41, 0x56, 0x49, 0x20],
+    },
   ])('accepts a valid $name container signature', async ({ name, bytes }) => {
     await expect(
-      isValidAgentAttachment(new File([new Uint8Array(bytes)], name))
+      isValidAgentAttachment(new File([new Uint8Array(bytes)], name)),
     ).resolves.toBe(true)
   })
 
@@ -206,23 +206,23 @@ describe('isValidAgentAttachment', () => {
     'accepts a classic MOV beginning with %s without ftyp',
     async (atom) => {
       await expect(
-        isValidAgentAttachment(new File(['\0\0\0\x08', atom], 'classic.mov'))
+        isValidAgentAttachment(new File(['\0\0\0\x08', atom], 'classic.mov')),
       ).resolves.toBe(true)
-    }
+    },
   )
 
   it.for([
     { name: 'legacy.mp4', atom: 'moov' },
     { name: 'legacy.mp4', atom: 'mdat' },
     { name: 'legacy.m4v', atom: 'moov' },
-    { name: 'legacy.m4v', atom: 'mdat' }
+    { name: 'legacy.m4v', atom: 'mdat' },
   ])(
     'accepts $name beginning with $atom without ftyp',
     async ({ name, atom }) => {
       await expect(
-        isValidAgentAttachment(new File(['\0\0\0\x08', atom], name))
+        isValidAgentAttachment(new File(['\0\0\0\x08', atom], name)),
       ).resolves.toBe(true)
-    }
+    },
   )
 
   it.for([
@@ -234,23 +234,23 @@ describe('isValidAgentAttachment', () => {
     { name: 'renamed.mkv', contents: 'not a video' },
     { name: 'sound.avi', contents: 'RIFF\0\0\0\0WAVE' },
     { name: 'truncated.mp4', contents: '\0\0\0\x18fty' },
-    { name: 'empty.mov', contents: '' }
+    { name: 'empty.mov', contents: '' },
   ])(
     'rejects $name without its container signature',
     async ({ name, contents }) => {
       await expect(
-        isValidAgentAttachment(new File([contents], name))
+        isValidAgentAttachment(new File([contents], name)),
       ).resolves.toBe(false)
-    }
+    },
   )
 
   it('rejects an unreadable video without propagating the read failure', async () => {
     vi.spyOn(Blob.prototype, 'arrayBuffer').mockRejectedValue(
-      new DOMException('File became unreadable', 'NotReadableError')
+      new DOMException('File became unreadable', 'NotReadableError'),
     )
 
     await expect(
-      isValidAgentAttachment(new File(['\0\0\0\x18ftyp'], 'clip.mp4'))
+      isValidAgentAttachment(new File(['\0\0\0\x18ftyp'], 'clip.mp4')),
     ).resolves.toBe(false)
   })
 
@@ -258,7 +258,7 @@ describe('isValidAgentAttachment', () => {
     'does not inspect non-video attachment %s',
     (name) => {
       expect(isValidAgentAttachment(new File(['plain text'], name))).toBe(true)
-    }
+    },
   )
 })
 
@@ -266,7 +266,7 @@ describe('isFileDrag', () => {
   function dragWithTypes(types: string[] | undefined): DragEvent {
     const event = new Event('dragenter')
     Object.defineProperty(event, 'dataTransfer', {
-      value: types ? { types } : null
+      value: types ? { types } : null,
     })
     return event as DragEvent
   }

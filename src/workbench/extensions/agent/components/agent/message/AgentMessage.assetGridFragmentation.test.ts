@@ -17,20 +17,20 @@ function fragmentedCaptionedAssetsMessage(): AssistantMessage {
       {
         type: 'text',
         text: 'Version A:\n\n![i1.png](https://x/i1.png)',
-        state: 'done'
+        state: 'done',
       },
       {
         type: 'tool',
         callId: 'tool_0',
         name: 'preview_image',
-        state: 'done'
+        state: 'done',
       },
       {
         type: 'text',
         text: 'Version B:\n\n![i2.png](https://x/i2.png)',
-        state: 'done'
-      }
-    ]
+        state: 'done',
+      },
+    ],
   }
 }
 
@@ -38,31 +38,31 @@ describe('AgentMessage asset grid fragmentation', () => {
   it('PM-1135: keeps each caption paired with its own asset, in order, across a tool-call split', () => {
     render(AgentMessage, {
       props: { message: fragmentedCaptionedAssetsMessage() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const groups = screen.getAllByTestId('reply-asset-group')
     expect(groups).toHaveLength(2)
     expect(
-      within(groups[0]).getByRole('img', { name: 'i1.png' })
+      within(groups[0]).getByRole('img', { name: 'i1.png' }),
     ).toBeInTheDocument()
     expect(
-      within(groups[1]).getByRole('img', { name: 'i2.png' })
+      within(groups[1]).getByRole('img', { name: 'i2.png' }),
     ).toBeInTheDocument()
 
     const versionA = screen.getByText('Version A:')
     const versionB = screen.getByText('Version B:')
     expect(
       versionA.compareDocumentPosition(groups[0]) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
       groups[0].compareDocumentPosition(versionB) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
       versionB.compareDocumentPosition(groups[1]) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 
@@ -76,34 +76,34 @@ describe('AgentMessage asset grid fragmentation', () => {
         {
           type: 'text',
           text: '![i1.png](https://x/i1.png)',
-          state: 'done'
+          state: 'done',
         },
         {
           type: 'tool',
           callId: 'tool_0',
           name: 'preview_image',
-          state: 'done'
+          state: 'done',
         },
         {
           type: 'text',
           text: '![i2.png](https://x/i2.png)',
-          state: 'done'
-        }
-      ]
+          state: 'done',
+        },
+      ],
     }
 
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const groups = screen.getAllByTestId('reply-asset-group')
     expect(groups).toHaveLength(1)
     expect(
-      within(groups[0]).getByRole('img', { name: 'i1.png' })
+      within(groups[0]).getByRole('img', { name: 'i1.png' }),
     ).toBeInTheDocument()
     expect(
-      within(groups[0]).getByRole('img', { name: 'i2.png' })
+      within(groups[0]).getByRole('img', { name: 'i2.png' }),
     ).toBeInTheDocument()
   })
 
@@ -117,32 +117,32 @@ describe('AgentMessage asset grid fragmentation', () => {
         {
           type: 'text',
           text: '![preview.png](https://x/preview.png)',
-          state: 'done'
+          state: 'done',
         },
         {
           type: 'tool',
           callId: 'tool_0',
           name: 'preview_image',
-          state: 'done'
+          state: 'done',
         },
         {
           type: 'text',
           text: 'The preview above failed to render.',
-          state: 'done'
-        }
-      ]
+          state: 'done',
+        },
+      ],
     }
 
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const group = screen.getByTestId('reply-asset-group')
     const explanation = screen.getByText('The preview above failed to render.')
     expect(
       group.compareDocumentPosition(explanation) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 })

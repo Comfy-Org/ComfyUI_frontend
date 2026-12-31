@@ -19,7 +19,7 @@
         t(
           cancelingPayment
             ? 'checkout.fullPage.phase.canceling'
-            : 'checkout.fullPage.phase.cancel'
+            : 'checkout.fullPage.phase.cancel',
         )
       }}
     </button>

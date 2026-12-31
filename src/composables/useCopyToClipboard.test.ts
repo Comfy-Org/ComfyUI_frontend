@@ -8,7 +8,7 @@ vi.mock(import('@/i18n'))
 describe('useCopyToClipboard', () => {
   beforeEach(() => {
     vi.stubGlobal('navigator', {
-      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) }
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
     })
   })
 
@@ -18,7 +18,7 @@ describe('useCopyToClipboard', () => {
     await expect(copyToClipboard('hello')).resolves.toBe(true)
 
     expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({ kind: 'success' })
+      expect.objectContaining({ kind: 'success' }),
     )
   })
 
@@ -26,7 +26,7 @@ describe('useCopyToClipboard', () => {
     const { copyToClipboard } = useCopyToClipboard()
 
     await expect(
-      copyToClipboard('hello', { toastOnSuccess: false })
+      copyToClipboard('hello', { toastOnSuccess: false }),
     ).resolves.toBe(true)
 
     expect(useToast().toasts).toEqual([])
@@ -36,17 +36,17 @@ describe('useCopyToClipboard', () => {
     'shows failure feedback with toastOnSuccess=%s',
     async (toastOnSuccess) => {
       vi.mocked(navigator.clipboard.writeText).mockRejectedValue(
-        new Error('denied')
+        new Error('denied'),
       )
       const { copyToClipboard } = useCopyToClipboard()
 
       await expect(copyToClipboard('hello', { toastOnSuccess })).resolves.toBe(
-        false
+        false,
       )
 
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
-    }
+    },
   )
 })

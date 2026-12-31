@@ -1,10 +1,17 @@
 import type {
   ClipboardItems,
   ISerialisedGraph,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+
+import {
+  dropLegacyLinkNulls,
+  dropLegacyNodeNulls,
+  dropLegacySubgraphNulls,
+  normalizeLegacyGroupIds,
+} from './legacyClipboardNulls'
 
 type LegacyWorkflowGraph = Omit<ISerialisedGraph, 'links'> & {
   links?: ISerialisedGraph['links']
@@ -13,12 +20,13 @@ type LegacyWorkflowGraph = Omit<ISerialisedGraph, 'links'> & {
 type WorkflowGraph = LegacyWorkflowGraph | SerialisableGraph | ComfyWorkflowJSON
 
 export function workflowToClipboardItems(
-  workflow: WorkflowGraph
+  workflow: WorkflowGraph,
 ): ClipboardItems {
   const graph = structuredClone(workflow)
+  normalizeLegacyGroupIds(graph.groups)
 
   return zClipboardItems.parse({
-    nodes: graph.nodes ?? [],
+    nodes: dropLegacyNodeNulls(graph.nodes ?? []),
     groups: graph.groups ?? [],
     reroutes:
       graph.version === 0.4
@@ -26,8 +34,10 @@ export function workflowToClipboardItems(
         : 'reroutes' in graph
           ? (graph.reroutes ?? [])
           : [],
-    links: getLinks(graph),
-    subgraphs: flattenSubgraphs(graph.definitions?.subgraphs ?? [])
+    links: dropLegacyLinkNulls(getLinks(graph)),
+    subgraphs: flattenSubgraphs(graph.definitions?.subgraphs ?? []).map(
+      dropLegacySubgraphNulls,
+    ),
   })
 }
 
@@ -36,8 +46,8 @@ function getLinks(graph: WorkflowGraph) {
   const parentIds = new Map<number, number | undefined>(
     graph.extra?.linkExtensions?.map(({ id: extensionId, parentId }) => [
       Number(extensionId),
-      parentId
-    ])
+      parentId,
+    ]),
   )
   return (graph.links ?? []).map((entry) => {
     if (!Array.isArray(entry)) return entry
@@ -49,7 +59,7 @@ function getLinks(graph: WorkflowGraph) {
       target_id,
       target_slot,
       type,
-      parentId: parentIds.get(id)
+      parentId: parentIds.get(id),
     }
     return { ...link, ...presentation?.[id] }
   })
@@ -57,6 +67,9 @@ function getLinks(graph: WorkflowGraph) {
 
 interface NestedSubgraph {
   id: string
+  nodes?: unknown
+  inputs?: unknown
+  outputs?: unknown
   definitions?: { subgraphs?: NestedSubgraph[] }
 }
 

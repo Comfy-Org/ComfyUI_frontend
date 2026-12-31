@@ -1,6 +1,7 @@
-import type { BalanceInfo } from '@/platform/billing/composables/types'
 import type { AutoReloadSettings, BillingStatus } from '@comfyorg/billing-core'
 import type { PeriodCreditGrant } from '@comfyorg/ingest-types'
+
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 import type { PlanRowState } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 
 export interface CreditsCardFacts {
@@ -38,7 +39,7 @@ const PLAN_USAGE_SHOWN: Record<BillingStatus, boolean> = {
   paid: true,
   payment_failed: true,
   paused: false,
-  inactive: true
+  inactive: true,
 }
 
 /** Maps the served balance and plan state onto the Credits card. */
@@ -75,7 +76,7 @@ export function deriveCreditsCard(facts: CreditsCardFacts): CreditsCardState {
     showUsage: facts.billingStatus
       ? PLAN_USAGE_SHOWN[facts.billingStatus]
       : true,
-    planDate: planDateFor(facts)
+    planDate: planDateFor(facts),
   }
 }
 
@@ -88,7 +89,7 @@ export interface AddCreditsEmphasisFacts {
 
 /** White when out of credits, auto top-up won't refill, and no plan action already takes white. */
 export function addCreditsEmphasis(
-  facts: AddCreditsEmphasisFacts
+  facts: AddCreditsEmphasisFacts,
 ): 'secondary' | 'inverted' {
   const outOfCredits =
     facts.availableCents !== null && facts.availableCents <= 0

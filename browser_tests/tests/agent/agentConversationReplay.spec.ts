@@ -1,26 +1,24 @@
-import { expect } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { listRecordedConversations } from '@e2e/fixtures/data/agent/agentConversation'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
-import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
-import { assetPath } from '@e2e/fixtures/utils/paths'
-import {
-  expectElementScreenshot,
-  screenshotRegion
-} from '@e2e/fixtures/utils/screenshotRegion'
-
 import {
   BYTEDANCE_REFERENCE_NODE_TYPE,
-  byteDanceReferenceNodeDef
+  byteDanceReferenceNodeDef,
 } from '@e2e/fixtures/data/byteDanceReferenceNodeDef'
 import { referenceGraphOps } from '@e2e/fixtures/data/minimaxAutogrowReload'
+import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { wireAndReopen } from '@e2e/fixtures/utils/minimaxAutogrowReload'
 import {
   nodesWithoutGeometry,
-  overlappingNodePairs
+  overlappingNodePairs,
 } from '@e2e/fixtures/utils/nodeLayoutGeometry'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+import {
+  expectElementScreenshot,
+  screenshotRegion,
+} from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 // A recording whose second turn wires two nodes; the first turn only adds.
 const WIRING_CASE = 'agent-rec-two-turn-dependent-edit'
@@ -37,15 +35,15 @@ test.describe(
 
     test('keeps Vue node previews from overlapping', async ({
       agentConversation,
-      page
+      page,
     }) => {
       await page.route('**/api/view?**', (route) =>
-        route.fulfill({ path: assetPath('image32x32.webp') })
+        route.fulfill({ path: assetPath('image32x32.webp') }),
       )
       await agentConversation.runTurns()
 
       const loaders = agentConversation.vueNodes.nodes.filter({
-        has: page.getByTestId('node-title').filter({ hasText: 'Load Image' })
+        has: page.getByTestId('node-title').filter({ hasText: 'Load Image' }),
       })
       await expect(loaders).toHaveCount(5)
       const previews = page.locator('.image-preview img')
@@ -58,24 +56,24 @@ test.describe(
                 (image) =>
                   image instanceof HTMLImageElement &&
                   image.complete &&
-                  image.naturalWidth > 0
-              )
+                  image.naturalWidth > 0,
+              ),
             ),
-          { timeout: LOAD_IMAGE_SETTLE_TIMEOUT }
+          { timeout: LOAD_IMAGE_SETTLE_TIMEOUT },
         )
         .toBe(true)
       await expect
         .poll(() => nodesWithoutGeometry(loaders), {
-          timeout: LOAD_IMAGE_SETTLE_TIMEOUT
+          timeout: LOAD_IMAGE_SETTLE_TIMEOUT,
         })
         .toEqual([])
       await expect
         .poll(() => overlappingNodePairs(loaders), {
-          timeout: LOAD_IMAGE_SETTLE_TIMEOUT
+          timeout: LOAD_IMAGE_SETTLE_TIMEOUT,
         })
         .toEqual([])
     })
-  }
+  },
 )
 
 // Synthesized (not a cloud capture, see the fixture's `source.note`), so it
@@ -93,7 +91,7 @@ test.describe(
       test('paints the wire the second turn connects @screenshot', async ({
         agentConversation,
         comfyPage,
-        page
+        page,
       }) => {
         test.setTimeout(90_000)
         await agentConversation.runTurns()
@@ -107,10 +105,10 @@ test.describe(
         await fitToViewInstant(comfyPage)
         const region = await screenshotRegion(
           page,
-          await agentConversation.vueNodes.nodes.all()
+          await agentConversation.vueNodes.nodes.all(),
         )
         await region.expectScreenshot('two-turn-dependent-edit-wired.png', {
-          mask: [agentConversation.panel]
+          mask: [agentConversation.panel],
         })
       })
     })
@@ -126,27 +124,31 @@ test.describe(
           await page.route(
             'https://assets.example/outputs/render_a.png',
             (route) =>
-              route.fulfill({ path: assetPath('agent/asset-grid-repro-a.png') })
+              route.fulfill({
+                path: assetPath('agent/asset-grid-repro-a.png'),
+              }),
           )
           await page.route(
             'https://assets.example/outputs/render_b.png',
             (route) =>
-              route.fulfill({ path: assetPath('agent/asset-grid-repro-b.png') })
+              route.fulfill({
+                path: assetPath('agent/asset-grid-repro-b.png'),
+              }),
           )
 
           await agentConversation.runTurns()
 
           const images = agentConversation.panel.getByRole('img', {
-            name: /^render_[ab]\.png$/
+            name: /^render_[ab]\.png$/,
           })
           await expect(images).toHaveCount(2)
 
           await expectElementScreenshot(
             agentConversation.panel,
             'asset-grid-fragmentation.png',
-            { maxDiffPixels: 400 }
+            { maxDiffPixels: 400 },
           )
-        }
+        },
       )
     })
 
@@ -155,7 +157,7 @@ test.describe(
 
       test('refreshes dependent combo options after an agent widget edit', async ({
         agentConversation,
-        page
+        page,
       }) => {
         test.setTimeout(90_000)
         await agentConversation.runTurns({
@@ -163,29 +165,29 @@ test.describe(
             page.evaluate((nodeId) => {
               const node = window.app!.graph.getNodeById(nodeId)
               const steps = node?.widgets?.find(
-                (widget) => widget.name === 'steps'
+                (widget) => widget.name === 'steps',
               )
               if (!steps) throw new Error('KSampler steps widget not found')
               steps.callback = (_value, _canvas, owner) => {
                 const sampler = owner?.widgets?.find(
-                  (widget) => widget.name === 'sampler_name'
+                  (widget) => widget.name === 'sampler_name',
                 )
                 if (!sampler)
                   throw new Error('KSampler sampler widget not found')
                 sampler.options.values = ['euler', 'heun']
               }
-            }, toNodeId(3))
+            }, toNodeId(3)),
         })
 
         await expect(
           agentConversation.vueNodes
             .getNodeByTitle('KSampler')
-            .getByRole('spinbutton', { name: 'steps', exact: true })
+            .getByRole('spinbutton', { name: 'steps', exact: true }),
         ).toHaveValue('30')
         await expect(
           agentConversation.vueNodes
             .getNodeByTitle('KSampler')
-            .getByRole('spinbutton', { name: 'cfg', exact: true })
+            .getByRole('spinbutton', { name: 'cfg', exact: true }),
         ).toHaveValue('5.0')
 
         const sampler = agentConversation.vueNodes
@@ -198,7 +200,7 @@ test.describe(
 
       test('clamps an agent widget edit before refreshing dependent combo options', async ({
         agentConversation,
-        page
+        page,
       }) => {
         test.setTimeout(90_000)
 
@@ -208,26 +210,26 @@ test.describe(
             page.evaluate((nodeId) => {
               const node = window.app!.graph.getNodeById(nodeId)
               const steps = node?.widgets?.find(
-                (widget) => widget.name === 'steps'
+                (widget) => widget.name === 'steps',
               )
               if (!steps) throw new Error('KSampler steps widget not found')
               steps.options.max = 25
               steps.callback = (_value, _canvas, owner) => {
                 const sampler = owner?.widgets?.find(
-                  (widget) => widget.name === 'sampler_name'
+                  (widget) => widget.name === 'sampler_name',
                 )
                 if (!sampler)
                   throw new Error('KSampler sampler widget not found')
                 sampler.options.values = ['euler', 'heun']
               }
-            }, toNodeId(3))
+            }, toNodeId(3)),
         })
         await agentConversation.waitForTurnComplete()
 
         await expect(
           agentConversation.vueNodes
             .getNodeByTitle('KSampler')
-            .getByRole('spinbutton', { name: 'steps', exact: true })
+            .getByRole('spinbutton', { name: 'steps', exact: true }),
         ).toHaveValue('25')
 
         const sampler = agentConversation.vueNodes
@@ -244,7 +246,7 @@ test.describe(
         test.use({ conversationCase: 'agent-rec-clarifying-question' })
 
         test('keeps a manual rename across an unrelated agent widget update', async ({
-          agentConversation
+          agentConversation,
         }) => {
           test.setTimeout(90_000)
           const customTitle = 'My renamed sampler'
@@ -268,20 +270,20 @@ test.describe(
       test.describe('active widget edit', () => {
         test.use({
           conversationCase: 'agent-rec-replace-prompt-encoder',
-          humanOpsHost: 'apply'
+          humanOpsHost: 'apply',
         })
 
         test('keeps prompt keystrokes when a doc frame resyncs the widget', async ({
-          agentConversation
+          agentConversation,
         }) => {
           test.setTimeout(60_000)
           const nodeId = '4181654812796082'
           const appended = ' at sunset, golden hour, cinematic lighting'
           await agentConversation.runTurns()
           await expect(
-            agentConversation.resyncWidget(nodeId, 'missing-widget')
+            agentConversation.resyncWidget(nodeId, 'missing-widget'),
           ).rejects.toThrow(
-            `Host widget ${nodeId}.missing-widget does not exist`
+            `Host widget ${nodeId}.missing-widget does not exist`,
           )
 
           const field = agentConversation.vueNodes
@@ -293,7 +295,7 @@ test.describe(
           await field.pressSequentially(appended.slice(0, 5), { delay: 20 })
 
           const typing = field.pressSequentially(appended.slice(5), {
-            delay: 20
+            delay: 20,
           })
           const resync = agentConversation.resyncWidget(nodeId, 'text')
           await typing
@@ -309,7 +311,7 @@ test.describe(
         test.use({ conversationCase })
 
         test('replays every recorded turn onto the panel and the canvas', async ({
-          agentConversation
+          agentConversation,
         }) => {
           test.setTimeout(90_000)
           await agentConversation.runTurns()
@@ -319,19 +321,19 @@ test.describe(
               turn.response.some(
                 (entry) =>
                   entry.kind === 'event' &&
-                  entry.event.type === 'agent_active_tab'
-              )
+                  entry.event.type === 'agent_active_tab',
+              ),
           )
           if (switchesWorkflow)
             await expect(
               agentConversation.panel.getByRole('button', {
-                name: `Open ${agentConversation.conversation.workflow.name}`
-              })
+                name: `Open ${agentConversation.conversation.workflow.name}`,
+              }),
             ).toBeVisible()
         })
       })
     }
-  }
+  },
 )
 
 test.describe(
@@ -345,15 +347,15 @@ test.describe(
     test.use({
       conversationCase: WIRING_CASE,
       extraNodeDefs: {
-        [BYTEDANCE_REFERENCE_NODE_TYPE]: byteDanceReferenceNodeDef
-      }
+        [BYTEDANCE_REFERENCE_NODE_TYPE]: byteDanceReferenceNodeDef,
+      },
     })
 
     // PM-993: the saved document addresses inputs by index, so growing the
     // next reference image on reopen used to re-target every wire below it.
     test('keeps widget links after a reference input grows', async ({
       agentConversation,
-      page
+      page,
     }) => {
       await test.step('Establish the agent conversation', async () => {
         await agentConversation.runTurns()
@@ -370,9 +372,9 @@ test.describe(
           hasNextReference: true,
           referenceLinked: true,
           seedLinkBefore: expect.any(Number),
-          seedLinkAfter: wiring.seedLinkBefore
+          seedLinkAfter: wiring.seedLinkBefore,
         })
       })
     })
-  }
+  },
 )

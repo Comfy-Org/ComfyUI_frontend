@@ -1,7 +1,7 @@
 import {
   zAsset as zIngestAsset,
   zAssetUpdated as zIngestAssetUpdated,
-  zListAssetsResponse
+  zListAssetsResponse,
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
@@ -20,34 +20,34 @@ const zAsset = z.object({
   user_metadata: zIngestAsset.shape.user_metadata
     .nullable()
     .transform((value) => value ?? undefined)
-    .optional()
+    .optional(),
 })
 
 const zAssetUpdated = zIngestAssetUpdated.extend({
   hash: zAsset.shape.hash,
   id: zAsset.shape.id,
   updated_at: zAsset.shape.updated_at,
-  user_metadata: zAsset.shape.user_metadata
+  user_metadata: zAsset.shape.user_metadata,
 })
 
 const zAssetResponse = zListAssetsResponse
   .pick({ total: true, has_more: true, next_cursor: true })
   .extend({
-    assets: z.array(zAsset)
+    assets: z.array(zAsset),
   })
 const zModelFile = z.object({
   name: z.string(),
-  pathIndex: z.number()
+  pathIndex: z.number(),
 })
 const zValidationError = z.object({
   code: z.string(),
   message: z.string(),
-  field: z.string()
+  field: z.string(),
 })
 const zValidationResult = z.object({
   is_valid: z.boolean(),
   errors: z.array(zValidationError).optional(),
-  warnings: z.array(zValidationError).optional()
+  warnings: z.array(zValidationError).optional(),
 })
 const zAssetMetadata = z.object({
   content_length: z.number(),
@@ -58,16 +58,16 @@ const zAssetMetadata = z.object({
   tags: z.array(z.string()).optional(),
   preview_url: z.string().optional(),
   preview_image: z.string().optional(),
-  validation: zValidationResult.optional()
+  validation: zValidationResult.optional(),
 })
 const zAsyncUploadTask = z.object({
   task_id: z.string(),
   status: z.enum(['created', 'running', 'completed', 'failed']),
-  message: z.string().optional()
+  message: z.string().optional(),
 })
 const zAsyncUploadResponse = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sync'), asset: zAsset }),
-  z.object({ type: z.literal('async'), task: zAsyncUploadTask })
+  z.object({ type: z.literal('async'), task: zAsyncUploadTask }),
 ])
 export const assetFilenameSchema = z
   .string()
@@ -77,7 +77,7 @@ export const assetFilenameSchema = z
   .regex(/^(?!\/)/, 'Path must not be absolute')
   .refine(
     (value) => !value.split('/').includes('..'),
-    'Path must not contain ".." segments'
+    'Path must not contain ".." segments',
   )
 export const assetItemSchema = zAsset
 export const assetResponseSchema = zAssetResponse
@@ -101,7 +101,7 @@ const zAssetUserMetadata = z.object({
   name: z.string().optional(),
   base_model: z.array(z.string()).optional(),
   additional_tags: z.array(z.string()).optional(),
-  user_description: z.string().optional()
+  user_description: z.string().optional(),
 })
 export type AssetUserMetadata = z.infer<typeof zAssetUserMetadata>
 export const tagsOperationResultSchema = z.object({
@@ -109,6 +109,6 @@ export const tagsOperationResultSchema = z.object({
   added: z.array(z.string()).optional(),
   removed: z.array(z.string()).optional(),
   already_present: z.array(z.string()).optional(),
-  not_present: z.array(z.string()).optional()
+  not_present: z.array(z.string()).optional(),
 })
 export type TagsOperationResult = z.infer<typeof tagsOperationResultSchema>

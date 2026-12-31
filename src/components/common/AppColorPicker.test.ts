@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -11,13 +11,13 @@ import AppColorPicker from './AppColorPicker.vue'
 it.for([
   { props: {}, name: '#000000 100%' },
   { props: { alpha: false }, name: '#000000' },
-  { props: { accessibleLabel: 'Background' }, name: 'Background' }
+  { props: { accessibleLabel: 'Background' }, name: 'Background' },
 ])('names the color trigger $name', ({ props, name }) => {
   render(AppColorPicker, {
     props,
     global: {
-      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
-    }
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+    },
   })
 
   expect(screen.getByRole('button', { name })).toBeVisible()
@@ -31,16 +31,16 @@ it('translates the real picker and synchronizes its color model', async () => {
     locale: 'en',
     messages: {
       en,
-      fr: { g: { color: 'Couleur' }, color: { ...en.color, hue: 'Teinte' } }
-    }
+      fr: { g: { color: 'Couleur' }, color: { ...en.color, hue: 'Teinte' } },
+    },
   })
   render(
     {
       components: { AppColorPicker },
       setup: () => ({ color }),
-      template: '<AppColorPicker v-model="color" />'
+      template: '<AppColorPicker v-model="color" />',
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
 
   await user.click(screen.getByRole('button', { name: '#ff0000 100%' }))

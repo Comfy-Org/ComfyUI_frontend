@@ -50,7 +50,7 @@ watch(
     } else {
       toolManager.updateCursor()
     }
-  }
+  },
 )
 
 const handlePointerDown = async (event: PointerEvent) => {

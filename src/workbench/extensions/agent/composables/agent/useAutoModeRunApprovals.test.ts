@@ -15,7 +15,7 @@ function setup(initialAsks: string[] = []) {
     mode: () => mode.value,
     onUserSaved: saved.on,
     pendingRunApprovalAskIds: () => asks.value,
-    approve
+    approve,
   })
   const save = async (next: AgentRunModeValue) => {
     mode.value = next
@@ -54,7 +54,7 @@ describe('useAutoModeRunApprovals', () => {
 
       await save(mode)
       expect(approve).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('stops answering once the user saves another mode', async () => {
@@ -90,7 +90,7 @@ describe('useAutoModeRunApprovals', () => {
       asks.value = ['ask-1']
       await nextTick()
       expect(approve).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('answers each card at most once', async () => {

@@ -1,6 +1,3 @@
-import type { Route } from '@playwright/test'
-import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-
 import type {
   BillingBalanceResponse,
   BillingCapabilitiesResponse,
@@ -8,13 +5,16 @@ import type {
   BillingPlansResponse,
   BillingStatusResponse,
   CurrentWorkspaceResponse,
-  ListMembersResponse
+  ListMembersResponse,
 } from '@comfyorg/ingest-types'
 import { formatCreditsFromCents } from '@comfyorg/shared-frontend-utils/creditsUtil'
-import type { operations } from '@/types/comfyRegistryTypes'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Route } from '@playwright/test'
+
+import type { operations } from '@/types/comfyRegistryTypes'
 
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
@@ -30,7 +30,7 @@ const fulfillForApiKey = (route: Route, body: unknown) =>
     ? route.fulfill(jsonRoute(body))
     : route.fulfill({
         status: 401,
-        json: { code: 'UNAUTHORIZED', message: 'X-API-KEY required' }
+        json: { code: 'UNAUTHORIZED', message: 'X-API-KEY required' },
       })
 
 export const API_KEY_WORKSPACE: CurrentWorkspaceResponse = {
@@ -38,7 +38,7 @@ export const API_KEY_WORKSPACE: CurrentWorkspaceResponse = {
   name: 'API Key Team',
   type: 'team',
   role: 'owner',
-  auth_method: 'cloud_api_key'
+  auth_method: 'cloud_api_key',
 }
 
 const API_KEY_BALANCE_CENTS = 123_400
@@ -46,7 +46,7 @@ const API_KEY_BALANCE_CENTS = 123_400
 export const API_KEY_BALANCE_DISPLAY = formatCreditsFromCents({
   cents: API_KEY_BALANCE_CENTS,
   locale: 'en',
-  numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 2 }
+  numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 2 },
 })
 
 const API_KEY_WORKSPACE_EVENT_ID = 'evt-api-key-workspace'
@@ -66,28 +66,28 @@ export const apiKeyAuthFixture = base.extend<{
 
     const comfyPage = new ComfyPage(page, request)
     const userId = await comfyPage.setupUser(
-      `playwright-api-key-${testInfo.parallelIndex}`
+      `playwright-api-key-${testInfo.parallelIndex}`,
     )
     await comfyPage.setupSettings({ userId })
 
     await page.route('https://{api,stagingapi}.comfy.org/releases**', (route) =>
-      route.fulfill({ json: [] })
+      route.fulfill({ json: [] }),
     )
     await page.route('**/api/workspace/members{,?*}', (route) =>
       fulfillForApiKey(route, {
         members: [],
-        pagination: { offset: 0, limit: 50, total: 0, has_more: false }
-      } satisfies ListMembersResponse)
+        pagination: { offset: 0, limit: 50, total: 0, has_more: false },
+      } satisfies ListMembersResponse),
     )
     await page.route('**/customers', (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       return route.fulfill({
         status: 201,
-        json: { id: API_KEY_OWNER_ID } satisfies CreateCustomerResponse
+        json: { id: API_KEY_OWNER_ID } satisfies CreateCustomerResponse,
       })
     })
     await page.route('**/api/workspaces/current', (route) =>
-      fulfillForApiKey(route, API_KEY_WORKSPACE)
+      fulfillForApiKey(route, API_KEY_WORKSPACE),
     )
     await page.route('**/api/billing/status', (route) =>
       fulfillForApiKey(route, {
@@ -102,27 +102,27 @@ export const apiKeyAuthFixture = base.extend<{
         ended_at: null,
         team_credit_stop: null,
         scheduled_change: null,
-        next_charge: null
-      } satisfies BillingStatusResponse)
+        next_charge: null,
+      } satisfies BillingStatusResponse),
     )
     await page.route('**/api/billing/capabilities', (route) =>
       fulfillForApiKey(route, {
         ...createBillingCapabilities(API_KEY_WORKSPACE.id),
         resolved_for: {
           user_id: API_KEY_OWNER_ID,
-          workspace_id: API_KEY_WORKSPACE.id
-        }
-      } satisfies BillingCapabilitiesResponse)
+          workspace_id: API_KEY_WORKSPACE.id,
+        },
+      } satisfies BillingCapabilitiesResponse),
     )
     await page.route('**/api/billing/balance', (route) =>
       fulfillForApiKey(route, {
         amount_micros: API_KEY_BALANCE_CENTS,
         currency: 'usd',
-        effective_balance_micros: API_KEY_BALANCE_CENTS
-      } satisfies BillingBalanceResponse)
+        effective_balance_micros: API_KEY_BALANCE_CENTS,
+      } satisfies BillingBalanceResponse),
     )
     await page.route('**/api/billing/plans', (route) =>
-      fulfillForApiKey(route, { plans: [] } satisfies BillingPlansResponse)
+      fulfillForApiKey(route, { plans: [] } satisfies BillingPlansResponse),
     )
     await page.route('**/api/billing/events**', (route) =>
       fulfillForApiKey(route, {
@@ -131,14 +131,14 @@ export const apiKeyAuthFixture = base.extend<{
             event_id: API_KEY_WORKSPACE_EVENT_ID,
             event_type: 'credit_added',
             createdAt: '2026-08-25T00:00:00Z',
-            params: { amount: API_KEY_BALANCE_CENTS }
-          }
+            params: { amount: API_KEY_BALANCE_CENTS },
+          },
         ],
         page: 1,
         limit: 7,
         total: 1,
-        totalPages: 1
-      } satisfies BillingEventsResponse)
+        totalPages: 1,
+      } satisfies BillingEventsResponse),
     )
 
     await page.addInitScript(
@@ -150,7 +150,7 @@ export const apiKeyAuthFixture = base.extend<{
           localStorage.setItem('comfy_api_key', key)
         }
       },
-      { id: userId, key: E2E_API_KEY }
+      { id: userId, key: E2E_API_KEY },
     )
 
     await comfyPage.goto()
@@ -158,5 +158,5 @@ export const apiKeyAuthFixture = base.extend<{
     await comfyPage.waitForAppReady()
 
     await use(comfyPage)
-  }
+  },
 })

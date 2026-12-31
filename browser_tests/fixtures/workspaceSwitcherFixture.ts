@@ -1,19 +1,18 @@
 import type { ListMembersResponse } from '@comfyorg/ingest-types'
-
-import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import {
   EMPTY_BILLING_BALANCE,
   EMPTY_BILLING_PLANS,
-  ENDED_STANDARD_BILLING_STATUS
+  ENDED_STANDARD_BILLING_STATUS,
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { makeWorkspaceTokenResponse } from '@e2e/fixtures/data/workspaceAuthFixtures'
 import { WORKSPACE_SWITCHER_WORKSPACES } from '@e2e/fixtures/data/workspaceSwitcher'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
+
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 
 /**
  * Boots the app with the workspace-switcher endpoints mocked: remote config
@@ -37,9 +36,9 @@ export const workspaceSwitcherTest = comfyPageFixture.extend<{
       route.fulfill({
         json: {
           members: [],
-          pagination: { offset: 0, limit: 50, total: 0, has_more: false }
-        } satisfies ListMembersResponse
-      })
+          pagination: { offset: 0, limit: 50, total: 0, has_more: false },
+        } satisfies ListMembersResponse,
+      }),
     )
 
     await page.route('**/api/auth/token', async (route) => {
@@ -48,7 +47,7 @@ export const workspaceSwitcherTest = comfyPageFixture.extend<{
       }
       const workspaceId = requestBody.workspace_id ?? 'ws-personal'
       const workspace = WORKSPACE_SWITCHER_WORKSPACES.find(
-        ({ id }) => id === workspaceId
+        ({ id }) => id === workspaceId,
       )
       if (!workspace) {
         await route.fulfill({ status: 404 })
@@ -62,23 +61,23 @@ export const workspaceSwitcherTest = comfyPageFixture.extend<{
         workspace: {
           id: workspace.id,
           name: workspace.name,
-          type: workspace.type
+          type: workspace.type,
         },
         role: workspace.role,
-        permissions: []
+        permissions: [],
       }
       await route.fulfill(jsonRoute(response))
     })
 
     await mockWebSessionServer(page)
     await page.route('**/api/billing/status', (route) =>
-      route.fulfill(jsonRoute(ENDED_STANDARD_BILLING_STATUS))
+      route.fulfill(jsonRoute(ENDED_STANDARD_BILLING_STATUS)),
     )
     await page.route('**/api/billing/balance', (route) =>
-      route.fulfill(jsonRoute(EMPTY_BILLING_BALANCE))
+      route.fulfill(jsonRoute(EMPTY_BILLING_BALANCE)),
     )
     await page.route('**/api/billing/plans', (route) =>
-      route.fulfill(jsonRoute(EMPTY_BILLING_PLANS))
+      route.fulfill(jsonRoute(EMPTY_BILLING_PLANS)),
     )
     await page.route('**/api/billing/capabilities', async (route) => {
       if (route.request().method() !== 'GET') return route.fallback()
@@ -90,9 +89,9 @@ export const workspaceSwitcherTest = comfyPageFixture.extend<{
       await route.fulfill(
         jsonRoute(
           createBillingCapabilities(workspaceId, {
-            can_top_up: workspaceId !== 'ws-team-long'
-          })
-        )
+            can_top_up: workspaceId !== 'ws-team-long',
+          }),
+        ),
       )
     })
 
@@ -119,7 +118,7 @@ export const workspaceSwitcherTest = comfyPageFixture.extend<{
       markRequestReceived()
       await tokenRelease
       const workspace = WORKSPACE_SWITCHER_WORKSPACES.find(
-        ({ id }) => id === requestBody.workspace_id
+        ({ id }) => id === requestBody.workspace_id,
       )
       if (!workspace) {
         await route.fulfill({ status: 404 })
@@ -129,19 +128,19 @@ export const workspaceSwitcherTest = comfyPageFixture.extend<{
         jsonRoute(
           makeWorkspaceTokenResponse(
             workspace,
-            `mock-workspace-token-${workspace.id}`
-          )
-        )
+            `mock-workspace-token-${workspace.id}`,
+          ),
+        ),
       )
     })
 
     try {
       await use({
         requestReceived,
-        release: releaseToken
+        release: releaseToken,
       })
     } finally {
       releaseToken()
     }
-  }
+  },
 })

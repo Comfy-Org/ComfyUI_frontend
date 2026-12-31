@@ -4,7 +4,7 @@ import type { useSubscriptionPaywall as realUseSubscriptionPaywall } from '@/pla
 
 const paywall = vi.mockObject<ReturnType<typeof realUseSubscriptionPaywall>>(
   { showSubscriptionDialog: () => {} },
-  { spy: true }
+  { spy: true },
 )
 
 export const useSubscriptionPaywall = vi.fn(() => paywall)

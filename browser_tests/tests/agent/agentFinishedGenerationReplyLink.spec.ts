@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Finished generation reply link',
@@ -10,12 +9,12 @@ test.describe(
 
     test('shows the recorded output as a usable link in the agent reply', async ({
       agentConversation,
-      page
+      page,
     }) => {
       await agentConversation.runTurns()
 
       const resultLink = agentConversation.panel.getByRole('link', {
-        name: /ComfyUI_00001_32f6b8c7\.png/
+        name: /ComfyUI_00001_32f6b8c7\.png/,
       })
       await expect(resultLink).toBeVisible()
 
@@ -24,8 +23,8 @@ test.describe(
       const resolved = new URL(href!, page.url())
       expect(resolved.origin).toBe(new URL(page.url()).origin)
       expect(`${resolved.pathname}${resolved.search}`).toBe(
-        '/api/view?filename=ComfyUI_00001_32f6b8c7.png&subfolder=agent%2Foutputs&type=output&workspace_id=ws-personal'
+        '/api/view?filename=ComfyUI_00001_32f6b8c7.png&subfolder=agent%2Foutputs&type=output&workspace_id=ws-personal',
       )
     })
-  }
+  },
 )

@@ -1,10 +1,9 @@
 import type {
   ComfyTemplateInputAsset,
-  ComfyTemplateInputDownloadProgress
+  ComfyTemplateInputDownloadProgress,
 } from '@comfyorg/comfyui-desktop-bridge-types'
-import type { Page } from '@playwright/test'
-
 import { desktopFixture } from '@e2e/fixtures/desktopFixture'
+import type { Page } from '@playwright/test'
 
 /**
  * Seeds the host's answer for one template. Anything not seeded answers with an
@@ -45,7 +44,7 @@ export class TemplateInputHost {
    * here waits on a real transfer.
    */
   async emitProgress(
-    progress: ComfyTemplateInputDownloadProgress
+    progress: ComfyTemplateInputDownloadProgress,
   ): Promise<void> {
     await this.page.evaluate((event) => {
       for (const listener of window.__templateInputMock?.listeners ?? []) {
@@ -71,7 +70,7 @@ export const desktopTemplateInputsFixture = desktopFixture.extend<{
         assetsByTemplate: {} as Record<string, ComfyTemplateInputAsset[]>,
         lookups: [] as string[],
         downloads: [] as { templateId: string; assetId: string }[],
-        listeners: [] as ((data: ComfyTemplateInputDownloadProgress) => void)[]
+        listeners: [] as ((data: ComfyTemplateInputDownloadProgress) => void)[],
       }
       window.__templateInputMock = state
 
@@ -82,17 +81,17 @@ export const desktopTemplateInputsFixture = desktopFixture.extend<{
         },
         downloadTemplateInputAsset: async (
           templateId: string,
-          assetId: string
+          assetId: string,
         ) => {
           state.downloads.push({ templateId, assetId })
           const asset = (state.assetsByTemplate[templateId] ?? []).find(
-            (candidate) => candidate.assetId === assetId
+            (candidate) => candidate.assetId === assetId,
           )
           const download = {
             downloadId: `job-${assetId}`,
             filename: asset?.filename ?? `${assetId}.png`,
             progress: 0,
-            status: 'pending' as const
+            status: 'pending' as const,
           }
           // The host reports an admitted job straight away; the renderer
           // relies on that to know a file is spoken for before anything else
@@ -100,25 +99,25 @@ export const desktopTemplateInputsFixture = desktopFixture.extend<{
           for (const listener of state.listeners) {
             listener({
               ...download,
-              templateInputs: [{ templateId, assetId }]
+              templateInputs: [{ templateId, assetId }],
             })
           }
           return { status: 'accepted' as const, download }
         },
         onTemplateInputDownloadProgress: (
-          callback: (data: ComfyTemplateInputDownloadProgress) => void
+          callback: (data: ComfyTemplateInputDownloadProgress) => void,
         ) => {
           state.listeners.push(callback)
           return () => {
             state.listeners = state.listeners.filter(
-              (listener) => listener !== callback
+              (listener) => listener !== callback,
             )
           }
-        }
+        },
       }
 
       Object.assign(window, {
-        __comfyDesktop2: { ...window.__comfyDesktop2, ...bridge }
+        __comfyDesktop2: { ...window.__comfyDesktop2, ...bridge },
       })
     })
     await use(page)
@@ -138,5 +137,5 @@ export const desktopTemplateInputsFixture = desktopFixture.extend<{
         }
       }, seeds)
     })
-  }
+  },
 })

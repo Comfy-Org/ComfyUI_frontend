@@ -5,7 +5,7 @@ const CONTROL_OPTIONS = [
   'fixed',
   'increment',
   'decrement',
-  'randomize'
+  'randomize',
 ] as const
 const RESULT_ITEM_TYPE = z.enum(['input', 'output', 'temp'])
 
@@ -18,11 +18,11 @@ const zRemoteWidgetConfig = z.object({
   refresh_button: z.boolean().optional(),
   control_after_refresh: z.enum(['first', 'last']).optional(),
   timeout: z.number().gte(0).optional(),
-  max_retries: z.number().gte(0).optional()
+  max_retries: z.number().gte(0).optional(),
 })
 const zMultiSelectOption = z.object({
   placeholder: z.string().optional(),
-  chip: z.boolean().optional()
+  chip: z.boolean().optional(),
 })
 
 export const zBaseInputOptions = z
@@ -38,7 +38,7 @@ export const zBaseInputOptions = z
     widgetType: z.string().optional(),
     /** Backend-only properties. */
     rawLink: z.boolean().optional(),
-    lazy: z.boolean().optional()
+    lazy: z.boolean().optional(),
   })
   .passthrough()
 
@@ -48,7 +48,7 @@ const zNumericInputOptions = zBaseInputOptions.extend({
   step: z.number().optional(),
   /** Note: Many node authors are using INT/FLOAT to pass list of INT/FLOAT. */
   default: z.union([z.number(), z.array(z.number())]).optional(),
-  display: z.enum(['slider', 'number', 'knob', 'gradientslider']).optional()
+  display: z.enum(['slider', 'number', 'knob', 'gradientslider']).optional(),
 })
 
 export const zIntInputOptions = zNumericInputOptions.extend({
@@ -61,23 +61,23 @@ export const zIntInputOptions = zNumericInputOptions.extend({
    */
   control_after_generate: z
     .union([z.boolean(), z.enum(CONTROL_OPTIONS)])
-    .optional()
+    .optional(),
 })
 
 export const zColorStop = z.object({
   offset: z.number(),
-  color: z.tuple([z.number(), z.number(), z.number()])
+  color: z.tuple([z.number(), z.number(), z.number()]),
 })
 
 export const zFloatInputOptions = zNumericInputOptions.extend({
   round: z.union([z.number(), z.literal(false)]).optional(),
-  gradient_stops: z.array(zColorStop).optional()
+  gradient_stops: z.array(zColorStop).optional(),
 })
 
 export const zBooleanInputOptions = zBaseInputOptions.extend({
   label_on: z.string().optional(),
   label_off: z.string().optional(),
-  default: z.boolean().optional()
+  default: z.boolean().optional(),
 })
 
 export const zStringInputOptions = zBaseInputOptions.extend({
@@ -87,7 +87,7 @@ export const zStringInputOptions = zBaseInputOptions.extend({
 
   // Multiline-only fields
   defaultVal: z.string().optional(),
-  placeholder: z.string().optional()
+  placeholder: z.string().optional(),
 })
 
 export const zComboInputOptions = zBaseInputOptions.extend({
@@ -105,13 +105,13 @@ export const zComboInputOptions = zBaseInputOptions.extend({
   options: z.array(zComboOption).optional(),
   remote: zRemoteWidgetConfig.optional(),
   /** Whether the widget is a multi-select widget. */
-  multi_select: zMultiSelectOption.optional()
+  multi_select: zMultiSelectOption.optional(),
 })
 
 /** The backend serializes `("IMAGE",)` as `["IMAGE"]`, so options may be absent. */
 function zInputSpecTuple<T extends z.ZodTypeAny, O extends z.ZodTypeAny>(
   type: T,
-  options: O
+  options: O,
 ) {
   return z.union([z.tuple([type]), z.tuple([type, options.optional()])])
 }
@@ -120,11 +120,11 @@ const zIntInputSpec = zInputSpecTuple(z.literal('INT'), zIntInputOptions)
 const zFloatInputSpec = zInputSpecTuple(z.literal('FLOAT'), zFloatInputOptions)
 const zBooleanInputSpec = zInputSpecTuple(
   z.literal('BOOLEAN'),
-  zBooleanInputOptions
+  zBooleanInputOptions,
 )
 const zStringInputSpec = zInputSpecTuple(
   z.literal('STRING'),
-  zStringInputOptions
+  zStringInputOptions,
 )
 /**
  * Legacy combo syntax.
@@ -132,39 +132,39 @@ const zStringInputSpec = zInputSpecTuple(
  */
 const zComboInputSpec = zInputSpecTuple(
   z.array(zComboOption),
-  zComboInputOptions
+  zComboInputOptions,
 )
 const zComboInputSpecV2 = zInputSpecTuple(
   z.literal('COMBO'),
-  zComboInputOptions
+  zComboInputOptions,
 )
 
 export function isComboInputSpecV1(
-  inputSpec: InputSpec
+  inputSpec: InputSpec,
 ): inputSpec is ComboInputSpec {
   return Array.isArray(inputSpec[0])
 }
 
 export function isIntInputSpec(
-  inputSpec: InputSpec
+  inputSpec: InputSpec,
 ): inputSpec is IntInputSpec {
   return inputSpec[0] === 'INT'
 }
 
 export function isFloatInputSpec(
-  inputSpec: InputSpec
+  inputSpec: InputSpec,
 ): inputSpec is FloatInputSpec {
   return inputSpec[0] === 'FLOAT'
 }
 
 export function isComboInputSpecV2(
-  inputSpec: InputSpec
+  inputSpec: InputSpec,
 ): inputSpec is ComboInputSpecV2 {
   return inputSpec[0] === 'COMBO'
 }
 
 export function isComboInputSpec(
-  inputSpec: InputSpec
+  inputSpec: InputSpec,
 ): inputSpec is ComboInputSpec | ComboInputSpecV2 {
   return isComboInputSpecV1(inputSpec) || isComboInputSpecV2(inputSpec)
 }
@@ -200,7 +200,7 @@ export function getInputSpecType(inputSpec: InputSpec): string {
  * @returns The combo options.
  */
 export function getComboSpecComboOptions(
-  inputSpec: ComboInputSpec | ComboInputSpecV2
+  inputSpec: ComboInputSpec | ComboInputSpecV2,
 ): (number | string)[] {
   return (
     (isComboInputSpecV2(inputSpec) ? inputSpec[1]?.options : inputSpec[0]) ?? []
@@ -213,11 +213,11 @@ const excludedLiterals = new Set([
   'BOOLEAN',
   'STRING',
   'COMBO',
-  'COMFY_DYNAMICGROUP_V3'
+  'COMFY_DYNAMICGROUP_V3',
 ])
 const zCustomInputSpec = zInputSpecTuple(
   z.string().refine((value) => !excludedLiterals.has(value)),
-  zBaseInputOptions
+  zBaseInputOptions,
 )
 
 const zWidgetInputSpec = z.union([
@@ -226,7 +226,7 @@ const zWidgetInputSpec = z.union([
   zBooleanInputSpec,
   zStringInputSpec,
   zComboInputSpec,
-  zComboInputSpecV2
+  zComboInputSpecV2,
 ])
 
 const zDynamicGroupFields = z.record(
@@ -235,18 +235,18 @@ const zDynamicGroupFields = z.record(
     .min(1)
     .refine(
       (name) => !name.includes('.'),
-      'DynamicGroup field names must not contain dots'
+      'DynamicGroup field names must not contain dots',
     ),
   z
     .union([zWidgetInputSpec, zCustomInputSpec])
     .refine(
       (spec) => typeof spec[0] !== 'string' || !isDynamicControlType(spec[0]),
-      'DynamicGroup fields must not contain dynamic inputs'
+      'DynamicGroup fields must not contain dynamic inputs',
     )
     .refine(
       (spec) => !spec[1]?.forceInput,
-      'DynamicGroup fields must not force input sockets'
-    )
+      'DynamicGroup fields must not force input sockets',
+    ),
 )
 
 export const zDynamicGroupInputSpec = z.tuple([
@@ -256,35 +256,35 @@ export const zDynamicGroupInputSpec = z.tuple([
       template: z
         .object({
           required: zDynamicGroupFields.optional(),
-          optional: zDynamicGroupFields.optional()
+          optional: zDynamicGroupFields.optional(),
         })
         .refine(
           (template) =>
             Object.keys({ ...template.required, ...template.optional }).length >
             0,
-          'DynamicGroup template must contain a field'
+          'DynamicGroup template must contain a field',
         )
         .refine(
           (template) =>
             !Object.keys(template.required ?? {}).some((name) =>
-              Object.hasOwn(template.optional ?? {}, name)
+              Object.hasOwn(template.optional ?? {}, name),
             ),
-          'DynamicGroup field names must be unique'
+          'DynamicGroup field names must be unique',
         ),
       min: z.number().int().nonnegative().default(0),
       max: z.number().int().positive().max(20).default(20),
-      group_name: z.string().optional()
+      group_name: z.string().optional(),
     })
     .refine(({ min, max }) => min <= max, {
       message: 'DynamicGroup min must not exceed max',
-      path: ['min']
-    })
+      path: ['min'],
+    }),
 ])
 
 const zInputSpec = z.union([
   zWidgetInputSpec,
   zDynamicGroupInputSpec,
-  zCustomInputSpec
+  zCustomInputSpec,
 ])
 
 export const zComfyInputsSpec = z.object({
@@ -292,13 +292,13 @@ export const zComfyInputsSpec = z.object({
   optional: z.record(z.string(), zInputSpec).optional(),
   // Frontend repo is not using it, but some custom nodes are using the
   // hidden field to pass various values.
-  hidden: z.record(z.string(), z.any()).optional()
+  hidden: z.record(z.string(), z.any()).optional(),
 })
 
 const zComfyNodeDataType = z.string()
 const zComfyComboOutput = z.array(zComboOption)
 export const zComfyOutputTypesSpec = z.array(
-  z.union([zComfyNodeDataType, zComfyComboOutput])
+  z.union([zComfyNodeDataType, zComfyComboOutput]),
 )
 
 /**
@@ -307,7 +307,7 @@ export const zComfyOutputTypesSpec = z.array(
  */
 const zWidgetDependency = z.object({
   name: z.string(),
-  type: z.string()
+  type: z.string(),
 })
 
 export type WidgetDependency = z.infer<typeof zWidgetDependency>
@@ -327,7 +327,7 @@ const zPriceBadgeDepends = z.object({
    * Example: `input_groups: ["reference_videos"]` makes `g.reference_videos`
    * available with the count of connected inputs like `reference_videos.character1`, etc.
    */
-  input_groups: z.array(z.string()).optional().default([])
+  input_groups: z.array(z.string()).optional().default([]),
 })
 
 /**
@@ -340,7 +340,7 @@ export const zPriceBadge = z.object({
   depends_on: zPriceBadgeDepends
     .optional()
     .default({ widgets: [], inputs: [], input_groups: [] }),
-  expr: z.string()
+  expr: z.string(),
 })
 
 export type PriceBadge = z.infer<typeof zPriceBadge>
@@ -395,7 +395,7 @@ export const zComfyNodeDef = z.object({
    * workflow that lacks widgets_values_named. Only useful if the order of
    * widgets is changed after the introduction of widgets_values_named.
    */
-  fallbackWidgetsValuesNames: z.array(z.string()).optional()
+  fallbackWidgetsValuesNames: z.array(z.string()).optional(),
 })
 
 export const zAutogrowOptions = z.object({
@@ -406,22 +406,22 @@ export const zAutogrowOptions = z.object({
     max: z.number().optional(),
     //Backend defines as mandatory with min 1, Frontend is more forgiving
     min: z.number().optional(),
-    prefix: z.string().optional()
-  })
+    prefix: z.string().optional(),
+  }),
 })
 
 export const zDynamicComboOption = z.object({
   inputs: zComfyInputsSpec,
-  key: z.string()
+  key: z.string(),
 })
 
 const zDynamicComboBody = zBaseInputOptions.extend({
-  options: z.array(zDynamicComboOption)
+  options: z.array(zDynamicComboOption),
 })
 
 export const zDynamicComboInputSpec = z.tuple([
   z.literal('COMFY_DYNAMICCOMBO_V3'),
-  zDynamicComboBody
+  zDynamicComboBody,
 ])
 
 /**
@@ -433,7 +433,7 @@ export const zDynamicComboInputSpec = z.tuple([
  */
 export const zDynamicComboSpecV2 = zBaseInputOptions.extend({
   type: z.literal('COMFY_DYNAMICCOMBO_V3'),
-  options: z.array(z.unknown())
+  options: z.array(z.unknown()),
 })
 
 export const zMatchTypeOptions = z.object({
@@ -441,8 +441,8 @@ export const zMatchTypeOptions = z.object({
   type: z.literal('COMFY_MATCHTYPE_V3'),
   template: z.object({
     allowed_types: z.string(),
-    template_id: z.string()
-  })
+    template_id: z.string(),
+  }),
 })
 
 /**
@@ -456,7 +456,7 @@ export const DYNAMIC_CONTROL_TYPES = [
   'COMFY_DYNAMICGROUP_V3',
   'COMFY_AUTOGROW_V3',
   'COMFY_DYNAMICCOMBO_V3',
-  'COMFY_MATCHTYPE_V3'
+  'COMFY_MATCHTYPE_V3',
 ] as const
 
 export type DynamicControlType = (typeof DYNAMIC_CONTROL_TYPES)[number]
@@ -485,13 +485,13 @@ export type InputSpec = z.infer<typeof zInputSpec>
 
 export function validateComfyNodeDef(
   data: unknown,
-  onError: (error: string) => void = console.warn
+  onError: (error: string) => void = console.warn,
 ): ComfyNodeDef | null {
   const result = zComfyNodeDef.safeParse(data)
   if (!result.success) {
     const zodError = fromZodError(result.error)
     onError(
-      `Invalid ComfyNodeDef: ${JSON.stringify(data)}\n${zodError.message}`
+      `Invalid ComfyNodeDef: ${JSON.stringify(data)}\n${zodError.message}`,
     )
     return null
   }

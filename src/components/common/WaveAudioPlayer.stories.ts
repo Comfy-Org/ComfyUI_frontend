@@ -6,7 +6,7 @@ const meta: Meta<typeof WaveAudioPlayer> = {
   title: 'Components/Audio/WaveAudioPlayer',
   component: WaveAudioPlayer,
   tags: ['autodocs'],
-  parameters: { layout: 'centered' }
+  parameters: { layout: 'centered' },
 }
 
 export default meta
@@ -16,14 +16,15 @@ export const Default: Story = {
   args: {
     src: '/assets/audio/sample.wav',
     barCount: 40,
-    height: 32
+    height: 32,
   },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-80 rounded-lg bg-background p-4"><story /></div>'
-    })
-  ]
+      template:
+        '<div class="w-80 rounded-lg bg-background p-4"><story /></div>',
+    }),
+  ],
 }
 
 export const BottomAligned: Story = {
@@ -31,14 +32,15 @@ export const BottomAligned: Story = {
     src: '/assets/audio/sample.wav',
     barCount: 40,
     height: 48,
-    align: 'bottom'
+    align: 'bottom',
   },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-80 rounded-lg bg-background p-4"><story /></div>'
-    })
-  ]
+      template:
+        '<div class="w-80 rounded-lg bg-background p-4"><story /></div>',
+    }),
+  ],
 }
 
 export const Expanded: Story = {
@@ -46,13 +48,13 @@ export const Expanded: Story = {
     src: '/assets/audio/sample.wav',
     variant: 'expanded',
     barCount: 80,
-    height: 120
+    height: 120,
   },
   decorators: [
     (story) => ({
       components: { story },
       template:
-        '<div class="w-[600px] rounded-2xl bg-background/80 p-8 backdrop-blur-sm"><story /></div>'
-    })
-  ]
+        '<div class="w-[600px] rounded-2xl bg-background/80 p-8 backdrop-blur-sm"><story /></div>',
+    }),
+  ],
 }

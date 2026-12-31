@@ -74,6 +74,13 @@
         <p v-else class="m-0 text-muted-foreground">
           {{ translate('autoTopUp.limitOff', { max: maxLimit }) }}
         </p>
+        <p
+          v-if="limitIncludesTax"
+          class="m-0 text-muted-foreground"
+          data-testid="add-credits-auto-top-up-limit-tax"
+        >
+          {{ translate('autoTopUp.limitIncludesTax') }}
+        </p>
       </div>
       <p
         class="m-0 text-muted-foreground"
@@ -99,8 +106,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
 import type {
   AddCreditsTranslate,
   AutoTopUpDefaultCard,
@@ -108,30 +113,32 @@ import type {
   AutoTopUpField,
   AutoTopUpFormInput,
   AutoTopUpFormValues,
-  AutoTopUpRules
+  AutoTopUpRules,
 } from '@comfyorg/account-core/billing'
 import { eachTopUpAtLeastCents } from '@comfyorg/account-core/billing'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import Switch from '@comfyorg/design-system/switch/Switch'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
 
 import AddCreditsAmountField from './AddCreditsAmountField.vue'
 import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
 import type {
   AddCreditsBillingLinkTarget,
   AddCreditsFormat,
-  AddCreditsUi
+  AddCreditsUi,
 } from './addCreditsPresentation'
-import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 import {
   BILLING_TOKEN,
   autoTopUpConsentParts,
-  autoTopUpFieldMessage
+  autoTopUpFieldMessage,
 } from './addCreditsPresentation'
+import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 
 const {
   rules,
   defaultCard,
+  limitIncludesTax = false,
   input,
   values,
   errors,
@@ -139,10 +146,11 @@ const {
   locked,
   translate,
   format,
-  ui
+  ui,
 } = defineProps<{
   rules: AutoTopUpRules
   defaultCard: AutoTopUpDefaultCard | null
+  limitIncludesTax?: boolean
   input: AutoTopUpFormInput
   values: AutoTopUpFormValues
   errors: AutoTopUpErrors
@@ -171,16 +179,16 @@ const targetHint = computed(() => {
     ? undefined
     : translate('autoTopUp.targetHint', {
         target: format.count(values.targetCredits),
-        amount: format.money(cents)
+        amount: format.money(cents),
       })
 })
 
 const consentMax = computed(() =>
-  format.dollars(values.budgetCents ?? rules.maxMonthlyBudgetCents)
+  format.dollars(values.budgetCents ?? rules.maxMonthlyBudgetCents),
 )
 
 const consent = computed(() =>
-  autoTopUpConsentParts(defaultCard, consentMax.value, translate)
+  autoTopUpConsentParts(defaultCard, consentMax.value, translate),
 )
 
 function messageFor(field: AutoTopUpField): string | undefined {

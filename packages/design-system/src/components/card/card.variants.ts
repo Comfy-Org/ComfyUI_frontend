@@ -6,10 +6,10 @@ export const cardVariants = cva({
   variants: {
     surface: {
       background: 'overflow-hidden rounded-2xl bg-background',
-      secondary: 'rounded-lg bg-secondary'
-    }
+      secondary: 'rounded-lg bg-secondary',
+    },
   },
-  defaultVariants: { surface: 'background' }
+  defaultVariants: { surface: 'background' },
 })
 
 export type CardVariants = VariantProps<typeof cardVariants>

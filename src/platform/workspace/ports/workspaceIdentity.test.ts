@@ -12,7 +12,7 @@ describe('useWorkspaceIdentity initSettled', () => {
       userEmail: computed(() => userEmail),
       isApiKeyLogin: computed(() => false),
       isLoggedIn: computed(() => loggedIn),
-      resolvedUserInfo: computed(() => null)
+      resolvedUserInfo: computed(() => null),
     }))
   }
 
@@ -21,7 +21,7 @@ describe('useWorkspaceIdentity initSettled', () => {
     { initState: 'error', loggedIn: true, settled: true },
     { initState: 'loading', loggedIn: false, settled: false },
     { initState: 'uninitialized', loggedIn: true, settled: false },
-    { initState: 'uninitialized', loggedIn: false, settled: true }
+    { initState: 'uninitialized', loggedIn: false, settled: true },
   ] as const)(
     '$initState with loggedIn $loggedIn settles: $settled',
     ({ initState, loggedIn, settled }) => {
@@ -29,7 +29,7 @@ describe('useWorkspaceIdentity initSettled', () => {
       Object.assign(useTeamWorkspaceStore(), { initState })
 
       expect(useWorkspaceIdentity().initSettled).toBe(settled)
-    }
+    },
   )
 
   it('keeps an authenticated user with no email unsettled before init starts', () => {

@@ -8,7 +8,7 @@ const getPixelAlpha = (
   data: Uint8ClampedArray,
   x: number,
   y: number,
-  width: number
+  width: number,
 ): number => {
   return data[(y * width + x) * 4 + 3]
 }
@@ -17,13 +17,13 @@ const getPixelColor = (
   data: Uint8ClampedArray,
   x: number,
   y: number,
-  width: number
+  width: number,
 ): { r: number; g: number; b: number } => {
   const index = (y * width + x) * 4
   return {
     r: data[index],
     g: data[index + 1],
-    b: data[index + 2]
+    b: data[index + 2],
   }
 }
 
@@ -33,7 +33,7 @@ const setPixel = (
   y: number,
   width: number,
   alpha: number,
-  color: { r: number; g: number; b: number }
+  color: { r: number; g: number; b: number },
 ): void => {
   const index = (y * width + x) * 4
   data[index] = color.r
@@ -46,7 +46,7 @@ const setPixel = (
 const rgbToHSL = (
   r: number,
   g: number,
-  b: number
+  b: number,
 ): { h: number; s: number; l: number } => {
   const hsl = rgbToHsl({ r, g, b })
   return { h: hsl.h * 360, s: hsl.s * 100, l: hsl.l * 100 }
@@ -90,19 +90,19 @@ const rgbToLab = (rgb: {
   return {
     l: 116 * xyz[1] - 16,
     a: 500 * (xyz[0] - xyz[1]),
-    b: 200 * (xyz[1] - xyz[2])
+    b: 200 * (xyz[1] - xyz[2]),
   }
 }
 
 const isPixelInRangeSimple = (
   pixel: { r: number; g: number; b: number },
   target: { r: number; g: number; b: number },
-  tolerance: number
+  tolerance: number,
 ): boolean => {
   const distance = Math.sqrt(
     Math.pow(pixel.r - target.r, 2) +
       Math.pow(pixel.g - target.g, 2) +
-      Math.pow(pixel.b - target.b, 2)
+      Math.pow(pixel.b - target.b, 2),
   )
   return distance <= tolerance
 }
@@ -110,7 +110,7 @@ const isPixelInRangeSimple = (
 const isPixelInRangeHSL = (
   pixel: { r: number; g: number; b: number },
   target: { r: number; g: number; b: number },
-  tolerance: number
+  tolerance: number,
 ): boolean => {
   const pixelHSL = rgbToHSL(pixel.r, pixel.g, pixel.b)
   const targetHSL = rgbToHSL(target.r, target.g, target.b)
@@ -122,7 +122,7 @@ const isPixelInRangeHSL = (
   const distance = Math.sqrt(
     Math.pow((hueDiff / 360) * 255, 2) +
       Math.pow((satDiff / 100) * 255, 2) +
-      Math.pow((lightDiff / 100) * 255, 2)
+      Math.pow((lightDiff / 100) * 255, 2),
   )
   return distance <= tolerance
 }
@@ -130,7 +130,7 @@ const isPixelInRangeHSL = (
 const isPixelInRangeLab = (
   pixel: { r: number; g: number; b: number },
   target: { r: number; g: number; b: number },
-  tolerance: number
+  tolerance: number,
 ): boolean => {
   const pixelLab = rgbToLab(pixel)
   const targetLab = rgbToLab(target)
@@ -138,7 +138,7 @@ const isPixelInRangeLab = (
   const deltaE = Math.sqrt(
     Math.pow(pixelLab.l - targetLab.l, 2) +
       Math.pow(pixelLab.a - targetLab.a, 2) +
-      Math.pow(pixelLab.b - targetLab.b, 2)
+      Math.pow(pixelLab.b - targetLab.b, 2),
   )
 
   const normalizedDeltaE = (deltaE / 100) * 255
@@ -149,7 +149,7 @@ const isPixelInRange = (
   pixel: { r: number; g: number; b: number },
   target: { r: number; g: number; b: number },
   tolerance: number,
-  method: ColorComparisonMethod
+  method: ColorComparisonMethod,
 ): boolean => {
   switch (method) {
     case ColorComparisonMethod.Simple:
@@ -200,7 +200,7 @@ export function useCanvasTools() {
       currentAlpha: number,
       targetAlpha: number,
       tolerance: number,
-      isFillMode: boolean
+      isFillMode: boolean,
     ): boolean => {
       if (currentAlpha === -1) return false
 
@@ -285,7 +285,7 @@ export function useCanvasTools() {
         imageDataArray,
         Math.floor(point.x),
         Math.floor(point.y),
-        width
+        width,
       )
 
       const CHUNK_SIZE = 10000
@@ -299,7 +299,7 @@ export function useCanvasTools() {
               getPixelColor(imageDataArray, x, y, width),
               targetPixel,
               tolerance,
-              method
+              method,
             )
           ) {
             setPixel(maskDataArray, x, y, width, selectOpacity, maskColor)
@@ -331,7 +331,7 @@ export function useCanvasTools() {
             getPixelColor(imageDataArray, x, y, width),
             targetPixel,
             tolerance,
-            method
+            method,
           )
         ) {
           continue
@@ -348,7 +348,7 @@ export function useCanvasTools() {
               getPixelColor(imageDataArray, nx, ny, width),
               targetPixel,
               tolerance,
-              method
+              method,
             )
           )
             return
@@ -430,7 +430,7 @@ export function useCanvasTools() {
     [
       () => store.colorSelectTolerance,
       () => store.colorComparisonMethod,
-      () => store.selectionOpacity
+      () => store.selectionOpacity,
     ],
     async () => {
       if (
@@ -441,7 +441,7 @@ export function useCanvasTools() {
         store.canvasHistory.undo()
         await colorSelectFill(lastColorSelectPoint.value)
       }
-    }
+    },
   )
 
   return {
@@ -451,6 +451,6 @@ export function useCanvasTools() {
     clearLastColorSelectPoint,
 
     invertMask,
-    clearMask
+    clearMask,
   }
 }

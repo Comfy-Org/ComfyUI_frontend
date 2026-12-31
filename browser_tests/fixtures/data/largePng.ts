@@ -33,7 +33,7 @@ const distressedGpu = [
   '         HH  HHH H H H',
   '         H H H H H   H',
   '         H H H H H   H',
-  ''
+  '',
 ]
 
 const gpuColors: Record<string, number> = {
@@ -44,7 +44,7 @@ const gpuColors: Record<string, number> = {
   H: 0xd0a020,
   f: 0xd04018,
   '!': 0xe0b020,
-  '~': 0x2088c0
+  '~': 0x2088c0,
 }
 
 function noiseAt(index: number, seed: number): number {
@@ -76,15 +76,15 @@ function chunk(type: string, data: Buffer): Buffer {
 export function createLargePng(
   width: number,
   height: number,
-  seed = 1
+  seed = 1,
 ): Buffer {
   const rows = distressedGpu.map((row) => createRow(width, row))
   const raw = Buffer.concat(
     Array.from({ length: height }, (_, y) =>
       rows[Math.floor((y * rows.length) / height)].map((color, offset) =>
-        offset === 0 ? 0 : color + noiseAt(y * width * 3 + offset, seed)
-      )
-    )
+        offset === 0 ? 0 : color + noiseAt(y * width * 3 + offset, seed),
+      ),
+    ),
   )
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width, 0)
@@ -95,6 +95,6 @@ export function createLargePng(
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', header),
     chunk('IDAT', deflateSync(raw, { level: 1 })),
-    chunk('IEND', Buffer.alloc(0))
+    chunk('IEND', Buffer.alloc(0)),
   ])
 }

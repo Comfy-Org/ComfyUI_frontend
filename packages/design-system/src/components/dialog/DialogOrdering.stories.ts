@@ -1,7 +1,3 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { ref } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
@@ -12,6 +8,9 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 import ToastDock from '@comfyorg/design-system/toast/ToastDock'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { ref } from 'vue'
 
 const meta: Meta = {
   title: 'Components/Dialog/Overlay ordering',
@@ -29,7 +28,7 @@ const meta: Meta = {
       PopoverRoot,
       PopoverTrigger,
       SingleSelect,
-      ToastDock
+      ToastDock,
     },
     setup() {
       return {
@@ -38,9 +37,9 @@ const meta: Meta = {
         selected: ref('a'),
         options: [
           { name: 'Alpha', value: 'a' },
-          { name: 'Beta', value: 'b' }
+          { name: 'Beta', value: 'b' },
         ],
-        items: [{ label: 'Actions', items: [{ label: 'Nested action' }] }]
+        items: [{ label: 'Actions', items: [{ label: 'Nested action' }] }],
       }
     },
     template: `
@@ -83,8 +82,8 @@ const meta: Meta = {
           </PopoverRoot>
         </div>
       </ToastDock>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta

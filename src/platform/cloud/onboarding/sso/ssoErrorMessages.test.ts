@@ -1,6 +1,5 @@
-import { assert, describe, expect, it } from 'vitest'
-
 import { readSsoError } from '@comfyorg/account-core/sso'
+import { assert, describe, expect, it } from 'vitest'
 
 import { SSO_ERROR_MESSAGE_KEY } from '@/platform/cloud/onboarding/sso/ssoErrorMessages'
 import { testI18n } from '@/utils/__tests__/testI18n'
@@ -10,7 +9,10 @@ const { t } = testI18n.global
 describe('SSO error copy', () => {
   it('renders the message a person reads for every code', () => {
     const rendered = Object.fromEntries(
-      Object.entries(SSO_ERROR_MESSAGE_KEY).map(([code, key]) => [code, t(key)])
+      Object.entries(SSO_ERROR_MESSAGE_KEY).map(([code, key]) => [
+        code,
+        t(key),
+      ]),
     )
 
     expect(rendered).toMatchInlineSnapshot(`
@@ -43,7 +45,7 @@ describe('SSO error copy', () => {
     assert.exists(code)
 
     expect(t(SSO_ERROR_MESSAGE_KEY[code])).toBe(
-      "We couldn't sign you in with single sign-on. Try again."
+      "We couldn't sign you in with single sign-on. Try again.",
     )
   })
 })

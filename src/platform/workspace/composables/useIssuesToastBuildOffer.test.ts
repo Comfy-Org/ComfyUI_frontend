@@ -7,7 +7,7 @@ import { useDeploymentCompatibility } from '@/platform/workspace/composables/use
 import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
 import {
   loadedEvent,
-  reduceDeploymentPick
+  reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
@@ -24,7 +24,7 @@ vi.mock(import('@/platform/workspace/openWorkflowForCheck'))
 const RUNS: DeploymentCompatibilityMark = { kind: 'runs' }
 const MISSING: DeploymentCompatibilityMark = {
   kind: 'missing',
-  nodeTypes: ['ApplyInstantID']
+  nodeTypes: ['ApplyInstantID'],
 }
 
 const needsDeployment = ref(true)
@@ -37,15 +37,16 @@ function loadDeployments(names: string[]) {
     { phase: 'idle' },
     loadedEvent({
       builds_visible: true,
+      pick_required: false,
       items: names.map((name) => ({
         deployment_id: name,
         deployment_name: name,
         release_id: `rel-${name}`,
         status: 'ready',
         created_at: '2026-10-01T00:00:00Z',
-        can_start: false
-      }))
-    })
+        can_start: false,
+      })),
+    }),
   )
 }
 
@@ -55,21 +56,21 @@ beforeEach(() => {
   checking.value = false
   checkFailed.value = false
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
-    computed(() => needsDeployment.value)
+    computed(() => needsDeployment.value),
   )
   vi.mocked(useDeploymentCompatibility).mockReturnValue({
     compatibility: computed(() => null),
     markFor: (id: string | null) => marks.value[id ?? 'cloud'] ?? null,
     isChecking: computed(() => checking.value),
     failedCheckNodeTypes: computed(() =>
-      checkFailed.value ? ['ApplyInstantID', 'SaveImage'] : null
+      checkFailed.value ? ['ApplyInstantID', 'SaveImage'] : null,
     ),
     retryPending: computed(() => checkFailed.value && checking.value),
-    deploymentsThatRunIt: computed(() => null)
+    deploymentsThatRunIt: computed(() => null),
   })
   vi.mocked(openWorkflowForCheck).mockReturnValue({
     nodeTypes: ['ApplyInstantID', 'SaveImage'],
-    missingNodeTypes: ['ApplyInstantID']
+    missingNodeTypes: ['ApplyInstantID'],
   })
   vi.mocked(openWorkflowNeedsDeploymentDialog).mockResolvedValue(true)
 })
@@ -80,7 +81,7 @@ describe('useIssuesToastBuildOffer', () => {
 
     expect(useIssuesToastBuildOffer().offer.value).toEqual({
       kind: 'create',
-      basis: 'no_builds'
+      basis: 'no_builds',
     })
   })
 
@@ -89,12 +90,12 @@ describe('useIssuesToastBuildOffer', () => {
     marks.value = {
       ...marks.value,
       'Sketch Lab': MISSING,
-      'Portrait Studio': RUNS
+      'Portrait Studio': RUNS,
     }
 
     expect(useIssuesToastBuildOffer().offer.value).toEqual({
       kind: 'switch',
-      buildName: expect.stringContaining('Portrait Studio')
+      buildName: expect.stringContaining('Portrait Studio'),
     })
   })
 
@@ -104,7 +105,7 @@ describe('useIssuesToastBuildOffer', () => {
 
     expect(useIssuesToastBuildOffer().offer.value).toEqual({
       kind: 'create',
-      basis: 'check'
+      basis: 'check',
     })
   })
 
@@ -113,12 +114,12 @@ describe('useIssuesToastBuildOffer', () => {
     marks.value = {
       ...marks.value,
       'Sketch Lab': MISSING,
-      'Portrait Studio': { kind: 'unknown' }
+      'Portrait Studio': { kind: 'unknown' },
     }
 
     expect(useIssuesToastBuildOffer().offer.value).toEqual({
       kind: 'create',
-      basis: 'check'
+      basis: 'check',
     })
   })
 
@@ -127,11 +128,11 @@ describe('useIssuesToastBuildOffer', () => {
     checking.value = true
     marks.value = {
       ...marks.value,
-      'Sketch Lab': MISSING
+      'Sketch Lab': MISSING,
     }
 
     expect(useIssuesToastBuildOffer().offer.value).toEqual({
-      kind: 'checking'
+      kind: 'checking',
     })
   })
 
@@ -141,7 +142,7 @@ describe('useIssuesToastBuildOffer', () => {
     marks.value = {}
 
     expect(useIssuesToastBuildOffer().offer.value).toEqual({
-      kind: 'checking'
+      kind: 'checking',
     })
   })
 
@@ -155,7 +156,7 @@ describe('useIssuesToastBuildOffer', () => {
 
   it.for([
     { while: 'a retry is still pending', checking: true },
-    { while: 'every retry has failed', checking: false }
+    { while: 'every retry has failed', checking: false },
   ])(
     'offers to create a Custom Build from the editor’s missing list when the check fails and $while',
     ({ checking: stillChecking }) => {
@@ -166,9 +167,9 @@ describe('useIssuesToastBuildOffer', () => {
 
       expect(useIssuesToastBuildOffer().offer.value).toEqual({
         kind: 'create',
-        basis: 'editor_missing_list'
+        basis: 'editor_missing_list',
       })
-    }
+    },
   )
 
   it('offers nothing until the check answers for every build', () => {
@@ -192,7 +193,7 @@ describe('useIssuesToastBuildOffer', () => {
 
     expect(open).toHaveBeenCalledExactlyOnceWith(
       NEW_DEPLOYMENT_FOR_WORKFLOW,
-      'issues_toast'
+      'issues_toast',
     )
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
@@ -217,7 +218,7 @@ describe('useIssuesToastBuildOffer', () => {
 
     expect(open).not.toHaveBeenCalled()
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
-      'issues_toast'
+      'issues_toast',
     )
   })
 
@@ -228,7 +229,7 @@ describe('useIssuesToastBuildOffer', () => {
     useIssuesToastBuildOffer().open()
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
-      'issues_toast'
+      'issues_toast',
     )
   })
 
@@ -241,7 +242,7 @@ describe('useIssuesToastBuildOffer', () => {
 
     expect(open).not.toHaveBeenCalled()
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
-      'issues_toast'
+      'issues_toast',
     )
   })
 })

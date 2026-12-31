@@ -24,11 +24,11 @@ export const groupKind: NodeKind<GroupData> = {
       locks: init.locks ?? {
         content: false,
         position: false,
-        visibility: false
+        visibility: false,
       },
       children: init.children ?? [],
       passThrough: init.passThrough ?? false,
-      mask: init.mask
+      mask: init.mask,
     }
   },
 
@@ -58,5 +58,5 @@ export const groupKind: NodeKind<GroupData> = {
       maxY = Math.max(maxY, b.y + b.h)
     }
     return { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
-  }
+  },
 }

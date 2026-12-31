@@ -2,21 +2,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
-import { sessionBillingScopeSource } from './billingScope'
+
 import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
+import { sessionBillingScopeSource } from './billingScope'
 import type {
   BillingOperationLifecycleOptions,
   BillingOperationTelemetryEvent,
-  IssuedBillingOperation
+  IssuedBillingOperation,
 } from './operationLifecycle'
 import {
   createBillingOperationLifecycle,
-  operationRoute
+  operationRoute,
 } from './operationLifecycle'
 import type { BillingOperationPointerStorage } from './operationPointer'
 import { operationPointerKey } from './operationPointer'
@@ -25,19 +26,19 @@ import type {
   BillingChargeBreakdown,
   BillingOperationState,
   BillingOpStatus,
-  HostedBillingDestination
+  HostedBillingDestination,
 } from './operationState'
 import type {
   BillingStatusData,
   BillingStatusReader,
-  BillingStatusSnapshot
+  BillingStatusSnapshot,
 } from './status'
 
 const NOW = 1_000_000
 const SCOPE = { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' } as const
 
 function credential(
-  overrides: Partial<AccountCredential> = {}
+  overrides: Partial<AccountCredential> = {},
 ): AccountCredential {
   return {
     token: 'workspace-jwt',
@@ -46,7 +47,7 @@ function credential(
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
     permissions: ['workspace:read'],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -54,14 +55,14 @@ function authenticated(session: AccountCredential): SessionSnapshot {
   return {
     phase: 'authenticated',
     user: { uid: session.uid, getIdToken: async () => 'id-token' },
-    session
+    session,
   }
 }
 
 const SIGNED_OUT: SessionSnapshot = {
   phase: 'signed-out',
   user: null,
-  session: undefined
+  session: undefined,
 }
 
 type SessionFake = Pick<SessionClient, 'getSnapshot' | 'subscribe'>
@@ -74,14 +75,14 @@ function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
   }
   return {
     scopeSource: sessionBillingScopeSource(fake),
     moveTo(next: SessionSnapshot) {
       snapshot = next
       for (const listener of Array.from(listeners)) listener(snapshot)
-    }
+    },
   }
 }
 
@@ -93,19 +94,19 @@ const STATUS_DATA: BillingStatusData = {
   occupied_seats: 1,
   ended_at: null,
   scheduled_change: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 }
 
 function statusSnapshot(
-  overrides: Partial<BillingStatusData> = {}
+  overrides: Partial<BillingStatusData> = {},
 ): BillingResult<BillingStatusSnapshot> {
   return {
     status: 'ok',
     value: {
       status: { ...STATUS_DATA, ...overrides },
       scope: SCOPE,
-      readAt: NOW
-    }
+      readAt: NOW,
+    },
   }
 }
 
@@ -115,14 +116,14 @@ function fakeStatusReader(initial: BillingResult<BillingStatusSnapshot>) {
   const reader: BillingStatusReader = {
     read,
     getSnapshot: () => undefined,
-    dispose: () => {}
+    dispose: () => {},
   }
   return {
     reader,
     read,
     answer(next: BillingResult<BillingStatusSnapshot>) {
       answer = next
-    }
+    },
   }
 }
 
@@ -131,21 +132,21 @@ function opStatus(overrides: Partial<BillingOpStatus> = {}): BillingOpStatus {
     id: 'op-1',
     status: 'pending',
     started_at: '2026-09-14T00:00:00.000Z',
-    ...overrides
+    ...overrides,
   }
 }
 
 function httpOk(body: unknown): BillingResult<BillingHttpResponse> {
   return {
     status: 'ok',
-    value: { httpStatus: 200, body, header: () => null }
+    value: { httpStatus: 200, body, header: () => null },
   }
 }
 
 function httpStatus(status: number): BillingResult<BillingHttpResponse> {
   return {
     status: 'ok',
-    value: { httpStatus: status, body: {}, header: () => null }
+    value: { httpStatus: status, body: {}, header: () => null },
   }
 }
 
@@ -179,7 +180,7 @@ function memoryStorage(): BillingOperationPointerStorage & {
     entries,
     getItem: (key) => entries.get(key) ?? null,
     setItem: (key, value) => void entries.set(key, value),
-    removeItem: (key) => void entries.delete(key)
+    removeItem: (key) => void entries.delete(key),
   }
 }
 
@@ -201,7 +202,7 @@ function harness(options: {
   const session = options.session ?? fakeSession()
   const status = fakeStatusReader(options.status ?? statusSnapshot())
   const { transport, calls } = fakeTransport(
-    options.answers ?? [httpOk(opStatus())]
+    options.answers ?? [httpOk(opStatus())],
   )
   const storage = options.storage ?? memoryStorage()
   const telemetry: BillingOperationTelemetryEvent[] = []
@@ -217,7 +218,7 @@ function harness(options: {
     ...(options.destination === undefined
       ? {}
       : { hostedDestination: () => destination.current }),
-    onTelemetry: (event) => telemetry.push(event)
+    onTelemetry: (event) => telemetry.push(event),
   }
   return {
     lifecycle: createBillingOperationLifecycle(lifecycleOptions),
@@ -226,7 +227,7 @@ function harness(options: {
     status,
     calls,
     storage,
-    telemetry
+    telemetry,
   }
 }
 
@@ -234,7 +235,7 @@ const issued =
   (value: IssuedBillingOperation = { operationId: 'op-1' }) =>
   async (): Promise<BillingResult<IssuedBillingOperation>> => ({
     status: 'ok',
-    value
+    value,
   })
 
 const flush = () => vi.advanceTimersByTimeAsync(0)
@@ -248,7 +249,10 @@ describe('createBillingOperationLifecycle', () => {
   describe('begin', () => {
     it('issues the command and observes the returned operation to success', async () => {
       const { lifecycle, calls, storage, telemetry } = harness({
-        answers: [httpOk(opStatus()), httpOk(opStatus({ status: 'succeeded' }))]
+        answers: [
+          httpOk(opStatus()),
+          httpOk(opStatus({ status: 'succeeded' })),
+        ],
       })
       const issue = vi.fn(issued())
 
@@ -259,8 +263,8 @@ describe('createBillingOperationLifecycle', () => {
           id: 'op-1',
           kind: 'topup',
           phase: 'pending',
-          presentation: 'hosted'
-        }
+          presentation: 'hosted',
+        },
       })
       expect(issue).toHaveBeenCalledWith(SCOPE)
       expect(storedPointer(storage)).toMatchObject({ operationId: 'op-1' })
@@ -271,7 +275,7 @@ describe('createBillingOperationLifecycle', () => {
 
       await expect(lifecycle.settled('op-1')).resolves.toMatchObject({
         phase: 'succeeded',
-        id: 'op-1'
+        id: 'op-1',
       })
       expect(storedPointer(storage)).toBeUndefined()
       expect(telemetry).toEqual([
@@ -280,14 +284,14 @@ describe('createBillingOperationLifecycle', () => {
           billing_op_id: 'op-1',
           operation_type: 'topup',
           presentation: 'hosted',
-          resumed: false
+          resumed: false,
         },
         expect.objectContaining({
           name: 'billing.operation.succeeded',
           billing_op_id: 'op-1',
           resumed: false,
-          duration_ms: OPERATION_POLL_TIMING.initialMs * 1.5
-        })
+          duration_ms: OPERATION_POLL_TIMING.initialMs * 1.5,
+        }),
       ])
     })
 
@@ -296,9 +300,9 @@ describe('createBillingOperationLifecycle', () => {
         status: statusSnapshot({
           pending_billing_op_id: 'op-9',
           pending_billing_op_type: 'topup',
-          action_url: 'https://billing.example/continue'
+          action_url: 'https://billing.example/continue',
         }),
-        answers: [httpOk(opStatus({ id: 'op-9' }))]
+        answers: [httpOk(opStatus({ id: 'op-9' }))],
       })
       const issue = vi.fn(issued())
 
@@ -307,7 +311,7 @@ describe('createBillingOperationLifecycle', () => {
       expect(issue).not.toHaveBeenCalled()
       expect(began).toEqual({
         status: 'error',
-        code: 'OPERATION_ALREADY_PENDING'
+        code: 'OPERATION_ALREADY_PENDING',
       })
       // Nothing was taken over, so no attempt started under this caller.
       expect(telemetry).toEqual([])
@@ -339,9 +343,9 @@ describe('createBillingOperationLifecycle', () => {
       session.moveTo(
         authenticated(
           credential({
-            workspace: { id: 'ws-2', name: 'Team', type: 'team' }
-          })
-        )
+            workspace: { id: 'ws-2', name: 'Team', type: 'team' },
+          }),
+        ),
       )
       const second = lifecycle.begin('topup', fresh)
       gate.resolve({ status: 'ok', value: { operationId: 'op-1' } })
@@ -349,24 +353,24 @@ describe('createBillingOperationLifecycle', () => {
 
       await expect(first).resolves.toEqual({
         status: 'error',
-        code: 'SUPERSEDED'
+        code: 'SUPERSEDED',
       })
       expect(fresh).toHaveBeenCalledTimes(1)
       await expect(second).resolves.toMatchObject({
         status: 'ok',
-        value: { id: 'op-2' }
+        value: { id: 'op-2' },
       })
     })
 
     it('does not issue when the status read fails', async () => {
       const { lifecycle } = harness({
-        status: { status: 'error', code: 'REQUEST_FAILED' }
+        status: { status: 'error', code: 'REQUEST_FAILED' },
       })
       const issue = vi.fn(issued())
 
       await expect(lifecycle.begin('topup', issue)).resolves.toEqual({
         status: 'error',
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       })
       expect(issue).not.toHaveBeenCalled()
     })
@@ -381,15 +385,15 @@ describe('createBillingOperationLifecycle', () => {
       session.moveTo(
         authenticated(
           credential({
-            workspace: { id: 'ws-2', name: 'Team', type: 'team' }
-          })
-        )
+            workspace: { id: 'ws-2', name: 'Team', type: 'team' },
+          }),
+        ),
       )
       gate.resolve({ status: 'ok', value: { operationId: 'op-1' } })
 
       await expect(began).resolves.toEqual({
         status: 'error',
-        code: 'SUPERSEDED'
+        code: 'SUPERSEDED',
       })
       expect(storedPointer(storage)).toMatchObject({ operationId: 'op-1' })
       expect(lifecycle.get('op-1')).toBeUndefined()
@@ -400,7 +404,7 @@ describe('createBillingOperationLifecycle', () => {
       const session = fakeSession()
       const { lifecycle } = harness({
         session,
-        status: { status: 'error', code: 'REQUEST_FAILED' }
+        status: { status: 'error', code: 'REQUEST_FAILED' },
       })
       const issue = vi.fn(issued())
 
@@ -408,14 +412,14 @@ describe('createBillingOperationLifecycle', () => {
       session.moveTo(
         authenticated(
           credential({
-            workspace: { id: 'ws-2', name: 'Team', type: 'team' }
-          })
-        )
+            workspace: { id: 'ws-2', name: 'Team', type: 'team' },
+          }),
+        ),
       )
 
       await expect(began).resolves.toEqual({
         status: 'error',
-        code: 'SUPERSEDED'
+        code: 'SUPERSEDED',
       })
       expect(issue).not.toHaveBeenCalled()
     })
@@ -430,15 +434,15 @@ describe('createBillingOperationLifecycle', () => {
       session.moveTo(
         authenticated(
           credential({
-            workspace: { id: 'ws-2', name: 'Team', type: 'team' }
-          })
-        )
+            workspace: { id: 'ws-2', name: 'Team', type: 'team' },
+          }),
+        ),
       )
       gate.resolve({ status: 'error', code: 'REQUEST_FAILED' })
 
       await expect(began).resolves.toEqual({
         status: 'error',
-        code: 'SUPERSEDED'
+        code: 'SUPERSEDED',
       })
       expect(storedPointer(storage)).toBeUndefined()
     })
@@ -450,8 +454,8 @@ describe('createBillingOperationLifecycle', () => {
         answers: [
           httpOk(opStatus()),
           httpOk(opStatus()),
-          httpOk(opStatus({ action_url: 'https://billing.example/continue' }))
-        ]
+          httpOk(opStatus({ action_url: 'https://billing.example/continue' })),
+        ],
       })
       await lifecycle.begin('topup', issued())
       await flush()
@@ -473,22 +477,25 @@ describe('createBillingOperationLifecycle', () => {
     it('keeps the backoff while a blocked phase leaves the customer nothing to act on, so a lagging authentication state reaches the challenge', async () => {
       const awaitingInvoice = {
         phase: 'awaiting_invoice_payment',
-        payment_intent_client_secret: 'pi_secret'
+        payment_intent_client_secret: 'pi_secret',
       } as const
       const { lifecycle, calls } = harness({
         embedded: true,
         answers: [
           httpOk(opStatus({ phase: 'in_progress' })),
           httpOk(
-            opStatus({ ...awaitingInvoice, authentication_state: 'processing' })
+            opStatus({
+              ...awaitingInvoice,
+              authentication_state: 'processing',
+            }),
           ),
           httpOk(
             opStatus({
               ...awaitingInvoice,
-              authentication_state: 'requires_action'
-            })
-          )
-        ]
+              authentication_state: 'requires_action',
+            }),
+          ),
+        ],
       })
       await lifecycle.begin('subscription', issued())
       await flush()
@@ -501,7 +508,7 @@ describe('createBillingOperationLifecycle', () => {
       expect(calls).toHaveLength(3)
       expect(lifecycle.get('op-1')).toMatchObject({
         presentation: 'embedded',
-        challenge: { clientSecret: 'pi_secret', status: 'required' }
+        challenge: { clientSecret: 'pi_secret', status: 'required' },
       })
     })
 
@@ -510,15 +517,15 @@ describe('createBillingOperationLifecycle', () => {
         opStatus({
           phase: 'awaiting_invoice_payment',
           payment_intent_client_secret: 'pi_secret',
-          authentication_state: 'processing'
-        })
+          authentication_state: 'processing',
+        }),
       )
       const challengeRequired = httpOk(
         opStatus({
           phase: 'awaiting_invoice_payment',
           payment_intent_client_secret: 'pi_secret',
-          authentication_state: 'requires_action'
-        })
+          authentication_state: 'requires_action',
+        }),
       )
       const pastTheDiscoveryWindow =
         OPERATION_POLL_TIMING.actionDiscoveryMs +
@@ -530,22 +537,22 @@ describe('createBillingOperationLifecycle', () => {
           answers: [
             httpOk(opStatus({ phase: 'in_progress' })),
             ...Array.from({ length: 10 }, () => actionless),
-            challengeRequired
-          ]
+            challengeRequired,
+          ],
         })
         await lifecycle.begin('subscription', issued())
 
         await vi.advanceTimersByTimeAsync(68_000)
 
         expect(lifecycle.get('op-1')).toMatchObject({
-          challenge: { clientSecret: 'pi_secret', status: 'required' }
+          challenge: { clientSecret: 'pi_secret', status: 'required' },
         })
       })
 
       it('falls back to the parked cadence once the discovery window passes', async () => {
         const { lifecycle, calls } = harness({
           embedded: true,
-          answers: [httpOk(opStatus({ phase: 'in_progress' })), actionless]
+          answers: [httpOk(opStatus({ phase: 'in_progress' })), actionless],
         })
         await lifecycle.begin('subscription', issued())
         await vi.advanceTimersByTimeAsync(pastTheDiscoveryWindow)
@@ -560,7 +567,7 @@ describe('createBillingOperationLifecycle', () => {
       it('keeps the customer-action budget', async () => {
         const { lifecycle } = harness({
           embedded: true,
-          answers: [httpOk(opStatus({ phase: 'in_progress' })), actionless]
+          answers: [httpOk(opStatus({ phase: 'in_progress' })), actionless],
         })
         await lifecycle.begin('subscription', issued())
         await vi.advanceTimersByTimeAsync(pastTheDiscoveryWindow)
@@ -568,7 +575,7 @@ describe('createBillingOperationLifecycle', () => {
         vi.setSystemTime(
           NOW +
             OPERATION_POLL_BUDGET.customerActionMs -
-            2 * OPERATION_POLL_TIMING.parkedMs
+            2 * OPERATION_POLL_TIMING.parkedMs,
         )
         await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
         expect(lifecycle.get('op-1')).toMatchObject({ phase: 'pending' })
@@ -581,7 +588,7 @@ describe('createBillingOperationLifecycle', () => {
     it('joins a wake to the poll in flight rather than issuing a second request', async () => {
       const gate = deferred<BillingResult<BillingHttpResponse>>()
       const { lifecycle, calls } = harness({
-        answers: [gate.promise, httpOk(opStatus())]
+        answers: [gate.promise, httpOk(opStatus())],
       })
       await lifecycle.begin('topup', issued())
       await flush()
@@ -603,14 +610,14 @@ describe('createBillingOperationLifecycle', () => {
       await lifecycle.begin('topup', issued())
 
       await vi.advanceTimersByTimeAsync(
-        OPERATION_POLL_BUDGET.defaultMs + OPERATION_POLL_TIMING.maxMs
+        OPERATION_POLL_BUDGET.defaultMs + OPERATION_POLL_TIMING.maxMs,
       )
 
       expect(lifecycle.get('op-1')).toMatchObject({ phase: 'timed_out' })
       expect(storedPointer(storage)).toMatchObject({ operationId: 'op-1' })
       expect(telemetry.at(-1)).toMatchObject({
         name: 'billing.operation.timeout',
-        failure_category: 'poll_timeout'
+        failure_category: 'poll_timeout',
       })
     })
 
@@ -618,27 +625,29 @@ describe('createBillingOperationLifecycle', () => {
       const { lifecycle } = harness({ embedded: true })
       await lifecycle.begin(
         'topup',
-        issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+        issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
       )
 
       await vi.advanceTimersByTimeAsync(
-        OPERATION_POLL_BUDGET.defaultMs + OPERATION_POLL_TIMING.maxMs
+        OPERATION_POLL_BUDGET.defaultMs + OPERATION_POLL_TIMING.maxMs,
       )
 
       expect(lifecycle.get('op-1')).toMatchObject({
         phase: 'pending',
-        customerActionSeen: true
+        customerActionSeen: true,
       })
     })
 
     it('widens the budget once the customer is involved', async () => {
       const { lifecycle } = harness({
-        answers: [httpOk(opStatus({ authentication_state: 'requires_action' }))]
+        answers: [
+          httpOk(opStatus({ authentication_state: 'requires_action' })),
+        ],
       })
       await lifecycle.begin('subscription', issued())
 
       await vi.advanceTimersByTimeAsync(
-        OPERATION_POLL_BUDGET.subscriptionDiscoveryMs * 2
+        OPERATION_POLL_BUDGET.subscriptionDiscoveryMs * 2,
       )
 
       expect(lifecycle.get('op-1')).toMatchObject({ phase: 'pending' })
@@ -652,10 +661,10 @@ describe('createBillingOperationLifecycle', () => {
               status: 'failed',
               decline_reason: 'card_declined',
               recovery_action: 'replace_payment_method',
-              error_message: 'Stripe: Your card was declined (do_not_honor).'
-            })
-          )
-        ]
+              error_message: 'Stripe: Your card was declined (do_not_honor).',
+            }),
+          ),
+        ],
       })
       await lifecycle.begin('topup', issued())
       await flush()
@@ -664,14 +673,14 @@ describe('createBillingOperationLifecycle', () => {
       expect(state).toMatchObject({
         phase: 'failed',
         declineReason: 'card_declined',
-        recoveryAction: 'replace_payment_method'
+        recoveryAction: 'replace_payment_method',
       })
       expect(JSON.stringify(state)).not.toContain('Stripe')
       expect(storedPointer(storage)).toBeUndefined()
       expect(telemetry.at(-1)).toMatchObject({
         name: 'billing.operation.failed',
         failure_category: 'provider_decline',
-        decline_reason: 'card_declined'
+        decline_reason: 'card_declined',
       })
       expect(JSON.stringify(telemetry)).not.toContain('Stripe')
     })
@@ -682,10 +691,10 @@ describe('createBillingOperationLifecycle', () => {
       await flush()
 
       expect(lifecycle.get('op-1')).toMatchObject({
-        phase: 'reconciliation_needed'
+        phase: 'reconciliation_needed',
       })
       expect(telemetry.at(-1)).toMatchObject({
-        failure_category: 'reconciliation_needed'
+        failure_category: 'reconciliation_needed',
       })
     })
 
@@ -693,8 +702,8 @@ describe('createBillingOperationLifecycle', () => {
       const { lifecycle, calls } = harness({
         answers: [
           { status: 'error', code: 'REQUEST_FAILED' },
-          httpOk(opStatus({ status: 'succeeded' }))
-        ]
+          httpOk(opStatus({ status: 'succeeded' })),
+        ],
       })
       await lifecycle.begin('topup', issued())
       await vi.advanceTimersByTimeAsync(1_500)
@@ -710,7 +719,7 @@ describe('createBillingOperationLifecycle', () => {
       const gate = deferred<BillingResult<BillingHttpResponse>>()
       const { lifecycle, storage, telemetry } = harness({
         session,
-        answers: [gate.promise]
+        answers: [gate.promise],
       })
       await lifecycle.begin('topup', issued())
       await flush()
@@ -718,9 +727,9 @@ describe('createBillingOperationLifecycle', () => {
       session.moveTo(
         authenticated(
           credential({
-            workspace: { id: 'ws-2', name: 'Team', type: 'team' }
-          })
-        )
+            workspace: { id: 'ws-2', name: 'Team', type: 'team' },
+          }),
+        ),
       )
       expect(lifecycle.get('op-1')).toMatchObject({ phase: 'superseded' })
 
@@ -730,7 +739,7 @@ describe('createBillingOperationLifecycle', () => {
       expect(storedPointer(storage)).toMatchObject({ operationId: 'op-1' })
       expect(telemetry.at(-1)).toMatchObject({
         name: 'billing.operation.failed',
-        failure_category: 'stale_operation'
+        failure_category: 'stale_operation',
       })
     })
 
@@ -739,7 +748,7 @@ describe('createBillingOperationLifecycle', () => {
       const gate = deferred<BillingResult<BillingHttpResponse>>()
       const { lifecycle, calls, status } = harness({
         session,
-        answers: [gate.promise, httpOk(opStatus()), httpOk(opStatus())]
+        answers: [gate.promise, httpOk(opStatus()), httpOk(opStatus())],
       })
       await lifecycle.begin('topup', issued())
       await flush()
@@ -748,22 +757,22 @@ describe('createBillingOperationLifecycle', () => {
       session.moveTo(
         authenticated(
           credential({
-            workspace: { id: 'ws-2', name: 'Team', type: 'team' }
-          })
-        )
+            workspace: { id: 'ws-2', name: 'Team', type: 'team' },
+          }),
+        ),
       )
       status.answer(
         statusSnapshot({
           pending_billing_op_id: 'op-1',
-          pending_billing_op_type: 'topup'
-        })
+          pending_billing_op_type: 'topup',
+        }),
       )
       const readopted = await lifecycle.recover()
       await flush()
 
       expect(readopted).toMatchObject({
         status: 'ok',
-        value: { id: 'op-1', phase: 'pending' }
+        value: { id: 'op-1', phase: 'pending' },
       })
       expect(calls).toHaveLength(2)
 
@@ -784,7 +793,7 @@ describe('createBillingOperationLifecycle', () => {
       expect(lifecycle.get('op-1')).toMatchObject({ phase: 'superseded' })
       await expect(lifecycle.begin('topup', issued())).resolves.toEqual({
         status: 'error',
-        code: 'NOT_AUTHENTICATED'
+        code: 'NOT_AUTHENTICATED',
       })
     })
 
@@ -792,7 +801,7 @@ describe('createBillingOperationLifecycle', () => {
       const session = fakeSession()
       const { lifecycle, storage } = harness({
         session,
-        answers: [httpOk(opStatus()), httpOk(opStatus())]
+        answers: [httpOk(opStatus()), httpOk(opStatus())],
       })
       await lifecycle.begin('topup', issued())
       await flush()
@@ -808,8 +817,8 @@ describe('createBillingOperationLifecycle', () => {
           id: 'op-1',
           kind: 'topup',
           phase: 'pending',
-          scope: { userId: 'uid-1', workspaceId: 'ws-1', role: 'member' }
-        }
+          scope: { userId: 'uid-1', workspaceId: 'ws-1', role: 'member' },
+        },
       })
     })
   })
@@ -819,7 +828,7 @@ describe('createBillingOperationLifecycle', () => {
       operationId: 'op-1',
       kind: 'subscription',
       presentation: 'hosted',
-      attemptStartedAt: NOW - 30_000
+      attemptStartedAt: NOW - 30_000,
     }
 
     function storageWith(pointer: unknown) {
@@ -835,8 +844,8 @@ describe('createBillingOperationLifecycle', () => {
         status: statusSnapshot({
           pending_billing_op_id: 'op-1',
           pending_billing_op_type: 'subscription',
-          payment_intent_client_secret: 'pi_secret'
-        })
+          payment_intent_client_secret: 'pi_secret',
+        }),
       })
 
       const recovered = await lifecycle.recover()
@@ -847,14 +856,14 @@ describe('createBillingOperationLifecycle', () => {
           id: 'op-1',
           kind: 'subscription',
           presentation: 'hosted',
-          attemptStartedAt: NOW - 30_000
-        }
+          attemptStartedAt: NOW - 30_000,
+        },
       })
       await flush()
       expect(calls.map((call) => call.route)).toEqual([operationRoute('op-1')])
       expect(telemetry[0]).toMatchObject({
         name: 'billing.operation.started',
-        resumed: true
+        resumed: true,
       })
     })
 
@@ -864,25 +873,25 @@ describe('createBillingOperationLifecycle', () => {
         status: statusSnapshot({
           pending_billing_op_id: 'op-topup',
           pending_billing_op_type: 'topup',
-          payment_intent_client_secret: 'pi_topup'
+          payment_intent_client_secret: 'pi_topup',
         }),
         answers: [
           httpOk(
             opStatus({
               id: 'op-signup',
               payment_intent_client_secret: 'pi_signup',
-              authentication_state: 'requires_action'
-            })
-          )
-        ]
+              authentication_state: 'requires_action',
+            }),
+          ),
+        ],
       })
 
       const recovered = await lifecycle.recover({
-        operation: { id: 'op-signup', kind: 'subscription' }
+        operation: { id: 'op-signup', kind: 'subscription' },
       })
 
       expect(calls.map((call) => call.route)).toEqual([
-        operationRoute('op-signup')
+        operationRoute('op-signup'),
       ])
       expect(recovered).toMatchObject({
         status: 'ok',
@@ -890,8 +899,8 @@ describe('createBillingOperationLifecycle', () => {
           id: 'op-signup',
           kind: 'subscription',
           presentation: 'embedded',
-          challenge: { clientSecret: 'pi_signup' }
-        }
+          challenge: { clientSecret: 'pi_signup' },
+        },
       })
     })
 
@@ -901,22 +910,22 @@ describe('createBillingOperationLifecycle', () => {
         status: statusSnapshot({
           pending_billing_op_id: 'op-current',
           pending_billing_op_type: 'subscription',
-          payment_intent_client_secret: 'pi_current'
+          payment_intent_client_secret: 'pi_current',
         }),
-        answers: [httpOk(opStatus({ id: 'op-current' }))]
+        answers: [httpOk(opStatus({ id: 'op-current' }))],
       })
 
       const recovered = await lifecycle.recover({
         operation: { id: 'op-declined', kind: 'subscription' },
-        preferWorkspacePending: true
+        preferWorkspacePending: true,
       })
 
       expect(
-        calls.some((call) => call.route === operationRoute('op-declined'))
+        calls.some((call) => call.route === operationRoute('op-declined')),
       ).toBe(false)
       expect(recovered).toMatchObject({
         status: 'ok',
-        value: { id: 'op-current', phase: 'pending' }
+        value: { id: 'op-current', phase: 'pending' },
       })
     })
 
@@ -925,19 +934,19 @@ describe('createBillingOperationLifecycle', () => {
         embedded: true,
         status: statusSnapshot({
           pending_billing_op_id: 'op-lock',
-          pending_billing_op_type: 'subscription'
+          pending_billing_op_type: 'subscription',
         }),
-        answers: [httpStatus(404), httpOk(opStatus({ id: 'op-lock' }))]
+        answers: [httpStatus(404), httpOk(opStatus({ id: 'op-lock' }))],
       })
 
       const recovered = await lifecycle.recover({
         operation: { id: 'op-lock', kind: 'subscription' },
-        preferWorkspacePending: true
+        preferWorkspacePending: true,
       })
 
       expect(recovered).toMatchObject({
         status: 'ok',
-        value: { id: 'op-lock', phase: 'pending' }
+        value: { id: 'op-lock', phase: 'pending' },
       })
     })
 
@@ -946,24 +955,24 @@ describe('createBillingOperationLifecycle', () => {
         embedded: true,
         status: statusSnapshot({
           pending_billing_op_id: 'op-cancel',
-          pending_billing_op_type: 'subscription'
+          pending_billing_op_type: 'subscription',
         }),
         answers: [
           httpOk(opStatus({ id: 'op-cancel', cancelable: true })),
-          httpOk(opStatus({ id: 'op-cancel', cancelable: false }))
-        ]
+          httpOk(opStatus({ id: 'op-cancel', cancelable: false })),
+        ],
       })
       await lifecycle.recover()
       await flush()
 
       const exact = await lifecycle.recover({
         operation: { id: 'op-cancel', kind: 'subscription' },
-        includeSettled: true
+        includeSettled: true,
       })
 
       expect(exact).toMatchObject({
         status: 'ok',
-        value: { id: 'op-cancel', phase: 'pending', cancelable: false }
+        value: { id: 'op-cancel', phase: 'pending', cancelable: false },
       })
     })
 
@@ -972,12 +981,12 @@ describe('createBillingOperationLifecycle', () => {
         embedded: true,
         status: statusSnapshot({
           pending_billing_op_id: 'op-cancel',
-          pending_billing_op_type: 'subscription'
+          pending_billing_op_type: 'subscription',
         }),
         answers: [
           httpOk(opStatus({ id: 'op-cancel' })),
-          httpOk(opStatus({ id: 'op-cancel', status: 'failed' }))
-        ]
+          httpOk(opStatus({ id: 'op-cancel', status: 'failed' })),
+        ],
       })
       const first = await lifecycle.recover()
       expect(first).toMatchObject({ status: 'ok', value: { phase: 'pending' } })
@@ -986,12 +995,12 @@ describe('createBillingOperationLifecycle', () => {
       const exact = await lifecycle.recover({
         operation: { id: 'op-cancel', kind: 'subscription' },
         includeSettled: true,
-        preferWorkspacePending: true
+        preferWorkspacePending: true,
       })
 
       expect(exact).toMatchObject({
         status: 'ok',
-        value: { id: 'op-cancel', phase: 'failed' }
+        value: { id: 'op-cancel', phase: 'failed' },
       })
     })
 
@@ -999,13 +1008,13 @@ describe('createBillingOperationLifecycle', () => {
       const namedRead = deferred<BillingResult<BillingHttpResponse>>()
       const { lifecycle } = harness({
         embedded: true,
-        answers: [namedRead.promise, httpOk(opStatus({ id: 'op-new' }))]
+        answers: [namedRead.promise, httpOk(opStatus({ id: 'op-new' }))],
       })
       const announced: BillingOperationState[] = []
       lifecycle.subscribe((state) => announced.push(state))
 
       const recovering = lifecycle.recover({
-        operation: { id: 'op-signup', kind: 'subscription' }
+        operation: { id: 'op-signup', kind: 'subscription' },
       })
       await flush()
       await lifecycle.begin('subscription', issued({ operationId: 'op-new' }))
@@ -1013,14 +1022,14 @@ describe('createBillingOperationLifecycle', () => {
         httpOk(
           opStatus({
             id: 'op-signup',
-            payment_intent_client_secret: 'pi_signup'
-          })
-        )
+            payment_intent_client_secret: 'pi_signup',
+          }),
+        ),
       )
 
       await expect(recovering).resolves.toMatchObject({
         status: 'error',
-        code: 'SUPERSEDED'
+        code: 'SUPERSEDED',
       })
       expect(announced.map((state) => state.id)).not.toContain('op-signup')
     })
@@ -1029,15 +1038,15 @@ describe('createBillingOperationLifecycle', () => {
       const { lifecycle } = harness({
         status: statusSnapshot({
           pending_billing_op_id: 'op-topup',
-          pending_billing_op_type: 'topup'
+          pending_billing_op_type: 'topup',
         }),
-        answers: [httpStatus(404)]
+        answers: [httpStatus(404)],
       })
 
       await expect(
         lifecycle.recover({
-          operation: { id: 'op-signup', kind: 'subscription' }
-        })
+          operation: { id: 'op-signup', kind: 'subscription' },
+        }),
       ).resolves.toEqual({ status: 'ok', value: undefined })
     })
 
@@ -1045,9 +1054,9 @@ describe('createBillingOperationLifecycle', () => {
       const { lifecycle, calls } = harness({
         status: statusSnapshot({
           pending_billing_op_id: 'op-1',
-          pending_billing_op_type: 'subscription'
+          pending_billing_op_type: 'subscription',
         }),
-        answers: [httpOk(opStatus({ phase: 'awaiting_payment_method' }))]
+        answers: [httpOk(opStatus({ phase: 'awaiting_payment_method' }))],
       })
       const announced: BillingOperationState[] = []
       lifecycle.subscribe((state) => announced.push(state))
@@ -1058,12 +1067,12 @@ describe('createBillingOperationLifecycle', () => {
       expect(calls.map((call) => call.route)).toEqual([operationRoute('op-1')])
       expect(
         announced.map((state) =>
-          state.phase === 'pending' ? state.serverPhase : state.phase
-        )
+          state.phase === 'pending' ? state.serverPhase : state.phase,
+        ),
       ).toEqual(['awaiting_payment_method'])
       expect(recovered).toMatchObject({
         status: 'ok',
-        value: { id: 'op-1', phase: 'pending' }
+        value: { id: 'op-1', phase: 'pending' },
       })
     })
 
@@ -1072,9 +1081,9 @@ describe('createBillingOperationLifecycle', () => {
         status: statusSnapshot({
           pending_billing_op_id: 'op-1',
           pending_billing_op_type: 'subscription',
-          action_url: 'https://billing.example/continue'
+          action_url: 'https://billing.example/continue',
         }),
-        answers: [httpStatus(503)]
+        answers: [httpStatus(503)],
       })
       const announced: BillingOperationState[] = []
       lifecycle.subscribe((state) => announced.push(state))
@@ -1087,20 +1096,20 @@ describe('createBillingOperationLifecycle', () => {
         expect.objectContaining({
           id: 'op-1',
           phase: 'pending',
-          actionUrl: 'https://billing.example/continue'
-        })
+          actionUrl: 'https://billing.example/continue',
+        }),
       ])
     })
 
     it('resumes from the pointer when the status read is unreachable', async () => {
       const { lifecycle } = harness({
         storage: storageWith(POINTER),
-        status: { status: 'error', code: 'REQUEST_FAILED' }
+        status: { status: 'error', code: 'REQUEST_FAILED' },
       })
 
       await expect(lifecycle.recover()).resolves.toMatchObject({
         status: 'ok',
-        value: { id: 'op-1', phase: 'pending' }
+        value: { id: 'op-1', phase: 'pending' },
       })
     })
 
@@ -1109,7 +1118,7 @@ describe('createBillingOperationLifecycle', () => {
 
       await expect(lifecycle.recover()).resolves.toEqual({
         status: 'ok',
-        value: undefined
+        value: undefined,
       })
       expect(calls).toHaveLength(0)
       expect(telemetry).toHaveLength(0)
@@ -1119,12 +1128,12 @@ describe('createBillingOperationLifecycle', () => {
       const storage = storageWith(POINTER)
       const { lifecycle, calls, telemetry } = harness({
         storage,
-        answers: [httpStatus(404)]
+        answers: [httpStatus(404)],
       })
 
       await expect(lifecycle.recover()).resolves.toEqual({
         status: 'ok',
-        value: undefined
+        value: undefined,
       })
       await vi.advanceTimersByTimeAsync(60_000)
 
@@ -1138,12 +1147,12 @@ describe('createBillingOperationLifecycle', () => {
       const storage = storageWith(POINTER)
       const { lifecycle, calls, telemetry } = harness({
         storage,
-        answers: [httpOk(opStatus({ status: 'succeeded' }))]
+        answers: [httpOk(opStatus({ status: 'succeeded' }))],
       })
 
       await expect(lifecycle.recover()).resolves.toMatchObject({
         status: 'ok',
-        value: { id: 'op-1', phase: 'succeeded' }
+        value: { id: 'op-1', phase: 'succeeded' },
       })
       await vi.advanceTimersByTimeAsync(60_000)
 
@@ -1151,19 +1160,22 @@ describe('createBillingOperationLifecycle', () => {
       expect(storedPointer(storage)).toBeUndefined()
       expect(telemetry.map((event) => event.name)).toEqual([
         'billing.operation.started',
-        'billing.operation.succeeded'
+        'billing.operation.succeeded',
       ])
     })
 
     it('keeps observing a pointed-at cancel the status cannot report', async () => {
       const { lifecycle, calls } = harness({
         storage: storageWith({ ...POINTER, kind: 'cancel' }),
-        answers: [httpOk(opStatus()), httpOk(opStatus({ status: 'succeeded' }))]
+        answers: [
+          httpOk(opStatus()),
+          httpOk(opStatus({ status: 'succeeded' })),
+        ],
       })
 
       await expect(lifecycle.recover()).resolves.toMatchObject({
         status: 'ok',
-        value: { id: 'op-1', kind: 'cancel', phase: 'pending' }
+        value: { id: 'op-1', kind: 'cancel', phase: 'pending' },
       })
       expect(calls).toHaveLength(1)
 
@@ -1176,7 +1188,7 @@ describe('createBillingOperationLifecycle', () => {
   describe('settled pointers', () => {
     const SETTLED_ANSWERS = [
       httpOk(opStatus()),
-      httpOk(opStatus({ status: 'succeeded' }))
+      httpOk(opStatus({ status: 'succeeded' })),
     ]
 
     async function settleOwnOperation(answers: TransportAnswer[]) {
@@ -1193,8 +1205,8 @@ describe('createBillingOperationLifecycle', () => {
       { phase: 'failed', answer: opStatus({ status: 'failed' }) },
       {
         phase: 'reconciliation_needed',
-        answer: opStatus({ status: 'reconciliation_needed' })
-      }
+        answer: opStatus({ status: 'reconciliation_needed' }),
+      },
     ])(
       'clears the pointer at $phase for a host that does not retain it, so no recover finds it',
       async ({ phase, answer }) => {
@@ -1207,10 +1219,10 @@ describe('createBillingOperationLifecycle', () => {
 
         const reloaded = harness({ storage, answers: [httpOk(answer)] })
         await expect(
-          reloaded.lifecycle.recover({ includeSettled: true })
+          reloaded.lifecycle.recover({ includeSettled: true }),
         ).resolves.toEqual({ status: 'ok', value: undefined })
         expect(reloaded.calls).toHaveLength(0)
-      }
+      },
     )
 
     it('keeps a succeeded pointer that a plain recover still reads as nothing', async () => {
@@ -1220,13 +1232,13 @@ describe('createBillingOperationLifecycle', () => {
         kind: 'subscription',
         presentation: 'hosted',
         attemptStartedAt: NOW,
-        settled: 'succeeded'
+        settled: 'succeeded',
       })
 
       const reloaded = harness({ storage, retainSettled: true })
       await expect(reloaded.lifecycle.recover()).resolves.toEqual({
         status: 'ok',
-        value: undefined
+        value: undefined,
       })
       expect(reloaded.calls).toHaveLength(0)
     })
@@ -1236,19 +1248,19 @@ describe('createBillingOperationLifecycle', () => {
       const reloaded = harness({
         storage,
         retainSettled: true,
-        answers: [httpOk(opStatus({ status: 'succeeded' }))]
+        answers: [httpOk(opStatus({ status: 'succeeded' }))],
       })
 
       const recovered = await reloaded.lifecycle.recover({
-        includeSettled: true
+        includeSettled: true,
       })
 
       expect(recovered).toMatchObject({
         status: 'ok',
-        value: { id: 'op-1', phase: 'succeeded' }
+        value: { id: 'op-1', phase: 'succeeded' },
       })
       expect(recovered.status === 'ok' && recovered.value).not.toHaveProperty(
-        'awaitedHere'
+        'awaitedHere',
       )
       expect(storedPointer(storage)).toMatchObject({ settled: 'succeeded' })
     })
@@ -1257,16 +1269,16 @@ describe('createBillingOperationLifecycle', () => {
       {
         settledAs: 'succeeded',
         answers: SETTLED_ANSWERS,
-        revisitedAs: opStatus({ status: 'succeeded' })
+        revisitedAs: opStatus({ status: 'succeeded' }),
       },
       {
         settledAs: 'reconciliation_needed',
         answers: [
           httpOk(opStatus()),
-          httpOk(opStatus({ status: 'reconciliation_needed' }))
+          httpOk(opStatus({ status: 'reconciliation_needed' })),
         ],
-        revisitedAs: opStatus({ status: 'succeeded' })
-      }
+        revisitedAs: opStatus({ status: 'succeeded' }),
+      },
     ])(
       'reports nothing when a revisit reads back an operation this tab already reported as $settledAs',
       async ({ answers, revisitedAs }) => {
@@ -1274,40 +1286,40 @@ describe('createBillingOperationLifecycle', () => {
         const reloaded = harness({
           storage,
           retainSettled: true,
-          answers: [httpOk(revisitedAs)]
+          answers: [httpOk(revisitedAs)],
         })
 
         await reloaded.lifecycle.recover({ includeSettled: true })
         await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 1.5)
 
         expect(reloaded.lifecycle.get('op-1')).toMatchObject({
-          phase: 'succeeded'
+          phase: 'succeeded',
         })
         expect(reloaded.telemetry).toEqual([])
-      }
+      },
     )
 
     it('keeps a revisit quiet across a second reload while the operation is still pending', async () => {
       const storage = await settleOwnOperation([
         httpOk(opStatus()),
-        httpOk(opStatus({ status: 'reconciliation_needed' }))
+        httpOk(opStatus({ status: 'reconciliation_needed' })),
       ])
       const revisit = harness({
         storage,
         retainSettled: true,
-        answers: [httpOk(opStatus())]
+        answers: [httpOk(opStatus())],
       })
       await revisit.lifecycle.recover({ includeSettled: true })
       revisit.lifecycle.dispose()
 
       expect(storedPointer(storage)).toMatchObject({
-        settled: 'reconciliation_needed'
+        settled: 'reconciliation_needed',
       })
 
       const reloaded = harness({
         storage,
         retainSettled: true,
-        answers: [httpOk(opStatus({ status: 'succeeded' }))]
+        answers: [httpOk(opStatus({ status: 'succeeded' }))],
       })
       await reloaded.lifecycle.recover({ includeSettled: true })
       await flush()
@@ -1325,12 +1337,12 @@ describe('createBillingOperationLifecycle', () => {
       const returned = harness({
         storage,
         retainSettled: true,
-        answers: [httpOk(opStatus({ status: 'succeeded' }))]
+        answers: [httpOk(opStatus({ status: 'succeeded' }))],
       })
 
       await expect(returned.lifecycle.recover()).resolves.toMatchObject({
         status: 'ok',
-        value: { id: 'op-1', phase: 'succeeded', awaitedHere: true }
+        value: { id: 'op-1', phase: 'succeeded', awaitedHere: true },
       })
     })
 
@@ -1341,8 +1353,8 @@ describe('createBillingOperationLifecycle', () => {
         retainSettled: true,
         status: statusSnapshot({
           pending_billing_op_id: 'op-1',
-          pending_billing_op_type: 'subscription'
-        })
+          pending_billing_op_type: 'subscription',
+        }),
       })
       await watched.lifecycle.recover()
       watched.lifecycle.dispose()
@@ -1350,13 +1362,13 @@ describe('createBillingOperationLifecycle', () => {
       const returned = harness({
         storage,
         retainSettled: true,
-        answers: [httpOk(opStatus({ status: 'succeeded' }))]
+        answers: [httpOk(opStatus({ status: 'succeeded' }))],
       })
       const recovered = await returned.lifecycle.recover()
 
       expect(recovered).toMatchObject({ value: { phase: 'succeeded' } })
       expect(recovered.status === 'ok' && recovered.value).not.toHaveProperty(
-        'awaitedHere'
+        'awaitedHere',
       )
     })
 
@@ -1370,10 +1382,10 @@ describe('createBillingOperationLifecycle', () => {
               status: 'succeeded',
               amount_charged_cents: 3250,
               credits_added: 6858,
-              plan: RECEIPT_PLAN
-            })
-          )
-        ]
+              plan: RECEIPT_PLAN,
+            }),
+          ),
+        ],
       })
       await lifecycle.begin('subscription', issued())
       await flush()
@@ -1383,8 +1395,8 @@ describe('createBillingOperationLifecycle', () => {
         receipt: {
           amountChargedCents: 3250,
           creditsAdded: 6858,
-          plan: RECEIPT_PLAN
-        }
+          plan: RECEIPT_PLAN,
+        },
       })
     })
 
@@ -1401,11 +1413,11 @@ describe('createBillingOperationLifecycle', () => {
             code: 'SAVE20',
             name: 'Save 20%',
             duration: 'repeating',
-            duration_in_months: 3
-          }
+            duration_in_months: 3,
+          },
         },
-        { kind: 'account_balance', amount_cents: 250 }
-      ]
+        { kind: 'account_balance', amount_cents: 250 },
+      ],
     }
 
     it('keeps the charge breakdown a succeeded operation reports', async () => {
@@ -1415,17 +1427,20 @@ describe('createBillingOperationLifecycle', () => {
             opStatus({
               status: 'succeeded',
               amount_charged_cents: 2600,
-              charge_breakdown: CHARGE_BREAKDOWN
-            })
-          )
-        ]
+              charge_breakdown: CHARGE_BREAKDOWN,
+            }),
+          ),
+        ],
       })
       await lifecycle.begin('subscription', issued())
       await flush()
 
       expect(lifecycle.get('op-1')).toMatchObject({
         phase: 'succeeded',
-        receipt: { amountChargedCents: 2600, chargeBreakdown: CHARGE_BREAKDOWN }
+        receipt: {
+          amountChargedCents: 2600,
+          chargeBreakdown: CHARGE_BREAKDOWN,
+        },
       })
     })
 
@@ -1436,10 +1451,10 @@ describe('createBillingOperationLifecycle', () => {
             ...opStatus({ status: 'succeeded' }),
             charge_breakdown: {
               ...CHARGE_BREAKDOWN,
-              reasons: [{ kind: 'gift_card', amount_cents: 400 }]
-            }
-          })
-        ]
+              reasons: [{ kind: 'gift_card', amount_cents: 400 }],
+            },
+          }),
+        ],
       })
       await lifecycle.begin('subscription', issued())
       await flush()
@@ -1449,7 +1464,7 @@ describe('createBillingOperationLifecycle', () => {
 
     it('leaves the receipt off a success that reported none', async () => {
       const { lifecycle } = harness({
-        answers: [httpOk(opStatus({ status: 'succeeded' }))]
+        answers: [httpOk(opStatus({ status: 'succeeded' }))],
       })
       await lifecycle.begin('subscription', issued())
       await flush()
@@ -1460,29 +1475,29 @@ describe('createBillingOperationLifecycle', () => {
     it('re-reads a success whose credits are still landing, when asked for settled operations', async () => {
       const charged = {
         status: 'succeeded' as const,
-        amount_charged_cents: 3250
+        amount_charged_cents: 3250,
       }
       const { lifecycle } = harness({
         retainSettled: true,
         answers: [
           httpOk(opStatus(charged)),
-          httpOk(opStatus({ ...charged, credits_added: 6858 }))
-        ]
+          httpOk(opStatus({ ...charged, credits_added: 6858 })),
+        ],
       })
       await lifecycle.begin('subscription', issued())
       await flush()
       expect(lifecycle.get('op-1')).toMatchObject({
-        receipt: { amountChargedCents: 3250 }
+        receipt: { amountChargedCents: 3250 },
       })
 
       await expect(
-        lifecycle.recover({ includeSettled: true })
+        lifecycle.recover({ includeSettled: true }),
       ).resolves.toMatchObject({
         status: 'ok',
         value: {
           phase: 'succeeded',
-          receipt: { amountChargedCents: 3250, creditsAdded: 6858 }
-        }
+          receipt: { amountChargedCents: 3250, creditsAdded: 6858 },
+        },
       })
     })
 
@@ -1490,29 +1505,39 @@ describe('createBillingOperationLifecycle', () => {
       const charged = {
         status: 'succeeded' as const,
         amount_charged_cents: 3250,
-        credits_added: 6858
+        credits_added: 6858,
       }
       const { lifecycle } = harness({
         retainSettled: true,
         answers: [
           httpOk(opStatus({ ...charged, auto_top_up_activation: 'pending' })),
-          httpOk(opStatus({ ...charged, auto_top_up_activation: 'failed' }))
-        ]
+          httpOk(
+            opStatus({
+              ...charged,
+              auto_top_up_activation: 'failed',
+              auto_top_up_activation_reason: 'consent_changed',
+            }),
+          ),
+        ],
       })
       await lifecycle.begin('topup', issued())
       await flush()
       expect(lifecycle.get('op-1')).toMatchObject({
-        receipt: { autoTopUpActivation: 'pending' }
+        receipt: { autoTopUpActivation: 'pending' },
       })
 
       await expect(
-        lifecycle.recover({ includeSettled: true })
+        lifecycle.recover({ includeSettled: true }),
       ).resolves.toMatchObject({
         status: 'ok',
         value: {
           phase: 'succeeded',
-          receipt: { creditsAdded: 6858, autoTopUpActivation: 'failed' }
-        }
+          receipt: {
+            creditsAdded: 6858,
+            autoTopUpActivation: 'failed',
+            autoTopUpActivationReason: 'consent_changed',
+          },
+        },
       })
     })
 
@@ -1520,14 +1545,14 @@ describe('createBillingOperationLifecycle', () => {
       const landed = {
         status: 'succeeded' as const,
         amount_charged_cents: 3250,
-        credits_added: 6858
+        credits_added: 6858,
       }
       const { lifecycle } = harness({
         retainSettled: true,
         answers: [
           httpOk(opStatus(landed)),
-          httpOk(opStatus({ ...landed, credits_added: 1 }))
-        ]
+          httpOk(opStatus({ ...landed, credits_added: 1 })),
+        ],
       })
       await lifecycle.begin('subscription', issued())
       await flush()
@@ -1545,33 +1570,33 @@ describe('createBillingOperationLifecycle', () => {
         retainSettled: true,
         answers: [
           httpOk(opStatus({ status: 'reconciliation_needed' })),
-          httpOk(opStatus({ status: 'succeeded' }))
-        ]
+          httpOk(opStatus({ status: 'succeeded' })),
+        ],
       })
       await lifecycle.begin('subscription', issued())
       await flush()
       expect(lifecycle.get('op-1')).toMatchObject({
-        phase: 'reconciliation_needed'
+        phase: 'reconciliation_needed',
       })
       expect(storedPointer(storage)).toMatchObject({
         awaited: true,
-        settled: 'reconciliation_needed'
+        settled: 'reconciliation_needed',
       })
       await vi.advanceTimersByTimeAsync(60_000)
       expect(calls).toHaveLength(1)
 
       await expect(
-        lifecycle.recover({ includeSettled: true })
+        lifecycle.recover({ includeSettled: true }),
       ).resolves.toMatchObject({
         status: 'ok',
-        value: { id: 'op-1', phase: 'succeeded', awaitedHere: true }
+        value: { id: 'op-1', phase: 'succeeded', awaitedHere: true },
       })
       expect(lifecycle.get('op-1')).toMatchObject({ phase: 'succeeded' })
     })
 
     it('keeps an operation parked for reconciliation settled when a plain recover finds it still pending', async () => {
       const { lifecycle, calls, status, telemetry } = harness({
-        answers: [httpOk(opStatus({ status: 'reconciliation_needed' }))]
+        answers: [httpOk(opStatus({ status: 'reconciliation_needed' }))],
       })
       await lifecycle.begin('subscription', issued())
       await flush()
@@ -1579,13 +1604,13 @@ describe('createBillingOperationLifecycle', () => {
       status.answer(
         statusSnapshot({
           pending_billing_op_id: 'op-1',
-          pending_billing_op_type: 'subscription'
-        })
+          pending_billing_op_type: 'subscription',
+        }),
       )
 
       await expect(lifecycle.recover()).resolves.toMatchObject({
         status: 'ok',
-        value: { id: 'op-1', phase: 'reconciliation_needed' }
+        value: { id: 'op-1', phase: 'reconciliation_needed' },
       })
       await flush()
 
@@ -1600,12 +1625,12 @@ describe('createBillingOperationLifecycle', () => {
 
       const began = await lifecycle.begin(
         'topup',
-        issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+        issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
       )
 
       expect(began).toMatchObject({
         status: 'ok',
-        value: { presentation: 'hosted' }
+        value: { presentation: 'hosted' },
       })
       if (began.status !== 'ok' || began.value.phase !== 'pending') return
       expect(began.value.challenge).toBeUndefined()
@@ -1616,8 +1641,8 @@ describe('createBillingOperationLifecycle', () => {
       {
         port: 'reporting the billing app',
         destination: 'billing_web',
-        expected: 'billing_web'
-      }
+        expected: 'billing_web',
+      },
     ] as const)(
       'reports $expected as the hosted destination when the port is $port',
       async ({ destination, expected }) => {
@@ -1625,14 +1650,14 @@ describe('createBillingOperationLifecycle', () => {
 
         await lifecycle.begin(
           'topup',
-          issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+          issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
         )
 
         expect(lifecycle.get('op-1')).toMatchObject({
           presentation: 'hosted',
-          hostedDestination: expected
+          hostedDestination: expected,
         })
-      }
+      },
     )
 
     it('re-reads the destination for an operation recovered from the pointer', async () => {
@@ -1643,20 +1668,20 @@ describe('createBillingOperationLifecycle', () => {
           operationId: 'op-1',
           kind: 'topup',
           presentation: 'hosted',
-          attemptStartedAt: NOW - 30_000
-        })
+          attemptStartedAt: NOW - 30_000,
+        }),
       )
       const { lifecycle, destination } = harness({
         storage,
         destination: 'stripe',
-        status: { status: 'error', code: 'REQUEST_FAILED' }
+        status: { status: 'error', code: 'REQUEST_FAILED' },
       })
 
       destination.current = 'billing_web'
 
       await expect(lifecycle.recover()).resolves.toMatchObject({
         status: 'ok',
-        value: { presentation: 'hosted', hostedDestination: 'billing_web' }
+        value: { presentation: 'hosted', hostedDestination: 'billing_web' },
       })
     })
 
@@ -1669,14 +1694,14 @@ describe('createBillingOperationLifecycle', () => {
             opStatus({
               authentication_state: 'requires_action',
               payment_intent_client_secret: 'pi_secret',
-              action_url: 'https://billing.example/continue'
-            })
-          )
-        ]
+              action_url: 'https://billing.example/continue',
+            }),
+          ),
+        ],
       })
       await lifecycle.begin(
         'topup',
-        issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+        issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
       )
       await flush()
       expect(lifecycle.get('op-1')).toMatchObject({ presentation: 'embedded' })
@@ -1685,7 +1710,7 @@ describe('createBillingOperationLifecycle', () => {
       expect(lifecycle.switchPresentation('op-1', 'hosted')).toBe('switched')
       expect(lifecycle.get('op-1')).toMatchObject({
         presentation: 'hosted',
-        hostedDestination: 'billing_web'
+        hostedDestination: 'billing_web',
       })
 
       expect(lifecycle.switchPresentation('op-1', 'embedded')).toBe('switched')
@@ -1699,26 +1724,26 @@ describe('createBillingOperationLifecycle', () => {
           httpOk(
             opStatus({
               authentication_state: 'requires_action',
-              payment_intent_client_secret: 'pi_secret'
-            })
+              payment_intent_client_secret: 'pi_secret',
+            }),
           ),
           httpOk(
             opStatus({
               authentication_state: 'requires_action',
               payment_intent_client_secret: 'pi_secret',
-              action_url: 'https://billing.example/continue'
-            })
-          )
-        ]
+              action_url: 'https://billing.example/continue',
+            }),
+          ),
+        ],
       })
       const issue = vi.fn(
-        issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+        issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
       )
       await lifecycle.begin('topup', issue)
       await flush()
       expect(lifecycle.get('op-1')).toMatchObject({
         presentation: 'embedded',
-        challenge: { clientSecret: 'pi_secret', status: 'required' }
+        challenge: { clientSecret: 'pi_secret', status: 'required' },
       })
 
       lifecycle.reportChallengeStarted('op-1')
@@ -1728,21 +1753,21 @@ describe('createBillingOperationLifecycle', () => {
       lifecycle.reportChallengeSettled('op-1', 'failed')
       expect(lifecycle.get('op-1')).toMatchObject({
         authenticationState: 'failed_retryable',
-        challenge: { status: 'failed' }
+        challenge: { status: 'failed' },
       })
       expect(lifecycle.switchPresentation('op-1', 'hosted')).toBe(
-        'no_hosted_url'
+        'no_hosted_url',
       )
 
       await vi.advanceTimersByTimeAsync(
-        OPERATION_POLL_TIMING.initialMs * OPERATION_POLL_TIMING.multiplier
+        OPERATION_POLL_TIMING.initialMs * OPERATION_POLL_TIMING.multiplier,
       )
       expect(calls).toHaveLength(2)
       expect(lifecycle.switchPresentation('op-1', 'hosted')).toBe('switched')
       expect(lifecycle.get('op-1')).toMatchObject({
         id: 'op-1',
         presentation: 'hosted',
-        actionUrl: 'https://billing.example/continue'
+        actionUrl: 'https://billing.example/continue',
       })
       expect(storedPointer(storage)).toMatchObject({ presentation: 'hosted' })
 
@@ -1750,14 +1775,14 @@ describe('createBillingOperationLifecycle', () => {
       expect(lifecycle.get('op-1')).toMatchObject({
         id: 'op-1',
         presentation: 'embedded',
-        challenge: { clientSecret: 'pi_secret', status: 'required' }
+        challenge: { clientSecret: 'pi_secret', status: 'required' },
       })
       expect(storedPointer(storage)).toMatchObject({
-        presentation: 'embedded'
+        presentation: 'embedded',
       })
       expect(issue).toHaveBeenCalledTimes(1)
       expect(
-        telemetry.filter((event) => event.name === 'billing.operation.started')
+        telemetry.filter((event) => event.name === 'billing.operation.started'),
       ).toHaveLength(1)
     })
 
@@ -1765,18 +1790,18 @@ describe('createBillingOperationLifecycle', () => {
       const { lifecycle } = harness({
         embedded: false,
         answers: [
-          httpOk(opStatus({ action_url: 'https://billing.example/continue' }))
-        ]
+          httpOk(opStatus({ action_url: 'https://billing.example/continue' })),
+        ],
       })
       await lifecycle.begin('topup', issued())
       await flush()
 
       expect(lifecycle.switchPresentation('op-1', 'embedded')).toBe(
-        'embedded_unavailable'
+        'embedded_unavailable',
       )
       expect(lifecycle.switchPresentation('op-1', 'hosted')).toBe('unchanged')
       expect(lifecycle.switchPresentation('op-2', 'hosted')).toBe(
-        'unknown_operation'
+        'unknown_operation',
       )
     })
 
@@ -1787,11 +1812,11 @@ describe('createBillingOperationLifecycle', () => {
           httpOk(
             opStatus({
               authentication_state: 'requires_action',
-              payment_intent_client_secret: 'pi_secret'
-            })
+              payment_intent_client_secret: 'pi_secret',
+            }),
           ),
-          httpOk(opStatus({ status: 'succeeded' }))
-        ]
+          httpOk(opStatus({ status: 'succeeded' })),
+        ],
       })
       await lifecycle.begin('topup', issued())
       await flush()
@@ -1817,15 +1842,15 @@ describe('createBillingOperationLifecycle', () => {
     expect(calls).toHaveLength(1)
     await expect(settled).resolves.toMatchObject({ phase: 'superseded' })
     expect(telemetry.map((event) => event.name)).toEqual([
-      'billing.operation.started'
+      'billing.operation.started',
     ])
     await expect(lifecycle.begin('topup', issued())).resolves.toEqual({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
     await expect(lifecycle.recover()).resolves.toEqual({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
   })
 })
@@ -1839,9 +1864,9 @@ describe('payment friction telemetry', () => {
           ? {
               name: event.name,
               presentation: event.presentation,
-              decline_reason: event.decline_reason
+              decline_reason: event.decline_reason,
             }
-          : { name: event.name, presentation: event.presentation }
+          : { name: event.name, presentation: event.presentation },
       )
   }
 
@@ -1849,39 +1874,39 @@ describe('payment friction telemetry', () => {
     httpOk(
       opStatus({
         authentication_state: 'requires_action',
-        payment_intent_client_secret: clientSecret
-      })
+        payment_intent_client_secret: clientSecret,
+      }),
     )
 
   it('reports a challenge the issued command already carried, with its operation', async () => {
     const { lifecycle, telemetry } = harness({
       embedded: true,
-      answers: [challengeRequired('pi_secret')]
+      answers: [challengeRequired('pi_secret')],
     })
 
     await lifecycle.begin(
       'subscription',
-      issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+      issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
     )
     await flush()
 
     expect(
-      telemetry.filter((event) => event.name.startsWith('billing.checkout.'))
+      telemetry.filter((event) => event.name.startsWith('billing.checkout.')),
     ).toEqual([
       {
         name: 'billing.checkout.challenge_required',
         billing_op_id: 'op-1',
         operation_type: 'subscription',
         presentation: 'embedded',
-        resumed: false
-      }
+        resumed: false,
+      },
     ])
   })
 
   it('reports a challenge a status read surfaces once, however often it is echoed', async () => {
     const { lifecycle, telemetry } = harness({
       embedded: true,
-      answers: [httpOk(opStatus()), challengeRequired('pi_secret')]
+      answers: [httpOk(opStatus()), challengeRequired('pi_secret')],
     })
 
     await lifecycle.begin('topup', issued())
@@ -1889,23 +1914,23 @@ describe('payment friction telemetry', () => {
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs * 3)
 
     expect(frictionOf(telemetry)).toEqual([
-      { name: 'billing.checkout.challenge_required', presentation: 'embedded' }
+      { name: 'billing.checkout.challenge_required', presentation: 'embedded' },
     ])
   })
 
   it.for([
     { outcome: 'completed', expected: 'billing.checkout.challenge_completed' },
-    { outcome: 'failed', expected: 'billing.checkout.challenge_failed' }
+    { outcome: 'failed', expected: 'billing.checkout.challenge_failed' },
   ] as const)(
     'reports the challenge this tab drove as $outcome',
     async ({ outcome, expected }) => {
       const { lifecycle, telemetry } = harness({
         embedded: true,
-        answers: [challengeRequired('pi_secret')]
+        answers: [challengeRequired('pi_secret')],
       })
       await lifecycle.begin(
         'topup',
-        issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+        issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
       )
       await flush()
 
@@ -1915,11 +1940,11 @@ describe('payment friction telemetry', () => {
       expect(frictionOf(telemetry)).toEqual([
         {
           name: 'billing.checkout.challenge_required',
-          presentation: 'embedded'
+          presentation: 'embedded',
         },
-        { name: expected, presentation: 'embedded' }
+        { name: expected, presentation: 'embedded' },
       ])
-    }
+    },
   )
 
   it('reports a failed challenge once when the server then echoes it as a retryable decline', async () => {
@@ -1931,14 +1956,14 @@ describe('payment friction telemetry', () => {
           opStatus({
             authentication_state: 'failed_retryable',
             decline_reason: 'authentication_failed',
-            payment_intent_client_secret: 'pi_secret'
-          })
-        )
-      ]
+            payment_intent_client_secret: 'pi_secret',
+          }),
+        ),
+      ],
     })
     await lifecycle.begin(
       'topup',
-      issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+      issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
     )
     await flush()
 
@@ -1947,11 +1972,11 @@ describe('payment friction telemetry', () => {
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs * 2)
 
     expect(lifecycle.get('op-1')).toMatchObject({
-      declineReason: 'authentication_failed'
+      declineReason: 'authentication_failed',
     })
     expect(frictionOf(telemetry)).toEqual([
       { name: 'billing.checkout.challenge_required', presentation: 'embedded' },
-      { name: 'billing.checkout.challenge_failed', presentation: 'embedded' }
+      { name: 'billing.checkout.challenge_failed', presentation: 'embedded' },
     ])
   })
 
@@ -1961,20 +1986,20 @@ describe('payment friction telemetry', () => {
         opStatus({
           authentication_state: 'failed_retryable',
           decline_reason: reason,
-          payment_intent_client_secret: 'pi_secret'
-        })
+          payment_intent_client_secret: 'pi_secret',
+        }),
       )
     const { lifecycle, telemetry } = harness({
       embedded: true,
       answers: [
         challengeRequired('pi_secret'),
         declined('authentication_failed'),
-        declined('card_declined')
-      ]
+        declined('card_declined'),
+      ],
     })
     await lifecycle.begin(
       'topup',
-      issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+      issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
     )
     await flush()
 
@@ -1988,8 +2013,8 @@ describe('payment friction telemetry', () => {
       {
         name: 'billing.checkout.challenge_failed',
         presentation: 'embedded',
-        decline_reason: 'card_declined'
-      }
+        decline_reason: 'card_declined',
+      },
     ])
   })
 
@@ -1999,15 +2024,15 @@ describe('payment friction telemetry', () => {
         opStatus({
           authentication_state: 'failed_retryable',
           decline_reason: reason,
-          action_url: 'https://billing.example/continue'
-        })
+          action_url: 'https://billing.example/continue',
+        }),
       )
     const { lifecycle, telemetry } = harness({
       answers: [
         declined('card_declined'),
         declined('card_declined'),
-        declined('insufficient_funds')
-      ]
+        declined('insufficient_funds'),
+      ],
     })
 
     await lifecycle.begin('subscription', issued())
@@ -2018,13 +2043,13 @@ describe('payment friction telemetry', () => {
       {
         name: 'billing.checkout.challenge_failed',
         presentation: 'hosted',
-        decline_reason: 'card_declined'
+        decline_reason: 'card_declined',
       },
       {
         name: 'billing.checkout.challenge_failed',
         presentation: 'hosted',
-        decline_reason: 'insufficient_funds'
-      }
+        decline_reason: 'insufficient_funds',
+      },
     ])
   })
 
@@ -2037,14 +2062,14 @@ describe('payment friction telemetry', () => {
           opStatus({
             authentication_state: 'requires_action',
             payment_intent_client_secret: 'pi_secret',
-            action_url: 'https://billing.example/continue'
-          })
-        )
-      ]
+            action_url: 'https://billing.example/continue',
+          }),
+        ),
+      ],
     })
     await lifecycle.begin(
       'topup',
-      issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+      issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
     )
     await flush()
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
@@ -2053,7 +2078,7 @@ describe('payment friction telemetry', () => {
     lifecycle.switchPresentation('op-1', 'embedded')
 
     expect(frictionOf(telemetry)).toEqual([
-      { name: 'billing.checkout.challenge_required', presentation: 'embedded' }
+      { name: 'billing.checkout.challenge_required', presentation: 'embedded' },
     ])
   })
 })
@@ -2065,7 +2090,7 @@ describe('hosted redirect telemetry', () => {
     return telemetry.filter(
       (event) =>
         event.name === 'billing.checkout.redirect_started' ||
-        event.name === 'billing.checkout.returned'
+        event.name === 'billing.checkout.returned',
     )
   }
 
@@ -2076,14 +2101,14 @@ describe('hosted redirect telemetry', () => {
         httpOk(
           opStatus({
             phase: 'awaiting_payment_method',
-            action_url: PAYMENT_PAGE
-          })
-        )
-      ]
+            action_url: PAYMENT_PAGE,
+          }),
+        ),
+      ],
     })
     await lifecycle.begin(
       'subscription',
-      issued({ operationId: 'op-1', actionUrl: PAYMENT_PAGE })
+      issued({ operationId: 'op-1', actionUrl: PAYMENT_PAGE }),
     )
     await flush()
 
@@ -2099,23 +2124,23 @@ describe('hosted redirect telemetry', () => {
         destination: 'billing_web',
         step: 'payment_method',
         navigation: 'redirect',
-        method_kind: 'alipay'
-      }
+        method_kind: 'alipay',
+      },
     ])
   })
 
   it.for([
     {
       server: { authentication_state: 'requires_action' },
-      step: 'authentication'
+      step: 'authentication',
     },
     { server: { phase: 'awaiting_invoice_payment' }, step: 'invoice_payment' },
-    { server: { phase: 'in_progress' }, step: 'checkout' }
+    { server: { phase: 'in_progress' }, step: 'checkout' },
   ] as const)(
     'names the hosted step $step from what the server waits on',
     async ({ server, step }) => {
       const { lifecycle, telemetry } = harness({
-        answers: [httpOk(opStatus({ ...server, action_url: PAYMENT_PAGE }))]
+        answers: [httpOk(opStatus({ ...server, action_url: PAYMENT_PAGE }))],
       })
       await lifecycle.begin('topup', issued())
       await flush()
@@ -2123,9 +2148,9 @@ describe('hosted redirect telemetry', () => {
       lifecycle.reportHostedStepOpened('op-1', 'new_tab')
 
       expect(redirectsOf(telemetry)).toEqual([
-        expect.objectContaining({ step, destination: 'stripe' })
+        expect.objectContaining({ step, destination: 'stripe' }),
       ])
-    }
+    },
   )
 
   it('reports the return once when the page the redirect left recovers the operation', async () => {
@@ -2136,14 +2161,14 @@ describe('hosted redirect telemetry', () => {
         httpOk(
           opStatus({
             phase: 'awaiting_payment_method',
-            action_url: PAYMENT_PAGE
-          })
-        )
-      ]
+            action_url: PAYMENT_PAGE,
+          }),
+        ),
+      ],
     })
     await left.lifecycle.begin(
       'subscription',
-      issued({ operationId: 'op-1', actionUrl: PAYMENT_PAGE })
+      issued({ operationId: 'op-1', actionUrl: PAYMENT_PAGE }),
     )
     await flush()
     left.lifecycle.reportHostedStepOpened('op-1', 'redirect', 'alipay')
@@ -2151,7 +2176,7 @@ describe('hosted redirect telemetry', () => {
 
     const pending = statusSnapshot({
       pending_billing_op_id: 'op-1',
-      pending_billing_op_type: 'subscription'
+      pending_billing_op_type: 'subscription',
     })
     const back = harness({ storage, status: pending })
     await back.lifecycle.recover()
@@ -2168,8 +2193,8 @@ describe('hosted redirect telemetry', () => {
         destination: 'stripe',
         step: 'payment_method',
         navigation: 'redirect',
-        method_kind: 'alipay'
-      }
+        method_kind: 'alipay',
+      },
     ])
     expect(redirectsOf(reloaded.telemetry)).toEqual([])
   })
@@ -2180,8 +2205,8 @@ describe('hosted redirect telemetry', () => {
         id,
         authentication_state: 'requires_action',
         payment_intent_client_secret: 'pi_secret',
-        action_url: PAYMENT_PAGE
-      })
+        action_url: PAYMENT_PAGE,
+      }),
     )
   }
 
@@ -2190,11 +2215,11 @@ describe('hosted redirect telemetry', () => {
     const left = harness({
       storage,
       embedded: true,
-      answers: [challengeWithPaymentPage('op-1')]
+      answers: [challengeWithPaymentPage('op-1')],
     })
     await left.lifecycle.begin(
       'topup',
-      issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+      issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
     )
     await flush()
     left.lifecycle.reportHostedStepOpened('op-1', 'redirect', 'card')
@@ -2205,8 +2230,8 @@ describe('hosted redirect telemetry', () => {
       storage,
       status: statusSnapshot({
         pending_billing_op_id: 'op-1',
-        pending_billing_op_type: 'topup'
-      })
+        pending_billing_op_type: 'topup',
+      }),
     })
     await back.lifecycle.recover()
 
@@ -2220,8 +2245,8 @@ describe('hosted redirect telemetry', () => {
         destination: 'stripe',
         step: 'authentication',
         navigation: 'redirect',
-        method_kind: 'card'
-      }
+        method_kind: 'card',
+      },
     ])
   })
 
@@ -2232,17 +2257,17 @@ describe('hosted redirect telemetry', () => {
       embedded: true,
       answers: [
         challengeWithPaymentPage('op-2'),
-        challengeWithPaymentPage('op-1')
-      ]
+        challengeWithPaymentPage('op-1'),
+      ],
     })
     await left.lifecycle.begin(
       'subscription',
-      issued({ operationId: 'op-2', clientSecret: 'pi_secret' })
+      issued({ operationId: 'op-2', clientSecret: 'pi_secret' }),
     )
     await flush()
     await left.lifecycle.begin(
       'topup',
-      issued({ operationId: 'op-1', clientSecret: 'pi_secret' })
+      issued({ operationId: 'op-1', clientSecret: 'pi_secret' }),
     )
     await flush()
     left.lifecycle.reportHostedStepOpened('op-1', 'redirect')
@@ -2253,8 +2278,8 @@ describe('hosted redirect telemetry', () => {
       storage,
       status: statusSnapshot({
         pending_billing_op_id: 'op-2',
-        pending_billing_op_type: 'subscription'
-      })
+        pending_billing_op_type: 'subscription',
+      }),
     })
     await back.lifecycle.recover()
 
@@ -2263,7 +2288,7 @@ describe('hosted redirect telemetry', () => {
 
   it('reports the return once when the customer comes back to this tab from a new one', async () => {
     const { lifecycle, telemetry } = harness({
-      answers: [httpOk(opStatus({ action_url: PAYMENT_PAGE }))]
+      answers: [httpOk(opStatus({ action_url: PAYMENT_PAGE }))],
     })
     await lifecycle.begin('topup', issued())
     await flush()
@@ -2275,18 +2300,18 @@ describe('hosted redirect telemetry', () => {
     expect(redirectsOf(telemetry)).toEqual([
       expect.objectContaining({
         name: 'billing.checkout.redirect_started',
-        navigation: 'new_tab'
+        navigation: 'new_tab',
       }),
       expect.objectContaining({
         name: 'billing.checkout.returned',
-        navigation: 'new_tab'
-      })
+        navigation: 'new_tab',
+      }),
     ])
   })
 
   it('reports no return for a page that redirected away and was never reloaded', async () => {
     const { lifecycle, telemetry } = harness({
-      answers: [httpOk(opStatus({ action_url: PAYMENT_PAGE }))]
+      answers: [httpOk(opStatus({ action_url: PAYMENT_PAGE }))],
     })
     await lifecycle.begin('topup', issued())
     await flush()
@@ -2295,7 +2320,7 @@ describe('hosted redirect telemetry', () => {
     lifecycle.wake()
 
     expect(redirectsOf(telemetry).map((event) => event.name)).toEqual([
-      'billing.checkout.redirect_started'
+      'billing.checkout.redirect_started',
     ])
   })
 })

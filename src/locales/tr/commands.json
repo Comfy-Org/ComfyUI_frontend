@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "Şablonlara Gözat"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Set/Get Düğümlerini Adlandırılmış Bağlantılara Dönüştür"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Kopyala"
   },

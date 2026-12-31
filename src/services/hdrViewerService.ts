@@ -5,11 +5,11 @@ import { t } from '@/i18n'
 import { useDialogStore } from '@/stores/dialogStore'
 import {
   getImageFilenameFromUrl,
-  toFullResolutionUrl
+  toFullResolutionUrl,
 } from '@/utils/hdrFormatUtil'
 
 const HdrViewerContent = defineAsyncComponent(
-  () => import('@/components/hdr/HdrViewerContent.vue')
+  () => import('@/components/hdr/HdrViewerContent.vue'),
 )
 
 export function openHdrViewer(url: string) {
@@ -19,6 +19,6 @@ export function openHdrViewer(url: string) {
     title: getImageFilenameFromUrl(fullResUrl) ?? t('hdrViewer.title'),
     component: HdrViewerContent,
     props: { imageUrl: fullResUrl },
-    dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
+    dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS,
   })
 }

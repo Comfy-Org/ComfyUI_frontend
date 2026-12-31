@@ -3,10 +3,10 @@ export const MAX_UNTITLED_ATTEMPTS = 20
 export function nextUntitledNumber(
   existingNames: Iterable<string>,
   formatName: (number: number) => string,
-  startFrom = 1
+  startFrom = 1,
 ): number {
   const taken = new Set(
-    Array.from(existingNames, (name) => name.trim().toLowerCase())
+    Array.from(existingNames, (name) => name.trim().toLowerCase()),
   )
   let candidate = startFrom
   while (taken.has(formatName(candidate).trim().toLowerCase())) {

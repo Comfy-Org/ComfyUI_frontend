@@ -13,7 +13,7 @@
             'flex-1 self-stretch px-2 text-xs',
             region.type === option.value
               ? 'rounded-sm bg-muted'
-              : 'text-muted-foreground hover:text-foreground'
+              : 'text-muted-foreground hover:text-foreground',
           )
         "
         @click="emit('update:type', option.value)"
@@ -68,14 +68,13 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
 import PaletteSwatchRow from '@/components/palette/PaletteSwatchRow.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import type { Region } from '@/composables/boundingBoxes/boundingBoxesUtil'
 
 const textareaClass =
@@ -97,6 +96,6 @@ const { t } = useI18n()
 
 const typeOptions = computed(() => [
   { value: 'obj' as const, label: t('boundingBoxes.typeObj') },
-  { value: 'text' as const, label: t('boundingBoxes.typeText') }
+  { value: 'text' as const, label: t('boundingBoxes.typeText') },
 ])
 </script>

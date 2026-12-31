@@ -14,19 +14,19 @@ A subgraph in LiteGraph is a graph-within-a-graph that can be reused as a single
 ## Quick Start
 
 ```typescript
+import { subgraphTest } from './__fixtures__/subgraphFixtures'
 // Import what you need
 import {
   createTestSubgraph,
-  assertSubgraphStructure
+  assertSubgraphStructure,
 } from './__fixtures__/subgraphHelpers'
-import { subgraphTest } from './__fixtures__/subgraphFixtures'
 
 // Option 1: Create a subgraph manually
 it('should do something', () => {
   const subgraph = createTestSubgraph({
     name: 'My Test Subgraph',
     inputCount: 2,
-    outputCount: 1
+    outputCount: 1,
   })
 
   // Test your functionality
@@ -100,9 +100,10 @@ Pre-defined subgraph configurations for consistent testing across different scen
 
 ```typescript
 import { describe, expect, it } from 'vitest'
+
 import {
   createTestSubgraph,
-  assertSubgraphStructure
+  assertSubgraphStructure,
 } from './fixtures/subgraphHelpers'
 
 describe('My Subgraph Feature', () => {
@@ -111,14 +112,14 @@ describe('My Subgraph Feature', () => {
       name: 'My Test',
       inputCount: 2,
       outputCount: 1,
-      nodeCount: 3
+      nodeCount: 3,
     })
 
     assertSubgraphStructure(subgraph, {
       inputCount: 2,
       outputCount: 1,
       nodeCount: 3,
-      name: 'My Test'
+      name: 'My Test',
     })
 
     // Your specific test logic...
@@ -145,14 +146,14 @@ subgraphTest('should handle events', ({ eventCapture }) => {
 ```typescript
 import {
   createEventCapture,
-  verifyEventSequence
+  verifyEventSequence,
 } from './fixtures/subgraphHelpers'
 
 it('should fire events in correct order', () => {
   const subgraph = createTestSubgraph()
   const capture = createEventCapture(subgraph.events, [
     'adding-input',
-    'input-added'
+    'input-added',
   ])
 
   subgraph.addInput('test', 'number')
@@ -171,7 +172,7 @@ import { createNestedSubgraphs } from './fixtures/subgraphHelpers'
 it('should handle deep nesting', () => {
   const nested = createNestedSubgraphs({
     depth: 5,
-    nodesPerLevel: 2
+    nodesPerLevel: 2,
   })
 
   expect(nested.subgraphs).toHaveLength(5)
@@ -188,13 +189,13 @@ it('should create and configure a SubgraphNode', () => {
   // First create the subgraph definition
   const subgraph = createTestSubgraph({
     inputs: [{ name: 'value', type: 'number' }],
-    outputs: [{ name: 'result', type: 'number' }]
+    outputs: [{ name: 'result', type: 'number' }],
   })
 
   // Then create an instance of it
   const subgraphNode = createTestSubgraphNode(subgraph, {
     pos: [100, 200],
-    size: [180, 100]
+    size: [180, 100],
   })
 
   // The SubgraphNode will have matching slots

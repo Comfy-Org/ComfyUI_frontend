@@ -5,14 +5,14 @@ import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agen
 
 import type {
   HistoryTabStatusInput,
-  HistoryWorkflowMeta
+  HistoryWorkflowMeta,
 } from './chatHistoryGroups'
 import {
   buildHistoryGroups,
   formatCompactRelativeTime,
   RECENT_HISTORY_LIMIT,
   resolveHistoryStatuses,
-  UNASSIGNED_WORKFLOW_GROUP_KEY
+  UNASSIGNED_WORKFLOW_GROUP_KEY,
 } from './chatHistoryGroups'
 
 const MINUTE = 60_000
@@ -23,26 +23,26 @@ const NOW = new Date(2026, 2, 15, 12, 0, 0).getTime()
 function session(
   id: string,
   updatedAt: number,
-  workflowId?: string
+  workflowId?: string,
 ): ChatSession {
   return {
     id,
     title: id,
     updatedAt,
     titleSource: 'server',
-    workflowId
+    workflowId,
   }
 }
 
 function idleTabSignals(
-  overrides: Partial<HistoryTabStatusInput> = {}
+  overrides: Partial<HistoryTabStatusInput> = {},
 ): HistoryTabStatusInput {
   return {
     awaitingApproval: false,
     agentWorking: false,
     agentReplied: false,
     editWaiting: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -53,7 +53,7 @@ describe('buildHistoryGroups', () => {
       activeSessionId: null,
       currentWorkflowId: null,
       workflowsById: new Map(),
-      fallbackWorkflowName: 'Untitled workflow'
+      fallbackWorkflowName: 'Untitled workflow',
     })
 
     expect(groups).toEqual({ recent: [], workflows: [] })
@@ -67,7 +67,7 @@ describe('buildHistoryGroups', () => {
       session('s4', NOW - 4 * MINUTE, 'wf-b'),
       session('s5', NOW - 5 * MINUTE, 'wf-c'),
       session('s6', NOW - 6 * MINUTE, 'wf-c'),
-      session('active-old', NOW - 10 * DAY, 'wf-a')
+      session('active-old', NOW - 10 * DAY, 'wf-a'),
     ]
     const groups = buildHistoryGroups({
       sessions,
@@ -76,9 +76,9 @@ describe('buildHistoryGroups', () => {
       workflowsById: new Map<string, HistoryWorkflowMeta>([
         ['wf-a', { name: 'Alpha', isOpen: true }],
         ['wf-b', { name: 'Beta', isOpen: true }],
-        ['wf-c', { name: 'Gamma', isOpen: false }]
+        ['wf-c', { name: 'Gamma', isOpen: false }],
       ]),
-      fallbackWorkflowName: 'Untitled workflow'
+      fallbackWorkflowName: 'Untitled workflow',
     })
 
     expect(RECENT_HISTORY_LIMIT).toBe(5)
@@ -87,7 +87,7 @@ describe('buildHistoryGroups', () => {
       's1',
       's2',
       's3',
-      's4'
+      's4',
     ])
     expect(groups.recent[0]?.isCurrent).toBe(true)
     expect(groups.recent.slice(1).every((item) => !item.isCurrent)).toBe(true)
@@ -96,20 +96,20 @@ describe('buildHistoryGroups', () => {
       'Alpha',
       'Alpha',
       'Beta',
-      'Beta'
+      'Beta',
     ])
   })
 
   it('takes the 5 most recent sessions when no chat is active', () => {
     const sessions = Array.from({ length: 7 }, (_, index) =>
-      session(`s-${index + 1}`, NOW - index * MINUTE, 'wf-a')
+      session(`s-${index + 1}`, NOW - index * MINUTE, 'wf-a'),
     )
     const groups = buildHistoryGroups({
       sessions,
       activeSessionId: null,
       currentWorkflowId: null,
       workflowsById: new Map([['wf-a', { name: 'Alpha', isOpen: true }]]),
-      fallbackWorkflowName: 'Untitled workflow'
+      fallbackWorkflowName: 'Untitled workflow',
     })
 
     expect(groups.recent.map((item) => item.session.id)).toEqual([
@@ -117,7 +117,7 @@ describe('buildHistoryGroups', () => {
       's-2',
       's-3',
       's-4',
-      's-5'
+      's-5',
     ])
   })
 
@@ -128,7 +128,7 @@ describe('buildHistoryGroups', () => {
       session('open-newer-latest', NOW - 10 * MINUTE, 'wf-open-newer'),
       session('current-old', NOW - 3 * DAY, 'wf-current'),
       session('current-mid', NOW - 2 * DAY, 'wf-current'),
-      session('closed-oldest', NOW - 5 * DAY, 'wf-closed-old')
+      session('closed-oldest', NOW - 5 * DAY, 'wf-closed-old'),
     ]
     const groups = buildHistoryGroups({
       sessions,
@@ -139,9 +139,9 @@ describe('buildHistoryGroups', () => {
         ['wf-open-newer', { name: 'Open newer', isOpen: true }],
         ['wf-open-older', { name: 'Open older', isOpen: true }],
         ['wf-closed-new', { name: 'Closed newer', isOpen: false }],
-        ['wf-closed-old', { name: 'Closed older', isOpen: false }]
+        ['wf-closed-old', { name: 'Closed older', isOpen: false }],
       ]),
-      fallbackWorkflowName: 'Untitled workflow'
+      fallbackWorkflowName: 'Untitled workflow',
     })
 
     expect(
@@ -150,44 +150,44 @@ describe('buildHistoryGroups', () => {
         name: group.workflowName,
         isCurrent: group.isCurrent,
         isOpen: group.isOpen,
-        ids: group.items.map((item) => item.session.id)
-      }))
+        ids: group.items.map((item) => item.session.id),
+      })),
     ).toEqual([
       {
         key: 'wf-current',
         name: 'Current flow',
         isCurrent: true,
         isOpen: true,
-        ids: ['current-mid', 'current-old']
+        ids: ['current-mid', 'current-old'],
       },
       {
         key: 'wf-open-newer',
         name: 'Open newer',
         isCurrent: false,
         isOpen: true,
-        ids: ['open-newer-latest']
+        ids: ['open-newer-latest'],
       },
       {
         key: 'wf-open-older',
         name: 'Open older',
         isCurrent: false,
         isOpen: true,
-        ids: ['open-older-latest']
+        ids: ['open-older-latest'],
       },
       {
         key: 'wf-closed-new',
         name: 'Closed newer',
         isCurrent: false,
         isOpen: false,
-        ids: ['closed-newest']
+        ids: ['closed-newest'],
       },
       {
         key: 'wf-closed-old',
         name: 'Closed older',
         isCurrent: false,
         isOpen: false,
-        ids: ['closed-oldest']
-      }
+        ids: ['closed-oldest'],
+      },
     ])
   })
 
@@ -196,16 +196,16 @@ describe('buildHistoryGroups', () => {
       session('named-draft-chat', NOW - 1 * MINUTE, 'wf-draft-named'),
       session('unnamed-draft-chat', NOW - 2 * MINUTE, 'wf-draft-unnamed'),
       session('unbound-chat-1', NOW - 3 * MINUTE),
-      session('unbound-chat-2', NOW - 4 * MINUTE)
+      session('unbound-chat-2', NOW - 4 * MINUTE),
     ]
     const groups = buildHistoryGroups({
       sessions,
       activeSessionId: null,
       currentWorkflowId: null,
       workflowsById: new Map<string, HistoryWorkflowMeta>([
-        ['wf-draft-named', { name: 'Lighting study', isOpen: false }]
+        ['wf-draft-named', { name: 'Lighting study', isOpen: false }],
       ]),
-      fallbackWorkflowName: 'Untitled workflow'
+      fallbackWorkflowName: 'Untitled workflow',
     })
 
     expect(groups.workflows).toEqual([
@@ -214,35 +214,35 @@ describe('buildHistoryGroups', () => {
         workflowId: 'wf-draft-named',
         workflowName: 'Lighting study',
         isOpen: false,
-        isCurrent: false
+        isCurrent: false,
       }),
       expect.objectContaining({
         key: 'wf-draft-unnamed',
         workflowId: 'wf-draft-unnamed',
         workflowName: 'Untitled workflow',
         isOpen: false,
-        isCurrent: false
+        isCurrent: false,
       }),
       expect.objectContaining({
         key: UNASSIGNED_WORKFLOW_GROUP_KEY,
         workflowId: undefined,
         workflowName: 'Untitled workflow (2)',
         isOpen: false,
-        isCurrent: false
-      })
+        isCurrent: false,
+      }),
     ])
     expect(groups.workflows[1]?.items.map((item) => item.session.id)).toEqual([
-      'unnamed-draft-chat'
+      'unnamed-draft-chat',
     ])
     expect(groups.workflows[2]?.items.map((item) => item.session.id)).toEqual([
       'unbound-chat-1',
-      'unbound-chat-2'
+      'unbound-chat-2',
     ])
     expect(groups.recent.map((item) => item.workflowName)).toEqual([
       'Lighting study',
       'Untitled workflow',
       'Untitled workflow (2)',
-      'Untitled workflow (2)'
+      'Untitled workflow (2)',
     ])
   })
 
@@ -250,14 +250,14 @@ describe('buildHistoryGroups', () => {
     const sessions = [
       session('draft-a-new', NOW - 1 * MINUTE, 'wf-draft-a'),
       session('draft-b-only', NOW - 2 * MINUTE, 'wf-draft-b'),
-      session('draft-a-old', NOW - 3 * MINUTE, 'wf-draft-a')
+      session('draft-a-old', NOW - 3 * MINUTE, 'wf-draft-a'),
     ]
     const groups = buildHistoryGroups({
       sessions,
       activeSessionId: null,
       currentWorkflowId: null,
       workflowsById: new Map(),
-      fallbackWorkflowName: 'Untitled workflow'
+      fallbackWorkflowName: 'Untitled workflow',
     })
 
     expect(
@@ -266,33 +266,33 @@ describe('buildHistoryGroups', () => {
         workflowId: group.workflowId,
         workflowName: group.workflowName,
         isOpen: group.isOpen,
-        ids: group.items.map((item) => item.session.id)
-      }))
+        ids: group.items.map((item) => item.session.id),
+      })),
     ).toEqual([
       {
         key: 'wf-draft-a',
         workflowId: 'wf-draft-a',
         workflowName: 'Untitled workflow',
         isOpen: false,
-        ids: ['draft-a-new', 'draft-a-old']
+        ids: ['draft-a-new', 'draft-a-old'],
       },
       {
         key: 'wf-draft-b',
         workflowId: 'wf-draft-b',
         workflowName: 'Untitled workflow (2)',
         isOpen: false,
-        ids: ['draft-b-only']
-      }
+        ids: ['draft-b-only'],
+      },
     ])
     expect(
       groups.recent.map((item) => ({
         id: item.session.id,
-        workflowName: item.workflowName
-      }))
+        workflowName: item.workflowName,
+      })),
     ).toEqual([
       { id: 'draft-a-new', workflowName: 'Untitled workflow' },
       { id: 'draft-b-only', workflowName: 'Untitled workflow (2)' },
-      { id: 'draft-a-old', workflowName: 'Untitled workflow' }
+      { id: 'draft-a-old', workflowName: 'Untitled workflow' },
     ])
   })
 
@@ -300,22 +300,22 @@ describe('buildHistoryGroups', () => {
     const sessions = [
       session('s1', NOW - 1 * MINUTE, 'wf-draft-1'),
       session('s2', NOW - 2 * MINUTE, 'wf-named'),
-      session('s3', NOW - 3 * MINUTE, 'wf-draft-2')
+      session('s3', NOW - 3 * MINUTE, 'wf-draft-2'),
     ]
     const groups = buildHistoryGroups({
       sessions,
       activeSessionId: null,
       currentWorkflowId: null,
       workflowsById: new Map<string, HistoryWorkflowMeta>([
-        ['wf-named', { name: 'Untitled workflow (2)', isOpen: false }]
+        ['wf-named', { name: 'Untitled workflow (2)', isOpen: false }],
       ]),
-      fallbackWorkflowName: 'Untitled workflow'
+      fallbackWorkflowName: 'Untitled workflow',
     })
 
     expect(groups.workflows.map((group) => group.workflowName)).toEqual([
       'Untitled workflow',
       'Untitled workflow (2)',
-      'Untitled workflow (3)'
+      'Untitled workflow (3)',
     ])
   })
 
@@ -323,18 +323,18 @@ describe('buildHistoryGroups', () => {
     const groups = buildHistoryGroups({
       sessions: [
         session('s1', NOW - 1 * MINUTE, 'wf-draft-1'),
-        session('s2', NOW - 2 * MINUTE, 'wf-draft-2')
+        session('s2', NOW - 2 * MINUTE, 'wf-draft-2'),
       ],
       activeSessionId: null,
       currentWorkflowId: null,
       workflowsById: new Map(),
       fallbackWorkflowName: 'Workflow sans titre',
-      formatDuplicateWorkflowName: (name, index) => `${name} #${index}`
+      formatDuplicateWorkflowName: (name, index) => `${name} #${index}`,
     })
 
     expect(groups.workflows.map((group) => group.workflowName)).toEqual([
       'Workflow sans titre',
-      'Workflow sans titre #2'
+      'Workflow sans titre #2',
     ])
   })
 
@@ -344,14 +344,14 @@ describe('buildHistoryGroups', () => {
       activeSessionId: null,
       currentWorkflowId: 'wf-closed',
       workflowsById: new Map([
-        ['wf-closed', { name: 'Closed', isOpen: false }]
+        ['wf-closed', { name: 'Closed', isOpen: false }],
       ]),
-      fallbackWorkflowName: 'Untitled workflow'
+      fallbackWorkflowName: 'Untitled workflow',
     })
 
     expect(groups.workflows[0]).toMatchObject({
       isOpen: false,
-      isCurrent: false
+      isCurrent: false,
     })
   })
 })
@@ -362,73 +362,73 @@ describe('resolveHistoryStatuses', () => {
       'waiting for approval',
       idleTabSignals({ awaitingApproval: true }),
       'waiting',
-      'g.agentNeedsApproval'
+      'g.agentNeedsApproval',
     ],
     [
       'waiting for edit',
       idleTabSignals({ editWaiting: true }),
       'waiting',
-      'g.agentEditNotSent'
+      'g.agentEditNotSent',
     ],
     [
       'failed run',
       idleTabSignals({ workflowStatus: 'failed' }),
       'failed',
-      WORKFLOW_STATUS_I18N_KEYS.failed
+      WORKFLOW_STATUS_I18N_KEYS.failed,
     ],
     [
       'agent working',
       idleTabSignals({ agentWorking: true }),
       'busy',
-      'g.agentWorking'
+      'g.agentWorking',
     ],
     [
       'workflow running',
       idleTabSignals({ workflowStatus: 'running' }),
       'busy',
-      WORKFLOW_STATUS_I18N_KEYS.running
+      WORKFLOW_STATUS_I18N_KEYS.running,
     ],
     [
       'agent replied unseen',
       idleTabSignals({ agentReplied: true }),
       'unseen',
-      'g.agentFinishedUnseen'
-    ]
+      'g.agentFinishedUnseen',
+    ],
   ] as const)(
     'maps %s to matching tab status on the workflow owner chat only',
     ([, signals, expectedKind, expectedLabelKey]) => {
       const statuses = resolveHistoryStatuses({
         sessions: [
           session('latest', NOW - 1 * MINUTE, 'wf-a'),
-          session('older', NOW - 2 * MINUTE, 'wf-a')
+          session('older', NOW - 2 * MINUTE, 'wf-a'),
         ],
         activeSessionId: null,
         tabStatusesByWorkflowId: new Map([['wf-a', signals]]),
         rememberedChatByWorkflowId: new Map([['wf-a', 'older']]),
-        liveTurnsBySessionId: new Map()
+        liveTurnsBySessionId: new Map(),
       })
 
       expect(statuses.get('older')).toEqual({
         kind: expectedKind,
-        labelKey: expectedLabelKey
+        labelKey: expectedLabelKey,
       })
       expect(statuses.get('latest')).toBeUndefined()
-    }
+    },
   )
 
   it('omits status for idle tabs and completed runs', () => {
     const statuses = resolveHistoryStatuses({
       sessions: [
         session('completed-chat', NOW - 1 * MINUTE, 'wf-done'),
-        session('idle-chat', NOW - 2 * MINUTE, 'wf-idle')
+        session('idle-chat', NOW - 2 * MINUTE, 'wf-idle'),
       ],
       activeSessionId: null,
       tabStatusesByWorkflowId: new Map([
         ['wf-done', idleTabSignals({ workflowStatus: 'completed' })],
-        ['wf-idle', idleTabSignals()]
+        ['wf-idle', idleTabSignals()],
       ]),
       rememberedChatByWorkflowId: new Map(),
-      liveTurnsBySessionId: new Map()
+      liveTurnsBySessionId: new Map(),
     })
 
     expect(statuses.size).toBe(0)
@@ -438,21 +438,21 @@ describe('resolveHistoryStatuses', () => {
     const statuses = resolveHistoryStatuses({
       sessions: [
         session('recalled-chat', NOW - 1 * MINUTE, 'wf-a'),
-        session('background-chat', NOW - 5 * MINUTE, 'wf-a')
+        session('background-chat', NOW - 5 * MINUTE, 'wf-a'),
       ],
       activeSessionId: null,
       tabStatusesByWorkflowId: new Map([
-        ['wf-a', idleTabSignals({ agentWorking: true })]
+        ['wf-a', idleTabSignals({ agentWorking: true })],
       ]),
       rememberedChatByWorkflowId: new Map([['wf-a', 'recalled-chat']]),
       liveTurnsBySessionId: new Map([
-        ['background-chat', { awaitingApproval: true }]
-      ])
+        ['background-chat', { awaitingApproval: true }],
+      ]),
     })
 
     expect(statuses.get('background-chat')).toEqual({
       kind: 'waiting',
-      labelKey: 'g.agentNeedsApproval'
+      labelKey: 'g.agentNeedsApproval',
     })
     expect(statuses.get('recalled-chat')).toBeUndefined()
   })
@@ -468,12 +468,12 @@ describe('resolveHistoryStatuses', () => {
             awaitingApproval: true,
             agentWorking: true,
             agentReplied: true,
-            workflowStatus: 'failed'
-          })
-        ]
+            workflowStatus: 'failed',
+          }),
+        ],
       ]),
       rememberedChatByWorkflowId: new Map(),
-      liveTurnsBySessionId: new Map()
+      liveTurnsBySessionId: new Map(),
     })
 
     expect(statuses.get('s1')?.kind).toBe('waiting')
@@ -493,7 +493,7 @@ describe('formatCompactRelativeTime', () => {
     ['months', NOW - 65 * DAY, 'agent.historyTimeMonths:2'],
     ['years', NOW - 400 * DAY, 'agent.historyTimeYears:1'],
     ['zero timestamp', 0, ''],
-    ['non-finite timestamp', Number.NaN, '']
+    ['non-finite timestamp', Number.NaN, ''],
   ] as const)('formats %s compactly', ([, timestamp, expected]) => {
     expect(formatCompactRelativeTime(timestamp, NOW, translate)).toBe(expected)
   })

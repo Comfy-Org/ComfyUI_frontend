@@ -4,20 +4,20 @@ import type { PullRequestSummary } from './backport-label'
 import {
   isBackportBranchForBase,
   planBackportLabels,
-  toSafeBranchName
+  toSafeBranchName,
 } from './backport-label'
 
 function pr(
   number: number,
   headRefName: string,
   baseRefName: string,
-  labels: string[] = []
+  labels: string[] = [],
 ): PullRequestSummary {
   return {
     number,
     headRefName,
     baseRefName,
-    labels: labels.map((name) => ({ name }))
+    labels: labels.map((name) => ({ name })),
   }
 }
 
@@ -25,7 +25,7 @@ describe('toSafeBranchName', () => {
   it('replaces every slash, matching the workflow tr', () => {
     expect(toSafeBranchName('core/1.45')).toBe('core-1.45')
     expect(toSafeBranchName('release/hotfix/urgent')).toBe(
-      'release-hotfix-urgent'
+      'release-hotfix-urgent',
     )
   })
 
@@ -37,16 +37,19 @@ describe('toSafeBranchName', () => {
 describe('isBackportBranchForBase', () => {
   it('recognises the branches pr-backport.yaml generates', () => {
     expect(
-      isBackportBranchForBase('backport-13875-to-core-1.47', 'core/1.47')
+      isBackportBranchForBase('backport-13875-to-core-1.47', 'core/1.47'),
     ).toBe(true)
     expect(
-      isBackportBranchForBase('backport-13971-to-core-1.45', 'core/1.45')
+      isBackportBranchForBase('backport-13971-to-core-1.45', 'core/1.45'),
     ).toBe(true)
   })
 
   it('recognises non-release targets that use the branch: label form', () => {
     expect(
-      isBackportBranchForBase('backport-42-to-release-hotfix', 'release/hotfix')
+      isBackportBranchForBase(
+        'backport-42-to-release-hotfix',
+        'release/hotfix',
+      ),
     ).toBe(true)
   })
 
@@ -56,37 +59,43 @@ describe('isBackportBranchForBase', () => {
   // change cannot silently stop matching the branches the workflow generates.
   it('matches both a slashed base and its dashed twin (mirrors the producer)', () => {
     expect(
-      isBackportBranchForBase('backport-42-to-release-hotfix', 'release/hotfix')
+      isBackportBranchForBase(
+        'backport-42-to-release-hotfix',
+        'release/hotfix',
+      ),
     ).toBe(true)
     expect(
-      isBackportBranchForBase('backport-42-to-release-hotfix', 'release-hotfix')
+      isBackportBranchForBase(
+        'backport-42-to-release-hotfix',
+        'release-hotfix',
+      ),
     ).toBe(true)
   })
 
   it('rejects a branch whose encoded target is not the PR base', () => {
     expect(
-      isBackportBranchForBase('backport-13875-to-core-1.47', 'core/1.45')
+      isBackportBranchForBase('backport-13875-to-core-1.47', 'core/1.45'),
     ).toBe(false)
     expect(isBackportBranchForBase('backport-13875-to-core-1.47', 'main')).toBe(
-      false
+      false,
     )
   })
 
   it('rejects ordinary branches that merely mention backport', () => {
     expect(isBackportBranchForBase('fix/backport-tooling', 'core/1.47')).toBe(
-      false
+      false,
     )
     expect(isBackportBranchForBase('backport-core-1.47', 'core/1.47')).toBe(
-      false
+      false,
     )
     expect(
-      isBackportBranchForBase('glary/backport-label-invariant', 'main')
+      isBackportBranchForBase('glary/backport-label-invariant', 'main'),
     ).toBe(false)
   })
 
   it('requires a numeric source PR number', () => {
     expect(
-      isBackportBranchForBase('backport-abc-to-core-1.47', 'core/1.47')
+      isBackportBranchForBase('backport-abc-to-core-1.47', 'core/1.47'),
     ).toBe(false)
   })
 
@@ -94,14 +103,14 @@ describe('isBackportBranchForBase', () => {
     expect(
       isBackportBranchForBase(
         'jaeone94/backport-14984-to-core-1.49',
-        'core/1.49'
-      )
+        'core/1.49',
+      ),
     ).toBe(true)
     expect(
       isBackportBranchForBase(
         'deepme987/infra/backport-123-to-core-1.50',
-        'core/1.50'
-      )
+        'core/1.50',
+      ),
     ).toBe(true)
   })
 
@@ -109,8 +118,8 @@ describe('isBackportBranchForBase', () => {
     expect(
       isBackportBranchForBase(
         'jaeone94/backport-14984-to-core-1.49',
-        'core/1.50'
-      )
+        'core/1.50',
+      ),
     ).toBe(false)
   })
 
@@ -119,11 +128,11 @@ describe('isBackportBranchForBase', () => {
     expect(
       isBackportBranchForBase(
         'glary/backport-resilient-partial-failure',
-        'core/1.49'
-      )
+        'core/1.49',
+      ),
     ).toBe(false)
     expect(
-      isBackportBranchForBase('deepme987/infra/backport-assign-author', 'main')
+      isBackportBranchForBase('deepme987/infra/backport-assign-author', 'main'),
     ).toBe(false)
   })
 })
@@ -139,8 +148,8 @@ describe('planBackportLabels', () => {
         pr(14018, 'backport-13875-to-core-1.47', 'core/1.47', ['size:M']),
         pr(14019, 'backport-13875-to-core-1.48', 'core/1.48', ['size:M']),
         pr(14020, 'backport-13971-to-core-1.47', 'core/1.47', ['size:M']),
-        pr(14021, 'backport-13971-to-core-1.45', 'core/1.45', ['size:M'])
-      ])
+        pr(14021, 'backport-13971-to-core-1.45', 'core/1.45', ['size:M']),
+      ]),
     ).toEqual([14018, 14019, 14020, 14021])
   })
 
@@ -149,9 +158,9 @@ describe('planBackportLabels', () => {
       planBackportLabels([
         pr(13830, 'backport-13825-to-core-1.47', 'core/1.47', [
           'backport',
-          'size:L'
-        ])
-      ])
+          'size:L',
+        ]),
+      ]),
     ).toEqual([])
   })
 
@@ -159,8 +168,8 @@ describe('planBackportLabels', () => {
     expect(
       planBackportLabels([
         pr(14022, 'glary/release-sheriff-auto-assign', 'main', ['size:L']),
-        pr(14023, 'fix/backport-docs', 'main')
-      ])
+        pr(14023, 'fix/backport-docs', 'main'),
+      ]),
     ).toEqual([])
   })
 
@@ -169,8 +178,8 @@ describe('planBackportLabels', () => {
       planBackportLabels([
         pr(20, 'backport-2-to-core-1.47', 'core/1.47'),
         pr(10, 'backport-1-to-core-1.48', 'core/1.48'),
-        pr(20, 'backport-2-to-core-1.47', 'core/1.47')
-      ])
+        pr(20, 'backport-2-to-core-1.47', 'core/1.47'),
+      ]),
     ).toEqual([10, 20])
   })
 

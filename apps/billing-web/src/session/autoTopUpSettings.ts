@@ -1,7 +1,6 @@
+import type { AutoTopUpReader } from '@comfyorg/account-core/billing'
 import { inject, provide } from 'vue'
 import type { InjectionKey } from 'vue'
-
-import type { AutoTopUpReader } from '@comfyorg/account-core/billing'
 
 export const AUTO_TOP_UP_SETTINGS_KEY: InjectionKey<AutoTopUpReader> =
   Symbol('autoTopUpSettings')

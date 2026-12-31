@@ -161,7 +161,7 @@ export function hsvToRgb({ h, s, v }: HSV): RGB {
   return {
     r: Math.round((rp + m) * 255),
     g: Math.round((gp + m) * 255),
-    b: Math.round((bp + m) * 255)
+    b: Math.round((bp + m) * 255),
   }
 }
 
@@ -215,7 +215,7 @@ export function parseToRgb(color: string): RGB {
   return {
     r: Math.round((r + m) * 255),
     g: Math.round((g + m) * 255),
-    b: Math.round((b + m) * 255)
+    b: Math.round((b + m) * 255),
   }
 }
 
@@ -242,7 +242,7 @@ const isHsla = (color: unknown): color is HSLA => {
   return ['h', 's', 'l', 'a'].every(
     (key) =>
       typeof (color as Record<string, unknown>)[key] === 'number' &&
-      !isNaN((color as Record<string, number>)[key])
+      !isNaN((color as Record<string, number>)[key]),
   )
 }
 
@@ -308,7 +308,7 @@ export function toHexFromFormat(val: unknown, format: ColorFormat): string {
       const nums = val.match(/[+-]?\d+(?:\.\d+)?/g)?.map(Number) || []
       if (nums.length >= 3) {
         return rgbToHex(
-          hsvToRgb({ h: nums[0], s: nums[1], v: nums[2] })
+          hsvToRgb({ h: nums[0], s: nums[1], v: nums[2] }),
         ).toLowerCase()
       }
     }
@@ -333,7 +333,7 @@ function parseToHsla(color: string, format: ColorFormatInternal): HSLA | null {
       h: Math.round(hsl.h * 360),
       s: +(hsl.s * 100).toFixed(1),
       l: +(hsl.l * 100).toFixed(1),
-      a
+      a,
     }
   }
 
@@ -348,7 +348,7 @@ function parseToHsla(color: string, format: ColorFormatInternal): HSLA | null {
       h: Math.round(hsl.h * 360),
       s: +(hsl.s * 100).toFixed(1),
       l: +(hsl.l * 100).toFixed(1),
-      a
+      a,
     }
   }
 
@@ -419,7 +419,7 @@ export function hsvaToHex(hsva: HSVA): string {
 
 const applyColorAdjustments = (
   color: string,
-  options: ColorAdjustOptions
+  options: ColorAdjustOptions,
 ): string => {
   if (!Object.keys(options).length) return color
 
@@ -449,11 +449,11 @@ const applyColorAdjustments = (
 const memoizedAdjustColor = memoize(
   applyColorAdjustments,
   (color: string, options: ColorAdjustOptions): string =>
-    `${color}-${JSON.stringify(options)}`
+    `${color}-${JSON.stringify(options)}`,
 )
 
 export const adjustColor = (
   color: string,
-  options: ColorAdjustOptions
+  options: ColorAdjustOptions,
 ): string =>
   typeof color === 'string' ? memoizedAdjustColor(color, options) : color

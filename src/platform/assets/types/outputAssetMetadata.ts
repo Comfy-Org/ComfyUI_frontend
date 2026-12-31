@@ -1,5 +1,5 @@
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 /**
  * Metadata for output assets from queue store
@@ -22,7 +22,7 @@ export interface OutputAssetMetadata extends Record<string, unknown> {
  * Type guard to check if metadata is OutputAssetMetadata
  */
 function isOutputAssetMetadata(
-  metadata: Record<string, unknown> | undefined
+  metadata: Record<string, unknown> | undefined,
 ): metadata is OutputAssetMetadata {
   return (
     !!metadata &&
@@ -35,7 +35,7 @@ function isOutputAssetMetadata(
  * Safely extract output asset metadata
  */
 export function getOutputAssetMetadata(
-  userMetadata: Record<string, unknown> | undefined
+  userMetadata: Record<string, unknown> | undefined,
 ): OutputAssetMetadata | null {
   if (isOutputAssetMetadata(userMetadata)) {
     return userMetadata

@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
 import { WorkflowActionsDropdown } from '@e2e/fixtures/components/WorkflowActionsDropdown'
 import { deployToComfyApiTest as test } from '@e2e/fixtures/deployToComfyApiFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Deploy to Comfy API', () => {
   test('opens the deploy card from the workflow actions menu', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const actions = new WorkflowActionsDropdown(comfyPage.page)
 
@@ -19,7 +18,7 @@ test.describe('Deploy to Comfy API', () => {
       .getByTestId('deploy-to-comfy-api-card')
     await expect(card).toBeVisible()
     await expect(
-      card.getByRole('heading', { name: 'Deploy to Comfy API' })
+      card.getByRole('heading', { name: 'Deploy to Comfy API' }),
     ).toBeVisible()
   })
 })

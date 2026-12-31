@@ -7,19 +7,19 @@ export type AddCreditsAvailability =
 
 const MEMBER_TOP_UP_DENIALS: ReadonlySet<BillingTopUpDenial> = new Set([
   'not_workspace_owner',
-  'not_a_member'
+  'not_a_member',
 ])
 
 const REFUSAL_REASON_KEYS: Partial<Record<BillingTopUpDenial, string>> = {
   topup_purchases_paused: 'credits.addCreditsRefusal.topupPurchasesPaused',
-  payment_past_due: 'credits.addCreditsRefusal.paymentPastDue'
+  payment_past_due: 'credits.addCreditsRefusal.paymentPastDue',
 }
 
 const UNAVAILABLE_REASON_KEY = 'credits.addCreditsRefusal.unavailable'
 
 /** Whether the served `can_top_up` refusal names someone who is not the workspace owner. */
 export function isMemberTopUpDenial(
-  denial: BillingTopUpDenial | undefined
+  denial: BillingTopUpDenial | undefined,
 ): boolean {
   return denial !== undefined && MEMBER_TOP_UP_DENIALS.has(denial)
 }

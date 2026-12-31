@@ -1,7 +1,8 @@
 import type { AssetInfo } from '@comfyorg/ingest-types'
-import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
+
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useComfyHubProfileGate } from '@/platform/workflow/sharing/composables/useComfyHubProfileGate'
+import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import { useComfyHubService } from '@/platform/workflow/sharing/services/comfyHubService'
 import type { ComfyHubPublishOutcome } from '@/platform/workflow/sharing/services/comfyHubService'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
@@ -35,7 +36,7 @@ function getAssetIds(assets: AssetInfo[]): string[] {
 }
 
 function resolveThumbnailFile(
-  formData: ComfyHubPublishFormData
+  formData: ComfyHubPublishFormData,
 ): File | undefined {
   if (formData.thumbnailType === 'imageComparison') {
     return formData.comparisonBeforeFile ?? undefined
@@ -53,27 +54,27 @@ export function useComfyHubPublishSubmission() {
     const contentType = getFileContentType(file)
     const upload = await comfyHubService.requestAssetUploadUrl({
       filename: file.name,
-      contentType
+      contentType,
     })
 
     await comfyHubService.uploadFileToPresignedUrl({
       uploadUrl: upload.uploadUrl,
       file,
-      contentType
+      contentType,
     })
 
     return upload.token
   }
 
   async function submitToComfyHub(
-    formData: ComfyHubPublishFormData
+    formData: ComfyHubPublishFormData,
   ): Promise<ComfyHubPublishOutcome> {
     const username = getUsername(profile.value)
     const workflowFilename = getWorkflowFilename(
-      workflowStore.activeWorkflow?.path
+      workflowStore.activeWorkflow?.path,
     )
     const assetIds = getAssetIds(
-      await workflowShareService.getShareableAssets()
+      await workflowShareService.getShareableAssets(),
     )
 
     const keepsExistingThumbnail =
@@ -97,8 +98,8 @@ export function useComfyHubPublishSubmission() {
       formData.exampleImages.length > 0
         ? await Promise.all(
             formData.exampleImages.map((image) =>
-              image.file ? uploadFileAndGetToken(image.file) : image.url
-            )
+              image.file ? uploadFileAndGetToken(image.file) : image.url,
+            ),
           )
         : undefined
 
@@ -120,11 +121,11 @@ export function useComfyHubPublishSubmission() {
       metadata:
         Object.keys(formData.metadata).length > 0
           ? formData.metadata
-          : undefined
+          : undefined,
     })
   }
 
   return {
-    submitToComfyHub
+    submitToComfyHub,
   }
 }

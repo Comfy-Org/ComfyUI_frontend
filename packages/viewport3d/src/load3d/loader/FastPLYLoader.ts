@@ -18,13 +18,13 @@ export class FastPLYLoader {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute(
       'position',
-      new THREE.BufferAttribute(plyData.positions, 3)
+      new THREE.BufferAttribute(plyData.positions, 3),
     )
 
     if (plyData.colors) {
       geometry.setAttribute(
         'color',
-        new THREE.BufferAttribute(plyData.colors, 3)
+        new THREE.BufferAttribute(plyData.colors, 3),
       )
     }
 

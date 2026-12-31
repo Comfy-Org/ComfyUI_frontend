@@ -1,3 +1,9 @@
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
+
+export type BillingAddressChange =
+  | StripeAddressElementChangeEvent['value']['address']
+  | undefined
+
 /**
  * What the payment form reports as it mounts, validates and tokenizes. The
  * host owns the telemetry sink and whatever journey context it stamps on
@@ -30,6 +36,7 @@ export interface StripePaymentCopy {
   readonly paymentMethod: string
   readonly methodChoice: string
   readonly billingAddress: string
+  readonly updateAddress?: string
   readonly alipayRenewalNote: string
   /** Shown when the key or the method configuration is missing or unusable. */
   readonly unavailable: string

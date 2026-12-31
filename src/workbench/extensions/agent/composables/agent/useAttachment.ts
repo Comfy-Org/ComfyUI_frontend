@@ -1,26 +1,42 @@
-import { computed, ref } from 'vue'
-
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { TimeoutError } from 'es-toolkit/error'
 import { delay, withTimeout } from 'es-toolkit/promise'
+import { computed, ref, shallowRef } from 'vue'
 
 import { i18n } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { OversizedDrop } from '@/utils/eventUtils'
 import { hasAudioType, hasImageType, hasVideoType } from '@/utils/eventUtils'
 import { formatSize, getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
-import type { MediaKind } from '@comfyorg/assets-core/media'
 import {
   AgentApiError,
-  AgentResponseUnreadableError
+  AgentResponseUnreadableError,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import { isAgentAttachable } from '@/workbench/extensions/agent/utils/attachableFiles'
+import type { EmbeddedWorkflowLiftReport } from '@/workbench/extensions/agent/utils/derivedWorkflowAttachment'
 import {
   DERIVED_WORKFLOW_SOURCE_PREFIX,
   canCarryEmbeddedWorkflow,
-  deriveWorkflowFile
+  deriveWorkflowFile,
 } from '@/workbench/extensions/agent/utils/derivedWorkflowAttachment'
+
+function liftSourceType(name: string): 'png' | 'webp' | 'avif' | 'other' {
+  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  return ext === 'png' || ext === 'webp' || ext === 'avif' ? ext : 'other'
+}
+
+function reportLift(name: string, lift: EmbeddedWorkflowLiftReport): void {
+  useTelemetry()?.trackEmbeddedWorkflowLift({
+    outcome: lift.outcome,
+    source_type: liftSourceType(name),
+    ...(lift.workflowBytes === undefined
+      ? {}
+      : { workflow_bytes: lift.workflowBytes }),
+  })
+}
 
 export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 
@@ -30,6 +46,8 @@ const MAX_IMPORTED_WORKFLOW_BYTES = 10 * 1024 * 1024
 const UPLOAD_HANDSHAKE_TIMEOUT_MS = 30 * 1000
 const UPLOAD_FLOOR_BYTES_PER_SECOND = 64 * 1024
 const DEFERRED_FETCH_TIMEOUT_MS = 60 * 1000
+/** Deadline for reading a file to distinguish same-metadata picks. */
+export const CONTENT_READ_TIMEOUT_MS = 10 * 1000
 const MAX_CONCURRENT_UPLOADS = 3
 const UPLOAD_RETRY_DELAY_MS = 1000
 const RETRYABLE_UPLOAD_STATUSES = new Set([502, 503, 504, 520, 522, 524])
@@ -40,6 +58,23 @@ const MIME_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const UPLOAD_ERROR_CODE_PATTERN = /^[a-z0-9_.-]{1,64}$/i
 const MAX_UPLOAD_ERROR_DETAIL_LENGTH = 120
+const UPLOAD_ERROR_NAMES = new Set([
+  'Error',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'EncodingError',
+  'InvalidStateError',
+  'NetworkError',
+  'NotAllowedError',
+  'NotSupportedError',
+  'OperationError',
+  'QuotaExceededError',
+  'SecurityError',
+  'TimeoutError',
+  'UnknownError',
+])
 const REDACTED_UPLOAD_ERROR_WORD = '<redacted>'
 
 interface UploadResult {
@@ -54,14 +89,14 @@ type UploadQueue = { active: number; waiting: Array<() => void> }
 type Admission = 'admitted' | 'duplicate' | 'too_many'
 
 type FileStaging =
-  | { file: File; outcome: 'upload'; id: string }
+  | { file: File; outcome: 'upload' | 'staged'; id: string }
   | {
       file: File
-      outcome: 'staged' | 'skipped' | Exclude<Admission, 'admitted'>
+      outcome: 'skipped' | Exclude<Admission, 'admitted'>
     }
 
 type DeferredFileResolver = (
-  signal: AbortSignal
+  signal: AbortSignal,
 ) => Promise<File | OversizedDrop | undefined>
 
 type DeferredFileResult =
@@ -70,11 +105,16 @@ type DeferredFileResult =
   | 'unsupported'
   | 'fetch_failed'
 
+type UnsupportedAssetResult = Exclude<
+  DeferredFileResult,
+  UploadFileResult | 'fetch_failed'
+>
+
 export interface UseAttachmentOptions {
   upload: (file: File, signal: AbortSignal) => Promise<UploadResult>
   resolveStoredPreview?: (
     file: File,
-    ref: string
+    ref: string,
   ) => Promise<string | undefined>
   validate?: (file: File) => boolean | Promise<boolean>
   uploadTimeoutMs?: number
@@ -86,11 +126,17 @@ export interface UseAttachmentOptions {
   staged: () => readonly ComposerAttachment[]
   stage: (attachment: ComposerAttachment) => boolean
   stagedForSource?: (
-    sourceId: string
+    sourceId: string,
   ) => readonly ComposerAttachment[] | undefined
   stageForSource?: (sourceId: string, attachment: ComposerAttachment) => boolean
+  removedSourceKeys?: () => readonly string[]
+  removedSourceFiles?: () => readonly FileEvidence[]
+  recordFile?: (id: string, file: File) => void
+  stagedFile?: (id: string) => File | undefined
   update: (id: string, patch: Partial<ComposerAttachment>) => void
   remove: (id: string) => void
+  /** Discards a chip without reserving its place. Defaults to remove. */
+  discard?: (id: string) => void
 }
 
 // A fetch upload reports no transfer progress, so the deadline is sized from a
@@ -149,7 +195,7 @@ function isIdentifyingWord(word: string): boolean {
 
 function uploadErrorDetail(
   cause: unknown,
-  fileName: string
+  fileName: string,
 ): string | undefined {
   const body = backendErrorBody(cause)
   const text = body ? backendErrorText(body) : undefined
@@ -166,18 +212,25 @@ function uploadErrorDetail(
     .split(/\s+/)
     .filter(Boolean)
     .map((word) =>
-      isIdentifyingWord(word) ? REDACTED_UPLOAD_ERROR_WORD : word
+      isIdentifyingWord(word) ? REDACTED_UPLOAD_ERROR_WORD : word,
     )
   return words.join(' ').slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH) || undefined
 }
 
+function uploadErrorName(cause: unknown): string {
+  if (!(cause instanceof Error) && !(cause instanceof DOMException))
+    return cause === null ? 'null' : typeof cause
+  const { name } = cause
+  return UPLOAD_ERROR_NAMES.has(name) ? name : 'unnamed'
+}
+
 function definedTags(
-  tags: Record<string, string | undefined>
+  tags: Record<string, string | undefined>,
 ): Record<string, string> {
   return Object.fromEntries(
     Object.entries(tags).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined
-    )
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
   )
 }
 
@@ -191,8 +244,25 @@ function fileSourceKey(file: File): string {
   return `file:${JSON.stringify([file.name, file.size, file.lastModified, file.type])}`
 }
 
+export interface FileEvidence {
+  key: string
+  file: File
+}
+
+function sharesFileMetadata(key: string, other: string | undefined): boolean {
+  return other === key || other?.startsWith(`${key}#`) === true
+}
+
+function readWithinDeadline<T>(read: () => Promise<T>): Promise<T> {
+  const deadline = new AbortController()
+  return withTimeout(read, CONTENT_READ_TIMEOUT_MS, {
+    signal: deadline.signal,
+  }).finally(() => deadline.abort())
+}
+
 async function fileContentHash(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+  const bytes = await readWithinDeadline(() => file.arrayBuffer())
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('')
@@ -207,7 +277,7 @@ function attachmentMediaKind(file: File): MediaKind {
 
 function localPreview(
   file: File,
-  kind: MediaKind
+  kind: MediaKind,
 ): Pick<ComposerAttachment, 'previewUrl' | 'mediaUrl'> {
   if (isHdrImageFilename(file.name)) return {}
   const playable = kind === 'video' || kind === 'audio'
@@ -215,13 +285,13 @@ function localPreview(
     kind === 'image' || playable ? URL.createObjectURL(file) : undefined
   return {
     previewUrl: kind === 'image' ? url : undefined,
-    mediaUrl: playable ? url : undefined
+    mediaUrl: playable ? url : undefined,
   }
 }
 
 function uploadedPreview(
   kind: MediaKind,
-  url?: string
+  url?: string,
 ): Partial<ComposerAttachment> {
   if (!url) return {}
   if (kind === 'audio' || kind === 'video') return { mediaUrl: url }
@@ -237,6 +307,16 @@ export function useAttachment(options: UseAttachmentOptions) {
   const uploadQueues = new Map<string, UploadQueue>()
   const uploaded = new Map<string, Map<string, UploadResult>>()
   const contentHashes = new WeakMap<File, Promise<string>>()
+  const localFiles = new Map<string, File>()
+  const recordFile =
+    options.recordFile ?? ((id: string, file: File) => localFiles.set(id, file))
+  const stagedFile = options.stagedFile ?? ((id: string) => localFiles.get(id))
+  const discard = options.discard ?? options.remove
+  const admissionTurns = shallowRef<{ scope: string }[]>([])
+  const admissions = new Map<string, Promise<void>>()
+  let admissionEpoch = 0
+  let admissionsCanceled = new AbortController()
+  let unreadableCount = 0
   let uploadGeneration = 0
   let extractionFinished = Promise.resolve()
 
@@ -271,7 +351,7 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   function stageUnsupported(
     name: string,
-    sourceKey: string
+    sourceKey: string,
   ): string | undefined {
     const id = `upload-${++stagedCount}:${name}`
     const staged = options.stage({
@@ -279,7 +359,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       name,
       ref: '',
       sourceKey,
-      validationError: 'unsupported-type'
+      validationError: 'unsupported-type',
     })
     return staged ? id : undefined
   }
@@ -314,7 +394,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   function hasUnacceptableSize(file: File): boolean {
     if (file.size === 0) {
       options.onError?.(
-        i18n.global.t('agent.attachmentEmpty', { name: file.name })
+        i18n.global.t('agent.attachmentEmpty', { name: file.name }),
       )
       return true
     }
@@ -329,8 +409,8 @@ export function useAttachment(options: UseAttachmentOptions) {
     options.onError?.(
       i18n.global.t('agent.attachmentTooLarge', {
         name,
-        limit: formatSize(maxBytes)
-      })
+        limit: formatSize(maxBytes),
+      }),
     )
   }
 
@@ -341,6 +421,11 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (cause instanceof TimeoutError) return 'timeout'
     if (cause instanceof DOMException && cause.name === 'AbortError')
       return 'aborted'
+    if (
+      cause instanceof DOMException &&
+      (cause.name === 'NotReadableError' || cause.name === 'NotFoundError')
+    )
+      return 'file_unreadable'
     if (cause instanceof TypeError) return 'network'
     return 'unknown'
   }
@@ -348,8 +433,8 @@ export function useAttachment(options: UseAttachmentOptions) {
   function reportTurnLimit(): void {
     options.onError?.(
       i18n.global.t('agent.attachmentCountExceeded', {
-        count: MAX_TURN_ATTACHMENTS
-      })
+        count: MAX_TURN_ATTACHMENTS,
+      }),
     )
   }
 
@@ -358,16 +443,20 @@ export function useAttachment(options: UseAttachmentOptions) {
     file: { name: string; size?: number; type?: string },
     errorType: string,
     cause: unknown,
-    notify = true
+    notify = true,
   ) {
     return (): undefined => {
       const failureCause = uploadFailureCause(cause)
+      const unreadable = failureCause === 'file_unreadable'
+      const sessionEnded = failureCause === 'http_401'
       reportError(new Error('Agent attachment upload failed'), {
         surface: 'agent',
         errorType,
+        ...((unreadable || sessionEnded) && { level: 'warning' as const }),
+        ...(sessionEnded && { sentryMode: 'never' as const }),
         fingerprint: [errorType, failureCause],
         tags: {
-          failure_kind: 'caught_unexpected',
+          failure_kind: sessionEnded ? 'session_ended' : 'caught_unexpected',
           feature_area: 'agent',
           operation: 'save',
           outcome: 'failed',
@@ -376,19 +465,29 @@ export function useAttachment(options: UseAttachmentOptions) {
           feature_flag_state: 'enabled',
           project_context: 'agent_composer',
           upload_failure_cause: failureCause,
+          ...(failureCause === 'unknown' && {
+            upload_error_name: uploadErrorName(cause),
+          }),
           file_type: telemetryFileType(file.type),
           file_size_bytes: file.size ?? -1,
           ...definedTags({
             upload_error_code: uploadErrorCode(cause),
-            upload_error_detail: uploadErrorDetail(cause, file.name)
-          })
-        }
+            upload_error_detail: uploadErrorDetail(cause, file.name),
+          }),
+        },
       })
       if (notify)
         options.onError?.(
-          i18n.global.t('agent.attachmentUploadFailed', { name: file.name })
+          i18n.global.t(
+            unreadable
+              ? 'agent.attachmentUnreadable'
+              : sessionEnded
+                ? 'agent.attachmentSessionEnded'
+                : 'agent.attachmentUploadFailed',
+            { name: file.name },
+          ),
         )
-      options.remove(id)
+      discard(id)
       return undefined
     }
   }
@@ -400,7 +499,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     return withTimeout(
       () => options.upload(file, controller.signal),
       options.uploadTimeoutMs ?? uploadDeadlineMs(file),
-      { signal: deadline.signal }
+      { signal: deadline.signal },
     )
       .catch((error: unknown) => {
         if (error instanceof TimeoutError) controller.abort()
@@ -411,10 +510,11 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   async function resolveUpload(id: string, file: File): Promise<UploadResult> {
     const key = fileUploadKey(file)
-    const contentHash = contentHashFor(file)
+    const contentHash = contentHashFor(file).catch(() => undefined)
     if (uploaded.has(key)) {
       const hash = await contentHash
-      const cachedResult = uploaded.get(key)?.get(hash)
+      const cachedResult =
+        hash === undefined ? undefined : uploaded.get(key)?.get(hash)
       if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
       if (cachedResult) return cachedResult
     }
@@ -428,11 +528,11 @@ export function useAttachment(options: UseAttachmentOptions) {
         return canceled.has(id)
           ? Promise.reject(cause)
           : uploadAttempt(id, file)
-      }
+      },
     )
     const hash = await contentHash
     if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
-    if (generation === uploadGeneration) {
+    if (hash !== undefined && generation === uploadGeneration) {
       const cachedResults = uploaded.get(key) ?? new Map<string, UploadResult>()
       cachedResults.set(hash, result)
       uploaded.set(key, cachedResults)
@@ -467,7 +567,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function validateStagedFile(
     id: string,
     file: File,
-    validate: NonNullable<UseAttachmentOptions['validate']>
+    validate: NonNullable<UseAttachmentOptions['validate']>,
   ): Promise<'ok' | 'cancelled' | 'failed'> {
     const valid = await validate(file)
     if (canceled.has(id)) return 'cancelled'
@@ -475,7 +575,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     options.update(id, {
       name: file.name,
       uploading: false,
-      validationError: 'invalid-video'
+      validationError: 'invalid-video',
     })
     return 'failed'
   }
@@ -484,7 +584,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     id: string,
     file: File,
     scope: string,
-    notify = true
+    notify = true,
   ): Promise<UploadFileResult> {
     const queue = queueFor(scope)
     if (queue.active === MAX_CONCURRENT_UPLOADS) await waitForUploadSlot(queue)
@@ -499,13 +599,13 @@ export function useAttachment(options: UseAttachmentOptions) {
       options.update(id, {
         name: file.name,
         mediaKind,
-        ...localPreview(file, mediaKind)
+        ...localPreview(file, mediaKind),
       })
       const result = await resolveUpload(id, file)
       options.update(id, {
         ref: result.ref,
         ...uploadedPreview(mediaKind, result.url),
-        uploading: false
+        uploading: false,
       })
       void showStoredPreview(id, file, result.ref)
       return 'uploaded'
@@ -516,7 +616,7 @@ export function useAttachment(options: UseAttachmentOptions) {
         file,
         'agent_attachment_upload_failed',
         cause,
-        notify
+        notify,
       )()
       return 'failed'
     } finally {
@@ -528,7 +628,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function showStoredPreview(
     id: string,
     file: File,
-    ref: string
+    ref: string,
   ): Promise<void> {
     if (!options.resolveStoredPreview) return
     const previewUrl = await options
@@ -561,14 +661,19 @@ export function useAttachment(options: UseAttachmentOptions) {
     discardDerivedOf(id)
     if (!pending.has(id)) return
     canceled.add(id)
-    options.remove(id)
+    discard(id)
     inFlight.get(id)?.abort()
   }
 
   function cancelAllUploads(): void {
+    admissionEpoch += 1
+    admissionsCanceled.abort()
+    admissionsCanceled = new AbortController()
+    admissions.clear()
+    admissionTurns.value = []
     for (const id of Array.from(deriving.value)) {
       discardDerivedOf(id)
-      options.remove(id)
+      discard(id)
       if (pending.has(id)) {
         canceled.add(id)
         inFlight.get(id)?.abort()
@@ -581,11 +686,16 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function uploadSourceFile(
     id: string,
     file: File,
-    scope: string
+    scope: string,
   ): Promise<UploadFileResult> {
-    if (canCarryEmbeddedWorkflow(file)) deriving.value.add(id)
+    const canCarry = canCarryEmbeddedWorkflow(file)
+    if (canCarry) deriving.value.add(id)
     const result = await uploadStagedFile(id, file, scope)
     if (result !== 'uploaded') deriving.value.delete(id)
+    // An image the guard turns away never reaches the lift, so its outcome is
+    // reported here. Video and audio stay out: they are not lift candidates.
+    else if (!canCarry && attachmentMediaKind(file) === 'image')
+      reportLift(file.name, { outcome: 'unsupported_type' })
     return result
   }
 
@@ -593,7 +703,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     id: string,
     name: string,
     resolve: DeferredFileResolver,
-    scope: string
+    scope: string,
   ): Promise<DeferredFileResult> {
     const controller = new AbortController()
     const deadline = new AbortController()
@@ -602,7 +712,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       const file = await withTimeout(
         () => resolve(controller.signal),
         DEFERRED_FETCH_TIMEOUT_MS,
-        { signal: deadline.signal }
+        { signal: deadline.signal },
       )
         .catch((error: unknown) => {
           if (error instanceof TimeoutError) controller.abort()
@@ -611,11 +721,11 @@ export function useAttachment(options: UseAttachmentOptions) {
         .finally(() => deadline.abort())
       if (canceled.has(id)) return 'cancelled'
       if (!file) {
-        options.remove(id)
+        discard(id)
         return 'fetch_failed'
       }
       if ('exceedsLimit' in file) {
-        options.remove(id)
+        discard(id)
         reportOversizedFile(name, file.exceedsLimit)
         return 'failed'
       }
@@ -623,12 +733,12 @@ export function useAttachment(options: UseAttachmentOptions) {
         options.update(id, {
           name: file.name,
           uploading: false,
-          validationError: 'unsupported-type'
+          validationError: 'unsupported-type',
         })
         return 'unsupported'
       }
       if (hasUnacceptableSize(file)) {
-        options.remove(id)
+        discard(id)
         return 'failed'
       }
       const result = await uploadSourceFile(id, file, scope)
@@ -644,7 +754,7 @@ export function useAttachment(options: UseAttachmentOptions) {
         { name },
         'agent_attachment_fetch_failed',
         cause,
-        false
+        false,
       )()
       return 'fetch_failed'
     } finally {
@@ -652,53 +762,165 @@ export function useAttachment(options: UseAttachmentOptions) {
     }
   }
 
-  async function addDeferredFile(
+  function addDeferredFile(
     name: string,
     resolve: DeferredFileResolver,
-    sourceKey?: string
+    sourceKey?: string,
   ): Promise<DeferredFileResult> {
     const scope = currentDraftScope()
-    const admission = admit(sourceKey)
-    if (admission !== 'admitted') {
-      reportAdmission(name, admission)
-      return admission
-    }
-    const id = stage(name, sourceKey)
-    if (!id) {
+    const admitted = inAdmissionOrder(() => {
+      const admission = admit(sourceKey)
+      if (admission !== 'admitted') {
+        reportAdmission(name, admission)
+        return admission
+      }
+      const id = stage(name, sourceKey)
+      if (id) return { id }
       options.onDuplicate?.([name])
-      return 'duplicate'
+      return 'duplicate' as const
+    }, [name])
+    const proceed = (
+      staged: Awaited<typeof admitted> | undefined,
+    ): DeferredFileResult | Promise<DeferredFileResult> => {
+      if (staged === undefined) return 'cancelled'
+      if (typeof staged === 'string') return staged
+      return uploadDeferredFile(staged.id, name, resolve, scope)
     }
-    return uploadDeferredFile(id, name, resolve, scope)
+    return admitted instanceof Promise
+      ? admitted.then(proceed)
+      : Promise.resolve(proceed(admitted))
   }
 
   function addUnsupportedAsset(
     name: string,
-    sourceKey: string
-  ): Exclude<DeferredFileResult, UploadFileResult | 'fetch_failed'> {
-    const admission = admit(sourceKey)
-    if (admission !== 'admitted') {
-      reportAdmission(name, admission)
-      return admission
-    }
-    if (stageUnsupported(name, sourceKey)) return 'unsupported'
-    options.onDuplicate?.([name])
-    return 'duplicate'
+    sourceKey: string,
+  ): UnsupportedAssetResult | Promise<UnsupportedAssetResult | 'cancelled'> {
+    const staged = inAdmissionOrder((): UnsupportedAssetResult => {
+      const admission = admit(sourceKey)
+      if (admission !== 'admitted') {
+        reportAdmission(name, admission)
+        return admission
+      }
+      if (stageUnsupported(name, sourceKey)) return 'unsupported'
+      options.onDuplicate?.([name])
+      return 'duplicate'
+    }, [name])
+    return staged instanceof Promise
+      ? staged.then((result) => result ?? 'cancelled')
+      : staged
   }
 
-  function stageFile(file: File): FileStaging {
+  function stageFile(file: File, sourceKey: string): FileStaging {
     const supported = isAgentAttachable(file)
     if (supported && hasUnacceptableSize(file))
       return { file, outcome: 'skipped' }
-    const sourceKey = fileSourceKey(file)
     const admission = admit(sourceKey)
     if (admission !== 'admitted') return { file, outcome: admission }
-    if (!supported)
-      return {
-        file,
-        outcome: stageUnsupported(file.name, sourceKey) ? 'staged' : 'duplicate'
-      }
+    if (!supported) {
+      const id = stageUnsupported(file.name, sourceKey)
+      if (id) recordFile(id, file)
+      return id
+        ? { file, outcome: 'staged', id }
+        : { file, outcome: 'duplicate' }
+    }
     const id = stage(file.name, sourceKey)
+    if (id) recordFile(id, file)
     return id ? { file, outcome: 'upload', id } : { file, outcome: 'duplicate' }
+  }
+
+  function sourceKeysFor(files: readonly File[]): string[] | Promise<string[]> {
+    if (options.recordFile === undefined)
+      for (const id of localFiles.keys())
+        if (!hasOwnedSource(id)) localFiles.delete(id)
+    const keys = files.map(fileSourceKey)
+    const staged = options.staged()
+    const current = staged.flatMap((item) => {
+      const file = stagedFile(item.id)
+      return file && item.sourceKey ? [{ key: item.sourceKey, file }] : []
+    })
+    const taken = new Set(staged.flatMap(({ sourceKey }) => sourceKey ?? []))
+    const removed = (options.removedSourceFiles?.() ?? []).filter(
+      ({ key }) => !taken.has(key),
+    )
+    const needsContent = (file: File, index: number) =>
+      !skipsComparison(file) &&
+      ([...current, ...removed].some(
+        (other) =>
+          sharesFileMetadata(keys[index], other.key) && other.file !== file,
+      ) ||
+        files.some(
+          (other, j) => j < index && keys[j] === keys[index] && other !== file,
+        ))
+    if (!files.some(needsContent))
+      return keys.map(
+        (key, index) =>
+          [...current, ...removed].find(
+            (other) =>
+              other.file === files[index] && sharesFileMetadata(key, other.key),
+          )?.key ?? key,
+      )
+    return contentAwareSourceKeys(files, keys, current, removed, taken)
+  }
+
+  function skipsComparison(file: File): boolean {
+    return (
+      !isAgentAttachable(file) ||
+      file.size === 0 ||
+      exceedsAttachmentLimit(file)
+    )
+  }
+
+  async function contentAwareSourceKeys(
+    files: readonly File[],
+    keys: readonly string[],
+    current: FileEvidence[],
+    removed: readonly FileEvidence[],
+    taken: Set<string>,
+  ): Promise<string[]> {
+    const result: string[] = []
+    for (const [index, file] of files.entries()) {
+      const key = keys[index]
+      const rivalOf = (other: FileEvidence) =>
+        sharesFileMetadata(key, other.key)
+      const assigned = skipsComparison(file)
+        ? key
+        : await contentAwareKey(
+            file,
+            key,
+            current.filter(rivalOf),
+            removed.filter(rivalOf),
+            taken,
+          )
+      result.push(assigned)
+      if (skipsComparison(file)) continue
+      taken.add(assigned)
+      current.push({ key: assigned, file })
+    }
+    return result
+  }
+
+  async function contentAwareKey(
+    file: File,
+    key: string,
+    current: readonly FileEvidence[],
+    removed: readonly FileEvidence[],
+    taken: ReadonlySet<string>,
+  ): Promise<string> {
+    const sameObject = current.find((other) => other.file === file)
+    if (sameObject) return sameObject.key
+    if (current.length === 0 && removed.length === 0) return key
+    const hashOf = (candidate: File) =>
+      contentHashFor(candidate).catch(() => undefined)
+    const hash = await hashOf(file)
+    if (hash === undefined) return `${key}#unreadable-${++unreadableCount}`
+    for (const other of current)
+      if ((await hashOf(other.file)) === hash) return other.key
+    for (const other of removed)
+      if (!taken.has(other.key) && (await hashOf(other.file)) === hash)
+        return other.key
+    const reserved =
+      taken.has(key) || removed.some((other) => other.key === key)
+    return reserved ? `${key}#${hash}` : key
   }
 
   function sourceStaged(id: string): readonly ComposerAttachment[] | undefined {
@@ -723,7 +945,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   function stageDerived(
     sourceId: string,
     name: string,
-    sourceKey: string
+    sourceKey: string,
   ): string | undefined {
     const id = `upload-${++stagedCount}:${name}`
     const next: ComposerAttachment = {
@@ -731,7 +953,7 @@ export function useAttachment(options: UseAttachmentOptions) {
       name,
       ref: '',
       uploading: true,
-      sourceKey
+      sourceKey,
     }
     const ok = options.stageForSource
       ? options.stageForSource(sourceId, next)
@@ -741,21 +963,35 @@ export function useAttachment(options: UseAttachmentOptions) {
     return id
   }
 
+  async function deriveOwnedWorkflow(
+    id: string,
+    file: File,
+  ): Promise<File | undefined> {
+    if (!deriving.value.has(id) || !hasOwnedSource(id)) return undefined
+    const readable = await contentHashFor(file).then(
+      () => true,
+      () => false,
+    )
+    if (!readable || !deriving.value.has(id)) return undefined
+    return readWithinDeadline(() =>
+      deriveWorkflowFile(file, (lift) => reportLift(file.name, lift)),
+    ).catch(() => undefined)
+  }
+
   async function attachDerivedWorkflows(
     sources: readonly { id: string; file: File }[],
-    scope: string
+    scope: string,
   ): Promise<void> {
     const candidates = sources.filter(
-      ({ id }) => deriving.value.has(id) && hasOwnedSource(id)
+      ({ id }) => deriving.value.has(id) && hasOwnedSource(id),
     )
     const lifted: Array<{ id: string; file: File }> = []
     try {
       for (const { id, file } of candidates) {
         if (!deriving.value.has(id) || !hasOwnedSource(id)) continue
-        const extraction = extractionFinished.then(() => {
-          if (!deriving.value.has(id) || !hasOwnedSource(id)) return undefined
-          return deriveWorkflowFile(file).catch(() => undefined)
-        })
+        const extraction = extractionFinished.then(() =>
+          deriveOwnedWorkflow(id, file),
+        )
         extractionFinished = extraction.then(() => undefined)
         const derived = await extraction
         if (derived && deriving.value.has(id) && hasOwnedSource(id))
@@ -784,19 +1020,166 @@ export function useAttachment(options: UseAttachmentOptions) {
           'uploaded'
         )
           uploaded += 1
-      })
+      }),
     )
     if (uploaded > 0) options.onUploaded?.()
   }
 
   async function uploadFiles(files: Iterable<File>): Promise<string[]> {
+    const picked = Array.from(files)
     const scope = currentDraftScope()
-    const staged = Array.from(files, stageFile)
+    if (options.staged().length >= MAX_TURN_ATTACHMENTS)
+      return rejectAtCapacity(picked, scope)
+    const keys = admissionPending(scope) ? undefined : sourceKeysFor(picked)
+    if (Array.isArray(keys)) return uploadStaged(stageAll(picked, keys), scope)
+    const epoch = admissionEpoch
+    const names = picked.map(({ name }) => name)
+    const staged = await queueAdmission(
+      scope,
+      async () => {
+        for (;;) {
+          const before = admissionState()
+          const sourceKeys = await sourceKeysFor(picked)
+          if (!isAdmissionCurrent(scope, epoch)) {
+            reportIfSwitchedAway(scope, epoch, names)
+            return undefined
+          }
+          if (admissionState() === before) return stageAll(picked, sourceKeys)
+        }
+      },
+      names,
+    )
+    if (!staged) return []
+    if (!isAdmissionCurrent(scope, epoch)) {
+      rollBack(staged)
+      reportIfSwitchedAway(scope, epoch, names)
+      return []
+    }
+    return uploadStaged(staged, scope)
+  }
+
+  function rollBack(staged: readonly FileStaging[]): void {
+    for (const item of staged) {
+      if (item.outcome !== 'upload' && item.outcome !== 'staged') continue
+      discard(item.id)
+      settle(item.id)
+    }
+  }
+
+  function reportIfSwitchedAway(
+    scope: string,
+    epoch: number,
+    names: readonly string[] | undefined,
+  ): void {
+    if (!names?.length || epoch !== admissionEpoch) return
+    if (currentDraftScope() === scope) return
+    options.onError?.(
+      i18n.global.t('agent.attachmentDiscardedOnSwitch', {
+        name: names.join(', '),
+      }),
+    )
+  }
+
+  async function rejectAtCapacity(
+    picked: readonly File[],
+    scope: string,
+  ): Promise<string[]> {
+    const epoch = admissionEpoch
+    const keysAtPick = new Set(
+      options.staged().flatMap(({ sourceKey }) => sourceKey ?? []),
+    )
+    const sourceKeys = await sourceKeysFor(picked)
+    if (!isAdmissionCurrent(scope, epoch)) return []
+    const duplicates: string[] = []
+    let tooMany = false
+    for (const [index, file] of picked.entries()) {
+      if (isAgentAttachable(file) && hasUnacceptableSize(file)) continue
+      if (keysAtPick.has(sourceKeys[index])) duplicates.push(file.name)
+      else tooMany = true
+    }
+    if (duplicates.length) options.onDuplicate?.(duplicates)
+    if (tooMany) reportTurnLimit()
+    return []
+  }
+
+  function isAdmissionCurrent(scope: string, epoch: number): boolean {
+    return epoch === admissionEpoch && currentDraftScope() === scope
+  }
+
+  function admissionPending(scope: string): boolean {
+    return admissionTurns.value.some((turn) => turn.scope === scope)
+  }
+
+  function inAdmissionOrder<T>(
+    admitNow: () => T | Promise<T>,
+    names?: readonly string[],
+  ): T | Promise<T | undefined> {
+    const scope = currentDraftScope()
+    if (!admissionPending(scope)) return admitNow()
+    return queueAdmission(scope, admitNow, names)
+  }
+
+  async function queueAdmission<T>(
+    scope: string,
+    admitNow: () => T | Promise<T>,
+    names?: readonly string[],
+  ): Promise<T | undefined> {
+    const epoch = admissionEpoch
+    const canceled = admissionsCanceled.signal
+    let stop = () => {}
+    const stopped = new Promise<undefined>((resolve) => {
+      stop = () => resolve(undefined)
+    })
+    canceled.addEventListener('abort', stop, { once: true })
+    const token = { scope }
+    admissionTurns.value = [...admissionTurns.value, token]
+    const turn = (admissions.get(scope) ?? Promise.resolve()).then(() => {
+      if (isAdmissionCurrent(scope, epoch)) return admitNow()
+      reportIfSwitchedAway(scope, epoch, names)
+      return undefined
+    })
+    const settled = turn.then(
+      () => undefined,
+      () => undefined,
+    )
+    admissions.set(scope, settled)
+    try {
+      return await Promise.race([turn, stopped])
+    } finally {
+      canceled.removeEventListener('abort', stop)
+      if (admissions.get(scope) === settled) admissions.delete(scope)
+      admissionTurns.value = admissionTurns.value.filter(
+        (pending) => pending !== token,
+      )
+    }
+  }
+
+  function admissionState(): string {
+    return JSON.stringify([
+      options.staged().map(({ id }) => id),
+      options.removedSourceKeys?.() ?? [],
+    ])
+  }
+
+  function stageAll(
+    picked: readonly File[],
+    sourceKeys: readonly string[],
+  ): FileStaging[] {
+    const staged = picked.map((file, index) =>
+      stageFile(file, sourceKeys[index]),
+    )
     const duplicates = staged.flatMap(({ file, outcome }) =>
-      outcome === 'duplicate' ? [file.name] : []
+      outcome === 'duplicate' ? [file.name] : [],
     )
     if (duplicates.length) options.onDuplicate?.(duplicates)
     if (staged.some(({ outcome }) => outcome === 'too_many')) reportTurnLimit()
+    return staged
+  }
+
+  async function uploadStaged(
+    staged: readonly FileStaging[],
+    scope: string,
+  ): Promise<string[]> {
     const sources = (
       await Promise.all(
         staged.map(async (item) => {
@@ -806,7 +1189,7 @@ export function useAttachment(options: UseAttachmentOptions) {
           )
             return { id: item.id, file: item.file }
           return undefined
-        })
+        }),
       )
     ).flatMap((source) => (source ? [source] : []))
     if (sources.length) {
@@ -830,11 +1213,14 @@ export function useAttachment(options: UseAttachmentOptions) {
     addFile,
     addFiles,
     addUnsupportedAsset,
+    inAdmissionOrder,
     cancelUpload,
     cancelAllUploads,
     forgetUploads,
-    derivingWorkflow: computed(() =>
-      Array.from(deriving.value).some(hasCurrentSource)
-    )
+    derivingWorkflow: computed(
+      () =>
+        admissionPending(currentDraftScope()) ||
+        Array.from(deriving.value).some(hasCurrentSource),
+    ),
   }
 }

@@ -1,12 +1,13 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { CustomInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
 import WidgetTextPreview from '@/renderer/extensions/vueNodes/widgets/components/WidgetTextPreview.vue'
-import type { CustomInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { useApp } from '@/scripts/appInstance'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import { ComfyWidgets } from '@/scripts/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 const PREVIEW_WIDGET_NAME = 'preview_text'
 const MODE_WIDGET_NAME = 'preview_mode'
@@ -14,7 +15,7 @@ const MODE_WIDGET_NAME = 'preview_mode'
 const inputSpecTextPreview: CustomInputSpec = {
   name: PREVIEW_WIDGET_NAME,
   type: 'TEXT_PREVIEW',
-  isPreview: true
+  isPreview: true,
 }
 
 export function addTextPreviewWidgets(node: LGraphNode) {
@@ -24,7 +25,7 @@ export function addTextPreviewWidgets(node: LGraphNode) {
   const storedPreview = () => {
     const graphId = resolveNodeRootGraphId(
       node,
-      useApp().rootGraphOrUndefined?.id
+      useApp().rootGraphOrUndefined?.id,
     )
     return graphId
       ? widgetStore.getWidget(widgetId(graphId, node.id, PREVIEW_WIDGET_NAME))
@@ -49,8 +50,8 @@ export function addTextPreviewWidgets(node: LGraphNode) {
         fallbackValue = typeof value === 'string' ? value : ''
         const state = storedPreview()
         if (state) state.value = fallbackValue
-      }
-    }
+      },
+    },
   })
   preview.serialize = false
   addWidget(node, preview)
@@ -60,9 +61,9 @@ export function addTextPreviewWidgets(node: LGraphNode) {
     MODE_WIDGET_NAME,
     [
       'BOOLEAN',
-      { label_on: 'Markdown', label_off: 'Plain text', default: false }
+      { label_on: 'Markdown', label_off: 'Plain text', default: false },
     ],
-    useApp()
+    useApp(),
   ).widget
 
   modeWidget.options.serialize = false

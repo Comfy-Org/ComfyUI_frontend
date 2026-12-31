@@ -55,7 +55,7 @@ export function parseImageWidgetValue(raw: string): {
   return {
     filename: path.slice(slashIndex + 1),
     subfolder: path.slice(0, Math.max(slashIndex, 0)),
-    type
+    type,
   }
 }
 
@@ -76,7 +76,7 @@ export const fitDimensionsToNodeWidth = (
   width: number,
   height: number,
   nodeWidth: number,
-  minHeight: number = 64
+  minHeight: number = 64,
 ): { minHeight: number; minWidth: number } => {
   const intrinsicAspectRatio = width / height
   if (!intrinsicAspectRatio || isNaN(intrinsicAspectRatio))

@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
 import WorkflowTemplateDownloadFailure from '@/platform/workflow/templates/components/WorkflowTemplateDownloadFailure.vue'
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
 import type { TemplateDetailRow } from '@/platform/workflow/templates/types/templateDetail'
 import type { TemplateModelDownloadState } from '@/platform/workflow/templates/utils/templateModelDownloadState'
 import { formatSize } from '@/utils/formatUtil'
@@ -43,7 +42,7 @@ watch(
     restoreFocus.value = false
     await nextTick()
     statusRegion.value?.focus()
-  }
+  },
 )
 
 type DownloadingState = Extract<
@@ -52,7 +51,7 @@ type DownloadingState = Extract<
 >
 
 function getPassiveDownloadLabel(
-  state: TemplateModelDownloadState | undefined
+  state: TemplateModelDownloadState | undefined,
 ): string | undefined {
   if (state?.status === 'queued') {
     return t('templateWorkflows.detail.downloadQueued')
@@ -86,7 +85,7 @@ function getProgressText(state: DownloadingState): string {
         { progress: knownProgress },
         // Byte counts composed with a separator; escaping turns the slash
         // into an entity in both the label and aria-valuetext.
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
     : t('templateWorkflows.detail.downloadPaused')
 }
@@ -142,7 +141,7 @@ function namedLabel(key: string): string {
         namedLabel(
           status.downloadState.activity === 'paused'
             ? 'templateWorkflows.detail.downloadPausedModel'
-            : 'templateWorkflows.detail.downloadingModel'
+            : 'templateWorkflows.detail.downloadingModel',
         )
       "
       aria-valuemin="0"
@@ -160,14 +159,14 @@ function namedLabel(key: string): string {
               : 'bg-primary',
             status.downloadState.fraction === null &&
               status.downloadState.activity === 'active' &&
-              'indeterminate-stripe--drifting'
+              'indeterminate-stripe--drifting',
           )
         "
         :style="
           getProgressPercent(status.downloadState) === undefined
             ? undefined
             : {
-                width: `${getProgressPercent(status.downloadState)}%`
+                width: `${getProgressPercent(status.downloadState)}%`,
               }
         "
       />

@@ -1,7 +1,7 @@
 import { topupCheckoutBannerKey } from '@comfyorg/account-core/billing'
 import type {
   PlanCheckoutBanner,
-  TopupCheckoutBanner
+  TopupCheckoutBanner,
 } from '@comfyorg/account-core/billing'
 
 export type BillingBannerAction =
@@ -14,6 +14,8 @@ export type BillingBannerAction =
   | 'contactSales'
   | 'finishPayment'
   | 'viewPlans'
+  | 'changeMonthlyLimit'
+  | 'updateBillingAddress'
 
 export interface BillingBannerText {
   readonly title: string
@@ -51,6 +53,10 @@ export type BillingBannerView = BillingBannerText &
         readonly href: string
       }
     | {
+        readonly kind: 'billingAddress'
+        readonly action: 'updateBillingAddress'
+      }
+    | {
         readonly kind: 'planStatus'
         readonly action: 'resumePlan' | 'choosePlan' | 'contactSales' | null
         readonly href: string | null
@@ -58,6 +64,11 @@ export type BillingBannerView = BillingBannerText &
     | {
         readonly kind: 'autoTopUp'
         readonly action: 'updatePayment' | null
+        readonly href: string | null
+      }
+    | {
+        readonly kind: 'autoTopUpSkipped'
+        readonly action: 'changeMonthlyLimit' | 'updateBillingAddress' | null
         readonly href: string | null
       }
     | {
@@ -96,7 +107,7 @@ interface BillingBannerLook {
 /** The banner view for a served plan checkout state. */
 export function planCheckoutBannerView(
   banner: PlanCheckoutBanner,
-  copy: BillingBannerCopy
+  copy: BillingBannerCopy,
 ): Extract<BillingBannerView, { kind: 'planCheckout' }> {
   const text = copy.planCheckout[banner.kind]
   if (banner.kind === 'verifyPayment') {
@@ -106,7 +117,7 @@ export function planCheckoutBannerView(
       muted: false,
       action: banner.actionUrl ? 'verifyPayment' : null,
       href: banner.actionUrl,
-      dismissKey: null
+      dismissKey: null,
     }
   }
   return {
@@ -115,7 +126,7 @@ export function planCheckoutBannerView(
     muted: true,
     action: null,
     href: null,
-    dismissKey: `${banner.opId}:${banner.kind}`
+    dismissKey: `${banner.opId}:${banner.kind}`,
   }
 }
 
@@ -123,7 +134,7 @@ export function planCheckoutBannerView(
 export function topupCheckoutBannerView(
   banner: TopupCheckoutBanner,
   copy: BillingBannerCopy,
-  canTopUp: boolean
+  canTopUp: boolean,
 ): BillingBannerView {
   const dismissKey = topupCheckoutBannerKey(banner)
   switch (banner.kind) {
@@ -133,7 +144,7 @@ export function topupCheckoutBannerView(
         title: copy.topupCheckout.failedTitle(banner.paymentAmountCents),
         body: copy.topupCheckout.failedBody,
         action: canTopUp ? 'addCredits' : null,
-        dismissKey
+        dismissKey,
       }
     case 'creditsApplying':
     case 'processing':
@@ -141,7 +152,7 @@ export function topupCheckoutBannerView(
         kind: 'topupCheckout',
         ...copy.topupCheckout[banner.kind],
         action: null,
-        dismissKey
+        dismissKey,
       }
   }
 }
@@ -154,23 +165,26 @@ export function billingBannerLook(view: BillingBannerView): BillingBannerLook {
     case 'planCheckout':
       return {
         ...look(view.muted, false, view.action, view.href, view.dismissKey),
-        windowBreakpoint: true
+        windowBreakpoint: true,
       }
     case 'planNotStarted':
       return {
         ...look(true, false, view.action, view.href),
-        windowBreakpoint: true
+        windowBreakpoint: true,
       }
     case 'topupCheckout':
       return look(true, true, view.action, null, view.dismissKey)
     case 'parked':
       return {
         ...look(false, true, view.action, view.href),
-        windowBreakpoint: true
+        windowBreakpoint: true,
       }
+    case 'billingAddress':
+      return look(false, false, view.action)
     case 'planStatus':
       return look(true, true, view.action, view.href)
     case 'autoTopUp':
+    case 'autoTopUpSkipped':
       return look(false, false, view.action, view.href)
     case 'credit':
       return look(false, false, view.action, null, view.dismissKey)
@@ -182,7 +196,7 @@ function look(
   roomy: boolean,
   action: BillingBannerAction | null,
   href: string | null = null,
-  dismissKey: string | null = null
+  dismissKey: string | null = null,
 ): BillingBannerLook {
   return { muted, roomy, windowBreakpoint: false, action, href, dismissKey }
 }
@@ -195,31 +209,34 @@ const STACK_ORDER: readonly BillingBannerKind[] = [
   'parked',
   'planStatus',
   'autoTopUp',
-  'credit'
+  'autoTopUpSkipped',
+  'credit',
+  'billingAddress',
 ]
 
 const CREDIT_SUPPRESSORS: ReadonlySet<BillingBannerKind> = new Set([
   'paused',
   'planCheckout',
   'planNotStarted',
-  'topupCheckout'
+  'topupCheckout',
 ])
 
 const CREDIT_KINDS: ReadonlySet<BillingBannerKind> = new Set([
   'autoTopUp',
-  'credit'
+  'autoTopUpSkipped',
+  'credit',
 ])
 
 /** Whether a shown paused, checkout or plan-not-started banner hides the credit banners. */
 export function suppressesCreditBanners(
-  kinds: readonly BillingBannerKind[]
+  kinds: readonly BillingBannerKind[],
 ): boolean {
   return kinds.some((kind) => CREDIT_SUPPRESSORS.has(kind))
 }
 
 /** The Billing tab banner stack: fixed order, credit banners hidden behind a paused or checkout banner, plan-not-started behind a plan checkout. */
 export function selectBillingBanners(
-  views: readonly BillingBannerView[]
+  views: readonly BillingBannerView[],
 ): BillingBannerView[] {
   const kinds = views.map(({ kind }) => kind)
   const suppressCredit = suppressesCreditBanners(kinds)

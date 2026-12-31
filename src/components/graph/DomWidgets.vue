@@ -35,14 +35,14 @@ const widgetStates = computed(() => [...domWidgetStore.widgetStates.values()])
 const lastViewport = {
   offsetX: Number.NaN,
   offsetY: Number.NaN,
-  scale: Number.NaN
+  scale: Number.NaN,
 }
 const lastSelected = {
   id: undefined as string | number | undefined,
   x: 0,
   y: 0,
   width: 0,
-  height: 0
+  height: 0,
 }
 
 const updateWidgets = () => {
@@ -131,8 +131,8 @@ whenever(
   (canvas) =>
     (canvas.onDrawForeground = useChainCallback(
       canvas.onDrawForeground,
-      updateWidgets
+      updateWidgets,
     )),
-  { immediate: true }
+  { immediate: true },
 )
 </script>

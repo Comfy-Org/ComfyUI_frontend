@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 /**
@@ -13,7 +13,7 @@ test.describe('Extension rewire by node id', { tag: ['@canvas'] }, () => {
   test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
   test('a node-menu extension inserts Clip Skip and rewires both encoders', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       const LG = window.LiteGraph!
@@ -38,14 +38,14 @@ test.describe('Extension rewire by node id', { tag: ['@canvas'] }, () => {
                 node.connect(clip, skip, 0)
                 for (const [targetId, slot] of targets)
                   skip.connect(0, targetId, slot)
-              }
-            }
+              },
+            },
           ]
-        }
+        },
       })
     })
     const [loader] = await comfyPage.nodeOps.getNodeRefsByType(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     const encoders = await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
     expect(encoders).toHaveLength(2)

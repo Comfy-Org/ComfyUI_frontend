@@ -2,42 +2,42 @@ import {
   awaitWithAbort,
   combineAbortSignals,
   createTimeoutSignal,
-  throwIfAborted
+  throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
 import { zGetModelsInFolderResponse } from '@comfyorg/comfyui-api-types'
 import {
   zGetFeaturesResponse,
-  zGetTaskResponse
+  zGetTaskResponse,
 } from '@comfyorg/ingest-types/zod'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getBuildTimeComfyCloudBaseUrl } from '@/config/comfyApi'
-import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import {
   ModelUploadRolloutDisabled,
-  UPLOADS_ENDPOINT
+  UPLOADS_ENDPOINT,
 } from '@/platform/assets/services/modelFileUploadApi'
 import type { UploadRouteRequest } from '@/platform/assets/services/modelFileUploadApi'
-import { api } from '@/scripts/api'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
+import { api } from '@/scripts/api'
 
 const TASK_POLL_MS = 2_000
 const READ_TIMEOUT_MS = 10_000
 const STORE_DEADLINE_MS = 30 * 60_000
 
 const zUploadFolders = zGetFeaturesResponse.pick({
-  model_upload_folders: true
+  model_upload_folders: true,
 })
 
 async function cloudHeaders(
   headers?: HeadersInit,
   expectedWorkspaceId?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<Headers | undefined> {
   throwIfAborted(signal)
   const { headers: auth, workspaceId } = await awaitWithAbort(
     useAuthStore().getWorkspaceAuthContext(),
-    signal
+    signal,
   )
   if (
     !auth ||
@@ -64,7 +64,7 @@ function cloudUploadUrl(route: string): string | undefined {
 export async function cloudUploadRequest(
   route: string,
   init: RequestInit,
-  workspaceId?: string
+  workspaceId?: string,
 ): Promise<Response> {
   const url = cloudUploadUrl(route)
   if (!url) return new Response(null, { status: 503 })
@@ -75,7 +75,7 @@ export async function cloudUploadRequest(
     const grant = bindLocalOpenOnCloudGrant()
     const enabled = await awaitWithAbort(
       grant.allowsModelTransfer({ refresh: true }),
-      signal
+      signal,
     )
     if (
       !enabled ||
@@ -100,7 +100,7 @@ export async function readCloudUploadFolders(): Promise<string[]> {
       cache: 'no-store',
       headers,
       redirect: 'error',
-      signal
+      signal,
     })
     if (!response.ok) return []
     const body = zUploadFolders.safeParse(await response.json())
@@ -112,12 +112,12 @@ export async function readCloudUploadFolders(): Promise<string[]> {
 
 /** Each model file's size in a local model folder, by its name there. */
 export async function readLocalModelSizes(
-  folder: string
+  folder: string,
 ): Promise<Map<string, number>> {
   try {
     const response = await api.fetchApi(
       `/experiment/models/${encodeURIComponent(folder)}`,
-      { signal: createTimeoutSignal(READ_TIMEOUT_MS) }
+      { signal: createTimeoutSignal(READ_TIMEOUT_MS) },
     )
     if (!response.ok) return new Map()
     const files = zGetModelsInFolderResponse.safeParse(await response.json())
@@ -156,12 +156,12 @@ function wait(ms: number, signal: AbortSignal): Promise<boolean> {
 
 const TASK_OUTCOMES: Partial<Record<string, StoredTaskOutcome>> = {
   completed: { ok: true },
-  cancelled: { ok: false, reason: 'cancelled' }
+  cancelled: { ok: false, reason: 'cancelled' },
 }
 
 async function readTaskOutcome(
   response: Response,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<StoredTaskOutcome | undefined> {
   if (response.status >= 500 || response.status === 429) return
   if (response.status === 404) return { ok: false, reason: 'taskUnavailable' }
@@ -177,7 +177,7 @@ async function readTaskOutcome(
 async function readStoredTask(
   taskId: string,
   signal: AbortSignal,
-  request: UploadRouteRequest
+  request: UploadRouteRequest,
 ): Promise<StoredTaskOutcome | undefined> {
   const timeout = new AbortController()
   const timer = setTimeout(() => timeout.abort(), READ_TIMEOUT_MS)
@@ -185,7 +185,7 @@ async function readStoredTask(
   let response: Response | undefined
   try {
     response = await request(`/tasks/${encodeURIComponent(taskId)}`, {
-      signal: pollSignal
+      signal: pollSignal,
     })
     return await readTaskOutcome(response, pollSignal)
   } catch {
@@ -200,7 +200,7 @@ async function readStoredTask(
 export async function waitForStoredModel(
   taskId: string,
   signal: AbortSignal,
-  request: UploadRouteRequest = cloudUploadRequest
+  request: UploadRouteRequest = cloudUploadRequest,
 ): Promise<StoredTaskOutcome> {
   const deadline = Date.now() + STORE_DEADLINE_MS
   while (await wait(TASK_POLL_MS, signal)) {

@@ -3,10 +3,10 @@ import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { i18n as appI18n } from '@/i18n'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { i18n as appI18n } from '@/i18n'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useDialogStore } from '@/stores/dialogStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
@@ -18,9 +18,9 @@ const i18n = createI18n({
   messages: {
     en: {
       g: enMessages.g,
-      apiNodesSignInDialog: enMessages.apiNodesSignInDialog
-    }
-  }
+      apiNodesSignInDialog: enMessages.apiNodesSignInDialog,
+    },
+  },
 })
 
 function renderContent(props: {
@@ -30,7 +30,7 @@ function renderContent(props: {
 }) {
   return render(ApiNodesSignInContent, {
     props,
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -47,8 +47,8 @@ describe('ApiNodesSignInContent', () => {
         category: '',
         python_module: '',
         description: '',
-        output_node: false
-      })
+        output_node: false,
+      }),
     }
     renderContent({ apiNodeNames: ['PartnerA', 'UnknownNode'] })
 
@@ -59,30 +59,30 @@ describe('ApiNodesSignInContent', () => {
   it('omits the node list section when no names are known', () => {
     renderContent({ apiNodeNames: [] })
     expect(
-      screen.queryByText('Partner nodes in this workflow')
+      screen.queryByText('Partner nodes in this workflow'),
     ).not.toBeInTheDocument()
   })
 
   it.for([
     {
       locale: 'en',
-      href: 'https://docs.comfy.org/tutorials/api-nodes/faq?utm_source=comfyui_local&utm_medium=product&utm_campaign=api_nodes_sign_in'
+      href: 'https://docs.comfy.org/tutorials/api-nodes/faq?utm_source=comfyui_local&utm_medium=product&utm_campaign=api_nodes_sign_in',
     },
     {
       locale: 'zh',
-      href: 'https://docs.comfy.org/zh/tutorials/api-nodes/faq?utm_source=comfyui_local&utm_medium=product&utm_campaign=api_nodes_sign_in'
-    }
+      href: 'https://docs.comfy.org/zh/tutorials/api-nodes/faq?utm_source=comfyui_local&utm_medium=product&utm_campaign=api_nodes_sign_in',
+    },
   ] as const)(
     'links to the partner nodes docs for $locale',
     ({ locale, href }) => {
       vi.spyOn(appI18n.global.locale, 'value', 'get').mockReturnValue(locale)
       renderContent({ apiNodeNames: [] })
       const link = screen.getByRole('link', {
-        name: /What are partner nodes\?/
+        name: /What are partner nodes\?/,
       })
       expect(link).toHaveAttribute('href', href)
       expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    }
+    },
   )
 
   it('invokes onLogin from the Sign In button', async () => {
@@ -109,13 +109,13 @@ describe('ApiNodesSignInContent', () => {
       key: 'api-nodes-signin',
       component: ApiNodesSignInContent,
       props: { apiNodeNames: [] },
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
 
     expect(
       await screen.findByRole('dialog', {
-        name: 'Sign in to run partner nodes'
-      })
+        name: 'Sign in to run partner nodes',
+      }),
     ).toBeInTheDocument()
   })
 })

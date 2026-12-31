@@ -12,13 +12,13 @@ export function gapAfterTravel(
   ordered: VisualBox[],
   axis: Axis,
   index: number,
-  travel: number
+  travel: number,
 ): number {
   const gap = evenGap(ordered, axis) ?? 0
   const gapCount = ordered.length - 1
   const rate = {
     start: 1 / (index + 0.5),
-    end: -1 / (gapCount - index - 0.5)
+    end: -1 / (gapCount - index - 0.5),
   }[fixedEnd(index, gapCount)]
   return gap + travel * rate
 }
@@ -28,13 +28,13 @@ export function setGap(
   ordered: VisualBox[],
   axis: Axis,
   index: number,
-  gap: number
+  gap: number,
 ): VisualBox[] {
   return spaceEvenly(
     ordered,
     axis,
     Math.max(0, Math.round(gap)),
-    fixedEnd(index, ordered.length - 1)
+    fixedEnd(index, ordered.length - 1),
   )
 }
 
@@ -42,13 +42,13 @@ export function setGap(
 export function gapMidpoints(
   ordered: VisualBox[],
   axis: Axis,
-  gap: number
+  gap: number,
 ): Point2D[] {
   const cross = axis === 'x' ? 'y' : 'x'
   const crossSize = axis === 'x' ? 'height' : 'width'
   const crossStart = Math.min(...ordered.map((box) => box[cross]))
   const crossEnd = Math.max(
-    ...ordered.map((box) => box[cross] + box[crossSize])
+    ...ordered.map((box) => box[cross] + box[crossSize]),
   )
   const middle = (crossStart + crossEnd) / 2
   return ordered.slice(1).map((box) => {

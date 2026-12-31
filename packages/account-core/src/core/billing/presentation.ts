@@ -20,7 +20,7 @@ export interface PresentationRoutingInput {
 }
 
 export function selectBillingPresentation(
-  input: PresentationRoutingInput
+  input: PresentationRoutingInput,
 ): BillingPresentation {
   // The backend answered with a page and no challenge: it has decided.
   if (input.hostedUrl !== undefined && input.clientSecret === undefined) {

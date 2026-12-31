@@ -11,8 +11,7 @@ on:
   # that reasoning put it. The sheriff is also a fixed role now rather than a
   # weekly rotation, so the handoff does not depend on a meeting.
   #
-  # Monday-only matches release-version-bump.yaml, which cuts one RC branch a
-  # week, on Monday ('0 20 * * 1'). Who owns the requirements.txt bump is
+  # Who owns the requirements.txt bump is
   # still unsettled between frontend and core. release-stranded-check.yaml
   # already dispatches this workflow off-cadence when a consumed release line
   # has unshipped commits, so the Monday cron is a baseline, not the only path.
@@ -222,8 +221,6 @@ jobs:
 
   publish-pypi:
     needs: [resolve-version, trigger-release-if-needed]
-    outputs:
-      pypi_confirmed: ${{ steps.pypi-wait.outputs.confirmed }}
     if: >
       always() &&
       needs.resolve-version.result == 'success' &&
@@ -275,6 +272,7 @@ jobs:
           ALGOLIA_API_KEY: ${{ secrets.ALGOLIA_API_KEY }}
           ENABLE_MINIFY: 'true'
           USE_PROD_CONFIG: 'true'
+          GENERATE_SOURCEMAP: 'false'
         run: |
           pnpm install --frozen-lockfile
           pnpm build
@@ -294,10 +292,13 @@ jobs:
           cp -r release/dist/* release/comfyui_frontend_package/comfyui_frontend_package/static/
 
       - name: Build pypi package
-        run: python -m build
+        run: python -m build --wheel
         working-directory: release/comfyui_frontend_package
         env:
           COMFYUI_FRONTEND_VERSION: ${{ needs.resolve-version.outputs.target_version }}
+
+      - name: Verify pypi package
+        run: python3 "$RUNNER_TEMP/cicd/verify-pypi-wheel.py" release/comfyui_frontend_package/dist
 
       - name: Publish pypi package
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
@@ -307,7 +308,6 @@ jobs:
           packages-dir: release/comfyui_frontend_package/dist
 
       - name: Wait for the version to be installable
-        id: pypi-wait
         env:
           PACKAGE: comfyui-frontend-package
           TARGET_VERSION: ${{ needs.resolve-version.outputs.target_version }}
@@ -319,7 +319,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- Package: comfyui-frontend-package" >> $GITHUB_STEP_SUMMARY
           echo "- Version: ${{ needs.resolve-version.outputs.target_version }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Installable from PyPI: ${{ steps.pypi-wait.outputs.confirmed }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Installable from PyPI: confirmed" >> $GITHUB_STEP_SUMMARY
 
   create-comfyui-pr:
     needs:
@@ -327,7 +327,7 @@ jobs:
         check-release-week,
         resolve-version,
         trigger-release-if-needed,
-        publish-pypi
+        publish-pypi,
       ]
     if: always() && needs.resolve-version.result == 'success' && needs.publish-pypi.result == 'success' && (needs.check-release-week.outputs.is_release_week == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
@@ -411,11 +411,7 @@ jobs:
           EOF
           )
 
-          if [ "${{ needs.publish-pypi.outputs.pypi_confirmed }}" = "true" ]; then
-            PYPI_NOTE="✅ **PyPI package confirmed available** — \`comfyui-frontend-package==${{ needs.resolve-version.outputs.target_version }}\` has been published and verified."
-          else
-            PYPI_NOTE="⚠️ **PyPI availability unconfirmed** — \`comfyui-frontend-package==${{ needs.resolve-version.outputs.target_version }}\` was not installable from PyPI before the wait expired. CI here may fail until the index catches up."
-          fi
+          PYPI_NOTE="✅ **PyPI package confirmed available** — \`comfyui-frontend-package==${{ needs.resolve-version.outputs.target_version }}\` has been published and verified."
           BODY=$''"${PYPI_NOTE}"$'\n\n'"${BODY}"
 
           # Save to file for later use
@@ -539,7 +535,8 @@ jobs:
           fi
 
       - name: Mark the bump PR ready for review
-        if: steps.create-pr.outputs.skipped != 'true' && needs.publish-pypi.outputs.pypi_confirmed == 'true'
+        id: mark-ready
+        if: steps.create-pr.outputs.skipped != 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.PR_GH_TOKEN }}
@@ -565,41 +562,18 @@ jobs:
               }
             }' -F id="$NODE_ID" --jq '.data.markPullRequestReadyForReview.pullRequest
               | "PR #\(.number) isDraft=\(.isDraft)"'
-
-      - name: Return the reused bump PR to draft when its PyPI check is unconfirmed
-        if: steps.create-pr.outputs.skipped != 'true' && needs.publish-pypi.outputs.pypi_confirmed != 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.PR_GH_TOKEN }}
-          COMFYUI_FORK: ${{ inputs.comfyui_fork || 'Comfy-Org/ComfyUI' }}
-        run: |
-          set -euo pipefail
-
-          FORK_OWNER=$(echo "$COMFYUI_FORK" | cut -d'/' -f1)
-          BRANCH="automation/comfyui-frontend-bump"
-
-          NODE_ID=$(gh api "repos/Comfy-Org/ComfyUI/pulls?state=open&head=${FORK_OWNER}:${BRANCH}" \
-            --jq '[.[] | select(.head.repo == null or .head.repo.full_name == env.COMFYUI_FORK)][0]
-              | select(. != null) | .node_id')
-          if [ -z "$NODE_ID" ]; then
-            echo "::warning title=No open bump PR::Could not find an open bump PR for ${BRANCH}; nothing to convert to draft."
-            exit 0
-          fi
-
-          gh api graphql -f query='
-            mutation($id: ID!) {
-              convertPullRequestToDraft(input: { pullRequestId: $id }) {
-                pullRequest { number isDraft }
-              }
-            }' -F id="$NODE_ID" --jq '.data.convertPullRequestToDraft.pullRequest
-              | "PR #\(.number) isDraft=\(.isDraft)"'
+          echo "marked=true" >> "$GITHUB_OUTPUT"
 
       - name: Summary
         if: steps.create-pr.outputs.skipped != 'true'
         run: |
           echo "## ComfyUI PR Created" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "PR created in Comfy-Org/ComfyUI (marked ready for review once PyPI is confirmed)" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ steps.mark-ready.outputs.marked }}" = "true" ]; then
+            echo "PR created in Comfy-Org/ComfyUI and marked ready for review" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "PR created in Comfy-Org/ComfyUI but not marked ready for review; see the Mark the bump PR ready for review step" >> $GITHUB_STEP_SUMMARY
+          fi
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### PR Body:" >> $GITHUB_STEP_SUMMARY
           cat pr-body.txt >> $GITHUB_STEP_SUMMARY

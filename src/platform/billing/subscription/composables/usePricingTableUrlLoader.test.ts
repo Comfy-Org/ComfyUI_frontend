@@ -1,26 +1,26 @@
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { computed, ref } from 'vue'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import type { TeamCreditStops } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQueryRaw } from 'vue-router'
 
-import type { TeamCreditStops } from '@comfyorg/billing-core'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 import { usePricingTableUrlLoader } from './usePricingTableUrlLoader'
 
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),
   hydratePreservedQuery: vi.fn(),
-  mergePreservedQueryIntoQuery: vi.fn()
+  mergePreservedQueryIntoQuery: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/navigation/preservedQueryManager'),
-  () => preservedQueryMocks
+  () => preservedQueryMocks,
 )
 
 vi.mock(import('vue-router'))
@@ -29,11 +29,11 @@ vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/i18n'), () => ({ t: (key: string) => key }))
 
-import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 const mockPermissions = ref({ canManageSubscription: true })
@@ -56,15 +56,15 @@ const TEAM_CREDIT_STOPS = {
       action: 'subscribe',
       list_price_cents: usd * 100,
       price_cents: usd * 100 - index * 500,
-      period_charge_cents: usd * 100 - index * 500
+      period_charge_cents: usd * 100 - index * 500,
     },
     yearly: {
       action: 'subscribe',
       list_price_cents: usd * 100,
       price_cents: usd * 100 - index * 1000,
-      period_charge_cents: (usd * 100 - index * 1000) * 12 + 1
-    }
-  }))
+      period_charge_cents: (usd * 100 - index * 1000) * 12 + 1,
+    },
+  })),
 } satisfies TeamCreditStops
 
 function setRouteQuery(value: LocationQueryRaw) {
@@ -82,11 +82,11 @@ describe('usePricingTableUrlLoader', () => {
       ...mockPermissions.value,
       canManageSubscription: receiveServerFact(
         'can_manage_subscription',
-        mockPermissions.value.canManageSubscription
-      )
+        mockPermissions.value.canManageSubscription,
+      ),
     }))
     workspaceUI.canOpenPricingSurface = computed(
-      () => mockCanOpenPricingSurface.value
+      () => mockCanOpenPricingSurface.value,
     )
     const billing = useBillingContext()
     billing.teamCreditStops = computed(() => mockTeamCreditStops.value)
@@ -117,7 +117,7 @@ describe('usePricingTableUrlLoader', () => {
     await loadPricingTableFromUrl()
 
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: 'deep_link' })
+      expect.objectContaining({ reason: 'deep_link' }),
     )
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
   })
@@ -139,7 +139,7 @@ describe('usePricingTableUrlLoader', () => {
     vi.mocked(useBillingCapabilities().initialize).mockImplementation(
       async () => {
         mockCanOpenPricingSurface.value = false
-      }
+      },
     )
 
     const { loadPricingTableFromUrl } = usePricingTableUrlLoader()
@@ -155,14 +155,14 @@ describe('usePricingTableUrlLoader', () => {
     vi.mocked(useBillingCapabilities().initialize).mockImplementation(
       async () => {
         mockPermissions.value = { canManageSubscription: true }
-      }
+      },
     )
 
     const { loadPricingTableFromUrl } = usePricingTableUrlLoader()
     await loadPricingTableFromUrl()
 
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: 'deep_link' })
+      expect.objectContaining({ reason: 'deep_link' }),
     )
   })
 
@@ -173,7 +173,7 @@ describe('usePricingTableUrlLoader', () => {
     await loadPricingTableFromUrl()
 
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: 'deep_link', planMode: 'team' })
+      expect.objectContaining({ reason: 'deep_link', planMode: 'team' }),
     )
   })
 
@@ -184,7 +184,7 @@ describe('usePricingTableUrlLoader', () => {
     await loadPricingTableFromUrl()
 
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: 'deep_link', planMode: 'personal' })
+      expect.objectContaining({ reason: 'deep_link', planMode: 'personal' }),
     )
   })
 
@@ -201,8 +201,8 @@ describe('usePricingTableUrlLoader', () => {
       initialCheckout: {
         planMode: 'personal',
         tierKey: 'creator',
-        billingCycle: 'monthly'
-      }
+        billingCycle: 'monthly',
+      },
     })
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
   })
@@ -221,7 +221,7 @@ describe('usePricingTableUrlLoader', () => {
     setRouteQuery({
       pricing: 'creator',
       cycle: 'monthly',
-      other: 'param'
+      other: 'param',
     })
     mockPermissions.value = { canManageSubscription: false }
 
@@ -230,10 +230,10 @@ describe('usePricingTableUrlLoader', () => {
 
     expect(useSubscriptionDialog().showPricingTable).not.toHaveBeenCalled()
     expect(useRouter().replace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
     })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'pricing'
+      'pricing',
     )
   })
 
@@ -242,14 +242,14 @@ describe('usePricingTableUrlLoader', () => {
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
       pricing: 'team',
       stop: 'team_700',
-      cycle: 'yearly'
+      cycle: 'yearly',
     })
 
     const { loadPricingTableFromUrl } = usePricingTableUrlLoader()
     await loadPricingTableFromUrl()
 
     expect(preservedQueryMocks.hydratePreservedQuery).toHaveBeenCalledWith(
-      'pricing'
+      'pricing',
     )
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith({
       reason: 'deep_link',
@@ -262,10 +262,10 @@ describe('usePricingTableUrlLoader', () => {
           credits: 147700,
           usd: 700,
           discountedUsd: 680,
-          periodChargeUsd: { monthly: 690, yearly: 8160.01 }
+          periodChargeUsd: { monthly: 690, yearly: 8160.01 },
         },
-        billingCycle: 'yearly'
-      }
+        billingCycle: 'yearly',
+      },
     })
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
   })
@@ -279,7 +279,7 @@ describe('usePricingTableUrlLoader', () => {
     expect(useSubscriptionDialog().showPricingTable).not.toHaveBeenCalled()
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'pricing'
+      'pricing',
     )
   })
 
@@ -306,7 +306,7 @@ describe('usePricingTableUrlLoader', () => {
   it.for<Record<string, string>>([
     { stop: 'team_700' },
     { cycle: 'monthly' },
-    { stop: 'team_700', cycle: 'yearly', other: 'param' }
+    { stop: 'team_700', cycle: 'yearly', other: 'param' },
   ])('cleans orphaned pricing state: %o', async (query) => {
     setRouteQuery(query)
 
@@ -315,17 +315,17 @@ describe('usePricingTableUrlLoader', () => {
 
     expect(useSubscriptionDialog().showPricingTable).not.toHaveBeenCalled()
     expect(useRouter().replace).toHaveBeenCalledWith({
-      query: 'other' in query ? { other: 'param' } : {}
+      query: 'other' in query ? { other: 'param' } : {},
     })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'pricing'
+      'pricing',
     )
   })
 
   it('cleans orphaned pricing state restored from preservation', async () => {
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
       cycle: 'monthly',
-      other: 'param'
+      other: 'param',
     })
 
     const { loadPricingTableFromUrl } = usePricingTableUrlLoader()
@@ -333,17 +333,17 @@ describe('usePricingTableUrlLoader', () => {
 
     expect(useSubscriptionDialog().showPricingTable).not.toHaveBeenCalled()
     expect(useRouter().replace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
     })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'pricing'
+      'pricing',
     )
   })
 
   it.for<Record<string, string>>([
     { pricing: 'creator' },
     { pricing: 'creator', cycle: 'weekly' },
-    { pricing: 'founder', cycle: 'yearly' }
+    { pricing: 'founder', cycle: 'yearly' },
   ])('strips but does not open an unsupported checkout: %o', async (query) => {
     setRouteQuery(query)
 
@@ -358,16 +358,16 @@ describe('usePricingTableUrlLoader', () => {
     TEAM_CREDIT_STOPS.stops.flatMap((stop) =>
       (['monthly', 'yearly'] as const).map((billingCycle) => ({
         catalogStop: stop,
-        billingCycle
-      }))
-    )
+        billingCycle,
+      })),
+    ),
   )(
     'opens $catalogStop.id $billingCycle from the API catalog',
     async ({ catalogStop, billingCycle }) => {
       setRouteQuery({
         pricing: 'team',
         stop: catalogStop.id,
-        cycle: billingCycle
+        cycle: billingCycle,
       })
 
       const { loadPricingTableFromUrl } = usePricingTableUrlLoader()
@@ -386,27 +386,27 @@ describe('usePricingTableUrlLoader', () => {
             discountedUsd: catalogStop[billingCycle].price_cents / 100,
             periodChargeUsd: {
               monthly: catalogStop.monthly.period_charge_cents / 100,
-              yearly: catalogStop.yearly.period_charge_cents / 100
-            }
+              yearly: catalogStop.yearly.period_charge_cents / 100,
+            },
           },
-          billingCycle
-        }
+          billingCycle,
+        },
       })
       expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
-    }
+    },
   )
 
   it('fetches the Team catalog before resolving a selected stop', async () => {
     setRouteQuery({
       pricing: 'team',
       stop: 'team_700',
-      cycle: 'yearly'
+      cycle: 'yearly',
     })
     mockTeamCreditStops.value = null
     vi.mocked(useBillingContext().fetchPlans).mockImplementationOnce(
       async () => {
         mockTeamCreditStops.value = TEAM_CREDIT_STOPS
-      }
+      },
     )
 
     const { loadPricingTableFromUrl } = usePricingTableUrlLoader()
@@ -417,23 +417,23 @@ describe('usePricingTableUrlLoader', () => {
       expect.objectContaining({
         initialCheckout: expect.objectContaining({
           planMode: 'team',
-          stop: expect.objectContaining({ id: 'team_700' })
-        })
-      })
+          stop: expect.objectContaining({ id: 'team_700' }),
+        }),
+      }),
     )
   })
 
   describe('refusal telemetry', () => {
     function refusal(
       reason: 'pricing_surface_unavailable' | 'cannot_manage_subscription',
-      phase: 'before_catalog_fetch' | 'after_catalog_fetch'
+      phase: 'before_catalog_fetch' | 'after_catalog_fetch',
     ) {
       return {
         operation: 'entry',
         stage: 'pricing_link_refused',
         outcome: 'pending',
         reason,
-        phase
+        phase,
       }
     }
 
@@ -450,7 +450,7 @@ describe('usePricingTableUrlLoader', () => {
       const track = await load()
 
       expect(track).toHaveBeenCalledExactlyOnceWith(
-        refusal('cannot_manage_subscription', 'before_catalog_fetch')
+        refusal('cannot_manage_subscription', 'before_catalog_fetch'),
       )
     })
 
@@ -461,7 +461,7 @@ describe('usePricingTableUrlLoader', () => {
       const track = await load()
 
       expect(track).toHaveBeenCalledExactlyOnceWith(
-        refusal('pricing_surface_unavailable', 'before_catalog_fetch')
+        refusal('pricing_surface_unavailable', 'before_catalog_fetch'),
       )
     })
 
@@ -471,13 +471,13 @@ describe('usePricingTableUrlLoader', () => {
       vi.mocked(useBillingContext().fetchPlans).mockImplementationOnce(
         async () => {
           mockCanOpenPricingSurface.value = false
-        }
+        },
       )
 
       const track = await load()
 
       expect(track).toHaveBeenCalledExactlyOnceWith(
-        refusal('pricing_surface_unavailable', 'after_catalog_fetch')
+        refusal('pricing_surface_unavailable', 'after_catalog_fetch'),
       )
     })
 
@@ -487,13 +487,13 @@ describe('usePricingTableUrlLoader', () => {
       vi.mocked(useBillingContext().fetchPlans).mockImplementationOnce(
         async () => {
           mockPermissions.value = { canManageSubscription: false }
-        }
+        },
       )
 
       const track = await load()
 
       expect(track).toHaveBeenCalledExactlyOnceWith(
-        refusal('cannot_manage_subscription', 'after_catalog_fetch')
+        refusal('cannot_manage_subscription', 'after_catalog_fetch'),
       )
     })
 
@@ -513,7 +513,7 @@ describe('usePricingTableUrlLoader', () => {
     vi.mocked(useBillingContext().fetchPlans).mockImplementationOnce(
       async () => {
         mockCanOpenPricingSurface.value = false
-      }
+      },
     )
 
     const { loadPricingTableFromUrl } = usePricingTableUrlLoader()
@@ -527,11 +527,11 @@ describe('usePricingTableUrlLoader', () => {
     setRouteQuery({
       pricing: 'team',
       stop: 'team_700',
-      cycle: 'yearly'
+      cycle: 'yearly',
     })
     mockTeamCreditStops.value = null
     vi.mocked(useBillingContext().fetchPlans).mockRejectedValueOnce(
-      new Error('catalog unavailable')
+      new Error('catalog unavailable'),
     )
 
     const { loadPricingTableFromUrl } = usePricingTableUrlLoader()
@@ -540,7 +540,7 @@ describe('usePricingTableUrlLoader', () => {
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith({
       reason: 'deep_link',
       sameTab: true,
-      planMode: 'team'
+      planMode: 'team',
     })
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
   })
@@ -549,7 +549,7 @@ describe('usePricingTableUrlLoader', () => {
     setRouteQuery({
       pricing: 'team',
       stop: 'team_700',
-      cycle: 'yearly'
+      cycle: 'yearly',
     })
     mockTeamCreditStops.value = null
 
@@ -559,7 +559,7 @@ describe('usePricingTableUrlLoader', () => {
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith({
       reason: 'deep_link',
       sameTab: true,
-      planMode: 'team'
+      planMode: 'team',
     })
   })
 
@@ -567,7 +567,7 @@ describe('usePricingTableUrlLoader', () => {
     setRouteQuery({
       pricing: 'team',
       stop: 'unknown',
-      cycle: 'monthly'
+      cycle: 'monthly',
     })
 
     const { loadPricingTableFromUrl } = usePricingTableUrlLoader()
@@ -576,7 +576,7 @@ describe('usePricingTableUrlLoader', () => {
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith({
       reason: 'deep_link',
       sameTab: true,
-      planMode: 'team'
+      planMode: 'team',
     })
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
   })
@@ -586,7 +586,7 @@ describe('usePricingTableUrlLoader', () => {
     { pricing: 'team', cycle: 'yearly' },
     { pricing: 'team', stop: '', cycle: 'monthly' },
     { pricing: 'team', stop: 'team_700', cycle: 'weekly' },
-    { pricing: 'personal', stop: 'team_700', cycle: 'yearly' }
+    { pricing: 'personal', stop: 'team_700', cycle: 'yearly' },
   ])('fails closed for an invalid Team selection: %o', async (query) => {
     setRouteQuery(query)
 
@@ -599,7 +599,7 @@ describe('usePricingTableUrlLoader', () => {
 
   it.for([
     { pricing: 'team', stop: ['team_700'], cycle: 'yearly' },
-    { pricing: 'team', stop: 'team_700', cycle: ['yearly'] }
+    { pricing: 'team', stop: 'team_700', cycle: ['yearly'] },
   ])('fails closed for array Team params: %o', async (query) => {
     setRouteQuery(query)
 
@@ -618,7 +618,7 @@ describe('usePricingTableUrlLoader', () => {
 
     expect(useSubscriptionDialog().showPricingTable).not.toHaveBeenCalled()
     expect(useToast().info).toHaveBeenCalledExactlyOnceWith(
-      'workspace.deepLinkPricingRefused'
+      'workspace.deepLinkPricingRefused',
     )
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
   })

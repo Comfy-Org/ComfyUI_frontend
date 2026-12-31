@@ -1,7 +1,7 @@
 import {
   decimalPlaces,
   roundToMultiple,
-  significantFractionDigits
+  significantFractionDigits,
 } from '@/utils/mathUtil'
 
 /**
@@ -28,7 +28,7 @@ function positive(value: unknown): number | undefined {
 /** Decimal places a FLOAT spec implies: those of `round`, else of `step`, else of the 0.5 default step. */
 export function precisionFor({
   round,
-  step
+  step,
 }: {
   round?: unknown
   step?: unknown
@@ -48,7 +48,7 @@ const SIGNIFICANT_DIGITS = 15
 export function snapSteppedValue(
   value: number,
   step: number | undefined,
-  { round, precision }: { round?: unknown; precision?: unknown }
+  { round, precision }: { round?: unknown; precision?: unknown },
 ): number {
   const declared = precisionOption(precision)
   const grid = positive(round)
@@ -56,7 +56,7 @@ export function snapSteppedValue(
     return roundToMultiple(
       value,
       grid,
-      Math.max(declared ?? 0, decimalPlaces(grid))
+      Math.max(declared ?? 0, decimalPlaces(grid)),
     )
   const stepSize = positive(step)
   const stepPlaces =
@@ -86,7 +86,7 @@ function supportsNegativeSignDisplay(): boolean {
 /** Intl options without -0 where supported that pad to `precision` unless `trimZeros`, and keep any further decimals `value` has. */
 export function numericFormatOptions(
   precision?: number,
-  { trimZeros = false, value }: { trimZeros?: boolean; value?: number } = {}
+  { trimZeros = false, value }: { trimZeros?: boolean; value?: number } = {},
 ): Intl.NumberFormatOptions {
   return {
     minimumFractionDigits: trimZeros ? undefined : precision,
@@ -95,9 +95,9 @@ export function numericFormatOptions(
         ? precision
         : Math.max(
             precision,
-            significantFractionDigits(value, SIGNIFICANT_DIGITS)
+            significantFractionDigits(value, SIGNIFICANT_DIGITS),
           ),
-    ...(supportsNegativeSignDisplay() && { signDisplay: 'negative' as const })
+    ...(supportsNegativeSignDisplay() && { signDisplay: 'negative' as const }),
   }
 }
 
@@ -105,7 +105,7 @@ export function numericFormatOptions(
 export function formatNumericWidgetValue(
   value: unknown,
   precision?: number,
-  { locale = 'en-US', useGrouping = false, trimZeros = false } = {}
+  { locale = 'en-US', useGrouping = false, trimZeros = false } = {},
 ): string {
   const number = coerceNumericWidgetValue(value)
   if (!Number.isFinite(number)) return String(number)
@@ -117,7 +117,7 @@ export function formatNumericWidgetValue(
     format = new Intl.NumberFormat(locale, {
       ...options,
       maximumFractionDigits,
-      useGrouping
+      useGrouping,
     })
     numberFormats.set(key, format)
   }

@@ -1,14 +1,14 @@
 import type { Point2D as Position } from '@comfyorg/shared-frontend-utils/geometry'
+import type { NodeAddSource } from '@comfyorg/telemetry/types'
 import { ref, shallowRef } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
-import type { NodeAddSource } from '@comfyorg/telemetry/types'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLitegraphService } from '@/services/litegraphService'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { matchesWidgetName } from '@/utils/widgetBinding'
 import type { WidgetValueBinding } from '@/utils/widgetBinding'
 
@@ -39,16 +39,16 @@ function trackNativeDragPosition(e: DragEvent) {
 
 function applyWidgetValues(
   node: LGraphNode,
-  values: readonly WidgetValueBinding[]
+  values: readonly WidgetValueBinding[],
 ) {
   for (const { selector, value } of values) {
     const widget = node.widgets?.find((w) =>
-      matchesWidgetName(w.name, selector)
+      matchesWidgetName(w.name, selector),
     )
     if (!widget) {
       console.error(`Widget ${selector} not found on node ${node.type}`)
       useToast().warning(t('g.warning'), {
-        description: t('assetBrowser.failedToSetModelValue')
+        description: t('assetBrowser.failedToSetModelValue'),
       })
       continue
     }
@@ -77,15 +77,15 @@ function addNodeAtPosition(clientX: number, clientY: number): boolean {
 
   const pos = canvas.convertEventToCanvasOffset({
     clientX,
-    clientY
+    clientY,
   } as PointerEvent)
   const node = withNodeAddSource(pendingSource.value, () =>
-    useLitegraphService().addNodeOnGraph(nodeDef, { pos })
+    useLitegraphService().addNodeOnGraph(nodeDef, { pos }),
   )
   if (!node) {
     console.error(`Failed to add node to graph: ${nodeDef.name}`)
     useToast().error(t('g.error'), {
-      description: t('assetBrowser.failedToCreateNode')
+      description: t('assetBrowser.failedToCreateNode'),
     })
     return true
   }
@@ -154,8 +154,8 @@ export function useNodeDragToCanvas() {
     {
       mode = 'click',
       widgetValues,
-      source = 'sidebar_drag'
-    }: StartDragOptions = {}
+      source = 'sidebar_drag',
+    }: StartDragOptions = {},
   ) {
     isDragging.value = true
     draggedNode.value = nodeDef
@@ -181,6 +181,6 @@ export function useNodeDragToCanvas() {
     pendingWidgetValues,
     startDrag,
     cancelDrag,
-    handleNativeDrop
+    handleNativeDrop,
   }
 }

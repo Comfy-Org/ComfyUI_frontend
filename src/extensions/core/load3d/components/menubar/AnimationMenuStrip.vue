@@ -60,7 +60,7 @@
           :class="
             cn(
               menuButtonClass,
-              selectedSpeed === speed && selectedMenuButtonClass
+              selectedSpeed === speed && selectedMenuButtonClass,
             )
           "
           :aria-pressed="selectedSpeed === speed"
@@ -99,7 +99,7 @@
           :class="
             cn(
               menuButtonClass,
-              selectedAnimation === clip.index && selectedMenuButtonClass
+              selectedAnimation === clip.index && selectedMenuButtonClass,
             )
           "
           :aria-pressed="selectedAnimation === clip.index"
@@ -113,31 +113,30 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import {
+  menuButtonClass,
+  selectedMenuButtonClass,
+} from '@comfyorg/design-system/lib/menu/menuStyles'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import Slider from '@comfyorg/design-system/slider/Slider'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { AnimationItem } from '@comfyorg/viewport3d/load3d/interfaces'
 import { PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
 import { formatAnimationTime } from '@/extensions/core/load3d/components/formatAnimationTime'
 import {
   chipClass,
-  menuPanelClass
+  menuPanelClass,
 } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
-import Button from '@comfyorg/design-system/button/Button'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import {
-  menuButtonClass,
-  selectedMenuButtonClass
-} from '@comfyorg/design-system/lib/menu/menuStyles'
-import Slider from '@comfyorg/design-system/slider/Slider'
-import type { AnimationItem } from '@comfyorg/viewport3d/load3d/interfaces'
 
 const {
   animations = [],
   animationDuration = 0,
-  compact = false
+  compact = false,
 } = defineProps<{
   animations?: AnimationItem[]
   animationDuration?: number
@@ -147,10 +146,10 @@ const {
 const playing = defineModel<boolean>('playing', { default: false })
 const selectedSpeed = defineModel<number>('selectedSpeed', { default: 1 })
 const selectedAnimation = defineModel<number>('selectedAnimation', {
-  default: 0
+  default: 0,
 })
 const animationProgress = defineModel<number>('animationProgress', {
-  default: 0
+  default: 0,
 })
 
 const emit = defineEmits<{
@@ -170,10 +169,10 @@ const speedLabel = computed(() => formatSpeed(selectedSpeed.value))
 const selectedClipName = computed(
   () =>
     animations.find((clip) => clip.index === selectedAnimation.value)?.name ??
-    ''
+    '',
 )
 const currentTime = computed(
-  () => (animationProgress.value / 100) * animationDuration
+  () => (animationProgress.value / 100) * animationDuration,
 )
 
 function formatSpeed(speed: number) {

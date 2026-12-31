@@ -10,12 +10,13 @@
   "publicEntryPoints": [],
   "characterizationScenarios": [
     {
-      "name": "Survey eligibility follows feature usage, distribution, and dismissal state",
+      "name": "Survey eligibility follows feature usage, distribution, expiry, and dismissal state",
       "checks": [
         "src/platform/surveys/useSurveyEligibility.test.ts",
         "src/platform/surveys/useFeatureUsageTracker.test.ts",
         "src/platform/surveys/useSurveyFeatureTracking.test.ts",
-        "src/platform/surveys/surveyRegistry.test.ts"
+        "src/platform/surveys/surveyRegistry.test.ts",
+        "src/platform/surveys/surveyActivity.test.ts"
       ]
     },
     {
@@ -36,9 +37,7 @@
       ]
     }
   ],
-  "adrs": [],
   "compatibilityPromises": [
-    "Unclassified callers may import these internals during inventory; imports from classified domains remain subject to cross-domain rules.",
     "Survey state and feature-usage localStorage keys keep their persisted names.",
     "openTypeformDialog importing its dialog component and surveyRegistry typing against useSurveyEligibility remain untracked coupling debt; classification does not grant dependency exceptions."
   ],

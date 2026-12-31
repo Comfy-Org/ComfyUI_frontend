@@ -37,6 +37,6 @@ export const useModelLibrarySidebarTab = (): SidebarTabExtension => {
       }
 
       return null
-    }
+    },
   }
 }

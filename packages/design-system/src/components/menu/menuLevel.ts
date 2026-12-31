@@ -25,6 +25,6 @@ export function useSlotElement() {
     },
     release: () => {
       element.value = null
-    }
+    },
   }
 }

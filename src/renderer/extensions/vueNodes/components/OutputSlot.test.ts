@@ -1,14 +1,13 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 import OutputSlot from './OutputSlot.vue'
@@ -19,39 +18,39 @@ vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'),
   () => ({
-    useSlotLinkReveal: () => ({ revealLinks: vi.fn(), unrevealLinks: vi.fn() })
-  })
+    useSlotLinkReveal: () => ({ revealLinks: vi.fn(), unrevealLinks: vi.fn() }),
+  }),
 )
 
 vi.mock<unknown>(
   import('@/renderer/core/canvas/links/slotLinkDragUIState'),
   () => ({
     useSlotLinkDragUIState: () => ({
-      state: { active: false, compatible: new Map() }
-    })
-  })
+      state: { active: false, compatible: new Map() },
+    }),
+  }),
 )
 
 vi.mock<unknown>(
   import('@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'),
   () => ({
-    useSlotLinkInteraction: () => ({ onPointerDown: vi.fn() })
-  })
+    useSlotLinkInteraction: () => ({ onPointerDown: vi.fn() }),
+  }),
 )
 
 vi.mock<unknown>(import('@/renderer/core/layout/slots/slotIdentifier'), () => ({
-  getSlotKey: () => 'mock-key'
+  getSlotKey: () => 'mock-key',
 }))
 
 const SlotConnectionDotStub = defineComponent({
   name: 'SlotConnectionDot',
-  template: '<div class="stub-dot" />'
+  template: '<div class="stub-dot" />',
 })
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderOutputSlot(slotData: Partial<INodeSlot>, index = 0) {
@@ -59,12 +58,12 @@ function renderOutputSlot(slotData: Partial<INodeSlot>, index = 0) {
     props: {
       slotData: { type: '*', ...slotData } as INodeSlot,
       index,
-      nodeId: toNodeId('test-node')
+      nodeId: toNodeId('test-node'),
     },
     global: {
       plugins: [i18n],
-      stubs: { SlotConnectionDot: SlotConnectionDotStub }
-    }
+      stubs: { SlotConnectionDot: SlotConnectionDotStub },
+    },
   })
 }
 
@@ -79,29 +78,29 @@ describe('OutputSlot', () => {
             slotData: {
               name: 'samples',
               type: 'LATENT',
-              boundingRect: [0, 0, 0, 0]
+              boundingRect: [0, 0, 0, 0],
             },
             index: 0,
-            nodeId: toNodeId('test-node')
+            nodeId: toNodeId('test-node'),
           }),
-          h(SharedNodeTooltip)
+          h(SharedNodeTooltip),
         ]),
       {
         global: {
           plugins: [i18n],
-          stubs: { SlotConnectionDot: SlotConnectionDotStub }
-        }
-      }
+          stubs: { SlotConnectionDot: SlotConnectionDotStub },
+        },
+      },
     )
 
     await user.hover(screen.getByText('samples'))
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Output: samples'
+      'Output: samples',
     )
     expect(screen.getByTestId('tooltip-content')).toHaveAttribute(
       'data-side',
-      'right'
+      'right',
     )
   })
 
@@ -109,7 +108,7 @@ describe('OutputSlot', () => {
     renderOutputSlot({
       name: 'internal_name',
       localized_name: 'Localized Name',
-      label: 'My Custom Label'
+      label: 'My Custom Label',
     })
 
     expect(screen.getByText('My Custom Label')).toBeInTheDocument()
@@ -120,7 +119,7 @@ describe('OutputSlot', () => {
   it('falls back to localized_name when label is absent', () => {
     renderOutputSlot({
       name: 'internal_name',
-      localized_name: 'Localized Name'
+      localized_name: 'Localized Name',
     })
 
     expect(screen.getByText('Localized Name')).toBeInTheDocument()
@@ -143,5 +142,26 @@ describe('OutputSlot', () => {
     renderOutputSlot({ name: undefined }, 2)
 
     expect(screen.getByText('Output 2')).toBeInTheDocument()
+  })
+
+  it('fills the dot with color_on when connected, as the canvas does', () => {
+    render(OutputSlot, {
+      props: {
+        slotData: {
+          name: 'samples',
+          type: 'LATENT',
+          color_on: '#f00',
+          boundingRect: [0, 0, 0, 0],
+        },
+        index: 0,
+        nodeId: toNodeId('test-node'),
+        connected: true,
+      },
+      global: { plugins: [i18n] },
+    })
+
+    expect(screen.getByTestId('slot-dot')).toHaveStyle({
+      backgroundColor: '#f00',
+    })
   })
 })

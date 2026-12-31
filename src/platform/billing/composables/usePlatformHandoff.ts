@@ -1,9 +1,12 @@
 import type { PlatformHandoffDestination } from '@comfyorg/account-core/billing'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { PlatformHandoffView } from '@/platform/billing/localBillingHandoff'
+import type {
+  PlatformHandoffClick,
+  PlatformHandoffView,
+} from '@/platform/billing/localBillingHandoff'
 import { openPlatformBillingHandoff } from '@/platform/billing/localBillingHandoff'
 import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
 import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
@@ -15,23 +18,26 @@ import { platformLink } from '@/platform/workspace/utils/platformLink'
  */
 export function usePlatformHandoff(
   path: MaybeRefOrGetter<`/${string}`>,
-  destination: MaybeRefOrGetter<PlatformHandoffDestination>
+  destination: MaybeRefOrGetter<PlatformHandoffDestination>,
 ) {
   const correlationId = ref(createJourneyId())
   const href = computed(() => platformLink(toValue(path), correlationId.value))
   const available = computed(() => !opensLocalBillingHandoff())
 
-  function track() {
+  function track(): PlatformHandoffClick {
+    const opened = toValue(destination)
+    const clickedId = correlationId.value
     useTelemetry()?.trackBillingEvent({
       operation: 'platform_handoff',
       stage: 'opened',
       outcome: 'pending',
-      correlation_id: correlationId.value,
-      ...toValue(destination)
+      correlation_id: clickedId,
+      ...opened,
     })
     setTimeout(() => {
       correlationId.value = createJourneyId()
     })
+    return { target: opened.target, correlationId: clickedId }
   }
 
   return { href, track, available }
@@ -39,11 +45,11 @@ export function usePlatformHandoff(
 
 /** Reports a Platform billing link's click and, where billing opens through a local handoff, opens Platform billing, or the page `view` names, through one. */
 export function openPlatformBilling(
-  track: () => void,
-  view?: PlatformHandoffView
+  track: () => PlatformHandoffClick,
+  view?: PlatformHandoffView,
 ): void {
-  track()
-  if (opensLocalBillingHandoff()) void openPlatformBillingHandoff(view)
+  const click = track()
+  if (opensLocalBillingHandoff()) void openPlatformBillingHandoff(click, view)
 }
 
 /**
@@ -53,16 +59,16 @@ export function openPlatformBilling(
 export function usePlatformBillingLink(
   path: MaybeRefOrGetter<`/${string}`>,
   destination: MaybeRefOrGetter<PlatformHandoffDestination>,
-  view?: PlatformHandoffView
+  view?: PlatformHandoffView,
 ) {
   const { href: platformHref, track } = usePlatformHandoff(path, destination)
   const href = computed(() =>
-    opensLocalBillingHandoff() ? undefined : platformHref.value
+    opensLocalBillingHandoff() ? undefined : platformHref.value,
   )
   const button = computed(() =>
     href.value
       ? { as: 'a', href: href.value, target: '_blank', rel: 'noopener' }
-      : { as: 'button' }
+      : { as: 'button' },
   )
   return { href, button, open: () => openPlatformBilling(track, view) }
 }
@@ -72,6 +78,6 @@ export function usePlatformPlansLink() {
   return usePlatformBillingLink(
     '/profile/billing/plans',
     { target: 'plans' },
-    'plans'
+    'plans',
   )
 }

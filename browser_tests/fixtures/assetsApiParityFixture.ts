@@ -1,24 +1,22 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { ListAssetsResponse } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   STABLE_INPUT_IMAGE,
-  STABLE_OUTPUT
+  STABLE_OUTPUT,
 } from '@e2e/fixtures/data/assetFixtures'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const outputAsset = {
   ...STABLE_OUTPUT,
   name: 'enabled-output.png',
-  preview_url: '/api/view?filename=enabled-output.png&type=output'
+  preview_url: '/api/view?filename=enabled-output.png&type=output',
 }
 
 const inputAsset = {
   ...STABLE_INPUT_IMAGE,
   name: 'enabled-input.png',
-  preview_url: '/api/view?filename=enabled-input.png&type=input'
+  preview_url: '/api/view?filename=enabled-input.png&type=input',
 }
 
 const assetsApiParityFixture = base.extend<{ assetApiRequests: URL[] }>({
@@ -36,25 +34,25 @@ const assetsApiParityFixture = base.extend<{ assetApiRequests: URL[] }>({
         const response = {
           assets,
           total: assets.length,
-          has_more: false
+          has_more: false,
         } satisfies ListAssetsResponse
         await route.fulfill({ json: response })
       })
       await use(requests)
       await page.unroute(pattern)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 export const test = mergeTests(comfyPageFixture, assetsApiParityFixture)
 
 export function expectSharedQueryContract(requests: URL[]) {
   const outputRequest = requests.find(
-    (url) => url.searchParams.get('tags_any') === 'output,temp'
+    (url) => url.searchParams.get('tags_any') === 'output,temp',
   )
   const inputRequest = requests.find(
-    (url) => url.searchParams.get('tags_any') === 'input'
+    (url) => url.searchParams.get('tags_any') === 'input',
   )
   expect(outputRequest).toBeDefined()
   expect(outputRequest?.searchParams.get('tags_none')).toBe('missing')

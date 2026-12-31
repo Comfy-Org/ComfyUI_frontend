@@ -1,9 +1,9 @@
+import { setTelemetryRegistry, useTelemetry } from '@comfyorg/telemetry'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { setTelemetryRegistry, useTelemetry } from '@comfyorg/telemetry'
 import { initHostTelemetry } from '@/platform/telemetry/initHostTelemetry'
-import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
 describe('initHostTelemetry', () => {
   afterEach(() => {
@@ -23,7 +23,7 @@ describe('initHostTelemetry', () => {
   it('leaves the registry untouched when enable_telemetry is off', () => {
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      Telemetry: { capture: vi.fn() }
+      Telemetry: { capture: vi.fn() },
     }
     useRemoteConfigStore().acceptConfig({ enable_telemetry: false }, false)
 
@@ -42,7 +42,7 @@ describe('initHostTelemetry', () => {
 
     expect(capture).toHaveBeenCalledWith(TelemetryEvents.USER_SIGN_UP_OPENED, {
       frontend_version: __COMFYUI_FRONTEND_VERSION__,
-      frontend_commit: __COMFYUI_FRONTEND_COMMIT__
+      frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
     })
   })
 
@@ -57,7 +57,7 @@ describe('initHostTelemetry', () => {
       stage: 'succeeded',
       outcome: 'success',
       billing_op_id: 'op-1',
-      tier: 'pro'
+      tier: 'pro',
     })
 
     expect(capture).toHaveBeenCalledWith(
@@ -69,8 +69,8 @@ describe('initHostTelemetry', () => {
         billing_op_id: 'op-1',
         tier: 'pro',
         frontend_version: __COMFYUI_FRONTEND_VERSION__,
-        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
-      }
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+      },
     )
   })
 })

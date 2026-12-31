@@ -9,7 +9,7 @@ import { dynamicPromptsExtension as extension } from './dynamicPrompts'
 function createPromptWidget(
   type: 'text' | 'number',
   value: string | number,
-  dynamicPrompts: boolean
+  dynamicPrompts: boolean,
 ) {
   const node = new LGraphNode('CLIPTextEncode')
   const widget = node.addWidget(type, 'prompt', value, () => {})

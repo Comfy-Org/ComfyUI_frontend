@@ -1,8 +1,9 @@
 import axios from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 
-import nodeFrequencies from '../../public/assets/sorted-custom-node-map.json' with { type: 'json' }
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
+
+import nodeFrequencies from '../../public/assets/sorted-custom-node-map.json' with { type: 'json' }
 
 describe('useNodeFrequencyStore', () => {
   it('loads independent rankings for both Save Image node definitions', async () => {
@@ -22,7 +23,7 @@ describe('useNodeFrequencyStore', () => {
     await store.loadNodeFrequencies()
 
     expect(
-      store.getNodeFrequencyByName('OpenAIGPTImageNodeV3')
+      store.getNodeFrequencyByName('OpenAIGPTImageNodeV3'),
     ).toBeGreaterThan(store.getNodeFrequencyByName('OpenAIGPTImageNodeV2'))
   })
 })

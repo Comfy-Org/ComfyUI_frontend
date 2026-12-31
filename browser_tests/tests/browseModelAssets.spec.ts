@@ -1,23 +1,22 @@
-import { expect } from '@playwright/test'
-
+import type {
+  AssetMetadata,
+  AsyncUploadResponse,
+} from '@comfyorg/assets-core/schema'
 import type {
   Asset,
   GetModelFoldersResponse,
-  ListAssetsResponse
+  ListAssetsResponse,
 } from '@comfyorg/ingest-types'
 import { createCloudAssetsFixture } from '@e2e/fixtures/assetApiFixture'
 import { cloudAppFixture, waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import {
   STABLE_CHECKPOINT,
-  UNSUPPORTED_QWEN_TTS
+  UNSUPPORTED_QWEN_TTS,
 } from '@e2e/fixtures/data/assetFixtures'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
-import type {
-  AssetMetadata,
-  AsyncUploadResponse
-} from '@comfyorg/assets-core/schema'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const CLOUD_ASSETS: Asset[] = [STABLE_CHECKPOINT, UNSUPPORTED_QWEN_TTS]
@@ -37,17 +36,17 @@ test.describe('Browse Model Assets - Use button', { tag: '@cloud' }, () => {
   })
 
   test('Use button ghost-places a loader populated with the model', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.command.executeCommand('Comfy.BrowseModelAssets')
 
     const modal = comfyPage.page.locator(
-      '[data-component-id="AssetBrowserModal"]'
+      '[data-component-id="AssetBrowserModal"]',
     )
     await expect(modal).toBeVisible()
 
     const card = comfyPage.page.locator(
-      `[data-component-id="AssetCard"][data-asset-id="${STABLE_CHECKPOINT.id}"]`
+      `[data-component-id="AssetCard"][data-asset-id="${STABLE_CHECKPOINT.id}"]`,
     )
     await expect(card).toBeVisible()
     await card.getByRole('button', { name: 'Use' }).click()
@@ -59,7 +58,7 @@ test.describe('Browse Model Assets - Use button', { tag: '@cloud' }, () => {
 
     const canvasBox = (await comfyPage.canvas.boundingBox())!
     await comfyPage.canvas.click({
-      position: { x: canvasBox.width / 2, y: canvasBox.height / 2 }
+      position: { x: canvasBox.width / 2, y: canvasBox.height / 2 },
     })
 
     await comfyPage.expectNodeCount(1)
@@ -68,7 +67,7 @@ test.describe('Browse Model Assets - Use button', { tag: '@cloud' }, () => {
       .toBe(1)
 
     const [loader] = await comfyPage.nodeOps.getNodeRefsByType(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     expect(loader).toBeDefined()
     const widget = await loader.getWidgetByName('ckpt_name')
@@ -76,18 +75,18 @@ test.describe('Browse Model Assets - Use button', { tag: '@cloud' }, () => {
   })
 
   test('disables Use for a model category without a node provider', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.command.executeCommand('Comfy.BrowseModelAssets')
 
     const modal = comfyPage.page.locator(
-      '[data-component-id="AssetBrowserModal"]'
+      '[data-component-id="AssetBrowserModal"]',
     )
     const card = modal.locator(
-      `[data-component-id="AssetCard"][data-asset-id="${UNSUPPORTED_QWEN_TTS.id}"]`
+      `[data-component-id="AssetCard"][data-asset-id="${UNSUPPORTED_QWEN_TTS.id}"]`,
     )
     const useButton = card.getByRole('button', {
-      name: 'Use: This model type is not supported yet'
+      name: 'Use: This model type is not supported yet',
     })
 
     await expect(card).toBeVisible()
@@ -111,63 +110,63 @@ cloudAppFixture.describe(
         const sourceUrl = `https://huggingface.co/comfy/test/resolve/main/${filename}`
         const features = {
           model_upload_button_enabled: true,
-          private_models_enabled: true
+          private_models_enabled: true,
         } satisfies RemoteConfig
         const settings = {
-          'Comfy.TutorialCompleted': true
+          'Comfy.TutorialCompleted': true,
         }
         const assetsResponse = {
           assets: [],
           total: 0,
-          has_more: false
+          has_more: false,
         } satisfies ListAssetsResponse
         const modelFolders = [
-          { name: 'checkpoints', folders: [] }
+          { name: 'checkpoints', folders: [] },
         ] satisfies GetModelFoldersResponse
         const metadata = {
           content_length: 1024,
           final_url: sourceUrl,
           content_type: 'application/octet-stream',
           filename,
-          tags: ['checkpoints']
+          tags: ['checkpoints'],
         } satisfies AssetMetadata
         const downloadTask = {
           task_id: 'download-task-001',
           status: 'created',
-          message: 'Queued'
+          message: 'Queued',
         } satisfies Extract<AsyncUploadResponse, { type: 'async' }>['task']
 
         await page.setViewportSize({ width: 1280, height: 420 })
         await mockCloudBoot(page, { features, settings })
         await bootCloud(page)
         await page.route(/\/api\/assets(?:\?.*)?$/, (route) =>
-          route.fulfill(jsonRoute(assetsResponse))
+          route.fulfill(jsonRoute(assetsResponse)),
         )
         await page.route('**/api/experiment/models', (route) =>
-          route.fulfill(jsonRoute(modelFolders))
+          route.fulfill(jsonRoute(modelFolders)),
         )
         await page.route(/\/assets\/remote-metadata(?:\?.*)?$/, (route) =>
-          route.fulfill(jsonRoute(metadata))
+          route.fulfill(jsonRoute(metadata)),
         )
         await page.route('**/assets/download', (route) =>
-          route.fulfill({ ...jsonRoute(downloadTask), status: 202 })
+          route.fulfill({ ...jsonRoute(downloadTask), status: 202 }),
         )
 
         await page.goto(APP_URL)
         await waitForCloudApp(page)
         await page.evaluate(() =>
           window.app!.extensionManager.command.execute(
-            'Comfy.BrowseModelAssets'
-          )
+            'Comfy.BrowseModelAssets',
+          ),
         )
         await page.locator('[data-attr="upload-model-button"]').click()
 
         const dialog = page.getByRole('dialog', {
           name: 'Import a model',
-          exact: true
+          exact: true,
         })
         const cancelButton = dialog.locator(
-          '[data-attr="upload-model-step1-cancel-button"]'
+          '[data-attr="upload-model-step1-cancel-button"]',
         )
         await expect(dialog).toBeVisible()
         await expect(cancelButton).toBeVisible()
@@ -185,7 +184,7 @@ cloudAppFixture.describe(
             panelRight: panelRect?.right,
             bodyLeft: bodyRect?.left,
             bodyRight: bodyRect?.right,
-            viewportHeight: window.innerHeight
+            viewportHeight: window.innerHeight,
           }
         })
 
@@ -196,7 +195,7 @@ cloudAppFixture.describe(
         const cancelButtonRect = await cancelButton.boundingBox()
         expect(cancelButtonRect).not.toBeNull()
         expect(
-          cancelButtonRect!.y + cancelButtonRect!.height
+          cancelButtonRect!.y + cancelButtonRect!.height,
         ).toBeLessThanOrEqual(metrics.viewportHeight)
 
         await dialog
@@ -212,14 +211,14 @@ cloudAppFixture.describe(
         await expect(dialog.getByText(filename)).toBeVisible()
 
         const finishButton = dialog.locator(
-          '[data-attr="upload-model-step3-finish-button"]'
+          '[data-attr="upload-model-step3-finish-button"]',
         )
         await expect(finishButton).toBeVisible()
 
         const processingMetrics = await dialog.evaluate((element) => {
           const candidates = new Set<Element>([
             element,
-            ...element.querySelectorAll('*')
+            ...element.querySelectorAll('*'),
           ])
           let ancestor = element.parentElement
           while (ancestor) {
@@ -248,16 +247,16 @@ cloudAppFixture.describe(
             panelLeft: panelRect?.left,
             panelRight: panelRect?.right,
             bodyLeft: bodyRect?.left,
-            bodyRight: bodyRect?.right
+            bodyRight: bodyRect?.right,
           }
         })
 
         expect(processingMetrics.overflowingRegionCount).toBe(0)
         expect(processingMetrics.panelLeft).toBeGreaterThanOrEqual(
-          processingMetrics.bodyLeft!
+          processingMetrics.bodyLeft!,
         )
         expect(processingMetrics.panelRight).toBeLessThanOrEqual(
-          processingMetrics.bodyRight!
+          processingMetrics.bodyRight!,
         )
 
         const bodyRect = await dialog
@@ -270,9 +269,9 @@ cloudAppFixture.describe(
         expect(finishButtonRect).not.toBeNull()
         expect(finishButtonRect!.y).toBeGreaterThanOrEqual(bodyRect.top)
         expect(
-          finishButtonRect!.y + finishButtonRect!.height
+          finishButtonRect!.y + finishButtonRect!.height,
         ).toBeLessThanOrEqual(bodyRect.bottom)
-      }
+      },
     )
-  }
+  },
 )

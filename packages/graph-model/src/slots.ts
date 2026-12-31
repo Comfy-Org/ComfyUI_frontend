@@ -1,13 +1,12 @@
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type { LGraphNode, LLink, SubgraphInput } from './entityRegistry'
+import type { LinkDirection } from './globalEnums'
+import type { ISlotType, INodeSlot } from './interfaces'
 import type { LinkId } from './linkId'
 import type { RerouteId } from './rerouteId'
 import type { SlotIndex } from './slotId'
 import type { WidgetId } from './widgetId'
-
-import type { ISlotType, INodeSlot } from './interfaces'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-
-import type { LinkDirection } from './globalEnums'
 import type { IBaseWidget, IWidgetLocator } from './widgets'
 
 interface IInputOrOutput {
@@ -74,7 +73,7 @@ export interface ISubgraphInput extends INodeInputSlot {
 export type INodeSlotContextItem = [
   string,
   ISlotType,
-  Partial<INodeInputSlot & INodeOutputSlot>
+  Partial<INodeInputSlot & INodeOutputSlot>,
 ]
 
 export interface ConnectingLink extends IInputOrOutput {

@@ -8,26 +8,26 @@ import { useAssetsUrlLoader } from './useAssetsUrlLoader'
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),
   hydratePreservedQuery: vi.fn(),
-  mergePreservedQueryIntoQuery: vi.fn()
+  mergePreservedQueryIntoQuery: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/navigation/preservedQueryManager'),
-  () => preservedQueryMocks
+  () => preservedQueryMocks,
 )
 
 const mockRouteQuery = vi.hoisted<{ value: LocationQuery }>(() => ({
-  value: {}
+  value: {},
 }))
 const mockRouterReplace = vi.hoisted(() => vi.fn(async () => undefined))
 
 vi.mock<unknown>(import('vue-router'), () => ({
   useRoute: () => ({
-    query: mockRouteQuery.value
+    query: mockRouteQuery.value,
   }),
   useRouter: () => ({
-    replace: mockRouterReplace
-  })
+    replace: mockRouterReplace,
+  }),
 }))
 
 describe('useAssetsUrlLoader', () => {
@@ -55,7 +55,7 @@ describe('useAssetsUrlLoader', () => {
     expect(sidebar.activeSidebarTabId).toBe('assets')
     expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'assets'
+      'assets',
     )
   })
 
@@ -67,7 +67,7 @@ describe('useAssetsUrlLoader', () => {
 
     expect(
       sidebar.activeSidebarTabId,
-      'following the link must land on the assets panel, not toggle it shut'
+      'following the link must land on the assets panel, not toggle it shut',
     ).toBe('assets')
   })
 
@@ -77,7 +77,7 @@ describe('useAssetsUrlLoader', () => {
     await useAssetsUrlLoader().loadAssetsFromUrl()
 
     expect(mockRouterReplace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
     })
   })
 
@@ -90,7 +90,7 @@ describe('useAssetsUrlLoader', () => {
 
       expect(sidebar.activeSidebarTabId).toBeNull()
       expect(mockRouterReplace).toHaveBeenCalledWith({ query: {} })
-    }
+    },
   )
 
   it('settles only once the param is gone from the URL', async () => {
@@ -105,23 +105,23 @@ describe('useAssetsUrlLoader', () => {
 
     expect(
       stripped,
-      'a loader that returns before its own strip lands lets the next one read the stale query and put the param back'
+      'a loader that returns before its own strip lands lets the next one read the stale query and put the param back',
     ).toBe(true)
   })
 
   it('restores the preserved query across a sign-in and opens the panel', async () => {
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
-      assets: '1'
+      assets: '1',
     })
 
     await useAssetsUrlLoader().loadAssetsFromUrl()
 
     expect(preservedQueryMocks.hydratePreservedQuery).toHaveBeenCalledWith(
-      'assets'
+      'assets',
     )
     expect(
       sidebar.activeSidebarTabId,
-      'a signed-out visitor following the link must still land on their assets'
+      'a signed-out visitor following the link must still land on their assets',
     ).toBe('assets')
   })
 })

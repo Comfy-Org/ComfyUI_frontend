@@ -1,8 +1,8 @@
+import type { SystemStats } from '@comfyorg/api-client/types'
 import { useAsyncState } from '@vueuse/core'
 import { defineStore } from 'pinia'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
-import type { SystemStats } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
 
 function isNetworkTimeout(err: unknown): boolean {
@@ -12,10 +12,21 @@ function isNetworkTimeout(err: unknown): boolean {
   )
 }
 
+function hasSystemBlock(stats: unknown): stats is SystemStats {
+  return (
+    typeof stats === 'object' &&
+    stats !== null &&
+    'system' in stats &&
+    typeof stats.system === 'object' &&
+    stats.system !== null
+  )
+}
+
 export const useSystemStatsStore = defineStore('systemStats', () => {
-  const fetchSystemStatsData = async () => {
+  const fetchSystemStatsData = async (): Promise<SystemStats | null> => {
     try {
-      return await api.getSystemStats()
+      const stats: unknown = await api.getSystemStats()
+      return hasSystemBlock(stats) ? stats : null
     } catch (err) {
       console.error('Error fetching system stats:', err)
       throw err
@@ -27,7 +38,7 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     isLoading,
     error,
     isReady: isInitialized,
-    execute: refetchSystemStats
+    execute: refetchSystemStats,
   } = useAsyncState<SystemStats | null>(
     fetchSystemStatsData,
     null, // initial value
@@ -37,8 +48,8 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
         if (!isNetworkTimeout(err) && 'reportError' in globalThis) {
           globalThis.reportError(err)
         }
-      }
-    }
+      },
+    },
   )
 
   function getFormFactor(): string {
@@ -81,6 +92,6 @@ export const useSystemStatsStore = defineStore('systemStats', () => {
     error,
     isInitialized,
     refetchSystemStats,
-    getFormFactor
+    getFormFactor,
   }
 })

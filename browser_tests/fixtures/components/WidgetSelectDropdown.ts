@@ -1,7 +1,6 @@
+import { TestIds } from '@e2e/fixtures/selectors'
 import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
-
-import { TestIds } from '@e2e/fixtures/selectors'
 
 export class WidgetSelectDropdownFixture {
   public readonly selection: Locator
@@ -13,7 +12,7 @@ export class WidgetSelectDropdownFixture {
 
   constructor(
     public readonly root: Locator,
-    trigger?: Locator
+    trigger?: Locator,
   ) {
     this.trigger = trigger ?? root.locator('button:has(> span)').first()
     this.selection = this.trigger.locator('span span')
@@ -21,10 +20,10 @@ export class WidgetSelectDropdownFixture {
     this.menu = page.getByTestId(TestIds.widgets.formDropdownMenu)
     this.popover = page.getByRole('dialog').filter({ has: this.menu })
     this.leftResizeCorner = this.popover.getByRole('button', {
-      name: 'Resize from left corner'
+      name: 'Resize from left corner',
     })
     this.rightResizeCorner = this.popover.getByRole('button', {
-      name: 'Resize from right corner'
+      name: 'Resize from right corner',
     })
   }
 
@@ -45,7 +44,7 @@ export class WidgetSelectDropdownFixture {
 
   async dragResizeCorner(
     corner: Locator,
-    by: { x: number; y: number }
+    by: { x: number; y: number },
   ): Promise<void> {
     const box = await corner.boundingBox()
     if (!box) throw new Error('Resize handle is not visible')

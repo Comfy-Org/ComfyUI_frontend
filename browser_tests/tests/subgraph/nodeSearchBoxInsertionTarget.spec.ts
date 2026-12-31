@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { recordNodeCreations } from '@e2e/fixtures/utils/nodeCreatedObserver'
 
@@ -8,7 +8,7 @@ const ADDED_TITLE = 'KSampler'
 
 test.describe('Node search box insertion target', { tag: '@node' }, () => {
   test('adds to the viewed subgraph, not the root graph', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
     await comfyPage.subgraph.enterSubgraphWithFallback('2')

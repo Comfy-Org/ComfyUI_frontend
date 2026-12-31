@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   nodesOutsideViewport,
-  overlappingNodePairs
+  overlappingNodePairs,
 } from '@e2e/fixtures/utils/nodeLayoutGeometry'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Subgraph unpack placement',
@@ -16,16 +15,16 @@ test.describe(
       {
         name: 'the nodes beside the subgraph node',
         workflow: 'subgraphs/subgraph-between-close-neighbours',
-        unpackedCount: 4
+        unpackedCount: 4,
       },
       {
         name: 'a node that only their rendered height reaches',
         workflow: 'subgraphs/subgraph-above-close-neighbour',
-        unpackedCount: 5
-      }
+        unpackedCount: 5,
+      },
     ]) {
       test(`places unpacked nodes in view and clear of ${name}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(workflow)
         const { nodes } = comfyPage.vueNodes
@@ -40,5 +39,5 @@ test.describe(
           .toEqual([])
       })
     }
-  }
+  },
 )

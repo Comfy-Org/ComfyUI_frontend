@@ -8,7 +8,7 @@ interface LazyPaginationOptions {
 
 export function useLazyPagination<T>(
   items: Ref<T[]> | T[],
-  options: LazyPaginationOptions = {}
+  options: LazyPaginationOptions = {},
 ) {
   const { itemsPerPage = 12, initialPage = 1 } = options
 
@@ -30,7 +30,7 @@ export function useLazyPagination<T>(
     }
 
     const loadedPageNumbers = Array.from(loadedPages.value).sort(
-      (a, b) => a - b
+      (a, b) => a - b,
     )
     const maxLoadedPage = Math.max(...loadedPageNumbers, 0)
     const endIndex = maxLoadedPage * itemsPerPage
@@ -81,7 +81,7 @@ export function useLazyPagination<T>(
         loadedPages.value = new Set([1])
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const reset = () => {
@@ -103,6 +103,6 @@ export function useLazyPagination<T>(
     currentPage,
     totalPages,
     loadNextPage,
-    reset
+    reset,
   }
 }

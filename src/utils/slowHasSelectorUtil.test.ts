@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 
 import {
   isSlowHasSelector,
-  warnAboutSlowHasSelectors
+  warnAboutSlowHasSelectors,
 } from '@/utils/slowHasSelectorUtil'
 
 describe('isSlowHasSelector', () => {
@@ -14,7 +14,7 @@ describe('isSlowHasSelector', () => {
     'body:not(.compact):has(.dialog)',
     'html[data-theme="dark"]:not(.compact):has(.dialog) .toolbar',
     '.a, body:has(.b)',
-    ':is(body:has(.b) *)'
+    ':is(body:has(.b) *)',
   ])('flags %s', (selector) => {
     expect(isSlowHasSelector(selector)).toBe(true)
   })
@@ -30,7 +30,7 @@ describe('isSlowHasSelector', () => {
     '.body:has(.badge)',
     'tbody:has(.row)',
     'body .card',
-    ':root'
+    ':root',
   ])('allows %s', (selector) => {
     expect(isSlowHasSelector(selector)).toBe(false)
   })
@@ -50,20 +50,20 @@ describe('warnAboutSlowHasSelectors', () => {
       sheetAt('/core.css', '.card:has(.badge) { color: red }'),
       sheetAt(
         '/extensions/custom-node/style.css',
-        'body:has(.dragging) .node { color: red } @media (min-width: 1px) { :root:has(.open) { color: red } }'
-      )
+        'body:has(.dragging) .node { color: red } @media (min-width: 1px) { :root:has(.open) { color: red } }',
+      ),
     ])
 
     expect(console.warn).toHaveBeenCalledTimes(2)
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining(
-        '/extensions/custom-node/style.css: body:has(.dragging) .node'
-      )
+        '/extensions/custom-node/style.css: body:has(.dragging) .node',
+      ),
     )
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining(
-        '/extensions/custom-node/style.css: :root:has(.open)'
-      )
+        '/extensions/custom-node/style.css: :root:has(.open)',
+      ),
     )
   })
 
@@ -71,17 +71,17 @@ describe('warnAboutSlowHasSelectors', () => {
     const blocked = {
       get cssRules(): CSSRuleList {
         throw new DOMException('blocked', 'SecurityError')
-      }
+      },
     } as CSSStyleSheet
 
     warnAboutSlowHasSelectors([
       blocked,
-      sheetAt('/after.css', 'body:has(.dragging) { color: red }')
+      sheetAt('/after.css', 'body:has(.dragging) { color: red }'),
     ])
 
     expect(console.warn).toHaveBeenCalledOnce()
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('/after.css: body:has(.dragging)')
+      expect.stringContaining('/after.css: body:has(.dragging)'),
     )
   })
 
@@ -89,14 +89,14 @@ describe('warnAboutSlowHasSelectors', () => {
     const theme = sheetAt('/theme.css', 'body:has(.dialog) { color: red }')
     const parent = {
       href: '/style.css',
-      cssRules: [{ styleSheet: theme }] as unknown as CSSRuleList
+      cssRules: [{ styleSheet: theme }] as unknown as CSSRuleList,
     } as CSSStyleSheet
 
     warnAboutSlowHasSelectors([parent])
 
     expect(console.warn).toHaveBeenCalledOnce()
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('/theme.css: body:has(.dialog)')
+      expect.stringContaining('/theme.css: body:has(.dialog)'),
     )
   })
 
@@ -104,17 +104,17 @@ describe('warnAboutSlowHasSelectors', () => {
     warnAboutSlowHasSelectors([
       sheetAt(
         'https://cdn.example/style.css?token=secret#x',
-        'body:has(.dialog) { color: red }'
-      )
+        'body:has(.dialog) { color: red }',
+      ),
     ])
 
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining(
-        'https://cdn.example/style.css: body:has(.dialog)'
-      )
+        'https://cdn.example/style.css: body:has(.dialog)',
+      ),
     )
     expect(console.warn).not.toHaveBeenCalledWith(
-      expect.stringContaining('secret')
+      expect.stringContaining('secret'),
     )
   })
 })

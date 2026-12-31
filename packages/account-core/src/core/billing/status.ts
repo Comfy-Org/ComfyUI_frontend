@@ -1,12 +1,12 @@
 import {
   zBillingStatusResponse,
-  zRenewalInvoice,
-  zSubscriptionTier
+  zSubscriptionTier,
 } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const BILLING_STATUS_ROUTE = '/billing/status'
@@ -14,9 +14,6 @@ export const BILLING_STATUS_ROUTE = '/billing/status'
 const BillingStatusBodySchema = zBillingStatusResponse.extend({
   ended_at: zBillingStatusResponse.shape.ended_at.optional(),
   next_charge: zBillingStatusResponse.shape.next_charge.optional(),
-  renewal_invoice: zRenewalInvoice
-    .partial({ hosted_invoice_url: true })
-    .optional()
 })
 
 function withoutUnsupportedTier(body: unknown): unknown {
@@ -38,8 +35,7 @@ export interface BillingStatusSnapshot {
   readonly readAt: number
 }
 
-export interface BillingStatusReadOptions {
-  readonly signal?: AbortSignal
+export interface BillingStatusReadOptions extends ScopedReadOptions {
   /**
    * Start a new request instead of joining one in flight. The older request
    * stops publishing.
@@ -49,7 +45,7 @@ export interface BillingStatusReadOptions {
 
 export interface BillingStatusReader {
   read: (
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ) => Promise<BillingResult<BillingStatusSnapshot>>
   getSnapshot: () => BillingStatusSnapshot | undefined
   dispose: () => void
@@ -63,7 +59,7 @@ export interface BillingStatusReaderOptions {
 }
 
 export function createBillingStatusReader(
-  options: BillingStatusReaderOptions
+  options: BillingStatusReaderOptions,
 ): BillingStatusReader {
   const { transport, scopeSource, now = Date.now } = options
 
@@ -79,17 +75,17 @@ export function createBillingStatusReader(
       BillingStatusBodySchema.safeParse(withoutUnsupportedTier(body)),
     project: ({ data }, scope) => ({
       status: 'ok',
-      value: { status: data, scope, readAt: now() }
+      value: { status: data, scope, readAt: now() },
     }),
-    publish: (value, fenced) => (fenced ? undefined : value)
+    publish: (value, fenced) => (fenced ? undefined : value),
   })
 
   return {
     read: (readOptions) => {
-      if (readOptions?.fresh === true) reader.fenceInFlight({ detach: true })
+      if (readOptions?.fresh === true) reader.fenceInFlight()
       return reader.read(readOptions)
     },
     getSnapshot: reader.getSnapshot,
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }

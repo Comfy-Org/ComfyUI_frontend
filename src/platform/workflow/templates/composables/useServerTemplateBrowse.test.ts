@@ -1,16 +1,16 @@
+import type { TemplateTypeFilter } from '@comfyorg/api-client/templateTypes'
+import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
-import type { TemplateTypeFilter } from '@comfyorg/api-client/templateTypes'
-import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 import { i18n } from '@/i18n'
 import { useServerTemplateBrowse } from '@/platform/workflow/templates/composables/useServerTemplateBrowse'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 
 const mocks = vi.hoisted(() => ({
   source: 'catalog' as 'catalog' | 'static',
-  fallBackToStatic: vi.fn()
+  fallBackToStatic: vi.fn(),
 }))
 
 vi.mock(
@@ -26,9 +26,9 @@ vi.mock(
       retryCatalog: () => {},
       attempt: () => 0,
       endpointUrl: '/api/v1/catalog/templates',
-      usageSource: 'comfy-cloud'
-    })
-  })
+      usageSource: 'comfy-cloud',
+    }),
+  }),
 )
 
 function item(name: string) {
@@ -43,7 +43,7 @@ function item(name: string) {
     thumbnailUrls: [],
     inputUrls: {},
     inputSha256: {},
-    category: { key: 'foundation-image', title: '画像' }
+    category: { key: 'foundation-image', title: '画像' },
   }
 }
 
@@ -62,27 +62,27 @@ const firstPage = {
         key: 'basics-product-&-ads',
         title: '製品と広告',
         icon: 'icon-[lucide--shopping-bag]',
-        count: 1
+        count: 1,
       },
       {
         key: 'foundation-image',
         title: '画像',
         icon: 'icon-[lucide--image]',
         group: { key: 'foundation', title: '基礎' },
-        count: 2
+        count: 2,
       },
       {
         key: 'foundation-video',
         title: 'ビデオ',
         group: { key: 'foundation', title: '基礎' },
-        count: 0
+        count: 0,
       },
-      { key: 'partner-nodes', count: 1 }
+      { key: 'partner-nodes', count: 1 },
     ],
     models: [{ value: 'Flux', count: 2 }],
     tags: [{ value: 'Image', count: 2 }],
-    runs_on: [{ value: 'ComfyUI', count: 2 }]
-  }
+    runs_on: [{ value: 'ComfyUI', count: 2 }],
+  },
 }
 
 describe('useServerTemplateBrowse', () => {
@@ -94,7 +94,7 @@ describe('useServerTemplateBrowse', () => {
       sort?: TemplateSortMode
       navItem?: string
     } = {},
-    telemetry: Parameters<typeof useServerTemplateBrowse>[1] = {}
+    telemetry: Parameters<typeof useServerTemplateBrowse>[1] = {},
   ) {
     const input = {
       navItem: ref<string | null>(changes.navItem ?? 'foundation-image'),
@@ -103,7 +103,7 @@ describe('useServerTemplateBrowse', () => {
       models: ref<string[]>([]),
       tags: ref<string[]>([]),
       runsOn: ref<string[]>([]),
-      sort: ref<TemplateSortMode>(changes.sort ?? 'popular')
+      sort: ref<TemplateSortMode>(changes.sort ?? 'popular'),
     }
     scope = effectScope()
     const browse = scope.run(() => useServerTemplateBrowse(input, telemetry))
@@ -115,7 +115,7 @@ describe('useServerTemplateBrowse', () => {
     return vi
       .mocked(fetch)
       .mock.calls.map(
-        ([input]) => new URL(String(input), 'https://x').searchParams
+        ([input]) => new URL(String(input), 'https://x').searchParams,
       )
   }
 
@@ -148,15 +148,15 @@ describe('useServerTemplateBrowse', () => {
       type: 'apps',
       sort: 'model-size-low-to-high',
       isApp: 'true',
-      serverSort: 'size'
+      serverSort: 'size',
     },
     { type: 'nodeGraph', sort: 'newest', isApp: 'false', serverSort: 'newest' },
     {
       type: 'all',
       sort: 'vram-low-to-high',
       isApp: null,
-      serverSort: 'default'
-    }
+      serverSort: 'default',
+    },
   ])(
     'sends the $type tab as is_app $isApp and the sort as $serverSort',
     async ({ type, sort, isApp, serverSort }) => {
@@ -167,7 +167,7 @@ describe('useServerTemplateBrowse', () => {
       expect(params.get('category')).toBe('foundation-image')
       expect(params.get('is_app')).toBe(isApp)
       expect(params.get('sort')).toBe(serverSort)
-    }
+    },
   )
 
   it('builds the sidebar from facets, with each category under its group', async () => {
@@ -180,16 +180,16 @@ describe('useServerTemplateBrowse', () => {
       expect.objectContaining({
         id: 'basics-product-&-ads',
         label: '製品と広告',
-        icon: 'icon-[lucide--shopping-bag]'
+        icon: 'icon-[lucide--shopping-bag]',
       }),
       {
         title: '基礎',
         items: [
           expect.objectContaining({ id: 'foundation-image', label: '画像' }),
-          expect.objectContaining({ id: 'foundation-video', label: 'ビデオ' })
-        ]
+          expect.objectContaining({ id: 'foundation-video', label: 'ビデオ' }),
+        ],
       },
-      expect.objectContaining({ id: 'partner-nodes' })
+      expect.objectContaining({ id: 'partner-nodes' }),
     ])
     expect(view.value).toMatchObject({
       models: ['Flux'],
@@ -197,7 +197,7 @@ describe('useServerTemplateBrowse', () => {
       runsOn: ['ComfyUI'],
       total: 2,
       scopeTotal: 9,
-      hasMore: true
+      hasMore: true,
     })
     expect(view.value?.templates.map(({ name }) => name)).toEqual(['a', 'b'])
   })
@@ -207,8 +207,8 @@ describe('useServerTemplateBrowse', () => {
     Object.assign(store, {
       extensionNavGroup: {
         title: 'Extensions',
-        items: [{ id: 'extension-my-pack', label: 'my-pack' }]
-      }
+        items: [{ id: 'extension-my-pack', label: 'my-pack' }],
+      },
     })
     const { view, navItems, input } = start()
     await vi.advanceTimersByTimeAsync(0)
@@ -241,14 +241,14 @@ describe('useServerTemplateBrowse', () => {
     const store = useWorkflowTemplatesStore()
 
     expect(store.getTemplateByName('a')).toMatchObject({
-      sourceModule: 'default'
+      sourceModule: 'default',
     })
     expect(store.getLogoUrl('OpenAI')).toContain('/api/v1/catalog/media/logo/1')
   })
 
   it.for<{ filter: 'models' | 'tags'; param: string; kept: string }>([
     { filter: 'models', param: 'model', kept: 'Flux' },
-    { filter: 'tags', param: 'tag', kept: 'Image' }
+    { filter: 'tags', param: 'tag', kept: 'Image' },
   ])(
     'leaves a selected $filter value out of the query in a category that does not list it',
     async ({ filter, param, kept }) => {
@@ -259,16 +259,16 @@ describe('useServerTemplateBrowse', () => {
         facets: {
           ...firstPage.facets,
           models: [{ value: 'Wan', count: 3 }],
-          tags: [{ value: 'Video', count: 3 }]
-        }
+          tags: [{ value: 'Video', count: 3 }],
+        },
       }
       vi.mocked(fetch).mockImplementation(async (request) =>
         Response.json(
           new URL(String(request), 'https://x').searchParams.get('category') ===
             'foundation-video'
             ? videoPage
-            : firstPage
-        )
+            : firstPage,
+        ),
       )
       const { input } = start()
       await vi.advanceTimersByTimeAsync(0)
@@ -287,13 +287,13 @@ describe('useServerTemplateBrowse', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       expect(requested().at(-1)?.getAll(param)).toEqual([kept])
-    }
+    },
   )
 
   describe('telemetry', () => {
     function answerFor(
       delays: Record<string, number>,
-      totals: Record<string, number>
+      totals: Record<string, number>,
     ) {
       vi.mocked(fetch).mockImplementation(async (request) => {
         const q =
@@ -321,8 +321,8 @@ describe('useServerTemplateBrowse', () => {
           q: 'wan',
           total: 5,
           scopeTotal: 9,
-          searchChanged: true
-        })
+          searchChanged: true,
+        }),
       )
     })
 
@@ -338,8 +338,8 @@ describe('useServerTemplateBrowse', () => {
         expect.objectContaining({
           models: ['Flux'],
           total: 2,
-          searchChanged: false
-        })
+          searchChanged: false,
+        }),
       )
     })
 
@@ -376,7 +376,7 @@ describe('useServerTemplateBrowse', () => {
 
     it.for<{ when: string; failAfterMs: number; handedOver: boolean }>([
       { when: 'after the search settled', failAfterMs: 2000, handedOver: true },
-      { when: 'before the search settled', failAfterMs: 0, handedOver: false }
+      { when: 'before the search settled', failAfterMs: 0, handedOver: false },
     ])(
       'hands an unanswered search to the static list only when the catalog fails $when',
       async ({ failAfterMs, handedOver }) => {
@@ -388,7 +388,7 @@ describe('useServerTemplateBrowse', () => {
         })
         vi.spyOn(
           useWorkflowTemplatesStore(),
-          'loadStaticTemplates'
+          'loadStaticTemplates',
         ).mockResolvedValue(undefined)
         const onAnswer = vi.fn()
         const onUnansweredFallback = vi.fn()
@@ -400,9 +400,9 @@ describe('useServerTemplateBrowse', () => {
 
         expect(onAnswer).not.toHaveBeenCalled()
         expect(onUnansweredFallback.mock.calls).toEqual(
-          handedOver ? [[{ searchChanged: true }]] : []
+          handedOver ? [[{ searchChanged: true }]] : [],
         )
-      }
+      },
     )
   })
 

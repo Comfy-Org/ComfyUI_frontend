@@ -55,7 +55,7 @@ const { t } = useI18n()
 const toast = useToast()
 
 const formattedExecutionTime = computed(() =>
-  executionTimeInSeconds ? formatDuration(executionTimeInSeconds * 1000) : ''
+  executionTimeInSeconds ? formatDuration(executionTimeInSeconds * 1000) : '',
 )
 
 async function copyJobId() {
@@ -63,11 +63,11 @@ async function copyJobId() {
     await navigator.clipboard.writeText(jobId)
     toast.success(t('mediaAsset.jobIdToast.copied'), {
       description: t('mediaAsset.jobIdToast.jobIdCopied'),
-      duration: 2000
+      duration: 2000,
     })
   } catch {
     toast.error(t('mediaAsset.jobIdToast.error'), {
-      description: t('mediaAsset.jobIdToast.jobIdCopyFailed')
+      description: t('mediaAsset.jobIdToast.jobIdCopyFailed'),
     })
   }
 }

@@ -1,19 +1,18 @@
+import type { Position, Size } from '@e2e/fixtures/types'
+import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import type { ExpectMatcherState, Locator } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
-import type { Position, Size } from '@e2e/fixtures/types'
 
 type Bounds = Position & Size
 
 function makeMatcher<T>(
   getValue: (node: NodeReference) => Promise<T> | T,
-  type: string
+  type: string,
 ) {
   return async function (
     this: ExpectMatcherState,
     node: NodeReference,
-    options?: { timeout?: number; intervals?: number[] }
+    options?: { timeout?: number; intervals?: number[] },
   ) {
     await expect(async () => {
       const value = await getValue(node)
@@ -25,7 +24,7 @@ function makeMatcher<T>(
     }).toPass({ timeout: 5000, ...options })
     return {
       pass: !this.isNot,
-      message: () => 'Node is ' + (this.isNot ? 'not ' : '') + type
+      message: () => 'Node is ' + (this.isNot ? 'not ' : '') + type,
     }
   }
 }
@@ -38,22 +37,23 @@ export const comfyExpect = expect.extend({
     await expect
       .poll(
         () => locator.evaluate((el) => el === document.activeElement),
-        options
+        options,
       )
       .toBe(!this.isNot)
 
     const isFocused = await locator.evaluate(
-      (el) => el === document.activeElement
+      (el) => el === document.activeElement,
     )
     return {
       pass: isFocused,
-      message: () => `Expected element to ${isFocused ? 'not ' : ''}be focused.`
+      message: () =>
+        `Expected element to ${isFocused ? 'not ' : ''}be focused.`,
     }
   },
   async toHaveBounds(
     locator: Locator,
     expected: Bounds,
-    { numDigits }: { numDigits?: number } = {}
+    { numDigits }: { numDigits?: number } = {},
   ) {
     const message = (box: object) =>
       `Bounds ${JSON.stringify(box)} should ${this.isNot ? 'not ' : ''}match ${JSON.stringify(expected)}`
@@ -73,5 +73,5 @@ export const comfyExpect = expect.extend({
     await expect(assertBounds).toPass({ timeout: 5000 })
     const box = await locator.boundingBox
     return { pass: !this.isNot, message: () => message(box) }
-  }
+  },
 })

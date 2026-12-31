@@ -16,8 +16,8 @@ describe('the budget refusal events', () => {
         reason: 'workspace_cap_exceeded',
         view: 'owner',
         has_reset_date: true,
-        can_set_budgets: false
-      }
+        can_set_budgets: false,
+      },
     ],
     [
       'billing.budget_refusal.viewed',
@@ -27,8 +27,8 @@ describe('the budget refusal events', () => {
         outcome: 'pending',
         reason: 'deployment_cap_exceeded',
         view: 'member',
-        has_reset_date: false
-      }
+        has_reset_date: false,
+      },
     ],
     [
       'billing.budget_refusal.other_budgets_expanded',
@@ -36,16 +36,16 @@ describe('the budget refusal events', () => {
         operation: 'budget_refusal',
         stage: 'other_budgets_expanded',
         outcome: 'pending',
-        reason: 'user_cap_exceeded'
-      }
+        reason: 'user_cap_exceeded',
+      },
     ],
     [
       'billing.budget_check_unavailable.viewed',
       {
         operation: 'budget_check_unavailable',
         stage: 'viewed',
-        outcome: 'pending'
-      }
+        outcome: 'pending',
+      },
     ],
     [
       'billing.budget_check_unavailable.retried',
@@ -53,15 +53,15 @@ describe('the budget refusal events', () => {
         operation: 'budget_check_unavailable',
         stage: 'retried',
         outcome: 'pending',
-        result: 'workflow_changed'
-      }
-    ]
+        result: 'workflow_changed',
+      },
+    ],
   ])('names %s and reports every field it carries', ([name, event]) => {
     expect(getBillingTelemetryEventName(event)).toBe(name)
     expect(Object.values(BILLING_TELEMETRY_EVENTS)).toContain(name)
     expect(getCloudAppBillingTelemetryEventPayload(event)).toStrictEqual({
       ...event,
-      billing_surface: 'cloud_app'
+      billing_surface: 'cloud_app',
     })
   })
 })

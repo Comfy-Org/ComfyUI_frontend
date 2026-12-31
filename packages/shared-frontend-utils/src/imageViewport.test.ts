@@ -6,7 +6,7 @@ import {
   imageToViewportPercent,
   panBy,
   viewportToImagePercent,
-  zoomAt
+  zoomAt,
 } from './imageViewport'
 
 const natural = { width: 2000, height: 1000 }
@@ -25,10 +25,10 @@ describe('image viewport', () => {
     const scaleBefore = fitScale(natural, viewport) * start.zoom
     const scaleAfter = fitScale(natural, viewport) * zoomed.zoom
     expect((anchor.x - zoomed.x) / scaleAfter).toBeCloseTo(
-      (anchor.x - start.x) / scaleBefore
+      (anchor.x - start.x) / scaleBefore,
     )
     expect((anchor.y - zoomed.y) / scaleAfter).toBeCloseTo(
-      (anchor.y - start.y) / scaleBefore
+      (anchor.y - start.y) / scaleBefore,
     )
   })
 
@@ -45,14 +45,14 @@ describe('image viewport', () => {
       4,
       { x: 500, y: 500 },
       natural,
-      viewport
+      viewport,
     )
     expect(panBy(zoomed, { x: 1e6, y: 1e6 }, natural, viewport)).toMatchObject({
       x: 0,
-      y: 0
+      y: 0,
     })
     expect(
-      panBy(zoomed, { x: -1e6, y: -1e6 }, natural, viewport)
+      panBy(zoomed, { x: -1e6, y: -1e6 }, natural, viewport),
     ).toMatchObject({ x: 1000 - 4000, y: 1000 - 2000 })
   })
 

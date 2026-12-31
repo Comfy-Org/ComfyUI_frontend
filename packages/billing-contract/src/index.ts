@@ -2,7 +2,7 @@ export type {
   BillingEnvironment,
   BillingIntent,
   BillingProduct,
-  BillingSource
+  BillingSource,
 } from './contract'
 export {
   BILLING_CONTRACT_VERSION,
@@ -12,18 +12,18 @@ export {
   billingIntentPath,
   isBillingIntent,
   isBillingProduct,
-  isBillingSource
+  isBillingSource,
 } from './contract'
 export type {
   BillingEntry,
   BillingEntryErrorCode,
-  BillingEntryResult
+  BillingEntryResult,
 } from './entryParser'
 export { parseBillingEntry } from './entryParser'
 export type {
   BillingEntryInput,
   BillingEntryUrlErrorCode,
-  BillingEntryUrlResult
+  BillingEntryUrlResult,
 } from './entryUrl'
 export type { EntryAutoTopUp } from './entryFields'
 export { ENTRY_PARAM_OPERATION } from './entryFields'
@@ -33,7 +33,7 @@ export type { ReturnTarget } from './returnTargets'
 export {
   RETURN_TARGETS,
   isReturnTarget,
-  resolveReturnTarget
+  resolveReturnTarget,
 } from './returnTargets'
 export type { BillingOutcome, BillingReturn, ReturnUrlInput } from './returnUrl'
 export { buildReturnUrl, parseReturnResult } from './returnUrl'

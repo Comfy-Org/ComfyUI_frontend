@@ -9,7 +9,7 @@ export const useLogSubscriptionStore = defineStore('logSubscription', () => {
   function setSubscribed(
     holder: symbol,
     enabled: boolean,
-    sendRequest = true
+    sendRequest = true,
   ): Promise<void> {
     if (enabled) holders.add(holder)
     else holders.delete(holder)

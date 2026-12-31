@@ -9,7 +9,7 @@ import { useEventListener } from '@vueuse/core'
 import {
   TooltipTrigger,
   injectTooltipProviderContext,
-  injectTooltipRootContext
+  injectTooltipRootContext,
 } from 'reka-ui'
 import { onBeforeUnmount, watch } from 'vue'
 
@@ -43,13 +43,13 @@ function isHeadingHidden(heading: HTMLElement) {
   if (right > heading.getBoundingClientRect().right) return true
   const y = (top + bottom) / 2
   return [left + 1, (left + right) / 2, right - 1].some((x) =>
-    isCoveredAt(heading, x, y)
+    isCoveredAt(heading, x, y),
   )
 }
 
 function syncHiddenHeading(scope: HTMLElement) {
   const heading = scope.querySelector<HTMLElement>(
-    '[data-node-tooltip-heading]'
+    '[data-node-tooltip-heading]',
   )
   if (!heading) return
   if (isHeadingHidden(heading)) {
@@ -62,7 +62,7 @@ function syncHiddenHeading(scope: HTMLElement) {
 function findTarget(event: Event): HTMLElement | null {
   if (!(event.target instanceof Element)) return null
   const found = event.target.closest<HTMLElement>(
-    '[data-node-tooltip]:not([data-node-tooltip=""]), [data-node-tooltip-title]:not([data-node-tooltip-title=""])'
+    '[data-node-tooltip]:not([data-node-tooltip=""]), [data-node-tooltip-title]:not([data-node-tooltip-title=""])',
   )
   return found && container?.contains(found) ? found : null
 }
@@ -85,7 +85,7 @@ watch(
     element.setAttribute('aria-describedby', rootContext.contentId)
     onCleanup(() => element.removeAttribute('aria-describedby'))
   },
-  { flush: 'sync' }
+  { flush: 'sync' },
 )
 
 useEventListener(
@@ -101,7 +101,7 @@ useEventListener(
     setTarget(next)
     rootContext.onTriggerEnter()
   },
-  { capture: true, passive: true }
+  { capture: true, passive: true },
 )
 useEventListener(
   () => container,
@@ -118,13 +118,13 @@ useEventListener(
       return
     syncHiddenHeading(scope)
   },
-  { capture: true, passive: true }
+  { capture: true, passive: true },
 )
 useEventListener(() => container, 'pointerleave', leave)
 useEventListener(() => container, 'pointerdown', close, { capture: true })
 useEventListener(() => container, 'click', close, { capture: true })
 useEventListener(() => container, 'wheel', close, {
   capture: true,
-  passive: true
+  passive: true,
 })
 </script>

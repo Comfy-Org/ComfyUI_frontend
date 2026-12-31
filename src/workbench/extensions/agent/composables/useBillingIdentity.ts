@@ -9,6 +9,6 @@ export function useBillingIdentity(): ComputedRef<string> {
   const teamWorkspaceStore = useTeamWorkspaceStore()
   return computed(
     () =>
-      `${resolvedUserInfo.value?.id ?? 'anonymous'}:${teamWorkspaceStore.workspaceId ?? 'none'}`
+      `${resolvedUserInfo.value?.id ?? 'anonymous'}:${teamWorkspaceStore.workspaceId ?? 'none'}`,
   )
 }

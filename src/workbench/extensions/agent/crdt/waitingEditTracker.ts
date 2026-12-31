@@ -25,7 +25,7 @@ const EMPTY: ReadonlySet<string> = new Set()
 
 export function createWaitingEditTracker({
   thresholdMs = WAITING_EDIT_THRESHOLD_MS,
-  now = Date.now
+  now = Date.now,
 }: WaitingEditTrackerOptions = {}): WaitingEditTracker {
   const pendingSince = new Map<string, number>()
   const waiting = shallowRef<ReadonlySet<string>>(EMPTY)
@@ -76,6 +76,6 @@ export function createWaitingEditTracker({
       clearTimer()
       pendingSince.clear()
       waiting.value = EMPTY
-    }
+    },
   }
 }

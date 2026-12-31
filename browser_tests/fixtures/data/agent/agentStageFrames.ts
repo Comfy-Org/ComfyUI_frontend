@@ -1,5 +1,4 @@
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
-
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 export const STAGE_FRAMES_WORKFLOW_ID = 'b3e7d9c1-0000-4000-8000-000000000947'
@@ -19,7 +18,7 @@ function note(id: number, pos: [number, number], text: string) {
     inputs: [],
     outputs: [],
     properties: {},
-    widgets_values: [text]
+    widgets_values: [text],
   }
 }
 
@@ -30,7 +29,7 @@ export const STAGE_FRAMES_TEMPLATE = {
     note(11, [0, 100], 'Load image'),
     note(12, [380, 100], 'Describe image'),
     note(21, [860, 100], 'Prompt from description'),
-    note(22, [1240, 100], 'Generate image')
+    note(22, [1240, 100], 'Generate image'),
   ],
   links: [],
   groups: [
@@ -40,7 +39,7 @@ export const STAGE_FRAMES_TEMPLATE = {
       bounding: [-20, 20, 740, 300],
       color: '#3f789e',
       font_size: 24,
-      flags: {}
+      flags: {},
     },
     {
       id: 2,
@@ -48,9 +47,9 @@ export const STAGE_FRAMES_TEMPLATE = {
       bounding: [840, 20, 740, 300],
       color: '#b58b2a',
       font_size: 24,
-      flags: {}
-    }
-  ]
+      flags: {},
+    },
+  ],
 }
 
 export const STAGE_FRAME_TITLES = STAGE_FRAMES_TEMPLATE.groups
@@ -60,11 +59,11 @@ export const STAGE_FRAME_TITLES = STAGE_FRAMES_TEMPLATE.groups
 export const STAGE_FRAME_IDLESS_TITLES = ['Stage 😀', 'Stage 😁']
 
 export const STAGE_FRAMES_CATALOG: WidgetCatalog = {
-  types: { MarkdownNote: { widget_order: ['text'] } }
+  types: { MarkdownNote: { widget_order: ['text'] } },
 }
 
 export const STAGE_FRAMES_INSERT_OPS: RecordedGraphOperation[] = [
-  { op: 'insert_workflow', workflow: STAGE_FRAMES_TEMPLATE }
+  { op: 'insert_workflow', workflow: STAGE_FRAMES_TEMPLATE },
 ]
 
 export const EXISTING_FRAME_TITLE = 'Existing node frame'
@@ -83,11 +82,11 @@ export const EXISTING_FRAME_INSERT_OPS: RecordedGraphOperation[] = [
           bounding: [-20, -60, 360, 280],
           color: '#3f789e',
           font_size: 24,
-          flags: {}
-        }
-      ]
-    }
-  }
+          flags: {},
+        },
+      ],
+    },
+  },
 ]
 
 /**
@@ -107,7 +106,7 @@ export const STAGE_FRAMES_INSERT_OPS_WITHOUT_GROUP_IDS: RecordedGraphOperation[]
             ...group
           } = STAGE_FRAMES_TEMPLATE.groups[0]
           return { ...group, title }
-        })
-      }
-    }
+        }),
+      },
+    },
   ]

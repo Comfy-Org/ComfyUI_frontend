@@ -3,7 +3,7 @@ import type { LocationQuery } from 'vue-router'
 import {
   capturePreservedQuery,
   clearPreservedQuery,
-  getPreservedQueryParam
+  getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 
@@ -17,7 +17,7 @@ export function isValidShareId(shareId: string): boolean {
 
 export function preserveLoggedOutShareAuthAttribution(
   query: LocationQuery,
-  isLoggedIn: boolean
+  isLoggedIn: boolean,
 ): void {
   if (isLoggedIn) return
 
@@ -27,7 +27,7 @@ export function preserveLoggedOutShareAuthAttribution(
   capturePreservedQuery(
     PRESERVED_QUERY_NAMESPACES.SHARE_AUTH,
     { [SHARE_QUERY_KEY]: shareId },
-    [SHARE_QUERY_KEY]
+    [SHARE_QUERY_KEY],
   )
 }
 
@@ -35,7 +35,7 @@ export function preserveLoggedOutShareAuthAttribution(
 export function takeShareAuthAttribution(): { share_id?: string } {
   const shareId = getPreservedQueryParam(
     PRESERVED_QUERY_NAMESPACES.SHARE_AUTH,
-    SHARE_QUERY_KEY
+    SHARE_QUERY_KEY,
   )
   if (!shareId) return {}
   clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SHARE_AUTH)

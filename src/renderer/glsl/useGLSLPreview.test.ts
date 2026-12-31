@@ -1,20 +1,20 @@
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick, ref, shallowRef } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
+import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 const mockRendererFactory = vi.hoisted(() => {
   const init = vi.fn(() => true)
@@ -48,7 +48,7 @@ const mockRendererFactory = vi.hoisted(() => {
         isContextLost,
         render,
         toBlob,
-        dispose
+        dispose,
       }
     },
     lastConfig,
@@ -64,18 +64,18 @@ const mockRendererFactory = vi.hoisted(() => {
     isContextLost,
     render,
     toBlob,
-    dispose
+    dispose,
   }
 })
 
 vi.mock<unknown>(import('@/renderer/glsl/useGLSLRenderer'), () => ({
   useGLSLRenderer: (config?: GLSLRendererConfig) =>
-    mockRendererFactory.create(config)
+    mockRendererFactory.create(config),
 }))
 
 vi.mock(import('@/utils/objectUrlUtil'), () => ({
   createSharedObjectUrl: () => 'blob:test',
-  releaseSharedObjectUrl: vi.fn()
+  releaseSharedObjectUrl: vi.fn(),
 }))
 
 function createMockNode(overrides: Record<string, unknown> = {}): LGraphNode {
@@ -88,12 +88,12 @@ function createMockNode(overrides: Record<string, unknown> = {}): LGraphNode {
     graph,
     getInputNode: vi.fn(() => null),
     isSubgraphNode: () => false,
-    ...overrides
+    ...overrides,
   })
 }
 
 function wrapNode(
-  node: LGraphNode | null
+  node: LGraphNode | null,
 ): MaybeRefOrGetter<LGraphNode | null> {
   return ref(node) as MaybeRefOrGetter<LGraphNode | null>
 }
@@ -104,19 +104,19 @@ function ensureImageBitmap(global: { ImageBitmap?: typeof ImageBitmap }): void {
 
 beforeEach(() => {
   vi.mocked(useWorkflowStore().nodeIdToNodeLocatorId).mockImplementation((id) =>
-    createNodeLocatorId(null, id)
+    createNodeLocatorId(null, id),
   )
   vi.mocked(useWorkflowStore().nodeToNodeLocatorId).mockImplementation((node) =>
-    createNodeLocatorId(null, node.id)
+    createNodeLocatorId(null, node.id),
   )
   vi.mocked(useNodeOutputStore().setNodePreviewsByNodeId).mockImplementation(
-    () => undefined
+    () => undefined,
   )
   vi.mocked(useNodeOutputStore().setNodePreviewsByLocatorId).mockImplementation(
-    () => undefined
+    () => undefined,
   )
   vi.mocked(useNodeOutputStore().revokePreviewsByLocatorId).mockImplementation(
-    () => undefined
+    () => undefined,
   )
   vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue(undefined)
 })
@@ -138,7 +138,7 @@ describe('useGLSLPreview', () => {
   it('does not activate before first execution', () => {
     const node = createMockNode()
     Object.keys(useNodeOutputStore().nodeOutputs).forEach(
-      (k) => delete useNodeOutputStore().nodeOutputs[k]
+      (k) => delete useNodeOutputStore().nodeOutputs[k],
     )
     const { isActive } = useGLSLPreview(wrapNode(node))
     expect(isActive.value).toBe(false)
@@ -147,7 +147,7 @@ describe('useGLSLPreview', () => {
   it('activates for GLSLShader nodes with execution output', () => {
     const node = createMockNode()
     useNodeOutputStore().nodeOutputs['1'] = {
-      images: [{ filename: 'test.png', subfolder: '', type: 'temp' }]
+      images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
     }
     const { isActive } = useGLSLPreview(wrapNode(node))
     expect(isActive.value).toBe(true)
@@ -173,12 +173,12 @@ describe('useGLSLPreview', () => {
   describe('autogrow config extraction', () => {
     async function triggerRender(node: LGraphNode) {
       useNodeOutputStore().nodeOutputs[String(node.id)] = {
-        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }]
+        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
       }
       const store = useWidgetValueStore()
       store.registerWidget(
         widgetId('test-graph-id', node.id, 'fragment_shader'),
-        { type: 'customtext', options: {}, value: 'void main() {}' }
+        { type: 'customtext', options: {}, value: 'void main() {}' },
       )
 
       const nodeRef = shallowRef<LGraphNode | null>(null)
@@ -199,7 +199,7 @@ describe('useGLSLPreview', () => {
         maxFloatUniforms: 20,
         maxIntUniforms: 20,
         maxBoolUniforms: 10,
-        maxCurves: 4
+        maxCurves: 4,
       })
     })
 
@@ -209,9 +209,9 @@ describe('useGLSLPreview', () => {
           autogrow: {
             images: { min: 1, max: 3 },
             floats: { min: 0, max: 8 },
-            ints: { min: 0, max: 4 }
-          }
-        }
+            ints: { min: 0, max: 4 },
+          },
+        },
       })
       await triggerRender(node)
 
@@ -220,7 +220,7 @@ describe('useGLSLPreview', () => {
         maxFloatUniforms: 8,
         maxIntUniforms: 4,
         maxBoolUniforms: 10,
-        maxCurves: 4
+        maxCurves: 4,
       })
     })
   })
@@ -228,12 +228,12 @@ describe('useGLSLPreview', () => {
   describe('render pipeline', () => {
     async function setupAndRender(node: LGraphNode) {
       useNodeOutputStore().nodeOutputs[String(node.id)] = {
-        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }]
+        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
       }
       const store = useWidgetValueStore()
       store.registerWidget(
         widgetId('test-graph-id', node.id, 'fragment_shader'),
-        { type: 'customtext', options: {}, value: 'void main() {}' }
+        { type: 'customtext', options: {}, value: 'void main() {}' },
       )
 
       const nodeRef = shallowRef<LGraphNode | null>(null)
@@ -254,7 +254,7 @@ describe('useGLSLPreview', () => {
       await setupAndRender(node)
 
       expect(mockRendererFactory.compileFragment).toHaveBeenCalledWith(
-        'void main() {}'
+        'void main() {}',
       )
       expect(mockRendererFactory.render).toHaveBeenCalled()
       expect(mockRendererFactory.toBlob).toHaveBeenCalled()
@@ -276,7 +276,7 @@ describe('useGLSLPreview', () => {
       delete useNodeOutputStore().nodeOutputs['1']
       await nextTick()
       useNodeOutputStore().nodeOutputs['1'] = {
-        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }]
+        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
       }
       await nextTick()
       vi.advanceTimersByTime(100)
@@ -289,16 +289,16 @@ describe('useGLSLPreview', () => {
     it('binds a resolved image to its original slot when an earlier slot is unresolved', async () => {
       const image1 = fromAny<HTMLImageElement, unknown>({
         naturalWidth: 64,
-        naturalHeight: 64
+        naturalHeight: 64,
       })
       const node = createMockNode({
         inputs: [
           { name: 'images.image0', link: 10 },
-          { name: 'images.image1', link: 11 }
+          { name: 'images.image1', link: 11 },
         ],
         getInputNode: vi.fn((slot: number) =>
-          slot === 1 ? fromAny({ imgs: [image1] }) : null
-        )
+          slot === 1 ? fromAny({ imgs: [image1] }) : null,
+        ),
       })
       await setupAndRender(node)
       for (let i = 0; i < 5; i++) await nextTick()
@@ -310,28 +310,28 @@ describe('useGLSLPreview', () => {
     it('clears a previously bound texture when its slot becomes unavailable while another still resolves', async () => {
       const img0 = fromAny<HTMLImageElement, unknown>({
         naturalWidth: 32,
-        naturalHeight: 32
+        naturalHeight: 32,
       })
       const img1 = fromAny<HTMLImageElement, unknown>({
         naturalWidth: 32,
-        naturalHeight: 32
+        naturalHeight: 32,
       })
       const up0 = { imgs: [img0] as unknown[] }
       const up1 = { imgs: [img1] as unknown[] }
       const node = createMockNode({
         inputs: [
           { name: 'images.image0', link: 10 },
-          { name: 'images.image1', link: 11 }
+          { name: 'images.image1', link: 11 },
         ],
-        getInputNode: vi.fn((slot: number) => fromAny(slot === 0 ? up0 : up1))
+        getInputNode: vi.fn((slot: number) => fromAny(slot === 0 ? up0 : up1)),
       })
       const store = useWidgetValueStore()
       store.registerWidget(
         widgetId('test-graph-id', node.id, 'fragment_shader'),
-        { type: 'customtext', options: {}, value: 'void main() {}' }
+        { type: 'customtext', options: {}, value: 'void main() {}' },
       )
       useNodeOutputStore().nodeOutputs['1'] = {
-        images: [{ filename: 'a.png', subfolder: '', type: 'temp' }]
+        images: [{ filename: 'a.png', subfolder: '', type: 'temp' }],
       }
 
       const nodeRef = shallowRef<LGraphNode | null>(null)
@@ -349,7 +349,7 @@ describe('useGLSLPreview', () => {
       delete useNodeOutputStore().nodeOutputs['1']
       await nextTick()
       useNodeOutputStore().nodeOutputs['1'] = {
-        images: [{ filename: 'a.png', subfolder: '', type: 'temp' }]
+        images: [{ filename: 'a.png', subfolder: '', type: 'temp' }],
       }
       await nextTick()
       vi.advanceTimersByTime(100)
@@ -359,7 +359,7 @@ describe('useGLSLPreview', () => {
       expect(mockRendererFactory.bindInputImage).toHaveBeenCalledWith(1, img1)
       expect(mockRendererFactory.bindInputImage).not.toHaveBeenCalledWith(
         0,
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -373,7 +373,7 @@ describe('useGLSLPreview', () => {
 
     it('renders a subgraph shader from a collapsed input with only a stored image URL', async () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'image', type: 'IMAGE' }]
+        inputs: [{ name: 'image', type: 'IMAGE' }],
       })
       const graph = subgraph.rootGraph
       const owner = createTestSubgraphNode(subgraph)
@@ -390,21 +390,21 @@ describe('useGLSLPreview', () => {
       subgraph.inputNode.slots[0].connect(input, shader)
       useWidgetValueStore().registerWidget(
         widgetId(graph.id, shader.id, 'fragment_shader'),
-        { type: 'customtext', options: {}, value: 'void main() {}' }
+        { type: 'customtext', options: {}, value: 'void main() {}' },
       )
       useNodeOutputStore().nodeOutputs[String(shader.id)] = {
-        images: [{ filename: 'shader.png', subfolder: '', type: 'temp' }]
+        images: [{ filename: 'shader.png', subfolder: '', type: 'temp' }],
       }
       vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation(
         (node) =>
-          node === upstream ? ['/api/view?filename=input.png'] : undefined
+          node === upstream ? ['/api/view?filename=input.png'] : undefined,
       )
       const image = document.createElement('img')
       vi.stubGlobal(
         'Image',
         vi.fn(function () {
           return image
-        })
+        }),
       )
       const preview = useGLSLPreview(shallowRef(shader))
       onTestFinished(preview.dispose)
@@ -418,7 +418,7 @@ describe('useGLSLPreview', () => {
       expect(mockRendererFactory.bindInputImage).toHaveBeenCalledWith(0, image)
       expect(useNodeOutputStore().setNodePreviewsByNodeId).toHaveBeenCalledWith(
         shader.id,
-        ['blob:test']
+        ['blob:test'],
       )
       expect(preview.hideExecutedOutput.value).toBe(true)
     })
@@ -441,10 +441,10 @@ describe('useGLSLPreview', () => {
 
       useWidgetValueStore().registerWidget(
         widgetId(graph.id, shader.id, 'fragment_shader'),
-        { type: 'customtext', options: {}, value: 'void main() {}' }
+        { type: 'customtext', options: {}, value: 'void main() {}' },
       )
       useNodeOutputStore().nodeOutputs[String(owner.id)] = {
-        images: [{ filename: 'shader.png', subfolder: '', type: 'temp' }]
+        images: [{ filename: 'shader.png', subfolder: '', type: 'temp' }],
       }
 
       const preview = useGLSLPreview(shallowRef(owner))
@@ -464,14 +464,14 @@ describe('useGLSLPreview', () => {
     it('revokes the live preview and reveals the executed output when the input is unavailable', async () => {
       const node = createMockNode({
         inputs: [{ name: 'images.image0', link: 10 }],
-        getInputNode: vi.fn(() => null)
+        getInputNode: vi.fn(() => null),
       })
       const { hideExecutedOutput } = await setupAndRender(node)
       for (let i = 0; i < 5; i++) await nextTick()
 
       expect(hideExecutedOutput.value).toBe(false)
       expect(
-        useNodeOutputStore().revokePreviewsByLocatorId
+        useNodeOutputStore().revokePreviewsByLocatorId,
       ).toHaveBeenCalledWith('1')
       expect(mockRendererFactory.compileFragment).not.toHaveBeenCalled()
     })
@@ -479,7 +479,7 @@ describe('useGLSLPreview', () => {
     it('sets lastError on compilation failure', async () => {
       mockRendererFactory.compileFragment.mockReturnValueOnce({
         success: false,
-        log: 'syntax error at line 5'
+        log: 'syntax error at line 5',
       })
 
       const node = createMockNode()
@@ -500,7 +500,7 @@ describe('useGLSLPreview', () => {
       const store = useWidgetValueStore()
       store.deleteWidget(widgetId('test-graph-id', node.id, 'fragment_shader'))
       useNodeOutputStore().nodeOutputs[String(node.id)] = {
-        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }]
+        images: [{ filename: 'test.png', subfolder: '', type: 'temp' }],
       }
 
       const nodeRef = shallowRef<LGraphNode | null>(null)
@@ -520,15 +520,15 @@ describe('useGLSLPreview', () => {
       store.registerWidget(widgetId('test-graph-id', node.id, 'size_mode'), {
         type: 'customtext',
         options: {},
-        value: 'custom'
+        value: 'custom',
       })
       store.registerWidget(
         widgetId('test-graph-id', node.id, 'size_mode.width'),
-        { type: 'customtext', options: {}, value: 800 }
+        { type: 'customtext', options: {}, value: 800 },
       )
       store.registerWidget(
         widgetId('test-graph-id', node.id, 'size_mode.height'),
-        { type: 'customtext', options: {}, value: 600 }
+        { type: 'customtext', options: {}, value: 600 },
       )
       await setupAndRender(node)
 
@@ -546,7 +546,7 @@ describe('useGLSLPreview', () => {
       store.registerWidget(widgetId('test-graph-id', node.id, 'size_mode'), {
         type: 'customtext',
         options: {},
-        value: 'from_input'
+        value: 'from_input',
       })
       await setupAndRender(node)
 

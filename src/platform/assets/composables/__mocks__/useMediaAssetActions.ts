@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+
 import type { useMediaAssetActions as realUseMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 
 type MediaAssetActions = ReturnType<typeof realUseMediaAssetActions>
@@ -16,9 +17,9 @@ const mediaAssetActions = vi.mockObject<MediaAssetActions>(
     openWorkflow: async () => false,
     openMultipleWorkflows: async () => {},
     exportWorkflow: async () => {},
-    exportMultipleWorkflows: async () => {}
+    exportMultipleWorkflows: async () => {},
   },
-  { spy: true }
+  { spy: true },
 )
 
 export const useMediaAssetActions = vi.fn(() => mediaAssetActions)

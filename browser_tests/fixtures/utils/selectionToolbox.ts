@@ -1,7 +1,6 @@
-import type { Locator } from '@playwright/test'
-
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { Locator } from '@playwright/test'
 
 /**
  * Opens the selection toolbox "More Options" menu and returns the menu
@@ -12,7 +11,7 @@ export async function openMoreOptions(comfyPage: ComfyPage): Promise<Locator> {
 
   const moreOptionsBtn = comfyPage.selectionToolbox.getByRole('button', {
     name: 'More Options',
-    exact: true
+    exact: true,
   })
   await expect(moreOptionsBtn).toBeVisible()
   await moreOptionsBtn.click()

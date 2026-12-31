@@ -9,6 +9,7 @@
     :is-loading
     :action-url
     :authentication-state
+    :reconciliation-operation-id
     :payment-cancelable
     :canceling-payment
     :cancel-payment-error
@@ -24,22 +25,22 @@
 
 <script setup lang="ts">
 import { CheckoutTransitionConfirm } from '@comfyorg/account-ui/billing/checkout'
+import type {
+  BillingAuthenticationState,
+  PreviewSubscribeResponse,
+} from '@comfyorg/billing-core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ProjectChangeNotice from '@/platform/billing/components/ProjectChangeNotice.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useCheckoutCopy } from '@/platform/billing/composables/useCheckoutCopy'
 import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { IngestSubscriptionTier } from '@/platform/billing/subscription/constants/tierPricing'
 import {
   getTierCredits,
-  toTierKey
+  toTierKey,
 } from '@/platform/billing/subscription/constants/tierPricing'
-import type {
-  BillingAuthenticationState,
-  PreviewSubscribeResponse
-} from '@comfyorg/billing-core'
-import { useCheckoutCopy } from '@/platform/billing/composables/useCheckoutCopy'
 
 const {
   previewData,
@@ -47,9 +48,10 @@ const {
   teamPlan = null,
   actionUrl = null,
   authenticationState = null,
+  reconciliationOperationId = null,
   paymentCancelable = false,
   cancelingPayment = false,
-  cancelPaymentError = null
+  cancelPaymentError = null,
 } = defineProps<{
   previewData: PreviewSubscribeResponse
   isLoading?: boolean
@@ -58,6 +60,7 @@ const {
   teamPlan?: TeamPlanSelection | null
   actionUrl?: string | null
   authenticationState?: BillingAuthenticationState | null
+  reconciliationOperationId?: string | null
   paymentCancelable?: boolean
   cancelingPayment?: boolean
   cancelPaymentError?: string | null
@@ -95,12 +98,12 @@ const plan = computed(() =>
   teamPlan
     ? {
         name: t('subscription.teamPlan.name'),
-        monthlyCredits: teamPlan.credits
+        monthlyCredits: teamPlan.credits,
       }
     : {
         name: formatTierName(previewData.new_plan.tier),
-        monthlyCredits: tierMonthlyCredits(previewData.new_plan.tier)
-      }
+        monthlyCredits: tierMonthlyCredits(previewData.new_plan.tier),
+      },
 )
 
 const currentTierName = computed(() => {

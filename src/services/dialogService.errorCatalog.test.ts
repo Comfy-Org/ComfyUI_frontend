@@ -1,3 +1,6 @@
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import type { PromptFailureResponse } from '@comfyorg/api-client/types'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import {
@@ -7,15 +10,12 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import { i18n, loadLocale } from '@/i18n'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import type { PromptFailureResponse } from '@comfyorg/api-client/types'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { app } from '@/scripts/app'
 import { useDialogStore } from '@/stores/dialogStore'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
@@ -29,13 +29,13 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isNightly: false,
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
-  useCopyToClipboard: () => ({ copyToClipboard: vi.fn(async () => true) })
+  useCopyToClipboard: () => ({ copyToClipboard: vi.fn(async () => true) }),
 }))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -51,9 +51,9 @@ beforeEach(() => {
       embedded_python: false,
       argv: ['main.py'],
       ram_total: 0,
-      ram_free: 0
+      ram_free: 0,
     },
-    devices: []
+    devices: [],
   })
   vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(new LGraph())
 })
@@ -63,7 +63,7 @@ function renderOpenedDialog() {
   assert.isDefined(dialog)
   return render(dialog.component, {
     props: dialog.contentProps,
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -72,35 +72,35 @@ function sam3ValidationResponse(): PromptFailureResponse {
     error: {
       type: 'prompt_outputs_failed_validation',
       message: 'Prompt outputs failed validation',
-      details: ''
+      details: '',
     },
     node_errors: {
       '6': nodeError(
         [
           validationError('return_type_mismatch', 'conditioning', {
             received_type: 'IMAGE',
-            input_config: ['CONDITIONING', {}]
+            input_config: ['CONDITIONING', {}],
           }),
-          validationError('required_input_missing', 'image')
+          validationError('required_input_missing', 'image'),
         ],
-        'SAM3_Detect'
+        'SAM3_Detect',
       ),
       '9': nodeError(
         [validationError('required_input_missing', 'mask')],
-        'SAM3_Detect'
-      )
-    }
+        'SAM3_Detect',
+      ),
+    },
   }
 }
 
 async function openHttpPromptError(payload: unknown) {
   vi.spyOn(app.api, 'fetchApi').mockResolvedValue(
-    new Response(JSON.stringify(payload), { status: 400 })
+    new Response(JSON.stringify(payload), { status: 400 }),
   )
   const error: unknown = await app.api
     .queuePrompt(0, {
       output: {},
-      workflow: zComfyWorkflow.parse(new LGraph().serialize())
+      workflow: zComfyWorkflow.parse(new LGraph().serialize()),
     })
     .catch((error: unknown) => error)
   assert.instanceOf(error, PromptExecutionError)
@@ -114,10 +114,10 @@ describe('legacy error dialog catalog', () => {
       node: {
         class_type: 'SAM3_Detect',
         errors: [
-          { type: 'required_input_missing', message: 'Missing', details: 42 }
-        ]
+          { type: 'required_input_missing', message: 'Missing', details: 42 },
+        ],
       },
-      expected: 'Missing: 42'
+      expected: 'Missing: 42',
     },
     {
       name: 'numeric input name',
@@ -128,11 +128,11 @@ describe('legacy error dialog catalog', () => {
             type: 'required_input_missing',
             message: 'Missing',
             details: '',
-            extra_info: { input_name: 42 }
-          }
-        ]
+            extra_info: { input_name: 42 },
+          },
+        ],
       },
-      expected: 'Required input slots have no connection feeding them.'
+      expected: 'Required input slots have no connection feeding them.',
     },
     {
       name: 'missing details',
@@ -142,17 +142,17 @@ describe('legacy error dialog catalog', () => {
           {
             type: 'required_input_missing',
             message: 'Missing',
-            extra_info: { input_name: 'image' }
-          }
-        ]
+            extra_info: { input_name: 'image' },
+          },
+        ],
       },
-      expected: 'SAM3_Detect (#6) is missing a required input: image'
+      expected: 'SAM3_Detect (#6) is missing a required input: image',
     },
     {
       name: 'null errors',
       node: { class_type: 'SAM3_Detect', errors: null },
-      expected: '"errors":null'
-    }
+      expected: '"errors":null',
+    },
   ])('shows HTTP diagnostics with $name', async ({ node, expected }) => {
     await openHttpPromptError({ node_errors: { '6': node } })
     renderOpenedDialog()
@@ -167,9 +167,9 @@ describe('legacy error dialog catalog', () => {
       open: (payload: unknown) =>
         useDialogService().showExecutionErrorDialog({
           exception_type: 'PromptValidationError',
-          exception_message: `Failed: ${JSON.stringify(payload)}`
-        })
-    }
+          exception_message: `Failed: ${JSON.stringify(payload)}`,
+        }),
+    },
   ])(
     'keeps usable node errors and original diagnostics from $source',
     async ({ open }) => {
@@ -178,33 +178,33 @@ describe('legacy error dialog catalog', () => {
         error: {
           type: 'prompt_outputs_failed_validation',
           message: 'Validation failed',
-          details: ''
+          details: '',
         },
         node_errors: {
           '3': {
             class_type: 'KSampler',
-            errors: [validationError('required_input_missing', 'model')]
+            errors: [validationError('required_input_missing', 'model')],
           },
-          '6': { class_type: 'SAM3_Detect', errors: null }
-        }
+          '6': { class_type: 'SAM3_Detect', errors: null },
+        },
       })
       renderOpenedDialog()
 
       expect(screen.getByTestId('error-dialog')).toHaveTextContent(
-        'KSampler (#3) is missing a required input: model'
+        'KSampler (#3) is missing a required input: model',
       )
       await user.click(screen.getByRole('button', { name: 'Show Report' }))
       expect(
-        await screen.findByText(/# ComfyUI Error Report/)
+        await screen.findByText(/# ComfyUI Error Report/),
       ).toHaveTextContent('"errors":null')
-    }
+    },
   )
 
   it.for([
     {
       source: 'HTTP prompt validation',
       open: (response: PromptFailureResponse) =>
-        useDialogService().showErrorDialog(new PromptExecutionError(response))
+        useDialogService().showErrorDialog(new PromptExecutionError(response)),
     },
     {
       source: 'cloud execution validation',
@@ -213,25 +213,25 @@ describe('legacy error dialog catalog', () => {
           exception_type: 'PromptValidationError',
           node_type: 'CloudProxy',
           node_id: '7',
-          exception_message: `Failed to send prompt request: 400: ${JSON.stringify(response)}`
-        })
-    }
+          exception_message: `Failed to send prompt request: 400: ${JSON.stringify(response)}`,
+        }),
+    },
   ])('explains every node input failure from $source', ({ open }) => {
     open(sam3ValidationResponse())
     renderOpenedDialog()
 
     expect(
-      screen.getByRole('heading', { name: 'Prompt validation failed' })
+      screen.getByRole('heading', { name: 'Prompt validation failed' }),
     ).toBeVisible()
     const dialog = screen.getByTestId('error-dialog')
     expect(dialog).toHaveTextContent(
-      "SAM3_Detect (#6)'s conditioning input expects CONDITIONING, but the connected output is IMAGE."
+      "SAM3_Detect (#6)'s conditioning input expects CONDITIONING, but the connected output is IMAGE.",
     )
     expect(dialog).toHaveTextContent(
-      'SAM3_Detect (#6) is missing a required input: image'
+      'SAM3_Detect (#6) is missing a required input: image',
     )
     expect(dialog).toHaveTextContent(
-      'SAM3_Detect (#9) is missing a required input: mask'
+      'SAM3_Detect (#9) is missing a required input: mask',
     )
     expect(dialog).not.toHaveTextContent('return_type_mismatch details')
   })
@@ -252,16 +252,16 @@ describe('legacy error dialog catalog', () => {
               type: 'required_input_missing',
               message: 'Required input is missing',
               details: 'mask',
-              extra_info: { input_name: 'mask' }
-            }
-          ]
-        }
-      }
+              extra_info: { input_name: 'mask' },
+            },
+          ],
+        },
+      },
     })
     renderOpenedDialog()
 
     expect(screen.getByTestId('error-dialog')).toHaveTextContent(
-      'SAM3_Detect (#9) is missing a required input: mask'
+      'SAM3_Detect (#9) is missing a required input: mask',
     )
   })
 
@@ -275,11 +275,11 @@ describe('legacy error dialog catalog', () => {
     await user.click(screen.getByRole('button', { name: 'Find Issues' }))
     expect(openWindow).toHaveBeenCalledWith(
       `https://github.com/comfyanonymous/ComfyUI/issues?q=${encodeURIComponent(error.toString() + ' is:issue')}`,
-      '_blank'
+      '_blank',
     )
     await user.click(screen.getByRole('button', { name: 'Show Report' }))
     expect(await screen.findByText(/# ComfyUI Error Report/)).toHaveTextContent(
-      /return_type_mismatch message: return_type_mismatch details/
+      /return_type_mismatch message: return_type_mismatch details/,
     )
   })
 
@@ -289,17 +289,17 @@ describe('legacy error dialog catalog', () => {
       node_errors: {
         '3': nodeError(
           [validationError('required_input_missing', 'model')],
-          'KSampler'
-        )
-      }
+          'KSampler',
+        ),
+      },
     })
     renderOpenedDialog()
 
     expect(
       screen.getByText(/KSampler \(#3\) is missing a required input: model/)
-        .textContent
+        .textContent,
     ).toBe(
-      'KSampler (#3) - model\nRequired input slots have no connection feeding them.\nKSampler (#3) is missing a required input: model'
+      'KSampler (#3) - model\nRequired input slots have no connection feeding them.\nKSampler (#3) is missing a required input: model',
     )
   })
 
@@ -310,27 +310,27 @@ describe('legacy error dialog catalog', () => {
         error: {
           type: 'custom_error',
           message: 'Custom failure',
-          details: 'Fix the custom input'
-        }
+          details: 'Fix the custom input',
+        },
       }),
-      expected: 'Custom failure: Fix the custom input'
+      expected: 'Custom failure: Fix the custom input',
     },
     {
       name: 'string prompt error',
       error: new PromptExecutionError({ error: 'Proxy unavailable' }),
-      expected: 'Proxy unavailable'
+      expected: 'Proxy unavailable',
     },
     {
       name: 'ordinary JavaScript error',
       error: new Error('Extension failed'),
-      expected: 'Error: Extension failed'
-    }
+      expected: 'Error: Extension failed',
+    },
   ])('preserves the message for $name', ({ error, expected }) => {
     useDialogService().showErrorDialog(error, { title: 'Original title' })
     renderOpenedDialog()
 
     expect(
-      screen.getByRole('heading', { name: 'Original title' })
+      screen.getByRole('heading', { name: 'Original title' }),
     ).toBeVisible()
     expect(screen.getByText(expected)).toBeVisible()
   })
@@ -342,14 +342,14 @@ describe('legacy error dialog catalog', () => {
       node_type: 'KSampler',
       title: 'KSampler',
       message:
-        'Not enough GPU memory. Try reducing image resolution or batch size and run again.'
+        'Not enough GPU memory. Try reducing image resolution or batch size and run again.',
     },
     {
       exception_type: 'CustomRuntimeError',
       exception_message: 'Custom runtime failure',
       title: 'Execution failed',
-      message: 'Node threw an error during execution.'
-    }
+      message: 'Node threw an error during execution.',
+    },
   ])('explains $exception_type and retains its diagnostics', (error) => {
     useDialogService().showExecutionErrorDialog(error)
     renderOpenedDialog()
@@ -357,7 +357,7 @@ describe('legacy error dialog catalog', () => {
     expect(screen.getByRole('heading', { name: error.title })).toBeVisible()
     expect(screen.getByTestId('error-dialog')).toHaveTextContent(error.message)
     expect(screen.getByTestId('error-dialog')).toHaveTextContent(
-      error.exception_message
+      error.exception_message,
     )
   })
 
@@ -369,20 +369,20 @@ describe('legacy error dialog catalog', () => {
         exception_type: 'RuntimeError',
         exception_message: 'Sampler failed',
         node_type: 'KSampler',
-        node_id: nodeId
+        node_id: nodeId,
       })
       renderOpenedDialog()
 
       expect(
         screen.getByRole('heading', {
-          name: `KSampler (#${nodeId})`
-        })
+          name: `KSampler (#${nodeId})`,
+        }),
       ).toBeVisible()
       await user.click(screen.getByRole('button', { name: 'Show Report' }))
       const report = await screen.findByText(/# ComfyUI Error Report/)
       expect(report).toHaveTextContent(`**Node ID:** ${nodeId}`)
       expect(report).toHaveTextContent('**Node Type:** KSampler')
-    }
+    },
   )
 
   it('updates catalog copy when the locale changes', async () => {
@@ -392,7 +392,7 @@ describe('legacy error dialog catalog', () => {
     })
     await loadLocale('ko')
     useDialogService().showErrorDialog(
-      new PromptExecutionError(sam3ValidationResponse())
+      new PromptExecutionError(sam3ValidationResponse()),
     )
     renderOpenedDialog()
 
@@ -400,8 +400,8 @@ describe('legacy error dialog catalog', () => {
 
     expect(
       await screen.findByText(
-        /SAM3_Detect \(#6\)에 필수 입력이 누락되었습니다: image/
-      )
+        /SAM3_Detect \(#6\)에 필수 입력이 누락되었습니다: image/,
+      ),
     ).toBeVisible()
   })
 
@@ -414,21 +414,21 @@ describe('legacy error dialog catalog', () => {
           class_type: 'SAM3_Detect',
           dependent_outputs: [],
           errors: [
-            { type: 'required_input_missing', message: 'Missing', details: 42 }
-          ]
-        }
-      }
-    }
+            { type: 'required_input_missing', message: 'Missing', details: 42 },
+          ],
+        },
+      },
+    },
   ])('preserves malformed embedded diagnostics: %j', (payload) => {
     const message = `Provider failed: ${JSON.stringify(payload)}`
     useDialogService().showExecutionErrorDialog({
       exception_type: 'RuntimeError',
-      exception_message: message
+      exception_message: message,
     })
     renderOpenedDialog()
 
     expect(
-      screen.getByRole('heading', { name: 'Execution failed' })
+      screen.getByRole('heading', { name: 'Execution failed' }),
     ).toBeVisible()
     expect(screen.getByTestId('error-dialog')).toHaveTextContent(message)
   })
@@ -438,14 +438,14 @@ describe('legacy error dialog catalog', () => {
     const message = 'Provider failed: {"error":"Bad input","node_errors":null}'
     useDialogService().showExecutionErrorDialog({
       exception_type: 'RuntimeError',
-      exception_message: message
+      exception_message: message,
     })
     renderOpenedDialog()
 
     expect(screen.getByTestId('error-dialog')).toHaveTextContent('Bad input')
     await user.click(screen.getByRole('button', { name: 'Show Report' }))
     expect(await screen.findByText(/# ComfyUI Error Report/)).toHaveTextContent(
-      message
+      message,
     )
   })
 
@@ -463,10 +463,10 @@ describe('legacy error dialog catalog', () => {
                   undefined,
                   {},
                   'Disabled',
-                  details
-                )
+                  details,
+                ),
               ],
-              'KlingImage2VideoNode'
+              'KlingImage2VideoNode',
             ),
             '2': nodeError(
               [
@@ -475,23 +475,23 @@ describe('legacy error dialog catalog', () => {
                   undefined,
                   {},
                   'Disabled',
-                  details
-                )
+                  details,
+                ),
               ],
-              'KlingImage2VideoNode'
-            )
-          }
-        })
+              'KlingImage2VideoNode',
+            ),
+          },
+        }),
       )
       renderOpenedDialog()
 
       expect(screen.getByTestId('error-dialog')).toHaveTextContent(
-        'KlingImage2VideoNode (#1)'
+        'KlingImage2VideoNode (#1)',
       )
       expect(screen.getByTestId('error-dialog')).toHaveTextContent(
-        'KlingImage2VideoNode (#2)'
+        'KlingImage2VideoNode (#2)',
       )
-    }
+    },
   )
 })
 
@@ -500,29 +500,29 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
   const REFUSALS = [
     {
       reason: 'manual_block',
-      body: 'This workspace has been blocked. Contact support.'
+      body: 'This workspace has been blocked. Contact support.',
     },
     {
       reason: 'workspace_cap_exceeded',
-      body: 'This workspace has reached its spending limit.'
+      body: 'This workspace has reached its spending limit.',
     },
     {
       reason: 'project_cap_exceeded',
-      body: 'This project has reached its spending limit.'
+      body: 'This project has reached its spending limit.',
     },
     {
       reason: 'user_cap_exceeded',
-      body: "You've reached your spending limit in this workspace."
-    }
+      body: "You've reached your spending limit in this workspace.",
+    },
   ]
 
   function openRefusal(
     reason: string,
-    { billingNewUxEnabled, isCloud }: Record<string, boolean>
+    { billingNewUxEnabled, isCloud }: Record<string, boolean>,
   ) {
     useRemoteConfigStore().acceptConfig(
       { billing_new_ux_enabled: billingNewUxEnabled },
-      false
+      false,
     )
     distribution.isCloud = isCloud
     onTestFinished(() => {
@@ -531,9 +531,9 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
     useDialogService().showErrorDialog(
       new PromptExecutionError({
         error: { type: 'PAYMENT_REQUIRED', message: CLOUD_MESSAGE, reason },
-        node_errors: {}
+        node_errors: {},
       }),
-      { title: 'Prompt Execution Error' }
+      { title: 'Prompt Execution Error' },
     )
     renderOpenedDialog()
   }
@@ -544,10 +544,10 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
       openRefusal(reason, { billingNewUxEnabled: true, isCloud: true })
 
       expect(
-        screen.getByRole('heading', { name: "Your workflow didn't run" })
+        screen.getByRole('heading', { name: "Your workflow didn't run" }),
       ).toBeVisible()
       expect(screen.getByText(body)).toBeVisible()
-    }
+    },
   )
 
   it.for(REFUSALS)(
@@ -556,19 +556,19 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
       openRefusal(reason, { billingNewUxEnabled: false, isCloud: true })
 
       expect(
-        screen.getByRole('heading', { name: 'Prompt Execution Error' })
+        screen.getByRole('heading', { name: 'Prompt Execution Error' }),
       ).toBeVisible()
       expect(screen.getByText(CLOUD_MESSAGE)).toBeVisible()
-    }
+    },
   )
 
   function openBudgetCapRefusal(workspaceBudgetsHardCapsEnabled: boolean) {
     useRemoteConfigStore().acceptConfig(
       {
         billing_new_ux_enabled: true,
-        workspace_budgets_hard_caps_enabled: workspaceBudgetsHardCapsEnabled
+        workspace_budgets_hard_caps_enabled: workspaceBudgetsHardCapsEnabled,
       },
-      false
+      false,
     )
     distribution.isCloud = true
     onTestFinished(() => {
@@ -581,12 +581,12 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
         error: {
           type: 'PAYMENT_REQUIRED',
           message: CLOUD_MESSAGE,
-          reason: 'budget_exceeded'
+          reason: 'budget_exceeded',
         },
         budget: { scope_kind: 'workspace', resets_at: '2026-12-15T12:00:00Z' },
-        node_errors: {}
+        node_errors: {},
       }),
-      { title: 'Prompt Execution Error' }
+      { title: 'Prompt Execution Error' },
     )
     renderOpenedDialog()
   }
@@ -595,12 +595,12 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
     openBudgetCapRefusal(true)
 
     expect(
-      screen.getByRole('heading', { name: "Your workflow didn't run" })
+      screen.getByRole('heading', { name: "Your workflow didn't run" }),
     ).toBeVisible()
     expect(
       screen.getByText(
-        /This workspace has used its budget for this month\. You can run again on Dec 15/
-      )
+        /This workspace has used its budget for this month\. You can run again on Dec 15/,
+      ),
     ).toBeVisible()
   })
 
@@ -608,7 +608,7 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
     openBudgetCapRefusal(false)
 
     expect(
-      screen.getByRole('heading', { name: 'Prompt Execution Error' })
+      screen.getByRole('heading', { name: 'Prompt Execution Error' }),
     ).toBeVisible()
     expect(screen.getByText(CLOUD_MESSAGE)).toBeVisible()
   })
@@ -617,7 +617,7 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
     openRefusal('manual_block', { billingNewUxEnabled: true, isCloud: false })
 
     expect(
-      screen.getByRole('heading', { name: 'Prompt Execution Error' })
+      screen.getByRole('heading', { name: 'Prompt Execution Error' }),
     ).toBeVisible()
     expect(screen.getByText(CLOUD_MESSAGE)).toBeVisible()
   })

@@ -8,7 +8,7 @@ interface ActiveReveal {
 
 const revealsByKind = {
   hover: new Map<RootGraphId, ActiveReveal>(),
-  drag: new Map<RootGraphId, ActiveReveal>()
+  drag: new Map<RootGraphId, ActiveReveal>(),
 } as const
 
 export type LinkRevealKind = keyof typeof revealsByKind
@@ -31,7 +31,7 @@ export function setRevealedLinks(
   rootGraphId: RootGraphId,
   linkIds: Iterable<LinkId>,
   owner: object,
-  kind: LinkRevealKind = 'hover'
+  kind: LinkRevealKind = 'hover',
 ): boolean {
   const next = new Set(linkIds)
   if (next.size === 0) return clearRevealedLinks(owner)
@@ -62,7 +62,7 @@ export function clearRootLinkReveals(rootGraphId: RootGraphId): boolean {
 
 export function isLinkRevealed(
   rootGraphId: RootGraphId,
-  linkId: LinkId
+  linkId: LinkId,
 ): boolean {
   return (
     allHiddenLinksRevealed ||

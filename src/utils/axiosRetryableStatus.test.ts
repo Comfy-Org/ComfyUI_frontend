@@ -1,20 +1,19 @@
+import type { RetryPolicy } from '@comfyorg/api-client/retryPolicy'
+import {
+  DEFAULT_RETRY_POLICY,
+  withSignInRefusalRetry,
+} from '@comfyorg/api-client/retryPolicy'
+import { clearStatusRetryBudget } from '@comfyorg/api-client/statusRetryTelemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   AxiosAdapter,
   AxiosResponse,
-  InternalAxiosRequestConfig
+  InternalAxiosRequestConfig,
 } from 'axios'
 import axios, { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { attachRetryableStatusRetry } from '@/utils/axiosRetryableStatus'
-import type { RetryPolicy } from '@comfyorg/api-client/retryPolicy'
-import {
-  DEFAULT_RETRY_POLICY,
-  withSignInRefusalRetry
-} from '@comfyorg/api-client/retryPolicy'
-import { clearStatusRetryBudget } from '@comfyorg/api-client/statusRetryTelemetry'
 
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -30,14 +29,14 @@ function scriptedAdapter(answers: ScriptedAnswer[]) {
     const {
       status,
       headers = {},
-      data = {}
+      data = {},
     } = answers[Math.min(call++, answers.length - 1)]
     const response: AxiosResponse = {
       data,
       status,
       statusText: String(status),
       headers,
-      config
+      config,
     }
     if (status < 400) return response
     throw new AxiosError(
@@ -45,7 +44,7 @@ function scriptedAdapter(answers: ScriptedAnswer[]) {
       AxiosError.ERR_BAD_RESPONSE,
       config,
       null,
-      response
+      response,
     )
   })
 }
@@ -72,7 +71,7 @@ describe('attachRetryableStatusRetry', () => {
     const { client, adapter } = makeClient([{ status: 503 }])
 
     await expect(client.get('https://api/x')).rejects.toMatchObject({
-      response: { status: 503 }
+      response: { status: 503 },
     })
     expect(adapter).toHaveBeenCalledTimes(DEFAULT_RETRY_POLICY.maxAttempts)
   })
@@ -81,7 +80,7 @@ describe('attachRetryableStatusRetry', () => {
     const { client, adapter } = makeClient([{ status }])
 
     await expect(client.get('https://api/x')).rejects.toMatchObject({
-      response: { status }
+      response: { status },
     })
     expect(adapter).toHaveBeenCalledTimes(1)
   })
@@ -92,10 +91,10 @@ describe('attachRetryableStatusRetry', () => {
       const { client, adapter } = makeClient([{ status: 503 }])
 
       await expect(
-        client.request({ url: 'https://api/x', method })
+        client.request({ url: 'https://api/x', method }),
       ).rejects.toMatchObject({ response: { status: 503 } })
       expect(adapter).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 
   describe('a write the sign-in check refused', () => {
@@ -107,7 +106,7 @@ describe('attachRetryableStatusRetry', () => {
 
     function refusal(
       message = AUTH_UNAVAILABLE,
-      headers: Record<string, string> = { 'retry-after': '5' }
+      headers: Record<string, string> = { 'retry-after': '5' },
     ): ScriptedAnswer {
       return { status: 503, headers, data: { code: 'unavailable', message } }
     }
@@ -115,11 +114,11 @@ describe('attachRetryableStatusRetry', () => {
     it('is sent once under the default policy', async () => {
       const { client, adapter, sleep } = makeClient([
         refusal(),
-        { status: 200 }
+        { status: 200 },
       ])
 
       await expect(client.post('https://api/x', {})).rejects.toMatchObject({
-        response: { status: 503 }
+        response: { status: 503 },
       })
       expect(adapter).toHaveBeenCalledTimes(1)
       expect(sleep).not.toHaveBeenCalled()
@@ -140,19 +139,19 @@ describe('attachRetryableStatusRetry', () => {
       async (method) => {
         const { client, adapter, sleep } = makeClient(
           [refusal(), { status: 200 }],
-          policy
+          policy,
         )
 
         const response = await client.request({
           url: 'https://api/x',
           method,
-          data: {}
+          data: {},
         })
 
         expect(response.status).toBe(200)
         expect(adapter).toHaveBeenCalledTimes(2)
         expect(sleep).toHaveBeenCalledExactlyOnceWith(5_250, undefined)
-      }
+      },
     )
 
     it('records the write it sent twice', async () => {
@@ -166,8 +165,8 @@ describe('attachRetryableStatusRetry', () => {
           method: 'POST',
           attempts: 2,
           final_status: 200,
-          outcome: 'recovered'
-        })
+          outcome: 'recovered',
+        }),
       )
     })
 
@@ -175,7 +174,7 @@ describe('attachRetryableStatusRetry', () => {
       const { client, adapter } = makeClient([refusal(), refusal()], policy)
 
       await expect(client.post('https://api/x', {})).rejects.toMatchObject({
-        response: { status: 503, data: { message: AUTH_UNAVAILABLE } }
+        response: { status: 503, data: { message: AUTH_UNAVAILABLE } },
       })
       expect(adapter).toHaveBeenCalledTimes(2)
     })
@@ -188,38 +187,38 @@ describe('attachRetryableStatusRetry', () => {
         {
           status: 503,
           headers: { 'retry-after': '5' },
-          data: 'Service Unavailable'
-        }
+          data: 'Service Unavailable',
+        },
       ],
       [
         'asks for a Retry-After past the cap',
-        refusal(AUTH_UNAVAILABLE, { 'retry-after': '3600' })
-      ]
+        refusal(AUTH_UNAVAILABLE, { 'retry-after': '3600' }),
+      ],
     ])(
       'does not send a POST again when the 503 %s',
       async ([_name, answer]) => {
         const { client, adapter, sleep } = makeClient(
           [answer, { status: 200 }],
-          policy
+          policy,
         )
 
         await expect(client.post('https://api/x', {})).rejects.toMatchObject({
-          response: { status: 503 }
+          response: { status: 503 },
         })
         expect(adapter).toHaveBeenCalledTimes(1)
         expect(sleep).not.toHaveBeenCalled()
         expect(tracked()).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('does not send a stream body again', async () => {
       const { client, adapter } = makeClient(
         [refusal(), { status: 200 }],
-        policy
+        policy,
       )
 
       await expect(
-        client.post('https://api/x', new ReadableStream<Uint8Array>())
+        client.post('https://api/x', new ReadableStream<Uint8Array>()),
       ).rejects.toMatchObject({ response: { status: 503 } })
       expect(adapter).toHaveBeenCalledTimes(1)
     })
@@ -228,7 +227,7 @@ describe('attachRetryableStatusRetry', () => {
       const { client, adapter } = makeClient([refusal()], policy)
 
       await expect(client.get('https://api/x')).rejects.toMatchObject({
-        response: { status: 503 }
+        response: { status: 503 },
       })
       expect(adapter).toHaveBeenCalledTimes(DEFAULT_RETRY_POLICY.maxAttempts)
     })
@@ -242,7 +241,7 @@ describe('attachRetryableStatusRetry', () => {
         policy,
         sleep: async () => {
           vi.setSystemTime(Date.now() + waitMs)
-        }
+        },
       })
       return { client, adapter }
     }
@@ -251,9 +250,9 @@ describe('attachRetryableStatusRetry', () => {
       const { client, adapter } = makeClientWhoseWaitTakes(7_000)
 
       await expect(
-        client.post('https://api/x', {}, { timeout: 6_000 })
+        client.post('https://api/x', {}, { timeout: 6_000 }),
       ).rejects.toMatchObject({
-        response: { status: 503, data: { message: AUTH_UNAVAILABLE } }
+        response: { status: 503, data: { message: AUTH_UNAVAILABLE } },
       })
       expect(adapter).toHaveBeenCalledOnce()
       expect(tracked()).toHaveBeenCalledExactlyOnceWith(
@@ -262,8 +261,8 @@ describe('attachRetryableStatusRetry', () => {
           method: 'POST',
           attempts: 1,
           final_status: 503,
-          outcome: 'timeout_budget'
-        })
+          outcome: 'timeout_budget',
+        }),
       )
     })
 
@@ -278,7 +277,7 @@ describe('attachRetryableStatusRetry', () => {
         sleep: async () => {
           controller.abort(timeout)
           throw timeout
-        }
+        },
       })
 
       await expect(
@@ -286,9 +285,9 @@ describe('attachRetryableStatusRetry', () => {
           'https://api.comfy.org/customers/balance',
           {},
           {
-            signal: controller.signal
-          }
-        )
+            signal: controller.signal,
+          },
+        ),
       ).rejects.toBeInstanceOf(axios.CanceledError)
 
       expect(adapter).toHaveBeenCalledOnce()
@@ -298,8 +297,8 @@ describe('attachRetryableStatusRetry', () => {
           method: 'POST',
           attempts: 1,
           final_status: 503,
-          outcome: 'timeout_budget'
-        })
+          outcome: 'timeout_budget',
+        }),
       )
     })
 
@@ -309,12 +308,12 @@ describe('attachRetryableStatusRetry', () => {
       const response = await client.post(
         'https://api/x',
         {},
-        { timeout: 6_000 }
+        { timeout: 6_000 },
       )
 
       expect(response.status).toBe(200)
       expect(adapter.mock.calls.map(([config]) => config.timeout)).toEqual([
-        6_000, 750
+        6_000, 750,
       ])
     })
 
@@ -337,7 +336,7 @@ describe('attachRetryableStatusRetry', () => {
   it('waits the Retry-After the server sent', async () => {
     const { client, sleep } = makeClient([
       { status: 429, headers: { 'retry-after': '2' } },
-      { status: 200 }
+      { status: 200 },
     ])
 
     await client.get('https://api/x')
@@ -347,11 +346,11 @@ describe('attachRetryableStatusRetry', () => {
 
   it('rejects without waiting when Retry-After is past the cap', async () => {
     const { client, adapter, sleep } = makeClient([
-      { status: 503, headers: { 'retry-after': '3600' } }
+      { status: 503, headers: { 'retry-after': '3600' } },
     ])
 
     await expect(client.get('https://api/x')).rejects.toMatchObject({
-      response: { status: 503 }
+      response: { status: 503 },
     })
     expect(adapter).toHaveBeenCalledTimes(1)
     expect(sleep).not.toHaveBeenCalled()
@@ -371,7 +370,7 @@ describe('attachRetryableStatusRetry', () => {
     const { client, adapter, sleep } = makeClient([{ status: 503 }])
 
     await expect(
-      client.get('https://api/x', { __skipStatusRetry: true })
+      client.get('https://api/x', { __skipStatusRetry: true }),
     ).rejects.toMatchObject({ response: { status: 503 } })
     expect(adapter).toHaveBeenCalledTimes(1)
     expect(sleep).not.toHaveBeenCalled()
@@ -382,7 +381,7 @@ describe('attachRetryableStatusRetry', () => {
     const requestAdapter = scriptedAdapter([{ status: 503 }, { status: 200 }])
 
     const response = await client.get('https://api/x', {
-      adapter: requestAdapter
+      adapter: requestAdapter,
     })
 
     expect(response.status).toBe(200)
@@ -398,7 +397,7 @@ describe('attachRetryableStatusRetry', () => {
     attachRetryableStatusRetry(client, { sleep })
 
     await expect(client.get('https://api/x')).rejects.toMatchObject({
-      response: { status: 503 }
+      response: { status: 503 },
     })
     expect(adapter).toHaveBeenCalledTimes(DEFAULT_RETRY_POLICY.maxAttempts)
   })
@@ -415,11 +414,11 @@ describe('attachRetryableStatusRetry', () => {
       vi.useFakeTimers()
       const { client, adapter } = makeTimedClient([
         { status: 503, headers: { 'retry-after': '1' } },
-        { status: 200 }
+        { status: 200 },
       ])
 
       await expect(
-        client.get('https://api/x', { timeout: 100 })
+        client.get('https://api/x', { timeout: 100 }),
       ).rejects.toMatchObject({ response: { status: 503 } })
 
       expect(adapter).toHaveBeenCalledTimes(1)
@@ -434,11 +433,11 @@ describe('attachRetryableStatusRetry', () => {
         random: () => 1,
         sleep: async () => {
           vi.setSystemTime(Date.now() + 5_000)
-        }
+        },
       })
 
       await expect(
-        client.get('https://api/x', { timeout: 1_000 })
+        client.get('https://api/x', { timeout: 1_000 }),
       ).rejects.toMatchObject({ response: { status: 503 } })
       expect(adapter).toHaveBeenCalledTimes(1)
     })
@@ -451,7 +450,7 @@ describe('attachRetryableStatusRetry', () => {
         random: () => 1,
         sleep: async () => {
           vi.setSystemTime(Date.now() + 100)
-        }
+        },
       })
 
       const error = await client
@@ -464,7 +463,7 @@ describe('attachRetryableStatusRetry', () => {
     it('reports an abort during the wait as a cancellation', async () => {
       vi.useFakeTimers()
       const { client } = makeTimedClient([
-        { status: 503, headers: { 'retry-after': '5' } }
+        { status: 503, headers: { 'retry-after': '5' } },
       ])
       const controller = new AbortController()
 
@@ -480,7 +479,7 @@ describe('attachRetryableStatusRetry', () => {
     it('reports a timeout signal fired during the wait as a cancellation, not a stale 503', async () => {
       vi.useFakeTimers()
       const { client, adapter } = makeTimedClient([
-        { status: 503, headers: { 'retry-after': '5' } }
+        { status: 503, headers: { 'retry-after': '5' } },
       ])
       const controller = new AbortController()
 
@@ -497,7 +496,7 @@ describe('attachRetryableStatusRetry', () => {
     it('reports a cancel token fired during the wait as a cancellation', async () => {
       vi.useFakeTimers()
       const { client } = makeTimedClient([
-        { status: 503, headers: { 'retry-after': '5' } }
+        { status: 503, headers: { 'retry-after': '5' } },
       ])
       const source = axios.CancelToken.source()
 
@@ -514,7 +513,7 @@ describe('attachRetryableStatusRetry', () => {
       vi.useFakeTimers()
       const { client, adapter } = makeTimedClient([
         { status: 503, headers: { 'retry-after': '1' } },
-        { status: 200 }
+        { status: 200 },
       ])
 
       const pending = client.get('https://api/x', { timeout: 5_000 })
@@ -522,7 +521,7 @@ describe('attachRetryableStatusRetry', () => {
 
       expect((await pending).status).toBe(200)
       expect(adapter.mock.calls.map(([config]) => config.timeout)).toEqual([
-        5_000, 3_750
+        5_000, 3_750,
       ])
     })
   })
@@ -534,7 +533,7 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
   beforeEach(() => clearStatusRetryBudget())
 
   function failThenThrow(
-    second: (config: InternalAxiosRequestConfig) => never
+    second: (config: InternalAxiosRequestConfig) => never,
   ) {
     return vi
       .fn<AxiosAdapter>()
@@ -544,7 +543,7 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
           AxiosError.ERR_BAD_RESPONSE,
           config,
           null,
-          { data: {}, status: 503, statusText: '503', headers: {}, config }
+          { data: {}, status: 503, statusText: '503', headers: {}, config },
         )
       })
       .mockImplementationOnce(async (config) => second(config))
@@ -554,7 +553,7 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
     const { client } = makeClient([{ status: 503 }, { status: 200 }])
 
     await client.get('/api/billing/balance', {
-      baseURL: 'https://cloud.comfy.org'
+      baseURL: 'https://cloud.comfy.org',
     })
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith({
@@ -564,7 +563,7 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
       route: '/billing/:resource',
       attempts: 2,
       final_status: 200,
-      outcome: 'recovered'
+      outcome: 'recovered',
     })
   })
 
@@ -572,20 +571,20 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
     [
       'spent its attempts',
       [{ status: 503 }],
-      { attempts: 3, final_status: 503, outcome: 'exhausted' }
+      { attempts: 3, final_status: 503, outcome: 'exhausted' },
     ],
     [
       'got a non-retryable error after a retry',
       [{ status: 503 }, { status: 404 }],
-      { attempts: 2, final_status: 404, outcome: 'failed' }
-    ]
+      { attempts: 2, final_status: 404, outcome: 'failed' },
+    ],
   ])('records a request that %s', async ([_name, answers, expected]) => {
     const { client } = makeClient(answers)
 
     await expect(client.get('https://api/x')).rejects.toBeDefined()
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining(expected)
+      expect.objectContaining(expected),
     )
   })
 
@@ -597,19 +596,19 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
       random: () => 1,
       sleep: async () => {
         vi.setSystemTime(Date.now() + 5_000)
-      }
+      },
     })
 
     await expect(
-      client.get('https://api/x', { timeout: 1_000 })
+      client.get('https://api/x', { timeout: 1_000 }),
     ).rejects.toBeDefined()
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         attempts: 1,
         final_status: 503,
-        outcome: 'timeout_budget'
-      })
+        outcome: 'timeout_budget',
+      }),
     )
   })
 
@@ -618,31 +617,31 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
       throw new AxiosError(
         'timeout of 60000ms exceeded',
         AxiosError.ECONNABORTED,
-        config
+        config,
       )
     })
     const client = axios.create({ adapter })
     attachRetryableStatusRetry(client, {
       sleep: async () => {},
-      random: () => 1
+      random: () => 1,
     })
 
     await expect(
-      client.get('https://api/x', { timeout: 60_000 })
+      client.get('https://api/x', { timeout: 60_000 }),
     ).rejects.toMatchObject({ code: AxiosError.ECONNABORTED })
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         attempts: 2,
         final_status: 503,
-        outcome: 'timeout_budget'
-      })
+        outcome: 'timeout_budget',
+      }),
     )
   })
 
   it.for([
     ['a cancellation error', AxiosError.ERR_CANCELED, 'canceled'],
-    ['a browser abort', AxiosError.ECONNABORTED, 'Request aborted']
+    ['a browser abort', AxiosError.ECONNABORTED, 'Request aborted'],
   ])(
     'records nothing when a retry ends in %s',
     async ([_name, code, message]) => {
@@ -652,13 +651,13 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
       const client = axios.create({ adapter })
       attachRetryableStatusRetry(client, {
         sleep: async () => {},
-        random: () => 1
+        random: () => 1,
       })
 
       await expect(client.get('https://api/x')).rejects.toMatchObject({ code })
 
       expect(tracked()).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('records a request whose own timeout signal fired while it waited to retry', async () => {
@@ -671,19 +670,19 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
       sleep: async () => {
         controller.abort(timeout)
         throw timeout
-      }
+      },
     })
 
     await expect(
-      client.get('https://api/x', { signal: controller.signal })
+      client.get('https://api/x', { signal: controller.signal }),
     ).rejects.toBeInstanceOf(axios.CanceledError)
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         attempts: 1,
         final_status: 503,
-        outcome: 'timeout_budget'
-      })
+        outcome: 'timeout_budget',
+      }),
     )
   })
 
@@ -694,7 +693,7 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
     const { client } = makeClient([{ status: 503 }, { status: 200 }])
 
     await expect(client.get('https://api/x')).resolves.toMatchObject({
-      status: 200
+      status: 200,
     })
   })
 
@@ -710,7 +709,7 @@ describe('attachRetryableStatusRetry status retry telemetry', () => {
     const { client } = makeClient([{ status: 503 }])
 
     await expect(
-      client.get('https://api/x', { __skipStatusRetry: true })
+      client.get('https://api/x', { __skipStatusRetry: true }),
     ).rejects.toBeDefined()
 
     expect(tracked()).not.toHaveBeenCalled()

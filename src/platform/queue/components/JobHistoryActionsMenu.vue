@@ -13,14 +13,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { isCloud } from '@/platform/distribution/types'
+import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -42,25 +42,25 @@ const items = computed<MenuItem[]>(() => [
     label: t('sideToolbar.queueProgressOverlay.dockedJobHistory'),
     icon: 'icon-[lucide--panel-left-close]',
     checked: isQueuePanelV2Enabled.value,
-    command: onToggleDockedJobHistory
+    command: onToggleDockedJobHistory,
   },
   {
     label: t('sideToolbar.queueProgressOverlay.showRunProgressBar'),
     icon: 'icon-[lucide--hourglass]',
     checked: isRunProgressBarEnabled.value,
-    command: onToggleRunProgressBar
+    command: onToggleRunProgressBar,
   },
   { separator: true, visible: !isCloud },
   {
     label: t('sideToolbar.queueProgressOverlay.clearHistory'),
     description: t(
-      'sideToolbar.queueProgressOverlay.clearHistoryMenuAssetsNote'
+      'sideToolbar.queueProgressOverlay.clearHistoryMenuAssetsNote',
     ),
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
     visible: !isCloud,
-    command: () => emit('clearHistory')
-  }
+    command: () => emit('clearHistory'),
+  },
 ])
 
 async function onToggleDockedJobHistory() {
@@ -71,7 +71,7 @@ async function onToggleDockedJobHistory() {
     if (isQueuePanelV2Enabled.value) {
       await settingStore.setMany({
         'Comfy.Queue.QPOV2': false,
-        'Comfy.Queue.History.Expanded': true
+        'Comfy.Queue.History.Expanded': true,
       })
       return
     }
@@ -83,11 +83,11 @@ async function onToggleDockedJobHistory() {
   }
 }
 
-async function onToggleRunProgressBar() {
+function onToggleRunProgressBar() {
   trackFeatureUsed()
-  await settingStore.set(
+  settingStore.setInBackground(
     'Comfy.Queue.ShowRunProgressBar',
-    !isRunProgressBarEnabled.value
+    !isRunProgressBarEnabled.value,
   )
 }
 </script>

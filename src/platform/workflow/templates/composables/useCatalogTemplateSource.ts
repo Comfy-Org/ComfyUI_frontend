@@ -7,7 +7,7 @@ import {
   catalogTemplatesUsageSource,
   catalogTemplatesEndpoint,
   fetchCatalogTemplatePage,
-  serverHasTemplateCatalog
+  serverHasTemplateCatalog,
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 
 const CATALOG_TEMPLATES_FLAG = 'catalog_templates_enabled'
@@ -64,7 +64,7 @@ async function retryCatalog(): Promise<void> {
     { limit: 1 },
     'en',
     new AbortController().signal,
-    RETRY_TIMEOUT_MS
+    RETRY_TIMEOUT_MS,
   )
   if (sessionSource !== 'static') return
   if (result.ok && result.value.items.length > 0) {
@@ -74,12 +74,13 @@ async function retryCatalog(): Promise<void> {
   scheduleRetry(
     !result.ok && result.failure.reason === 'http'
       ? result.failure.retryAfterMs
-      : undefined
+      : undefined,
   )
 }
 
 /** Follows the PostHog flag on Cloud. Start it before PostHog's first flag delivery. */
 export async function watchCatalogTemplatesFlag(): Promise<void> {
+  if (__DISTRIBUTION__ !== 'cloud') return
   if (!isCloud) return
   try {
     const { default: posthog } = await import('posthog-js')
@@ -92,7 +93,7 @@ export async function watchCatalogTemplatesFlag(): Promise<void> {
   } catch (error) {
     reportError(error, {
       errorType: 'failure_watching_catalog_templates_flag',
-      surface: 'platform'
+      surface: 'platform',
     })
   }
 }
@@ -115,7 +116,7 @@ export function useCatalogTemplateSource() {
       reportError(new Error('Catalog templates fell back to the static list'), {
         errorType: 'catalog_templates_fallback',
         surface: 'platform',
-        tags: { reason: failure.reason, http_status: failure.status }
+        tags: { reason: failure.reason, http_status: failure.status },
       })
       catalogAnswered = false
       scheduleRetry(failure.retryAfterMs)
@@ -151,6 +152,6 @@ export function useCatalogTemplateSource() {
     retryCatalog,
     attempt: () => catalogAttempt,
     endpointUrl: catalogTemplatesEndpoint(),
-    usageSource: catalogTemplatesUsageSource()
+    usageSource: catalogTemplatesUsageSource(),
   }
 }

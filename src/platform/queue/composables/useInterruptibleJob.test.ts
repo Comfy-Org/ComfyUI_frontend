@@ -13,7 +13,7 @@ import { useExecutionStore } from '@/stores/executionStore'
 function createJob(
   id: string,
   status: JobListItem['status'],
-  overrides: Partial<JobListItem> = {}
+  overrides: Partial<JobListItem> = {},
 ): TaskItemImpl {
   return new TaskItemImpl({
     id,
@@ -22,7 +22,7 @@ function createJob(
     outputs_count: 0,
     previewable_outputs_count: 0,
     priority: 1,
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -33,7 +33,7 @@ describe('useInterruptibleJob', () => {
 
   it('returns null when activeJobId is found only in pendingTasks with can_cancel false', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-      listProjectsByRole.editor
+      listProjectsByRole.editor,
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -44,7 +44,7 @@ describe('useInterruptibleJob', () => {
     executionStore.activeJobId = 'job-pending-other'
     queueStore.runningTasks = []
     queueStore.pendingTasks = [
-      createJob('job-pending-other', 'pending', { can_cancel: false })
+      createJob('job-pending-other', 'pending', { can_cancel: false }),
     ]
 
     const { interruptibleJobId, canInterrupt } = useInterruptibleJob()
@@ -55,7 +55,7 @@ describe('useInterruptibleJob', () => {
 
   it('keeps activeJobId when it is absent from runningTasks and pendingTasks', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-      listProjectsByRole.editor
+      listProjectsByRole.editor,
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -92,7 +92,7 @@ describe('useInterruptibleJob', () => {
     executionStore.activeJobId = 'job-pending-denied'
     queueStore.runningTasks = []
     queueStore.pendingTasks = [
-      createJob('job-pending-denied', 'pending', { can_cancel: false })
+      createJob('job-pending-denied', 'pending', { can_cancel: false }),
     ]
 
     const { interruptibleJobId, canInterrupt } = useInterruptibleJob()

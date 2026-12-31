@@ -1,10 +1,10 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 function reportedTypes(): (string | undefined)[] {
   return vi.mocked(reportError).mock.calls.map((call) => call[1].errorType)
@@ -24,7 +24,7 @@ function ignoreNameWrites(widget: { name: string }, name: string): void {
   Object.defineProperty(widget, 'name', {
     get: () => name,
     set: () => undefined,
-    configurable: true
+    configurable: true,
   })
 }
 
@@ -79,7 +79,7 @@ describe('unique-name refusal criterion', () => {
     const store = useWidgetValueStore()
     expect(store.getNodeWidgetIds(graph.id, node.id)).toEqual([
       widgetId(graph.id, node.id, 'seed'),
-      widgetId(graph.id, node.id, 'cfg')
+      widgetId(graph.id, node.id, 'cfg'),
     ])
 
     expect(node.widgets).toHaveLength(3)
@@ -106,7 +106,7 @@ describe('unique-name refusal criterion', () => {
 
     expect((node.widgets ?? []).map(({ name }) => name)).toEqual([
       'seed',
-      'seed#1'
+      'seed#1',
     ])
     expect(seed.value).toBe(1)
     expect(steps.value).toBe(2)
@@ -114,10 +114,10 @@ describe('unique-name refusal criterion', () => {
     steps.value = 222
     expect(seed.value).toBe(1)
     expect(store.getWidget(widgetId(graph.id, node.id, 'seed'))?.value).toBe(
-      222
+      222,
     )
     expect(store.getWidget(widgetId(graph.id, node.id, 'seed#1'))?.value).toBe(
-      1
+      1,
     )
   })
 
@@ -151,7 +151,7 @@ describe('unique-name refusal criterion', () => {
       value: 'seed',
       writable: false,
       configurable: false,
-      enumerable: true
+      enumerable: true,
     })
     node.addWidget('number', 'cfg', 3, () => undefined, {})
 
@@ -212,7 +212,7 @@ describe('unique-name refusal criterion', () => {
     Object.defineProperty(duplicate, 'name', {
       get: () => reportedName,
       set: () => undefined,
-      configurable: true
+      configurable: true,
     })
     graph.add(node)
 
@@ -259,7 +259,7 @@ describe('unique-name refusal criterion', () => {
 
     expect(store.getWidget(widgetId(graph.id, nodeA.id, 'seed'))?.value).toBe(7)
     expect(
-      store.getWidget(widgetId(graph.id, nodeA.id, 'seed#1'))
+      store.getWidget(widgetId(graph.id, nodeA.id, 'seed#1')),
     ).toBeUndefined()
     expect(aSeed.value).toBe(7)
   })
@@ -274,7 +274,7 @@ describe('unique-name refusal criterion', () => {
     Object.defineProperty(steps, 'name', {
       get: () => 'seed',
       set: () => undefined,
-      configurable: true
+      configurable: true,
     })
 
     node.addWidget('number', 'cfg', 3, () => undefined, {})
@@ -284,7 +284,7 @@ describe('unique-name refusal criterion', () => {
 
     node.addWidget('number', 'denoise', 4, () => undefined, {})
     node.widgets?.push(
-      node.addWidget('number', 'guidance', 5, () => undefined, {})
+      node.addWidget('number', 'guidance', 5, () => undefined, {}),
     )
 
     expect(reportedTypes()).toEqual(['failure_resolving_widget_duplicate_name'])
@@ -294,13 +294,13 @@ describe('unique-name refusal criterion', () => {
     Object.defineProperty(cfg, 'name', {
       get: () => 'seed',
       set: () => undefined,
-      configurable: true
+      configurable: true,
     })
     node.addWidget('number', 'eta', 6, () => undefined, {})
 
     expect(reportedTypes()).toEqual([
       'failure_resolving_widget_duplicate_name',
-      'failure_resolving_widget_duplicate_name'
+      'failure_resolving_widget_duplicate_name',
     ])
   })
 
@@ -313,7 +313,7 @@ describe('unique-name refusal criterion', () => {
     Object.defineProperty(stale, 'name', {
       value: 'other',
       writable: true,
-      configurable: true
+      configurable: true,
     })
 
     const added = node.addWidget('number', 'seed', 3, () => undefined, {})
@@ -338,7 +338,7 @@ describe('unique-name refusal criterion', () => {
     Object.defineProperty(steps, 'name', {
       get: () => 'seed',
       set: () => undefined,
-      configurable: true
+      configurable: true,
     })
 
     node.addWidget('number', 'cfg', 3, () => undefined, {})
@@ -359,7 +359,7 @@ describe('unique-name refusal criterion', () => {
       value: 'seed',
       writable: false,
       configurable: false,
-      enumerable: true
+      enumerable: true,
     })
 
     node.addWidget('number', 'cfg', 3, () => undefined, {})

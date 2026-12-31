@@ -16,7 +16,7 @@ function memoryStore(initial: DailyBudget | null = null): BudgetStore {
     read: () => value,
     write: (next) => {
       value = next
-    }
+    },
   }
 }
 
@@ -27,7 +27,7 @@ async function settle() {
 
 function setup(
   initial: string | null = null,
-  budget: DailyBudget | null = null
+  budget: DailyBudget | null = null,
 ) {
   const wanted = shallowRef<string | null>(initial)
   const locks = createTabLocalLocks()
@@ -39,20 +39,20 @@ function setup(
     (event) => {
       events.push(event)
     },
-    () => `id-${++id}`
+    () => `id-${++id}`,
   )
   const delivery = gateWhatsNewDelivery(wanted, {
     locks,
     store,
     tracker,
     today: () => DAY,
-    now: () => NOW
+    now: () => NOW,
   })
   const otherTabClaim = () =>
     claimPushedSlot(locks, store, {
       messageId: 'other',
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
   const kinds = () => events.map((event) => [event.kind, event.reason])
   return { wanted, store, delivery, otherTabClaim, kinds, events }
@@ -72,7 +72,7 @@ describe('gateWhatsNewDelivery', () => {
     expect(delivery.allowed.value).toBe('1.2.3')
     expect(events[0]).toMatchObject({
       kind: 'eligible',
-      messageId: whatsNewMessageId('1.2.3')
+      messageId: whatsNewMessageId('1.2.3'),
     })
     delivery.stop()
   })
@@ -86,27 +86,27 @@ describe('gateWhatsNewDelivery', () => {
 
     expect(store.read()).toEqual({
       day: DAY,
-      pushedMessageId: whatsNewMessageId('1.2.3')
+      pushedMessageId: whatsNewMessageId('1.2.3'),
     })
     expect(delivery.allowed.value).toBeNull()
     expect(kinds()).toEqual([
       ['eligible', undefined],
       ['shown', undefined],
-      ['dismissed', undefined]
+      ['dismissed', undefined],
     ])
   })
 
   it('stays hidden when another pushed message already used today', async () => {
     const { delivery, kinds } = setup('1.2.3', {
       day: DAY,
-      pushedMessageId: 'cms:news'
+      pushedMessageId: 'cms:news',
     })
     await settle()
 
     expect(delivery.allowed.value).toBeNull()
     expect(kinds()).toEqual([
       ['eligible', undefined],
-      ['deferred', 'budget_used']
+      ['deferred', 'budget_used'],
     ])
   })
 
@@ -121,7 +121,7 @@ describe('gateWhatsNewDelivery', () => {
     expect(delivery.allowed.value).toBeNull()
     expect(kinds()).toEqual([
       ['eligible', undefined],
-      ['collision', 'slot_held']
+      ['collision', 'slot_held'],
     ])
     if (other.claimed) other.claim.release()
   })

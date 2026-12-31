@@ -4,13 +4,13 @@ import type { Ref } from 'vue'
 
 import {
   locateSequenceTime,
-  sequenceStarts
+  sequenceStarts,
 } from '@/composables/videoConcat/videoSequence'
 
 export function useSequencePlayback(
   videoRef: Readonly<Ref<HTMLVideoElement | null>>,
   durations: Readonly<Ref<number[]>>,
-  playable: Readonly<Ref<boolean[]>>
+  playable: Readonly<Ref<boolean[]>>,
 ) {
   const index = ref(0)
   const clipTime = ref(0)
@@ -20,7 +20,7 @@ export function useSequencePlayback(
   const starts = computed(() => sequenceStarts(durations.value))
   const totalDuration = computed(() => sum(durations.value))
   const currentTime = computed(
-    () => (starts.value[index.value] ?? 0) + clipTime.value
+    () => (starts.value[index.value] ?? 0) + clipTime.value,
   )
 
   function startVideo(video: HTMLVideoElement) {
@@ -51,7 +51,7 @@ export function useSequencePlayback(
 
   function playableIndexAfter(clipIndex: number): number | undefined {
     const next = playable.value.findIndex(
-      (canPlay, candidate) => canPlay && candidate > clipIndex
+      (canPlay, candidate) => canPlay && candidate > clipIndex,
     )
     return next === -1 ? undefined : next
   }
@@ -116,6 +116,6 @@ export function useSequencePlayback(
     reset,
     handleLoadedMetadata,
     handleTimeUpdate,
-    handleEnded: advance
+    handleEnded: advance,
   }
 }

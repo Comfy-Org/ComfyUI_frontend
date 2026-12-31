@@ -7,7 +7,7 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 
 import {
   disableDirectiveFindings,
-  proposedContent
+  proposedContent,
 } from './server-fact-write-guard'
 
 const SCRIPT = path.join(import.meta.dirname, 'server-fact-write-guard.ts')
@@ -17,14 +17,14 @@ const BROKEN_CONFIG = path.join(import.meta.dirname, 'missing.oxlintrc.json')
 const panelSource = [
   'const { canInviteMembers } = useBillingCapabilities()',
   'const canInvite = computed(() => canInviteMembers.value)',
-  ''
+  '',
 ].join('\n')
 
 const panelWithFinding = [
   'const { canInviteMembers } = useBillingCapabilities()',
   '// invite gate',
   'const canInvite = computed(() => canInviteMembers.value || isOwner.value)',
-  ''
+  '',
 ].join('\n')
 
 function repoWith(files: Record<string, string>): string {
@@ -42,21 +42,21 @@ function runGuard(
   root: string,
   toolName: string,
   toolInput: Record<string, unknown>,
-  env: Record<string, string> = {}
+  env: Record<string, string> = {},
 ) {
   const event = {
     tool_name: toolName,
     cwd: root,
     tool_input: {
       ...toolInput,
-      file_path: path.join(root, String(toolInput.file_path))
-    }
+      file_path: path.join(root, String(toolInput.file_path)),
+    },
   }
   return spawnSync(process.execPath, ['--import', 'tsx', SCRIPT], {
     cwd: path.resolve(import.meta.dirname, '../..'),
     input: JSON.stringify(event),
     encoding: 'utf8',
-    env: { ...process.env, ...env }
+    env: { ...process.env, ...env },
   })
 }
 
@@ -67,7 +67,7 @@ describe('proposedContent', () => {
       string,
       Record<string, unknown>,
       string | undefined,
-      string | undefined
+      string | undefined,
     ]
   >([
     ['Write replaces the file', 'Write', { content: 'b' }, 'a', 'b'],
@@ -77,35 +77,35 @@ describe('proposedContent', () => {
       'Edit',
       { old_string: 'x', new_string: '$&y' },
       'a x b',
-      'a $&y b'
+      'a $&y b',
     ],
     [
       'Edit with replace_all replaces every match',
       'Edit',
       { old_string: 'x', new_string: 'y', replace_all: true },
       'x x',
-      'y y'
+      'y y',
     ],
     [
       'Edit refuses an ambiguous match',
       'Edit',
       { old_string: 'x', new_string: 'y' },
       'x x',
-      undefined
+      undefined,
     ],
     [
       'Edit refuses a missing match',
       'Edit',
       { old_string: 'z', new_string: 'y' },
       'x',
-      undefined
+      undefined,
     ],
     [
       'Edit with an empty old_string creates a file',
       'Edit',
       { old_string: '', new_string: 'new' },
       undefined,
-      'new'
+      'new',
     ],
     [
       'MultiEdit applies edits in order',
@@ -113,11 +113,11 @@ describe('proposedContent', () => {
       {
         edits: [
           { old_string: 'a', new_string: 'b' },
-          { old_string: 'b c', new_string: 'd' }
-        ]
+          { old_string: 'b c', new_string: 'd' },
+        ],
       },
       'a c',
-      'd'
+      'd',
     ],
     [
       'MultiEdit refuses when any edit misses',
@@ -125,12 +125,12 @@ describe('proposedContent', () => {
       {
         edits: [
           { old_string: 'a', new_string: 'b' },
-          { old_string: 'a', new_string: 'c' }
-        ]
+          { old_string: 'a', new_string: 'c' },
+        ],
       },
       'a',
-      undefined
-    ]
+      undefined,
+    ],
   ])('%s', ([, toolName, input, before, expected]) => {
     expect(proposedContent(toolName, input, before)).toBe(expected)
   })
@@ -141,27 +141,27 @@ describe('disableDirectiveFindings', () => {
     [
       'a next-line disable naming a server-fact rule',
       '// oxlint-disable-next-line comfy/no-capability-recombination',
-      [1]
+      [1],
     ],
     [
       'an eslint block disable naming a server-fact rule',
       '/* eslint-disable comfy/no-server-fact-literals */',
-      [1]
+      [1],
     ],
     [
       'a bare disable that turns off every rule',
       '// eslint-disable-next-line',
-      [1]
+      [1],
     ],
     [
       'a disable for an unrelated rule',
       '// oxlint-disable-next-line no-console -- logging',
-      []
+      [],
     ],
-    ['ordinary code', 'const a = 1', []]
+    ['ordinary code', 'const a = 1', []],
   ])('reports %s', ([, line, expected]) => {
     const findings = disableDirectiveFindings(PANEL, `${line}\n`, [
-      { kind: 'added', start: 1, end: 1 }
+      { kind: 'added', start: 1, end: 1 },
     ])
 
     expect(findings.map(({ line }) => line)).toEqual(expected)
@@ -173,8 +173,8 @@ describe('disableDirectiveFindings', () => {
 
     expect(
       disableDirectiveFindings(PANEL, text, [
-        { kind: 'added', start: 2, end: 2 }
-      ])
+        { kind: 'added', start: 2, end: 2 },
+      ]),
     ).toEqual([])
   })
 })
@@ -186,12 +186,12 @@ describe('server-fact-write-guard hook', () => {
     const result = runGuard(root, 'Edit', {
       file_path: PANEL,
       old_string: 'canInviteMembers.value)',
-      new_string: 'canInviteMembers.value || isPlanEnded.value)'
+      new_string: 'canInviteMembers.value || isPlanEnded.value)',
     })
 
     expect(result.status).toBe(2)
     expect(result.stderr).toContain(
-      `server-fact: ${PANEL}:2 A server capability is combined with other state through \`||\`.`
+      `server-fact: ${PANEL}:2 A server capability is combined with other state through \`||\`.`,
     )
     expect(result.stderr).toContain("pendingServerFact('BE-xxxx', ...)")
   })
@@ -203,7 +203,7 @@ describe('server-fact-write-guard hook', () => {
       file_path: PANEL,
       old_string: 'const canInvite',
       new_string:
-        '// oxlint-disable-next-line comfy/no-capability-recombination\nconst canInvite'
+        '// oxlint-disable-next-line comfy/no-capability-recombination\nconst canInvite',
     })
 
     expect(result.status).toBe(2)
@@ -216,18 +216,18 @@ describe('server-fact-write-guard hook', () => {
     const result = runGuard(root, 'Edit', {
       file_path: PANEL,
       old_string: '// invite gate',
-      new_string: '// invite gate for the members panel'
+      new_string: '// invite gate for the members panel',
     })
 
     expect({ status: result.status, stderr: result.stderr }).toEqual({
       status: 0,
-      stderr: ''
+      stderr: '',
     })
   })
 
   it.for([
     ['a test file', 'src/platform/workspace/composables/usePanel.test.ts'],
-    ['a path outside src', 'browser_tests/fixtures/panel.ts']
+    ['a path outside src', 'browser_tests/fixtures/panel.ts'],
   ])('allows %s without linting it', ([, file]) => {
     const root = repoWith({ [file]: panelSource })
 
@@ -237,14 +237,14 @@ describe('server-fact-write-guard hook', () => {
       {
         file_path: file,
         old_string: 'canInviteMembers.value)',
-        new_string: 'canInviteMembers.value || isPlanEnded.value)'
+        new_string: 'canInviteMembers.value || isPlanEnded.value)',
       },
-      { SERVER_FACT_OXLINT_CONFIG: BROKEN_CONFIG }
+      { SERVER_FACT_OXLINT_CONFIG: BROKEN_CONFIG },
     )
 
     expect({ status: result.status, stderr: result.stderr }).toEqual({
       status: 0,
-      stderr: ''
+      stderr: '',
     })
   })
 
@@ -255,12 +255,12 @@ describe('server-fact-write-guard hook', () => {
       root,
       'Edit',
       { file_path: PANEL, old_string: 'not in file', new_string: 'x || y' },
-      { SERVER_FACT_OXLINT_CONFIG: BROKEN_CONFIG }
+      { SERVER_FACT_OXLINT_CONFIG: BROKEN_CONFIG },
     )
 
     expect({ status: result.status, stderr: result.stderr }).toEqual({
       status: 0,
-      stderr: ''
+      stderr: '',
     })
   })
 
@@ -273,14 +273,14 @@ describe('server-fact-write-guard hook', () => {
       {
         file_path: PANEL,
         old_string: 'canInviteMembers.value)',
-        new_string: 'canInviteMembers.value || isPlanEnded.value)'
+        new_string: 'canInviteMembers.value || isPlanEnded.value)',
       },
-      { SERVER_FACT_OXLINT_CONFIG: BROKEN_CONFIG }
+      { SERVER_FACT_OXLINT_CONFIG: BROKEN_CONFIG },
     )
 
     expect(result.status).toBe(0)
     expect(result.stderr).toMatch(
-      /^server-fact guard skipped \(.+\): oxlint did not produce a report/
+      /^server-fact guard skipped \(.+\): oxlint did not produce a report/,
     )
   })
 })

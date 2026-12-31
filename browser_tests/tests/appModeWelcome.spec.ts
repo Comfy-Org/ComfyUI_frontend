@@ -1,15 +1,15 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('App mode welcome states', { tag: '@ui' }, () => {
   test.use({
-    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true }
+    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true },
   })
 
   test('Empty workflow text is visible when no nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.nodeOps.clearGraph()
     await comfyPage.appMode.toggleAppMode()
@@ -20,7 +20,7 @@ test.describe('App mode welcome states', { tag: '@ui' }, () => {
   })
 
   test('Build app button is visible when no outputs selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.appMode.toggleAppMode()
 
@@ -30,7 +30,7 @@ test.describe('App mode welcome states', { tag: '@ui' }, () => {
   })
 
   test('Empty workflow and build app are hidden when app has outputs', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.appMode.enterAppModeWithInputs([['3', 'seed']])
 
@@ -60,7 +60,7 @@ test.describe('App mode welcome states', { tag: '@ui' }, () => {
   })
 
   test('Empty workflow dialog blocks entering builder on an empty graph', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
 
@@ -78,7 +78,7 @@ test.describe('App mode welcome states', { tag: '@ui' }, () => {
   })
 
   test('Empty workflow dialog "Load template" opens the template selector', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
 

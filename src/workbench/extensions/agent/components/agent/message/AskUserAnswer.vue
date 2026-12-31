@@ -23,8 +23,8 @@ const answers = computed(() => {
         t(
           'agent.askUser.otherAnswer',
           { text: resolution.otherText },
-          { escapeParameter: false }
-        )
+          { escapeParameter: false },
+        ),
       ]
     : chosen
 })
@@ -33,7 +33,7 @@ const STATUS_TEXT: Record<AskUserResolution['status'], string> = {
   answered: 'agent.askUser.answered',
   closed: 'agent.askUser.closed',
   retired: 'agent.askUser.retired',
-  unconfirmed: 'agent.askUser.unconfirmed'
+  unconfirmed: 'agent.askUser.unconfirmed',
 }
 </script>
 

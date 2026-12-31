@@ -5,7 +5,7 @@
       cn(
         WidgetInputBaseClass,
         'flex w-full items-center justify-center gap-2 px-2',
-        useWidgetHeight()
+        useWidgetHeight(),
       )
     "
     :data-widget-name="widgetName(widgetId)"
@@ -23,22 +23,22 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetResolutionPreviewOptions } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
-import type { IWidgetResolutionPreviewOptions } from '@comfyorg/graph-model/widgets'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetHeight } from '@/types/widgetTypes'
 import { resolveNode } from '@/utils/litegraphUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { WidgetInputBaseClass } from './layout'
 
@@ -48,14 +48,14 @@ const { widgetId, nodeId } = defineProps<{
 }>()
 
 const options = computed<IWidgetResolutionPreviewOptions>(() =>
-  widgetOptions(widgetId)
+  widgetOptions(widgetId),
 )
 
 const { t } = useI18n()
 const widgetValueStore = useWidgetValueStore()
 
 const hostNode = useLiveGraphNode(() =>
-  nodeId === undefined ? undefined : resolveNode(nodeId)
+  nodeId === undefined ? undefined : resolveNode(nodeId),
 )
 
 function siblingValue(name: string): unknown {
@@ -105,8 +105,8 @@ const resolution = computed(() => {
     width,
     height,
     mpLabel: t('g.megapixelsValue', {
-      count: ((width * height) / (1024 * 1024)).toFixed(2)
-    })
+      count: ((width * height) / (1024 * 1024)).toFixed(2),
+    }),
   }
 })
 </script>

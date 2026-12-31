@@ -12,7 +12,7 @@ import {
   listReplayCases,
   promptAgentReplayOptions,
   runAgentReplay,
-  specExists
+  specExists,
 } from './agentReplay'
 
 describe('agentReplayInvocation', () => {
@@ -23,11 +23,11 @@ describe('agentReplayInvocation', () => {
       'playwright',
       'test',
       'agentConversation',
-      '--project=cloud'
+      '--project=cloud',
     ])
     expect(env).toEqual({
       PLAYWRIGHT_TEST_URL: 'http://localhost:5173',
-      DISTRIBUTION: 'cloud'
+      DISTRIBUTION: 'cloud',
     })
   })
 
@@ -36,12 +36,12 @@ describe('agentReplayInvocation', () => {
       caseId: 'agent-rec-add-set-delete',
       headed: true,
       video: true,
-      url: 'http://127.0.0.1:6207'
+      url: 'http://127.0.0.1:6207',
     })
     expect(args.slice(-3)).toEqual([
       '-g',
       '(^|\\s)recorded agent-rec-add-set-delete(\\s|$)',
-      '--headed'
+      '--headed',
     ])
     const grep = new RegExp(args.at(-2)!)
     const title = (caseId: string) =>
@@ -57,7 +57,7 @@ describe('agentReplayInvocation', () => {
   it('replays one recording through another spec', () => {
     const { args } = agentReplayInvocation({
       caseId: 'agent-rec-batched-ops',
-      spec: 'browser_tests/tests/agent/agentLayoutReplay.spec.ts'
+      spec: 'browser_tests/tests/agent/agentLayoutReplay.spec.ts',
     })
     expect(args).toEqual([
       'exec',
@@ -66,7 +66,7 @@ describe('agentReplayInvocation', () => {
       'browser_tests/tests/agent/agentLayoutReplay.spec.ts',
       '--project=cloud',
       '-g',
-      '(^|\\s)recorded agent-rec-batched-ops(\\s|$)'
+      '(^|\\s)recorded agent-rec-batched-ops(\\s|$)',
     ])
   })
 })
@@ -83,7 +83,7 @@ describe('specExists', () => {
       writeFileSync(join(root, 'browser_tests/tests/agent/a.spec.ts'), '')
       expect(specExists('browser_tests/tests/agent/a.spec.ts', root)).toBe(true)
       expect(specExists('browser_tests/tests/agent/b.spec.ts', root)).toBe(
-        false
+        false,
       )
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -103,7 +103,7 @@ describe('specExists', () => {
 
   it('rejects a backslash path on no disk, the separator Windows writes', () => {
     expect(
-      specExists('browser_tests\\tests\\agent\\gone.spec.ts', '/nowhere')
+      specExists('browser_tests\\tests\\agent\\gone.spec.ts', '/nowhere'),
     ).toBe(false)
   })
 })
@@ -116,11 +116,11 @@ describe('runAgentReplay', () => {
       'pnpm',
       expect.arrayContaining([
         '-g',
-        '(^|\\s)recorded agent-rec-add-set-delete(\\s|$)'
+        '(^|\\s)recorded agent-rec-add-set-delete(\\s|$)',
       ]),
       expect.objectContaining({
-        env: expect.objectContaining({ DISTRIBUTION: 'cloud' })
-      })
+        env: expect.objectContaining({ DISTRIBUTION: 'cloud' }),
+      }),
     )
   })
 })
@@ -146,17 +146,17 @@ describe('the interactive route', () => {
     await expect(
       promptAgentReplayOptions(['agent-rec-a', 'agent-rec-b'], {
         select,
-        confirm
-      })
+        confirm,
+      }),
     ).resolves.toEqual({ caseId: 'agent-rec-a', headed: true })
     expect(select).toHaveBeenCalledWith(
       expect.objectContaining({
         options: [
           { value: '', label: 'All recordings' },
           { value: 'agent-rec-a', label: 'agent-rec-a' },
-          { value: 'agent-rec-b', label: 'agent-rec-b' }
-        ]
-      })
+          { value: 'agent-rec-b', label: 'agent-rec-b' },
+        ],
+      }),
     )
   })
 
@@ -164,8 +164,8 @@ describe('the interactive route', () => {
     await expect(
       promptAgentReplayOptions(['agent-rec-a'], {
         select: async () => '',
-        confirm: async () => false
-      })
+        confirm: async () => false,
+      }),
     ).resolves.toEqual({ caseId: undefined, headed: false })
   })
 })
@@ -183,16 +183,16 @@ describe('agentReplayCli', () => {
     { argv: ['--case'] },
     { argv: ['--spec'] },
     { argv: ['--url'] },
-    { argv: ['--case', '--headed'] }
+    { argv: ['--case', '--headed'] },
   ])('refuses $argv without a value before spawning', async ({ argv }) => {
     const run = vi.fn(() => ({ status: 0 }))
     const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     await expect(
-      agentReplayCli(argv, { run, interactive: true })
+      agentReplayCli(argv, { run, interactive: true }),
     ).resolves.toBe(1)
     expect(run).not.toHaveBeenCalled()
     expect(err).toHaveBeenCalledWith(
-      expect.stringContaining(`${argv[0]} needs a value`)
+      expect.stringContaining(`${argv[0]} needs a value`),
     )
   })
 
@@ -204,13 +204,13 @@ describe('agentReplayCli', () => {
         .spyOn(process.stderr, 'write')
         .mockImplementation(() => true)
       await expect(
-        agentReplayCli(argv, { run, cases: () => ['agent-rec-a'] })
+        agentReplayCli(argv, { run, cases: () => ['agent-rec-a'] }),
       ).resolves.toBe(1)
       expect(run).not.toHaveBeenCalled()
       expect(err).toHaveBeenCalledWith(
-        expect.stringContaining(`unknown argument ${argv.at(-1)}`)
+        expect.stringContaining(`unknown argument ${argv.at(-1)}`),
       )
-    }
+    },
   )
 
   it.for(['--video=false', '--headed=false', '--help=1'])(
@@ -223,14 +223,14 @@ describe('agentReplayCli', () => {
       await expect(
         agentReplayCli(['--case', 'agent-rec-a', flag], {
           run,
-          cases: () => ['agent-rec-a']
-        })
+          cases: () => ['agent-rec-a'],
+        }),
       ).resolves.toBe(1)
       expect(run).not.toHaveBeenCalled()
       expect(err).toHaveBeenCalledWith(
-        expect.stringContaining(`${flag.split('=')[0]} takes no value`)
+        expect.stringContaining(`${flag.split('=')[0]} takes no value`),
       )
-    }
+    },
   )
 
   it.for([['agent-rec'], ['agent-rec-c']])(
@@ -243,14 +243,14 @@ describe('agentReplayCli', () => {
       await expect(
         agentReplayCli(['--case', caseId], {
           run,
-          cases: () => ['agent-rec-a', 'agent-rec-b']
-        })
+          cases: () => ['agent-rec-a', 'agent-rec-b'],
+        }),
       ).resolves.toBe(1)
       expect(run).not.toHaveBeenCalled()
       expect(err).toHaveBeenCalledWith(
-        `no recording named ${caseId}; recordings: agent-rec-a, agent-rec-b\n`
+        `no recording named ${caseId}; recordings: agent-rec-a, agent-rec-b\n`,
       )
-    }
+    },
   )
 
   it('refuses a --spec path that is on no disk before spawning', async () => {
@@ -260,12 +260,12 @@ describe('agentReplayCli', () => {
       agentReplayCli(['--spec', 'browser_tests/tests/agent/gone.spec.ts'], {
         run,
         specExists: () => false,
-        cases: () => ['agent-rec-a']
-      })
+        cases: () => ['agent-rec-a'],
+      }),
     ).resolves.toBe(1)
     expect(run).not.toHaveBeenCalled()
     expect(err).toHaveBeenCalledWith(
-      'no spec at browser_tests/tests/agent/gone.spec.ts\n'
+      'no spec at browser_tests/tests/agent/gone.spec.ts\n',
     )
   })
 
@@ -277,19 +277,19 @@ describe('agentReplayCli', () => {
           '--case',
           'agent-rec-a',
           '--spec',
-          'browser_tests/tests/agent/agentLayoutReplay.spec.ts'
+          'browser_tests/tests/agent/agentLayoutReplay.spec.ts',
         ],
-        { run, specExists: () => true, cases: () => ['agent-rec-a'] }
-      )
+        { run, specExists: () => true, cases: () => ['agent-rec-a'] },
+      ),
     ).resolves.toBe(0)
     expect(run).toHaveBeenCalledWith(
       'pnpm',
       expect.arrayContaining([
         'browser_tests/tests/agent/agentLayoutReplay.spec.ts',
         '-g',
-        '(^|\\s)recorded agent-rec-a(\\s|$)'
+        '(^|\\s)recorded agent-rec-a(\\s|$)',
       ]),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -301,16 +301,16 @@ describe('agentReplayCli', () => {
         run,
         interactive: true,
         cases: () => ['agent-rec-a'],
-        prompts: { select, confirm: async () => false }
-      })
+        prompts: { select, confirm: async () => false },
+      }),
     ).resolves.toBe(2)
     expect(select).not.toHaveBeenCalled()
     expect(run).toHaveBeenCalledWith(
       'pnpm',
       expect.arrayContaining(['-g', '(^|\\s)recorded agent-rec-a(\\s|$)']),
       expect.objectContaining({
-        env: expect.objectContaining({ RECORD_VIDEO: 'true' })
-      })
+        env: expect.objectContaining({ RECORD_VIDEO: 'true' }),
+      }),
     )
   })
 
@@ -321,14 +321,14 @@ describe('agentReplayCli', () => {
       agentReplayCli([], {
         run,
         interactive: false,
-        prompts: { select, confirm: async () => false }
-      })
+        prompts: { select, confirm: async () => false },
+      }),
     ).resolves.toBe(0)
     expect(select).not.toHaveBeenCalled()
     expect(run).toHaveBeenCalledWith(
       'pnpm',
       expect.not.arrayContaining(['-g']),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -341,18 +341,18 @@ describe('agentReplayCli', () => {
         cases: () => ['agent-rec-a', 'agent-rec-b'],
         prompts: {
           select: async () => 'agent-rec-b',
-          confirm: async () => true
-        }
-      })
+          confirm: async () => true,
+        },
+      }),
     ).resolves.toBe(0)
     expect(run).toHaveBeenCalledWith(
       'pnpm',
       expect.arrayContaining([
         '-g',
         '(^|\\s)recorded agent-rec-b(\\s|$)',
-        '--headed'
+        '--headed',
       ]),
-      expect.anything()
+      expect.anything(),
     )
   })
 })
@@ -364,7 +364,7 @@ describe('the comfy-test entry', () => {
       'tsx',
       'tools/test-recorder/src/index.ts',
       'agent-replay',
-      '--help'
+      '--help',
     ])
     expect(result.status).toBe(0)
     expect(String(result.stdout)).toContain('Usage: comfy-test agent-replay')

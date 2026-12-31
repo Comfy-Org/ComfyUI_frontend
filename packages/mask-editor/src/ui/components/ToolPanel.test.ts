@@ -24,20 +24,20 @@ const i18n = createI18n({
         toolPaintPen: 'Paint pen',
         toolEraser: 'Eraser',
         toolPaintBucket: 'Paint bucket',
-        toolColorSelect: 'Color select'
-      }
-    }
-  }
+        toolColorSelect: 'Color select',
+      },
+    },
+  },
 })
 
 const mockToolManager = {
-  switchTool: vi.fn()
+  switchTool: vi.fn(),
 }
 
 const renderPanel = () =>
   render(ToolPanel, {
     global: { plugins: [i18n] },
-    props: { toolManager: mockToolManager as unknown as ToolManager }
+    props: { toolManager: mockToolManager as unknown as ToolManager },
   })
 
 const getToolButton = (name: string): HTMLElement =>
@@ -51,7 +51,7 @@ describe('ToolPanel', () => {
       displayZoomRatio: 1,
       image: null,
       rgbColor: '#ff0000',
-      colorInput: null
+      colorInput: null,
     })
   })
 
@@ -68,7 +68,7 @@ describe('ToolPanel', () => {
         renderPanel()
 
         expect(getToolButton(name)).toBeInTheDocument()
-      }
+      },
     )
 
     it('should render an SVG icon for each tool', () => {
@@ -83,7 +83,7 @@ describe('ToolPanel', () => {
     it.for([
       [Tools.MaskPen, 'Pen'],
       [Tools.Eraser, 'Eraser'],
-      [Tools.PaintPen, 'Paint pen']
+      [Tools.PaintPen, 'Paint pen'],
     ] as const)(
       'should press the %s button when it is current',
       ([tool, name]) => {
@@ -91,7 +91,7 @@ describe('ToolPanel', () => {
         renderPanel()
 
         expect(getToolButton(name)).toHaveAttribute('aria-pressed', 'true')
-      }
+      },
     )
 
     it('should not press the other tools', () => {
@@ -126,7 +126,7 @@ describe('ToolPanel', () => {
       Tools.MaskPen,
       Tools.Eraser,
       Tools.MaskBucket,
-      Tools.MaskColorFill
+      Tools.MaskColorFill,
     ] as const)('should hide the color picker for %s', (tool) => {
       mockStore.currentTool = tool
       renderPanel()
@@ -153,7 +153,7 @@ describe('ToolPanel', () => {
 
       expect(screen.getByTestId('zoom-percentage').textContent).toBe('124%')
       expect(
-        screen.getByRole('button', { name: /Click to reset zoom/ })
+        screen.getByRole('button', { name: /Click to reset zoom/ }),
       ).toHaveAccessibleName(/124%/)
     })
 
@@ -176,7 +176,7 @@ describe('ToolPanel', () => {
       renderPanel()
 
       await user.click(
-        screen.getByRole('button', { name: /Click to reset zoom/ })
+        screen.getByRole('button', { name: /Click to reset zoom/ }),
       )
 
       expect(mockStore.resetZoom).toHaveBeenCalledTimes(1)

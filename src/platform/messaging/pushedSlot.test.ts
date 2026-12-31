@@ -4,7 +4,8 @@ import {
   claimPushedSlot,
   createStorageBudgetStore,
   createTabLocalLocks,
-  readBudget
+  fallBackWhenLocksDenied,
+  readBudget,
 } from './pushedSlot'
 import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
 
@@ -21,7 +22,7 @@ function memoryStore(initial: DailyBudget | null = null): BudgetStore {
     read: () => value,
     write: (next) => {
       value = next
-    }
+    },
   }
 }
 
@@ -43,14 +44,14 @@ describe('claimPushedSlot', () => {
       claimPushedSlot(locks, store, {
         messageId: 'whatsnew',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
 
     const tabB = await claimPushedSlot(locks, store, {
       messageId: 'nps',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(tabB).toEqual({ claimed: false, reason: 'slot_held' })
 
@@ -59,7 +60,7 @@ describe('claimPushedSlot', () => {
     const later = await claimPushedSlot(locks, store, {
       messageId: 'critical',
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
     expect(later.claimed).toBe(true)
   })
@@ -71,15 +72,15 @@ describe('claimPushedSlot', () => {
       claimPushedSlot(locks, store, {
         messageId: 'whatsnew',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
     expect(claim.confirmRender()).toBe('confirmed')
     expect(readBudget(store, DAY)).toEqual({
       day: DAY,
-      pushedMessageId: 'whatsnew'
+      pushedMessageId: 'whatsnew',
     })
     expect(claim.confirmRender()).toBe('refused')
   })
@@ -90,35 +91,35 @@ describe('claimPushedSlot', () => {
       claimPushedSlot(sharedLocks(), store, {
         messageId: 'midnight-announcement',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
 
     expect(claim.confirmRender('2026-12-02')).toBe('confirmed')
     expect(store.read()).toEqual({
       day: '2026-12-02',
-      pushedMessageId: 'midnight-announcement'
+      pushedMessageId: 'midnight-announcement',
     })
   })
 
   it('refuses a confirmation day whose budget is already spent', async () => {
     const store = memoryStore({
       day: '2026-12-02',
-      pushedMessageId: 'earlier-announcement'
+      pushedMessageId: 'earlier-announcement',
     })
     const claim = await claimed(
       claimPushedSlot(sharedLocks(), store, {
         messageId: 'late-announcement',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
 
     expect(claim.confirmRender('2026-12-02')).toBe('budget_used')
     await expect(claim.released).resolves.toBe('released')
     expect(store.read()).toEqual({
       day: '2026-12-02',
-      pushedMessageId: 'earlier-announcement'
+      pushedMessageId: 'earlier-announcement',
     })
   })
 
@@ -129,8 +130,8 @@ describe('claimPushedSlot', () => {
       claimPushedSlot(locks, store, {
         messageId: 'whatsnew',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
     first.confirmRender()
     first.release()
@@ -139,7 +140,7 @@ describe('claimPushedSlot', () => {
     const second = await claimPushedSlot(locks, store, {
       messageId: 'nps',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(second).toEqual({ claimed: false, reason: 'budget_used' })
   })
@@ -151,14 +152,14 @@ describe('claimPushedSlot', () => {
       claimPushedSlot(locks, store, {
         messageId: 'nightly-survey',
         day: DAY,
-        budget: 'tester'
-      })
+        budget: 'tester',
+      }),
     )
     claim.confirmRender()
     expect(readBudget(store, DAY)).toEqual({
       day: DAY,
       pushedMessageId: 'whatsnew',
-      testerMessageId: 'nightly-survey'
+      testerMessageId: 'nightly-survey',
     })
   })
 
@@ -167,7 +168,7 @@ describe('claimPushedSlot', () => {
     const result = await claimPushedSlot(sharedLocks(), store, {
       messageId: 'critical',
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
     expect(result.claimed).toBe(true)
   })
@@ -177,7 +178,7 @@ describe('claimPushedSlot', () => {
     const result = await claimPushedSlot(sharedLocks(), store, {
       messageId: 'whatsnew',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(result.claimed).toBe(true)
   })
@@ -190,8 +191,8 @@ describe('claimPushedSlot', () => {
         messageId: 'whatsnew',
         day: DAY,
         budget: 'daily',
-        renderTimeoutMs: 1_000
-      })
+        renderTimeoutMs: 1_000,
+      }),
     )
 
     await vi.advanceTimersByTimeAsync(1_000)
@@ -202,7 +203,7 @@ describe('claimPushedSlot', () => {
     const next = await claimPushedSlot(locks, store, {
       messageId: 'nps',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(next.claimed).toBe(true)
   })
@@ -214,8 +215,8 @@ describe('claimPushedSlot', () => {
         messageId: 'invalid-timeout',
         day: DAY,
         budget: 'daily',
-        renderTimeoutMs: Number.NaN
-      })
+        renderTimeoutMs: Number.NaN,
+      }),
     )
 
     await vi.advanceTimersByTimeAsync(4_999)
@@ -223,8 +224,8 @@ describe('claimPushedSlot', () => {
       await claimPushedSlot(locks, memoryStore(), {
         messageId: 'still-held',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     ).toEqual({ claimed: false, reason: 'slot_held' })
     await vi.advanceTimersByTimeAsync(1)
     await expect(invalid.released).resolves.toBe('render_timeout')
@@ -234,16 +235,16 @@ describe('claimPushedSlot', () => {
         messageId: 'bounded-timeout',
         day: DAY,
         budget: 'daily',
-        renderTimeoutMs: Number.MAX_SAFE_INTEGER
-      })
+        renderTimeoutMs: Number.MAX_SAFE_INTEGER,
+      }),
     )
     await vi.advanceTimersByTimeAsync(59_999)
     expect(
       await claimPushedSlot(locks, memoryStore(), {
         messageId: 'bounded-still-held',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     ).toEqual({ claimed: false, reason: 'slot_held' })
     await vi.advanceTimersByTimeAsync(1)
     await expect(bounded.released).resolves.toBe('render_timeout')
@@ -257,8 +258,8 @@ describe('claimPushedSlot', () => {
         messageId: 'whatsnew',
         day: DAY,
         budget: 'daily',
-        renderTimeoutMs: 1_000
-      })
+        renderTimeoutMs: 1_000,
+      }),
     )
     claim.confirmRender()
     await vi.advanceTimersByTimeAsync(60_000)
@@ -266,7 +267,7 @@ describe('claimPushedSlot', () => {
     const other = await claimPushedSlot(locks, store, {
       messageId: 'critical',
       day: DAY,
-      budget: 'none'
+      budget: 'none',
     })
     expect(other).toEqual({ claimed: false, reason: 'slot_held' })
   })
@@ -281,14 +282,14 @@ describe('claimPushedSlot with failing storage', () => {
     read: () => {
       throw new Error('storage blocked')
     },
-    write: () => {}
+    write: () => {},
   }
 
   it('refuses a budget-using claim when the budget cannot be read', async () => {
     const result = await claimPushedSlot(sharedLocks(), unreadable, {
       messageId: 'whatsnew',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(result).toEqual({ claimed: false, reason: 'budget_unreadable' })
   })
@@ -298,8 +299,8 @@ describe('claimPushedSlot with failing storage', () => {
       claimPushedSlot(sharedLocks(), unreadable, {
         messageId: 'critical',
         day: DAY,
-        budget: 'none'
-      })
+        budget: 'none',
+      }),
     )
     expect(claim.confirmRender()).toBe('confirmed')
   })
@@ -312,14 +313,14 @@ describe('claimPushedSlot with failing storage', () => {
       write: (budget) => {
         if (failWrite) throw new Error('quota')
         store.write(budget)
-      }
+      },
     }
     const claim = await claimed(
       claimPushedSlot(sharedLocks(), flaky, {
         messageId: 'whatsnew',
         day: DAY,
-        budget: 'daily'
-      })
+        budget: 'daily',
+      }),
     )
     expect(claim.confirmRender()).toBe('refused')
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
@@ -337,7 +338,7 @@ describe('createStorageBudgetStore', () => {
       getItem: (key: string) => data.get(key) ?? null,
       setItem: (key: string, value: string) => {
         data.set(key, value)
-      }
+      },
     }
   }
 
@@ -352,7 +353,7 @@ describe('createStorageBudgetStore', () => {
       getItem: () => {
         throw new Error('blocked')
       },
-      setItem: () => {}
+      setItem: () => {},
     })
     expect(() => store.read()).toThrow('blocked')
   })
@@ -360,14 +361,14 @@ describe('createStorageBudgetStore', () => {
   it('reports a failed write so the render is refused', async () => {
     const store = createStorageBudgetStore({
       getItem: () => null,
-      setItem: () => 'quota-exceeded'
+      setItem: () => 'quota-exceeded',
     })
     expect(store.write({ day: DAY, pushedMessageId: 'whatsnew' })).toBe(false)
 
     const result = await claimPushedSlot(createTabLocalLocks(), store, {
       messageId: 'whatsnew',
       day: DAY,
-      budget: 'daily'
+      budget: 'daily',
     })
     expect(result.claimed).toBe(true)
     if (result.claimed) {
@@ -379,11 +380,95 @@ describe('createStorageBudgetStore', () => {
   it.for([
     ['not json', '{'],
     ['wrong shape', JSON.stringify({ day: 3 })],
-    ['null', 'null']
+    ['null', 'null'],
   ])('reads %s as no record', ([, raw]) => {
     const store = createStorageBudgetStore(
-      fakeStorage({ 'Comfy.Messaging.DailyBudget': raw })
+      fakeStorage({ 'Comfy.Messaging.DailyBudget': raw }),
     )
     expect(store.read()).toBeNull()
+  })
+})
+
+describe('fallBackWhenLocksDenied', () => {
+  function deniedLocks() {
+    const request = vi.fn(() =>
+      Promise.reject(
+        new DOMException('The request was denied.', 'SecurityError'),
+      ),
+    )
+    const locks: SlotLocks = { request: () => request() }
+    return { locks, request }
+  }
+
+  it('claims the slot with a tab-only lock when the browser denies Web Locks', async () => {
+    const { locks, request } = deniedLocks()
+    const fallback = fallBackWhenLocksDenied(locks)
+
+    const first = await claimed(
+      claimPushedSlot(fallback, memoryStore(), {
+        messageId: 'a',
+        day: DAY,
+        budget: 'none',
+      }),
+    )
+    const second = await claimPushedSlot(fallback, memoryStore(), {
+      messageId: 'b',
+      day: DAY,
+      budget: 'none',
+    })
+
+    expect(second).toEqual({ claimed: false, reason: 'slot_held' })
+    first.release()
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps rejecting errors that are not a denial', async () => {
+    const error = new Error('boom')
+    const locks: SlotLocks = {
+      request: () => Promise.reject(error),
+    }
+
+    await expect(
+      claimPushedSlot(fallBackWhenLocksDenied(locks), memoryStore(), {
+        messageId: 'a',
+        day: DAY,
+        budget: 'none',
+      }),
+    ).rejects.toBe(error)
+  })
+
+  it('does not re-run the callback when it throws a SecurityError under the lock', async () => {
+    const inner = createTabLocalLocks()
+    const fallback = fallBackWhenLocksDenied(inner)
+    const denied = new DOMException('storage denied', 'SecurityError')
+    const callback = vi.fn(() => {
+      throw denied
+    })
+
+    await expect(
+      fallback.request('x', { ifAvailable: true }, callback),
+    ).rejects.toBe(denied)
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('shares one tab-only slot across independently wrapped lock managers', async () => {
+    const first = fallBackWhenLocksDenied(deniedLocks().locks)
+    const second = fallBackWhenLocksDenied(deniedLocks().locks)
+
+    const held = await claimed(
+      claimPushedSlot(first, memoryStore(), {
+        messageId: 'a',
+        day: DAY,
+        budget: 'none',
+      }),
+    )
+    const other = await claimPushedSlot(second, memoryStore(), {
+      messageId: 'b',
+      day: DAY,
+      budget: 'none',
+    })
+
+    expect(other).toEqual({ claimed: false, reason: 'slot_held' })
+    held.release()
   })
 })

@@ -1,13 +1,12 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import {
   createRouteMockJob,
   jobsRouteFixture,
-  routeMockJobTimestamp
+  routeMockJobTimestamp,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect, mergeTests } from '@playwright/test'
 
 const HELD_JOBS = Array.from({ length: 30 }, (_, index) =>
   createRouteMockJob({
@@ -18,8 +17,8 @@ const HELD_JOBS = Array.from({ length: 30 }, (_, index) =>
     execution_end_time: null,
     preview_output: null,
     outputs_count: 0,
-    budget_hold: { can_resume: true, reason: 'workspace_budget_exhausted' }
-  })
+    budget_hold: { can_resume: true, reason: 'workspace_budget_exhausted' },
+  }),
 )
 const LAST_HELD_JOB_ID = HELD_JOBS.at(-1)!.id
 
@@ -29,34 +28,34 @@ const test = mergeTests(comfyPageFixture, jobsRouteFixture).extend<{
   mockHeldJobs: [
     async ({ page, jobsRoutes }, use) => {
       await new FeatureFlagHelper(page).mergeServerFeatures({
-        workspace_budgets_hard_caps_enabled: true
+        workspace_budgets_hard_caps_enabled: true,
       })
       await jobsRoutes.mockJobsScenario({ history: [], queue: [] })
       await jobsRoutes.mockJobsList({
         statuses: ['held_budget'],
-        jobs: HELD_JOBS
+        jobs: HELD_JOBS,
       })
       await use()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 test.describe('Held job selection bar', { tag: '@ui' }, () => {
   test.use({
     initialSettings: {
       'Comfy.Minimap.Visible': false,
-      'Comfy.Queue.QPOV2': false
+      'Comfy.Queue.QPOV2': false,
     },
     initialLocalStorage: {
       'Comfy.Queue.DismissedHeldJobIds': JSON.stringify(
-        HELD_JOBS.map((job) => job.id)
-      )
-    }
+        HELD_JOBS.map((job) => job.id),
+      ),
+    },
   })
 
   test('keeps the last held job selectable above the bar', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     await page.getByTestId(TestIds.queue.overlayToggle).click()

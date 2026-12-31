@@ -1,3 +1,6 @@
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+
+import type { CatalogParams } from './catalogI18n'
 import {
   ACCESS_REQUIRED_CATALOG_ID,
   BUDGET_EXCEEDED_CATALOG_ID,
@@ -30,18 +33,14 @@ import {
   SUBSCRIPTION_UPGRADE_REQUIRED_CATALOG_ID,
   TIMEOUT_CATALOG_ID,
   UNEXPECTED_SERVICE_ERROR_CATALOG_ID,
-  WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID
+  WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID,
 } from './catalogIds'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
-
 import { resolveLocalRuntimeCatalogId } from './localRuntimeErrorRules'
-
-import type { CatalogParams } from './catalogI18n'
 
 // Runtime errors can share generic exception labels, so targeted cataloging
 // relies on narrow stable messages. Keep these matches exact or prefix-based.
 const INSUFFICIENT_CREDITS_MESSAGES = new Set([
-  'Payment Required: Please add credits to your account to use this node.'
+  'Payment Required: Please add credits to your account to use this node.',
 ])
 const PERSONAL_WALLET_SESSION_PREFIX =
   'Payment Required: This session is set to bill your personal account,'
@@ -54,37 +53,37 @@ const WORKSPACE_INSUFFICIENT_CREDITS_MESSAGES = new Set([
   // (checkTeamWorkspaceSubscription). It shares the PAYMENT_REQUIRED error type
   // with the subscription-required rejection, so it can only be told apart by
   // message.
-  'Insufficient credits to queue workflows'
+  'Insufficient credits to queue workflows',
 ])
 const BUDGET_EXCEEDED_CATALOG_ID_BY_MESSAGE = new Map([
   [
     'Payment Required: a workspace budget has been reached.',
-    BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID
+    BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID,
   ],
   ['A workspace budget has been reached.', BUDGET_EXCEEDED_CATALOG_ID],
   [
     'Payment Required: your member budget has been reached.',
-    BUDGET_EXCEEDED_USER_CATALOG_ID
+    BUDGET_EXCEEDED_USER_CATALOG_ID,
   ],
   [
     "Payment Required: this API key's budget has been reached.",
-    BUDGET_EXCEEDED_API_KEY_CATALOG_ID
+    BUDGET_EXCEEDED_API_KEY_CATALOG_ID,
   ],
   [
     "Payment Required: this deployment's budget has been reached.",
-    BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID
-  ]
+    BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID,
+  ],
 ])
 const SUBSCRIPTION_REQUIRED_MESSAGES = new Set([
   'Workspace has no active subscription. Please subscribe to a plan to continue.',
   'User has no active subscription. Please subscribe to a plan to continue.',
-  'Subscription required to queue workflows'
+  'Subscription required to queue workflows',
 ])
 const EXECUTE_PROMPT_SUBSCRIPTION_TYPES = new Set([
   'CLOUD_SUBSCRIPTION_REQUIRED',
   'FREE_TIER_EXHAUSTED',
   'PARTNER_NODE_PAYMENT_REQUIRED',
-  'MODEL_PAYMENT_REQUIRED'
+  'MODEL_PAYMENT_REQUIRED',
 ])
 const SUBSCRIPTION_UPGRADE_REQUIRED_PREFIX =
   'the following private models require a subscription upgrade:'
@@ -92,24 +91,24 @@ const TIMEOUT_MESSAGES = new Set(['Job execution time exceeded maximum limit'])
 const GENERATION_STALLED_MESSAGES = new Set([
   'Job went too long without making any progress',
   'Job has stagnated',
-  'Job stopped after making no node progress for too long'
+  'Job stopped after making no node progress for too long',
 ])
 const SERVER_CRASHED_MESSAGES = new Set([
   'RIP to the server your workflow was running on.',
   'Inference service restarted, terminating job',
   'Job stuck in erroring state, forcing terminal transition',
-  'Job was previously marked as lost and has now been acknowledged by inference service'
+  'Job was previously marked as lost and has now been acknowledged by inference service',
 ])
 const SERVER_BUSY_MESSAGES = new Set([
   'Failed to enqueue job for processing',
   'Executor is busy with another job',
-  'Servers are busy. Please try again later.'
+  'Servers are busy. Please try again later.',
 ])
 const INVALID_WORKFLOW_REQUEST_MESSAGES = new Set([
   'The workflow request is invalid.',
   'Invalid job: missing workflow',
   "Invalid workflow: missing 'prompt' field",
-  "Invalid workflow: 'prompt' field must be an object"
+  "Invalid workflow: 'prompt' field must be an object",
 ])
 const ACCESS_REQUIRED_MESSAGE =
   'This run requires access that is not available for the current account.'
@@ -131,7 +130,7 @@ const GPU_OOM_SIGNATURES = [
   'GPU out of memory',
   'torch.OutOfMemoryError',
   'torch.cuda.OutOfMemoryError',
-  'VRAM grow failed'
+  'VRAM grow failed',
 ]
 const CLOUD_HOST_OOM_EXCEPTION_TYPE = 'OOMError'
 const CLOUD_HOST_OOM_SIDECAR_PREFIX =
@@ -146,7 +145,7 @@ const PROMPT_EMPTY_MESSAGE = "Field 'prompt' cannot be empty."
 const PREPROCESSING_FAILED_MESSAGE = 'Preprocessing failed'
 const PREPROCESSING_TIMEOUT_MESSAGES = new Set([
   'Preprocessing timed out',
-  'Preprocessing timed out.'
+  'Preprocessing timed out.',
 ])
 const MODEL_DOWNLOAD_PANIC_PREFIX = 'internal error during model download:'
 const GENERATED_VIDEO_REJECTED_MESSAGE =
@@ -165,7 +164,7 @@ const GOOGLE_RAI_BLOCKED_PREFIX =
 
 const START_FAILED_PREFIXES = [
   'Failed to start WebSocket client:',
-  'Failed to get ComfyUI generation ID:'
+  'Failed to get ComfyUI generation ID:',
 ]
 const REQUEST_FAILED_PREFIXES = ['Failed to send prompt request:']
 const SERVER_CRASHED_PREFIXES = [
@@ -173,11 +172,11 @@ const SERVER_CRASHED_PREFIXES = [
   'Job execution interrupted: server shutdown.',
   'Job execution interrupted: the inference server was shut down',
   'Failed to clear queue and restart failed:',
-  'WebSocket failed to reconnect after restart:'
+  'WebSocket failed to reconnect after restart:',
 ]
 const PREPROCESSING_FAILED_PREFIXES = [
   'Preprocessing failed:',
-  'Failed to complete preparation:'
+  'Failed to complete preparation:',
 ]
 
 export interface RuntimeErrorInfo {
@@ -198,14 +197,14 @@ interface RuntimeMatchRule {
 
 function catalogMatch(
   catalogId: string,
-  options: Omit<RuntimeCatalogMatch, 'catalogId'> = {}
+  options: Omit<RuntimeCatalogMatch, 'catalogId'> = {},
 ): RuntimeCatalogMatch {
   return { catalogId, ...options }
 }
 
 function catalogMatchWithMessageFallback(
   catalogId: string,
-  message: string
+  message: string,
 ): RuntimeCatalogMatch {
   return catalogMatch(catalogId, { detailsFallback: message })
 }
@@ -213,25 +212,25 @@ function catalogMatchWithMessageFallback(
 function isGpuOutOfMemoryError(message: string): boolean {
   return pendingServerFact(
     'BE-28180',
-    GPU_OOM_SIGNATURES.some((signature) => message.includes(signature))
+    GPU_OOM_SIGNATURES.some((signature) => message.includes(signature)),
   )
 }
 
 function isHostOutOfMemoryError(
   info: RuntimeErrorInfo,
-  message: string
+  message: string,
 ): boolean {
   return pendingServerFact(
     'BE-28180',
     info.exceptionType === CLOUD_HOST_OOM_EXCEPTION_TYPE ||
       message === CLOUD_HOST_OOM_CONTAINER_MESSAGE ||
-      message.includes(CLOUD_HOST_OOM_SIDECAR_PREFIX)
+      message.includes(CLOUD_HOST_OOM_SIDECAR_PREFIX),
   )
 }
 
 function isImageNotLoadedError(
   info: RuntimeErrorInfo,
-  message: string
+  message: string,
 ): boolean {
   return (
     info.exceptionType === 'ImageDownloadError' ||
@@ -273,10 +272,10 @@ function isPersonalWalletMessage(message: string, prefix: string): boolean {
 }
 
 function personalWalletMatch(
-  credential: PersonalWalletCredential
+  credential: PersonalWalletCredential,
 ): RuntimeCatalogMatch {
   return catalogMatch(PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID, {
-    params: { credential }
+    params: { credential },
   })
 }
 
@@ -293,49 +292,49 @@ const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
   {
     matches: isImageNotLoadedError,
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(IMAGE_NOT_LOADED_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(IMAGE_NOT_LOADED_CATALOG_ID, message),
   },
   {
     matches: (_info, message) => isGpuOutOfMemoryError(message),
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(OUT_OF_MEMORY_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(OUT_OF_MEMORY_CATALOG_ID, message),
   },
   {
     matches: isHostOutOfMemoryError,
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(SERVER_OUT_OF_MEMORY_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(SERVER_OUT_OF_MEMORY_CATALOG_ID, message),
   },
   {
     matches: (_info, message) => message.startsWith(INVALID_CLIP_INPUT_PREFIX),
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(INVALID_CLIP_INPUT_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(INVALID_CLIP_INPUT_CATALOG_ID, message),
   },
   {
     matches: (_info, message) =>
       message.includes(PROMPT_TOO_SHORT_MESSAGE) ||
       message.includes(PROMPT_EMPTY_MESSAGE),
-    resolve: () => catalogMatch(INVALID_PROMPT_CATALOG_ID)
+    resolve: () => catalogMatch(INVALID_PROMPT_CATALOG_ID),
   },
   {
     matches: (info, message) =>
       info.exceptionType === 'ValidationError' &&
       INVALID_WORKFLOW_REQUEST_MESSAGES.has(message),
-    resolve: () => catalogMatch(INVALID_WORKFLOW_REQUEST_CATALOG_ID)
+    resolve: () => catalogMatch(INVALID_WORKFLOW_REQUEST_CATALOG_ID),
   },
   {
     matches: (_info, message) =>
       WORKSPACE_INSUFFICIENT_CREDITS_MESSAGES.has(message),
-    resolve: () => catalogMatch(WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID)
+    resolve: () => catalogMatch(WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID),
   },
   {
     matches: (_info, message) =>
       isPersonalWalletMessage(message, PERSONAL_WALLET_SESSION_PREFIX),
-    resolve: () => personalWalletMatch('session')
+    resolve: () => personalWalletMatch('session'),
   },
   {
     matches: (_info, message) =>
       isPersonalWalletMessage(message, PERSONAL_WALLET_API_KEY_PREFIX),
-    resolve: () => personalWalletMatch('api_key')
+    resolve: () => personalWalletMatch('api_key'),
   },
   {
     // 'insufficient_credits' is the error.type BE-2866 will emit on the
@@ -345,13 +344,13 @@ const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
       info.exceptionType === 'InsufficientFundsError' ||
       info.exceptionType === 'insufficient_credits' ||
       INSUFFICIENT_CREDITS_MESSAGES.has(message),
-    resolve: () => catalogMatch(INSUFFICIENT_CREDITS_CATALOG_ID)
+    resolve: () => catalogMatch(INSUFFICIENT_CREDITS_CATALOG_ID),
   },
   {
     matches: (info, message) =>
       info.exceptionType === 'InactiveSubscriptionError' ||
       SUBSCRIPTION_REQUIRED_MESSAGES.has(message),
-    resolve: () => catalogMatch(SUBSCRIPTION_REQUIRED_CATALOG_ID)
+    resolve: () => catalogMatch(SUBSCRIPTION_REQUIRED_CATALOG_ID),
   },
   {
     matches: (_info, message) => isSubscriptionUpgradeMessage(message),
@@ -359,36 +358,36 @@ const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
       const modelNames = getSubscriptionUpgradeDetails(message)
       return catalogMatch(SUBSCRIPTION_UPGRADE_REQUIRED_CATALOG_ID, {
         params: { modelNames },
-        detailsFallback: message
+        detailsFallback: message,
       })
-    }
+    },
   },
   {
     matches: (info, message) =>
       info.exceptionType === 'AccessRequired' ||
       message === ACCESS_REQUIRED_MESSAGE,
-    resolve: () => catalogMatch(ACCESS_REQUIRED_CATALOG_ID)
+    resolve: () => catalogMatch(ACCESS_REQUIRED_CATALOG_ID),
   },
   {
     matches: (info, message) =>
       info.exceptionType === 'ModelAccessError' ||
       message === MODEL_ACCESS_ERROR_MESSAGE,
-    resolve: () => catalogMatch(MODEL_ACCESS_ERROR_CATALOG_ID)
+    resolve: () => catalogMatch(MODEL_ACCESS_ERROR_CATALOG_ID),
   },
   {
     matches: (_info, message) => message.includes(SIGN_IN_REQUIRED_MESSAGE),
-    resolve: () => catalogMatch(SIGN_IN_REQUIRED_CATALOG_ID)
+    resolve: () => catalogMatch(SIGN_IN_REQUIRED_CATALOG_ID),
   },
   {
     matches: (_info, message) => message.startsWith(RATE_LIMITED_PREFIX),
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(RATE_LIMITED_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(RATE_LIMITED_CATALOG_ID, message),
   },
   {
     matches: (info, message) =>
       info.exceptionType === 'PreprocessingTimeout' ||
       PREPROCESSING_TIMEOUT_MESSAGES.has(message),
-    resolve: () => catalogMatch(PREPROCESSING_TIMEOUT_CATALOG_ID)
+    resolve: () => catalogMatch(PREPROCESSING_TIMEOUT_CATALOG_ID),
   },
   {
     matches: (_info, message) =>
@@ -399,40 +398,43 @@ const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
         ? catalogMatch(PREPROCESSING_FAILED_CATALOG_ID)
         : catalogMatchWithMessageFallback(
             PREPROCESSING_FAILED_CATALOG_ID,
-            message
-          )
+            message,
+          ),
   },
   {
     matches: (info, message) =>
       info.exceptionType === 'PanicError' &&
       message.startsWith(MODEL_DOWNLOAD_PANIC_PREFIX),
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(MODEL_DOWNLOAD_FAILED_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(
+        MODEL_DOWNLOAD_FAILED_CATALOG_ID,
+        message,
+      ),
   },
   {
     matches: (_info, message) => isContentBlockedError(message),
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(CONTENT_BLOCKED_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(CONTENT_BLOCKED_CATALOG_ID, message),
   },
   {
     matches: (_info, message) => startsWithAny(message, START_FAILED_PREFIXES),
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(RUN_START_FAILED_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(RUN_START_FAILED_CATALOG_ID, message),
   },
   {
     matches: (_info, message) =>
       startsWithAny(message, REQUEST_FAILED_PREFIXES) &&
       !hasEmbeddedApiErrorPayload(message),
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(REQUEST_FAILED_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(REQUEST_FAILED_CATALOG_ID, message),
   },
   {
     matches: (_info, message) => message === RUN_START_FAILED_MESSAGE,
-    resolve: () => catalogMatch(RUN_START_FAILED_CATALOG_ID)
+    resolve: () => catalogMatch(RUN_START_FAILED_CATALOG_ID),
   },
   {
     matches: (_info, message) => message === RUN_ENDED_UNEXPECTEDLY_MESSAGE,
-    resolve: () => catalogMatch(RUN_ENDED_UNEXPECTEDLY_CATALOG_ID)
+    resolve: () => catalogMatch(RUN_ENDED_UNEXPECTEDLY_CATALOG_ID),
   },
   {
     matches: (info, message) =>
@@ -441,36 +443,36 @@ const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
     resolve: (_info, message) =>
       catalogMatchWithMessageFallback(
         RUN_ENDED_UNEXPECTEDLY_CATALOG_ID,
-        message
-      )
+        message,
+      ),
   },
   {
     matches: (_info, message) => TIMEOUT_MESSAGES.has(message),
-    resolve: () => catalogMatch(TIMEOUT_CATALOG_ID)
+    resolve: () => catalogMatch(TIMEOUT_CATALOG_ID),
   },
   {
     matches: (_info, message) => GENERATION_STALLED_MESSAGES.has(message),
-    resolve: () => catalogMatch(GENERATION_STALLED_CATALOG_ID)
+    resolve: () => catalogMatch(GENERATION_STALLED_CATALOG_ID),
   },
   {
     matches: (_info, message) => SERVER_CRASHED_MESSAGES.has(message),
-    resolve: () => catalogMatch(SERVER_CRASHED_CATALOG_ID)
+    resolve: () => catalogMatch(SERVER_CRASHED_CATALOG_ID),
   },
   {
     matches: (_info, message) =>
       startsWithAny(message, SERVER_CRASHED_PREFIXES),
     resolve: (_info, message) =>
-      catalogMatchWithMessageFallback(SERVER_CRASHED_CATALOG_ID, message)
+      catalogMatchWithMessageFallback(SERVER_CRASHED_CATALOG_ID, message),
   },
   {
     matches: (_info, message) => SERVER_BUSY_MESSAGES.has(message),
-    resolve: () => catalogMatch(SERVER_BUSY_CATALOG_ID)
+    resolve: () => catalogMatch(SERVER_BUSY_CATALOG_ID),
   },
   {
     matches: (info, message) =>
       info.exceptionType === 'UnexpectedServiceError' ||
       message === UNEXPECTED_SERVICE_ERROR_MESSAGE,
-    resolve: () => catalogMatch(UNEXPECTED_SERVICE_ERROR_CATALOG_ID)
+    resolve: () => catalogMatch(UNEXPECTED_SERVICE_ERROR_CATALOG_ID),
   },
   {
     matches: (info, message) =>
@@ -480,12 +482,12 @@ const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
     resolve: (_info, message) =>
       message === REQUEST_FAILED_MESSAGE
         ? catalogMatch(REQUEST_FAILED_CATALOG_ID)
-        : catalogMatchWithMessageFallback(REQUEST_FAILED_CATALOG_ID, message)
-  }
+        : catalogMatchWithMessageFallback(REQUEST_FAILED_CATALOG_ID, message),
+  },
 ]
 
 export function resolveRuntimeCatalogMatch(
-  info: RuntimeErrorInfo
+  info: RuntimeErrorInfo,
 ): RuntimeCatalogMatch | undefined {
   const message = info.exceptionMessage.trim()
 
@@ -504,7 +506,7 @@ export function resolveRuntimeCatalogMatch(
 
   const localCatalogId = resolveLocalRuntimeCatalogId(
     info.exceptionType,
-    message
+    message,
   )
   if (localCatalogId)
     return catalogMatchWithMessageFallback(localCatalogId, message)

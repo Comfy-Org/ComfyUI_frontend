@@ -38,7 +38,7 @@ export function openFeedbackDialog(source: FeedbackSource) {
         ? 'pending'
         : useAgentConversationStore().hasSendingPendingSend
           ? 'pending'
-          : 'idle'
-    }
+          : 'idle',
+    },
   })
 }

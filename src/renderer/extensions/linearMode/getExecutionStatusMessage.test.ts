@@ -12,16 +12,16 @@ describe('getExecutionStatusMessage', () => {
     it('returns custom message from properties when set', () => {
       expect(
         getExecutionStatusMessage(t, 'KSampler', null, {
-          'Execution Message': 'custom status'
-        })
+          'Execution Message': 'custom status',
+        }),
       ).toBe('custom status')
     })
 
     it('ignores empty or whitespace-only custom message', () => {
       expect(
         getExecutionStatusMessage(t, 'KSampler', null, {
-          'Execution Message': '  '
-        })
+          'Execution Message': '  ',
+        }),
       ).toBe('execution.generating')
     })
   })
@@ -30,14 +30,14 @@ describe('getExecutionStatusMessage', () => {
     it('returns processing for API nodes', () => {
       const apiDef = { api_node: true } as ComfyNodeDefImpl
       expect(getExecutionStatusMessage(t, 'SomeApiNode', apiDef)).toBe(
-        'execution.processing'
+        'execution.processing',
       )
     })
 
     it('statusMap takes precedence over api_node flag', () => {
       const apiDef = { api_node: true } as ComfyNodeDefImpl
       expect(getExecutionStatusMessage(t, 'KSampler', apiDef)).toBe(
-        'execution.generating'
+        'execution.generating',
       )
     })
   })
@@ -49,14 +49,14 @@ describe('getExecutionStatusMessage', () => {
 
     it('matches identifier mid-string at PascalCase boundary', () => {
       expect(getExecutionStatusMessage(t, 'CompositeSaveImage')).toBe(
-        'execution.saving'
+        'execution.saving',
       )
     })
 
     it('matches identifier followed by non-letter characters', () => {
       expect(getExecutionStatusMessage(t, 'Save_V2')).toBe('execution.saving')
       expect(getExecutionStatusMessage(t, 'LoadImage🐍')).toBe(
-        'execution.loading'
+        'execution.loading',
       )
     })
 
@@ -64,31 +64,31 @@ describe('getExecutionStatusMessage', () => {
       ['generating', ['KSampler', 'SamplerCustomAdvanced']],
       [
         'saving',
-        ['SaveImage', 'SaveAnimatedWEBP', 'PreviewImage', 'MaskPreview']
+        ['SaveImage', 'SaveAnimatedWEBP', 'PreviewImage', 'MaskPreview'],
       ],
       ['loading', ['LoadImage', 'VAELoader', 'CheckpointLoaderSimple']],
       [
         'encoding',
-        ['VAEEncode', 'StableCascade_StageC_VAEEncode', 'CLIPTextEncode']
+        ['VAEEncode', 'StableCascade_StageC_VAEEncode', 'CLIPTextEncode'],
       ],
       ['decoding', ['VAEDecode', 'VAEDecodeHunyuan3D']],
       [
         'resizing',
-        ['ImageUpscaleWithModel', 'LatentUpscale', 'ResizeImageMaskNode']
+        ['ImageUpscaleWithModel', 'LatentUpscale', 'ResizeImageMaskNode'],
       ],
       [
         'processing',
-        ['TorchCompileModel', 'SVD_img2vid_Conditioning', 'ModelMergeSimple']
+        ['TorchCompileModel', 'SVD_img2vid_Conditioning', 'ModelMergeSimple'],
       ],
       ['generatingVideo', ['WanImageToVideo', 'WanFunControlToVideo']],
       ['processingVideo', ['Video Slice', 'CreateVideo']],
-      ['training', ['TrainLoraNode']]
+      ['training', ['TrainLoraNode']],
     ]
 
     it.for(
       testNodeTypes.flatMap(([status, nodes]) =>
-        nodes.map((node) => [status, node] as const)
-      )
+        nodes.map((node) => [status, node] as const),
+      ),
     )('%s ← %s', ([status, nodeType]) => {
       expect(getExecutionStatusMessage(t, nodeType)).toBe(`execution.${status}`)
     })

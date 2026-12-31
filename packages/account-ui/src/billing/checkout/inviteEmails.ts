@@ -12,7 +12,7 @@ export function isValidEmail(email: string): boolean {
 
 export function sanitizeInviteEmails(
   values: string[],
-  limit: number
+  limit: number,
 ): string[] {
   const unique = [...new Set(values.map(normalizeEmail).filter(Boolean))]
   return unique.length > limit ? unique.slice(0, limit) : unique

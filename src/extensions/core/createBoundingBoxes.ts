@@ -14,5 +14,5 @@ export const createBoundingBoxesExtension: ComfyExtension = {
     for (const widget of node.widgets ?? []) {
       if (INTERNAL_WIDGETS.has(widget.name)) widget.hidden = true
     }
-  }
+  },
 }

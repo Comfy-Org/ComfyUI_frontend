@@ -1,10 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 
 import type { LLink } from '@/lib/litegraph/src/LLink'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
 interface SelectedSocket {
   readonly nodeId: NodeId

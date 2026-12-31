@@ -25,7 +25,7 @@ export const isSsoBusy = (state: SsoSignInState): boolean =>
 
 export function reduceSsoSignIn(
   state: SsoSignInState,
-  event: SsoSignInEvent
+  event: SsoSignInEvent,
 ): SsoSignInState {
   switch (event.type) {
     case 'submitted':

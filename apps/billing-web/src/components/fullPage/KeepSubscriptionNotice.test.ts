@@ -7,13 +7,13 @@ import { createBillingI18n } from '@/i18n'
 
 const COPY = {
   title: 'Your plan was set to end on July 28, 2026',
-  body: 'Upgrading keeps your subscription, and it renews that day at $100.00.'
+  body: 'Upgrading keeps your subscription, and it renews that day at $100.00.',
 }
 
 function renderNotice(state: KeepSubscriptionConsent['state'], locked = false) {
   return render(KeepSubscriptionNotice, {
     props: { consent: { state, copy: COPY }, locked },
-    global: { plugins: [createBillingI18n()] }
+    global: { plugins: [createBillingI18n()] },
   })
 }
 
@@ -28,7 +28,7 @@ describe('KeepSubscriptionNotice', () => {
   }>([
     { state: 'required', checked: false, invalid: false },
     { state: 'invalid', checked: false, invalid: true },
-    { state: 'confirmed', checked: true, invalid: false }
+    { state: 'confirmed', checked: true, invalid: false },
   ])('renders $state', ({ state, checked, invalid }) => {
     renderNotice(state)
 
@@ -38,10 +38,10 @@ describe('KeepSubscriptionNotice', () => {
     expect(box()).toHaveAttribute('aria-invalid', String(invalid))
     if (invalid) {
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Check the box to keep your subscription, then pay.'
+        'Check the box to keep your subscription, then pay.',
       )
       expect(box()).toHaveAccessibleDescription(
-        'Check the box to keep your subscription, then pay.'
+        'Check the box to keep your subscription, then pay.',
       )
     } else {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()

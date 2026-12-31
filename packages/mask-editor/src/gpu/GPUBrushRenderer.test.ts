@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GPUBrushRenderer } from './GPUBrushRenderer'
 
 vi.mock<unknown>(import('typegpu'), () => ({
-  tgpu: { resolve: vi.fn(() => '/* mock wgsl */') }
+  tgpu: { resolve: vi.fn(() => '/* mock wgsl */') },
 }))
 
 vi.mock<unknown>(import('typegpu/data'), () => ({
@@ -14,7 +14,7 @@ vi.mock<unknown>(import('typegpu/data'), () => ({
   u32: {},
   location: vi.fn(() => ({})),
   builtin: { position: {} },
-  sizeOf: vi.fn(() => 16)
+  sizeOf: vi.fn(() => 16),
 }))
 
 let pipelineCounter = 0
@@ -28,7 +28,7 @@ function createMockPass() {
     drawIndexed: vi.fn(),
     draw: vi.fn(),
     dispatchWorkgroups: vi.fn(),
-    end: vi.fn()
+    end: vi.fn(),
   }
 }
 
@@ -40,13 +40,13 @@ function createMockEncoder() {
     beginComputePass: vi.fn(() => computePass),
     finish: vi.fn(() => 'command-buffer'),
     _renderPass: renderPass,
-    _computePass: computePass
+    _computePass: computePass,
   }
 }
 
 function createMockTexture(
   width = 512,
-  height = 512
+  height = 512,
 ): GPUTexture & { _view: GPUTextureView } {
   const view = {} as GPUTextureView
   return {
@@ -54,7 +54,7 @@ function createMockTexture(
     height,
     createView: vi.fn(() => view),
     destroy: vi.fn(),
-    _view: view
+    _view: view,
   } as unknown as GPUTexture & { _view: GPUTextureView }
 }
 
@@ -65,30 +65,30 @@ function createMockDevice() {
       size: desc.size,
       getMappedRange: vi.fn(() => new ArrayBuffer(desc.size)),
       unmap: vi.fn(),
-      destroy: vi.fn()
+      destroy: vi.fn(),
     })),
     createShaderModule: vi.fn(() => ({})),
     createBindGroupLayout: vi.fn(() => ({})),
     createBindGroup: vi.fn(() => ({})),
     createPipelineLayout: vi.fn(() => ({})),
     createRenderPipeline: vi.fn(() => ({
-      _id: `pipeline-${pipelineCounter++}`
+      _id: `pipeline-${pipelineCounter++}`,
     })),
     createComputePipeline: vi.fn(
       () =>
         ({
-          getBindGroupLayout: vi.fn(() => ({}))
-        }) as unknown as GPUComputePipeline
+          getBindGroupLayout: vi.fn(() => ({})),
+        }) as unknown as GPUComputePipeline,
     ),
     createTexture: vi.fn((desc: { size: number[] }) =>
-      createMockTexture(desc.size[0], desc.size[1])
+      createMockTexture(desc.size[0], desc.size[1]),
     ),
     createCommandEncoder: vi.fn(() => encoder),
     queue: {
       writeBuffer: vi.fn(),
-      submit: vi.fn()
+      submit: vi.fn(),
     },
-    _encoder: encoder
+    _encoder: encoder,
   }
   return device as unknown as GPUDevice & {
     _encoder: ReturnType<typeof createMockEncoder>
@@ -103,7 +103,7 @@ describe('GPUBrushRenderer', () => {
     composite: 3,
     compositePreview: 4,
     erase: 5,
-    erasePreview: 6
+    erasePreview: 6,
   }
 
   function getPipeline(index: number) {
@@ -119,12 +119,12 @@ describe('GPUBrushRenderer', () => {
       VERTEX: 0x0020,
       INDEX: 0x0010,
       COPY_DST: 0x0008,
-      UNIFORM: 0x0040
+      UNIFORM: 0x0040,
     })
     vi.stubGlobal('GPUTextureUsage', {
       RENDER_ATTACHMENT: 0x0010,
       TEXTURE_BINDING: 0x0004,
-      COPY_SRC: 0x0001
+      COPY_SRC: 0x0001,
     })
     vi.stubGlobal('GPUShaderStage', { VERTEX: 0x1, FRAGMENT: 0x2 })
     pipelineCounter = 0
@@ -165,13 +165,13 @@ describe('GPUBrushRenderer', () => {
         color: {
           srcFactor: 'one',
           dstFactor: 'one',
-          operation: 'max'
+          operation: 'max',
         },
         alpha: {
           srcFactor: 'one',
           dstFactor: 'one',
-          operation: 'max'
-        }
+          operation: 'max',
+        },
       })
     })
   })
@@ -180,7 +180,7 @@ describe('GPUBrushRenderer', () => {
     it('creates a new texture when none exists', () => {
       renderer.prepareStroke(256, 256)
       expect(device.createTexture).toHaveBeenCalledWith(
-        expect.objectContaining({ size: [256, 256], format: 'rgba8unorm' })
+        expect.objectContaining({ size: [256, 256], format: 'rgba8unorm' }),
       )
     })
 
@@ -190,9 +190,9 @@ describe('GPUBrushRenderer', () => {
       expect(encoder.beginRenderPass).toHaveBeenCalledWith(
         expect.objectContaining({
           colorAttachments: expect.arrayContaining([
-            expect.objectContaining({ loadOp: 'clear' })
-          ])
-        })
+            expect.objectContaining({ loadOp: 'clear' }),
+          ]),
+        }),
       )
       expect(encoder._renderPass.end).toHaveBeenCalled()
       expect(device.queue.submit).toHaveBeenCalled()
@@ -221,13 +221,13 @@ describe('GPUBrushRenderer', () => {
       color: [1, 1, 1] as [number, number, number],
       width: 256,
       height: 256,
-      brushShape: 0
+      brushShape: 0,
     }
 
     it('does nothing when no stroke texture is prepared', () => {
       renderer.renderStrokeToAccumulator(
         [{ x: 0, y: 0, pressure: 1 }],
-        settings
+        settings,
       )
       expect(device.queue.writeBuffer).not.toHaveBeenCalled()
     })
@@ -238,7 +238,7 @@ describe('GPUBrushRenderer', () => {
 
       const points = [
         { x: 10, y: 20, pressure: 0.5 },
-        { x: 30, y: 40, pressure: 1.0 }
+        { x: 30, y: 40, pressure: 1.0 },
       ]
       renderer.renderStrokeToAccumulator(points, settings)
 
@@ -269,7 +269,7 @@ describe('GPUBrushRenderer', () => {
       color: [1, 0, 0] as [number, number, number],
       width: 512,
       height: 512,
-      brushShape: 0
+      brushShape: 0,
     }
 
     it('renders points directly to the target view', () => {
@@ -297,7 +297,7 @@ describe('GPUBrushRenderer', () => {
       color: [1, 0, 0] as [number, number, number],
       hardness: 0.5,
       screenSize: [512, 512] as [number, number],
-      brushShape: 0
+      brushShape: 0,
     }
 
     it('does nothing when no stroke texture exists', () => {
@@ -328,7 +328,7 @@ describe('GPUBrushRenderer', () => {
 
       const encoder = device._encoder
       expect(encoder._renderPass.setPipeline).toHaveBeenCalledWith(
-        erasePipeline
+        erasePipeline,
       )
       expect(encoder._renderPass.draw).toHaveBeenCalledWith(3)
     })
@@ -343,14 +343,14 @@ describe('GPUBrushRenderer', () => {
 
       const encoder = device._encoder
       expect(encoder._renderPass.setPipeline).toHaveBeenCalledWith(
-        compositePipeline
+        compositePipeline,
       )
     })
   })
 
   describe('blitToCanvas', () => {
     const mockCtx = {
-      getCurrentTexture: vi.fn(() => createMockTexture())
+      getCurrentTexture: vi.fn(() => createMockTexture()),
     } as unknown as GPUCanvasContext
 
     const settings = {
@@ -358,7 +358,7 @@ describe('GPUBrushRenderer', () => {
       color: [1, 1, 1] as [number, number, number],
       hardness: 0.5,
       screenSize: [512, 512] as [number, number],
-      brushShape: 0
+      brushShape: 0,
     }
 
     it('clears destination when no background texture is provided', () => {
@@ -368,9 +368,9 @@ describe('GPUBrushRenderer', () => {
       expect(encoder.beginRenderPass).toHaveBeenCalledWith(
         expect.objectContaining({
           colorAttachments: expect.arrayContaining([
-            expect.objectContaining({ loadOp: 'clear' })
-          ])
-        })
+            expect.objectContaining({ loadOp: 'clear' }),
+          ]),
+        }),
       )
       expect(device.queue.submit).toHaveBeenCalled()
     })
@@ -403,13 +403,13 @@ describe('GPUBrushRenderer', () => {
 
       const encoder = device._encoder
       expect(encoder._renderPass.setPipeline).toHaveBeenCalledWith(
-        erasePreviewPipeline
+        erasePreviewPipeline,
       )
     })
 
     it('uses composite preview pipeline when isErasing is false', () => {
       const compositePreviewPipeline = getPipeline(
-        PIPELINE_INDEX.compositePreview
+        PIPELINE_INDEX.compositePreview,
       )
       renderer.prepareStroke(512, 512)
       vi.clearAllMocks()
@@ -418,7 +418,7 @@ describe('GPUBrushRenderer', () => {
 
       const encoder = device._encoder
       expect(encoder._renderPass.setPipeline).toHaveBeenCalledWith(
-        compositePreviewPipeline
+        compositePreviewPipeline,
       )
     })
   })
@@ -426,7 +426,7 @@ describe('GPUBrushRenderer', () => {
   describe('clearPreview', () => {
     it('submits a clear render pass', () => {
       const mockCtx = {
-        getCurrentTexture: vi.fn(() => createMockTexture())
+        getCurrentTexture: vi.fn(() => createMockTexture()),
       } as unknown as GPUCanvasContext
 
       renderer.clearPreview(mockCtx)
@@ -437,10 +437,10 @@ describe('GPUBrushRenderer', () => {
           colorAttachments: expect.arrayContaining([
             expect.objectContaining({
               loadOp: 'clear',
-              clearValue: { r: 0, g: 0, b: 0, a: 0 }
-            })
-          ])
-        })
+              clearValue: { r: 0, g: 0, b: 0, a: 0 },
+            }),
+          ]),
+        }),
       )
       expect(encoder._renderPass.end).toHaveBeenCalled()
       expect(device.queue.submit).toHaveBeenCalled()
@@ -460,7 +460,7 @@ describe('GPUBrushRenderer', () => {
       expect(encoder._computePass.setPipeline).toHaveBeenCalled()
       expect(encoder._computePass.dispatchWorkgroups).toHaveBeenCalledWith(
         Math.ceil(64 / 8),
-        Math.ceil(64 / 8)
+        Math.ceil(64 / 8),
       )
     })
 

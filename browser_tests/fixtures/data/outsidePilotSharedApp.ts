@@ -26,16 +26,16 @@ export const outsidePilotSharedApp: GetPublishedWorkflowResponses[200] = {
         inputs: [{ name: 'images', type: 'IMAGE', link: null }],
         outputs: [],
         properties: { 'Node name for S&R': 'SaveImage' },
-        widgets_values: ['ComfyUI']
-      }
+        widgets_values: ['ComfyUI'],
+      },
     ],
     links: [],
     groups: [],
     config: {},
     extra: {
       ds: { offset: [0, 0], scale: 1 },
-      linearData: { inputs: [], outputs: [saveNodeId] }
-    }
+      linearData: { inputs: [], outputs: [saveNodeId] },
+    },
   },
-  assets: []
+  assets: [],
 }

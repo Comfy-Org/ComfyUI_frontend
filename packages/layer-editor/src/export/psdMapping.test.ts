@@ -5,7 +5,7 @@ import type { BlendFn } from '#/mode'
 import {
   PSD_BLEND_MODES,
   fillToVectorContent,
-  hexToPsdColor
+  hexToPsdColor,
 } from './psdMapping'
 
 describe('blend mode mapping', () => {
@@ -28,7 +28,7 @@ describe('fill mapping', () => {
   it('maps solid fills to color content', () => {
     expect(fillToVectorContent({ type: 'solid', color: '#ff8800' })).toEqual({
       type: 'color',
-      color: { r: 255, g: 136, b: 0 }
+      color: { r: 255, g: 136, b: 0 },
     })
   })
 
@@ -38,8 +38,8 @@ describe('fill mapping', () => {
       angle: 45,
       stops: [
         { offset: 0, color: '#000000' },
-        { offset: 1, color: '#ffffff', alpha: 0.5 }
-      ]
+        { offset: 1, color: '#ffffff', alpha: 0.5 },
+      ],
     })
     expect(content).toMatchObject({
       type: 'solid',
@@ -47,12 +47,12 @@ describe('fill mapping', () => {
       angle: -45,
       colorStops: [
         { color: { r: 0, g: 0, b: 0 }, location: 0 },
-        { color: { r: 255, g: 255, b: 255 }, location: 1 }
+        { color: { r: 255, g: 255, b: 255 }, location: 1 },
       ],
       opacityStops: [
         { opacity: 1, location: 0 },
-        { opacity: 0.5, location: 1 }
-      ]
+        { opacity: 0.5, location: 1 },
+      ],
     })
   })
 
@@ -64,14 +64,14 @@ describe('fill mapping', () => {
       radius: 1.5,
       stops: [
         { offset: 0, color: '#112233' },
-        { offset: 1, color: '#445566' }
-      ]
+        { offset: 1, color: '#445566' },
+      ],
     })
     expect(content).toMatchObject({
       type: 'solid',
       style: 'radial',
       scale: 150,
-      offset: { x: -0.25, y: 0.25 }
+      offset: { x: -0.25, y: 0.25 },
     })
   })
 })

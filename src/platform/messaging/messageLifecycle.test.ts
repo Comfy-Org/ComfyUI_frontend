@@ -14,7 +14,7 @@ function tracker() {
     (e) => {
       events.push(e)
     },
-    () => `id-${++n}`
+    () => `id-${++n}`,
   )
   return { t, events }
 }
@@ -30,13 +30,13 @@ describe('createAttemptTracker', () => {
     expect(events.map((e) => [e.kind, e.attemptId])).toEqual([
       ['eligible', eligible.attemptId],
       ['shown', eligible.attemptId],
-      ['dismissed', eligible.attemptId]
+      ['dismissed', eligible.attemptId],
     ])
     expect(new Set(events.map((e) => e.eventId)).size).toBe(3)
     expect(events[0]).toMatchObject({
       messageId: MESSAGE.id,
       version: 2,
-      installId: 'install-1'
+      installId: 'install-1',
     })
   })
 
@@ -59,7 +59,7 @@ describe('createAttemptTracker', () => {
       () => {
         if (failing) throw new Error('emit failed')
       },
-      () => 'id'
+      () => 'id',
     )
     failing = false
     const eligible = t.begin(MESSAGE, NOW)
@@ -67,7 +67,7 @@ describe('createAttemptTracker', () => {
     failing = true
 
     expect(t.record(eligible.attemptId, 'shown', NOW + 1)).toEqual({
-      cause: new Error('emit failed')
+      cause: new Error('emit failed'),
     })
     expect(t.canRecord(eligible.attemptId, 'shown')).toBe(false)
     expect(t.canRecord(eligible.attemptId, 'deferred')).toBe(false)
@@ -100,7 +100,7 @@ describe('createAttemptTracker', () => {
     assert(!('cause' in a))
     expect(t.record(a.attemptId, 'collision', NOW, 'slot_held')).toMatchObject({
       kind: 'collision',
-      reason: 'slot_held'
+      reason: 'slot_held',
     })
     const b = t.begin(MESSAGE, NOW)
     assert(!('cause' in b))
@@ -118,7 +118,7 @@ describe('createAttemptTracker', () => {
     message.version = 2
     expect(t.record(attemptId, 'shown', NOW)).toMatchObject({
       messageId: 'whatsnew',
-      version: 1
+      version: 1,
     })
   })
 
@@ -136,7 +136,7 @@ describe('createAttemptTracker', () => {
     t.setIdentity({ installId: 'install-1', accountId: 'account-9' })
     expect(t.record(attemptId, 'shown', NOW)).toMatchObject({
       installId: 'install-1',
-      accountId: 'account-9'
+      accountId: 'account-9',
     })
   })
 })
@@ -144,10 +144,10 @@ describe('createAttemptTracker', () => {
 describe('applyLifecycleEvent', () => {
   it('counts a showing only on shown', () => {
     expect(
-      applyLifecycleEvent(undefined, { kind: 'eligible' }, 'announcement')
+      applyLifecycleEvent(undefined, { kind: 'eligible' }, 'announcement'),
     ).toEqual({ done: false, showings: 0 })
     expect(
-      applyLifecycleEvent(undefined, { kind: 'shown' }, 'announcement')
+      applyLifecycleEvent(undefined, { kind: 'shown' }, 'announcement'),
     ).toEqual({ done: false, showings: 1 })
   })
 
@@ -155,9 +155,9 @@ describe('applyLifecycleEvent', () => {
     '%s makes a message done',
     (kind) => {
       expect(
-        applyLifecycleEvent({ done: false, showings: 1 }, { kind }, 'research')
+        applyLifecycleEvent({ done: false, showings: 1 }, { kind }, 'research'),
       ).toEqual({ done: true, showings: 1 })
-    }
+    },
   )
 
   it.for([
@@ -165,10 +165,10 @@ describe('applyLifecycleEvent', () => {
     'expired',
     'collision',
     'deferred',
-    'suppressed'
+    'suppressed',
   ] as const)('%s never counts toward done', (kind) => {
     expect(
-      applyLifecycleEvent({ done: false, showings: 1 }, { kind }, 'research')
+      applyLifecycleEvent({ done: false, showings: 1 }, { kind }, 'research'),
     ).toEqual({ done: false, showings: 1 })
   })
 
@@ -177,15 +177,15 @@ describe('applyLifecycleEvent', () => {
       applyLifecycleEvent(
         { done: false, showings: 4 },
         { kind: 'dismissed' },
-        'critical'
-      )
+        'critical',
+      ),
     ).toEqual({ done: false, showings: 4, closedThisSession: true })
     expect(
       applyLifecycleEvent(
         { done: false, showings: 4 },
         { kind: 'actioned' },
-        'critical'
-      )
+        'critical',
+      ),
     ).toEqual({ done: true, showings: 4 })
   })
 })

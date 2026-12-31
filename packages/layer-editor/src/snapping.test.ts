@@ -40,7 +40,7 @@ describe('applySnap move', () => {
       'move',
       { x: 0.008, y: 0.3, w: 0.2, h: 0.2 },
       buildSnapTargets([]),
-      OPTS
+      OPTS,
     )
     expect(rect.x).toBeCloseTo(0, 6)
     expect(guides).toContainEqual({ axis: 'x', pos: 0, kind: 'edge' })
@@ -50,7 +50,7 @@ describe('applySnap move', () => {
       'move',
       { x: 0.395, y: 0.395, w: 0.2, h: 0.2 },
       buildSnapTargets([]),
-      OPTS
+      OPTS,
     )
     expect(rect.x).toBeCloseTo(0.4, 6)
     expect(rect.y).toBeCloseTo(0.4, 6)
@@ -61,7 +61,7 @@ describe('applySnap move', () => {
       'move',
       { ...r },
       buildSnapTargets([]),
-      OPTS
+      OPTS,
     )
     expect(rect).toEqual(r)
     expect(guides).toHaveLength(0)
@@ -71,20 +71,20 @@ describe('applySnap move', () => {
       'move',
       { x: 0.008, y: 0.234, w: 0.1, h: 0.1 },
       buildSnapTargets([]),
-      OPTS
+      OPTS,
     )
     expect(guides).toEqual([{ axis: 'x', pos: 0, kind: 'edge' }])
   })
   it('works in pixel bounds', () => {
     const targets = buildSnapTargets([{ x: 100, y: 0, w: 50, h: 50 }], {
       w: 800,
-      h: 600
+      h: 600,
     })
     const { rect, guides } = applySnap(
       'move',
       { x: 148, y: 200, w: 60, h: 40 },
       targets,
-      { thrX: 6, thrY: 6, minWH: 1, boundsW: 800, boundsH: 600 }
+      { thrX: 6, thrY: 6, minWH: 1, boundsW: 800, boundsH: 600 },
     )
     expect(rect.x).toBe(150)
     expect(guides).toContainEqual({ axis: 'x', pos: 150, kind: 'edge' })
@@ -94,7 +94,7 @@ describe('applySnap move', () => {
       'move',
       { x: -50, y: -20, w: 60, h: 40 },
       { xs: [], ys: [] },
-      { thrX: 6, thrY: 6, minWH: 1, boundsW: 800, boundsH: 600, clamp: false }
+      { thrX: 6, thrY: 6, minWH: 1, boundsW: 800, boundsH: 600, clamp: false },
     )
     expect(rect.x).toBe(-50)
     expect(rect.y).toBe(-20)
@@ -112,7 +112,7 @@ describe('grid and guide targets', () => {
     const t = buildSnapTargets(
       [],
       { w: 1, h: 1 },
-      { guideXs: [0.33], guideYs: [0.7] }
+      { guideXs: [0.33], guideYs: [0.7] },
     )
     expect(t.xs).toContain(0.33)
     expect(t.ys).toContain(0.7)
@@ -123,7 +123,7 @@ describe('grid and guide targets', () => {
       'move',
       { x: 0.325, y: 0.6, w: 0.1, h: 0.1 },
       t,
-      OPTS
+      OPTS,
     )
     expect(rect.x).toBeCloseTo(0.33, 6)
   })
@@ -138,7 +138,7 @@ describe('equidistance snapping', () => {
       'move',
       moving,
       { xs: [], ys: [] },
-      { ...OPTS, eqRects: [L, R] }
+      { ...OPTS, eqRects: [L, R] },
     )
     expect(rect.x).toBeCloseTo(0.35, 6)
     const g = guides.find((g) => g.kind === 'gap' && g.axis === 'x')
@@ -155,7 +155,7 @@ describe('equidistance snapping', () => {
       'move',
       moving,
       { xs: [], ys: [] },
-      { ...OPTS, eqRects: [A, B] }
+      { ...OPTS, eqRects: [A, B] },
     )
     expect(rect.x).toBeCloseTo(0.4, 6)
   })
@@ -166,7 +166,7 @@ describe('equidistance snapping', () => {
       'move',
       moving,
       { xs: [], ys: [] },
-      { ...OPTS, eqRects: [far, { ...R, y: 0.9, h: 0.05 }] }
+      { ...OPTS, eqRects: [far, { ...R, y: 0.9, h: 0.05 }] },
     )
     expect(guides.filter((g) => g.kind === 'gap')).toHaveLength(0)
   })
@@ -175,7 +175,7 @@ describe('equidistance snapping', () => {
     const moving = { x: 0.348, y: 0.45, w: 0.1, h: 0.1 }
     const { guides } = applySnap('move', moving, t, {
       ...OPTS,
-      eqRects: [L, R]
+      eqRects: [L, R],
     })
     const gx = guides.find((g) => g.axis === 'x')
     expect(gx?.kind).toBe('edge')
@@ -188,7 +188,7 @@ describe('applySnap resize', () => {
       'e',
       { x: 0.1, y: 0.1, w: 0.395, h: 0.2 },
       buildSnapTargets([]),
-      OPTS
+      OPTS,
     )
     expect(rect.x).toBeCloseTo(0.1, 6)
     expect(rect.w).toBeCloseTo(0.4, 6)
@@ -199,7 +199,7 @@ describe('applySnap resize', () => {
       'w',
       { x: 0.008, y: 0.1, w: 0.4, h: 0.2 },
       buildSnapTargets([]),
-      OPTS
+      OPTS,
     )
     expect(rect.x).toBeCloseTo(0, 6)
     expect(rect.w).toBeCloseTo(0.408, 6)
@@ -209,7 +209,7 @@ describe('applySnap resize', () => {
       'e',
       { x: 0.5, y: 0.5, w: 0.0001, h: 0.0001 },
       { xs: [], ys: [] },
-      OPTS
+      OPTS,
     )
     expect(rect.w).toBeGreaterThanOrEqual(OPTS.minWH)
   })
@@ -218,7 +218,7 @@ describe('applySnap resize', () => {
       'n',
       { x: 0.1, y: 0.008, w: 0.2, h: 0.4 },
       buildSnapTargets([]),
-      OPTS
+      OPTS,
     )
     expect(rect.y).toBeCloseTo(0, 6)
     expect(rect.h).toBeCloseTo(0.408, 6)
@@ -228,7 +228,7 @@ describe('applySnap resize', () => {
       's',
       { x: 0.1, y: 0.1, w: 0.2, h: 0.395 },
       buildSnapTargets([]),
-      OPTS
+      OPTS,
     )
     expect(rect.h).toBeCloseTo(0.4, 6)
     expect(guides).toContainEqual({ axis: 'y', pos: 0.5 })
@@ -238,7 +238,7 @@ describe('applySnap resize', () => {
       'se',
       { x: 0.1, y: 0.1, w: 0.395, h: 0.395 },
       buildSnapTargets([]),
-      OPTS
+      OPTS,
     )
     expect(rect.w).toBeCloseTo(0.4, 6)
     expect(rect.h).toBeCloseTo(0.4, 6)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   listProjectsAtLimit,
-  listProjectsByRole
+  listProjectsByRole,
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
 
@@ -13,7 +13,7 @@ function ids(projects: { id: string }[]) {
 describe('copyDestinations', () => {
   it('keeps projects with workflow write, not the default project (write_own)', () => {
     expect(ids(copyDestinations(listProjectsByRole.builder.projects))).toEqual([
-      'proj-studio'
+      'proj-studio',
     ])
   })
 
@@ -23,7 +23,7 @@ describe('copyDestinations', () => {
 
   it('drops frozen projects, where the server lowers workflow to read', () => {
     expect(ids(copyDestinations(listProjectsAtLimit.projects))).toEqual([
-      'proj-studio'
+      'proj-studio',
     ])
   })
 })

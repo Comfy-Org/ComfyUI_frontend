@@ -14,7 +14,7 @@ export const ENUMERATION_ORACLE =
 export type { WebSessionUser } from './core/sessionContracts'
 
 export function fakeWebSessionUser(
-  overrides: Partial<WebSessionUser> = {}
+  overrides: Partial<WebSessionUser> = {},
 ): WebSessionUser {
   return {
     id: 'user-1',
@@ -22,7 +22,7 @@ export function fakeWebSessionUser(
     name: 'Test User',
     emailVerified: true,
     signInProvider: 'google.com',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -56,7 +56,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -66,7 +66,7 @@ function errorResponse(status: number, code: string): Response {
 
 type RouteHandler = (
   endpoint: FakeWebSessionEndpoint,
-  headers: Headers
+  headers: Headers,
 ) => Response
 
 function sessionBody(user: WebSessionUser, now: () => number) {
@@ -77,18 +77,18 @@ function sessionBody(user: WebSessionUser, now: () => number) {
       name: user.name,
       email_verified: user.emailVerified,
       sign_in_provider: user.signInProvider,
-      has_personal_workspace: user.hasPersonalWorkspace
+      has_personal_workspace: user.hasPersonalWorkspace,
     },
     csrf_token: FAKE_CSRF_TOKEN,
     expires_at: new Date(now() + DAY_MS).toISOString(),
     absolute_expires_at: new Date(now() + 7 * DAY_MS).toISOString(),
-    has_personal_workspace: true
+    has_personal_workspace: true,
   }
 }
 
 function routesFor(
   signInUser: WebSessionUser,
-  now: () => number
+  now: () => number,
 ): ReadonlyMap<string, RouteHandler> {
   const revoke = (endpoint: FakeWebSessionEndpoint) => {
     endpoint.state = { kind: 'dead', code: 'session_revoked' }
@@ -102,14 +102,14 @@ function routesFor(
         }
         endpoint.state = { kind: 'live', user: signInUser }
         return jsonResponse(200, { success: true, expiresIn: DAY_MS / 1000 })
-      }
+      },
     ],
     [
       'DELETE /api/auth/session',
       (endpoint) => {
         revoke(endpoint)
         return jsonResponse(200, { success: true })
-      }
+      },
     ],
     [
       'GET /api/auth/session',
@@ -118,8 +118,8 @@ function routesFor(
           ? jsonResponse(200, sessionBody(state.user, now))
           : errorResponse(
               401,
-              state.kind === 'dead' ? state.code : 'no_session'
-            )
+              state.kind === 'dead' ? state.code : 'no_session',
+            ),
     ],
     [
       'POST /api/auth/sessions/revoke-all',
@@ -135,8 +135,8 @@ function routesFor(
         }
         revoke(endpoint)
         return jsonResponse(200, { revoked: 1 })
-      }
-    ]
+      },
+    ],
   ])
 }
 
@@ -149,7 +149,7 @@ function routesFor(
 export function createFakeWebSessionEndpoint({
   state,
   signInUser = fakeWebSessionUser(),
-  now = Date.now
+  now = Date.now,
 }: {
   state: FakeWebSessionState
   signInUser?: WebSessionUser
@@ -163,7 +163,7 @@ export function createFakeWebSessionEndpoint({
     fetch: async (input, init = {}) => {
       const method = (init.method ?? 'GET').toUpperCase()
       const { pathname } = new URL(
-        input instanceof Request ? input.url : String(input)
+        input instanceof Request ? input.url : String(input),
       )
       const headers = new Headers(init.headers)
       requests.push({
@@ -171,7 +171,7 @@ export function createFakeWebSessionEndpoint({
         path: pathname,
         credentials: init.credentials,
         cache: init.cache,
-        headers: Object.fromEntries(headers)
+        headers: Object.fromEntries(headers),
       })
 
       const current = endpoint.state
@@ -183,7 +183,7 @@ export function createFakeWebSessionEndpoint({
       }
       const route = routes.get(`${method} ${pathname}`)
       return route ? route(endpoint, headers) : errorResponse(404, 'not_found')
-    }
+    },
   }
   return endpoint
 }

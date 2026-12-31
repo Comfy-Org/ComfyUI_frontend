@@ -14,13 +14,13 @@ import { sortByText } from './tableUtils'
 const rows = [
   { name: 'Load Checkpoint', category: 'loaders' },
   { name: 'KSampler', category: 'sampling' },
-  { name: 'VAE Decode', category: 'latent' }
+  { name: 'VAE Decode', category: 'latent' },
 ]
 
 const meta = {
   title: 'Components/Table/TableSortHead',
   component: TableSortHead,
-  tags: ['autodocs']
+  tags: ['autodocs'],
 } satisfies Meta<typeof TableSortHead>
 
 export default meta
@@ -35,12 +35,12 @@ function renderTable(initialDirection: TableSortDirection | null) {
       TableHead,
       TableHeader,
       TableRow,
-      TableSortHead
+      TableSortHead,
     },
     setup() {
       const direction = ref(initialDirection)
       const sortedRows = computed(() =>
-        sortByText(rows, direction.value, (row) => row.name)
+        sortByText(rows, direction.value, (row) => row.name),
       )
       return { direction, sortedRows }
     },
@@ -59,7 +59,7 @@ function renderTable(initialDirection: TableSortDirection | null) {
           </TableRow>
         </TableBody>
       </Table>
-    `
+    `,
   })
 }
 

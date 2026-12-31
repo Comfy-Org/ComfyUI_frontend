@@ -3,34 +3,34 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   combineAbortSignals,
   createTimeoutSignal,
-  throwIfAborted
+  throwIfAborted,
 } from './abortSignal'
 
 const nativeAny = Object.getOwnPropertyDescriptor(AbortSignal, 'any')
 const nativeTimeout = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout')
 const nativeThrowIfAborted = Object.getOwnPropertyDescriptor(
   AbortSignal.prototype,
-  'throwIfAborted'
+  'throwIfAborted',
 )
 
 function removeAbortSignalAny(): void {
   Object.defineProperty(AbortSignal, 'any', {
     configurable: true,
-    value: undefined
+    value: undefined,
   })
 }
 
 function removeThrowIfAborted(): void {
   Object.defineProperty(AbortSignal.prototype, 'throwIfAborted', {
     configurable: true,
-    value: undefined
+    value: undefined,
   })
 }
 
 function removeAbortSignalTimeout(): void {
   Object.defineProperty(AbortSignal, 'timeout', {
     configurable: true,
-    value: undefined
+    value: undefined,
   })
 }
 
@@ -44,7 +44,7 @@ afterEach(() => {
     Object.defineProperty(
       AbortSignal.prototype,
       'throwIfAborted',
-      nativeThrowIfAborted
+      nativeThrowIfAborted,
     )
   else Reflect.deleteProperty(AbortSignal.prototype, 'throwIfAborted')
 })
@@ -128,7 +128,7 @@ describe('throwIfAborted', () => {
     vi.spyOn(AbortSignal.prototype, 'reason', 'get').mockReturnValue(undefined)
 
     expect(() => throwIfAborted(controller.signal)).toThrow(
-      expect.objectContaining({ name: 'AbortError' })
+      expect.objectContaining({ name: 'AbortError' }),
     )
   })
 })

@@ -5,7 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,7 +24,7 @@ interface Workflow {
 }
 
 const workflow = parse(
-  readFileSync('.github/workflows/pr-backport.yaml', 'utf8')
+  readFileSync('.github/workflows/pr-backport.yaml', 'utf8'),
 ) as Workflow
 const commentStep = Object.values(workflow.jobs ?? {})
   .flatMap((job) => job.steps ?? [])
@@ -36,11 +36,11 @@ const { run: commentRun, env: commentEnv } = commentStep
 
 const forceRerunExpression =
   /^\$\{\{ github\.event_name == '([a-z_]+)' && inputs\.force_rerun \|\| 'false' \}\}$/.exec(
-    commentEnv.FORCE_RERUN
+    commentEnv.FORCE_RERUN,
   )
 if (!forceRerunExpression) {
   throw new Error(
-    `unexpected FORCE_RERUN expression in pr-backport.yaml: ${commentEnv.FORCE_RERUN}`
+    `unexpected FORCE_RERUN expression in pr-backport.yaml: ${commentEnv.FORCE_RERUN}`,
   )
 }
 const forceRerunEvent = forceRerunExpression[1]
@@ -49,11 +49,11 @@ const evaluateForceRerun = (eventName: string, forceRerunInput: boolean) =>
 
 beforeAll(() => {
   const missing = ['envsubst', 'jq'].filter(
-    (tool) => spawnSync('bash', ['-c', `command -v ${tool}`]).status !== 0
+    (tool) => spawnSync('bash', ['-c', `command -v ${tool}`]).status !== 0,
   )
   if (missing.length > 0)
     throw new Error(
-      `backport conflict comment tests need ${missing.join(' and ')} on PATH (envsubst ships in gettext-base)`
+      `backport conflict comment tests need ${missing.join(' and ')} on PATH (envsubst ships in gettext-base)`,
     )
 })
 
@@ -124,7 +124,7 @@ function createSandbox() {
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }))
   for (const [name, script] of [
     ['gh', fakeGh],
-    ['git', fakeGit]
+    ['git', fakeGit],
   ]) {
     writeFileSync(join(directory, name), script)
     chmodSync(join(directory, name), 0o755)
@@ -157,8 +157,8 @@ function reportConflict(
     commentsRead = 'ok',
     login = botLogin,
     prLocked = false,
-    spentRestTokens = []
-  }: Run = {}
+    spentRestTokens = [],
+  }: Run = {},
 ) {
   const eventPath = join(sandbox, 'event.json')
   writeFileSync(
@@ -170,10 +170,10 @@ function reportConflict(
             pull_request: {
               number: 21078,
               user: { login: 'author' },
-              merge_commit_sha: mergeCommit
-            }
-          }
-    )
+              merge_commit_sha: mergeCommit,
+            },
+          },
+    ),
   )
   const script = commentRun
     .replaceAll('${{ github.event_name }}', event)
@@ -201,8 +201,8 @@ function reportConflict(
       GITHUB_EVENT_PATH: eventPath,
       GITHUB_REPOSITORY: 'Comfy-Org/ComfyUI_frontend',
       GITHUB_SERVER_URL: 'https://github.com',
-      PATH: `${sandbox}:${process.env.PATH}`
-    }
+      PATH: `${sandbox}:${process.env.PATH}`,
+    },
   })
   expect(result.status).toBe(0)
 }
@@ -218,7 +218,7 @@ const readRecords = (sandbox: string, file: string) =>
 const postedReports = (sandbox: string) =>
   [
     ...readRecords(sandbox, 'comments.jsonl'),
-    ...readRecords(sandbox, 'issues.jsonl')
+    ...readRecords(sandbox, 'issues.jsonl'),
   ]
     .map(({ body }) => body)
     .filter((body) => body.includes('Backport to `'))
@@ -230,14 +230,14 @@ describe('backport conflict comment', () => {
     reportConflict(sandbox, {
       failed: '',
       alreadyApplied: 'core/1.56 ',
-      prLocked: true
+      prLocked: true,
     })
 
     expect(
       readFileSync(join(sandbox, 'issues.jsonl'), 'utf8')
         .split('\n')
         .filter(Boolean)
-        .map((line) => (JSON.parse(line) as { title: string }).title)
+        .map((line) => (JSON.parse(line) as { title: string }).title),
     ).toEqual(['Backport of #21078 to core/1.56 not needed'])
   })
 
@@ -248,7 +248,7 @@ describe('backport conflict comment', () => {
   it('reads the target lists from the backport step outputs', () => {
     expect(commentEnv).toMatchObject({
       FAILED_TARGETS: '${{ steps.backport.outputs.failed }}',
-      ALREADY_APPLIED_TARGETS: '${{ steps.backport.outputs.already-applied }}'
+      ALREADY_APPLIED_TARGETS: '${{ steps.backport.outputs.already-applied }}',
     })
   })
 
@@ -258,13 +258,13 @@ describe('backport conflict comment', () => {
     reportConflict(sandbox, { failed: '', alreadyApplied: 'core/1.56 ' })
 
     const bodies = readRecords(sandbox, 'comments.jsonl').map(
-      ({ body }) => body
+      ({ body }) => body,
     )
     expect(postedReports(sandbox)).toHaveLength(0)
     expect(bodies).toEqual([
       expect.stringContaining(
-        `\`core/1.56\` already has the changes from \`${firstMergeCommit}\`, so no backport PR was opened.`
-      )
+        `\`core/1.56\` already has the changes from \`${firstMergeCommit}\`, so no backport PR was opened.`,
+      ),
     ])
   })
 
@@ -277,7 +277,7 @@ describe('backport conflict comment', () => {
     expect(reports).toHaveLength(1)
     expect(reports[0]).toContain('Backport to `core/1.56` failed')
     expect(reports[0]).toContain(
-      `<!-- backport-conflict:core/1.56:${firstMergeCommit}:${firstTargetHead} -->`
+      `<!-- backport-conflict:core/1.56:${firstMergeCommit}:${firstTargetHead} -->`,
     )
   })
 
@@ -285,72 +285,72 @@ describe('backport conflict comment', () => {
     {
       scenario: 'a later labeled event for the same merge commit',
       second: {},
-      expected: 1
+      expected: 1,
     },
     {
       scenario: 'a later labeled event on a locked PR',
       first: { prLocked: true },
       second: { prLocked: true },
-      expected: 1
+      expected: 1,
     },
     {
       scenario: 'a new merge commit',
       second: { mergeCommit: secondMergeCommit },
-      expected: 2
+      expected: 2,
     },
     {
       scenario: 'a moved target branch',
       second: { targetHead: secondTargetHead },
-      expected: 2
+      expected: 2,
     },
     {
       scenario: 'a manual dispatch with force_rerun',
       second: { event: 'workflow_dispatch', forceRerun: true },
-      expected: 2
+      expected: 2,
     },
     {
       scenario: 'a manual dispatch without force_rerun',
       second: { event: 'workflow_dispatch' },
-      expected: 1
+      expected: 1,
     },
     {
       scenario: 'force_rerun set outside a manual dispatch',
       second: { forceRerun: true },
-      expected: 1
+      expected: 1,
     },
     {
       scenario: 'a failed read of the existing comments',
       second: { commentsRead: 'error' },
-      expected: 2
+      expected: 2,
     },
     {
       scenario:
         'a later labeled event while the shared token is out of REST quota',
       second: { spentRestTokens: [sharedToken] },
-      expected: 1
+      expected: 1,
     },
     {
       scenario:
         'a later labeled event while the job token is out of REST quota',
       second: { spentRestTokens: [jobToken] },
-      expected: 1
+      expected: 1,
     },
     {
       scenario: 'a later labeled event while both tokens are out of REST quota',
       second: { spentRestTokens: [sharedToken, jobToken] },
-      expected: 2
+      expected: 2,
     },
     {
       scenario: 'an unresolvable posting identity',
       second: { login: '' },
-      expected: 2
+      expected: 2,
     },
     {
       scenario: 'the marker posted by someone else',
       first: { login: 'someone-else' },
       second: {},
-      expected: 2
-    }
+      expected: 2,
+    },
   ])(
     'posts $expected conflict report(s) after $scenario',
     ({ first, second, expected }) => {
@@ -360,7 +360,7 @@ describe('backport conflict comment', () => {
       reportConflict(sandbox, second)
 
       expect(postedReports(sandbox)).toHaveLength(expected)
-    }
+    },
   )
 
   it('reads the author and merge commit from the PR on a manual dispatch', () => {
@@ -369,13 +369,13 @@ describe('backport conflict comment', () => {
     reportConflict(sandbox, {
       event: 'workflow_dispatch',
       forceRerun: true,
-      mergeCommit: secondMergeCommit
+      mergeCommit: secondMergeCommit,
     })
 
     const reports = postedReports(sandbox)
     expect(reports).toHaveLength(1)
     expect(reports[0]).toContain(
-      `<!-- backport-conflict:core/1.56:${secondMergeCommit}:${firstTargetHead} -->`
+      `<!-- backport-conflict:core/1.56:${secondMergeCommit}:${firstTargetHead} -->`,
     )
     expect(reports[0]).toContain('cc @pr-view-author')
   })

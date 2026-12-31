@@ -1,7 +1,7 @@
 import type {
   BillingOperationTelemetryEvent,
   BillingResult,
-  BillingSession
+  BillingSession,
 } from '@comfyorg/account-core/billing'
 import {
   BILLING_STATUS_ROUTE,
@@ -11,16 +11,15 @@ import {
   PLANS_ROUTE,
   TOPUP_ROUTE,
   operationPointerKey,
-  operationRoute
+  operationRoute,
 } from '@comfyorg/account-core/billing'
 import type {
   AccountCredential,
-  SessionSnapshot
+  SessionSnapshot,
 } from '@comfyorg/account-core/session'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import type { BillingSdk, BillingSdkOptions } from '@comfyorg/billing-core/sdk'
 import { createBillingSdk } from '@comfyorg/billing-core/sdk'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const BASE = 'https://cloud.test/api'
 
@@ -35,13 +34,13 @@ const CREDENTIAL: AccountCredential = {
   uid: 'uid-1',
   workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
   role: 'owner',
-  permissions: ['workspace:read']
+  permissions: ['workspace:read'],
 }
 
 const SNAPSHOT: SessionSnapshot = {
   phase: 'authenticated',
   user: { uid: 'uid-1', getIdToken: async () => 'id-token' },
-  session: CREDENTIAL
+  session: CREDENTIAL,
 }
 
 const STATUS = {
@@ -52,7 +51,7 @@ const STATUS = {
   max_seats: 1,
   occupied_seats: 1,
   scheduled_change: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 }
 
 const CAPABILITIES = {
@@ -84,7 +83,7 @@ const CAPABILITIES = {
     can_reactivate: false,
     can_revert_scheduled_change: false,
     can_subscribe_self_serve: false,
-    can_top_up: true
+    can_top_up: true,
   },
   expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
   resolved_for: { user_id: 'uid-1', workspace_id: 'ws-1' },
@@ -92,8 +91,8 @@ const CAPABILITIES = {
   rollout_defaults_applied: {
     can_downgrade_to_personal: false,
     can_subscribe_self_serve: false,
-    can_top_up: false
-  }
+    can_top_up: false,
+  },
 }
 
 const PLANS = {
@@ -109,23 +108,23 @@ const PLANS = {
       seat_summary: {
         seat_count: 1,
         total_cost_cents: 2000,
-        total_credits_cents: 2000
+        total_credits_cents: 2000,
       },
       slug: 'creator_monthly',
-      tier: 'CREATOR'
-    }
-  ]
+      tier: 'CREATOR',
+    },
+  ],
 }
 
 const PAYMENT_METHODS = [
-  { brand: 'visa', id: 'pm_1', is_default: true, last4: '4242', type: 'card' }
+  { brand: 'visa', id: 'pm_1', is_default: true, last4: '4242', type: 'card' },
 ]
 
 const TOPUP_RESPONSE = {
   amount_cents: 1000,
   billing_op_id: 'op-1',
   status: 'pending',
-  topup_id: 'topup-1'
+  topup_id: 'topup-1',
 }
 
 function opStatus(overrides: Record<string, unknown>) {
@@ -135,13 +134,13 @@ function opStatus(overrides: Record<string, unknown>) {
 function fakeSession() {
   const ensureFresh = vi.fn(async () => ({
     status: 'ok' as const,
-    session: CREDENTIAL
+    session: CREDENTIAL,
   }))
   const session: BillingSession = {
     getSnapshot: () => SNAPSHOT,
     subscribe: () => () => {},
     ensureFresh,
-    remint: ensureFresh
+    remint: ensureFresh,
   }
   return { session, ensureFresh }
 }
@@ -156,14 +155,14 @@ function fakeFetch() {
       const answer = answers.get(`${init?.method ?? 'GET'} ${url}`)
       if (!answer) return new Response('', { status: 404 })
       return new Response(JSON.stringify(answer()), { status: 200 })
-    }
+    },
   )
   return {
     fetchImpl,
     calls,
     answer(method: 'GET' | 'POST', route: string, body: () => unknown) {
       answers.set(`${method} ${BASE}${route}`, body)
-    }
+    },
   }
 }
 
@@ -181,7 +180,7 @@ function harness(overrides: Partial<BillingSdkOptions> = {}) {
   answer('GET', PAYMENT_METHODS_ROUTE, () => PAYMENT_METHODS)
   answer('GET', CREDITS_ROUTE, () => ({
     amount_micros: balance,
-    currency: 'USD'
+    currency: 'USD',
   }))
   answer('POST', TOPUP_ROUTE, () => {
     balance = 2_000_000
@@ -196,12 +195,12 @@ function harness(overrides: Partial<BillingSdkOptions> = {}) {
     pointerStorage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => void storage.set(key, value),
-      removeItem: (key) => void storage.delete(key)
+      removeItem: (key) => void storage.delete(key),
     },
     hostedDestination: () => 'stripe',
     onTelemetry: (event) => events.push(event),
     fetchImpl,
-    ...overrides
+    ...overrides,
   })
   onTestFinished(() => sdk.dispose())
 
@@ -218,9 +217,9 @@ function harness(overrides: Partial<BillingSdkOptions> = {}) {
       operation = opStatus({
         status: 'pending',
         authentication_state: 'requires_action',
-        payment_intent_client_secret: 'pi_secret'
+        payment_intent_client_secret: 'pi_secret',
       })
-    }
+    },
   }
 }
 
@@ -236,18 +235,18 @@ describe('createBillingSdk', () => {
     expect(post?.url).toBe(`${BASE}${TOPUP_ROUTE}`)
     expect(post?.init.headers).toMatchObject({
       Authorization: 'Bearer workspace-jwt',
-      'Idempotency-Key': expect.any(String)
+      'Idempotency-Key': expect.any(String),
     })
     expect(JSON.parse(String(post?.init.body))).toMatchObject({
-      amount_cents: 1000
+      amount_cents: 1000,
     })
     expect(ensureFresh).toHaveBeenCalledWith(
       undefined,
-      expect.objectContaining({ workspaceId: 'ws-1' })
+      expect.objectContaining({ workspaceId: 'ws-1' }),
     )
     expect(events.map((event) => event.name)).toEqual([
       'billing.operation.started',
-      'billing.operation.succeeded'
+      'billing.operation.succeeded',
     ])
     expect(storage.size).toBe(0)
   })
@@ -259,8 +258,8 @@ describe('createBillingSdk', () => {
     { reader: 'plans', select: (sdk: BillingSdk) => sdk.plans },
     {
       reader: 'paymentMethods',
-      select: (sdk: BillingSdk) => sdk.paymentMethods
-    }
+      select: (sdk: BillingSdk) => sdk.paymentMethods,
+    },
   ])(
     'stops the $reader reader serving the disposed scope',
     async ({ select }) => {
@@ -273,9 +272,9 @@ describe('createBillingSdk', () => {
       expect(reader.getSnapshot()).toBeUndefined()
       await expect(reader.read()).resolves.toEqual({
         status: 'error',
-        code: 'SUPERSEDED'
+        code: 'SUPERSEDED',
       })
-    }
+    },
   )
 
   it('hands the host destination to the operation it routes hosted', async () => {
@@ -286,8 +285,8 @@ describe('createBillingSdk', () => {
     await vi.waitFor(() =>
       expect(sdk.lifecycle.get('op-1')).toMatchObject({
         presentation: 'hosted',
-        hostedDestination: 'billing_web'
-      })
+        hostedDestination: 'billing_web',
+      }),
     )
   })
 
@@ -297,7 +296,7 @@ describe('createBillingSdk', () => {
 
     void sdk.topup.createTopupCheckout({ amountCents: 1000 })
     await vi.waitFor(() =>
-      expect(sdk.lifecycle.get('op-1')?.phase).toBe('pending')
+      expect(sdk.lifecycle.get('op-1')?.phase).toBe('pending'),
     )
 
     expect(
@@ -305,9 +304,9 @@ describe('createBillingSdk', () => {
         operationPointerKey({
           userId: 'uid-1',
           workspaceId: 'ws-1',
-          role: 'owner'
-        })
-      )
+          role: 'owner',
+        }),
+      ),
     ).toContain('"operationId":"op-1"')
   })
 })

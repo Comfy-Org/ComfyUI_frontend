@@ -46,7 +46,7 @@ export type DeploymentRowAction = 'pick' | 'start' | 'retry' | 'open' | 'none'
 
 function withoutStart(
   starts: DeploymentStarts,
-  deploymentId: string
+  deploymentId: string,
 ): DeploymentStarts {
   const next = new Map(starts)
   next.delete(deploymentId)
@@ -55,7 +55,7 @@ function withoutStart(
 
 function lastsThrough(
   start: DeploymentStart,
-  deployment: WorkspaceDeployment
+  deployment: WorkspaceDeployment,
 ): boolean {
   if (start.phase === 'requested') return true
   return deployment.can_start
@@ -63,7 +63,7 @@ function lastsThrough(
 
 function listed(
   starts: DeploymentStarts,
-  deployments: readonly WorkspaceDeployment[]
+  deployments: readonly WorkspaceDeployment[],
 ): DeploymentStarts {
   const next = new Map<string, DeploymentStart>()
   for (const [deploymentId, start] of starts) {
@@ -77,7 +77,7 @@ function listed(
 
 export function reduceDeploymentStarts(
   starts: DeploymentStarts,
-  event: DeploymentStartEvent
+  event: DeploymentStartEvent,
 ): DeploymentStarts {
   switch (event.type) {
     case 'requested':
@@ -104,7 +104,7 @@ export function reduceDeploymentStarts(
 export function deploymentRowAction(
   deployment: WorkspaceDeployment,
   start: DeploymentStart | undefined,
-  { startOffered }: { startOffered: boolean }
+  { startOffered }: { startOffered: boolean },
 ): DeploymentRowAction {
   if (start?.phase === 'requested') return 'none'
   if (start?.phase === 'refused') {
@@ -126,7 +126,7 @@ export type DeploymentRowReason =
 export function deploymentRowReason(
   deployment: WorkspaceDeployment,
   action: DeploymentRowAction,
-  start: DeploymentStart | undefined
+  start: DeploymentStart | undefined,
 ): DeploymentRowReason | null {
   if (start?.phase === 'refused' || action === 'pick') return null
   if (start || deploymentStatusTone(deployment.status) === 'pending') {

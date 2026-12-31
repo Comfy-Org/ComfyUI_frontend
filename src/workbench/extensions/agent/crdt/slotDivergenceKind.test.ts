@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import { slotDivergenceKind } from './docOpMinter'
@@ -23,8 +23,8 @@ describe('slotDivergenceKind', () => {
       slotDivergenceKind(
         host,
         { name: 'seed' },
-        { declared: true, docInputs: ['*'] }
-      )
+        { declared: true, docInputs: ['*'] },
+      ),
     ).toBe('subgraph_host')
   })
 
@@ -33,8 +33,8 @@ describe('slotDivergenceKind', () => {
       slotDivergenceKind(
         plain(),
         { name: 'LATENT' },
-        { declared: false, docInputs: ['*'] }
-      )
+        { declared: false, docInputs: ['*'] },
+      ),
     ).toBe('any_type_rename')
   })
 
@@ -43,8 +43,8 @@ describe('slotDivergenceKind', () => {
       slotDivergenceKind(
         plain(),
         { name: '*' },
-        { declared: false, docInputs: ['*'] }
-      )
+        { declared: false, docInputs: ['*'] },
+      ),
     ).toBe('undeclared')
   })
 
@@ -53,8 +53,8 @@ describe('slotDivergenceKind', () => {
       slotDivergenceKind(
         plain(),
         { name: 'LATENT' },
-        { declared: true, docInputs: ['*'] }
-      )
+        { declared: true, docInputs: ['*'] },
+      ),
     ).toBe('declared')
   })
 
@@ -66,23 +66,23 @@ describe('slotDivergenceKind', () => {
         {
           declared: false,
           docInputs: ['image_1', '*'],
-          liveInputs: ['image_1', 'image_2', '*']
-        }
-      )
+          liveInputs: ['image_1', 'image_2', '*'],
+        },
+      ),
     ).toBe('undeclared')
   })
 
   it.for([
     { declared: true, kind: 'declared' },
     { declared: false, kind: 'undeclared' },
-    { declared: null, kind: 'unknown' }
+    { declared: null, kind: 'unknown' },
   ] as const)('maps declared=$declared to $kind', ({ declared, kind }) => {
     expect(
       slotDivergenceKind(
         plain(),
         { name: 'basic_pipe' },
-        { declared, docInputs: ['mask'] }
-      )
+        { declared, docInputs: ['mask'] },
+      ),
     ).toBe(kind)
   })
 })

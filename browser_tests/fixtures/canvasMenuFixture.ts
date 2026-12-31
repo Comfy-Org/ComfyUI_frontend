@@ -4,5 +4,5 @@ import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationF
 export const canvasMenuFixture = base.extend<{ canvasMenu: GraphCanvasMenu }>({
   canvasMenu: async ({ page }, use) => {
     await use(new GraphCanvasMenu(page))
-  }
+  },
 })

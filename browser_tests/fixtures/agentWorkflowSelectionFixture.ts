@@ -1,17 +1,26 @@
-import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { WorkflowSidebarFileResponse } from '@comfyorg/ingest-types'
-
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 type WorkflowSelection = {
+  expectCopyKeepsChat: (copy: {
+    name: string
+    copyId: string
+    prompt: string
+    followUp: string
+  }) => Promise<void>
   savedPaths: string[]
   savedWorkflowId: (name: string) => string | undefined
   addListedWorkflow: (workflow: CloudWorkflowEntry) => void
@@ -38,12 +47,12 @@ function moveSavedWorkflow(
   destination: string,
   savedContent: Map<string, string>,
   savedFiles: UserDataFullInfo[],
-  workflows: CloudWorkflowEntry[]
+  workflows: CloudWorkflowEntry[],
 ): UserDataFullInfo | undefined {
   const content = savedContent.get(source)
   const file = savedFiles.find((item) => item.path === source)
   const workflow = workflows.find(
-    (item) => item.name === source.slice('workflows/'.length, -'.json'.length)
+    (item) => item.name === source.slice('workflows/'.length, -'.json'.length),
   )
   if (content === undefined || !file || !workflow) return
 
@@ -58,21 +67,43 @@ function moveSavedWorkflow(
 export const workflowSelectionTest = base.extend<{
   nodeDefinitions: Record<string, ComfyNodeDef> | undefined
   workflowSelectionFeatures: Partial<RemoteConfig> | undefined
+  workflowSelectionSettings: Record<string, unknown> | undefined
   workflowSelection: WorkflowSelection
 }>({
   nodeDefinitions: [undefined, { option: true }],
   workflowSelectionFeatures: [undefined, { option: true }],
+  workflowSelectionSettings: [undefined, { option: true }],
   workflowSelection: async (
-    { page, nodeDefinitions, workflowSelectionFeatures },
-    use
+    {
+      page,
+      nodeDefinitions,
+      workflowSelectionFeatures,
+      workflowSelectionSettings,
+    },
+    use,
   ) => {
     if (nodeDefinitions)
       await page.route('**/api/object_info', (route) =>
-        route.fulfill(jsonRoute(nodeDefinitions))
+        route.fulfill(jsonRoute(nodeDefinitions)),
       )
+    // Tab restore keys open tabs by the socket's client id, so a spec that
+    // turns it on needs a socket that reports one.
+    if (workflowSelectionSettings?.['Comfy.Workflow.Persist'] === true)
+      await page.routeWebSocket(/\/ws(?:\?|$)/, (socket) => {
+        socket.send(
+          JSON.stringify({
+            type: 'status',
+            data: {
+              sid: 'workflow-selection',
+              status: { exec_info: { queue_remaining: 0 } },
+            },
+          }),
+        )
+      })
     await bootAgentApp(page, true, {
       features: workflowSelectionFeatures,
-      objectInfo: nodeDefinitions ? 'server' : undefined
+      settings: workflowSelectionSettings,
+      objectInfo: nodeDefinitions ? 'server' : undefined,
     })
     const workflows: CloudWorkflowEntry[] = []
     const savedFiles: UserDataFullInfo[] = []
@@ -98,7 +129,7 @@ export const workflowSelectionTest = base.extend<{
       const fileIndex = savedFiles.findIndex((file) => file.path === path)
       if (fileIndex !== -1) savedFiles.splice(fileIndex, 1)
       const workflowIndex = workflows.findIndex(
-        (workflow) => workflow.name === name
+        (workflow) => workflow.name === name,
       )
       if (workflowIndex !== -1) workflows.splice(workflowIndex, 1)
     }
@@ -118,9 +149,9 @@ export const workflowSelectionTest = base.extend<{
               offset: 0,
               limit: 100,
               total: entries.length,
-              has_more: false
-            }
-          })
+              has_more: false,
+            },
+          }),
         )
       }
       await pendingLookup
@@ -134,9 +165,9 @@ export const workflowSelectionTest = base.extend<{
               offset: 0,
               limit: 100,
               total: workflows.length + 1,
-              has_more: true
-            }
-          })
+              has_more: true,
+            },
+          }),
         )
         listingsServedCount++
         return
@@ -148,9 +179,9 @@ export const workflowSelectionTest = base.extend<{
             offset: 0,
             limit: 100,
             total: workflows.length,
-            has_more: false
-          }
-        })
+            has_more: false,
+          },
+        }),
       )
       listingsServedCount++
     })
@@ -158,7 +189,7 @@ export const workflowSelectionTest = base.extend<{
       const workflowId = decodeURIComponent(
         new URL(route.request().url()).pathname
           .split('/workflows/')[1]
-          .split('/')[0]
+          .split('/')[0],
       )
       const workflow = workflows.find(({ id }) => id === workflowId)
       if (!workflow) return route.fulfill({ status: 404 })
@@ -168,7 +199,7 @@ export const workflowSelectionTest = base.extend<{
       const sidebarFile: WorkflowSidebarFileResponse = {
         path,
         modified: file.modified,
-        size: file.size
+        size: file.size,
       }
       return route.fulfill(jsonRoute(sidebarFile))
     })
@@ -186,14 +217,14 @@ export const workflowSelectionTest = base.extend<{
         jsonRoute(
           savedFiles.map((file) => ({
             ...file,
-            path: file.path.slice('workflows/'.length)
-          }))
-        )
+            path: file.path.slice('workflows/'.length),
+          })),
+        ),
       )
     })
     await page.route('**/api/userdata/*', async (route) => {
       const path = decodeURIComponent(
-        new URL(route.request().url()).pathname.split('/userdata/')[1]
+        new URL(route.request().url()).pathname.split('/userdata/')[1],
       )
       if (!path.startsWith('workflows/')) return route.fallback()
       if (route.request().method() === 'GET') {
@@ -211,12 +242,12 @@ export const workflowSelectionTest = base.extend<{
         return route.fulfill({ status: 500, body: 'Save unavailable' })
       workflows.push({
         id: `a81718a4-02ae-41e6-ae85-${String(workflows.length + 1).padStart(12, '0')}`,
-        name: path.slice('workflows/'.length, -'.json'.length)
+        name: path.slice('workflows/'.length, -'.json'.length),
       })
       const file: UserDataFullInfo = {
         path,
         modified: Date.now(),
-        size: route.request().postDataBuffer()?.length ?? 1
+        size: route.request().postDataBuffer()?.length ?? 1,
       }
       savedFiles.push(file)
       savedContent.set(path, route.request().postData() ?? '{}')
@@ -225,7 +256,7 @@ export const workflowSelectionTest = base.extend<{
     await page.route('**/api/userdata/*/move/*', (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       const path = decodeURIComponent(
-        new URL(route.request().url()).pathname.split('/userdata/')[1]
+        new URL(route.request().url()).pathname.split('/userdata/')[1],
       )
       const moveSeparator = '/move/'
       const moveIndex = path.indexOf(moveSeparator)
@@ -234,7 +265,7 @@ export const workflowSelectionTest = base.extend<{
         path.slice(moveIndex + moveSeparator.length),
         savedContent,
         savedFiles,
-        workflows
+        workflows,
       )
       return movedFile
         ? route.fulfill(jsonRoute(movedFile))
@@ -242,7 +273,7 @@ export const workflowSelectionTest = base.extend<{
     })
     await page.route('**/api/userdata/*', (route) => {
       const path = decodeURIComponent(
-        new URL(route.request().url()).pathname.split('/userdata/')[1]
+        new URL(route.request().url()).pathname.split('/userdata/')[1],
       )
       if (
         route.request().method() !== 'DELETE' ||
@@ -253,6 +284,29 @@ export const workflowSelectionTest = base.extend<{
       return route.fulfill({ status: 204 })
     })
     await use({
+      expectCopyKeepsChat: async ({ name, copyId, prompt, followUp }) => {
+        const panel = new AgentPanel(page)
+        const topbar = new Topbar(page)
+        await topbar.getWorkflowTab(name).click()
+        await expect(topbar.getActiveTab()).toHaveText(name)
+        await panel.expectUserMessages([prompt])
+        await panel.close()
+        await panel.open()
+        await panel.expectUserMessages([prompt])
+        const posted = page.waitForRequest(
+          (request) =>
+            request.method() === 'POST' &&
+            /\/api\/agent\/threads\/[^/]+\/messages$/.test(
+              new URL(request.url()).pathname,
+            ),
+        )
+        await panel.sendMessage(followUp)
+        const body = zAgentPostMessageRequest.parse(
+          (await posted).postDataJSON(),
+        )
+        expect(body.content).toBe(followUp)
+        expect(body.workflow_id).toBe(copyId)
+      },
       savedPaths,
       savedWorkflowId: (name) =>
         workflows.find((entry) => entry.name === name)?.id,
@@ -302,12 +356,12 @@ export const workflowSelectionTest = base.extend<{
       },
       suppressActivationNudge: async () => {
         await page.evaluate(() =>
-          localStorage.setItem('Comfy.AgentPanel.activationVisits', '2')
+          localStorage.setItem('Comfy.AgentPanel.activationVisits', '2'),
         )
-      }
+      },
     })
     finishSave(false)
     resumeWorkflowLookups()
     resumeMessagePosts()
-  }
+  },
 })

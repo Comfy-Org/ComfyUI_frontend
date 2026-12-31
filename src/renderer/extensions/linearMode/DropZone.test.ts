@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import Button from '@comfyorg/design-system/button/Button'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import DropZone from './DropZone.vue'
 
@@ -14,9 +13,9 @@ const i18n = createI18n({
     en: {
       maskEditor: { openMaskEditor: 'Open mask editor' },
       mediaAsset: { actions: { zoom: 'Zoom' } },
-      g: { playPause: 'Play/Pause' }
-    }
-  }
+      g: { playPause: 'Play/Pause' },
+    },
+  },
 })
 
 type DropIndicator = InstanceType<typeof DropZone>['$props']['dropIndicator']
@@ -26,13 +25,13 @@ function renderDropZone(dropIndicator: DropIndicator) {
     props: {
       onDragOver: () => false,
       onDragDrop: () => false,
-      dropIndicator
+      dropIndicator,
     },
     global: {
       plugins: [i18n],
       components: { Button },
-      stubs: { ImageLightbox: true, TieredMenu: true, Slider: true }
-    }
+      stubs: { ImageLightbox: true, TieredMenu: true, Slider: true },
+    },
   })
 }
 
@@ -43,7 +42,7 @@ describe('DropZone', () => {
       mediaType: 'image',
       mediaUrl: 'http://localhost/image.png',
       label: 'Selected image',
-      onMaskEdit
+      onMaskEdit,
     })
 
     const img = screen.getByTestId('drop-zone-media')
@@ -51,7 +50,7 @@ describe('DropZone', () => {
     expect(img).toHaveAttribute('alt', 'Selected image')
     expect(img).toHaveAttribute('src', 'http://localhost/image.png')
     expect(
-      screen.getByRole('button', { name: 'Open mask editor' })
+      screen.getByRole('button', { name: 'Open mask editor' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Zoom' })).toBeInTheDocument()
   })
@@ -60,7 +59,7 @@ describe('DropZone', () => {
     renderDropZone({
       mediaType: 'video',
       mediaUrl: 'http://localhost/clip.mp4',
-      label: 'Selected video'
+      label: 'Selected video',
     })
 
     const video = screen.getByTestId('drop-zone-media')
@@ -68,7 +67,7 @@ describe('DropZone', () => {
     expect(video).toHaveAttribute('src', 'http://localhost/clip.mp4')
     expect(video).toHaveAttribute('controls')
     expect(
-      screen.queryByRole('button', { name: 'Zoom' })
+      screen.queryByRole('button', { name: 'Zoom' }),
     ).not.toBeInTheDocument()
   })
 
@@ -76,15 +75,15 @@ describe('DropZone', () => {
     renderDropZone({
       mediaType: 'audio',
       mediaUrl: 'http://localhost/voice.mp3',
-      label: 'Selected audio'
+      label: 'Selected audio',
     })
 
     expect(screen.getByTestId('drop-zone-media')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Play/Pause' })
+      screen.getByRole('button', { name: 'Play/Pause' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Zoom' })
+      screen.queryByRole('button', { name: 'Zoom' }),
     ).not.toBeInTheDocument()
   })
 
@@ -93,7 +92,7 @@ describe('DropZone', () => {
     renderDropZone({
       mediaType: 'video',
       mediaUrl: 'http://localhost/clip.mp4',
-      onClick
+      onClick,
     })
 
     expect(screen.getByTestId('drop-zone-indicator').tagName).toBe('DIV')
@@ -104,7 +103,7 @@ describe('DropZone', () => {
     renderDropZone({
       mediaType: 'audio',
       mediaUrl: 'http://localhost/voice.mp3',
-      onClick
+      onClick,
     })
 
     expect(screen.getByTestId('drop-zone-indicator').tagName).toBe('DIV')
@@ -117,13 +116,13 @@ describe('DropZone', () => {
       mediaType: 'video',
       label: 'Click to browse or drag a video',
       iconClass: 'icon-[lucide--video]',
-      onClick
+      onClick,
     })
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Click to browse or drag a video'
-      })
+        name: 'Click to browse or drag a video',
+      }),
     )
 
     expect(onClick).toHaveBeenCalledTimes(1)

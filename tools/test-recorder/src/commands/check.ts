@@ -1,25 +1,25 @@
-import { findProjectRoot } from '../recorder/runner'
-import { checkPlatform } from '../checks/platform'
-import { checkXcode } from '../checks/xcode'
+import { checkBackend } from '../checks/backend'
+import { checkDevServer } from '../checks/devServer'
+import { checkGh } from '../checks/gh'
 import { checkGit } from '../checks/git'
+import { checkModels } from '../checks/models'
 import { checkNode } from '../checks/node'
+import { checkPlatform } from '../checks/platform'
+import { checkPlaywright } from '../checks/playwright'
 import { checkPnpm } from '../checks/pnpm'
 import { checkPython } from '../checks/python'
-import { checkPlaywright } from '../checks/playwright'
-import { checkGh } from '../checks/gh'
-import { checkDevServer } from '../checks/devServer'
-import { checkBackend } from '../checks/backend'
-import { checkModels } from '../checks/models'
-import type { Distribution } from '../devserver/distributions'
-import { hasAccessServiceToken } from '../devserver/cloudflareAccess'
-import { alert, header, pass, info } from '../ui/logger'
 import type { CheckResult } from '../checks/types'
+import { checkXcode } from '../checks/xcode'
+import { hasAccessServiceToken } from '../devserver/cloudflareAccess'
+import type { Distribution } from '../devserver/distributions'
 import { fetchEnvInfo } from '../devserver/envInfo'
+import { findProjectRoot } from '../recorder/runner'
+import { alert, header, pass, info } from '../ui/logger'
 
 export async function runChecks(
   distribution: Distribution,
   projectRoot?: string,
-  options: { showHeader?: boolean } = {}
+  options: { showHeader?: boolean } = {},
 ): Promise<{
   results: CheckResult[]
   allPassed: boolean
@@ -31,7 +31,7 @@ export async function runChecks(
       'A backend behind Cloudflare Access bounces every request to its login ' +
         'page, leaving the app on the loading screen. Export ' +
         'DEV_SERVER_CF_ACCESS_CLIENT_ID and DEV_SERVER_CF_ACCESS_CLIENT_SECRET ' +
-        'to reach one.'
+        'to reach one.',
     ])
   }
 
@@ -39,7 +39,7 @@ export async function runChecks(
     const env = await fetchEnvInfo(distribution.backendUrl)
     if (env.ok) {
       info([
-        `${env.deployEnvironment}: backend ${env.cloudVersion}, ComfyUI ${env.comfyuiVersion}`
+        `${env.deployEnvironment}: backend ${env.cloudVersion}, ComfyUI ${env.comfyuiVersion}`,
       ])
     } else {
       info(['Environment version information is currently unavailable.'])
@@ -86,7 +86,7 @@ export async function runChecks(
     alert(`${result.name} must be fixed before recording`, [
       ...(result.installInstructions ?? []),
       '',
-      'The rest of the flow is blocked until this is resolved.'
+      'The rest of the flow is blocked until this is resolved.',
     ])
   }
 

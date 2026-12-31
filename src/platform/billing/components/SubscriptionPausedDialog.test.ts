@@ -34,13 +34,13 @@ const i18n = createI18n({
             'Pay the {amount} invoice to change plans, or update your payment method.',
           ownerCta: 'Update payment',
           payInvoiceCta: 'Pay invoice',
-          memberCta: 'Ok, got it'
+          memberCta: 'Ok, got it',
         },
         pastDueNoticeMember:
-          'This workspace has an outstanding payment — ask your workspace owner to update the payment method.'
-      }
-    }
-  }
+          'This workspace has an outstanding payment — ask your workspace owner to update the payment method.',
+      },
+    },
+  },
 })
 
 function renderDialog(
@@ -48,7 +48,7 @@ function renderDialog(
   isUpdatingPayment = false,
   status: 'paused' | 'payment_failed' | 'outstanding_payment' = 'paused',
   payInvoiceAmount: string | null = null,
-  offersPayInvoice = true
+  offersPayInvoice = true,
 ) {
   const onClose = vi.fn()
   const onUpdatePayment = vi.fn()
@@ -61,9 +61,9 @@ function renderDialog(
       payInvoiceAmount,
       onClose,
       onUpdatePayment,
-      ...(offersPayInvoice && { onPayInvoice })
+      ...(offersPayInvoice && { onPayInvoice }),
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { onClose, onUpdatePayment, onPayInvoice, rerender }
 }
@@ -74,7 +74,7 @@ function footerButtons() {
     .filter((button) => button.getAttribute('aria-label') !== 'Close')
     .map((button) => ({
       name: button.textContent.trim(),
-      variant: button.dataset.variant
+      variant: button.dataset.variant,
     }))
 }
 
@@ -85,7 +85,7 @@ describe('SubscriptionPausedDialog', () => {
     expect(screen.getByText('Subscription paused')).toBeInTheDocument()
     expect(screen.getByText(/Update your payment method/)).toBeInTheDocument()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     )
 
     expect(onUpdatePayment).toHaveBeenCalledOnce()
@@ -96,18 +96,18 @@ describe('SubscriptionPausedDialog', () => {
 
     expect(footerButtons()).toEqual([
       { name: 'Update payment', variant: 'secondary' },
-      { name: 'Pay invoice', variant: 'inverted' }
+      { name: 'Pay invoice', variant: 'inverted' },
     ])
     expect(
       screen.getByText(
-        "Pay the $20.00 invoice to restore the workspace's subscription and run workflows, or update your payment method."
-      )
+        "Pay the $20.00 invoice to restore the workspace's subscription and run workflows, or update your payment method.",
+      ),
     ).toBeInTheDocument()
   })
 
   it.for([
     { button: 'Pay invoice', called: 'onPayInvoice' },
-    { button: 'Update payment', called: 'onUpdatePayment' }
+    { button: 'Update payment', called: 'onUpdatePayment' },
   ] as const)('runs only $called from $button', async ({ button, called }) => {
     const user = userEvent.setup()
     const handlers = renderDialog(true, false, 'payment_failed', '$20.00')
@@ -116,7 +116,7 @@ describe('SubscriptionPausedDialog', () => {
 
     expect(handlers[called]).toHaveBeenCalledOnce()
     expect(
-      handlers[called === 'onPayInvoice' ? 'onUpdatePayment' : 'onPayInvoice']
+      handlers[called === 'onPayInvoice' ? 'onUpdatePayment' : 'onPayInvoice'],
     ).not.toHaveBeenCalled()
   })
 
@@ -124,16 +124,16 @@ describe('SubscriptionPausedDialog', () => {
     renderDialog(true, false, 'outstanding_payment', '$20.00')
 
     expect(
-      screen.getByText('You have an outstanding payment')
+      screen.getByText('You have an outstanding payment'),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Pay the $20.00 invoice to change plans, or update your payment method.'
-      )
+        'Pay the $20.00 invoice to change plans, or update your payment method.',
+      ),
     ).toBeInTheDocument()
     expect(footerButtons().map(({ name }) => name)).toEqual([
       'Update payment',
-      'Pay invoice'
+      'Pay invoice',
     ])
   })
 
@@ -142,29 +142,29 @@ describe('SubscriptionPausedDialog', () => {
     {
       reason: 'no Pay invoice handler is given',
       amount: '$20.00',
-      offersPayInvoice: false
-    }
+      offersPayInvoice: false,
+    },
   ])(
     'keeps the single Update payment action when $reason',
     ({ amount, offersPayInvoice }) => {
       renderDialog(true, false, 'payment_failed', amount, offersPayInvoice)
 
       expect(footerButtons()).toEqual([
-        { name: 'Update payment', variant: 'inverted' }
+        { name: 'Update payment', variant: 'inverted' },
       ])
       expect(
         screen.getByText(
-          'Update your payment method to keep running workflows.'
-        )
+          'Update your payment method to keep running workflows.',
+        ),
       ).toBeInTheDocument()
-    }
+    },
   )
 
   it('keeps the member view when an invoice is served', () => {
     renderDialog(false, false, 'payment_failed', '$20.00')
 
     expect(footerButtons()).toEqual([
-      { name: 'Ok, got it', variant: 'secondary' }
+      { name: 'Ok, got it', variant: 'secondary' },
     ])
     expect(screen.queryByText(/\$20\.00/)).not.toBeInTheDocument()
   })
@@ -189,11 +189,11 @@ describe('SubscriptionPausedDialog', () => {
 
     expect(
       screen.getByText(
-        "Ask your workspace owner to restore the workspace's subscription."
-      )
+        "Ask your workspace owner to restore the workspace's subscription.",
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Update payment' })
+      screen.queryByRole('button', { name: 'Update payment' }),
     ).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Ok, got it' }))
 
@@ -205,10 +205,10 @@ describe('SubscriptionPausedDialog', () => {
     renderDialog(true, false, 'payment_failed')
 
     expect(
-      screen.getByText("Your payment didn't go through")
+      screen.getByText("Your payment didn't go through"),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Update your payment method to keep running workflows.')
+      screen.getByText('Update your payment method to keep running workflows.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Subscription paused')).not.toBeInTheDocument()
   })
@@ -217,15 +217,15 @@ describe('SubscriptionPausedDialog', () => {
     renderDialog(false, false, 'payment_failed')
 
     expect(
-      screen.getByText("This workspace's payment didn't go through")
+      screen.getByText("This workspace's payment didn't go through"),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        "Ask your workspace owner to update the workspace's payment method."
-      )
+        "Ask your workspace owner to update the workspace's payment method.",
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Update payment' })
+      screen.queryByRole('button', { name: 'Update payment' }),
     ).not.toBeInTheDocument()
   })
 
@@ -241,7 +241,7 @@ describe('SubscriptionPausedDialog', () => {
     renderDialog(true, true)
 
     expect(
-      screen.getByRole('button', { name: 'Update payment' })
+      screen.getByRole('button', { name: 'Update payment' }),
     ).toBeDisabled()
   })
 })

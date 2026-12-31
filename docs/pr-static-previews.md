@@ -62,6 +62,14 @@ and the badge tells you which one.
   Anything you create there is visible to everyone else using testcloud.
 - **Sign in with your own test account.** Never use the shared smoke-test
   credentials in a preview.
+- **Signing in.** Two sign-ins apply. Cloudflare Access asks for your Comfy
+  Google account first. Then the app itself signs in against testcloud, which
+  only admits verified `comfy.org` and `drip.art` accounts, plus any address
+  explicitly allowlisted for test and staging. Use your own test account on
+  one of those domains.
+- **Google and GitHub buttons.** The preview host is not a `comfy.org`
+  subdomain, so the app hides the Google and GitHub sign-in buttons. Sign in
+  with email and password instead.
 - **Backend changes.** A preview is only the frontend. A PR that needs an
   unmerged cloud change looks broken until that change reaches testcloud.
 - **Drafts get previews too**, so a draft's build is visible to anyone in the

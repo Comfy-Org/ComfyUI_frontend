@@ -10,7 +10,7 @@ const VERB_SUFFIXES = [
   'able',
   'ation',
   'ations',
-  'ational'
+  'ational',
 ]
 
 const VERB_STEMS = [
@@ -58,7 +58,7 @@ const VERB_STEMS = [
   'utilis',
   'vectoris',
   'virtualis',
-  'visualis'
+  'visualis',
 ]
 
 const OUR_SUFFIXES = [
@@ -75,7 +75,7 @@ const OUR_SUFFIXES = [
   'ite',
   'ites',
   'hood',
-  'hoods'
+  'hoods',
 ]
 
 const OUR_STEMS = [
@@ -92,7 +92,7 @@ const OUR_STEMS = [
   'neighbour',
   'odour',
   'rumour',
-  'vapour'
+  'vapour',
 ]
 
 const WHOLE_WORDS: Record<string, string> = {
@@ -137,19 +137,19 @@ const WHOLE_WORDS: Record<string, string> = {
   travelled: 'traveled',
   traveller: 'traveler',
   travelling: 'traveling',
-  tunnelled: 'tunneled'
+  tunnelled: 'tunneled',
 }
 
 function withSuffixes(
   stems: readonly string[],
   suffixes: readonly string[],
-  american: (stem: string) => string
+  american: (stem: string) => string,
 ): [string, string][] {
   return stems.flatMap((stem) =>
     suffixes.map((suffix): [string, string] => [
       stem + suffix,
-      american(stem) + suffix
-    ])
+      american(stem) + suffix,
+    ]),
   )
 }
 
@@ -158,13 +158,13 @@ const AMERICAN_PLURALS = new Set(['analyses', 'paralyses'])
 const AMERICAN_SPELLING = new Map<string, string>(
   [
     ...withSuffixes(VERB_STEMS, VERB_SUFFIXES, (stem) =>
-      stem.replace(/s$/, 'z')
+      stem.replace(/s$/, 'z'),
     ),
     ...withSuffixes(OUR_STEMS, OUR_SUFFIXES, (stem) =>
-      stem.replace(/our$/, 'or')
+      stem.replace(/our$/, 'or'),
     ),
-    ...Object.entries(WHOLE_WORDS)
-  ].filter(([british]) => !AMERICAN_PLURALS.has(british))
+    ...Object.entries(WHOLE_WORDS),
+  ].filter(([british]) => !AMERICAN_PLURALS.has(british)),
 )
 
 const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g
@@ -174,7 +174,7 @@ function britishWords(text: string): { british: string; american: string }[] {
     .map((british) => ({ british, american: AMERICAN_SPELLING.get(british) }))
     .filter(
       (entry): entry is { british: string; american: string } =>
-        entry.american !== undefined
+        entry.american !== undefined,
     )
 }
 
@@ -183,17 +183,17 @@ export const noBritishSpelling: Rule = {
     type: 'suggestion',
     docs: {
       description:
-        'Spell comments and the names a file declares in American English'
+        'Spell comments and the names a file declares in American English',
     },
     schema: [],
     messages: {
-      british: "Use the American spelling '{{american}}', not '{{british}}'."
-    }
+      british: "Use the American spelling '{{american}}', not '{{british}}'.",
+    },
   },
   create(context) {
     function check(
       node: NonNullable<Parameters<typeof context.report>[0]['node']>,
-      text: string
+      text: string,
     ) {
       for (const data of britishWords(text))
         context.report({ node, messageId: 'british', data })
@@ -215,14 +215,14 @@ export const noBritishSpelling: Rule = {
                       (def.node.imported.type === 'Identifier'
                         ? def.node.imported.name
                         : def.node.imported.value) === def.node.local.name
-                    )
+                    ),
                 )
-                .map((def) => def.name)
-            )
-          )
+                .map((def) => def.name),
+            ),
+          ),
         )
         for (const name of declaredNames) check(name, name.name)
-      }
+      },
     }
-  }
+  },
 }

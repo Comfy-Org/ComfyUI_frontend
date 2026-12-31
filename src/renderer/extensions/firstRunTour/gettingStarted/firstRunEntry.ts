@@ -1,32 +1,31 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { FirstRunScreenDismissMethod } from '@comfyorg/telemetry/types'
 import {
   breakpointsTailwind,
   createSharedComposable,
   until,
-  useBreakpoints
+  useBreakpoints,
 } from '@vueuse/core'
 import { computed, readonly, ref, watch } from 'vue'
 
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
 import { isCloud } from '@/platform/distribution/types'
 import {
   consumeFirstRunReplayRequest,
-  isFirstRunReplayRequested
+  isFirstRunReplayRequested,
 } from '@/platform/onboarding/onboardingReplay'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { FirstRunScreenDismissMethod } from '@comfyorg/telemetry/types'
-import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
-import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
-import { useNewUserService } from '@/services/useNewUserService'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
+import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
+import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useFirstRunTourController } from '@/renderer/extensions/firstRunTour/tour/useFirstRunTourController'
+import { useNewUserService } from '@/services/useNewUserService'
 
 const STARTUP_DECISION_TIMEOUT_MS = 60_000
 
@@ -49,7 +48,7 @@ type FirstRunScreenEvent =
 
 function finishFirstRunHandoff(
   state: FirstRunScreenState,
-  ownership: symbol
+  ownership: symbol,
 ): FirstRunScreenState {
   if (state.phase !== 'handoff' || !state.handoffs.has(ownership)) return state
   const handoffs = new Set(state.handoffs)
@@ -61,7 +60,7 @@ function finishFirstRunHandoff(
 
 function transitionFirstRunScreen(
   state: FirstRunScreenState,
-  event: FirstRunScreenEvent
+  event: FirstRunScreenEvent,
 ): FirstRunScreenState {
   switch (event.type) {
     case 'shown':
@@ -75,8 +74,8 @@ function transitionFirstRunScreen(
         phase: 'handoff',
         handoffs: new Set([
           ...(state.phase === 'handoff' ? state.handoffs : []),
-          event.ownership
-        ])
+          event.ownership,
+        ]),
       }
     case 'handoffFinished':
       return finishFirstRunHandoff(state, event.ownership)
@@ -94,10 +93,10 @@ export const useFirstRunEntry = createSharedComposable(() => {
     useBreakpoints(breakpointsTailwind).greaterOrEqual('md')
 
   const gettingStartedVisible = computed(
-    () => firstRunScreen.value.phase === 'visible'
+    () => firstRunScreen.value.phase === 'visible',
   )
   const firstRunHoldsScreen = computed(
-    () => firstRunScreen.value.phase !== 'released'
+    () => firstRunScreen.value.phase !== 'released',
   )
 
   function dispatchFirstRunScreen(event: FirstRunScreenEvent): void {
@@ -107,12 +106,12 @@ export const useFirstRunEntry = createSharedComposable(() => {
     if (before.phase !== 'visible' || after.phase === 'visible') return
     useTelemetry()?.trackFirstRunScreenDismissed({
       method: closeMethod(event),
-      visible_duration_ms: Date.now() - before.shownAt
+      visible_duration_ms: Date.now() - before.shownAt,
     })
   }
 
   function closeMethod(
-    event: FirstRunScreenEvent
+    event: FirstRunScreenEvent,
   ): FirstRunScreenDismissMethod {
     switch (event.type) {
       case 'dismissed':
@@ -136,13 +135,13 @@ export const useFirstRunEntry = createSharedComposable(() => {
           reportError(error, {
             surface: 'platform',
             errorType: 'failure_restoring_first_run_renderer_setting',
-            level: 'warning'
-          })
+            level: 'warning',
+          }),
         )
       const tourStore = useOnboardingTourStore()
       if (tourStore.activeTour === 'firstRun') tourStore.postpone()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   type FirstRunDecision = 'getting-started' | 'defer' | 'complete'
@@ -176,7 +175,7 @@ export const useFirstRunEntry = createSharedComposable(() => {
 
   function skipsFirstRun(
     outcome: StartupOutcome,
-    decision: FirstRunDecision
+    decision: FirstRunDecision,
   ): boolean {
     const isReplay =
       isFirstRunReplayRequested(authStore.userId) &&
@@ -211,7 +210,7 @@ export const useFirstRunEntry = createSharedComposable(() => {
   async function handleUrlWorkflow(
     outcome: StartupOutcome | undefined,
     templateId?: string,
-    sharedStatus?: SharedWorkflowUrlLoadStatus
+    sharedStatus?: SharedWorkflowUrlLoadStatus,
   ) {
     try {
       if (!isTourableUrlWorkflow(outcome, templateId, sharedStatus)) return
@@ -219,7 +218,7 @@ export const useFirstRunEntry = createSharedComposable(() => {
       const ownerId = authStore.userId
       const started = await useFirstRunTourController().beginTour(
         shareLoaded ? undefined : templateId,
-        () => authStore.userId !== ownerId
+        () => authStore.userId !== ownerId,
       )
       if (!started) return
       consumeFirstRunReplayRequest(ownerId)
@@ -232,14 +231,14 @@ export const useFirstRunEntry = createSharedComposable(() => {
   function isTourableUrlWorkflow(
     outcome: StartupOutcome | undefined,
     templateId?: string,
-    sharedStatus?: SharedWorkflowUrlLoadStatus
+    sharedStatus?: SharedWorkflowUrlLoadStatus,
   ): boolean {
     if (outcome !== 'url-intent' || !isFirstRunCandidate()) return false
     return templateId !== undefined || isSharedWorkflowLoaded(sharedStatus)
   }
 
   function isSharedWorkflowLoaded(
-    status: SharedWorkflowUrlLoadStatus | undefined
+    status: SharedWorkflowUrlLoadStatus | undefined,
   ): boolean {
     return status === 'loaded' || status === 'loaded-without-assets'
   }
@@ -249,7 +248,7 @@ export const useFirstRunEntry = createSharedComposable(() => {
     if (startupDecided.value) return Promise.resolve(true)
     startupDecision ??= until(startupDecided).toBe(true, {
       timeout: STARTUP_DECISION_TIMEOUT_MS,
-      throwOnTimeout: false
+      throwOnTimeout: false,
     })
     return startupDecision
   }
@@ -266,7 +265,7 @@ export const useFirstRunEntry = createSharedComposable(() => {
       reportError(error, {
         surface: 'platform',
         errorType: 'failure_writing_tutorial_completed_setting',
-        level: 'warning'
+        level: 'warning',
       })
     }
   }
@@ -287,7 +286,8 @@ export const useFirstRunEntry = createSharedComposable(() => {
         return
       await useFirstRunTourController().beginTour(
         templateId,
-        () => authStore.userId !== ownerId || authGeneration !== ownerGeneration
+        () =>
+          authStore.userId !== ownerId || authGeneration !== ownerGeneration,
       )
     } finally {
       dispatchFirstRunScreen({ type: 'handoffFinished', ownership })
@@ -303,6 +303,6 @@ export const useFirstRunEntry = createSharedComposable(() => {
     handleStartupOutcome,
     handleUrlWorkflow,
     dismissGettingStarted,
-    dismissIntoFirstRunTour
+    dismissIntoFirstRunTour,
   }
 })

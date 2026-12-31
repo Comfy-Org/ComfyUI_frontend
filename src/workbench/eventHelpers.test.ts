@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   collapseOutsideSelectionOnPrimaryPointerDown,
   collapseTextSelectionOutside,
-  hasTextSelection
+  hasTextSelection,
 } from '@/workbench/eventHelpers'
 
 function mount<T extends HTMLElement>(element: T): T {
@@ -40,8 +40,8 @@ describe('hasTextSelection', () => {
     {
       name: 'search input',
       make: () =>
-        Object.assign(document.createElement('input'), { type: 'search' })
-    }
+        Object.assign(document.createElement('input'), { type: 'search' }),
+    },
   ])('detects selected text in a $name', ({ make }) => {
     const input = mount(make())
     input.value = 'selected text'
@@ -98,22 +98,22 @@ describe('collapseOutsideSelectionOnPrimaryPointerDown', () => {
   it.for([
     { button: 'primary', code: 0, selected: '' },
     { button: 'middle', code: 1, selected: 'agent reply' },
-    { button: 'secondary', code: 2, selected: 'agent reply' }
+    { button: 'secondary', code: 2, selected: 'agent reply' },
   ])(
     'a $button pointerdown leaves the outside selection as "$selected"',
     ({ code, selected }) => {
       const graph = mount(document.createElement('div'))
       graph.addEventListener(
         'pointerdown',
-        collapseOutsideSelectionOnPrimaryPointerDown
+        collapseOutsideSelectionOnPrimaryPointerDown,
       )
       selectTextOf(mount(textBlock('agent reply')))
 
       graph.dispatchEvent(
-        new PointerEvent('pointerdown', { button: code, bubbles: true })
+        new PointerEvent('pointerdown', { button: code, bubbles: true }),
       )
 
       expect(window.getSelection()?.toString()).toBe(selected)
-    }
+    },
   )
 })

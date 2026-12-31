@@ -1,15 +1,15 @@
+import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { LLink } from '@/lib/litegraph/src/LLink'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 
 import { useLitegraphSettings } from './useLitegraphSettings'
@@ -37,8 +37,8 @@ describe('useLitegraphSettings', () => {
         [
           'Comfy.Canvas.NavigationMode',
           'Comfy.Canvas.LeftMouseClickBehavior',
-          'Comfy.Canvas.MouseWheelScroll'
-        ].includes(id)
+          'Comfy.Canvas.MouseWheelScroll',
+        ].includes(id),
       ).forEach((setting) => store.addSetting(setting))
     })
 
@@ -51,7 +51,7 @@ describe('useLitegraphSettings', () => {
         left: 'select',
         wheel: 'panning',
         overriddenWheel: 'zoom',
-        trackpad: true
+        trackpad: true,
       },
       {
         from: 'standard',
@@ -61,8 +61,8 @@ describe('useLitegraphSettings', () => {
         left: 'panning',
         wheel: 'zoom',
         overriddenWheel: 'panning',
-        trackpad: false
-      }
+        trackpad: false,
+      },
     ] as const)(
       'applies the $to preset to the live canvas',
       async ({
@@ -73,7 +73,7 @@ describe('useLitegraphSettings', () => {
         left,
         wheel,
         overriddenWheel,
-        trackpad
+        trackpad,
       }) => {
         const store = useSettingStore()
         store.settingValues['Comfy.Canvas.NavigationMode'] = from
@@ -94,7 +94,7 @@ describe('useLitegraphSettings', () => {
         expect(LiteGraph.canvasNavigationMode).toBe('custom')
         expect(LiteGraph.leftMouseClickBehavior).toBe(left)
         expect(LiteGraph.mouseWheelScroll).toBe(overriddenWheel)
-      }
+      },
     )
   })
 
@@ -113,7 +113,7 @@ describe('useLitegraphSettings', () => {
       canvasStore.canvas = createCanvas(vi.fn())
       await nextTick()
       expect(canvasStore.canvas.zoom_speed).toBe(speed)
-    }
+    },
   )
 
   it('does not make slot reads during drawing reactive dependencies', async () => {
@@ -157,7 +157,7 @@ describe('useLitegraphSettings', () => {
     { canvasInfo: true, picking: false, showInfo: true },
     { canvasInfo: true, picking: true, showInfo: false },
     { canvasInfo: false, picking: false, showInfo: false },
-    { canvasInfo: false, picking: true, showInfo: false }
+    { canvasInfo: false, picking: true, showInfo: false },
   ])(
     'CanvasInfo=$canvasInfo while picking=$picking shows the info overlay: $showInfo',
     async ({ canvasInfo, picking, showInfo }) => {
@@ -170,7 +170,7 @@ describe('useLitegraphSettings', () => {
       await nextTick()
 
       expect(canvasStore.canvas.show_info).toBe(showInfo)
-    }
+    },
   )
 
   it('honours a CanvasInfo toggle made while picking once the mode ends', async () => {
@@ -194,7 +194,7 @@ describe('useLitegraphSettings', () => {
 
   it.for([
     { mode: LinkRenderType.HIDDEN_LINK, cleared: true },
-    { mode: LinkRenderType.SPLINE_LINK, cleared: false }
+    { mode: LinkRenderType.SPLINE_LINK, cleared: false },
   ])(
     'clears the link selection only when links are hidden (mode $mode)',
     async ({ mode, cleared }) => {
@@ -203,7 +203,7 @@ describe('useLitegraphSettings', () => {
       linkSelection.select({
         links: [fromPartial<LLink>({ id: 1 })],
         marquee: { x: 0, y: 0, width: 10, height: 10 },
-        anchorX: 0
+        anchorX: 0,
       })
 
       scope.run(useLitegraphSettings)
@@ -211,6 +211,6 @@ describe('useLitegraphSettings', () => {
       await nextTick()
 
       expect(linkSelection.selection === null).toBe(cleared)
-    }
+    },
   )
 })
