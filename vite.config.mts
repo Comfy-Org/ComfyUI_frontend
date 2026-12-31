@@ -187,11 +187,6 @@ const DISTRIBUTION: 'desktop' | 'localhost' | 'cloud' =
     : IS_CLOUD_URL
       ? 'cloud'
       : 'localhost'
-const SENTRY_UPLOAD_ENABLED = DISTRIBUTION === 'cloud' && !IS_DEV
-const SENTRY_UPLOAD =
-  SENTRY_UPLOAD_ENABLED && hasCompleteSentryUploadConfig(process.env)
-    ? resolveSentryUploadConfig(process.env)
-    : undefined
 // Nightly builds are from main branch; RC/stable builds are from core/* branches
 // Can be overridden via IS_NIGHTLY env var for testing
 const IS_NIGHTLY = process.env.IS_NIGHTLY === 'true'
@@ -213,6 +208,12 @@ if (!GIT_COMMIT) {
     GIT_COMMIT = 'unknown'
   }
 }
+
+const SENTRY_UPLOAD_ENABLED = DISTRIBUTION === 'cloud' && !IS_DEV
+const SENTRY_UPLOAD =
+  SENTRY_UPLOAD_ENABLED && hasCompleteSentryUploadConfig(process.env)
+    ? resolveSentryUploadConfig(process.env, GIT_COMMIT)
+    : undefined
 
 /**
  * Escape hatch for a poisoned CDN/browser cache.

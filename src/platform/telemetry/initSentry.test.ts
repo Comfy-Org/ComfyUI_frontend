@@ -387,9 +387,20 @@ it('sets the Sentry environment from the hostname on cloud only', () => {
   }
 })
 
+it('names the cloud Sentry release after the deployed commit', () => {
+  // The cloud build uploads source maps and creates its Sentry release under
+  // the commit SHA, so `resolve inRelease <sha>` only sees regressions when
+  // cloud events carry that same release name.
+  expect(initOptions(true).release).toBe(__COMFYUI_FRONTEND_COMMIT__)
+  expect(initOptions(false).release).toBe(__COMFYUI_FRONTEND_VERSION__)
+})
+
 it('tags every Sentry event with the frontend commit', () => {
   expect(initOptions(true).initialScope).toEqual({
-    tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ },
+    tags: {
+      frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+      frontend_version: __COMFYUI_FRONTEND_VERSION__,
+    },
   })
   expect(initOptions(false).initialScope).toEqual({
     tags: expect.objectContaining({
