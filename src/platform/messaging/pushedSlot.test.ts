@@ -449,4 +449,25 @@ describe('fallBackWhenLocksDenied', () => {
     ).rejects.toBe(denied)
     expect(callback).toHaveBeenCalledTimes(1)
   })
+
+  it('shares one tab-only slot across independently wrapped lock managers', async () => {
+    const first = fallBackWhenLocksDenied(deniedLocks().locks)
+    const second = fallBackWhenLocksDenied(deniedLocks().locks)
+
+    const held = await claimed(
+      claimPushedSlot(first, memoryStore(), {
+        messageId: 'a',
+        day: DAY,
+        budget: 'none',
+      }),
+    )
+    const other = await claimPushedSlot(second, memoryStore(), {
+      messageId: 'b',
+      day: DAY,
+      budget: 'none',
+    })
+
+    expect(other).toEqual({ claimed: false, reason: 'slot_held' })
+    held.release()
+  })
 })

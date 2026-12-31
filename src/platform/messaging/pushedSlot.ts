@@ -201,13 +201,19 @@ export function createTabLocalLocks(): SlotLocks {
 }
 
 /**
+ * One tab-only lock manager per page, so every caller that falls back (or has
+ * no Web Locks) contends for the same slot instead of holding its own.
+ */
+export const sharedTabLocalLocks: SlotLocks = createTabLocalLocks()
+
+/**
  * Uses `locks`, but switches to a lock for this tab only once the browser
  * denies a request with `SecurityError` (some restricted contexts expose
  * `navigator.locks` and refuse every request). Errors thrown while the
  * lock is held are not treated as a denial.
  */
 export function fallBackWhenLocksDenied(locks: SlotLocks): SlotLocks {
-  const tabLocal = createTabLocalLocks()
+  const tabLocal = sharedTabLocalLocks
   let denied = false
   return {
     request(name, options, callback) {

@@ -8,7 +8,7 @@ import type { AttemptTracker, LifecycleResult } from './messageLifecycle'
 import {
   claimPushedSlot,
   createStorageBudgetStore,
-  createTabLocalLocks,
+  sharedTabLocalLocks,
   fallBackWhenLocksDenied,
 } from './pushedSlot'
 import type { BudgetStore, SlotLocks, SlotResult } from './pushedSlot'
@@ -186,7 +186,7 @@ export function holdPushedSlotDuringTours(
 
 /** Web Locks where available and allowed, otherwise a lock for this tab only. */
 export function defaultSlotLocks(): SlotLocks {
-  if (!('locks' in navigator)) return createTabLocalLocks()
+  if (!('locks' in navigator)) return sharedTabLocalLocks
   return fallBackWhenLocksDenied(navigator.locks)
 }
 
