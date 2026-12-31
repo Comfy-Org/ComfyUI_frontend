@@ -344,7 +344,7 @@ describe('outbound document id of a live interior', () => {
     expect(state.subgraph.getNodeById(toNodeId(51))!.widgets![0].value).toBe(5)
   })
 
-  it('restores both wires after a peer instance invalidates a bypass and delete', () => {
+  function rejectBypass(extra?: number) {
     const state = start([8, 9], { chain: true })
     const source = byValue(state, 1)
     const middle = byValue(state, 2)
@@ -354,6 +354,7 @@ describe('outbound document id of a live interior', () => {
     const bypass = source.connect(0, sink, 0)!
     state.subgraph.remove(middle)
     expect(sink.getInputNode(0)).toBe(source)
+    if (extra) state.subgraph.remove(extra === 7 ? source : sink)
     const type = state.subgraph.id
     apply(
       state,
@@ -385,8 +386,42 @@ describe('outbound document id of a live interior', () => {
         { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
         3,
       ),
+      ...(extra
+        ? [
+            peerOp(
+              {
+                op: 'delete_node',
+                path: ['1'],
+                node_id: extra,
+                removed_links: [],
+              },
+              4,
+            ),
+          ]
+        : []),
     ])
     expect(outcome).toMatchObject({ applied: true, failureCount: 0 })
+    return { state, source, sink }
+  }
+
+  it.for([
+    { extra: 7, live: 'sink', doc: '9' },
+    { extra: 9, live: 'source', doc: '7' },
+  ] as const)(
+    'accepts a later edit to $live after a rejected adjacent deletion',
+    ({ extra, live, doc }) => {
+      const result = rejectBypass(extra)
+      setDocValue(result.state, doc, 777)
+      expect(result.state.send()).toMatchObject({
+        applied: true,
+        failureCount: 0,
+      })
+      expect(result[live].widgets![0].value).toBe(777)
+    },
+  )
+
+  it('restores both wires after a peer instance invalidates a bypass and delete', () => {
+    const { state, source, sink } = rejectBypass()
     const restored = byValue(state, 2)
     expect(sink.getInputNode(0)).toBe(restored)
     expect(restored.getInputNode(0)).toBe(source)

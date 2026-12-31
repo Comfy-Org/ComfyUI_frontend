@@ -149,8 +149,6 @@ function interiorResolver(doc: Y.Doc, docInteriorId: DocInteriorId) {
   }
   const docId = (definitionId: string, liveId: string | number) =>
     docInteriorId(definitionId, String(liveId), readTypes().get(definitionId))
-  // Single-hop deletes and connects already address document nodes.
-  // Adds still carry the live id, as do endpoints on deeper paths.
   const addressedId = (
     definitionId: string,
     path: readonly (string | number)[],
@@ -215,12 +213,30 @@ function interiorStructureChanges(
         out,
       })
   }
+  omitLinksToMissingNodes(out, deleted, docLinks)
   return {
     ...nonEmpty('interiorAdds', out.interiorAdds),
     ...nonEmpty('interiorDeletes', out.interiorDeletes),
     ...nonEmpty('interiorUnpairedDeletes', out.interiorUnpairedDeletes),
     ...nonEmpty('interiorLinkDeletes', out.interiorLinkDeletes),
     ...nonEmpty('interiorLinkAdds', out.interiorLinkAdds),
+  }
+}
+
+function omitLinksToMissingNodes(
+  out: InteriorStructure,
+  deleted: ReadonlySet<string>,
+  docLinks: ReturnType<typeof readSubgraphInteriorLinks>,
+): void {
+  for (const [definitionId, ids] of out.interiorLinkAdds) {
+    const missing = (id: string) =>
+      deleted.has(`${definitionId}:${id}`) &&
+      !out.interiorAdds.get(definitionId)?.has(id)
+    for (const id of ids) {
+      const link = docLinks.get(definitionId)?.get(id)
+      if (link && (missing(link.origin) || missing(link.target))) ids.delete(id)
+    }
+    if (!ids.size) out.interiorLinkAdds.delete(definitionId)
   }
 }
 
@@ -292,12 +308,18 @@ function revertInteriorConnect(
   if (!docHoldsLink(resolve, definitionId, links?.get(linkKey), op))
     addKeyed(out.interiorLinkDeletes, definitionId, linkKey)
   const input = resolve.inputOf(op)
-  if (!input || owned.has(inputKey(input))) return
+  if (
+    !input ||
+    owned.has(inputKey(input)) ||
+    deleted.has(`${definitionId}:${input.nodeId}`)
+  )
+    return
   for (const key of linksInto(input)) {
     const origin = links?.get(key)?.origin
     if (origin !== undefined && deleted.has(`${definitionId}:${origin}`)) {
       if (
         links &&
+        !deleted.has(`${definitionId}:${op.from_node}`) &&
         op.path.length === 1 &&
         resolve.readTypes().get(definitionId)?.has(origin)
       )
@@ -308,8 +330,6 @@ function revertInteriorConnect(
   }
 }
 
-// The document still feeds the sink from the deleted node. Rebuild it
-// only if the refused connection used that node's original upstream output.
 function restoreBypassedNode(
   op: RoutedConnect,
   definitionId: string,

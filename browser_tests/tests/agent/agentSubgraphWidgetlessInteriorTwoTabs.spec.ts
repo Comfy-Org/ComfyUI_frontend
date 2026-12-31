@@ -453,8 +453,6 @@ function sinkDump(page: Page) {
   })
 }
 
-// Keep source 20 unambiguous. Root nodes 30 and 13 force LiteGraph
-// to renumber the middle sampler and sink on both canvases.
 function bypassWorkflow() {
   const { saved } = seedSinks({
     count: 1,
@@ -483,78 +481,152 @@ function bypassWorkflow() {
   return { saved, d, latent }
 }
 
+async function exerciseRejectedBypass(
+  browser: Browser,
+  agentFlagEnabled: boolean,
+  neighbor: 'source' | 'sink' | undefined,
+) {
+  const { saved, d, latent } = bypassWorkflow()
+  if (neighbor === 'sink') saved.nodes = saved.nodes.filter((n) => n.id !== 13)
+  const host = agentSubgraphHostDocFor(saved)
+  const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+  const [{ page, nodes }] = fresh.tabs
+  const [socket] = fresh.sockets
+  const chain = () =>
+    page.evaluate((latent) => {
+      const graph = window.app!.canvas.graph!
+      const sink = graph.nodes.find((n) => n.type === 'AgentLatentSink')!
+      const mid = sink.getInputNode(0)
+      return {
+        sink: String(sink.id),
+        middle: String(mid?.id),
+        source: String(mid?.getInputNode(latent)?.id),
+      }
+    }, latent)
+  try {
+    const before = await chain()
+    if (neighbor !== 'sink') expect(before.sink).not.toBe('13')
+    expect(before.middle).not.toBe('30')
+    expect(before.source).toBe('20')
+    if (neighbor) {
+      await nodes.selectNodes([before.middle, before[neighbor]])
+      await nodes.deleteSelected()
+    } else await nodes.deleteNode(before.middle)
+    await expect
+      .poll(() => socket.heldClientOps().map((o) => o.op))
+      .toEqual(
+        neighbor
+          ? ['connect', 'delete_node', 'delete_node']
+          : ['connect', 'delete_node'],
+      )
+    if (!neighbor) expect((await chain()).middle).toBe(before.source)
+    const instance = saved.nodes.find((n) => String(n.id) === HOST_ID)!
+    fresh.broadcast(
+      host.apply([
+        {
+          op: 'add_node',
+          node_id: 80,
+          class_type: d.id,
+          pos: [900, 900],
+          node: { ...structuredClone(instance), id: 80, pos: [900, 900] },
+        },
+      ]),
+    )
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          window.app!.canvas.graph!.rootGraph.nodes.some(
+            (n) => String(n.id) === '80',
+          ),
+        ),
+      )
+      .toBe(true)
+    socket.releaseHeldClientOps()
+    await expect
+      .poll(() =>
+        socket.humanOpOutcomes().filter((o) => o.outcome === 'rejected'),
+      )
+      .toHaveLength(neighbor ? 3 : 2)
+    if (!neighbor) await expect.poll(chain).toEqual(before)
+
+    fresh.broadcast(
+      host.apply([{ op: 'delete_node', node_id: 80, removed_links: [] }]),
+    )
+    fresh.broadcast(setPromptText(host, 'after rollback'))
+    await expect
+      .poll(() => interiors(page))
+      .toMatchObject({ prompts: [{ text: 'after rollback' }] })
+    return fresh.reports
+  } finally {
+    await fresh.close()
+  }
+}
+
 test.describe(
   'Agent widgetless subgraph interiors across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050
-    test('a rejected bypass and delete restores both cables and later peer edits', async ({
+    for (const neighbor of ['source', 'sink', undefined] as const) {
+      test(`a rejected bypass with ${neighbor ?? 'middle only'} allows later peer edits`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120000)
+        const reports = await exerciseRejectedBypass(
+          browser,
+          agentFlagEnabled,
+          neighbor,
+        )
+        expect(
+          reports.filter((r) => r.includes('agent_graph_link_unresolved')),
+        ).toEqual([])
+      })
+    }
+
+    test('remapped steps are restored while reconnect waits for catch-up', async ({
       browser,
       agentFlagEnabled,
     }) => {
       test.setTimeout(120000)
-      const { saved, d, latent } = bypassWorkflow()
+      const { saved } = bypassWorkflow()
       const host = agentSubgraphHostDocFor(saved)
       const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
       const [{ page, nodes }] = fresh.tabs
       const [socket] = fresh.sockets
-      const chain = () =>
-        page.evaluate((latent) => {
-          const graph = window.app!.canvas.graph!
-          const sink = graph.nodes.find((n) => n.type === 'AgentLatentSink')!
-          const mid = sink.getInputNode(0)
-          return {
-            sink: String(sink.id),
-            middle: String(mid?.id),
-            source: String(mid?.getInputNode(latent)?.id),
-          }
-        }, latent)
       try {
-        const before = await chain()
-        expect(before.sink).not.toBe('13')
-        expect(before.middle).not.toBe('30')
-        expect(before.source).toBe('20')
-        await nodes.deleteNode(before.middle)
-        await expect
-          .poll(() => socket.heldClientOps().map((o) => o.op))
-          .toEqual(['connect', 'delete_node'])
-        expect((await chain()).middle).toBe(before.source)
-        const instance = saved.nodes.find((n) => String(n.id) === HOST_ID)!
-        fresh.broadcast(
-          host.apply([
-            {
-              op: 'add_node',
-              node_id: 80,
-              class_type: d.id,
-              pos: [900, 900],
-              node: { ...structuredClone(instance), id: 80, pos: [900, 900] },
-            },
-          ]),
+        const id = await page.evaluate(() =>
+          String(
+            window
+              .app!.canvas.graph!.nodes.find(
+                (n) => n.type === 'AgentLatentSink',
+              )!
+              .getInputNode(0)!.id,
+          ),
         )
+        expect(id).not.toBe('30')
+        const box = nodes
+          .getNodeLocator(id)
+          .getByRole('spinbutton', { name: 'steps' })
+        await expect(box).toHaveValue('37')
+        socket.pauseSubscribes(AGENT_SUBGRAPH_WORKFLOW_ID)
+        await socket.disconnect()
         await expect
-          .poll(() =>
-            page.evaluate(() =>
-              window.app!.canvas.graph!.rootGraph.nodes.some(
-                (n) => String(n.id) === '80',
-              ),
-            ),
+          .poll(
+            () =>
+              socket.clientDocFrames().filter((f) => f.type === 'doc_subscribe')
+                .length,
           )
-          .toBe(true)
-        socket.releaseHeldClientOps()
-        await expect
-          .poll(() =>
-            socket.humanOpOutcomes().filter((o) => o.outcome === 'rejected'),
-          )
-          .toHaveLength(2)
-        await expect.poll(chain).toEqual(before)
-        // Interior writes are legal again once the peer removes its instance.
-        fresh.broadcast(
-          host.apply([{ op: 'delete_node', node_id: 80, removed_links: [] }]),
-        )
-        fresh.broadcast(setPromptText(host, 'after rollback'))
+          .toBeGreaterThan(1)
+        await box.fill('49')
+        await box.press('Enter')
+        await expect(box).toHaveValue('37')
+        socket.resumeSubscribe(AGENT_SUBGRAPH_WORKFLOW_ID)
+        fresh.broadcast(setPromptText(host, 'caught up'))
         await expect
           .poll(() => interiors(page))
-          .toMatchObject({ prompts: [{ text: 'after rollback' }] })
+          .toMatchObject({ prompts: [{ text: 'caught up' }] })
+        expect(socket.heldClientOps()).toHaveLength(0)
+        await expect(box).toHaveValue('37')
       } finally {
         await fresh.close()
       }

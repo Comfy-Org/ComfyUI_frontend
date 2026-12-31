@@ -2245,7 +2245,7 @@ function startAgentCrdtFollower(
       liveType: string | undefined,
       interiorLinkIds: readonly (NodeId | string)[] = [],
     ): RenumberedInteriorId => {
-      if (!bridge.isSubscribeBaselineIntegrated) return 'same'
+      if (bridge.isPreMintBaseline) return 'same'
       const doc = bridge.follower.doc
       const { hostId, definitionId, interiorNodeId } = interiorRoute(address)
       const docId = projection.outboundInteriorId(
@@ -2254,6 +2254,15 @@ function startAgentCrdtFollower(
         liveType,
         readSubgraphInteriorTypes(doc).get(definitionId),
       )
+      if (!bridge.isSubscribeBaselineIntegrated) {
+        const remaps =
+          getGraph()?.rootGraph.subgraphs.get(definitionId)?.loadedNodeIds
+        if (docId !== interiorNodeId) return null
+        for (const liveId of remaps?.values() ?? []) {
+          if (String(liveId) === interiorNodeId) return null
+        }
+        return 'same'
+      }
       if (docId === interiorNodeId) return 'same'
       if (docId === undefined) return null
       return docRoutesRenumberedInterior(
