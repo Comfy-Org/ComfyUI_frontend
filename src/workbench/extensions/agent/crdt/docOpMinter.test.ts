@@ -7260,6 +7260,19 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
       const snapshot = wireNodeSnapshot(node)
       expect(snapshot?.widgets_values_named).toEqual({ a: 17, b: 42 })
     })
+
+    it('drops a name-keyed widgets_values so the host sees only the named map', () => {
+      const node = placeholder({
+        widgets_values: {
+          a: 17,
+          b: 42,
+        } as unknown as ISerialisedNode['widgets_values'],
+        widgets_values_named: { a: 17, b: 42 },
+      })
+      const snapshot = wireNodeSnapshot(node)
+      expect(snapshot).not.toHaveProperty('widgets_values')
+      expect(snapshot?.widgets_values_named).toEqual({ a: 17, b: 42 })
+    })
   })
 
   describe('FRONT-3710: widgets the pinned catalog does not list', () => {

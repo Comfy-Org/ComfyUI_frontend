@@ -426,7 +426,11 @@ export function wireNodeSnapshot(
           widgets_values: positional,
           widgets_values_named: named,
         }
-      : { ...snapshot, widgets_values_named: named }
+      : (() => {
+          const { widgets_values: _nonPositional, ...withoutWidgetValues } =
+            snapshot
+          return { ...withoutWidgetValues, widgets_values_named: named }
+        })()
   const form = provenWidgetValuesForm(node, values, serialized)
   if (!form && node.isVirtualNode) return snapshot
   const namedCount = Object.keys(named).length
