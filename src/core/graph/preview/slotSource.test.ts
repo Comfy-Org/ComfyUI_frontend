@@ -183,6 +183,51 @@ describe('sourceOf', () => {
     ).toBe(mask)
   })
 
+  it.for([
+    { inputType: '*', outputType: '*', downstreamType: 'IMAGE' },
+    { inputType: 'IMAGE', outputType: 'IMAGE', downstreamType: 'IMAGE,MASK' },
+    {
+      inputType: 'IMAGE,LATENT',
+      outputType: 'IMAGE,LATENT',
+      downstreamType: 'IMAGE,MASK',
+    },
+  ])(
+    'narrows bypassed $inputType input for $downstreamType downstream',
+    ({ inputType, outputType, downstreamType }) => {
+      const graph = createTestRootGraph()
+      const mask = new LGraphNode('LoadMask')
+      mask.addOutput('MASK', 'MASK')
+      graph.add(mask)
+      const latent = new LGraphNode('LoadLatent')
+      latent.addOutput('LATENT', 'LATENT')
+      graph.add(latent)
+      const image = addImageSource(graph)
+      const first = new LGraphNode('First Any')
+      first.addInput('mask', 'MASK')
+      first.addInput('latent', 'LATENT')
+      first.addInput('image', 'IMAGE')
+      first.addOutput('any', '*')
+      first.mode = LGraphEventMode.BYPASS
+      graph.add(first)
+      const second = new LGraphNode('Second')
+      second.addInput('mode', 'INT')
+      second.addInput('value', inputType)
+      second.addOutput('out', outputType)
+      second.mode = LGraphEventMode.BYPASS
+      graph.add(second)
+      const consumer = new LGraphNode('Consumer')
+      consumer.addInput('image', downstreamType)
+      graph.add(consumer)
+      mask.connect(0, first, 0)
+      latent.connect(0, first, 1)
+      image.connect(0, first, 2)
+      first.connect(0, second, 1)
+      second.connect(0, consumer, 0)
+
+      expect(sourceOf(imageInput(consumer))?.node).toBe(image)
+    },
+  )
+
   it('resolves nothing when an extension’s virtual resolver throws', () => {
     const graph = createTestRootGraph()
     const getNode = new LGraphNode('Get')

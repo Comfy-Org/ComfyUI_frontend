@@ -19,8 +19,6 @@ export function bypassInputIndex(
   const sameSlot = inputs.at(slot)
 
   if (isWildcard(type)) {
-    // Any type will do downstream, so go by what this output carries. A
-    // wildcard output must not settle for a typed input just by its position.
     const carries = (inputType: ISlotType) =>
       isWildcard(outputType)
         ? isWildcard(inputType)
@@ -44,4 +42,33 @@ export function bypassInputIndex(
   if (exactMatch !== -1) return exactMatch
 
   return inputs.findIndex((input) => accepts(input.type))
+}
+
+function unionMembers(slotType: ISlotType): readonly string[] | undefined {
+  if (Array.isArray(slotType)) return slotType
+  if (typeof slotType === 'string' && slotType.includes(','))
+    return slotType.split(',')
+  return undefined
+}
+
+/**
+ * Slot type forwarded through a bypassed node's matched input,
+ * or `undefined` to keep the input's own type.
+ */
+export function bypassPassthroughType(
+  inputType: ISlotType,
+  downstreamType: ISlotType,
+): ISlotType | undefined {
+  if (isWildcard(inputType))
+    return isWildcard(downstreamType) ? undefined : downstreamType
+
+  const members = unionMembers(inputType)
+  if (!members) return inputType
+  if (isWildcard(downstreamType)) return undefined
+  if (members.some(isWildcard)) return downstreamType
+
+  const accepted = members.filter((member) =>
+    litegraph().isValidConnection(member, downstreamType),
+  )
+  return accepted.length > 0 ? accepted.join(',') : undefined
 }
