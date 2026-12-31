@@ -205,6 +205,16 @@ const LOCAL_CORPUS: {
   },
   {
     expected: 'content_blocked',
+    exceptionMessage:
+      'seedream HTTP 400: {"error":{"code":"InputTextSensitiveContentDetected","message":"The request failed because the input text may contain sensitive information."}}',
+  },
+  {
+    expected: 'content_blocked',
+    exceptionMessage:
+      'The request failed because the output audio may contain sensitive information.',
+  },
+  {
+    expected: 'content_blocked',
     exceptionType: 'Exception',
     exceptionMessage:
       'The provider rejected the audio track this model generated for the video (possible copyright match). The video itself was fine. Turn off generate_audio to get a silent video, or adjust the prompt and try again.',

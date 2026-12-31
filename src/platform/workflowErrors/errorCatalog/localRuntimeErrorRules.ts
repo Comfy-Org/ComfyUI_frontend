@@ -106,9 +106,8 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bfailed safety check\b/i,
       /\bcontent safety filter\b/i,
       /\brefused by the model's content policy\b/i,
-      /\b(?:input|output) (?:image|video|text(?: '[^']{1,40}')?) may contain sensitive information\b/i,
+      /\b(?:input|output) (?:image|video|audio|text(?: '[^']{1,40}')?) may contain sensitive information\b/i,
       /\bmay be related to copyright restrictions\b/i,
-      // Video models whose provider refused only the generated audio.
       /\brejected the audio track\b/i,
     ],
   },
