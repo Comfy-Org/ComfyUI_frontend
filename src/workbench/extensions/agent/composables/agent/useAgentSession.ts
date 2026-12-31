@@ -228,8 +228,8 @@ export interface AgentSessionDeps {
   /** The serving account and workspace; null during a workspace switch. */
   accountScope?: () => string | null
   workflow?: {
-    /** Resolve fresh versus restored startup before asynchronous hydration. */
-    initialize?(hasThread: boolean): void
+    /** Resolve fresh versus restored startup before asynchronous hydration; null follows provisionally until the persisted thread is known. */
+    initialize?(hasThread: boolean | null): void
     // origin, when given, pins resolution to the tab that initiated the send
     // instead of the target selected when this is called - it is read
     // after prepare() so cloud ids it resolves are fresh, but must still
@@ -1196,7 +1196,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     unadoptedMintBinding.clear()
   }
 
-  function initializeWorkflowContext(hasThread: boolean): void {
+  function initializeWorkflowContext(hasThread: boolean | null): void {
     workflow?.initialize?.(hasThread)
     if (conversationStore.threadId === null && readStoredThread() === null) {
       rememberedWorkflowId = null
@@ -1260,7 +1260,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       generation === loadGeneration &&
       ownedGeneration === sessionGeneration
     if (owner.value === null) {
-      initializeWorkflowContext(false)
+      initializeWorkflowContext(null)
       await until(owner).not.toBeNull()
     }
     if (!isCurrent()) return

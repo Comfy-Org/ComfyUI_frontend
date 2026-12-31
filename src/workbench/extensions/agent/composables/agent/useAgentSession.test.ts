@@ -70,6 +70,7 @@ import type {
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentSendGateStore } from '@/workbench/extensions/agent/stores/agent/agentSendGateStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 import { serializeSkillReference } from '@/workbench/extensions/agent/utils/skillReferenceText'
@@ -11699,6 +11700,55 @@ describe('thread resume (B17)', () => {
     expect(
       localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
     ).toBeNull()
+    session.stop()
+  })
+
+  it('restores the workflow of a chat recovered after the account resolves late', async () => {
+    setStorageAccountSubject(undefined)
+    localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-9')
+    const panel = useAgentPanelStore()
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages: vi.fn(async () => HISTORY) }),
+      events: fakeEvents().source,
+      workflow: {
+        initialize: panel.initializeTargetTracking,
+        current: () => undefined,
+        adopted: vi.fn(),
+      },
+    })
+    session.start()
+    expect(panel.followsVisibleWorkflow).toBe(true)
+
+    setStorageAccountSubject('user-1')
+    await vi.waitFor(() => expect(session.threadId.value).toBe('th-9'))
+
+    expect(panel.canRestoreWorkflow).toBe(true)
+    session.stop()
+  })
+
+  it('keeps following the visible workflow when a new chat starts before the account resolves', async () => {
+    setStorageAccountSubject(undefined)
+    localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-9')
+    const panel = useAgentPanelStore()
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages: vi.fn(async () => HISTORY) }),
+      events: fakeEvents().source,
+      workflow: {
+        initialize: panel.initializeTargetTracking,
+        current: () => undefined,
+        adopted: vi.fn(),
+      },
+    })
+    session.start()
+    session.newChat()
+    panel.startFollowingVisibleWorkflow()
+
+    setStorageAccountSubject('user-1')
+    await nextTick()
+    await nextTick()
+
+    expect(panel.canRestoreWorkflow).toBe(false)
+    expect(panel.followsVisibleWorkflow).toBe(true)
     session.stop()
   })
 

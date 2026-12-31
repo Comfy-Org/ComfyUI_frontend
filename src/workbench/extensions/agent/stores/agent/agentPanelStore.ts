@@ -49,7 +49,7 @@ type WorkspaceReservation =
 
 type TargetTracking =
   | { mode: 'uninitialized' }
-  | { mode: 'following' }
+  | { mode: 'following'; provisional?: true }
   | { mode: 'restoring' }
   | { mode: 'retained'; workflow: ComfyWorkflow }
   | {
@@ -199,9 +199,18 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
       }
   }
 
-  function initializeTargetTracking(hasThread: boolean): void {
-    if (targetTracking.value.mode !== 'uninitialized') return
-    targetTracking.value = { mode: hasThread ? 'restoring' : 'following' }
+  function initializeTargetTracking(hasThread: boolean | null): void {
+    const target = targetTracking.value
+    if (
+      target.mode === 'following'
+        ? !target.provisional
+        : target.mode !== 'uninitialized'
+    )
+      return
+    targetTracking.value =
+      hasThread === null
+        ? { mode: 'following', provisional: true }
+        : { mode: hasThread ? 'restoring' : 'following' }
   }
 
   function retainWorkflowTarget(): void {
