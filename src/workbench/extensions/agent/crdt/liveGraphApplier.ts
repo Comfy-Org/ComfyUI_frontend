@@ -1776,11 +1776,7 @@ export class LiveGraphApplier {
     const origin = graph.getNodeById(toNodeId(link.origin))
     const target = graph.getNodeById(toNodeId(link.target))
     if (!origin || !target) return false
-    const targetSlot = matchedDocumentInputSlot(
-      target,
-      readDocSlotNames(doc, link.target, 'inputs'),
-      link.targetSlot,
-    )
+    const targetSlot = this.documentLinkTargetSlot(doc, link, target)
     const originSlot = liveOutputSlot(
       origin,
       readDocSlotNames(doc, link.origin, 'outputs'),
@@ -1825,11 +1821,7 @@ export class LiveGraphApplier {
     if (existing && !this.matchesDocumentInput(doc, key, existing)) return true
     const target = graph.getNodeById(toNodeId(link.target))
     if (!target) return false
-    const targetSlot = matchedDocumentInputSlot(
-      target,
-      readDocSlotNames(doc, link.target, 'inputs'),
-      link.targetSlot,
-    )
+    const targetSlot = this.documentLinkTargetSlot(doc, link, target)
     const occupant = target.inputs[targetSlot]?.link
     if (occupant == null) return false
     const live = graph.links.get(occupant)
@@ -1874,13 +1866,26 @@ export class LiveGraphApplier {
       !!link &&
       !!target &&
       toNodeId(link.target) === target.id &&
-      live.target_slot ===
-        matchedDocumentInputSlot(
-          target,
-          readDocSlotNames(doc, link.target, 'inputs'),
-          link.targetSlot,
-        )
+      live.target_slot === this.documentLinkTargetSlot(doc, link, target)
     )
+  }
+
+  /**
+   * The live input a document link targets. A reloaded node is first bound by
+   * the document's own links, as updateLiveNode binds it, so a shifted layout
+   * is not bound by position.
+   */
+  private documentLinkTargetSlot(
+    doc: Y.Doc,
+    link: DocLink,
+    target: LGraphNode,
+  ): number {
+    const names = readDocSlotNames(doc, link.target, 'inputs')
+    ensureDocumentInputBinding(target, names, (linkId) => {
+      const docLink = readDocLink(doc, String(linkId))
+      return docLink?.target === link.target ? docLink.targetSlot : undefined
+    })
+    return matchedDocumentInputSlot(target, names, link.targetSlot)
   }
 
   /** Applies the collected changes of one delivered frame to the live graph. */

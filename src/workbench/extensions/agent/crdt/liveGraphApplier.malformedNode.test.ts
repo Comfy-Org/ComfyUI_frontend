@@ -10,11 +10,13 @@ import type {
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
+import { documentInputBindingSlots } from '@/core/graph/widgets/documentSlots'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
@@ -685,6 +687,29 @@ describe('LiveGraphApplier unnamed slots in a user workflow', () => {
       expect(node.inputs[1].link).not.toBe(31)
 
       expect(applier.documentLinkInputHeldLiveOnly(doc, '31')).toBe(true)
+    })
+
+    it('binds a reloaded node by its document link before resolving the input', () => {
+      const { graph, doc, applier } = shiftedUnnamedSetup()
+      const loaded = graph.getNodeById(toNodeId(NODE_ID))
+      const source = graph.getNodeById(toNodeId(1))
+      assert(loaded && source)
+      graph.remove(loaded)
+      const reloaded = LiteGraph.createNode('Anything Everywhere')
+      assert(reloaded)
+      reloaded.id = toNodeId(NODE_ID)
+      graph.add(reloaded)
+      reloaded.inputs[0].name = ''
+      reloaded.addInput('', '*')
+      graph.last_link_id = toLinkId(30)
+      source.connect(0, reloaded, 0)
+      expect(reloaded.inputs[0].link).toBe(31)
+
+      expect(applier.documentLinkIsPresent(doc, '31')).toBe(true)
+      expect(applier.documentLinkInputHeldLiveOnly(doc, '31')).toBe(false)
+      expect(documentInputBindingSlots(reloaded, [undefined, ''])).toEqual([
+        1, -1,
+      ])
     })
   })
 
