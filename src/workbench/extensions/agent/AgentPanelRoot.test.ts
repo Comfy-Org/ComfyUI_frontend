@@ -11812,6 +11812,44 @@ describe('AgentPanelRoot history', () => {
         ).toEqual(['held prompt'])
         expect(useAgentComposerStore().draft).toBe('newer draft')
       })
+
+      it('restores the held blank queue after visiting history', async () => {
+        workflowStore.activeWorkflow = addTab('workflows/first.json')
+        const gate = deferred<Response>()
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-first',
+              title: 'First chat',
+              last_message_at: '2026-09-22T09:00:00Z',
+              workflow_id: 'wf-first',
+            }),
+          ],
+          { 'th-first': { workflowId: 'wf-first' } },
+          { post: () => gate.promise },
+        )
+        renderWithSelectedTarget()
+        await sendFromComposer('first')
+        await typeInComposer('held prompt')
+        await userEvent.keyboard('{Enter}')
+        await typeInComposer('newer draft')
+        Object.assign(useAgentConsentStore(), { accepted: false })
+        withConsent.mockImplementationOnce(async (_, __, hooks) =>
+          hooks?.onExit?.('declined'),
+        )
+        gate.resolve(json(500, { error: { message: 'boom' } }))
+        const queue = useAgentPromptQueueStore()
+        await vi.waitFor(() =>
+          expect(queue.items).toMatchObject([{ held: true }]),
+        )
+        await openFromHistory('First chat')
+        await vi.waitFor(() =>
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
+        )
+        await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+        expect(queue.items).toMatchObject([{ text: 'held prompt', held: true }])
+        expect(useAgentComposerStore().draft).toBe('newer draft')
+      })
     })
     it.for([
       { outcome: 'opens', answer: () => json(200, []) },

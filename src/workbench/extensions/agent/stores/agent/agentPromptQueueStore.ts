@@ -261,6 +261,12 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     dispatch({ type: 'toggled' })
   }
 
+  /** Whether the chat stored under `key` holds a skipped prompt, active or not. */
+  function hasHeldFor(key: string): boolean {
+    const queued = key === activeChatKey ? state.value : keptQueues.get(key)
+    return queued?.items.some((item) => item.held) ?? false
+  }
+
   function resetForNewChat(): void {
     cancelEdit()
     const held = state.value.items.filter((item) => item.held)
@@ -348,6 +354,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     toggle,
     clear,
     resetForNewChat,
+    hasHeldFor,
     clearAccountQueues,
     activateQueue,
     rekeyQueue,
