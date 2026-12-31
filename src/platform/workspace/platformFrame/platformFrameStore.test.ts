@@ -1001,6 +1001,44 @@ describe('following a build after the dialog closes', () => {
     })
   })
 
+  it('closes a frame that follows no build when Platform reports Escape', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'errors_panel')
+    store.attach(frame)
+
+    receive({ type: 'escape' }, frame)
+
+    expect(store.session).toBeNull()
+  })
+
+  it('hides the frame and keeps following its build when Platform reports Escape', () => {
+    const { store, frame } = startBuild()
+
+    receive({ type: 'escape' }, frame)
+
+    expect(store.isHidden).toBe(true)
+    expect(store.followsBuild).toBe(true)
+  })
+
+  it('reports the exit as dismissed when Platform reports Escape', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', canvas: 'empty' }, 'run_on_row')
+    store.attach(frame)
+
+    receive({ type: 'escape' }, frame)
+
+    expect(store.session).toBeNull()
+    expect(funnelEvents()).toContainEqual({
+      name: 'platform:editor_deploy_exited',
+      properties: expect.objectContaining({
+        reason: 'dismissed',
+        entry: 'run_on_row',
+      }),
+    })
+  })
+
   it('ignores Keep working from an update that follows no build', () => {
     const store = usePlatformFrameStore()
     const { frame } = framedWindow()

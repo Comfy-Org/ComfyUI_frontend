@@ -46,6 +46,13 @@
         <DialogTitle class="sr-only">
           {{ title }}
         </DialogTitle>
+        <span
+          ref="frameStart"
+          tabindex="0"
+          class="sr-only"
+          data-testid="platform-frame-start"
+          @focus="wrapBackToClose"
+        />
         <iframe
           ref="frame"
           :src="session.url"
@@ -82,11 +89,13 @@
           </Button>
         </div>
         <Button
+          ref="closeButton"
           variant="muted-textonly"
           size="icon"
           :aria-label="$t('g.close')"
           class="absolute top-3 right-3 z-20"
           @click="closeFromButton"
+          @keydown.tab="enterFrame"
         >
           <i class="icon-[lucide--x]" aria-hidden="true" />
         </Button>
@@ -103,7 +112,7 @@ import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useEventListener } from '@vueuse/core'
+import { unrefElement, useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -132,6 +141,8 @@ const {
   followsBuild,
 } = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
+const frameStart = useTemplateRef('frameStart')
+const closeButton = useTemplateRef('closeButton')
 const { t } = useI18n()
 const isPreinstall = computed(
   () =>
@@ -204,6 +215,15 @@ function dismissWhenClosed(open: boolean) {
   if (open) return
   store.reportBuilderExit('dismissed')
   store.dismiss()
+}
+
+function enterFrame(event: KeyboardEvent) {
+  if (!event.shiftKey) frameStart.value?.focus()
+}
+
+function wrapBackToClose(event: FocusEvent) {
+  const close = unrefElement(closeButton)
+  if (event.relatedTarget !== close) close?.focus()
 }
 
 function keepOpenOnOutsidePointer(event: Event) {

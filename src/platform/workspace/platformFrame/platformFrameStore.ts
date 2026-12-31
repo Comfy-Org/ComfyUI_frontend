@@ -1134,6 +1134,11 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     dismiss()
   }
 
+  function takeEscape() {
+    reportBuilderExit('dismissed')
+    dismiss()
+  }
+
   function take(message: FrameMessage) {
     if (message.type === 'builder-state') {
       builderState = message
@@ -1146,6 +1151,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     else if (message.type === 'limit-shown') isLimitShown.value = message.shown
     else if (message.type === 'build-started') startBuild(message)
     else if (message.type === 'dismiss') takeDismiss()
+    else if (message.type === 'escape') takeEscape()
     else follow(message)
   }
 
