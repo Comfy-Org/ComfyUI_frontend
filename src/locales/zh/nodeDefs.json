@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.6：最新模型，可生成最长 30 秒的 720p 至 4k 视频；Seedance 2.5：可生成最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft：快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft 转最终视频节点中渲染为 1080p 或 4k 最终视频；Seedance 2.5 Flash：可生成最长 30 秒的 480p 和 720p 视频；Seedance 2.0：提供最高质量和 4k；Fast：针对速度优化；Mini：生成速度最快、成本最低。"
+        "tooltip": "Seedance 2.6 适用于最新模型，支持最长 30 秒的 720p 至 4k 视频；Seedance 2.6 Flash 适用于成本更低的最长 30 秒的 480p 至 1080p 视频；Seedance 2.5 适用于最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft 可快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 节点中渲染 1080p 或 4k 最终视频；Seedance 2.5 Flash 适用于最长 30 秒的 480p 和 720p 视频；Seedance 2.0 提供最高质量和 4k；Fast 针对速度进行了优化；Mini 可实现最快、成本最低的生成。"
       },
       "model_duration": {
         "name": "时长"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.6：最新模型，可生成最长 30 秒的 720p 至 4k 视频；Seedance 2.5：可生成最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft：快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft 转最终视频节点中渲染为 1080p 或 4k 最终视频；Seedance 2.5 Flash：可生成最长 30 秒的 480p 和 720p 视频；Seedance 2.0：提供最高质量和 4k；Fast：针对速度优化；Mini：生成速度最快、成本最低。"
+        "tooltip": "Seedance 2.6 适用于最新模型，支持最长 30 秒的 720p 至 4k 视频；Seedance 2.6 Flash 适用于成本更低的最长 30 秒的 480p 至 1080p 视频；Seedance 2.5 适用于最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft 可快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 节点中渲染 1080p 或 4k 最终视频；Seedance 2.5 Flash 适用于最长 30 秒的 480p 和 720p 视频；Seedance 2.0 提供最高质量和 4k；Fast 针对速度进行了优化；Mini 可实现最快、成本最低的生成。"
       },
       "model_auto_downscale": {
         "name": "自动降采样"
@@ -2158,7 +2158,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.6：最新模型，可生成最长 30 秒的 720p 至 4k 视频；Seedance 2.5：可生成最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft：快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft 转最终视频节点中渲染为 1080p 或 4k 最终视频；Seedance 2.5 Flash：可生成最长 30 秒的 480p 和 720p 视频；Seedance 2.0：提供最高质量和 4k；Fast：针对速度优化；Mini：生成速度最快、成本最低。"
+        "tooltip": "Seedance 2.6 适用于最新模型，支持最长 30 秒的 720p 至 4k 视频；Seedance 2.6 Flash 适用于成本更低的最长 30 秒的 480p 至 1080p 视频；Seedance 2.5 适用于最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft 可快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 节点中渲染 1080p 或 4k 最终视频；Seedance 2.5 Flash 适用于最长 30 秒的 480p 和 720p 视频；Seedance 2.0 提供最高质量和 4k；Fast 针对速度进行了优化；Mini 可实现最快、成本最低的生成。"
       },
       "model_auto_downscale": {
         "name": "自动降采样"
@@ -2215,7 +2215,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.6：最新模型，可生成最长 30 秒的 720p 至 4k 视频；Seedance 2.5：可生成最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft：快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft 转最终视频节点中渲染为 1080p 或 4k 最终视频；Seedance 2.5 Flash：可生成最长 30 秒的 480p 和 720p 视频；Seedance 2.0：提供最高质量和 4k；Fast：针对速度优化；Mini：生成速度最快、成本最低。"
+        "tooltip": "Seedance 2.6 适用于最新模型，支持最长 30 秒的 720p 至 4k 视频；Seedance 2.6 Flash 适用于成本更低的最长 30 秒的 480p 至 1080p 视频；Seedance 2.5 适用于最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft 可快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 节点中渲染 1080p 或 4k 最终视频；Seedance 2.5 Flash 适用于最长 30 秒的 480p 和 720p 视频；Seedance 2.0 提供最高质量和 4k；Fast 针对速度进行了优化；Mini 可实现最快、成本最低的生成。"
       },
       "model_duration": {
         "name": "时长"
@@ -8022,7 +8022,7 @@
       },
       "prompt": {
         "name": "提示词",
-        "tooltip": "用于引导增强细节的视频片段可选描述。留空则进行中性放大。"
+        "tooltip": "可选：使用完整句子描述视频片段，以引导细节增强；创意模式会忽略三个词或更少的短语。留空可进行中性放大。"
       },
       "safety_tolerance": {
         "name": "safety_tolerance",
@@ -8038,7 +8038,7 @@
       },
       "video": {
         "name": "视频",
-        "tooltip": "时长为 1 至 20 秒、宽高比介于 1:4 和 4:1 之间的源视频片段。输出以 24 fps 渲染，每帧上限约为 1440 万像素。"
+        "tooltip": "源视频片段最长为 60 秒，宽高比须介于 1:4 和 4:1 之间；最长 61 秒的视频片段会被裁剪至 60 秒。输出会保留源帧率，最高为 30 fps（60 fps 会变为 30 fps），且每帧上限约为 1440 万像素。"
       }
     },
     "outputs": {
@@ -8048,12 +8048,12 @@
     }
   },
   "FluxVideoUpscaleNodeV2": {
-    "description": "使用 FLUX 超分辨率将视频放大至 1080p、2K 或 4K，或放大 1.5 至 3 倍；既可精确保留源视频，也可创造性地增强其细节。",
-    "display_name": "flux 视频放大",
+    "description": "使用 FLUX Video Upscaler V2 将视频放大至 1080p、2K 或 4K，或放大 1 至 5 倍；可精确保留源视频，也可创造性地增强其细节。",
+    "display_name": "Flux 视频放大 V2",
     "inputs": {
       "auto_downscale": {
         "name": "自动缩小",
-        "tooltip": "对于过大的源视频，缩小而非拒绝处理：面积超过 2560x1440 像素，或超过目标分辨率的三分之二（最小倍率为 1.5x）。会保留宽高比。"
+        "tooltip": "对过大的源图像进行缩小而非拒绝：像素面积超过 2560x1440，或超过目标分辨率时。会保留宽高比。"
       },
       "control_after_generate": {
         "name": "生成后控制"
@@ -8064,7 +8064,7 @@
       },
       "prompt": {
         "name": "提示词",
-        "tooltip": "用于引导增强细节的视频可选描述。留空可进行中性放大。"
+        "tooltip": "可选：使用完整句子描述视频片段，以引导细节增强；创意模式会忽略三个词或更少的短语。留空可进行中性放大。"
       },
       "safety_tolerance": {
         "name": "安全容忍度",
@@ -8076,16 +8076,47 @@
       },
       "target_resolution": {
         "name": "目标分辨率",
-        "tooltip": "2K、4K 和 1080p 会使输出适配于 2560x1440、3840x2160 或 1920x1080 的范围内（竖屏视频会旋转）。如果源视频在最大 3 倍放大时仍过小、无法填满目标尺寸，则会放大 3 倍并输出较小的分辨率。"
+        "tooltip": "2K、4K 和 1080p 会使输出适配于 2560x1440、3840x2160 或 1920x1080 以内（竖屏视频片段会旋转）。若源视频以最大倍率填满目标尺寸后仍过小（创意模式为 5x，精确模式为 3x），输出尺寸会更小。"
       },
       "video": {
         "name": "视频",
-        "tooltip": "时长为 1 至 20 秒、宽高比介于 1:4 和 4:1 之间的源视频片段。输出以 24 fps 渲染，每帧上限约为 1440 万像素。"
+        "tooltip": "源视频片段最长为 60 秒，宽高比须介于 1:4 和 4:1 之间；最长 61 秒的视频片段会被裁剪至 60 秒。输出会保留源帧率，最高为 30 fps（60 fps 会变为 30 fps），且每帧上限约为 1440 万像素。"
       }
     },
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ForecastCache": {
+    "description": "当自上一次计算步骤以来的预测变化保持低于阈值时，跳过模型调用，并根据上次已计算的调用结果进行预测。",
+    "display_name": "预测缓存",
+    "inputs": {
+      "end_percent": {
+        "name": "end_percent",
+        "tooltip": "从此处开始的步骤始终会计算；预测最后几个步骤会损失精细细节。"
+      },
+      "max_skip": {
+        "name": "max_skip",
+        "tooltip": "连续预测的最大步骤数。外推超过两个步骤会使视频中的运动部分变得模糊；静态图像可容忍更多步骤。"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "要添加预测缓存的模型。"
+      },
+      "reuse_threshold": {
+        "name": "reuse_threshold",
+        "tooltip": "在再次计算步骤前允许累积的预测变化量；值越高，速度越快，保真度越低。"
+      },
+      "start_percent": {
+        "name": "start_percent",
+        "tooltip": "此前的步骤始终会计算。预测还需要以三个已计算步骤为基础。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "带有预测缓存的模型。"
       }
     }
   },
@@ -9233,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "返回图像的宽度、高度和批次大小。",
-    "display_name": "获取图像尺寸",
+    "description": "返回图像或蒙版的宽度、高度和批次大小。",
+    "display_name": "获取图像/蒙版尺寸",
     "inputs": {
       "image": {
         "name": "图像"
@@ -11469,6 +11500,42 @@
       }
     }
   },
+  "IdeogramLayerizeApi": {
+    "description": "使用 Ideogram Layerize 将扁平图像拆分为背景和独立的透明图层。",
+    "display_name": "Ideogram 图层化",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "要使用的模型。"
+      },
+      "model_prompt": {
+        "name": "提示词"
+      },
+      "model_resolution": {
+        "name": "分辨率"
+      },
+      "model_seed": {
+        "name": "种子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "背景",
+        "tooltip": "移除了所有已分离对象的图像。"
+      },
+      "1": {
+        "name": "图层",
+        "tooltip": "从下到上的透明图层，每层均裁剪为自身尺寸。"
+      },
+      "2": {
+        "name": "layer_stack",
+        "tooltip": "用于创建分层图像的背景和所有处于原始位置的图层。"
+      }
+    }
+  },
   "IdeogramPImage": {
     "description": "使用 P-Image（Ideogram 的快速文本生成图像模型）生成图像。具备强大的字体排版和照片级真实感；支持 Ideogram 4.0 结构化 JSON 标注，实现精确文本、颜色和布局。",
     "display_name": "Ideogram 与 Pruna P-Image",
@@ -11956,6 +12023,10 @@
       "0": {
         "name": "图像",
         "tooltip": null
+      },
+      "1": {
+        "name": "蒙版",
+        "tooltip": null
       }
     }
   },
@@ -12001,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "图像翻转",
+    "display_name": "翻转图像/蒙版",
     "inputs": {
       "flip_method": {
         "name": "翻转方法"
@@ -12012,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "已翻转",
         "tooltip": null
       }
     }
@@ -12098,10 +12170,16 @@
     }
   },
   "ImageInvert": {
-    "display_name": "反转图像",
+    "display_name": "反转图像/蒙版",
     "inputs": {
       "image": {
         "name": "图像"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "已反转",
+        "tooltip": null
       }
     }
   },
@@ -12425,6 +12503,25 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageUpscaleRAVU": {
+    "description": "使用 RAVU 将图像或蒙版尺寸加倍。蒙版和 alpha 独立于 RGB 使用亮度滤镜。",
+    "display_name": "放大图像/蒙版（RAVU 2x）",
+    "inputs": {
+      "image": {
+        "name": "图像"
+      },
+      "radius": {
+        "name": "半径",
+        "tooltip": "半径越大，采样的相邻像素越多，耗时也越长。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "已放大",
         "tooltip": null
       }
     }
@@ -21971,7 +22068,7 @@
     }
   },
   "Morphology": {
-    "display_name": "图像形态学",
+    "display_name": "对图像/蒙版应用形态学处理",
     "inputs": {
       "image": {
         "name": "图像"
@@ -21985,6 +22082,7 @@
     },
     "outputs": {
       "0": {
+        "name": "已滤波",
         "tooltip": null
       }
     }
@@ -24455,6 +24553,32 @@
       }
     }
   },
+  "PrunaLipsyncNode": {
+    "description": "使用 Pruna P-Video-2 Pro Lipsync 将视频中人物的嘴唇与新的语音同步。该语音将成为音轨。输出为 24 fps。",
+    "display_name": "Pruna P-Video-2 Pro 口型同步",
+    "inputs": {
+      "audio": {
+        "name": "音频",
+        "tooltip": "新的语音，时长至少 1 秒。输出时长与视频和音频中较短者相同；两者中至少一个的时长必须不超过 60 秒。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "用于生成的种子。相同的种子会重复生成相同结果。"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "具有可见人脸的视频，时长至少 1 秒，格式为 H.264 MP4 且大小不超过 200 MB。若有多张人脸，仅同步其中一张。输出最高为 1080p。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PrunaPVideoUpscaleNode": {
     "description": "使用 Pruna P-Video Upscale 将视频放大至 720p、1080p、2K 或 4K，同时保持其宽高比和音频。",
     "display_name": "Pruna P-Video 放大",
@@ -24516,6 +24640,39 @@
       },
       "model_seed": {
         "name": "种子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PrunaReplaceNode": {
+    "description": "使用 Pruna P-Video-2 Pro Replace 将视频中的一人或两人替换为照片中的人物，同时保留视频的动作、镜头和声音。输出为 24 fps。",
+    "display_name": "Pruna P-Video-2 Pro 替换",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "images": {
+        "name": "图像",
+        "tooltip": "每位新人物一张照片。两张照片对应两个人：不使用提示词时，按从左到右的顺序替换人物；如果视频中只有一个人，则会添加第二个人。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "可选：指定谁变成谁。如果视频中有多个人物或多个镜头，请说明每个镜头中要替换谁，例如：“在每个镜头中，仅将年轻女性替换为图像 1 中的女性。保持老人不变。”最多 5000 个字符。"
+      },
+      "resolution": {
+        "name": "分辨率"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子如何，结果均不具确定性。"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "源视频，时长为 1 到 120 秒，宽高比范围为 1:4 至 4:1。"
       }
     },
     "outputs": {
@@ -26210,7 +26367,7 @@
       },
       "scale_method": {
         "name": "缩放方法",
-        "tooltip": "插值算法。'area' 适合缩小，'lanczos' 适合放大，'nearest-exact' 适合像素艺术。"
+        "tooltip": "缩小时使用 'area'，放大时使用 'lanczos'，像素画使用 'nearest-exact'。'ravu' 使用边缘自适应的 2x 处理，并将蒙版和 alpha 视为独立的亮度通道。"
       }
     },
     "outputs": {
@@ -30002,6 +30159,33 @@
       }
     }
   },
+  "SupraTexMaterialDecode": {
+    "description": "将 SUPRA-Tex 材质潜空间解码为反照率图、金属度图和粗糙度图。使用 Qwen-Image-2.1 和 SUPRA-Tex 材质 LoRA（1 步，cfg 1）对其进行采样，并使用 Text Encode Qwen Image 2.1，以 RGBA 对象图像、targets 2 和材质提示词为条件。",
+    "display_name": "SUPRA-Tex 材质解码",
+    "inputs": {
+      "samples": {
+        "name": "样本"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "Qwen-Image-2.1 VAE。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "反照率",
+        "tooltip": null
+      },
+      "1": {
+        "name": "金属度",
+        "tooltip": null
+      },
+      "2": {
+        "name": "粗糙度",
+        "tooltip": null
+      }
+    }
+  },
   "SyncLipSyncNode": {
     "description": "使用 sync.so 重新同步视频中嘴部动作与新的语音音频。可自动处理特写、侧脸和遮挡，同时保留说话者的表情。费用随输出时长增加。",
     "display_name": "sync.so 唇形同步",
@@ -30151,7 +30335,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "根据模型结构自动进行组件识别与生成。",
+    "description": "检测 3D 模型的部件，并将其拆分为独立对象。GLB 中每个部件对应一个对象，且各自使用不同颜色。不保留原始纹理和绑定。",
     "display_name": "Hy3D：3D 部件",
     "inputs": {
       "control_after_generate": {
@@ -30159,7 +30343,7 @@
       },
       "model_3d": {
         "name": "model_3d",
-        "tooltip": "FBX格式的3D模型。模型面数应少于30000。"
+        "tooltip": "GLB 或 FBX 格式的 3D 模型。模型应少于 30000 个面。"
       },
       "seed": {
         "name": "seed",
@@ -30168,7 +30352,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30335,6 +30519,49 @@
       },
       "5": {
         "name": "roughness",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "使用干净的拓扑和选定的多边形数量重建 3D 模型。不保留纹理、UV 和绑定。输入最多支持 2,000,000 个面和 150 MB。",
+    "display_name": "Hy3D Polygen 网格 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "face_count": {
+        "name": "面数",
+        "tooltip": "以三角形计数的近似目标值。一个四边形计为两个三角形。数值非常低时会丢弃复杂模型中的小部件。"
+      },
+      "keep_size": {
+        "name": "保持尺寸",
+        "tooltip": "保留输入模型的尺寸和位置。关闭时会将其缩放至约 1 个单位并放置在地面上。开启时会忽略 FBX 文件的单位：以厘米为单位的模型输出时会大 100 倍。"
+      },
+      "model_3d": {
+        "name": "3D 模型",
+        "tooltip": "GLB、OBJ 或 FBX 格式的 3D 模型。"
+      },
+      "polygon_type": {
+        "name": "多边形类型",
+        "tooltip": "只有 OBJ 和 FBX 输出包含四边形，其间会有一些三角形。GLB 输出始终使用三角形。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果都不具有确定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
         "tooltip": null
       }
     }
@@ -30974,6 +31201,10 @@
         "name": "resolution",
         "tooltip": "参考图像会在保持宽高比的情况下，调整为约 resolution × resolution 像素，并对齐至 32 的倍数。0 会使每张参考图像保持各自尺寸，并四舍五入到 32 的倍数。"
       },
+      "targets": {
+        "name": "目标",
+        "tooltip": "在一个潜空间中同时生成的目标图像数量，适用于训练为联合预测多张对齐图像的模型。"
+      },
       "vae": {
         "name": "vae"
       }
@@ -31098,7 +31329,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "推测解码。可用时，auto 使用自适应原生 MTP。dflash8 和 dflash16 固定捆绑的 DFlash 验证宽度；dflash auto 会在两者之间自适应。off 使用普通生成。对于相同种子，采样输出与普通生成不同。"
+        "tooltip": "推测解码。auto 优先使用自适应原生 MTP；否则在可用时使用自适应捆绑 DFlash。dflash8 和 dflash16 固定捆绑 DFlash 的验证宽度；dflash auto 会在两者之间自适应调整。off 使用普通生成方式。对于相同的种子，采样输出与普通生成的结果不同。"
       },
       "prompt": {
         "name": "提示词"
@@ -31176,7 +31407,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "推测解码。可用时，auto 使用自适应原生 MTP。dflash8 和 dflash16 固定捆绑的 DFlash 验证宽度；dflash auto 会在两者之间自适应。off 使用普通生成。对于相同种子，采样输出与普通生成不同。"
+        "tooltip": "推测解码。auto 优先使用自适应原生 MTP；否则在可用时使用自适应捆绑 DFlash。dflash8 和 dflash16 固定捆绑 DFlash 的验证宽度；dflash auto 会在两者之间自适应调整。off 使用普通生成方式。对于相同的种子，采样输出与普通生成的结果不同。"
       },
       "prompt": {
         "name": "提示词"
@@ -31254,7 +31485,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "推测解码。可用时，auto 使用自适应原生 MTP。dflash8 和 dflash16 固定捆绑的 DFlash 验证宽度；dflash auto 会在两者之间自适应。off 使用普通生成。对于相同种子，采样输出与普通生成不同。"
+        "tooltip": "推测解码。auto 优先使用自适应原生 MTP；否则在可用时使用自适应捆绑 DFlash。dflash8 和 dflash16 固定捆绑 DFlash 的验证宽度；dflash auto 会在两者之间自适应调整。off 使用普通生成方式。对于相同的种子，采样输出与普通生成的结果不同。"
       },
       "prompt": {
         "name": "提示词"
@@ -31580,7 +31811,7 @@
   },
   "TopazVideoEnhanceV2": {
     "description": "通过强大的放大和修复技术为视频注入新活力。",
-    "display_name": "Topaz 视频增强",
+    "display_name": "Topaz 视频增强（旧版）",
     "inputs": {
       "dynamic_compression_level": {
         "name": "动态压缩等级",
@@ -31609,6 +31840,51 @@
       },
       "video": {
         "name": "视频"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoEnhanceV3": {
+    "description": "将视频放大至 FullHD 或 4K，并通过插帧平滑其运动。",
+    "display_name": "Topaz 视频增强",
+    "inputs": {
+      "interpolation_model": {
+        "name": "插帧模型"
+      },
+      "upscaler_model": {
+        "name": "放大模型"
+      },
+      "upscaler_model_sharpness": {
+        "name": "锐度"
+      },
+      "upscaler_model_upscaler_resolution": {
+        "name": "放大分辨率"
+      },
+      "video": {
+        "name": "视频"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoHyperion": {
+    "description": "使用 Topaz Hyperion 将 SDR 视频转换为 HDR，或将 8 位视频转换为 10 位视频。分辨率和帧率保持不变。",
+    "display_name": "Topaz Hyperion 视频 HDR 与位深",
+    "inputs": {
+      "model": {
+        "name": "模型",
+        "tooltip": "HDR：将 SDR 视频转换为 10 位 HDR（PQ、BT.2020）。位深：将 8 位视频转换为 10 位并保持 SDR。"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "最多 9000 帧。"
       }
     },
     "outputs": {
@@ -31827,6 +32103,95 @@
         "tooltip": null
       },
       "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuide": {
+    "description": "使用 Pixal3D 条件图像的材质引导 SDForcer 纹理模型：图像所展示的网格一侧会保持接近这些材质，其余部分则会生成。采样输出潜空间也会将该侧拉向图像；请改为采样 Trellis2 纹理阶段潜空间以跳过此操作。",
+    "display_name": "Trellis2 纹理引导",
+    "inputs": {
+      "albedo": {
+        "name": "反照率",
+        "tooltip": "条件图像的基础颜色。"
+      },
+      "latent": {
+        "name": "潜空间",
+        "tooltip": "纹理阶段潜空间。"
+      },
+      "mask": {
+        "name": "遮罩",
+        "tooltip": "条件图像的前景，裁剪方式与图像相同；仅完全不透明的像素会被信任。"
+      },
+      "mesh": {
+        "name": "网格",
+        "tooltip": "从纹理阶段的形状潜空间解码得到的网格。"
+      },
+      "metallic": {
+        "name": "金属度"
+      },
+      "negative": {
+        "name": "负面"
+      },
+      "positive": {
+        "name": "正面"
+      },
+      "rays_per_pixel": {
+        "name": "每像素光线数",
+        "tooltip": "沿每个轴为每个图像像素追踪的光线数（2 = 2x2），用于找出图像所展示的表面。比像素更精细的表面体素（1536）会被每像素一条光线部分漏掉，从而在纹理中留下细微的网格图案；2 几乎能看到全部体素。"
+      },
+      "roughness": {
+        "name": "粗糙度"
+      },
+      "shell_voxels": {
+        "name": "壳层体素数",
+        "tooltip": "还会引导位于图像所展示表面后方、最多这么多体素深度的表面体素，即网格从中读取颜色的整个表层（0 = 仅引导光线最先进入的体素）。"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "包含编码器的 Trellis2 纹理 VAE。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "正面",
+        "tooltip": null
+      },
+      "1": {
+        "name": "负面",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuideReencode": {
+    "description": "将条件图像的材质写入已采样纹理中纹理引导所引导的体素，并再次编码整个表面，使引导侧与其周围的其余表面一起被编码。",
+    "display_name": "Trellis2 纹理引导重新编码",
+    "inputs": {
+      "positive": {
+        "name": "正面",
+        "tooltip": "来自 Trellis2 纹理引导的正面条件（其引导的体素）。"
+      },
+      "reencode_rounds": {
+        "name": "重新编码轮次",
+        "tooltip": "编码这么多次：每增加一轮，都会解码潜空间，并将引导侧的潜空间按目标编码与该解码结果编码之间的差异进行移动，从而恢复单次编码丢失的部分细节（眼睛）。在 1536 下每增加一轮约需 1 秒；3 轮可恢复大部分细节。"
+      },
+      "samples": {
+        "name": "采样",
+        "tooltip": "已采样的纹理潜空间。"
+      },
+      "shape_subdivides": {
+        "name": "形状细分次数"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "包含编码器的 Trellis2 纹理 VAE。"
+      }
+    },
+    "outputs": {
+      "0": {
         "tooltip": null
       }
     }

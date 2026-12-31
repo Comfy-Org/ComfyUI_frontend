@@ -60,9 +60,9 @@
       "setUp": "設定する"
     },
     "autoTopUpOn": {
+      "checkLimit": "請求で月間上限を確認してください。",
       "done": "完了",
       "limit": "月あたり最大 {limit}。",
-      "noLimit": "月間上限なし。",
       "summary": "クレジット残高が {threshold} 未満になると、{target} までチャージします。",
       "title": "自動チャージはオンです"
     },
@@ -156,6 +156,10 @@
       "title": "現在、チャージの上限に達しています"
     },
     "stillNegativeAfter": "今回のチャージ後も残高は−{credits}クレジットです。",
+    "taxClassification": {
+      "body": "クレジットを追加するには、{support}。",
+      "title": "このワークスペースの税区分を判別できません"
+    },
     "title": "クレジットを追加",
     "wait": {
       "day": "1日",
@@ -197,9 +201,11 @@
     "attach": "ファイルを添付",
     "attachFiles": "画像またはファイルをアップロード",
     "attachmentCountExceeded": "1つのメッセージに添付できるファイルは{count}件までです",
+    "attachmentDiscardedOnSwitch": "追加される前にチャットを切り替えたため、{name}は添付されませんでした。元のチャットに戻って、もう一度添付してください。",
     "attachmentEmpty": "{name} は空のため、添付できませんでした",
     "attachmentInvalidVideo": "{name} は有効な動画ファイルではありません。削除して別のファイルを試してください。",
     "attachmentNamesOverflow": "{names}、ほか{count}件",
+    "attachmentSessionEnded": "セッションが終了したため、{name}をアップロードできませんでした。もう一度サインインしてから、ファイルを添付してください。",
     "attachmentTooLarge": "{name} は {limit} を超えています",
     "attachmentTypeNotAccepted": "{name}はエージェントが受け付けるファイル形式ではありません | {name}はエージェントが受け付けるファイル形式ではありません",
     "attachmentUnreadable": "{name} を読み取れませんでした。デバイスに保存してから、もう一度添付してください。",
@@ -213,6 +219,7 @@
     "builtinSkillsDetailPrompt": "スキルにカーソルを合わせるかフォーカスすると、機能を確認できます。",
     "builtinSkillsHeading": "エージェントに標準搭載されているもの",
     "builtinSkillsNote": "エージェントに組み込まれているスキルです。リクエストに合うものが選択されます。また、コンポーザーで {command} と入力すると、直接使用できます。",
+    "canvasConfirmed": "キャンバスで確認済み",
     "canvasIsEmptyAfterTurn": "このキャンバスは空です。追加されたものはありません。実行、保存、またはエクスポートできるものはまだありません。",
     "canvasNotReadyForSend": "このタブのキャンバスはまだ準備できていないため、メッセージは送信されませんでした。しばらくしてからもう一度お試しください。",
     "chatOptions": "チャットオプション",
@@ -252,6 +259,8 @@
       "reject": "今はスキップ",
       "saveError": "設定を保存できませんでした。もう一度お試しください。",
       "signInErrorTitle": "サインインを開けませんでした",
+      "skippedQueuedSend": "キューに入っていたメッセージは送信されませんでした。エージェントが返信するには、あなたの承認が必要です。",
+      "skippedSend": "エージェントが返信するには、あなたの承認が必要です。選択するには、もう一度送信してください。",
       "title": "Comfy Agent のご紹介",
       "tryAgain": "再試行",
       "videoPlaceholder": "動画を利用できません"
@@ -461,10 +470,21 @@
     "nodes": "ノード",
     "nodesAdded": "エージェントがグラフに1個のノードを追加しました | エージェントがグラフに{count}個のノードを追加しました",
     "notHelpful": "役に立たなかった",
+    "npsSurvey": {
+      "high": "勧める可能性は非常に高い",
+      "label": "Agentに関するフィードバックの質問",
+      "low": "勧める可能性は低い",
+      "question": "Comfy Agentを友人や同僚に勧める可能性はどのくらいありますか？",
+      "reasonLabel": "そのスコアを付けた主な理由は何ですか？（任意）",
+      "scoreGroup": "0～10のスコア",
+      "scoreLabel": "10点中{score}点",
+      "send": "送信"
+    },
     "openVideo": "動画を開く: {name}",
     "openWorkflowTab": "{name} を開く",
     "openingChat": "チャットを開いています…",
     "openingWorkflowChat": "{workflowName} のチャットを開いています…",
+    "pauseAudio": "{name}を一時停止",
     "paused": {
       "recheck": "約{seconds}秒後に自動的に再試行します。 | 約{seconds}秒後に自動的に再試行します。",
       "resume": "再開",
@@ -486,6 +506,7 @@
     },
     "placeholder": "作成したいものを説明してください",
     "placeholderWithoutSkills": "作成したいものを説明してください",
+    "playAudio": "{name}を再生",
     "previewAsset": "{name}をプレビュー",
     "proactiveGreeting": {
       "controlPrompts": [
@@ -569,6 +590,7 @@
     "scrollableTable": "スクロール可能なテーブル",
     "selectWorkflowForNodes": "先にワークフローを選択してください",
     "send": "送信",
+    "sendAwaitingRunApproval": "実行するには上のカードを承認するか、新しいメッセージを送信するにはキャンセルしてください。",
     "sendBlockedByInvalidAttachments": "{count}件のファイルを送信できません。送信するには削除してください。",
     "sendBlockedByInvalidVideo": "{name}は有効な動画ではありません。送信するには削除してください。",
     "sendBlockedByUnsupportedType": "{name}はエージェントが受け付けるファイル形式ではありません。送信するには削除してください。",
@@ -659,6 +681,7 @@
     "toolOpenedNewTab": "新しいタブを開きました",
     "toolOpeningNewTab": "新しいタブを開いています",
     "toolOutcomeUnknown": "{tool} — 結果不明",
+    "toolPartialScript": "スクリプトの編集が一部適用されました。適用された編集もあれば、適用されなかった編集もあります。",
     "toolRemovedNodePack": "ノードパックを削除しました",
     "toolRemovingNodePack": "ノードパックを削除中",
     "toolRunApprovalBlocked": "承認を確認できなかったため、ワークフローの実行がブロックされました",
@@ -954,7 +977,12 @@
   "assetDetails": {
     "asNewNode": "新しい{nodeType}ノードとして",
     "assetDetails": "アセットの詳細",
+    "assetId": "アセットID",
+    "contentHash": "コンテンツハッシュ",
     "controls": "コントロール",
+    "copyAssetId": "アセットIDをコピー",
+    "copyContentHash": "コンテンツハッシュをコピー",
+    "copyFailed": "コピーできませんでした。テキストを選択して手動でコピーしてください。",
     "copyFileName": "ファイル名をコピー",
     "createdOn": "作成日: {date}",
     "details": "詳細",
@@ -982,6 +1010,78 @@
     "savedIn": "保存先",
     "zoom": "ズーム",
     "zoomLevel": "ズーム: {level}"
+  },
+  "assetLineage": {
+    "aboutEditedVersions": "編集済みバージョンについて",
+    "andMore": "など",
+    "back": "戻る",
+    "cannotLoad": "現在、履歴を読み込めません",
+    "cannotLoadMore": "これ以上ファイルを読み込めませんでした。",
+    "cantMatch": "一致させられません",
+    "deleted": "削除済み",
+    "edited": "編集済み",
+    "editedFrom": "{file}から編集",
+    "editedVersionsHelp": "このバージョンの保存後にワークフローが編集された場合は、下部の「ワークフローとして開く」を使用して、実行された正確なバージョンを確認してください。",
+    "export": {
+      "cancelExport": "エクスポートをキャンセル",
+      "canceled": "エクスポートをキャンセルしました。何もダウンロードされませんでした。",
+      "description": "このファイルの履歴をZIPとしてダウンロードし、保存または共有できます。",
+      "descriptionMany": "これら{count}個のファイルの履歴を1つのZIPとしてダウンロードし、保存または共有できます。",
+      "downloaded": "履歴をダウンロードしました",
+      "excluded": "含まれない内容",
+      "exportingHistory": "履歴をエクスポート中",
+      "failed": "履歴をエクスポートできませんでした。もう一度お試しください。",
+      "historyOf": "{count}ファイルの履歴 | {count}ファイルの履歴",
+      "ids": "アセットIDとコンテンツハッシュ",
+      "included": "含まれる内容",
+      "keepWorking": "作業を続けられます。ZIPは準備ができ次第ダウンロードされます。",
+      "limited": "1時間あたりのエクスポート上限に達しました。",
+      "people": "各ステップを実行したユーザーの名前",
+      "preparing": "{count}ファイル用のZIPを準備中… | {count}ファイル用のZIPを準備中…",
+      "preparingSeveral": "{count}個のZIPを準備中…",
+      "prompts": "プロンプト",
+      "steps": "すべてのステップとその実行日時",
+      "title": "履歴をエクスポート",
+      "tooMany": "一度にエクスポートできる履歴は最大{max}ファイルです。続行するには{count}ファイルの選択を解除してください。 | 一度にエクスポートできる履歴は最大{max}ファイルです。続行するには{count}ファイルの選択を解除してください。",
+      "workflows": "ワークフロー名とバージョン"
+    },
+    "filesCount": "{count}ファイル | {count}ファイル",
+    "generationDetails": "生成の詳細",
+    "help": {
+      "copies": "複数のファイルにこの完全に同一のコンテンツがあります。ここで使用されたファイルは、そのいずれかである可能性があります。",
+      "deleted": "プロジェクトメンバーが過去30日以内にこのファイルを削除しました。",
+      "editClaimed": "アップロードしたユーザーはmaskエディターでこれを編集したと述べていますが、確認できません。",
+      "editStripped": "このファイルは、保存されたワークフローなしでアップロードされました。",
+      "identical": "これらのファイルは同一ですが、一方がもう一方から作成されたことを意味するわけではありません。",
+      "identicalToOne": "同一であっても、一方がもう一方から作成されたことを意味するわけではありません。",
+      "partial": "このファイルの作成に使用された一部のファイルは、このリストにない可能性があります。",
+      "sourcesGuessed": "このファイルのソースは記録されていないため、ワークフローから推測した最良の候補です。",
+      "sourcesNotRecorded": "このファイルのソースは記録されていません。",
+      "tooMany": "このファイルは、一度に確認できる数を超えるファイルから作成されました。確認できなかったファイルは「利用不可」と表示されます。",
+      "workflowGone": "この実行では以下のファイルが使用されましたが、ワークフローが失われているため、どのファイルがこのファイルの作成に使われたかは確認できません。"
+    },
+    "identicalTo": "このファイルは{file}と同一です。",
+    "identicalToSameName": "このファイルは、{file}という名前の別のファイルと同一です。",
+    "noInputs": "ファイルを使用せずに作成",
+    "notChecked": "未確認",
+    "openedFiles": "開いたファイル",
+    "ranOn": "実行環境",
+    "runBy": "実行者",
+    "sameContentAs": "{file}と同じ内容",
+    "sameContentAsFiles": "{count}個のファイルと同じ内容",
+    "showMore": "さらに表示",
+    "showing": "{total}件中{shown}件を表示",
+    "sources": "ソース",
+    "tryAgain": "再試行",
+    "tryAgainIn": "{seconds}秒後に再試行してください。 | {seconds}秒後に再試行してください。",
+    "tryAgainInMinutes": "{minutes}分後に再試行してください。 | {minutes}分後に再試行してください。",
+    "unavailable": "利用不可",
+    "unsavedWorkflow": "未保存のワークフロー",
+    "uploaded": "このファイルはComfyで作成されたものではなくアップロードされたもののため、表示する実行はありません。",
+    "version": "v{version}",
+    "versionEdited": "バージョン{version}、編集済み",
+    "versionNotChecked": "バージョン{version}、未確認",
+    "workflow": "ワークフロー"
   },
   "auth": {
     "accountChanged": {
@@ -1436,6 +1536,11 @@
     "slideRoleDescription": "スライド",
     "slideStatus": "{title}、{total}枚中{current}枚目"
   },
+  "cloudMaintenance": {
+    "message": "まもなく復旧します。メンテナンス終了後、このページは自動的に更新されます。",
+    "statusLink": "ステータスページを確認",
+    "title": "Comfy Cloudは定期メンテナンス中です"
+  },
   "cloudNotification": {
     "continueLocally": "ローカルで続行",
     "exploreCloud": "クラウドを無料で試す",
@@ -1707,6 +1812,7 @@
     "Hide Link": "リンクを非表示",
     "Hide Links": "リンクを非表示",
     "Horizontal": "水平",
+    "How it was made": "作成方法",
     "Inputs": "入力",
     "Left": "左",
     "Make Setter": "セッターを作成",
@@ -1767,7 +1873,9 @@
     "additionalInfo": "追加情報",
     "api": "API",
     "apiPricing": "API料金",
+    "becameAvailable": "${amount}が利用可能になりました",
     "charge": "請求",
+    "coveredEarlierUsage": "${amount}で以前の利用分をカバーしました",
     "creditUnit": "クレジット | クレジット",
     "credits": "クレジット",
     "creditsAvailable": "利用可能なクレジット",
@@ -1840,6 +1948,7 @@
       "defaultCardBlockedTitle": "支払いページを開けませんでした",
       "deniedCreatorOnly": "このワークスペースを作成した人だけが、請求設定を完了できます。",
       "deniedTopupsPaused": "このワークスペースでは現在、クレジットのチャージが一時停止されています。",
+      "dialogLoadFailed": "このダイアログを開けませんでした。ページを再読み込みして、もう一度お試しください。",
       "howManyCredits": "いくつクレジットを追加しますか？",
       "insufficientMessage": "このワークフローを実行するのに十分なクレジットがありません。",
       "insufficientTitle": "クレジット不足",
@@ -1884,6 +1993,8 @@
       "setDefaultCardError": "カード設定を開けませんでした",
       "startOver": "最初からやり直す",
       "stillNegativeAfterTopup": "今回のチャージ後も残高は−{credits}クレジットです。| 今回のチャージ後も残高は−{credits}クレジットです。",
+      "taxClassificationRequired": "このワークスペースの税区分を判定できません。",
+      "taxClassificationSupport": "クレジットを追加するにはサポートにお問い合わせください。",
       "templateNote": "*Wan Fun Control テンプレートで生成",
       "topUp": "チャージ",
       "unknownError": "不明なエラーが発生しました",
@@ -2075,7 +2186,6 @@
     "failedStartTooltip": "{deployment} で実行中です。失敗したため、ジョブは実行されません。このメニューを開いてもう一度開始してください。",
     "failedToSetDefault": "ワークスペースのデフォルトを変更できませんでした",
     "failedToSwitch": "切り替えできませんでした",
-    "fullLabel": "{build} · {deployment}",
     "incompatibleEnvironments": "互換性のないビルド",
     "labelWithDetail": "{label} · {detail}",
     "landed": "{deployment} で実行中",
@@ -2106,8 +2216,12 @@
     "pickGoneDetail": "このブラウザは現在 Comfy Cloud で実行されています。使用するには、もう一度デプロイメントを選択してください。",
     "pickNeeded": "このプロジェクトでワークフローを実行する場所を選択してください。",
     "pickStopped": "{deployment} は停止中のため、ジョブは実行されません。開始するか、準備完了のデプロイメントを選択してください。",
+    "projectEmpty": "このプロジェクトにはまだデプロイがありません。",
     "projectNoDeployments": "このプロジェクトで利用可能なデプロイメントはありません。ワークスペース管理者に追加を依頼してください。",
+    "projectNoDeploymentsCanAdd": "このプロジェクトにはまだデプロイがありません。下の「カスタムビルドを作成」から追加してください。",
     "projectNoTargets": "{project}にはまだ実行先がありません。ワークスペース管理者に追加を依頼してください。",
+    "projectNoTargetsCanAdd": "{project}にはまだ実行先がありません。「実行先」メニューからカスタムビルドを追加してください。",
+    "projectNoTargetsCanAddNoMenu": "{project}にはまだ実行先がありません。ここで実行するには、このプロジェクトにカスタムビルドを追加してください。",
     "projectSwitchDialog": {
       "body": "{project}は前のプロジェクトとは異なる場所でワークフローを実行します。続行するには1つ選択してください。",
       "done": "完了",
@@ -2136,6 +2250,7 @@
       "failed": "このデプロイメントは失敗しました。クリックして切り替えてください。",
       "noPick": "このプロジェクトでワークフローを実行する場所を選択してください。",
       "noTargets": "このプロジェクトで利用可能なデプロイメントはありません。ワークスペース管理者に追加を依頼してください。",
+      "noTargetsCanAdd": "このプロジェクトで利用可能なデプロイメントはありません。ここで実行するには、このプロジェクトにカスタムビルドを追加してください。",
       "notReady": "このデプロイメントは準備できていません。クリックして切り替えてください。",
       "starting": "このデプロイメントは起動中です。クリックして切り替えてください。",
       "stopped": "このデプロイメントは停止しています。クリックして切り替えてください。"
@@ -2169,6 +2284,7 @@
     "switching": "切り替え中",
     "switchingNote": "切り替えるとエディタが再読み込みされます。タブは開いたままです。",
     "switchingNoteWithoutDrafts": "切り替えるとエディタが再読み込みされます。",
+    "titleWithQualifier": "{title} · {qualifier}",
     "triggerLabel": "{deployment} で実行中。このエディターの実行先を選択",
     "triggerLabelNew": "新規。{label}",
     "triggerLabelNotReady": "{status} このエディターの実行先を選択",
@@ -2925,7 +3041,7 @@
     "addNode": "ノードを追加...",
     "addNodeFilterCondition": "ノードフィルター条件を追加",
     "agentCreated": "エージェント作成",
-    "agentEditNotSent": "編集内容はまだ Agent に届いていません",
+    "agentEditNotSent": "エージェントが編集内容をまだ確認していません",
     "agentExtensionAdded": "エージェントが{name}を追加しました",
     "agentExtensionDisableFailed": "拡張機能を無効化できませんでした。もう一度お試しください。",
     "agentFinishedUnseen": "エージェントが返信しました",
@@ -3523,6 +3639,7 @@
     "lockRatio": "アスペクト比を固定",
     "noInputImage": "入力画像が接続されていません",
     "ratio": "比率",
+    "runToSeeInputImage": "ワークフローを実行して入力画像を表示",
     "unlockRatio": "アスペクト比を解除"
   },
   "importFailed": {
@@ -4156,7 +4273,10 @@
     "packsSelected": "選択したパック",
     "queueWaitingToContinue": "タスクが保留中です。続行するには再試行してください。",
     "repository": "リポジトリ",
+    "restartCompleted": "再起動が完了しました。インストール済みの拡張機能を使用できます。",
+    "restartCompletedSomeTasksFailed": "再起動が完了しました。インストール済みの拡張機能を使用できます。{count}件のタスクが失敗しました | 再起動が完了しました。インストール済みの拡張機能を使用できます。{count}件のタスクが失敗しました",
     "restartToApplyChanges": "変更を適用するには、ComfyUIを再起動してください",
+    "restartToApplyChangesSomeTasksFailed": "変更を適用するには、ComfyUIを再起動してください。{count}件のタスクが失敗しました | 変更を適用するには、ComfyUIを再起動してください。{count}件のタスクが失敗しました",
     "restartingBackend": "変更を適用するためにバックエンドを再起動しています...",
     "retryQueueStart": "再試行",
     "searchPlaceholder": "検索",
@@ -4921,6 +5041,21 @@
       "workspaceLabel": "ワークスペース"
     },
     "scopes": {
+      "comfy-cloud:billing:write": {
+        "label": "請求を管理し、サブスクリプションを変更してクレジットを購入"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "ジョブを管理し、クレジットを使用してパートナーモデルを実行"
+      },
+      "comfy-cloud:user:read": {
+        "label": "アカウントの詳細を表示"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "Desktop内でComfy Cloudにサインイン"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "選択したワークスペースおよび、許可されている場合は他のワークスペースにアクセス"
+      },
       "comfy-mcp:tools:call": {
         "label": "クレジットを使用して、あなたに代わってワークフローとパートナーモデルを実行"
       },
@@ -5263,7 +5398,8 @@
     },
     "purchasesStopped": "現在、クレジットの購入はご利用いただけません",
     "switchWorkspace": "ワークスペースを切り替え",
-    "topUpCredits": "クレジットを追加購入"
+    "topUpCredits": "クレジットを追加購入",
+    "uncoveredUsage": "未カバーの利用分"
   },
   "progressToast": {
     "allDownloadsCompleted": "すべてのダウンロードが完了しました",
@@ -5318,6 +5454,11 @@
       "submit": "プロジェクトを作成",
       "switchFailed": "プロジェクトの準備は完了しましたが、切り替えられませんでした。上部のプロジェクトメニューから選択してください。",
       "title": "プロジェクトを作成"
+    },
+    "defaultRunRestricted": {
+      "message": "ワークスペース管理者は、メンバーがプロジェクト内でのみ実行することを許可しています。実行するには、いずれかのプロジェクトに切り替えてください。",
+      "noProjectMessage": "ワークスペース管理者は、メンバーがプロジェクト内でのみ実行することを許可しています。プロジェクトに追加するよう管理者に依頼してください。",
+      "switchProject": "プロジェクトを切り替え"
     },
     "deleteWorkflow": {
       "confirm": "ワークフローを削除",
@@ -6243,12 +6384,14 @@
       "dirtyCloseHint": "Shiftキーを押しながら閉じると、プロンプトなしで閉じます",
       "dirtyCloseReadOnly": "以下のファイルへの変更を保存する権限がありません。閉じると、未保存の変更は破棄されます。",
       "dirtyCloseReadOnlyTitle": "保存せずに閉じますか？",
+      "dirtyCloseSaveFailed": "「{workflow}」を保存できませんでした。変更内容を保持するため、タブは開いたままです。",
+      "dirtyCloseSaveSessionEnded": "セッションが終了したため、このワークフローを保存できませんでした。タブは開いたままです。保存するには再度サインインしてください。",
       "dirtyCloseTitle": "変更を保存しますか？",
       "renamedButBookmarksNotUpdated": "ワークフローの名前は変更されましたが、ブックマークを更新できませんでした",
       "status": {
         "agentReplied": "エージェントが返信しました",
         "agentWorking": "エージェントが作業中",
-        "editNotSent": "編集内容はまだエージェントに送信されていません",
+        "editNotSent": "エージェントによって編集が確認されていません",
         "runFailed": "実行に失敗しました",
         "runFinished": "実行が完了しました",
         "unsavedChanges": "未保存の変更",
@@ -6608,6 +6751,7 @@
         "workspace": "このワークスペースは今月の予算を使い切りました。{resetDate} に再度実行するか、ワークスペースのオーナーに連絡して予算を引き上げてください。",
         "workspaceNoDate": "このワークスペースは今月の予算を使い切りました。ワークスペースのオーナーに連絡して予算を引き上げてください。"
       },
+      "checkoutRetryBody": "もう一度試すには、プランページを開いてください。",
       "checkoutUnfinishedBody": "もう一度試すには、プランページを開いてください。ブラウザによって自動的に開くことがブロックされました。",
       "checkoutUnfinishedTitle": "チェックアウトが完了していません",
       "choosePlan": "プランを選択する",
@@ -6697,6 +6841,8 @@
         }
       },
       "refillReplacesNote": "月間補充を置き換えます。既存の残高は保持されます。",
+      "renewalTax": "{date}に更新されます。税額は更新時に計算されます。いつでもキャンセルできます。",
+      "renewalTaxUndated": "プランは自動的に更新されます。税額は更新時に計算されます。いつでもキャンセルできます。",
       "renewsAt": "{date}に{amount}で更新されます。いつでもキャンセルできます。",
       "renewsAtAmount": "{amount}で更新。いつでもキャンセルできます。",
       "savedPaymentMethod": "お支払い方法",
@@ -7358,8 +7504,10 @@
     "enterFilename": "ファイル名を入力",
     "enterFilenamePrompt": "ファイル名を入力してください：",
     "exportWorkflow": "ワークフローをエクスポート",
+    "imageExportWorkflowChanged": "ワークフローを切り替えました。元のワークフローに戻って、画像を再度エクスポートしてください。",
     "invalidWorkflowName": "その名前は使用できません。文字または数字を使用してください。ドット、スペース、スラッシュだけは使用できません。",
     "pathInUse": "「{path}」はすでに使用されています。別の名前を選択してください。",
+    "pendingAgentExport": "エージェントが編集内容を確認してから、もう一度エクスポートしてください。",
     "saveWorkflow": "ワークフローを保存",
     "savedAsApp": "アプリワークフローに変換されました",
     "savedAsWorkflow": "ノードグラフのみのワークフローに変換されました",
@@ -7423,13 +7571,14 @@
           "title": "自動チャージには請求先住所が必要です"
         },
         "overLimit": {
-          "body": "このチャージは {attempted} となり、月間上限の残り {remaining} を超えるため、スキップされました。請求は行われていません。",
-          "bodyWithTax": "このチャージは税込みで {attempted} となり、月間上限の残り {remaining} を超えるため、スキップされました。請求は行われていません。",
+          "body": "このチャージには{attempted}かかりますが、月間上限の残り{remaining}を超えています。請求は発生していません。",
+          "bodyWithTax": "このチャージには税を含めて{attempted}かかりますが、月間上限の残り{remaining}を超えています。請求は発生していません。",
           "title": "自動チャージをスキップしました"
         }
       },
       "billingAddress": {
         "action": "請求先住所を更新",
+        "autoTopUpSkippedBody": "税額を計算するには有効な請求先住所が必要です。自動チャージはスキップされたため、請求は発生していません。",
         "body": "次回の請求書の税額を計算するには、有効な請求先住所が必要です。",
         "openFailed": "請求プロファイルを開けませんでした。もう一度お試しください。",
         "title": "請求先住所を更新",
@@ -7660,7 +7809,7 @@
         "title": "メンバーはクレジット残高を確認できなくなります"
       },
       "taxExemption": {
-        "approved": "{from}から{to}まで、対象となる購入には税金がかかりません。",
+        "approved": "証明書の有効期間：{from}から{to}まで。",
         "contactSupport": "サポートに問い合わせる",
         "declined": "この証明書は受理できなかったため、引き続き税金が適用されます。ご不明な点がある場合は、サポートにお問い合わせください。",
         "dialog": {

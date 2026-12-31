@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "modelo",
-        "tooltip": "Seedance 2.6 para el modelo más reciente, vídeos de 720p a 4k de hasta 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de hasta 30 segundos; Seedance 2.5 Draft para una vista previa rápida de 480p cuyo draft_task_id renderiza el resultado final de 1080p o 4k en el nodo Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos de 480p y 720p de hasta 30 segundos; Seedance 2.0 para máxima calidad y 4k; Fast para optimización de velocidad; Mini para la generación más rápida y de menor coste."
+        "tooltip": "Seedance 2.6 para el modelo más reciente, vídeos de 720p a 4k de hasta 30 segundos; Seedance 2.6 Flash para vídeos de 480p a 1080p de menor coste y hasta 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de hasta 30 segundos; Seedance 2.5 Draft para una vista previa rápida de 480p cuyo draft_task_id genera el resultado final de 1080p o 4k en el nodo Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos de 480p y 720p de hasta 30 segundos; Seedance 2.0 para máxima calidad y 4k; Fast para optimizar la velocidad; Mini para la generación más rápida y de menor coste."
       },
       "model_duration": {
         "name": "duración"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "modelo",
-        "tooltip": "Seedance 2.6 para el modelo más reciente, vídeos de 720p a 4k de hasta 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de hasta 30 segundos; Seedance 2.5 Draft para una vista previa rápida de 480p cuyo draft_task_id renderiza el resultado final de 1080p o 4k en el nodo Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos de 480p y 720p de hasta 30 segundos; Seedance 2.0 para máxima calidad y 4k; Fast para optimización de velocidad; Mini para la generación más rápida y de menor coste."
+        "tooltip": "Seedance 2.6 para el modelo más reciente, vídeos de 720p a 4k de hasta 30 segundos; Seedance 2.6 Flash para vídeos de 480p a 1080p de menor coste y hasta 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de hasta 30 segundos; Seedance 2.5 Draft para una vista previa rápida de 480p cuyo draft_task_id genera el resultado final de 1080p o 4k en el nodo Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos de 480p y 720p de hasta 30 segundos; Seedance 2.0 para máxima calidad y 4k; Fast para optimizar la velocidad; Mini para la generación más rápida y de menor coste."
       },
       "model_auto_downscale": {
         "name": "auto_downscale"
@@ -2158,7 +2158,7 @@
       },
       "model": {
         "name": "modelo",
-        "tooltip": "Seedance 2.6 para el modelo más reciente, vídeos de 720p a 4k de hasta 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de hasta 30 segundos; Seedance 2.5 Draft para una vista previa rápida de 480p cuyo draft_task_id renderiza el resultado final de 1080p o 4k en el nodo Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos de 480p y 720p de hasta 30 segundos; Seedance 2.0 para máxima calidad y 4k; Fast para optimización de velocidad; Mini para la generación más rápida y de menor coste."
+        "tooltip": "Seedance 2.6 para el modelo más reciente, vídeos de 720p a 4k de hasta 30 segundos; Seedance 2.6 Flash para vídeos de 480p a 1080p de menor coste y hasta 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de hasta 30 segundos; Seedance 2.5 Draft para una vista previa rápida de 480p cuyo draft_task_id genera el resultado final de 1080p o 4k en el nodo Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos de 480p y 720p de hasta 30 segundos; Seedance 2.0 para máxima calidad y 4k; Fast para optimizar la velocidad; Mini para la generación más rápida y de menor coste."
       },
       "model_auto_downscale": {
         "name": "reducción_automática"
@@ -2215,7 +2215,7 @@
       },
       "model": {
         "name": "modelo",
-        "tooltip": "Seedance 2.6 para el modelo más reciente, vídeos de 720p a 4k de hasta 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de hasta 30 segundos; Seedance 2.5 Draft para una vista previa rápida de 480p cuyo draft_task_id renderiza el resultado final de 1080p o 4k en el nodo Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos de 480p y 720p de hasta 30 segundos; Seedance 2.0 para máxima calidad y 4k; Fast para optimización de velocidad; Mini para la generación más rápida y de menor coste."
+        "tooltip": "Seedance 2.6 para el modelo más reciente, vídeos de 720p a 4k de hasta 30 segundos; Seedance 2.6 Flash para vídeos de 480p a 1080p de menor coste y hasta 30 segundos; Seedance 2.5 para vídeos de 480p a 4k de hasta 30 segundos; Seedance 2.5 Draft para una vista previa rápida de 480p cuyo draft_task_id genera el resultado final de 1080p o 4k en el nodo Seedance 2.5 Draft to Final Video; Seedance 2.5 Flash para vídeos de 480p y 720p de hasta 30 segundos; Seedance 2.0 para máxima calidad y 4k; Fast para optimizar la velocidad; Mini para la generación más rápida y de menor coste."
       },
       "model_duration": {
         "name": "duración"
@@ -8022,7 +8022,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "Descripción opcional del clip que guía los detalles mejorados. Déjelo vacío para una ampliación neutra."
+        "tooltip": "Descripción opcional del clip, en frases completas, que guía el detalle mejorado; el modo creativo ignora frases de tres palabras o menos. Déjalo vacío para una ampliación neutra."
       },
       "safety_tolerance": {
         "name": "safety_tolerance",
@@ -8038,7 +8038,7 @@
       },
       "video": {
         "name": "vídeo",
-        "tooltip": "Clip de origen de 1 a 20 segundos con una relación de aspecto entre 1:4 y 4:1. La salida se procesa a 24 fps y se limita a unos 14,4 megapíxeles por fotograma."
+        "tooltip": "Clip de origen de hasta 60 segundos con una relación de aspecto entre 1:4 y 4:1; los clips de hasta 61 segundos se recortan a 60. La salida conserva la velocidad de fotogramas de origen hasta 30 fps (60 fps pasan a ser 30 fps) y se limita a unos 14,4 megapíxeles por fotograma."
       }
     },
     "outputs": {
@@ -8048,12 +8048,12 @@
     }
   },
   "FluxVideoUpscaleNodeV2": {
-    "description": "Reescala un vídeo a 1080p, 2K o 4K, o de 1.5 a 3 veces, con superresolución FLUX, preservando la fuente con precisión o mejorando creativamente sus detalles.",
-    "display_name": "Flux: reescalado de vídeo",
+    "description": "Amplía un vídeo a 1080p, 2K o 4K, o entre 1 y 5 veces, con FLUX Video Upscaler V2, preservando fielmente el original o mejorando creativamente sus detalles.",
+    "display_name": "Mejora de vídeo Flux V2",
     "inputs": {
       "auto_downscale": {
         "name": "auto_downscale",
-        "tooltip": "Reduce la escala de las fuentes demasiado grandes en lugar de rechazarlas: por encima de 2560x1440 píxeles de área, o por encima de dos tercios de la resolución objetivo (el factor mínimo es 1.5x). Se conserva la relación de aspecto."
+        "tooltip": "Reduce las fuentes demasiado grandes en lugar de rechazarlas: con un área superior a 2560x1440 píxeles o superior a la resolución objetivo. Se conserva la relación de aspecto."
       },
       "control_after_generate": {
         "name": "control tras generar"
@@ -8064,7 +8064,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "Descripción opcional del clip que guía el detalle mejorado. Déjelo vacío para un reescalado neutro."
+        "tooltip": "Descripción opcional del clip, en frases completas, que guía el detalle mejorado; el modo creativo ignora frases de tres palabras o menos. Déjalo vacío para una ampliación neutra."
       },
       "safety_tolerance": {
         "name": "safety_tolerance",
@@ -8076,16 +8076,47 @@
       },
       "target_resolution": {
         "name": "target_resolution",
-        "tooltip": "2K, 4K y 1080p ajustan la salida dentro de 2560x1440, 3840x2160 o 1920x1080 (girados para clips verticales). Una fuente demasiado pequeña para llenarlo con el máximo de 3x se reescala 3x y resulta más pequeña."
+        "tooltip": "2K, 4K y 1080p ajustan la salida dentro de 2560x1440, 3840x2160 o 1920x1080 (girados para clips verticales). Una fuente demasiado pequeña para llenarlo con el factor máximo (5x en modo creativo, 3x en modo preciso) tendrá una salida más pequeña."
       },
       "video": {
         "name": "vídeo",
-        "tooltip": "Clip de origen de 1 a 20 segundos con una relación de aspecto entre 1:4 y 4:1. La salida se procesa a 24 fps y se limita a unos 14.4 megapíxeles por fotograma."
+        "tooltip": "Clip de origen de hasta 60 segundos con una relación de aspecto entre 1:4 y 4:1; los clips de hasta 61 segundos se recortan a 60. La salida conserva la velocidad de fotogramas de origen hasta 30 fps (60 fps pasan a ser 30 fps) y se limita a unos 14,4 megapíxeles por fotograma."
       }
     },
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ForecastCache": {
+    "description": "Omite llamadas al modelo mientras el cambio previsto desde el último paso calculado se mantenga por debajo del umbral y las pronostica a partir de las últimas llamadas calculadas.",
+    "display_name": "Caché de pronóstico",
+    "inputs": {
+      "end_percent": {
+        "name": "end_percent",
+        "tooltip": "Los pasos a partir de este siempre se calculan; pronosticar los últimos pasos reduce el detalle fino."
+      },
+      "max_skip": {
+        "name": "max_skip",
+        "tooltip": "Máximo de pasos pronosticados seguidos. Extrapolar más de dos pasos difumina las partes en movimiento de un vídeo; las imágenes estáticas toleran más."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "El modelo al que añadir Caché de pronóstico."
+      },
+      "reuse_threshold": {
+        "name": "reuse_threshold",
+        "tooltip": "Cambio previsto acumulado antes de que un paso vuelva a calcularse; un valor más alto es más rápido y menos fiel."
+      },
+      "start_percent": {
+        "name": "start_percent",
+        "tooltip": "Los pasos anteriores a este siempre se calculan. El pronóstico también necesita tres pasos calculados en los que basarse."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "El modelo con Caché de pronóstico."
       }
     }
   },
@@ -9233,8 +9264,8 @@
     }
   },
   "GetImageSize": {
-    "description": "Devuelve la anchura, la altura y el tamaño del lote de la imagen.",
-    "display_name": "Obtener tamaño de imagen",
+    "description": "Devuelve la anchura, la altura y el tamaño del lote de la imagen o máscara.",
+    "display_name": "Obtener tamaño de imagen/máscara",
     "inputs": {
       "image": {
         "name": "imagen"
@@ -11469,6 +11500,42 @@
       }
     }
   },
+  "IdeogramLayerizeApi": {
+    "description": "Divide una imagen plana en un fondo y capas transparentes independientes mediante Ideogram Layerize.",
+    "display_name": "Ideogram Layerize",
+    "inputs": {
+      "control_after_generate": {
+        "name": "control después de generar"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Modelo que se utilizará."
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "background",
+        "tooltip": "La imagen con todos los objetos separados eliminados."
+      },
+      "1": {
+        "name": "layers",
+        "tooltip": "Capas transparentes de abajo arriba, cada una recortada a su propio tamaño."
+      },
+      "2": {
+        "name": "layer_stack",
+        "tooltip": "El fondo y todas las capas en sus posiciones originales, para Crear imagen en capas."
+      }
+    }
+  },
   "IdeogramPImage": {
     "description": "Genera imágenes usando P-Image, el modelo rápido de texto a imagen de Ideogram. Tipografía fuerte y fotorrealismo; admite subtítulos estructurados en JSON de Ideogram 4.0 para texto, colores y diseño exactos.",
     "display_name": "Ideogram & Pruna P-Image",
@@ -11956,6 +12023,10 @@
       "0": {
         "name": "imágenes",
         "tooltip": null
+      },
+      "1": {
+        "name": "máscaras",
+        "tooltip": null
       }
     }
   },
@@ -12001,7 +12072,7 @@
     }
   },
   "ImageFlip": {
-    "display_name": "Voltear imagen",
+    "display_name": "Voltear imagen/máscara",
     "inputs": {
       "flip_method": {
         "name": "método_de_volteo"
@@ -12012,6 +12083,7 @@
     },
     "outputs": {
       "0": {
+        "name": "volteado",
         "tooltip": null
       }
     }
@@ -12098,10 +12170,16 @@
     }
   },
   "ImageInvert": {
-    "display_name": "Invertir imagen",
+    "display_name": "Invertir imagen/máscara",
     "inputs": {
       "image": {
         "name": "imagen"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "invertido",
+        "tooltip": null
       }
     }
   },
@@ -12425,6 +12503,25 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ImageUpscaleRAVU": {
+    "description": "Duplica las dimensiones de la imagen o máscara con RAVU. Las máscaras y el alfa usan el filtro de luminancia independientemente del RGB.",
+    "display_name": "Escalar imagen/máscara (RAVU 2x)",
+    "inputs": {
+      "image": {
+        "name": "imagen"
+      },
+      "radius": {
+        "name": "radio",
+        "tooltip": "Los radios mayores muestrean más píxeles vecinos y tardan más."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "escalado",
         "tooltip": null
       }
     }
@@ -21971,7 +22068,7 @@
     }
   },
   "Morphology": {
-    "display_name": "MorfologiaDeImagen",
+    "display_name": "Aplicar morfología a imagen/máscara",
     "inputs": {
       "image": {
         "name": "imagen"
@@ -21985,6 +22082,7 @@
     },
     "outputs": {
       "0": {
+        "name": "filtrado",
         "tooltip": null
       }
     }
@@ -24455,6 +24553,32 @@
       }
     }
   },
+  "PrunaLipsyncNode": {
+    "description": "Sincroniza los labios de una persona en un vídeo con una nueva voz mediante Pruna P-Video-2 Pro Lipsync. La voz pasa a ser la banda sonora. La salida es de 24 fps.",
+    "display_name": "Pruna P-Video-2 Pro Lipsync",
+    "inputs": {
+      "audio": {
+        "name": "audio",
+        "tooltip": "Nueva voz, de al menos 1 segundo de duración. La salida dura lo mismo que el más corto entre el vídeo y el audio; al menos uno de ellos debe durar 60 segundos o menos."
+      },
+      "control_after_generate": {
+        "name": "control después de generar"
+      },
+      "seed": {
+        "name": "semilla",
+        "tooltip": "Semilla para la generación. La misma semilla repite el resultado."
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "Vídeo con un rostro visible, de al menos 1 segundo de duración y de hasta 200 MB en formato MP4 H.264. Si hay varios rostros, solo se sincroniza uno. La salida es de como máximo 1080p."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PrunaPVideoUpscaleNode": {
     "description": "Aumenta la resolución de un vídeo a 720p, 1080p, 2K o 4K con Pruna P-Video Upscale, manteniendo su relación de aspecto y audio.",
     "display_name": "Pruna P-Video Upscale",
@@ -24516,6 +24640,39 @@
       },
       "model_seed": {
         "name": "semilla"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PrunaReplaceNode": {
+    "description": "Reemplaza una o dos personas en un vídeo por las personas de tus fotos mediante Pruna P-Video-2 Pro Replace, conservando el movimiento, la cámara y el sonido del vídeo. La salida es de 24 fps.",
+    "display_name": "Pruna P-Video-2 Pro Replace",
+    "inputs": {
+      "control_after_generate": {
+        "name": "control después de generar"
+      },
+      "images": {
+        "name": "imágenes",
+        "tooltip": "Una foto por cada persona nueva. Dos fotos son para dos personas: sin un prompt, reemplazan a las personas de izquierda a derecha y, si el vídeo muestra solo una persona, se añade una segunda."
+      },
+      "prompt": {
+        "name": "indicación",
+        "tooltip": "Opcional: quién se convierte en quién. Si el vídeo tiene varias personas o cortes, indica a quién reemplazar en cada plano; por ejemplo: «En cada plano, reemplaza solo a la mujer joven por la mujer de la imagen 1. Mantén al hombre mayor sin cambios». Hasta 5000 caracteres."
+      },
+      "resolution": {
+        "name": "resolución"
+      },
+      "seed": {
+        "name": "semilla",
+        "tooltip": "La semilla controla si el nodo debe volver a ejecutarse; los resultados no son deterministas independientemente de la semilla."
+      },
+      "video": {
+        "name": "vídeo",
+        "tooltip": "Vídeo de origen, de 1 a 120 segundos de duración, con una relación de aspecto de 1:4 a 4:1."
       }
     },
     "outputs": {
@@ -26210,7 +26367,7 @@
       },
       "scale_method": {
         "name": "método_de_escala",
-        "tooltip": "Algoritmo de interpolación. 'area' es mejor para reducir tamaño, 'lanczos' para aumentar tamaño, 'nearest-exact' para pixel art."
+        "tooltip": "Usa 'area' para reducir la escala, 'lanczos' para ampliarla y 'nearest-exact' para arte de píxeles. 'ravu' usa pasadas 2x adaptativas a los bordes y trata las máscaras y el alfa como canales de luminancia independientes."
       }
     },
     "outputs": {
@@ -30002,6 +30159,33 @@
       }
     }
   },
+  "SupraTexMaterialDecode": {
+    "description": "Decodifica el latent de material SUPRA-Tex en el albedo y los mapas de metalicidad y rugosidad. Realiza el muestreo con Qwen-Image-2.1 y el LoRA de material SUPRA-Tex (1 paso, cfg 1), condicionado con Text Encode Qwen Image 2.1 sobre la imagen RGBA del objeto con los objetivos 2 y la indicación de material.",
+    "display_name": "Decodificación de material SUPRA-Tex",
+    "inputs": {
+      "samples": {
+        "name": "muestras"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "VAE de Qwen-Image-2.1."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "albedo",
+        "tooltip": null
+      },
+      "1": {
+        "name": "metálico",
+        "tooltip": null
+      },
+      "2": {
+        "name": "rugosidad",
+        "tooltip": null
+      }
+    }
+  },
   "SyncLipSyncNode": {
     "description": "Vuelve a sincronizar el movimiento de la boca en un video con un nuevo audio de voz usando sync.so. Maneja automáticamente primeros planos, perfiles y obstrucciones, preservando la expresión del hablante. El costo escala según la duración del resultado.",
     "display_name": "sync.so Lip Sync",
@@ -30151,7 +30335,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "description": "Realiza automáticamente la identificación y generación de componentes según la estructura del modelo.",
+    "description": "Detecta las partes de un modelo 3D y divídelo en objetos independientes. El GLB tiene un objeto por parte, cada uno con su propio color. No se conservan las texturas ni el rigging originales.",
     "display_name": "Hy3D: pieza 3D",
     "inputs": {
       "control_after_generate": {
@@ -30159,7 +30343,7 @@
       },
       "model_3d": {
         "name": "modelo_3d",
-        "tooltip": "Modelo 3D en formato FBX. El modelo debe tener menos de 30,000 caras."
+        "tooltip": "Modelo 3D en formato GLB o FBX. El modelo debe tener menos de 30000 caras."
       },
       "seed": {
         "name": "semilla",
@@ -30168,7 +30352,7 @@
     },
     "outputs": {
       "0": {
-        "name": "FBX",
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -30335,6 +30519,49 @@
       },
       "5": {
         "name": "rugosidad",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3DPolygenMesh30Node": {
+    "description": "Reconstruye un modelo 3D con topología limpia y un recuento de polígonos elegido. No se conservan las texturas, las UV ni el rigging. Admite hasta 2.000.000 de caras y 150 MB.",
+    "display_name": "Malla Polygen Hy3D 3.0",
+    "inputs": {
+      "control_after_generate": {
+        "name": "control después de generar"
+      },
+      "face_count": {
+        "name": "recuento_de_caras",
+        "tooltip": "Objetivo aproximado, contado en triángulos. Un cuadrilátero cuenta como dos. Los valores muy bajos eliminan las partes pequeñas de un modelo complejo."
+      },
+      "keep_size": {
+        "name": "conservar_tamaño",
+        "tooltip": "Conserva el tamaño y la posición del modelo de entrada. Desactivado lo escala a aproximadamente 1 unidad y lo coloca en el suelo. Cuando está activado, se ignora la unidad de un archivo FBX: un modelo en centímetros resulta 100 veces más grande."
+      },
+      "model_3d": {
+        "name": "modelo_3d",
+        "tooltip": "Modelo 3D en formato GLB, OBJ o FBX."
+      },
+      "polygon_type": {
+        "name": "tipo_de_polígono",
+        "tooltip": "Solo las salidas OBJ y FBX contienen cuadriláteros, con algunos triángulos entre ellos. La salida GLB siempre tiene triángulos."
+      },
+      "seed": {
+        "name": "semilla",
+        "tooltip": "La semilla controla si el nodo debe ejecutarse de nuevo; los resultados no son deterministas independientemente de la semilla."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "FBX",
         "tooltip": null
       }
     }
@@ -30974,6 +31201,10 @@
         "name": "resolution",
         "tooltip": "Las imágenes de referencia se redimensionan a aproximadamente resolution x resolution píxeles, en múltiplos de 32 y conservando la relación de aspecto. 0 mantiene cada referencia con su propio tamaño, redondeado a un múltiplo de 32. "
       },
+      "targets": {
+        "name": "objetivos",
+        "tooltip": "Número de imágenes objetivo generadas juntas en un mismo latent, para modelos entrenados para predecir conjuntamente varias imágenes alineadas."
+      },
       "vae": {
         "name": "vae"
       }
@@ -31098,7 +31329,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Decodificación especulativa. auto usa MTP nativo adaptativo cuando está disponible. dflash8 y dflash16 fijan el ancho de verificación de DFlash incluido; dflash auto se adapta entre ellos. off usa la generación normal. La salida muestreada difiere de la generación normal con la misma semilla."
+        "tooltip": "Decodificación especulativa. auto prefiere MTP nativo adaptativo; de lo contrario, DFlash incluido adaptativo cuando está disponible. dflash8 y dflash16 fijan el ancho de verificación de DFlash incluido; dflash se adapta automáticamente entre ellos. off usa la generación normal. La salida muestreada difiere de la generación normal con la misma semilla."
       },
       "prompt": {
         "name": "prompt"
@@ -31176,7 +31407,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Decodificación especulativa. auto usa MTP nativo adaptativo cuando está disponible. dflash8 y dflash16 fijan el ancho de verificación de DFlash incluido; dflash auto se adapta entre ellos. off usa la generación normal. La salida muestreada difiere de la generación normal con la misma semilla."
+        "tooltip": "Decodificación especulativa. auto prefiere MTP nativo adaptativo; de lo contrario, DFlash incluido adaptativo cuando está disponible. dflash8 y dflash16 fijan el ancho de verificación de DFlash incluido; dflash se adapta automáticamente entre ellos. off usa la generación normal. La salida muestreada difiere de la generación normal con la misma semilla."
       },
       "prompt": {
         "name": "prompt"
@@ -31254,7 +31485,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Decodificación especulativa. auto usa MTP nativo adaptativo cuando está disponible. dflash8 y dflash16 fijan el ancho de verificación de DFlash incluido; dflash auto se adapta entre ellos. off usa la generación normal. La salida muestreada difiere de la generación normal con la misma semilla."
+        "tooltip": "Decodificación especulativa. auto prefiere MTP nativo adaptativo; de lo contrario, DFlash incluido adaptativo cuando está disponible. dflash8 y dflash16 fijan el ancho de verificación de DFlash incluido; dflash se adapta automáticamente entre ellos. off usa la generación normal. La salida muestreada difiere de la generación normal con la misma semilla."
       },
       "prompt": {
         "name": "prompt"
@@ -31580,7 +31811,7 @@
   },
   "TopazVideoEnhanceV2": {
     "description": "Da nueva vida a tus videos con tecnología avanzada de escalado y recuperación.",
-    "display_name": "Topaz Video Enhance",
+    "display_name": "Topaz Video Enhance (heredado)",
     "inputs": {
       "dynamic_compression_level": {
         "name": "dynamic_compression_level",
@@ -31609,6 +31840,51 @@
       },
       "video": {
         "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoEnhanceV3": {
+    "description": "Aumenta la resolución del video a FullHD o 4K y suaviza su movimiento mediante interpolación de fotogramas.",
+    "display_name": "Topaz Video Enhance",
+    "inputs": {
+      "interpolation_model": {
+        "name": "modelo_de_interpolación"
+      },
+      "upscaler_model": {
+        "name": "modelo_de_reescalado"
+      },
+      "upscaler_model_sharpness": {
+        "name": "nitidez"
+      },
+      "upscaler_model_upscaler_resolution": {
+        "name": "resolución_de_reescalado"
+      },
+      "video": {
+        "name": "video"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoHyperion": {
+    "description": "Convierte video SDR a HDR, o video de 8 bits a 10 bits, con Topaz Hyperion. La resolución y la velocidad de fotogramas se mantienen iguales.",
+    "display_name": "Topaz Hyperion Video HDR y profundidad de bits",
+    "inputs": {
+      "model": {
+        "name": "modelo",
+        "tooltip": "HDR: convierte vídeo SDR a HDR de 10 bits (PQ, BT.2020). Profundidad de bits: convierte vídeo de 8 bits a 10 bits y lo mantiene en SDR."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Hasta 9000 fotogramas."
       }
     },
     "outputs": {
@@ -31827,6 +32103,95 @@
         "tooltip": null
       },
       "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuide": {
+    "description": "Guía el modelo de texturas SDForcer con los materiales de la imagen de condicionamiento Pixal3D: el lado de la malla que muestra la imagen se mantiene próximo a ellos y se genera el resto. Al muestrear el latente de salida, también se atrae ese lado hacia la imagen; muestree en su lugar el latente de la etapa de texturas Trellis2 para omitirlo.",
+    "display_name": "Guía de texturas Trellis2",
+    "inputs": {
+      "albedo": {
+        "name": "albedo",
+        "tooltip": "Color base de la imagen de condicionamiento."
+      },
+      "latent": {
+        "name": "latente",
+        "tooltip": "Latente de la etapa de texturas."
+      },
+      "mask": {
+        "name": "máscara",
+        "tooltip": "Primer plano de la imagen de condicionamiento, recortado como ella; solo se consideran fiables los píxeles totalmente opacos."
+      },
+      "mesh": {
+        "name": "malla",
+        "tooltip": "Malla decodificada a partir del latente de forma de la etapa de texturas."
+      },
+      "metallic": {
+        "name": "metálico"
+      },
+      "negative": {
+        "name": "negativo"
+      },
+      "positive": {
+        "name": "positivo"
+      },
+      "rays_per_pixel": {
+        "name": "rays_per_pixel",
+        "tooltip": "Rayos trazados por píxel de imagen a lo largo de cada eje (2 = 2x2) para encontrar la superficie que muestra la imagen. Los vóxeles de superficie más finos que los píxeles (1536) se omiten parcialmente con un rayo por píxel, lo que deja un patrón de cuadrícula fina en la textura; 2 detecta casi todos."
+      },
+      "roughness": {
+        "name": "rugosidad"
+      },
+      "shell_voxels": {
+        "name": "shell_voxels",
+        "tooltip": "También guía los vóxeles de superficie hasta esta cantidad de vóxeles detrás de la superficie que muestra la imagen, toda la capa superficial de la que la malla obtiene sus colores (0 = solo los vóxeles por los que entran primero los rayos)."
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "VAE de texturas Trellis2 con el codificador incluido."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "positivo",
+        "tooltip": null
+      },
+      "1": {
+        "name": "negativo",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuideReencode": {
+    "description": "Escribe los materiales de la imagen de condicionamiento sobre los vóxeles que guía la guía de texturas en una textura muestreada y vuelve a codificar toda la superficie, de modo que el lado guiado se codifique con el resto de la superficie a su alrededor.",
+    "display_name": "Recodificación de la guía de texturas Trellis2",
+    "inputs": {
+      "positive": {
+        "name": "positivo",
+        "tooltip": "Condicionamiento positivo de la guía de texturas Trellis2 (sus vóxeles guiados)."
+      },
+      "reencode_rounds": {
+        "name": "reencode_rounds",
+        "tooltip": "Codifica esta cantidad de veces: cada ronda adicional decodifica el latente y desplaza el latente del lado guiado según la diferencia entre las codificaciones del objetivo y de esa decodificación, lo que recupera parte del detalle que se pierde con una codificación (ojos). Aproximadamente 1 s por cada ronda adicional a 1536; 3 recupera la mayor parte."
+      },
+      "samples": {
+        "name": "muestras",
+        "tooltip": "Latente de textura muestreada."
+      },
+      "shape_subdivides": {
+        "name": "shape_subdivides"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "VAE de texturas Trellis2 con el codificador incluido."
+      }
+    },
+    "outputs": {
+      "0": {
         "tooltip": null
       }
     }
