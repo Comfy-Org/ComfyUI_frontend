@@ -3,6 +3,7 @@ import type {
   DeploymentCompatibility,
   WorkspaceDeploymentList,
 } from '@comfyorg/ingest-types'
+import type { Settings } from '@comfyorg/settings-core/types'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -48,9 +49,11 @@ export async function bootCloudWithBuilds(
   {
     features,
     billingCapabilities,
+    settings,
   }: {
     features?: RemoteConfig
     billingCapabilities?: BillingCapabilitiesResponse
+    settings?: Partial<Settings>
   } = {},
 ) {
   await setupCloudApp(page, {
@@ -69,6 +72,7 @@ export async function bootCloudWithBuilds(
         'Comfy.DeploymentSwitcher.Seen': true,
         'Comfy.Minimap.Visible': false,
         'Comfy.TutorialCompleted': true,
+        ...settings,
       }),
     ),
   )
