@@ -333,6 +333,34 @@ describe('agentWorkflowTabBindingStore', () => {
     )
   })
 
+  it('blocks a tab adopted while unloaded once it loads another document', async () => {
+    const path = 'workflows/restored.json'
+    seedBindings({
+      'wf-restored': {
+        tabPath: path,
+        graphId: DRAFT_GRAPH_ID,
+        confirmedAt: Date.now(),
+      },
+    })
+    const workflows = useWorkflowStore()
+    const restored = new ComfyWorkflow({ path, modified: 1, size: 1 })
+    workflows.attachWorkflow(restored, 0)
+    const bindings = useAgentWorkflowTabBindingStore()
+    await nextTick()
+    expect(bindings.tabPathFor('wf-restored')).toBe(path)
+
+    restored.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: OTHER_GRAPH_ID,
+    })
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-restored')).toBeUndefined()
+    expect(storedBindings()).toMatchObject({
+      'wf-restored': { tabPath: path, graphId: DRAFT_GRAPH_ID },
+    })
+  })
+
   it('does not replace an exact unbound owner with a duplicate-id binding', async () => {
     const boundPath = 'workflows/bound-duplicate.json'
     const unboundPath = 'workflows/unbound-owner.json'
@@ -846,7 +874,7 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.tabPathFor('wf-saved')).toBe(path)
     const tab = workflows.getWorkflowByPath(path)!
     tab.originalContent = JSON.stringify({ ...blankGraph, id: OTHER_GRAPH_ID })
-    expect(bindings.tabPathFor('wf-saved')).toBe(path)
+    expect(bindings.tabPathFor('wf-saved')).toBeUndefined()
     vi.spyOn(api, 'moveUserData').mockImplementation(
       async (_from, to) => new Response(JSON.stringify(to), { status: 200 }),
     )

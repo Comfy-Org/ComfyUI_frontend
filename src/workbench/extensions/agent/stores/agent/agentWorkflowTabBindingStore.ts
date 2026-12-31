@@ -124,6 +124,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     const workflows = useWorkflowStore()
     const boundInstances = shallowReactive(new Map<string, ComfyWorkflow>())
     const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    // Tabs adopted before their document was read. Only these can load a
+    // different document than the one the record was made for; a loaded tab
+    // whose own graph id rotates (LGraph.clear) still owns its binding.
+    const adoptedUnloaded = new WeakSet<ComfyWorkflow>()
 
     watch(storageKeyRef, () => {
       boundInstances.clear()
@@ -235,11 +239,26 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       const occupant = workflows.openWorkflows.find(
         (tab) => tab.path === record.tabPath,
       )
-      return (
-        occupant !== undefined &&
-        !isVerifiedOwner(workflowId, occupant) &&
-        !claimable(workflowId, record, occupant)
-      )
+      if (occupant === undefined) return false
+      // A tab adopted while unloaded stays the verified owner after it loads
+      // a different document at the same path. The loaded id is the proof.
+      if (isVerifiedOwner(workflowId, occupant))
+        return holdsOtherDocument(record, occupant)
+      return !claimable(workflowId, record, occupant)
+    }
+
+    function holdsOtherDocument(
+      record: PersistedBinding,
+      tab: ComfyWorkflow,
+    ): boolean {
+      if (!adoptedUnloaded.has(toRaw(tab))) return false
+      const graphId = graphIdOf(tab)
+      if (record.graphId === null || graphId === undefined) return false
+      if (areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)) {
+        adoptedUnloaded.delete(toRaw(tab))
+        return false
+      }
+      return true
     }
 
     function unbind(tabPath: string): void {
@@ -269,7 +288,12 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       if (workflowId === undefined) return
       if (refusedInstances.get(workflowId) === toRaw(tab))
         refusedInstances.delete(workflowId)
-      if (isVerifiedOwner(workflowId, tab)) unbind(path)
+      if (!isVerifiedOwner(workflowId, tab)) return
+      // A tab that loaded another document never owned this chat's document;
+      // keep the stored id so the original can still be reopened.
+      if (holdsOtherDocument(tabByWorkflow.value[workflowId], tab))
+        boundInstances.delete(workflowId)
+      else unbind(path)
     }
 
     function adoptOpenTab({ tab, path }: OpenTab, restamp = true): void {
@@ -281,6 +305,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         return
       }
       boundInstances.set(workflowId, toRaw(tab))
+      if (graphIdOf(tab) === undefined) adoptedUnloaded.add(toRaw(tab))
       if (restamp)
         tabByWorkflow.value[workflowId] = { ...record, confirmedAt: Date.now() }
     }
