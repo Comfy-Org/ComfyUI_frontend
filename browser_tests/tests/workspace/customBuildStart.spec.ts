@@ -4,6 +4,7 @@ import {
   bootCloudWithBuilds,
   openCustomBuildFromRunOn,
 } from '@e2e/fixtures/utils/customBuildOfferCloud'
+import { installCustomNodeBlankStartup } from '@e2e/fixtures/utils/customNodeSuite'
 import { expect } from '@playwright/test'
 
 test.describe(
@@ -11,6 +12,7 @@ test.describe(
   { tag: ['@cloud', '@ui'] },
   () => {
     test.beforeEach(async ({ comfyPage }) => {
+      await installCustomNodeBlankStartup(comfyPage.page)
       await bootCloudWithBuilds(comfyPage.page, NO_BUILDS, {
         cloud: { missing_node_types: [] },
         deployments: [],
