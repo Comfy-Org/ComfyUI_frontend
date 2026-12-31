@@ -22,6 +22,7 @@ import {
   usePlanRequiredNote,
 } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import type { PlanCreditLine } from '@/platform/billing/topUpPlanCreditLine'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -80,6 +81,7 @@ type Served = {
   grant: BillingContext['periodCreditGrant']['value']
   planNote: PlanRequiredNote | null
   planLine: PlanCreditLine | null
+  freeTierRemaining: number | undefined
 }
 
 const BALANCE: NonNullable<Served['balance']> = {
@@ -120,13 +122,28 @@ const DEFAULTS: Served = {
   grant: { state: 'amount', credits: 8440, period: 'MONTHLY' },
   planNote: null,
   planLine: null,
+  freeTierRemaining: 3,
+}
+
+function seedFreeTierRemaining(remaining: number | undefined) {
+  const store = useRemoteConfigStore()
+  if (remaining === undefined) {
+    store.acceptFreeTierBalance(undefined)
+    return
+  }
+  store.acceptFreeTierBalance({
+    allowance: remaining,
+    used: 0,
+    remaining,
+  })
 }
 
 function renderFlyout(served: Partial<Served> = {}) {
-  const { canTopUp, denial, paymentRecovery, ...billing } = {
+  const { canTopUp, denial, paymentRecovery, freeTierRemaining, ...billing } = {
     ...DEFAULTS,
     ...served,
   }
+  seedFreeTierRemaining(freeTierRemaining)
   serveBilling(billing)
   const capabilities = useBillingCapabilities()
   capabilities.canTopUp = computed(() => canTopUp)
@@ -305,6 +322,47 @@ describe('ProfileMenuCreditsFlyout', () => {
     expect(textOf('credits-breakdown-top-up')).toBe('211')
     expect(screen.getByRole('note')).toBeInTheDocument()
     expect(screen.getByText(FLYOUT_CALLOUT.noFreeRuns)).toBeInTheDocument()
+  })
+
+  it.for([
+    {
+      name: 'hides the compact Cloud plan notice while the free-run balance is unknown',
+      remaining: undefined,
+      planLine: 'planRequiredSubscribe' as const,
+      sharedNote: NEVER_SUBSCRIBED[1].sharedNote,
+      message: null,
+    },
+    {
+      name: 'shows the free-runs copy once that balance is known and runs remain',
+      remaining: 3,
+      planLine: 'planRequiredFreeRuns' as const,
+      sharedNote: NEVER_SUBSCRIBED[0].sharedNote,
+      message: FLYOUT_CALLOUT.freeRuns,
+    },
+    {
+      name: 'shows the no-free-runs copy once that balance is known and none remain',
+      remaining: 0,
+      planLine: 'planRequiredSubscribe' as const,
+      sharedNote: NEVER_SUBSCRIBED[1].sharedNote,
+      message: FLYOUT_CALLOUT.noFreeRuns,
+    },
+  ])('$name', ({ remaining, planLine, sharedNote, message }) => {
+    renderFlyout({
+      planKind: 'noPlan',
+      planLine,
+      planNote: sharedNote,
+      freeTierRemaining: remaining,
+    })
+
+    expect(screen.queryByText(FLYOUT_CALLOUT.freeRuns) !== null).toBe(
+      message === FLYOUT_CALLOUT.freeRuns,
+    )
+    expect(screen.queryByText(FLYOUT_CALLOUT.noFreeRuns) !== null).toBe(
+      message === FLYOUT_CALLOUT.noFreeRuns,
+    )
+    expect(screen.queryByTestId('credits-flyout-plan-note') !== null).toBe(
+      message !== null,
+    )
   })
 
   it.for(NEVER_SUBSCRIBED)(

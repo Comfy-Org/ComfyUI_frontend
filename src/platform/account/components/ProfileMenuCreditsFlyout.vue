@@ -114,6 +114,7 @@ import {
 } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const emit = defineEmits<{
   openBilling: []
@@ -139,6 +140,7 @@ const { state: planRow } = useBillingPlanRow()
 const breakdownCopy = useCreditsBreakdownCopy()
 const sharedPlanNote = usePlanRequiredNote()
 const planCreditLine = usePlanCreditLine()
+const remoteConfig = useRemoteConfigStore()
 const compactFlyoutLine = computed(() => {
   const line = planCreditLine.value
   return line === 'planRequiredFreeRuns' || line === 'planRequiredSubscribe'
@@ -150,6 +152,7 @@ const planCreditNote = computed(() => {
   if (!note) return null
   const line = compactFlyoutLine.value
   if (!line) return note
+  if (remoteConfig.config.free_tier_balance === undefined) return null
   return {
     title: t(FLYOUT_PLAN_CALLOUT_TITLE[line]),
     body: '',
