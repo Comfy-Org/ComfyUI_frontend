@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
+import { agentSettingsCredentialRail } from '@/platform/auth/agentAuth'
 import {
   setStorageAccountSubject,
   StorageKeys,
@@ -404,6 +405,57 @@ describe('agentRunModeStore', () => {
       mode: 'ask_approval',
       credit_limit: null,
     })
+  })
+
+  it.for(['uninitialized', 'error'] as const)(
+    'does not file an API-key load under the personal scope while the workspace lookup is %s',
+    async (initState) => {
+      vi.mocked(agentSettingsCredentialRail).mockReturnValue('api_key')
+      useTeamWorkspaceStore().initState = initState
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ mode: 'ask_approval', credit_limit: null }),
+      )
+      vi.mocked(api.fetchApi).mockResolvedValue(
+        jsonResponse(200, { mode: 'auto', credit_limit: null }),
+      )
+      const store = useAgentRunModeStore()
+
+      await store.load()
+
+      expect(store.mode).toBe('ask_approval')
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
+        mode: 'ask_approval',
+        credit_limit: null,
+      })
+    },
+  )
+
+  it('sends an API-key save made before the workspace lookup settles without filing it under the personal scope', async () => {
+    vi.mocked(agentSettingsCredentialRail).mockReturnValue('api_key')
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ mode: 'ask_approval', credit_limit: null }),
+    )
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      jsonResponse(200, { mode: 'auto', credit_limit: null }),
+    )
+    const store = useAgentRunModeStore()
+    const saved = vi.fn()
+    store.onUserSaved(saved)
+
+    await store.save('auto', null)
+
+    expect(api.fetchApi).toHaveBeenCalledWith(
+      '/agent/run-mode',
+      expect.objectContaining({ method: 'PUT' }),
+    )
+    expect(store.mode).toBe('ask_approval')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
+      mode: 'ask_approval',
+      credit_limit: null,
+    })
+    expect(saved).not.toHaveBeenCalled()
   })
 
   it('stores the latest of two saves that apply in the same tick', async () => {

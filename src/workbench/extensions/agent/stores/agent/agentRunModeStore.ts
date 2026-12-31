@@ -98,7 +98,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     nextMode: AgentRunModeValue,
     nextLimit: number | null,
   ): Promise<void> {
-    const owner = agentStorageScope()
+    const owner = settledAgentStorageScope()
     const next = zAgentRunMode.parse({
       mode: nextMode,
       credit_limit: nextLimit,
@@ -106,9 +106,10 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     const revision = ++saveRevision
     const storageRevision = syncRevision
     const isCurrent = () =>
-      owner === agentStorageScope() && storageRevision === syncRevision
+      owner === settledAgentStorageScope() && storageRevision === syncRevision
     const applySaved = (savedPreference: AgentRunModePreference) => {
-      if (!isCurrent() || revision <= appliedSaveRevision) return
+      if (owner === null || !isCurrent() || revision <= appliedSaveRevision)
+        return
       appliedSaveRevision = revision
       apply(savedPreference)
       void userSaved.trigger(savedPreference)

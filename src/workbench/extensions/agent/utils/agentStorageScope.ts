@@ -1,3 +1,4 @@
+import { agentSettingsCredentialRail } from '@/platform/auth/agentAuth'
 import {
   accountWorkspaceScope,
   getStorageAccountIdentity,
@@ -20,9 +21,13 @@ export function agentStorageScope(): string {
   )
 }
 
-/** The agent storage scope, or null while the workspace lookup that decides it is still loading. */
+function isWorkspaceLookupSettled(): boolean {
+  const { initState } = useTeamWorkspaceStore()
+  if (initState === 'loading') return false
+  return initState === 'ready' || agentSettingsCredentialRail() !== 'api_key'
+}
+
+/** The agent storage scope, or null until the workspace lookup that decides it has settled; an API key waits for a resolved workspace. */
 export function settledAgentStorageScope(): string | null {
-  return useTeamWorkspaceStore().initState === 'loading'
-    ? null
-    : agentStorageScope()
+  return isWorkspaceLookupSettled() ? agentStorageScope() : null
 }
