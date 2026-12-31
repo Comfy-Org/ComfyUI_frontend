@@ -250,6 +250,7 @@ function reportSsoLanding(
 const MAX_INIT_RETRIES = 3
 const BASE_RETRY_DELAY_MS = 1000
 const MAX_UNREACHABLE_RETRY_DELAY_MS = 5 * 60 * 1000
+const TEMPORARY_REFUSAL_STATUSES: ReadonlySet<number> = new Set([408, 429])
 const INIT_READ_WITHOUT_STATUS_RETRY = { skipStatusRetry: true }
 
 const MAX_SESSION_REVOKED_RETRIES = 1
@@ -270,11 +271,18 @@ function initRetryDelay(
   return BASE_RETRY_DELAY_MS
 }
 
-function isServerOrNetworkFailure(error: unknown): boolean {
+function isMissingAuthHeader(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AuthStoreError'
+}
+
+function isWorkspaceListUnreachable(error: unknown): boolean {
+  if (isMissingAuthHeader(error)) return true
   return (
     error instanceof WorkspaceApiError &&
     !(error instanceof NoWorkspaceAccessError) &&
-    (error.status === undefined || error.status >= 500)
+    (error.status === undefined ||
+      error.status >= 500 ||
+      TEMPORARY_REFUSAL_STATUSES.has(error.status))
   )
 }
 
@@ -652,8 +660,14 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   }
 
   function scheduleUnreachableRetry(failure: unknown): void {
-    if (isCloud || !isDesktopHostSignedIn()) return
-    if (!isServerOrNetworkFailure(failure)) return
+    if (
+      isCloud ||
+      !isDesktopHostSignedIn() ||
+      !isWorkspaceListUnreachable(failure)
+    ) {
+      unreachableRetries = 0
+      return
+    }
     if (unreachableRetries === 0) {
       reportError(failure, {
         errorType: 'error_loading_workspaces_retrying_until_reachable',
@@ -685,7 +699,6 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         if (initializationPromise !== promise) return
         initializationPromise = null
         hostChangedWhileLoading = false
-        unreachableRetries = 0
       },
       (failure: unknown) => {
         if (initializationPromise !== promise) return
@@ -700,7 +713,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
 
   /**
    * Loads the workspaces and picks the active one, retrying transient failures.
-   * On a Desktop host page, a server or network failure keeps retrying until the list loads.
+   * On a Desktop host page, a server, network or missing-credential failure keeps retrying until the list loads.
    */
   function initialize(): Promise<void> {
     return startInitialization(MAX_INIT_RETRIES)
