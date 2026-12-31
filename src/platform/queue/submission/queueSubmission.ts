@@ -17,6 +17,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { partnerNodesIn } from '@/composables/node/usePartnerNodesInGraph'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
@@ -480,7 +481,15 @@ export class QueueSubmission {
         !useAuthStore().currentUser &&
         !useAuthStore().sessionOnlyUser &&
         useApiKeyAuthStore().isAuthenticated
+      // A local run only needs the account token for partner nodes; a stale
+      // workspace sign-in must not block a local-only workflow.
+      const runNeedsAccountToken =
+        isCloud ||
+        this.queueItems.some(
+          ({ queueingGraph }) => partnerNodesIn(queueingGraph).length > 0,
+        )
       if (
+        runNeedsAccountToken &&
         executionWorkspaceId &&
         !comfyOrgAuthToken &&
         !isApiKeySessionExecution

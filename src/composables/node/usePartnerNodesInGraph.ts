@@ -5,6 +5,7 @@ import {
 } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -17,15 +18,12 @@ export interface PartnerNodeInfo {
 }
 
 /**
- * Scan the active graph (subgraphs included) for partner nodes right now,
- * deduped by def name. Synchronous and unthrottled so callers that gate a
- * queue decision see the current graph, not a throttled snapshot.
+ * Scan `graph` (subgraphs included) for partner nodes, deduped by def name.
  */
-export function scanPartnerNodesInGraph(): PartnerNodeInfo[] {
-  if (!useApp().isGraphReady) return []
+export function partnerNodesIn(graph: LGraph): PartnerNodeInfo[] {
   const nodeDefStore = useNodeDefStore()
   const partnerNodesByName = reduceAllNodes<Map<string, PartnerNodeInfo>>(
-    useApp().rootGraph,
+    graph,
     (found, node) => {
       const nodeDef = nodeDefStore.fromLGraphNode(node)
       if (nodeDef?.api_node) {
@@ -39,6 +37,16 @@ export function scanPartnerNodesInGraph(): PartnerNodeInfo[] {
     new Map(),
   )
   return [...partnerNodesByName.values()]
+}
+
+/**
+ * Scan the active graph (subgraphs included) for partner nodes right now,
+ * deduped by def name. Synchronous and unthrottled so callers that gate a
+ * queue decision see the current graph, not a throttled snapshot.
+ */
+export function scanPartnerNodesInGraph(): PartnerNodeInfo[] {
+  if (!useApp().isGraphReady) return []
+  return partnerNodesIn(useApp().rootGraph)
 }
 
 /**
