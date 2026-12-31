@@ -1100,6 +1100,56 @@ describe('SubgraphNode Edge Cases', () => {
   })
 })
 
+describe('SubgraphNode.getInputLink', () => {
+  function createHostWithMoreInputsThanOutputs() {
+    const subgraph = createTestSubgraph({
+      inputs: [
+        { name: 'u_float0', type: 'FLOAT' },
+        { name: 'u_float1', type: 'FLOAT' },
+        { name: 'u_float2', type: 'FLOAT' },
+      ],
+      outputs: [{ name: 'IMAGE', type: 'IMAGE' }],
+    })
+    const subgraphNode = createTestSubgraphNode(subgraph)
+    subgraph.rootGraph.add(subgraphNode)
+    return { subgraph, subgraphNode }
+  }
+
+  it.for([0, 1, 2])(
+    'does not throw for input %i when the subgraph has one output',
+    (slot) => {
+      const { subgraphNode } = createHostWithMoreInputsThanOutputs()
+
+      expect(subgraphNode.outputs).toHaveLength(1)
+      expect(() => subgraphNode.getInputLink(slot)).not.toThrow()
+      expect(subgraphNode.getInputLink(slot)).toBeNull()
+      expect(subgraphNode.getInputNode(slot)).toBeNull()
+    },
+  )
+
+  it('returns the outer link wired into the input, like any other node', () => {
+    const { subgraph, subgraphNode } = createHostWithMoreInputsThanOutputs()
+    const source = new LGraphNode('Source')
+    source.addOutput('value', 'FLOAT')
+    subgraph.rootGraph.add(source)
+
+    const link = source.connect(0, subgraphNode, 2)
+    assert.exists(link)
+
+    expect(subgraphNode.getInputLink(2)).toBe(link)
+    expect(subgraphNode.getInputNode(2)).toBe(source)
+    expect(subgraphNode.getInputLink(0)).toBeNull()
+  })
+
+  it('returns null without a warning for an unwired input', () => {
+    const { subgraphNode } = createHostWithMoreInputsThanOutputs()
+    vi.mocked(console.warn).mockClear()
+
+    expect(subgraphNode.getInputLink(0)).toBeNull()
+    expect(console.warn).not.toHaveBeenCalled()
+  })
+})
+
 describe('SubgraphNode workflow badge icon', () => {
   it('allocates the icon image on first title box draw, reuses it afterwards and redraws once it loads', () => {
     const subgraphNode = createTestSubgraphNode(createTestSubgraph())
