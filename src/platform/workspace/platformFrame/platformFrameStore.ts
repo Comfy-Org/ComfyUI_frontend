@@ -123,6 +123,28 @@ interface PlatformFrameSession {
   shownStep?: 'models'
 }
 
+function workflowRequest(
+  request: PlatformFrameRequest,
+): Pick<PlatformFrameSession, 'request' | 'workflow'> {
+  if (!request.handsOverWorkflow) return { request, workflow: null }
+  const workflow = captureOpenWorkflow()
+  if (request.step !== 'new' || request.startAtNodes)
+    return { request, workflow }
+  const graph = workflow?.workflow
+  const empty =
+    isPlainObject(graph) &&
+    Array.isArray(graph.nodes) &&
+    graph.nodes.length === 0
+  return {
+    request: {
+      ...request,
+      canvas: empty ? 'empty' : 'workflow',
+      handsOverWorkflow: !empty,
+    },
+    workflow: empty ? null : workflow,
+  }
+}
+
 export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const session = shallowRef<PlatformFrameSession | null>(null)
   const isUnanswered = ref(false)
@@ -382,24 +404,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     entry?: CustomDeploymentEntry,
   ) {
     builderState = undefined
-    const captured = request.handsOverWorkflow ? captureOpenWorkflow() : null
-    const graph = captured?.workflow
-    const isImport =
-      request.step === 'new' &&
-      !request.startAtNodes &&
-      request.handsOverWorkflow
-    const empty =
-      isImport &&
-      isPlainObject(graph) &&
-      Array.isArray(graph.nodes) &&
-      graph.nodes.length === 0
-    const target: PlatformFrameRequest = isImport
-      ? {
-          ...request,
-          canvas: empty ? 'empty' : 'workflow',
-          handsOverWorkflow: !empty,
-        }
-      : request
+    const { request: target, workflow } = workflowRequest(request)
     session.value = {
       id: ++sessions,
       entry,
@@ -408,7 +413,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       locale: i18n.global.locale.value,
       platformOrigin: origin,
       nonce: createUuidv4(),
-      workflow: empty ? null : captured,
+      workflow,
       owner,
     }
     contentHeight.value = null
@@ -1123,6 +1128,12 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     else reloadForSignIn()
   }
 
+  function takeDismiss() {
+    if (!followsBuild.value && !session.value?.request.canvas) return
+    reportBuilderExit('back_to_cloud')
+    dismiss()
+  }
+
   function take(message: FrameMessage) {
     if (message.type === 'builder-state') {
       builderState = message
@@ -1134,13 +1145,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       contentHeight.value = message.height
     else if (message.type === 'limit-shown') isLimitShown.value = message.shown
     else if (message.type === 'build-started') startBuild(message)
-    else if (
-      message.type === 'dismiss' &&
-      (followsBuild.value || session.value?.request.canvas)
-    ) {
-      reportBuilderExit('back_to_cloud')
-      dismiss()
-    } else follow(message)
+    else if (message.type === 'dismiss') takeDismiss()
+    else follow(message)
   }
 
   function showStep(step: 'models') {

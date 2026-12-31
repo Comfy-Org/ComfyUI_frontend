@@ -162,6 +162,13 @@ function readRelease(data: Fields): FrameMessage | null {
   return null
 }
 
+function isFrameValue<const T extends string>(
+  value: unknown,
+  ...choices: T[]
+): value is T {
+  return choices.some((choice) => choice === value)
+}
+
 function readBuilderState(data: Fields): BuilderState | null {
   const { sessionId, compatibility, guidance, acted, continued } = data
   if (
@@ -172,14 +179,10 @@ function readBuilderState(data: Fields): BuilderState | null {
   )
     return null
   if (
-    compatibility !== 'empty' &&
-    compatibility !== 'supported' &&
-    compatibility !== 'unsupported' &&
-    compatibility !== 'unknown'
+    !isFrameValue(compatibility, 'empty', 'supported', 'unsupported', 'unknown')
   )
     return null
-  if (guidance !== 'empty' && guidance !== 'cloud' && guidance !== 'none')
-    return null
+  if (!isFrameValue(guidance, 'empty', 'cloud', 'none')) return null
   if (typeof acted !== 'boolean' || typeof continued !== 'boolean') return null
   return {
     type: 'builder-state',
