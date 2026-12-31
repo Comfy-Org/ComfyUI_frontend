@@ -150,7 +150,6 @@ export function enqueuePrompt<T>(
 
 const STACK_FRAME = /(?:^\s*at\s|@).*:\d+:\d+\)?\s*$/
 
-/** First stack line that is a frame (V8 `at ...` or Firefox `fn@url`). */
 function throwingFrame(stack: string | undefined): string | undefined {
   return stack?.split('\n').find((line) => STACK_FRAME.test(line))
 }
@@ -198,14 +197,10 @@ export const useDialogService = (): CoreDialogService => {
   }
 
   function parseError(error: Error) {
-    // Blame an extension only when the error was thrown in its script. Packs
-    // that wrap core calls (app.queuePrompt) sit lower in most stacks.
     const filename =
       'fileName' in error
         ? (error.fileName as string)
-        : throwingFrame(error.stack)?.match(
-            /(\/extensions\/[^\s:()]*\.js)/,
-          )?.[1]
+        : throwingFrame(error.stack)?.match(/(\/extensions\/[^\s:]*?\.js)/)?.[1]
 
     const extensionFile = filename
       ? filename.substring(filename.indexOf('/extensions/'))

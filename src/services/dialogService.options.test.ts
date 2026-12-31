@@ -226,10 +226,10 @@ describe('dialogService error dialog extension hint', () => {
     expect(
       shownExtensionFile(
         [
-          'onExecuted@http://127.0.0.1:8188/extensions/my-pack/widgets.js:5:9',
+          'onExecuted@http://127.0.0.1:8188/extensions/my-pack(1)/widgets.js:5:9',
           'run@http://127.0.0.1:8188/assets/index-abc.js:10:20',
         ].join('\n'),
       ),
-    ).toBe('/extensions/my-pack/widgets.js')
+    ).toBe('/extensions/my-pack(1)/widgets.js')
   })
 })
