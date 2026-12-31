@@ -10,11 +10,13 @@ import type {
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
+import { documentInputBindingSlots } from '@/core/graph/widgets/documentSlots'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
@@ -644,6 +646,71 @@ describe('LiveGraphApplier unnamed slots in a user workflow', () => {
       input.link == null ? null : graph.links.get(input.link)?.origin_id,
     )
     expect(origins).toEqual([null, toNodeId(1)])
+  })
+
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5107618246
+  describe('reload repair resolves an empty-named input after an unnamed one as connect does', () => {
+    function shiftedUnnamedSetup() {
+      const ctx = setup({
+        nodes: [
+          { id: 1, type: 'TestSource', pos: [0, 0], size: [100, 50] },
+          { id: 2, type: 'TestSource', pos: [0, 100], size: [100, 50] },
+          {
+            id: NODE_ID,
+            type: 'Anything Everywhere',
+            pos: [400, 0],
+            size: [200, 100],
+            inputs: [{ link: null }, { name: '', type: '*', link: 31 }],
+          },
+        ],
+        links: [[31, 1, 0, NODE_ID, 1, '*']],
+      })
+      ctx.applyCollected()
+      return ctx
+    }
+
+    it('counts the document link as present on its bound input', () => {
+      const { doc, applier } = shiftedUnnamedSetup()
+
+      expect(applier.documentLinkIsPresent(doc, '31')).toBe(true)
+      expect(applier.documentLinkInputHeldLiveOnly(doc, '31')).toBe(false)
+    })
+
+    it('keeps a live-only wire on the bound input', () => {
+      const { graph, doc, applier } = shiftedUnnamedSetup()
+      const node = graph.getNodeById(toNodeId(NODE_ID))
+      const other = graph.getNodeById(toNodeId(2))
+      assert(node && other)
+      node.disconnectInput(1)
+      other.connect(0, node, 1)
+      expect(node.inputs[1].link).not.toBeNull()
+      expect(node.inputs[1].link).not.toBe(31)
+
+      expect(applier.documentLinkInputHeldLiveOnly(doc, '31')).toBe(true)
+    })
+
+    it('binds a reloaded node by its document link before resolving the input', () => {
+      const { graph, doc, applier } = shiftedUnnamedSetup()
+      const loaded = graph.getNodeById(toNodeId(NODE_ID))
+      const source = graph.getNodeById(toNodeId(1))
+      assert(loaded && source)
+      graph.remove(loaded)
+      const reloaded = LiteGraph.createNode('Anything Everywhere')
+      assert(reloaded)
+      reloaded.id = toNodeId(NODE_ID)
+      graph.add(reloaded)
+      reloaded.inputs[0].name = ''
+      reloaded.addInput('', '*')
+      graph.last_link_id = toLinkId(30)
+      source.connect(0, reloaded, 0)
+      expect(reloaded.inputs[0].link).toBe(31)
+
+      expect(applier.documentLinkIsPresent(doc, '31')).toBe(true)
+      expect(applier.documentLinkInputHeldLiveOnly(doc, '31')).toBe(false)
+      expect(documentInputBindingSlots(reloaded, [undefined, ''])).toEqual([
+        1, -1,
+      ])
+    })
   })
 
   // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431166

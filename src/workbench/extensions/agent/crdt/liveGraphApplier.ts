@@ -931,6 +931,29 @@ function isLinkTuple(tuple: unknown, id: LinkId): tuple is readonly unknown[] {
   )
 }
 
+export function readDocGrowId(
+  doc: Y.Doc,
+  nodeId: string,
+  slot: number,
+): string | undefined {
+  const inputs = nodesMap(doc).get(nodeId)?.get('inputs')
+  const entry: unknown =
+    inputs instanceof Y.Array
+      ? inputs.get(slot)
+      : Array.isArray(inputs)
+        ? inputs[slot]
+        : undefined
+  const id: unknown =
+    entry instanceof Y.Map
+      ? entry.get('grow_id')
+      : typeof entry === 'object' && entry !== null && 'grow_id' in entry
+        ? entry.grow_id
+        : undefined
+  return typeof id === 'number' || typeof id === 'string'
+    ? String(id)
+    : undefined
+}
+
 /**
  * A document node's slot names in document order (an unnamed slot record is
  * `undefined` at its position), or null when the document has no such node
@@ -1742,6 +1765,127 @@ export class LiveGraphApplier {
 
   constructor(deps: LiveGraphApplierDeps) {
     this.deps = deps
+  }
+
+  /** True when the live graph already carries this document link exactly. */
+  documentLinkIsPresent(doc: Y.Doc, key: string): boolean {
+    const graph = this.deps.getGraph()
+    const link = readDocLink(doc, key)
+    if (!graph || !link || !this.documentLinkEndpointTypesMatch(doc, key))
+      return false
+    const origin = graph.getNodeById(toNodeId(link.origin))
+    const target = graph.getNodeById(toNodeId(link.target))
+    if (!origin || !target) return false
+    const targetSlot = this.documentLinkTargetSlot(doc, link, target)
+    const originSlot = liveOutputSlot(
+      origin,
+      readDocSlotNames(doc, link.origin, 'outputs'),
+      link.originSlot,
+    )
+    return (
+      originSlot >= 0 &&
+      targetSlot >= 0 &&
+      isLinkPresent(graph, origin, originSlot, target, targetSlot, link.id)
+    )
+  }
+
+  /**
+   * False when a live endpoint of this document link has a different node
+   * type than the document node with the same id: the id was reused, so the
+   * live node is not the one the document link names.
+   */
+  documentLinkEndpointTypesMatch(doc: Y.Doc, key: string): boolean {
+    const graph = this.deps.getGraph()
+    const link = readDocLink(doc, key)
+    if (!graph || !link) return true
+    return [link.origin, link.target].every((id) => {
+      const live = graph.getNodeById(toNodeId(id))
+      const docType = nodesMap(doc).get(id)?.get('type')
+      return !live || typeof docType !== 'string' || live.type === docType
+    })
+  }
+
+  /**
+   * True when the live input this document link targets holds another link
+   * the document neither carries nor ever deleted: a live-only connection,
+   * such as a local connect not yet echoed. An occupant the document deleted
+   * predates the document and does not count.
+   */
+  documentLinkInputHeldLiveOnly(doc: Y.Doc, key: string): boolean {
+    const graph = this.deps.getGraph()
+    const link = readDocLink(doc, key)
+    if (!graph || !link) return false
+    // Replaying either side of an id collision can remove the live wire:
+    // connectLink removes the requested id, and connect replaces the input.
+    const existing = graph.links.get(link.id)
+    if (existing && !this.matchesDocumentInput(doc, key, existing)) return true
+    const target = graph.getNodeById(toNodeId(link.target))
+    if (!target) return false
+    const targetSlot = this.documentLinkTargetSlot(doc, link, target)
+    const occupant = target.inputs[targetSlot]?.link
+    if (occupant == null) return false
+    const live = graph.links.get(occupant)
+    if (!live) return false
+    return this.protectsLiveInput(graph, doc, key, live)
+  }
+
+  private protectsLiveInput(
+    graph: LGraph,
+    doc: Y.Doc,
+    key: string,
+    live: LLink,
+  ): boolean {
+    const link = readDocLink(doc, key)
+    if (!link) return false
+    // The input holds this link's id from another origin or output: a live
+    // connection that reuses the id, not the document's link. Keep it.
+    if (String(live.id) === key) {
+      const origin = graph.getNodeById(toNodeId(link.origin))
+      return (
+        !origin ||
+        live.origin_id !== origin.id ||
+        live.origin_slot !==
+          liveOutputSlot(
+            origin,
+            readDocSlotNames(doc, link.origin, 'outputs'),
+            link.originSlot,
+          )
+      )
+    }
+    const docLinks = linksMap(doc)
+    const occupantKey = String(live.id)
+    if (docLinks.has(occupantKey))
+      return !this.matchesDocumentInput(doc, occupantKey, live)
+    return !removedKeys(docLinks).has(occupantKey)
+  }
+
+  private matchesDocumentInput(doc: Y.Doc, key: string, live: LLink): boolean {
+    const link = readDocLink(doc, key)
+    const target = this.deps.getGraph()?.getNodeById(live.target_id)
+    return (
+      !!link &&
+      !!target &&
+      toNodeId(link.target) === target.id &&
+      live.target_slot === this.documentLinkTargetSlot(doc, link, target)
+    )
+  }
+
+  /**
+   * The live input a document link targets. A reloaded node is first bound by
+   * the document's own links, as updateLiveNode binds it, so a shifted layout
+   * is not bound by position.
+   */
+  private documentLinkTargetSlot(
+    doc: Y.Doc,
+    link: DocLink,
+    target: LGraphNode,
+  ): number {
+    const names = readDocSlotNames(doc, link.target, 'inputs')
+    ensureDocumentInputBinding(target, names, (linkId) => {
+      const docLink = readDocLink(doc, String(linkId))
+      return docLink?.target === link.target ? docLink.targetSlot : undefined
+    })
+    return matchedDocumentInputSlot(target, names, link.targetSlot)
   }
 
   /** Applies the collected changes of one delivered frame to the live graph. */

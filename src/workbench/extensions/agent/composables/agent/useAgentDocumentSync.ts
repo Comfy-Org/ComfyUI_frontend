@@ -113,6 +113,10 @@ export function useAgentDocumentSync({
     identityReady: () => userId.value !== null,
     isTargetActive: isBoundWorkflowActive,
     getGraph: boundCanvasGraph,
+    configuredGraphMatchesTarget: (graph) => {
+      const graphId = boundRootGraphId()
+      return graphId !== null && graphId === toRootGraphId(graph.rootGraph.id)
+    },
     events: {
       onAppliedUpdate({ workflowId, opIds, isLive }) {
         conversationStore.notifyCanvasCaughtUp({ workflowId, opIds, isLive })
