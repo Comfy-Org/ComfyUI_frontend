@@ -259,6 +259,17 @@ describe('Run on a Free deployment', () => {
     expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
   })
 
+  it('keeps a fresh answer on focus until the selection changes', async () => {
+    const billing = await start()
+    window.dispatchEvent(new Event('focus'))
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(read).toHaveBeenCalledOnce()
+
+    setSelectedProjectId('another')
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+  })
+
   it('withdraws access at expiry and stays blocked on a failed read', async () => {
     read.mockResolvedValueOnce(answer()).mockRejectedValue(new Error('offline'))
     const billing = await start()

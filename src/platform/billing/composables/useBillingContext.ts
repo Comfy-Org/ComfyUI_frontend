@@ -26,6 +26,7 @@ import {
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import { isCloud } from '@/platform/distribution/types'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
 
@@ -182,23 +183,27 @@ function useBillingContextInternal(): BillingContext {
 
   const canRunDeployment =
     isCloud && import.meta.env.VITE_DEPLOYMENT_RUN_ELIGIBILITY === 'true'
-      ? useDeploymentRunEligibility(
-          () =>
+      ? useDeploymentRunEligibility(() =>
+          pendingServerFact(
+            'BE-30471',
             isInitialized.value &&
-            isFreeTier.value &&
-            canAccessSubscriptionFeatures.value &&
-            remoteConfigStore.isAuthenticatedConfigLoaded &&
-            freeTierQuota.quotaEnabled.value &&
-            freeTierQuota.available.value === 0 &&
-            !freeTierQuota.hasInvalidNodes.value,
+              isFreeTier.value &&
+              canAccessSubscriptionFeatures.value &&
+              remoteConfigStore.isAuthenticatedConfigLoaded &&
+              freeTierQuota.quotaEnabled.value &&
+              freeTierQuota.available.value === 0 &&
+              !freeTierQuota.hasInvalidNodes.value,
+          ),
         )
       : null
 
-  const showsSubscribeToRunPrompt = computed(
-    () =>
+  const showsSubscribeToRunPrompt = computed<boolean>(() =>
+    pendingServerFact(
+      'BE-30471',
       isInitialized.value &&
-      !canRunWorkflows.value &&
-      !canRunDeployment?.value,
+        !canRunWorkflows.value &&
+        !canRunDeployment?.value,
+    ),
   )
 
   const isLegacyTeamPlan = computed(

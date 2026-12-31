@@ -10,6 +10,7 @@ import { transientReadReporting } from '@/platform/billing/composables/transient
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { onCapabilityRevision } from '@/platform/remote/ingest/capabilityRevision'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useDeploymentSelection } from '@/platform/workspace/ports/deploymentSelection'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -35,9 +36,12 @@ function remainingValidity(
     !deploymentId ||
     response.resolved_for?.user_id !== userId ||
     response.resolved_for.workspace_id !== workspaceId ||
-    !('runnable_deployment_id' in response) ||
-    response.runnable_deployment_id !== deploymentId ||
-    !deniedOnlyForAllowance(response) ||
+    !pendingServerFact(
+      'BE-30471',
+      'runnable_deployment_id' in response &&
+        response.runnable_deployment_id === deploymentId &&
+        deniedOnlyForAllowance(response),
+    ) ||
     typeof response.expires_at !== 'string'
   ) {
     return 0
@@ -73,21 +77,26 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
     useBillingCapabilities()
   const visibility = useDocumentVisibility()
   const allowed = ref(false)
+  let expiresAt = 0
   const refresh = ref(0)
   function invalidate() {
     refresh.value++
   }
   onScopeDispose(onCapabilityRevision(invalidate))
-  useEventListener(window, 'focus', invalidate)
+  useEventListener(window, 'focus', () => {
+    if (!allowed.value || Date.now() >= expiresAt) invalidate()
+  })
 
-  const eligible = computed(
-    () =>
+  const eligible = computed<boolean>(() =>
+    pendingServerFact(
+      'BE-30471',
       flags.customDeploymentsEditorEnabled &&
-      allowanceExhausted() &&
-      runWorkflowsDenial.value === 'free_tier_exhausted' &&
-      !paymentRecoveryAvailable.value &&
-      can('project.queue', 'write_own') &&
-      visibility.value !== 'hidden',
+        allowanceExhausted() &&
+        runWorkflowsDenial.value === 'free_tier_exhausted' &&
+        !paymentRecoveryAvailable.value &&
+        can('project.queue', 'write_own') &&
+        visibility.value !== 'hidden',
+    ),
   )
   watch(
     [
@@ -124,6 +133,7 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
         deploymentId,
       )
       if (!(remaining > 0)) return
+      expiresAt = Date.now() + remaining
       allowed.value = true
       const timer = setTimeout(() => {
         allowed.value = false
