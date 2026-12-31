@@ -220,6 +220,8 @@ export function useJobMenu(
 
   const howItWasMadeEntries = (task?: TaskItemImpl): MenuItem[] => {
     if (!flags.lineagePanelEnabled || !task?.previewOutput?.filename) return []
+    // Only says that an asset exists. For twin files the job detail can name the other one.
+    if (!task.job.preview_output?.asset_id) return []
     return [
       {
         key: 'how-it-was-made',

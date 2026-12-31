@@ -487,6 +487,34 @@ describe('fetchJobs', () => {
       expect(result[0].execution_error?.node_errors).toEqual(expected)
     })
 
+    it.for([
+      { name: 'an id', asset_id: 'id-a', kept: 'id-a' },
+      { name: 'null', asset_id: null, kept: undefined },
+      { name: 'a number', asset_id: 7, kept: undefined },
+    ])(
+      'lists a job whose preview has $name as asset_id',
+      async ({ asset_id, kept }) => {
+        const preview = { filename: 'a.png', nodeId: '9', mediaType: 'images' }
+        const mockFetch = vi.fn().mockResolvedValue({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              ...createMockResponse([createMockJob('job1')]),
+              jobs: [
+                {
+                  ...createMockJob('job1'),
+                  preview_output: { ...preview, asset_id },
+                },
+              ],
+            }),
+        })
+
+        const [job] = await fetchHistory(mockFetch)
+
+        expect(job.preview_output).toEqual({ ...preview, asset_id: kept })
+      },
+    )
+
     it('returns server pagination metadata for history pages', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,

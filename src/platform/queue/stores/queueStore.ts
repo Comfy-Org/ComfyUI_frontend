@@ -157,6 +157,12 @@ export const useQueueStore = defineStore('queue', () => {
           ) {
             return true
           }
+          if (
+            existing.job.preview_output?.asset_id !==
+            job.preview_output?.asset_id
+          ) {
+            return true
+          }
           if (existing.job.can_cancel !== job.can_cancel) return true
           if (existing.job.can_delete !== job.can_delete) return true
           return !isEqual(existing.job.deployment, job.deployment)

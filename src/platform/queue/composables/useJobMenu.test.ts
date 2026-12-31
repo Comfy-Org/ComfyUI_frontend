@@ -973,7 +973,10 @@ describe('useJobMenu', () => {
       'd2',
       'copy-id',
     ]
-    const previewed = { previewOutput: { filename: 'made.png' } }
+    const previewed = {
+      previewOutput: { filename: 'made.png' },
+      job: { preview_output: { asset_id: 'listed-asset' } },
+    }
 
     const menuKeys = (item: Partial<TestJobListItem>) => {
       const { jobMenuEntries } = mountJobMenu(vi.fn())
@@ -1005,7 +1008,11 @@ describe('useJobMenu', () => {
       { name: 'a run without an output', item: { taskRef: {} } },
       {
         name: 'a run that only made text',
-        item: { taskRef: { previewOutput: { filename: '' } } },
+        item: { taskRef: { ...previewed, previewOutput: { filename: '' } } },
+      },
+      {
+        name: 'a run whose preview file has no asset in the list',
+        item: { taskRef: { ...previewed, job: { preview_output: {} } } },
       },
       {
         name: 'a running job',

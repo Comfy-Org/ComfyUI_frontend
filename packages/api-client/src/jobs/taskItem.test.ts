@@ -228,6 +228,25 @@ describe('TaskItemImpl', () => {
     ])
     expect(task.previewableOutputs).toStrictEqual(task.flatOutputs)
   })
+  it('keeps the listed asset id on the job and out of its outputs', () => {
+    const file = { filename: 'a.png', subfolder: '', type: 'output' } as const
+    const task = new TaskItemImpl({
+      ...createHistoryJob(0, 'image-job'),
+      preview_output: {
+        ...file,
+        nodeId: '9',
+        mediaType: 'images',
+        asset_id: 'id-a',
+      },
+    })
+
+    expect(task.job.preview_output?.asset_id).toBe('id-a')
+    expect(task.outputs['9']?.images).toEqual([
+      { ...file, nodeId: '9', mediaType: 'images' },
+    ])
+    expect(task.previewOutput).toMatchObject(file)
+    expect(task.previewOutput).not.toHaveProperty('asset_id')
+  })
   it('should reject non-text preview outputs without a filename', () => {
     const job: JobListItem = {
       ...createHistoryJob(0, 'image-job'),

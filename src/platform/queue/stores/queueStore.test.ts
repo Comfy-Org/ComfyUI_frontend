@@ -794,6 +794,22 @@ describe('useQueueStore', () => {
       },
     )
 
+    it('takes the preview asset id when a later list has it', async () => {
+      const preview = { filename: 'a.png', nodeId: '9', mediaType: 'images' }
+      const job = { ...createHistoryJob(10, 'job-1'), preview_output: preview }
+
+      vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
+      vi.mocked(api.getHistory).mockResolvedValue([job])
+      await store.update()
+
+      vi.mocked(api.getHistory).mockResolvedValue([
+        { ...job, preview_output: { ...preview, asset_id: 'id-a' } },
+      ])
+      await store.update()
+
+      expect(store.historyTasks[0].job.preview_output?.asset_id).toBe('id-a')
+    })
+
     it('should reuse TaskItemImpl when outputs_count unchanged', async () => {
       const job = {
         ...createHistoryJob(10, 'job-1'),
