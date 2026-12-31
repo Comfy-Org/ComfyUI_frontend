@@ -7,6 +7,8 @@ import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
 import SubscriptionAddPaymentPreviewWorkspace from './SubscriptionAddPaymentPreviewWorkspace.vue'
 
 function previewFixture(
@@ -55,6 +57,8 @@ const i18n = createI18n({
         preview: {
           renewsAt: 'Renews at {amount} on {date}. Cancel anytime.',
           renewsAtAmount: 'Renews at {amount}. Cancel anytime.',
+          renewalTax: enMessages.subscription.preview.renewalTax,
+          renewalTaxUndated: enMessages.subscription.preview.renewalTaxUndated,
         },
       },
     },
@@ -276,6 +280,42 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
 
     expect(screen.queryByText('subscription.preview.totalDueToday')).toBeNull()
   })
+
+  it.for([
+    {
+      name: 'a plan period end',
+      periodEnd: '2027-06-19T00:00:00Z',
+      expected:
+        'Renews on Jun 19, 2027. Tax is calculated at renewal. Cancel anytime.',
+    },
+    {
+      name: 'no date',
+      periodEnd: undefined,
+      expected:
+        'Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.',
+    },
+  ])(
+    'keeps tax and cancellation terms with $name and no confirmed estimate',
+    ({ periodEnd, expected }) => {
+      const preview = previewFixture('MONTHLY', 2000)
+      render(SubscriptionAddPaymentPreviewWorkspace, {
+        props: {
+          tierKey: 'creator',
+          previewData: {
+            ...preview,
+            automatic_tax: true,
+            renewal_at: undefined,
+            new_plan: { ...preview.new_plan, period_end: periodEnd },
+            renewal_amount_cents: 2173,
+          },
+        },
+        global: globalOptions,
+      })
+      expect(screen.getByText('$20.00')).toBeTruthy()
+      expect(screen.getByText(expected)).toBeTruthy()
+      expect(screen.queryByText(/\$21\.73/)).toBeNull()
+    },
+  )
 
   it('prices a legacy preview from the server costs instead of rendering a blank total', () => {
     const {

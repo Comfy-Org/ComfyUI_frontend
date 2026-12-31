@@ -79,7 +79,11 @@ function consentFailureReport(
     error !== null &&
     workspaceScopeFailures.has(error)
   if (!isScopeFailure) return revoked ? { level: 'warning', tags } : { tags }
-  const scopeTags = { ...tags, consent_stage: 'workspace_scope' }
+  const scopeTags = {
+    ...tags,
+    consent_stage: 'workspace_scope',
+    failure_code: tags?.failure_code ?? 'workspace_scope',
+  }
   if (!isRecoverableScopeFailure(error)) return { tags: scopeTags }
   return {
     level: 'warning',

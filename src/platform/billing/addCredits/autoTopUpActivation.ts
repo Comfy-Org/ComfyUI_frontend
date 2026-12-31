@@ -59,9 +59,7 @@ function autoTopUpActivationOutcome(
     settings: {
       threshold_credits: settings.threshold_credits,
       target_credits: settings.target_credits,
-      monthly_budget_cents: settings.monthly_budget_is_default
-        ? null
-        : settings.monthly_budget_cents,
+      monthly_budget_cents: settings.monthly_budget_cents,
     },
   }
 }

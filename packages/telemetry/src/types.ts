@@ -94,6 +94,32 @@ export interface UnifiedAuthRefreshMetadata {
   retry_count?: number
 }
 
+/**
+ * One attempt to lift a workflow out of an attached image, so the Agent can read
+ * the graph instead of only seeing the picture.
+ *
+ * Counts and reason codes only: never the workflow, the graph, or the file name.
+ * `no_workflow` dominates by design, because most attached images are ordinary
+ * pictures, so read the other outcomes against it rather than against the total.
+ */
+export interface EmbeddedWorkflowLiftMetadata {
+  outcome:
+    | 'lifted'
+    | 'unsupported_type'
+    | 'oversized_metadata'
+    | 'unreadable_metadata'
+    | 'parser_error'
+    | 'no_workflow'
+    | 'prompt_only'
+    | 'too_large'
+    | 'parse_error'
+    | 'not_editor_workflow'
+    | 'serialize_error'
+  source_type: 'png' | 'webp' | 'avif' | 'other'
+  /** Serialized workflow size, present only for `lifted` and `too_large`. */
+  workflow_bytes?: number
+}
+
 export interface AgentReplyMediaLoadFailureMetadata {
   media_kind: 'image' | 'video' | 'audio'
   url_type: 'api_view' | 'external' | 'other'
@@ -740,6 +766,8 @@ export type SearchSurface =
   | 'apps'
   | 'templates'
   | 'settings'
+  | 'model_browser'
+  | 'model_sidebar'
 
 export interface SearchQueryMetadata {
   surface: SearchSurface
@@ -983,7 +1011,34 @@ interface CustomDeploymentOfferProperties {
   readonly workspace_id: string | null
 }
 
+export type BuilderExitReason =
+  | 'close_button'
+  | 'page_unload'
+  | 'back_to_cloud'
+  | 'dismissed'
+  | 'build_started'
+  | 'open_on_platform'
+export type BuilderCompatibility =
+  | 'empty'
+  | 'supported'
+  | 'unsupported'
+  | 'unknown'
+export type BuilderGuidance = 'empty' | 'cloud' | 'none'
+
 export type CustomDeploymentTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_EXITED
+      readonly properties: {
+        readonly entry: CustomDeploymentEntry
+        readonly workspace_id: string | null
+        readonly builder_session_id: string | null
+        readonly reason: BuilderExitReason
+        readonly had_user_action: boolean | null
+        readonly continued: boolean | null
+        readonly cloud_compatibility: BuilderCompatibility
+        readonly guidance_shown: BuilderGuidance
+      }
+    }
   | {
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_OPENED
       readonly properties: {
@@ -2616,6 +2671,7 @@ export interface TelemetryProvider {
   trackAgentReplyMediaLoadFailed?(
     metadata: AgentReplyMediaLoadFailureMetadata,
   ): void
+  trackEmbeddedWorkflowLift?(metadata: EmbeddedWorkflowLiftMetadata): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
   trackCatalogTemplatesSessionStarted?(): void
@@ -2917,6 +2973,8 @@ export const TelemetryEvents = {
   WORKFLOW_RUN_IMAGE_OUTPUT_STARTED: 'app:workflow_run_image_output_started',
   WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED: 'app:workflow_run_image_output_resolved',
   AGENT_REPLY_MEDIA_LOAD_FAILED: 'agent:reply_media_load_failed',
+  AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED:
+    'agent:embedded_workflow_lift_attempted',
   ASSET_DOWNLOAD_COMPLETED: 'app:asset_download_completed',
   ASSET_DOWNLOAD_FAILED: 'app:asset_download_failed',
   BOOTSTRAP_COMPLETE: 'app:bootstrap_complete',
@@ -3128,6 +3186,7 @@ export const TelemetryEvents = {
   LOCAL_MCP_PATH_SELECTED: 'app:local_mcp_path_selected',
   LOCAL_MCP_CONNECTED: 'app:local_mcp_connected',
 
+  CUSTOM_DEPLOYMENT_DIALOG_EXITED: 'platform:editor_deploy_exited',
   CUSTOM_DEPLOYMENT_DIALOG_OPENED: 'platform:editor_deploy_opened',
   CUSTOM_DEPLOYMENT_CREATE_CLICKED: 'platform:deployment_create_clicked',
   CUSTOM_DEPLOYMENT_LINK_CLICKED: 'platform:deployment_link_clicked',

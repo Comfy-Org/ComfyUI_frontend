@@ -11,7 +11,10 @@ import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { CloudAuthHelper } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
+import {
+  expectPlansLinkDialog,
+  keepPricingTableInApp,
+} from '@e2e/fixtures/utils/platformPlans'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
   mockWorkspaceList,
@@ -254,13 +257,10 @@ const pricingDialog = (page: Page) =>
 const standardTierButton = (page: Page) =>
   page.getByRole('button', { name: /Standard Yearly/ })
 
-const confirmPaymentHeading = (page: Page) =>
-  page.getByRole('heading', { name: 'Confirm your payment' })
-
-/** `/api/billing/plans` and `/api/billing/preview-subscribe`, mocked for a
- * fresh Standard-yearly subscribe: the billing_web handoff never reaches
- * preview-subscribe, but the embedded fallback tests do. */
-async function mockStandardPlan(page: Page): Promise<Request[]> {
+async function mockStandardPlan(
+  page: Page,
+  preview: PreviewSubscribeResponse = NEW_STANDARD_SUBSCRIPTION,
+): Promise<Request[]> {
   const previewRequests: Request[] = []
   await page.route('**/api/billing/plans', (r) =>
     r.fulfill(
@@ -271,7 +271,7 @@ async function mockStandardPlan(page: Page): Promise<Request[]> {
   )
   await page.route('**/api/billing/preview-subscribe', (r) => {
     previewRequests.push(r.request())
-    return r.fulfill(jsonRoute(NEW_STANDARD_SUBSCRIPTION))
+    return r.fulfill(jsonRoute(preview))
   })
   return previewRequests
 }
@@ -427,37 +427,62 @@ test.describe('Hosted billing checkout handoff', { tag: '@cloud' }, () => {
     await expect(pricingDialog(page)).toHaveCount(0)
   })
 
-  test('falls back to the embedded confirm step when the checkout tab is blocked', async ({
-    page,
-  }) => {
-    test.setTimeout(60_000)
-    await mockCloudBoot(page)
-    await mockStandardPlan(page)
-    await bootApp(page, { blockPopups: true })
-    await new FeatureFlagHelper(page).setServerFlagsPersistent({
-      hosted_billing_destination: 'billing_web',
+  for (const { situation, destination, blockPopups } of [
+    {
+      situation: 'the checkout tab is blocked',
+      destination: 'billing_web',
+      blockPopups: true,
+    },
+    {
+      situation: 'the destination is stripe',
+      destination: 'stripe',
+      blockPopups: false,
+    },
+  ] as const) {
+    test(`sends a first subscription to the Plans page when ${situation}`, async ({
+      page,
+    }) => {
+      test.setTimeout(60_000)
+      await mockCloudBoot(page)
+      await mockStandardPlan(page)
+      await bootApp(page, { blockPopups })
+      await new FeatureFlagHelper(page).setServerFlagsPersistent({
+        hosted_billing_destination: destination,
+      })
+
+      await openPricingFromPlanAndCredits(page)
+      await expect(pricingHeading(page)).toBeVisible()
+      await standardTierButton(page).click()
+
+      await expectPlansLinkDialog(page, "Plans page didn't open")
     })
 
-    await openPricingFromPlanAndCredits(page)
-    await expect(pricingHeading(page)).toBeVisible()
-    await standardTierButton(page).click()
+    test(`keeps a plan change in the app when ${situation}`, async ({
+      page,
+    }) => {
+      test.setTimeout(60_000)
+      await mockCloudBoot(page)
+      await mockStandardPlan(page, {
+        ...NEW_STANDARD_SUBSCRIPTION,
+        transition_type: 'downgrade',
+        effective_at: '2099-02-20T12:00:00Z',
+        is_immediate: false,
+        cost_today_cents: 0,
+        credits_today_cents: 0,
+      })
+      await bootApp(page, { blockPopups })
+      await new FeatureFlagHelper(page).setServerFlagsPersistent({
+        hosted_billing_destination: destination,
+      })
 
-    await expect(confirmPaymentHeading(page)).toBeVisible()
-  })
+      await openPricingFromPlanAndCredits(page)
+      await expect(pricingHeading(page)).toBeVisible()
+      await standardTierButton(page).click()
 
-  test('stays on the embedded confirm step and opens no tab while the destination is stripe', async ({
-    page,
-  }) => {
-    test.setTimeout(60_000)
-    await mockCloudBoot(page)
-    await mockStandardPlan(page)
-    await bootApp(page)
-
-    await openPricingFromPlanAndCredits(page)
-    await expect(pricingHeading(page)).toBeVisible()
-    await standardTierButton(page).click()
-
-    await expect(confirmPaymentHeading(page)).toBeVisible()
-    expect(await openedUrl(page)).toBeNull()
-  })
+      await expect(
+        page.getByRole('heading', { name: 'Review your scheduled change' }),
+      ).toBeVisible()
+      await expect(page.getByTestId('platform-plans-link-dialog')).toBeHidden()
+    })
+  }
 })

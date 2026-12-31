@@ -1,3 +1,5 @@
+import { isPlainObject } from 'es-toolkit'
+
 import { redactInviteToken, stripUrlQuery } from './telemetry'
 
 const PII_KEYS = ['email', 'prompt', 'user_email', '$email'] as const
@@ -69,6 +71,27 @@ export function redactInviteTokens(bag?: Record<string, unknown>): void {
   }
 }
 
+const NESTED_URL_BAG = /^(?:\$set|\$set_once|\$web_vitals_\w+_event)$/
+
+function redactInviteTokenKeys(pointsByUrl: Record<string, unknown>) {
+  const redacted: Record<string, unknown[]> = {}
+  for (const [url, points] of Object.entries(pointsByUrl)) {
+    const key = redactInviteToken(url)
+    redacted[key] = (redacted[key] ?? []).concat(points)
+  }
+  return redacted
+}
+
+function redactNestedInviteTokens(properties?: Record<string, unknown>): void {
+  if (!properties) return
+  for (const [key, value] of Object.entries(properties)) {
+    if (NESTED_URL_BAG.test(key) && isPlainObject(value))
+      redactInviteTokens(value)
+  }
+  if (isPlainObject(properties.$heatmap_data))
+    properties.$heatmap_data = redactInviteTokenKeys(properties.$heatmap_data)
+}
+
 /**
  * PostHog before_send hook that hides the workspace invite token in every URL
  * an event carries and keeps the rest of the query for reports that filter on it.
@@ -79,6 +102,7 @@ export function createPostHogInviteTokenScrub() {
   ): E | null {
     if (!event) return null
     redactInviteTokens(event.properties)
+    redactNestedInviteTokens(event.properties)
     redactInviteTokens(event.$set)
     redactInviteTokens(event.$set_once)
     return event

@@ -7,8 +7,10 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 
 import {
+  dropLegacyLinkNulls,
   dropLegacyNodeNulls,
   dropLegacySubgraphNulls,
+  normalizeLegacyGroupIds,
 } from './legacyClipboardNulls'
 
 type LegacyWorkflowGraph = Omit<ISerializedGraph, 'links'> & {
@@ -21,6 +23,7 @@ export function workflowToClipboardItems(
   workflow: WorkflowGraph,
 ): ClipboardItems {
   const graph = structuredClone(workflow)
+  normalizeLegacyGroupIds(graph.groups)
 
   return zClipboardItems.parse({
     nodes: dropLegacyNodeNulls(graph.nodes ?? []),
@@ -31,7 +34,7 @@ export function workflowToClipboardItems(
         : 'reroutes' in graph
           ? (graph.reroutes ?? [])
           : [],
-    links: getLinks(graph),
+    links: dropLegacyLinkNulls(getLinks(graph)),
     subgraphs: flattenSubgraphs(graph.definitions?.subgraphs ?? []).map(
       dropLegacySubgraphNulls,
     ),

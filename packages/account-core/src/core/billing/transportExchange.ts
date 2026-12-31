@@ -49,10 +49,11 @@ export async function exchangeBillingRequest(
   request: BillingRequest,
   exchange: BillingExchange,
 ): Promise<BillingResult<BillingHttpResponse>> {
-  // Called detached: the browser's fetch refuses any receiver but its global.
   const { fetchImpl, url, signal, headers, credentials } = exchange
   let response: Response
   try {
+    if (request.dispatchSignal?.aborted)
+      return { status: 'error', code: 'SUPERSEDED' }
     response = await fetchImpl(url, {
       method: request.method,
       headers: {

@@ -15,6 +15,14 @@ describe('readFrameMessage', () => {
     { type: 'limit-shown', shown: false },
     { type: 'dismiss' },
     {
+      type: 'builder-state',
+      sessionId: 'e4acdb3b-43b1-4671-8ce4-f6917042fad5',
+      compatibility: 'empty',
+      guidance: 'empty',
+      acted: true,
+      continued: true,
+    },
+    {
       type: 'build-started',
       kind: 'update',
       buildId: 'b-1',
@@ -120,6 +128,17 @@ describe('readFrameMessage', () => {
       data: { type: 'ready', signedIn: true, userId: 7 },
     },
     { label: 'token-wanted with no userId', data: { type: 'token-wanted' } },
+    {
+      label: 'builder-state with free text instead of a session id',
+      data: {
+        type: 'builder-state',
+        sessionId: 'portrait.json',
+        compatibility: 'unknown',
+        guidance: 'none',
+        acted: false,
+        continued: false,
+      },
+    },
     {
       label: 'step-shown with a step the editor does not size',
       data: { type: 'step-shown', step: 'nodes' },

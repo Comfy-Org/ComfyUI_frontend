@@ -3,6 +3,7 @@ import type {
   DeploymentCompatibility,
   WorkspaceDeploymentList,
 } from '@comfyorg/ingest-types'
+import type { Settings } from '@comfyorg/settings-core/types'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -18,7 +19,7 @@ export const MISSING_PACK_WORKFLOW = assetPath(
   'missing/missing_nodes_same_pack.json',
 )
 
-const NO_BUILDS: WorkspaceDeploymentList = {
+export const NO_BUILDS: WorkspaceDeploymentList = {
   builds_visible: true,
   pick_required: false,
   pick_source: 'browser',
@@ -48,9 +49,11 @@ export async function bootCloudWithBuilds(
   {
     features,
     billingCapabilities,
+    settings,
   }: {
     features?: RemoteConfig
     billingCapabilities?: BillingCapabilitiesResponse
+    settings?: Partial<Settings>
   } = {},
 ) {
   await setupCloudApp(page, {
@@ -69,6 +72,7 @@ export async function bootCloudWithBuilds(
         'Comfy.DeploymentSwitcher.Seen': true,
         'Comfy.Minimap.Visible': false,
         'Comfy.TutorialCompleted': true,
+        ...settings,
       }),
     ),
   )
@@ -99,4 +103,58 @@ export async function bootCloudWithBuilds(
     timeout: 45_000,
   })
   await page.waitForFunction(() => window.app?.isGraphReady)
+}
+
+export async function openCustomBuildFromRunOn(page: Page) {
+  await page.getByTestId('deployment-switcher-trigger').click()
+  const [frame] = await Promise.all([
+    page.waitForEvent('framenavigated', (candidate) =>
+      candidate.url().startsWith(`${PLATFORM_ORIGIN}/embed/custom-deployment?`),
+    ),
+    page.getByRole('menuitem', { name: 'Create a custom build' }).click(),
+  ])
+  const iframe = page.getByTestId('platform-frame')
+  await expect(iframe).toBeVisible()
+  await iframe.evaluate((element, origin) => {
+    if (!(element instanceof HTMLIFrameElement)) throw new Error('No frame')
+    window.addEventListener('message', function acknowledge(event) {
+      if (event.origin !== origin || event.source !== element.contentWindow)
+        return
+      if (event.data !== 'after-ready') return
+      window.removeEventListener('message', acknowledge)
+      element.contentWindow?.postMessage('after-ready', origin)
+    })
+  }, PLATFORM_ORIGIN)
+  const workflows = await frame.evaluate(
+    (parentOrigin) =>
+      new Promise<unknown[]>((resolve) => {
+        const received: unknown[] = []
+        window.addEventListener(
+          'message',
+          function receive(event: MessageEvent<unknown>) {
+            if (event.source !== window.parent || event.origin !== parentOrigin)
+              return
+            if (event.data === 'after-ready') {
+              window.removeEventListener('message', receive)
+              resolve(received)
+            } else if (
+              typeof event.data === 'object' &&
+              event.data !== null &&
+              'type' in event.data &&
+              event.data.type === 'workflow' &&
+              'workflow' in event.data
+            ) {
+              received.push(event.data.workflow)
+            }
+          },
+        )
+        window.parent.postMessage(
+          { type: 'ready', signedIn: true, userId: null },
+          parentOrigin,
+        )
+        window.parent.postMessage('after-ready', parentOrigin)
+      }),
+    new URL(page.url()).origin,
+  )
+  return { frame, params: new URL(frame.url()).searchParams, workflows }
 }

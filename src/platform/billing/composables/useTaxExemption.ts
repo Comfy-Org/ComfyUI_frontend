@@ -93,7 +93,10 @@ export function useTaxExemption(port: TaxExemptionPort) {
     if (generation !== readGeneration || !isCurrent(workspaceId, attempt))
       return 'refreshed'
     if (read?.status !== 'under_review') return reason
-    confirmReceived(read)
+    toast.info(
+      t('workspacePanel.billingTab.taxExemption.refusedAlreadyUnderReview'),
+    )
+    show(read)
     return 'submitted'
   }
 

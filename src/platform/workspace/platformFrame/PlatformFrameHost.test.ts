@@ -2,6 +2,7 @@ import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -25,6 +26,7 @@ import {
   usePlatformFrameStore,
 } from './platformFrameStore'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
@@ -86,6 +88,77 @@ describe('PlatformFrameHost', () => {
     renderHost()
 
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  function builderExits() {
+    return vi
+      .mocked(useTelemetry()!.trackCustomDeploymentEvent)
+      .mock.calls.map(([event]) => event)
+      .filter((event) => event.name === 'platform:editor_deploy_exited')
+  }
+
+  it('tracks the close button once with the last reported guidance and no workflow data', async () => {
+    const user = renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new', canvas: 'workflow' }, 'overview_dialog')
+    await nextTick()
+    const source = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(source)
+    const sessionId = 'e4acdb3b-43b1-4671-8ce4-f6917042fad5'
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: 'https://platform.comfy.org',
+        source,
+        data: {
+          type: 'builder-state',
+          sessionId,
+          compatibility: 'supported',
+          guidance: 'cloud',
+          acted: false,
+          continued: false,
+          workflow: 'private',
+        },
+      }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(store.session).toBeNull()
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(builderExits()).toEqual([
+      {
+        name: 'platform:editor_deploy_exited',
+        properties: {
+          entry: 'overview_dialog',
+          workspace_id: 'ws-1',
+          builder_session_id: sessionId,
+          reason: 'close_button',
+          cloud_compatibility: 'supported',
+          guidance_shown: 'cloud',
+          had_user_action: false,
+          continued: false,
+        },
+      },
+    ])
+  })
+
+  it('tracks the unloading page separately from a close before Builder reports', async () => {
+    renderHost()
+    usePlatformFrameStore().open(
+      { step: 'new', canvas: 'workflow' },
+      'run_on_row',
+    )
+    await nextTick()
+    window.dispatchEvent(new Event('pagehide'))
+    expect(builderExits()).toMatchObject([
+      {
+        properties: {
+          reason: 'page_unload',
+          had_user_action: null,
+          cloud_compatibility: 'unknown',
+        },
+      },
+    ])
   })
 
   it('frames the Platform page in a sandbox', async () => {

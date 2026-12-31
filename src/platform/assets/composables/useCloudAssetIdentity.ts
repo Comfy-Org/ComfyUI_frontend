@@ -27,7 +27,8 @@ function toContentHash(storedHash: string | null | undefined) {
   return digest && `blake3:${digest}`
 }
 
-function getCloudAssetId(asset: AssetItem): string | undefined {
+/** The Cloud id an item carries itself; never a job id or a client-made id. */
+export function getCloudAssetId(asset: AssetItem): string | undefined {
   const id = getStoredOutputIdentity(asset)?.assetId ?? getAssetContentId(asset)
   const jobId = getOutputAssetMetadata(asset.user_metadata)?.jobId
   if (id === jobId || id === asset.job_id) return undefined

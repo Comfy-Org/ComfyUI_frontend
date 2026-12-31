@@ -75,6 +75,7 @@ import type {
   AuthMetadata,
   ImageLoadFailureMetadata,
   AgentReplyMediaLoadFailureMetadata,
+  EmbeddedWorkflowLiftMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
   BeginCheckoutMetadata,
@@ -603,6 +604,14 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
   }
 
+  // fallow-ignore-next-line unused-class-member
+  trackEmbeddedWorkflowLift(metadata: EmbeddedWorkflowLiftMetadata): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED,
+      metadata,
+    )
+  }
+
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
     this.trackEvent(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
   }
@@ -985,6 +994,13 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
+    if (
+      event.name === TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_EXITED &&
+      event.properties.reason === 'page_unload'
+    ) {
+      this.captureOnTeardown(event.name, event.properties)
+      return
+    }
     this.trackEvent(event.name, event.properties)
   }
 
