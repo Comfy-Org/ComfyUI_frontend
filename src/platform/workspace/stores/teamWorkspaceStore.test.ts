@@ -3522,8 +3522,11 @@ describe('useTeamWorkspaceStore', () => {
         const store = useTeamWorkspaceStore()
         void store.initialize().catch(() => undefined)
         await vi.advanceTimersByTimeAsync(THIRTY_MINUTES_MS)
+        const pushedAt = Date.now()
 
         pushHostState(hostOn(mockTeamWorkspace.id))
+        await vi.advanceTimersByTimeAsync(LIST_LATENCY_MS)
+        expect(callsSince(outage, pushedAt)).toBe(1)
         await vi.advanceTimersByTimeAsync(TWO_HOURS_MS)
         const outageEnd = Date.now()
 
