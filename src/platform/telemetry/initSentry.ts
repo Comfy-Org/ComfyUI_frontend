@@ -214,10 +214,6 @@ export function initSentry({
     app,
     dsn,
     enabled,
-    // Cloud: the build creates its Sentry release under the commit SHA (see
-    // build/sentryUploadConfig.ts), so events must carry the same name for
-    // `resolve inRelease <sha>` to detect regressions. Local builds keep the
-    // package version.
     release: isCloud
       ? __COMFYUI_FRONTEND_COMMIT__
       : __COMFYUI_FRONTEND_VERSION__,

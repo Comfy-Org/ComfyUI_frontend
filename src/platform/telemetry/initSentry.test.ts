@@ -387,10 +387,7 @@ it('sets the Sentry environment from the hostname on cloud only', () => {
   }
 })
 
-it('names the cloud Sentry release after the deployed commit', () => {
-  // The cloud build uploads source maps and creates its Sentry release under
-  // the commit SHA, so `resolve inRelease <sha>` only sees regressions when
-  // cloud events carry that same release name.
+it('names the cloud Sentry release after the commit its source maps are uploaded under', () => {
   expect(initOptions(true).release).toBe(__COMFYUI_FRONTEND_COMMIT__)
   expect(initOptions(false).release).toBe(__COMFYUI_FRONTEND_VERSION__)
 })

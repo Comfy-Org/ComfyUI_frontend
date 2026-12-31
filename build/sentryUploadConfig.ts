@@ -11,10 +11,7 @@ export function hasCompleteSentryUploadConfig(env: NodeJS.ProcessEnv) {
 
 const COMMIT_SHA = /^[0-9a-f]{7,40}$/
 
-/**
- * `commit` names the Sentry release the plugin creates. The cloud runtime
- * reports the same commit as its `release`, so the two must stay in step.
- */
+/** `commit` must match the `release` the cloud runtime reports. */
 export function resolveSentryUploadConfig(
   env: NodeJS.ProcessEnv,
   commit?: string,
