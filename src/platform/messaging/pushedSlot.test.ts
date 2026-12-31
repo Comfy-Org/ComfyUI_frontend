@@ -396,7 +396,8 @@ describe('fallBackWhenLocksDenied', () => {
         new DOMException('The request was denied.', 'SecurityError'),
       ),
     )
-    return { locks: { request } as unknown as SlotLocks, request }
+    const locks: SlotLocks = { request: () => request() }
+    return { locks, request }
   }
 
   it('claims the slot with a tab-only lock when the browser denies Web Locks', async () => {
@@ -423,9 +424,9 @@ describe('fallBackWhenLocksDenied', () => {
 
   it('keeps rejecting errors that are not a denial', async () => {
     const error = new Error('boom')
-    const locks = {
-      request: vi.fn(() => Promise.reject(error)),
-    } as unknown as SlotLocks
+    const locks: SlotLocks = {
+      request: () => Promise.reject(error),
+    }
 
     await expect(
       claimPushedSlot(fallBackWhenLocksDenied(locks), memoryStore(), {
