@@ -201,7 +201,7 @@ const LOCAL_CORPUS: {
     expected: 'content_blocked',
     exceptionType: 'Exception',
     exceptionMessage:
-      "API Error: The request failed because the input text 'content[0]' may contain sensitive information. Request id: 0217",
+      "The request failed because the input text 'content[0]' may contain sensitive information. Request id: 0217",
   },
   {
     expected: 'content_blocked',
