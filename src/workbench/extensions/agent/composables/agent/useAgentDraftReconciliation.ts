@@ -149,8 +149,6 @@ export function useAgentDraftReconciliation({
     options: { keepUploads?: boolean } = {},
   ): void {
     const targetBlankOrigin = activeTabBlankOrigin()
-    // A held prompt stays with this tab's blank chat while a history thread is
-    // open, so its failed send must still be cleared or New chat skips past it.
     const holdsBlankQueue = promptQueueStore.hasHeldFor(
       draftKeyForOrigin(targetBlankOrigin),
     )

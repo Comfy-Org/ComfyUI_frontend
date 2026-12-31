@@ -90,11 +90,9 @@ export function useAgentPromptQueue(options: {
     }
     if (pumpRequested) {
       pumpRequested = false
-      // A withdrawn send means the user declined; a stale request must not
-      // start the next prompt and reopen consent straight away.
-      // Unless the user already left that chat: its waiting prompts still
-      // need their pump.
-      if (settled?.kind === 'withdrawn' && queue.hasItem(settled.id)) return
+      const declinedInThisChat =
+        settled?.kind === 'withdrawn' && queue.hasItem(settled.id)
+      if (declinedInThisChat) return
       if (settled === null) await settleActiveAndPump()
       else if (
         settled.kind === 'deferred' &&
@@ -112,8 +110,6 @@ export function useAgentPromptQueue(options: {
     await pump()
   }
 
-  // The panel that started the request may have unmounted before it failed.
-  // Let the current panel resume the queue using its own busy state.
   queue.onDispatchFailed(() => void pump())
 
   watch(

@@ -1956,8 +1956,6 @@ function onNewChat(
     agentPanelStore.startFollowingVisibleWorkflow()
     return
   }
-  // Failed-send cleanup always runs; uploads and scope teardown are kept while
-  // a held prompt (including one being edited) still owns them.
   discardBlankComposerBeforeNewChat({
     keepUploads: source === 'history_delete' || promptQueueStore.hasHeld,
   })
@@ -1965,8 +1963,6 @@ function onNewChat(
   advanceBlankTabIfPending()
   openBlankChat(source)
   if (source === 'new_chat_button') {
-    // Opening the workflow blank chat can restore a skipped prompt and
-    // the newer draft that prevented it from returning to the composer.
     promptQueueStore.resetForNewChat()
     if (!promptQueueStore.count) composerStore.clearDraft()
   }

@@ -29,7 +29,6 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   let activeChatKey: string | null = null
   const state = shallowRef(emptyPromptQueue())
   let nextId = 0
-  /** Shared across composable instances so a remount keeps the in-flight id. */
   const dispatchingIds = ref<ReadonlySet<string>>(new Set())
   const dispatchFailed = createEventHook<void>()
 

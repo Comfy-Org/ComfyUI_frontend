@@ -120,9 +120,6 @@ export function useAgentQueuedSend({
             chatDrafts.draftGeneration.value === startGeneration,
         )
         if (outcome === 'withdrawn') {
-          // An explicit decline holds the originating queue's item even when
-          // the user switched chats while consent was open; any other
-          // withdrawal after a switch leaves it eligible for the chat's return.
           const declined = takeConsentDeclined(clientMessageId)
           return declined ||
             chatDrafts.draftGeneration.value === startGeneration
