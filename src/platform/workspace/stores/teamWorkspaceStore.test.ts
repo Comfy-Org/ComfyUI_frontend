@@ -3481,23 +3481,41 @@ describe('useTeamWorkspaceStore', () => {
         },
       )
 
-      it('starts its backoff and report afresh for an outage that follows a refusal', async () => {
-        const outage = startOutage(serverDown)
-        const store = useTeamWorkspaceStore()
-        void store.initialize().catch(() => undefined)
-        await vi.advanceTimersByTimeAsync(ONE_HOUR_MS)
-        outage.failureAt = () => new mockWorkspaceApiError('Refused', 403)
-        await vi.advanceTimersByTimeAsync(FIVE_MINUTES_MS)
-        outage.failureAt = serverDown
+      it.for([
+        {
+          between: 'a refusal',
+          endOutage: async (outage: ReturnType<typeof startOutage>) => {
+            outage.failureAt = () => new mockWorkspaceApiError('Refused', 403)
+            await vi.advanceTimersByTimeAsync(FIVE_MINUTES_MS)
+            outage.failureAt = serverDown
+            pushHostState(hostOn(mockTeamWorkspace.id))
+          },
+        },
+        {
+          between: 'an identity reset',
+          endOutage: async () => {
+            const store = useTeamWorkspaceStore()
+            store.resetForIdentityChange()
+            void store.initialize().catch(() => undefined)
+          },
+        },
+      ])(
+        'starts its backoff and report afresh for an outage that follows $between',
+        async ({ endOutage }) => {
+          const outage = startOutage(serverDown)
+          const store = useTeamWorkspaceStore()
+          void store.initialize().catch(() => undefined)
+          await vi.advanceTimersByTimeAsync(ONE_HOUR_MS)
 
-        pushHostState(hostOn(mockTeamWorkspace.id))
-        await vi.advanceTimersByTimeAsync(AFTER_QUICK_TRIES_MS)
-        const quickTriesDone = Date.now()
-        await vi.advanceTimersByTimeAsync(ONE_MINUTE_MS)
+          await endOutage(outage)
+          await vi.advanceTimersByTimeAsync(AFTER_QUICK_TRIES_MS)
+          const quickTriesDone = Date.now()
+          await vi.advanceTimersByTimeAsync(ONE_MINUTE_MS)
 
-        expect(callsSince(outage, quickTriesDone)).toBeGreaterThan(0)
-        expect(outageReports()).toHaveLength(2)
-      })
+          expect(callsSince(outage, quickTriesDone)).toBeGreaterThan(0)
+          expect(outageReports()).toHaveLength(2)
+        },
+      )
 
       it('replaces the pending retry with the load a host push starts, one load at a time, and stops once ready', async () => {
         const outage = startOutage(serverDown)
