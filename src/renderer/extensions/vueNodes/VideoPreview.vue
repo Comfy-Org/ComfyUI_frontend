@@ -133,6 +133,7 @@
 </template>
 
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -151,9 +152,8 @@ import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagn
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 interface VideoPreviewProps {
-  /** Array of video URLs to display */
-  readonly imageUrls: readonly string[] // Named imageUrls for consistency with parent components
-  /** Optional node ID for context-aware actions */
+  readonly imageUrls: readonly string[]
+  readonly outputItems?: readonly AugmentedResultItem[]
   readonly nodeId?: NodeId
   readonly fitsContainer?: boolean
 }
@@ -302,7 +302,9 @@ const handleDownload = () => {
 
 const handleRemove = () => {
   if (!props.nodeId) return
-  nodeOutputStore.removeNodeOutputs(props.nodeId)
+  if (props.outputItems !== undefined)
+    nodeOutputStore.removeNodeOutputItems(props.nodeId, props.outputItems)
+  else nodeOutputStore.removeNodeOutputs(props.nodeId)
 }
 
 const setCurrentIndex = (index: number) => {

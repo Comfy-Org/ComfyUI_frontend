@@ -646,6 +646,27 @@ describe('LGraphNode', () => {
     ).toEqual(['output.png', 'output.webm'])
   })
 
+  it.for([
+    { bucket: 'video', filename: 'output.webm' },
+    { bucket: 'audio', filename: 'output.flac' },
+    { bucket: 'gifs', filename: 'output.gif' },
+  ])(
+    'shows $bucket outputs without an images bucket',
+    ({ bucket, filename }) => {
+      const outputs = seedNodeOutputs([])
+      outputs.setOutputsByLocatorId(
+        createNodeLocatorId(null, 'test-node-123'),
+        {
+          [bucket]: [{ filename, type: 'output' }],
+        },
+      )
+
+      renderLGraphNode({ nodeData: mockNodeData })
+
+      expect(screen.getByTestId('node-content')).toHaveTextContent(filename)
+    },
+  )
+
   it('resolves a replacement graph node when node state is rebuilt with the same id', async () => {
     mockData.mockLgraphNode = {
       ...baseLgraphNodeMock,

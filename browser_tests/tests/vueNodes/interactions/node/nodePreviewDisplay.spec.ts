@@ -76,7 +76,7 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     })
   })
 
-  test('Hide Preview keeps a node’s outputs and live frames from showing, and Show Preview Automatically brings back the latest output right away', async ({
+  test('Hide Preview keeps a node’s outputs and live frames from showing, and Show Preview Automatically brings back both right away', async ({
     comfyPage,
     getWebSocket,
   }) => {
@@ -92,6 +92,14 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     execution.executed(hiddenRun, '1', { images: [still] })
     execution.latentPreview(hiddenRun, '1')
     await expect.poll(() => outputReceived(comfyPage, '1')).toBe(true)
+    await expect
+      .poll(() =>
+        comfyPage.page.evaluate(() => window.app!.nodePreviewImages['1']),
+      )
+      .toHaveLength(1)
+    const [hiddenFrameUrl] = await comfyPage.page.evaluate(
+      () => window.app!.nodePreviewImages['1']!,
+    )
 
     await expect(gallery).toBeHidden()
     await expect(liveFrame).toBeHidden()
@@ -99,6 +107,8 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     await choose(comfyPage, node, 'Show Preview Automatically')
     await expect(gallery).toBeVisible()
     await node.waitForImageLoaded('example.png')
+    await expect(liveFrame).toBeVisible()
+    await expect(liveFrame).toHaveAttribute('src', hiddenFrameUrl)
   })
 
   test('A video output fills a preview zone the user made shorter, without the zone growing back', async ({

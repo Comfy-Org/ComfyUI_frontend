@@ -757,18 +757,27 @@ export function executionIdsOfLocator(
   function instancesIn(
     graph: LGraph | Subgraph,
     hostPath: readonly NodeId[],
+    ancestors: ReadonlySet<LGraph | Subgraph>,
   ): NodeExecutionId[] {
     return graph.nodes.flatMap((node) => {
       if (!node.isSubgraphNode()) return []
+      if (ancestors.has(node.subgraph)) return []
       const path = [...hostPath, node.id]
       const own =
         node.subgraph.id === subgraphUuid
           ? tryNormalizeNodeExecutionId([...path, localNodeId].join(':'))
           : null
-      return [...(own ? [own] : []), ...instancesIn(node.subgraph, path)]
+      return [
+        ...(own ? [own] : []),
+        ...instancesIn(
+          node.subgraph,
+          path,
+          new Set([...ancestors, node.subgraph]),
+        ),
+      ]
     })
   }
-  return instancesIn(rootGraph, [])
+  return instancesIn(rootGraph, [], new Set([rootGraph]))
 }
 
 /**

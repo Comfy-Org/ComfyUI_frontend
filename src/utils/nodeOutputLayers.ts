@@ -85,6 +85,7 @@ export function writeFromNode<T>(
   const displaced = locatorValues(layers, nodeLocatorId)
   layers.shared[nodeLocatorId] = value
   delete layers.instances[nodeLocatorId]
+  if (layers.inputPreviews) delete layers.inputPreviews[nodeLocatorId]
   return displaced
 }
 
@@ -96,6 +97,7 @@ export function removeLocator<T>(
   const removed = locatorValues(layers, nodeLocatorId)
   delete layers.shared[nodeLocatorId]
   delete layers.instances[nodeLocatorId]
+  if (layers.inputPreviews) delete layers.inputPreviews[nodeLocatorId]
   return removed
 }
 
@@ -106,6 +108,7 @@ function locatorValues<T>(
   return [
     layers.shared[nodeLocatorId],
     ...Object.values(layers.instances[nodeLocatorId] ?? {}),
+    layers.inputPreviews?.[nodeLocatorId],
   ].filter(isDefined)
 }
 
@@ -125,13 +128,14 @@ export function pruneInstances<T>(
   return removed
 }
 
-/** Every value in both layers. */
+/** Every shared, instance, and retained input-preview value. */
 export function layerValues<T>(layers: NodeOutputLayers<T>): T[] {
   return [
     ...Object.values(layers.shared),
     ...Object.values(layers.instances).flatMap((group = {}) =>
       Object.values(group),
     ),
+    ...Object.values(layers.inputPreviews ?? {}),
   ].filter(isDefined)
 }
 
@@ -156,10 +160,7 @@ function writtenFromNode<T>(
   )
 }
 
-/**
- * Moves every entry of `source` into `target` over the entries it shares keys with.
- * A locator written from the node itself in `source` drops its instance group in `target`. Returns the superseded values.
- */
+/** Moves source entries over target entries, invalidating instance state for node writes and returning superseded values. */
 export function moveLayersInto<T>(
   target: NodeOutputLayers<T>,
   source: NodeOutputLayers<T>,
@@ -169,9 +170,16 @@ export function moveLayersInto<T>(
     .flatMap((nodeLocatorId) => {
       const dropped = Object.values(target.instances[nodeLocatorId] ?? {})
       delete target.instances[nodeLocatorId]
+      const inputPreview = target.inputPreviews?.[nodeLocatorId]
+      if (inputPreview !== undefined) dropped.push(inputPreview)
+      if (target.inputPreviews) delete target.inputPreviews[nodeLocatorId]
       return dropped.filter(isDefined)
     })
   superseded.push(...moveEntries(target.shared, source.shared))
+  if (source.inputPreviews)
+    superseded.push(
+      ...moveEntries((target.inputPreviews ??= {}), source.inputPreviews),
+    )
   for (const [nodeLocatorId, group = {}] of Object.entries(source.instances)) {
     const targetGroup = target.instances[nodeLocatorId]
     if (targetGroup) superseded.push(...moveEntries(targetGroup, group))
@@ -194,10 +202,7 @@ function restoreEntries<T>(
   return dropped
 }
 
-/**
- * Restores stashed entries that are not live and whose locator `locates`.
- * A locator written from the node itself while stashed keeps that write. Returns the dropped values.
- */
+/** Restores locatable stashed entries without overriding live node writes, returning dropped values. */
 export function restoreLayersInto<T>(
   live: NodeOutputLayers<T>,
   stashed: NodeOutputLayers<T>,
@@ -216,6 +221,15 @@ export function restoreLayersInto<T>(
     live.instances[nodeLocatorId] = liveGroup
   }
   dropped.push(...restoreEntries(live.shared, stashed.shared, locates))
+  if (stashed.inputPreviews)
+    dropped.push(
+      ...restoreEntries(
+        (live.inputPreviews ??= {}),
+        stashed.inputPreviews,
+        (nodeLocatorId) =>
+          !writtenFromNode(live, nodeLocatorId) && locates(nodeLocatorId),
+      ),
+    )
   return dropped
 }
 
@@ -253,16 +267,16 @@ export function readExecutedOutput(
   nodeLocatorId: string,
   executionId?: string,
 ): NodeExecutionOutput | undefined {
-  return (
-    readLayer(layers, nodeLocatorId, executionId) ??
+  const output = readLayer(layers, nodeLocatorId, executionId)
+  if (output !== undefined) return output
+  const preview =
+    layers.inputPreviews?.[nodeLocatorId] ??
     inputPreviewOf(layers.shared[nodeLocatorId])
-  )
+  if (preview) (layers.inputPreviews ??= {})[nodeLocatorId] = preview
+  return preview
 }
 
-/**
- * Writes one execution's output into both layers and returns the node's new shared output.
- * When the output replaces the shared uploaded input preview, every instance from `instancesOf` that has not run keeps that preview.
- */
+/** Writes execution output while retaining the definition's uploaded input for current and future instances. */
 export function writeExecutedOutput(
   layers: NodeOutputLayers,
   nodeLocatorId: NodeLocatorId,
@@ -272,7 +286,9 @@ export function writeExecutedOutput(
   instancesOf: () => readonly NodeExecutionId[],
 ): NodeExecutionOutput {
   const shared = layers.shared[nodeLocatorId]
-  const inputPreview = inputPreviewOf(shared)
+  const inputPreview =
+    layers.inputPreviews?.[nodeLocatorId] ?? inputPreviewOf(shared)
+  if (inputPreview) (layers.inputPreviews ??= {})[nodeLocatorId] = inputPreview
   const merged = mergeOutput(shared, outputs, options)
   writeFromExecution(layers, nodeLocatorId, executionId, merged, (previous) =>
     mergeOutput(previous ?? inputPreview, outputs, options),

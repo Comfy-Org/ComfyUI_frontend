@@ -1,3 +1,4 @@
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createNodeExecutionId,
@@ -9,8 +10,10 @@ import {
   layerValues,
   moveLayersInto,
   pruneInstances,
+  readExecutedOutput,
   removeLocator,
   restoreLayersInto,
+  writeExecutedOutput,
   writeFromExecution,
   writeFromNode,
 } from './nodeOutputLayers'
@@ -24,6 +27,138 @@ const firstRun = createNodeExecutionId([toNodeId(5), toNodeId(10)])
 const secondRun = createNodeExecutionId([toNodeId(6), toNodeId(10)])
 const thirdRun = createNodeExecutionId([toNodeId(7), toNodeId(10)])
 
+describe('shared uploaded input previews', () => {
+  it('keeps an image-only stable fallback for hosts added after execution', () => {
+    const upload: NodeExecutionOutput = {
+      images: [{ filename: 'upload.png', type: 'input' }],
+    }
+    const live: NodeOutputLayers = { shared: {}, instances: {} }
+    writeFromNode(live, interior, upload)
+    writeExecutedOutput(
+      live,
+      interior,
+      firstRun,
+      {
+        images: [{ filename: 'generated.png', type: 'output' }],
+        text: ['first'],
+      },
+      {},
+      () => [firstRun, secondRun],
+    )
+
+    const fallback = readExecutedOutput(live, interior, thirdRun)
+
+    expect(fallback).toEqual(upload)
+    expect(readExecutedOutput(live, interior, thirdRun)).toBe(fallback)
+    writeExecutedOutput(
+      live,
+      interior,
+      secondRun,
+      { text: ['second'] },
+      {},
+      () => [],
+    )
+    expect(readExecutedOutput(live, interior, thirdRun)).toBe(fallback)
+    expect(readExecutedOutput(live, interior, secondRun)).toEqual({
+      images: upload.images,
+      text: ['second'],
+    })
+  })
+
+  it('does not expose sibling output through an empty instance group', () => {
+    const live: NodeOutputLayers = {
+      shared: {
+        [interior]: { images: [{ type: 'output' }], text: ['sibling'] },
+      },
+      instances: { [interior]: {} },
+    }
+
+    expect(readExecutedOutput(live, interior, thirdRun)).toBeUndefined()
+  })
+
+  it('returns the same image-only fallback when a sibling returns text', () => {
+    const live: NodeOutputLayers = {
+      shared: {
+        [interior]: { images: [{ type: 'input' }], text: ['sibling'] },
+      },
+      instances: { [interior]: {} },
+    }
+
+    const fallback = readExecutedOutput(live, interior, thirdRun)
+
+    expect(fallback).toEqual({ images: [{ type: 'input' }] })
+    expect(readExecutedOutput(live, interior, thirdRun)).toBe(fallback)
+  })
+
+  it('keeps uploaded previews through snapshots and pruning, but not removal or a new upload', () => {
+    const upload: NodeExecutionOutput = {
+      images: [{ filename: 'old.png', type: 'input' }],
+    }
+    const live: NodeOutputLayers = { shared: {}, instances: {} }
+    writeFromNode(live, interior, upload)
+    writeExecutedOutput(
+      live,
+      interior,
+      firstRun,
+      { images: [{ type: 'output' }] },
+      {},
+      () => [],
+    )
+    const snapshot = structuredClone(live)
+    const restored: NodeOutputLayers = { shared: {}, instances: {} }
+    restoreLayersInto(restored, snapshot, () => true)
+    pruneInstances(restored, () => undefined)
+
+    expect(readExecutedOutput(restored, interior, thirdRun)).toEqual(upload)
+    removeLocator(restored, interior)
+    expect(readExecutedOutput(restored, interior, thirdRun)).toBeUndefined()
+
+    const replacement: NodeExecutionOutput = {
+      images: [{ filename: 'new.png', type: 'input' }],
+    }
+    writeFromNode(restored, interior, replacement)
+    restoreLayersInto(restored, snapshot, () => true)
+    writeExecutedOutput(
+      restored,
+      interior,
+      secondRun,
+      { images: [{ type: 'output' }] },
+      {},
+      () => [],
+    )
+    expect(readExecutedOutput(restored, interior, thirdRun)).toEqual(
+      replacement,
+    )
+  })
+
+  it('drops an old upload when a newer definition write is moved over it', () => {
+    const live: NodeOutputLayers = { shared: {}, instances: {} }
+    writeFromNode(live, interior, { images: [{ type: 'input' }] })
+    writeExecutedOutput(
+      live,
+      interior,
+      firstRun,
+      { images: [{ type: 'output' }] },
+      {},
+      () => [],
+    )
+    const incoming: NodeOutputLayers = { shared: {}, instances: {} }
+    writeFromNode(incoming, interior, { text: ['replacement'] })
+
+    moveLayersInto(live, incoming)
+    writeExecutedOutput(
+      live,
+      interior,
+      secondRun,
+      { text: ['new result'] },
+      {},
+      () => [],
+    )
+
+    expect(readExecutedOutput(live, interior, thirdRun)).toBeUndefined()
+  })
+})
+
 function layers(prefix: string): NodeOutputLayers<string> {
   return {
     shared: { [interior]: `${prefix}shared`, [root]: `${prefix}root` },
@@ -33,6 +168,10 @@ function layers(prefix: string): NodeOutputLayers<string> {
         [secondRun]: `${prefix}second`,
       },
     },
+    inputPreviews: {
+      [interior]: `${prefix}input`,
+      [root]: `${prefix}root-input`,
+    },
   }
 }
 
@@ -41,6 +180,7 @@ const stash: NodeOutputLayers<string> = {
   instances: {
     [interior]: { [firstRun]: 'stashed-first', [thirdRun]: 'stashed-third' },
   },
+  inputPreviews: { [interior]: 'stashed-input' },
 }
 
 describe('nodeOutputLayers mutations', () => {

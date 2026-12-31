@@ -12,7 +12,7 @@ const still = { filename: 'example.png', subfolder: '', type: 'input' }
 const clip = { filename: 'clip.mp4', subfolder: '', type: 'output' }
 
 test.describe('Node preview parts', { tag: ['@vue-nodes', '@node'] }, () => {
-  test('A run that saves images and a video shows the images and the video side by side', async ({
+  test('A run that saves images and a video shows both at the same time', async ({
     comfyPage,
     getWebSocket,
   }) => {

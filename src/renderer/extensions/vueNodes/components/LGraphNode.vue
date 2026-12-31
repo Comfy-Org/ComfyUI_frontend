@@ -1161,8 +1161,6 @@ const nodeMediaParts = computed((): NodeMediaPart[] => {
   if (node instanceof SubgraphNode) return []
 
   const outputs = nodeOutputs.getNodeOutputs(node)
-  if (!outputs?.images?.length) return []
-
   if (shouldHideLinkedCoreMediaInputPreview(node, outputs)) return []
 
   return nodePreview(node).filter(

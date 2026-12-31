@@ -3,6 +3,7 @@ import type {
   ResultItem,
 } from '@comfyorg/api-client/executionTypes'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { parseNodeOutput } from '@comfyorg/api-client/results/resultItemParsing'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
@@ -141,6 +142,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   const { nodeIdToNodeLocatorId, nodeToNodeLocatorId } = workflowStore
   const latestPreview = ref<string[]>([])
   const stashedPreviews = new Map<string, NodeOutputLayers<string[]>>()
+  let restoringOutputs = false
 
   const outputLayers = ref<NodeOutputLayers>({
     shared: { ...useApp().nodeOutputs },
@@ -334,10 +336,11 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return mapValues(outputs, (output) => output && cloneOutput(output))
   }
 
-  function cloneLayers({ shared, instances }: NodeOutputLayers) {
+  function cloneLayers({ shared, instances, inputPreviews }: NodeOutputLayers) {
     return {
       shared: cloneOutputs(shared),
       instances: mapValues(instances, (group) => group && cloneOutputs(group)),
+      ...(inputPreviews && { inputPreviews: cloneOutputs(inputPreviews) }),
     }
   }
 
@@ -623,20 +626,36 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     pruneDetachedInstances()
   }
 
-  function pruneDetachedInstances() {
-    const rootGraph = useApp().rootGraphOrUndefined
+  function pruneDetachedInstances(
+    rootGraph = useApp().rootGraphOrUndefined,
+    outputs: NodeOutputLayers | null = outputLayers.value,
+    previews: NodeOutputLayers<string[]> | null = previewLayers.value,
+  ) {
     function resolve(executionId: string) {
       return executionIdToNodeLocatorId(rootGraph, executionId)
     }
-    pruneInstances(outputLayers.value, resolve)
-    pruneInstances(previewLayers.value, resolve).forEach(releaseUrls)
+    if (outputs) pruneInstances(outputs, resolve)
+    if (previews) pruneInstances(previews, resolve).forEach(releaseUrls)
   }
 
   onScopeDispose(
     onGraphIntent((intent) => {
       if (intent.type !== 'remove_node') return
       if (intent.graph.isRootGraph && !intent.node.isSubgraphNode()) return
-      pruneDetachedInstances()
+      const rootGraph = intent.graph.rootGraph
+      if (rootGraph === useApp().rootGraphOrUndefined) {
+        pruneDetachedInstances(rootGraph)
+        return
+      }
+      const workflow = workflowStore.openWorkflows.find(
+        (workflow) => workflow.graph === rootGraph,
+      )
+      if (!workflow) return
+      pruneDetachedInstances(
+        rootGraph,
+        workflow.changeTracker?.nodeOutputs ?? null,
+        stashedPreviews.get(workflow.path) ?? null,
+      )
     }),
   )
 
@@ -670,6 +689,54 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return removeOutputsByLocatorId(nodeToNodeLocatorId(node))
   }
 
+  function removeNodeOutputItems(
+    nodeId: NodeId,
+    items: readonly AugmentedResultItem[],
+  ) {
+    const node = resolveNode(nodeId)
+    if (!node) return
+    const locator = nodeToNodeLocatorId(node)
+    const withoutItems = (output: NodeExecutionOutput) => {
+      let remaining = output
+      for (const [key, entries] of Object.entries(output)) {
+        if (!Array.isArray(entries) || key === 'animated') continue
+        const keep = entries.map((entry: unknown) => {
+          const candidate = getNodeOutputItems(node, { [key]: [entry] }).at(0)
+          return (
+            !candidate ||
+            !items.some(
+              (item) =>
+                item.mediaType === candidate.mediaType &&
+                item.filename === candidate.filename &&
+                item.subfolder === candidate.subfolder &&
+                item.type === candidate.type,
+            )
+          )
+        })
+        if (keep.every(Boolean)) continue
+        remaining = {
+          ...remaining,
+          [key]: entries.filter((_: unknown, index: number) => keep[index]),
+          ...(key === 'images' &&
+            output.animated && {
+              animated: output.animated.filter((_, index) => keep[index]),
+            }),
+        }
+      }
+      return remaining
+    }
+    const shared = outputLayers.value.shared[locator]
+    if (shared) {
+      const remaining = withoutItems(shared)
+      outputLayers.value.shared[locator] = remaining
+      useApp().nodeOutputs[locator] = cloneOutput(remaining)
+    }
+    const group = outputLayers.value.instances[locator]
+    if (group)
+      for (const [executionId, output] of Object.entries(group))
+        if (output) group[executionId] = withoutItems(output)
+  }
+
   function removeNodeOutputEntry(node: LGraphNode, key: string) {
     const nodeLocatorId = nodeToNodeLocatorId(node)
     const outputs = outputLayers.value.shared[nodeLocatorId]
@@ -682,6 +749,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     for (const [executionId, output] of Object.entries(instances)) {
       if (output && key in output) instances[executionId] = omit(output, [key])
     }
+    if (key === 'images')
+      delete outputLayers.value.inputPreviews?.[nodeLocatorId]
   }
 
   function snapshotOutputs(): NodeOutputLayers {
@@ -691,6 +760,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   function replaceOutputsFromLegacy(
     outputs: Partial<Record<string, NodeExecutionOutput>>,
   ) {
+    if (restoringOutputs) return
     const parsedOutputs = mapKeys(
       outputs,
       (_, id) => executionIdToNodeLocatorId(useApp().rootGraph, id) ?? id,
@@ -701,6 +771,12 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
         outputLayers.value.instances,
         (_, nodeLocatorId) => nodeLocatorId in parsedOutputs,
       ),
+      ...(outputLayers.value.inputPreviews && {
+        inputPreviews: pickBy(
+          outputLayers.value.inputPreviews,
+          (_, nodeLocatorId) => nodeLocatorId in parsedOutputs,
+        ),
+      }),
     }
   }
 
@@ -718,7 +794,12 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   function restoreOutputs(layers: NodeOutputLayers) {
     outputLayers.value = cloneLayers(layers)
     pruneDetachedInstances()
-    useApp().nodeOutputs = cloneOutputs(layers.shared)
+    restoringOutputs = true
+    try {
+      useApp().nodeOutputs = cloneOutputs(outputLayers.value.shared)
+    } finally {
+      restoringOutputs = false
+    }
   }
 
   /** Replaces every output with a job's outputs keyed by execution ID. */
@@ -814,6 +895,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     discardPreviewsForWorkflow,
     removeNodeOutputs,
     removeNodeOutputsForNode,
+    removeNodeOutputItems,
     removeNodeOutputEntry,
     snapshotOutputs,
     replaceOutputsFromLegacy,

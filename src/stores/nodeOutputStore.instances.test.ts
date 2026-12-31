@@ -18,6 +18,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
+import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
 import { writeExecutedOutput } from '@/utils/nodeOutputLayers'
 
 vi.mock(import('@/scripts/app'))
@@ -94,6 +95,89 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
     expect(store.getNodeOutputByExecutionId(secondRun)).toBeUndefined()
     expect(store.getNodePreviewImagesByExecutionId(secondRun)).toBeUndefined()
+  })
+
+  it('removes only selected video items while preserving other media and live frames', () => {
+    const { interior, firstRun, secondRun } = arrangeTwoInstances()
+    const store = useNodeOutputStore()
+    const output = {
+      images: [{ filename: 'still.png' }, { filename: 'clip.mp4' }],
+      animated: [false, true],
+      audio: [{ filename: 'sound.wav' }],
+      text: ['caption'],
+    }
+    store.setNodeOutputsByExecutionId(firstRun, images('sibling.mp4'))
+    store.setNodeOutputsByExecutionId(secondRun, output)
+    store.setNodePreviewsByExecutionId(secondRun, ['blob:mixed-frame'])
+    const items = store
+      .getNodeOutputItems(interior, output)
+      .filter((item) => item.filename === 'clip.mp4')
+
+    store.removeNodeOutputItems(interior.id, items)
+
+    expect(store.getNodeOutputByExecutionId(secondRun)).toEqual({
+      ...output,
+      images: [{ filename: 'still.png' }],
+      animated: [false],
+    })
+    expect(filenames(store.getNodeOutputByExecutionId(firstRun))).toEqual([
+      'sibling.mp4',
+    ])
+    expect(store.getNodePreviewImagesByExecutionId(secondRun)).toEqual([
+      'blob:mixed-frame',
+    ])
+  })
+
+  it('retains the uploaded input through snapshot restore for a host added later', () => {
+    const { rootGraph, interior, first, firstRun } = arrangeTwoInstances()
+    const store = useNodeOutputStore()
+    store.setNodeOutputs(interior, 'definition-upload.png')
+    store.setNodeOutputsByExecutionId(firstRun, images('generated.png'))
+    const snapshot = store.snapshotOutputs()
+    store.resetAllOutputsAndPreviews()
+    store.restoreOutputs(snapshot)
+    const later = createTestSubgraphNode(first.subgraph, { id: 7 })
+    rootGraph.add(later)
+    const laterRun = createNodeExecutionId([later.id, interior.id])
+
+    expect(filenames(store.getNodeOutputByExecutionId(laterRun))).toEqual([
+      'definition-upload.png',
+    ])
+    store.removeNodeOutputEntry(interior, 'images')
+    expect(store.getNodeOutputByExecutionId(laterRun)?.images).toBeUndefined()
+  })
+
+  it('does not reinterpret snapshot locator keys through the legacy setter', () => {
+    const { rootGraph, first, firstRun } = arrangeTwoInstances()
+    const other = createTestSubgraph({ rootGraph })
+    rootGraph.subgraphs.set(other.id, other)
+    const otherInterior = new LGraphNode('SaveImage')
+    other.add(otherInterior)
+    const collision = createTestSubgraphNode(other)
+    collision.id = toNodeId(first.subgraph.id)
+    rootGraph.add(collision)
+    const staleLocator = createNodeLocatorId(
+      first.subgraph.id,
+      otherInterior.id,
+    )
+    expect(executionIdToNodeLocatorId(rootGraph, staleLocator)).toBe(
+      createNodeLocatorId(other.id, otherInterior.id),
+    )
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(firstRun, images('snapshot.png'))
+    const snapshot = store.snapshotOutputs()
+    snapshot.shared[staleLocator] = images('earlier-definition-output.png')
+    snapshot.instances[staleLocator] = {}
+    vi.spyOn(app, 'nodeOutputs', 'set').mockImplementation((outputs) => {
+      store.replaceOutputsFromLegacy(outputs)
+    })
+
+    store.restoreOutputs(snapshot)
+
+    expect(filenames(store.getNodeOutputByExecutionId(firstRun))).toEqual([
+      'snapshot.png',
+    ])
+    expect(store.snapshotOutputs()).toEqual(snapshot)
   })
 
   it('shows an output set from the shared widget on every instance', () => {
@@ -325,6 +409,63 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     rootGraph.add(second)
 
     expect(store.getNodePreviewImagesByExecutionId(secondRun)).toBeUndefined()
+  })
+
+  it('releases a removed instance frame without releasing its sibling', () => {
+    const { rootGraph, first, firstRun, secondRun } = arrangeTwoInstances()
+    const store = useNodeOutputStore()
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    store.setNodePreviewsByExecutionId(firstRun, ['blob:removed-instance'])
+    store.setNodePreviewsByExecutionId(secondRun, ['blob:kept-instance'])
+
+    rootGraph.remove(first)
+
+    expect(revoke).toHaveBeenCalledWith('blob:removed-instance')
+    expect(revoke).not.toHaveBeenCalledWith('blob:kept-instance')
+    expect(store.getNodePreviewImagesByExecutionId(secondRun)).toEqual([
+      'blob:kept-instance',
+    ])
+  })
+
+  it('prunes saved outputs and stashed frames from an inactive workflow at removal', () => {
+    const { rootGraph, first, firstRun, secondRun } = arrangeTwoInstances()
+    const store = useNodeOutputStore()
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+    store.setNodeOutputsByExecutionId(firstRun, images('inactive-first.png'))
+    store.setNodeOutputsByExecutionId(secondRun, images('inactive-second.png'))
+    store.setNodePreviewsByExecutionId(firstRun, ['blob:inactive-first'])
+    store.setNodePreviewsByExecutionId(secondRun, ['blob:inactive-second'])
+    const snapshot = store.snapshotOutputs()
+    Object.assign(useWorkflowStore(), {
+      openWorkflows: [
+        {
+          path: 'inactive.json',
+          graph: rootGraph,
+          changeTracker: { nodeOutputs: snapshot },
+        },
+      ],
+    })
+    store.stashPreviewsForWorkflow('inactive.json')
+    const foreground = createTestRootGraph()
+    Object.assign(app, { rootGraph: foreground })
+    store.resetAllOutputsAndPreviews()
+
+    rootGraph.remove(first)
+    rootGraph.add(first)
+    Object.assign(app, { rootGraph })
+    store.restoreOutputs(snapshot)
+    store.restorePreviewsForWorkflow('inactive.json')
+
+    expect(store.getNodeOutputByExecutionId(firstRun)).toBeUndefined()
+    expect(store.getNodePreviewImagesByExecutionId(firstRun)).toBeUndefined()
+    expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
+      'inactive-second.png',
+    ])
+    expect(store.getNodePreviewImagesByExecutionId(secondRun)).toEqual([
+      'blob:inactive-second',
+    ])
+    expect(revoke).toHaveBeenCalledWith('blob:inactive-first')
+    expect(revoke).not.toHaveBeenCalledWith('blob:inactive-second')
   })
 
   it('prunes the entries of a subgraph node removed inside a definition', () => {

@@ -2813,7 +2813,16 @@ describe('ChangeTracker', () => {
       Object.assign(app, { rootGraph })
       const background = createTracker()
       background.workflow.changeTracker = background
-      useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: {} })
+      const foregroundGraph = createTestRootGraph()
+      const foregroundSubgraph = foregroundGraph.createSubgraph(
+        createTestSubgraphData(),
+      )
+      const foregroundInterior = new LGraphNode('ForegroundInterior')
+      foregroundInterior.id = toNodeId(10)
+      foregroundSubgraph.add(foregroundInterior)
+      foregroundGraph.add(createTestSubgraphNode(foregroundSubgraph, { id: 5 }))
+      Object.assign(app, { rootGraph: foregroundGraph })
+      createTracker()
       const executionStore = useExecutionStore()
       useWorkflowStore().attachWorkflow(background.workflow, 0)
       executionStore.registerJobOwner('job-a', background.workflow)
@@ -2837,6 +2846,7 @@ describe('ChangeTracker', () => {
         output: imageFor('six.png'),
       })
 
+      Object.assign(app, { rootGraph })
       useWorkflowStore().activeWorkflow = fromPartial({
         changeTracker: background,
       })
@@ -2862,7 +2872,13 @@ describe('ChangeTracker', () => {
       Object.assign(app, { rootGraph })
       const background = createTracker()
       background.workflow.changeTracker = background
-      useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: {} })
+      const foregroundGraph = createTestRootGraph()
+      const foregroundNode = new LGraphNode('SaveImage')
+      foregroundNode.id = toNodeId(3)
+      foregroundNode.comfyClass = 'SaveImage'
+      foregroundGraph.add(foregroundNode)
+      Object.assign(app, { rootGraph: foregroundGraph })
+      createTracker()
       const executionStore = useExecutionStore()
       useWorkflowStore().attachWorkflow(background.workflow, 0)
       executionStore.registerJobOwner('job-a', background.workflow)
@@ -2883,6 +2899,7 @@ describe('ChangeTracker', () => {
         output: null,
       })
 
+      Object.assign(app, { rootGraph })
       useWorkflowStore().activeWorkflow = fromPartial({
         changeTracker: background,
       })

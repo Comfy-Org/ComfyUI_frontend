@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
+  createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { setPreviewDisplay } from '@/systems/nodePreviewSystem'
 
 import { useNodeCanvasImagePreview } from './useNodeCanvasImagePreview'
 
@@ -19,6 +21,19 @@ vi.mock(
 )
 
 describe('useNodeCanvasImagePreview', () => {
+  it('does not reserve an empty image zone beside an uploaded video', () => {
+    const node = new LGraphNode('test')
+    createTestRootGraph().add(node)
+    node.videoContainer = document.createElement('div')
+    node.addWidget('text', 'video-preview', '', () => undefined, {})
+    setPreviewDisplay(node, 'shown')
+
+    expect(useNodeCanvasImagePreview().applyPreviewDisplay(node)).toBe(true)
+
+    expect(imagePreviewWidget).not.toHaveBeenCalled()
+    expect(node.widgets?.map(({ name }) => name)).toEqual(['video-preview'])
+  })
+
   it('does not add preview widget when node has no images', () => {
     const node = new LGraphNode('test')
 
