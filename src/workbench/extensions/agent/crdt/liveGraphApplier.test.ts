@@ -4644,6 +4644,7 @@ describe('LiveGraphApplier', () => {
       graphId: graph.id,
       nodeId: '2',
       inputName: 'image',
+      inputSlot: 0,
       linkId: 7,
     })
     expect(reportError).not.toHaveBeenCalled()

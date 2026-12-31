@@ -4,8 +4,8 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { ResolvedTabPrimaryStatus } from '@/components/topbar/workflowTabStatus'
-import WorkflowTabStatus from '@/components/topbar/WorkflowTabStatus.vue'
+import type { ResolvedTabPrimaryStatus } from '@/platform/workflow/management/components/tabs/workflowTabStatus'
+import WorkflowTabStatus from '@/platform/workflow/management/components/tabs/WorkflowTabStatus.vue'
 
 const {
   title,

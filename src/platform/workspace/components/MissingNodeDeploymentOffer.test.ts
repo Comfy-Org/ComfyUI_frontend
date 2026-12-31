@@ -12,8 +12,8 @@ import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import enMessages from '@/locales/en/main.json'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { takeLeavePromptSkip } from '@/platform/workflow/management/leavePrompt'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
@@ -32,7 +32,7 @@ vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const hoisted = vi.hoisted(() => ({

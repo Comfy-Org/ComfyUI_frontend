@@ -300,7 +300,11 @@ interface InFlight extends WireBatch {
 export function createOpSender(deps: OpSenderDeps): OpSender {
   const queue: WireBatch[] = []
   let queueHead = 0
-  let open: { workflowId: string; ops: SizedOp[] } | null = null
+  let open: {
+    workflowId: string
+    ops: SizedOp[]
+    chunks?: SizedOp[][]
+  } | null = null
   let inFlight: InFlight | null = null
   // One Lamport cursor per workflow, cleared only by that doc's reset: the
   // observed sequence reads 0 between a subscribe and its ack, so only the
@@ -690,8 +694,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   function appendToOpenGroup(workflowId: string, admitted: SizedOp[]): void {
     if (open?.workflowId !== workflowId) seal()
     if (admitted.length === 0) return
-    if (open) for (const sized of admitted) open.ops.push(sized)
-    else open = { workflowId, ops: admitted }
+    if (open) {
+      delete open.chunks
+      for (const sized of admitted) open.ops.push(sized)
+    } else open = { workflowId, ops: admitted }
   }
 
   // Admissions in mint order. Measurement runs user-controlled toJSON and
@@ -785,9 +791,9 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
 
   function seal(): void {
     if (!open) return
-    const { workflowId, ops } = open
+    const { workflowId, ops, chunks } = open
     open = null
-    for (const chunk of chunkWireOps(ops)) {
+    for (const chunk of chunks ?? chunkWireOps(ops)) {
       queue.push(toWireBatch(workflowId, chunk))
     }
   }
@@ -869,7 +875,15 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     admit,
     flush,
     pending() {
-      return queue.length - queueHead + (inFlight ? 1 : 0) + (open ? 1 : 0)
+      // Export records admission times before flush. Count the same batches
+      // seal() will send, without transmitting or settling any of them.
+      if (open) open.chunks ??= chunkWireOps(open.ops)
+      return (
+        queue.length -
+        queueHead +
+        (inFlight ? 1 : 0) +
+        (open?.chunks?.length ?? 0)
+      )
     },
     pendingOps() {
       const batches = inFlight

@@ -1106,6 +1106,22 @@ describe('createOpSender', () => {
     expect(settled[0].state).toBe('acknowledged')
   })
 
+  it('counts all pending wire batches before flush so export deadlines survive splitting', () => {
+    sender.admit(
+      Array.from({ length: WIRE_MAX_OPS_PER_BATCH }, (_, index) =>
+        addNode(index),
+      ),
+    )
+    expect(sender.pending()).toBe(1)
+    sender.admit([addNode(WIRE_MAX_OPS_PER_BATCH)])
+    expect(sender.pending()).toBe(2)
+    expect(sent).toHaveLength(0)
+    sender.flush()
+    expect(sender.pending()).toBe(2)
+    ackInFlight()
+    expect(sender.pending()).toBe(1)
+  })
+
   it('splits an oversized enqueue into serialized wire batches', () => {
     sender.enqueue(Array.from({ length: 300 }, (_, index) => addNode(index)))
 

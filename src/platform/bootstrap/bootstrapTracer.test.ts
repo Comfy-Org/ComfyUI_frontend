@@ -632,6 +632,74 @@ describe('bootstrapTracer', () => {
     expect(setViewLoadingTime).not.toHaveBeenCalled()
   })
 
+  it.for([
+    [0, '0', 'parallel'],
+    [1, '1-5', 'deadline'],
+    [5, '1-5', 'deadline'],
+    [6, '6-20', 'deadline'],
+    [20, '6-20', 'deadline'],
+    [21, '21+', 'deadline'],
+  ] as const)(
+    'buckets %i filtered scripts on timeout and completion',
+    async ([count, bucket, mode]) => {
+      const telemetry = sharedUseTelemetry()
+      assert.exists(telemetry)
+      const tracer = new BootstrapTracer()
+      tracer.recordCustomLoad(mode, count, new AbortController().signal)
+      tracer.armWatchdog(30_000)
+      await vi.advanceTimersByTimeAsync(30_000)
+      tracer.complete()
+
+      expect(
+        vi
+          .mocked(telemetry.trackBootstrapComplete)
+          .mock.calls.map(([row]) => [
+            row.outcome,
+            row.custom_load_mode,
+            row.custom_script_count_bucket,
+          ]),
+      ).toEqual([
+        ['timed_out', mode, bucket],
+        ['completed', mode, bucket],
+      ])
+    },
+  )
+
+  it('ignores a custom-load selection from a superseded editor', () => {
+    const telemetry = sharedUseTelemetry()
+    assert.exists(telemetry)
+    const tracer = new BootstrapTracer()
+    const staleEditor = new AbortController()
+
+    tracer.recordCustomLoad('parallel', 1, new AbortController().signal)
+    staleEditor.abort()
+    tracer.recordCustomLoad('deadline', 21, staleEditor.signal)
+    tracer.complete()
+
+    expect(telemetry.trackBootstrapComplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        custom_load_mode: 'parallel',
+        custom_script_count_bucket: '1-5',
+      }),
+    )
+  })
+
+  it('drops an accepted selection when its editor is later superseded', () => {
+    const telemetry = sharedUseTelemetry()
+    assert.exists(telemetry)
+    const tracer = new BootstrapTracer()
+    const staleEditor = new AbortController()
+
+    tracer.recordCustomLoad('deadline', 21, staleEditor.signal)
+    staleEditor.abort()
+    tracer.complete()
+
+    const payload = vi.mocked(telemetry.trackBootstrapComplete).mock
+      .lastCall?.[0]
+    expect(payload).not.toHaveProperty('custom_load_mode')
+    expect(payload).not.toHaveProperty('custom_script_count_bucket')
+  })
+
   it('still reports the terminal row after a watchdog row', async () => {
     const telemetry = sharedUseTelemetry()
     assert.exists(telemetry, 'Expected telemetry mock')

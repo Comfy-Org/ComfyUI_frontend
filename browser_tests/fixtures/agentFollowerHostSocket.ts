@@ -163,6 +163,7 @@ export class AgentFollowerHostSocket {
   private rejectedHumanBatches = 0
   private holdRejections = false
   private readonly heldRejections: HostFrame[] = []
+  private readonly deferredResults: HostFrame[] = []
   private sentAgentFrames = 0
   private readonly subscribes = new Map<string, number>()
   private subscribeAnswer = (
@@ -441,6 +442,12 @@ export class AgentFollowerHostSocket {
     return this.heldBatches.splice(0).flatMap((batch) => batch.ops)
   }
 
+  rejectHeldClientOps(): void {
+    const batch = this.heldBatches.shift()
+    if (!batch) throw new Error('No held batch to reject')
+    this.send(this.rejectedBatchResult(batch.workflowId, batch.ops))
+  }
+
   /** Judges the oldest held batch exactly as an `apply` host judges a new one. */
   releaseHeldClientOps(): WireOpEnvelope[] {
     const batch = this.heldBatches.shift()
@@ -473,6 +480,25 @@ export class AgentFollowerHostSocket {
     })
     for (const { outcomes } of results) this.humanOutcomes.push(...outcomes)
     return { update, results: results.map(({ result }) => result) }
+  }
+
+  /**
+   * Like {@link judgeHeldClientOpsWith}, but keeps the acknowledgements back
+   * until {@link sendDeferredResults}; returns the combined update to send.
+   */
+  judgeHeldClientOpsDeferringResults(
+    later: RecordedGraphOperation[],
+  ): HostFrame {
+    const { update, results } = this.judgeHeldClientOpsWith(later)
+    this.deferredResults.push(...results)
+    return update
+  }
+
+  /** Sends every acknowledgement held back for the client, oldest first. */
+  sendDeferredResults(): number {
+    const results = this.deferredResults.splice(0)
+    for (const result of results) this.send(result)
+    return results.length
   }
 
   refuseSubscribes(

@@ -70,7 +70,7 @@ const openWorkflowAction = vi.hoisted(() =>
   vi.fn(async () => ({ success: true })),
 )
 vi.mock(
-  import('@/platform/workflow/core/services/workflowActionsService'),
+  import('@/platform/workflow/management/services/workflowActionsService'),
   () => ({
     useWorkflowActionsService: () => fromPartial({ openWorkflowAction }),
   }),

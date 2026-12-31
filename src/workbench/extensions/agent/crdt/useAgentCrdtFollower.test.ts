@@ -14,7 +14,15 @@ import { fromPartial } from '@total-typescript/shoehorn'
  * the FE-1901 bounded subscribe retry, the FE-1902 sessionStorage rebind,
  * the frame-handler status surface, and total teardown.
  */
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 
@@ -23,12 +31,16 @@ import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
-import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
+import type {
+  DocNodeDelta,
+  FrameOutcome,
+  RetryOutcome,
+} from './agentCrdtProjection'
 import type { DocFrameTransport, DocOpsResult } from './docFrameClient'
 import type { DeferredLinkInput } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import { LayoutFollowerBridge } from './layoutFollowerBridge'
-import type { DocumentAbsence } from './liveGraphApplier'
+import type { DocumentAbsence, RemoteApplyContext } from './liveGraphApplier'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
 import {
   documentMayHaveMissedFrames,
@@ -130,25 +142,43 @@ const projectionState = vi.hoisted(() => {
     failureCount,
     failureKinds: {},
   })
+  const retried = (
+    failureCount = 0,
+    recovered: readonly RemoteApplyContext[] = [],
+  ): RetryOutcome => ({
+    applied: true,
+    createdNodeIds: [],
+    failureCount,
+    recovered,
+  })
   return {
     NO_NODES,
     notApplied,
     applied,
+    retried,
     bind: vi.fn(),
     unbind: vi.fn(),
     applyFrame: vi.fn((_update: unknown): FrameOutcome => applied()),
     applyCollected: vi.fn((_workflowId: string): FrameOutcome => applied()),
-    retryFailed: vi.fn(
-      (_workflowId: string): Extract<FrameOutcome, { applied: true }> | null =>
-        null,
+    reconcileLinks: vi.fn(
+      (
+        _workflowId: string,
+        _ownsInput?: (nodeId: string, slot: number) => boolean,
+      ): FrameOutcome => applied(),
     ),
+    retryFailed: vi.fn((_workflowId: string): RetryOutcome | null => null),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
+    hasRecordedRepair: vi.fn((_workflowId: string) => false),
+    hasFailedRepair: vi.fn((_workflowId: string) => false),
     canvasAbsenceFromDocument: vi.fn(
       (_workflowId: string): DocumentAbsence => 'none',
     ),
     revertRejected: vi.fn(
-      (_workflowId: string, _ops: readonly Op[]): FrameOutcome =>
-        applied([], NO_NODES, 0, true),
+      (
+        _workflowId: string,
+        _ops: readonly Op[],
+        _ownsInput?: (nodeId: string, slot: number) => boolean,
+      ): FrameOutcome => applied([], NO_NODES, 0, true),
     ),
     replaceOnNextFrame: vi.fn(),
     discardPending: vi.fn((_workflowId: string): DocNodeDelta => NO_NODES),
@@ -183,8 +213,11 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     unbind = projectionState.unbind
     applyFrame = projectionState.applyFrame
     applyCollected = projectionState.applyCollected
+    reconcileLinks = projectionState.reconcileLinks
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    hasRecordedRepair = projectionState.hasRecordedRepair
+    hasFailedRepair = projectionState.hasFailedRepair
     canvasAbsenceFromDocument = projectionState.canvasAbsenceFromDocument
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
@@ -219,6 +252,9 @@ import { SUBSCRIBE_ACK_TIMEOUT_MS } from './lifecycleTiming'
 import {
   STALE_AFTER_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS,
+  destroyAgentFollowerSessions,
+  reconcileRetainedAgentFollowerGraphs,
+  retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower,
 } from './useAgentCrdtFollower'
 import type { AgentCrdtFollowerOptions } from './useAgentCrdtFollower'
@@ -357,6 +393,9 @@ describe('useAgentCrdtFollower', () => {
       .mockReturnValue(
         projectionState.applied([], projectionState.NO_NODES, 0, true),
       )
+    projectionState.hasPendingFailure.mockReset().mockReturnValue(false)
+    projectionState.hasRecordedRepair.mockReset().mockReturnValue(false)
+    projectionState.hasFailedRepair.mockReset().mockReturnValue(false)
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
     projectionState.canvasAbsenceFromDocument
@@ -491,6 +530,16 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  it('ignores a late subscription confirmation for a replaced workflow', () => {
+    const { unmount } = mountFollower('wf-2')
+    projectionState.retryFailed.mockClear()
+    dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-1' })
+    expect(projectionState.retryFailed).not.toHaveBeenCalled()
+    dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-2' })
+    expect(projectionState.retryFailed).toHaveBeenCalledWith('wf-2')
+    unmount()
+  })
+
   it('subscribes immediately to a bound workflow and reports it in status', () => {
     const { unmount, status } = mountFollower('wf-1')
 
@@ -583,6 +632,236 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  async function reloadAcceptedConnect({
+    pending = false,
+    grow = false,
+    reconnect = false,
+  } = {}) {
+    const graph = fromPartial<LGraph>({})
+    let current = graph
+    const { unmount, enqueue, appliedDocSequence } = mountFollower(
+      'wf-1',
+      true,
+      () => current,
+    )
+    retainAgentFollowerSessionsForPage(agentSocket.transport)
+    onTestFinished(destroyAgentFollowerSessions)
+    dispatchFrame('doc_subscribed', {
+      ok: true,
+      workflow_id: 'wf-1',
+      seq: 41,
+    })
+    bridge().isSubscribeBaselineIntegrated = true
+    await nextTick()
+    if (reconnect)
+      enqueue([{ op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 }])
+    else
+      enqueue([
+        {
+          op: 'connect',
+          from_node: 3,
+          from_slot: 0,
+          link_type: 'IMAGE',
+          link_id: 1,
+          to_node: 2,
+          ...(grow
+            ? { to_slot: null, grow: { name: 'image_2', type: 'IMAGE' } }
+            : { to_slot: 0 }),
+        },
+      ])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+    const acknowledge = () =>
+      dispatchFrame('doc_ops_result', {
+        workflowId: 'wf-1',
+        ok: true,
+        seq: 42,
+        applied: [ops[0].op_id],
+        skipped: [],
+      })
+
+    if (reconnect) {
+      enqueue([
+        {
+          op: 'connect',
+          from_node: 4,
+          from_slot: 0,
+          link_type: 'IMAGE',
+          link_id: 2,
+          to_node: 2,
+          to_slot: 0,
+        },
+      ])
+      await Promise.resolve()
+    }
+    if (!pending) acknowledge()
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      !grow,
+    )
+    onTestFinished(unmount)
+    return {
+      acknowledge,
+      appliedDocSequence,
+      graph,
+      enqueue,
+      switchGraph() {
+        current = fromPartial<LGraph>({})
+      },
+      echo() {
+        projectionState.reconcileLinks.mockClear()
+        if (grow)
+          bridge().follower.doc.getMap = () => ({
+            toJSON: () => ({}),
+            get: (id) =>
+              id === '2'
+                ? new Map([
+                    [
+                      'inputs',
+                      [
+                        { name: 'image_1' },
+                        { name: 'image_2', grow_id: 9 },
+                        { name: 'image_3', grow_id: 1 },
+                      ],
+                    ],
+                  ])
+                : undefined,
+          })
+        bridge().lastSequence = 42
+        dispatchFrame('doc_update', {
+          workflowId: 'wf-1',
+          seq: 42,
+          actor: ops[0].actor,
+          catchUp: false,
+        })
+      },
+    }
+  }
+
+  it('retries a pre-ack reload when the echo follows acknowledgement', async () => {
+    const { acknowledge, echo } = await reloadAcceptedConnect({ pending: true })
+    acknowledge()
+    echo()
+    expect(projectionState.reconcileLinks).toHaveBeenCalledTimes(1)
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+  })
+  it('retries a pre-ack reload when acknowledgement follows the echo', async () => {
+    const { acknowledge, echo } = await reloadAcceptedConnect({ pending: true })
+    echo()
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+    acknowledge()
+    expect(projectionState.reconcileLinks).toHaveBeenCalledTimes(1)
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+  })
+  it('resolves concurrent grows by link identity after renaming', async () => {
+    const { echo, appliedDocSequence } = await reloadAcceptedConnect({
+      grow: true,
+    })
+    echo()
+    expect(appliedDocSequence('wf-1')).toBe(42)
+    const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
+    expect(owns?.('2', 2)).toBe(false)
+    expect(owns?.('2', 1)).toBe(true)
+    expect(owns?.('2', 0)).toBe(true)
+    expect(owns?.('3', 1)).toBe(true)
+  })
+  it('retries only the reloaded input on its own connect echo', async () => {
+    const { echo } = await reloadAcceptedConnect()
+    echo()
+    expect(projectionState.reconcileLinks).toHaveBeenCalledTimes(1)
+    const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
+    expect(owns?.('2', 0)).toBe(false)
+    expect(owns?.('2', 1)).toBe(true)
+  })
+  it('preserves a newer disconnect when the earlier connect echoes', async () => {
+    const { echo, enqueue } = await reloadAcceptedConnect()
+    enqueue([{ op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 }])
+    echo()
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      true,
+    )
+  })
+  it('retries after the last pending batch on the same input settles', async () => {
+    const { echo, acknowledge, appliedDocSequence } =
+      await reloadAcceptedConnect({
+        pending: true,
+        reconnect: true,
+      })
+    acknowledge()
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+    echo()
+    projectionState.reconcileLinks.mockClear()
+    dispatchFrame('doc_ops_result', {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 43,
+      applied: [ops[0].op_id],
+      skipped: [],
+    })
+    bridge().lastSequence = 43
+    dispatchFrame('doc_update', {
+      workflowId: 'wf-1',
+      seq: 43,
+      actor: ops[0].actor,
+      catchUp: false,
+    })
+    expect(appliedDocSequence('wf-1')).toBe(43)
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+  })
+  it('cancels deferred repair on undo or redo', async () => {
+    const { graph, echo } = await reloadAcceptedConnect()
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: true })
+    echo()
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+  })
+  it('does not retry a reload on a different graph', async () => {
+    const { switchGraph, echo } = await reloadAcceptedConnect()
+    switchGraph()
+    echo()
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+  })
+
+  it('protects a disconnected input on reload until its acknowledged edit is integrated', async () => {
+    const graph = fromPartial<LGraph>({})
+    const { unmount, enqueue } = mountFollower('wf-1', true, () => graph)
+    retainAgentFollowerSessionsForPage(agentSocket.transport)
+    onTestFinished(destroyAgentFollowerSessions)
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    await nextTick()
+    enqueue([{ op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 }])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+    dispatchFrame('doc_ops_result', {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+    })
+
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+    const owns = projectionState.reconcileLinks.mock.lastCall?.[1]
+    expect(owns?.('2', 0)).toBe(true)
+    expect(owns?.('2', 1)).toBe(false)
+
+    bridge().lastSequence = 42
+    dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 42 })
+    reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+    expect(projectionState.reconcileLinks.mock.lastCall?.[1]?.('2', 0)).toBe(
+      false,
+    )
+    unmount()
+  })
+
   it('BE-29908: withholds the applied sequence until it reaches the acknowledged sequence', async () => {
     const { unmount, appliedDocSequence, enqueue } = mountFollower('wf-1')
     dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
@@ -625,10 +904,14 @@ describe('useAgentCrdtFollower', () => {
     expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
 
     // Six attempts is the budget: refusals beyond it schedule nothing.
-    for (let attempt = 2; attempt < 6; attempt++) {
-      dispatchFrame('doc_subscribed', { ok: false })
-      vi.advanceTimersByTime(500 * 2 ** attempt)
-    }
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(2000)
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(4000)
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(8000)
+    dispatchFrame('doc_subscribed', { ok: false })
+    vi.advanceTimersByTime(16_000)
     expect(bridge().resubscribe).toHaveBeenCalledTimes(6)
     dispatchFrame('doc_subscribed', { ok: false })
     vi.advanceTimersByTime(60_000)
@@ -996,7 +1279,7 @@ describe('useAgentCrdtFollower', () => {
 
       expect(status().canvasMayBeStale).toBe(true)
 
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 3,
@@ -1051,6 +1334,96 @@ describe('useAgentCrdtFollower', () => {
       expect(status().canvasMayBeStale).toBe(false)
       unmount()
     })
+
+    it('settles a deferred catch-up when a live frame retries its failed projection', async () => {
+      const graph = shallowRef<LGraph | null>(null)
+      const { unmount, status } = mountFollower('wf-1', true, () => graph.value)
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
+      agentSocket.drop()
+      agentSocket.open()
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 2,
+      })
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.notApplied(),
+      )
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        catchUp: true,
+      })
+      projectionState.applyCollected.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      graph.value = fromPartial<LGraph>({})
+      await nextTick()
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      projectionState.retryFailed.mockReturnValueOnce(
+        projectionState.retried(1),
+      )
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 3 })
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 4 })
+
+      expect(status().canvasMayBeStale).toBe(false)
+      expect(status().canvasStaleCause).toBeNull()
+      unmount()
+    })
+
+    it.for([
+      { state: 'reconnected', outcome: projectionState.applied() },
+      { state: 'already present', outcome: projectionState.notApplied() },
+    ])(
+      'clears a failed configure repair when the link is $state',
+      async ({ outcome }) => {
+        const graph = fromPartial<LGraph>({})
+        const { unmount, status } = mountFollower('wf-1', true, () => graph)
+        retainAgentFollowerSessionsForPage(agentSocket.transport)
+        onTestFinished(destroyAgentFollowerSessions)
+        dispatchFrame('doc_subscribed', {
+          ok: true,
+          workflow_id: 'wf-1',
+          seq: 0,
+        })
+        bridge().isSubscribeBaselineIntegrated = true
+        await nextTick()
+        expect(status().canvasMayBeStale).toBe(false)
+
+        projectionState.reconcileLinks.mockReturnValueOnce(
+          projectionState.applied([], projectionState.NO_NODES, 1),
+        )
+        projectionState.hasFailedRepair.mockReturnValue(true)
+        reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+
+        expect(status().canvasMayBeStale).toBe(true)
+
+        dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 1 })
+
+        expect(status().canvasMayBeStale).toBe(true)
+        expect(status().canvasStaleCause).toBe('projection_failed')
+
+        projectionState.hasRecordedRepair.mockReturnValueOnce(true)
+        projectionState.hasFailedRepair.mockReturnValue(false)
+        projectionState.reconcileLinks.mockReturnValueOnce(outcome)
+        reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+
+        expect(status().canvasMayBeStale).toBe(false)
+        unmount()
+      },
+    )
 
     it('keeps a stale canvas through a deferred live frame until projection applies', async () => {
       const graph = shallowRef<LGraph | null>(null)
@@ -1403,7 +1776,7 @@ describe('useAgentCrdtFollower', () => {
       agentSocket.open()
       bridge().isSubscribeBaselineIntegrated = true
       projectionState.retryFailed.mockReturnValueOnce(
-        projectionState.applied([], projectionState.NO_NODES, 1),
+        projectionState.retried(1),
       )
 
       dispatchFrame('doc_subscribed', {
@@ -1419,7 +1792,7 @@ describe('useAgentCrdtFollower', () => {
       agentSocket.drop()
       expect(status().canvasStaleCause).toBe('socket_closed')
       agentSocket.open()
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_subscribed', {
         ok: true,
         workflow_id: 'wf-1',
@@ -1472,7 +1845,7 @@ describe('useAgentCrdtFollower', () => {
 
       expect(status().canvasMayBeStale).toBe(true)
 
-      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
       dispatchFrame('doc_update', {
         workflowId: 'wf-1',
         seq: 2,
@@ -2025,6 +2398,18 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  function sendSteadyUpdates(count: number) {
+    for (let seq = 1; seq <= count; seq++) {
+      vi.advanceTimersByTime(20_000)
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq,
+        actor: 'agent',
+        update: new Uint8Array(),
+      })
+    }
+  }
+
   it('FEC-5: live doc traffic slides the persisted expiry', () => {
     vi.useFakeTimers()
     const setup = mountFollower('wf-1')
@@ -2042,15 +2427,7 @@ describe('useAgentCrdtFollower', () => {
 
     // Six minutes of steady updates: past the 5-minute TTL, but the channel is
     // healthy so the stale probe never fires and nothing resubscribes.
-    for (let seq = 1; seq <= 18; seq++) {
-      vi.advanceTimersByTime(20_000)
-      dispatchFrame('doc_update', {
-        workflowId: 'wf-1',
-        seq,
-        actor: 'agent',
-        update: new Uint8Array(),
-      })
-    }
+    sendSteadyUpdates(18)
     expect(bridge().resubscribe).not.toHaveBeenCalled()
     expect(persistedRecord()?.expiresAt).toBeGreaterThan(stampedAt ?? 0)
     setup.unmount()
@@ -2476,6 +2853,36 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  it('reports a failed frame applied once, when a later retry recovers it', () => {
+    const onAppliedUpdate = vi.fn()
+    const { unmount } = mountFollower('wf-1', true, () => null, {
+      onAppliedUpdate,
+    })
+    projectionState.applyFrame.mockReturnValueOnce(
+      projectionState.applied([], projectionState.NO_NODES, 1),
+    )
+    dispatchFrame('doc_update', {
+      workflowId: 'wf-1',
+      seq: 7,
+      opIds: ['op-delete'],
+    })
+    expect(onAppliedUpdate).not.toHaveBeenCalled()
+
+    projectionState.retryFailed.mockReturnValueOnce(
+      projectionState.retried(0, [
+        { actor: 'agent:revert', opIds: ['op-rejected'], rollback: true },
+        { actor: 'agent:comfy:host', opIds: ['op-delete'], catchUp: false },
+      ]),
+    )
+    dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 8, opIds: [] })
+
+    expect(onAppliedUpdate.mock.calls).toEqual([
+      [{ workflowId: 'wf-1', opIds: ['op-delete'], isLive: true }],
+      [{ workflowId: 'wf-1', opIds: [], isLive: true }],
+    ])
+    unmount()
+  })
+
   describe('s5-metrics-1: per-outcome counters', () => {
     it('counts received and applied for a frame that passes the filter', () => {
       const { unmount, status } = mountFollower('wf-1')
@@ -2894,15 +3301,126 @@ describe('useAgentCrdtFollower', () => {
       })
       expect(
         useTelemetry()?.trackAgentGraphProjection,
-      ).toHaveBeenLastCalledWith({
-        op_id: null,
-        op_count: 0,
-        sequence: 9,
-        stage: 'applied_deferred',
-        added_count: 1,
-        removed_count: 0,
-        apply_failure_count: 1,
+      ).not.toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'applied_deferred' }),
+      )
+      unmount()
+    })
+
+    it('does not acknowledge a later deferred frame while an older projection still fails', async () => {
+      const graph = shallowRef<LGraph | null>(null)
+      const onAppliedUpdate = vi.fn()
+      const { unmount } = mountFollower('wf-1', true, () => graph.value, {
+        onAppliedUpdate,
       })
+      projectionState.applyFrame.mockReturnValue(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      projectionState.applyCollected
+        .mockReturnValueOnce(
+          projectionState.applied([], { added: ['3'], removed: [] }, 1),
+        )
+        .mockReturnValueOnce(
+          projectionState.applied([], { added: ['4'], removed: [] }),
+        )
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn-a',
+        opIds: ['op-a'],
+      })
+      graph.value = fakeGraph
+      await nextTick()
+
+      graph.value = null
+      await nextTick()
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 10,
+        actor: 'agent:thread:turn-b',
+        opIds: ['op-b'],
+      })
+      graph.value = fakeGraph
+      await nextTick()
+
+      expect(onAppliedUpdate).not.toHaveBeenCalled()
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 11,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(onAppliedUpdate.mock.calls.flat()).toEqual([
+        { workflowId: 'wf-1', opIds: ['op-a'], isLive: true },
+        { workflowId: 'wf-1', opIds: ['op-b'], isLive: true },
+      ])
+      unmount()
+    })
+
+    it('does not acknowledge deferred frames on a clean live frame while an older projection still fails', async () => {
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5057734934
+      const graph = shallowRef<LGraph | null>(null)
+      const onAppliedUpdate = vi.fn()
+      const deferredAcks = () =>
+        onAppliedUpdate.mock.calls
+          .flat()
+          .filter((ack: { opIds: string[] }) => ack.opIds.length > 0)
+      const { unmount } = mountFollower('wf-1', true, () => graph.value, {
+        onAppliedUpdate,
+      })
+      projectionState.applyFrame.mockReturnValue(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      projectionState.applyCollected.mockReturnValueOnce(
+        projectionState.applied([], { added: ['3'], removed: [] }, 1),
+      )
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn-a',
+        opIds: ['op-a'],
+      })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 10,
+        actor: 'agent:thread:turn-b',
+        opIds: ['op-b'],
+      })
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      graph.value = fakeGraph
+      await nextTick()
+
+      projectionState.retryFailed.mockReturnValueOnce(
+        projectionState.retried(1),
+      )
+      projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 11,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(deferredAcks()).toEqual([])
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.retried())
+      projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 12,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(deferredAcks()).toEqual([
+        { workflowId: 'wf-1', opIds: ['op-a'], isLive: true },
+        { workflowId: 'wf-1', opIds: ['op-b'], isLive: true },
+      ])
       unmount()
     })
 
@@ -3228,6 +3746,31 @@ describe('useAgentCrdtFollower', () => {
         removed_count: 0,
         apply_failure_count: 0,
       })
+    })
+
+    it('keeps the projection while collected agent changes await the graph and the target goes unbound', async () => {
+      const { unmount, workflowId, isTargetActive } = mountFollower(
+        'wf-1',
+        true,
+        () => null,
+      )
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn',
+        opIds: ['op-a'],
+      })
+      projectionState.unbind.mockClear()
+
+      workflowId.value = null
+      isTargetActive.value = false
+      await nextTick()
+
+      expect(projectionState.unbind).not.toHaveBeenCalled()
+      unmount()
     })
 
     it('terminates a pending frame as discarded before rebinding', async () => {
@@ -3595,6 +4138,44 @@ describe('useAgentCrdtFollower', () => {
       expect.any(String),
       [expect.objectContaining({ op: 'delete_node', node_id: '1' })],
     )
+    unmount()
+  })
+
+  it('protects an accepted disconnect while reverting a rejected replacement', async () => {
+    const graph = fromPartial<LGraph>({})
+    const { unmount, enqueue } = mountFollower('wf-1', true, () => graph)
+    bridge().isSubscribeBaselineIntegrated = true
+    enqueue([
+      { op: 'disconnect', link_id: 1, to_node: 2, to_slot: 0 },
+      {
+        op: 'connect',
+        link_id: 2,
+        from_node: 3,
+        from_slot: 0,
+        to_node: 2,
+        to_slot: 0,
+        link_type: 'IMAGE',
+      },
+    ])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.calls[0]
+    const result: DocOpsResult = {
+      workflowId: 'wf-1',
+      ok: false,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+      failed: {
+        index: 1,
+        op_id: ops[1].op_id,
+        code: 'unknown_node',
+        message: 'Unknown node',
+      },
+    }
+    dispatchFrame('doc_ops_result', result)
+    const owns = projectionState.revertRejected.mock.lastCall?.[2]
+    expect(owns?.('2', 0)).toBe(true)
+    expect(owns?.('2', 1)).toBe(false)
     unmount()
   })
 
@@ -4280,8 +4861,16 @@ describe('useAgentCrdtFollower', () => {
   it('sends eight same-tick human deletes as one doc_ops batch in node order', async () => {
     const { enqueue, unmount } = mountWithHumanOps()
 
-    for (let id = 1; id <= 8; id++)
-      enqueue([{ op: 'delete_node', node_id: String(id), removed_links: [] }])
+    const deleteNode = (id: string) =>
+      enqueue([{ op: 'delete_node', node_id: id, removed_links: [] }])
+    deleteNode('1')
+    deleteNode('2')
+    deleteNode('3')
+    deleteNode('4')
+    deleteNode('5')
+    deleteNode('6')
+    deleteNode('7')
+    deleteNode('8')
     await Promise.resolve()
 
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
@@ -5432,17 +6021,28 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it.for([{ resetWhileInactive: false }, { resetWhileInactive: true }])(
-    'reports prior confirmation after reactivation only for the same lineage ($resetWhileInactive)',
-    async ({ resetWhileInactive }) => {
+  it.for([
+    {
+      lineage: 'unchanged',
+      whileInactive: () => {},
+      expectedDetails: { context: { since_confirm_s: expect.any(Number) } },
+    },
+    {
+      lineage: 'reset',
+      whileInactive: () =>
+        dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 43 }),
+      expectedDetails: {},
+    },
+  ])(
+    'reports prior confirmation after reactivation only for the same lineage ($lineage)',
+    async ({ whileInactive, expectedDetails }) => {
       vi.useFakeTimers()
       const { unmount, status, isTargetActive } = mountFollower('wf-1')
       dispatchFrame('doc_subscribed', { ok: true })
       vi.advanceTimersByTime(1000)
       isTargetActive.value = false
       await nextTick()
-      if (resetWhileInactive)
-        dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 43 })
+      whileInactive()
       isTargetActive.value = true
       await nextTick()
       const spendSilentBudget = (): void => {
@@ -5477,9 +6077,7 @@ describe('useAgentCrdtFollower', () => {
             operation: 'sync',
             outcome: 'gave_up',
           },
-          ...(!resetWhileInactive && {
-            context: { since_confirm_s: expect.any(Number) },
-          }),
+          ...expectedDetails,
         },
       )
       bridge().reconcile.mockClear()

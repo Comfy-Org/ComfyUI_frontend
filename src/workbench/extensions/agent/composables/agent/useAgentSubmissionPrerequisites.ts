@@ -1,6 +1,6 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { storeToRefs } from 'pinia'
-import { watch } from 'vue'
+import { ref, watch } from 'vue'
 
 import { ensureSignedIn, hasAgentCredential } from '@/platform/auth/agentAuth'
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
@@ -47,10 +47,25 @@ export function useAgentSubmissionPrerequisites({
     useAgentConsentStore(),
   )
 
+  const consentSkipped = ref(false)
+  const queuedConsentSkipped = ref(false)
+  watch(
+    () => composerStore.hasDraft,
+    (hasDraft) => {
+      if (!hasDraft) consentSkipped.value = false
+    },
+  )
+  watch([consentIdentity, consentAccepted], () => {
+    queuedConsentSkipped.value = false
+    consentSkipped.value = false
+  })
+
   let consentHeldSubmissionId: number | undefined
 
   async function holdSendForConsent(
+    submissionId: number | undefined,
     clientMessageId: string,
+    isCurrent: () => boolean,
     onAccept: () => void,
   ): Promise<void> {
     const offer: { accepted: boolean; exit?: 'declined' | 'dismissed' } = {
@@ -67,6 +82,10 @@ export function useAgentSubmissionPrerequisites({
         {
           onExit: (consentExit) => {
             offer.exit = consentExit
+            if (!isCurrent()) return
+            if (submissionId === undefined) queuedConsentSkipped.value = true
+            else if (composerStore.gateHold?.id === submissionId)
+              consentSkipped.value = true
           },
         },
       )
@@ -87,6 +106,7 @@ export function useAgentSubmissionPrerequisites({
   async function consentAllowsSubmission(
     submissionId: number | undefined,
     clientMessageId: string,
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     const decision: { accepted: boolean; identity: string | null } = {
       accepted: false,
@@ -94,7 +114,7 @@ export function useAgentSubmissionPrerequisites({
     }
     consentHeldSubmissionId = submissionId
     try {
-      await holdSendForConsent(clientMessageId, () => {
+      await holdSendForConsent(submissionId, clientMessageId, isCurrent, () => {
         decision.accepted = true
         decision.identity = consentIdentity.value
       })
@@ -129,9 +149,11 @@ export function useAgentSubmissionPrerequisites({
     clientMessageId: string,
     isCurrent: () => boolean,
   ): Promise<boolean> {
+    queuedConsentSkipped.value = false
+    if (submissionId !== undefined) consentSkipped.value = false
     if (
       !consentAccepted.value &&
-      !(await consentAllowsSubmission(submissionId, clientMessageId))
+      !(await consentAllowsSubmission(submissionId, clientMessageId, isCurrent))
     )
       return false
     if (!isCurrent()) return false
@@ -207,6 +229,8 @@ export function useAgentSubmissionPrerequisites({
   }
 
   return {
+    consentSkipped,
+    queuedConsentSkipped,
     ensureSendAllowed,
     ensureRetryAllowed,
     sendWithFundsRecheck,
