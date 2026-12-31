@@ -4,6 +4,7 @@ import {
   claimPushedSlot,
   createStorageBudgetStore,
   createTabLocalLocks,
+  fallBackWhenLocksDenied,
   readBudget,
 } from './pushedSlot'
 import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
@@ -385,5 +386,67 @@ describe('createStorageBudgetStore', () => {
       fakeStorage({ 'Comfy.Messaging.DailyBudget': raw }),
     )
     expect(store.read()).toBeNull()
+  })
+})
+
+describe('fallBackWhenLocksDenied', () => {
+  function deniedLocks() {
+    const request = vi.fn(() =>
+      Promise.reject(
+        new DOMException('The request was denied.', 'SecurityError'),
+      ),
+    )
+    return { locks: { request } as unknown as SlotLocks, request }
+  }
+
+  it('claims the slot with a tab-only lock when the browser denies Web Locks', async () => {
+    const { locks, request } = deniedLocks()
+    const fallback = fallBackWhenLocksDenied(locks)
+
+    const first = await claimed(
+      claimPushedSlot(fallback, memoryStore(), {
+        messageId: 'a',
+        day: DAY,
+        budget: 'none',
+      }),
+    )
+    const second = await claimPushedSlot(fallback, memoryStore(), {
+      messageId: 'b',
+      day: DAY,
+      budget: 'none',
+    })
+
+    expect(second).toEqual({ claimed: false, reason: 'slot_held' })
+    first.release()
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps rejecting errors that are not a denial', async () => {
+    const error = new Error('boom')
+    const locks = {
+      request: vi.fn(() => Promise.reject(error)),
+    } as unknown as SlotLocks
+
+    await expect(
+      claimPushedSlot(fallBackWhenLocksDenied(locks), memoryStore(), {
+        messageId: 'a',
+        day: DAY,
+        budget: 'none',
+      }),
+    ).rejects.toBe(error)
+  })
+
+  it('does not re-run the callback when it throws a SecurityError under the lock', async () => {
+    const inner = createTabLocalLocks()
+    const fallback = fallBackWhenLocksDenied(inner)
+    const denied = new DOMException('storage denied', 'SecurityError')
+    const callback = vi.fn(() => {
+      throw denied
+    })
+
+    await expect(
+      fallback.request('x', { ifAvailable: true }, callback),
+    ).rejects.toBe(denied)
+    expect(callback).toHaveBeenCalledTimes(1)
   })
 })
