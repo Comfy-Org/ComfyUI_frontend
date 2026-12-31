@@ -336,7 +336,8 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         return
       }
 
-      return this.resolveInput(matchingIndex, visited)
+      const passthroughType = type === '*' || type === '' ? undefined : type
+      return this.resolveInput(matchingIndex, visited, passthroughType)
     }
 
     const { node } = this
