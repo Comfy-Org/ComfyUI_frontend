@@ -207,6 +207,41 @@ describe('agentRunModeStore', () => {
     ).toEqual({ mode: 'auto', credit_limit: null })
   })
 
+  it.for([
+    { case: 'follows', scope: 'user-1:personal', mode: 'ask_approval' },
+    { case: 'ignores', scope: 'user-2:personal', mode: 'auto' },
+  ])(
+    '$case another tab changing the run mode for $scope',
+    async ({ scope, mode }) => {
+      setStorageAccountSubject('user-1')
+      onTestFinished(() => setStorageAccountSubject(undefined))
+      const ownKey = StorageKeys.agentRunModePreference('user-1:personal')
+      localStorage.setItem(
+        ownKey,
+        JSON.stringify({ mode: 'auto', credit_limit: null }),
+      )
+      const store = useAgentRunModeStore()
+      expect(store.mode).toBe('auto')
+
+      const key = StorageKeys.agentRunModePreference(scope)
+      const newValue = JSON.stringify({
+        mode: 'ask_approval',
+        credit_limit: null,
+      })
+      localStorage.setItem(key, newValue)
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key,
+          newValue,
+          storageArea: localStorage,
+        }),
+      )
+      await nextTick()
+
+      expect(store.mode).toBe(mode)
+    },
+  )
+
   it('loads the server preference as the source of truth', async () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       jsonResponse(200, { mode: 'auto_limited', credit_limit: 25 }),
