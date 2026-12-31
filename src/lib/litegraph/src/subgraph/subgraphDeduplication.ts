@@ -30,6 +30,15 @@ import {
 import { isUuidShapedSubgraphId } from '@/schemas/subgraphIdSchema'
 import { createUuidv4 } from '@/utils/uuid'
 
+const loadRemaps = new WeakMap<
+  ExportedSubgraph,
+  ReadonlyMap<NodeId, SerializedNodeId>
+>()
+
+export function loadedNodeIds(definition: ExportedSubgraph) {
+  return loadRemaps.get(definition)
+}
+
 interface DeduplicationResult<
   Subgraph extends { id: string; nodes?: { type: string }[] } =
     ExportedSubgraph,
@@ -245,6 +254,7 @@ function deduplicateClonedSubgraphNodeIds(
       state,
     )
     if (remappedIds.size === 0) continue
+    loadRemaps.set(subgraph, remappedIds)
     remapBySubgraph.set(subgraph.id, remappedIds)
   }
 

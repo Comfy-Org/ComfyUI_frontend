@@ -7,7 +7,7 @@ import { addNode, createCanvas } from './__fixtures__/canvasHarness'
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 
-function clickSubmenuEntry(menu: ContextMenu, label: string) {
+function clickSubmenuEntry(menu: ContextMenu<string | null>, label: string) {
   const entry = [
     ...(menu.current_submenu?.root.querySelectorAll('.litemenu-entry') ?? []),
   ].find((element) => element.textContent.trim() === label)
@@ -17,7 +17,11 @@ function clickSubmenuEntry(menu: ContextMenu, label: string) {
 describe.for([
   {
     action: 'colors',
-    run: (event: MouseEvent, menu: ContextMenu, node: LGraphNode) => {
+    run: (
+      event: MouseEvent,
+      menu: ContextMenu<string | null>,
+      node: LGraphNode,
+    ) => {
       LGraphCanvas.onMenuNodeColors(
         { content: 'Colors' },
         {},
@@ -63,7 +67,7 @@ describe.for([
     canvas.selectNodes(nodes.filter((node) => selected.includes(node.title)))
 
     const event = new MouseEvent('contextmenu')
-    const menu = new LiteGraph.ContextMenu([], { event })
+    const menu = new LiteGraph.ContextMenu<string | null>([], { event })
     onTestFinished(() => menu.close())
 
     run(event, menu, nodes[0])

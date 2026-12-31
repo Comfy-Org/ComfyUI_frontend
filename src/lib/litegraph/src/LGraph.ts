@@ -213,6 +213,7 @@ import {
   pruneDanglingSubgraphLinks,
 } from './subgraph/pruneDanglingSubgraphLinks'
 import {
+  loadedNodeIds,
   normalizeSubgraphDefinitions,
   topologicalSortSubgraphs,
 } from './subgraph/subgraphDeduplication'
@@ -3018,6 +3019,7 @@ export class Subgraph
   extends LGraph
   implements BaseLGraph, Serializable<ExportedSubgraph>
 {
+  loadedNodeIds?: ReadonlyMap<NodeId, SerializedNodeId>
   override readonly events = new CustomEventTarget<SubgraphEventMap>()
 
   /** Limits the number of levels / depth that subgraphs may be nested.  Prevents uncontrolled programmatic nesting. */
@@ -3142,6 +3144,7 @@ export class Subgraph
     const serializedInputLinks = captureSerializedInputLinks(normalized.nodes)
     const r = super.configure(normalized, keep_old, viewOptions)
 
+    this.loadedNodeIds = loadedNodeIds(data)
     this._configureSubgraph(normalized)
     withGraphIntentSource('load', () =>
       pruneDanglingSubgraphLinks(this, serializedInputLinks),

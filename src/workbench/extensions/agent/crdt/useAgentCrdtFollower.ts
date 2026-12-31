@@ -48,7 +48,9 @@ import {
   docAddsInteriorThroughHost,
   docFeedsInteriorInputFromIo,
   docRoutesInteriorThroughHost,
+  docRoutesRenumberedInterior,
   readInteriorInputNames,
+  readSubgraphInteriorTypes,
   readDocPromotedWidgets,
   readSubgraphDefinitionIds,
 } from './agentSubgraphDefinitions'
@@ -67,7 +69,11 @@ import {
   isPermanentSubscribeRefusalCode,
   isRetryableReseedCode,
 } from './docFrameCodes'
-import type { InteriorNodeAddress, DeferredLinkInput } from './docOpMinter'
+import type {
+  InteriorNodeAddress,
+  DeferredLinkInput,
+  RenumberedInteriorId,
+} from './docOpMinter'
 import { createFollowerSessionRegistry } from './followerSessionRegistry'
 import type {
   FollowerSessionLease,
@@ -789,6 +795,18 @@ export function useAgentCrdtFollower(
       ) ?? false,
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
       follower.value?.docAddsInteriorThroughHost(address) ?? false,
+    docRenumberedInteriorId: (
+      address: InteriorNodeAddress,
+      liveType: string | undefined,
+      interiorLinkIds?: readonly (NodeId | string)[],
+    ): RenumberedInteriorId =>
+      follower.value
+        ? follower.value.docRenumberedInteriorId(
+            address,
+            liveType,
+            interiorLinkIds,
+          )
+        : 'same',
     unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
       follower.value?.unechoedInteriorAdd(address, take) ?? false,
     boundDoc: () => follower.value?.boundDoc() ?? null,
@@ -2509,6 +2527,41 @@ function startAgentCrdtFollower(
         String(interiorNodeId),
         interiorLinkIds.map(String),
       ),
+    docRenumberedInteriorId: (
+      address: InteriorNodeAddress,
+      liveType: string | undefined,
+      interiorLinkIds: readonly (NodeId | string)[] = [],
+    ): RenumberedInteriorId => {
+      if (bridge.isPreMintBaseline) return 'same'
+      const doc = bridge.follower.doc
+      const { hostId, definitionId, interiorNodeId } = interiorRoute(address)
+      const docId = projection.outboundInteriorId(
+        definitionId,
+        interiorNodeId,
+        liveType,
+        readSubgraphInteriorTypes(doc).get(definitionId),
+      )
+      if (!bridge.isSubscribeBaselineIntegrated) {
+        const remaps =
+          getGraph()?.rootGraph.subgraphs.get(definitionId)?.loadedNodeIds
+        if (docId !== interiorNodeId) return null
+        for (const liveId of remaps?.values() ?? []) {
+          if (String(liveId) === interiorNodeId) return null
+        }
+        return 'same'
+      }
+      if (docId === interiorNodeId) return 'same'
+      if (docId === undefined) return null
+      return docRoutesRenumberedInterior(
+        doc,
+        hostId,
+        definitionId,
+        docId,
+        interiorLinkIds.map(String),
+      )
+        ? docId
+        : null
+    },
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false
       const route = interiorRoute(address)

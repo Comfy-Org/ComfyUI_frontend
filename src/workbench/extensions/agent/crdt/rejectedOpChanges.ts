@@ -149,19 +149,25 @@ function interiorResolver(doc: Y.Doc, docInteriorId: DocInteriorId) {
   }
   const docId = (definitionId: string, liveId: string | number) =>
     docInteriorId(definitionId, String(liveId), readTypes().get(definitionId))
+  const addressedId = (
+    definitionId: string,
+    path: readonly (string | number)[],
+    id: string | number,
+  ) => (path.length === 1 ? String(id) : docId(definitionId, id))
   const inputOf = (op: RoutedConnect): InteriorInput | undefined => {
     const definitionId = definitionOf(op.path)
     if (definitionId === undefined || typeof op.to_slot !== 'number') return
-    const nodeId = docId(definitionId, op.to_node)
+    const nodeId = addressedId(definitionId, op.path, op.to_node)
     if (nodeId === undefined) return
     return { definitionId, nodeId, slot: op.to_slot }
   }
-  return { readTypes, definitionOf, docId, inputOf }
+  return { readTypes, definitionOf, docId, addressedId, inputOf }
 }
 
 type InteriorResolver = ReturnType<typeof interiorResolver>
 
 interface InteriorStructure {
+  interiorAdds: KeyedIds
   interiorDeletes: KeyedIds
   interiorUnpairedDeletes: KeyedIds
   interiorLinkDeletes: KeyedIds
@@ -181,6 +187,7 @@ function interiorStructureChanges(
   const owned = ownedInputs(resolve, newer)
   const deleted = deletedInteriors(resolve, ops)
   const out: InteriorStructure = {
+    interiorAdds: new Map(),
     interiorDeletes: new Map(),
     interiorUnpairedDeletes: new Map(),
     interiorLinkDeletes: new Map(),
@@ -206,11 +213,30 @@ function interiorStructureChanges(
         out,
       })
   }
+  omitLinksToMissingNodes(out, deleted, docLinks)
   return {
+    ...nonEmpty('interiorAdds', out.interiorAdds),
     ...nonEmpty('interiorDeletes', out.interiorDeletes),
     ...nonEmpty('interiorUnpairedDeletes', out.interiorUnpairedDeletes),
     ...nonEmpty('interiorLinkDeletes', out.interiorLinkDeletes),
     ...nonEmpty('interiorLinkAdds', out.interiorLinkAdds),
+  }
+}
+
+function omitLinksToMissingNodes(
+  out: InteriorStructure,
+  deleted: ReadonlySet<string>,
+  docLinks: ReturnType<typeof readSubgraphInteriorLinks>,
+): void {
+  for (const [definitionId, ids] of out.interiorLinkAdds) {
+    const missing = (id: string) =>
+      deleted.has(`${definitionId}:${id}`) &&
+      !out.interiorAdds.get(definitionId)?.has(id)
+    for (const id of ids) {
+      const link = docLinks.get(definitionId)?.get(id)
+      if (link && (missing(link.origin) || missing(link.target))) ids.delete(id)
+    }
+    if (!ids.size) out.interiorLinkAdds.delete(definitionId)
   }
 }
 
@@ -235,7 +261,7 @@ function deletedInteriors(
     if (op.op !== 'delete_node' || !op.path?.length) continue
     const definitionId = resolve.definitionOf(op.path)
     if (definitionId === undefined) continue
-    const nodeId = resolve.docId(definitionId, op.node_id)
+    const nodeId = resolve.addressedId(definitionId, op.path, op.node_id)
     if (nodeId !== undefined) deleted.add(`${definitionId}:${nodeId}`)
   }
   return deleted
@@ -282,11 +308,50 @@ function revertInteriorConnect(
   if (!docHoldsLink(resolve, definitionId, links?.get(linkKey), op))
     addKeyed(out.interiorLinkDeletes, definitionId, linkKey)
   const input = resolve.inputOf(op)
-  if (!input || owned.has(inputKey(input))) return
+  if (
+    !input ||
+    owned.has(inputKey(input)) ||
+    deleted.has(`${definitionId}:${input.nodeId}`)
+  )
+    return
   for (const key of linksInto(input)) {
     const origin = links?.get(key)?.origin
-    if (deleted.has(`${definitionId}:${origin}`)) continue
+    if (origin !== undefined && deleted.has(`${definitionId}:${origin}`)) {
+      if (
+        links &&
+        !deleted.has(`${definitionId}:${op.from_node}`) &&
+        op.path.length === 1 &&
+        resolve.readTypes().get(definitionId)?.has(origin)
+      )
+        restoreBypassedNode(op, definitionId, origin, links, owned, out)
+      continue
+    }
     addKeyed(out.interiorLinkAdds, definitionId, key)
+  }
+}
+
+function restoreBypassedNode(
+  op: RoutedConnect,
+  definitionId: string,
+  middle: string,
+  links: ReadonlyMap<string, InteriorLink>,
+  owned: ReadonlySet<string>,
+  out: InteriorStructure,
+): void {
+  const source = String(op.from_node)
+  const bypassed = [...links.values()].some(
+    (link) =>
+      link.target === middle &&
+      link.origin === source &&
+      link.originSlot === op.from_slot,
+  )
+  if (!bypassed) return
+  addKeyed(out.interiorAdds, definitionId, middle)
+  for (const [id, link] of links) {
+    if (link.target !== middle && link.origin !== middle) continue
+    const input = { definitionId, nodeId: link.target, slot: link.targetSlot }
+    if (!owned.has(inputKey(input)))
+      addKeyed(out.interiorLinkAdds, definitionId, id)
   }
 }
 
@@ -298,8 +363,8 @@ function docHoldsLink(
 ): boolean {
   if (!link) return false
   return (
-    link.origin === resolve.docId(definitionId, op.from_node) &&
-    link.target === resolve.docId(definitionId, op.to_node) &&
+    link.origin === resolve.addressedId(definitionId, op.path, op.from_node) &&
+    link.target === resolve.addressedId(definitionId, op.path, op.to_node) &&
     (typeof op.to_slot !== 'number' || link.targetSlot === op.to_slot)
   )
 }
@@ -430,6 +495,13 @@ export function interiorWidgetReader(doc: Y.Doc, docInteriorId: DocInteriorId) {
   }
 }
 
+function directWidgetId(
+  types: ReadonlyMap<string, unknown> | undefined,
+  id: string,
+) {
+  return types?.has(id) ? id : undefined
+}
+
 function interiorWidget(
   doc: Y.Doc,
   op: GraphOperation,
@@ -451,7 +523,13 @@ function interiorWidget(
     )
   if (definitionId === undefined) return null
   const types = readTypes().get(definitionId)
-  const nodeId = docInteriorId(definitionId, interiorId, types)
+  // A local write to a direct interior of a root host addresses its node by
+  // document id, which differs from the live id when LiteGraph renumbered
+  // the node (see docOpMinter). Deeper routes still carry live ids.
+  const nodeId =
+    route.length === 0
+      ? directWidgetId(types, interiorId)
+      : docInteriorId(definitionId, interiorId, types)
   if (nodeId === undefined) return null
   return { definitionId, nodeId, widget: op.inner_widget }
 }

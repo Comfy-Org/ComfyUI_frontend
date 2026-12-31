@@ -172,6 +172,18 @@ function routedConnect(linkId: number, toNode: number, toSlot: number): Op {
 }
 
 describe('changesForRejectedOps on refused interior connects', () => {
+  it('restores a rejected connection whose destination is already a document id', () => {
+    const changes = changesForRejectedOps(
+      linkedDoc(),
+      [routedConnect(20, 2, 0)],
+      undefined,
+      {
+        docInteriorId: (_, liveId) => (liveId === '11' ? '2' : undefined),
+      },
+    )
+    expect(changes.interiorLinkAdds?.get(OUTER)).toEqual(new Set(['10']))
+  })
+
   it('replays only the document link into each refused input', () => {
     const doc = linkedDoc()
 

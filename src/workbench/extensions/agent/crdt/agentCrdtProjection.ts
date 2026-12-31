@@ -174,18 +174,25 @@ function linkChanges(links: ReadonlySet<string>): FrameChanges {
   }
 }
 
+/**
+ * The live interior an interior write's host path addresses. On a path through
+ * one root host the last segment is a document id, which `liveIdOf` maps to
+ * the live interior holding it (another id when LiteGraph renumbered the node
+ * on load). Deeper paths carry live ids.
+ */
 function liveInteriorAt(
   root: LGraph,
   path: readonly string[],
+  liveIdOf: (definitionId: string, docId: string) => NodeId | undefined,
 ): InteriorAddress | null {
   let graph: LGraph = root
   for (const [index, id] of path.entries()) {
-    const node = graph.getNodeById(toNodeId(id))
+    const last = index === path.length - 1
+    const liveId =
+      last && path.length === 2 ? liveIdOf(graph.id, id) : toNodeId(id)
+    const node = liveId === undefined ? null : graph.getNodeById(liveId)
     if (!node) return null
-    if (index === path.length - 1)
-      return graph.isRootGraph
-        ? null
-        : { definitionId: graph.id, nodeId: String(node.id) }
+    if (last) return interiorAddressOf(node)
     if (!node.isSubgraphNode()) return null
     graph = node.subgraph
   }
@@ -344,7 +351,11 @@ export class AgentCrdtProjection {
     const writes = this.localWrites.get(workflowId) ?? new LocalWidgetWrites()
     const root = this.getGraph()?.rootGraph
     writes.note(operations, (path) =>
-      root ? liveInteriorAt(root, path) : null,
+      root
+        ? liveInteriorAt(root, path, (definitionId, docId) =>
+            this.applier.liveInteriorIdOf(definitionId, docId),
+          )
+        : null,
     )
     this.localWrites.set(workflowId, writes)
   }
@@ -666,6 +677,21 @@ export class AgentCrdtProjection {
     )
   }
 
+  /** See {@link LiveGraphApplier.outboundInteriorId}. */
+  outboundInteriorId(
+    definitionId: string,
+    liveId: string,
+    liveType: string | undefined,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+  ): string | undefined {
+    return this.applier.outboundInteriorId(
+      definitionId,
+      liveId,
+      liveType,
+      docTypes,
+    )
+  }
+
   hasPendingFailure(workflowId: string): boolean {
     return (this.targets.get(workflowId)?.failedProjections.length ?? 0) > 0
   }
@@ -730,6 +756,7 @@ export class AgentCrdtProjection {
    * nothing visible.
    */
   replaceOnNextFrame(workflowId: string): void {
+    this.applier.forgetInteriorPairingScopes()
     const target = this.targets.get(workflowId)
     target?.collector.discard()
     target?.reportedPendingNodes.clear()
@@ -758,6 +785,7 @@ export class AgentCrdtProjection {
     const target = this.targets.get(workflowId)
     if (!target) return EMPTY_DELTA
     const changes = target.collector.take()
+    this.applier.forgetDeletedInteriors(changes.interiorDeletes)
     target.reportedPendingNodes.clear()
     target.deferred = 'none'
     this.localWrites.get(workflowId)?.settleAgainst(

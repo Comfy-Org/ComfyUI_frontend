@@ -211,7 +211,7 @@ export interface RemoteApplyContext {
   /** The subscribe's one-time catch-up frame: the document as stored. */
   catchUp?: boolean
   storedBeforeAck?: boolean
-  /** Puts back what a refused local batch displaced; never builds a node. */
+  /** Puts back what a refused local batch displaced, including a proven bypassed node. */
   rollback?: boolean
 }
 
@@ -298,6 +298,7 @@ type RecoveredAdditions = Pick<
 >
 
 interface FrameFailures {
+  builtInteriors?: Map<string, Map<string, NodeId>>
   count: number
   kinds: Map<string, number>
   settledInteriorLinks: Map<string, Set<string>>
@@ -1729,6 +1730,23 @@ export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, InteriorMapping>()
+  /** The root graph each pairing in {@link interiorIds} was recorded against. */
+  private readonly interiorPairingRoots = new Map<string, LGraph>()
+  /**
+   * The id of that root graph when the pairing was recorded. Switching
+   * workflows configures the same `LGraph` object with another workflow, so
+   * only the id tells one workflow's pairing from another's. A lineage reset
+   * keeps these, so the pairing it distrusts stays refused rather than being
+   * guessed again.
+   */
+  private readonly interiorPairingRootIds = new Map<string, string>()
+  private readonly pairedSubgraphs = new Map<string, Subgraph | undefined>()
+  /**
+   * Interior links this applier built through a pairing without proof, per
+   * definition: link id to {@link linkEnds} at build time. Such a link is the
+   * pairing's own work, so no later frame may count it as evidence for it.
+   */
+  private readonly unprovenBuiltLinks = new Map<string, Map<string, string>>()
   /**
    * Deleted renumbered seeds already decided per definition. A replayed frame
    * carries the same deletes, and after the first attempt removed the seed the
@@ -1905,11 +1923,17 @@ export class LiveGraphApplier {
         failureKinds: {},
         settledInteriorLinks: new Map(),
       }
+    this.forgetPairingsOfOtherWorkflows(graph.rootGraph)
     const failures: FrameFailures = {
+      builtInteriors: mode === 'replace' ? new Map() : undefined,
       count: 0,
       kinds: new Map(),
       settledInteriorLinks: new Map(),
     }
+    // The repair after a replacement frame may only count links the canvas
+    // held before this frame, not links it built through a stale pairing.
+    const heldBefore =
+      mode === 'replace' ? liveInteriorLinkEnds(graph.rootGraph) : undefined
     this.frameFailures.push(failures)
     this.frameDocs.push(doc)
     try {
@@ -1969,6 +1993,7 @@ export class LiveGraphApplier {
         }
       })
       this.noteLinkPairings(graph, doc, ownDeletions)
+      if (heldBefore) this.repairInteriorIds(graph.rootGraph, doc, heldBefore)
       return result
     } finally {
       this.frameFailures.pop()
@@ -2539,7 +2564,7 @@ export class LiveGraphApplier {
     // The live interiors were just configured from this same node list, so
     // its order is evidence here and nowhere else.
     if (definition.nodes.length !== live.nodes.length) return
-    this.interiorIds.set(
+    this.setInteriorIds(
       definition.id,
       pairInteriors(definition.nodes.map(toDocInterior), live.nodes, {
         trustOrder: true,
@@ -2570,7 +2595,7 @@ export class LiveGraphApplier {
               resolve: (docId) => subgraph.getNodeById(toNodeId(docId)) ?? null,
             })
         : undefined
-    this.interiorIds.set(
+    this.setInteriorIds(
       definitionId,
       pairInteriors(readDocInteriors(doc, definitionId, docTypes), liveNodes, {
         evidenceOf,
@@ -3403,6 +3428,13 @@ export class LiveGraphApplier {
     }
   }
 
+  forgetDeletedInteriors(deletes: FrameChanges['interiorDeletes']): void {
+    for (const [definitionId, ids] of deletes ?? []) {
+      const mapping = this.interiorIds.get(definitionId)
+      for (const id of ids) mapping?.delete(id)
+    }
+  }
+
   private takeInteriorNode(
     subgraph: LGraph | undefined,
     definitionId: string,
@@ -3424,11 +3456,188 @@ export class LiveGraphApplier {
     docTypes: ReadonlyMap<string, string | undefined> | undefined,
     doc: Y.Doc | undefined = this.frameDocs.at(-1),
   ): string | undefined {
-    const subgraph = this.deps.getGraph()?.rootGraph.subgraphs.get(definitionId)
+    const rootGraph = this.deps.getGraph()?.rootGraph
+    if (rootGraph) this.forgetPairingsOfOtherWorkflows(rootGraph)
+    const subgraph = rootGraph?.subgraphs.get(definitionId)
     if (subgraph && docTypes && !this.interiorIds.has(definitionId)) {
       this.recordInteriorMapping(definitionId, docTypes, subgraph.nodes, doc)
     }
     return docIdOfLive(this.interiorIds.get(definitionId), liveId)
+  }
+
+  /**
+   * The document id an outbound op addresses live interior `liveId` of
+   * `definitionId` under. It is `liveId` when the recorded pairing keeps the
+   * id (or no pairing was recorded), the document id when
+   * LiteGraph renumbered the node, and undefined when the pairing cannot say
+   * which document node it is: the live id is claimed by another document
+   * node, the pairing belongs to another graph or lineage, the types
+   * disagree, or another same-type interior is renumbered.
+   */
+  outboundInteriorId(
+    definitionId: string,
+    liveId: string,
+    liveType: string | undefined,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+  ): string | undefined {
+    const rootGraph = this.deps.getGraph()?.rootGraph
+    if (!rootGraph) return liveId
+    const mapping = this.workflowPairing(
+      rootGraph,
+      definitionId,
+      liveId,
+      docTypes,
+    )
+    if (!mapping) return liveId
+    const docId = docIdOfLive(mapping, liveId)
+    if (docId === liveId) return liveId
+    // A pairing recorded against another graph, or before a lineage reset,
+    // cannot choose a document node; only an unrenumbered id passes.
+    if (this.interiorPairingRoots.get(definitionId) !== rootGraph)
+      return undefined
+    if (docId === undefined) return undefined
+    if (!docTypes || liveType === undefined || docTypes.get(docId) !== liveType)
+      return undefined
+    return permitsInteriorTranslation(
+      rootGraph,
+      definitionId,
+      mapping,
+      docId,
+      liveId,
+      liveType,
+      docTypes,
+    )
+      ? docId
+      : undefined
+  }
+
+  /** The live interior document interior `docId` of `definitionId` pairs with. */
+  liveInteriorIdOf(definitionId: string, docId: string): NodeId | undefined {
+    const rootGraph = this.deps.getGraph()?.rootGraph
+    if (rootGraph) this.forgetPairingsOfOtherWorkflows(rootGraph)
+    return this.liveInteriorId(definitionId, docId)
+  }
+
+  /**
+   * The pairing of `definitionId` recorded for the workflow `rootGraph` now
+   * shows. A pairing another workflow recorded on this canvas says nothing
+   * about this one, so this workflow's own interiors are paired instead, as
+   * a direct bind would.
+   */
+  private workflowPairing(
+    rootGraph: LGraph,
+    definitionId: string,
+    liveId: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+  ): InteriorMapping | undefined {
+    if (this.forgetPairingsOfOtherWorkflows(rootGraph).has(definitionId))
+      this.docInteriorId(definitionId, liveId, docTypes)
+    return this.interiorIds.get(definitionId)
+  }
+
+  /**
+   * Drops every pairing, and the decisions made through it, that was recorded
+   * while the canvas showed another workflow. Definitions are keyed by id
+   * only, and two workflows may share a definition and its node numbers, so
+   * one workflow's pairing must never choose a node in another. Returns the
+   * definitions dropped.
+   */
+  private forgetPairingsOfOtherWorkflows(rootGraph: LGraph): Set<string> {
+    const dropped = new Set<string>()
+    for (const [definitionId, rootId] of this.interiorPairingRootIds) {
+      if (
+        rootId === rootGraph.id &&
+        this.pairedSubgraphs.get(definitionId) ===
+          rootGraph.subgraphs.get(definitionId)
+      )
+        continue
+      dropped.add(definitionId)
+      this.interiorIds.delete(definitionId)
+      this.interiorPairingRoots.delete(definitionId)
+      this.interiorPairingRootIds.delete(definitionId)
+      this.pairedSubgraphs.delete(definitionId)
+      this.decidedSeedDeletes.delete(definitionId)
+      this.unprovenBuiltLinks.delete(definitionId)
+    }
+    return dropped
+  }
+
+  /** Stops outbound ops trusting pairings recorded before a lineage reset. */
+  forgetInteriorPairingScopes(): void {
+    this.interiorPairingRoots.clear()
+  }
+
+  /**
+   * After a replacement frame, discards every pairing recorded before the
+   * lineage reset and pairs its definition again against the replacement
+   * document and the graph it built. Link evidence counts only links in
+   * `heldBefore`, the canvas links from before the frame: a link the frame
+   * built from a stale pairing would otherwise prove that same pairing.
+   */
+  private repairInteriorIds(
+    rootGraph: LGraph,
+    doc: Y.Doc,
+    heldBefore: ReadonlyMap<string, ReadonlyMap<string, string>>,
+  ): void {
+    const docTypes = readSubgraphInteriorTypes(doc)
+    const stale = [...this.interiorIds.keys()].filter(
+      (definitionId) =>
+        this.interiorPairingRoots.get(definitionId) !== rootGraph,
+    )
+    const linkIndex = indexInteriorLinks(readSubgraphInteriorLinks(doc))
+    for (const definitionId of stale) {
+      this.interiorIds.delete(definitionId)
+      const subgraph = rootGraph.subgraphs.get(definitionId)
+      const types = docTypes.get(definitionId)
+      if (!subgraph || !types) continue
+      // The reset discarded the load's proof. A link the replacement and the
+      // canvas already shared still proves a renumbered pair, so pair on it
+      // first.
+      const linksById = withoutUnprovenBuilt(
+        subgraph,
+        linksHeldBefore(
+          subgraph,
+          linkIndex(definitionId),
+          heldBefore.get(definitionId),
+        ),
+        this.prunedUnprovenBuilt(subgraph, definitionId),
+      )
+      const built = this.frameFailures.at(-1)?.builtInteriors?.get(definitionId)
+      const liveIds = new Set(built?.values())
+      const mapping = pairInteriors(
+        readDocInteriors(doc, definitionId, types).filter(
+          ({ id }) => !built?.has(id),
+        ),
+        subgraph.nodes.filter((node) => !liveIds.has(node.id)),
+        {
+          evidenceOf: (node) =>
+            linkedInteriors(subgraph, node, {
+              linksById,
+              slotNames: undefined,
+              resolve: (docId) => subgraph.getNodeById(toNodeId(docId)) ?? null,
+            }),
+        },
+      )
+      if (built) mapping.recordBuilt(built)
+      this.setInteriorIds(definitionId, mapping)
+    }
+  }
+
+  private setInteriorIds(definitionId: string, mapping: InteriorMapping): void {
+    this.interiorIds.set(definitionId, mapping)
+    const rootGraph = this.deps.getGraph()?.rootGraph
+    if (rootGraph) {
+      this.interiorPairingRoots.set(definitionId, rootGraph)
+      this.interiorPairingRootIds.set(definitionId, rootGraph.id)
+      this.pairedSubgraphs.set(
+        definitionId,
+        rootGraph.subgraphs.get(definitionId),
+      )
+    } else {
+      this.interiorPairingRoots.delete(definitionId)
+      this.interiorPairingRootIds.delete(definitionId)
+      this.pairedSubgraphs.delete(definitionId)
+    }
   }
 
   private liveInteriorId(
@@ -3489,6 +3698,7 @@ export class LiveGraphApplier {
     if (!linkAdds.size) return
     const docLinks = readSubgraphInteriorLinks(doc)
     const slotNames = readSubgraphInteriorSlotNames(doc)
+    this.proveContentPairings(graph, interiorLinkAdds, docLinks, slotNames)
     const failures = this.frameFailures.at(-1)
     forEachInteriorAdd(graph, linkAdds, docLinks, (add) => {
       const before = failures?.count
@@ -3510,6 +3720,41 @@ export class LiveGraphApplier {
       if (failures && failures.count === before)
         addInteriorKey(failures.settledInteriorLinks, add.definitionId, add.key)
     })
+  }
+
+  /**
+   * Clears the content-only mark of a pairing once a document link this
+   * frame adds is one the canvas already held on the paired node, joining
+   * the same document nodes and slots and naming no other interior. It runs
+   * before this frame builds its links, so a link built through the pairing
+   * itself proves nothing.
+   */
+  private proveContentPairings(
+    graph: LGraph,
+    interiorLinkAdds: ReadonlyMap<string, ReadonlySet<string>> | undefined,
+    docLinks: ReturnType<typeof readSubgraphInteriorLinks>,
+    slotNames: ReturnType<typeof readSubgraphInteriorSlotNames>,
+  ): void {
+    for (const [definitionId, keys] of interiorLinkAdds ?? []) {
+      const mapping = this.interiorIds.get(definitionId)
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      if (!mapping?.byContent.size || !subgraph) continue
+      const present = docLinks.get(definitionId)
+      const linksById = withoutUnprovenBuilt(
+        subgraph,
+        linksByLinkId([...keys].flatMap((key) => present?.get(key) ?? [])),
+        this.unprovenBuiltLinks.get(definitionId),
+      )
+      if (!linksById.size) continue
+      const evidence: LinkEvidence = {
+        linksById,
+        slotNames: slotNames.get(definitionId),
+        resolve: (id) => this.liveInteriorNode(subgraph, definitionId, id),
+      }
+      for (const docId of mapping.byContent)
+        if (heldLinksProve(subgraph, mapping.get(docId), docId, evidence))
+          mapping.byContent.delete(docId)
+    }
   }
 
   /**
@@ -3596,7 +3841,7 @@ export class LiveGraphApplier {
     const recorded = this.interiorIds.get(definitionId)
     if (recorded) return recorded
     const mapping = pairRecoveredInteriors(input)
-    this.interiorIds.set(definitionId, mapping)
+    this.setInteriorIds(definitionId, mapping)
     return mapping
   }
 
@@ -3637,7 +3882,7 @@ export class LiveGraphApplier {
       const mapping = pairInteriors(interiors, subgraph.nodes)
       // A node added in this frame must not absorb a deleted node the canvas
       // still holds; leave additions unpaired so the add loop builds them.
-      this.interiorIds.set(
+      this.setInteriorIds(
         definitionId,
         mayHideRemoval(
           mapping,
@@ -3705,6 +3950,12 @@ export class LiveGraphApplier {
     if (pos) node.pos = pos
     subgraph.add(node)
     this.pairInteriorNode(definitionId, nodeId, node.id)
+    const built = this.frameFailures.at(-1)?.builtInteriors
+    if (built) {
+      const ids = built.get(definitionId) ?? new Map<string, NodeId>()
+      ids.set(nodeId, node.id)
+      built.set(definitionId, ids)
+    }
     const widgets = recordWidgets(record)
     try {
       configureBuiltInterior(node, { ...info, id: node.id }, widgets)
@@ -3760,13 +4011,14 @@ export class LiveGraphApplier {
     })
     if (owners.size === 0 || owners.has(nodeId)) return null
     if (owners.size === 1) {
-      const mapping =
-        this.interiorIds.get(definitionId) ?? new InteriorMapping()
+      const recorded = this.interiorIds.get(definitionId)
+      const mapping = recorded ?? new InteriorMapping()
       for (const [docId, liveId] of mapping)
         if (liveId === existing.id) mapping.delete(docId)
       mapping.set([...owners][0], existing.id)
       mapping.unproven.delete([...owners][0])
-      this.interiorIds.set(definitionId, mapping)
+      mapping.byContent.delete([...owners][0])
+      if (!recorded) this.setInteriorIds(definitionId, mapping)
     }
     return undefined
   }
@@ -3776,10 +4028,48 @@ export class LiveGraphApplier {
     nodeId: string,
     liveId: NodeId,
   ): void {
-    const mapping = this.interiorIds.get(definitionId) ?? new InteriorMapping()
+    const recorded = this.interiorIds.get(definitionId)
+    const mapping = recorded ?? new InteriorMapping()
     mapping.set(nodeId, liveId)
     mapping.unproven.delete(nodeId)
-    this.interiorIds.set(definitionId, mapping)
+    mapping.byContent.delete(nodeId)
+    if (!recorded) this.setInteriorIds(definitionId, mapping)
+  }
+
+  /**
+   * Records `link`, just built for document interiors `docIds`, when any of
+   * them resolved through a pairing without proof.
+   */
+  private noteUnprovenBuilt(
+    subgraph: LGraph,
+    definitionId: string,
+    link: LLink,
+    docIds: readonly string[],
+  ): void {
+    const mapping = this.interiorIds.get(definitionId)
+    if (!mapping || !docIds.some((id) => pairedOnGuess(mapping, id))) return
+    const live = subgraph.links.get(link.id) ?? link
+    let built = this.unprovenBuiltLinks.get(definitionId)
+    if (!built) this.unprovenBuiltLinks.set(definitionId, (built = new Map()))
+    built.set(String(link.id), linkEnds(live))
+  }
+
+  /**
+   * The links {@link noteUnprovenBuilt} recorded for `definitionId`, dropping
+   * any the canvas no longer holds between the same endpoints.
+   */
+  private prunedUnprovenBuilt(
+    subgraph: LGraph,
+    definitionId: string,
+  ): ReadonlyMap<string, string> | undefined {
+    const built = this.unprovenBuiltLinks.get(definitionId)
+    if (!built) return undefined
+    for (const [id, ends] of built) {
+      const live = subgraph.links.get(toLinkId(Number(id)))
+      if (!live || linkEnds(live) !== ends) built.delete(id)
+    }
+    if (!built.size) this.unprovenBuiltLinks.delete(definitionId)
+    return built
   }
 
   private liveInteriorNode(
@@ -3842,7 +4132,11 @@ export class LiveGraphApplier {
         addInteriorKey(this.ambiguousFeeds, definitionId, key)
       return
     }
-    if (source.connect(input, target)) return
+    const built = source.connect(input, target)
+    if (built) {
+      this.noteUnprovenBuilt(subgraph, definitionId, built, [link.target])
+      return
+    }
     this.reportTerminal(
       `interior-link-refused:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
@@ -3886,7 +4180,13 @@ export class LiveGraphApplier {
       origin.connect(originSlot, target, targetSlot, undefined, {
         requestedId: toLinkId(link.id),
       }) ?? origin.connect(originSlot, target, targetSlot)
-    if (created) return
+    if (created) {
+      this.noteUnprovenBuilt(subgraph, definitionId, created, [
+        link.origin,
+        link.target,
+      ])
+      return
+    }
     this.reportOnce(
       `interior-link:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
@@ -5260,6 +5560,22 @@ class InteriorMapping extends Map<string, NodeId> {
    * a deletion.
    */
   readonly unproven = new Set<string>()
+  /**
+   * Document ids paired on matching position and widgets alone. That may
+   * route an inbound deletion, but it is no evidence LiteGraph renumbered the
+   * node: a replacement the user placed where the seed was matches as well.
+   */
+  readonly byContent = new Set<string>()
+
+  recordBuilt(built: ReadonlyMap<string, NodeId>): void {
+    for (const [id, liveId] of built) this.set(id, liveId)
+  }
+
+  override delete(id: string): boolean {
+    this.unproven.delete(id)
+    this.byContent.delete(id)
+    return super.delete(id)
+  }
 }
 
 /** Whether `mapping` pairs `docId` on evidence a deletion may follow. */
@@ -5283,6 +5599,18 @@ function withoutMappingKeys<K, V>(
 }
 
 /**
+ * Whether `mapping` pairs `docId` with another live id without link evidence
+ * or the load that built it, so an outbound op may not translate the live id
+ * to `docId` unless a node outside the definition still holds `docId`.
+ */
+function renumberedWithoutEvidence(
+  mapping: InteriorMapping,
+  docId: string,
+): boolean {
+  return pairedWithoutProof(mapping, docId) || mapping.byContent.has(docId)
+}
+
+/**
  * Whether `mapping` pairs `docId` with another live id on content or count
  * alone, so a deletion of `docId` needs link evidence instead.
  */
@@ -5293,6 +5621,19 @@ function pairedWithoutProof(
   if (!mapping?.unproven.has(docId)) return false
   const liveId = mapping.get(docId)
   return liveId !== undefined && String(liveId) !== docId
+}
+
+/**
+ * Whether `mapping` pairs `docId` with another live id on content or count
+ * alone, so a link built through the pair is no evidence for it.
+ */
+function pairedOnGuess(mapping: InteriorMapping, docId: string): boolean {
+  const liveId = mapping.get(docId)
+  return (
+    liveId !== undefined &&
+    String(liveId) !== docId &&
+    (mapping.unproven.has(docId) || mapping.byContent.has(docId))
+  )
 }
 
 class InteriorPairing {
@@ -5415,14 +5756,24 @@ class InteriorPairing {
             hasEvidence(interior, live, minimum, this.renumbered),
           ),
         )
-        if (node && only(this.contenders(node, minimum)) === interior) {
-          // Position and widgets together identify the node. One of them
-          // alone also fits the user's own copy of it.
-          if (interiorEvidence(interior, node) >= 2) this.pair(interior, node)
-          else this.pairUnproven(interior, node)
-        }
+        if (node && only(this.contenders(node, minimum)) === interior)
+          this.pairOnContent(interior, node)
       }
     }
+  }
+
+  /**
+   * Position and widgets together identify the node. One of them alone also
+   * fits the user's own copy of it. Neither is evidence LiteGraph renumbered
+   * it, so a pair under another id is recorded as content-only.
+   */
+  private pairOnContent(interior: DocInterior, node: LGraphNode): void {
+    if (interiorEvidence(interior, node) < 2) {
+      this.pairUnproven(interior, node)
+      return
+    }
+    this.pair(interior, node)
+    if (String(node.id) !== interior.id) this.mapping.byContent.add(interior.id)
   }
 
   /**
@@ -5812,6 +6163,22 @@ interface LinkEvidence {
 }
 
 /**
+ * Whether live node `liveId` already holds links of `evidence` that name
+ * document interior `docId` and no other.
+ */
+function heldLinksProve(
+  subgraph: LGraph,
+  liveId: NodeId | undefined,
+  docId: string,
+  evidence: LinkEvidence,
+): boolean {
+  const node = liveId === undefined ? null : subgraph.getNodeById(liveId)
+  if (!node) return false
+  const owners = linkedInteriors(subgraph, node, evidence)
+  return owners.size === 1 && owners.has(docId)
+}
+
+/**
  * The document interiors whose links live `node` holds: for each live link at
  * `node`, the document link under the same id when `node` holds one end at
  * the slot the document names and the other end is the node, or subgraph IO
@@ -5860,6 +6227,68 @@ function linkedInteriors(
       owners.add(link.origin)
   }
   return owners
+}
+
+/** The endpoints of a live link, as one comparable string. */
+function linkEnds(link: LLink): string {
+  return JSON.stringify([
+    String(link.origin_id),
+    link.origin_slot,
+    String(link.target_id),
+    link.target_slot,
+  ])
+}
+
+/** Each definition's live interior links: link id to {@link linkEnds}. */
+function liveInteriorLinkEnds(
+  rootGraph: LGraph,
+): Map<string, Map<string, string>> {
+  const held = new Map<string, Map<string, string>>()
+  for (const [definitionId, subgraph] of rootGraph.subgraphs) {
+    const ends = new Map<string, string>()
+    for (const [id, link] of subgraph.links)
+      ends.set(String(id), linkEnds(link))
+    held.set(definitionId, ends)
+  }
+  return held
+}
+
+/**
+ * The document links whose live link `subgraph` already held, between the
+ * same endpoints, before this frame wrote.
+ */
+function linksHeldBefore(
+  subgraph: LGraph,
+  linksById: ReadonlyMap<string, InteriorLink>,
+  held: ReadonlyMap<string, string> | undefined,
+): Map<string, InteriorLink> {
+  const kept = new Map<string, InteriorLink>()
+  if (!held?.size) return kept
+  for (const [id, link] of linksById) {
+    const live = subgraph.links.get(toLinkId(link.id))
+    if (live && held.get(id) === linkEnds(live)) kept.set(id, link)
+  }
+  return kept
+}
+
+/**
+ * `linksById` without the links this applier built through a pairing without
+ * proof that `subgraph` still holds between the same endpoints.
+ */
+function withoutUnprovenBuilt(
+  subgraph: LGraph,
+  linksById: ReadonlyMap<string, InteriorLink>,
+  built: ReadonlyMap<string, string> | undefined,
+): Map<string, InteriorLink> {
+  const kept = new Map(linksById)
+  if (!built?.size) return kept
+  for (const id of linksById.keys()) {
+    const ends = built.get(id)
+    const live =
+      ends === undefined ? undefined : subgraph.links.get(toLinkId(Number(id)))
+    if (live && linkEnds(live) === ends) kept.delete(id)
+  }
+  return kept
 }
 
 /** Document links keyed by link id, the key {@link linkedInteriors} reads. */
@@ -6162,6 +6591,75 @@ function liveIdOfDoc(
   // A peer reusing an unclaimed live id for a different node would break the
   // contract; edits still type-check against the live node.
   return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
+}
+
+/**
+ * Whether document interior `docId` is held under its own id: recorded so, or
+ * unrecorded (an echo of this tab's own add) with a live node of `type` under
+ * that id that no recorded pairing claims.
+ */
+function keepsOwnId(
+  mapping: InteriorMapping,
+  subgraph: LGraph | undefined,
+  docId: string,
+  type: string | undefined,
+): boolean {
+  const paired = mapping.get(docId)
+  if (paired !== undefined) return String(paired) === docId
+  const liveId = unclaimedLiveId(mapping, docId)
+  return (
+    liveId !== undefined &&
+    type !== undefined &&
+    subgraph?.getNodeById(liveId)?.type === type
+  )
+}
+
+function permitsInteriorTranslation(
+  rootGraph: LGraph,
+  definitionId: string,
+  mapping: InteriorMapping,
+  docId: string,
+  liveId: string,
+  liveType: string,
+  docTypes: ReadonlyMap<string, string | undefined>,
+): boolean {
+  // LiteGraph renumbers an interior only when a node outside the definition
+  // holds its id. Without that collision, or a pairing proven by links or by
+  // the load that renumbered it, the pairing may be a guess: a count, a
+  // position, or a replacement with the seed's position and widgets.
+  if (
+    renumberedWithoutEvidence(mapping, docId) &&
+    (!heldOutsideDefinition(rootGraph, definitionId, docId) ||
+      String(
+        rootGraph.subgraphs
+          .get(definitionId)
+          ?.loadedNodeIds?.get(toNodeId(docId)),
+      ) !== liveId)
+  )
+    return false
+  const subgraph = rootGraph.subgraphs.get(definitionId)
+  for (const [otherId, type] of docTypes) {
+    if (otherId === docId || type !== liveType) continue
+    if (!keepsOwnId(mapping, subgraph, otherId, type)) return false
+  }
+  return true
+}
+
+/**
+ * Whether a node outside definition `definitionId` holds live id `id`. Node
+ * ids are unique across the root graph and every definition, so that is the
+ * collision that makes LiteGraph renumber an interior on load.
+ */
+function heldOutsideDefinition(
+  rootGraph: LGraph,
+  definitionId: string,
+  id: string,
+): boolean {
+  const nodeId = toNodeId(id)
+  if (rootGraph.getNodeById(nodeId)) return true
+  for (const [otherId, subgraph] of rootGraph.subgraphs)
+    if (otherId !== definitionId && subgraph.getNodeById(nodeId)) return true
+  return false
 }
 
 /** The document id of live interior `liveId` under `mapping`. */
