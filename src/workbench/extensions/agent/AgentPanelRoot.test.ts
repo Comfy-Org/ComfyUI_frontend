@@ -11867,7 +11867,8 @@ describe('AgentPanelRoot history', () => {
             'th-second': { response: async () => json(404, { error: 'gone' }) },
           },
         )
-        const delegate = vi.mocked(fetch).getMockImplementation()!
+        const delegate = vi.mocked(fetch).getMockImplementation()
+        assert.exists(delegate)
         vi.mocked(fetch).mockImplementation(async (input, init) => {
           if (init?.method === 'DELETE')
             return new Response(null, { status: 204 })
