@@ -10,11 +10,13 @@ import { transientReadReporting } from '@/platform/billing/composables/transient
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { onCapabilityRevision } from '@/platform/remote/ingest/capabilityRevision'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useDeploymentSelection } from '@/platform/workspace/ports/deploymentSelection'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
-function deniedOnlyForAllowance(response: BillingCapabilitiesResponse) {
+type CapabilityRead = Partial<BillingCapabilitiesResponse>
+
+function deniedOnlyForAllowance(response: CapabilityRead) {
   return (
     response.capabilities?.can_run_workflows === false &&
     response.denied_reasons?.can_run_workflows === 'free_tier_exhausted' &&
@@ -24,7 +26,7 @@ function deniedOnlyForAllowance(response: BillingCapabilitiesResponse) {
 }
 
 function remainingValidity(
-  response: BillingCapabilitiesResponse,
+  response: CapabilityRead,
   userId: string,
   workspaceId: string,
   deploymentId: string | null,
@@ -45,7 +47,8 @@ function remainingValidity(
 
 async function readCapabilities(signal: AbortSignal) {
   await nextTick()
-  if (signal.aborted) return
+  const cancelled = () => signal.aborted
+  if (cancelled()) return
   try {
     const response = await billingApi.getBillingCapabilities(signal)
     if (!signal.aborted) return response
@@ -63,7 +66,7 @@ async function readCapabilities(signal: AbortSignal) {
 export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
   const session = useCloudWebSessionStore()
   const workspace = useWorkspaceIdentity()
-  const pick = useDeploymentPickStore()
+  const selection = useDeploymentSelection()
   const { flags } = useFeatureFlags()
   const { can } = useProjectPermissions()
   const { runWorkflowsDenial, paymentRecoveryAvailable } =
@@ -86,29 +89,15 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
       can('project.queue', 'write_own') &&
       visibility.value !== 'hidden',
   )
-  const selectionReady = computed(
-    () =>
-      pick.state.phase === 'ready' &&
-      !pick.state.pickRequired &&
-      !pick.listingRefused &&
-      !pick.awaitingProjectListing &&
-      pick.noPickReason === null,
-  )
-  const target = computed(() =>
-    pick.pickedDeployment?.status === 'ready'
-      ? pick.pickedDeployment.deployment_id
-      : null,
-  )
-
   watch(
     [
-      () => eligible.value && selectionReady.value,
+      () => eligible.value && selection.ready,
       () => session.signedInUser?.id,
       () => workspace.activeWorkspaceId,
-      target,
-      () => pick.pickSource,
-      () => pick.defaultDeploymentId,
-      () => pick.pickedDeployment?.release_id,
+      () => selection.target,
+      () => selection.source,
+      () => selection.defaultId,
+      () => selection.releaseId,
       () => workspace.activeWorkspace?.role,
       () => workspace.identityGeneration,
       () => workspace.workspaceTransitionGeneration,
@@ -125,11 +114,7 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
       if (!deploymentId && !previousDeploymentId) return
 
       const controller = new AbortController()
-      let timer: ReturnType<typeof setTimeout> | undefined
-      onCleanup(() => {
-        controller.abort()
-        clearTimeout(timer)
-      })
+      onCleanup(() => controller.abort())
       const response = await readCapabilities(controller.signal)
       if (!response || controller.signal.aborted) return
       const remaining = remainingValidity(
@@ -140,10 +125,11 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
       )
       if (!(remaining > 0)) return
       allowed.value = true
-      timer = setTimeout(() => {
+      const timer = setTimeout(() => {
         allowed.value = false
         if (remaining >= 5_000) invalidate()
       }, Math.min(remaining, 3_600_000))
+      onCleanup(() => clearTimeout(timer))
     },
     { immediate: true, flush: 'sync' },
   )
