@@ -26,10 +26,12 @@ import type {
   TaxExemptionUpload,
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
 
 import TaxExemptionSection from './TaxExemptionSection.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 const i18n = createI18n({
@@ -42,6 +44,8 @@ const SECTION_TITLE = 'Tax exemptions'
 const SEND = 'Send for review'
 const RECEIVED =
   'We received your certificate. We’ll review it and update its status here.'
+const ALREADY_UNDER_REVIEW =
+  'A certificate is already under review. We’ll update its status here.'
 const CONNECTION_FAILED =
   'The upload didn’t finish. Check your connection and try again.'
 const NOT_A_PDF = 'This file isn’t a PDF. Choose a PDF instead.'
@@ -448,13 +452,69 @@ describe('TaxExemptionSection', () => {
     expect(server.pending).toEqual([PDF])
     expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
     expect(
-      useToast().toasts.filter((toast) => toast.title === RECEIVED),
-    ).toHaveLength(1)
+      useToast().toasts.map(({ kind, title }) => ({ kind, title })),
+    ).toEqual([{ kind: 'info', title: ALREADY_UNDER_REVIEW }])
     expect(
       useTelemetry()?.trackTaxExemptionSubmitted,
     ).toHaveBeenCalledExactlyOnceWith({ workspace_id: FIXTURE_WORKSPACE_ID })
     expect(useTelemetry()?.trackTaxExemptionUploadFailed).not.toHaveBeenCalled()
   })
+
+  const OTHER_TAB_FILE = 'other-tab.pdf'
+
+  it.for<{ name: string; onRecord: string; answer: () => Promise<Response> }>([
+    {
+      name: 'another tab’s file is on record and this upload never arrived',
+      onRecord: OTHER_TAB_FILE,
+      answer: () => Promise.reject(new TypeError('Failed to fetch')),
+    },
+    {
+      name: 'another tab’s file is on record and this upload got a 503',
+      onRecord: OTHER_TAB_FILE,
+      answer: async () => new Response(null, { status: 503 }),
+    },
+    {
+      name: 'this upload arrived and only its response was lost',
+      onRecord: PDF.name,
+      answer: () => Promise.reject(new TypeError('Failed to fetch')),
+    },
+  ])(
+    'says a certificate is under review, without claiming receipt, when $name',
+    async ({ onRecord, answer }) => {
+      const uploadSettles = deferred<void>()
+      let fileOnRecord: string | null = null
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation(async (_route, init) => {
+          if (init?.method === 'POST') {
+            await uploadSettles.promise
+            return answer()
+          }
+          return Response.json(
+            fileOnRecord
+              ? { ...taxExemptionBodies.under_review, file_name: fileOnRecord }
+              : taxExemptionBodies.none,
+          )
+        })
+      render(TaxExemptionSection, { global: { plugins: [i18n] } })
+
+      await sendCertificate()
+      fileOnRecord = onRecord
+      uploadSettles.resolve()
+
+      expect(await screen.findByText('Under review')).toBeInTheDocument()
+      await vi.waitFor(() =>
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull(),
+      )
+      expect(screen.getByText(onRecord)).toBeInTheDocument()
+      expect(
+        useToast().toasts.map(({ kind, title }) => ({ kind, title })),
+      ).toEqual([{ kind: 'info', title: ALREADY_UNDER_REVIEW }])
+      expect(
+        fetchApi.mock.calls.filter(([, init]) => init?.method === 'POST'),
+      ).toHaveLength(1)
+    },
+  )
 
   it('keeps Try again and claims nothing when the review state cannot be confirmed after a lost response', async () => {
     const port = fixtureTaxExemptionPort('none', {
