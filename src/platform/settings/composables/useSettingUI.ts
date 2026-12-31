@@ -37,6 +37,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   extension: 'icon-[lucide--puzzle]',
   keybinding: 'icon-[lucide--keyboard]',
   LiteGraph: 'icon-[lucide--workflow]',
+  mcp: 'icon-[lucide--plug]',
   'Mask Editor': 'icon-[lucide--pen-tool]',
   Members: 'icon-[lucide--users]',
   Other: 'icon-[lucide--ellipsis]',
@@ -259,6 +260,17 @@ export function useSettingUI(
     () => flags.userSecretsEnabled && isLoggedIn.value,
   )
 
+  const mcpPanel: SettingPanelItem = {
+    node: {
+      key: 'mcp',
+      label: 'Mcp',
+      children: [],
+    },
+    component: defineAsyncComponent(
+      () => import('@/platform/mcpSettings/components/McpSettingsPanel.vue'),
+    ),
+  }
+
   const keybindingPanel: SettingPanelItem = {
     node: {
       key: 'keybinding',
@@ -297,6 +309,7 @@ export function useSettingUI(
     creditsPanel,
     userPanel,
     ...visibleWorkspacePanels.value,
+    mcpPanel,
     keybindingPanel,
     extensionPanel,
     ...(isDesktop ? [serverConfigPanel] : []),
@@ -353,6 +366,7 @@ export function useSettingUI(
       children: [
         translateCategory(userPanel.node),
         ...coreSettingCategories.value.slice(0, 1).map(translateCategory),
+        translateCategory(mcpPanel.node),
         ...(shouldShowSecretsPanel.value
           ? [translateCategory(secretsPanel.node)]
           : []),

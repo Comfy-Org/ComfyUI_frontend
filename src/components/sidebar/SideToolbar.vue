@@ -39,7 +39,7 @@
       >
         <ComfyMenuButton v-if="!hideMenuButton" />
         <SidebarExtensionTabButton
-          v-for="tab in tabs"
+          v-for="tab in topTabs"
           :key="tab.id"
           :tab
           :tooltip-suffix="getTabTooltipSuffix(tab)"
@@ -50,9 +50,22 @@
         <SidebarTemplatesButton />
       </div>
 
-      <div ref="bottomToolbarRef" :class="cn('mt-auto', groupClasses)">
+      <div
+        ref="bottomToolbarRef"
+        data-testid="sidebar-bottom-group"
+        :class="cn('mt-auto', groupClasses)"
+      >
         <SidebarLogoutIcon v-if="userStore.isMultiUserServer" :is-small />
         <SidebarHelpCenterIcon :is-small :is-visible="!isHidden" />
+        <SidebarExtensionTabButton
+          v-for="tab in bottomTabs"
+          :key="tab.id"
+          :tab
+          :tooltip-suffix="getTabTooltipSuffix(tab)"
+          :is-small
+          :selected="tab.id === selectedTab?.id"
+          @click="onTabClick(tab)"
+        />
         <SidebarBottomPanelToggleButton
           v-if="!isCloud && !hideWorkspaceToggles"
           :is-small
@@ -179,6 +192,12 @@ const tabs = computed(() => {
     ? all.filter((tab) => visibleTabIds.includes(tab.id))
     : all
 })
+const topTabs = computed(() =>
+  tabs.value.filter((tab) => tab.placement !== 'bottom'),
+)
+const bottomTabs = computed(() =>
+  tabs.value.filter((tab) => tab.placement === 'bottom'),
+)
 const selectedTab = computed(() => workspaceStore.sidebarTab.activeSidebarTab)
 const isHidden = computed(() => canvasStore.isPickingNodes)
 

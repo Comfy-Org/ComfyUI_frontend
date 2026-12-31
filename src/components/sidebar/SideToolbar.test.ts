@@ -1,6 +1,6 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
@@ -132,6 +132,24 @@ describe('SideToolbar', () => {
     expect(
       screen.getByRole('button', { name: 'Workflows' }),
     ).toBeInTheDocument()
+  })
+
+  it('renders bottom-placed tabs in the bottom group and the rest in the top group', () => {
+    useSidebarTabStore().sidebarTabs = [
+      assetsTab,
+      { ...workflowsTab, placement: 'bottom' },
+    ]
+    renderToolbar()
+
+    const top = screen.getByTestId('sidebar-top-group')
+    const bottom = screen.getByTestId('sidebar-bottom-group')
+    expect(within(top).getByRole('button', { name: 'Assets' })).toBeVisible()
+    expect(
+      within(top).queryByRole('button', { name: 'Workflows' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(bottom).getByRole('button', { name: 'Workflows' }),
+    ).toBeVisible()
   })
 
   it('marks the toolbar as connected when forceConnected is true', () => {

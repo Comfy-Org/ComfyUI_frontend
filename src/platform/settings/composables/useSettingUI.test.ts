@@ -438,6 +438,7 @@ describe('useSettingUI', () => {
         ).toEqual([
           'user',
           'root/Comfy',
+          'mcp',
           'secrets',
           'root/LiteGraph',
           'root/Appearance',
