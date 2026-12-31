@@ -164,7 +164,7 @@ test.describe(
     const historyTest = test.extend<{
       blankSend: {
         fail: () => Promise<void>
-        visitHistory: () => Promise<void>
+        visitHistory: (action?: 'New Chat' | 'Delete') => Promise<void>
         attempts: string[]
         draft: string
       }
@@ -238,10 +238,34 @@ test.describe(
               await expect(row).toHaveAttribute('data-status', 'held')
               await expect(panel.composer).toHaveText(draft)
             },
-            visitHistory: async () => {
+            visitHistory: async (action) => {
               await panel.openChatFromHistory(title)
               await panel.expectUserMessages([previous])
-              await panel.newChatButton.click()
+              if (action === 'Delete') {
+                const url = `**/api/agent/threads/${id}`
+                await page.route(url, (route) =>
+                  route.request().method() === 'DELETE'
+                    ? route.fulfill({ status: 204 })
+                    : route.fallback(),
+                )
+                const deleted = page.waitForResponse(
+                  (response) =>
+                    response.url().endsWith('/threads/' + id) &&
+                    response.request().method() === 'DELETE',
+                )
+                await panel.chatControls
+                  .getByRole('button', { name: enMessages.agent.chatOptions })
+                  .click()
+                await page
+                  .getByRole('menuitem', {
+                    name: enMessages.g.delete,
+                    exact: true,
+                  })
+                  .click()
+                expect((await deleted).status()).toBe(204)
+              } else {
+                await panel.newChatButton.click()
+              }
               await panel.expectUserMessages([])
             },
           })
@@ -251,20 +275,23 @@ test.describe(
       },
     })
 
-    historyTest(
-      'History then New Chat after a failed blank send',
-      async ({ blankSend, agentPanel: panel }) => {
-        await blankSend.fail()
-        await blankSend.visitHistory()
-        const row = panel.root
-          .getByTestId('agent-prompt-queue')
-          .locator('[data-status]')
-        await expect(row).toHaveAttribute('data-status', 'held')
-        await expect(row).toContainText(QUEUED_PROMPT)
-        await expect(panel.composer).toHaveText(blankSend.draft)
-        expect(postedContents(blankSend.attempts)).toEqual([RUNNING_PROMPT])
-      },
-    )
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26128#discussion_r5105559804
+    for (const action of ['New Chat', 'Delete'] as const) {
+      historyTest(
+        `History then ${action} after a failed blank send`,
+        async ({ blankSend, agentPanel: panel }) => {
+          await blankSend.fail()
+          await blankSend.visitHistory(action)
+          const row = panel.root
+            .getByTestId('agent-prompt-queue')
+            .locator('[data-status]')
+          await expect(row).toHaveAttribute('data-status', 'held')
+          await expect(row).toContainText(QUEUED_PROMPT)
+          await expect(panel.composer).toHaveText(blankSend.draft)
+          expect(postedContents(blankSend.attempts)).toEqual([RUNNING_PROMPT])
+        },
+      )
+    }
 
     historyTest(
       'History then New Chat during an active blank send',
