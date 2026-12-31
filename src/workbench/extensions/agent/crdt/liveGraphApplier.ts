@@ -1776,7 +1776,7 @@ export class LiveGraphApplier {
     const origin = graph.getNodeById(toNodeId(link.origin))
     const target = graph.getNodeById(toNodeId(link.target))
     if (!origin || !target) return false
-    const targetSlot = findLiveInputSlot(
+    const targetSlot = matchedDocumentInputSlot(
       target,
       readDocSlotNames(doc, link.target, 'inputs'),
       link.targetSlot,
@@ -1825,7 +1825,7 @@ export class LiveGraphApplier {
     if (existing && !this.matchesDocumentInput(doc, key, existing)) return true
     const target = graph.getNodeById(toNodeId(link.target))
     if (!target) return false
-    const targetSlot = findLiveInputSlot(
+    const targetSlot = matchedDocumentInputSlot(
       target,
       readDocSlotNames(doc, link.target, 'inputs'),
       link.targetSlot,
@@ -1875,7 +1875,7 @@ export class LiveGraphApplier {
       !!target &&
       toNodeId(link.target) === target.id &&
       live.target_slot ===
-        findLiveInputSlot(
+        matchedDocumentInputSlot(
           target,
           readDocSlotNames(doc, link.target, 'inputs'),
           link.targetSlot,

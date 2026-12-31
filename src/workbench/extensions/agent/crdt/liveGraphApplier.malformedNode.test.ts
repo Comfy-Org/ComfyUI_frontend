@@ -646,6 +646,48 @@ describe('LiveGraphApplier unnamed slots in a user workflow', () => {
     expect(origins).toEqual([null, toNodeId(1)])
   })
 
+  // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5107618246
+  describe('reload repair resolves an empty-named input after an unnamed one as connect does', () => {
+    function shiftedUnnamedSetup() {
+      const ctx = setup({
+        nodes: [
+          { id: 1, type: 'TestSource', pos: [0, 0], size: [100, 50] },
+          { id: 2, type: 'TestSource', pos: [0, 100], size: [100, 50] },
+          {
+            id: NODE_ID,
+            type: 'Anything Everywhere',
+            pos: [400, 0],
+            size: [200, 100],
+            inputs: [{ link: null }, { name: '', type: '*', link: 31 }],
+          },
+        ],
+        links: [[31, 1, 0, NODE_ID, 1, '*']],
+      })
+      ctx.applyCollected()
+      return ctx
+    }
+
+    it('counts the document link as present on its bound input', () => {
+      const { doc, applier } = shiftedUnnamedSetup()
+
+      expect(applier.documentLinkIsPresent(doc, '31')).toBe(true)
+      expect(applier.documentLinkInputHeldLiveOnly(doc, '31')).toBe(false)
+    })
+
+    it('keeps a live-only wire on the bound input', () => {
+      const { graph, doc, applier } = shiftedUnnamedSetup()
+      const node = graph.getNodeById(toNodeId(NODE_ID))
+      const other = graph.getNodeById(toNodeId(2))
+      assert(node && other)
+      node.disconnectInput(1)
+      other.connect(0, node, 1)
+      expect(node.inputs[1].link).not.toBeNull()
+      expect(node.inputs[1].link).not.toBe(31)
+
+      expect(applier.documentLinkInputHeldLiveOnly(doc, '31')).toBe(true)
+    })
+  })
+
   // Raised in https://github.com/Comfy-Org/ComfyUI_frontend/pull/26085#discussion_r5059431166
   it('asks about a held link by the input it lands on, not only its empty name', () => {
     const graph = new LGraph()
