@@ -1085,7 +1085,11 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       contentHeight.value = message.height
     else if (message.type === 'limit-shown') isLimitShown.value = message.shown
     else if (message.type === 'build-started') startBuild(message)
-    else if (message.type === 'dismiss' && followsBuild.value) dismiss()
+    else if (
+      message.type === 'dismiss' &&
+      (followsBuild.value || session.value?.request.canvas)
+    )
+      dismiss()
     else follow(message)
   }
 

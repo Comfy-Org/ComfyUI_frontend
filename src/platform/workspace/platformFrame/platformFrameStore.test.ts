@@ -920,7 +920,18 @@ describe('following a build after the dialog closes', () => {
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
   })
 
-  it('ignores Keep working from a frame that follows no build', () => {
+  it('returns to the canvas from the new build in Run on', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', canvas: 'empty' }, 'run_on_row')
+    store.attach(frame)
+
+    receive({ type: 'dismiss' }, frame)
+
+    expect(store.session).toBeNull()
+  })
+
+  it('ignores Keep working from an update that follows no build', () => {
     const store = usePlatformFrameStore()
     const { frame } = framedWindow()
     store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
