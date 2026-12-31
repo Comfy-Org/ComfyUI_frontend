@@ -10,10 +10,7 @@ import type {
   AgentRunModePreference,
   AgentRunModeValue,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import {
-  agentStorageScope,
-  settledAgentStorageScope,
-} from '@/workbench/extensions/agent/utils/agentStorageScope'
+import { settledAgentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 export type { AgentRunModeValue } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   AgentApiError,
@@ -36,26 +33,32 @@ function parsePreference(value: string | null): AgentRunModePreference {
   }
 }
 
+function readPreference(key: string | null): AgentRunModePreference {
+  return key === null
+    ? DEFAULT_PREFERENCE
+    : parsePreference(safeLocalStorage.getItem(key))
+}
+
 export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   const api = createAgentRestClient()
   clearLegacyAgentStorage()
-  const storageKey = computed(() =>
-    StorageKeys.agentRunModePreference(agentStorageScope()),
-  )
-  const preference = shallowRef(
-    parsePreference(safeLocalStorage.getItem(storageKey.value)),
-  )
+  const storageKey = computed(() => {
+    const owner = settledAgentStorageScope()
+    return owner === null ? null : StorageKeys.agentRunModePreference(owner)
+  })
+  const preference = shallowRef(readPreference(storageKey.value))
   let syncRevision = 0
   watch(
     storageKey,
     (key) => {
       syncRevision++
-      preference.value = parsePreference(safeLocalStorage.getItem(key))
+      preference.value = readPreference(key)
     },
     { flush: 'sync' },
   )
   useEventListener(window, 'storage', (event) => {
     if (!safeLocalStorage.isStorageArea(event.storageArea)) return
+    if (storageKey.value === null) return
     if (event.key !== null && event.key !== storageKey.value) return
     syncRevision++
     preference.value = parsePreference(event.newValue)
@@ -69,6 +72,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
 
   function apply(nextPreference: AgentRunModePreference): void {
     preference.value = nextPreference
+    if (storageKey.value === null) return
     safeLocalStorage.setItem(storageKey.value, JSON.stringify(nextPreference))
   }
 
@@ -123,6 +127,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
       if (!(error instanceof AgentApiError && error.status === 404)) throw error
       applySaved(next)
     }
+    if (owner === null) await load()
   }
 
   return { mode, creditLimit, load, save, onUserSaved: userSaved.on }

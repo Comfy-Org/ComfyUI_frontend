@@ -21,13 +21,19 @@ export function agentStorageScope(): string {
   )
 }
 
-function isWorkspaceLookupSettled(): boolean {
-  const { initState } = useTeamWorkspaceStore()
-  if (initState === 'loading') return false
-  return initState === 'ready' || agentSettingsCredentialRail() !== 'api_key'
+function isWorkspaceBoundRail(): boolean {
+  const rail = agentSettingsCredentialRail()
+  return rail === 'api_key' || rail === 'desktop_host'
 }
 
-/** The agent storage scope, or null until the workspace lookup that decides it has settled; an API key waits for a resolved workspace. */
+function isWorkspaceLookupSettled(): boolean {
+  const store = useTeamWorkspaceStore()
+  if (store.initState === 'loading') return false
+  if (!isWorkspaceBoundRail()) return true
+  return store.initState === 'ready' && store.activeWorkspaceId !== null
+}
+
+/** The agent storage scope, or null until the workspace lookup that decides it has settled; API-key and Desktop host credentials wait for an active workspace. */
 export function settledAgentStorageScope(): string | null {
   return isWorkspaceLookupSettled() ? agentStorageScope() : null
 }

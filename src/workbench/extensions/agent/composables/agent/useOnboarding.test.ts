@@ -247,7 +247,7 @@ describe('useOnboarding', () => {
   it('carries an API-key team flag onto that team and keeps it seen there', async () => {
     setStorageAccountSubject('user-a')
     localStorage.setItem('Comfy.AgentPanel.onboarded.user-a.ws-team', 'true')
-    await initializeApiKeyTeamWorkspace('ws-team')
+    await initializeApiKeyTeamWorkspace('ws-team', 'user-a')
 
     adoptUserScopedAgentFlags('user-a', 'ws-team', agentStorageScope())
 

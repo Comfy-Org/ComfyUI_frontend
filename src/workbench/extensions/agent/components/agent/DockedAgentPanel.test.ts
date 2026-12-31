@@ -215,7 +215,7 @@ describe('DockedAgentPanel', () => {
     renderPanel()
     await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledOnce())
 
-    await initializeApiKeyTeamWorkspace('ws-team')
+    await initializeApiKeyTeamWorkspace('ws-team', 'user-1')
     completeFirstLoad(jsonResponse(200, { mode: 'auto', credit_limit: null }))
 
     const runMode = useAgentRunModeStore()

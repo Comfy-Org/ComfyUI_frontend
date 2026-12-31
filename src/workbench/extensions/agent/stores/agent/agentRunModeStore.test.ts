@@ -9,7 +9,10 @@ import {
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { initializeApiKeyTeamWorkspace } from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
+import {
+  initializeApiKeyTeamWorkspace,
+  signInWithApiKey,
+} from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
@@ -194,7 +197,7 @@ describe('agentRunModeStore', () => {
     const store = useAgentRunModeStore()
     expect(store.mode).toBe('ask_approval')
 
-    await initializeApiKeyTeamWorkspace('ws-team')
+    await initializeApiKeyTeamWorkspace('ws-team', 'user-1')
     await store.save('auto', null)
 
     expect(JSON.parse(localStorage.getItem(personalKey) ?? 'null')).toEqual({
@@ -384,8 +387,10 @@ describe('agentRunModeStore', () => {
   })
 
   it('does not file a load that resolves during the workspace lookup under the personal scope', async () => {
+    signInWithApiKey('user-1')
+    const personalKey = StorageKeys.agentRunModePreference('user-1:personal')
     localStorage.setItem(
-      STORAGE_KEY,
+      personalKey,
       JSON.stringify({ mode: 'ask_approval', credit_limit: null }),
     )
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
@@ -400,8 +405,9 @@ describe('agentRunModeStore', () => {
     void useTeamWorkspaceStore().initialize()
     await load
 
+    expect(workspaceApi.getCurrentWorkspace).toHaveBeenCalled()
     expect(store.mode).toBe('ask_approval')
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
+    expect(JSON.parse(localStorage.getItem(personalKey) ?? 'null')).toEqual({
       mode: 'ask_approval',
       credit_limit: null,
     })
@@ -430,6 +436,63 @@ describe('agentRunModeStore', () => {
       })
     },
   )
+
+  it.for([
+    { rail: 'api_key', initState: 'uninitialized' },
+    { rail: 'api_key', initState: 'error' },
+    { rail: 'desktop_host', initState: 'ready' },
+    { rail: 'desktop_host', initState: 'error' },
+  ] as const)(
+    'neither shows nor stores the personal run mode for a $rail session while the workspace lookup is $initState without an active workspace',
+    async ({ rail, initState }) => {
+      vi.mocked(agentSettingsCredentialRail).mockReturnValue(rail)
+      useTeamWorkspaceStore().initState = initState
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ mode: 'auto', credit_limit: null }),
+      )
+      vi.mocked(api.fetchApi).mockResolvedValue(
+        jsonResponse(404, { error: 'not found' }),
+      )
+      const store = useAgentRunModeStore()
+
+      expect(store.mode).toBe('ask_approval')
+      await store.save('ask_approval', null)
+
+      expect(store.mode).toBe('ask_approval')
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
+        mode: 'auto',
+        credit_limit: null,
+      })
+    },
+  )
+
+  it('shows an API-key save made before the workspace resolves once a load that read the older mode settles', async () => {
+    vi.mocked(agentSettingsCredentialRail).mockReturnValue('api_key')
+    let completePut!: (response: Response) => void
+    vi.mocked(api.fetchApi)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          completePut = resolve
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, { mode: 'ask_approval', credit_limit: null }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, { mode: 'auto', credit_limit: null }),
+      )
+    const store = useAgentRunModeStore()
+
+    const save = store.save('auto', null)
+    await initializeApiKeyTeamWorkspace('ws-team', 'user-1')
+    await store.load()
+    expect(store.mode).toBe('ask_approval')
+    completePut(jsonResponse(200, { mode: 'auto', credit_limit: null }))
+    await save
+
+    expect(store.mode).toBe('auto')
+  })
 
   it('sends an API-key save made before the workspace lookup settles without filing it under the personal scope', async () => {
     vi.mocked(agentSettingsCredentialRail).mockReturnValue('api_key')

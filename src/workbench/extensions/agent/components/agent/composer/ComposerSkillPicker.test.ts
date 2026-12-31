@@ -30,6 +30,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isCloud
   },
 }))
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })

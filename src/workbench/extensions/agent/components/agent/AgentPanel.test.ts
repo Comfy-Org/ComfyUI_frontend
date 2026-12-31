@@ -17,6 +17,7 @@ vi.hoisted(() => {
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
