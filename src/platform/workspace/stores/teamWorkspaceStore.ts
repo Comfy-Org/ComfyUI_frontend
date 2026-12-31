@@ -249,6 +249,7 @@ function reportSsoLanding(
 
 const MAX_INIT_RETRIES = 3
 const BASE_RETRY_DELAY_MS = 1000
+const MAX_UNREACHABLE_RETRY_DELAY_MS = 5 * 60 * 1000
 const INIT_READ_WITHOUT_STATUS_RETRY = { skipStatusRetry: true }
 
 const MAX_SESSION_REVOKED_RETRIES = 1
@@ -256,9 +257,10 @@ const MAX_SESSION_REVOKED_RETRIES = 1
 function initRetryDelay(
   error: unknown,
   attempt: number,
+  maxRetries: number,
   sessionRevokedRetries: number,
 ): number | null {
-  if (attempt >= MAX_INIT_RETRIES) return null
+  if (attempt >= maxRetries) return null
   if (isAccountScheduledForDeletion(error)) return null
   if (!(error instanceof SessionRevokedError)) {
     return BASE_RETRY_DELAY_MS * Math.pow(2, attempt)
@@ -266,6 +268,21 @@ function initRetryDelay(
   if (error.code === 'TOKEN_REVOKED') return null
   if (sessionRevokedRetries >= MAX_SESSION_REVOKED_RETRIES) return null
   return BASE_RETRY_DELAY_MS
+}
+
+function isServerOrNetworkFailure(error: unknown): boolean {
+  return (
+    error instanceof WorkspaceApiError &&
+    !(error instanceof NoWorkspaceAccessError) &&
+    (error.status === undefined || error.status >= 500)
+  )
+}
+
+function unreachableRetryDelay(retriesSoFar: number): number {
+  return Math.min(
+    BASE_RETRY_DELAY_MS * Math.pow(2, MAX_INIT_RETRIES + retriesSoFar),
+    MAX_UNREACHABLE_RETRY_DELAY_MS,
+  )
 }
 
 export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
@@ -288,6 +305,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   let initializationPromise: Promise<void> | null = null
   let openCloudRecovery: OpenCloudRecovery | null = null
   let hostChangedWhileLoading = false
+  let unreachableRetryTimer: ReturnType<typeof setTimeout> | undefined
+  let unreachableRetries = 0
   let pendingWorkspaceSwitch: Promise<false | void> | null = null
 
   function isStaleIdentity(generation: number): boolean {
@@ -454,14 +473,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     }
   }
 
-  /**
-   * Initialize the workspace store.
-   * Fetches workspaces and resolves the active workspace from session/localStorage.
-   * Delegates token management to workspaceAuthStore.
-   * Retries on transient failures with exponential backoff.
-   * Call once on app boot.
-   */
-  async function performInitialization(): Promise<void> {
+  async function performInitialization(maxRetries: number): Promise<void> {
     const generation = identityGeneration.value
     initState.value = 'loading'
     isFetchingWorkspaces.value = true
@@ -489,7 +501,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     const tabWorkspaceId = workspaceAuthStore.bootTabWorkspaceId
 
     let sessionRevokedRetries = 0
-    for (let attempt = 0; attempt <= MAX_INIT_RETRIES; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
       let failure: unknown
       try {
         if (isDesktopHostSignedIn()) {
@@ -593,7 +605,12 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
         failure.status !== 408 &&
         failure.status !== 429
 
-      const delay = initRetryDelay(failure, attempt, sessionRevokedRetries)
+      const delay = initRetryDelay(
+        failure,
+        attempt,
+        maxRetries,
+        sessionRevokedRetries,
+      )
       if (
         isNoWorkspacesError ||
         isPermanentCredentialError ||
@@ -611,7 +628,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
       const errorMessage =
         failure instanceof Error ? failure.message : String(failure)
       console.warn(
-        `[teamWorkspaceStore] Init failed (attempt ${attempt + 1}/${MAX_INIT_RETRIES + 1}), retrying in ${delay}ms: ${errorMessage}`,
+        `[teamWorkspaceStore] Init failed (attempt ${attempt + 1}/${maxRetries + 1}), retrying in ${delay}ms: ${errorMessage}`,
       )
       await new Promise((resolve) => setTimeout(resolve, delay))
       if (isStaleIdentity(generation)) return
@@ -629,27 +646,64 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     openCloudRecovery = null
   }
 
-  function initialize(): Promise<void> {
+  function cancelUnreachableRetry(): void {
+    clearTimeout(unreachableRetryTimer)
+    unreachableRetryTimer = undefined
+  }
+
+  function scheduleUnreachableRetry(failure: unknown): void {
+    if (isCloud || !isDesktopHostSignedIn()) return
+    if (!isServerOrNetworkFailure(failure)) return
+    if (unreachableRetries === 0) {
+      reportError(failure, {
+        errorType: 'error_loading_workspaces_retrying_until_reachable',
+        surface: 'workspace',
+      })
+    }
+    const delay = unreachableRetryDelay(unreachableRetries)
+    unreachableRetries++
+    console.warn(
+      `[teamWorkspaceStore] Workspaces unreachable, loading again in ${delay}ms`,
+    )
+    unreachableRetryTimer = setTimeout(() => {
+      unreachableRetryTimer = undefined
+      startInitialization(0).catch(() => undefined)
+    }, delay)
+  }
+
+  function startInitialization(maxRetries: number): Promise<void> {
     if (initializationPromise) return initializationPromise
     if (initState.value !== 'uninitialized' && initState.value !== 'error') {
       return Promise.resolve()
     }
 
-    const promise = performInitialization()
+    cancelUnreachableRetry()
+    const promise = performInitialization(maxRetries)
     initializationPromise = promise
     void promise.then(
       () => {
         if (initializationPromise !== promise) return
         initializationPromise = null
         hostChangedWhileLoading = false
+        unreachableRetries = 0
       },
-      () => {
+      (failure: unknown) => {
         if (initializationPromise !== promise) return
         initializationPromise = null
-        retryIfHostChangedWhileLoading()
+        if (!retryIfHostChangedWhileLoading()) {
+          scheduleUnreachableRetry(failure)
+        }
       },
     )
     return promise
+  }
+
+  /**
+   * Loads the workspaces and picks the active one, retrying transient failures.
+   * On a Desktop host page, a server or network failure keeps retrying until the list loads.
+   */
+  function initialize(): Promise<void> {
+    return startInitialization(MAX_INIT_RETRIES)
   }
 
   /**
@@ -1284,15 +1338,19 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
   }
 
   watch(desktopHostUser, (hostUser) => {
-    if (!hostUser) return
+    if (!hostUser) {
+      cancelUnreachableRetry()
+      return
+    }
     if (initState.value === 'loading') hostChangedWhileLoading = true
     if (initState.value === 'error') retryInitializationForHost()
   })
 
-  function retryIfHostChangedWhileLoading(): void {
+  function retryIfHostChangedWhileLoading(): boolean {
     const retry = hostChangedWhileLoading && desktopHostUser.value !== null
     hostChangedWhileLoading = false
     if (retry) retryInitializationForHost()
+    return retry
   }
 
   watch(
@@ -1316,6 +1374,8 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     initializationPromise = null
     openCloudRecovery = null
     hostChangedWhileLoading = false
+    cancelUnreachableRetry()
+    unreachableRetries = 0
     initState.value = 'uninitialized'
     workspaces.value = []
     serverRefusesCreation.value = false

@@ -3325,6 +3325,127 @@ describe('useTeamWorkspaceStore', () => {
       expect(store.initState).toBe('error')
     })
 
+    describe('when the workspace list is unreachable', () => {
+      const TWO_HOURS_MS = 2 * 60 * 60 * 1000
+      const FIVE_MINUTES_MS = 5 * 60 * 1000
+      const QUICK_TRIES_MS = 1000 + 2000 + 4000
+
+      function listFailingUntilRecovered(failure: Error) {
+        const outage = { recovered: false, callTimes: [] as number[] }
+        mockWorkspaceApi.list.mockImplementation(async () => {
+          outage.callTimes.push(Date.now())
+          if (!outage.recovered) throw failure
+          return { workspaces: [mockPersonalWorkspace, mockTeamWorkspace] }
+        })
+        return outage
+      }
+
+      beforeEach(() => {
+        vi.mocked(reportError).mockImplementation(() => undefined)
+      })
+
+      it.for([
+        {
+          failure: 'a 503',
+          error: new mockWorkspaceApiError('Service Unavailable', 503),
+        },
+        {
+          failure: 'no response',
+          error: new mockWorkspaceApiError('Network Error'),
+        },
+      ])(
+        'keeps loading at most five minutes apart through a two-hour outage of $failure, and is ready within five minutes of recovery',
+        async ({ error }) => {
+          const outage = listFailingUntilRecovered(error)
+          const store = useTeamWorkspaceStore()
+          void store.initialize().catch(() => undefined)
+          const outageEnd = Date.now() + TWO_HOURS_MS
+
+          await vi.advanceTimersByTimeAsync(TWO_HOURS_MS)
+
+          expect(store.initState).not.toBe('ready')
+          const gaps = outage.callTimes
+            .slice(1)
+            .map((time, i) => time - outage.callTimes[i])
+          expect(Math.max(...gaps)).toBeLessThanOrEqual(FIVE_MINUTES_MS)
+          expect(
+            outageEnd - outage.callTimes[outage.callTimes.length - 1],
+          ).toBeLessThanOrEqual(FIVE_MINUTES_MS)
+          expect(reportError).toHaveBeenCalledOnce()
+
+          outage.recovered = true
+          await vi.advanceTimersByTimeAsync(FIVE_MINUTES_MS)
+
+          expect(store.initState).toBe('ready')
+          expect(store.activeWorkspaceId).toBe(mockTeamWorkspace.id)
+        },
+      )
+
+      it.for([401, 403, 404])(
+        'stops after its quick tries when the list answers %i',
+        async (status) => {
+          mockWorkspaceApi.list.mockRejectedValue(
+            new mockWorkspaceApiError('Refused', status),
+          )
+          const store = useTeamWorkspaceStore()
+          void store.initialize().catch(() => undefined)
+          await vi.advanceTimersByTimeAsync(QUICK_TRIES_MS)
+          expect(store.initState).toBe('error')
+          mockWorkspaceApi.list.mockClear()
+
+          await vi.advanceTimersByTimeAsync(TWO_HOURS_MS)
+
+          expect(mockWorkspaceApi.list).not.toHaveBeenCalled()
+          expect(store.initState).toBe('error')
+        },
+      )
+
+      it.for([
+        {
+          event: 'a host push',
+          state: hostOn(mockTeamWorkspace.id),
+          loads: 1,
+          initState: 'ready',
+        },
+        {
+          event: 'a sign-out',
+          state: { status: 'signed_out' } as const,
+          loads: 0,
+          initState: 'error',
+        },
+      ])(
+        '$event during the outage replaces the pending retry, one load at a time',
+        async ({ state, loads, initState }) => {
+          const outage = listFailingUntilRecovered(
+            new mockWorkspaceApiError('Service Unavailable', 503),
+          )
+          let inFlight = 0
+          let mostInFlight = 0
+          const listFromOutage = mockWorkspaceApi.list.getMockImplementation()
+          mockWorkspaceApi.list.mockImplementation(async () => {
+            mostInFlight = Math.max(mostInFlight, ++inFlight)
+            try {
+              return await listFromOutage?.()
+            } finally {
+              inFlight--
+            }
+          })
+          const store = useTeamWorkspaceStore()
+          void store.initialize().catch(() => undefined)
+          await vi.advanceTimersByTimeAsync(QUICK_TRIES_MS)
+          const callsBeforeEvent = outage.callTimes.length
+
+          outage.recovered = true
+          pushHostState(state)
+          await vi.advanceTimersByTimeAsync(TWO_HOURS_MS)
+
+          expect(outage.callTimes.length - callsBeforeEvent).toBe(loads)
+          expect(mostInFlight).toBe(1)
+          expect(store.initState).toBe(initState)
+        },
+      )
+    })
+
     it('switches through Desktop without a reload or token exchange', async () => {
       const store = useTeamWorkspaceStore()
       await store.initialize()
