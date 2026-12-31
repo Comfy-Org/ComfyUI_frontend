@@ -83,6 +83,14 @@ function select(id: string | null, defaultId = 'dep-2') {
   )
 }
 
+function activateWorkspace(id: string) {
+  Object.assign(useTeamWorkspaceStore(), {
+    workspaceId: id,
+    activeWorkspaceId: id,
+    activeWorkspace: { id, type: 'personal', role: 'owner' },
+  })
+}
+
 function setAllowance(remaining: number) {
   useRemoteConfigStore().acceptConfig(
     { free_tier_balance: { allowance: 5, used: 5 - remaining, remaining } },
@@ -122,10 +130,7 @@ describe('Run on a Free deployment', () => {
     cloud.enabled = true
     vi.stubEnv('VITE_DEPLOYMENT_RUN_ELIGIBILITY', 'true')
     vi.mocked(useFeatureFlags().flags).customDeploymentsEditorEnabled = true
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-1',
-      activeWorkspace: { id: 'ws-1', type: 'personal', role: 'owner' },
-    })
+    activateWorkspace('ws-1')
     signIn('user-1')
     select('dep-1')
     setSubscription(true)
@@ -307,7 +312,7 @@ describe('Run on a Free deployment', () => {
 
   it('aborts the old workspace read and waits for a new selection', async () => {
     const { billing, resolve } = await startWithPendingRead()
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' })
+    activateWorkspace('ws-2')
     await vi.advanceTimersByTimeAsync(0)
     expect(useDeploymentPickStore().state.phase).toBe('idle')
     expect(read).toHaveBeenCalledOnce()
