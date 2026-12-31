@@ -46,6 +46,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   watch(
     storageKey,
     (key) => {
+      syncRevision++
       preference.value = parsePreference(safeLocalStorage.getItem(key))
     },
     { flush: 'sync' },

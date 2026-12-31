@@ -292,6 +292,65 @@ describe('agentRunModeStore', () => {
     },
   )
 
+  it.for([
+    { operation: 'load', run: (store) => store.load() },
+    { operation: 'save', run: (store) => store.save('auto', null) },
+  ] satisfies {
+    operation: string
+    run: (store: ReturnType<typeof useAgentRunModeStore>) => Promise<void>
+  }[])(
+    'keeps another tab disarming the account while this tab was away during an in-flight $operation',
+    async ({ run }) => {
+      distribution.isCloud = true
+      setStorageAccountSubject('user-1')
+      onTestFinished(() => {
+        distribution.isCloud = false
+        setStorageAccountSubject(undefined)
+      })
+      const ownKey = StorageKeys.agentRunModePreference('user-1:personal')
+      localStorage.setItem(
+        ownKey,
+        JSON.stringify({ mode: 'auto', credit_limit: null }),
+      )
+      let complete!: (response: Response) => void
+      vi.mocked(api.fetchApi).mockReturnValue(
+        new Promise((resolve) => {
+          complete = resolve
+        }),
+      )
+      const store = useAgentRunModeStore()
+      const saved = vi.fn()
+      store.onUserSaved(saved)
+      const pending = run(store)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalled())
+
+      setStorageAccountSubject('user-2')
+      const newValue = JSON.stringify({
+        mode: 'ask_approval',
+        credit_limit: null,
+      })
+      localStorage.setItem(ownKey, newValue)
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: ownKey,
+          newValue,
+          storageArea: localStorage,
+        }),
+      )
+      setStorageAccountSubject('user-1')
+      complete(jsonResponse(200, { mode: 'auto', credit_limit: null }))
+      await pending
+      await nextTick()
+
+      expect(store.mode).toBe('ask_approval')
+      expect(JSON.parse(localStorage.getItem(ownKey) ?? 'null')).toEqual({
+        mode: 'ask_approval',
+        credit_limit: null,
+      })
+      expect(saved).not.toHaveBeenCalled()
+    },
+  )
+
   it('stores the latest of two saves that apply in the same tick', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       jsonResponse(404, { error: 'not found' }),
