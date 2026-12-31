@@ -464,17 +464,17 @@ describe('TaxExemptionSection', () => {
 
   it.for<{ name: string; onRecord: string; answer: () => Promise<Response> }>([
     {
-      name: 'another tab’s file is on record, own upload never arrived',
+      name: 'upload never arrived, other file stored',
       onRecord: OTHER_TAB_FILE,
       answer: () => Promise.reject(new TypeError('Failed to fetch')),
     },
     {
-      name: 'another tab’s file is on record, own upload got a 503',
+      name: 'upload got a 503, other file stored',
       onRecord: OTHER_TAB_FILE,
       answer: async () => new Response(null, { status: 503 }),
     },
     {
-      name: 'own upload arrived, only its response was lost',
+      name: 'upload stored, response lost',
       onRecord: PDF.name,
       answer: () => Promise.reject(new TypeError('Failed to fetch')),
     },
