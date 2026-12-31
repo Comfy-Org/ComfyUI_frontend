@@ -185,3 +185,51 @@ describe('dialogService dialog options', () => {
     expect(args.dialogComponentProps?.size).toBe('fit')
   })
 })
+
+describe('dialogService error dialog extension hint', () => {
+  function shownExtensionFile(stack: string) {
+    const error = new Error('User not authenticated')
+    error.stack = stack
+    useDialogService().showErrorDialog(error)
+    const calls = vi.mocked(useDialogStore().showDialog).mock.calls
+    const [args] = calls[calls.length - 1]
+    const props = args.props as { error: { extensionFile?: string } }
+    return props.error.extensionFile
+  }
+
+  it('does not blame an extension that only wraps the core call that threw', () => {
+    expect(
+      shownExtensionFile(
+        [
+          'Error: User not authenticated',
+          '    at ComfyApp.queuePrompt (http://127.0.0.1:8188/assets/index-abc.js:10:20)',
+          '    at async app.queuePrompt (http://127.0.0.1:8188/extensions/cg-use-everywhere/use_everywhere.js:42:7)',
+          '    at async app.queuePrompt (http://127.0.0.1:8188/extensions/rgthree-comfy/rgthree.js:99:3)',
+        ].join('\n'),
+      ),
+    ).toBeUndefined()
+  })
+
+  it('names the extension script the error was thrown from', () => {
+    expect(
+      shownExtensionFile(
+        [
+          'TypeError: x is undefined',
+          '    at onExecuted (http://127.0.0.1:8188/extensions/rgthree-comfy/rgthree.js:99:3)',
+          '    at ComfyApp.run (http://127.0.0.1:8188/assets/index-abc.js:10:20)',
+        ].join('\n'),
+      ),
+    ).toBe('/extensions/rgthree-comfy/rgthree.js')
+  })
+
+  it('reads the throwing frame from a Firefox stack', () => {
+    expect(
+      shownExtensionFile(
+        [
+          'onExecuted@http://127.0.0.1:8188/extensions/my-pack/widgets.js:5:9',
+          'run@http://127.0.0.1:8188/assets/index-abc.js:10:20',
+        ].join('\n'),
+      ),
+    ).toBe('/extensions/my-pack/widgets.js')
+  })
+})
