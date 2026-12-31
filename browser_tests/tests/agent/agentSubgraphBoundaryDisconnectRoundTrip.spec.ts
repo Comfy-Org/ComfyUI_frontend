@@ -507,7 +507,7 @@ test.describe(
       const gone = new Set([TEXT_LINK_ID, BOUNDARY_LINK_ID, PASS_LINK_ID])
       dropLinks(definitionOf(saved), new Set([PASS_LINK_ID]))
       const disconnected = {
-        ...unfed(unfed(CONNECTED, 'seed_out'), 'text_out'),
+        ...unfed(unfed(unfed(CONNECTED, 'seed_out'), 'text_out'), 'latent_out'),
         primitive: { ...CONNECTED.primitive, links: 1 },
         text: [],
         promptLinked: false,
@@ -528,13 +528,19 @@ test.describe(
         const edited = structuredClone(replacement)
         edited.inputs!.find((input) => input.name === 'text')!.name = 'renamed'
         edited.outputs![SEED_OUT].type = '*'
+        // Only the second frame removes this independent cable.
+        dropLinks(edited as unknown as Definition, new Set([LATENT_LINK_ID]))
         tab.socket.send(host.seedDefinition(edited))
         await expect
           .poll(async () => {
             const state = await boundaryState(tab.page)
-            return [state.promptLinked, state.origins.seed_out]
+            return [
+              state.promptLinked,
+              state.origins.seed_out,
+              state.origins.latent_out,
+            ]
           })
-          .toEqual([true, 'PrimitiveNode'])
+          .toEqual([true, 'PrimitiveNode', null])
         const removed = structuredClone(edited)
         dropLinks(removed as unknown as Definition, gone)
         tab.socket.send(host.seedDefinition(removed))
