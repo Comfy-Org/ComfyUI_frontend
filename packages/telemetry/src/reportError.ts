@@ -373,11 +373,32 @@ function withBrowserLevel(
   if (cause !== BROWSER_OUT_OF_MEMORY) return options
   return { ...options, level: 'warning' }
 }
+/**
+ * A promise rejected with no reason (Firefox does this for some failed chunk
+ * imports) carries no message or stack, so Sentry would open a separate
+ * "Error: undefined" issue per caller. Group them in one issue and tag them so
+ * every sink can find them; error_type still names the caller.
+ */
+const EMPTY_REJECTION_FINGERPRINT = ['empty-rejection']
+function withEmptyRejectionGrouping(
+  cause: unknown,
+  options: ReportErrorOptions,
+): ReportErrorOptions {
+  if (cause !== undefined && cause !== null) return options
+  return {
+    ...options,
+    tags: { ...options.tags, empty_rejection: true },
+    fingerprint: options.fingerprint ?? EMPTY_REJECTION_FINGERPRINT,
+  }
+}
 export function reportError(
   cause: unknown,
   reportOptions: ReportErrorOptions,
 ): void {
-  const options = withBrowserLevel(cause, reportOptions)
+  const options = withEmptyRejectionGrouping(
+    cause,
+    withBrowserLevel(cause, reportOptions),
+  )
   try {
     if (cause instanceof Error && reportedErrors.has(cause)) return
     if (dispatching) {
