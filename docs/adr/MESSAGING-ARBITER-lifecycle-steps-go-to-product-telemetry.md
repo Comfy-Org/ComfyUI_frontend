@@ -23,8 +23,11 @@ and before retiring Customer.io in-app messages.
   `message_id`, `message_version`, `kind`, `attempt_id` and an optional
   `reason`.
 - Only `shown` and the ending kinds are sent. `eligible` is skipped: it is
-  recorded once per attempt, and every attempt already sends `shown` or a
-  refusal, so it would add one event per attempt without a new answer.
+  recorded once per attempt and would add one event per attempt. Most attempts
+  already send `shown` or a refusal; the rest end as `suppressed` (the caller
+  withdrew) or `deferred` with `render_timeout`, and a page closed between the
+  claim and the render sends nothing. So without `eligible` the number of
+  attempts cannot be fully rebuilt from the data.
 - A slot refusal arrives as `collision` (`reason: slot_held`, another message
   holds the slot) or `deferred` (`budget_used`, `budget_unreadable`,
   `slot_error`; `budget_used` is what a same-day reload gets). `suppressed`
@@ -34,8 +37,9 @@ and before retiring Customer.io in-app messages.
   other `app:` event such as `app:version_update_surface_shown`: the signed-in
   user once identified, otherwise its anonymous ID. The event is not
   anonymous; it adds no identifier beyond what the session already has.
-- With no telemetry registered the step is still recorded; sending never
-  changes delivery.
+- With no telemetry dispatcher registered, the step only updates the
+  in-memory attempt tracker. Nothing queues it, so the analytics event is
+  lost. Sending never changes delivery.
 
 ## Alternatives considered
 
@@ -53,8 +57,9 @@ Customer.io decision:
 
 - Some `shown` attempts have no ending. Endings come from dismiss, a change of
   the wanted message, or the gate stopping; closing or reloading the tab runs
-  none of these and nothing listens for `pagehide`. `shown` without an ending
-  means the page was left while the message was open.
+  none of these and nothing listens for `pagehide`. A `shown` without an
+  ending means either the message is still open or the page was left while it
+  was open; the data cannot tell these apart.
 - Local coverage is the Desktop host only. The host sink registers only inside
   Desktop with telemetry enabled; ComfyUI in a normal browser sends nothing.
   Floating surveys are eligible only on nightly localhost builds, so they are
