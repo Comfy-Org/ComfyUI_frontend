@@ -95,6 +95,21 @@ describe('useLocalMcpStore', () => {
     })
   })
 
+  it('tracks why Desktop could not provide the MCP tools', () => {
+    const store = useLocalMcpStore()
+    store.trackDesktopToolsFailed('unavailable')
+    store.trackDesktopToolsFailed('rejected')
+
+    expect(trackLocalMcpEvent).toHaveBeenNthCalledWith(1, {
+      name: TelemetryEvents.LOCAL_MCP_DESKTOP_TOOLS_FAILED,
+      properties: { reason: 'unavailable' },
+    })
+    expect(trackLocalMcpEvent).toHaveBeenNthCalledWith(2, {
+      name: TelemetryEvents.LOCAL_MCP_DESKTOP_TOOLS_FAILED,
+      properties: { reason: 'rejected' },
+    })
+  })
+
   describe('connection watcher', () => {
     it('reports connected when a new job carries the MCP usage source', async () => {
       vi.mocked(getJobDetail).mockResolvedValue(
