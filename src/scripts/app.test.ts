@@ -29,6 +29,7 @@ import { withGraphConfiguring } from '@/platform/extensions/services/withGraphCo
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
@@ -89,6 +90,7 @@ import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import * as distribution from '@/platform/distribution/types'
 import type { useExtensionService } from '@/platform/extensions/services/extensionService'
@@ -3648,6 +3650,133 @@ describe('ComfyApp', () => {
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
       return workflow
     }
+
+    function preparePendingBalanceRead() {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      useAuthStore().currentUser = fromPartial({ uid: 'owner' })
+      const config = useRemoteConfigStore()
+      config.acceptConfig(
+        {
+          free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
+        },
+        true,
+      )
+      const quota = useFreeTierQuota()
+      let resolveRead!: (response: Response) => void
+      const pending = new Promise<Response>((resolve) => {
+        resolveRead = resolve
+      })
+      const read = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation((_route, options) => {
+          options?.onAuthHeader?.(true)
+          return pending
+        })
+      return { config, quota, read, resolveRead }
+    }
+
+    it.for([
+      {
+        scenario: 'several prompts are accepted during a slow read',
+        batchCount: 3,
+        second: async () => ({ prompt_id: 'second' }),
+        firstRead: () =>
+          Response.json({
+            free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
+          }),
+      },
+      {
+        scenario: 'Cloud reports exhaustion while a read is failing',
+        batchCount: 2,
+        second: async () => {
+          throw new PromptExecutionError(
+            {
+              error: {
+                type: 'FREE_TIER_EXHAUSTED',
+                message: 'No free runs left',
+                details: '',
+              },
+              node_errors: {},
+            },
+            402,
+          )
+        },
+        firstRead: () => new Response(null, { status: 503 }),
+      },
+    ])(
+      'gets the final balance in one trailing read when $scenario',
+      async ({ batchCount, second, firstRead }) => {
+        const { quota, read, resolveRead } = preparePendingBalanceRead()
+        const post = vi
+          .spyOn(api, 'queuePrompt')
+          .mockResolvedValueOnce({ prompt_id: 'first' })
+          .mockImplementationOnce(second)
+          .mockResolvedValueOnce({ prompt_id: 'third' })
+        vi.mocked(
+          useBillingDialogs().showSubscriptionRequiredDialog,
+        ).mockResolvedValueOnce(true)
+
+        await app.queuePrompt(0, batchCount)
+        await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+        expect(post).toHaveBeenCalledTimes(batchCount)
+        expect(quota.available.value).toBe(1)
+        read.mockImplementationOnce(async (_route, options) => {
+          options?.onAuthHeader?.(true)
+          return Response.json({
+            free_tier_balance: { allowance: 5, used: 5, remaining: 0 },
+          })
+        })
+        resolveRead(firstRead())
+
+        await vi.waitFor(() => expect(quota.available.value).toBe(0))
+        expect(read).toHaveBeenCalledTimes(2)
+      },
+    )
+
+    it.for([
+      {
+        destination: 'custom deployment',
+        remaining: 1,
+        second: async () => ({ node_errors: {} }),
+      },
+      {
+        destination: 'ordinary Cloud fallback',
+        remaining: 0,
+        second: async () => {
+          throw new PromptExecutionError({ error: null }, 402)
+        },
+      },
+    ])(
+      'uses the confirmed balance for $destination after a partial batch',
+      async ({ remaining, second }) => {
+        const { config, quota, read, resolveRead } = preparePendingBalanceRead()
+        const initial = config.config.free_tier_balance
+        const post = vi
+          .spyOn(api, 'queuePrompt')
+          .mockResolvedValueOnce({ prompt_id: 'accepted' })
+          .mockImplementationOnce(second)
+        const pick = useDeploymentPickStore()
+        Object.assign(pick, { pickedDeploymentId: 'deployment-a' })
+        await app.queuePrompt(0, 2)
+        await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+        expect(quota.available.value).toBe(1)
+        expect(post).toHaveBeenCalledTimes(2)
+        Object.assign(pick, { pickedDeploymentId: 'deployment-b' })
+        setSelectedProjectId('project-b')
+        onTestFinished(() => setSelectedProjectId(undefined))
+        resolveRead(
+          Response.json({
+            free_tier_balance: { allowance: 5, used: 5 - remaining, remaining },
+          }),
+        )
+        await vi.waitFor(() =>
+          expect(config.config.free_tier_balance).not.toBe(initial),
+        )
+        expect(quota.available.value).toBe(remaining)
+        expect(quota.freeTierExecutionPermitted.value).toBe(remaining > 0)
+      },
+    )
 
     function prepareVisibleImageRunRefusal() {
       const graph = new LGraph()
