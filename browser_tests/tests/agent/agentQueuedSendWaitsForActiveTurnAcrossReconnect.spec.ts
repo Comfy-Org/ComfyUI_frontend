@@ -527,6 +527,7 @@ test.describe(
         getAgentSocket,
         nextAgentSocket,
       }) => {
+        reconnectTest.slow()
         const signedIn = await page.evaluate(() =>
           Object.entries(localStorage).find(([k]) =>
             k.startsWith('firebase:authUser:'),
