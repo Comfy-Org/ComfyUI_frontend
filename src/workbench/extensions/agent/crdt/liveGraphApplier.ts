@@ -3563,6 +3563,7 @@ export class LiveGraphApplier {
       removed && !subgraph.nodes.includes(removed)
         ? [...subgraph.nodes, removed]
         : subgraph.nodes,
+      { evidenceOf: docLinkEvidence(subgraph, definitionId, doc) },
     )
   }
 
@@ -3818,7 +3819,8 @@ export class LiveGraphApplier {
       // on evidence; whatever stays unpaired is built by the add loop.
       const added = changes.interiorAdds?.get(definitionId)
       const interiors = readDocInteriors(doc, definitionId, types)
-      const mapping = pairInteriors(interiors, subgraph.nodes)
+      const evidenceOf = docLinkEvidence(subgraph, definitionId, doc)
+      const mapping = pairInteriors(interiors, subgraph.nodes, { evidenceOf })
       // A node added in this frame must not absorb a deleted node the canvas
       // still holds; leave additions unpaired so the add loop builds them.
       this.interiorIds.set(
@@ -3831,6 +3833,7 @@ export class LiveGraphApplier {
           ? pairInteriors(
               interiors.filter(({ id }) => !added?.has(id)),
               subgraph.nodes,
+              { evidenceOf },
             )
           : mapping,
       )
@@ -5479,13 +5482,25 @@ class InteriorMapping extends Map<string, NodeId> {
    */
   readonly unproven = new Set<string>()
   readonly twinned = new Set<string>()
+
+  override delete(docId: string): boolean {
+    this.unproven.delete(docId)
+    this.twinned.delete(docId)
+    return super.delete(docId)
+  }
 }
 
 function deleteUnproven(
   mapping: InteriorMapping | undefined,
   docId: string,
 ): boolean {
-  return pairedWithoutProof(mapping, docId) || !!mapping?.twinned.has(docId)
+  if (pairedWithoutProof(mapping, docId)) return true
+  const liveId = mapping?.get(docId)
+  return (
+    liveId !== undefined &&
+    String(liveId) !== docId &&
+    !!mapping?.twinned.has(docId)
+  )
 }
 
 /** Whether `mapping` pairs `docId` on evidence a deletion may follow. */
@@ -5493,9 +5508,7 @@ function provenlyPaired(
   mapping: InteriorMapping | undefined,
   docId: string,
 ): boolean {
-  return (
-    mapping?.get(docId) !== undefined && !pairedWithoutProof(mapping, docId)
-  )
+  return mapping?.get(docId) !== undefined && !deleteUnproven(mapping, docId)
 }
 
 function withoutMappingKeys<K, V>(
@@ -5635,7 +5648,6 @@ class InteriorPairing {
         }),
       )
       if (node) {
-        // Its links identify this twin independently of position and widgets.
         this.pairedByLink.add(interior.id)
         this.pair(interior, node)
       }
@@ -6066,6 +6078,22 @@ interface LinkEvidence {
  * is positive evidence that `node` is that interior. Only `node`'s own links
  * are read, so this costs its degree, not the definition's link count.
  */
+function docLinkEvidence(
+  subgraph: LGraph,
+  definitionId: string,
+  doc: Y.Doc,
+): (node: LGraphNode) => ReadonlySet<string> {
+  const linksById = indexInteriorLinks(readSubgraphInteriorLinks(doc))(
+    definitionId,
+  )
+  return (node) =>
+    linkedInteriors(subgraph, node, {
+      linksById,
+      slotNames: undefined,
+      resolve: (docId) => subgraph.getNodeById(toNodeId(docId)) ?? null,
+    })
+}
+
 function linkedInteriors(
   subgraph: LGraph,
   node: LGraphNode,
