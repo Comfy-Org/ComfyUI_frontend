@@ -23,8 +23,6 @@ const workflowStepSchema = z.object({
   env: z.record(z.string(), z.unknown()).optional(),
 })
 
-type WorkflowStep = z.infer<typeof workflowStepSchema>
-
 const workflowSchema = z.object({
   env: z.record(z.string(), z.unknown()).optional(),
   jobs: z.record(
@@ -37,60 +35,46 @@ function loadWorkflow(path: string) {
   return workflowSchema.parse(parse(readFileSync(path, 'utf8')))
 }
 
-const CREDENTIALED_ACTION =
-  /^actions\/(checkout|download-artifact|github-script)@[0-9a-f]{40}$/
-const CREDENTIALED_COMMANDS = new Set(['set', 'git', 'echo', 'exit', 'fi'])
-
-function shellCommands(run: string): string[] {
-  return run
-    .replace(/\\\n/g, ' ')
-    .split('\n')
-    .map((line) =>
-      line
-        .trim()
-        .replace(/^if\s+(!\s+)?/, '')
-        .replace(/;\s*then$/, ''),
-    )
-    .filter((line) => line !== '')
-}
-
-const SHELL_CONTROL = /[;&|`<>]|\$\(/
-
-function withoutQuotedText(command: string): string {
-  return command
-    .replace(/'[^']*'/g, "''")
-    .replace(/"(?:[^"\\$`]|\\.|\$(?!\())*"/g, '""')
-    .replace(/\s\d?>&\d$/, '')
-}
-
-function runsUnlistedCode(step: WorkflowStep): boolean {
-  if (step.uses !== undefined) return !CREDENTIALED_ACTION.test(step.uses)
-  if (step.run === undefined) return true
-  return shellCommands(step.run).some(
-    (command) =>
-      SHELL_CONTROL.test(withoutQuotedText(command)) ||
-      !CREDENTIALED_COMMANDS.has(command.split(/\s+/)[0]),
-  )
-}
-
 const PUSH_JOBS = [
   {
-    path: '.github/workflows/ci-lint-format.yaml',
-    job: 'push-autofix',
-    patch: 'autofix.patch',
+    path: '.github/workflows/pr-lint-autofix-push.yaml',
+    job: 'push',
     allowedFile: 'src/app.ts',
     blockedFile: '.github/workflows/ci.yaml',
-    sha: '${{ github.event.pull_request.head.sha }}',
-    branch: '${{ github.head_ref }}',
+    checkoutRef: '${{ steps.target.outputs.sha }}',
+    pushEnv: {
+      TARGET_SHA: '${{ steps.target.outputs.sha }}',
+      TARGET_BRANCH: '${{ steps.target.outputs.branch }}',
+    },
+    runEnv: (temp: string, base: string) => ({
+      PATCH: join(temp, 'autofix.patch'),
+      TARGET_SHA: base,
+      TARGET_BRANCH: 'feature',
+    }),
+    patch: 'autofix.patch',
+    refusalOutput: [
+      '.github/workflows/ci.yaml',
+      'pnpm lint:fix',
+      'pnpm -r --include-workspace-root format',
+    ],
   },
   {
-    path: '.github/workflows/i18n-update-core.yaml',
-    job: 'push-locales',
-    patch: 'locales.patch',
+    path: '.github/workflows/pr-i18n-push.yaml',
+    job: 'push',
     allowedFile: 'src/locales/en.json',
     blockedFile: 'src/app.ts',
-    sha: '${{ github.event.pull_request.head.sha || github.sha }}',
-    branch: '${{ github.head_ref || github.ref_name }}',
+    checkoutRef: '${{ steps.target.outputs.sha }}',
+    pushEnv: {
+      TARGET_SHA: '${{ steps.target.outputs.sha }}',
+      TARGET_BRANCH: '${{ steps.target.outputs.branch }}',
+    },
+    runEnv: (temp: string, base: string) => ({
+      PATCH: join(temp, 'locales.patch'),
+      TARGET_SHA: base,
+      TARGET_BRANCH: 'feature',
+    }),
+    patch: 'locales.patch',
+    refusalOutput: ['files outside src/locales/', 'src/app.ts'],
   },
 ] as const
 
@@ -99,13 +83,18 @@ type RemoteChange = 'none' | 'moved' | 'deleted'
 
 function pushJobSteps({ path, job }: PushJob) {
   const { steps } = loadWorkflow(path).jobs[job]
-  const checkout = steps.find((step) =>
-    step.uses?.startsWith('actions/checkout@'),
+  const checkoutIndex = steps.findIndex(
+    (step) =>
+      step.uses?.startsWith('actions/checkout@') &&
+      JSON.stringify(step.with).includes('PR_GH_TOKEN'),
   )
+  const runs = steps
+    .slice(checkoutIndex + 1)
+    .flatMap((step) => (step.run === undefined ? [] : [step.run]))
   const push = steps.find((step) => step.run?.includes('git push'))
-  assert.isDefined(checkout)
+  assert.isAtLeast(checkoutIndex, 0)
   assert.isDefined(push)
-  return { checkout, push }
+  return { checkout: steps[checkoutIndex], push, runs }
 }
 
 const ISOLATED_GIT_ENV = {
@@ -178,18 +167,27 @@ function runPushStep(
   remoteMoves[remoteChange]()
   const moved = git(seed, 'rev-parse', 'HEAD')
 
-  const result = spawnSync('bash', ['-c', pushJobSteps(pushJob).push.run!], {
-    cwd: work,
-    encoding: 'utf8',
-    env: {
-      PATH: process.env.PATH,
-      HOME: root,
-      ...ISOLATED_GIT_ENV,
-      RUNNER_TEMP: temp,
-      TARGET_BRANCH: 'feature',
-      BASE_SHA: base,
+  const env = {
+    PATH: process.env.PATH,
+    HOME: root,
+    ...ISOLATED_GIT_ENV,
+    ...pushJob.runEnv(temp, base),
+  }
+  const { pushed, output } = pushJobSteps(pushJob).runs.reduce(
+    (previous, run) => {
+      if (!previous.pushed) return previous
+      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', run], {
+        cwd: work,
+        env,
+        encoding: 'utf8',
+      })
+      return {
+        pushed: result.status === 0,
+        output: `${previous.output}${result.stdout}${result.stderr}`,
+      }
     },
-  })
+    { pushed: true, output: '' },
+  )
 
   const head = git(
     remote,
@@ -204,9 +202,9 @@ function runPushStep(
     [moved]: moved === base ? 'base' : 'moved',
   }
   return {
-    pushed: result.status === 0,
+    pushed,
     remote: states[head] ?? (parent === base ? 'patched' : 'unexpected'),
-    output: `${result.stdout}${result.stderr}`,
+    output,
   }
 }
 
@@ -243,59 +241,14 @@ const PUSH_SCENARIOS = PUSH_JOBS.flatMap((pushJob) => [
 
 describe('PR_GH_TOKEN isolation from PR code', () => {
   it.for([
-    '.github/workflows/ci-lint-format.yaml',
     '.github/workflows/i18n-update-core.yaml',
-  ])(
-    '%s exposes PR_GH_TOKEN only to jobs that run allowlisted steps on the event SHA',
-    (path) => {
-      const workflow = loadWorkflow(path)
-      const jobs = Object.values(workflow.jobs)
-      const tokenJobs = jobs.filter((job) =>
-        JSON.stringify(job).includes('PR_GH_TOKEN'),
-      )
-      const untrustedJobs = jobs.filter((job) => !tokenJobs.includes(job))
-
-      expect(JSON.stringify(workflow.env ?? {})).not.toContain('PR_GH_TOKEN')
-      expect(tokenJobs).not.toHaveLength(0)
-      const tokenSteps = tokenJobs.flatMap((job) => job.steps)
-      expect(tokenSteps.filter(runsUnlistedCode)).toEqual([])
-      expect(JSON.stringify(tokenSteps)).not.toMatch(
-        /needs\.[\w-]+\.outputs\.[\w-]*base/,
-      )
-      expect(
-        untrustedJobs
-          .flatMap((job) => job.steps)
-          .filter(
-            (step) =>
-              step.uses?.startsWith('actions/checkout@') &&
-              step.with?.['persist-credentials'] !== false,
-          ),
-      ).toEqual([])
-    },
-  )
-  it.for([
-    'git status && pnpm lint:fix',
-    'git status; pnpm lint:fix',
-    'git status || pnpm lint:fix',
-    'git diff | sh',
-    'git log $(pnpm lint:fix)',
-    'echo "$(pnpm lint:fix)"',
-    'git log `pnpm lint:fix`',
-    'git apply < /dev/stdin',
-    'pnpm lint:fix',
-  ])('treats `%s` as running unlisted code', (run) => {
-    expect(runsUnlistedCode({ run })).toBe(true)
+    '.github/workflows/ci-lint-format.yaml',
+    '.github/workflows/ci-tests-e2e.yaml',
+  ])('keeps PR_GH_TOKEN out of the pull_request workflow %s', (path) => {
+    expect(readFileSync(path, 'utf8')).not.toContain('PR_GH_TOKEN')
   })
 
-  it('treats a step it cannot read, such as a parallel block, as running unlisted code', () => {
-    expect(
-      runsUnlistedCode(
-        workflowStepSchema.parse({ parallel: [{ run: 'pnpm lint:fix' }] }),
-      ),
-    ).toBe(true)
-  })
-
-  it('generates locales on the commit the push job leases', () => {
+  it('generates locales on the PR head commit the push consumer requires', () => {
     const checkout = loadWorkflow(
       '.github/workflows/i18n-update-core.yaml',
     ).jobs['update-locales'].steps.find((step) =>
@@ -307,32 +260,48 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
   })
 
   it.for(PUSH_JOBS)(
-    '$job checks out and leases the event SHA on the PR branch',
+    '$path checks out and leases the event SHA on the PR branch',
     (pushJob) => {
       const { checkout, push } = pushJobSteps(pushJob)
-      expect(checkout.with?.ref).toBe(pushJob.sha)
-      expect(push.env).toMatchObject({
-        BASE_SHA: pushJob.sha,
-        TARGET_BRANCH: pushJob.branch,
-      })
+      expect(checkout.with?.ref).toBe(pushJob.checkoutRef)
+      expect(push.env).toMatchObject(pushJob.pushEnv)
     },
   )
 
   it.for(PUSH_SCENARIOS)(
-    '$pushJob.job $label',
+    '$pushJob.path $label',
     ({ pushJob, file, remoteChange, expected }) => {
       const { pushed, remote } = runPushStep(pushJob, file, remoteChange)
       expect({ pushed, remote }).toEqual(expected)
     },
   )
 
-  it('push-autofix names the blocked files and the local fix commands when it refuses a patch', () => {
-    const [lintPushJob] = PUSH_JOBS
-    const { output } = runPushStep(lintPushJob, lintPushJob.blockedFile, 'none')
+  it.for(PUSH_JOBS)(
+    '$path says why it refuses a patch and names the blocked files',
+    (pushJob) => {
+      const { output } = runPushStep(pushJob, pushJob.blockedFile, 'none')
 
-    expect(output).toContain(lintPushJob.blockedFile)
-    expect(output).toContain('pnpm lint:fix')
-    expect(output).toContain('pnpm -r --include-workspace-root format')
+      expect(
+        pushJob.refusalOutput.filter((expected) => !output.includes(expected)),
+      ).toEqual([])
+    },
+  )
+
+  it('fails the lint job whenever it uploads an auto-fix patch', () => {
+    const steps = loadWorkflow('.github/workflows/ci-lint-format.yaml').jobs
+      .lint.steps
+    const uploadIndex = steps.findIndex(
+      (step) => step.name === 'Upload auto-fix patch',
+    )
+    const failStep = steps
+      .slice(uploadIndex + 1)
+      .find((step) => step.if === steps[uploadIndex]?.if && step.run)
+    const failRun = z.string().parse(failStep?.run)
+
+    const result = spawnSync('bash', ['-e', '-c', failRun], {
+      encoding: 'utf8',
+    })
+    expect(result.status).not.toBe(0)
   })
 })
 
