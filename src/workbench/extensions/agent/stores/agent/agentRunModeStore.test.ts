@@ -5,6 +5,8 @@ import {
   setStorageAccountSubject,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { initializeApiKeyTeamWorkspace } from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
 
@@ -350,6 +352,59 @@ describe('agentRunModeStore', () => {
       expect(saved).not.toHaveBeenCalled()
     },
   )
+
+  it('keeps the newer of two overlapping loads when the older one resolves last', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ mode: 'auto', credit_limit: null }),
+    )
+    let completeFirst!: (response: Response) => void
+    vi.mocked(api.fetchApi)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          completeFirst = resolve
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, { mode: 'ask_approval', credit_limit: null }),
+      )
+    const store = useAgentRunModeStore()
+
+    const first = store.load()
+    await store.load()
+    completeFirst(jsonResponse(200, { mode: 'auto', credit_limit: null }))
+    await first
+
+    expect(store.mode).toBe('ask_approval')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
+      mode: 'ask_approval',
+      credit_limit: null,
+    })
+  })
+
+  it('does not file a load that resolves during the workspace lookup under the personal scope', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ mode: 'ask_approval', credit_limit: null }),
+    )
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(
+      jsonResponse(200, { mode: 'auto', credit_limit: null }),
+    )
+    vi.spyOn(workspaceApi, 'getCurrentWorkspace').mockReturnValue(
+      new Promise(() => {}),
+    )
+    const store = useAgentRunModeStore()
+
+    const load = store.load()
+    void useTeamWorkspaceStore().initialize()
+    await load
+
+    expect(store.mode).toBe('ask_approval')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
+      mode: 'ask_approval',
+      credit_limit: null,
+    })
+  })
 
   it('stores the latest of two saves that apply in the same tick', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(

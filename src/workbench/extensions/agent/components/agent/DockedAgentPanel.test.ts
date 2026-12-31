@@ -10,6 +10,7 @@ import { WORKSPACE_INSET_RIGHT } from '@/composables/useWorkspaceInset'
 import { i18n } from '@/i18n'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { setStorageAccountSubject } from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 import { initializeApiKeyTeamWorkspace } from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
 import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
@@ -215,6 +216,31 @@ describe('DockedAgentPanel', () => {
     await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledOnce())
 
     await initializeApiKeyTeamWorkspace('ws-team')
+    completeFirstLoad(jsonResponse(200, { mode: 'auto', credit_limit: null }))
+
+    const runMode = useAgentRunModeStore()
+    await vi.waitFor(() => expect(runMode.mode).toBe('auto'))
+  })
+
+  it('reloads the run mode after the account bounces away and back in one tick', async () => {
+    setStorageAccountSubject('user-1')
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    let completeFirstLoad!: (response: Response) => void
+    fetchApi
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          completeFirstLoad = resolve
+        }),
+      )
+      .mockImplementation(async () =>
+        jsonResponse(200, { mode: 'auto', credit_limit: null }),
+      )
+    openPanel()
+    renderPanel()
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledOnce())
+
+    setStorageAccountSubject('user-2')
+    setStorageAccountSubject('user-1')
     completeFirstLoad(jsonResponse(200, { mode: 'auto', credit_limit: null }))
 
     const runMode = useAgentRunModeStore()

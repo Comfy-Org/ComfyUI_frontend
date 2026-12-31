@@ -10,7 +10,10 @@ import type {
   AgentRunModePreference,
   AgentRunModeValue,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
+import {
+  agentStorageScope,
+  settledAgentStorageScope,
+} from '@/workbench/extensions/agent/utils/agentStorageScope'
 export type { AgentRunModeValue } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   AgentApiError,
@@ -60,6 +63,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   const mode = computed(() => preference.value.mode)
   const creditLimit = computed(() => preference.value.credit_limit)
   let saveRevision = 0
+  let loadRevision = 0
   let appliedSaveRevision = 0
   const userSaved = createEventHook<AgentRunModePreference>()
 
@@ -69,14 +73,17 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   }
 
   async function load(): Promise<void> {
-    const owner = agentStorageScope()
+    const owner = settledAgentStorageScope()
+    if (owner === null) return
+    const request = ++loadRevision
     const revision = saveRevision
     const appliedRevision = appliedSaveRevision
     const storageRevision = syncRevision
     try {
       const serverPreference = await api.getRunMode()
       if (
-        owner === agentStorageScope() &&
+        owner === settledAgentStorageScope() &&
+        request === loadRevision &&
         revision === saveRevision &&
         appliedRevision === appliedSaveRevision &&
         storageRevision === syncRevision

@@ -19,3 +19,10 @@ export function agentStorageScope(): string {
     resolvedWorkspaceId(),
   )
 }
+
+/** The agent storage scope, or null while the workspace lookup that decides it is still loading. */
+export function settledAgentStorageScope(): string | null {
+  return useTeamWorkspaceStore().initState === 'loading'
+    ? null
+    : agentStorageScope()
+}

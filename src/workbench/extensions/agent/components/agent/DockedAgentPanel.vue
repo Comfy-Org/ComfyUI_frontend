@@ -79,7 +79,7 @@ import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/com
 import { useAgentPanelRenderStore } from '@/workbench/extensions/agent/stores/agent/agentPanelRenderStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
-import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
+import { settledAgentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 import AgentPanelLoading from './AgentPanelLoading.vue'
 
@@ -200,8 +200,9 @@ useWorkspaceInsetRight(() =>
 const agentRunModeStore = useAgentRunModeStore()
 
 watch(
-  agentStorageScope,
-  () => {
+  settledAgentStorageScope,
+  (scope) => {
+    if (scope === null) return
     void agentRunModeStore.load().catch((error: unknown) => {
       reportError(error, {
         surface: 'agent',
@@ -209,7 +210,7 @@ watch(
       })
     })
   },
-  { immediate: true },
+  { immediate: true, flush: 'sync' },
 )
 
 const isResizing = ref(false)
