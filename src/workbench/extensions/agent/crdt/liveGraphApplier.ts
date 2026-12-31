@@ -203,7 +203,7 @@ export interface RemoteApplyContext {
   /** The subscribe's one-time catch-up frame: the document as stored. */
   catchUp?: boolean
   storedBeforeAck?: boolean
-  /** Puts back what a refused local batch displaced; never builds a node. */
+  /** Puts back what a refused local batch displaced, including a proven bypassed node. */
   rollback?: boolean
 }
 

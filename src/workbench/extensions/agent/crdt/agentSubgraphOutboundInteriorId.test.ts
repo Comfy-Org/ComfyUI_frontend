@@ -64,12 +64,12 @@ const CATALOG: WidgetCatalog = {
  */
 function workflow(
   colliding: readonly number[],
-  { linked = false }: { linked?: boolean } = {},
+  { linked = false, chain = false }: { linked?: boolean; chain?: boolean } = {},
 ) {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({ rootGraph: graph })
   graph.subgraphs.set(subgraph.id, subgraph)
-  const prompts = [0, 1].map((index) => {
+  const prompts = (chain ? [0, 1, 2] : [0, 1]).map((index) => {
     const node = LiteGraph.createNode('prompt')!
     node.id = toNodeId(7 + index)
     node.pos = [100, 100 + index * 200]
@@ -78,7 +78,8 @@ function workflow(
     return node
   })
   // Prompt 7 feeds prompt 8, so the link names both document nodes.
-  if (linked) prompts[0].connect(0, prompts[1], 0)
+  if (chain) prompts[1].connect(0, prompts[2], 0)
+  if (linked || chain) prompts[0].connect(0, prompts[1], 0)
   graph.add(createTestSubgraphNode(subgraph, { id: 1 }))
   const serialized = graph.serialize()
   for (const id of colliding)
@@ -94,7 +95,7 @@ function workflow(
 
 function start(
   colliding: readonly number[] = [7, 8],
-  options: { linked?: boolean } = {},
+  options: { linked?: boolean; chain?: boolean } = {},
 ) {
   const graph = new LGraph()
   onTestFinished(enableSubgraphNodeCreation(graph))
@@ -341,6 +342,57 @@ describe('outbound document id of a live interior', () => {
     state.projection.applyFrame({ workflowId: 'workflow', seq: 2, update })
     expect(first.widgets![0].value).toBe(777)
     expect(state.subgraph.getNodeById(toNodeId(51))!.widgets![0].value).toBe(5)
+  })
+
+  it('restores both wires after a peer instance invalidates a bypass and delete', () => {
+    const state = start([8, 9], { chain: true })
+    const source = byValue(state, 1)
+    const middle = byValue(state, 2)
+    const sink = byValue(state, 3)
+    expect(Number(middle.id)).not.toBe(8)
+    expect(Number(sink.id)).not.toBe(9)
+    const bypass = source.connect(0, sink, 0)!
+    state.subgraph.remove(middle)
+    expect(sink.getInputNode(0)).toBe(source)
+    const type = state.subgraph.id
+    apply(
+      state,
+      {
+        op: 'add_node',
+        node_id: 50,
+        class_type: type,
+        pos: [600, 600],
+        node: { id: 50, type, pos: [600, 600], inputs: [], outputs: [] },
+      },
+      1,
+    )
+    expect(state.send()).toMatchObject({ applied: true })
+    const outcome = state.projection.revertRejected('workflow', [
+      peerOp(
+        {
+          op: 'connect',
+          path: ['1'],
+          link_id: Number(bypass.id),
+          from_node: 7,
+          from_slot: 0,
+          to_node: 9,
+          to_slot: 0,
+          link_type: 'NUMBER',
+        },
+        2,
+      ),
+      peerOp(
+        { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+        3,
+      ),
+    ])
+    expect(outcome).toMatchObject({ applied: true, failureCount: 0 })
+    const restored = byValue(state, 2)
+    expect(sink.getInputNode(0)).toBe(restored)
+    expect(restored.getInputNode(0)).toBe(source)
+    setDocValue(state, '8', 777)
+    expect(state.send()).toMatchObject({ applied: true })
+    expect(restored.widgets![0].value).toBe(777)
   })
 
   it('restores the original feed after rejecting a connection to a renumbered input', () => {

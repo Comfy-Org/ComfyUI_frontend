@@ -263,7 +263,7 @@ function wire(
   const from = slots(definition.nodes.find((n) => n.id === link.origin_id)!)
   const to = slots(definition.nodes.find((n) => n.id === link.target_id)!)
   from.outputs[0].links = [...(from.outputs[0].links ?? []), link.id]
-  to.inputs[0].link = link.id
+  to.inputs[link.target_slot].link = link.id
 }
 
 function wiredTriple(mode: string) {
@@ -453,10 +453,113 @@ function sinkDump(page: Page) {
   })
 }
 
+// Keep source 20 unambiguous. Root nodes 30 and 13 force LiteGraph
+// to renumber the middle sampler and sink on both canvases.
+function bypassWorkflow() {
+  const { saved } = seedSinks({
+    count: 1,
+    unique: true,
+    collide: true,
+    reorder: false,
+    wired: false,
+  })
+  const d = saved.definitions.subgraphs[0]
+  const middle = d.nodes.find((n) => n.id === 30)!
+  middle.widgets_values[2] = 37
+  d.nodes.find((n) => n.id === 11)!.id = 20
+  for (const link of d.links) {
+    if (link.target_id === 11) link.target_id = 20
+    if (link.origin_id === 11) link.origin_id = 20
+  }
+  const latent = middle.inputs.findIndex((i) => i.name === 'latent_image')
+  expect(latent).toBeGreaterThanOrEqual(0)
+  saved.nodes.push({
+    ...structuredClone(saved.nodes.find((n) => n.id === 13)!),
+    id: 30,
+  })
+  wire(d, { ...latentLink(40, 20, 30), target_slot: latent })
+  wire(d, latentLink(41, 30, 13))
+  saved.last_link_id = d.state.lastLinkId = 41
+  return { saved, d, latent }
+}
+
 test.describe(
   'Agent widgetless subgraph interiors across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050
+    test('a rejected bypass and delete restores both cables and later peer edits', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const { saved, d, latent } = bypassWorkflow()
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const [{ page, nodes }] = fresh.tabs
+      const [socket] = fresh.sockets
+      const chain = () =>
+        page.evaluate((latent) => {
+          const graph = window.app!.canvas.graph!
+          const sink = graph.nodes.find((n) => n.type === 'AgentLatentSink')!
+          const mid = sink.getInputNode(0)
+          return {
+            sink: String(sink.id),
+            middle: String(mid?.id),
+            source: String(mid?.getInputNode(latent)?.id),
+          }
+        }, latent)
+      try {
+        const before = await chain()
+        expect(before.sink).not.toBe('13')
+        expect(before.middle).not.toBe('30')
+        expect(before.source).toBe('20')
+        await nodes.deleteNode(before.middle)
+        await expect
+          .poll(() => socket.heldClientOps().map((o) => o.op))
+          .toEqual(['connect', 'delete_node'])
+        expect((await chain()).middle).toBe(before.source)
+        const instance = saved.nodes.find((n) => String(n.id) === HOST_ID)!
+        fresh.broadcast(
+          host.apply([
+            {
+              op: 'add_node',
+              node_id: 80,
+              class_type: d.id,
+              pos: [900, 900],
+              node: { ...structuredClone(instance), id: 80, pos: [900, 900] },
+            },
+          ]),
+        )
+        await expect
+          .poll(() =>
+            page.evaluate(() =>
+              window.app!.canvas.graph!.rootGraph.nodes.some(
+                (n) => String(n.id) === '80',
+              ),
+            ),
+          )
+          .toBe(true)
+        socket.releaseHeldClientOps()
+        await expect
+          .poll(() =>
+            socket.humanOpOutcomes().filter((o) => o.outcome === 'rejected'),
+          )
+          .toHaveLength(2)
+        await expect.poll(chain).toEqual(before)
+        // Interior writes are legal again once the peer removes its instance.
+        fresh.broadcast(
+          host.apply([{ op: 'delete_node', node_id: 80, removed_links: [] }]),
+        )
+        fresh.broadcast(setPromptText(host, 'after rollback'))
+        await expect
+          .poll(() => interiors(page))
+          .toMatchObject({ prompts: [{ text: 'after rollback' }] })
+      } finally {
+        await fresh.close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027639623
     test('a replacement at the same position receives the link without the deleted title', async ({
       browser,
