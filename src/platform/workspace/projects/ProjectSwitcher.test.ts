@@ -1,4 +1,5 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import type { ListProjectsResponse } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +10,10 @@ import { i18n } from '@/i18n'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import {
+  listProjectsByRole,
+  projectAsOwner,
+} from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { handledDefaultProjectRunNotPermitted } from '@/platform/workspace/defaultProjectRunNotPermitted'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -87,6 +91,65 @@ describe('ProjectSwitcher', () => {
     expect(
       screen.queryByTestId('project-switcher-create'),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows a project a teammate created when the menu opens again', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    await useProjectsStore().load()
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+    listProjects.mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: [
+        ...listProjectsByRole.owner.projects,
+        { ...projectAsOwner, id: 'proj-teammate', name: 'Teammate' },
+      ],
+    })
+
+    await user.click(await screen.findByTestId('project-switcher-trigger'))
+
+    expect(
+      await screen.findByRole('menuitemradio', { name: /^Teammate/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the shown projects while the reload is pending', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    await useProjectsStore().load()
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+    let finishReload!: (response: ListProjectsResponse) => void
+    listProjects.mockReturnValue(
+      new Promise<ListProjectsResponse>((resolve) => {
+        finishReload = resolve
+      }),
+    )
+
+    const trigger = await screen.findByTestId('project-switcher-trigger')
+    await user.click(trigger)
+    await user.keyboard('{Escape}')
+    await user.click(trigger)
+
+    expect(
+      await screen.findByRole('menuitemradio', { name: /^Studio/ }),
+    ).toBeInTheDocument()
+    expect(listProjects).toHaveBeenCalledTimes(2)
+    finishReload(listProjectsByRole.owner)
+  })
+
+  it('keeps the shown projects when the reload fails', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    await useProjectsStore().load()
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+    listProjects.mockRejectedValue(new Error('Network down'))
+
+    await user.click(await screen.findByTestId('project-switcher-trigger'))
+    await waitFor(() => expect(listProjects).toHaveBeenCalledTimes(2))
+
+    expect(
+      await screen.findByRole('menuitemradio', { name: /^Studio/ }),
+    ).toBeInTheDocument()
   })
 
   it('opens the menu when something asks for the switcher', async () => {
