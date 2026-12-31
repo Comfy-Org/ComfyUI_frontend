@@ -142,8 +142,10 @@ export function adoptLegacyOnboardedScope(
   if (!onboardedScopes().includes(legacyKey)) return
   safeLocalStorage.setItem(scopedKey, 'true')
   replayRequested.delete(scopedKey)
+  const scope = agentStorageScope()
   settingsWrites = settingsWrites
     .then(async () => {
+      if (agentStorageScope() !== scope) return
       const scopes = onboardedScopes()
       if (!scopes.includes(legacyKey)) return
       await saveScopes(scopedKey, true, [

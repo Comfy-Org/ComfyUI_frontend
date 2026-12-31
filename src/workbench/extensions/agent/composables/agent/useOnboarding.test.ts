@@ -119,6 +119,39 @@ describe('useOnboarding', () => {
     )
   })
 
+  it('drops a per-user entry migration queued behind another write once the account changes', async () => {
+    setStorageAccountSubject('user-a')
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    const legacyKey = legacyUserScopedOnboardedKey('user-a', 'ws-1')
+    Object.assign(useSettingStore().settingValues, {
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [legacyKey],
+    })
+    let completeFirstWrite!: (response: Response) => void
+    vi.mocked(api.storeSetting).mockReturnValueOnce(
+      new Promise((resolve) => {
+        completeFirstWrite = resolve
+      }),
+    )
+    useOnboarding(STEPS, 'first.onboarded').finish()
+    await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledOnce())
+
+    adoptLegacyOnboardedScope(legacyKey, KEY)
+    setStorageAccountSubject('user-b')
+    completeFirstWrite(new Response())
+    useOnboarding(STEPS, 'last.onboarded').finish()
+    await vi.waitFor(() =>
+      expect(api.storeSetting).toHaveBeenLastCalledWith(
+        AGENT_ONBOARDED_SCOPES_SETTING_ID,
+        expect.arrayContaining(['last.onboarded']),
+      ),
+    )
+
+    expect(api.storeSetting).not.toHaveBeenCalledWith(
+      AGENT_ONBOARDED_SCOPES_SETTING_ID,
+      expect.arrayContaining([KEY]),
+    )
+  })
+
   it('leaves a scope without a per-user setting entry to run the tour', () => {
     Object.assign(useSettingStore().settingValues, {
       [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [
