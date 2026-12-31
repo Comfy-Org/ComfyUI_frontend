@@ -698,6 +698,10 @@ describe('useFirstRunTourController', () => {
     })
 
     it('leaves the workflow undimmed before taking the screen over', async () => {
+      // Asserts the exact 500 ms boundary. Under the suite's
+      // `shouldAdvanceTime`, a real 20 ms tick can land between the 499 ms and
+      // 1 ms advances and fire the preview timer early on a loaded runner.
+      vi.useFakeTimers({ shouldAdvanceTime: false })
       mocks.steps = [runStep()]
       const controller = await freshController()
       void controller.beginTour('image_z_image_turbo')
