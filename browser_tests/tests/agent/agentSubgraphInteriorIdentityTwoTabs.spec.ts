@@ -1,3 +1,7 @@
+import { readFile, writeFile } from 'node:fs/promises'
+
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
 // A reopened tab pairs document interiors with its live nodes. Matching
@@ -28,7 +32,9 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { BrowserContext, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { WAITING_EDIT_THRESHOLD_MS } from '@/workbench/extensions/agent/crdt/waitingEditTracker'
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
@@ -151,6 +157,8 @@ async function openTwoTabs(
   host: HostDoc,
   /** One workflow for both tabs, or each tab's own saved workflow. */
   saved: typeof seed | readonly [typeof seed, typeof seed] = seed,
+  objectInfo = agentSubgraphNodeDefs,
+  enterHost = true,
 ) {
   const perTab = Array.isArray(saved) ? saved : [saved, saved]
   const contexts = [await newContext(), await newContext()]
@@ -174,7 +182,7 @@ async function openTwoTabs(
     await bootAgentApp(page, agentFlagEnabled, {
       onboardingCompleted: true,
       settings: { 'Comfy.VueNodes.Enabled': true },
-      objectInfo: agentSubgraphNodeDefs,
+      objectInfo,
       beforeNavigate: async (page) => {
         await mockAgentTurnApi(page, {
           message_id: `25905557-0000-4000-8000-00000000000${index}`,
@@ -191,7 +199,7 @@ async function openTwoTabs(
     await socket.waitForSubscribe()
     const nodes = new VueNodeHelpers(page)
     await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
-    await nodes.enterSubgraph(HOST_ID)
+    if (enterHost) await nodes.enterSubgraph(HOST_ID)
     tabs.push({ page, nodes })
   }
   return {
@@ -259,10 +267,11 @@ const PEER_LINK_ID = 30
 interface MutableNode {
   id: number
   inputs: { name: string; link: number | null }[]
-  outputs: { links: number[] | null }[]
+  outputs: { name?: string; type?: string; links: number[] | null }[]
 }
 
 interface MutableDefinition {
+  outputs: MutableOutputSlot[]
   inputs: { name: string; linkIds: number[] }[]
   links: { id: number }[]
   nodes: MutableNode[]
@@ -353,7 +362,7 @@ function expectEveryTabLinks(
 function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
   const replaced = structuredClone(saved.definitions.subgraphs[0])
   const inner = replaced as unknown as MutableDefinition
-  for (const input of inner.inputs)
+  for (const input of [...inner.inputs, ...inner.outputs])
     input.linkIds = input.linkIds.filter((id) => id !== PEER_LINK_ID)
   inner.links = inner.links.filter((link) => link.id !== PEER_LINK_ID)
   for (const node of inner.nodes) {
@@ -437,14 +446,137 @@ interface MutableOutputSlot {
   pos: [number, number]
 }
 
-/** The definition of `saved` after a peer removed output boundary link 30. */
-function withoutPeerOutputLink(saved: typeof seed): ExportedSubgraph {
-  const replaced = structuredClone(withoutPeerLink(saved)) as unknown as {
-    outputs: MutableOutputSlot[]
+function seedWithCollidingOutputLinkId(): typeof seed {
+  const saved = structuredClone(seed)
+  const workflow = saved as unknown as MutableWorkflow
+  const inner = workflow.definitions.subgraphs[0]
+  const byId = (nodes: MutableNode[], id: number) => {
+    const node = nodes.find((n) => n.id === id)
+    if (!node) throw new Error(`Missing node ${id}`)
+    return node
   }
-  for (const output of replaced.outputs)
-    output.linkIds = output.linkIds.filter((id) => id !== PEER_LINK_ID)
-  return replaced as unknown as ExportedSubgraph
+  inner.outputs = [
+    {
+      id: '9bd488b9-e907-4c95-a7a4-85c5597a8790',
+      name: 'LATENT',
+      type: 'LATENT',
+      linkIds: [PEER_LINK_ID],
+      pos: [1141, 389],
+    },
+  ]
+  inner.links.push({
+    id: PEER_LINK_ID,
+    origin_id: 11,
+    origin_slot: 0,
+    target_id: -20,
+    target_slot: 0,
+    type: 'LATENT',
+  } as { id: number })
+  byId(inner.nodes, 11).outputs[0].links = [PEER_LINK_ID]
+  inner.state.lastLinkId = PEER_LINK_ID
+  const hostNode = byId(workflow.nodes, AGENT_SUBGRAPH_HOST_ID)
+  hostNode.outputs = [{ name: 'LATENT', type: 'LATENT', links: null }]
+  byId(workflow.nodes, 10).outputs[0].links = [PEER_LINK_ID]
+  const clip = hostNode.inputs.find((i) => i.name === 'clip')
+  if (!clip) throw new Error('Missing host clip input')
+  clip.link = PEER_LINK_ID
+  workflow.links.push([PEER_LINK_ID, 10, 0, AGENT_SUBGRAPH_HOST_ID, 0, 'CLIP'])
+  workflow.last_link_id = PEER_LINK_ID
+  return saved
+}
+
+const SUBGRAPH_OUTPUT_NODE_ID = -20
+
+interface OutputWires {
+  source: number[]
+  boundary: number[]
+  wires: number[]
+  rootClip: number | null
+}
+
+function outputWires(page: Page, slot = 0): Promise<OutputWires> {
+  return page.evaluate(
+    ({ hostId, outputNodeId, slot }) => {
+      const graph = window.app!.canvas.graph! as Subgraph
+      const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
+      const root = graph.rootGraph
+      const host = root.nodes.find((n) => String(n.id) === String(hostId))
+      const clipId = host?.inputs.find((i) => i.name === 'clip')?.link
+      const clip = clipId == null ? undefined : root.links.get(clipId)
+      const feedsHostClip =
+        clip !== undefined &&
+        String(clip.origin_id) === '10' &&
+        clip.origin_slot === 0 &&
+        String(clip.target_id) === String(hostId) &&
+        clip.target_slot === 0
+      return {
+        source: (sampler.outputs[0].links ?? []).map(Number),
+        boundary: graph.outputs[slot].linkIds.map(Number),
+        wires: [...graph.links.values()]
+          .filter(
+            (link) =>
+              String(link.origin_id) === String(sampler.id) &&
+              link.origin_slot === 0 &&
+              String(link.target_id) === String(outputNodeId) &&
+              link.target_slot === slot,
+          )
+          .map((link) => Number(link.id)),
+        rootClip: feedsHostClip ? Number(clip.id) : null,
+      }
+    },
+    {
+      hostId: AGENT_SUBGRAPH_HOST_ID,
+      outputNodeId: SUBGRAPH_OUTPUT_NODE_ID,
+      slot,
+    },
+  )
+}
+
+const BOUNDARY_OUTPUT_CONNECTED = {
+  wireCount: 1,
+  sourceMatches: true,
+  boundaryMatches: true,
+  avoidsRootLinkId: true,
+  rootClip: PEER_LINK_ID,
+}
+
+async function boundaryOutputConnection(page: Page, slot = 0) {
+  const { source, boundary, wires, rootClip } = await outputWires(page, slot)
+  const sameIds = (ids: number[]) => ids.join() === wires.join()
+  return {
+    wireCount: wires.length,
+    sourceMatches: sameIds(source),
+    boundaryMatches: sameIds(boundary),
+    avoidsRootLinkId: wires.length === 1 && wires[0] !== PEER_LINK_ID,
+    rootClip,
+  }
+}
+
+function expectBoundaryOutputConnected(tabs: Tab[]): Promise<unknown> {
+  return Promise.all(
+    tabs.map(({ page }) =>
+      expect
+        .poll(() => boundaryOutputConnection(page), { timeout: 15_000 })
+        .toEqual(BOUNDARY_OUTPUT_CONNECTED),
+    ),
+  )
+}
+
+function connectBoundaryOutput(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    const graph = window.app!.canvas.graph! as Subgraph
+    const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
+    graph.outputs[0].connect(sampler.outputs[0], sampler)
+  })
+}
+
+function nextRenderedFrame(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
 }
 
 // Two boundary outputs fed by one sampler fan-out. Output `first` uses the
@@ -607,7 +739,7 @@ interface OutputDefinition {
  */
 function withReusedKeyOnSecond(saved: typeof seed): ExportedSubgraph {
   const next = structuredClone(
-    withoutPeerOutputLink(saved),
+    withoutPeerLink(saved),
   ) as unknown as OutputDefinition
   const retained = next.links.find((l) => l.id === RETAINED_LINK_ID)
   const sampler = next.nodes.find((n) => n.id === 11)
@@ -642,7 +774,9 @@ async function saveAndCapture(page: Page, name: string): Promise<typeof seed> {
 
 /** Each persisted boundary output's interior sources, by output name. */
 function persistedSinks(workflow: typeof seed) {
-  const def = workflow.definitions.subgraphs[0] as unknown as OutputDefinition
+  const def = workflow.definitions.subgraphs.find(
+    (d) => d.id === definition.id,
+  ) as unknown as OutputDefinition
   const byId = new Map(def.links.map((l) => [l.id, l]))
   // Load renumbers interior node ids, so name each source by its type.
   const types = new Map(
@@ -659,6 +793,153 @@ function persistedSinks(workflow: typeof seed) {
       ]),
     ),
     boundaryLinks: def.links.filter((l) => l.target_id === -20).length,
+  }
+}
+
+// One interior origin with two distinct output slots: pair slot 0 feeds
+// boundary output `first` over colliding link 30, pair slot 1 feeds `second`
+// over link 31.
+const PAIR_TYPE = 'AgentLatentPair'
+const PAIR_ID = 13
+const pairNodeDefs: typeof agentSubgraphNodeDefs = {
+  ...agentSubgraphNodeDefs,
+  [PAIR_TYPE]: {
+    name: PAIR_TYPE,
+    display_name: 'Agent Latent Pair',
+    description: '',
+    category: 'testing',
+    python_module: 'testing',
+    output_node: false,
+    input: { required: {} },
+    output: ['LATENT', 'LATENT'],
+    output_is_list: [false, false],
+    output_name: ['a', 'b'],
+  },
+}
+
+function seedWithPairOrigin(): typeof seed {
+  const saved = seedWithTwoOutputsAndFanOut()
+  const inner = saved.definitions
+    .subgraphs[0] as unknown as MutableDefinition & {
+    nodes: (MutableNode & Record<string, unknown>)[]
+    state: { lastNodeId: number }
+  }
+  const sampler = inner.nodes.find((n) => n.id === 11)
+  if (!sampler) throw new Error('Missing interior sampler')
+  sampler.outputs[0].links = []
+  const pair = structuredClone(sampler)
+  Object.assign(pair, {
+    id: PAIR_ID,
+    type: PAIR_TYPE,
+    pos: [600, 700],
+    inputs: [],
+    outputs: [
+      { name: 'a', type: 'LATENT', links: [PEER_LINK_ID] },
+      { name: 'b', type: 'LATENT', links: [RETAINED_LINK_ID] },
+    ],
+    widgets_values: [],
+  })
+  inner.nodes.push(pair)
+  for (const link of inner.links as {
+    id: number
+    origin_id: number
+    origin_slot: number
+  }[]) {
+    if (link.id === PEER_LINK_ID)
+      Object.assign(link, { origin_id: PAIR_ID, origin_slot: 0 })
+    if (link.id === RETAINED_LINK_ID)
+      Object.assign(link, { origin_id: PAIR_ID, origin_slot: 1 })
+  }
+  inner.state.lastNodeId = Math.max(inner.state.lastNodeId, PAIR_ID)
+  return saved
+}
+
+interface PairState {
+  outputLinkIds: Record<string, number[]>
+  dangling: number[]
+  /** Boundary output ids each pair slot feeds, keyed by origin slot. */
+  pairTargets: Record<string, string[]>
+  rootFanOut: number[]
+  rootClip: boolean
+}
+
+function pairState(page: Page): Promise<PairState> {
+  return page.evaluate(
+    ({ hostId, pairType }) => {
+      const root = window.app!.rootGraph
+      const host = root.nodes.find((n) => String(n.id) === String(hostId))!
+      const subgraph = [...root.subgraphs.values()][0]
+      const pair = subgraph.nodes.find((n) => n.type === pairType)!
+      const boundaryIds = [
+        ...subgraph.inputs.flatMap((s) => s.linkIds),
+        ...subgraph.outputs.flatMap((s) => s.linkIds),
+      ]
+      const pairTargets: Record<string, string[]> = { 0: [], 1: [] }
+      for (const link of subgraph.links.values()) {
+        if (String(link.origin_id) !== String(pair.id)) continue
+        if (!(link.origin_slot in pairTargets))
+          pairTargets[link.origin_slot] = []
+        pairTargets[link.origin_slot].push(
+          String(link.target_id) === '-20'
+            ? subgraph.outputs[link.target_slot].id
+            : `${link.target_id}:${link.target_slot}`,
+        )
+      }
+      for (const ids of Object.values(pairTargets)) ids.sort()
+      const clip = host.inputs.find((i) => i.name === 'clip')?.link
+      return {
+        outputLinkIds: Object.fromEntries(
+          subgraph.outputs.map((s) => [s.id, s.linkIds.map(Number)]),
+        ),
+        dangling: boundaryIds
+          .filter((id) => !subgraph.links.get(id))
+          .map(Number),
+        pairTargets,
+        rootFanOut: (host.outputs[1]?.links ?? [])
+          .map((id) => root.links.get(id))
+          .filter((l) => l !== undefined && l.origin_slot === 1)
+          .map((l) => Number(l!.target_id))
+          .sort((a, b) => a - b),
+        rootClip: clip != null && root.links.get(clip) !== undefined,
+      }
+    },
+    { hostId: AGENT_SUBGRAPH_HOST_ID, pairType: PAIR_TYPE },
+  )
+}
+
+/** A saved definition's boundary output wires, named by output and origin. */
+function persistedPairWires(workflow: typeof seed) {
+  const def = workflow.definitions.subgraphs[0] as unknown as {
+    outputs: MutableOutputSlot[]
+    inputs: { linkIds: number[] }[]
+    nodes: { id: number; type: string }[]
+    links: {
+      id: number
+      origin_id: number
+      origin_slot: number
+      target_id: number
+      target_slot: number
+    }[]
+  }
+  const ids = def.links.map((l) => l.id)
+  const types = new Map(def.nodes.map((n) => [n.id, n.type]))
+  return {
+    outputLinkIds: Object.fromEntries(
+      def.outputs.map((o) => [o.id, o.linkIds]),
+    ),
+    wires: def.links
+      .filter((l) => l.target_id === SUBGRAPH_OUTPUT_NODE_ID)
+      .map((l) => ({
+        id: l.id,
+        output: def.outputs[l.target_slot]?.id,
+        origin: types.get(l.origin_id),
+        originSlot: l.origin_slot,
+      }))
+      .sort((a, b) => a.output.localeCompare(b.output)),
+    dangling: [...def.inputs, ...def.outputs]
+      .flatMap((s) => s.linkIds)
+      .filter((id) => !ids.includes(id)),
+    duplicateIds: ids.filter((id, i) => ids.indexOf(id) !== i),
   }
 }
 
@@ -1447,6 +1728,48 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26045#pullrequestreview-6506101676
+    test('a peer removes a renumbered boundary output in both tabs', async ({
+      createContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = seedWithCollidingOutputLinkId()
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(
+        createContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      try {
+        await expectBoundaryOutputConnected(fresh.tabs)
+        fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+        await Promise.all(
+          fresh.tabs.map(({ page }) =>
+            expect
+              .poll(() => outputWires(page), { timeout: 15_000 })
+              .toEqual({
+                source: [],
+                boundary: [],
+                wires: [],
+                rootClip: PEER_LINK_ID,
+              }),
+          ),
+        )
+        await Promise.all(
+          fresh.tabs.map(async ({ page }) => {
+            await connectBoundaryOutput(page)
+            await nextRenderedFrame(page)
+          }),
+        )
+        await expectBoundaryOutputConnected(fresh.tabs)
+      } finally {
+        await fresh.close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053518707
     test('reconnected boundary output survives two saves without stale IDs', async ({
       createContext,
@@ -1475,7 +1798,7 @@ test.describe(
         const [deleted] = before.outputLinkIds[FIRST_OUTPUT_ID]
         expect(deleted).toBeDefined()
         expect(deleted).not.toBe(PEER_LINK_ID)
-        fresh.broadcast(host.seedDefinition(withoutPeerOutputLink(saved)))
+        fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
         await Promise.all(
           fresh.tabs.map((tab) =>
             expect
@@ -1641,7 +1964,7 @@ test.describe(
             ids.push(ids[0])
           })
           await Promise.all(fresh.tabs.map(({ page }) => prepare(page)))
-          const replacement = withoutPeerOutputLink(saved)
+          const replacement = withoutPeerLink(saved)
           reshape(replacement as unknown as ReshapedDefinition)
           fresh.broadcast(host.seedDefinition(replacement))
           await Promise.all(
@@ -1701,6 +2024,666 @@ test.describe(
       })
     }
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053518707
+    // oploop1633-output-1: save after the peer deletion, reopen both tabs on
+    // the same host, reconnect the output, then save again from each tab.
+    test('a deleted renumbered output stays deleted after reopen and reconnect', async ({
+      createContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const retained: SlotState = {
+        outputLinkIds: {
+          [FIRST_OUTPUT_ID]: [],
+          [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+        },
+        samplerTargets: [SECOND_OUTPUT_ID],
+        rootFanOut: [20, 21],
+        rootClip: true,
+        dangling: [],
+      }
+      const saveFrom = async (page: Page, name: string) => {
+        const request = page.waitForRequest(
+          (r) =>
+            r.method() === 'POST' &&
+            decodeURIComponent(r.url()).includes(
+              '/userdata/workflows/' + name + '.json',
+            ),
+        )
+        await new Topbar(page).saveWorkflowAs(name)
+        return (await request).postDataJSON() as typeof seed
+      }
+      const persisted = (workflow: typeof seed) => {
+        const def = workflow.definitions.subgraphs[0] as unknown as {
+          outputs: MutableOutputSlot[]
+          inputs: { linkIds: number[] }[]
+          links: {
+            id: number
+            origin_id: number
+            origin_slot: number
+            target_id: number
+            target_slot: number
+          }[]
+        }
+        const ids = def.links.map((l) => l.id)
+        return {
+          outputLinkIds: Object.fromEntries(
+            def.outputs.map((o) => [o.id, o.linkIds]),
+          ),
+          wiresToFirst: def.links
+            .filter(
+              (l) =>
+                l.target_id === SUBGRAPH_OUTPUT_NODE_ID && l.target_slot === 0,
+            )
+            .map((l) => l.id),
+          dangling: [...def.inputs, ...def.outputs]
+            .flatMap((s) => s.linkIds)
+            .filter((id) => !ids.includes(id)),
+          duplicateIds: ids.filter((id, i) => ids.indexOf(id) !== i),
+        }
+      }
+
+      const live = await openTwoTabs(
+        createContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      let deleted: number
+      let afterDelete: typeof seed
+      try {
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(async () => (await slotState(page)).samplerTargets, {
+                timeout: 15_000,
+              })
+              .toEqual([FIRST_OUTPUT_ID, SECOND_OUTPUT_ID]),
+          ),
+        )
+        const before = await slotState(live.tabs[0].page)
+        deleted = before.outputLinkIds[FIRST_OUTPUT_ID][0]
+        // Root CLIP kept 30, so load renumbered the first output's link.
+        expect(deleted).toEqual(expect.any(Number))
+        expect(deleted).not.toBe(PEER_LINK_ID)
+        live.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(() => slotState(page), { timeout: 15_000 })
+              .toEqual(retained),
+          ),
+        )
+        afterDelete = await saveFrom(live.tabs[0].page, 'output-deleted')
+      } finally {
+        await live.close()
+      }
+      expect(persisted(afterDelete)).toEqual({
+        outputLinkIds: retained.outputLinkIds,
+        wiresToFirst: [],
+        dangling: [],
+        duplicateIds: [],
+      })
+
+      const reopened = await openTwoTabs(
+        createContext,
+        agentFlagEnabled,
+        host,
+        afterDelete,
+      )
+      try {
+        // The host's catch-up must not bring the deleted cable back.
+        await Promise.all(
+          reopened.tabs.map(({ page }) =>
+            expect
+              .poll(() => slotState(page), { timeout: 15_000 })
+              .toEqual(retained),
+          ),
+        )
+        const [local, peer] = reopened.tabs
+        const connectedId = await local.page.evaluate(() => {
+          const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+          const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
+          return Number(
+            graph.outputs[0].connect(sampler.outputs[0], sampler)?.id,
+          )
+        })
+        expect(connectedId).toEqual(expect.any(Number))
+        expect([PEER_LINK_ID, RETAINED_LINK_ID]).not.toContain(connectedId)
+        reopened.sockets[0].releaseEveryHeldClientOp()
+        const reconnected: SlotState = {
+          ...retained,
+          samplerTargets: [FIRST_OUTPUT_ID, SECOND_OUTPUT_ID],
+          outputLinkIds: {
+            [FIRST_OUTPUT_ID]: [connectedId],
+            [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+          },
+        }
+        await expect
+          .poll(() => slotState(local.page), { timeout: 15_000 })
+          .toEqual(reconnected)
+        const fromLocal = persisted(await saveFrom(local.page, 'reconnected'))
+        expect(fromLocal).toEqual({
+          outputLinkIds: reconnected.outputLinkIds,
+          wiresToFirst: [connectedId],
+          dangling: [],
+          duplicateIds: [],
+        })
+        // The peer either received the reconnect or still shows the deletion;
+        // in neither case may its save carry a stale or doubled output cable.
+        await expect
+          .poll(async () => (await slotState(peer.page)).dangling, {
+            timeout: 15_000,
+          })
+          .toEqual([])
+        const fromPeer = persisted(
+          await saveFrom(peer.page, 'peer-reconnected'),
+        )
+        expect(fromPeer.dangling).toEqual([])
+        expect(fromPeer.duplicateIds).toEqual([])
+        expect(fromPeer.wiresToFirst.length).toBeLessThanOrEqual(1)
+        expect(fromPeer.outputLinkIds[FIRST_OUTPUT_ID]).toEqual(
+          fromPeer.wiresToFirst,
+        )
+        test.info().annotations.push({
+          type: 'peer-after-reconnect',
+          description: JSON.stringify({ deleted, connectedId, fromPeer }),
+        })
+      } finally {
+        await reopened.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26045
+    // Repeat the delete, reopen and reconnect with a single origin. Both
+    // boundary outputs come from two distinct output slots of one origin.
+    // Only `first` is reconnected; each wire must keep its own origin slot
+    // in both tabs, in both saves and in a reopen of each save.
+    test('reconnecting one of two output slots on one origin keeps each wire on its slot in both tabs', async ({
+      createContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(300000)
+      const saved = seedWithPairOrigin()
+      const host = agentSubgraphHostDocFor(saved)
+      const both: PairState = {
+        outputLinkIds: {
+          [FIRST_OUTPUT_ID]: [PEER_LINK_ID],
+          [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+        },
+        pairTargets: { 0: [FIRST_OUTPUT_ID], 1: [SECOND_OUTPUT_ID] },
+        rootFanOut: [20, 21],
+        rootClip: true,
+        dangling: [],
+      }
+      const retained: PairState = {
+        ...both,
+        outputLinkIds: {
+          [FIRST_OUTPUT_ID]: [],
+          [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+        },
+        pairTargets: { 0: [], 1: [SECOND_OUTPUT_ID] },
+      }
+      const withFirst = (id: number): PairState => ({
+        ...both,
+        outputLinkIds: { ...both.outputLinkIds, [FIRST_OUTPUT_ID]: [id] },
+      })
+      const savedWires = (firstId: number) => ({
+        outputLinkIds: {
+          [FIRST_OUTPUT_ID]: [firstId],
+          [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+        },
+        wires: [
+          {
+            id: firstId,
+            output: FIRST_OUTPUT_ID,
+            origin: PAIR_TYPE,
+            originSlot: 0,
+          },
+          {
+            id: RETAINED_LINK_ID,
+            output: SECOND_OUTPUT_ID,
+            origin: PAIR_TYPE,
+            originSlot: 1,
+          },
+        ],
+        dangling: [],
+        duplicateIds: [],
+      })
+      const saveFrom = async (page: Page, name: string) => {
+        const request = page.waitForRequest(
+          (r) =>
+            r.method() === 'POST' &&
+            decodeURIComponent(r.url()).includes(
+              '/userdata/workflows/' + name + '.json',
+            ),
+        )
+        await new Topbar(page).saveWorkflowAs(name)
+        return (await request).postDataJSON() as typeof seed
+      }
+      // Load a save into a fresh tab with no host connection at all.
+      const reopenAlone = async (workflow: typeof seed) => {
+        const context = await createContext()
+        try {
+          const page = await context.newPage()
+          await page.setViewportSize({ width: 1920, height: 1280 })
+          await bootAgentApp(page, agentFlagEnabled, {
+            onboardingCompleted: true,
+            settings: { 'Comfy.VueNodes.Enabled': true },
+            objectInfo: pairNodeDefs,
+          })
+          await loadSeedIntoActiveTab(page, workflow)
+          await new VueNodeHelpers(page).enterSubgraph(HOST_ID)
+          return await pairState(page)
+        } finally {
+          await context.close()
+        }
+      }
+
+      const live = await openTwoTabs(
+        createContext,
+        agentFlagEnabled,
+        host,
+        saved,
+        pairNodeDefs,
+      )
+      let afterDelete: typeof seed
+      try {
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(async () => (await pairState(page)).pairTargets, {
+                timeout: 15_000,
+              })
+              .toEqual(both.pairTargets),
+          ),
+        )
+        live.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(() => pairState(page), { timeout: 15_000 })
+              .toEqual(retained),
+          ),
+        )
+        afterDelete = await saveFrom(live.tabs[0].page, 'pair-deleted')
+      } finally {
+        await live.close()
+      }
+      const deletedSave = persistedPairWires(afterDelete)
+      expect(deletedSave.wires).toEqual([savedWires(0).wires[1]])
+      expect(deletedSave.dangling).toEqual([])
+      expect(deletedSave.duplicateIds).toEqual([])
+
+      const reopened = await openTwoTabs(
+        createContext,
+        agentFlagEnabled,
+        host,
+        afterDelete,
+        pairNodeDefs,
+      )
+      try {
+        await Promise.all(
+          reopened.tabs.map(({ page }) =>
+            expect
+              .poll(() => pairState(page), { timeout: 15_000 })
+              .toEqual(retained),
+          ),
+        )
+        const [local, peer] = reopened.tabs
+        // Reconnect only `first`, from pair slot 0.
+        const connectedId = await local.page.evaluate((pairType) => {
+          const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+          const pair = graph.nodes.find((n) => n.type === pairType)!
+          return Number(graph.outputs[0].connect(pair.outputs[0], pair)?.id)
+        }, PAIR_TYPE)
+        expect(connectedId).toEqual(expect.any(Number))
+        expect([PEER_LINK_ID, RETAINED_LINK_ID]).not.toContain(connectedId)
+        reopened.sockets[0].releaseEveryHeldClientOp()
+        await expect
+          .poll(() => pairState(local.page), { timeout: 15_000 })
+          .toEqual(withFirst(connectedId))
+        const localSave = await saveFrom(local.page, 'pair-reconnected')
+        expect(persistedPairWires(localSave)).toEqual(savedWires(connectedId))
+
+        // The host confirms the reconnect; a later visible edit proves each
+        // tab processed the host stream past it.
+        const confirmed = structuredClone(
+          saved.definitions.subgraphs[0],
+        ) as unknown as OutputDefinition
+        confirmed.links.find((l) => l.id === PEER_LINK_ID)!.id = connectedId
+        confirmed.outputs[0].linkIds = [connectedId]
+        confirmed.nodes.find((n) => n.id === PAIR_ID)!.outputs[0].links = [
+          connectedId,
+        ]
+        reopened.broadcast(
+          host.seedDefinition(confirmed as unknown as ExportedSubgraph),
+        )
+        reopened.broadcast(setText(host, 12, 'after pair reconnect'))
+        await expectEveryTab(reopened.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, 'after pair reconnect'),
+        ])
+        expect(
+          persistedPairWires(host.projection() as unknown as typeof seed),
+        ).toEqual(savedWires(connectedId))
+        expect(await pairState(local.page)).toEqual(withFirst(connectedId))
+
+        // The peer may mint its own ID for the wire; follow it.
+        const beforeSave = await pairState(peer.page)
+        const [peerId] = beforeSave.outputLinkIds[FIRST_OUTPUT_ID]
+        expect(peerId).toEqual(expect.any(Number))
+        expect([PEER_LINK_ID, RETAINED_LINK_ID]).not.toContain(peerId)
+        expect(beforeSave).toEqual(withFirst(peerId))
+        const peerSave = await saveFrom(peer.page, 'peer-pair-reconnected')
+        expect(persistedPairWires(peerSave)).toEqual(savedWires(peerId))
+
+        // Reopen each tab's save with no host catch-up.
+        expect(await reopenAlone(localSave)).toEqual(withFirst(connectedId))
+        expect(await reopenAlone(peerSave)).toEqual(withFirst(peerId))
+      } finally {
+        await reopened.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26045
+    test('each retained consumer disconnects and reconnects independently', async ({
+      createContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(
+        createContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      try {
+        const page = fresh.tabs[0].page
+        await expect
+          .poll(async () => (await slotState(page)).samplerTargets)
+          .toEqual([FIRST_OUTPUT_ID, SECOND_OUTPUT_ID])
+        fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+        await expect
+          .poll(async () => (await slotState(page)).samplerTargets)
+          .toEqual([SECOND_OUTPUT_ID])
+        const disconnect = (target: number) =>
+          page.evaluate((id) => {
+            window.app!.rootGraph.getNodeById(id)!.disconnectInput(3)
+          }, toNodeId(target))
+        const reconnect = async (target: number) => {
+          const id = await page.evaluate(
+            ({ target, source }) => {
+              const root = window.app!.rootGraph
+              return root
+                .getNodeById(source)!
+                .connect(1, root.getNodeById(target), 3)?.id
+            },
+            {
+              target: toNodeId(target),
+              source: toNodeId(AGENT_SUBGRAPH_HOST_ID),
+            },
+          )
+          expect(id).toEqual(expect.any(Number))
+          expect(id).not.toBe(PEER_LINK_ID)
+          return Number(id)
+        }
+        const checkSave = async (name: string, active: (number | null)[]) => {
+          const request = page.waitForRequest(
+            (r) =>
+              r.method() === 'POST' &&
+              decodeURIComponent(r.url()).includes(
+                '/userdata/workflows/' + name + '.json',
+              ),
+          )
+          await new Topbar(page).saveWorkflowAs(name)
+          const workflow = (await request).postDataJSON() as {
+            nodes: MutableNode[]
+            links: [number, number, number, number, number, string][]
+          }
+          expect(workflow.links.filter((l) => l[0] === PEER_LINK_ID)).toEqual([
+            [PEER_LINK_ID, 10, 0, AGENT_SUBGRAPH_HOST_ID, 0, 'CLIP'],
+          ])
+          const node = (id: number) => workflow.nodes.find((n) => n.id === id)!
+          expect(
+            [20, 21].map(
+              (id) =>
+                node(id).inputs.find((i) => i.name === 'latent_image')?.link,
+            ),
+          ).toEqual(active)
+          expect(
+            node(AGENT_SUBGRAPH_HOST_ID).outputs[1].links?.toSorted(
+              (a, b) => a - b,
+            ),
+          ).toEqual(
+            active.filter((id) => id !== null).toSorted((a, b) => a - b),
+          )
+          expect(
+            workflow.links
+              .filter((l) => l[1] === AGENT_SUBGRAPH_HOST_ID)
+              .sort((a, b) => a[3] - b[3])
+              .map((l) => l.slice(0, 5)),
+          ).toEqual(
+            active.flatMap((id, i) =>
+              id === null ? [] : [[id, AGENT_SUBGRAPH_HOST_ID, 1, 20 + i, 3]],
+            ),
+          )
+        }
+        await disconnect(20)
+        // The CLIP wire already owns 30. A rejected reconnect must leave
+        // consumer 20 detached and consumer 21 on its original wire.
+        await page.evaluate(
+          ({ source, requestedId }) => {
+            const root = window.app!.rootGraph
+            root
+              .getNodeById(source)!
+              .connect(1, 20, 3, undefined, { requestedId })
+          },
+          {
+            source: toNodeId(AGENT_SUBGRAPH_HOST_ID),
+            requestedId: toLinkId(PEER_LINK_ID),
+          },
+        )
+        await checkSave('detached-20', [null, ROOT_FANOUT_IDS[1]])
+        const first = await reconnect(20)
+        await checkSave('connected-20', [first, ROOT_FANOUT_IDS[1]])
+        await disconnect(21)
+        await checkSave('detached-21', [first, null])
+        const second = await reconnect(21)
+        expect(second).not.toBe(first)
+        await checkSave('connected-21', [first, second])
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // The peer changes only the first output and one downstream sampler.
+    const editedSteps = 37
+    const feeds = ROOT_FANOUT_IDS.map((id, index) => ({
+      id: 20 + index,
+      feed: [AGENT_SUBGRAPH_HOST_ID, 1, id, 20 + index, 3],
+      steps: 20,
+    }))
+    for (const order of ['disconnect-first', 'edit-first'] as const) {
+      test(`fanout survives adjacent disconnect with consumer edit (${order})`, async ({
+        createContext,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(150000)
+        const saved = seedWithTwoOutputsAndFanOut()
+        const host = agentSubgraphHostDocFor(saved)
+        const fresh = await openTwoTabs(
+          createContext,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        const consumers = (page: Page) =>
+          page.evaluate(() => {
+            const root = window.app!.rootGraph
+            return [20, 21].map((id) => {
+              const node = root.nodes.find((n) => String(n.id) === String(id))!
+              const latent = node.inputs.find(
+                (i) => i.name === 'latent_image',
+              )?.link
+              const link = latent == null ? undefined : root.links.get(latent)
+              return {
+                id,
+                feed: link && [
+                  Number(link.origin_id),
+                  link.origin_slot,
+                  link.id,
+                  Number(link.target_id),
+                  link.target_slot,
+                ],
+                steps: node.widgets?.find((w) => w.name === 'steps')?.value,
+              }
+            })
+          })
+        let savedJson: unknown
+        try {
+          await Promise.all(
+            fresh.tabs.map(async ({ page }) => {
+              await expect
+                .poll(async () => (await slotState(page)).samplerTargets, {
+                  timeout: 15_000,
+                })
+                .toEqual([FIRST_OUTPUT_ID, SECOND_OUTPUT_ID])
+              await expect
+                .poll(() => consumers(page), { timeout: 15_000 })
+                .toEqual(feeds)
+            }),
+          )
+          const disconnect = () =>
+            fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+          const edit = () =>
+            fresh.broadcast(
+              host.apply([
+                {
+                  op: 'set_widget',
+                  node_id: 21,
+                  widget: 'steps',
+                  value: editedSteps,
+                },
+              ]),
+            )
+          const [first, second] = {
+            'disconnect-first': [disconnect, edit],
+            'edit-first': [edit, disconnect],
+          }[order]
+          first()
+          second()
+          const expected = [feeds[0], { ...feeds[1], steps: editedSteps }]
+          await Promise.all(
+            fresh.tabs.map(async ({ page }) => {
+              await expect
+                .poll(
+                  async () => ({
+                    slots: await slotState(page),
+                    consumers: await consumers(page),
+                  }),
+                  { timeout: 15_000 },
+                )
+                .toEqual({
+                  slots: {
+                    outputLinkIds: {
+                      [FIRST_OUTPUT_ID]: [],
+                      [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+                    },
+                    samplerTargets: [SECOND_OUTPUT_ID],
+                    rootFanOut: [20, 21],
+                    rootClip: true,
+                    dangling: [],
+                  },
+                  consumers: expected,
+                })
+            }),
+          )
+          const page = fresh.tabs[0].page
+          const request = page.waitForRequest(
+            (r) =>
+              r.method() === 'POST' &&
+              decodeURIComponent(r.url()).includes('/userdata/workflows/'),
+          )
+          await new Topbar(page).saveWorkflow('retained-consumers')
+          savedJson = (await request).postDataJSON()
+        } finally {
+          await fresh.close()
+        }
+        const persisted = savedJson as {
+          nodes: {
+            id: number
+            widgets_values?: unknown[]
+            widgets_values_named?: Record<string, unknown>
+            inputs?: { name: string; link: number | null }[]
+            outputs?: { name: string; links: number[] | null }[]
+          }[]
+          links: unknown[][]
+          definitions: {
+            subgraphs: {
+              outputs: { id: string; linkIds: number[] }[]
+            }[]
+          }
+        }
+        const node = (id: number) => persisted.nodes.find((n) => n.id === id)!
+        const summary = {
+          hostOutputs: node(AGENT_SUBGRAPH_HOST_ID).outputs?.map((o) => ({
+            name: o.name,
+            links: o.links ?? [],
+          })),
+          fanOutLinks: persisted.links
+            .filter((l) => ROOT_FANOUT_IDS.includes(Number(l[0])))
+            .map((l) => l.slice(0, 5)),
+          consumerFeeds: [20, 21].map(
+            (id) =>
+              node(id).inputs?.find((i) => i.name === 'latent_image')?.link,
+          ),
+          // Named and positional values come from one pass over the widgets,
+          // so the named key order gives the positional slot. A fixed index
+          // read cfg once the seed control widget moved.
+          consumerSteps: [20, 21].map((id) => {
+            const { widgets_values, widgets_values_named } = node(id)
+            const index = Object.keys(widgets_values_named ?? {}).indexOf(
+              'steps',
+            )
+            return [widgets_values_named?.steps, widgets_values?.[index]]
+          }),
+          defOutputs: Object.fromEntries(
+            persisted.definitions.subgraphs[0].outputs.map((o) => [
+              o.id,
+              o.linkIds,
+            ]),
+          ),
+        }
+        expect(summary).toEqual({
+          hostOutputs: [
+            { name: 'first', links: [] },
+            { name: 'second', links: ROOT_FANOUT_IDS },
+          ],
+          fanOutLinks: ROOT_FANOUT_IDS.map((id, i) => [
+            id,
+            AGENT_SUBGRAPH_HOST_ID,
+            1,
+            20 + i,
+            3,
+          ]),
+          consumerFeeds: ROOT_FANOUT_IDS,
+          consumerSteps: [
+            [20, 20],
+            [editedSteps, editedSteps],
+          ],
+          defOutputs: {
+            [FIRST_OUTPUT_ID]: [],
+            [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+          },
+        })
+      })
+    }
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5063236101
     // Each frame reaches the canvas on its own here: a bound tab with a graph
     // takes every frame, so several snapshots never wait for one take().
@@ -1710,6 +2693,9 @@ test.describe(
     }) => {
       test.setTimeout(240000)
       const saved = seedWithTwoOutputsAndFanOut()
+      Object.assign(saved.definitions.subgraphs[0].outputs[1], {
+        label: 'Peer result',
+      })
       const host = agentSubgraphHostDocFor(saved)
       const onSecond: SlotState = {
         outputLinkIds: {
@@ -1750,7 +2736,7 @@ test.describe(
           },
           samplerTargets: [FIRST_OUTPUT_ID, SECOND_OUTPUT_ID],
         })
-        fresh.broadcast(host.seedDefinition(withoutPeerOutputLink(saved)))
+        fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
         await expectEvery(fresh.tabs, {
           ...onSecond,
           outputLinkIds: {
@@ -1778,6 +2764,24 @@ test.describe(
       )
       try {
         await expectEvery(reopened.tabs, onSecond)
+        await Promise.all(
+          reopened.tabs.map(async ({ page }) => {
+            const panel = page.getByTestId(TestIds.subgraphIo.outputPanel)
+            await expect
+              .poll(() => boundaryOutputConnection(page, 1))
+              .toEqual(BOUNDARY_OUTPUT_CONNECTED)
+            await expect(
+              panel
+                .locator('[data-subgraph-port="0"]')
+                .getByText('first', { exact: true }),
+            ).toBeVisible()
+            await expect(
+              panel
+                .locator('[data-subgraph-port="1"]')
+                .getByText('Peer result', { exact: true }),
+            ).toBeVisible()
+          }),
+        )
         // The peer now drops the reused key: the reopened cable into `second` goes.
         reopened.broadcast(
           host.seedDefinition(withoutOutputLinks(withReusedKeyOnSecond(saved))),
@@ -1842,7 +2846,7 @@ test.describe(
     /** `saved` without output `first`'s wire, then rewired under `key`. */
     const withHostRewiredFirst = (saved: typeof seed, key: number) => {
       const next = structuredClone(
-        withoutPeerOutputLink(saved),
+        withoutPeerLink(saved),
       ) as unknown as OutputDefinition
       next.links.push({
         id: key,
@@ -1885,7 +2889,7 @@ test.describe(
         (await slotState(page)).samplerTargets
       try {
         await everyTab(samplerTargets, both)
-        live.broadcast(host.seedDefinition(withoutPeerOutputLink(saved)))
+        live.broadcast(host.seedDefinition(withoutPeerLink(saved)))
         await everyTab(slotState, retained)
 
         const sent = live.sockets.map((s) => s.clientDocFrames().length)
@@ -1911,7 +2915,7 @@ test.describe(
         ).toEqual([[], []])
 
         // The projected wire is the host's link: removing it removes it.
-        live.broadcast(host.seedDefinition(withoutPeerOutputLink(saved)))
+        live.broadcast(host.seedDefinition(withoutPeerLink(saved)))
         await everyTab(slotState, retained)
       } finally {
         await live.close()
@@ -1952,7 +2956,15 @@ test.describe(
         return Number(graph.outputs[0].connect(sampler.outputs[0], sampler)?.id)
       })
     const hostOutputWires = (host: HostDoc) => {
-      const def = host.projection().definitions!.subgraphs![0] as {
+      const def = host
+        .projection()
+        .definitions!.subgraphs!.find(
+          (d) =>
+            typeof d === 'object' &&
+            d !== null &&
+            'id' in d &&
+            d.id === definition.id,
+        ) as {
         links: { target_id: number; target_slot: number }[]
       }
       return def.links
@@ -1960,6 +2972,109 @@ test.describe(
         .map((l) => l.target_slot)
         .sort((a, b) => a - b)
     }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26045
+    test('peer saves the renamed survivor and reopens before local reconnect', async ({
+      createContext,
+      agentFlagEnabled,
+    }, info) => {
+      test.setTimeout(240000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const live = await openTwoTabs(
+        createContext,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      const path = info.outputPath('peer.json')
+      const checkPeer = (file: typeof seed) => {
+        expect(persistedSinks(file)).toEqual({
+          outputs: { first: [], second: [['KSampler', 1]] },
+          boundaryLinks: 1,
+        })
+        const def = file.definitions.subgraphs.find(
+          (d) => d.id === definition.id,
+        ) as unknown as OutputDefinition | undefined
+        expect(def?.outputs[1]).toMatchObject({
+          id: SECOND_OUTPUT_ID,
+          label: 'survivor',
+          linkIds: [RETAINED_LINK_ID],
+        })
+      }
+      try {
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(async () => (await slotState(page)).samplerTargets)
+              .toEqual(both),
+          ),
+        )
+        const next = withoutPeerOutputWire(saved)
+        live.broadcast(host.seedDefinition(next))
+        const peer = live.tabs[1].page
+        await expect.poll(() => slotState(peer)).toEqual(retained)
+        const panel = peer.getByTestId(TestIds.subgraphIo.outputPanel)
+        await panel
+          .getByTestId(TestIds.node.slotConnectionDot)
+          .nth(1)
+          .dblclick()
+        const prompt = peer.getByRole('dialog').getByRole('textbox')
+        await prompt.fill('survivor')
+        await peer.keyboard.press('Enter')
+        await expect(prompt).toBeHidden()
+        const file = await saveAndCapture(peer, 'peer-survivor')
+        await writeFile(path, JSON.stringify(file))
+        checkPeer(file)
+      } finally {
+        await live.close()
+      }
+      const disk = JSON.parse(await readFile(path, 'utf8')) as typeof seed
+      // The tab mark waits out a fixed threshold, so its clock is the test's.
+      const clockedContext = async () => {
+        const context = await createContext()
+        await context.clock.install()
+        return context
+      }
+      const reopened = await openTwoTabs(
+        clockedContext,
+        agentFlagEnabled,
+        host,
+        disk,
+      )
+      try {
+        const [local, peer] = reopened.tabs
+        await Promise.all(
+          reopened.tabs.map(({ page }) =>
+            expect.poll(() => slotState(page)).toEqual(retained),
+          ),
+        )
+        checkPeer(await saveAndCapture(peer.page, 'before-reconnect'))
+        // Every host frame has reached the reopened tab, and nothing it holds
+        // is waiting, before the edit.
+        await reopened.sockets[0].waitForDelivery()
+        await local.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(notSentMark(local.page)).toHaveCount(0)
+        const sent = reopened.sockets[0].clientDocFrames().length
+
+        await reconnectFirstOutput(local.page)
+        await expect
+          .poll(async () => (await slotState(local.page)).samplerTargets)
+          .toEqual(both)
+        await local.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(notSentMark(local.page)).toBeVisible()
+
+        // The warning is earned: the edit never left the tab, so neither the
+        // host nor the peer settled it.
+        expect(reopened.sockets[0].clientDocFrames().slice(sent)).toEqual([])
+        expect(reopened.sockets[0].heldClientOps()).toEqual([])
+        expect(hostOutputWires(host)).toEqual([1])
+        expect(await slotState(peer.page)).toEqual(retained)
+        await expect(notSentMark(peer.page)).toHaveCount(0)
+      } finally {
+        await reopened.close()
+      }
+    })
 
     test('an unsendable boundary output reconnect is flagged on the tab and never reaches the peer', async ({
       createContext,
@@ -2061,6 +3176,136 @@ test.describe(
         await expect
           .poll(async () => (await slotState(local.page)).samplerTargets)
           .toEqual(both)
+        files = [
+          await saveAndCapture(local.page, 'boundary-local'),
+          await saveAndCapture(peer.page, 'boundary-peer'),
+        ]
+      } finally {
+        await live.close()
+      }
+      expect(hostOutputWires(host)).toEqual([1])
+      expect(files.map(persistedSinks)).toEqual([
+        {
+          outputs: { first: [['KSampler', 0]], second: [['KSampler', 1]] },
+          boundaryLinks: 2,
+        },
+        {
+          outputs: { first: [], second: [['KSampler', 1]] },
+          boundaryLinks: 1,
+        },
+      ])
+
+      const reopened = await openTwoTabs(
+        createContext,
+        agentFlagEnabled,
+        host,
+        files,
+      )
+      try {
+        const states = await Promise.all(
+          reopened.tabs.map(async ({ page }) => {
+            await expect
+              .poll(async () => (await slotState(page)).dangling, {
+                timeout: 15_000,
+              })
+              .toEqual([])
+            return (await slotState(page)).samplerTargets
+          }),
+        )
+        expect(states).toEqual([both, [SECOND_OUTPUT_ID]])
+        expect(hostOutputWires(host)).toEqual([1])
+      } finally {
+        await reopened.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26045
+    test('after nested duplicate and Undo, only the reconnecting tab flags and saves the deleted wire', async ({
+      createContext,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(300000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const child = {
+        ...structuredClone(definition),
+        id: '53000000-0000-4000-8000-000000000041',
+      }
+      saved.definitions.subgraphs.push(child)
+      const instance = structuredClone(
+        saved.nodes.find((n) => n.id === AGENT_SUBGRAPH_HOST_ID)!,
+      )
+      Object.assign(instance, {
+        id: 41,
+        type: child.id,
+        pos: [600, 800],
+        inputs: [],
+        outputs: [],
+      })
+      saved.definitions.subgraphs[0].nodes.push(
+        instance as unknown as (typeof definition.nodes)[number],
+      )
+      const host = agentSubgraphHostDocFor(saved)
+      const live = await openTwoTabs(
+        createContext,
+        agentFlagEnabled,
+        host,
+        saved,
+        agentSubgraphNodeDefs,
+        false,
+      )
+      let files: [typeof seed, typeof seed]
+      try {
+        const [local, peer] = live.tabs
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(async () => (await slotState(page)).samplerTargets, {
+                timeout: 15_000,
+              })
+              .toEqual(both),
+          ),
+        )
+        const nestedHosts = () =>
+          local.page.evaluate(() =>
+            window
+              .app!.rootGraph.nodes.filter((n) => n.isSubgraphNode())
+              .map((n) => String(n.id)),
+          )
+        await local.nodes.selectNode(HOST_ID)
+        await local.page.keyboard.press('ControlOrMeta+c')
+        await local.page.mouse.move(1200, 700)
+        await local.page.keyboard.press('ControlOrMeta+v')
+        await expect.poll(nestedHosts).toHaveLength(2)
+        await expect
+          .poll(() => live.sockets[0].heldClientOps().length)
+          .toBeGreaterThan(0)
+        live.sockets[0].releaseEveryHeldClientOp()
+        await local.nodes.selectNode(HOST_ID)
+        await local.page.keyboard.press('ControlOrMeta+z')
+        await expect.poll(nestedHosts).toEqual([HOST_ID])
+        await expect
+          .poll(() => live.sockets[0].heldClientOps().length)
+          .toBeGreaterThan(0)
+        live.sockets[0].releaseEveryHeldClientOp()
+        await Promise.all(
+          live.tabs.map(({ nodes }) => nodes.enterSubgraph(HOST_ID)),
+        )
+        await expect(notSentMark(local.page)).toHaveCount(0)
+        live.broadcast(host.seedDefinition(withoutPeerOutputWire(saved)))
+        await Promise.all(
+          live.tabs.map(({ page }) =>
+            expect
+              .poll(() => slotState(page), { timeout: 15_000 })
+              .toEqual(retained),
+          ),
+        )
+        await reconnectFirstOutput(local.page)
+        await expect
+          .poll(async () => (await slotState(local.page)).samplerTargets)
+          .toEqual(both)
+        await expect(notSentMark(local.page)).toBeVisible({ timeout: 15_000 })
+        await expect(notSentMark(peer.page)).toHaveCount(0)
+        expect(await slotState(peer.page)).toEqual(retained)
         files = [
           await saveAndCapture(local.page, 'boundary-local'),
           await saveAndCapture(peer.page, 'boundary-peer'),
