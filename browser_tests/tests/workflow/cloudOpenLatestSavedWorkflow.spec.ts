@@ -200,3 +200,28 @@ for (const timing of ['pending', 'late'] as const) {
     },
   )
 }
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26247#discussion_r5106341880
+for (const body of ['', '<html>Unavailable</html>', 'null']) {
+  test(
+    `retry opens a workflow after receiving ${body || 'an empty body'}`,
+    { tag: '@cloud' },
+    async ({ page }) => {
+      await bootWithFlag(page, false)
+      await page.route(
+        '**/api/userdata/*newest-flow.json*',
+        (route) => route.fulfill({ status: 200, body }),
+        { times: 1 },
+      )
+      const sidebar = new WorkflowsSidebarTab(page)
+      await sidebar.openSavedWorkflow('newest-flow')
+      await expect(
+        page.getByText("Can't open this workflow", { exact: true }),
+      ).toBeVisible()
+      await sidebar.getPersistedItem('newest-flow').click()
+      await expect(
+        page.getByRole('tab', { name: 'newest-flow' }),
+      ).toHaveAttribute('aria-selected', 'true')
+    },
+  )
+}

@@ -134,9 +134,11 @@ export interface WorkflowRuntime {
   isDraftPersistenceEnabled(): boolean
   promptSave(workflow: ComfyWorkflow): Promise<string | null>
   forgetNodeHistories(rootGraphId: string): void
-  loadRemote?(
-    workflow: ComfyWorkflow,
-  ): Promise<{ content: string; lastModified: number } | null>
+  loadRemote?(workflow: ComfyWorkflow): Promise<{
+    content: string
+    lastModified: number
+    applyMetadata: () => void
+  } | null>
   saveRemote?(
     workflow: ComfyWorkflow,
     state: ComfyWorkflowJSON,
@@ -396,14 +398,16 @@ async function loadStoredWorkflowContent(
   force: boolean,
   contentTimeoutMs?: number,
 ): Promise<void> {
-  if (workflow.isTemporary || (!force && workflow.content !== null)) return
+  if (workflow.isTemporary || (!force && workflow.isLoaded)) return
 
   // Only publish a winning read. A timed-out response must never seed the
   // scan cache or overwrite a subsequent manual open.
   const read = async () => {
     const remote = await runtime.loadRemote?.(workflow)
-    if (remote) return remote
-    return { content: await readUserFileContent(workflow.path) }
+    return {
+      content: remote?.content ?? (await readUserFileContent(workflow.path)),
+      remote,
+    }
   }
   workflow.isLoading = true
   try {
@@ -413,8 +417,10 @@ async function loadStoredWorkflowContent(
         : await withTimeout(read, contentTimeoutMs)
     workflow.content = result.content
     workflow.originalContent = result.content
-    if ('lastModified' in result && typeof result.lastModified === 'number')
-      workflow.lastModified = result.lastModified
+    if (result.remote) {
+      workflow.lastModified = result.remote.lastModified
+      result.remote.applyMetadata()
+    }
   } finally {
     workflow.isLoading = false
   }

@@ -214,31 +214,32 @@ export const useWorkflowStore = defineStore('workflow', () => {
         ]),
         () => detachMissingWorkflow(workflow),
       )
-      const current = getProjectWorkflowMeta(workflow.instanceId)
-      if (current) {
-        const canApplyDeleteRestorable =
-          getDeleteRestorableRevision(workflow.instanceId) ===
-          restoreRevisionBeforeLoad
-        if (canApplyDeleteRestorable) {
-          bumpDeleteRestorableRevision(workflow.instanceId)
-        }
-        setProjectWorkflowMeta(workflow.instanceId, {
-          ...current,
-          ...(canApplyDeleteRestorable
-            ? { delete_restorable: details.delete_restorable }
-            : {}),
-          latestVersion: Math.max(
-            current.latestVersion,
-            details.latest_version,
-            versionContent.version,
-          ),
-          loadedVersion: versionContent.version,
-          versionId: versionContent.id,
-        })
-      }
       return {
         content: JSON.stringify(versionContent.workflow_json),
         lastModified: parseWorkflowTimestamp(details.updated_at),
+        applyMetadata() {
+          const current = getProjectWorkflowMeta(workflow.instanceId)
+          if (current?.id !== meta.id) return
+          const canApplyDeleteRestorable =
+            getDeleteRestorableRevision(workflow.instanceId) ===
+            restoreRevisionBeforeLoad
+          if (canApplyDeleteRestorable) {
+            bumpDeleteRestorableRevision(workflow.instanceId)
+          }
+          setProjectWorkflowMeta(workflow.instanceId, {
+            ...current,
+            ...(canApplyDeleteRestorable
+              ? { delete_restorable: details.delete_restorable }
+              : {}),
+            latestVersion: Math.max(
+              current.latestVersion,
+              details.latest_version,
+              versionContent.version,
+            ),
+            loadedVersion: versionContent.version,
+            versionId: versionContent.id,
+          })
+        },
       }
     },
     async saveRemote(workflow, state, content) {

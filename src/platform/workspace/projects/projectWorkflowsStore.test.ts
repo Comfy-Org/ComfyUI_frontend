@@ -323,6 +323,89 @@ describe('project workflows panel integration', () => {
     )
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26247#discussion_r5106341955
+  async function reopenAfterTimeout() {
+    await enableProjectsAndSelect('proj-studio')
+    const details = row('wf-1', 'relight', { latest_version: 1 })
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([details])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/relight.json')
+    assert.exists(workflow)
+
+    const pending = deferred<WorkflowVersionContentResponse>()
+    const initial = {
+      id: 'ver-1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph),
+    }
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(details)
+    vi.mocked(projectWorkflowsApi.getContent)
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(initial)
+    await expect(workflow.load({ contentTimeoutMs: 1 })).rejects.toThrow(
+      /timed out/i,
+    )
+    store.activeWorkflow = await workflow.load()
+
+    let serverVersion = 1
+    vi.mocked(projectWorkflowsApi.saveVersion).mockImplementation(
+      async (_, payload) => {
+        if (payload.base_version !== serverVersion)
+          throw new WorkspaceApiError(
+            'Version conflict',
+            409,
+            'version_conflict',
+          )
+        serverVersion++
+        return {
+          ...initial,
+          id: `ver-${serverVersion}`,
+          version: serverVersion,
+          latest_version: serverVersion,
+        }
+      },
+    )
+    return {
+      save: () => store.saveWorkflow(workflow),
+      teammateSave: () => {
+        serverVersion++
+      },
+      async finishStartup(lateVersion: number) {
+        pending.resolve({
+          ...initial,
+          version: lateVersion,
+          id: `ver-${lateVersion}`,
+        })
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      },
+    }
+  }
+
+  it('ignores late startup v1 after saving v2 and allows another save', async () => {
+    const { save, finishStartup } = await reopenAfterTimeout()
+    await save()
+    await finishStartup(1)
+    await save()
+    expect(projectWorkflowsApi.saveVersion).toHaveBeenLastCalledWith(
+      'wf-1',
+      expect.objectContaining({ base_version: 2 }),
+    )
+  })
+
+  it('ignores late startup v2 and detects a teammate edit after opening v1', async () => {
+    const { save, finishStartup, teammateSave } = await reopenAfterTimeout()
+    teammateSave()
+    await finishStartup(2)
+    await expect(save()).rejects.toThrow('Version conflict')
+    expect(projectWorkflowsApi.saveVersion).toHaveBeenLastCalledWith(
+      'wf-1',
+      expect.objectContaining({ base_version: 1 }),
+    )
+  })
+
   it('opens, saves, renames, copies, and deletes a non-default project workflow through /api/workflows', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
