@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { localAuthFixture as test } from '@e2e/fixtures/localAuthFixture'
+import { expect } from '@playwright/test'
 
 test.describe('TopUpCredits dialog', { tag: '@ui' }, () => {
   let dialog: TopUpCreditsDialog
@@ -43,9 +42,9 @@ test.describe('TopUpCredits dialog', { tag: '@ui' }, () => {
     { amount: '3', error: 'Minimum is $5.' },
     {
       amount: '2501',
-      error: 'The largest top-up is $2,500. Add more with another top-up.'
+      error: 'The largest top-up is $2,500. Add more with another top-up.',
     },
-    { amount: '12.5', error: 'Whole dollars only.' }
+    { amount: '12.5', error: 'Whole dollars only.' },
   ]) {
     test(`refuses $${amount} under the field`, async () => {
       await dialog.open()

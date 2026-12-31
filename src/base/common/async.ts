@@ -24,7 +24,7 @@ type GlobalWindow = typeof globalThis
 let _runWhenIdle: (
   targetWindow: GlobalWindow,
   callback: (idle: IdleDeadline) => void,
-  timeout?: number
+  timeout?: number,
 ) => IDisposable
 
 /**
@@ -33,7 +33,7 @@ let _runWhenIdle: (
  */
 export let runWhenGlobalIdle: (
   callback: (idle: IdleDeadline) => void,
-  timeout?: number
+  timeout?: number,
 ) => IDisposable
 
 // Self-invoking function to set up the idle callback implementation
@@ -57,7 +57,7 @@ export let runWhenGlobalIdle: (
           didTimeout: true,
           timeRemaining() {
             return Math.max(0, end - Date.now())
-          }
+          },
         }
 
         runner(Object.freeze(deadline))
@@ -70,7 +70,7 @@ export let runWhenGlobalIdle: (
             return
           }
           disposed = true
-        }
+        },
       }
     }
   } else {
@@ -78,7 +78,7 @@ export let runWhenGlobalIdle: (
     _runWhenIdle = (targetWindow: typeof safeGlobal, runner, timeout?) => {
       const handle: number = targetWindow.requestIdleCallback(
         runner,
-        typeof timeout === 'number' ? { timeout } : undefined
+        typeof timeout === 'number' ? { timeout } : undefined,
       )
 
       let disposed = false
@@ -89,7 +89,7 @@ export let runWhenGlobalIdle: (
           }
           disposed = true
           targetWindow.cancelIdleCallback(handle)
-        }
+        },
       }
     }
   }

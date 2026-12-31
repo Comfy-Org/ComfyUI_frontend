@@ -2,7 +2,7 @@
   <Button
     :tooltip="buttonTooltip"
     tooltip-side="bottom"
-    class="subscribe-to-run-button h-8 gap-1.5 rounded-lg px-4"
+    class="subscribe-to-run-button h-8 gap-1.5 rounded-lg px-4 group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:overflow-hidden group-data-narrow/docked-actionbar:px-2"
     variant="subscribe"
     size="unset"
     data-testid="subscribe-to-run-button"
@@ -15,20 +15,19 @@
 </template>
 
 <script setup lang="ts">
-import { BILLING_ACTION_NAME } from '@/platform/telemetry/billingActionNames'
-import { registerSubscribeToRunPrompt } from '@/platform/billing/subscription/composables/useSubscribeCtaPresence'
-
+import Button from '@comfyorg/design-system/button/Button'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useRunButtonTelemetry } from '@/composables/useRunButtonTelemetry'
-import { isCloud } from '@/platform/distribution/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
+import { registerSubscribeToRunPrompt } from '@/platform/billing/subscription/composables/useSubscribeCtaPresence'
 import { subscribeToRunDialogOptions } from '@/platform/billing/subscription/utils/subscribeToRunDialogOptions'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
+import { isCloud } from '@/platform/distribution/types'
 
 const { t } = useI18n()
 
@@ -54,7 +53,7 @@ const buttonLabel = computed(() => {
 const buttonTooltip = computed(() =>
   canResubscribe.value
     ? t('subscription.subscribeToRunFull')
-    : t('subscription.inactive.memberRunTooltip')
+    : t('subscription.inactive.memberRunTooltip'),
 )
 
 function handleSubscribeToRun() {
@@ -65,8 +64,8 @@ function handleSubscribeToRun() {
   showSubscriptionDialog(
     subscribeToRunDialogOptions({
       subscriptionState: subscriptionState.value,
-      hasFunds: subscription.value?.hasFunds
-    })
+      hasFunds: subscription.value?.hasFunds,
+    }),
   )
 }
 </script>

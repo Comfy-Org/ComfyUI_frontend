@@ -1,13 +1,17 @@
+import type { BillingStatus } from '@comfyorg/billing-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
-import { runDeniedPaymentPastDueFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { BillingStatus } from '@comfyorg/billing-core'
+import {
+  billingNoticeAudienceFact,
+  runDeniedPaymentPastDueFact,
+  serveBillingNotices,
+} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
@@ -15,7 +19,7 @@ const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -44,12 +48,12 @@ describe('useBillingBanner', () => {
       billingStatus: ref<BillingStatus | null>('paid'),
       tier: ref<SubscriptionInfo['tier']>(null),
       subscription: ref<Pick<SubscriptionInfo, 'hasFunds'> | null>({
-        hasFunds: true
-      })
+        hasFunds: true,
+      }),
     }
     const billingContext = useBillingContext()
     billingContext.canAccessSubscriptionFeatures = computed(
-      () => billing.canAccessSubscriptionFeatures.value
+      () => billing.canAccessSubscriptionFeatures.value,
     )
     billingContext.isTeamPlan = computed(() => billing.isTeamPlan.value)
     billingContext.billingStatus = computed(() => billing.billingStatus.value)
@@ -66,11 +70,15 @@ describe('useBillingBanner', () => {
             endDate: null,
             isCancelled: false,
             ...billing.subscription.value,
-            agentHasFunds: billing.subscription.value.hasFunds
+            agentHasFunds: billing.subscription.value.hasFunds,
           }
-        : null
+        : null,
     )
     vi.mocked(useBillingContext).mockReturnValue(billingContext)
+    serveBillingNotices(() => ({
+      isTeamPlan: billing.isTeamPlan.value,
+      tier: billing.tier.value,
+    }))
     return billing
   }
 
@@ -83,8 +91,8 @@ describe('useBillingBanner', () => {
       canManageSubscription: receiveServerFact('can_manage_subscription', true),
       canManageSubscriptionLifecycle: receiveServerFact(
         'can_manage_subscription',
-        true
-      )
+        true,
+      ),
     }))
     vi.mocked(useFeatureFlags().flags).billingControlEnabled = true
     vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
@@ -106,6 +114,19 @@ describe('useBillingBanner', () => {
     vi.mocked(useFeatureFlags().flags).billingControlEnabled = false
     await nextTick()
     expect(kind.value).toBeNull()
+  })
+
+  it('stays quiet when the server serves no audience to a team-priced plan', async () => {
+    const billing = setupBilling()
+    useBillingCapabilities().billingNoticeAudience =
+      billingNoticeAudienceFact('none')
+    const { kind, audience } = useBillingBanner()
+
+    billing.subscription.value = { hasFunds: false }
+    await nextTick()
+
+    expect(kind.value).toBeNull()
+    expect(audience.value).toBeNull()
   })
 
   it('stays quiet off cloud, including when unified billing settings is on', async () => {
@@ -149,7 +170,7 @@ describe('useBillingBanner', () => {
     { status: 'paused', canAccess: false, kind: 'paused' },
     { status: 'paused', canAccess: true, kind: 'paused' },
     { status: 'payment_failed', canAccess: false, kind: null },
-    { status: 'payment_failed', canAccess: true, kind: null }
+    { status: 'payment_failed', canAccess: true, kind: null },
   ])(
     'reads the $status billing status with access $canAccess as $kind',
     async ({ status, canAccess, kind: expected }) => {
@@ -162,7 +183,7 @@ describe('useBillingBanner', () => {
       await nextTick()
 
       expect(kind.value).toBe(expected)
-    }
+    },
   )
 
   it('keeps the out-of-credits banner when run is denied for a past-due payment and access is locked', async () => {

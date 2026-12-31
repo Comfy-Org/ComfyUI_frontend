@@ -10,7 +10,7 @@ import type { Overlay, Tool, ToolContext, ToolControl, ToolDef } from '#/tool'
 import {
   PICK_OPACITY_THRESHOLD,
   layerOpacityAt,
-  pickLayerAt
+  pickLayerAt,
 } from '#/editor/pickOps'
 import { addTransformBox } from './overlayBox'
 import { applyMove } from './transformMath'
@@ -42,12 +42,12 @@ class SelectTool implements Tool {
 
   constructor(
     readonly id: string,
-    private readonly ctx: ToolContext
+    private readonly ctx: ToolContext,
   ) {
     this.control = {
       ...defaultControl(),
       cursor: 'default',
-      abortMask: Dirty.STRUCTURE
+      abortMask: Dirty.STRUCTURE,
     }
   }
 
@@ -98,7 +98,7 @@ class SelectTool implements Tool {
     const selected = this.selectedNodes()
     if (
       selected.some(
-        (n) => layerOpacityAt(n, pt, this.ctx.content) > PICK_OPACITY_THRESHOLD
+        (n) => layerOpacityAt(n, pt, this.ctx.content) > PICK_OPACITY_THRESHOLD,
       )
     ) {
       this.startMove(selected, pt)
@@ -127,11 +127,11 @@ class SelectTool implements Tool {
     const after = { ...node.transform }
     if (before.x === after.x && before.y === after.y) return []
     const cmds: Command[] = [
-      new SetTransformCommand('move', node, before, after)
+      new SetTransformCommand('move', node, before, after),
     ]
     const extra =
       getNodeKind(node.kind).onTransformCommitted?.(node, before, {
-        content: this.ctx.content
+        content: this.ctx.content,
       }) ?? null
     if (extra) cmds.push(extra)
     return cmds
@@ -141,7 +141,7 @@ class SelectTool implements Tool {
     const s = this.session
     if (s.mode === 'move') {
       const cmds = s.targets.flatMap((t) =>
-        this.commitTransform(t.node, t.before)
+        this.commitTransform(t.node, t.before),
       )
       if (cmds.length === 1) {
         this.ctx.history.push(cmds[0])

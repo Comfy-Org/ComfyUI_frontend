@@ -18,6 +18,8 @@ on:
 concurrency:
   group: enforce-latest-release
 
+permissions: {}
+
 jobs:
   enforce-latest:
     runs-on: ubuntu-latest
@@ -27,10 +29,10 @@ jobs:
       contents: write
     steps:
       # workflow_call inherits the caller's refs/pull/N/merge, gone once it closes.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          sparse-checkout: scripts/cicd/reconcile-latest-release.sh
+          sparse-checkout: tools/ci/src/cicd/reconcile-latest-release.sh
           sparse-checkout-cone-mode: false
 
       - name: Create release token
@@ -47,4 +49,4 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.release_token.outputs.token || secrets.PR_GH_TOKEN }}
           REPO: ${{ github.repository }}
-        run: ./scripts/cicd/reconcile-latest-release.sh
+        run: ./tools/ci/src/cicd/reconcile-latest-release.sh

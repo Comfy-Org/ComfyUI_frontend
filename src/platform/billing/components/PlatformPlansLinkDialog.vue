@@ -31,9 +31,9 @@
 </template>
 
 <script setup lang="ts">
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import Button from '@comfyorg/design-system/button/Button'
 
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { platformPlansLink } from '@/platform/billing/openPlatformPlans'
 
 const { title, body, linkLabel, onClose } = defineProps<{
@@ -43,10 +43,13 @@ const { title, body, linkLabel, onClose } = defineProps<{
   onClose: () => void
 }>()
 
+const emit = defineEmits<{ follow: [] }>()
+
 const link = platformPlansLink()
 
 function follow() {
   link.onFollow()
+  emit('follow')
   onClose()
 }
 </script>

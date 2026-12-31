@@ -12,48 +12,48 @@ const meta: Meta<typeof AttachmentChip> = {
   decorators: [
     () => ({
       template:
-        '<div class="agent-scope flex max-w-64 flex-wrap gap-2 bg-secondary p-4"><story /></div>'
-    })
-  ]
+        '<div class="agent-scope flex max-w-64 flex-wrap gap-2 bg-secondary p-4"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
-  args: { name: 'reference.png' }
+  args: { name: 'reference.png' },
 }
 
 export const ImagePreview: Story = {
   args: {
     name: 'reference.png',
-    previewUrl: '/assets/images/default-template.png'
-  }
+    previewUrl: '/assets/images/default-template.png',
+  },
 }
 
 export const LongName: Story = {
   args: {
-    name: 'an-extremely-long-reference-image-filename-that-must-truncate-in-the-prompt.png'
-  }
+    name: 'an-extremely-long-reference-image-filename-that-must-truncate-in-the-prompt.png',
+  },
 }
 
 export const Uploading: Story = {
   args: {
     name: 'an-extremely-long-uploading-reference-image-filename.png',
-    uploading: true
-  }
+    uploading: true,
+  },
 }
 
 export const InvalidVideo: Story = {
   args: {
     name: 'broken.mov',
-    validationError: 'invalid-video'
-  }
+    validationError: 'invalid-video',
+  },
 }
 
 export const UnsupportedType: Story = {
   args: {
     name: 'report.pdf',
-    validationError: 'unsupported-type'
-  }
+    validationError: 'unsupported-type',
+  },
 }

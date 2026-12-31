@@ -1,33 +1,31 @@
+import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
+import type { RequestTarget } from '@comfyorg/account-core/requestAuth'
+import { createRequestAuthorizer } from '@comfyorg/account-core/requestAuth'
+import { createSessionTokenMint } from '@comfyorg/account-core/sessionTokenMint'
+import { anonymousApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
+import type { ExchangeTokenResponse } from '@comfyorg/ingest-types'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import type { ExchangeTokenResponse } from '@comfyorg/ingest-types'
-import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
-import type { RequestTarget } from '@comfyorg/account-core/requestAuth'
-import { createRequestAuthorizer } from '@comfyorg/account-core/requestAuth'
-import { createSessionTokenMint } from '@comfyorg/account-core/sessionTokenMint'
-
-import { anonymousApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
-import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
-import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { getComfyApiBaseUrl } from '@/config/comfyApi'
+import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { installDesktopLoginRedemption } from '@/platform/cloud/onboarding/desktopLoginRedemption'
 import * as distributionTypes from '@/platform/distribution/types'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { capturePreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
 import { api } from '@/scripts/api'
 import type { ComfyApp } from '@/scripts/app'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
-import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
-import { useAuthStore } from '@/stores/authStore'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import type { useDialogService } from '@/services/dialogService'
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import type { ComfyExtension } from '@/types/comfy'
 
 type IdentityObserver = (user: User | null) => void
@@ -56,7 +54,7 @@ const identity = vi.hoisted(() => {
     },
     refreshIdToken() {
       tokenObservers.forEach((observer) => observer(state.user))
-    }
+    },
   }
 })
 
@@ -66,7 +64,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
@@ -79,8 +77,8 @@ vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
       identity.tokenObservers.add(observer)
       return () => identity.tokenObservers.delete(observer)
     },
-    currentUser: () => identity.state.user
-  })
+    currentUser: () => identity.state.user,
+  }),
 }))
 
 vi.mock(import('@/platform/extensions/services/extensionService'), () => ({
@@ -88,16 +86,16 @@ vi.mock(import('@/platform/extensions/services/extensionService'), () => ({
     fromPartial<ReturnType<typeof useExtensionService>>({
       registerExtension: (extension: ComfyExtension) => {
         registeredExtensions.push(extension)
-      }
-    })
+      },
+    }),
 }))
 
 vi.mock(import('@/services/dialogService'), () => ({
   useDialogService: () =>
     fromPartial<ReturnType<typeof useDialogService>>({
       confirm: async () => true,
-      showErrorDialog: () => {}
-    })
+      showErrorDialog: () => {},
+    }),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -111,7 +109,7 @@ const API_KEY = 'comfyui-test-api-key'
 
 const FIREBASE_USER = fromPartial<User>({
   uid: 'user-a',
-  getIdToken: async () => 'firebase-id-token'
+  getIdToken: async () => 'firebase-id-token',
 })
 
 interface RecordedRequest {
@@ -128,7 +126,7 @@ function requestUrl(input: RequestInfo | URL): string {
 
 function recordRequest(
   input: RequestInfo | URL,
-  init: RequestInit | undefined
+  init: RequestInit | undefined,
 ): RecordedRequest {
   const url = new URL(requestUrl(input), location.href)
   return {
@@ -137,21 +135,21 @@ function recordRequest(
     headers: Object.fromEntries(
       [...new Headers(init?.headers).entries()].map(([key, value]) => [
         key.toLowerCase(),
-        value
-      ])
+        value,
+      ]),
     ),
-    credentials: init?.credentials ?? null
+    credentials: init?.credentials ?? null,
   }
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
-function installFetchRecorder(features: Record<string, unknown>) {
+function installFetchRecorder() {
   const all: RecordedRequest[] = []
   let mintCount = 0
 
@@ -163,7 +161,7 @@ function installFetchRecorder(features: Record<string, unknown>) {
       user_id: 'uid-1',
       workspace: { id: 'ws-personal', name: 'Personal', type: 'personal' },
       role: 'owner',
-      permissions: ['owner:*']
+      permissions: ['owner:*'],
     }
   }
 
@@ -173,7 +171,7 @@ function installFetchRecorder(features: Record<string, unknown>) {
     }
     switch (`${request.method} ${request.path}`) {
       case 'GET /api/features':
-        return jsonResponse(features)
+        return jsonResponse({})
       case 'POST /api/auth/session':
         return jsonResponse({ success: true })
       case 'POST /api/auth/token':
@@ -200,7 +198,7 @@ function installFetchRecorder(features: Record<string, unknown>) {
 
 function wireSessionCookieExtension() {
   const extension = registeredExtensions.find(
-    ({ name }) => name === 'Comfy.Cloud.SessionCookie'
+    ({ name }) => name === 'Comfy.Cloud.SessionCookie',
   )
   assert.exists(extension)
   const scope = effectScope()
@@ -208,7 +206,7 @@ function wireSessionCookieExtension() {
     const { onUserResolved, onTokenRefreshed } = useCurrentUser()
     onUserResolved(
       (user) =>
-        void extension.onAuthUserResolved?.(user, fromPartial<ComfyApp>({}))
+        void extension.onAuthUserResolved?.(user, fromPartial<ComfyApp>({})),
     )
     onTokenRefreshed(() => void extension.onAuthTokenRefreshed?.())
   })
@@ -220,50 +218,15 @@ async function sendApiCalls() {
   await api.fetchApi('/prompt', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt: {} })
+    body: JSON.stringify({ prompt: {} }),
   })
-}
-
-const API_KEY_SESSION_ROWS = [
-  {
-    name: 'unified_cloud_auth off, unified_web_session true',
-    uca: false,
-    uws: true
-  },
-  {
-    name: 'unified_cloud_auth on, unified_web_session true',
-    uca: true,
-    uws: true
-  }
-]
-
-const FEATURE_ROWS = [
-  { name: 'unified_cloud_auth off, unified_web_session absent', uca: false },
-  {
-    name: 'unified_cloud_auth off, unified_web_session false',
-    uca: false,
-    uws: false
-  },
-  { name: 'unified_cloud_auth on, unified_web_session absent', uca: true },
-  {
-    name: 'unified_cloud_auth on, unified_web_session false',
-    uca: true,
-    uws: false
-  }
-]
-
-function featuresFor(row: { uca: boolean; uws?: boolean }) {
-  return {
-    unified_cloud_auth: row.uca,
-    ...(row.uws === undefined ? {} : { unified_web_session: row.uws })
-  }
 }
 
 const FEATURES_BOOTSTRAP: RecordedRequest = {
   method: 'GET',
   path: '/api/features',
   headers: {},
-  credentials: null
+  credentials: null,
 }
 
 const API_KEY_HEADER = { 'x-api-key': API_KEY }
@@ -273,30 +236,30 @@ const apiCalls = (auth: Record<string, string>): RecordedRequest[] => [
     method: 'GET',
     path: '/api/queue',
     headers: { ...auth, 'comfy-user': '' },
-    credentials: null
+    credentials: null,
   },
   {
     method: 'POST',
     path: '/api/prompt',
     headers: { ...auth, 'comfy-user': '', 'content-type': 'application/json' },
-    credentials: null
-  }
+    credentials: null,
+  },
 ]
 
-const apiKeyGolden = (uca: boolean): RecordedRequest[] => [
+const apiKeyGolden = (): RecordedRequest[] => [
   FEATURES_BOOTSTRAP,
   {
     method: 'POST',
     path: `${getComfyApiBaseUrl()}/customers`,
     headers: { ...API_KEY_HEADER, 'content-type': 'application/json' },
-    credentials: null
+    credentials: null,
   },
-  ...apiCalls(uca ? {} : API_KEY_HEADER)
+  ...apiCalls(API_KEY_HEADER),
 ]
 
 const LOCALHOST_GOLDEN: RecordedRequest[] = [
   FEATURES_BOOTSTRAP,
-  ...apiCalls({})
+  ...apiCalls({}),
 ]
 
 const DESKTOP_REDEEM: RecordedRequest[] = [
@@ -305,16 +268,16 @@ const DESKTOP_REDEEM: RecordedRequest[] = [
     path: '/api/auth/desktop-login-codes/redeem',
     headers: {
       authorization: 'Bearer firebase-id-token',
-      'content-type': 'application/json'
+      'content-type': 'application/json',
     },
-    credentials: null
-  }
+    credentials: null,
+  },
 ]
 
 const SESSION_HEADERS = [
   'x-comfy-workspace-id',
   'x-csrf-token',
-  'x-comfy-client'
+  'x-comfy-client',
 ]
 
 function expectNoSessionTraffic(requests: RecordedRequest[]) {
@@ -323,8 +286,8 @@ function expectNoSessionTraffic(requests: RecordedRequest[]) {
       ({ path, credentials, headers }) =>
         path.startsWith('/api/auth/session') ||
         credentials === 'include' ||
-        Object.keys(headers).some((key) => SESSION_HEADERS.includes(key))
-    )
+        Object.keys(headers).some((key) => SESSION_HEADERS.includes(key)),
+    ),
   ).toEqual([])
 }
 
@@ -340,145 +303,127 @@ describe('clients the web session leaves on tokens', () => {
   afterEach(() => {
     hooks?.stop()
     hooks = undefined
-    remoteConfig.value = {}
   })
 
-  it.for([...FEATURE_ROWS, ...API_KEY_SESSION_ROWS])(
-    "an API-key identity on cloud keeps today's headers and never touches a session ($name)",
-    async (row) => {
-      localStorage.setItem('comfy_api_key', API_KEY)
-      const recorder = installFetchRecorder(featuresFor(row))
-      await refreshRemoteConfig({ useAuth: false })
-      hooks = wireSessionCookieExtension()
-      identity.resolveSignedOut()
+  it("an API-key identity on cloud keeps today's headers and never touches a session", async () => {
+    localStorage.setItem('comfy_api_key', API_KEY)
+    const recorder = installFetchRecorder()
+    await refreshRemoteConfig({ useAuth: false })
+    hooks = wireSessionCookieExtension()
+    identity.resolveSignedOut()
 
-      await sendApiCalls()
-      await vi.advanceTimersByTimeAsync(0)
+    await sendApiCalls()
+    await vi.advanceTimersByTimeAsync(0)
 
-      expect(recorder.all).toEqual(apiKeyGolden(row.uca))
-      expectNoSessionTraffic(recorder.all)
-    }
-  )
+    expect(recorder.all).toEqual(apiKeyGolden())
+    expectNoSessionTraffic(recorder.all)
+  })
 
-  it.for(API_KEY_SESSION_ROWS)(
-    'booting the cloud identity with a stored API key never touches a session ($name)',
-    async (row) => {
-      localStorage.setItem('comfy_api_key', API_KEY)
-      const recorder = installFetchRecorder(featuresFor(row))
-      await refreshRemoteConfig({ useAuth: false })
-      useAuthStore()
-      identity.resolveSignedOut()
+  it('booting the cloud identity with a stored API key never touches a session', async () => {
+    localStorage.setItem('comfy_api_key', API_KEY)
+    const recorder = installFetchRecorder()
+    await refreshRemoteConfig({ useAuth: false })
+    useAuthStore()
+    identity.resolveSignedOut()
 
-      await bootCloudIdentity()
-      await vi.advanceTimersByTimeAsync(0)
+    await bootCloudIdentity()
+    await vi.advanceTimersByTimeAsync(0)
 
-      expectNoSessionTraffic(recorder.all)
-      expect(useCloudWebSessionStore().isActive()).toBe(false)
-    }
-  )
+    expectNoSessionTraffic(recorder.all)
+    expect(useCloudWebSessionStore().isActive()).toBe(false)
+  })
 
-  it.for(API_KEY_SESSION_ROWS)(
-    'an API-key workspace switch never touches a session ($name)',
-    async (row) => {
-      localStorage.setItem('comfy_api_key', API_KEY)
-      const recorder = installFetchRecorder(featuresFor(row))
-      await refreshRemoteConfig({ useAuth: false })
-      hooks = wireSessionCookieExtension()
-      identity.resolveSignedOut()
-      await vi.advanceTimersByTimeAsync(0)
-      recorder.all.length = 0
+  it('an API-key workspace switch never touches a session', async () => {
+    localStorage.setItem('comfy_api_key', API_KEY)
+    const recorder = installFetchRecorder()
+    await refreshRemoteConfig({ useAuth: false })
+    hooks = wireSessionCookieExtension()
+    identity.resolveSignedOut()
+    await vi.advanceTimersByTimeAsync(0)
+    recorder.all.length = 0
 
-      await useWorkspaceAuthStore()
-        .switchWorkspace('ws-team')
-        .catch(() => {})
-      await vi.advanceTimersByTimeAsync(0)
+    await useWorkspaceAuthStore()
+      .switchWorkspace('ws-team')
+      .catch(() => {})
+    await vi.advanceTimersByTimeAsync(0)
 
-      expectNoSessionTraffic(recorder.all)
-    }
-  )
+    expectNoSessionTraffic(recorder.all)
+  })
 
   it.for<{ target: RequestTarget; method: string }>([
     { target: 'ingest', method: 'GET' },
     { target: 'ingest', method: 'POST' },
     { target: 'resource', method: 'GET' },
-    { target: 'resource', method: 'POST' }
+    { target: 'resource', method: 'POST' },
   ])(
     'the web-session request authorizer sends the stored API key header alone on $target $method',
     async ({ target, method }) => {
       localStorage.setItem('comfy_api_key', API_KEY)
-      installFetchRecorder({})
+      installFetchRecorder()
       const getSession = vi.fn(() => undefined)
       const fetchImpl = vi.fn<typeof fetch>()
       const mint = createSessionTokenMint({
         apiBaseUrl: api.apiURL(''),
         fetchImpl,
-        getSession
+        getSession,
       })
       const authorize = createRequestAuthorizer({
-        getWorkspaceToken: mint.getWorkspaceToken
+        getWorkspaceToken: mint.getWorkspaceToken,
       })
       const apiKeyStore = useApiKeyAuthStore()
       await vi.advanceTimersByTimeAsync(0)
 
       const result = await authorize(
         { kind: 'apiKey', apiKey: apiKeyStore.getApiKey() ?? '' },
-        { target, method }
+        { target, method },
       )
 
       expect(result).toStrictEqual({ headers: apiKeyStore.getAuthHeader() })
       expect(getSession).not.toHaveBeenCalled()
       expect(fetchImpl).not.toHaveBeenCalled()
-    }
+    },
   )
 
-  it.for(FEATURE_ROWS)(
-    'a localhost frontend signs in, refreshes and calls the API with no session or cloud credential ($name)',
-    async (row) => {
-      vi.mocked(distributionTypes).isCloud = false
-      api.setAuthProvider(anonymousApiAuthProvider)
-      const recorder = installFetchRecorder(featuresFor(row))
-      await refreshRemoteConfig({ useAuth: false })
-      hooks = wireSessionCookieExtension()
+  it('a localhost frontend signs in, refreshes and calls the API with no session or cloud credential', async () => {
+    vi.mocked(distributionTypes).isCloud = false
+    api.setAuthProvider(anonymousApiAuthProvider)
+    const recorder = installFetchRecorder()
+    await refreshRemoteConfig({ useAuth: false })
+    hooks = wireSessionCookieExtension()
 
-      identity.signIn(FIREBASE_USER)
-      identity.refreshIdToken()
-      await vi.advanceTimersByTimeAsync(ONE_HOUR_MS)
-      await sendApiCalls()
+    identity.signIn(FIREBASE_USER)
+    identity.refreshIdToken()
+    await vi.advanceTimersByTimeAsync(ONE_HOUR_MS)
+    await sendApiCalls()
 
-      expect(recorder.all).toEqual(LOCALHOST_GOLDEN)
-      expectNoSessionTraffic(recorder.all)
-    }
-  )
+    expect(recorder.all).toEqual(LOCALHOST_GOLDEN)
+    expectNoSessionTraffic(recorder.all)
+  })
 
-  it.for(FEATURE_ROWS)(
-    'Desktop login approval redeems with the Firebase bearer token and no cookie ($name)',
-    async (row) => {
-      const recorder = installFetchRecorder(featuresFor(row))
-      await refreshRemoteConfig({ useAuth: false })
-      hooks = wireSessionCookieExtension()
-      identity.signIn(FIREBASE_USER)
-      await vi.advanceTimersByTimeAsync(0)
-      recorder.all.length = 0
+  it('Desktop login approval redeems with the Firebase bearer token and no cookie', async () => {
+    const recorder = installFetchRecorder()
+    await refreshRemoteConfig({ useAuth: false })
+    hooks = wireSessionCookieExtension()
+    identity.signIn(FIREBASE_USER)
+    await vi.advanceTimersByTimeAsync(0)
+    recorder.all.length = 0
 
-      const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [
-          { path: '/:pathMatch(.*)*', component: { template: '<div />' } }
-        ]
-      })
-      installDesktopLoginRedemption(router)
-      capturePreservedQuery(
-        'desktop_login',
-        {
-          desktop_login_code: `dlc_${row.name.replace(/\W/g, '_').padEnd(43, 'A')}`
-        },
-        ['desktop_login_code']
-      )
-      await router.push('/trigger')
-      await vi.advanceTimersByTimeAsync(0)
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+      ],
+    })
+    installDesktopLoginRedemption(router)
+    capturePreservedQuery(
+      'desktop_login',
+      { desktop_login_code: `dlc_${'A'.repeat(43)}` },
+      ['desktop_login_code'],
+    )
+    await router.push('/trigger')
+    await vi.advanceTimersByTimeAsync(0)
 
-      expect(recorder.all).toEqual(DESKTOP_REDEEM)
-      expectNoSessionTraffic(recorder.all)
-    }
-  )
+    expect(recorder.all).toEqual(DESKTOP_REDEEM)
+    expectNoSessionTraffic(recorder.all)
+  })
 })

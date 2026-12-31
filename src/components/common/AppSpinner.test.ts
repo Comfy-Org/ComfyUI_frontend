@@ -11,12 +11,12 @@ describe('AppSpinner', () => {
       const i18n = createI18n({
         legacy: false,
         locale: 'fr',
-        messages: { fr: { g: { loading: 'Chargement' } } }
+        messages: { fr: { g: { loading: 'Chargement' } } },
       })
       const { rerender } = render(AppSpinner, {
         props: { variant },
         attrs: { class: 'size-8', 'data-testid': 'loading' },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       const progress = screen.getByRole('progressbar', { name: 'Chargement' })
@@ -29,15 +29,15 @@ describe('AppSpinner', () => {
 
       expect(screen.getByText('Chargement')).toBeVisible()
       expect(
-        screen.getByRole('progressbar', { name: 'Chargement' })
+        screen.getByRole('progressbar', { name: 'Chargement' }),
       ).toBeInTheDocument()
 
       await rerender({ label: false })
 
       expect(screen.queryByText('Chargement')).not.toBeInTheDocument()
       expect(
-        screen.getByRole('progressbar', { name: 'Chargement' })
+        screen.getByRole('progressbar', { name: 'Chargement' }),
       ).toBeInTheDocument()
-    }
+    },
   )
 })

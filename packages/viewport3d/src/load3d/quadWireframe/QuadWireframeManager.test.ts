@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_TRIANGLE_OUTLINE,
   QuadWireframeManager,
-  QuadWireframeOverlay
+  QuadWireframeOverlay,
 } from './QuadWireframeManager'
 import { registerFaceSizes } from './faceSizesRegistry'
 
@@ -19,7 +19,7 @@ function createModel(geometry = new THREE.BoxGeometry()) {
 function overlayOf(mesh: THREE.Mesh): QuadWireframeOverlay | undefined {
   return mesh.children.find(
     (child): child is QuadWireframeOverlay =>
-      child instanceof QuadWireframeOverlay
+      child instanceof QuadWireframeOverlay,
   )
 }
 
@@ -36,7 +36,7 @@ describe('QuadWireframeManager', () => {
     const manager = new QuadWireframeManager()
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(),
-      new THREE.MeshStandardMaterial()
+      new THREE.MeshStandardMaterial(),
     )
 
     expect(manager.show(new THREE.Group().add(mesh))).toEqual([mesh])
@@ -48,13 +48,13 @@ describe('QuadWireframeManager', () => {
     const dense = new THREE.BufferGeometry()
     dense.setAttribute(
       'position',
-      new THREE.BufferAttribute(new Float32Array(9), 3)
+      new THREE.BufferAttribute(new Float32Array(9), 3),
     )
     dense.setIndex(
       new THREE.BufferAttribute(
         new Uint32Array((MAX_TRIANGLE_OUTLINE + 1) * 3),
-        1
-      )
+        1,
+      ),
     )
     const denseMesh = new THREE.Mesh(dense, new THREE.MeshStandardMaterial())
     const { group, mesh: quadMesh } = createModel()
@@ -71,7 +71,7 @@ describe('QuadWireframeManager', () => {
         const geometry = new THREE.BoxGeometry()
         registerFaceSizes(geometry, new Uint32Array(6).fill(4))
         return new THREE.SkinnedMesh(geometry, new THREE.MeshStandardMaterial())
-      }
+      },
     },
     {
       name: 'morphing meshes',
@@ -80,8 +80,8 @@ describe('QuadWireframeManager', () => {
         registerFaceSizes(geometry, new Uint32Array(6).fill(4))
         geometry.morphAttributes.position = [geometry.getAttribute('position')]
         return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial())
-      }
-    }
+      },
+    },
   ])('leaves $name on the triangle wireframe', ({ make }) => {
     const manager = new QuadWireframeManager()
     const mesh = make()
@@ -98,7 +98,7 @@ describe('QuadWireframeManager', () => {
     manager.show(group)
 
     expect(
-      mesh.children.filter((child) => child instanceof QuadWireframeOverlay)
+      mesh.children.filter((child) => child instanceof QuadWireframeOverlay),
     ).toHaveLength(1)
 
     manager.hide()
@@ -125,7 +125,7 @@ describe('QuadWireframeManager', () => {
 
   it.for([
     { name: 'clear', run: (m: QuadWireframeManager) => m.clear() },
-    { name: 'dispose', run: (m: QuadWireframeManager) => m.dispose() }
+    { name: 'dispose', run: (m: QuadWireframeManager) => m.dispose() },
   ])('$name removes overlays and releases cached edge geometry', ({ run }) => {
     const manager = new QuadWireframeManager()
     const { group, mesh } = createModel()

@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
   beforeEach,
@@ -5,23 +6,22 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import type {
   LGraph,
   Positionable,
   Subgraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   createTestRootGraph,
   enableSubgraphNodeCreation,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
 
 beforeEach(() => {
@@ -38,18 +38,18 @@ interface DefinitionHealth {
 
 function captureHealth(
   rootGraph: LGraph,
-  definition: Subgraph
+  definition: Subgraph,
 ): DefinitionHealth {
-  const serialised = rootGraph
+  const serialized = rootGraph
     .asSerialisable()
     .definitions?.subgraphs?.find(({ id }) => id === definition.id)
 
   return {
     nodes: definition.nodes.length,
     links: definition.links.size,
-    serialisedNodes: serialised?.nodes?.length ?? 0,
-    serialisedLinks: serialised?.links?.length ?? 0,
-    reportedErrors: vi.mocked(reportError).mock.calls.length
+    serialisedNodes: serialized?.nodes?.length ?? 0,
+    serialisedLinks: serialized?.links?.length ?? 0,
+    reportedErrors: vi.mocked(reportError).mock.calls.length,
   }
 }
 
@@ -72,26 +72,26 @@ describe('Convert to Subgraph with a nested subgraph host in the selection', () 
     const target = createTestNode(rootGraph, ['number'])
     origin.connect(0, target, 0)
     const { subgraph: inner, node: innerHost } = rootGraph.convertToSubgraph(
-      new Set<Positionable>([origin, target])
+      new Set<Positionable>([origin, target]),
     )
     const sibling = createTestNode(rootGraph)
 
     const { subgraph: outer } = rootGraph.convertToSubgraph(
-      new Set<Positionable>([innerHost, sibling])
+      new Set<Positionable>([innerHost, sibling]),
     )
 
     const serialized = rootGraph.serialize()
 
     expect(reportError).not.toHaveBeenCalled()
     const definitions = new Map(
-      (serialized.definitions?.subgraphs ?? []).map((s) => [s.id, s])
+      (serialized.definitions?.subgraphs ?? []).map((s) => [s.id, s]),
     )
     const innerDefinition = definitions.get(inner.id)
     const outerDefinition = definitions.get(outer.id)
     assert(innerDefinition?.nodes)
     assert(outerDefinition?.nodes)
     expect(innerDefinition.nodes.map((node) => node.type).sort()).toEqual(
-      [origin.type, target.type].sort()
+      [origin.type, target.type].sort(),
     )
     expect(outerDefinition.nodes.map((node) => node.type)).toContain(inner.id)
   })
@@ -101,35 +101,35 @@ describe('Convert to Subgraph with a nested subgraph host in the selection', () 
       shape: 'host selected on its own',
       wrap: (rootGraph: LGraph, host: SubgraphNode) => {
         rootGraph.convertToSubgraph(new Set<Positionable>([host]))
-      }
+      },
     },
     {
       shape: 'host selected alongside a plain sibling',
       wrap: (rootGraph: LGraph, host: SubgraphNode) => {
         const sibling = createTestNode(rootGraph)
         rootGraph.convertToSubgraph(new Set<Positionable>([host, sibling]))
-      }
+      },
     },
     {
       shape: 'host wrapped twice in a row',
       wrap: (rootGraph: LGraph, host: SubgraphNode) => {
         const { node: wrapper } = rootGraph.convertToSubgraph(
-          new Set<Positionable>([host])
+          new Set<Positionable>([host]),
         )
         rootGraph.convertToSubgraph(new Set<Positionable>([wrapper]))
-      }
+      },
     },
     {
       shape: 'host wrapped from inside the subgraph that owns it',
       wrap: (rootGraph: LGraph, host: SubgraphNode) => {
         const { subgraph: middle } = rootGraph.convertToSubgraph(
-          new Set<Positionable>([host])
+          new Set<Positionable>([host]),
         )
         const relocatedHost = middle.nodes.find((node) => node.isSubgraphNode())
         assert(relocatedHost)
         middle.convertToSubgraph(new Set<Positionable>([relocatedHost]))
-      }
-    }
+      },
+    },
   ])(
     'keeps the wrapped definition intact when the $shape',
     ({ wrap }, { expect }) => {
@@ -145,9 +145,9 @@ describe('Convert to Subgraph with a nested subgraph host in the selection', () 
         links: 1,
         serialisedNodes: 2,
         serialisedLinks: 1,
-        reportedErrors: 0
+        reportedErrors: 0,
       })
-    }
+    },
   )
 
   it('keeps every level of a three-deep nest intact when the outermost host is wrapped', () => {
@@ -160,31 +160,31 @@ describe('Convert to Subgraph with a nested subgraph host in the selection', () 
     const middleTarget = createTestNode(rootGraph, ['number'])
     middleOrigin.connect(0, middleTarget, 0)
     const { subgraph: middle, node: middleHost } = rootGraph.convertToSubgraph(
-      new Set<Positionable>([leafHost, middleOrigin, middleTarget])
+      new Set<Positionable>([leafHost, middleOrigin, middleTarget]),
     )
 
     rootGraph.convertToSubgraph(
-      new Set<Positionable>([middleHost, createTestNode(rootGraph)])
+      new Set<Positionable>([middleHost, createTestNode(rootGraph)]),
     )
 
     expect({
       leaf: captureHealth(rootGraph, leaf),
-      middle: captureHealth(rootGraph, middle)
+      middle: captureHealth(rootGraph, middle),
     }).toEqual({
       leaf: {
         nodes: 2,
         links: 1,
         serialisedNodes: 2,
         serialisedLinks: 1,
-        reportedErrors: 0
+        reportedErrors: 0,
       },
       middle: {
         nodes: 3,
         links: 1,
         serialisedNodes: 3,
         serialisedLinks: 1,
-        reportedErrors: 0
-      }
+        reportedErrors: 0,
+      },
     })
   })
 })
@@ -206,13 +206,13 @@ describe('Convert to Subgraph failing after the originals are removed', () => {
 
     expect(() =>
       rootGraph.convertToSubgraph(
-        new Set<Positionable>([orphanedHost, sharedHost])
-      )
+        new Set<Positionable>([orphanedHost, sharedHost]),
+      ),
     ).toThrow('boom')
 
     expect({
       orphaned: rootGraph.subgraphs.has(orphaned.id),
-      shared: rootGraph.subgraphs.has(shared.id)
+      shared: rootGraph.subgraphs.has(shared.id),
     }).toEqual({ orphaned: false, shared: true })
   })
 })

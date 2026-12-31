@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { getPromotedWidgetNames } from '@e2e/fixtures/utils/promotedWidgets'
 
@@ -31,7 +31,7 @@ test.describe(
     const HOST_VALUE = 'test cool value'
 
     test('Host promoted value survives converting its interior source into a nested subgraph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Arrange: give the interior text node a distinctive value, then promote
       // it onto a subgraph host node.
@@ -83,5 +83,5 @@ test.describe(
         .poll(() => getPromotedWidgetNames(comfyPage, hostId))
         .toContain('text')
     })
-  }
+  },
 )

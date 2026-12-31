@@ -1,7 +1,6 @@
+import { TestIds } from '@e2e/fixtures/selectors'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import { TestIds } from '@e2e/fixtures/selectors'
 
 export class ModelImportProgressToast {
   public readonly root: Locator
@@ -16,7 +15,7 @@ export class ModelImportProgressToast {
       .filter({ hasText: 'Importing Models' })
     this.expandButton = this.root.getByRole('button', { name: 'Expand' })
     this.filterButton = this.root.getByRole('button', {
-      name: /^(All|Completed|Failed)$/
+      name: /^(All|Completed|Failed)$/,
     })
     this.filterOptions = page.getByRole('dialog')
     this.dock = page.locator('[data-toast-dock]')
@@ -35,9 +34,9 @@ export class ModelImportProgressToast {
               dock
                 .getAnimations({ subtree: true })
                 .filter((animation) => animation instanceof CSSTransition)
-                .length
+                .length,
           ),
-        { message: 'Toast panels never finished resizing' }
+        { message: 'Toast panels never finished resizing' },
       )
       .toBe(0)
     await this.filterButton.click()

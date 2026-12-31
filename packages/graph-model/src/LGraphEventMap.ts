@@ -1,20 +1,18 @@
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type {
   LGraph,
   LGraphNode,
   LLink,
   ResolvedConnection,
-  Subgraph
+  Subgraph,
 } from './entityRegistry'
-
-import type { SerializedNodeId } from './nodeId'
-
-import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
-
 import type { NodeSlotType } from './globalEnums'
+import type { SerializedNodeId } from './nodeId'
 import type {
   ExportedSubgraph,
   ISerialisedGraph,
-  SerialisableGraph
+  SerialisableGraph,
 } from './serialisation'
 
 export interface LGraphEventMap {
@@ -52,6 +50,14 @@ export interface LGraphEventMap {
   'open-subgraph': {
     subgraph: Subgraph
     closingGraph: LGraph | Subgraph
+  }
+
+  /**
+   * Dispatched on the root graph when a view stops showing `graph`, which is
+   * the root graph or one of its subgraphs.
+   */
+  'canvas:detached': {
+    graph: LGraph | Subgraph
   }
 
   'node:added': {

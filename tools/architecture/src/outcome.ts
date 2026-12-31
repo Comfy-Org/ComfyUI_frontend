@@ -4,7 +4,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -24,30 +24,30 @@ export function attempt<T>(action: string, run: () => T): Outcome<T> {
   } catch (cause) {
     return {
       ok: false,
-      errors: [`Could not ${action}: ${describeCause(cause)}`]
+      errors: [`Could not ${action}: ${describeCause(cause)}`],
     }
   }
 }
 
 export const readText = (root: string, filename: string) =>
   attempt(`read ${filename}`, () =>
-    readFileSync(resolve(root, filename), 'utf8')
+    readFileSync(resolve(root, filename), 'utf8'),
   )
 
 export const writeText = (root: string, filename: string, text: string) =>
   attempt(`write ${filename}`, () =>
-    writeFileSync(resolve(root, filename), text)
+    writeFileSync(resolve(root, filename), text),
   )
 
 export const listDirectory = (
   root: string,
   directory: string,
-  recursive: boolean
+  recursive: boolean,
 ) =>
   attempt(`list ${directory}`, () =>
     readdirSync(resolve(root, directory), { recursive }).map((entry) =>
-      String(entry).replaceAll('\\', '/')
-    )
+      String(entry).replaceAll('\\', '/'),
+    ),
   )
 
 export function readJson(root: string, filename: string): Outcome<unknown> {
@@ -63,24 +63,24 @@ function runPackageBinary(
   action: string,
   resolvePackageJson: () => string,
   binary: string,
-  args: string[]
+  args: string[],
 ): Outcome<string> {
   const packageJson = attempt(`resolve ${binary}`, resolvePackageJson)
   if (!packageJson.ok) return packageJson
   const result = spawnSync(
     process.execPath,
     [join(dirname(packageJson.value), 'bin', binary), ...args],
-    { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }
+    { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
   )
   if (result.error)
     return {
       ok: false,
-      errors: [`Could not ${action}: ${describeCause(result.error)}`]
+      errors: [`Could not ${action}: ${describeCause(result.error)}`],
     }
   if (result.status !== 0)
     return {
       ok: false,
-      errors: [`Could not ${action}: ${result.stderr || result.stdout}`]
+      errors: [`Could not ${action}: ${result.stderr || result.stdout}`],
     }
   return { ok: true, value: result.stdout }
 }
@@ -88,7 +88,7 @@ function runPackageBinary(
 /** Reads Fallow's module graph as Graphviz DOT text. */
 export function readImportGraph(root: string): Outcome<string> {
   const directory = attempt('create a temporary directory', () =>
-    mkdtempSync(join(tmpdir(), 'architecture-graph-'))
+    mkdtempSync(join(tmpdir(), 'architecture-graph-')),
   )
   if (!directory.ok) return directory
   const out = join(directory.value, 'graph.dot')
@@ -98,7 +98,7 @@ export function readImportGraph(root: string): Outcome<string> {
       'read the Fallow import graph',
       () => require.resolve('fallow/package.json'),
       'fallow',
-      ['viz', '--viz-format', 'dot', '--no-open', '--quiet', '--out', out]
+      ['viz', '--viz-format', 'dot', '--no-open', '--quiet', '--out', out],
     )
     return ran.ok ? readText(root, out) : ran
   } finally {
@@ -110,7 +110,7 @@ export function readImportGraph(root: string): Outcome<string> {
 export function writeFormatted(
   root: string,
   filename: string,
-  text: string
+  text: string,
 ): Outcome<void> {
   const written = writeText(root, filename, text)
   if (!written.ok) return written
@@ -119,7 +119,7 @@ export function writeFormatted(
     `format ${filename} with oxfmt`,
     () => require.resolve('oxfmt/package.json'),
     'oxfmt',
-    ['--write', filename]
+    ['--write', filename],
   )
   return formatted.ok ? { ok: true, value: undefined } : formatted
 }

@@ -1,19 +1,20 @@
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import {
   zDynamicComboInputSpec,
-  zDynamicGroupInputSpec
+  zDynamicGroupInputSpec,
 } from '@comfyorg/object-info-parser'
 import type { ComfyInputsSpec, InputSpec } from '@comfyorg/object-info-parser'
-import type { WidgetValue } from '@/types/simplifiedWidget'
 
 export function resolveDynamicInputSpec(
   inputs: ComfyInputsSpec,
   name: string,
   getValue: (name: string) => WidgetValue,
-  prefix = ''
+  prefix = '',
 ): { spec: InputSpec; isOptional: boolean } | undefined {
+  if (typeof name !== 'string') return undefined
   for (const [fields, isOptional] of [
     [inputs.required, false],
-    [inputs.optional, true]
+    [inputs.optional, true],
   ] as const) {
     if (fields && Object.hasOwn(fields, name))
       return { spec: fields[name], isOptional }
@@ -30,7 +31,7 @@ function resolveNestedInputSpec(
   key: string,
   name: string,
   getValue: (name: string) => WidgetValue,
-  prefix: string
+  prefix: string,
 ): { spec: InputSpec; isOptional: boolean } | undefined {
   const suffix = name.slice(key.length + 1)
   const group = zDynamicGroupInputSpec.safeParse(spec).data
@@ -48,13 +49,13 @@ function resolveNestedInputSpec(
   }
   const combo = zDynamicComboInputSpec.safeParse(spec).data
   const selected = combo?.[1].options.find(
-    ({ key: option }) => option === getValue(`${prefix}${key}`)
+    ({ key: option }) => option === getValue(`${prefix}${key}`),
   )
   if (selected)
     return resolveDynamicInputSpec(
       selected.inputs,
       suffix,
       getValue,
-      `${prefix}${key}.`
+      `${prefix}${key}.`,
     )
 }

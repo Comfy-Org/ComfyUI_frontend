@@ -15,7 +15,7 @@ function heldRead() {
     () =>
       new Promise<void>((resolve) => {
         settles.push(resolve)
-      })
+      }),
   )
   onTestFinished(() => settles.forEach((settle) => settle()))
   return { read, settle: (index: number) => settles[index]() }
@@ -75,7 +75,7 @@ describe('refreshBillingAccount', () => {
       createSharedComposable(() => {
         onScopeDispose(released)
         return capabilities
-      })
+      }),
     )
 
     const read = refreshBillingAccount(new Event('focus'))

@@ -1,16 +1,17 @@
+import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useCoreCommands } from '@/composables/useCoreCommands'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 const GRAPH_MUTATION_COMMANDS = [
+  'Comfy.Canvas.ConvertSetGetNodesToNamedLinks',
   'Comfy.Canvas.DeleteSelectedItems',
   'Comfy.Canvas.DeleteSelectedLinks',
   'Comfy.Canvas.HideSelectedLinks',
@@ -21,6 +22,7 @@ const GRAPH_MUTATION_COMMANDS = [
   'Comfy.Canvas.PasteFromClipboard',
   'Comfy.Canvas.PasteFromClipboardWithConnect',
   'Comfy.Canvas.Resize',
+  'Comfy.Canvas.SelectedNodes.ConvertOutputsToNamedLinks',
   'Comfy.Canvas.ShowSelectedLinks',
   'Comfy.Canvas.ToggleSelected.Pin',
   'Comfy.Canvas.ToggleSelectedNodes.Bypass',
@@ -37,7 +39,7 @@ const GRAPH_MUTATION_COMMANDS = [
   'Comfy.Redo',
   'Comfy.Subgraph.SetDescription',
   'Comfy.Subgraph.SetSearchAliases',
-  'Comfy.Undo'
+  'Comfy.Undo',
 ]
 
 describe('useCoreCommands selection-only policy', () => {
@@ -64,7 +66,7 @@ describe('useCoreCommands selection-only policy', () => {
       { id: 'Comfy.Undo', history: 'undo', selectOnly: true, calls: 0 },
       { id: 'Comfy.Undo', history: 'undo', selectOnly: false, calls: 1 },
       { id: 'Comfy.Redo', history: 'redo', selectOnly: true, calls: 0 },
-      { id: 'Comfy.Redo', history: 'redo', selectOnly: false, calls: 1 }
+      { id: 'Comfy.Redo', history: 'redo', selectOnly: false, calls: 1 },
     ] as const)(
       '$id while selectOnly=$selectOnly runs the workflow tracker $calls times',
       async ({ id, history, selectOnly, calls }) => {
@@ -73,17 +75,17 @@ describe('useCoreCommands selection-only policy', () => {
         await useCommandStore().execute(id)
 
         expect(tracker[history]).toHaveBeenCalledTimes(calls)
-      }
+      },
     )
 
     it.for([
       { id: 'Comfy.Undo', history: 'undo' },
-      { id: 'Comfy.Redo', history: 'redo' }
+      { id: 'Comfy.Redo', history: 'redo' },
     ] as const)(
       '$id while select-only still runs the open mask editor history $history',
       async ({ id, history }) => {
         vi.mocked(useDialogStore().isDialogOpen).mockImplementation(
-          (key) => key === 'global-mask-editor'
+          (key) => key === 'global-mask-editor',
         )
         const maskHistory = vi
           .spyOn(useMaskEditorStore().canvasHistory, history)
@@ -94,12 +96,12 @@ describe('useCoreCommands selection-only policy', () => {
 
         expect(maskHistory).toHaveBeenCalledOnce()
         expect(tracker[history]).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
       { id: 'Comfy.Undo', history: 'undo' },
-      { id: 'Comfy.Redo', history: 'redo' }
+      { id: 'Comfy.Redo', history: 'redo' },
     ] as const)(
       '$id while select-only runs the history the mask editor state at dispatch selects, even if the editor closes before the promise resumes',
       async ({ id, history }) => {
@@ -116,7 +118,7 @@ describe('useCoreCommands selection-only policy', () => {
 
         expect(maskHistory).toHaveBeenCalledOnce()
         expect(tracker[history]).not.toHaveBeenCalled()
-      }
+      },
     )
   })
 })

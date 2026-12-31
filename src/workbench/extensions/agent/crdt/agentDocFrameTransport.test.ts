@@ -4,7 +4,7 @@ import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 
 function received(
   transport: ReturnType<typeof createFakeAgentSocket>['transport'],
-  type: string
+  type: string,
 ): unknown[] {
   const details: unknown[] = []
   transport.addEventListener(type, (event) => {
@@ -20,7 +20,7 @@ describe('createAgentDocFrameTransport', () => {
     'doc_ops_result',
     'doc_reset',
     'doc_reseed_result',
-    'awareness'
+    'awareness',
   ])('surfaces an inbound %s as an event carrying its data', (type) => {
     const fake = createFakeAgentSocket()
     const details = received(fake.transport, type)
@@ -49,6 +49,14 @@ describe('createAgentDocFrameTransport', () => {
     fake.open()
 
     expect(status.mock.calls).toEqual([[false], [true], [false], [true]])
+  })
+
+  it('reconnects the shared socket so it reads a fresh credential', () => {
+    const fake = createFakeAgentSocket()
+
+    fake.transport.reconnect()
+
+    expect(fake.reconnect).toHaveBeenCalledOnce()
   })
 
   it('stops listening once destroyed', () => {

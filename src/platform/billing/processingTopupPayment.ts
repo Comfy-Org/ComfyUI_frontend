@@ -11,16 +11,16 @@ function servedPaymentAmount(cents: number | null): number | null {
 }
 
 export function processingTopupPayment(
-  checkouts: readonly HostedTopupCheckout[]
+  checkouts: readonly HostedTopupCheckout[],
 ): ProcessingTopupPayment | null {
   const processing = checkouts.filter(
-    (checkout) => checkout.state === 'payment_processing'
+    (checkout) => checkout.state === 'payment_processing',
   )
   if (processing.length === 0) return null
 
   if (processing.length !== 1) return { paymentAmountCents: null }
 
   return {
-    paymentAmountCents: servedPaymentAmount(processing[0].payment_amount_cents)
+    paymentAmountCents: servedPaymentAmount(processing[0].payment_amount_cents),
   }
 }

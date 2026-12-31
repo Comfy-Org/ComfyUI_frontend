@@ -1,12 +1,17 @@
-import type { AxiosRequestConfig } from 'axios'
-
+import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
+import type { UserId } from '@comfyorg/api-client/authTypes'
 import type {
   AcceptInviteResponse,
   CreateInviteRequest,
   CreateWorkspaceRequest,
+  AddDeploymentModelRequest,
   CurrentWorkspaceResponse,
   DeploymentCompatibility,
   DeploymentCompatibilityRequest,
+  DeploymentModelUpload,
+  DeploymentModelUploadPart,
+  DeploymentModelUploadParts,
+  DeploymentModelUploadRequest,
   ListInvitesResponse,
   ListMembersResponse,
   ListWorkspacesResponse,
@@ -19,36 +24,50 @@ import type {
   WorkspaceDeployment,
   WorkspaceDeploymentCpuServer,
   WorkspaceDeploymentList,
-  WorkspaceWithRole
+  WorkspaceWithRole,
 } from '@comfyorg/ingest-types'
 import {
   zDeploymentCompatibility,
+  zDeploymentModel,
+  zDeploymentModelList,
   zReleaseUnsupportedPacks,
   zStartWorkspaceDeploymentResult,
-  zWorkspaceDeploymentCpuServer
+  zWorkspaceDeploymentCpuServer,
 } from '@comfyorg/ingest-types/zod'
-import {
-  DEPLOYMENT_LISTING_TIMEOUT_MS,
-  DEPLOYMENT_START_TIMEOUT_MS
-} from './deploymentListingTimeouts'
-import type {
-  WorkspaceId,
-  WorkspaceInviteId
-} from '@/platform/workspace/workspaceTypes'
-import type { UserId } from '@comfyorg/api-client/authTypes'
+import axios from 'axios'
+import type { AxiosRequestConfig } from 'axios'
+import { isPlainObject } from 'es-toolkit'
+import type { z } from 'zod'
+
 import {
   ingestApiClient as workspaceApiClient,
   requestAuth,
   requireIngestApiAuth as requireWorkspaceApiAuth,
-  handleAxiosError
+  handleAxiosError,
 } from '@/platform/remote/ingest/ingestApi'
 import { ingestApiUrl as ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
+import type {
+  WorkspaceId,
+  WorkspaceInviteId,
+} from '@/platform/workspace/workspaceTypes'
+
+import {
+  DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS,
+  DEPLOYMENT_LISTING_TIMEOUT_MS,
+  DEPLOYMENT_START_TIMEOUT_MS,
+} from './deploymentListingTimeouts'
 export type WorkspaceType = 'personal' | 'team'
 export type WorkspaceRole = 'owner' | 'member'
 
 export type Member = GeneratedMember & {
   credits_used_this_month?: number
   monthly_credit_limit?: number | null
+}
+
+/** Deployments whose cached listing row ingest should check against comfy-deploy before answering. */
+export interface DeploymentListingRechecks {
+  startedDeploymentIds: readonly string[]
+  refusedDeploymentIds: readonly string[]
 }
 
 export interface ListMembersParams {
@@ -71,6 +90,46 @@ export type { WorkspaceDeploymentCpuServer }
 
 const CPU_SERVER_READ_TIMEOUT_MS = 15_000
 
+export type { DeploymentModelUploadPart }
+
+export type DeploymentModelEntry = z.infer<typeof zDeploymentModel>
+
+function deploymentPath(
+  workspaceId: WorkspaceId,
+  deploymentId: string,
+  path: string,
+): string {
+  return ingestApiUrl(
+    `/workspaces/${workspaceId}/deployments/${encodeURIComponent(deploymentId)}${path}`,
+  )
+}
+
+async function postToDeployment<T = unknown>(
+  workspaceId: WorkspaceId,
+  deploymentId: string,
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  const auth = await requestAuth()
+  throwIfAborted(signal)
+  const response = await workspaceApiClient.post<T>(
+    deploymentPath(workspaceId, deploymentId, path),
+    body,
+    { ...auth, signal },
+  )
+  return response.data
+}
+
+function isModelsSwitchOff(err: unknown): boolean {
+  if (!axios.isAxiosError(err) || err.response?.status !== 404) return false
+  const body: unknown = err.response.data
+  return (
+    !isPlainObject(body) ||
+    (!('code' in body) && body.error !== 'UPLOAD_NOT_FOUND')
+  )
+}
+
 /** For callers that already retry on their own schedule. */
 interface ReadOptions {
   skipStatusRetry?: boolean
@@ -78,7 +137,7 @@ interface ReadOptions {
 
 function withReadOptions(
   auth: AxiosRequestConfig,
-  { skipStatusRetry }: ReadOptions
+  { skipStatusRetry }: ReadOptions,
 ): AxiosRequestConfig {
   return skipStatusRetry ? { ...auth, __skipStatusRetry: true } : auth
 }
@@ -89,7 +148,7 @@ export const workspaceApi = {
     try {
       const response = await workspaceApiClient.get<ListWorkspacesResponse>(
         ingestApiUrl('/workspaces'),
-        withReadOptions(auth, options)
+        withReadOptions(auth, options),
       )
       return response.data
     } catch (err) {
@@ -97,13 +156,13 @@ export const workspaceApi = {
     }
   },
   async getCurrentWorkspace(
-    options: ReadOptions = {}
+    options: ReadOptions = {},
   ): Promise<CurrentWorkspaceResponse> {
     const auth = await requestAuth()
     try {
       const response = await workspaceApiClient.get<CurrentWorkspaceResponse>(
         ingestApiUrl('/workspaces/current'),
-        withReadOptions(auth, options)
+        withReadOptions(auth, options),
       )
       return response.data
     } catch (err) {
@@ -116,7 +175,7 @@ export const workspaceApi = {
       const response = await workspaceApiClient.post<WorkspaceWithRole>(
         ingestApiUrl('/workspaces'),
         payload,
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -125,14 +184,14 @@ export const workspaceApi = {
   },
   async update(
     workspaceId: WorkspaceId,
-    payload: UpdateWorkspaceRequest
+    payload: UpdateWorkspaceRequest,
   ): Promise<WorkspaceWithRole> {
     const auth = await requestAuth()
     try {
       const response = await workspaceApiClient.patch<WorkspaceWithRole>(
         ingestApiUrl(`/workspaces/${workspaceId}`),
         payload,
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -141,7 +200,7 @@ export const workspaceApi = {
   },
   async listDeployments(
     workspaceId: WorkspaceId,
-    startedDeploymentIds: readonly string[]
+    { startedDeploymentIds, refusedDeploymentIds }: DeploymentListingRechecks,
   ): Promise<WorkspaceDeploymentList> {
     const auth = await requestAuth()
     try {
@@ -149,11 +208,14 @@ export const workspaceApi = {
         ingestApiUrl(`/workspaces/${workspaceId}/deployments`),
         {
           ...auth,
-          params: { started_deployment_id: startedDeploymentIds },
+          params: {
+            started_deployment_id: startedDeploymentIds,
+            refused_deployment_id: refusedDeploymentIds,
+          },
           paramsSerializer: { indexes: null },
           timeout: DEPLOYMENT_LISTING_TIMEOUT_MS,
-          __skipStatusRetry: true
-        }
+          __skipStatusRetry: true,
+        },
       )
       return response.data
     } catch (err) {
@@ -163,15 +225,15 @@ export const workspaceApi = {
   async pickDeployment(
     workspaceId: WorkspaceId,
     payload: PickWorkspaceDeploymentRequest,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<void> {
     const auth = await requestAuth()
-    signal?.throwIfAborted()
+    throwIfAborted(signal)
     try {
       await workspaceApiClient.put(
         ingestApiUrl(`/workspaces/${workspaceId}/deployment`),
         payload,
-        { ...auth, ...(signal ? { signal } : {}) }
+        { ...auth, ...(signal ? { signal } : {}) },
       )
     } catch (err) {
       handleAxiosError(err, 'pickDeployment')
@@ -179,36 +241,147 @@ export const workspaceApi = {
   },
   async startDeployment(
     workspaceId: WorkspaceId,
-    deploymentId: string
+    deploymentId: string,
   ): Promise<StartWorkspaceDeploymentResult> {
     const auth = await requestAuth()
     try {
       const response = await workspaceApiClient.post<unknown>(
         ingestApiUrl(
-          `/workspaces/${workspaceId}/deployments/${encodeURIComponent(deploymentId)}/start`
+          `/workspaces/${workspaceId}/deployments/${encodeURIComponent(deploymentId)}/start`,
         ),
         undefined,
-        { ...auth, timeout: DEPLOYMENT_START_TIMEOUT_MS }
+        { ...auth, timeout: DEPLOYMENT_START_TIMEOUT_MS },
       )
       return zStartWorkspaceDeploymentResult.parse(response.data)
     } catch (err) {
       handleAxiosError(err, 'startDeployment')
     }
   },
-  async clearDeployment(
+  async createDeploymentModelUpload(
     workspaceId: WorkspaceId,
-    options: { follow?: 'workspace'; signal?: AbortSignal } = {}
+    deploymentId: string,
+    payload: DeploymentModelUploadRequest,
+    signal?: AbortSignal,
+  ): Promise<DeploymentModelUpload> {
+    try {
+      return await postToDeployment<DeploymentModelUpload>(
+        workspaceId,
+        deploymentId,
+        '/model-uploads',
+        payload,
+        signal,
+      )
+    } catch (err) {
+      handleAxiosError(err, 'createDeploymentModelUpload')
+    }
+  },
+  async refreshDeploymentModelUploadParts(
+    workspaceId: WorkspaceId,
+    deploymentId: string,
+    blobId: string,
+    signal?: AbortSignal,
+  ): Promise<DeploymentModelUploadPart[]> {
+    try {
+      const { parts } = await postToDeployment<DeploymentModelUploadParts>(
+        workspaceId,
+        deploymentId,
+        `/model-uploads/${encodeURIComponent(blobId)}/parts`,
+        undefined,
+        signal,
+      )
+      return parts
+    } catch (err) {
+      handleAxiosError(err, 'refreshDeploymentModelUploadParts')
+    }
+  },
+  async completeDeploymentModelUpload(
+    workspaceId: WorkspaceId,
+    deploymentId: string,
+    blobId: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    try {
+      await postToDeployment(
+        workspaceId,
+        deploymentId,
+        `/model-uploads/${encodeURIComponent(blobId)}/complete`,
+        undefined,
+        signal,
+      )
+    } catch (err) {
+      handleAxiosError(err, 'completeDeploymentModelUpload')
+    }
+  },
+  async addDeploymentModel(
+    workspaceId: WorkspaceId,
+    deploymentId: string,
+    payload: AddDeploymentModelRequest,
+    signal?: AbortSignal,
+  ): Promise<DeploymentModelEntry | 'notOn'> {
+    try {
+      const data = await postToDeployment(
+        workspaceId,
+        deploymentId,
+        '/models',
+        payload,
+        signal,
+      )
+      return zDeploymentModel.parse(data)
+    } catch (err) {
+      if (isModelsSwitchOff(err)) return 'notOn'
+      handleAxiosError(err, 'addDeploymentModel')
+    }
+  },
+  async listDeploymentModels(
+    workspaceId: WorkspaceId,
+    deploymentId: string,
+    signal?: AbortSignal,
+  ): Promise<DeploymentModelEntry[]> {
+    const auth = await requestAuth()
+    throwIfAborted(signal)
+    try {
+      const response = await workspaceApiClient.get<unknown>(
+        deploymentPath(workspaceId, deploymentId, '/models'),
+        { ...auth, signal },
+      )
+      return zDeploymentModelList.parse(response.data).models
+    } catch (err) {
+      handleAxiosError(err, 'listDeploymentModels')
+    }
+  },
+  async removeDeploymentModel(
+    workspaceId: WorkspaceId,
+    deploymentId: string,
+    modelId: string,
   ): Promise<void> {
     const auth = await requestAuth()
-    options.signal?.throwIfAborted()
+    try {
+      await workspaceApiClient.delete(
+        deploymentPath(
+          workspaceId,
+          deploymentId,
+          `/models/${encodeURIComponent(modelId)}`,
+        ),
+        auth,
+      )
+    } catch (err) {
+      handleAxiosError(err, 'removeDeploymentModel')
+    }
+  },
+  async clearDeployment(
+    workspaceId: WorkspaceId,
+    options: { follow?: 'workspace'; signal?: AbortSignal } = {},
+  ): Promise<void> {
+    const auth = await requestAuth()
+    throwIfAborted(options.signal)
     try {
       await workspaceApiClient.delete(
         ingestApiUrl(`/workspaces/${workspaceId}/deployment`),
         {
           ...auth,
           params: options.follow ? { follow: options.follow } : undefined,
-          ...(options.signal ? { signal: options.signal } : {})
-        }
+          ...(options.signal ? { signal: options.signal } : {}),
+        },
       )
     } catch (err) {
       handleAxiosError(err, 'clearDeployment')
@@ -216,14 +389,14 @@ export const workspaceApi = {
   },
   async setDefaultDeployment(
     workspaceId: WorkspaceId,
-    payload: PickWorkspaceDeploymentRequest
+    payload: PickWorkspaceDeploymentRequest,
   ): Promise<void> {
     const auth = await requestAuth()
     try {
       await workspaceApiClient.put(
         ingestApiUrl(`/workspaces/${workspaceId}/default-deployment`),
         payload,
-        auth
+        auth,
       )
     } catch (err) {
       handleAxiosError(err, 'setDefaultDeployment')
@@ -234,20 +407,20 @@ export const workspaceApi = {
     try {
       await workspaceApiClient.delete(
         ingestApiUrl(`/workspaces/${workspaceId}/default-deployment`),
-        auth
+        auth,
       )
     } catch (err) {
       handleAxiosError(err, 'clearDefaultDeployment')
     }
   },
   async getDeploymentCpuServer(
-    workspaceId: WorkspaceId
+    workspaceId: WorkspaceId,
   ): Promise<WorkspaceDeploymentCpuServer> {
     const auth = await requestAuth()
     try {
       const response = await workspaceApiClient.get<unknown>(
         ingestApiUrl(`/workspaces/${workspaceId}/deployment/cpu-server`),
-        { ...auth, timeout: CPU_SERVER_READ_TIMEOUT_MS }
+        { ...auth, timeout: CPU_SERVER_READ_TIMEOUT_MS },
       )
       return zWorkspaceDeploymentCpuServer.parse(response.data)
     } catch (err) {
@@ -259,7 +432,7 @@ export const workspaceApi = {
     try {
       const response = await workspaceApiClient.get<unknown>(
         ingestApiUrl('/release/unsupported-packs'),
-        auth
+        auth,
       )
       return zReleaseUnsupportedPacks.parse(response.data)
     } catch (err) {
@@ -268,14 +441,14 @@ export const workspaceApi = {
   },
   async checkDeploymentCompatibility(
     workspaceId: WorkspaceId,
-    nodeTypes: string[]
+    nodeTypes: string[],
   ): Promise<DeploymentCompatibility> {
     const auth = await requestAuth()
     try {
       const response = await workspaceApiClient.post<unknown>(
         ingestApiUrl(`/workspaces/${workspaceId}/deployments/compatibility`),
         { node_types: nodeTypes } satisfies DeploymentCompatibilityRequest,
-        auth
+        { ...auth, timeout: DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS },
       )
       return zDeploymentCompatibility.parse(response.data)
     } catch (err) {
@@ -287,7 +460,7 @@ export const workspaceApi = {
     try {
       await workspaceApiClient.delete(
         ingestApiUrl(`/workspaces/${workspaceId}`),
-        auth
+        auth,
       )
     } catch (err) {
       handleAxiosError(err, 'delete')
@@ -299,7 +472,7 @@ export const workspaceApi = {
       await workspaceApiClient.post(
         ingestApiUrl('/workspace/leave'),
         null,
-        auth
+        auth,
       )
     } catch (err) {
       handleAxiosError(err, 'leave')
@@ -310,7 +483,7 @@ export const workspaceApi = {
     try {
       const response = await workspaceApiClient.get<ListMembersResponse>(
         ingestApiUrl('/workspace/members'),
-        { ...auth, params }
+        { ...auth, params },
       )
       return response.data
     } catch (err) {
@@ -322,7 +495,7 @@ export const workspaceApi = {
     try {
       await workspaceApiClient.delete(
         ingestApiUrl(`/workspace/members/${userId}`),
-        auth
+        auth,
       )
     } catch (err) {
       handleAxiosError(err, 'removeMember')
@@ -334,7 +507,7 @@ export const workspaceApi = {
       const response = await workspaceApiClient.patch<Member>(
         ingestApiUrl(`/workspace/members/${userId}`),
         { role },
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -346,7 +519,7 @@ export const workspaceApi = {
     try {
       const response = await workspaceApiClient.get<ListInvitesResponse>(
         ingestApiUrl('/workspace/invites'),
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -359,7 +532,7 @@ export const workspaceApi = {
       const response = await workspaceApiClient.post<PendingInvite>(
         ingestApiUrl('/workspace/invites'),
         payload,
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -371,7 +544,7 @@ export const workspaceApi = {
     try {
       await workspaceApiClient.delete(
         ingestApiUrl(`/workspace/invites/${inviteId}`),
-        auth
+        auth,
       )
     } catch (err) {
       handleAxiosError(err, 'revokeInvite')
@@ -382,10 +555,10 @@ export const workspaceApi = {
     try {
       const response = await workspaceApiClient.post<PendingInvite>(
         ingestApiUrl(
-          `/workspace/invites/${encodeURIComponent(inviteId)}/resend`
+          `/workspace/invites/${encodeURIComponent(inviteId)}/resend`,
         ),
         null,
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -398,11 +571,11 @@ export const workspaceApi = {
       const response = await workspaceApiClient.post<AcceptInviteResponse>(
         ingestApiUrl(`/invites/${token}/accept`),
         null,
-        { headers, __skipUnifiedRemint: true }
+        { headers, __skipUnifiedRemint: true },
       )
       return response.data
     } catch (err) {
       handleAxiosError(err, 'acceptInvite')
     }
-  }
+  },
 }

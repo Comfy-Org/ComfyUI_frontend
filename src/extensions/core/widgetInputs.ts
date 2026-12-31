@@ -1,6 +1,16 @@
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
+import type { IBaseWidget, IWidgetLocator } from '@comfyorg/graph-model/widgets'
+import { CONFIG, GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import {
+  getComboSpecComboOptions,
+  isComboInputSpec,
+} from '@comfyorg/object-info-parser'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import { intersection } from 'es-toolkit/compat'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
+import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { createWidgetRestorationState } from '@/lib/litegraph/src/LGraphNode'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type {
@@ -8,33 +18,37 @@ import type {
   INodeOutputSlot,
   ISerialisedNode,
   ISlotType,
-  LLink
+  LLink,
 } from '@/lib/litegraph/src/litegraph'
 import { NodeSlot } from '@/lib/litegraph/src/node/NodeSlot'
 import { outputHasLinks, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import type { IBaseWidget, IWidgetLocator } from '@comfyorg/graph-model/widgets'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
 import { assetService } from '@/platform/assets/services/assetService'
-import { createAssetWidget } from '@/platform/assets/utils/createAssetWidget'
-import {
-  getComboSpecComboOptions,
-  isComboInputSpec
-} from '@comfyorg/object-info-parser'
-import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
-import { app } from '@/scripts/app'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetValue } from '@/types/simplifiedWidget'
-import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
+import { useApp } from '@/scripts/appInstance'
 import { ComfyWidgets, isValidWidgetType } from '@/scripts/widgets'
-import { CONFIG, GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { ComfyExtension } from '@/types/comfy'
 import { mergeInputSpec } from '@/utils/nodeDefUtil'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
 
 import { applyFirstWidgetValueToGraph } from './widgetValuePropagation'
-import type { ComfyExtension } from '@/types/comfy'
 
 const replacePropertyName = 'Run widget replace on values'
+
+const HOST_BOUND_WIDGET_TYPES: ReadonlySet<string> = new Set([
+  'AUDIOUPLOAD',
+  'IMAGEUPLOAD',
+  'WEBCAM',
+])
+
+function canDriveFromPrimitive(input: INodeInputSlot): boolean {
+  const type = input.widget?.[GET_CONFIG]?.()?.[0] ?? input.type
+  return !(typeof type === 'string' && HOST_BOUND_WIDGET_TYPES.has(type))
+}
+
 const isPrimitiveNode = (
-  node: LGraphNode
+  node: LGraphNode,
 ): node is PrimitiveNode & LGraphNode => node.type === 'PrimitiveNode'
 
 export class PrimitiveNode extends LGraphNode {
@@ -84,7 +98,7 @@ export class PrimitiveNode extends LGraphNode {
   }
 
   private _resolveComboValues(
-    defs?: Partial<Record<string, ComfyNodeDef>>
+    defs?: Partial<Record<string, ComfyNodeDef>>,
   ): (string | number)[] | undefined {
     const fromDefs = defs ? this._comboValuesFromDefs(defs) : undefined
     if (fromDefs !== undefined) return fromDefs
@@ -97,7 +111,7 @@ export class PrimitiveNode extends LGraphNode {
   }
 
   private _comboValuesFromDefs(
-    defs: Partial<Record<string, ComfyNodeDef>>
+    defs: Partial<Record<string, ComfyNodeDef>>,
   ): (string | number)[] | undefined {
     const graph = this.graph
     const links = graph ? outputLinks(graph, this.id, 0) : []
@@ -123,9 +137,12 @@ export class PrimitiveNode extends LGraphNode {
     return values
   }
 
-  override configure(serialisedNode: ISerialisedNode) {
-    const type = serialisedNode.outputs?.[0]?.type
-    super.configure(serialisedNode)
+  override configure(
+    serializedNode: ISerialisedNode,
+    options?: Parameters<LGraphNode['configure']>[1],
+  ) {
+    const type = serializedNode.outputs?.[0]?.type
+    super.configure(serializedNode, options)
     if (
       !this.graph ||
       this.widgets?.length ||
@@ -137,7 +154,7 @@ export class PrimitiveNode extends LGraphNode {
     useWidgetValueStore().setNodeWidgetRestoration(
       this.graph.rootGraph.id,
       this.id,
-      createWidgetRestorationState(serialisedNode)
+      createWidgetRestorationState(serializedNode, undefined, options),
     )
   }
 
@@ -158,16 +175,16 @@ export class PrimitiveNode extends LGraphNode {
     if (this.graph)
       useWidgetValueStore().clearNodeWidgetRestoration(
         this.graph.rootGraph.id,
-        this.id
+        this.id,
       )
   }
 
   override onConnectionsChange(
     _type: ISlotType,
     _index: number,
-    connected: boolean
+    connected: boolean,
   ) {
-    if (app.configuringGraph) {
+    if (useApp().configuringGraph) {
       // Dont run while the graph is still setting up
       return
     }
@@ -192,9 +209,10 @@ export class PrimitiveNode extends LGraphNode {
     _type: string,
     input: INodeInputSlot,
     target_node: LGraphNode,
-    target_slot: number
+    target_slot: number,
   ) {
     // Fires before the link is made allowing us to reject it if it isn't valid
+    if (!canDriveFromPrimitive(input)) return false
     // No widget, we can't connect
     if (
       !input.widget &&
@@ -216,16 +234,25 @@ export class PrimitiveNode extends LGraphNode {
   }
 
   private _onFirstConnection(recreating = false) {
-    // First connection can fire before the graph is ready on initial load so random things can be missing
     if (!this.graph) {
       this.onLastDisconnect()
       return
     }
+    for (const link of outputLinks(this.graph, this.id, 0)) {
+      const targetNode = this.graph.getNodeById(link.target_id)
+      const input = targetNode?.inputs.at(link.target_slot)
+      if (input && !canDriveFromPrimitive(input)) {
+        this.graph.removeLink(link.id)
+      }
+    }
+
+    if (this.widgets?.length) return
+
     const link = outputLinks(this.graph, this.id, 0).at(0)
     if (!link) {
       if (outputHasLinks(this.graph, this.id, 0)) {
         console.warn(
-          `PrimitiveNode ${this.id}: link store reports output 0 connected but no link resolves in the graph; resetting the widget.`
+          `PrimitiveNode ${this.id}: link store reports output 0 connected but no link resolves in the graph; resetting the widget.`,
         )
       }
       this.onLastDisconnect()
@@ -237,12 +264,11 @@ export class PrimitiveNode extends LGraphNode {
 
     const input = theirNode.inputs.at(link.target_slot)
     if (!input) return
-
     let widget: IWidgetLocator
     if (!input.widget) {
       const inputType = input.type
       if (typeof inputType !== 'string' || !(inputType in ComfyWidgets)) return
-      widget = { name: input.name, [GET_CONFIG]: () => [inputType, {}] } //fake widget
+      widget = { name: input.name, [GET_CONFIG]: () => [inputType, {}] }
     } else {
       widget = input.widget
     }
@@ -253,7 +279,6 @@ export class PrimitiveNode extends LGraphNode {
     const { type } = getWidgetType(config)
     if (recreating || this.outputs[0].type !== type)
       this._clearWidgetRestoration()
-    // Update our output to restrict to the widget type
     this.outputs[0].type = type
     this.outputs[0].name = type
     this.outputs[0].widget = widget
@@ -262,7 +287,7 @@ export class PrimitiveNode extends LGraphNode {
       widget[CONFIG] ?? config,
       theirNode,
       widget.name,
-      recreating
+      recreating,
     )
   }
 
@@ -270,7 +295,7 @@ export class PrimitiveNode extends LGraphNode {
     inputData: InputSpec,
     node: LGraphNode,
     widgetName: string,
-    recreating: boolean
+    recreating: boolean,
   ) {
     let type = inputData[0]
 
@@ -295,7 +320,7 @@ export class PrimitiveNode extends LGraphNode {
       }
 
       if (isValidWidgetType(type)) {
-        widget = ComfyWidgets[type](this, 'value', inputData, app).widget
+        widget = ComfyWidgets[type](this, 'value', inputData, useApp()).widget
       } else {
         widget = this.addCustomWidget({
           type: type.toLowerCase(),
@@ -303,7 +328,7 @@ export class PrimitiveNode extends LGraphNode {
           value: null,
           callback: () => {},
           options: {},
-          y: 0
+          y: 0,
         })
       }
 
@@ -322,6 +347,8 @@ export class PrimitiveNode extends LGraphNode {
         addValueControlWidgets(this, widget, 'fixed', undefined, inputData)
         if (this.widgets?.[1]) widget.linkedWidgets = [this.widgets[1]]
       }
+      for (const [index, control] of this.widgets?.slice(1).entries() ?? [])
+        this._restoreSavedValue(control, index + 1)
 
       const controlValues = this.controlValues
       if (
@@ -340,13 +367,13 @@ export class PrimitiveNode extends LGraphNode {
     }
   }
 
-  private _restoreSavedValue(widget: IBaseWidget) {
+  private _restoreSavedValue(widget: IBaseWidget, positionalIndex = 0) {
     if (!this.graph) return
     const restored = useWidgetValueStore().getRestoredWidgetValue(
       this.graph.rootGraph.id,
       this.id,
       widget,
-      0
+      positionalIndex,
     )
     if (restored) widget.value = restored.value
   }
@@ -354,7 +381,7 @@ export class PrimitiveNode extends LGraphNode {
   private _createAssetWidget(
     targetNode: LGraphNode,
     targetInputName: string,
-    inputData: InputSpec
+    inputData: InputSpec,
   ): IBaseWidget {
     const defaultValue = inputData[1]?.default as string | undefined
     return createAssetWidget({
@@ -362,7 +389,7 @@ export class PrimitiveNode extends LGraphNode {
       widgetName: 'value',
       nodeTypeForBrowser: targetNode.comfyClass ?? '',
       inputNameForBrowser: targetInputName,
-      defaultValue
+      defaultValue,
     })
   }
 
@@ -370,7 +397,7 @@ export class PrimitiveNode extends LGraphNode {
     widget: IBaseWidget,
     oldWidth: number,
     oldHeight: number,
-    recreating: boolean
+    recreating: boolean,
   ) {
     widget.callback = useChainCallback(widget.callback, () => {
       this.applyToGraph()
@@ -378,7 +405,7 @@ export class PrimitiveNode extends LGraphNode {
 
     this.setSize([
       Math.max(this.size[0], oldWidth),
-      Math.max(this.size[1], oldHeight)
+      Math.max(this.size[1], oldHeight),
     ])
 
     if (!recreating) {
@@ -442,7 +469,7 @@ export class PrimitiveNode extends LGraphNode {
     if (!config2) return false
 
     return !!mergeIfValid(output, config2, forceUpdate, () =>
-      this.recreateWidget()
+      this.recreateWidget(),
     )
   }
 
@@ -482,13 +509,13 @@ export class PrimitiveNode extends LGraphNode {
 }
 
 export function getWidgetConfig(
-  slot: Pick<INodeInputSlot | INodeOutputSlot, 'widget'>
+  slot: Pick<INodeInputSlot | INodeOutputSlot, 'widget'>,
 ): InputSpec {
   return slot.widget?.[CONFIG] ?? slot.widget?.[GET_CONFIG]?.() ?? ['*', {}]
 }
 
 function getConfig(this: LGraphNode, widgetName: string) {
-  const { nodeData } = this.constructor
+  const nodeData = nodeDefinition(this)
   return (
     nodeData?.input?.required?.[widgetName] ??
     nodeData?.input?.optional?.[widgetName]
@@ -504,10 +531,10 @@ function getConfig(this: LGraphNode, widgetName: string) {
  */
 export function convertToInput(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): INodeInputSlot | undefined {
   console.warn(
-    'Please remove call to convertToInput. Widget to socket conversion is no longer necessary, as they co-exist now.'
+    'Please remove call to convertToInput. Widget to socket conversion is no longer necessary, as they co-exist now.',
   )
   return node.inputs.find((slot) => slot.widget?.name === widget.name)
 }
@@ -538,7 +565,7 @@ export function setWidgetConfig(slot: INodeInputSlot, config?: InputSpec) {
   if (!originNode || !isPrimitiveNode(originNode)) return
   if (config) {
     originNode.recreateWidget()
-  } else if (!app.configuringGraph) {
+  } else if (!useApp().configuringGraph) {
     originNode.disconnectOutput(0)
     originNode.onLastDisconnect()
   }
@@ -549,7 +576,7 @@ export function mergeIfValid(
   config2: InputSpec,
   forceUpdate?: boolean,
   recreateWidget?: () => IBaseWidget | undefined | void,
-  config1?: InputSpec
+  config1?: InputSpec,
 ): { customConfig: InputSpec[1] } {
   if (!config1) {
     config1 = getWidgetConfig(output)
@@ -581,11 +608,11 @@ export const widgetInputsExtension: ComfyExtension = {
   name: 'Comfy.WidgetInputs',
   async beforeRegisterNodeDef(
     nodeType: typeof LGraphNode,
-    _nodeData: ComfyNodeDef
+    _nodeData: ComfyNodeDef,
   ) {
     nodeType.prototype.convertWidgetToInput = function (this: LGraphNode) {
       console.warn(
-        'Please remove call to convertWidgetToInput. Widget to socket conversion is no longer necessary, as they co-exist now.'
+        'Please remove call to convertWidgetToInput. Widget to socket conversion is no longer necessary, as they co-exist now.',
       )
       return false
     }
@@ -604,17 +631,28 @@ export const widgetInputsExtension: ComfyExtension = {
 
             const w = this.widgets.find((w) => w.name === name)
             if (!w) {
-              this.removeInput(this.inputs.findIndex((i) => i === input))
+              // A connected unnamed dynamic socket can carry an empty widget
+              // marker without a widget. Keep its cable as an ordinary input.
+              const slot = this.inputs.indexOf(input)
+              if (
+                name === '' &&
+                input.name === '' &&
+                this.isInputConnected(slot)
+              ) {
+                input.widget = undefined
+                continue
+              }
+              this.removeInput(slot)
             }
           }
         }
-      }
+      },
     )
 
     nodeType.prototype.onConfigure = useChainCallback(
       nodeType.prototype.onConfigure,
       function (this: LGraphNode) {
-        if (!app.configuringGraph) {
+        if (!useApp().configuringGraph) {
           // On copy + paste of nodes, ensure that widget configs are set up
           for (const input of this.inputs) {
             if (input.widget && !input.widget[GET_CONFIG]) {
@@ -623,7 +661,7 @@ export const widgetInputsExtension: ComfyExtension = {
             }
           }
         }
-      }
+      },
     )
 
     // Double click a widget input to automatically attach a primitive
@@ -635,6 +673,7 @@ export const widgetInputsExtension: ComfyExtension = {
       const r = origOnInputDblClick?.apply(this, [slot, ...args])
 
       const input = this.inputs[slot]
+      if (!canDriveFromPrimitive(input)) return r
       if (!input.widget) {
         // Not a widget input or already handled input
         if (typeof input.type !== 'string' || !(input.type in ComfyWidgets)) {
@@ -643,8 +682,10 @@ export const widgetInputsExtension: ComfyExtension = {
       }
 
       // Create a primitive node
-      const node = LiteGraph.createNode('PrimitiveNode')
-      const graph = app.canvas.graph
+      const graph = useApp().canvas.graph
+      const node = LiteGraph.createNode('PrimitiveNode', undefined, {
+        targetGraph: graph ?? undefined,
+      })
       if (!node || !graph) return r
 
       graph.add(node)
@@ -652,7 +693,7 @@ export const widgetInputsExtension: ComfyExtension = {
       // Calculate a position that won't directly overlap another node
       const pos: [number, number] = [
         this.pos[0] - node.size[0] - 30,
-        this.pos[1]
+        this.pos[1],
       ]
       while (graph.getNodeOnPos(pos[0], pos[1], graph.nodes))
         pos[1] += LiteGraph.NODE_TITLE_HEIGHT
@@ -666,11 +707,11 @@ export const widgetInputsExtension: ComfyExtension = {
   },
   registerCustomNodes() {
     LiteGraph.registerNodeType(
-      'PrimitiveNode',
+      FrontendOnlyNodeType.PrimitiveNode,
       Object.assign(PrimitiveNode, {
-        title: 'Primitive'
-      })
+        title: 'Primitive',
+      }),
     )
     PrimitiveNode.category = 'utilities/primitive'
-  }
+  },
 }

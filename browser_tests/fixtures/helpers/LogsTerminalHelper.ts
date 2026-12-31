@@ -1,8 +1,7 @@
+import type { LogsRawResponse } from '@comfyorg/api-client/executionTypes'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { expect } from '@playwright/test'
 import type { Page, Route, WebSocketRoute } from '@playwright/test'
-
-import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-import type { LogsRawResponse } from '@comfyorg/api-client/executionTypes'
 
 const RAW_LOGS_URL = '**/internal/logs/raw**'
 const SUBSCRIBE_LOGS_URL = '**/internal/logs/subscribe**'
@@ -18,7 +17,7 @@ export class LogsTerminalHelper {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(LogsTerminalHelper.buildRawLogsResponse(messages))
+        body: JSON.stringify(LogsTerminalHelper.buildRawLogsResponse(messages)),
       })
     })
     return () => count
@@ -35,7 +34,7 @@ export class LogsTerminalHelper {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(LogsTerminalHelper.buildRawLogsResponse(messages))
+        body: JSON.stringify(LogsTerminalHelper.buildRawLogsResponse(messages)),
       })
     })
     return resolve
@@ -44,7 +43,7 @@ export class LogsTerminalHelper {
   async mockRawLogsError() {
     await this.page.unroute(RAW_LOGS_URL)
     await this.page.route(RAW_LOGS_URL, (route: Route) =>
-      route.fulfill({ status: 500, body: 'Internal Server Error' })
+      route.fulfill({ status: 500, body: 'Internal Server Error' }),
     )
   }
 
@@ -70,7 +69,7 @@ export class LogsTerminalHelper {
    */
   async triggerReconnect(
     ws: WebSocketRoute,
-    subscribeFetches: () => number
+    subscribeFetches: () => number,
   ): Promise<void> {
     const before = subscribeFetches()
     await ws.close()
@@ -80,21 +79,21 @@ export class LogsTerminalHelper {
   static buildWsLogFrame(messages: string[]): string {
     return JSON.stringify({
       type: 'logs',
-      data: { entries: LogsTerminalHelper.buildEntries(messages) }
+      data: { entries: LogsTerminalHelper.buildEntries(messages) },
     })
   }
 
   private static buildRawLogsResponse(messages: string[]): LogsRawResponse {
     return {
       size: { cols: 80, row: 24 },
-      entries: LogsTerminalHelper.buildEntries(messages)
+      entries: LogsTerminalHelper.buildEntries(messages),
     }
   }
 
   private static buildEntries(messages: string[]) {
     return messages.map((m) => ({
       t: '1970-01-01T00:00:00.000Z',
-      m: m.endsWith('\n') ? m : `${m}\n`
+      m: m.endsWith('\n') ? m : `${m}\n`,
     }))
   }
 }
@@ -104,5 +103,5 @@ export const logsTerminalFixture = base.extend<{
 }>({
   logsTerminal: async ({ page }, use) => {
     await use(new LogsTerminalHelper(page))
-  }
+  },
 })

@@ -9,7 +9,7 @@ function waitingBadge(): LGraphBadge {
   return new LGraphBadge({
     text: t('lateCustomNodes.waitingBadge'),
     fgColor: colors.badgeForegroundColor,
-    bgColor: colors.badgeBackgroundColor
+    bgColor: colors.badgeBackgroundColor,
   })
 }
 

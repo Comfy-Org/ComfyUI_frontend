@@ -50,12 +50,12 @@ function routeMatches(route: FetchRoute, ...[input, init]: FetchArgs) {
 export function respondToFetch(
   route: FetchRoute,
   handler: FetchHandler,
-  { times = Number.POSITIVE_INFINITY }: { times?: number } = {}
+  { times = Number.POSITIVE_INFINITY }: { times?: number } = {},
 ): void {
   const fallback = vi.mocked(fetch).getMockImplementation()
   if (!fallback) {
     throw new Error(
-      'fetch has no implementation. Load vitest.network.setup.ts in this Vitest config.'
+      'fetch has no implementation. Load vitest.network.setup.ts in this Vitest config.',
     )
   }
   let remaining = times
@@ -77,8 +77,8 @@ export function fetchRequests(route: FetchRoute = {}): FetchRequest[] {
       url: requestUrl(input),
       method: requestMethod(input, init),
       headers: new Headers(
-        init?.headers ?? (input instanceof Request ? input.headers : undefined)
+        init?.headers ?? (input instanceof Request ? input.headers : undefined),
       ),
-      body: init?.body ?? (input instanceof Request ? input.body : undefined)
+      body: init?.body ?? (input instanceof Request ? input.body : undefined),
     }))
 }

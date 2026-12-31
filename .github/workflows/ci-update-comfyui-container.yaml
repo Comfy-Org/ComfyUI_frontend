@@ -32,7 +32,7 @@ jobs:
       IMAGE: ghcr.io/comfy-org/comfyui-ci-container
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Resolve versions
         id: versions
@@ -117,7 +117,7 @@ jobs:
           sed -E -i \
             "s/(ghcr\.io\/comfy-org\/comfyui-ci-container:)[0-9]+\.[0-9]+\.[0-9]+/\1${VERSION}/g" \
             "${files[@]}"
-          ./scripts/cicd/check-comfyui-container-version.sh
+          ./tools/ci/src/cicd/check-comfyui-container-version.sh
 
       - name: Update Playwright references
         if: >
@@ -151,7 +151,7 @@ jobs:
         if: >
           steps.versions.outputs.update == 'true' &&
           steps.versions.outputs.playwright != steps.versions.outputs.current_playwright
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: '.nvmrc'
 

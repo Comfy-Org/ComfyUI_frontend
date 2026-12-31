@@ -11,10 +11,11 @@
         variant="secondary"
         size="lg"
         :aria-pressed="selectedPreset === amount"
+        :disabled="amount > maxAmount"
         :class="
           cn(
             'h-10 w-full text-base focus-visible:ring-ring',
-            selectedPreset === amount && 'bg-muted'
+            selectedPreset === amount && 'bg-muted',
           )
         "
         @click="emit('preset', amount)"
@@ -91,7 +92,7 @@ const {
   selectedPreset,
   maxAmount,
   maxCredits,
-  planCreditCopy
+  planCreditCopy,
 } = defineProps<{
   payAmount: number
   credits: number

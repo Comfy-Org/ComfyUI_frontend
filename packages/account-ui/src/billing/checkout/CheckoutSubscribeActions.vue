@@ -33,15 +33,22 @@
   />
 
   <CheckoutPaymentForm
-    v-if="payAction === 'form' && previewData"
-    :key="`${previewData.quote_id}:${previewData.quote_version}`"
+    v-if="formQuote"
+    :key="paymentFormKey"
+    :quote-id="collectAddress ? formQuote.quote_id : undefined"
+    :quote-version="collectAddress ? formQuote.quote_version : undefined"
+    :address-only="payAction === 'pay'"
+    :billing-address-prefill="
+      collectAddress ? formQuote.billing_address_prefill : undefined
+    "
+    :locked="addressLocked"
     :publishable-key
-    :amount-cents="previewData.amount_due_cents ?? 0"
-    :currency="previewData.currency ?? ''"
+    :amount-cents="formQuote.amount_due_cents ?? 0"
+    :currency="formQuote.currency ?? ''"
     :copy="copy.payment"
     :submit-label="copy.payAndSubscribe"
     :payment-method-configuration-id="
-      previewData.payment_method_configuration_id ?? ''
+      formQuote.payment_method_configuration_id ?? ''
     "
     :is-loading
     :verification-pending
@@ -49,6 +56,7 @@
     :theme-key
     @submitting-change="emit('submittingChange', $event)"
     @confirm="(token, methodType) => emit('confirmPayment', token, methodType)"
+    @billing-address-change="emit('billingAddressChange', $event)"
     @phase="emit('paymentPhase', $event)"
   />
 
@@ -72,26 +80,33 @@
 </template>
 
 <script setup lang="ts">
+import type {
+  BillingAuthenticationState,
+  SubscriptionPreview,
+} from '@comfyorg/account-core/billing'
 /**
  * The new-subscription confirm's pay column: what an earlier attempt left to
  * read or finish, then the one way to pay `payAction` names, then the terms.
  */
-import type {
-  BillingAuthenticationState,
-  SubscriptionPreview
-} from '@comfyorg/account-core/billing'
+import { computed } from 'vue'
 
-import type { StripePaymentPhase } from '#/billing/stripe/stripePaymentPhase'
+import type {
+  BillingAddressChange,
+  StripePaymentPhase,
+} from '#/billing/stripe/stripePaymentPhase'
+
 import CheckoutButton from './CheckoutButton.vue'
+import type { CheckoutCopy } from './checkoutCopy'
 import CheckoutPaymentForm from './CheckoutPaymentForm.vue'
 import CheckoutPaymentNotices from './CheckoutPaymentNotices.vue'
+import type { CheckoutPayAction } from './checkoutRecovery'
 import CheckoutTermsNote from './CheckoutTermsNote.vue'
 import CheckoutVerificationPrompt from './CheckoutVerificationPrompt.vue'
-import type { CheckoutCopy } from './checkoutCopy'
-import type { CheckoutPayAction } from './checkoutRecovery'
 
 const {
   payAction,
+  collectAddress,
+  addressLocked,
   copy,
   planName,
   previewData,
@@ -105,9 +120,11 @@ const {
   embeddedCheckoutEnabled,
   reconciliationOperationId,
   authenticationState,
-  authenticationError
+  authenticationError,
 } = defineProps<{
   payAction: CheckoutPayAction
+  collectAddress: boolean
+  addressLocked: boolean
   copy: CheckoutCopy
   planName: string
   previewData: SubscriptionPreview | null
@@ -125,7 +142,19 @@ const {
   authenticationError: string | null
 }>()
 
+const formQuote = computed(() =>
+  payAction === 'form' || (collectAddress && payAction === 'pay')
+    ? previewData
+    : null,
+)
+const paymentFormKey = computed(() =>
+  collectAddress
+    ? 'address'
+    : `${formQuote.value?.quote_id}:${formQuote.value?.quote_version}`,
+)
+
 const emit = defineEmits<{
+  billingAddressChange: [address: BillingAddressChange]
   addCreditCard: []
   confirmPayment: [confirmationToken: string, paymentMethodType: string]
   submittingChange: [submitting: boolean]

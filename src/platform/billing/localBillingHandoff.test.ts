@@ -3,45 +3,45 @@ import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { FirebaseError } from 'firebase/app'
 import { AuthErrorCodes } from 'firebase/auth'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
+import { signInFirebaseUser } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import type {
   DesktopHostAuthBridge,
   DesktopHostAuthState,
-  DesktopHostBillingHandoff
+  DesktopHostBillingHandoff,
 } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import {
   issueLocalBillingHandoff,
   openPlatformBillingHandoff,
-  reserveBillingHandoffTab
+  reserveBillingHandoffTab,
 } from '@/platform/billing/localBillingHandoff'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { signInFirebaseUser } from '@/utils/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/i18n'))
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/billing/refreshOnReturn'), () => ({
-  registerRefreshOnReturn: vi.fn(() => () => {})
+  registerRefreshOnReturn: vi.fn(() => () => {}),
 }))
 vi.mock(import('@/platform/billing/billingRefresh'), () => ({
-  refreshBilling: vi.fn(async () => undefined)
+  refreshBilling: vi.fn(async () => undefined),
 }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'localhost' as const,
   isNightly: false,
   isCloud: false,
-  isDesktop: false
+  isDesktop: false,
 }))
 
 function signedIn(workspaceId: string): DesktopHostAuthState {
@@ -49,7 +49,7 @@ function signedIn(workspaceId: string): DesktopHostAuthState {
 }
 
 async function signIn(
-  issueBillingHandoff?: DesktopHostAuthBridge['issueBillingHandoff']
+  issueBillingHandoff?: DesktopHostAuthBridge['issueBillingHandoff'],
 ) {
   const listeners = new Set<(state: DesktopHostAuthState) => void>()
   let state = signedIn('ws-1')
@@ -58,26 +58,32 @@ async function signIn(
     getWorkspaceToken: async (workspaceId: string) => `token-${workspaceId}`,
     requestSignIn: async () => state,
     signOut: async (): Promise<DesktopHostAuthState> => ({
-      status: 'signed_out'
+      status: 'signed_out',
     }),
     onChanged: (callback: (next: DesktopHostAuthState) => void) => {
       listeners.add(callback)
       return () => listeners.delete(callback)
     },
-    issueBillingHandoff
+    issueBillingHandoff,
   } satisfies DesktopHostAuthBridge
   await startDesktopHostSession(bridge)
   return {
     switchWorkspace: (workspaceId: string) => {
       state = signedIn(workspaceId)
       listeners.forEach((listener) => listener(state))
-    }
+    },
   }
 }
 
 const HANDOFFS = /\/api\/auth\/handoffs$/
 const ENTRY_URL =
   'https://billing.comfy.org/handoff?intent=top-up&amount_cents=2500#token=abc'
+const PLANS_CLICK = { target: 'plans', correlationId: 'click-1' } as const
+const TAGGED_ENTRY_URL =
+  'https://billing.comfy.org/handoff?intent=top-up&amount_cents=2500&utm_source=comfyui&utm_medium=app&utm_content=plans&correlation_id=click-1#token=abc'
+const OPENED_TOP_UP_URL = expect.stringMatching(
+  /^https:\/\/billing\.comfy\.org\/handoff\?intent=top-up&amount_cents=2500&utm_source=(comfyui|comfy_desktop)&utm_medium=app&utm_content=top-up&correlation_id=[\w-]+#token=abc$/,
+)
 const TOP_UP = { intent: 'top-up', amountCents: 2500 } as const
 const live = new AbortController().signal
 
@@ -86,7 +92,7 @@ function reservedTab() {
     opener: window,
     document: document.implementation.createHTMLDocument(''),
     location: { href: '' },
-    close: vi.fn()
+    close: vi.fn(),
   }
   const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
   return { tab, open }
@@ -97,9 +103,9 @@ function issued() {
     {
       entry_url: ENTRY_URL,
       expires_at: '2026-11-11T00:01:00Z',
-      request_id: 'req-1'
+      request_id: 'req-1',
     },
-    { status: 201 }
+    { status: 201 },
   )
 }
 
@@ -118,12 +124,12 @@ describe('issueLocalBillingHandoff', () => {
 
     await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
       status: 'ok',
-      url: ENTRY_URL
+      url: OPENED_TOP_UP_URL,
     })
 
     const [request] = fetchRequests(HANDOFFS)
     expect(request.url).toBe(
-      new URL('/api/auth/handoffs', getComfyCloudBaseUrl()).href
+      new URL('/api/auth/handoffs', getComfyCloudBaseUrl()).href,
     )
     expect(request.method).toBe('POST')
     expect(request.headers.get('Authorization')).toBe('Bearer token-ws-1')
@@ -132,7 +138,7 @@ describe('issueLocalBillingHandoff', () => {
       receiver: 'billing_web',
       surface: 'local_web',
       intent: 'top-up',
-      amount_cents: 2500
+      amount_cents: 2500,
     })
     expect(registerRefreshOnReturn).toHaveBeenCalledOnce()
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
@@ -140,7 +146,106 @@ describe('issueLocalBillingHandoff', () => {
       stage: 'launched',
       outcome: 'pending',
       surface: 'local_web',
-      result: 'opened'
+      receiver: 'billing_web',
+      target: 'top-up',
+      correlation_id: expect.any(String),
+      result: 'opened',
+    })
+  })
+
+  it.for([
+    {
+      name: 'the auto top-up the user ticked',
+      autoTopUp: {
+        threshold_credits: 1000,
+        target_credits: 11_550,
+        monthly_budget_cents: 5000,
+      },
+    },
+    { name: 'no auto top-up when none was ticked', autoTopUp: undefined },
+  ])('sends $name with the top-up', async ({ autoTopUp }) => {
+    respondToFetch(HANDOFFS, issued)
+
+    await issueLocalBillingHandoff({ ...TOP_UP, autoTopUp }, live)
+
+    const body = JSON.parse(String(fetchRequests(HANDOFFS)[0].body))
+    expect(body.amount_cents).toBe(2500)
+    expect(body.auto_top_up).toEqual(autoTopUp)
+  })
+
+  it.for([
+    {
+      name: 'a billing-web flow',
+      request: TOP_UP,
+      receiver: 'billing_web',
+      target: 'top-up',
+    },
+    {
+      name: 'a Platform page',
+      request: { receiver: 'platform', target: 'usage' },
+      receiver: 'platform',
+      target: 'usage',
+    },
+  ] as const)(
+    'names the destination and the same id in the link and the launch event for $name, and keeps both from Cloud',
+    async ({ request, receiver, target }) => {
+      respondToFetch(HANDOFFS, issued)
+
+      const opened = await issueLocalBillingHandoff(request, live)
+
+      assert(opened.status === 'ok')
+      const url = new URL(opened.url)
+      const correlationId = url.searchParams.get('correlation_id')
+      expect(correlationId).toMatch(/^[\w-]+$/)
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        intent: 'top-up',
+        amount_cents: '2500',
+        utm_source: 'comfyui',
+        utm_medium: 'app',
+        utm_content: target,
+        correlation_id: correlationId,
+      })
+      expect(url.hash).toBe('#token=abc')
+      expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          operation: 'local_handoff',
+          receiver,
+          target,
+          correlation_id: correlationId,
+        }),
+      )
+      const body = JSON.parse(String(fetchRequests(HANDOFFS)[0].body))
+      expect(body).not.toHaveProperty('target')
+      expect(body).not.toHaveProperty('correlation_id')
+    },
+  )
+
+  it('gives each handoff its own id', async () => {
+    respondToFetch(HANDOFFS, issued)
+
+    const first = await issueLocalBillingHandoff(TOP_UP, live)
+    const second = await issueLocalBillingHandoff(TOP_UP, live)
+
+    expect(first).toEqual({ status: 'ok', url: OPENED_TOP_UP_URL })
+    expect(second).toEqual({ status: 'ok', url: OPENED_TOP_UP_URL })
+    expect(first).not.toEqual(second)
+  })
+
+  it('returns an entry URL it cannot tag as issued', async () => {
+    respondToFetch(HANDOFFS, () =>
+      Response.json(
+        {
+          entry_url: 'https://',
+          expires_at: '2026-11-11T00:01:00Z',
+          request_id: 'req-1',
+        },
+        { status: 201 },
+      ),
+    )
+
+    await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
+      status: 'ok',
+      url: 'https://',
     })
   })
 
@@ -158,14 +263,18 @@ describe('issueLocalBillingHandoff', () => {
     respondToFetch(HANDOFFS, issued)
 
     await expect(
-      issueLocalBillingHandoff({ receiver: 'platform' }, live)
-    ).resolves.toEqual({ status: 'ok', url: ENTRY_URL })
+      issueLocalBillingHandoff(
+        { receiver: 'platform', target: 'plans' },
+        live,
+        'click-1',
+      ),
+    ).resolves.toEqual({ status: 'ok', url: TAGGED_ENTRY_URL })
 
     const body = JSON.parse(String(fetchRequests(HANDOFFS)[0].body))
     expect(body).toMatchObject({
       workspace_id: 'ws-1',
       receiver: 'platform',
-      surface: 'local_web'
+      surface: 'local_web',
     })
     expect(body).not.toHaveProperty('intent')
     expect(body).not.toHaveProperty('amount_cents')
@@ -177,39 +286,39 @@ describe('issueLocalBillingHandoff', () => {
       response: () =>
         Response.json(
           { code: 'BILLING_FORBIDDEN', message: 'Only the owner can pay' },
-          { status: 403 }
+          { status: 403 },
         ),
       message: 'Only the owner can pay',
-      signIn: 0
+      signIn: 0,
     },
     {
       name: 'an unreadable answer carries no message',
       response: () => Response.json({ entry_url: 1 }, { status: 201 }),
       message: undefined,
-      signIn: 0
+      signIn: 0,
     },
     {
       name: 'a lost response carries no message',
       response: () => Promise.reject(new TypeError('network')),
       message: undefined,
-      signIn: 0
+      signIn: 0,
     },
     {
       name: 'an ended sign-in asks to sign in again',
       response: () =>
         Response.json(
           { code: 'INVALID_CREDENTIAL', message: 'ended' },
-          { status: 401 }
+          { status: 401 },
         ),
       message: 'billingHandoff.signInAgain',
-      signIn: 1
-    }
+      signIn: 1,
+    },
   ])('$name', async ({ response, message, signIn }) => {
     respondToFetch(HANDOFFS, response)
 
     await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
       status: 'error',
-      message
+      message,
     })
     expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledTimes(signIn)
   })
@@ -219,7 +328,7 @@ describe('issueLocalBillingHandoff', () => {
     {
       name: 'switches away and back',
       moves: ['ws-2', 'ws-1'],
-      answer: issued
+      answer: issued,
     },
     {
       name: 'switches workspace before a refusal arrives',
@@ -227,9 +336,9 @@ describe('issueLocalBillingHandoff', () => {
       answer: () =>
         Response.json(
           { code: 'INVALID_CREDENTIAL', message: 'ended' },
-          { status: 401 }
-        )
-    }
+          { status: 401 },
+        ),
+    },
   ])(
     'drops the result when the user $name while issuing',
     async ({ moves, answer }) => {
@@ -240,10 +349,10 @@ describe('issueLocalBillingHandoff', () => {
 
       await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
         status: 'error',
-        message: 'billingHandoff.superseded'
+        message: 'billingHandoff.superseded',
       })
       expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('issues once while a handoff is in flight', async () => {
@@ -251,12 +360,12 @@ describe('issueLocalBillingHandoff', () => {
 
     const issues = [
       issueLocalBillingHandoff(TOP_UP, live),
-      issueLocalBillingHandoff(TOP_UP, live)
+      issueLocalBillingHandoff(TOP_UP, live),
     ]
 
     await expect(Promise.all(issues)).resolves.toEqual([
-      { status: 'ok', url: ENTRY_URL },
-      { status: 'error', message: undefined }
+      { status: 'ok', url: OPENED_TOP_UP_URL },
+      { status: 'error', message: undefined },
     ])
     expect(fetchRequests(HANDOFFS)).toHaveLength(1)
   })
@@ -266,7 +375,7 @@ describe('issueLocalBillingHandoff', () => {
 
     await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
       status: 'error',
-      message: 'billingHandoff.signInAgain'
+      message: 'billingHandoff.signInAgain',
     })
     expect(fetchRequests(HANDOFFS)).toHaveLength(0)
     expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
@@ -280,7 +389,7 @@ describe('issueLocalBillingHandoff', () => {
     })
 
     await expect(
-      issueLocalBillingHandoff(TOP_UP, abandoned.signal)
+      issueLocalBillingHandoff(TOP_UP, abandoned.signal),
     ).resolves.toEqual({ status: 'error', message: undefined })
     expect(registerRefreshOnReturn).not.toHaveBeenCalled()
     expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
@@ -288,7 +397,7 @@ describe('issueLocalBillingHandoff', () => {
     respondToFetch(HANDOFFS, issued)
     await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
       status: 'ok',
-      url: ENTRY_URL
+      url: OPENED_TOP_UP_URL,
     })
   })
 
@@ -297,12 +406,12 @@ describe('issueLocalBillingHandoff', () => {
       const { tab, open } = reservedTab()
       respondToFetch(HANDOFFS, issued)
 
-      const opening = openPlatformBillingHandoff()
+      const opening = openPlatformBillingHandoff(PLANS_CLICK)
       expect(open).toHaveBeenCalledExactlyOnceWith('', '_blank')
       expect(tab.location.href).toBe('')
       await opening
 
-      expect(tab.location.href).toBe(ENTRY_URL)
+      expect(tab.location.href).toBe(TAGGED_ENTRY_URL)
       expect(tab.close).not.toHaveBeenCalled()
       const [request] = fetchRequests(HANDOFFS)
       const body = JSON.parse(String(request.body))
@@ -311,26 +420,63 @@ describe('issueLocalBillingHandoff', () => {
       expect(useToast().error).not.toHaveBeenCalled()
     })
 
+    it('opens the Platform page a view names, with the token still in the fragment', async () => {
+      const { tab } = reservedTab()
+      respondToFetch(HANDOFFS, issued)
+
+      await openPlatformBillingHandoff(PLANS_CLICK, 'plans')
+
+      const opened = new URL(tab.location.href)
+      expect(opened.searchParams.get('view')).toBe('plans')
+      expect(opened.hash).toBe('#token=abc')
+      const [request] = fetchRequests(HANDOFFS)
+      const body = JSON.parse(String(request.body))
+      expect(body.receiver).toBe('platform')
+      expect(body).not.toHaveProperty('intent')
+    })
+
+    it('closes the tab and shows the generic message when the issued URL cannot carry the view', async () => {
+      const { tab } = reservedTab()
+      respondToFetch(HANDOFFS, () =>
+        Response.json(
+          {
+            entry_url: 'https://',
+            expires_at: '2026-11-11T00:01:00Z',
+            request_id: 'req-1',
+          },
+          { status: 201 },
+        ),
+      )
+
+      await openPlatformBillingHandoff(PLANS_CLICK, 'plans')
+
+      expect(tab.close).toHaveBeenCalledOnce()
+      expect(tab.location.href).toBe('')
+      expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
+        'subscription.billingPortalUnavailable',
+      )
+    })
+
     it.for([
       {
         name: 'the server message when Cloud explained the refusal',
         respond: () =>
           Response.json(
             { code: 'BILLING_FORBIDDEN', message: 'Owners only' },
-            { status: 403 }
+            { status: 403 },
           ),
-        message: 'Owners only'
+        message: 'Owners only',
       },
       {
         name: 'a generic message when the refusal is unexplained',
         respond: () => new Response(null, { status: 503 }),
-        message: 'subscription.billingPortalUnavailable'
-      }
+        message: 'subscription.billingPortalUnavailable',
+      },
     ])('closes the tab and shows $name', async ({ respond, message }) => {
       const { tab } = reservedTab()
       respondToFetch(HANDOFFS, respond)
 
-      await openPlatformBillingHandoff()
+      await openPlatformBillingHandoff(PLANS_CLICK)
 
       expect(tab.close).toHaveBeenCalledOnce()
       expect(tab.location.href).toBe('')
@@ -342,13 +488,13 @@ describe('issueLocalBillingHandoff', () => {
       respondToFetch(HANDOFFS, issued)
 
       await Promise.all([
-        openPlatformBillingHandoff(),
-        openPlatformBillingHandoff()
+        openPlatformBillingHandoff(PLANS_CLICK),
+        openPlatformBillingHandoff(PLANS_CLICK),
       ])
 
       expect(open).toHaveBeenCalledOnce()
       expect(fetchRequests(HANDOFFS)).toHaveLength(1)
-      expect(tab.location.href).toBe(ENTRY_URL)
+      expect(tab.location.href).toBe(TAGGED_ENTRY_URL)
       expect(tab.close).not.toHaveBeenCalled()
       expect(useToast().error).not.toHaveBeenCalled()
     })
@@ -356,11 +502,11 @@ describe('issueLocalBillingHandoff', () => {
     it('issues nothing when the browser blocks the tab', async () => {
       vi.spyOn(window, 'open').mockReturnValue(null)
 
-      await openPlatformBillingHandoff()
+      await openPlatformBillingHandoff(PLANS_CLICK)
 
       expect(fetchRequests(HANDOFFS)).toHaveLength(0)
       expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
-        'subscription.billingTabBlocked'
+        'subscription.billingTabBlocked',
       )
     })
   })
@@ -380,14 +526,14 @@ describe('issueLocalBillingHandoff', () => {
 
       await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
         status: 'ok',
-        url: ENTRY_URL
+        url: OPENED_TOP_UP_URL,
       })
 
       expect(issue).toHaveBeenCalledExactlyOnceWith(
         'ws-1',
         'billing_web',
         'top-up',
-        TOP_UP.amountCents
+        TOP_UP.amountCents,
       )
       expect(fetchRequests(HANDOFFS)).toHaveLength(0)
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
@@ -396,8 +542,11 @@ describe('issueLocalBillingHandoff', () => {
           stage: 'launched',
           outcome: 'pending',
           surface: 'desktop',
-          result: 'opened'
-        }
+          receiver: 'billing_web',
+          target: 'top-up',
+          correlation_id: expect.any(String),
+          result: 'opened',
+        },
       )
     })
 
@@ -410,7 +559,7 @@ describe('issueLocalBillingHandoff', () => {
         'ws-1',
         'billing_web',
         'subscription',
-        undefined
+        undefined,
       )
     })
 
@@ -418,14 +567,21 @@ describe('issueLocalBillingHandoff', () => {
       issue.mockResolvedValue({ status: 'issued', entryUrl: ENTRY_URL })
 
       await expect(
-        issueLocalBillingHandoff({ receiver: 'platform' }, live)
-      ).resolves.toEqual({ status: 'ok', url: ENTRY_URL })
+        issueLocalBillingHandoff(
+          { receiver: 'platform', target: 'plans' },
+          live,
+          'click-1',
+        ),
+      ).resolves.toEqual({
+        status: 'ok',
+        url: TAGGED_ENTRY_URL.replace('comfyui', 'comfy_desktop'),
+      })
 
       expect(issue).toHaveBeenCalledExactlyOnceWith(
         'ws-1',
         'platform',
         undefined,
-        undefined
+        undefined,
       )
       expect(fetchRequests(HANDOFFS)).toHaveLength(0)
     })
@@ -436,10 +592,10 @@ describe('issueLocalBillingHandoff', () => {
       issue.mockReturnValue(
         new Promise((resolve) => {
           answer = resolve
-        })
+        }),
       )
 
-      const opening = openPlatformBillingHandoff()
+      const opening = openPlatformBillingHandoff(PLANS_CLICK)
       await vi.waitFor(() => expect(issue).toHaveBeenCalledOnce())
       expect(open).not.toHaveBeenCalled()
       answer({ status: 'issued', entryUrl: ENTRY_URL })
@@ -449,10 +605,31 @@ describe('issueLocalBillingHandoff', () => {
         'ws-1',
         'platform',
         undefined,
-        undefined
+        undefined,
       )
-      expect(open).toHaveBeenCalledExactlyOnceWith(ENTRY_URL, '_blank')
+      expect(open).toHaveBeenCalledExactlyOnceWith(
+        TAGGED_ENTRY_URL.replace('comfyui', 'comfy_desktop'),
+        '_blank',
+      )
       expect(fetchRequests(HANDOFFS)).toHaveLength(0)
+    })
+
+    it('opens the Platform page a view names in the system browser, through the same Platform handoff', async () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null)
+      issue.mockResolvedValue({ status: 'issued', entryUrl: ENTRY_URL })
+
+      await openPlatformBillingHandoff(PLANS_CLICK, 'plans')
+
+      expect(issue).toHaveBeenCalledExactlyOnceWith(
+        'ws-1',
+        'platform',
+        undefined,
+        undefined,
+      )
+      const [[url]] = open.mock.calls
+      const opened = new URL(String(url))
+      expect(opened.searchParams.get('view')).toBe('plans')
+      expect(opened.hash).toBe('#token=abc')
     })
 
     it.for([
@@ -461,38 +638,38 @@ describe('issueLocalBillingHandoff', () => {
         answer: {
           status: 'refused',
           code: 'HANDOFF_DISABLED',
-          message: 'Billing is off'
+          message: 'Billing is off',
         },
         message: 'Billing is off',
-        signIn: 0
+        signIn: 0,
       },
       {
         name: 'an ended sign-in asks to sign in again',
         answer: { status: 'sign_in_again' },
         message: 'billingHandoff.signInAgain',
-        signIn: 1
+        signIn: 1,
       },
       {
         name: 'an entry URL that is not https is refused',
         answer: {
           status: 'issued',
-          entryUrl: 'http://billing.comfy.org/handoff'
+          entryUrl: 'http://billing.comfy.org/handoff',
         },
         message: undefined,
-        signIn: 0
+        signIn: 0,
       },
       {
         name: 'a bridge that turned itself off is refused',
         answer: { status: 'disabled' },
         message: undefined,
-        signIn: 0
-      }
+        signIn: 0,
+      },
     ] as const)('$name', async ({ answer, message, signIn: prompts }) => {
       issue.mockResolvedValue(answer)
 
       await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
         status: 'error',
-        message
+        message,
       })
       expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledTimes(prompts)
     })
@@ -501,7 +678,7 @@ describe('issueLocalBillingHandoff', () => {
       issue.mockResolvedValue({
         status: 'refused',
         code: 'HANDOFF_DISABLED',
-        message: 'Billing is off'
+        message: 'Billing is off',
       })
 
       await issueLocalBillingHandoff(TOP_UP, live)
@@ -512,9 +689,12 @@ describe('issueLocalBillingHandoff', () => {
           stage: 'launched',
           outcome: 'failed',
           surface: 'desktop',
+          receiver: 'billing_web',
+          target: 'top-up',
+          correlation_id: expect.any(String),
           result: 'refused',
-          error_code: 'HANDOFF_DISABLED'
-        }
+          error_code: 'HANDOFF_DISABLED',
+        },
       )
     })
 
@@ -526,12 +706,12 @@ describe('issueLocalBillingHandoff', () => {
 
       await expect(stuck).resolves.toEqual({
         status: 'error',
-        message: undefined
+        message: undefined,
       })
       issue.mockResolvedValue({ status: 'issued', entryUrl: ENTRY_URL })
       await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
         status: 'ok',
-        url: ENTRY_URL
+        url: OPENED_TOP_UP_URL,
       })
     })
 
@@ -544,29 +724,29 @@ describe('issueLocalBillingHandoff', () => {
 
       await expect(dropped).resolves.toEqual({
         status: 'error',
-        message: undefined
+        message: undefined,
       })
       expect(useTelemetry()?.trackBillingEvent).not.toHaveBeenCalled()
       issue.mockResolvedValue({ status: 'issued', entryUrl: ENTRY_URL })
       await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
         status: 'ok',
-        url: ENTRY_URL
+        url: OPENED_TOP_UP_URL,
       })
     })
 
     it.for([
       {
         name: 'switches to another workspace',
-        leave: () => session.switchWorkspace('ws-2')
+        leave: () => session.switchWorkspace('ws-2'),
       },
       {
         name: 'switches away and back',
         leave: () => {
           session.switchWorkspace('ws-2')
           session.switchWorkspace('ws-1')
-        }
+        },
       },
-      { name: 'signs out', leave: () => stopDesktopHostSession() }
+      { name: 'signs out', leave: () => stopDesktopHostSession() },
     ])(
       'drops the entry URL Desktop issues when the user $name while Desktop is issuing',
       async ({ leave }) => {
@@ -577,11 +757,11 @@ describe('issueLocalBillingHandoff', () => {
 
         await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
           status: 'error',
-          message: 'billingHandoff.superseded'
+          message: 'billingHandoff.superseded',
         })
         expect(registerRefreshOnReturn).not.toHaveBeenCalled()
         expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('asks Desktop once while a handoff is in flight', async () => {
@@ -589,12 +769,12 @@ describe('issueLocalBillingHandoff', () => {
 
       const issues = [
         issueLocalBillingHandoff(TOP_UP, live),
-        issueLocalBillingHandoff(TOP_UP, live)
+        issueLocalBillingHandoff(TOP_UP, live),
       ]
 
       await expect(Promise.all(issues)).resolves.toEqual([
-        { status: 'ok', url: ENTRY_URL },
-        { status: 'error', message: undefined }
+        { status: 'ok', url: OPENED_TOP_UP_URL },
+        { status: 'error', message: undefined },
       ])
       expect(issue).toHaveBeenCalledOnce()
     })
@@ -606,7 +786,7 @@ describe('issueLocalBillingHandoff', () => {
       issue.mockReturnValueOnce(
         new Promise((resolve) => {
           answerAbandoned = resolve
-        })
+        }),
       )
       const abandoned = new AbortController()
       const dropped = issueLocalBillingHandoff(TOP_UP, abandoned.signal)
@@ -619,7 +799,7 @@ describe('issueLocalBillingHandoff', () => {
       issue.mockReturnValueOnce(
         new Promise((resolve) => {
           answerNext = resolve
-        })
+        }),
       )
 
       const next = issueLocalBillingHandoff(TOP_UP, live)
@@ -630,12 +810,15 @@ describe('issueLocalBillingHandoff', () => {
 
       await expect(whileNextIsPending).resolves.toEqual({
         status: 'error',
-        message: undefined
+        message: undefined,
       })
-      await expect(next).resolves.toEqual({ status: 'ok', url: ENTRY_URL })
+      await expect(next).resolves.toEqual({
+        status: 'ok',
+        url: OPENED_TOP_UP_URL,
+      })
       expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ result: 'opened' })
+        expect.objectContaining({ result: 'opened' }),
       )
     })
 
@@ -644,7 +827,7 @@ describe('issueLocalBillingHandoff', () => {
       abandoned.abort()
 
       await expect(
-        issueLocalBillingHandoff(TOP_UP, abandoned.signal)
+        issueLocalBillingHandoff(TOP_UP, abandoned.signal),
       ).resolves.toEqual({ status: 'error', message: undefined })
       expect(issue).not.toHaveBeenCalled()
     })
@@ -660,7 +843,7 @@ describe('issueLocalBillingHandoff', () => {
       expect(listen).toHaveBeenCalledOnce()
       expect(unlisten).toHaveBeenCalledExactlyOnceWith(
         'abort',
-        listen.mock.calls[0][1]
+        listen.mock.calls[0][1],
       )
     })
 
@@ -672,11 +855,11 @@ describe('issueLocalBillingHandoff', () => {
 
       await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
         status: 'error',
-        message: 'billingHandoff.signInAgain'
+        message: 'billingHandoff.signInAgain',
       })
       expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ result: 'sign_in_again' })
+        expect.objectContaining({ result: 'sign_in_again' }),
       )
     })
 
@@ -688,7 +871,7 @@ describe('issueLocalBillingHandoff', () => {
 
       await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
         status: 'error',
-        message: 'billingHandoff.superseded'
+        message: 'billingHandoff.superseded',
       })
       expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
     })
@@ -696,15 +879,15 @@ describe('issueLocalBillingHandoff', () => {
     it.for<{ name: string; replace: () => Promise<void> }>([
       {
         name: 'switched workspace',
-        replace: async () => session.switchWorkspace('ws-2')
+        replace: async () => session.switchWorkspace('ws-2'),
       },
       {
         name: 'signed out and back in',
         replace: async () => {
           stopDesktopHostSession()
           session = await signIn(issue)
-        }
-      }
+        },
+      },
     ])(
       'keeps a refusal superseded when the user $name and then signed out',
       async ({ replace }) => {
@@ -716,15 +899,15 @@ describe('issueLocalBillingHandoff', () => {
 
         await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
           status: 'error',
-          message: 'billingHandoff.superseded'
+          message: 'billingHandoff.superseded',
         })
         expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
         expect(
-          useTelemetry()?.trackBillingEvent
+          useTelemetry()?.trackBillingEvent,
         ).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({ result: 'superseded' })
+          expect.objectContaining({ result: 'superseded' }),
         )
-      }
+      },
     )
 
     it('treats a bridge that throws before answering as an unexplained refusal', async () => {
@@ -734,7 +917,7 @@ describe('issueLocalBillingHandoff', () => {
 
       await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
         status: 'error',
-        message: undefined
+        message: undefined,
       })
     })
 
@@ -743,7 +926,7 @@ describe('issueLocalBillingHandoff', () => {
 
       await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
         status: 'error',
-        message: undefined
+        message: undefined,
       })
     })
   })
@@ -753,14 +936,14 @@ describe('reserveBillingHandoffTab', () => {
   it('gives the reserved tab its own title, apart from the heading', () => {
     const page = document.implementation.createHTMLDocument('')
     vi.spyOn(window, 'open').mockReturnValue(
-      fromPartial<Window>({ opener: null, document: page })
+      fromPartial<Window>({ opener: null, document: page }),
     )
 
     reserveBillingHandoffTab()
 
     expect(page.title).toBe('billingHandoff.openingTabTitle')
     expect(page.body.textContent).toBe(
-      'billingHandoff.openingbillingHandoff.openingDetail'
+      'billingHandoff.openingbillingHandoff.openingDetail',
     )
   })
 })
@@ -775,23 +958,23 @@ describe('issueLocalBillingHandoff for a Firebase sign-in', () => {
     {
       name: 'a token minted for this handoff instead of the cached one',
       mint: async () => 'minted-token',
-      sent: 'Bearer minted-token'
+      sent: 'Bearer minted-token',
     },
     {
       name: 'the cached token when a new one cannot be minted',
       mint: () =>
         Promise.reject(
-          new FirebaseError(AuthErrorCodes.NETWORK_REQUEST_FAILED, 'offline')
+          new FirebaseError(AuthErrorCodes.NETWORK_REQUEST_FAILED, 'offline'),
         ),
-      sent: 'Bearer cached-token'
-    }
+      sent: 'Bearer cached-token',
+    },
   ])('issues with $name', async ({ mint, sent }) => {
     signIn(mint)
     respondToFetch(HANDOFFS, issued)
 
     await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
       status: 'ok',
-      url: ENTRY_URL
+      url: OPENED_TOP_UP_URL,
     })
 
     expect(fetchRequests(HANDOFFS)[0].headers.get('Authorization')).toBe(sent)
@@ -804,7 +987,7 @@ describe('issueLocalBillingHandoff for a Firebase sign-in', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           deliverLate = resolve
-        })
+        }),
       )
       .mockResolvedValue('minted-token')
     signIn(mint)
@@ -815,18 +998,18 @@ describe('issueLocalBillingHandoff for a Firebase sign-in', () => {
     abandoned.abort()
     await expect(dropped).resolves.toEqual({
       status: 'error',
-      message: undefined
+      message: undefined,
     })
     deliverLate('late-token')
 
     await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
       status: 'ok',
-      url: ENTRY_URL
+      url: OPENED_TOP_UP_URL,
     })
     expect(
       fetchRequests(HANDOFFS).map((request) =>
-        request.headers.get('Authorization')
-      )
+        request.headers.get('Authorization'),
+      ),
     ).toEqual(['Bearer minted-token'])
   })
 
@@ -845,12 +1028,12 @@ describe('issueLocalBillingHandoff for a Firebase sign-in', () => {
 
     await expect(stuck).resolves.toEqual({
       status: 'error',
-      message: undefined
+      message: undefined,
     })
     expect(AbortSignal.timeout).toHaveBeenCalledWith(15_000)
     await expect(issueLocalBillingHandoff(TOP_UP, live)).resolves.toEqual({
       status: 'ok',
-      url: ENTRY_URL
+      url: OPENED_TOP_UP_URL,
     })
   })
 
@@ -862,8 +1045,8 @@ describe('issueLocalBillingHandoff for a Firebase sign-in', () => {
     const afterRotation = await issueLocalBillingHandoff(TOP_UP, live)
 
     expect([duringRotation, afterRotation]).toEqual([
-      { status: 'ok', url: ENTRY_URL },
-      { status: 'ok', url: ENTRY_URL }
+      { status: 'ok', url: OPENED_TOP_UP_URL },
+      { status: 'ok', url: OPENED_TOP_UP_URL },
     ])
   })
 })

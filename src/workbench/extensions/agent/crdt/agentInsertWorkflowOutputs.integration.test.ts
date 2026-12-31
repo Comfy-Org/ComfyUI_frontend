@@ -1,3 +1,4 @@
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 /**
  * PM-2037 / PM-1826 / PM-1668: an agent-built graph's run output must land on
  * the canvas node that produced it.
@@ -13,8 +14,11 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   InsertWorkflowOp,
-  WidgetCatalog
+  WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
 
@@ -22,20 +26,16 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
@@ -50,7 +50,7 @@ class SaveImageNode extends LGraphNode {
 }
 
 const CATALOG: WidgetCatalog = {
-  types: { SaveImage: { widget_order: [] } }
+  types: { SaveImage: { widget_order: [] } },
 }
 
 function outputFor(filename: string): ExecutedWsMessage['output'] {
@@ -71,7 +71,7 @@ function rootBlueprint(): InsertWorkflowOp['workflow'] {
   const graph = new LGraph()
   graph.add(saveImage(9))
   return JSON.parse(
-    JSON.stringify(graph.serialize())
+    JSON.stringify(graph.serialize()),
   ) as InsertWorkflowOp['workflow']
 }
 
@@ -82,7 +82,7 @@ function subgraphBlueprint(): InsertWorkflowOp['workflow'] {
   subgraph.add(saveImage(6))
   graph.add(createTestSubgraphNode(subgraph, { id: 105 }))
   return JSON.parse(
-    JSON.stringify(graph.serialize())
+    JSON.stringify(graph.serialize()),
   ) as InsertWorkflowOp['workflow']
 }
 
@@ -108,10 +108,10 @@ function canvasFromInserts(
     base_version: index + 1,
     stamp: [index + 1, 'agent:test'],
     op: 'insert_workflow',
-    workflow
+    workflow,
   }))
   expect(
-    applyOps(hostDoc, ops, CATALOG).outcomes.map(({ outcome }) => outcome)
+    applyOps(hostDoc, ops, CATALOG).outcomes.map(({ outcome }) => outcome),
   ).toEqual(ops.map(() => 'applied'))
 
   const update = Y.encodeStateAsUpdate(hostDoc)
@@ -122,14 +122,14 @@ function canvasFromInserts(
       seq: 1,
       update,
       actor: 'agent:test',
-      opIds: ops.map(({ op_id }) => op_id)
-    }).applied
+      opIds: ops.map(({ op_id }) => op_id),
+    }).applied,
   ).toBe(true)
 
   Object.assign(app, {
     rootGraph: graph,
     nodeOutputs: {},
-    nodePreviewImages: {}
+    nodePreviewImages: {},
   })
   return graph
 }
@@ -140,11 +140,11 @@ function rootSaveImages(graph: LGraph): LGraphNode[] {
 
 function insertedSubgraphInterior(graph: LGraph): [SubgraphNode, LGraphNode] {
   const host = graph._nodes.find(
-    (node): node is SubgraphNode => node instanceof SubgraphNode
+    (node): node is SubgraphNode => node instanceof SubgraphNode,
   )
   if (!host) throw new Error('insert_workflow materialized no subgraph host')
   const interior = host.subgraph._nodes.find(
-    (node) => node.type === 'SaveImage'
+    (node) => node.type === 'SaveImage',
   )
   if (!interior) throw new Error('inserted subgraph has no Save Image node')
   return [host, interior]
@@ -152,7 +152,7 @@ function insertedSubgraphInterior(graph: LGraph): [SubgraphNode, LGraphNode] {
 
 function executionId(path: LGraphNode[]): NodeExecutionId {
   const id = tryNormalizeNodeExecutionId(
-    path.map((node) => String(node.id)).join(':')
+    path.map((node) => String(node.id)).join(':'),
   )
   if (!id) throw new Error('backend execution id did not normalize')
   return id
@@ -164,7 +164,7 @@ describe('agent insert_workflow: executed outputs reach the inserted node', () =
     const [host, interior] = insertedSubgraphInterior(graph)
 
     const ids = [...rootSaveImages(graph), host, interior].map((node) =>
-      String(node.id)
+      String(node.id),
     )
     expect(ids).toEqual(ids.map(() => expect.stringContaining(':')))
   })
@@ -176,7 +176,7 @@ describe('agent insert_workflow: executed outputs reach the inserted node', () =
 
     useNodeOutputStore().setNodeOutputsByExecutionId(
       executionId([node]),
-      output
+      output,
     )
 
     expect(useNodeOutputStore().getNodeOutputs(node)).toEqual(output)
@@ -189,7 +189,7 @@ describe('agent insert_workflow: executed outputs reach the inserted node', () =
 
     useNodeOutputStore().setNodeOutputsByExecutionId(
       executionId([host, interior]),
-      output
+      output,
     )
 
     expect(useNodeOutputStore().getNodeOutputs(interior)).toEqual(output)
@@ -202,18 +202,18 @@ describe('agent insert_workflow: executed outputs reach the inserted node', () =
 
     useNodeOutputStore().setNodeOutputsByExecutionId(
       executionId([first]),
-      outputFor('first.png')
+      outputFor('first.png'),
     )
     useNodeOutputStore().setNodeOutputsByExecutionId(
       executionId([second]),
-      outputFor('second.png')
+      outputFor('second.png'),
     )
 
     expect(useNodeOutputStore().getNodeOutputs(first)).toEqual(
-      outputFor('first.png')
+      outputFor('first.png'),
     )
     expect(useNodeOutputStore().getNodeOutputs(second)).toEqual(
-      outputFor('second.png')
+      outputFor('second.png'),
     )
   })
 
@@ -221,13 +221,13 @@ describe('agent insert_workflow: executed outputs reach the inserted node', () =
     {
       label: 'an inserted root node',
       blueprint: rootBlueprint,
-      pathOf: (graph: LGraph): LGraphNode[] => rootSaveImages(graph)
+      pathOf: (graph: LGraph): LGraphNode[] => rootSaveImages(graph),
     },
     {
       label: 'an interior node of an inserted subgraph',
       blueprint: subgraphBlueprint,
-      pathOf: (graph: LGraph): LGraphNode[] => insertedSubgraphInterior(graph)
-    }
+      pathOf: (graph: LGraph): LGraphNode[] => insertedSubgraphInterior(graph),
+    },
   ])(
     'round-trips $label through locator and execution ids',
     ({ blueprint, pathOf }) => {
@@ -240,8 +240,8 @@ describe('agent insert_workflow: executed outputs reach the inserted node', () =
 
       expect(workflowStore.nodeLocatorIdToNodeId(locatorId)).toBe(node.id)
       expect(workflowStore.nodeLocatorIdToNodeExecutionId(locatorId)).toBe(
-        executionId(path)
+        executionId(path),
       )
-    }
+    },
   )
 })

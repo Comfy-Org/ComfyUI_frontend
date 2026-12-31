@@ -8,7 +8,7 @@ import {
   CATEGORIES,
   ELEMENT_DEFAULTS,
   RELATIVE_SIZE,
-  classifyToken
+  classifyToken,
 } from './textCategories'
 
 type RootNode = NonNullable<NonNullable<SFCDescriptor['template']>['ast']>
@@ -105,7 +105,7 @@ const CSS_PROPERTY_CATEGORIES: Partial<Record<string, readonly Category[]>> = {
   'font-weight': ['weight'],
   'font-family': ['family'],
   font: ['size', 'weight', 'family'],
-  all: CATEGORIES
+  all: CATEGORIES,
 }
 
 const BUILTIN_KINDS: Partial<Record<string, NodeKind>> = {
@@ -115,7 +115,7 @@ const BUILTIN_KINDS: Partial<Record<string, NodeKind>> = {
   Transition: 'passthrough',
   TransitionGroup: 'passthrough',
   KeepAlive: 'passthrough',
-  Suspense: 'passthrough'
+  Suspense: 'passthrough',
 }
 const REKA_BUTTON =
   /(Trigger|Close|Cancel|Action|Increment|Decrement|ToggleGroupItem|RadioGroupItem|SwitchRoot|CheckboxRoot)$/
@@ -132,7 +132,7 @@ interface StyleSheet {
 function addAll<K>(
   map: Map<K, Set<Category>>,
   key: K,
-  values: Iterable<Category>
+  values: Iterable<Category>,
 ) {
   const set = map.get(key) ?? new Set<Category>()
   for (const value of values) set.add(value)
@@ -209,7 +209,7 @@ interface ClassExtraction {
 function parseExpression(source: string): Expression | null {
   try {
     const statement = babelParse(`(${source})`, {
-      plugins: ['typescript']
+      plugins: ['typescript'],
     }).program.body.at(0)
     return statement?.type === 'ExpressionStatement'
       ? statement.expression
@@ -222,7 +222,7 @@ function parseExpression(source: string): Expression | null {
 function templateLiteralClasses(
   node: Extract<ClassNode, { type: 'TemplateLiteral' }>,
   conditional: boolean,
-  out: ClassExtraction
+  out: ClassExtraction,
 ) {
   if (node.expressions.length) out.opaque = true
   for (const quasi of node.quasis)
@@ -231,7 +231,7 @@ function templateLiteralClasses(
 
 function objectClasses(
   node: Extract<ClassNode, { type: 'ObjectExpression' }>,
-  out: ClassExtraction
+  out: ClassExtraction,
 ) {
   for (const property of node.properties) {
     const key =
@@ -275,7 +275,7 @@ function isEmptyClass(node: ClassNode) {
 function collectClasses(
   node: ClassNode,
   conditional: boolean,
-  out: ClassExtraction
+  out: ClassExtraction,
 ): void {
   if (node.type === 'StringLiteral') {
     out.literals.push({ value: node.value, conditional })
@@ -312,13 +312,13 @@ function directiveArgument(prop: Prop) {
 function staticAttribute(element: ElementNode, name: string) {
   return element.props.find(
     (prop): prop is Exclude<Prop, { arg: unknown }> =>
-      !isDirective(prop) && prop.name === name
+      !isDirective(prop) && prop.name === name,
   )
 }
 
 function boundExpression(element: ElementNode, name: string) {
   const binds = element.props.filter(
-    (prop) => isDirective(prop) && prop.name === 'bind'
+    (prop) => isDirective(prop) && prop.name === 'bind',
   )
   if (binds.some((prop) => directiveArgument(prop) === null)) return UNKNOWN
   const bind = binds.find((prop) => directiveArgument(prop) === name)
@@ -340,7 +340,7 @@ function inlineStyleCategories(element: ElementNode) {
 function addLiteral(
   classes: ElementClasses,
   sheet: StyleSheet,
-  { value, conditional }: ClassLiteral
+  { value, conditional }: ClassLiteral,
 ) {
   for (const token of value.split(/\s+/).filter(Boolean)) {
     const category = classifyToken(token)
@@ -350,7 +350,7 @@ function addLiteral(
       classes.tokens.push({
         token,
         category,
-        conditional: conditional || token.includes(':')
+        conditional: conditional || token.includes(':'),
       })
     else sheet.classCategories.get(token)?.forEach((c) => classes.opaque.add(c))
   }
@@ -359,11 +359,11 @@ function addLiteral(
 function elementClasses(
   element: ElementNode,
   sheet: StyleSheet,
-  componentPath: string
+  componentPath: string,
 ): ElementClasses {
   const classes: ElementClasses = {
     tokens: [],
-    opaque: inlineStyleCategories(element)
+    opaque: inlineStyleCategories(element),
   }
   sheet.componentCategories
     .get(componentPath)
@@ -412,7 +412,7 @@ function rekaKind(name: string): ResolvedKind {
 
 function resolvedKind(
   tag: string,
-  resolution: Resolution | null
+  resolution: Resolution | null,
 ): ResolvedKind {
   if (!resolution) {
     const native = /^[a-z][a-z0-9]*$/.test(tag)
@@ -427,7 +427,7 @@ function resolvedKind(
 
 function nodeKind(
   element: ElementNode,
-  resolution: Resolution | null
+  resolution: Resolution | null,
 ): ResolvedKind {
   const { tag } = element
   if (tag === 'template') {
@@ -443,12 +443,12 @@ function nodeKind(
 function valueImports(source: string): ImportDeclaration[] {
   const program = babelParse(source, {
     sourceType: 'module',
-    plugins: ['typescript']
+    plugins: ['typescript'],
   }).program
   return program.body.flatMap((statement) =>
     statement.type === 'ImportDeclaration' && statement.importKind !== 'type'
       ? [statement]
-      : []
+      : [],
   )
 }
 
@@ -465,7 +465,7 @@ class Project {
   readonly sheet: StyleSheet = {
     classCategories: new Map(),
     elementCategories: new Map(),
-    componentCategories: new Map()
+    componentCategories: new Map(),
   }
   private readonly externallyMounted = new Set<string>()
   private readonly globals = new Map<string, string>()
@@ -479,11 +479,11 @@ class Project {
     const descriptors = new Map(
       [...files]
         .filter(([file]) => file.endsWith('.vue'))
-        .map(([file, source]) => [file, parse(source).descriptor])
+        .map(([file, source]) => [file, parse(source).descriptor]),
     )
     for (const [file, descriptor] of descriptors)
       descriptor.styles.forEach((style) =>
-        addStyles(this.sheet, style.content, file)
+        addStyles(this.sheet, style.content, file),
       )
     for (const [file, descriptor] of descriptors)
       this.components.set(file, this.buildComponent(file, descriptor))
@@ -500,7 +500,7 @@ class Project {
   private readGlobalComponents() {
     const declarations = this.files.get('components.d.ts') ?? ''
     for (const [, name, file] of declarations.matchAll(
-      /(\w+): typeof import\('\.\/(.+?\.vue)'\)/g
+      /(\w+): typeof import\('\.\/(.+?\.vue)'\)/g,
     ))
       this.globals.set(name, file)
   }
@@ -524,7 +524,7 @@ class Project {
     if (!base) return null
     return (
       [base, `${base}.ts`, `${base}/index.ts`].find((candidate) =>
-        this.files.has(candidate)
+        this.files.has(candidate),
       ) ?? null
     )
   }
@@ -544,7 +544,7 @@ class Project {
     const source = this.files.get(file) ?? ''
     if (depth > 4) return null
     for (const [, list, specifier] of source.matchAll(
-      /export\s*\{([^}]*)\}\s*from\s*['"](.+?)['"]/g
+      /export\s*\{([^}]*)\}\s*from\s*['"](.+?)['"]/g,
     )) {
       const entry = list
         .split(',')
@@ -562,7 +562,7 @@ class Project {
   private importTarget(
     specifier: string,
     imported: string,
-    from: string
+    from: string,
   ): Resolution {
     if (specifier === 'reka-ui') return { kind: 'reka', name: imported }
     const target = this.resolveFile(specifier, from)
@@ -587,7 +587,7 @@ class Project {
           if (imported)
             imports.set(
               specifier.local.name,
-              this.importTarget(statement.source.value, imported, file)
+              this.importTarget(statement.source.value, imported, file),
             )
         }
     }
@@ -597,10 +597,10 @@ class Project {
   private resolveTag(
     tag: string,
     imports: Map<string, Resolution>,
-    file: string
+    file: string,
   ): Resolution | null {
     const pascal = tag.replace(/(^|-)(\w)/g, (_, __, char: string) =>
-      char.toUpperCase()
+      char.toUpperCase(),
     )
     const imported = imports.get(tag) ?? imports.get(pascal)
     if (imported) return imported
@@ -614,9 +614,9 @@ class Project {
       nodes: [],
       topLevel: [],
       fallsThrough: !/inheritAttrs\s*:\s*false/.test(
-        `${descriptor.script?.content}${descriptor.scriptSetup?.content}`
+        `${descriptor.script?.content}${descriptor.scriptSetup?.content}`,
       ),
-      usages: []
+      usages: [],
     }
     const ast = descriptor.template?.ast
     if (!ast) return component
@@ -633,7 +633,7 @@ class Project {
         element,
         kind,
         target,
-        tag
+        tag,
       )
       component.nodes.push(node)
       for (const child of element.children)
@@ -647,10 +647,10 @@ class Project {
 
   private markUnusedImports(
     imports: Map<string, Resolution>,
-    usedTags: Set<string>
+    usedTags: Set<string>,
   ) {
     const used = [...usedTags].map((tag) =>
-      tag.replace(/(^|-)(\w)/g, (_, __, char: string) => char.toUpperCase())
+      tag.replace(/(^|-)(\w)/g, (_, __, char: string) => char.toUpperCase()),
     )
     for (const [local, resolution] of imports)
       if (resolution.kind === 'component' && !used.includes(local))
@@ -663,7 +663,7 @@ class Project {
     element: ElementNode | null,
     kind: NodeKind,
     target: string | null,
-    tag: string
+    tag: string,
   ): TemplateNode {
     const classes =
       element && (kind === 'element' || kind === 'component')
@@ -685,7 +685,7 @@ class Project {
     const instance: Instance = {
       context: (category) => this.contextOf(component, category),
       fallthrough: (category) => this.genericFallthrough(component, category),
-      cache: new Map()
+      cache: new Map(),
     }
     this.generic.set(component, instance)
     return instance
@@ -698,7 +698,7 @@ class Project {
       return { values: new Set([UNKNOWN]), passes: true }
     this.forwarding.add(key)
     const setters = component.usages.map((usage) =>
-      forwardedSetter(usage, category, this.genericInstance(usage.component))
+      forwardedSetter(usage, category, this.genericInstance(usage.component)),
     )
     if (this.externallyMounted.has(component.path))
       setters.push({ values: new Set([UNKNOWN]), passes: true })
@@ -707,7 +707,7 @@ class Project {
     return setters.reduce<Setter | null>(
       (merged, setter) =>
         mergeSetters(merged, setter ?? { values: new Set(), passes: true }),
-      null
+      null,
     )
   }
 
@@ -731,7 +731,7 @@ class Project {
       for (const value of this.valueAt(
         usage.parent!,
         this.genericInstance(usage.component),
-        category
+        category,
       ))
         values.add(value)
     return values
@@ -741,7 +741,7 @@ class Project {
     node: TemplateNode,
     instance: Instance,
     category: Category,
-    depth = 0
+    depth = 0,
   ): Values {
     const cached = instance.cache.get(node)?.get(category)
     if (cached) return cached
@@ -759,7 +759,7 @@ class Project {
     node: TemplateNode,
     instance: Instance,
     category: Category,
-    depth: number
+    depth: number,
   ): Values {
     switch (node.kind) {
       case 'root':
@@ -776,7 +776,7 @@ class Project {
           node.slotName,
           instance,
           category,
-          depth
+          depth,
         )
       case 'element':
         return this.elementValue(node, instance, category, depth)
@@ -789,7 +789,7 @@ class Project {
     node: TemplateNode,
     instance: Instance,
     category: Category,
-    depth: number
+    depth: number,
   ): Values {
     const fallthrough = node.component.topLevel.includes(node)
       ? instance.fallthrough(category)
@@ -807,24 +807,24 @@ class Project {
     slotName: string,
     instance: Instance,
     category: Category,
-    depth: number
+    depth: number,
   ): Values {
     const child = host.target ? this.components.get(host.target) : undefined
     if (host.kind !== 'component' || !child) return new Set([UNKNOWN])
     const outlets = child.nodes.filter(
-      (node) => node.kind === 'slot-outlet' && node.slotName === slotName
+      (node) => node.kind === 'slot-outlet' && node.slotName === slotName,
     )
     if (!outlets.length) return new Set([UNKNOWN])
     const childInstance: Instance = {
       context: (c) => this.valueAt(host.parent!, instance, c, depth + 1),
       fallthrough: (c) =>
         child.fallsThrough ? forwardedSetter(host, c, instance) : null,
-      cache: new Map()
+      cache: new Map(),
     }
     return new Set(
       outlets.flatMap((outlet) => [
-        ...this.valueAt(outlet, childInstance, category, depth + 1)
-      ])
+        ...this.valueAt(outlet, childInstance, category, depth + 1),
+      ]),
     )
   }
 }
@@ -837,13 +837,13 @@ function topLevelElements(root: TemplateNode, nodes: TemplateNode[]) {
       .forEach((node) =>
         node.kind === 'passthrough' && node.tag === 'template'
           ? collect(node)
-          : top.push(node)
+          : top.push(node),
       )
   collect(root)
   const conditional = top.every((node) =>
     node.element?.props.some(
-      (prop) => isDirective(prop) && /^(if|else-if|else)$/.test(prop.name)
-    )
+      (prop) => isDirective(prop) && /^(if|else-if|else)$/.test(prop.name),
+    ),
   )
   return top.length === 1 || conditional ? top : []
 }
@@ -861,7 +861,7 @@ function setterOf(node: TemplateNode, category: Category): Setter | null {
   if (!tokens.length && !opaque) return null
   const fixed = tokens.filter((t) => !t.conditional)
   const values = new Set(
-    tokens.filter((t) => t.conditional).map((t) => t.token)
+    tokens.filter((t) => t.conditional).map((t) => t.token),
   )
   if (fixed.length && category === 'size') values.add(sizeValue(fixed))
   else fixed.forEach((t) => values.add(t.token))
@@ -872,7 +872,7 @@ function setterOf(node: TemplateNode, category: Category): Setter | null {
 function forwardedSetter(
   usage: TemplateNode,
   category: Category,
-  instance: Instance
+  instance: Instance,
 ) {
   const incoming = usage.component.topLevel.includes(usage)
     ? instance.fallthrough(category)
@@ -884,7 +884,7 @@ function mergeSetters(a: Setter | null, b: Setter | null): Setter | null {
   if (!a || !b) return a ?? b
   return {
     values: new Set([...a.values, ...b.values]),
-    passes: a.passes && b.passes
+    passes: a.passes && b.passes,
   }
 }
 
@@ -896,19 +896,19 @@ function staticEdit(element: ElementNode, tokens: string[]) {
   return {
     start: attribute.loc.start.offset,
     end: attribute.loc.end.offset,
-    remove: tokens
+    remove: tokens,
   }
 }
 
 function inheritableTokens(
   project: Project,
   node: TemplateNode,
-  category: Category
+  category: Category,
 ) {
   if (project.blocksInheritance(node, category)) return []
   if (node.classes.opaque.has(category)) return []
   return node.classes.tokens.filter(
-    (t) => t.category === category && !t.conditional
+    (t) => t.category === category && !t.conditional,
   )
 }
 
@@ -920,7 +920,7 @@ function ownValue(fixed: ClassToken[], category: Category) {
 function redundantTokens(
   project: Project,
   node: TemplateNode,
-  category: Category
+  category: Category,
 ): string[] {
   const fixed = inheritableTokens(project, node, category)
   const value = ownValue(fixed, category)
@@ -935,7 +935,7 @@ function redundantTokens(
 }
 
 export function findInheritedClasses(
-  files: ReadonlyMap<string, string>
+  files: ReadonlyMap<string, string>,
 ): Finding[] {
   const project = new Project(files)
   const findings: Finding[] = []
@@ -943,7 +943,7 @@ export function findInheritedClasses(
     for (const node of component.nodes) {
       if (node.kind !== 'element' || !node.element) continue
       const tokens = CATEGORIES.flatMap((category) =>
-        redundantTokens(project, node, category)
+        redundantTokens(project, node, category),
       )
       if (!tokens.length) continue
       findings.push({
@@ -951,7 +951,7 @@ export function findInheritedClasses(
         line: node.element.loc.start.line,
         tag: node.tag,
         tokens,
-        edit: staticEdit(node.element, tokens)
+        edit: staticEdit(node.element, tokens),
       })
     }
   }

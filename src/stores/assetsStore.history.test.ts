@@ -1,6 +1,9 @@
-import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobTypes'
 import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
-import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -8,24 +11,23 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, nextTick, toValue } from 'vue'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { getJobDetail } from '@/platform/queue/services/jobOutputCache'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
+import { api } from '@/scripts/api'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionStore } from '@/stores/executionStore'
 
-import { getJobDetail } from '@/services/jobOutputCache'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/stores/assetsStore'
-
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 describe('assetsStore - resolved history outputs', () => {
   beforeEach(() => {
@@ -46,8 +48,8 @@ describe('assetsStore - resolved history outputs', () => {
         mediaType: 'images',
         nodeId: '1',
         subfolder: '',
-        type: 'output'
-      }
+        type: 'output',
+      },
     }
   }
 
@@ -58,10 +60,10 @@ describe('assetsStore - resolved history outputs', () => {
         '1': {
           images: [
             { filename: `${id}-a.png`, subfolder: '', type: 'output' },
-            { filename: `${id}-b.png`, subfolder: '', type: 'output' }
-          ]
-        }
-      }
+            { filename: `${id}-b.png`, subfolder: '', type: 'output' },
+          ],
+        },
+      },
     }
   }
 
@@ -76,54 +78,59 @@ describe('assetsStore - resolved history outputs', () => {
     const store = useAssetsStore()
     await vi.waitFor(() =>
       expect(
-        toValue(store.flatOutputAssets.items).map(({ name }) => name)
-      ).toEqual(['retained-b.png', 'retained-a.png'])
+        toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      ).toEqual(['retained-b.png', 'retained-a.png']),
     )
 
     await store.outputAssets.invalidate()
 
     expect(toValue(store.outputAssets.items).map(({ id }) => id)).toEqual([
-      'retained'
+      'retained',
     ])
     expect(
-      toValue(store.flatOutputAssets.items).map(({ name }) => name)
+      toValue(store.flatOutputAssets.items).map(({ name }) => name),
     ).toEqual(['retained-b.png', 'retained-a.png'])
     expect(toValue(store.allAssets.items).map(({ name }) => name)).toEqual([
       'retained-b.png',
-      'retained-a.png'
+      'retained-a.png',
     ])
 
     await store.outputAssets.invalidate()
 
     await vi.waitFor(() =>
       expect(
-        toValue(store.flatOutputAssets.items).map(({ name }) => name)
-      ).toEqual(['replacement-b.png', 'replacement-a.png'])
+        toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      ).toEqual(['replacement-b.png', 'replacement-a.png']),
     )
   })
 
   it('retains App history through an HTTP failure and accepts a successful empty refresh', async () => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+    const client = new ComfyApi({
+      isCloud: false,
+      featureFlagOverride: () => undefined,
+      onFreeMemory: () => {},
+    })
     vi.mocked(api.getHistory).mockImplementation((limit, options) =>
-      ComfyApi.prototype.getHistory.call(api, limit, options)
+      client.getHistory(limit, options),
     )
-    vi.mocked(api.fetchApi)
+    vi.spyOn(client, 'fetchApi')
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
             jobs: [job('retained')],
-            pagination: { total: 1, offset: 0, limit: 200, has_more: false }
-          })
-        )
+            pagination: { total: 1, offset: 0, limit: 200, has_more: false },
+          }),
+        ),
       )
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
             jobs: [],
-            pagination: { total: 0, offset: 0, limit: 200, has_more: false }
-          })
-        )
+            pagination: { total: 0, offset: 0, limit: 200, has_more: false },
+          }),
+        ),
       )
     const scope = effectScope()
     onTestFinished(() => scope.stop())
@@ -138,6 +145,39 @@ describe('assetsStore - resolved history outputs', () => {
     await history.invalidate()
 
     expect(toValue(history.items)).toEqual([])
+  })
+
+  it('retains history through an auth failure and reports only the first', async () => {
+    clearJobsAuthBackoff()
+    const client = new ComfyApi({
+      isCloud: false,
+      featureFlagOverride: () => undefined,
+      onFreeMemory: () => {},
+    })
+    vi.mocked(api.getHistory).mockImplementation((limit, options) =>
+      client.getHistory(limit, options),
+    )
+    const fetchApi = vi
+      .spyOn(client, 'fetchApi')
+      .mockResolvedValueOnce(
+        Response.json({
+          jobs: [job('retained')],
+          pagination: { total: 1, offset: 0, limit: 200, has_more: false },
+        }),
+      )
+      .mockResolvedValue(new Response(null, { status: 401 }))
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const history = scope.run(useJobOutputHistory)
+    assert(history)
+    await history.loadMore()
+
+    await history.invalidate()
+    await history.invalidate()
+
+    expect(fetchApi).toHaveBeenCalledTimes(2)
+    expect(toValue(history.items).map(({ id }) => id)).toEqual(['retained'])
+    expect(reportError).toHaveBeenCalledOnce()
   })
 
   it('retains both jobs when a second completion arrives during a refresh', async () => {
@@ -157,12 +197,12 @@ describe('assetsStore - resolved history outputs', () => {
 
     api.dispatchCustomEvent('execution_success', {
       prompt_id: 'first',
-      timestamp: 1
+      timestamp: 1,
     })
     await nextTick()
     api.dispatchCustomEvent('execution_success', {
       prompt_id: 'second',
-      timestamp: 2
+      timestamp: 2,
     })
     assert(resolvePending)
     resolvePending([job('first')])
@@ -170,8 +210,8 @@ describe('assetsStore - resolved history outputs', () => {
     await vi.waitFor(() =>
       expect(toValue(history.items).map(({ id }) => id)).toEqual([
         'second',
-        'first'
-      ])
+        'first',
+      ]),
     )
   })
 
@@ -183,16 +223,16 @@ describe('assetsStore - resolved history outputs', () => {
     const store = useAssetsStore()
     await vi.waitFor(() =>
       expect(
-        toValue(store.flatOutputAssets.items).map(({ name }) => name)
-      ).toEqual(['recovered-a.png'])
+        toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      ).toEqual(['recovered-a.png']),
     )
 
     await store.outputAssets.invalidate()
 
     await vi.waitFor(() =>
       expect(
-        toValue(store.flatOutputAssets.items).map(({ name }) => name)
-      ).toEqual(['recovered-b.png', 'recovered-a.png'])
+        toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      ).toEqual(['recovered-b.png', 'recovered-a.png']),
     )
   })
 
@@ -202,13 +242,13 @@ describe('assetsStore - resolved history outputs', () => {
     const store = useAssetsStore()
     await vi.waitFor(() =>
       expect(
-        toValue(store.flatOutputAssets.items).map(({ name }) => name)
-      ).toEqual(['known-b.png', 'known-a.png'])
+        toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      ).toEqual(['known-b.png', 'known-a.png']),
     )
     await Promise.all(
       Array.from({ length: 110 }, (_, index) =>
-        getJobDetail(`evicted-${index}`)
-      )
+        getJobDetail(`evicted-${index}`),
+      ),
     )
     vi.mocked(api.getJobDetail).mockResolvedValue(undefined)
 
@@ -216,7 +256,7 @@ describe('assetsStore - resolved history outputs', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(
-      toValue(store.flatOutputAssets.items).map(({ name }) => name)
+      toValue(store.flatOutputAssets.items).map(({ name }) => name),
     ).toEqual(['known-b.png', 'known-a.png'])
   })
 
@@ -231,7 +271,7 @@ describe('assetsStore - resolved history outputs', () => {
     })
     vi.mocked(api.getHistory).mockResolvedValueOnce([
       { ...job('first'), execution_start_time: 1700003600000 },
-      job('second')
+      job('second'),
     ])
     vi.mocked(api.getJobDetail)
       .mockReturnValueOnce(first)
@@ -242,26 +282,26 @@ describe('assetsStore - resolved history outputs', () => {
     finishSecond(detail('second'))
     await vi.waitFor(() =>
       expect(
-        toValue(store.flatOutputAssets.items).map(({ name }) => name)
-      ).toEqual(['first-a.png', 'second-b.png', 'second-a.png'])
+        toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      ).toEqual(['first-a.png', 'second-b.png', 'second-a.png']),
     )
     finishFirst(detail('first'))
 
     await vi.waitFor(() =>
       expect(
-        toValue(store.flatOutputAssets.items).map(({ name }) => name)
-      ).toEqual(['first-b.png', 'first-a.png', 'second-b.png', 'second-a.png'])
+        toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      ).toEqual(['first-b.png', 'first-a.png', 'second-b.png', 'second-a.png']),
     )
     expect(
-      toValue(store.flatOutputAssets.items).map(({ created_at }) => created_at)
+      toValue(store.flatOutputAssets.items).map(({ created_at }) => created_at),
     ).toEqual([
       '2023-11-14T23:13:20.000Z',
       '2023-11-14T23:13:20.000Z',
       '2023-11-14T22:13:20.000Z',
-      '2023-11-14T22:13:20.000Z'
+      '2023-11-14T22:13:20.000Z',
     ])
     expect(
-      new Set(toValue(store.flatOutputAssets.items).map(({ id }) => id)).size
+      new Set(toValue(store.flatOutputAssets.items).map(({ id }) => id)).size,
     ).toBe(4)
   })
 
@@ -269,7 +309,7 @@ describe('assetsStore - resolved history outputs', () => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = true
     vi.mocked(api.fetchApi).mockImplementation(
       async () =>
-        new Response(JSON.stringify({ assets: [], total: 0, has_more: false }))
+        new Response(JSON.stringify({ assets: [], total: 0, has_more: false })),
     )
     vi.mocked(api.getHistory).mockResolvedValueOnce([
       {
@@ -279,9 +319,9 @@ describe('assetsStore - resolved history outputs', () => {
         preview_output: {
           nodeId: '1',
           mediaType: 'text',
-          content: 'Recovered inline text'
-        }
-      }
+          content: 'Recovered inline text',
+        },
+      },
     ])
     useWorkflowStore().activeWorkflow = fromPartial({ path: 'text.json' })
     useExecutionStore().jobIdToSessionWorkflowPath.set('text-job', 'text.json')
@@ -293,14 +333,14 @@ describe('assetsStore - resolved history outputs', () => {
 
     await vi.waitFor(() =>
       expect(
-        toValue(history.outputs.items).flatMap(history.allOutputs)
+        toValue(history.outputs.items).flatMap(history.allOutputs),
       ).toEqual([
         expect.objectContaining({
           nodeId: '1',
           mediaType: 'text',
-          content: 'Recovered inline text'
-        })
-      ])
+          content: 'Recovered inline text',
+        }),
+      ]),
     )
   })
 
@@ -310,11 +350,11 @@ describe('assetsStore - resolved history outputs', () => {
       () =>
         new Promise((resolve) => {
           finishHistory = resolve
-        })
+        }),
     )
     vi.mocked(api.fetchApi).mockImplementation(
       async () =>
-        new Response(JSON.stringify({ assets: [], total: 0, has_more: false }))
+        new Response(JSON.stringify({ assets: [], total: 0, has_more: false })),
     )
     const store = useAssetsStore()
     const pendingHistory = store.outputAssets.loadMore()

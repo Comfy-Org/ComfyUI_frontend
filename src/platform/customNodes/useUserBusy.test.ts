@@ -31,7 +31,7 @@ describe('useUserBusy', () => {
     const canvas = document.createElement('canvas')
     document.body.append(canvas)
     canvas.addEventListener('pointerdown', (event) => event.stopPropagation(), {
-      capture: true
+      capture: true,
     })
 
     canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
@@ -60,7 +60,7 @@ describe('useUserBusy', () => {
 
       field.blur()
       expect(userBusy.value).toBe(false)
-    }
+    },
   )
 
   it('stops being busy when a focused field is removed without blurring', async () => {

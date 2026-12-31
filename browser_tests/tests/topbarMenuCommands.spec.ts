@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Topbar menu commands', { tag: '@ui' }, () => {
@@ -14,7 +14,7 @@ test.describe('Topbar menu commands', { tag: '@ui' }, () => {
   })
 
   test('Edit > Undo undoes and Edit > Redo restores the last action', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const initialNodeCount = await comfyPage.nodeOps.getNodeCount()
 
@@ -62,7 +62,7 @@ test.describe('Topbar menu commands', { tag: '@ui' }, () => {
   })
 
   test('holding View > Zoom In repeatedly zooms without closing the menu', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const topbar = comfyPage.menu.topbar
     const initialScale = await comfyPage.canvasOps.getScale()
@@ -86,27 +86,27 @@ test.describe('Topbar menu commands', { tag: '@ui' }, () => {
 })
 
 test.describe('Topbar Help menu', { tag: '@ui' }, () => {
-  test('Help > Support opens the external zendesk link with the OSS tag', async ({
-    comfyPage
+  test('Help > Contact Support opens the General Questions form', async ({
+    comfyPage,
   }) => {
-    // Prevent loading the external page
     await comfyPage.page
       .context()
-      .route('https://support.comfy.org/**', (route) =>
-        route.fulfill({ body: '<html></html>', contentType: 'text/html' })
+      .route('https://comfysupport.portal.usepylon.com/**', (route) =>
+        route.fulfill({ body: '<html></html>', contentType: 'text/html' }),
       )
 
     const popupPromise = comfyPage.page.waitForEvent('popup')
     await comfyPage.menu.topbar.triggerTopbarCommand([
       'Help',
-      'Contact Support'
+      'Contact Support',
     ])
     const popup = await popupPromise
-    await popup.waitForURL('https://support.comfy.org/**')
+    await popup.waitForURL('https://comfysupport.portal.usepylon.com/**')
 
     const url = new URL(popup.url())
-    expect(url.hostname).toBe('support.comfy.org')
-    expect(url.searchParams.get('tf_42243568391700')).toBe('oss')
+    expect(url.origin + url.pathname).toBe(
+      'https://comfysupport.portal.usepylon.com/forms/question',
+    )
 
     await popup.close()
   })

@@ -2,14 +2,20 @@ const REQUIRED_KEYS = [
   'SENTRY_AUTH_TOKEN',
   'SENTRY_ORG',
   'SENTRY_PROJECT',
-  'SENTRY_PROJECT_PROD'
+  'SENTRY_PROJECT_PROD',
 ]
 
 export function hasCompleteSentryUploadConfig(env: NodeJS.ProcessEnv) {
   return REQUIRED_KEYS.every((key) => Boolean(env[key]))
 }
 
-export function resolveSentryUploadConfig(env: NodeJS.ProcessEnv) {
+const COMMIT_SHA = /^[0-9a-f]{7,40}$/
+
+/** `commit` must match the `release` the cloud runtime reports. */
+export function resolveSentryUploadConfig(
+  env: NodeJS.ProcessEnv,
+  commit?: string,
+) {
   const missingKeys = REQUIRED_KEYS.filter((key) => !env[key])
   if (missingKeys.length === REQUIRED_KEYS.length) return
 
@@ -19,19 +25,23 @@ export function resolveSentryUploadConfig(env: NodeJS.ProcessEnv) {
   const productionProject = env.SENTRY_PROJECT_PROD
   if (!authToken || !org || !stagingProject || !productionProject) {
     throw new Error(
-      `Incomplete Sentry source-map upload configuration: missing ${missingKeys.join(', ')}`
+      `Incomplete Sentry source-map upload configuration: missing ${missingKeys.join(', ')}`,
     )
   }
 
   if (stagingProject === productionProject) {
     throw new Error(
-      'SENTRY_PROJECT and SENTRY_PROJECT_PROD must name different projects'
+      'SENTRY_PROJECT and SENTRY_PROJECT_PROD must name different projects',
     )
   }
 
   return {
     authToken,
     org,
-    project: [stagingProject, productionProject]
+    project: [stagingProject, productionProject],
+    release: {
+      ...(commit && COMMIT_SHA.test(commit) ? { name: commit } : {}),
+      inject: false,
+    },
   }
 }

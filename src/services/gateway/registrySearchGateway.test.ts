@@ -5,7 +5,7 @@ import { useAlgoliaSearchProvider } from '@/services/providers/algoliaSearchProv
 import { useComfyRegistrySearchProvider } from '@/services/providers/registrySearchProvider'
 import type {
   SearchPacksOutcome,
-  SearchPacksResult
+  SearchPacksResult,
 } from '@/types/searchServiceTypes'
 
 vi.mock(import('@/services/providers/algoliaSearchProvider'))
@@ -13,19 +13,19 @@ vi.mock(import('@/services/providers/registrySearchProvider'))
 
 const succeeded = (result: SearchPacksResult): SearchPacksOutcome => ({
   ok: true,
-  result
+  result,
 })
 
 const failed = (message: string): SearchPacksOutcome => ({
   ok: false,
-  cause: new Error(message)
+  cause: new Error(message),
 })
 
 const failedWith = (message: string) => ({
   ok: false,
   cause: expect.objectContaining({
-    message: expect.stringContaining(message)
-  })
+    message: expect.stringContaining(message),
+  }),
 })
 
 describe('useRegistrySearchGateway', () => {
@@ -33,17 +33,17 @@ describe('useRegistrySearchGateway', () => {
     it('should initialize with both providers', () => {
       const mockAlgoliaProvider = {
         searchPacks: vi.fn(),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       const mockRegistryProvider = {
         searchPacks: vi.fn(),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       vi.mocked(useAlgoliaSearchProvider).mockReturnValue(mockAlgoliaProvider)
       vi.mocked(useComfyRegistrySearchProvider).mockReturnValue(
-        mockRegistryProvider
+        mockRegistryProvider,
       )
 
       const gateway = useRegistrySearchGateway()
@@ -62,19 +62,19 @@ describe('useRegistrySearchGateway', () => {
         searchPacks: vi
           .fn()
           .mockResolvedValue(
-            succeeded({ nodePacks: [], querySuggestions: [] })
+            succeeded({ nodePacks: [], querySuggestions: [] }),
           ),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       vi.mocked(useComfyRegistrySearchProvider).mockReturnValue(
-        mockRegistryProvider
+        mockRegistryProvider,
       )
 
       const gateway = useRegistrySearchGateway()
 
       return expect(
-        gateway.searchPacks('test', { pageSize: 10, pageNumber: 0 })
+        gateway.searchPacks('test', { pageSize: 10, pageNumber: 0 }),
       ).resolves.toEqual(succeeded({ nodePacks: [], querySuggestions: [] }))
     })
   })
@@ -83,11 +83,11 @@ describe('useRegistrySearchGateway', () => {
     it('should use Algolia provider by default and fallback on failure', async () => {
       const algoliaResult = {
         nodePacks: [{ id: 'algolia-1', name: 'Algolia Pack' }],
-        querySuggestions: []
+        querySuggestions: [],
       }
       const registryResult = {
         nodePacks: [{ id: 'registry-1', name: 'Registry Pack' }],
-        querySuggestions: []
+        querySuggestions: [],
       }
 
       const mockAlgoliaProvider = {
@@ -95,26 +95,26 @@ describe('useRegistrySearchGateway', () => {
           .fn()
           .mockResolvedValueOnce(succeeded(algoliaResult))
           .mockResolvedValueOnce(failed('Algolia failed')),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       const mockRegistryProvider = {
         searchPacks: vi.fn().mockResolvedValue(succeeded(registryResult)),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       vi.mocked(useAlgoliaSearchProvider).mockReturnValue(mockAlgoliaProvider)
       vi.mocked(useComfyRegistrySearchProvider).mockReturnValue(
-        mockRegistryProvider
+        mockRegistryProvider,
       )
 
       const gateway = useRegistrySearchGateway()
 
       await expect(
-        gateway.searchPacks('test', { pageSize: 10, pageNumber: 0 })
+        gateway.searchPacks('test', { pageSize: 10, pageNumber: 0 }),
       ).resolves.toEqual(succeeded(algoliaResult))
       await expect(
-        gateway.searchPacks('test', { pageSize: 10, pageNumber: 0 })
+        gateway.searchPacks('test', { pageSize: 10, pageNumber: 0 }),
       ).resolves.toEqual(succeeded(registryResult))
     })
 
@@ -125,33 +125,33 @@ describe('useRegistrySearchGateway', () => {
         searchPacks: vi
           .fn()
           .mockResolvedValue({ ok: false, cause: algoliaError }),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       const mockRegistryProvider = {
         searchPacks: vi
           .fn()
           .mockResolvedValue({ ok: false, cause: registryError }),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       vi.mocked(useAlgoliaSearchProvider).mockReturnValue(mockAlgoliaProvider)
       vi.mocked(useComfyRegistrySearchProvider).mockReturnValue(
-        mockRegistryProvider
+        mockRegistryProvider,
       )
 
       const gateway = useRegistrySearchGateway()
 
       const outcome = await gateway.searchPacks('test', {
         pageSize: 10,
-        pageNumber: 0
+        pageNumber: 0,
       })
 
       assert(!outcome.ok, 'expected the search to fail')
       expect(outcome.cause).toBeInstanceOf(AggregateError)
       expect(outcome.cause).toMatchObject({
         message: 'All search providers failed. Last error: Registry failed',
-        errors: [algoliaError, registryError]
+        errors: [algoliaError, registryError],
       })
     })
   })
@@ -160,29 +160,29 @@ describe('useRegistrySearchGateway', () => {
     it('should switch to fallback provider after failure and log warnings', async () => {
       const registryResult = {
         nodePacks: [{ id: 'registry-1', name: 'Registry Pack' }],
-        querySuggestions: []
+        querySuggestions: [],
       }
 
       const mockAlgoliaProvider = {
         searchPacks: vi.fn().mockResolvedValue(failed('Algolia failed')),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       const mockRegistryProvider = {
         searchPacks: vi.fn().mockResolvedValue(succeeded(registryResult)),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       vi.mocked(useAlgoliaSearchProvider).mockReturnValue(mockAlgoliaProvider)
       vi.mocked(useComfyRegistrySearchProvider).mockReturnValue(
-        mockRegistryProvider
+        mockRegistryProvider,
       )
 
       const gateway = useRegistrySearchGateway()
 
       const outcome = await gateway.searchPacks('test', {
         pageSize: 10,
-        pageNumber: 0
+        pageNumber: 0,
       })
 
       expect(mockAlgoliaProvider.searchPacks).toHaveBeenCalledTimes(1)
@@ -197,7 +197,7 @@ describe('useRegistrySearchGateway', () => {
     function failingProvider() {
       return {
         searchPacks: vi.fn().mockResolvedValue(failed('unreachable')),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
     }
 
@@ -209,10 +209,10 @@ describe('useRegistrySearchGateway', () => {
       const gateway = useRegistrySearchGateway()
 
       await expect(gateway.searchPacks('test', params)).resolves.toEqual(
-        failedWith('unreachable')
+        failedWith('unreachable'),
       )
       await expect(gateway.searchPacks('test', params)).resolves.toEqual(
-        failedWith('unreachable')
+        failedWith('unreachable'),
       )
 
       expect(algolia.searchPacks).toHaveBeenCalledTimes(2)
@@ -229,21 +229,21 @@ describe('useRegistrySearchGateway', () => {
       const gateway = useRegistrySearchGateway()
       for (let i = 0; i < 3; i++) {
         await expect(gateway.searchPacks('test', params)).resolves.toEqual(
-          failedWith('unreachable')
+          failedWith('unreachable'),
         )
       }
 
       vi.advanceTimersByTime(30_000)
       await expect(gateway.searchPacks('test', params)).resolves.toEqual(
-        failedWith('No available search providers')
+        failedWith('No available search providers'),
       )
       registry.searchPacks.mockResolvedValue(
-        succeeded({ nodePacks: [], querySuggestions: [] })
+        succeeded({ nodePacks: [], querySuggestions: [] }),
       )
       vi.advanceTimersByTime(30_001)
 
       await expect(gateway.searchPacks('test', params)).resolves.toEqual(
-        succeeded({ nodePacks: [], querySuggestions: [] })
+        succeeded({ nodePacks: [], querySuggestions: [] }),
       )
       expect(registry.searchPacks).toHaveBeenCalledTimes(4)
     })
@@ -256,13 +256,13 @@ describe('useRegistrySearchGateway', () => {
       const gateway = useRegistrySearchGateway()
       for (let i = 0; i < 3; i++) await gateway.searchPacks('test', params)
       algolia.searchPacks.mockResolvedValue(
-        succeeded({ nodePacks: [{ id: 'recovered' }], querySuggestions: [] })
+        succeeded({ nodePacks: [{ id: 'recovered' }], querySuggestions: [] }),
       )
 
       gateway.resetCircuits()
 
       await expect(gateway.searchPacks('test', params)).resolves.toEqual(
-        succeeded({ nodePacks: [{ id: 'recovered' }], querySuggestions: [] })
+        succeeded({ nodePacks: [{ id: 'recovered' }], querySuggestions: [] }),
       )
       expect(algolia.searchPacks).toHaveBeenCalledTimes(4)
     })
@@ -278,24 +278,24 @@ describe('useRegistrySearchGateway', () => {
         servedBy: 'registry',
         algoliaOutcomes: [failed('Algolia blip'), onePackPage('algolia-2')],
         registryOutcomes: [onePackPage('registry-1'), failed('Registry blip')],
-        calls: { algolia: 1, registry: 2 }
+        calls: { algolia: 1, registry: 2 },
       },
       {
         servedBy: 'Algolia',
         algoliaOutcomes: [onePackPage('algolia-1'), failed('Algolia blip')],
         registryOutcomes: [onePackPage('registry-2')],
-        calls: { algolia: 2, registry: 0 }
-      }
+        calls: { algolia: 2, registry: 0 },
+      },
     ])(
       'fails a later page instead of filling it from another provider when $servedBy served the first page',
       async ({ algoliaOutcomes, registryOutcomes, calls }) => {
         const algolia = {
           searchPacks: vi.fn<() => Promise<SearchPacksOutcome>>(),
-          clearSearchCache: vi.fn()
+          clearSearchCache: vi.fn(),
         }
         const registry = {
           searchPacks: vi.fn<() => Promise<SearchPacksOutcome>>(),
-          clearSearchCache: vi.fn()
+          clearSearchCache: vi.fn(),
         }
         for (const outcome of algoliaOutcomes)
           algolia.searchPacks.mockResolvedValueOnce(outcome)
@@ -306,15 +306,15 @@ describe('useRegistrySearchGateway', () => {
         const gateway = useRegistrySearchGateway()
 
         await expect(gateway.searchPacks('gguf', page(0))).resolves.toEqual(
-          expect.objectContaining({ ok: true })
+          expect.objectContaining({ ok: true }),
         )
         await expect(gateway.searchPacks('gguf', page(1))).resolves.toEqual(
-          failedWith('blip')
+          failedWith('blip'),
         )
 
         expect(algolia.searchPacks).toHaveBeenCalledTimes(calls.algolia)
         expect(registry.searchPacks).toHaveBeenCalledTimes(calls.registry)
-      }
+      },
     )
 
     it('fails over on the first page of a new query after an earlier list was served by one provider', async () => {
@@ -323,13 +323,13 @@ describe('useRegistrySearchGateway', () => {
           .fn<() => Promise<SearchPacksOutcome>>()
           .mockResolvedValueOnce(onePackPage('algolia-1'))
           .mockResolvedValueOnce(failed('Algolia blip')),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
       const registry = {
         searchPacks: vi
           .fn<() => Promise<SearchPacksOutcome>>()
           .mockResolvedValue(onePackPage('registry-1')),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
       vi.mocked(useAlgoliaSearchProvider).mockReturnValue(algolia)
       vi.mocked(useComfyRegistrySearchProvider).mockReturnValue(registry)
@@ -337,7 +337,7 @@ describe('useRegistrySearchGateway', () => {
       await gateway.searchPacks('gguf', page(0))
 
       await expect(gateway.searchPacks('flux', page(0))).resolves.toEqual(
-        onePackPage('registry-1')
+        onePackPage('registry-1'),
       )
     })
   })
@@ -346,17 +346,17 @@ describe('useRegistrySearchGateway', () => {
     it('should clear cache for all providers', () => {
       const mockAlgoliaProvider = {
         searchPacks: vi.fn(),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       const mockRegistryProvider = {
         searchPacks: vi.fn(),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       vi.mocked(useAlgoliaSearchProvider).mockReturnValue(mockAlgoliaProvider)
       vi.mocked(useComfyRegistrySearchProvider).mockReturnValue(
-        mockRegistryProvider
+        mockRegistryProvider,
       )
 
       const gateway = useRegistrySearchGateway()
@@ -371,17 +371,17 @@ describe('useRegistrySearchGateway', () => {
         searchPacks: vi.fn(),
         clearSearchCache: vi.fn().mockImplementation(() => {
           throw new Error('Cache clear failed')
-        })
+        }),
       }
 
       const mockRegistryProvider = {
         searchPacks: vi.fn(),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       vi.mocked(useAlgoliaSearchProvider).mockReturnValue(mockAlgoliaProvider)
       vi.mocked(useComfyRegistrySearchProvider).mockReturnValue(
-        mockRegistryProvider
+        mockRegistryProvider,
       )
 
       const gateway = useRegistrySearchGateway()
@@ -398,31 +398,31 @@ describe('useRegistrySearchGateway', () => {
       const algoliaError = new Error('Algolia service unavailable')
       const registryResult = {
         nodePacks: [{ id: 'registry-1', name: 'Registry Pack' }],
-        querySuggestions: []
+        querySuggestions: [],
       }
 
       const mockAlgoliaProvider = {
         searchPacks: vi
           .fn()
           .mockResolvedValue({ ok: false, cause: algoliaError }),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       const mockRegistryProvider = {
         searchPacks: vi.fn().mockResolvedValue(succeeded(registryResult)),
-        clearSearchCache: vi.fn()
+        clearSearchCache: vi.fn(),
       }
 
       vi.mocked(useAlgoliaSearchProvider).mockReturnValue(mockAlgoliaProvider)
       vi.mocked(useComfyRegistrySearchProvider).mockReturnValue(
-        mockRegistryProvider
+        mockRegistryProvider,
       )
 
       const gateway = useRegistrySearchGateway()
 
       const outcome = await gateway.searchPacks('test', {
         pageSize: 10,
-        pageNumber: 0
+        pageNumber: 0,
       })
 
       expect(outcome).toEqual(succeeded(registryResult))

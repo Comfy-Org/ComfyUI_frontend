@@ -5,19 +5,19 @@ import {
   describe,
   expect,
   it,
-  vi
+  vi,
 } from 'vitest'
 
 import {
   applyLayerState,
   extractLayerState,
-  parseLayerState
+  parseLayerState,
 } from '#/persistence/compositorLayerState'
 import type {
   CompositeInput,
   Compositor,
   CompositorInit,
-  FBOHandle
+  FBOHandle,
 } from '#/compositor'
 import type { ChannelData, RasterData } from '#/node'
 
@@ -48,7 +48,7 @@ class FakeCompositor implements Compositor {
     return {
       width: 1,
       height: 1,
-      data: new Uint8ClampedArray(4)
+      data: new Uint8ClampedArray(4),
     } as unknown as ImageData
   }
   async toBlob(): Promise<Blob> {
@@ -69,7 +69,7 @@ function stub2d(): () => void {
   const orig = HTMLCanvasElement.prototype.getContext
   HTMLCanvasElement.prototype.getContext = function (
     this: HTMLCanvasElement,
-    kind: string
+    kind: string,
   ) {
     if (kind !== '2d') return null
     return {
@@ -106,14 +106,14 @@ function stub2d(): () => void {
         ({
           width: w,
           height: h,
-          data: new Uint8ClampedArray(w * h * 4).fill(255)
+          data: new Uint8ClampedArray(w * h * 4).fill(255),
         }) as unknown as ImageData,
       createImageData: (w: number, h: number) =>
         ({
           width: w,
           height: h,
-          data: new Uint8ClampedArray(w * h * 4)
-        }) as unknown as ImageData
+          data: new Uint8ClampedArray(w * h * 4),
+        }) as unknown as ImageData,
     } as unknown as CanvasRenderingContext2D
   } as typeof HTMLCanvasElement.prototype.getContext
   return () => {
@@ -163,12 +163,12 @@ function fakeCanvas(w: number, h: number): HTMLCanvasElement {
 const IMAGE_SIZES: Partial<Record<string, [number, number]>> = {
   'a.png': [64, 48],
   'b.png': [32, 32],
-  'c.png': [40, 80]
+  'c.png': [40, 80],
 }
 
 function makeSession(
   initResult = true,
-  alphaSampler?: (canvas: HTMLCanvasElement, x: number, y: number) => number
+  alphaSampler?: (canvas: HTMLCanvasElement, x: number, y: number) => number,
 ) {
   const compositor = new FakeCompositor()
   compositor.initResult = initResult
@@ -179,7 +179,7 @@ function makeSession(
       if (!size) throw new Error(`unknown image: ${url}`)
       return fakeCanvas(size[0], size[1])
     },
-    alphaSampler
+    alphaSampler,
   })
   return { session, compositor }
 }
@@ -194,11 +194,11 @@ function makeElements() {
   const viewport = document.createElement('div')
   Object.defineProperty(viewport, 'clientWidth', {
     value: 800,
-    configurable: true
+    configurable: true,
   })
   Object.defineProperty(viewport, 'clientHeight', {
     value: 600,
-    configurable: true
+    configurable: true,
   })
   const container = document.createElement('div')
   container.getBoundingClientRect = () =>
@@ -207,7 +207,7 @@ function makeElements() {
     viewport,
     container,
     main: document.createElement('canvas'),
-    overlay: document.createElement('canvas')
+    overlay: document.createElement('canvas'),
   }
 }
 
@@ -222,7 +222,7 @@ function pointer(init: Partial<PointerEvent>): PointerEvent {
     shiftKey: false,
     ctrlKey: false,
     metaKey: false,
-    ...init
+    ...init,
   } as unknown as PointerEvent
 }
 
@@ -235,13 +235,13 @@ function key(init: Partial<KeyboardEvent>): KeyboardEvent {
     shiftKey: false,
     target: null,
     preventDefault: () => {},
-    ...init
+    ...init,
   } as unknown as KeyboardEvent
 }
 
 function rasterLayer(
   session: ReturnType<typeof makeSession>['session'],
-  index: number
+  index: number,
 ): RasterData {
   const node = session.imageLayers.value[index]
   if (node.kind !== 'raster') throw new Error('expected raster layer')
@@ -279,7 +279,7 @@ describe('useLayerEditorSession', () => {
       const { session } = makeSession()
       const failed = await session.loadImages(
         ['missing.png', 'a.png'],
-        ['M', 'A']
+        ['M', 'A'],
       )
       expect(failed).toBe(1)
       const doc = session.editor.document()
@@ -305,7 +305,7 @@ describe('useLayerEditorSession', () => {
       }
       vi.stubGlobal('Image', FakeImage)
       const session = useLayerEditorSession({
-        createCompositor: () => new FakeCompositor()
+        createCompositor: () => new FakeCompositor(),
       })
       await session.loadImages(['bad.png', 'ok.png'], ['Bad', 'Ok'])
       const doc = session.editor.document()
@@ -371,7 +371,7 @@ describe('useLayerEditorSession', () => {
       expect(session.selectedNodeIds.value).toEqual([a, b])
       session.setOpacity(a, 0.25)
       expect(session.imageLayers.value.map((n) => n.opacity)).toEqual([
-        0.25, 0.25
+        0.25, 0.25,
       ])
       session.undo()
       expect(session.imageLayers.value.map((n) => n.opacity)).toEqual([1, 1])
@@ -404,13 +404,13 @@ describe('useLayerEditorSession', () => {
       const drop = (
         dragged: string,
         target: string,
-        pos: 'above' | 'below'
+        pos: 'above' | 'below',
       ) => {
         const toIndex = reorderDropIndex(
           session.imageLayers.value.map((n) => n.id),
           idOf(target),
           pos,
-          1
+          1,
         )
         session.moveLayerTo(idOf(dragged), toIndex!)
       }
@@ -514,7 +514,7 @@ describe('useLayerEditorSession', () => {
 
     it('re-picks the layer on top when the selection is transparent under the click', async () => {
       const { session } = makeSession(true, (canvas) =>
-        canvas.width === 64 ? 0 : 1
+        canvas.width === 64 ? 0 : 1,
       )
       await session.loadImages(['a.png', 'b.png'], ['A', 'B'])
       session.setElements(makeElements())
@@ -530,7 +530,7 @@ describe('useLayerEditorSession', () => {
 
     it('clicks fall through transparent pixels to the layer below', async () => {
       const { session } = makeSession(true, (canvas) =>
-        canvas.width === 32 ? 0 : 1
+        canvas.width === 32 ? 0 : 1,
       )
       await session.loadImages(['a.png', 'b.png'], ['A', 'B'])
       session.setElements(makeElements())
@@ -614,7 +614,7 @@ describe('useLayerEditorSession', () => {
       session.setActiveNode(a.id)
 
       session.onPointerDown(
-        pointer({ clientX: 10, clientY: 10, shiftKey: true })
+        pointer({ clientX: 10, clientY: 10, shiftKey: true }),
       )
       session.onPointerUp(pointer({ clientX: 10, clientY: 10, shiftKey: true }))
 
@@ -665,7 +665,7 @@ describe('useLayerEditorSession', () => {
       session.onWheel({
         deltaY: -1,
         offsetX: 10,
-        offsetY: 10
+        offsetY: 10,
       } as unknown as WheelEvent)
       await flushFrames()
       expect(session.zoomRatio.value).toBeCloseTo(before * 1.1)
@@ -698,7 +698,7 @@ describe('useLayerEditorSession', () => {
       expect(session.layers.value.map((n) => n.name)).toEqual([
         'Background',
         'A',
-        'B'
+        'B',
       ])
       expect(session.canUndo.value).toBe(false)
     })
@@ -711,7 +711,7 @@ describe('useLayerEditorSession', () => {
         x: 0,
         y: 0,
         w: 64,
-        h: 48
+        h: 48,
       })
       await flushFrames()
       session.onKeyDown(key({ code: 'KeyD', ctrlKey: true }))
@@ -744,8 +744,8 @@ describe('useLayerEditorSession', () => {
         key({
           code: 'KeyZ',
           ctrlKey: true,
-          target: document.createElement('input')
-        })
+          target: document.createElement('input'),
+        }),
       )
       expect(session.imageLayers.value[0].opacity).toBe(0.5)
     })
@@ -933,7 +933,7 @@ describe('useLayerEditorSession', () => {
         id: 'm1',
         role: 'mask',
         contentId: maskContentId,
-        enabled: true
+        enabled: true,
       }
       top.mask = mask
 
@@ -1006,7 +1006,7 @@ describe('useLayerEditorSession', () => {
               blend: 'normal',
               transform: { x: 0, y: 0, w: 64, h: 48, rotation: 0 },
               flipH: false,
-              flipV: false
+              flipV: false,
             },
             {
               name: 'B',
@@ -1015,10 +1015,10 @@ describe('useLayerEditorSession', () => {
               blend: 'multiply',
               transform: { x: 4, y: 8, w: 20, h: 10, rotation: 0 },
               flipH: true,
-              flipV: true
-            }
-          ]
-        })
+              flipV: true,
+            },
+          ],
+        }),
       )
       expect(state).not.toBeNull()
 
@@ -1046,7 +1046,7 @@ describe('useLayerEditorSession', () => {
         session.layers.value,
         session.layerFlips,
         undefined,
-        session.inputLayerIds()
+        session.inputLayerIds(),
       )
       expect(session.inputLayerIds()).toEqual([a.id, b.id])
       expect(state.layers.map((entry) => entry?.name)).toEqual(['A', 'B'])
@@ -1099,7 +1099,7 @@ describe('useLayerEditorSession', () => {
       expect(session.layers.value.map((n) => n.name)).toEqual(['Background'])
       expect(session.backgroundLayer.value?.fill).toEqual({
         type: 'solid',
-        color: '#ffffff'
+        color: '#ffffff',
       })
       expect(session.canUndo.value).toBe(false)
     })
@@ -1116,7 +1116,7 @@ describe('useLayerEditorSession', () => {
       expect(bg!.locks).toEqual({
         content: true,
         position: true,
-        visibility: false
+        visibility: false,
       })
       expect(session.imageLayers.value.map((n) => n.name)).toEqual(['A', 'B'])
       expect(session.canUndo.value).toBe(false)
@@ -1188,12 +1188,12 @@ describe('useLayerEditorSession', () => {
       const state = extractLayerState(
         session.canvasSize.value,
         session.layers.value,
-        session.layerFlips
+        session.layerFlips,
       )
       expect(state.background).toEqual({
         color: '#123456',
         opacity: 0.5,
-        visible: false
+        visible: false,
       })
       expect(state.layers.map((entry) => entry?.name)).toEqual(['A', 'B'])
 
@@ -1215,8 +1215,8 @@ describe('useLayerEditorSession', () => {
           version: 1,
           inputs: ['stale-hash'],
           background: { color: '#000000', opacity: 0.1, visible: false },
-          layers: []
-        })
+          layers: [],
+        }),
       )
       expect(state?.background?.color).toBe('#000000')
 

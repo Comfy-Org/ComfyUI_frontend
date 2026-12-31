@@ -1,14 +1,13 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test.describe('Viewport', { tag: ['@screenshot', '@smoke', '@canvas'] }, () => {
   test('Fits view to nodes when saved viewport position is offscreen', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow(
-      'viewport/default-viewport-saved-offscreen'
+      'viewport/default-viewport-saved-offscreen',
     )
 
     // Wait until all nodes are within the visible canvas area
@@ -28,16 +27,16 @@ test.describe('Viewport', { tag: ['@screenshot', '@smoke', '@canvas'] }, () => {
                   n.pos[0] + n.size[0] > vx &&
                   n.pos[0] < vx + vw &&
                   n.pos[1] + n.size[1] > vy &&
-                  n.pos[1] < vy + vh
+                  n.pos[1] < vy + vh,
               )
             )
           }),
-        { message: 'All nodes should be within the visible viewport' }
+        { message: 'All nodes should be within the visible viewport' },
       )
       .toBe(true)
     await expectElementScreenshot(
       comfyPage.canvas,
-      'viewport-fits-when-saved-offscreen.png'
+      'viewport-fits-when-saved-offscreen.png',
     )
   })
 })

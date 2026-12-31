@@ -1,13 +1,13 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { Page, Request, Response } from '@playwright/test'
 
 import type {
   ActivePathPointer,
   DraftIndexV2,
   DraftPayloadV2,
-  OpenPathsPointer
+  OpenPathsPointer,
 } from '@/platform/workflow/persistence/base/draftTypes'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 const CUSTOM_NODE_BLANK_WORKFLOW_PATH =
   'workflows/Custom Nodes E2E Blank Workflow.json'
@@ -20,7 +20,7 @@ const CUSTOM_NODE_BLANK_GRAPH: ComfyWorkflowJSON = {
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 export async function installCustomNodeBlankStartup(page: Page): Promise<void> {
@@ -37,25 +37,25 @@ export async function installCustomNodeBlankStartup(page: Page): Promise<void> {
         path,
         name: 'Custom Nodes E2E Blank Workflow.json',
         isTemporary: true,
-        updatedAt
-      }
-    }
+        updatedAt,
+      },
+    },
   }
   const payload: DraftPayloadV2 = {
     data: JSON.stringify(CUSTOM_NODE_BLANK_GRAPH),
-    updatedAt
+    updatedAt,
   }
   const active: ActivePathPointer = { workspaceId, path }
   const open: OpenPathsPointer = {
     workspaceId,
     paths: [path],
-    activeIndex: 0
+    activeIndex: 0,
   }
   const entries = [
     [StorageKeys.draftIndex(workspaceId), JSON.stringify(index)],
     [StorageKeys.draftPayload(path, workspaceId), JSON.stringify(payload)],
     [StorageKeys.lastActivePath(workspaceId), JSON.stringify(active)],
-    [StorageKeys.lastOpenPaths(workspaceId), JSON.stringify(open)]
+    [StorageKeys.lastOpenPaths(workspaceId), JSON.stringify(open)],
   ]
   await page.addInitScript((entries) => {
     for (const [key, value] of entries) localStorage.setItem(key, value)
@@ -70,7 +70,7 @@ function throwCollectedErrors(errors: readonly unknown[]): void {
 
 export async function runWithCollectedCleanup(
   run: () => Promise<void>,
-  cleanups: readonly (() => Promise<void>)[]
+  cleanups: readonly (() => Promise<void>)[],
 ): Promise<void> {
   const errors: unknown[] = []
   try {
@@ -97,7 +97,7 @@ export async function runWithCollectedCleanup(
 export const customNodeSuiteSettings = {
   'Comfy.TutorialCompleted': true,
   'Comfy.Workflow.Persist': true,
-  'Comfy.RightSidePanel.ShowErrorsTab': true
+  'Comfy.RightSidePanel.ShowErrorsTab': true,
 }
 
 /**
@@ -112,8 +112,8 @@ export function onPromptIdResponse(
     promptId: string | undefined,
     body: unknown,
     status: number,
-    sequence: number
-  ) => void
+    sequence: number,
+  ) => void,
 ): { detach: () => void; settled: () => Promise<void> } {
   const parsing = new Set<Promise<void>>()
   let sequence = 0
@@ -130,13 +130,13 @@ export function onPromptIdResponse(
             typeof id === 'string' ? id : undefined,
             body,
             response.status(),
-            responseSequence
+            responseSequence,
           )
         })
         .catch(() => {
           if (response.status() >= 400)
             handle(undefined, undefined, response.status(), responseSequence)
-        })
+        }),
     )
   }
   page.on('response', listener)
@@ -144,7 +144,7 @@ export function onPromptIdResponse(
     detach: () => page.off('response', listener),
     settled: async () => {
       await Promise.allSettled(parsing)
-    }
+    },
   }
 }
 
@@ -190,7 +190,7 @@ export async function submittedPromptCount(page: Page): Promise<number> {
   const ledger = promptLedgers.get(page)
   if (!ledger)
     throw new Error(
-      'submittedPromptCount: no prompt ledger for this page - call trackSubmittedPrompts(page) in beforeEach'
+      'submittedPromptCount: no prompt ledger for this page - call trackSubmittedPrompts(page) in beforeEach',
     )
   await ledger.settled()
   return ledger.submissions
@@ -203,22 +203,22 @@ interface QueueIds {
 
 export function ownedQueueEntries(
   queue: QueueIds,
-  ownedIds: ReadonlySet<string>
+  ownedIds: ReadonlySet<string>,
 ): QueueIds {
   return {
     running: queue.running.filter((id) => ownedIds.has(id)),
-    pending: queue.pending.filter((id) => ownedIds.has(id))
+    pending: queue.pending.filter((id) => ownedIds.has(id)),
   }
 }
 
 function readQueueIds(page: Page): Promise<QueueIds> {
   return page.evaluate(async () => {
     const { Running, Pending } = await window.app!.api.getQueue({
-      throwOnError: true
+      throwOnError: true,
     })
     return {
       running: Running.map((job) => job.id),
-      pending: Pending.map((job) => job.id)
+      pending: Pending.map((job) => job.id),
     }
   })
 }
@@ -234,7 +234,7 @@ function sleep(page: Page): Promise<unknown> {
 // or its still-running prompt (queue-busy). Draining to idle in an afterEach
 // - while the finishing test's own page is still open, so any late events
 // land there - is what makes each test unable to affect the next.
-// Scope is this page's own prompts, for both the cancelling and the result: a
+// Scope is this page's own prompts, for both the canceling and the result: a
 // co-tenant's busy queue is neither cleared nor charged to us, and leftovers
 // from an earlier test on the shared backend need waitForQueueQuiet instead.
 // Cancellation repeats each poll because a pending entry can be promoted to
@@ -243,12 +243,12 @@ function sleep(page: Page): Promise<unknown> {
 // the budget (a genuinely wedged, non-interruptible execution).
 export async function drainBackendToIdle(
   page: Page,
-  budgetMs = 150_000
+  budgetMs = 150_000,
 ): Promise<number> {
   const ledger = promptLedgers.get(page)
   if (!ledger)
     throw new Error(
-      'drainBackendToIdle: no prompt ledger for this page - call trackSubmittedPrompts(page) in beforeEach'
+      'drainBackendToIdle: no prompt ledger for this page - call trackSubmittedPrompts(page) in beforeEach',
     )
   // A submission whose response body is still parsing is not in ids yet, and
   // reading past it would report this page as having nothing to clean up.
@@ -270,7 +270,7 @@ export async function drainBackendToIdle(
 }
 
 /**
- * Polls until the WHOLE backend queue is empty, cancelling nothing. Use this
+ * Polls until the WHOLE backend queue is empty, canceling nothing. Use this
  * where the work being waited on is not this page's own - a previous test's
  * still-draining execution on the shared backend, which
  * {@link drainBackendToIdle} cannot see and must not cancel. Returns 0 when
@@ -278,7 +278,7 @@ export async function drainBackendToIdle(
  */
 export async function waitForQueueQuiet(
   page: Page,
-  budgetMs: number
+  budgetMs: number,
 ): Promise<number> {
   const depth = async () => {
     const { running, pending } = await readQueueIds(page)

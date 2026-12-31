@@ -10,7 +10,7 @@ export interface CheckoutRecoveryState {
 /** A 3DS link is on offer unless the last attempt at it already failed. */
 export function isVerificationOffered({
   actionUrl,
-  authenticationState
+  authenticationState,
 }: CheckoutRecoveryState): boolean {
   return Boolean(actionUrl) && authenticationState !== 'failed_retryable'
 }
@@ -21,14 +21,14 @@ export function isVerificationOffered({
  * pay action stays disabled so a second charge cannot start beside it.
  */
 export function isVerificationRecoveryActive(
-  state: CheckoutRecoveryState
+  state: CheckoutRecoveryState,
 ): boolean {
   return (
     isVerificationOffered(state) ||
+    Boolean(state.reconciliationOperationId) ||
     (state.embeddedCheckoutEnabled &&
       (state.authenticationState === 'requires_action' ||
-        state.authenticationState === 'failed_retryable' ||
-        Boolean(state.reconciliationOperationId)))
+        state.authenticationState === 'failed_retryable'))
   )
 }
 

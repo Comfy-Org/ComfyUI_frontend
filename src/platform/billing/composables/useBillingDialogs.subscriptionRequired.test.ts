@@ -1,29 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
-import { remoteConfigState } from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
-
-vi.mock(import('@/platform/remoteConfig/remoteConfig'))
 
 const refreshRemoteConfig = vi.hoisted(() => vi.fn())
 vi.mock(import('@/platform/remoteConfig/refreshRemoteConfig'), () => ({
-  refreshRemoteConfig
+  refreshRemoteConfig,
 }))
 
 const reportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError
+  reportError,
 }))
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -33,7 +31,7 @@ describe('showSubscriptionRequiredDialog', () => {
 
   beforeEach(() => {
     mockIsCloud.value = true
-    remoteConfigState.value = 'unloaded'
+    useRemoteConfigStore().invalidate()
     window.__CONFIG__ = {}
   })
 
@@ -53,22 +51,21 @@ describe('showSubscriptionRequiredDialog', () => {
   })
 
   it('opens the pricing table immediately when config is already loaded', async () => {
-    remoteConfigState.value = 'authenticated'
-    window.__CONFIG__ = { subscription_required: true }
+    useRemoteConfigStore().acceptConfig({ subscription_required: true }, true)
 
     const opened = await useBillingDialogs().showSubscriptionRequiredDialog({
-      reason: 'subscribe_now_button'
+      reason: 'subscribe_now_button',
     })
 
     expect(opened).toBe(true)
     expect(refreshRemoteConfig).not.toHaveBeenCalled()
     expect(useSubscriptionDialog().show).toHaveBeenCalledWith({
-      reason: 'subscribe_now_button'
+      reason: 'subscribe_now_button',
     })
   })
 
   it('retries the /features fetch instead of trusting an unloaded config snapshot', async () => {
-    remoteConfigState.value = 'unloaded'
+    useRemoteConfigStore().invalidate()
     window.__CONFIG__ = {}
     refreshRemoteConfig.mockImplementation(() => {
       window.__CONFIG__ = { subscription_required: true }
@@ -84,7 +81,7 @@ describe('showSubscriptionRequiredDialog', () => {
   })
 
   it('resolves false instead of rejecting when the config refresh fails', async () => {
-    remoteConfigState.value = 'unloaded'
+    useRemoteConfigStore().invalidate()
     window.__CONFIG__ = {}
     refreshRemoteConfig.mockRejectedValueOnce(new Error('offline'))
 
@@ -97,13 +94,12 @@ describe('showSubscriptionRequiredDialog', () => {
     expect(cause).toMatchObject({ message: 'offline' })
     expect(options).toMatchObject({
       surface: 'billing',
-      errorType: 'error_opening_subscription_dialog'
+      errorType: 'error_opening_subscription_dialog',
     })
   })
 
   it('reports a closed gate instead of returning silently', async () => {
-    remoteConfigState.value = 'authenticated'
-    window.__CONFIG__ = { subscription_required: false }
+    useRemoteConfigStore().acceptConfig({ subscription_required: false }, true)
 
     const opened = await useBillingDialogs().showSubscriptionRequiredDialog()
 
@@ -113,7 +109,7 @@ describe('showSubscriptionRequiredDialog', () => {
     const [, options] = reportError.mock.calls[0]
     expect(options).toMatchObject({
       surface: 'billing',
-      errorType: 'error_opening_subscription_dialog_gate_closed'
+      errorType: 'error_opening_subscription_dialog_gate_closed',
     })
   })
 })

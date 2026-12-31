@@ -1,8 +1,7 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { ref } from 'vue'
-
 import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
 import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { ref } from 'vue'
 
 import type { SelectOption } from './types'
 
@@ -12,9 +11,9 @@ const meta: Meta = {
   parameters: { layout: 'padded' },
   decorators: [
     () => ({
-      template: '<div class="pt-4"><story /></div>'
-    })
-  ]
+      template: '<div class="pt-4"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -35,7 +34,7 @@ const modelOptions: SelectOption[] = [
   { name: 'Flux', value: 'flux' },
   { name: 'HunyuanVideo', value: 'hunyuan-video' },
   { name: 'Stable Diffusion', value: 'stable-diffusion' },
-  { name: 'SDXL', value: 'sdxl' }
+  { name: 'SDXL', value: 'sdxl' },
 ]
 
 const useCaseOptions: SelectOption[] = [
@@ -45,7 +44,7 @@ const useCaseOptions: SelectOption[] = [
   { name: 'Upscaling', value: 'upscaling' },
   { name: 'Video Generation', value: 'video-generation' },
   { name: 'Audio Generation', value: 'audio-generation' },
-  { name: '3D Generation', value: '3d-generation' }
+  { name: '3D Generation', value: '3d-generation' },
 ]
 
 const sortOptions: SelectOption[] = [
@@ -54,7 +53,7 @@ const sortOptions: SelectOption[] = [
   { name: 'Popular', value: 'popular' },
   { name: 'Newest', value: 'newest' },
   { name: 'Model Size (Low to High)', value: 'model-size-low-to-high' },
-  { name: 'Alphabetical (A-Z)', value: 'alphabetical' }
+  { name: 'Alphabetical (A-Z)', value: 'alphabetical' },
 ]
 
 export const ModelFilter: Story = {
@@ -64,7 +63,7 @@ export const ModelFilter: Story = {
       const selected = ref<SelectOption[]>([
         modelOptions[1],
         modelOptions[2],
-        modelOptions[3]
+        modelOptions[3],
       ])
       return { selected, modelOptions }
     },
@@ -88,9 +87,9 @@ export const ModelFilter: Story = {
           <i class="icon-[lucide--cpu]" />
         </template>
       </MultiSelect>
-    `
+    `,
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const UseCaseFilter: Story = {
@@ -119,9 +118,9 @@ export const UseCaseFilter: Story = {
           <i class="icon-[lucide--target]" />
         </template>
       </MultiSelect>
-    `
+    `,
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const SortDropdown: Story = {
@@ -146,9 +145,9 @@ export const SortDropdown: Story = {
           <i class="icon-[lucide--arrow-up-down] text-muted-foreground" />
         </template>
       </SingleSelect>
-    `
+    `,
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const TemplateFilterBar: Story = {
@@ -158,7 +157,7 @@ export const TemplateFilterBar: Story = {
       const selectedModels = ref<SelectOption[]>([
         modelOptions[1],
         modelOptions[2],
-        modelOptions[3]
+        modelOptions[3],
       ])
       const selectedUseCases = ref<SelectOption[]>([])
       const sortBy = ref<string | undefined>('default')
@@ -184,7 +183,7 @@ export const TemplateFilterBar: Story = {
         useCaseOptions,
         sortOptions,
         modelLabel,
-        useCaseLabel
+        useCaseLabel,
       }
     },
     template: `
@@ -245,7 +244,7 @@ export const TemplateFilterBar: Story = {
           </template>
         </SingleSelect>
       </div>
-    `
+    `,
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }

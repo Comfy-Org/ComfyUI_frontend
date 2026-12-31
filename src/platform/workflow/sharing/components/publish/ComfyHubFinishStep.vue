@@ -58,8 +58,8 @@
 import { useAsyncState } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
-import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import ShareAssetWarningBox from '@/platform/workflow/sharing/components/ShareAssetWarningBox.vue'
+import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 
 const { profile } = defineProps<{
@@ -74,7 +74,7 @@ const shareService = useWorkflowShareService()
 const {
   state: privateAssets,
   isLoading: isLoadingAssets,
-  error: privateAssetsError
+  error: privateAssetsError,
 } = useAsyncState(() => shareService.getShareableAssets(), [])
 
 const hasPrivateAssets = computed(() => privateAssets.value.length > 0)
@@ -82,7 +82,7 @@ const isReady = computed(
   () =>
     !isLoadingAssets.value &&
     !privateAssetsError.value &&
-    (!hasPrivateAssets.value || acknowledged.value)
+    (!hasPrivateAssets.value || acknowledged.value),
 )
 
 watch(
@@ -90,6 +90,6 @@ watch(
   (val) => {
     ready.value = val
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

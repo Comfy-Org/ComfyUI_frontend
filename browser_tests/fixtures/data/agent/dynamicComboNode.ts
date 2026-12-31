@@ -20,16 +20,25 @@ export const dynamicComboNodeDef: ComfyNodeDef = {
               key: 'faithful',
               inputs: {
                 required: {
-                  detail: ['INT', { default: 80, min: 0, max: 100 }]
-                }
-              }
-            }
-          ]
-        }
-      ]
-    }
+                  detail: ['INT', { default: 80, min: 0, max: 100 }],
+                },
+              },
+            },
+          ],
+        },
+      ],
+      seed: [
+        'INT',
+        {
+          default: 0,
+          min: 0,
+          max: 2147483647,
+          control_after_generate: true,
+        },
+      ],
+    },
   },
   output: ['STRING'],
   output_is_list: [false],
-  output_name: ['STRING']
+  output_name: ['STRING'],
 }

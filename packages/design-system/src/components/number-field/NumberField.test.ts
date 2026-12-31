@@ -1,12 +1,11 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
-import { defineComponent, ref } from 'vue'
-
 import NumberField from '@comfyorg/design-system/number-field/NumberField'
 import NumberFieldDecrement from '@comfyorg/design-system/number-field/NumberFieldDecrement'
 import NumberFieldIncrement from '@comfyorg/design-system/number-field/NumberFieldIncrement'
 import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+import { defineComponent, ref } from 'vue'
 
 function renderNumberField(rootAttrs: string, initialValue: number | null) {
   const value = ref(initialValue)
@@ -16,14 +15,14 @@ function renderNumberField(rootAttrs: string, initialValue: number | null) {
       NumberField,
       NumberFieldDecrement,
       NumberFieldIncrement,
-      NumberFieldInput
+      NumberFieldInput,
     },
     setup: () => ({
       value,
       onUpdate: (next: number) => {
         updates.push(next)
         value.value = next
-      }
+      },
     }),
     template: `
       <NumberField :model-value="value" ${rootAttrs} @update:model-value="onUpdate">
@@ -31,7 +30,7 @@ function renderNumberField(rootAttrs: string, initialValue: number | null) {
         <NumberFieldInput aria-label="Amount" />
         <NumberFieldIncrement aria-label="Increment" />
       </NumberField>
-    `
+    `,
   })
   render(Harness)
   return { value, updates, input: screen.getByRole('spinbutton') }
@@ -63,7 +62,7 @@ describe('NumberField', () => {
     const user = userEvent.setup()
     const { updates, input } = renderNumberField(
       ':min="0" :max="10000" :step="5"',
-      50
+      50,
     )
 
     await user.clear(input)
@@ -80,7 +79,7 @@ describe('NumberField', () => {
     const user = userEvent.setup()
     const { updates, input } = renderNumberField(
       ':min="1" :max="3" :step="0.2" :format-options="{ maximumFractionDigits: 1 }"',
-      null
+      null,
     )
 
     expect(input).toHaveValue('')

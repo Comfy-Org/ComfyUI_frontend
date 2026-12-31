@@ -51,11 +51,16 @@
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import Button from '@comfyorg/design-system/button/Button'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
+import {
+  defaultSurveyDeliveryDeps,
+  gateSurveyDelivery,
+} from '@/platform/messaging/surveyDelivery'
 
+import { isSurveyActive } from './surveyActivity'
 import TypeformEmbed from './TypeformEmbed.vue'
 import type { FeatureSurveyConfig } from './useSurveyEligibility'
 import { useSurveyEligibility } from './useSurveyEligibility'
@@ -84,7 +89,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const { isEligible, delayMs, markSurveyShown, optOut } = useSurveyEligibility(
-  () => config
+  () => config,
 )
 
 const hasOpenedOnce = ref(openModel.value)
@@ -97,6 +102,12 @@ watch(openModel, (open) => {
 
 let showTimeout: ReturnType<typeof setTimeout> | null = null
 
+const wantedFeature = ref<string | null>(null)
+const delivery = gateSurveyDelivery(
+  computed(() => (mode === 'eligible' ? wantedFeature.value : null)),
+  defaultSurveyDeliveryDeps(),
+)
+
 watch(
   isEligible,
   (eligible) => {
@@ -106,34 +117,62 @@ watch(
         clearTimeout(showTimeout)
         showTimeout = null
       }
+      if (!openModel.value) wantedFeature.value = null
       return
     }
 
-    if (openModel.value || showTimeout) return
+    if (openModel.value || showTimeout || wantedFeature.value) return
 
     showTimeout = setTimeout(() => {
       showTimeout = null
       if (!isTypeformIdValid(config.typeformId)) return
+      if (!isSurveyActive(config)) return
       if (openModel.value) return
-      openModel.value = true
-      markSurveyShown()
-      emit('shown')
+      wantedFeature.value = config.featureId
     }, delayMs.value)
   },
-  { immediate: true }
+  { immediate: true },
 )
+
+watch(delivery.allowed, async (allowed) => {
+  if (mode !== 'eligible') return
+  if (allowed === null) {
+    if (wantedFeature.value) openModel.value = false
+    return
+  }
+  if (allowed !== wantedFeature.value || openModel.value) return
+  if (!isSurveyActive(config)) {
+    // Not shown yet: dropping the wanted feature lets the gate cancel the
+    // attempt and free the slot. dismiss() only ends shown deliveries.
+    wantedFeature.value = null
+    return
+  }
+  openModel.value = true
+  await nextTick()
+  delivery.confirmShown()
+  if (delivery.allowed.value !== allowed) return
+  markSurveyShown()
+  emit('shown')
+})
 
 onUnmounted(() => {
   if (showTimeout) {
     clearTimeout(showTimeout)
   }
+  delivery.stop()
 })
+
+function endDelivery() {
+  delivery.dismiss()
+  wantedFeature.value = null
+}
 
 function handleDismiss() {
   if (showTimeout) {
     clearTimeout(showTimeout)
     showTimeout = null
   }
+  endDelivery()
   openModel.value = false
   emit('dismissed')
 }
@@ -144,6 +183,7 @@ function handleOptOut() {
     clearTimeout(showTimeout)
     showTimeout = null
   }
+  endDelivery()
   openModel.value = false
   emit('optedOut')
 }

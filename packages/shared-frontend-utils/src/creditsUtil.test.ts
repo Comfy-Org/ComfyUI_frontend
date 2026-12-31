@@ -15,7 +15,7 @@ import {
   isSubCreditCharge,
   microUsdToCredits,
   usdToCents,
-  usdToCredits
+  usdToCredits,
 } from './creditsUtil'
 
 describe('comfyCredits helpers', () => {
@@ -39,12 +39,12 @@ describe('comfyCredits helpers', () => {
     [1850, 3904],
     [3750, 7913],
     [7350, 15509],
-    [14650, 30912]
+    [14650, 30912],
   ] as const)(
     'rounds the exact half-credit tie at %s cents up to %s credits',
     ([cents, expected]) => {
       expect(centsToCredits(cents)).toBe(expected)
-    }
+    },
   )
 
   test('converts USD to credits and back', () => {
@@ -61,12 +61,12 @@ describe('comfyCredits helpers', () => {
     [0.21, true],
     [0.7, true],
     [1, false],
-    [1.4, false]
+    [1.4, false],
   ] as const)(
     'classifies a charge of %s credits as sub-credit: %s',
     ([credits, expected]) => {
       expect(isSubCreditCharge(credits)).toBe(expected)
-    }
+    },
   )
 
   test('keeps whole-credit rounding for balances', () => {
@@ -76,8 +76,8 @@ describe('comfyCredits helpers', () => {
       formatCreditsFromUsd({
         usd: 0.2 / CREDITS_PER_USD,
         locale: 'en-US',
-        numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
-      })
+        numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 },
+      }),
     ).toBe('0')
   })
 
@@ -94,16 +94,16 @@ describe('comfyCredits helpers', () => {
       formatCredits({
         value: 1.5,
         locale: 'en-US',
-        numberOptions: { maximumFractionDigits: 0 }
-      })
+        numberOptions: { maximumFractionDigits: 0 },
+      }),
     ).toBe('2')
 
     expect(
       formatUsd({
         value: 3.456,
         locale: 'en-US',
-        numberOptions: { maximumFractionDigits: 1 }
-      })
+        numberOptions: { maximumFractionDigits: 1 },
+      }),
     ).toBe('3.5')
   })
 

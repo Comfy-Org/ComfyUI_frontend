@@ -1,13 +1,13 @@
+import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 import { useEventListener } from '@vueuse/core'
 import { pickBy } from 'es-toolkit/compat'
 import type { Ref } from 'vue'
 import { computed, ref } from 'vue'
 
-import { t } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { app } from '@/scripts/app'
+import { t } from '@/i18n'
 import { normalizePackKeys } from '@/platform/customNodes/manager/utils/packUtils'
-import type { components } from '@comfyorg/api-client/generatedManagerTypes'
+import { useApp } from '@/scripts/appInstance'
 
 type ManagerTaskHistory = Record<
   string,
@@ -26,7 +26,7 @@ const MANAGER_WS_TASK_STARTED_NAME = 'cm-task-started'
 export const useManagerQueue = (
   taskHistory: Ref<ManagerTaskHistory>,
   taskQueue: Ref<ManagerTaskQueue>,
-  installedPacks: Ref<Record<string, unknown>>
+  installedPacks: Ref<Record<string, unknown>>,
 ) => {
   const toast = useToast()
 
@@ -39,7 +39,7 @@ export const useManagerQueue = (
   const currentQueueLength = computed(
     () =>
       taskQueue.value.running_queue.length +
-      taskQueue.value.pending_queue.length
+      taskQueue.value.pending_queue.length,
   )
 
   /**
@@ -61,7 +61,7 @@ export const useManagerQueue = (
    * @returns True if the task belongs to this client
    */
   const isTaskFromThisClient = (task: Task): boolean =>
-    task.client_id === app.api.clientId
+    task.client_id === useApp().api.clientId
 
   /**
    * Check if a history task is associated with this client.
@@ -69,7 +69,7 @@ export const useManagerQueue = (
    * @returns True if the task belongs to this client
    */
   const isHistoryTaskFromThisClient = (task: HistoryTaskItem): boolean =>
-    task.client_id === app.api.clientId
+    task.client_id === useApp().api.clientId
 
   /**
    * Filter queue tasks by client id.
@@ -106,7 +106,7 @@ export const useManagerQueue = (
 
   // WebSocket event listener for task done
   const cleanupTaskDoneListener = useEventListener(
-    app.api,
+    useApp().api,
     MANAGER_WS_TASK_DONE_NAME,
     (event: CustomEvent<ManagerWsTaskDoneMsg>) => {
       if (event.type === MANAGER_WS_TASK_DONE_NAME) {
@@ -123,18 +123,18 @@ export const useManagerQueue = (
           toast.error(t('g.error'), { description: result })
         }
       }
-    }
+    },
   )
 
   // WebSocket event listener for task started
   const cleanupTaskStartedListener = useEventListener(
-    app.api,
+    useApp().api,
     MANAGER_WS_TASK_STARTED_NAME,
     (event: CustomEvent<ManagerWsTaskStartedMsg>) => {
       if (event.type === MANAGER_WS_TASK_STARTED_NAME) {
         updateTaskState(event.detail.state)
       }
-    }
+    },
   )
 
   /**
@@ -162,6 +162,6 @@ export const useManagerQueue = (
 
     // Actions
     updateTaskState,
-    cleanup
+    cleanup,
   }
 }

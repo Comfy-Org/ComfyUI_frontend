@@ -37,6 +37,6 @@ export function captureHandoffToken(location: CaptureLocation): HandoffCapture {
   return {
     kind: 'captured',
     onHandoffPath,
-    token: token === '' ? undefined : token
+    token: token === '' ? undefined : token,
   }
 }

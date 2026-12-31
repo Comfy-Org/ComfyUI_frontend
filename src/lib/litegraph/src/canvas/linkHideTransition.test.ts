@@ -1,7 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   LINK_HIDE_TRANSITION,
@@ -10,7 +9,7 @@ import {
   linkHideLabelScale,
   linkHideSnap,
   springEase,
-  startLinkHideTransitions
+  startLinkHideTransitions,
 } from './linkHideTransition'
 
 const ROOT = toRootGraphId('root')
@@ -22,8 +21,8 @@ function stubReducedMotion(reduce: boolean) {
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({
-      matches: reduce && query.includes('reduce')
-    }))
+      matches: reduce && query.includes('reduce'),
+    })),
   )
 }
 

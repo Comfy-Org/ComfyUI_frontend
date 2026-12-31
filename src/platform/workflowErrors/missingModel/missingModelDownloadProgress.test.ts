@@ -10,22 +10,22 @@ describe(formatDownloadedBytes, () => {
       case: 'both counts',
       received: 256 * MB,
       total: 1024 * MB,
-      label: '256 MB / 1 GB'
+      label: '256 MB / 1 GB',
     },
     {
       case: 'an unknown total',
       received: 256 * MB,
       total: null,
-      label: '256 MB'
+      label: '256 MB',
     },
     { case: 'a zero total', received: 256 * MB, total: 0, label: '256 MB' },
     {
       case: 'more received than the total',
       received: 2048 * MB,
       total: 1024 * MB,
-      label: '2 GB'
+      label: '2 GB',
     },
-    { case: 'no counts', received: null, total: null, label: undefined }
+    { case: 'no counts', received: null, total: null, label: undefined },
   ])('labels a download with $case as $label', ({ received, total, label }) => {
     expect(
       formatDownloadedBytes({
@@ -33,8 +33,8 @@ describe(formatDownloadedBytes, () => {
         paused: false,
         receivedBytes: received,
         totalBytes: total,
-        fraction: null
-      })
+        fraction: null,
+      }),
     ).toBe(label)
   })
 })

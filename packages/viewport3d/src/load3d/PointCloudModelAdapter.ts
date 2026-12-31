@@ -7,7 +7,7 @@ import type {
   ModelAdapter,
   ModelAdapterCapabilities,
   ModelLoadContext,
-  ModelLoadResult
+  ModelLoadResult,
 } from './ModelAdapter'
 import type { Load3dHost, MaterialMode } from './interfaces'
 import { FastPLYLoader } from './loader/FastPLYLoader'
@@ -19,7 +19,7 @@ const POINT_CLOUD_CAPABILITIES: ModelAdapterCapabilities = {
   lighting: true,
   exportable: true,
   materialModes: ['original', 'pointCloud', 'normal', 'wireframe'],
-  fitTargetSize: 5
+  fitTargetSize: 5,
 }
 
 export class PointCloudModelAdapter implements ModelAdapter {
@@ -36,7 +36,7 @@ export class PointCloudModelAdapter implements ModelAdapter {
     ctx: ModelLoadContext,
     path: string,
     _filename: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
   ): Promise<ModelLoadResult | null> {
     const arrayBuffer = await fetchBytes()
     const isASCII = isPLYAsciiFormat(arrayBuffer)
@@ -70,7 +70,7 @@ export class PointCloudModelAdapter implements ModelAdapter {
 function buildPointsGroup(
   ctx: ModelLoadContext,
   geometry: THREE.BufferGeometry,
-  hasVertexColors: boolean
+  hasVertexColors: boolean,
 ): THREE.Group {
   geometry.computeBoundingSphere()
   if (geometry.boundingSphere) {
@@ -86,12 +86,12 @@ function buildPointsGroup(
     ? new THREE.PointsMaterial({
         size: 0.005,
         vertexColors: true,
-        sizeAttenuation: true
+        sizeAttenuation: true,
       })
     : new THREE.PointsMaterial({
         size: 0.005,
         color: 0xcccccc,
-        sizeAttenuation: true
+        sizeAttenuation: true,
       })
 
   const points = new THREE.Points(geometry, pointMaterial)
@@ -105,14 +105,14 @@ function buildPointsGroup(
 function buildMeshGroup(
   ctx: ModelLoadContext,
   geometry: THREE.BufferGeometry,
-  hasVertexColors: boolean
+  hasVertexColors: boolean,
 ): THREE.Group {
   const material = hasVertexColors
     ? new THREE.MeshStandardMaterial({
         vertexColors: true,
         metalness: 0.0,
         roughness: 0.5,
-        side: THREE.DoubleSide
+        side: THREE.DoubleSide,
       })
     : ctx.standardMaterial.clone()
 
@@ -132,7 +132,7 @@ export function buildPointCloudForMaterialMode(
   originalGeometry: THREE.BufferGeometry,
   mode: MaterialMode,
   standardMaterial: THREE.MeshStandardMaterial,
-  originalMaterials: WeakMap<THREE.Mesh, THREE.Material | THREE.Material[]>
+  originalMaterials: WeakMap<THREE.Mesh, THREE.Material | THREE.Material[]>,
 ): THREE.Group {
   const geometry = originalGeometry.clone()
   const hasVertexColors = geometry.hasAttribute('color')
@@ -142,7 +142,7 @@ export function buildPointCloudForMaterialMode(
     registerOriginalMaterial: (mesh, material) =>
       originalMaterials.set(mesh, material),
     standardMaterial,
-    materialMode: mode
+    materialMode: mode,
   }
 
   if (mode === 'pointCloud') {
@@ -157,11 +157,11 @@ export function buildPointCloudForMaterialMode(
       mode === 'normal'
         ? new THREE.MeshNormalMaterial({
             flatShading: false,
-            side: THREE.DoubleSide
+            side: THREE.DoubleSide,
           })
         : new THREE.MeshBasicMaterial({
             color: 0xffffff,
-            wireframe: true
+            wireframe: true,
           })
   }
 

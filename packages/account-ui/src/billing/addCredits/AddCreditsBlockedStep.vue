@@ -1,6 +1,16 @@
 <template>
   <div :class="cn('p-4', ui.body)">
-    <p class="m-0 text-muted-foreground">{{ translate('blocked.body') }}</p>
+    <AddCreditsNotice
+      v-if="refusal"
+      :copy="refusalCopy(refusal, translate)"
+      :kind="refusal.kind"
+      :support-url
+      :support-label="translate('messageSupport')"
+      :notice-class="ui.notice"
+    />
+    <p v-else class="m-0 text-muted-foreground">
+      {{ translate('blocked.body') }}
+    </p>
   </div>
   <div :class="footerBarClass(ui, 'justify-end')">
     <a
@@ -39,22 +49,34 @@
 </template>
 
 <script setup lang="ts">
-import type { AddCreditsTranslate } from '@comfyorg/account-core/billing'
+import type {
+  AddCreditsRefusal,
+  AddCreditsTranslate,
+} from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import AddCreditsNotice from './AddCreditsNotice.vue'
 import type { AddCreditsUi } from './addCreditsPresentation'
-import { footerBarClass, primaryActionClass } from './addCreditsPresentation'
+import {
+  footerBarClass,
+  primaryActionClass,
+  refusalCopy,
+} from './addCreditsPresentation'
 
 const {
   checkoutUrl,
   reissues = false,
   canReissue = true,
+  refusal,
+  supportUrl,
   translate,
-  ui
+  ui,
 } = defineProps<{
   checkoutUrl: string | undefined
   reissues?: boolean
   canReissue?: boolean
+  refusal: AddCreditsRefusal | undefined
+  supportUrl: string
   translate: AddCreditsTranslate
   ui: AddCreditsUi
 }>()

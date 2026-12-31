@@ -1,15 +1,16 @@
-import { computed, ref, watch } from 'vue'
-
-import { st } from '@/i18n'
 import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import type {
   ISettingGroup,
-  SettingParams
+  SettingParams,
 } from '@comfyorg/settings-core/types'
+import { computed, ref, watch } from 'vue'
+
+import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
+import { st } from '@/i18n'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { TreeNode } from '@/types/treeExplorerTypes'
 import { normalizeI18nKey } from '@/utils/formatUtil'
-import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 
 export type SettingTreeNode = TreeNode<SettingParams>
 
@@ -35,8 +36,8 @@ export function useSettingSearch() {
   const searchResultsCategories = computed<Set<string>>(() => {
     return new Set(
       filteredSettingIds.value.map(
-        (id) => getSettingInfo(settingStore.settingsById[id]).category
-      )
+        (id) => getSettingInfo(settingStore.settingsById[id]).category,
+      ),
     )
   })
 
@@ -49,7 +50,7 @@ export function useSettingSearch() {
    * Check if we're in search mode
    */
   const inSearch = computed(
-    () => !queryIsEmpty.value && !searchInProgress.value
+    () => !queryIsEmpty.value && !searchInProgress.value,
   )
 
   /**
@@ -58,12 +59,12 @@ export function useSettingSearch() {
   const handleSearch = (query: string, navItems?: SearchableNavItem[]) => {
     matchedNavItemKeys.value = new Set()
 
-    if (!query) {
+    const matches = createTermMatcher(query)
+    if (!matches) {
       filteredSettingIds.value = []
       return
     }
 
-    const queryLower = query.toLocaleLowerCase()
     const allSettings = Object.values(settingStore.settingsById)
     const filteredSettings = allSettings.filter((setting) => {
       // Filter out hidden and deprecated settings, just like in normal settings tree
@@ -75,39 +76,26 @@ export function useSettingSearch() {
         return false
       }
 
-      const idLower = setting.id.toLowerCase()
-      const nameLower = setting.name.toLowerCase()
-      const translatedName = st(
-        `settings.${normalizeI18nKey(setting.id)}.name`,
-        setting.name
-      ).toLocaleLowerCase()
       const info = getSettingInfo(setting)
-      const translatedCategory = st(
-        `settingsCategories.${normalizeI18nKey(info.category)}`,
-        info.category
-      ).toLocaleLowerCase()
-      const translatedSubCategory = st(
-        `settingsCategories.${normalizeI18nKey(info.subCategory)}`,
-        info.subCategory
-      ).toLocaleLowerCase()
-
-      return (
-        idLower.includes(queryLower) ||
-        nameLower.includes(queryLower) ||
-        translatedName.includes(queryLower) ||
-        translatedCategory.includes(queryLower) ||
-        translatedSubCategory.includes(queryLower)
-      )
+      return matches([
+        setting.id,
+        setting.name,
+        st(`settings.${normalizeI18nKey(setting.id)}.name`, setting.name),
+        st(
+          `settingsCategories.${normalizeI18nKey(info.category)}`,
+          info.category,
+        ),
+        st(
+          `settingsCategories.${normalizeI18nKey(info.subCategory)}`,
+          info.subCategory,
+        ),
+      ])
     })
 
     if (navItems) {
       for (const item of navItems) {
-        if (
-          item.key.toLocaleLowerCase().includes(queryLower) ||
-          item.label.toLocaleLowerCase().includes(queryLower)
-        ) {
+        if (matches([item.key, item.label]))
           matchedNavItemKeys.value.add(item.key)
-        }
       }
     }
 
@@ -119,7 +107,7 @@ export function useSettingSearch() {
    * Get search results grouped by category
    */
   const getSearchResults = (
-    activeCategory: SettingTreeNode | null
+    activeCategory: SettingTreeNode | null,
   ): ISettingGroup[] => {
     const groupedSettings = new Map<
       string,
@@ -139,7 +127,7 @@ export function useSettingSearch() {
         if (!group) {
           group = {
             category: info.category,
-            settings: []
+            settings: [],
           }
           groupedSettings.set(groupKey, group)
         }
@@ -150,7 +138,7 @@ export function useSettingSearch() {
     return [...groupedSettings].map(([key, { category, settings }]) => ({
       label: activeCategory === null ? key.split('/')[1] : key,
       ...(activeCategory === null ? { category } : {}),
-      settings
+      settings,
     }))
   }
 
@@ -163,6 +151,6 @@ export function useSettingSearch() {
     queryIsEmpty,
     inSearch,
     handleSearch,
-    getSearchResults
+    getSearchResults,
   }
 }

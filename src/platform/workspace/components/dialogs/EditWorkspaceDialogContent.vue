@@ -38,15 +38,15 @@
 </template>
 
 <script setup lang="ts">
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import { useToast } from '@/components/ui/toast/toastStore'
+import Button from '@comfyorg/design-system/button/Button'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -73,12 +73,12 @@ async function onSave() {
     dialogStore.closeDialog({ key: 'edit-workspace' })
     toast.success(t('workspacePanel.toast.workspaceUpdated.title'), {
       description: t('workspacePanel.toast.workspaceUpdated.message'),
-      duration: 5000
+      duration: 5000,
     })
   } catch (error) {
     console.error('[EditWorkspaceDialog] Failed to update workspace:', error)
     toast.error(t('workspacePanel.toast.failedToUpdateWorkspace'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   } finally {
     loading.value = false

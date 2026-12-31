@@ -1,12 +1,6 @@
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+
 import { api } from '@/scripts/api'
-
-const HDR_EXTENSIONS = ['.exr', '.hdr'] as const
-
-export function isHdrImageFilename(filename: string | undefined): boolean {
-  if (!filename) return false
-  const lower = filename.toLowerCase()
-  return HDR_EXTENSIONS.some((ext) => lower.endsWith(ext))
-}
 
 export function getImageFilenameFromUrl(url: string): string | undefined {
   if (!url) return undefined
@@ -43,7 +37,7 @@ export function fullResolutionSrc(img: HTMLImageElement): string {
 export function getImageFileUrl(img: HTMLImageElement): URL {
   const url = new URL(
     img.dataset.fileUrl ?? fullResolutionSrc(img),
-    img.baseURI
+    img.baseURI,
   )
   url.searchParams.delete('preview')
   return url

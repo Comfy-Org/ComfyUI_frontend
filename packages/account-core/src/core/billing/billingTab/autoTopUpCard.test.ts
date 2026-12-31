@@ -6,11 +6,11 @@ import {
   canSetUpAutoTopUp,
   deriveAutoTopUpCard,
   deriveAutoTopUpSection,
-  isAutoTopUpNotAvailable
+  isAutoTopUpNotAvailable,
 } from './autoTopUpCard'
 import type {
   AutoTopUpSectionFacts,
-  AutoTopUpSetupFacts
+  AutoTopUpSetupFacts,
 } from './autoTopUpCard'
 
 const settings: AutoReloadSettings = {
@@ -36,7 +36,7 @@ const settings: AutoReloadSettings = {
   spent_this_cycle_cents: 0,
   status: 'on',
   target_credits: null,
-  threshold_credits: null
+  threshold_credits: null,
 }
 
 describe('deriveAutoTopUpCard', () => {
@@ -44,18 +44,18 @@ describe('deriveAutoTopUpCard', () => {
     { isLoading: true, settings: null, kind: 'loading' },
     { isLoading: false, settings: null, kind: 'unavailable' },
     { isLoading: false, settings, kind: 'loaded' },
-    { isLoading: true, settings, kind: 'loaded' }
+    { isLoading: true, settings, kind: 'loaded' },
   ] as const)(
     'loading=$isLoading with settings=$settings is $kind',
     ({ isLoading, settings, kind }) => {
       expect(deriveAutoTopUpCard({ isLoading, settings }).kind).toBe(kind)
-    }
+    },
   )
 
   it('carries the served settings when loaded', () => {
     expect(deriveAutoTopUpCard({ isLoading: false, settings })).toEqual({
       kind: 'loaded',
-      settings
+      settings,
     })
   })
 })
@@ -64,12 +64,12 @@ describe('deriveAutoTopUpSection', () => {
   const owner: AutoTopUpSectionFacts = {
     autoTopUpEnabled: true,
     canViewAutoTopUpCard: true,
-    canViewAutoTopUpMemberNotice: false
+    canViewAutoTopUpMemberNotice: false,
   }
   const member: AutoTopUpSectionFacts = {
     autoTopUpEnabled: true,
     canViewAutoTopUpCard: false,
-    canViewAutoTopUpMemberNotice: true
+    canViewAutoTopUpMemberNotice: true,
   }
 
   it.for<{ case: string; facts: AutoTopUpSectionFacts; kind: string }>([
@@ -77,33 +77,33 @@ describe('deriveAutoTopUpSection', () => {
     {
       case: 'a withheld card',
       facts: { ...owner, canViewAutoTopUpCard: false },
-      kind: 'hidden'
+      kind: 'hidden',
     },
     {
       case: 'a granted card beside a granted member notice',
       facts: { ...owner, canViewAutoTopUpMemberNotice: true },
-      kind: 'card'
+      kind: 'card',
     },
     {
       case: 'a member on a healthy workspace',
       facts: member,
-      kind: 'memberBlock'
+      kind: 'memberBlock',
     },
     {
       case: 'a member on a paused workspace',
       facts: { ...member, canViewAutoTopUpMemberNotice: false },
-      kind: 'hidden'
+      kind: 'hidden',
     },
     {
       case: 'a member with the flag off',
       facts: { ...member, autoTopUpEnabled: false },
-      kind: 'hidden'
+      kind: 'hidden',
     },
     {
       case: 'an owner with the flag off',
       facts: { ...owner, autoTopUpEnabled: false },
-      kind: 'hidden'
-    }
+      kind: 'hidden',
+    },
   ])('shows $kind for $case', ({ facts, kind }) => {
     expect(deriveAutoTopUpSection(facts).kind).toBe(kind)
   })
@@ -112,7 +112,7 @@ describe('deriveAutoTopUpSection', () => {
 describe('autoTopUpOffView', () => {
   const missingDefault = {
     state: 'frozen',
-    reason: 'default_payment_method_missing'
+    reason: 'default_payment_method_missing',
   } as const
 
   it.for([
@@ -121,18 +121,18 @@ describe('autoTopUpOffView', () => {
     {
       setup: { state: 'frozen', reason: 'billing_paused' },
       count: 0,
-      view: 'off'
+      view: 'off',
     },
     { setup: missingDefault, count: 0, view: 'noPaymentMethod' },
     { setup: missingDefault, count: 2, view: 'noDefaultPaymentMethod' },
-    { setup: missingDefault, count: null, view: 'noDefaultPaymentMethod' }
+    { setup: missingDefault, count: null, view: 'noDefaultPaymentMethod' },
   ] as const)(
     'reads setup $setup with $count saved methods as $view',
     ({ setup, count, view }) => {
       expect(autoTopUpOffView({ setup, savedPaymentMethodCount: count })).toBe(
-        view
+        view,
       )
-    }
+    },
   )
 })
 
@@ -140,7 +140,7 @@ describe('canSetUpAutoTopUp', () => {
   const manager: AutoTopUpSetupFacts = {
     autoTopUpEnabled: true,
     canManageAutoTopUp: true,
-    setup: { state: 'ready' }
+    setup: { state: 'ready' },
   }
 
   it.for<{ name: string; facts: Partial<AutoTopUpSetupFacts>; can: boolean }>([
@@ -148,36 +148,36 @@ describe('canSetUpAutoTopUp', () => {
     {
       name: 'a setup frozen for a missing default card',
       facts: {
-        setup: { state: 'frozen', reason: 'default_payment_method_missing' }
+        setup: { state: 'frozen', reason: 'default_payment_method_missing' },
       },
-      can: true
+      can: true,
     },
     {
       name: 'auto top-up not served',
       facts: { autoTopUpEnabled: false },
-      can: false
+      can: false,
     },
     {
       name: 'no can_manage_auto_top_up',
       facts: { canManageAutoTopUp: false },
-      can: false
+      can: false,
     },
     { name: 'no served setup', facts: { setup: null }, can: false },
     {
       name: 'an unavailable setup',
       facts: { setup: { state: 'unavailable' } },
-      can: false
+      can: false,
     },
     {
       name: 'a setup frozen for past due',
       facts: { setup: { state: 'frozen', reason: 'payment_past_due' } },
-      can: false
+      can: false,
     },
     {
       name: 'a setup frozen for paused billing',
       facts: { setup: { state: 'frozen', reason: 'billing_paused' } },
-      can: false
-    }
+      can: false,
+    },
   ])('$name: $can', ({ facts, can }) => {
     expect(canSetUpAutoTopUp({ ...manager, ...facts })).toBe(can)
   })
@@ -189,18 +189,18 @@ describe('isAutoTopUpNotAvailable', () => {
     { setup: { state: 'ready' }, hidden: false },
     {
       setup: { state: 'frozen', reason: 'default_payment_method_missing' },
-      hidden: false
+      hidden: false,
     },
     {
       setup: { state: 'frozen', reason: 'billing_payment_pending' },
-      hidden: false
+      hidden: false,
     },
     { setup: { state: 'frozen', reason: 'billing_paused' }, hidden: true },
     { setup: { state: 'frozen', reason: 'payment_past_due' }, hidden: true },
     {
       setup: { state: 'unavailable', reason: 'billing_rail_not_supported' },
-      hidden: true
-    }
+      hidden: true,
+    },
   ])('reads setup $setup as hidden: $hidden', ({ setup, hidden }) => {
     expect(isAutoTopUpNotAvailable(setup)).toBe(hidden)
   })

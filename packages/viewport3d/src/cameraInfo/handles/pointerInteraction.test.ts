@@ -16,7 +16,7 @@ function dispatchPointer(
   type: string,
   clientX: number,
   clientY: number,
-  pointerId = 1
+  pointerId = 1,
 ): void {
   const event = new MouseEvent(type, { clientX, clientY, button: 0 })
   Object.defineProperty(event, 'pointerId', { value: pointerId })
@@ -46,7 +46,7 @@ function makeHost(overrides: Partial<PointerInteractionHost<Handle>> = {}) {
     wheelEnabled: vi.fn(() => false),
     wheel: vi.fn(),
     idleCursor: vi.fn(() => ''),
-    ...overrides
+    ...overrides,
   }
   return host
 }
@@ -77,7 +77,7 @@ describe('PointerInteraction', () => {
     runFrame()
     expect(host.dragHandle).toHaveBeenCalledWith(
       'yaw',
-      expect.objectContaining({ clientX: 30 })
+      expect.objectContaining({ clientX: 30 }),
     )
 
     dispatchPointer(host.canvas, 'pointerup', 30, 10)
@@ -104,7 +104,7 @@ describe('PointerInteraction', () => {
       .mockReturnValueOnce(null)
     const host = makeHost({
       pickHandle,
-      idleCursor: vi.fn(() => 'grab')
+      idleCursor: vi.fn(() => 'grab'),
     })
     const interaction = new PointerInteraction(host)
     interaction.attach()

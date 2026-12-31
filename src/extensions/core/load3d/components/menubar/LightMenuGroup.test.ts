@@ -1,10 +1,10 @@
+import type { LightConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import LightMenuGroup from '@/extensions/core/load3d/components/menubar/LightMenuGroup.vue'
-import type { LightConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useSettingStore } from '@/platform/settings/settingStore'
 
@@ -15,20 +15,20 @@ beforeEach(() => {
 const settingValues: Record<string, number> = {
   'Comfy.Load3D.LightIntensityMinimum': 1,
   'Comfy.Load3D.LightIntensityMaximum': 10,
-  'Comfy.Load3D.LightAdjustmentIncrement': 0.1
+  'Comfy.Load3D.LightAdjustmentIncrement': 0.1,
 }
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderGroup(isOriginalMaterial: boolean) {
   const config: LightConfig = { intensity: 5 }
   return render(LightMenuGroup, {
     props: { config, isOriginalMaterial },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -37,7 +37,7 @@ describe('LightMenuGroup', () => {
     renderGroup(true)
 
     expect(
-      screen.getByRole('button', { name: 'Intensity' })
+      screen.getByRole('button', { name: 'Intensity' }),
     ).toBeInTheDocument()
   })
 
@@ -45,7 +45,7 @@ describe('LightMenuGroup', () => {
     renderGroup(false)
 
     expect(
-      screen.queryByRole('button', { name: 'Intensity' })
+      screen.queryByRole('button', { name: 'Intensity' }),
     ).not.toBeInTheDocument()
     expect(screen.getByText('Original material only')).toBeInTheDocument()
   })
@@ -57,12 +57,12 @@ describe('LightMenuGroup', () => {
         enabled: true,
         hdriPath: 'env.hdr',
         showAsBackground: false,
-        intensity: 2
-      }
+        intensity: 2,
+      },
     }
     render(LightMenuGroup, {
       props: { config, isOriginalMaterial: true },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     const user = userEvent.setup()
 

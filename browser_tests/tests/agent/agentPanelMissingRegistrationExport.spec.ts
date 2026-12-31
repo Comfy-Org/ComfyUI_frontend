@@ -1,5 +1,5 @@
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { agentPanelMissingExportTest as test } from '@e2e/fixtures/agentPanelMissingExportFixture'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
   'Cloud startup without the Agent panel registration export',
@@ -7,13 +7,13 @@ test.describe(
     tag: ['@cloud', '@canvas'],
     annotation: {
       type: 'issue',
-      description: 'https://comfy-org.sentry.io/issues/7826229198/'
-    }
+      description: 'https://comfy-org.sentry.io/issues/7826229198/',
+    },
   },
   () => {
     test('keeps the graph canvas visible and interactive', async ({
       comfyPage,
-      injectedAgentPanelModule
+      injectedAgentPanelModule,
     }) => {
       expect(injectedAgentPanelModule.requests).toBeGreaterThan(0)
       await expect(comfyPage.canvas).toBeVisible()
@@ -22,5 +22,5 @@ test.describe(
       await comfyPage.nextFrame()
       await expect(comfyPage.canvas).toHaveFocus()
     })
-  }
+  },
 )

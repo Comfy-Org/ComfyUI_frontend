@@ -8,7 +8,7 @@ const Layout = defineComponent({
   setup() {
     useDocumentDarkTheme()
     return () => null
-  }
+  },
 })
 
 const rootStyle = () => document.documentElement.style
@@ -25,13 +25,13 @@ describe('useDocumentDarkTheme', () => {
     const { unmount } = render(Layout)
     expect([
       rootStyle().getPropertyValue('--background'),
-      rootStyle().colorScheme
+      rootStyle().colorScheme,
     ]).toEqual(['#171718', 'dark'])
 
     unmount()
     expect([
       rootStyle().getPropertyValue('--background'),
-      rootStyle().colorScheme
+      rootStyle().colorScheme,
     ]).toEqual(['#ffffff', 'light'])
   })
 })

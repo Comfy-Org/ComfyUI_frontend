@@ -9,8 +9,8 @@ function renderFooter(props: Record<string, unknown> = {}) {
   return render(ComfyHubPublishFooter, {
     props: { isFirstStep: false, isLastStep: true, ...props },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -18,14 +18,14 @@ describe('ComfyHubPublishFooter', () => {
   it('shows the publish label for a new workflow', () => {
     renderFooter({ isUpdate: false })
     expect(
-      screen.getByRole('button', { name: 'Publish to Comfy Workflows' })
+      screen.getByRole('button', { name: 'Publish to Comfy Workflows' }),
     ).toBeInTheDocument()
   })
 
   it('shows the update label when the workflow is already published', () => {
     renderFooter({ isUpdate: true })
     expect(
-      screen.getByRole('button', { name: 'Update workflow' })
+      screen.getByRole('button', { name: 'Update workflow' }),
     ).toBeInTheDocument()
   })
 })

@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import type { BillingPlansData } from '@comfyorg/account-core/billing'
+import { describe, expect, it } from 'vitest'
 
 import { projectBillingPlans } from './billingPlansView'
 
@@ -19,17 +18,17 @@ const DECODED: BillingPlansData = {
           key: 'membersUpTo',
           params: { count: 3n },
           status: 'available',
-          text: 'Up to 3 members'
-        }
+          text: 'Up to 3 members',
+        },
       ],
       max_seats: 1n,
       price_cents: 2800n,
       seat_summary: {
         seat_count: 1,
         total_cost_cents: 2800n,
-        total_credits_cents: 6900n
-      }
-    }
+        total_credits_cents: 6900n,
+      },
+    },
   ],
   team_credit_stops: {
     default_stop_index: 0,
@@ -41,17 +40,17 @@ const DECODED: BillingPlansData = {
           action: 'subscribe',
           list_price_cents: 20_000n,
           price_cents: 18_000n,
-          period_charge_cents: 18_000n
+          period_charge_cents: 18_000n,
         },
         yearly: {
           action: 'subscribe',
           list_price_cents: 200_000n,
           price_cents: 170_000n,
-          period_charge_cents: 2_040_001n
-        }
-      }
-    ]
-  }
+          period_charge_cents: 2_040_001n,
+        },
+      },
+    ],
+  },
 }
 
 describe('projectBillingPlans', () => {
@@ -71,17 +70,17 @@ describe('projectBillingPlans', () => {
             key: 'membersUpTo',
             params: { count: 3 },
             status: 'available',
-            text: 'Up to 3 members'
-          }
+            text: 'Up to 3 members',
+          },
         ],
         max_seats: 1,
         price_cents: 2800,
         seat_summary: {
           seat_count: 1,
           total_cost_cents: 2800,
-          total_credits_cents: 6900
-        }
-      }
+          total_credits_cents: 6900,
+        },
+      },
     ])
     expect(projected?.team_credit_stops).toStrictEqual({
       default_stop_index: 0,
@@ -93,16 +92,16 @@ describe('projectBillingPlans', () => {
             action: 'subscribe',
             list_price_cents: 20_000,
             price_cents: 18_000,
-            period_charge_cents: 18_000
+            period_charge_cents: 18_000,
           },
           yearly: {
             action: 'subscribe',
             list_price_cents: 200_000,
             price_cents: 170_000,
-            period_charge_cents: 2_040_001
-          }
-        }
-      ]
+            period_charge_cents: 2_040_001,
+          },
+        },
+      ],
     })
     expect(projected?.current_plan_slug).toBe('creator_monthly')
   })
@@ -110,7 +109,7 @@ describe('projectBillingPlans', () => {
   it('leaves the credit-stop ladder absent when the server sent none', () => {
     const withoutStops: BillingPlansData = {
       current_plan_slug: DECODED.current_plan_slug,
-      plans: DECODED.plans
+      plans: DECODED.plans,
     }
 
     const projected = projectBillingPlans(withoutStops)
@@ -123,7 +122,7 @@ describe('projectBillingPlans', () => {
   it('reads the raw credit grant back as a number when the server sends one', () => {
     const withGrant: BillingPlansData = {
       ...DECODED,
-      plans: [{ ...DECODED.plans[0], credits: 7_400n }]
+      plans: [{ ...DECODED.plans[0], credits: 7_400n }],
     }
 
     expect(projectBillingPlans(withGrant)?.plans[0].credits).toBe(7_400)
@@ -133,8 +132,12 @@ describe('projectBillingPlans', () => {
     const withListPrice: BillingPlansData = {
       ...DECODED,
       plans: [
-        { ...DECODED.plans[0], discount_percent: 17, list_price_cents: 33_600n }
-      ]
+        {
+          ...DECODED.plans[0],
+          discount_percent: 17,
+          list_price_cents: 33_600n,
+        },
+      ],
     }
 
     const plan = projectBillingPlans(withListPrice)?.plans[0]
@@ -149,9 +152,9 @@ describe('projectBillingPlans', () => {
       plans: [
         {
           ...DECODED.plans[0],
-          list_price_cents: BigInt(Number.MAX_SAFE_INTEGER) + 1n
-        }
-      ]
+          list_price_cents: BigInt(Number.MAX_SAFE_INTEGER) + 1n,
+        },
+      ],
     }
 
     expect(projectBillingPlans(tooLarge)).toBeUndefined()
@@ -160,7 +163,7 @@ describe('projectBillingPlans', () => {
   it('leaves an absent feature list absent', () => {
     const withoutFeatures: BillingPlansData = {
       ...DECODED,
-      plans: [{ ...DECODED.plans[0], feature_items: undefined }]
+      plans: [{ ...DECODED.plans[0], feature_items: undefined }],
     }
 
     const plan = projectBillingPlans(withoutFeatures)?.plans[0]
@@ -179,15 +182,15 @@ describe('projectBillingPlans', () => {
             {
               key: 'shortRuntime',
               status: 'available',
-              text: 'Short runtime'
-            }
-          ]
-        }
-      ]
+              text: 'Short runtime',
+            },
+          ],
+        },
+      ],
     }
 
     expect(projectBillingPlans(withoutParams)?.plans[0].feature_items).toEqual(
-      withoutParams.plans[0].feature_items
+      withoutParams.plans[0].feature_items,
     )
   })
 
@@ -195,8 +198,8 @@ describe('projectBillingPlans', () => {
     const tooLarge: BillingPlansData = {
       ...DECODED,
       plans: [
-        { ...DECODED.plans[0], credits: BigInt(Number.MAX_SAFE_INTEGER) + 1n }
-      ]
+        { ...DECODED.plans[0], credits: BigInt(Number.MAX_SAFE_INTEGER) + 1n },
+      ],
     }
 
     expect(projectBillingPlans(tooLarge)).toBeUndefined()
@@ -208,9 +211,9 @@ describe('projectBillingPlans', () => {
       plans: [
         {
           ...DECODED.plans[0],
-          price_cents: BigInt(Number.MAX_SAFE_INTEGER) + 1n
-        }
-      ]
+          price_cents: BigInt(Number.MAX_SAFE_INTEGER) + 1n,
+        },
+      ],
     }
 
     expect(projectBillingPlans(tooLarge)).toBeUndefined()
@@ -227,19 +230,19 @@ describe('projectBillingPlans', () => {
               key: 'membersUpTo',
               params: { count: BigInt(Number.MAX_SAFE_INTEGER) + 1n },
               status: 'available',
-              text: 'Too many members'
-            }
-          ]
-        }
-      ]
+              text: 'Too many members',
+            },
+          ],
+        },
+      ],
     }
 
     expect(projectBillingPlans(tooLarge)?.plans[0].feature_items).toEqual([
       {
         key: 'membersUpTo',
         status: 'available',
-        text: 'Too many members'
-      }
+        text: 'Too many members',
+      },
     ])
   })
 })

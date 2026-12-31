@@ -12,7 +12,7 @@ const createMockDOMWidget = (id: string) => {
       id: 'node-1',
       title: 'Test Node',
       pos: [0, 0],
-      size: [200, 100]
+      size: [200, 100],
     } as Partial<LGraphNode> as LGraphNode,
     name: 'test_widget',
     type: 'text',
@@ -21,7 +21,7 @@ const createMockDOMWidget = (id: string) => {
     y: 0,
     margin: 10,
     isVisible: () => true,
-    containerNode: undefined
+    containerNode: undefined,
   }
 }
 

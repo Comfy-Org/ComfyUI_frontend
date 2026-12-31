@@ -1,11 +1,14 @@
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   fireEvent,
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -13,39 +16,22 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import BoundingBoxesDialogContent from './BoundingBoxesDialogContent.vue'
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { openBoundingBoxesDialog } from './boundingBoxesDialog'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import messages from '@/locales/en/main.json'
+import { app } from '@/scripts/app'
 import { useDialogStore } from '@/stores/dialogStore'
-import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
-const { appState } = vi.hoisted(() => {
-  const appState: {
-    node: unknown
-    events: EventTarget
-    rootEvents: EventTarget
-  } = { node: null, events: new EventTarget(), rootEvents: new EventTarget() }
-  return { appState }
-})
+import { openBoundingBoxesDialog } from './boundingBoxesDialog'
+import BoundingBoxesDialogContent from './BoundingBoxesDialogContent.vue'
 
-vi.mock(import('@/composables/widgetHistoryScope'), () => ({
-  locateWidgetNode: () => ({
-    graph: fromAny({
-      getNodeById: () => appState.node,
-      events: appState.events,
-      rootGraph: { events: appState.rootEvents }
-    }),
-    nodeId: toNodeId('1')
-  }),
-  widgetHistoryScope: () => null
-}))
+vi.mock(import('@/scripts/app'))
 
 vi.mock<unknown>(import('./BoundingBoxesDialogHeader.vue'), async () => {
   await new Promise((resolve) => setTimeout(resolve, 50))
@@ -56,9 +42,9 @@ vi.mock<unknown>(import('./BoundingBoxesDialogHeader.vue'), async () => {
     default: defineComponent(
       () => () =>
         h('div', [
-          h('div', { id: BOUNDING_BOXES_HEADER_ACTIONS_ID, role: 'group' })
-        ])
-    )
+          h('div', { id: BOUNDING_BOXES_HEADER_ACTIONS_ID, role: 'group' }),
+        ]),
+    ),
   }
 })
 
@@ -70,17 +56,27 @@ const i18n = createI18n({
       g: messages.g,
       widgetHistory: messages.widgetHistory,
       boundingBoxes: messages.boundingBoxes,
-      palette: { swatchTitle: 'Edit', addColor: 'Add' }
-    }
-  }
+      palette: { swatchTitle: 'Edit', addColor: 'Add' },
+    },
+  },
 })
+
+function addBoxesNode(value: BoundingBox[] = [], callback = () => {}) {
+  const graph = app.rootGraph
+  const node = new LGraphNode('BoundingBoxes')
+  node.addWidget('number', 'width', 512, () => {})
+  node.addWidget('number', 'height', 512, () => {})
+  node.addWidget('boundingboxes', 'bboxes', value, callback)
+  graph.add(node)
+  return { graph, node, widgetId: widgetId(graph.id, node.id, 'bboxes') }
+}
 
 const box = (desc: string): BoundingBox => ({
   x: 64,
   y: 64,
   width: 256,
   height: 256,
-  metadata: { type: 'obj', text: '', desc, palette: ['#ff0000'] }
+  metadata: { type: 'obj', text: '', desc, palette: ['#ff0000'] },
 })
 
 beforeEach(() => {
@@ -90,130 +86,126 @@ beforeEach(() => {
 
 describe('openBoundingBoxesDialog', () => {
   it('shows the editor toolbar in the header even when the header module loads last', async () => {
-    seedNode([box('a cat')])
+    const { node, widgetId } = addBoxesNode([box('a cat')])
     render(GlobalDialog, { global: { plugins: [i18n] } })
-    openBoundingBoxesDialog(
-      toNodeId('1'),
-      fromPartial<SimplifiedWidget>({ name: 'bboxes' })
-    )
+    openBoundingBoxesDialog(node.id, widgetId)
 
     const header = await screen.findByRole('group')
     await waitFor(() =>
       expect(
-        within(header).getByRole('button', { name: 'Clear all' })
-      ).toBeInTheDocument()
+        within(header).getByRole('button', { name: 'Clear all' }),
+      ).toBeInTheDocument(),
     )
   })
 
   it('opens a maximized dialog editing the given widget', () => {
-    const widget = fromPartial<SimplifiedWidget>({ name: 'bboxes' })
-    openBoundingBoxesDialog(toNodeId('7'), widget)
+    const { node, widgetId } = addBoxesNode()
+    openBoundingBoxesDialog(node.id, widgetId)
 
     const options = vi.mocked(useDialogStore().showDialog).mock.calls[0][0]
     expect(options.key).toBe('global-bounding-boxes-editor')
-    expect(options.props).toMatchObject({ nodeId: toNodeId('7'), widget })
+    expect(options.props).toMatchObject({ nodeId: node.id, widgetId })
     expect(options.dialogComponentProps).toMatchObject({
       maximized: true,
-      dismissOnPointerDownOutside: false
+      dismissOnPointerDownOutside: false,
     })
 
     const { props } = options
     assert(props && 'close' in props && typeof props.close === 'function')
     props.close()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'global-bounding-boxes-editor'
+      key: 'global-bounding-boxes-editor',
     })
   })
 })
 
-function seedNode(value: unknown) {
-  appState.events = new EventTarget()
-  appState.rootEvents = new EventTarget()
-  appState.node = {
-    widgets: [
-      { name: 'width', value: 512 },
-      { name: 'height', value: 512 },
-      { name: 'bboxes', value }
-    ],
-    properties: {},
-    findInputSlot: () => -1,
-    getInputNode: () => null
-  }
-}
-
 describe('BoundingBoxesDialogContent', () => {
-  function renderContent(value: unknown, beforeOpen = () => {}) {
+  function renderContent(widgetId: WidgetId, nodeId: NodeId) {
     const target = document.createElement('div')
     target.id = 'bounding-boxes-header-actions'
     document.body.appendChild(target)
     onTestFinished(() => target.remove())
 
-    seedNode(value)
-    beforeOpen()
-    const callback = vi.fn()
     const close = vi.fn()
     const { unmount } = render(BoundingBoxesDialogContent, {
-      props: {
-        nodeId: toNodeId('1'),
-        widget: fromPartial<SimplifiedWidget>({ name: 'bboxes', callback }),
-        close
-      },
-      global: { plugins: [i18n] }
+      props: { nodeId, widgetId, close },
+      global: { plugins: [i18n] },
     })
-    return { callback, close, unmount }
+    return { close, unmount }
+  }
+
+  function renderForNewNode(value: BoundingBox[] = [box('a cat')]) {
+    const callback = vi.fn()
+    const { graph, node, widgetId } = addBoxesNode(value, callback)
+    return { graph, node, callback, ...renderContent(widgetId, node.id) }
+  }
+
+  function reconfigure(graph: LGraph) {
+    graph.events.dispatch('configuring', {
+      data: graph.serialize(),
+      clearGraph: true,
+    })
   }
 
   it('edits the boxes stored on the node widget', () => {
-    renderContent([box('a cat')])
+    renderForNewNode()
 
     expect(screen.getByDisplayValue('a cat')).toBeTruthy()
   })
 
-  it('writes edits back through the widget callback', async () => {
-    const { callback } = renderContent([box('a cat')])
+  it('writes edits back to the live widget', async () => {
+    const { node, callback } = renderForNewNode()
     await fireEvent.update(screen.getByDisplayValue('a cat'), 'a dog')
 
-    expect(callback).toHaveBeenLastCalledWith([box('a dog')])
+    expect(callback).toHaveBeenLastCalledWith(
+      [box('a dog')],
+      expect.anything(),
+      node,
+    )
+    expect(node.widgets?.find((w) => w.name === 'bboxes')?.value).toEqual([
+      box('a dog'),
+    ])
   })
 
   it('starts empty when the widget holds no box list', () => {
-    renderContent('not boxes')
+    const { node, widgetId } = addBoxesNode()
+    useWidgetValueStore().setValue(widgetId, 'not boxes')
+    renderContent(widgetId, node.id)
 
     expect(screen.getByText('Drag on the canvas to add a region.')).toBeTruthy()
   })
 
   it('closes at once when its node was removed before it opened', () => {
-    const { close } = renderContent([box('a cat')], () => {
-      appState.node = null
-    })
+    const { graph, node, widgetId } = addBoxesNode([box('a cat')])
+    graph.remove(node)
+
+    const { close } = renderContent(widgetId, node.id)
 
     expect(close).toHaveBeenCalledOnce()
   })
 
   it('closes when a workflow load reconfigures the graph', () => {
-    const { close } = renderContent([box('a cat')])
-    appState.rootEvents.dispatchEvent(new CustomEvent('configuring'))
+    const { graph, close } = renderForNewNode()
+    reconfigure(graph)
 
     expect(close).toHaveBeenCalledOnce()
   })
 
   it('closes when its node is removed but not for other nodes', () => {
-    const { close } = renderContent([box('a cat')])
-    appState.events.dispatchEvent(
-      new CustomEvent('node:removed', { detail: { node: {} } })
-    )
+    const { graph, node, close } = renderForNewNode()
+    const other = new LGraphNode('Other')
+    graph.add(other)
+    graph.remove(other)
     expect(close).not.toHaveBeenCalled()
 
-    appState.events.dispatchEvent(
-      new CustomEvent('node:removed', { detail: { node: appState.node } })
-    )
+    graph.remove(node)
     expect(close).toHaveBeenCalledOnce()
   })
 
   it('stops listening to the graph once closed', () => {
-    const { close, unmount } = renderContent([box('a cat')])
+    const { graph, close, unmount } = renderForNewNode()
     unmount()
-    appState.rootEvents.dispatchEvent(new CustomEvent('configuring'))
+    reconfigure(graph)
 
     expect(close).not.toHaveBeenCalled()
   })

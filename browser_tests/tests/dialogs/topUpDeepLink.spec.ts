@@ -1,12 +1,14 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import type {
+  CreateTopupQuoteRequest,
+  TopupQuoteResponse,
+} from '@comfyorg/ingest-types'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { ENDED_STANDARD_BILLING_STATUS } from '@e2e/fixtures/data/cloudWorkspace'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
+import { test } from '@e2e/fixtures/topUpDeepLinkFixture'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
 
 /**
  * The `?topup=1` deep link opens the credit top-up dialog on app load, gated
@@ -14,28 +16,30 @@ import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
  * `page` so the cloud app boots against fully mocked endpoints, like the
  * pricing-table deep-link spec.
  */
-const topUpDialog = (page: Page) => page.getByTestId('add-credits-dialog')
-
 test.describe('Top-up deep link', { tag: '@cloud' }, () => {
   test('opens the top-up dialog for a non-Enterprise owner', async ({
-    page
+    page,
+    topUpDialog,
   }) => {
     test.slow()
     const personalWorkspace = workspace('personal', 'owner')
     await setupCloudApp(page, {
       workspace: personalWorkspace,
-      billingCapabilities: createBillingCapabilities(personalWorkspace.id)
+      billingCapabilities: createBillingCapabilities(personalWorkspace.id),
     })
     const capabilityRequest = page.waitForRequest('**/api/billing/capabilities')
 
     await page.goto(`${APP_URL}/?topup=1`)
 
     expect((await capabilityRequest).method()).toBe('GET')
-    await expect(topUpDialog(page)).toBeVisible({ timeout: 45_000 })
+    await expect(topUpDialog).toBeVisible({ timeout: 45_000 })
     await expect(page).not.toHaveURL(/[?&]topup=/)
   })
 
-  test('opens the top-up dialog for an Enterprise owner', async ({ page }) => {
+  test('opens the top-up dialog for an Enterprise owner', async ({
+    page,
+    topUpDialog,
+  }) => {
     test.slow()
     const teamWorkspace = workspace('team', 'owner')
     await setupCloudApp(page, {
@@ -44,22 +48,76 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
         member({
           email: CLOUD_SELF_EMAIL,
           role: 'owner',
-          is_original_owner: true
-        })
+          is_original_owner: true,
+        }),
       ],
       billingCapabilities: createBillingCapabilities(teamWorkspace.id, {
-        can_subscribe_self_serve: false
-      })
+        can_subscribe_self_serve: false,
+      }),
     })
 
     await page.goto(`${APP_URL}/?topup=1`)
 
-    await expect(topUpDialog(page)).toBeVisible({ timeout: 45_000 })
+    await expect(topUpDialog).toBeVisible({ timeout: 45_000 })
     await expect(page).not.toHaveURL(/[?&]topup=/)
   })
 
+  test('a refused quote stops a Team owner without a plan before checkout', async ({
+    page,
+    planlessTeam,
+  }) => {
+    test.slow()
+    const { dialog, attempts, taxRefusal } = planlessTeam
+    await page.route('**/api/billing/topup/quote', (route) =>
+      route.fulfill(taxRefusal),
+    )
+
+    await dialog.openFromTopupLink()
+
+    await dialog.expectTaxClassificationRefusal()
+    await dialog.amountInput.fill('3')
+    await expect(dialog.amountError).toBeVisible()
+    await dialog.expectTaxClassificationRefusal()
+    expect(attempts).toEqual([])
+  })
+
+  test('a refused purchase keeps the owner in the dialog without a hosted fallback', async ({
+    page,
+    planlessTeam,
+  }) => {
+    test.slow()
+    const { dialog, attempts } = planlessTeam
+    await page.route('**/api/billing/topup/quote', (route) => {
+      const { amount_cents } = route
+        .request()
+        .postDataJSON() as CreateTopupQuoteRequest
+      return route.fulfill({
+        json: {
+          amount_cents,
+          credits: Math.round(amount_cents * 2.11),
+          expires_at: '2099-01-01T00:00:00Z',
+          payment_method_configuration_id: 'pmc_test',
+          hosted_checkout_required: true,
+        } satisfies TopupQuoteResponse,
+      })
+    })
+    await dialog.openFromTopupLink()
+    await dialog.amountInput.fill('20')
+    await expect(dialog.summary).toContainText('4,220 credits')
+    await expect(page).not.toHaveURL(/[?&]topup=/)
+    const before = page.url()
+
+    await dialog.continueButton.click()
+
+    await dialog.expectTaxClassificationRefusal()
+    expect(attempts).toEqual(['/api/billing/topup/purchases'])
+    await expect(page).toHaveURL(before)
+    await expect.poll(() => page.context().pages().length).toBe(1)
+  })
+
   test('strips a denied top-up deep link without opening a plan', async ({
-    page
+    page,
+    topUpDialog,
   }) => {
     test.slow()
     const personalWorkspace = workspace('personal', 'owner')
@@ -69,22 +127,22 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
       billingStatus: ENDED_STANDARD_BILLING_STATUS,
       billingCapabilities: createBillingCapabilities(personalWorkspace.id, {
         can_top_up: false,
-        can_subscribe_self_serve: true
-      })
+        can_subscribe_self_serve: true,
+      }),
     })
 
     await page.goto(`${APP_URL}/?topup=1`)
 
     await page.waitForURL((url) => !url.searchParams.has('topup'), {
-      timeout: 45_000
+      timeout: 45_000,
     })
     await expect(
-      page.getByRole('heading', { name: 'Choose a Plan' })
+      page.getByRole('heading', { name: 'Choose a Plan' }),
     ).toHaveCount(0)
-    await expect(topUpDialog(page)).toBeHidden()
+    await expect(topUpDialog).toBeHidden()
   })
 
-  test('is a silent no-op for a team member', async ({ page }) => {
+  test('is a silent no-op for a team member', async ({ page, topUpDialog }) => {
     test.slow()
     const teamWorkspace = workspace('team', 'member')
     await setupCloudApp(page, {
@@ -93,16 +151,16 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
         member({
           email: 'creator@test.comfy.org',
           role: 'owner',
-          is_original_owner: true
+          is_original_owner: true,
         }),
-        member({ email: CLOUD_SELF_EMAIL, role: 'member' })
+        member({ email: CLOUD_SELF_EMAIL, role: 'member' }),
       ],
       billingCapabilities: createBillingCapabilities(teamWorkspace.id, {
         can_manage_subscription: false,
         can_open_plans: false,
         can_top_up: false,
-        can_subscribe_self_serve: false
-      })
+        can_subscribe_self_serve: false,
+      }),
     })
 
     await page.goto(`${APP_URL}/?topup=1`)
@@ -112,18 +170,19 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
     // extensionManager is assigned in App.vue setup, long before the loader
     // runs at the tail of GraphCanvas onMounted, so it would resolve too early.
     await page.waitForURL((url) => !url.searchParams.has('topup'), {
-      timeout: 45_000
+      timeout: 45_000,
     })
-    await expect(topUpDialog(page)).toBeHidden()
+    await expect(topUpDialog).toBeHidden()
   })
 
   test('preserves the deep link until capabilities finish loading', async ({
-    page
+    page,
+    topUpDialog,
   }) => {
     test.slow()
     const personalWorkspace = workspace('personal', 'owner')
     let resolveCapabilities!: (
-      value: ReturnType<typeof createBillingCapabilities>
+      value: ReturnType<typeof createBillingCapabilities>,
     ) => void
     const pendingCapabilities = new Promise<
       ReturnType<typeof createBillingCapabilities>
@@ -132,7 +191,7 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
     })
     await setupCloudApp(page, {
       workspace: personalWorkspace,
-      billingCapabilities: pendingCapabilities
+      billingCapabilities: pendingCapabilities,
     })
     const capabilityRequest = page.waitForRequest('**/api/billing/capabilities')
 
@@ -140,28 +199,29 @@ test.describe('Top-up deep link', { tag: '@cloud' }, () => {
     await capabilityRequest
 
     await expect(page).toHaveURL(/[?&]topup=1/)
-    await expect(topUpDialog(page)).toBeHidden()
+    await expect(topUpDialog).toBeHidden()
 
     resolveCapabilities(createBillingCapabilities(personalWorkspace.id))
 
-    await expect(topUpDialog(page)).toBeVisible({ timeout: 45_000 })
+    await expect(topUpDialog).toBeVisible({ timeout: 45_000 })
     await expect(page).not.toHaveURL(/[?&]topup=/)
   })
 
   test('strips the deep link when capabilities are unavailable', async ({
-    page
+    page,
+    topUpDialog,
   }) => {
     test.slow()
     await setupCloudApp(page, {
       workspace: workspace('personal', 'owner'),
-      billingCapabilitiesStatus: 503
+      billingCapabilitiesStatus: 503,
     })
 
     await page.goto(`${APP_URL}/?topup=1`)
 
     await page.waitForURL((url) => !url.searchParams.has('topup'), {
-      timeout: 45_000
+      timeout: 45_000,
     })
-    await expect(topUpDialog(page)).toBeHidden()
+    await expect(topUpDialog).toBeHidden()
   })
 })

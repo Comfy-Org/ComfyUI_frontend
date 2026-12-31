@@ -1,34 +1,51 @@
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-
+import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import {
   BUILT_IN_THEME_PRESETS,
-  DEFAULT_THEME_PRESET
+  DEFAULT_DARK_THEME_PRESET,
+  DEFAULT_LIGHT_THEME_PRESET,
+  DEFAULT_THEME_PRESET,
 } from '@comfyorg/theme-core/builtInThemePresets'
 import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import type {
   ThemePreset,
-  ThemePresets
+  ThemePresets,
 } from '@comfyorg/theme-core/themePresetSchema'
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+
+const SELECTABLE_BUILT_IN_PRESET_IDS = [
+  DEFAULT_DARK_THEME_PRESET.id,
+  DEFAULT_LIGHT_THEME_PRESET.id,
+]
 
 export const useThemeStore = defineStore('theme', () => {
   const customPresets = ref<ThemePresets>({})
   const activePresetId = ref<string>(DEFAULT_THEME_PRESET.id)
   const presetsLookup = computed<Partial<ThemePresets>>(() => ({
     ...BUILT_IN_THEME_PRESETS,
-    ...customPresets.value
+    ...customPresets.value,
   }))
   const presets = computed(() =>
     Object.values(presetsLookup.value).filter(
-      (preset): preset is ThemePreset => preset !== undefined
-    )
+      (preset): preset is ThemePreset =>
+        preset !== undefined &&
+        (SELECTABLE_BUILT_IN_PRESET_IDS.includes(preset.id) ||
+          preset.id in customPresets.value ||
+          preset.id === activePresetId.value),
+    ),
   )
   const activeTheme = computed(() =>
     resolveTheme(
-      presetsLookup.value[activePresetId.value] ?? DEFAULT_THEME_PRESET
-    )
+      presetsLookup.value[activePresetId.value] ?? DEFAULT_THEME_PRESET,
+    ),
   )
   const colorScheme = computed(() => activeTheme.value.colorScheme)
+
+  function toNodeColor(color?: string): string {
+    if (!color) return ''
+    const lightness = activeTheme.value.canvas.nodeLightness
+    return lightness ? adjustColor(color, { lightness }) : color
+  }
 
   function addCustomPreset(preset: ThemePreset) {
     if (preset.id in presetsLookup.value) return false
@@ -55,8 +72,9 @@ export const useThemeStore = defineStore('theme', () => {
     presets,
     activeTheme,
     colorScheme,
+    toNodeColor,
     isCustomPreset,
     addCustomPreset,
-    deleteCustomPreset
+    deleteCustomPreset,
   }
 })

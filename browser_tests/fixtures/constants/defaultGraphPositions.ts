@@ -26,16 +26,16 @@ export const DefaultGraphPositions = {
   // Node positions and sizes for resize operations
   ksampler: {
     pos: { x: 863, y: 156 },
-    size: { width: 315, height: 292 }
+    size: { width: 315, height: 292 },
   },
   loadCheckpoint: {
     pos: { x: 26, y: 444 },
-    size: { width: 315, height: 127 }
+    size: { width: 315, height: 127 },
   },
   emptyLatent: {
     pos: { x: 473, y: 579 },
-    size: { width: 315, height: 136 }
-  }
+    size: { width: 315, height: 136 },
+  },
 } as const satisfies {
   textEncodeNode1: Position
   textEncodeNode2: Position
@@ -58,7 +58,7 @@ export const DefaultGraphPositions = {
  * These coordinates are specific to the default workflow viewport.
  */
 export const DefaultGraphNewMenuPositions = {
-  emptyCanvasClick: { x: 200, y: 200 }
+  emptyCanvasClick: { x: 200, y: 200 },
 } as const satisfies {
   emptyCanvasClick: Position
 }

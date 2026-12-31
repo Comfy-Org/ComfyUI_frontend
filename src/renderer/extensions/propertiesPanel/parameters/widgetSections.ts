@@ -1,3 +1,4 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
 
@@ -5,9 +6,8 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   deriveWidgetVisibility,
-  isWidgetVisibleOnSurface
+  isWidgetVisibleOnSurface,
 } from '@/types/widgetVisibility'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 export type NodeWidgetsList = Array<{ node: LGraphNode; widget: IBaseWidget }>
 export type NodeWidgetsListList = Array<{
@@ -19,7 +19,7 @@ export function computedSectionDataList(nodes: MaybeRefOrGetter<LGraphNode[]>) {
   const settingStore = useSettingStore()
 
   const includesAdvanced = computed(() =>
-    settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets')
+    settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets'),
   )
 
   const widgetsSectionDataList = computed((): NodeWidgetsListList => {
@@ -30,8 +30,8 @@ export function computedSectionDataList(nodes: MaybeRefOrGetter<LGraphNode[]>) {
           isWidgetVisibleOnSurface(
             w.visibility ?? deriveWidgetVisibility(w),
             'panel',
-            { showAdvanced: includesAdvanced.value }
-          )
+            { showAdvanced: includesAdvanced.value },
+          ),
         )
         .map((widget) => ({ node, widget }))
       return { widgets: shownWidgets, node }
@@ -40,6 +40,6 @@ export function computedSectionDataList(nodes: MaybeRefOrGetter<LGraphNode[]>) {
 
   return {
     widgetsSectionDataList,
-    includesAdvanced
+    includesAdvanced,
   }
 }

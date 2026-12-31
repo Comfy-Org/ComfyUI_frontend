@@ -1,7 +1,7 @@
 import {
   HANDOFF_STORAGE_KEY,
   captureHandoffToken,
-  fragmentCarriesToken
+  fragmentCarriesToken,
 } from '@/handoff/captureHandoffToken'
 
 function holdsHandoff(): boolean {
@@ -23,7 +23,7 @@ const capture = captureHandoffToken({
     } catch {
       return
     }
-  }
+  },
 })
 
 if (capture.kind === 'captured') {
@@ -34,6 +34,6 @@ if (capture.kind === 'captured') {
     if (fragmentCarriesToken(window.location.hash)) window.location.reload()
   })
   void import('@/handoff/startBillingWeb').then(({ startBillingWeb }) =>
-    startBillingWeb(capture)
+    startBillingWeb(capture),
   )
 }

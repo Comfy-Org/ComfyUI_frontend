@@ -25,7 +25,7 @@ function isBooleanType(type: TypeNode | undefined): boolean {
   if (isBooleanMember(type)) return true
   if (type.type !== 'TSUnionType') return false
   const meaningful = type.types.filter(
-    (member) => !NULLISH_TYPES.has(member.type)
+    (member) => !NULLISH_TYPES.has(member.type),
   )
   return meaningful.length > 0 && meaningful.every(isBooleanMember)
 }
@@ -75,19 +75,19 @@ export const noPositionalBooleanParams: Rule = {
     type: 'suggestion',
     docs: {
       description:
-        'Pass flags to exported functions and public methods through an options object'
+        'Pass flags to exported functions and public methods through an options object',
     },
     schema: [],
     messages: {
       positionalBoolean:
-        'A positional boolean makes call sites like fn(x, true) unreadable. Take an options object with a named flag instead.'
-    }
+        'A positional boolean makes call sites like fn(x, true) unreadable. Take an options object with a named flag instead.',
+    },
   },
   create(context) {
     function check(fn: FunctionNode) {
       if (!fn.body || (!isExportedFunction(fn) && !isPublicMethod(fn))) return
       const parameters = fn.params.filter(
-        (parameter) => !isThisParameter(parameter)
+        (parameter) => !isThisParameter(parameter),
       )
       if (parameters.length < 2) return
       for (const parameter of parameters) {
@@ -99,7 +99,7 @@ export const noPositionalBooleanParams: Rule = {
     return {
       ArrowFunctionExpression: check,
       FunctionDeclaration: check,
-      FunctionExpression: check
+      FunctionExpression: check,
     }
-  }
+  },
 }

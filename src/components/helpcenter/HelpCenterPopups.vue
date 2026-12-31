@@ -20,7 +20,7 @@
           :class="{
             'sidebar-left': sidebarLocation === 'left',
             'sidebar-right': sidebarLocation === 'right',
-            'small-sidebar': isSmall
+            'small-sidebar': isSmall,
           }"
         >
           <HelpCenterMenuContent @close="closeHelpCenter" />
@@ -32,7 +32,7 @@
   <!-- Release Notification Toast positioned within canvas area -->
   <Teleport to="#graph-canvas-container">
     <ReleaseNotificationToast
-      :is-visible="!canvasStore.isPickingNodes"
+      :is-visible="showUpdatePopups"
       :position="sidebarLocation === 'right' ? 'bottom-right' : 'bottom-left'"
     />
   </Teleport>
@@ -40,10 +40,11 @@
   <!-- WhatsNew Popup positioned within canvas area -->
   <Teleport to="#graph-canvas-container">
     <WhatsNewPopup
+      :is-visible="showUpdatePopups"
       :class="{
         'sidebar-left': sidebarLocation === 'left',
         'sidebar-right': sidebarLocation === 'right',
-        'small-sidebar': isSmall
+        'small-sidebar': isSmall,
       }"
       @whats-new-dismissed="handleWhatsNewDismissed"
     />
@@ -52,18 +53,26 @@
 
 <script setup lang="ts">
 import { ConfigProvider, injectConfigProviderContext } from 'reka-ui'
-import { reactive, useTemplateRef } from 'vue'
+import { computed, reactive, useTemplateRef } from 'vue'
 
 import { useHelpCenter } from '@/composables/useHelpCenter'
 import ReleaseNotificationToast from '@/platform/updates/components/ReleaseNotificationToast.vue'
 import WhatsNewPopup from '@/platform/updates/components/WhatsNewPopup.vue'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import HelpCenterMenuContent from './HelpCenterMenuContent.vue'
 
 const config = reactive(injectConfigProviderContext(null) ?? {})
 const portalTarget = useTemplateRef<HTMLDivElement>('portalTarget')
 const canvasStore = useCanvasStore()
+const agentPanelStore = useAgentPanelStore()
+const isAgentFloatingOverCanvas = computed(
+  () => agentPanelStore.isVisible && agentPanelStore.isOverlay,
+)
+const showUpdatePopups = computed(
+  () => !canvasStore.isPickingNodes && !isAgentFloatingOverCanvas.value,
+)
 const { isSmall = false } = defineProps<{
   isSmall?: boolean
 }>()
@@ -72,7 +81,7 @@ const {
   isHelpCenterVisible,
   sidebarLocation,
   closeHelpCenter,
-  handleWhatsNewDismissed
+  handleWhatsNewDismissed,
 } = useHelpCenter()
 </script>
 

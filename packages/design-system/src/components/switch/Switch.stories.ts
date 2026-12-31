@@ -10,8 +10,8 @@ const meta: Meta<typeof Switch> = {
   argTypes: {
     disabled: { control: 'boolean' },
     readonly: { control: 'boolean' },
-    'onUpdate:modelValue': { action: 'update:modelValue' }
-  }
+    'onUpdate:modelValue': { action: 'update:modelValue' },
+  },
 }
 
 export default meta
@@ -32,7 +32,7 @@ function renderSwitch(initialValue: boolean) {
           :readonly="args.readonly"
           aria-label="Example switch"
         />
-      `
+      `,
     }
   }
 
@@ -40,19 +40,19 @@ function renderSwitch(initialValue: boolean) {
 }
 
 export const Default: Story = {
-  render: renderSwitch(false)
+  render: renderSwitch(false),
 }
 
 export const Checked: Story = {
-  render: renderSwitch(true)
+  render: renderSwitch(true),
 }
 
 export const Disabled: Story = {
   render: renderSwitch(true),
-  args: { disabled: true }
+  args: { disabled: true },
 }
 
 export const Readonly: Story = {
   render: renderSwitch(true),
-  args: { readonly: true }
+  args: { readonly: true },
 }

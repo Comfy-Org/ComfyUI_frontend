@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -17,17 +17,17 @@ describe('SetNodeColor', () => {
           createI18n({
             legacy: false,
             locale: 'en',
-            messages: { en: enMessages }
-          })
-        ]
-      }
+            messages: { en: enMessages },
+          }),
+        ],
+      },
     })
 
     await user.tab()
 
     expect(screen.getByRole('button', { name: 'No Color' })).toHaveFocus()
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'No Color'
+      'No Color',
     )
   })
 })

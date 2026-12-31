@@ -13,6 +13,7 @@ import type { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const BILLING_EVENTS_ROUTE = '/billing/events'
@@ -33,8 +34,7 @@ export interface BillingEventsSnapshot {
   readonly readAt: number
 }
 
-export interface BillingEventsReadOptions {
-  readonly signal?: AbortSignal
+export interface BillingEventsReadOptions extends ScopedReadOptions {
   /** 1-indexed; the endpoint's own default applies when omitted. */
   readonly page?: number
   readonly limit?: number
@@ -42,7 +42,7 @@ export interface BillingEventsReadOptions {
 
 export interface BillingEventsReader {
   read: (
-    options?: BillingEventsReadOptions
+    options?: BillingEventsReadOptions,
   ) => Promise<BillingResult<BillingEventsSnapshot>>
   /** The last page read for the current scope; it carries which page it is. */
   getSnapshot: () => BillingEventsSnapshot | undefined
@@ -58,7 +58,7 @@ export interface BillingEventsReaderOptions {
 
 /** Stable key order, so the same page asked for twice is the same request. */
 function billingEventsRoute(
-  options: BillingEventsReadOptions | undefined
+  options: BillingEventsReadOptions | undefined,
 ): string {
   const query = new URLSearchParams()
   if (options?.page !== undefined) query.set('page', String(options.page))
@@ -70,7 +70,7 @@ function billingEventsRoute(
 }
 
 export function createBillingEventsReader(
-  options: BillingEventsReaderOptions
+  options: BillingEventsReaderOptions,
 ): BillingEventsReader {
   const { transport, scopeSource, now = Date.now } = options
 
@@ -85,13 +85,13 @@ export function createBillingEventsReader(
     parse: (body) => zGetBillingEventsResponse.safeParse(body),
     project: ({ data }, scope) => ({
       status: 'ok',
-      value: { ...data, scope, readAt: now() }
-    })
+      value: { ...data, scope, readAt: now() },
+    }),
   })
 
   return {
     read: reader.read,
     getSnapshot: reader.getSnapshot,
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }

@@ -1,14 +1,14 @@
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyApp } from '@/scripts/app'
 
 const mocks = vi.hoisted(() => ({
   isDesktop: true,
   registerExtension: vi.fn(),
-  getElectronVersion: vi.fn<() => Promise<string>>()
+  getElectronVersion: vi.fn<() => Promise<string>>(),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -17,22 +17,22 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isNightly: __IS_NIGHTLY__,
   get isDesktop() {
     return mocks.isDesktop
-  }
+  },
 }))
 
 vi.mock(import('@/scripts/app'), () => ({
-  app: fromPartial<ComfyApp>({ registerExtension: mocks.registerExtension })
+  app: fromPartial<ComfyApp>({ registerExtension: mocks.registerExtension }),
 }))
 
 vi.mock(import('@/utils/envUtil'), () => ({
   electronAPI: () =>
-    fromPartial<ElectronAPI>({ getElectronVersion: mocks.getElectronVersion })
+    fromPartial<ElectronAPI>({ getElectronVersion: mocks.getElectronVersion }),
 }))
 
 const { registerElectronAdapterExtension } = await import('./electronAdapter')
 const importEffects = {
   versionReads: mocks.getElectronVersion.mock.calls.length,
-  registrations: mocks.registerExtension.mock.calls.length
+  registrations: mocks.registerExtension.mock.calls.length,
 }
 
 describe('electronAdapter', () => {
@@ -53,9 +53,9 @@ describe('electronAdapter', () => {
       expect.objectContaining({
         name: 'Comfy.ElectronAdapter',
         aboutPageBadges: [
-          expect.objectContaining({ label: 'ComfyUI_desktop v1.2.3' })
-        ]
-      })
+          expect.objectContaining({ label: 'ComfyUI_desktop v1.2.3' }),
+        ],
+      }),
     )
   })
 
@@ -68,8 +68,8 @@ describe('electronAdapter', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       cause,
       expect.objectContaining({
-        errorType: 'failure_reading_desktop_app_version'
-      })
+        errorType: 'failure_reading_desktop_app_version',
+      }),
     )
     expect(mocks.registerExtension).not.toHaveBeenCalled()
   })

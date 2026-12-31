@@ -27,12 +27,12 @@ export const autogrowThenMaskNodeDef: ComfyNodeDef = {
           template: {
             input: { required: { image: ['IMAGE', {}] } },
             prefix: 'image',
-            min: 1
-          }
-        }
+            min: 1,
+          },
+        },
       ],
-      mask: ['MASK', {}]
-    }
+      mask: ['MASK', {}],
+    },
   },
-  input_order: { required: ['images', 'mask'] }
+  input_order: { required: ['images', 'mask'] },
 }

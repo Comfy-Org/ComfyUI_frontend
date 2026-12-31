@@ -1,11 +1,11 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
 import {
   routeObjectInfoFromSetupApi,
-  setStringInputTooltip
+  setStringInputTooltip,
 } from '@e2e/fixtures/utils/objectInfo'
 
 // max-w-96 === 24rem === 384px at the default 16px root font size.
@@ -26,8 +26,8 @@ const test = comfyPageFixture.extend({
           objectInfo,
           'DevToolsNodeWithStringInput',
           'string_input',
-          tooltipContent
-        )
+          tooltipContent,
+        ),
     )
 
     try {
@@ -35,14 +35,14 @@ const test = comfyPageFixture.extend({
     } finally {
       await unrouteObjectInfo()
     }
-  }
+  },
 })
 
 test.describe('Vue Node Widget Tooltip', { tag: '@vue-nodes' }, () => {
   test.use({
     initialSettings: {
-      'Comfy.EnableTooltips': true
-    }
+      'Comfy.EnableTooltips': true,
+    },
   })
 
   // BUG-020: a widget tooltip that joins a short label and a long value with a
@@ -51,11 +51,11 @@ test.describe('Vue Node Widget Tooltip', { tag: '@vue-nodes' }, () => {
   // value) and assert the rendered tooltip keeps them on separate lines and
   // stays within the widened width bound.
   test('renders a long widget tooltip with label and value on separate lines within bounds', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('inputs/string_input')
     const [node] = await comfyPage.nodeOps.getNodeRefsByType(
-      'DevToolsNodeWithStringInput'
+      'DevToolsNodeWithStringInput',
     )
     await node.centerOnNode()
 
@@ -68,7 +68,7 @@ test.describe('Vue Node Widget Tooltip', { tag: '@vue-nodes' }, () => {
     await expect(tooltipText).toBeVisible()
 
     const renderedText = await tooltipText.evaluate(
-      (el) => (el as HTMLElement).innerText
+      (el) => (el as HTMLElement).innerText,
     )
     const [labelLine, separatorLine, ...valueLines] = renderedText.split('\n')
     expect(labelLine.trim()).toBe(label)
@@ -76,7 +76,7 @@ test.describe('Vue Node Widget Tooltip', { tag: '@vue-nodes' }, () => {
     expect(valueLines.join('\n').trim()).toBe(longValue)
 
     const width = await tooltipText.evaluate(
-      (el) => (el as HTMLElement).getBoundingClientRect().width
+      (el) => (el as HTMLElement).getBoundingClientRect().width,
     )
     expect(width).toBeLessThanOrEqual(MAX_TOOLTIP_WIDTH)
   })

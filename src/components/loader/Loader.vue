@@ -19,9 +19,8 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
 
 const { size } = defineProps<{
   size?: 'sm' | 'md' | 'lg'
@@ -33,7 +32,7 @@ const { t } = useI18n()
 const sizeMap = {
   sm: 'size-4',
   md: 'size-8',
-  lg: 'size-12'
+  lg: 'size-12',
 } as const
 
 const sizeClass = size ? sizeMap[size] : ''

@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -74,10 +75,12 @@ import NodeSearchTypeFilterPopover from '@/components/searchbox/v2/NodeSearchTyp
 import { RootCategory } from '@/components/searchbox/v2/rootCategories'
 import type { RootCategoryId } from '@/components/searchbox/v2/rootCategories'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type {
+  OptionFilter,
+  OptionFilterWithValue,
+} from '@/platform/searchRanking/rankedSearch'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
 import { getLinkTypeColor } from '@/utils/litegraphUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   filters = [],
@@ -86,9 +89,9 @@ const {
   hasEssentialNodes = false,
   hasBlueprintNodes = false,
   hasPartnerNodes = false,
-  hasCustomNodes = false
+  hasCustomNodes = false,
 } = defineProps<{
-  filters?: FuseFilterWithValue<ComfyNodeDefImpl, string>[]
+  filters?: OptionFilterWithValue<ComfyNodeDefImpl, string>[]
   activeCategory?: string | null
   hasFavorites?: boolean
   hasEssentialNodes?: boolean
@@ -100,7 +103,10 @@ const {
 const isSidebarOpen = defineModel<boolean>('isSidebarOpen', { default: true })
 
 const emit = defineEmits<{
-  toggleFilter: [filterDef: FuseFilter<ComfyNodeDefImpl, string>, value: string]
+  toggleFilter: [
+    filterDef: OptionFilter<ComfyNodeDefImpl, string>,
+    value: string,
+  ]
   clearFilterGroup: [filterId: string]
   focusSearch: []
   selectCategory: [category: RootCategoryId]
@@ -135,26 +141,26 @@ const categoryButtons = computed(() => {
 const inputChip = computed<FilterChip>(() => ({
   key: 'input',
   label: t('g.input'),
-  filter: nodeDefStore.nodeSearchService.inputTypeFilter
+  filter: nodeDefStore.nodeSearchService.inputTypeFilter,
 }))
 
 const outputChip = computed<FilterChip>(() => ({
   key: 'output',
   label: t('g.output'),
-  filter: nodeDefStore.nodeSearchService.outputTypeFilter
+  filter: nodeDefStore.nodeSearchService.outputTypeFilter,
 }))
 
 const selectedInputValues = computed(() =>
-  filters.filter((f) => f.filterDef.id === 'input').map((f) => f.value)
+  filters.filter((f) => f.filterDef.id === 'input').map((f) => f.value),
 )
 
 const selectedOutputValues = computed(() =>
-  filters.filter((f) => f.filterDef.id === 'output').map((f) => f.value)
+  filters.filter((f) => f.filterDef.id === 'output').map((f) => f.value),
 )
 
 const typeFilters = computed(() => [
   { chip: inputChip.value, values: selectedInputValues.value },
-  { chip: outputChip.value, values: selectedOutputValues.value }
+  { chip: outputChip.value, values: selectedOutputValues.value },
 ])
 
 function chipClass(isActive: boolean, hasSelections = false) {
@@ -164,7 +170,7 @@ function chipClass(isActive: boolean, hasSelections = false) {
       ? 'border-foreground bg-foreground text-background'
       : hasSelections
         ? 'border-foreground/60 bg-transparent text-foreground/60 hover:border-foreground/60 hover:text-foreground/60'
-        : 'bg-transparent text-muted-foreground hover:border-foreground/60 hover:text-foreground/60'
+        : 'bg-transparent text-muted-foreground hover:border-foreground/60 hover:text-foreground/60',
   )
 }
 </script>

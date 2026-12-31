@@ -1,5 +1,5 @@
-import type { components } from '@/types/comfyRegistryTypes'
 import { SortableAlgoliaField } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import type { components } from '@/types/comfyRegistryTypes'
 
 type NodePack = components['schemas']['Node']
 
@@ -14,7 +14,7 @@ export const PACK_SORTABLE_FIELDS: SortableField[] = [
   { id: SortableAlgoliaField.Created, label: 'Created', direction: 'desc' },
   { id: SortableAlgoliaField.Updated, label: 'Updated', direction: 'desc' },
   { id: SortableAlgoliaField.Publisher, label: 'Publisher', direction: 'asc' },
-  { id: SortableAlgoliaField.Name, label: 'Name', direction: 'asc' }
+  { id: SortableAlgoliaField.Name, label: 'Name', direction: 'asc' },
 ]
 
 const toTime = (value: string | undefined | null): number =>
@@ -22,7 +22,7 @@ const toTime = (value: string | undefined | null): number =>
 
 export const getPackSortValue = (
   pack: NodePack,
-  field: string
+  field: string,
 ): string | number => {
   switch (field) {
     case SortableAlgoliaField.Downloads:

@@ -1,5 +1,4 @@
-import { expect } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   GPT_NODE_ID,
   IMAGE_1_NAME,
@@ -9,8 +8,10 @@ import {
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID,
   autogrowHandWiredLinkTest as test,
-  sendSecondTurnAndReconnectFirstSlot
+  sendSecondTurnAndReconnectFirstSlot,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
 
 interface SerializedLink {
   originNodeId: string
@@ -28,7 +29,7 @@ function linkOriginsById(serialized: SerializedWorkflow): Map<number, string> {
     (serialized.links ?? []).map((raw) => {
       const [id, originNodeId] = raw as [number, number]
       return [id, String(originNodeId)]
-    })
+    }),
   )
 }
 
@@ -42,7 +43,7 @@ function linkOriginsById(serialized: SerializedWorkflow): Map<number, string> {
  */
 function linksOnAutogrowNode(serialized: SerializedWorkflow): SerializedLink[] {
   const node = serialized.nodes.find(
-    (candidate) => String(candidate.id) === String(GPT_NODE_ID)
+    (candidate) => String(candidate.id) === String(GPT_NODE_ID),
   )
   const linksById = linkOriginsById(serialized)
   return (node?.inputs ?? [])
@@ -54,7 +55,7 @@ function linksOnAutogrowNode(serialized: SerializedWorkflow): SerializedLink[] {
       // paper over with a placeholder the caller's assertion would ignore.
       if (originNodeId === undefined) {
         throw new Error(
-          `link ${linkId} on slot ${input.name} has no entry in the serialized workflow's links`
+          `link ${linkId} on slot ${input.name} has no entry in the serialized workflow's links`,
         )
       }
       return { originNodeId, targetSlotName: input.name }
@@ -64,7 +65,7 @@ function linksOnAutogrowNode(serialized: SerializedWorkflow): SerializedLink[] {
 const expectedImageInputs = [
   { name: IMAGE_1_NAME, originNodeId: String(SOURCE_AGENT_ID) },
   { name: IMAGE_2_NAME, originNodeId: String(SOURCE_HAND_ID) },
-  { name: IMAGE_3_NAME, originNodeId: null }
+  { name: IMAGE_3_NAME, originNodeId: null },
 ]
 
 // Order follows slot order (image_1, then image_2) — `toEqual` here, not
@@ -73,20 +74,40 @@ const expectedImageInputs = [
 // instead of being ignored as an unlisted array member.
 const expectedLinks = [
   { originNodeId: String(SOURCE_AGENT_ID), targetSlotName: IMAGE_1_NAME },
-  { originNodeId: String(SOURCE_HAND_ID), targetSlotName: IMAGE_2_NAME }
+  { originNodeId: String(SOURCE_HAND_ID), targetSlotName: IMAGE_2_NAME },
 ]
 
 // A projection-dependent read that follows a real CRDT round trip; the
 // default 5s budget is too tight for CI, matching the subscribe wait
 // `agentAutogrowHandWiredLinkFixture.ts` widens for the same reason.
-const SETTLE_TIMEOUT = 20_000
+const SETTLE_TIMEOUT = 30_000
 
 test.describe(
   'A hand-wired autogrow link survives a later agent turn',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
+    test.describe.configure({ timeout: 120_000 })
+
+    test('exports the hand-wired link without advancing the sequential counter', async ({
+      autogrowHandWiredLink: { page },
+    }) => {
+      test.info().annotations.push({
+        type: 'issue',
+        description: 'https://linear.app/comfyorg/issue/FRONT-5234',
+      })
+      const workflow = await page.evaluate(
+        async () => (await window.app!.graphToPrompt()).workflow,
+      )
+      const ids = [...linkOriginsById(workflow)]
+        .filter(([, origin]) => origin === String(SOURCE_HAND_ID))
+        .map(([id]) => id)
+      expect(ids).toHaveLength(1)
+      expect(ids[0]).toBeGreaterThanOrEqual(2 ** 41)
+      expect(workflow.last_link_id).toBe(SEED_LINK_ID)
+    })
+
     test('keeps the hand-wired link on its own slot name after the agent reconnects another slot and sends', async ({
-      autogrowHandWiredLink
+      autogrowHandWiredLink,
     }) => {
       const { page, readImageInputs } = autogrowHandWiredLink
 
@@ -101,36 +122,46 @@ test.describe(
         .toEqual(expectedImageInputs)
 
       const serialized = await page.evaluate(
-        async () => (await window.app!.graphToPrompt()).workflow
+        async () => (await window.app!.graphToPrompt()).workflow,
       )
       expect(linksOnAutogrowNode(serialized)).toEqual(expectedLinks)
       // The seed link the agent's reconnect displaced must be gone outright,
       // not merely unreferenced by the slot it used to target.
       expect(linkOriginsById(serialized).has(SEED_LINK_ID)).toBe(false)
 
-      // A prior version of this test also drove `window.app.loadGraphData()`
-      // in-page and re-asserted across that reload, while the agent CRDT
-      // follower stayed subscribed to the same workflow. CI showed it fails
-      // deterministically (same `image_2` slot losing its link on every
-      // attempt, with or without SLOW_MO, across every retry): a real,
-      // pre-existing gap in how the CRDT follower reconciles when
-      // `loadGraphData()` is called in-session while it's still subscribed,
-      // unrelated to the `mergeSlotsByName` fix this test otherwise covers.
-      //
-      // #18375 (`agentCrdtProjection.reconnectAdoptionRace.test.ts`) fixed a
-      // different gap that looked like the same symptom — a hand-wire's own
-      // CRDT echo racing `useLinkStore`'s `LinkMap` cache — and its own
-      // unit-level regression, extended to also cover a later turn
-      // reconnecting a different, already-occupied slot before the reload,
-      // passes on this branch with that fix applied. So the browser-level
-      // reload failure above is not that race recurring; it is the
-      // separate, not-yet-diagnosed gap this comment already described.
-      // Note this isn't necessarily an unrealistic path in general —
-      // `app.ts`'s real workflow-file loading also calls `loadGraphData()`
-      // — what hasn't been verified is whether the follower's subscription
-      // is in the same state during a normal file load as it is here. Left
-      // as a follow-up rather than fixed here, since it needs its own
-      // investigation and is out of scope for this change.
+      const versionBeforeReload = await page.evaluate(
+        () => window.app!.graph._version,
+      )
+
+      await page.evaluate(async (workflow) => {
+        const app = window.app!
+        const activeWorkflow = (app.extensionManager as WorkspaceStore).workflow
+          .activeWorkflow
+        if (!activeWorkflow) throw new Error('no active workflow to reload')
+        await app.loadGraphData(workflow, true, true, activeWorkflow)
+      }, serialized)
+      await page.waitForFunction(
+        ({ id, version }) => {
+          const graph = window.app!.graph
+          return graph.getNodeById(id) !== null && graph._version !== version
+        },
+        { id: toNodeId(GPT_NODE_ID), version: versionBeforeReload },
+      )
+
+      await expect
+        .poll(readImageInputs, { timeout: SETTLE_TIMEOUT })
+        .toEqual(expectedImageInputs)
+      await expect
+        .poll(
+          async () =>
+            linksOnAutogrowNode(
+              await page.evaluate(
+                async () => (await window.app!.graphToPrompt()).workflow,
+              ),
+            ),
+          { timeout: SETTLE_TIMEOUT },
+        )
+        .toEqual(expectedLinks)
     })
-  }
+  },
 )

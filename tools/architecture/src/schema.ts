@@ -7,14 +7,14 @@ const uniqueList = <T extends z.ZodString>(item: T, minimum = 0) =>
     .array(item)
     .min(minimum)
     .refine((items) => new Set(items).size === items.length, {
-      message: 'must not contain duplicates'
+      message: 'must not contain duplicates',
     })
 
 const sourcePath = z
   .string()
   .regex(
-    /^(?:(?:src|packages\/[^/*?[\]{}]+\/src)\/[^*?[\]{}]+?(?:\/\*\*)?|packages\/[^/*?[\]{}]+\/src\/\*\*)$/,
-    'must be a file or a directory ending in /** under src/ or packages/<name>/src/'
+    /^(?:(?:src|(?:packages|tools)\/[^/*?[\]{}]+\/src)\/[^*?[\]{}]+?(?:\/\*\*)?|(?:packages|tools)\/[^/*?[\]{}]+\/src\/\*\*)$/,
+    'must be a file or a directory ending in /** under src/, packages/<name>/src/ or tools/<name>/src/',
   )
 
 export const domainRecordSchema = z
@@ -24,12 +24,13 @@ export const domainRecordSchema = z
     description: text,
     modules: z.array(z.object({ path: sourcePath }).strict()).min(1),
     publicEntryPoints: uniqueList(sourcePath),
+    publicExcludes: uniqueList(sourcePath).default([]),
     characterizationScenarios: z
       .array(z.object({ name: text, checks: uniqueList(text, 1) }).strict())
-      .min(1),
-    adrs: uniqueList(z.string().regex(/^docs\/adr\/[^/]+\.md$/)),
-    compatibilityPromises: uniqueList(text, 1),
-    deepImports: z.enum(['enforced', 'inventory'])
+      .default([]),
+    adrs: uniqueList(z.string().regex(/^docs\/adr\/[^/]+\.md$/)).default([]),
+    compatibilityPromises: uniqueList(text).default([]),
+    deepImports: z.enum(['enforced', 'inventory']),
   })
   .strict()
 
@@ -43,10 +44,10 @@ export const exceptionLedgerSchema = z
           rationale: text,
           sunset: z.iso.date(),
           removalCriteria: text,
-          exactFingerprints: uniqueList(text, 1)
+          exactFingerprints: uniqueList(text, 1),
         })
-        .strict()
-    )
+        .strict(),
+    ),
   })
   .strict()
 

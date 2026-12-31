@@ -52,8 +52,8 @@ import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const DEFAULT_IFRAME_HEIGHT = 460
 const MAX_IFRAME_HEIGHT = 10000
@@ -65,9 +65,9 @@ defineProps<{
 
 const { resolvedUserInfo } = useCurrentUser()
 
-// The hosted (external) survey URL is provided per environment by cloud config.
+const remoteConfigStore = useRemoteConfigStore()
 const surveyUrl = computed(() => {
-  const base = remoteConfig.value.manager_survey_url
+  const base = remoteConfigStore.config.manager_survey_url
   if (!base) return undefined
   try {
     const url = new URL(base)
@@ -82,12 +82,12 @@ const surveyUrl = computed(() => {
 })
 
 const parsedSurveyUrl = computed(() =>
-  surveyUrl.value ? new URL(surveyUrl.value) : undefined
+  surveyUrl.value ? new URL(surveyUrl.value) : undefined,
 )
 const surveyOrigin = computed(() => parsedSurveyUrl.value?.origin)
 // filter(Boolean) tolerates a trailing slash in the configured URL.
 const surveyId = computed(() =>
-  parsedSurveyUrl.value?.pathname.split('/').filter(Boolean).pop()
+  parsedSurveyUrl.value?.pathname.split('/').filter(Boolean).pop(),
 )
 
 const status = ref<'loading' | 'ready' | 'error'>('loading')
@@ -98,7 +98,7 @@ const { start: startLoadTimeout, stop: stopLoadTimeout } = useTimeoutFn(
     if (status.value === 'loading') status.value = 'error'
   },
   SURVEY_LOAD_TIMEOUT_MS,
-  { immediate: false }
+  { immediate: false },
 )
 
 // Re-derive load state whenever the survey URL changes — e.g. cloud config or
@@ -115,7 +115,7 @@ watch(
     status.value = 'loading'
     startLoadTimeout()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const onIframeLoad = () => {

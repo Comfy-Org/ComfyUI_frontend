@@ -1,9 +1,4 @@
-const MEDIA_ROUTE =
-  /^(?:\/api)?\/(?:view|viewvideo|vhs\/viewvideo|vhs\/viewaudio|assets\/[^/?#]+\/content)(?:[?#]|$)/
-
-export function isMediaRoute(route: string): boolean {
-  return MEDIA_ROUTE.test(route)
-}
+import { isMediaRoute } from './mediaRoute'
 
 /**
  * Names the workspace on a media route, which an image or video tag loads
@@ -11,7 +6,7 @@ export function isMediaRoute(route: string): boolean {
  */
 export function scopeMediaRoute(
   route: string,
-  workspaceId: string | undefined
+  workspaceId: string | undefined,
 ): string {
   if (!workspaceId || !isMediaRoute(route)) return route
   const hashStart = route.indexOf('#')

@@ -1,54 +1,68 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
 import RadioGroup from '@comfyorg/design-system/radio-group/RadioGroup'
 import RadioGroupItem from '@comfyorg/design-system/radio-group/RadioGroupItem'
+import { computed, useId } from 'vue'
+
+import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { ControlOptions } from '@/types/simplifiedWidget'
 
 type ControlOption = {
   description: string
-  mode: ControlOptions
+  mode: ValueControlMode
   icon?: string
   text?: string
   title: string
 }
 
+const { modes } = defineProps<{
+  modes: ValueControlMode[]
+}>()
+
 const settingStore = useSettingStore()
 const radioIdPrefix = useId()
 
-const controlOptions: ControlOption[] = [
+const allControlOptions: ControlOption[] = [
   {
     mode: 'fixed',
     icon: 'icon-[lucide--pencil-off]',
     title: 'fixed',
-    description: 'fixedDesc'
+    description: 'fixedDesc',
   },
   {
     mode: 'increment',
     text: '+1',
     title: 'increment',
-    description: 'incrementDesc'
+    description: 'incrementDesc',
+  },
+  {
+    mode: 'increment-wrap',
+    icon: 'icon-[lucide--repeat]',
+    title: 'incrementWrap',
+    description: 'incrementWrapDesc',
   },
   {
     mode: 'decrement',
     text: '-1',
     title: 'decrement',
-    description: 'decrementDesc'
+    description: 'decrementDesc',
   },
   {
     mode: 'randomize',
     icon: 'icon-[lucide--shuffle]',
     title: 'randomize',
-    description: 'randomizeDesc'
-  }
+    description: 'randomizeDesc',
+  },
 ]
 
-const widgetControlMode = computed(() =>
-  settingStore.get('Comfy.WidgetControlMode')
+const controlOptions = computed(() =>
+  allControlOptions.filter((option) => modes.includes(option.mode)),
 )
 
-const controlMode = defineModel<ControlOptions>()
+const widgetControlMode = computed(() =>
+  settingStore.get('Comfy.WidgetControlMode'),
+)
+
+const controlMode = defineModel<ValueControlMode>()
 </script>
 
 <template>

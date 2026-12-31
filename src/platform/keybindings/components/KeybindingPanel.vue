@@ -99,18 +99,15 @@
 </template>
 
 <script setup lang="ts">
-import type { ComponentProps } from 'vue-component-type-helpers'
-import { computed, onMounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { RovingFocusGroup } from 'reka-ui'
-
-import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import Button from '@comfyorg/design-system/button/Button'
-import { useToast } from '@/components/ui/toast/toastStore'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import {
+  filterByQuery,
+  sortByText,
+} from '@comfyorg/design-system/lib/table/tableUtils'
+import type { TableSortDirection } from '@comfyorg/design-system/lib/table/tableUtils'
 import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
 import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import AppPagination from '@/components/common/AppPagination.vue'
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import Table from '@comfyorg/design-system/table/Table'
 import TableBody from '@comfyorg/design-system/table/TableBody'
@@ -118,18 +115,21 @@ import TableHead from '@comfyorg/design-system/table/TableHead'
 import TableHeader from '@comfyorg/design-system/table/TableHeader'
 import TableRow from '@comfyorg/design-system/table/TableRow'
 import TableSortHead from '@comfyorg/design-system/table/TableSortHead'
-import {
-  filterByQuery,
-  sortByText
-} from '@comfyorg/design-system/lib/table/tableUtils'
-import type { TableSortDirection } from '@comfyorg/design-system/lib/table/tableUtils'
-import { useEditKeybindingDialog } from '@/platform/keybindings/composables/useEditKeybindingDialog'
 import type { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { RovingFocusGroup } from 'reka-ui'
+import { computed, onMounted, ref, watch } from 'vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
+import { useI18n } from 'vue-i18n'
+
+import AppPagination from '@/components/common/AppPagination.vue'
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useEditKeybindingDialog } from '@/platform/keybindings/composables/useEditKeybindingDialog'
+import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingPresetService } from '@/platform/keybindings/presetService'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 
@@ -190,7 +190,7 @@ async function handleImportPreset() {
 const showSaveAsNew = computed(
   () =>
     keybindingStore.currentPresetName !== 'default' ||
-    keybindingStore.isCurrentPresetModified
+    keybindingStore.isCurrentPresetModified,
 )
 
 const menuEntries = computed<MenuItem[]>(() => [
@@ -199,35 +199,41 @@ const menuEntries = computed<MenuItem[]>(() => [
         {
           label: t('g.keybindingPresets.saveAsNewPreset'),
           icon: 'icon-[lucide--save]',
-          command: saveAsNewPreset
-        }
+          command: saveAsNewPreset,
+        },
       ]
     : []),
   {
     label: t('g.keybindingPresets.resetToDefault'),
     icon: 'icon-[lucide--rotate-cw]',
     command: () =>
-      presetService.switchPreset('default').then(() => refreshPresetList())
+      presetService.switchPreset('default').then(() => refreshPresetList()),
   },
   {
     label: t('g.keybindingPresets.deletePreset'),
     icon: 'icon-[lucide--trash-2]',
     disabled: keybindingStore.currentPresetName === 'default',
-    command: handleDeletePreset
+    command: handleDeletePreset,
   },
   {
     label: t('g.keybindingPresets.importPreset'),
     icon: 'icon-[lucide--file-input]',
-    command: handleImportPreset
+    command: handleImportPreset,
   },
   {
     label: t('g.keybindingPresets.exportPreset'),
     icon: 'icon-[lucide--file-output]',
-    command: () => presetService.exportPreset()
-  }
+    command: () => presetService.exportPreset(),
+  },
 ])
 
-// Keybinding table logic
+function commandLabel(commandId: string) {
+  return t(
+    `commands.${normalizeI18nKey(commandId)}.label`,
+    commandStore.getCommand(commandId)?.label ?? commandId,
+  )
+}
+
 const commandsData = computed<KeybindingCommand[]>(() => {
   return Object.values(commandStore.commands).map((command) => {
     const keybindings = keybindingStore.getKeybindingsByCommandId(command.id)
@@ -236,12 +242,9 @@ const commandsData = computed<KeybindingCommand[]>(() => {
       id: command.id,
       isModified: keybindingStore.isCommandKeybindingModified(command.id),
       keybindings,
-      label: t(
-        `commands.${normalizeI18nKey(command.id)}.label`,
-        command.label ?? command.id
-      ),
+      label: commandLabel(command.id),
       rowId: `keybinding-row-${command.id}`,
-      source: command.source
+      source: command.source,
     }
   })
 })
@@ -254,12 +257,12 @@ const filteredCommands = computed(() => {
   const filtered = filterByQuery(
     commandsData.value,
     searchQuery.value,
-    (command) => [command.id, command.label]
+    (command) => [command.id, command.label],
   )
   return sortByText(
     filtered,
     commandSortDirection.value,
-    (command) => command.label
+    (command) => command.label,
   )
 })
 const visibleCommands = computed(() => {
@@ -280,7 +283,7 @@ const currentRowTabStopId = computed({
   },
   set: (rowId: string | null) => {
     focusedRowTabStopId.value = rowId
-  }
+  },
 })
 
 const expandedCommandIds = ref<Set<string>>(new Set())
@@ -312,26 +315,26 @@ const rowMenuItems = computed<MenuItem[]>(() => {
       label: t('g.changeKeybinding'),
       icon: 'icon-[lucide--pencil]',
       disabled: !hasBindings,
-      command: () => changeKeybinding(target)
+      command: () => changeKeybinding(target),
     },
     {
       label: t('g.addNewKeybinding'),
       icon: 'icon-[lucide--plus]',
-      command: () => addKeybinding(target)
+      command: () => addKeybinding(target),
     },
     { separator: true },
     {
       label: t('g.resetToDefault'),
       icon: 'icon-[lucide--rotate-ccw]',
       disabled: !target.isModified,
-      command: () => resetKeybinding(target)
+      command: () => resetKeybinding(target),
     },
     {
       label: t('g.removeKeybinding'),
       icon: 'icon-[lucide--trash-2]',
       disabled: !hasBindings,
-      command: () => handleRemoveKeybindingFromMenu(target)
-    }
+      command: () => handleRemoveKeybindingFromMenu(target),
+    },
   ]
 })
 
@@ -341,7 +344,7 @@ function editKeybinding(command: KeybindingCommand, binding: KeybindingImpl) {
     commandLabel: command.label,
     currentCombo: binding.combo,
     mode: 'edit',
-    existingBinding: binding
+    existingBinding: binding,
   })
 }
 
@@ -350,7 +353,7 @@ function addKeybinding(command: KeybindingCommand) {
     commandId: command.id,
     commandLabel: command.label,
     currentCombo: null,
-    mode: 'add'
+    mode: 'add',
   })
 }
 
@@ -387,7 +390,7 @@ function restoreRowFocus(event: Event) {
 
 async function removeSingleKeybinding(
   command: KeybindingCommand,
-  index: number
+  index: number,
 ) {
   const binding = command.keybindings[index]
   if (binding) {
@@ -415,8 +418,8 @@ function handleRemoveAllKeybindings(command: KeybindingCommand) {
         } finally {
           dialogStore.closeDialog(dialog)
         }
-      }
-    }
+      },
+    },
   })
 }
 
@@ -437,12 +440,22 @@ function changeKeybinding(command: KeybindingCommand) {
 }
 
 async function resetKeybinding(command: KeybindingCommand) {
-  if (keybindingStore.resetKeybindingForCommand(command.id)) {
+  const reset = keybindingStore.resetKeybindingForCommand(command.id)
+  if (!reset.ok) {
+    toast.error(
+      t('g.keybindingResetConflict', {
+        key: reset.conflict.incoming.combo.toString(),
+        command: commandLabel(reset.conflict.existing.commandId),
+      }),
+    )
+    return
+  }
+  if (reset.changed) {
     expandedCommandIds.value.delete(command.id)
     await keybindingService.persistUserKeybindings()
   } else {
     console.warn(
-      `No changes made when resetting keybinding for command: ${command.id}`
+      `No changes made when resetting keybinding for command: ${command.id}`,
     )
   }
 }
@@ -450,10 +463,10 @@ async function resetKeybinding(command: KeybindingCommand) {
 function resetAllKeybindings() {
   const dialog = showConfirmDialog({
     headerProps: {
-      title: t('g.resetAllKeybindingsTitle')
+      title: t('g.resetAllKeybindingsTitle'),
     },
     props: {
-      promptText: t('g.resetAllKeybindingsMessage')
+      promptText: t('g.resetAllKeybindingsMessage'),
     },
     footerProps: {
       cancelText: t('g.cancel'),
@@ -471,10 +484,10 @@ function resetAllKeybindings() {
         }
         toast.info(t('g.info'), {
           description: t('g.allKeybindingsReset'),
-          duration: 3000
+          duration: 3000,
         })
-      }
-    }
+      },
+    },
   })
 }
 </script>

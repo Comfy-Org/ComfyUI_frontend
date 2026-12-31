@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DragAndScale,
   LGraph,
-  LGraphCanvas
+  LGraphCanvas,
 } from '@/lib/litegraph/src/litegraph'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
@@ -14,7 +14,7 @@ describe('DragAndScale viewport size cache', () => {
 
   it('does not cache an unusable viewport size', () => {
     const ds = new DragAndScale(
-      createTestCanvasElement({ width: 800, height: 600 })
+      createTestCanvasElement({ width: 800, height: 600 }),
     )
 
     ds.setViewportSize(0, 0)
@@ -37,7 +37,7 @@ describe('DragAndScale viewport size cache', () => {
     const element = createTestCanvasElement({ width: 800, height: 600 })
     const canvas = new LGraphCanvas(element, new LGraph(), {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
     canvas.ds.setViewportSize(800, 600)
 
@@ -52,13 +52,13 @@ describe('DragAndScale anchored zoom', () => {
     { requested: 8, expected: 4 },
     { requested: 0.01, expected: 0.25 },
     { requested: 1.005, expected: 1 },
-    { requested: 1.02, expected: 1.02 }
+    { requested: 1.02, expected: 1.02 },
   ])(
     'clamps or snaps $requested to $expected without moving the anchor',
     ({ requested, expected }) => {
       const element = createTestCanvasElement({ cssSize: [800, 600] })
       vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(13, 29, 800, 600)
+        new DOMRect(13, 29, 800, 600),
       )
       const ds = new DragAndScale(element)
       ds.min_scale = 0.25
@@ -75,6 +75,6 @@ describe('DragAndScale anchored zoom', () => {
       ds.changeScale(2, [313, 229])
       expect(ds.offset[0]).toBeCloseTo(17, 5)
       expect(ds.offset[1]).toBeCloseTo(-9, 5)
-    }
+    },
   )
 })

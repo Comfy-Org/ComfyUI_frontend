@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { BAD_DO_NOT_DO_THIS_LegacyApiHelper } from '@e2e/fixtures/helpers/BAD_DO_NOT_DO_THIS_LegacyApiHelper'
 
@@ -14,7 +14,7 @@ test(
     await test.step('Disconnect an input by assigning null', async () => {
       const disconnected = await legacyApi.disconnectInputByAssigningNull(
         'KSampler',
-        0
+        0,
       )
 
       expect(disconnected).toBe(true)
@@ -23,23 +23,23 @@ test(
     await test.step('Disconnect one output link with splice', async () => {
       const topology = await legacyApi.spliceOutputLinks(
         'CheckpointLoaderSimple',
-        1
+        1,
       )
 
       expect(topology).toEqual({
         removed: true,
         retained: true,
-        viewSynchronized: true
+        viewSynchronized: true,
       })
     })
 
     await test.step('Disconnect all output links by assigning an empty array', async () => {
       const disconnected = await legacyApi.replaceOutputLinksWithEmptyArray(
         'CheckpointLoaderSimple',
-        2
+        2,
       )
 
       expect(disconnected).toBe(true)
     })
-  }
+  },
 )

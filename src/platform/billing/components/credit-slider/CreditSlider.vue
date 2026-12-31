@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import { getStopDiscountedMonthlyUsd } from '@comfyorg/account-ui/billing/catalog'
+import Slider from '@comfyorg/design-system/slider/Slider'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import type { HTMLAttributes } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Slider from '@comfyorg/design-system/slider/Slider'
-import { getStopDiscountedMonthlyUsd } from '@comfyorg/account-ui/billing/catalog'
 import {
   DEFAULT_TEAM_PLAN_STOP_INDEX,
-  TEAM_PLAN_CREDIT_STOPS
+  TEAM_PLAN_CREDIT_STOPS,
 } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { CreditStop } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 
@@ -18,7 +17,7 @@ const {
   class: rootClass,
   stops = TEAM_PLAN_CREDIT_STOPS,
   defaultStopIndex = DEFAULT_TEAM_PLAN_STOP_INDEX,
-  cycle = 'yearly'
+  cycle = 'yearly',
 } = defineProps<{
   disabled?: boolean
   class?: HTMLAttributes['class']
@@ -54,7 +53,7 @@ const emit = defineEmits<{
  * `defaultStopIndex`, so the displayed stop is still correct.
  */
 const usd = defineModel<number>({
-  default: TEAM_PLAN_CREDIT_STOPS[DEFAULT_TEAM_PLAN_STOP_INDEX].usd
+  default: TEAM_PLAN_CREDIT_STOPS[DEFAULT_TEAM_PLAN_STOP_INDEX].usd,
 })
 
 const selectedIndex = computed(() => {
@@ -76,10 +75,10 @@ const current = computed<CreditStop>(() => stops[selectedIndex.value])
 const effectiveDiscountPercent = computed(() =>
   cycle === 'monthly'
     ? current.value.discountPercentYearly / 2
-    : current.value.discountPercentYearly
+    : current.value.discountPercentYearly,
 )
 const discountedMonthly = computed(() =>
-  getStopDiscountedMonthlyUsd(current.value, cycle)
+  getStopDiscountedMonthlyUsd(current.value, cycle),
 )
 const saveAmount = computed(() => current.value.usd - discountedMonthly.value)
 const hasDiscount = computed(() => effectiveDiscountPercent.value > 0)
@@ -87,7 +86,7 @@ const hasDiscount = computed(() => effectiveDiscountPercent.value > 0)
 const displayMonthly = computed(() => Math.round(discountedMonthly.value))
 const displayOriginal = computed(() => Math.round(current.value.usd))
 const displayBilledYearly = computed(
-  () => current.value.periodChargeUsd?.yearly ?? displayMonthly.value * 12
+  () => current.value.periodChargeUsd?.yearly ?? displayMonthly.value * 12,
 )
 
 /**
@@ -102,7 +101,7 @@ const sliderModel = computed<number[]>({
     if (!stop) return
     usd.value = stop.usd
     emit('change', { index, usd: stop.usd, credits: stop.credits })
-  }
+  },
 })
 
 const lastIndex = computed(() => Math.max(stops.length - 1, 0))
@@ -111,7 +110,7 @@ const formatUsd = (value: number) => `$${value.toLocaleString('en-US')}`
 const formatCreditsCompact = (value: number) =>
   new Intl.NumberFormat('en-US', {
     notation: 'compact',
-    maximumFractionDigits: 1
+    maximumFractionDigits: 1,
   }).format(value)
 
 const { t } = useI18n()
@@ -155,7 +154,7 @@ const { t } = useI18n()
           {{
             t('subscription.creditSliderSave', {
               percent: effectiveDiscountPercent,
-              amount: formatUsd(saveAmount)
+              amount: formatUsd(saveAmount),
             })
           }}
         </span>
@@ -168,7 +167,7 @@ const { t } = useI18n()
           cycle === 'monthly'
             ? t('subscription.billedMonthly')
             : t('subscription.billedYearly', {
-                total: formatUsd(displayBilledYearly)
+                total: formatUsd(displayBilledYearly),
               })
         }}
       </p>
@@ -199,7 +198,7 @@ const { t } = useI18n()
             'flex items-center gap-1 text-xs tabular-nums',
             i === selectedIndex
               ? 'font-semibold text-foreground'
-              : 'text-muted-foreground'
+              : 'text-muted-foreground',
           )
         "
       >
@@ -207,7 +206,7 @@ const { t } = useI18n()
           :class="
             cn(
               'icon-[lucide--coins] size-3',
-              i === selectedIndex ? 'bg-credit' : 'bg-muted-foreground'
+              i === selectedIndex ? 'bg-credit' : 'bg-muted-foreground',
             )
           "
           aria-hidden="true"

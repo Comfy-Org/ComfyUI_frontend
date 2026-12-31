@@ -4,11 +4,11 @@ import type { ZodSafeParseResult } from 'zod'
 import {
   PASSWORD_RULES,
   createAuthSchemas,
-  passwordRuleChecks
+  passwordRuleChecks,
 } from './signInSchemas'
 
 const { signInSchema, signUpSchema, updatePasswordSchema } = createAuthSchemas(
-  (key) => key
+  (key) => key,
 )
 
 const VALID_PASSWORD = 'Password1!'
@@ -17,7 +17,7 @@ const signUpValues = (overrides: Partial<Record<string, string>> = {}) => ({
   email: 'user@example.com',
   password: VALID_PASSWORD,
   confirmPassword: VALID_PASSWORD,
-  ...overrides
+  ...overrides,
 })
 
 const errorAt = (result: ZodSafeParseResult<unknown>, path: string) =>
@@ -29,23 +29,23 @@ describe('signInSchema', () => {
   it('accepts an email and any non-empty password', () => {
     expect(
       signInSchema.safeParse({ email: 'a@b.co', password: 'x' }).success,
-      'sign-in must not apply the sign-up complexity rules, or accounts created before those rules can never log in'
+      'sign-in must not apply the sign-up complexity rules, or accounts created before those rules can never log in',
     ).toBe(true)
   })
 
   it.for([
     ['missing @', 'nope'],
     ['missing domain', 'user@'],
-    ['empty', '']
+    ['empty', ''],
   ])('rejects %s as an email', ([, email]) => {
     expect(
-      signInSchema.safeParse({ email, password: VALID_PASSWORD }).success
+      signInSchema.safeParse({ email, password: VALID_PASSWORD }).success,
     ).toBe(false)
   })
 
   it('rejects an empty password', () => {
     expect(
-      signInSchema.safeParse({ email: 'a@b.co', password: '' }).success
+      signInSchema.safeParse({ email: 'a@b.co', password: '' }).success,
     ).toBe(false)
   })
 })
@@ -55,15 +55,15 @@ describe('signUpSchema password length boundaries', () => {
     ['7 chars is too short', 'Pas1!aa', false],
     ['8 chars is the minimum', 'Pass1!aa', true],
     ['32 chars is the maximum', `Pass1!${'a'.repeat(26)}`, true],
-    ['33 chars is too long', `Pass1!${'a'.repeat(27)}`, false]
+    ['33 chars is too long', `Pass1!${'a'.repeat(27)}`, false],
   ] as const)('%s', ([, password, expected]) => {
     const result = signUpSchema.safeParse(
-      signUpValues({ password, confirmPassword: password })
+      signUpValues({ password, confirmPassword: password }),
     )
 
     expect(
       result.success,
-      'these are the inclusive edges of the 8..32 rule, so a bound that slips by one shows up here and nowhere else'
+      'these are the inclusive edges of the 8..32 rule, so a bound that slips by one shows up here and nowhere else',
     ).toBe(expected)
   })
 })
@@ -73,10 +73,10 @@ describe('signUpSchema character classes', () => {
     ['uppercase', 'password1!'],
     ['lowercase', 'PASSWORD1!'],
     ['number', 'Password!!'],
-    ['special', 'Password12']
+    ['special', 'Password12'],
   ])('requires at least one %s character', ([, password]) => {
     const result = signUpSchema.safeParse(
-      signUpValues({ password, confirmPassword: password })
+      signUpValues({ password, confirmPassword: password }),
     )
 
     expect(result.success).toBe(false)
@@ -91,20 +91,20 @@ describe('signUpSchema character classes', () => {
 describe('signUpSchema confirmPassword', () => {
   it('reports a mismatch against the confirmPassword field', () => {
     const result = signUpSchema.safeParse(
-      signUpValues({ confirmPassword: 'Password2!' })
+      signUpValues({ confirmPassword: 'Password2!' }),
     )
 
     expect(result.success).toBe(false)
     expect(
       errorAt(result, 'confirmPassword'),
-      'the refine must target confirmPassword, or the error renders under the wrong input'
+      'the refine must target confirmPassword, or the error renders under the wrong input',
     ).toBeDefined()
     expect(errorAt(result, 'password')).toBeUndefined()
   })
 
   it('rejects an empty confirmPassword', () => {
     expect(
-      signUpSchema.safeParse(signUpValues({ confirmPassword: '' })).success
+      signUpSchema.safeParse(signUpValues({ confirmPassword: '' })).success,
     ).toBe(false)
   })
 })
@@ -114,8 +114,8 @@ describe('updatePasswordSchema', () => {
     expect(
       updatePasswordSchema.safeParse({
         password: VALID_PASSWORD,
-        confirmPassword: VALID_PASSWORD
-      }).success
+        confirmPassword: VALID_PASSWORD,
+      }).success,
     ).toBe(true)
   })
 
@@ -123,15 +123,15 @@ describe('updatePasswordSchema', () => {
     expect(
       updatePasswordSchema.safeParse({
         password: 'password',
-        confirmPassword: 'password'
-      }).success
+        confirmPassword: 'password',
+      }).success,
     ).toBe(false)
   })
 
   it('reports a mismatch against the confirmPassword field', () => {
     const result = updatePasswordSchema.safeParse({
       password: VALID_PASSWORD,
-      confirmPassword: 'Password2!'
+      confirmPassword: 'Password2!',
     })
 
     expect(result.success).toBe(false)
@@ -148,7 +148,7 @@ describe('createAuthSchemas message wiring', () => {
     })
 
     const result = schema.safeParse(
-      signUpValues({ password: 'short', confirmPassword: 'short' })
+      signUpValues({ password: 'short', confirmPassword: 'short' }),
     )
 
     expect(result.success).toBe(false)
@@ -156,12 +156,12 @@ describe('createAuthSchemas message wiring', () => {
       seen.some(
         ([key, params]) =>
           key === 'validation.minLength' &&
-          (params as Record<string, unknown>).length === 8
+          (params as Record<string, unknown>).length === 8,
       ),
-      'the 8-char minimum must reach the translator as a param, not be baked into copy'
+      'the 8-char minimum must reach the translator as a param, not be baked into copy',
     ).toBe(true)
     expect(
-      result.success ? [] : result.error.issues.map((issue) => issue.message)
+      result.success ? [] : result.error.issues.map((issue) => issue.message),
     ).toContain('msg:validation.minLength')
   })
 })
@@ -169,11 +169,11 @@ describe('createAuthSchemas message wiring', () => {
 describe('passwordRuleChecks', () => {
   it('passes every rule for a password the schema accepts', () => {
     expect(Object.values(passwordRuleChecks(VALID_PASSWORD))).not.toContain(
-      false
+      false,
     )
     expect(
       signUpSchema.safeParse(signUpValues()).success,
-      'the checklist and the schema must agree on what a valid password is'
+      'the checklist and the schema must agree on what a valid password is',
     ).toBe(true)
   })
 
@@ -183,20 +183,20 @@ describe('passwordRuleChecks', () => {
     ['no lowercase', 'PASSWORD1!', 'lowercase'],
     ['no number', 'Password!!', 'number'],
     ['no special', 'Password11', 'special'],
-    ['too long', `${'A'.repeat(31)}a1!`, 'length']
+    ['too long', `${'A'.repeat(31)}a1!`, 'length'],
   ] as const)('reports %s as failing only its rule', ([, password, rule]) => {
     const checks = passwordRuleChecks(password)
     expect(checks[rule]).toBe(false)
     expect(
       Object.entries(checks)
         .filter(([, ok]) => !ok)
-        .map(([name]) => name)
+        .map(([name]) => name),
     ).toEqual([rule])
     expect(
       signUpSchema.safeParse(
-        signUpValues({ password, confirmPassword: password })
+        signUpValues({ password, confirmPassword: password }),
       ).success,
-      'a password failing any checklist rule must fail the schema too'
+      'a password failing any checklist rule must fail the schema too',
     ).toBe(false)
   })
 

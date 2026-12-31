@@ -1,9 +1,9 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { fromAny } from '@total-typescript/shoehorn'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
 
 function createConnectedGraph() {
   const graph = new LGraph()
@@ -37,7 +37,7 @@ describe('NodeOutputSlot deprecated links getter', () => {
 
     expect(onWarning).toHaveBeenCalledWith(
       expect.stringContaining('output.links is deprecated'),
-      undefined
+      undefined,
     )
   })
 
@@ -60,7 +60,7 @@ describe('NodeOutputSlot deprecated links getter', () => {
 
     const output = source.outputs[0]
     expect(output).toBeInstanceOf(NodeOutputSlot)
-    if (!(output instanceof NodeOutputSlot)) throw new Error('Expected slot')
+    assert.instanceOf(output, NodeOutputSlot, 'Expected slot')
     expect(output.toJSON().links).toBeNull()
   })
 
@@ -92,7 +92,7 @@ describe('NodeOutputSlot deprecated links getter', () => {
     }).not.toThrow()
     expect(onWarning).toHaveBeenCalledWith(
       expect.stringContaining('Assignment to output.links is deprecated'),
-      undefined
+      undefined,
     )
     expect(source.outputs[0].links).toBeNull()
   })
@@ -107,7 +107,7 @@ describe('NodeOutputSlot deprecated links getter', () => {
 
     const slot = source.outputs[0]
     const links = slot.links
-    if (!links) throw new Error('Expected connected output links')
+    assert.exists(links, 'Expected connected output links')
     expect(links).toEqual([first.id, second.id])
     expect(links.pop()).toBe(second.id)
     expect(secondTarget.inputs[0].link).toBeNull()
@@ -144,7 +144,7 @@ describe('NodeOutputSlot deprecated links getter', () => {
     const attached = source.outputs[0]
     const detached = new NodeOutputSlot(
       { name: attached.name, type: attached.type },
-      source
+      source,
     )
     const link = source.connect(0, target, 0)!
 
@@ -163,8 +163,8 @@ describe('NodeOutputSlot construction', () => {
       () =>
         new NodeOutputSlot(
           fromAny({ name: 'out', type: 'INT', index: 7, linkIds: [3] }),
-          node
-        )
+          node,
+        ),
     ).not.toThrow()
   })
 
@@ -172,7 +172,7 @@ describe('NodeOutputSlot construction', () => {
     const node = new LGraphNode('Host')
     const slot = new NodeOutputSlot(
       fromAny({ name: 'out', type: 'INT', links: [] }),
-      node
+      node,
     )
 
     expect(slot.toJSON().links).toEqual([])

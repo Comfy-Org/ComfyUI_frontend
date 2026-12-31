@@ -35,7 +35,7 @@ interface GtagFunction {
     command: 'get',
     targetId: string,
     fieldName: TField,
-    callback: (value: GtagGetFieldValueMap[TField]) => void
+    callback: (value: GtagGetFieldValueMap[TField]) => void,
   ): void
   (...args: unknown[]): void
 }
@@ -56,6 +56,7 @@ interface SyftDataClient {
   q?: unknown[][]
   fi?: SyftDataPendingFetch[]
   fetchID?: (...args: unknown[]) => Promise<unknown>
+  options?: { autoTrackEnabled?: boolean; trackOutboundLinks?: boolean }
 }
 
 /** Installed by the Syft UMD instead of SyftDataClient when telemetry is opted out */
@@ -64,6 +65,16 @@ interface SyftDisabledClient {
 }
 
 interface Window {
+  __SHARE_SNAPSHOT__?: {
+    status: 'loading' | 'shown' | 'done'
+    shareId?: string
+    graphLoaded?: boolean
+    managed?: boolean
+    admission?: Promise<Response>
+    view?: { scale: number; offset: [number, number] }
+    viewport?: [number, number]
+    release?: () => void
+  }
   __CONFIG__?: {
     gtm_container_id?: string
     ga_measurement_id?: string
@@ -101,7 +112,11 @@ interface Window {
   dataLayer?: Array<Record<string, unknown>>
   gtag?: GtagFunction
   syft?: SyftDataClient | SyftDisabledClient
-  syftc?: { sourceId?: string; enabled?: boolean }
+  syftc?: {
+    sourceId?: string
+    enabled?: boolean
+    trackOutboundLinks?: boolean
+  }
   ire_o?: string
   ire?: ImpactQueueFunction
   rewardful?: RewardfulQueueFunction

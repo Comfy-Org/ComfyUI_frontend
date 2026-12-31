@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createMockCanvasPointerEvent,
-  createMockCanvasRenderingContext2D
+  createMockCanvasRenderingContext2D,
 } from '@/utils/__tests__/canvasTestUtils'
 
 function createCanvas(
@@ -11,8 +11,8 @@ function createCanvas(
     left: 0,
     top: 0,
     width: 800,
-    height: 600
-  }
+    height: 600,
+  },
 ) {
   const parent = document.createElement('div')
   const element = document.createElement('canvas')
@@ -25,42 +25,27 @@ function createCanvas(
   parent.append(element)
 
   const canvas = new LGraphCanvas(element, new LGraph(), {
-    skip_render: true
+    skip_render: true,
   })
   return { canvas, element, parent }
 }
 
 describe('LGraphCanvas.prompt', () => {
-  it('appends the dialog beside its canvas without an active canvas', () => {
-    Reflect.deleteProperty(LGraphCanvas, 'active_canvas')
-    const { canvas, parent } = createCanvas()
-    const dialog = canvas.prompt(
-      'Rename Slot',
-      'slot',
-      vi.fn(),
-      createMockCanvasPointerEvent(0, 0, { clientX: 10, clientY: 20 })
-    )
-
-    expect(LGraphCanvas.active_canvas).toBeUndefined()
-    expect(dialog.parentElement).toBe(parent)
-  })
-
   it('uses the invoked canvas when another canvas is active', () => {
     const owner = createCanvas({
       left: 100,
       top: 200,
       width: 800,
-      height: 600
+      height: 600,
     })
     const active = createCanvas()
     owner.canvas.ds.scale = 2
-    LGraphCanvas.active_canvas = active.canvas
 
     const dialog = owner.canvas.prompt(
       'Rename Slot',
       'slot',
       vi.fn(),
-      createMockCanvasPointerEvent(0, 0, { clientX: 150, clientY: 260 })
+      createMockCanvasPointerEvent(0, 0, { clientX: 150, clientY: 260 }),
     )
 
     expect(dialog.parentElement).toBe(owner.parent)
@@ -74,13 +59,12 @@ describe('LGraphCanvas.prompt', () => {
     vi.useFakeTimers()
     const owner = createCanvas()
     const active = createCanvas()
-    LGraphCanvas.active_canvas = active.canvas
 
     const dialog = owner.canvas.prompt(
       'Rename Slot',
       'slot',
       vi.fn(),
-      createMockCanvasPointerEvent(0, 0)
+      createMockCanvasPointerEvent(0, 0),
     )
     vi.advanceTimersByTime(267)
 
@@ -91,4 +75,36 @@ describe('LGraphCanvas.prompt', () => {
     expect(dialog.parentElement).toBeNull()
     vi.useRealTimers()
   })
+})
+
+describe('LGraphCanvas.showSearchBox', () => {
+  it.for([
+    { direction: 'input', selector: '.slot_in_type_filter' },
+    { direction: 'output', selector: '.slot_out_type_filter' },
+  ])(
+    'shows markup in an $direction slot type as plain text',
+    ({ selector }) => {
+      const slotType = '<b>x</b>'
+      const { search_filter_enabled, slot_types_in, slot_types_out } = LiteGraph
+      onTestFinished(() => {
+        Object.assign(LiteGraph, {
+          search_filter_enabled,
+          slot_types_in,
+          slot_types_out,
+        })
+      })
+      LiteGraph.search_filter_enabled = true
+      LiteGraph.slot_types_in = [slotType]
+      LiteGraph.slot_types_out = [slotType]
+
+      const { canvas } = createCanvas()
+      const dialog = canvas.showSearchBox(null)
+      onTestFinished(() => canvas.search_box?.close())
+
+      const filter = dialog.querySelector<HTMLSelectElement>(selector)
+      const option = filter?.options[1]
+      expect(option?.textContent).toBe(slotType)
+      expect(option?.childElementCount).toBe(0)
+    },
+  )
 })

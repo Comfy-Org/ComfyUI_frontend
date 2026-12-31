@@ -9,7 +9,7 @@ export function codeForHttpStatus(
   response: Pick<
     BillingHttpResponse,
     'httpStatus' | 'authenticationRetrySkipped' | 'authenticationNotRenewable'
-  >
+  >,
 ): BillingErrorCode {
   const status = response.httpStatus
   // A 401 the transport re-minted and retried is a real refusal. One it had

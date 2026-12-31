@@ -3,8 +3,8 @@
 Opt-in suite for the shared web session (`unified_web_session`, TDD section 17,
 FE-2906). It never runs in the default `playwright.config.ts` run or in CI; it
 runs only through `playwright.session.config.ts` against the test environment
-(testcloud). The web session backend is not on staging yet; point the variables
-at staging instead once it is. Any non-production `comfy.org` origin works.
+(testcloud). Use a non-production `comfy.org` origin that is on the test
+environment's trusted-origin list.
 
 - Cloud (`testcloud.comfy.org`) and platform are the real test deployments, so
   the cross-origin calls and the cookie are real.
@@ -89,15 +89,15 @@ pnpm exec playwright test --config playwright.session.config.ts --project=sessio
 pnpm exec playwright show-report playwright-report/session
 ```
 
-`HARNESS-01` is the one runnable test today. It loads the website on its
+`HARNESS-01` loads the website on its
 `comfy.org` name from the local upstream, checks that a request from it to Cloud
 carries that name as `Origin`, signs in on Cloud with the flag off and checks
 that the Firebase recorder saw the sign-in.
 
 ## Test ids
 
-Every other row is a definition-level `test.fixme` with no body, so it skips
-before any fixture runs. Its `blocked-by` annotation names the tickets and
+Each remaining placeholder uses `test.fixme` without a body and skips
+before any fixture runs. Each `blocked-by` annotation names the tickets and
 backend slices it waits for. Write the steps against the API contract in TDD
 section 9 and turn it into a `test` once the blockers are live on testcloud.
 Ids are stable; keep them.
@@ -105,8 +105,11 @@ Ids are stable; keep them.
 - `E2E-01`..`E2E-09`: the section 17 end-to-end rows, including flag off.
 - `FS-xx`: the failure sequences, numbered in TDD order. FS-03, FS-04, FS-05,
   FS-16 and FS-17 are backend-only and are not listed here.
-- `SS1`..`SS6`, `SO1`..`SO6`: the Milestone 2 billing-web handoff cases on the
+- `SS1`..`SS6`, `SO1`..`SO5`: the Milestone 2 billing-web handoff cases on the
   shared session.
+- [SO6](../../../apps/billing-web/e2e/entry.spec.ts) runs in billing-web Chromium CI.
+  It checks a malformed workspace link against a signed-out control with a mocked
+  Cloud session. It needs no testcloud account.
 
 Helpers: `tab.firebaseCalls` and `tab.sessionCalls` record requests per tab
 (`expectNone(label)` once the tab has settled), `tab.sockets.waitForSocket()` and

@@ -4,7 +4,8 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader'
 import type {
   AnimationItem,
   AnimationManagerInterface,
-  EventManagerInterface
+  EventManagerInterface,
+  ModelAnimationState,
 } from './interfaces'
 
 export class AnimationManager implements AnimationManagerInterface {
@@ -15,6 +16,7 @@ export class AnimationManager implements AnimationManagerInterface {
   isAnimationPlaying: boolean = false
   animationSpeed: number = 1.0
 
+  private poseApplied = false
   private eventManager: EventManagerInterface
 
   constructor(eventManager: EventManagerInterface) {
@@ -35,18 +37,20 @@ export class AnimationManager implements AnimationManagerInterface {
     this.selectedAnimationIndex = 0
     this.isAnimationPlaying = false
     this.animationSpeed = 1.0
+    this.poseApplied = false
 
     this.eventManager.emitEvent('animationListChange', [])
   }
 
   setupModelAnimations(
     model: THREE.Object3D,
-    originalModel: THREE.Object3D | THREE.BufferGeometry | GLTF | null
+    originalModel: THREE.Object3D | THREE.BufferGeometry | GLTF | null,
   ): void {
     if (this.currentAnimation) {
       this.currentAnimation.stopAllAction()
       this.animationActions = []
     }
+    this.poseApplied = false
 
     let animations: THREE.AnimationClip[] = []
     if (model.animations.length > 0) {
@@ -80,7 +84,7 @@ export class AnimationManager implements AnimationManagerInterface {
     if (this.animationClips.length > 0) {
       updatedAnimationList = this.animationClips.map((clip, index) => ({
         name: clip.name || `Animation ${index + 1}`,
-        index
+        index,
       }))
     }
 
@@ -105,8 +109,10 @@ export class AnimationManager implements AnimationManagerInterface {
     })
     this.currentAnimation.stopAllAction()
     this.animationActions = []
+    this.poseApplied = false
 
     this.selectedAnimationIndex = index
+    this.eventManager.emitEvent('animationSelectionChange', index)
     const clip = this.animationClips[index]
 
     const action = this.currentAnimation.clipAction(clip)
@@ -126,11 +132,10 @@ export class AnimationManager implements AnimationManagerInterface {
 
     this.animationActions = [action]
 
-    // Emit initial progress to set duration
     this.eventManager.emitEvent('animationProgressChange', {
       progress: 0,
       currentTime: 0,
-      duration: clip.duration
+      duration: clip.duration,
     })
   }
 
@@ -157,6 +162,7 @@ export class AnimationManager implements AnimationManagerInterface {
   update(delta: number): void {
     if (this.currentAnimation && this.isAnimationPlaying) {
       this.currentAnimation.update(delta)
+      this.poseApplied = this.animationActions.length > 0
 
       if (this.animationActions.length > 0) {
         const action = this.animationActions[0]
@@ -165,7 +171,7 @@ export class AnimationManager implements AnimationManagerInterface {
         this.eventManager.emitEvent('animationProgressChange', {
           progress,
           currentTime: action.time,
-          duration: clip.duration
+          duration: clip.duration,
         })
       }
     }
@@ -186,7 +192,6 @@ export class AnimationManager implements AnimationManagerInterface {
     const duration = this.getAnimationDuration()
     const clampedTime = Math.max(0, Math.min(time, duration))
 
-    // Temporarily unpause to allow time update, then restore
     const wasPaused = this.animationActions.map((action) => action.paused)
     this.animationActions.forEach((action) => {
       action.paused = false
@@ -194,11 +199,10 @@ export class AnimationManager implements AnimationManagerInterface {
     })
 
     if (this.currentAnimation) {
-      this.currentAnimation.setTime(clampedTime)
       this.currentAnimation.update(0)
+      this.poseApplied = true
     }
 
-    // Restore paused state
     this.animationActions.forEach((action, i) => {
       action.paused = wasPaused[i]
     })
@@ -206,8 +210,13 @@ export class AnimationManager implements AnimationManagerInterface {
     this.eventManager.emitEvent('animationProgressChange', {
       progress: (clampedTime / duration) * 100,
       currentTime: clampedTime,
-      duration
+      duration,
     })
+  }
+
+  getAppliedAnimation(): ModelAnimationState | null {
+    if (!this.poseApplied || this.animationActions.length === 0) return null
+    return { clip: this.selectedAnimationIndex, time: this.getAnimationTime() }
   }
 
   reset(): void {}

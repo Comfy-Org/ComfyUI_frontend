@@ -1,13 +1,18 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import {
+  safeLocalStorage,
+  safeSessionStorage,
+} from '@/base/storage/safeStorage'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { startDesktopHostSession } from '@/platform/auth/desktopHost/desktopHostSession'
 import type {
   FailedSignIn,
-  LocalWebAuthEnvironment
+  LocalWebAuthEnvironment,
 } from '@/platform/auth/localWeb/localWebAuthBridge'
 import { createLocalWebAuthBridge } from '@/platform/auth/localWeb/localWebAuthBridge'
 import { createStorageTokenStore } from '@/platform/auth/localWeb/localWebTokenStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 /**
  * Hosts whose origin Cloud allows to read `/oauth/token` responses. `[::1]` is
@@ -15,7 +20,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
  */
 const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set([
   '127.0.0.1',
-  'localhost'
+  'localhost',
 ])
 
 const REFRESH_LOCK_NAME = 'Comfy.LocalWebSignIn.Refresh'
@@ -25,7 +30,7 @@ function reportSignInFailure(failure: FailedSignIn): void {
   reportError(new Error(`local web sign-in failed: ${failure.reason}`), {
     errorType: 'local_web_sign_in_failed',
     surface: 'auth',
-    context: { reason: failure.reason, oauthError: failure.error }
+    context: { reason: failure.reason, oauthError: failure.error },
   })
 }
 
@@ -40,26 +45,15 @@ interface SignInFailureNotices {
 
 function browserEnvironment({
   onPopupBlocked,
-  onSignInFailed
+  onSignInFailed,
 }: SignInFailureNotices): LocalWebAuthEnvironment {
   return {
     issuer: getComfyCloudBaseUrl(),
     pageUrl: () => window.location.href,
     replaceUrl: (url) =>
       window.history.replaceState(window.history.state, '', url),
-    sessionStorage: {
-      getItem: (key) => window.sessionStorage.getItem(key),
-      setItem: (key, value) => window.sessionStorage.setItem(key, value),
-      removeItem: (key) => window.sessionStorage.removeItem(key)
-    },
-    tokens: createStorageTokenStore(
-      {
-        getItem: (key) => window.localStorage.getItem(key),
-        setItem: (key, value) => window.localStorage.setItem(key, value),
-        removeItem: (key) => window.localStorage.removeItem(key)
-      },
-      window
-    ),
+    tabStorage: safeSessionStorage.asStorage(),
+    tokens: createStorageTokenStore(safeLocalStorage.asStorage(), window),
     withRefreshLock: withOriginLock,
     fetchImpl: (input, init) => fetch(input, init),
     now: () => Date.now(),
@@ -73,7 +67,7 @@ function browserEnvironment({
       reportSignInFailure(failure)
       if (failure.reason === 'popup-blocked') onPopupBlocked()
       else onSignInFailed()
-    }
+    },
   }
 }
 
@@ -89,7 +83,7 @@ export type LocalWebSessionStart = 'off' | 'started' | 'sign-in-failed'
  */
 export async function startLocalWebSession(
   notices: SignInFailureNotices,
-  env: LocalWebAuthEnvironment = browserEnvironment(notices)
+  env: LocalWebAuthEnvironment = browserEnvironment(notices),
 ): Promise<LocalWebSessionStart> {
   if (!useFeatureFlags().flags.localWebSsoEnabled) return 'off'
   if (!LOOPBACK_HOSTNAMES.has(new URL(env.pageUrl()).hostname)) return 'off'

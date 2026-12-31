@@ -7,8 +7,8 @@ describe('hasAccessServiceToken', () => {
     expect(
       hasAccessServiceToken({
         DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access',
-        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret'
-      })
+        DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret',
+      }),
     ).toBe(true)
   })
 
@@ -16,12 +16,12 @@ describe('hasAccessServiceToken', () => {
     { label: 'an empty environment', env: {} },
     {
       label: 'a client id alone',
-      env: { DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access' }
+      env: { DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access' },
     },
     {
       label: 'a client secret alone',
-      env: { DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret' }
-    }
+      env: { DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret' },
+    },
   ])('reports no token for $label', ({ env }) => {
     expect(hasAccessServiceToken(env)).toBe(false)
   })

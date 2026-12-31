@@ -1,62 +1,60 @@
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { BillingOperationRecordView } from '@/platform/billing/sdk/operationRecordView'
-import { fakeBillingSdk } from '@/platform/billing/sdk/billingSdkTestUtils'
-import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
-import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useAuthStore } from '@/stores/authStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, nextTick } from 'vue'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import type { SubscriptionState } from '@comfyorg/ingest-types'
-
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useDialogService } from '@/services/dialogService'
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import type {
   BillingSubscriptionStatus,
   TeamCreditStops,
-  TeamCreditStopSummary
+  TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
+import type { SubscriptionState } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, nextTick } from 'vue'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { onBillingRefresh } from '@/platform/billing/billingRefresh'
+import { openBillingUrl } from '@/platform/billing/billingTab'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
+import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
+import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import { fakeBillingSdk } from '@/platform/billing/sdk/billingSdkTestUtils'
+import type { BillingOperationRecordView } from '@/platform/billing/sdk/operationRecordView'
+import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
 import {
   getPendingSubscriptionCheckout,
-  savePendingSubscriptionCheckout
+  savePendingSubscriptionCheckout,
 } from '@/platform/billing/utils/pendingSubscriptionCheckout'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
+import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useDialogService } from '@/services/dialogService'
 
-import { openBillingUrl } from '@/platform/billing/billingTab'
-import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
-import { onBillingRefresh } from '@/platform/billing/billingRefresh'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
 import { useFreeTierQuota } from './useFreeTierQuota'
 import { useSubscriptionDialog } from './useSubscriptionDialog'
 
 vi.mock(
   import('@/platform/billing/components/SubscriptionInactiveMemberDialog.vue'),
-  () => ({ default: defineComponent({ setup: () => () => null }) })
+  () => ({ default: defineComponent({ setup: () => () => null }) }),
 )
 vi.mock(
   import('@/platform/billing/components/SubscriptionRequiredDialogContentWorkspace.vue'),
-  () => ({ default: defineComponent({ setup: () => () => null }) })
+  () => ({ default: defineComponent({ setup: () => () => null }) }),
 )
 vi.mock(
   import('@/platform/billing/components/SubscriptionRequiredDialogContentUnified.vue'),
-  () => ({ default: defineComponent({ setup: () => () => null }) })
+  () => ({ default: defineComponent({ setup: () => () => null }) }),
 )
 
 const mockShowLayoutDialog = vi.fn()
 
 const mockIsFreeTier = vi.hoisted(() => ({ value: false }))
 const mockTier = vi.hoisted<{ value: SubscriptionInfo['tier'] }>(() => ({
-  value: 'FREE'
+  value: 'FREE',
 }))
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 const mockIsLegacyTeamPlan = vi.hoisted(() => ({ value: false }))
@@ -65,29 +63,29 @@ const mockCurrentPlanSlug = vi.hoisted(() => ({ value: null as string | null }))
 const mockStartOperation = vi.hoisted(() => vi.fn())
 const mockRumAddAction = vi.hoisted(() => vi.fn())
 const mockTeamCreditStops = vi.hoisted(() => ({
-  value: null as TeamCreditStops | null
+  value: null as TeamCreditStops | null,
 }))
 const mockCurrentTeamCreditStop = vi.hoisted(() => ({
-  value: null as TeamCreditStopSummary | null
+  value: null as TeamCreditStopSummary | null,
 }))
 const mockSubscription = vi.hoisted(() => ({
-  value: null as Pick<SubscriptionInfo, 'duration'> | null
+  value: null as Pick<SubscriptionInfo, 'duration'> | null,
 }))
 const mockSubscriptionStatus = vi.hoisted(() => ({
-  value: null as BillingSubscriptionStatus | null
+  value: null as BillingSubscriptionStatus | null,
 }))
 const mockSubscriptionState: { value: SubscriptionState | null } = {
-  value: null
+  value: null,
 }
 vi.mock(import('@/platform/billing/billingTab'), { spy: true })
 vi.mock(import('@/platform/billing/refreshOnReturn'), { spy: true })
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
 vi.mock<unknown>(import('@datadog/browser-rum'), () => ({
-  datadogRum: { addAction: mockRumAddAction }
+  datadogRum: { addAction: mockRumAddAction },
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/services/dialogService'))
 
@@ -98,12 +96,13 @@ vi.mock(import('@/composables/useFeatureFlags'))
 // testing Pinia still owns the store and its actions.
 const mockCreateBillingSdk = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/billing-core/sdk'), () => ({
-  createBillingSdk: mockCreateBillingSdk
+  createBillingSdk: mockCreateBillingSdk,
 }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
+  isDesktop: false,
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -114,7 +113,7 @@ vi.mock(import('@/platform/billing/composables/useBillingUI'))
 
 /** A settled operation as the SDK store projects it for a recovery caller. */
 function recoveredOperation(
-  status: BillingOperationRecordView['status']
+  status: BillingOperationRecordView['status'],
 ): BillingOperationRecordView {
   return {
     opId: 'op-parked',
@@ -127,13 +126,13 @@ function recoveredOperation(
     isAuthenticating: false,
     canRetryAuthentication: false,
     errorMessage: null,
-    cancelable: false
+    cancelable: false,
   }
 }
 
 beforeEach(() => {
   vi.mocked(useDialogService().showLayoutDialog).mockImplementation(
-    mockShowLayoutDialog
+    mockShowLayoutDialog,
   )
   const billing = useBillingContext()
   billing.isFreeTier = computed(() => mockIsFreeTier.value)
@@ -143,7 +142,7 @@ beforeEach(() => {
   billing.tier = computed(() => mockTier.value)
   billing.teamCreditStops = computed(() => mockTeamCreditStops.value)
   billing.currentTeamCreditStop = computed(
-    () => mockCurrentTeamCreditStop.value
+    () => mockCurrentTeamCreditStop.value,
   )
   billing.subscription = computed(() =>
     mockSubscription.value
@@ -157,16 +156,16 @@ beforeEach(() => {
           isCancelled: false,
           hasFunds: true,
           agentHasFunds: true,
-          ...mockSubscription.value
+          ...mockSubscription.value,
         }
-      : null
+      : null,
   )
   billing.subscriptionStatus = computed(() => mockSubscriptionStatus.value)
   billing.subscriptionState = computed(() => mockSubscriptionState.value)
   vi.mocked(useBillingContext).mockReturnValue(billing)
   Object.assign(useAuthStore(), { userId: 'user-1' })
   vi.mocked(useBillingOperationStore().startOperation).mockImplementation(
-    mockStartOperation
+    mockStartOperation,
   )
   mockCreateBillingSdk.mockReturnValue(fakeBillingSdk().sdk)
 })
@@ -192,6 +191,11 @@ describe('useSubscriptionDialog', () => {
     sessionStorage.clear()
   })
 
+  function shownDialogProps() {
+    const [{ props }] = mockShowLayoutDialog.mock.calls[0]
+    return props
+  }
+
   describe('showPricingTable on the platform Plans page', () => {
     beforeEach(() => {
       vi.mocked(openBillingUrl).mockReturnValue(true)
@@ -207,7 +211,7 @@ describe('useSubscriptionDialog', () => {
       const { showPricingTable } = useSubscriptionDialog()
 
       await expect(
-        showPricingTable({ reason: 'subscribe_to_run' })
+        showPricingTable({ reason: 'subscribe_to_run' }),
       ).resolves.toBe(true)
 
       expect(openedUrl().pathname).toBe('/profile/billing/plans')
@@ -223,8 +227,8 @@ describe('useSubscriptionDialog', () => {
         expect.objectContaining({
           operation: 'platform_handoff',
           target: 'plans',
-          correlation_id: openedUrl().searchParams.get('correlation_id')
-        })
+          correlation_id: openedUrl().searchParams.get('correlation_id'),
+        }),
       )
     })
 
@@ -235,7 +239,7 @@ describe('useSubscriptionDialog', () => {
 
       expect(useTelemetry()?.trackSubscription).not.toHaveBeenCalled()
       expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ operation: 'entry', stage: 'paywall_shown' })
+        expect.objectContaining({ operation: 'entry', stage: 'paywall_shown' }),
       )
     })
 
@@ -267,14 +271,9 @@ describe('useSubscriptionDialog', () => {
       expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
     })
 
-    function shownDialogProps() {
-      const [{ props }] = mockShowLayoutDialog.mock.calls[0]
-      return props
-    }
-
     it.for([
       { entry: 'refused run', options: { runRefused: true } },
-      { entry: 'page load', options: { sameTab: true } }
+      { entry: 'page load', options: { sameTab: true } },
     ])(
       'keeps the 1.60 Plans hand-off for a $entry when the new UX is off',
       async ({ options }) => {
@@ -288,7 +287,7 @@ describe('useSubscriptionDialog', () => {
         expect(openedUrl().pathname).toBe('/profile/billing/plans')
         expect(assign).not.toHaveBeenCalled()
         expect(mockShowLayoutDialog).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('keeps the 1.60 pricing table for blocked Plans tabs when the new UX is off', async () => {
@@ -307,13 +306,31 @@ describe('useSubscriptionDialog', () => {
       const { showPricingTable } = useSubscriptionDialog()
 
       await expect(
-        showPricingTable({ reason: 'subscribe_to_run' })
+        showPricingTable({ reason: 'subscribe_to_run' }),
       ).resolves.toBe(true)
 
       expect(shownDialogProps()).toMatchObject({
         title: "Plans page didn't open",
         body: 'Your browser blocked the new tab. Open the Plans page to choose a plan.',
-        linkLabel: 'Open Plans page'
+        linkLabel: 'Open Plans page',
+      })
+    })
+
+    it('explains the blocked tab when opening the Plans page throws', async () => {
+      vi.mocked(openBillingUrl).mockReset()
+      vi.spyOn(window, 'open').mockImplementation(() => {
+        throw new Error('The provided callback is no longer runnable.')
+      })
+
+      await expect(
+        useSubscriptionDialog().showPricingTable({
+          reason: 'subscribe_to_run',
+        }),
+      ).resolves.toBe(true)
+
+      expect(shownDialogProps()).toMatchObject({
+        title: "Plans page didn't open",
+        linkLabel: 'Open Plans page',
       })
     })
 
@@ -322,53 +339,79 @@ describe('useSubscriptionDialog', () => {
         state: 'never_subscribed',
         remaining: 3,
         allowance: 5,
-        body: 'Running workflows on Cloud needs a plan.'
+        body: 'Running workflows on Cloud needs a plan.',
       },
       {
         state: null,
         remaining: 0,
         allowance: 0,
-        body: 'Running workflows on Cloud needs a plan.'
+        body: 'Running workflows on Cloud needs a plan.',
       },
       {
         state: 'ended',
         remaining: 0,
         allowance: 5,
-        body: 'Your plan has ended. Resubscribe to keep running workflows on Cloud.'
+        body: 'Your plan has ended. Resubscribe to keep running workflows on Cloud.',
       },
       {
         state: 'never_subscribed',
         remaining: 0,
         allowance: 5,
-        body: "You've used all 5 free runs. Subscribe to keep running workflows on Cloud."
-      }
+        body: "You've used all 5 free runs. Subscribe to keep running workflows on Cloud.",
+      },
     ] as const)(
       'explains a refused run for a served $state plan with $remaining of $allowance free runs left',
       async ({ state, remaining, allowance, body }) => {
         mockSubscriptionState.value = state
-        remoteConfig.value = {
-          free_tier_balance: {
-            allowance,
-            used: allowance - remaining,
-            remaining
-          }
-        }
+        useRemoteConfigStore().acceptConfig(
+          {
+            free_tier_balance: {
+              allowance,
+              used: allowance - remaining,
+              remaining,
+            },
+          },
+          false,
+        )
         useFreeTierQuota()
         await nextTick()
         const { showPricingTable } = useSubscriptionDialog()
 
         await showPricingTable({
           reason: 'subscription_required',
-          runRefused: true
+          runRefused: true,
         })
 
         expect(openBillingUrl).not.toHaveBeenCalled()
         expect(shownDialogProps()).toMatchObject({
           title: "Your workflow didn't run",
           body,
-          linkLabel: 'Choose a plan'
+          linkLabel: 'Choose a plan',
         })
-      }
+      },
+    )
+
+    it.for([true, false])(
+      'says free runs need Google sign-in for that refusal (new UX %s)',
+      async (newUx) => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = newUx
+        const { showPricingTable } = useSubscriptionDialog()
+
+        await expect(
+          showPricingTable({
+            reason: 'subscription_required',
+            runRefused: true,
+            googleSignInRequired: true,
+          }),
+        ).resolves.toBe(true)
+
+        expect(openBillingUrl).not.toHaveBeenCalled()
+        expect(shownDialogProps()).toMatchObject({
+          title: 'Free runs need Google sign-in',
+          body: 'Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.',
+          linkLabel: 'Choose a plan',
+        })
+      },
     )
 
     it('still shows the read-only member dialog for a refused run', async () => {
@@ -396,17 +439,6 @@ describe('useSubscriptionDialog', () => {
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
     })
 
-    it('falls back to the pricing table for a blocked tab while the fallback flag is on', async () => {
-      vi.mocked(openBillingUrl).mockReturnValue(false)
-      vi.mocked(useFeatureFlags().flags).pricingTableFallback = true
-      const { showPricingTable } = useSubscriptionDialog()
-
-      await showPricingTable({ reason: 'subscribe_to_run', runRefused: true })
-
-      expect(openBillingUrl).toHaveBeenCalledOnce()
-      expect(shownDialogProps()).not.toHaveProperty('title')
-    })
-
     it('opens nothing off Cloud', async () => {
       mockIsCloud.value = false
       const { showPricingTable } = useSubscriptionDialog()
@@ -419,7 +451,7 @@ describe('useSubscriptionDialog', () => {
 
   describe('showPricingTable', () => {
     beforeEach(() => {
-      vi.mocked(useFeatureFlags().flags).pricingTableFallback = true
+      vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = false
     })
 
     it('does not open dialog on non-cloud', async () => {
@@ -502,7 +534,7 @@ describe('useSubscriptionDialog', () => {
       const initialCheckout = {
         planMode: 'personal',
         tierKey: 'creator',
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       } as const
 
       await showPricingTable({ planMode: 'personal', initialCheckout })
@@ -521,7 +553,7 @@ describe('useSubscriptionDialog', () => {
       const initialCheckout = {
         planMode: 'personal',
         tierKey: 'creator',
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       } as const
 
       await showPricingTable({ initialCheckout })
@@ -545,10 +577,10 @@ describe('useSubscriptionDialog', () => {
             id: 'team_700',
             credits: 147_700,
             usd: 700,
-            discountedUsd: 630
+            discountedUsd: 630,
           },
-          billingCycle: 'yearly'
-        }
+          billingCycle: 'yearly',
+        },
       })
 
       const props = mockShowLayoutDialog.mock.calls[0][0].props
@@ -590,7 +622,7 @@ describe('useSubscriptionDialog', () => {
       vi.mocked(useBillingContext().whenRoutingKnown).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveRouting = resolve
-        })
+        }),
       )
       const { showPricingTable } = useSubscriptionDialog()
 
@@ -606,12 +638,12 @@ describe('useSubscriptionDialog', () => {
 
     it('opens nothing when routing never resolves', async () => {
       vi.mocked(useBillingContext().whenRoutingKnown).mockResolvedValueOnce(
-        false
+        false,
       )
       const { showPricingTable } = useSubscriptionDialog()
 
       await expect(showPricingTable({ resumingCheckout: true })).resolves.toBe(
-        false
+        false,
       )
 
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
@@ -702,22 +734,22 @@ describe('useSubscriptionDialog', () => {
         'modal_opened',
         {
           current_tier: 'standard',
-          reason: 'upgrade_to_add_credits'
-        }
+          reason: 'upgrade_to_add_credits',
+        },
       )
     })
 
     it('reports the refusal type on modal_opened', async () => {
       await useSubscriptionDialog().showPricingTable({
         reason: 'subscription_required',
-        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED'
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
       })
 
       expect(useTelemetry()?.trackSubscription).toHaveBeenCalledWith(
         'modal_opened',
         expect.objectContaining({
-          refusal_type: 'CLOUD_SUBSCRIPTION_REQUIRED'
-        })
+          refusal_type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        }),
       )
     })
 
@@ -728,7 +760,7 @@ describe('useSubscriptionDialog', () => {
       const { showPricingTable } = useSubscriptionDialog()
 
       await expect(
-        showPricingTable({ reason: 'upgrade_to_add_credits' })
+        showPricingTable({ reason: 'upgrade_to_add_credits' }),
       ).resolves.toBe(false)
 
       expect(useTelemetry()?.trackSubscription).not.toHaveBeenCalled()
@@ -745,7 +777,7 @@ describe('useSubscriptionDialog', () => {
 
       expect(useTelemetry()?.trackSubscription).toHaveBeenCalledWith(
         'modal_opened',
-        expect.objectContaining({ reason: 'subscribe_to_run' })
+        expect.objectContaining({ reason: 'subscribe_to_run' }),
       )
     })
 
@@ -755,8 +787,8 @@ describe('useSubscriptionDialog', () => {
           id: 'owner-personal-team-plan',
           type: 'personal',
           role: 'member',
-          subscription_tier: 'TEAM'
-        }
+          subscription_tier: 'TEAM',
+        },
       })
       const { showPricingTable } = useSubscriptionDialog()
 
@@ -770,8 +802,8 @@ describe('useSubscriptionDialog', () => {
           workspace_type: 'personal',
           workspace_role: 'member',
           workspace_tier: 'TEAM',
-          auth_rail: 'token'
-        })
+          auth_rail: 'token',
+        }),
       )
     })
 
@@ -834,12 +866,12 @@ describe('useSubscriptionDialog', () => {
 
         await showPricingTable({
           reason: 'out_of_credits',
-          paymentIntentSource: 'agent_paywall'
+          paymentIntentSource: 'agent_paywall',
         })
 
         expect(contentProps()).toMatchObject({
           reason: 'out_of_credits',
-          paymentIntentSource: 'agent_paywall'
+          paymentIntentSource: 'agent_paywall',
         })
       })
 
@@ -858,12 +890,12 @@ describe('useSubscriptionDialog', () => {
 
         await showPricingTable({
           reason: 'out_of_credits',
-          paymentIntentSource: 'agent_paywall'
+          paymentIntentSource: 'agent_paywall',
         })
 
         expect(contentProps()).toMatchObject({
           reason: 'out_of_credits',
-          paymentIntentSource: 'agent_paywall'
+          paymentIntentSource: 'agent_paywall',
         })
       })
 
@@ -872,12 +904,12 @@ describe('useSubscriptionDialog', () => {
 
         await showPricingTable({
           reason: 'out_of_credits',
-          paymentIntentSource: 'agent_paywall'
+          paymentIntentSource: 'agent_paywall',
         })
 
         expect(contentProps()).toMatchObject({
           reason: 'out_of_credits',
-          paymentIntentSource: 'agent_paywall'
+          paymentIntentSource: 'agent_paywall',
         })
       })
 
@@ -889,7 +921,7 @@ describe('useSubscriptionDialog', () => {
 
         expect(contentProps()).toMatchObject({
           reason: 'settings_billing_panel',
-          paymentIntentSource: 'settings_billing_panel'
+          paymentIntentSource: 'settings_billing_panel',
         })
       })
     })
@@ -904,7 +936,7 @@ describe('useSubscriptionDialog', () => {
       await show()
 
       expect(mockShowLayoutDialog).toHaveBeenCalledWith(
-        expect.objectContaining({ key: 'subscription-required' })
+        expect.objectContaining({ key: 'subscription-required' }),
       )
     })
 
@@ -921,7 +953,7 @@ describe('useSubscriptionDialog', () => {
       await show()
 
       expect(mockShowLayoutDialog).toHaveBeenCalledWith(
-        expect.objectContaining({ key: 'subscription-required' })
+        expect.objectContaining({ key: 'subscription-required' }),
       )
       expect(useTelemetry()?.trackSubscription).not.toHaveBeenCalled()
     })
@@ -933,7 +965,7 @@ describe('useSubscriptionDialog', () => {
       await show()
 
       expect(mockShowLayoutDialog).toHaveBeenCalledWith(
-        expect.objectContaining({ key: 'subscription-required' })
+        expect.objectContaining({ key: 'subscription-required' }),
       )
     })
 
@@ -945,7 +977,7 @@ describe('useSubscriptionDialog', () => {
       await show()
 
       expect(mockShowLayoutDialog).toHaveBeenCalledWith(
-        expect.objectContaining({ key: 'subscription-required' })
+        expect.objectContaining({ key: 'subscription-required' }),
       )
     })
 
@@ -959,7 +991,7 @@ describe('useSubscriptionDialog', () => {
       expect(useTelemetry()?.trackSubscription).toHaveBeenCalledTimes(1)
       expect(useTelemetry()?.trackSubscription).toHaveBeenCalledWith(
         'modal_opened',
-        expect.objectContaining({ reason: 'out_of_credits' })
+        expect.objectContaining({ reason: 'out_of_credits' }),
       )
     })
   })
@@ -991,8 +1023,8 @@ describe('useSubscriptionDialog', () => {
         tier: 'STANDARD',
         reported: {
           payment_intent_source: 'upgrade_to_add_credits',
-          current_tier: 'standard'
-        }
+          current_tier: 'standard',
+        },
       },
       {
         name: 'the unified workspace pricing table',
@@ -1001,15 +1033,15 @@ describe('useSubscriptionDialog', () => {
         tier: 'FREE',
         reported: {
           payment_intent_source: 'subscribe_to_run',
-          current_tier: 'free'
-        }
+          current_tier: 'free',
+        },
       },
       {
         name: 'the read-only dialog a member without subscription rights sees',
         arrange: () => {
           useUnifiedWorkspacePricing()
           Object.assign(useTeamWorkspaceStore(), {
-            isInPersonalWorkspace: false
+            isInPersonalWorkspace: false,
           })
           useBillingUI().permissions.value.canManageSubscription =
             receiveServerFact('can_manage_subscription', false)
@@ -1018,9 +1050,9 @@ describe('useSubscriptionDialog', () => {
         tier: 'CREATOR',
         reported: {
           payment_intent_source: 'out_of_credits',
-          current_tier: 'creator'
-        }
-      }
+          current_tier: 'creator',
+        },
+      },
     ])('reports the impression of $name once', async (row) => {
       row.arrange()
       mockTier.value = row.tier
@@ -1035,8 +1067,8 @@ describe('useSubscriptionDialog', () => {
           stage: 'paywall_shown',
           outcome: 'pending',
           billing_surface: 'cloud_app',
-          ...row.reported
-        }
+          ...row.reported,
+        },
       )
     })
 
@@ -1047,7 +1079,7 @@ describe('useSubscriptionDialog', () => {
       { tier: 'FOUNDERS_EDITION', reported: { current_tier: 'founder' } },
       { tier: 'TEAM', reported: { current_tier: 'team' } },
       { tier: 'ENTERPRISE', reported: {} },
-      { tier: null, reported: {} }
+      { tier: null, reported: {} },
     ])('reports the plan $tier as $reported', async ({ tier, reported }) => {
       mockTier.value = tier
       const { showPricingTable } = useSubscriptionDialog()
@@ -1061,8 +1093,8 @@ describe('useSubscriptionDialog', () => {
           stage: 'paywall_shown',
           outcome: 'pending',
           billing_surface: 'cloud_app',
-          ...reported
-        }
+          ...reported,
+        },
       )
     })
 
@@ -1078,7 +1110,7 @@ describe('useSubscriptionDialog', () => {
 
       expect(legacyProvider.trackSubscription).toHaveBeenCalledExactlyOnceWith(
         'modal_opened',
-        { current_tier: 'free', reason: 'out_of_credits' }
+        { current_tier: 'free', reason: 'out_of_credits' },
       )
     })
 
@@ -1114,17 +1146,60 @@ describe('useSubscriptionDialog', () => {
           selection: {
             planMode: 'personal',
             tierKey: 'creator',
-            billingCycle: 'monthly'
+            billingCycle: 'monthly',
           },
-          attemptedAt: Date.now()
+          attemptedAt: Date.now(),
         })
 
         await useSubscriptionDialog().resumePendingPricingFlow()
 
         expect(openBillingUrl).not.toHaveBeenCalled()
         expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
-      }
+      },
     )
+
+    describe('with the new billing UX on', () => {
+      function resumeFailedCheckout() {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        useBillingRouting().shouldUseWorkspaceBilling = computed(() => true)
+        mockStartOperation.mockResolvedValueOnce({ status: 'failed' })
+        savePendingSubscriptionCheckout({
+          operationId: 'op-alipay',
+          workspaceId: 'workspace-1',
+          ownerUid: 'user-1',
+          selection: {
+            planMode: 'personal',
+            tierKey: 'creator',
+            billingCycle: 'monthly',
+          },
+          attemptedAt: Date.now(),
+        })
+        return useSubscriptionDialog().resumePendingPricingFlow()
+      }
+
+      it('sends a failed checkout to the Plans page instead of the pricing table', async () => {
+        vi.mocked(openBillingUrl).mockReturnValue(true)
+
+        await resumeFailedCheckout()
+
+        const [url] = vi.mocked(openBillingUrl).mock.calls[0]
+        expect(new URL(url).pathname).toBe('/profile/billing/plans')
+        expect(mockShowLayoutDialog).not.toHaveBeenCalled()
+      })
+
+      it('says the checkout did not finish when the Plans tab is blocked', async () => {
+        vi.mocked(openBillingUrl).mockReturnValue(false)
+
+        await resumeFailedCheckout()
+
+        expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
+        expect(shownDialogProps()).toMatchObject({
+          title: "Your checkout didn't finish",
+          body: 'Open the Plans page to try again. Your browser blocked it from opening on its own.',
+          linkLabel: 'Open Plans page',
+        })
+      })
+    })
 
     it('reconciles a failed redirect and reopens the attempted checkout', async () => {
       useBillingRouting().type = computed(() => 'workspace')
@@ -1138,9 +1213,9 @@ describe('useSubscriptionDialog', () => {
         selection: {
           planMode: 'personal',
           tierKey: 'creator',
-          billingCycle: 'monthly'
+          billingCycle: 'monthly',
         },
-        attemptedAt: Date.now()
+        attemptedAt: Date.now(),
       })
 
       const { resumePendingPricingFlow } = useSubscriptionDialog()
@@ -1152,8 +1227,8 @@ describe('useSubscriptionDialog', () => {
         {
           tier: 'creator',
           cycle: 'monthly',
-          attemptStartedAt: expect.any(Number)
-        }
+          attemptStartedAt: expect.any(Number),
+        },
       )
       expect(mockShowLayoutDialog).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1162,36 +1237,35 @@ describe('useSubscriptionDialog', () => {
             initialCheckout: {
               planMode: 'personal',
               tierKey: 'creator',
-              billingCycle: 'monthly'
-            }
-          })
-        })
+              billingCycle: 'monthly',
+            },
+          }),
+        }),
       )
       expect(
-        sessionStorage.getItem('comfy:pending-subscription-checkout')
+        sessionStorage.getItem('comfy:pending-subscription-checkout'),
       ).toBeNull()
     })
 
-    // One behaviour, two entry points: a pending checkout is adopted by
+    // One behavior, two entry points: a pending checkout is adopted by
     // whichever rail owns the operation. Half-railed recovery is the ambiguity
     // FE-2484 and FE-2483 exist together to remove.
     it.for([
       { rail: 'SDK', railEnabled: true },
-      { rail: 'legacy', railEnabled: false }
+      { rail: 'legacy', railEnabled: false },
     ])(
       'resumes a parked checkout on the $rail rail and reopens it on failure',
       async ({ railEnabled }) => {
         const recoverPendingOperationSpy = vi.mocked(
-          useBillingSdkStore().recoverPendingOperation
+          useBillingSdkStore().recoverPendingOperation,
         )
-        vi.mocked(useFeatureFlags().flags).billingSdkSubscriptionRailEnabled =
-          railEnabled
+        vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = railEnabled
         useBillingRouting().type = computed(() => 'workspace')
         useBillingRouting().shouldUseWorkspaceBilling = computed(() => true)
         useBillingRouting().shouldUseUnifiedPricing = computed(() => true)
         mockStartOperation.mockResolvedValueOnce({ status: 'failed' })
         recoverPendingOperationSpy.mockResolvedValueOnce(
-          recoveredOperation('failed')
+          recoveredOperation('failed'),
         )
         savePendingSubscriptionCheckout({
           operationId: 'op-parked',
@@ -1200,16 +1274,16 @@ describe('useSubscriptionDialog', () => {
           selection: {
             planMode: 'personal',
             tierKey: 'creator',
-            billingCycle: 'monthly'
+            billingCycle: 'monthly',
           },
-          attemptedAt: Date.now()
+          attemptedAt: Date.now(),
         })
 
         const { resumePendingPricingFlow } = useSubscriptionDialog()
         await resumePendingPricingFlow()
 
         expect(recoverPendingOperationSpy).toHaveBeenCalledTimes(
-          railEnabled ? 1 : 0
+          railEnabled ? 1 : 0,
         )
         expect(mockStartOperation).toHaveBeenCalledTimes(railEnabled ? 0 : 1)
         if (railEnabled) {
@@ -1223,20 +1297,59 @@ describe('useSubscriptionDialog', () => {
               initialCheckout: {
                 planMode: 'personal',
                 tierKey: 'creator',
-                billingCycle: 'monthly'
-              }
-            })
-          })
+                billingCycle: 'monthly',
+              },
+            }),
+          }),
         )
-      }
+      },
+    )
+
+    it.for([
+      {
+        plan: 'Standard',
+        selection: {
+          planMode: 'personal',
+          tierKey: 'standard',
+          billingCycle: 'yearly',
+        },
+      },
+      {
+        plan: 'Team',
+        selection: {
+          planMode: 'team',
+          teamCreditStopId: 'team_700',
+          billingCycle: 'yearly',
+        },
+      },
+    ] as const)(
+      'reopens a failed $plan checkout once, marked as resuming',
+      async ({ selection }) => {
+        mockStartOperation.mockResolvedValue({ status: 'failed' })
+        savePendingSubscriptionCheckout({
+          operationId: 'op-failed',
+          workspaceId: 'workspace-1',
+          ownerUid: 'user-1',
+          selection,
+          attemptedAt: Date.now(),
+        })
+
+        await useSubscriptionDialog().resumePendingPricingFlow()
+        await useSubscriptionDialog().resumePendingPricingFlow()
+
+        expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
+        expect(shownDialogProps()).toMatchObject({
+          initialPlanMode: selection.planMode,
+          resumingCheckout: true,
+        })
+      },
     )
 
     it('drops a stale pointer the SDK rail finds nothing to adopt for', async () => {
       const recoverPendingOperationSpy = vi.mocked(
-        useBillingSdkStore().recoverPendingOperation
+        useBillingSdkStore().recoverPendingOperation,
       )
-      vi.mocked(useFeatureFlags().flags).billingSdkSubscriptionRailEnabled =
-        true
+      vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
       recoverPendingOperationSpy.mockResolvedValueOnce(undefined)
       savePendingSubscriptionCheckout({
         operationId: 'op-stale',
@@ -1245,16 +1358,16 @@ describe('useSubscriptionDialog', () => {
         selection: {
           planMode: 'personal',
           tierKey: 'creator',
-          billingCycle: 'monthly'
+          billingCycle: 'monthly',
         },
-        attemptedAt: Date.now()
+        attemptedAt: Date.now(),
       })
 
       const { resumePendingPricingFlow } = useSubscriptionDialog()
       await resumePendingPricingFlow()
 
       expect(
-        sessionStorage.getItem('comfy:pending-subscription-checkout')
+        sessionStorage.getItem('comfy:pending-subscription-checkout'),
       ).toBeNull()
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
     })
@@ -1270,9 +1383,9 @@ describe('useSubscriptionDialog', () => {
         selection: {
           planMode: 'personal',
           tierKey: 'creator',
-          billingCycle: 'monthly'
+          billingCycle: 'monthly',
         },
-        attemptedAt: Date.now()
+        attemptedAt: Date.now(),
       })
 
       const { resumePendingPricingFlow } = useSubscriptionDialog()
@@ -1281,7 +1394,7 @@ describe('useSubscriptionDialog', () => {
       expect(mockStartOperation).toHaveBeenCalledOnce()
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
       expect(
-        sessionStorage.getItem('comfy:pending-subscription-checkout')
+        sessionStorage.getItem('comfy:pending-subscription-checkout'),
       ).toBeNull()
     })
 
@@ -1297,9 +1410,9 @@ describe('useSubscriptionDialog', () => {
         selection: {
           planMode: 'personal',
           tierKey: 'creator',
-          billingCycle: 'monthly'
+          billingCycle: 'monthly',
         },
-        attemptedAt: Date.now()
+        attemptedAt: Date.now(),
       })
 
       const { resumePendingPricingFlow } = useSubscriptionDialog()
@@ -1323,9 +1436,9 @@ describe('useSubscriptionDialog', () => {
         selection: {
           planMode: 'personal',
           tierKey: 'creator',
-          billingCycle: 'monthly'
+          billingCycle: 'monthly',
         },
-        attemptedAt: Date.now()
+        attemptedAt: Date.now(),
       })
 
       await useSubscriptionDialog().resumePendingPricingFlow()
@@ -1346,9 +1459,9 @@ describe('useSubscriptionDialog', () => {
         selection: {
           planMode: 'personal',
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         },
-        attemptedAt: Date.now()
+        attemptedAt: Date.now(),
       })
 
       const { resumePendingPricingFlow } = useSubscriptionDialog()
@@ -1357,7 +1470,7 @@ describe('useSubscriptionDialog', () => {
       expect(mockStartOperation).not.toHaveBeenCalled()
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
       expect(
-        sessionStorage.getItem('comfy:pending-subscription-checkout')
+        sessionStorage.getItem('comfy:pending-subscription-checkout'),
       ).toBeNull()
     })
 
@@ -1369,9 +1482,9 @@ describe('useSubscriptionDialog', () => {
         selection: {
           planMode: 'personal',
           tierKey: 'standard',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         },
-        attemptedAt: Date.now()
+        attemptedAt: Date.now(),
       })
 
       const { resumePendingPricingFlow } = useSubscriptionDialog()
@@ -1380,7 +1493,7 @@ describe('useSubscriptionDialog', () => {
       expect(mockStartOperation).not.toHaveBeenCalled()
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
       expect(
-        sessionStorage.getItem('comfy:pending-subscription-checkout')
+        sessionStorage.getItem('comfy:pending-subscription-checkout'),
       ).toBeNull()
     })
 
@@ -1401,29 +1514,29 @@ describe('useSubscriptionDialog', () => {
                   action: 'subscribe',
                   list_price_cents: 70_000,
                   price_cents: 66_500,
-                  period_charge_cents: 66_500
+                  period_charge_cents: 66_500,
                 },
                 yearly: {
                   action: 'subscribe',
                   list_price_cents: 70_000,
                   price_cents: 63_000,
-                  period_charge_cents: 756_000
-                }
-              }
-            ]
+                  period_charge_cents: 756_000,
+                },
+              },
+            ],
           }
-        }
+        },
       )
       vi.mocked(useBillingContext().fetchStatus).mockImplementationOnce(
         async () => {
           mockCurrentTeamCreditStop.value = {
             id: 'team_400',
             stop_usd: 400,
-            credits_monthly: 84_400
+            credits_monthly: 84_400,
           }
           mockSubscription.value = { duration: 'MONTHLY' }
           mockSubscriptionStatus.value = 'active'
-        }
+        },
       )
       savePendingSubscriptionCheckout({
         operationId: 'op-team-change',
@@ -1432,9 +1545,9 @@ describe('useSubscriptionDialog', () => {
         selection: {
           planMode: 'team',
           teamCreditStopId: 'team_700',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         },
-        attemptedAt: Date.now()
+        attemptedAt: Date.now(),
       })
 
       const { resumePendingPricingFlow } = useSubscriptionDialog()
@@ -1450,13 +1563,13 @@ describe('useSubscriptionDialog', () => {
                 credits: 147_700,
                 usd: 700,
                 discountedUsd: 630,
-                periodChargeUsd: { monthly: 665, yearly: 7560 }
+                periodChargeUsd: { monthly: 665, yearly: 7560 },
               },
               billingCycle: 'yearly',
-              isChange: true
-            }
-          })
-        })
+              isChange: true,
+            },
+          }),
+        }),
       )
     })
 
@@ -1472,9 +1585,9 @@ describe('useSubscriptionDialog', () => {
         selection: {
           planMode: 'team',
           teamCreditStopId: 'team_700',
-          billingCycle: 'yearly'
+          billingCycle: 'yearly',
         },
-        attemptedAt: Date.now()
+        attemptedAt: Date.now(),
       })
 
       const { resumePendingPricingFlow } = useSubscriptionDialog()
@@ -1482,8 +1595,8 @@ describe('useSubscriptionDialog', () => {
 
       expect(mockShowLayoutDialog).toHaveBeenCalledWith(
         expect.objectContaining({
-          props: expect.objectContaining({ initialPlanMode: 'team' })
-        })
+          props: expect.objectContaining({ initialPlanMode: 'team' }),
+        }),
       )
       const props = mockShowLayoutDialog.mock.calls[0][0].props
       expect(props.initialCheckout).toBeUndefined()

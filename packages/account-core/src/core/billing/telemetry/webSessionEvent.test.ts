@@ -11,9 +11,9 @@ describe('a web session event', () => {
         operation: 'web_session',
         stage: 'signin_required',
         outcome: 'pending',
-        reason: 'refused'
+        reason: 'refused',
       },
-      name: 'billing.web_session.signin_required'
+      name: 'billing.web_session.signin_required',
     },
     {
       event: {
@@ -21,27 +21,27 @@ describe('a web session event', () => {
         stage: 'established',
         outcome: 'pending',
         origin: 'interactive',
-        mode: 'web-session'
+        mode: 'web-session',
       },
-      name: 'billing.web_session.established'
+      name: 'billing.web_session.established',
     },
     {
       event: {
         operation: 'web_session',
         stage: 'failed',
         outcome: 'pending',
-        error_code: 'TOKEN_EXCHANGE_FAILED'
+        error_code: 'TOKEN_EXCHANGE_FAILED',
       },
-      name: 'billing.web_session.failed'
-    }
+      name: 'billing.web_session.failed',
+    },
   ] satisfies { event: BillingTelemetryEvent; name: string }[])(
     'is named $name and reports every field it carries',
     ({ event, name }) => {
       expect(getBillingTelemetryEventName(event)).toBe(name)
       expect(getBillingWebTelemetryEventPayload(event)).toStrictEqual({
         ...event,
-        billing_surface: 'billing_web'
+        billing_surface: 'billing_web',
       })
-    }
+    },
   )
 })

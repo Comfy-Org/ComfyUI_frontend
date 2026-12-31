@@ -1,9 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   getExecutionIdByNode,
-  getRootParentNode
+  getRootParentNode,
 } from '@/utils/graphTraversalUtil'
 import { resolveNode } from '@/utils/litegraphUtil'
 
@@ -12,7 +13,7 @@ import { TOUR_ROLE_PINS } from './tourRolePins'
 import type {
   RolePin,
   SupportedTemplateId,
-  TourMediaKind
+  TourMediaKind,
 } from './tourRolePins'
 
 export interface ResolvedRoles {
@@ -25,7 +26,7 @@ export interface ResolvedRoles {
 /** The root-graph node a role is spotlit through: itself, or the subgraph node holding it. */
 function rootHost(
   node: LGraphNode | null | undefined,
-  root: LGraph
+  root: LGraph,
 ): NodeId | null {
   if (!node) return null
   if (node.graph === root) return node.id
@@ -49,7 +50,7 @@ function resolveFromGraph(graph: LGraph): ResolvedRoles | null {
     source: rootHost(roles.source, graph),
     promptHost: rootHost(roles.prompt, graph),
     sink: rootHost(roles.sink, graph),
-    mediaKind: roles.mediaKind
+    mediaKind: roles.mediaKind,
   }
 }
 
@@ -61,7 +62,7 @@ function resolveFromGraph(graph: LGraph): ResolvedRoles | null {
  */
 export function resolveTourRoles(
   graph: LGraph,
-  templateId?: string
+  templateId?: string,
 ): ResolvedRoles | null {
   if (templateId === undefined || !Object.hasOwn(TOUR_ROLE_PINS, templateId))
     return resolveFromGraph(graph)
@@ -71,6 +72,6 @@ export function resolveTourRoles(
     source: resolvePin(pins.source, graph),
     promptHost: resolvePin(pins.prompt, graph),
     sink: resolvePin(pins.sink, graph),
-    mediaKind: pins.mediaKind
+    mediaKind: pins.mediaKind,
   }
 }

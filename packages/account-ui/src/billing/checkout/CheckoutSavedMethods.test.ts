@@ -1,23 +1,22 @@
+import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
-
-import CheckoutSavedMethods from './CheckoutSavedMethods.vue'
 import { checkoutCopy } from './__fixtures__/copy'
+import CheckoutSavedMethods from './CheckoutSavedMethods.vue'
 
 const card: SavedPaymentMethod = {
   id: 'pm_card',
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 }
 const alipay: SavedPaymentMethod = {
   id: 'pm_alipay',
   type: 'alipay',
-  is_default: false
+  is_default: false,
 }
 
 function renderMethods(methods: SavedPaymentMethod[]) {
@@ -29,8 +28,8 @@ function renderMethods(methods: SavedPaymentMethod[]) {
       copy: checkoutCopy.savedMethod,
       selectedMethodId: 'pm_card',
       onChangePaymentMethod,
-      'onUpdate:selectedMethodId': onUpdate
-    }
+      'onUpdate:selectedMethodId': onUpdate,
+    },
   })
   return { onChangePaymentMethod, onUpdate }
 }
@@ -53,7 +52,7 @@ describe('CheckoutSavedMethods', () => {
     const { onUpdate, onChangePaymentMethod } = renderMethods([card, alipay])
     await userEvent.click(screen.getByRole('combobox'))
     await userEvent.click(
-      screen.getByRole('option', { name: 'Add new payment method' })
+      screen.getByRole('option', { name: 'Add new payment method' }),
     )
     expect(onUpdate).toHaveBeenCalledWith(null)
     expect(onChangePaymentMethod).toHaveBeenCalledOnce()

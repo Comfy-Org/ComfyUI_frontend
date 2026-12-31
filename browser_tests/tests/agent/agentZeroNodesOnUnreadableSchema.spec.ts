@@ -1,22 +1,20 @@
-import { expect } from '@playwright/test'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { WorkflowListResponse } from '@comfyorg/ingest-types'
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
+  sendUnsavedWorkflowPromptAndWaitForSubscribe,
 } from '@e2e/fixtures/agentPanelFixture'
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 /**
  * Regression test for PM-1343: the in-app agent used to report a turn as
@@ -64,7 +62,7 @@ const ADDED_NODE_ID = 9002
 const NODE_TEXT = 'added after the schema gate tripped'
 
 const CATALOG: WidgetCatalog = {
-  types: { MarkdownNote: { widget_order: ['text'] } }
+  types: { MarkdownNote: { widget_order: ['text'] } },
 }
 const SEED: WorkflowJSON = { nodes: [], links: [] }
 
@@ -76,7 +74,7 @@ test.describe(
   { tag: ['@cloud', '@agent'] },
   () => {
     test('a node the agent reports adding reaches the canvas once the schema repair un-latches the gate', async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       const host = new HostDoc(WORKFLOW_ID, SEED, CATALOG)
@@ -88,12 +86,12 @@ test.describe(
         return [
           host.subscribed(),
           host.catchUp(stateVector),
-          host.repairSchemaVersion()
+          host.repairSchemaVersion(),
         ]
       })
 
       await page.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(emptyAgentThreadList()))
+        route.fulfill(jsonRoute(emptyAgentThreadList())),
       )
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() === 'POST') {
@@ -103,8 +101,8 @@ test.describe(
             body: JSON.stringify({
               thread_id: THREAD_ID,
               message_id: MESSAGE_ID,
-              workflow_id: WORKFLOW_ID
-            })
+              workflow_id: WORKFLOW_ID,
+            }),
           })
         }
         return route.fulfill(jsonRoute([]))
@@ -114,8 +112,8 @@ test.describe(
       await bootAgentApp(page, true, {
         settings: {
           'Comfy.VueNodes.Enabled': true,
-          'Comfy.Graph.CanvasInfo': false
-        }
+          'Comfy.Graph.CanvasInfo': false,
+        },
       })
 
       const panel = page.locator('#agent-panel-root')
@@ -123,7 +121,7 @@ test.describe(
       await expect(topbarActions).toHaveAttribute(
         'data-agent-gate-settled',
         'true',
-        { timeout: 8_000 }
+        { timeout: 8_000 },
       )
       await new AgentPanel(page).open()
       await expect(panel).toBeVisible({ timeout: 30_000 })
@@ -132,7 +130,7 @@ test.describe(
       await page.route('**/api/userdata/*', (route) => {
         const request = route.request()
         const path = decodeURIComponent(
-          new URL(request.url()).pathname.split('/userdata/')[1]
+          new URL(request.url()).pathname.split('/userdata/')[1],
         )
         if (request.method() !== 'POST' || !path.startsWith('workflows/'))
           return route.fallback()
@@ -140,7 +138,7 @@ test.describe(
         const saved: UserDataFullInfo = {
           path,
           modified: Date.now(),
-          size: request.postDataBuffer()?.length ?? 0
+          size: request.postDataBuffer()?.length ?? 0,
         }
         return route.fulfill(jsonRoute(saved))
       })
@@ -156,38 +154,24 @@ test.describe(
                     created_at: '2026-09-01T00:00:00Z',
                     updated_at: '2026-09-01T00:00:00Z',
                     created_by: 'test-user-e2e',
-                    latest_version: 1
-                  }
+                    latest_version: 1,
+                  },
                 ],
           pagination: {
             has_more: false,
             limit: 100,
             offset: 0,
-            total: savedName === undefined ? 0 : 1
-          }
+            total: savedName === undefined ? 0 : 1,
+          },
         }
         return route.fulfill(jsonRoute(workflows))
       })
 
-      const picker = panel.getByRole('button', {
-        name: enMessages.agent.switchWorkflow
-      })
-      await picker.click()
-      await page
-        .getByRole('menuitemradio', { name: 'Unsaved Workflow', exact: true })
-        .click()
-      await expect(picker).toHaveText('Unsaved Workflow')
-
-      await expect.poll(() => hostSocket.connectionCount()).toBeGreaterThan(0)
-
-      const composer = panel.getByRole('textbox', {
-        name: AGENT_COMPOSER_LABEL
-      })
-      await composer.fill('Add a note to the canvas.')
-      await panel.getByRole('button', { name: SEND_LABEL }).click()
-      await expect(
-        panel.getByText('Add a note to the canvas.').first()
-      ).toBeVisible()
+      await sendUnsavedWorkflowPromptAndWaitForSubscribe(
+        panel,
+        hostSocket,
+        'Add a note to the canvas.',
+      )
 
       hostSocket.send({
         type: 'agent_active_tab',
@@ -195,8 +179,8 @@ test.describe(
           workflow_id: WORKFLOW_ID,
           name: 'Unsaved Workflow',
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
       hostSocket.send({
         type: 'agent_tool_call',
@@ -206,8 +190,8 @@ test.describe(
           status: 'success',
           duration_ms: 120,
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
 
       hostSocket.send(
@@ -226,12 +210,12 @@ test.describe(
               inputs: [],
               outputs: [],
               properties: {},
-              widgets_values: [NODE_TEXT]
+              widgets_values: [NODE_TEXT],
             },
             node_id: ADDED_NODE_ID,
-            class_type: 'MarkdownNote'
-          }
-        ])
+            class_type: 'MarkdownNote',
+          },
+        ]),
       )
       expect(Object.keys(host.graph().nodes)).toContain(String(ADDED_NODE_ID))
 
@@ -240,28 +224,28 @@ test.describe(
         data: {
           delta: 'Added a note to the canvas.',
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
       hostSocket.send({
         type: 'agent_message_done',
-        data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null }
+        data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
       })
 
       await expect(
-        panel.getByRole('button', { name: SEND_LABEL })
+        panel.getByRole('button', { name: SEND_LABEL }),
       ).toBeVisible()
       await expect(panel.getByRole('button', { name: STOP_LABEL })).toHaveCount(
-        0
+        0,
       )
       await expect(
         panel.getByRole('button', {
           name: enMessages.agent.workedNotConfirmedOnCanvas,
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
 
       await expect(vueNodes.getNodeLocator(String(ADDED_NODE_ID))).toBeVisible()
     })
-  }
+  },
 )

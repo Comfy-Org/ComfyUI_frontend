@@ -11,7 +11,7 @@ function gateInputs(local: boolean, cloud: boolean) {
     invite: receiveServerFact('can_invite_members', true),
     manage: receiveServerFact('can_manage_members', false),
     local,
-    cloud
+    cloud,
   }
 }
 
@@ -40,7 +40,7 @@ describe('ServerFact', () => {
       true,
       false,
       false,
-      true
+      true,
     ])
     expect(otherField).toBe(false)
   })
@@ -49,16 +49,16 @@ describe('ServerFact', () => {
     { fact: true, localAllows: true, rendered: true },
     { fact: true, localAllows: false, rendered: false },
     { fact: false, localAllows: true, rendered: false },
-    { fact: false, localAllows: false, rendered: false }
+    { fact: false, localAllows: false, rendered: false },
   ])(
     'lets local state withhold but never grant (fact $fact, local $localAllows)',
     ({ fact, localAllows, rendered }) => {
       const gate: InviteGate = narrowServerFact(
         receiveServerFact('can_invite_members', fact),
-        localAllows
+        localAllows,
       )
       expect(gate).toBe(rendered)
-    }
+    },
   )
 
   it('yields a fact from the pending bridge only for the gate it fills', () => {

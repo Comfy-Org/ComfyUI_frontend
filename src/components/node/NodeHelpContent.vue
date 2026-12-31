@@ -70,13 +70,13 @@
 </template>
 
 <script setup lang="ts">
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import { computed } from 'vue'
 
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import { useNodeHelpContent } from '@/composables/useNodeHelpContent'
-import { flattenInputSpecs } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { flattenInputSpecs } from '@/core/graph/nodeDef/inputSpecInterpreter'
 
 const { node } = defineProps<{
   node: ComfyNodeDefImpl
@@ -88,15 +88,15 @@ const inputList = computed(() =>
   flattenInputSpecs(node.inputs).map((spec) => ({
     name: spec.name,
     type: spec.type,
-    tooltip: spec.tooltip || ''
-  }))
+    tooltip: spec.tooltip || '',
+  })),
 )
 
 const outputList = computed(() =>
   node.outputs.map((spec) => ({
     name: spec.name,
     type: spec.type,
-    tooltip: spec.tooltip || ''
-  }))
+    tooltip: spec.tooltip || '',
+  })),
 )
 </script>

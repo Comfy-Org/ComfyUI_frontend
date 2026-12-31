@@ -14,8 +14,11 @@ describe('the local handoff launch event', () => {
         stage: 'launched',
         outcome: 'pending',
         surface: 'local_web',
-        result: 'opened'
-      }
+        receiver: 'platform',
+        target: 'plans',
+        correlation_id: 'click-1',
+        result: 'opened',
+      },
     },
     {
       name: 'a refusal Cloud explained',
@@ -24,20 +27,23 @@ describe('the local handoff launch event', () => {
         stage: 'launched',
         outcome: 'failed',
         surface: 'local_web',
+        receiver: 'billing_web',
+        target: 'top-up',
+        correlation_id: 'click-2',
         result: 'refused',
-        error_code: 'HANDOFF_DISABLED'
-      }
-    }
+        error_code: 'HANDOFF_DISABLED',
+      },
+    },
   ])('names and reports $name', ({ event }) => {
     expect(getBillingTelemetryEventName(event)).toBe(
-      'billing.local_handoff.launched'
+      'billing.local_handoff.launched',
     )
     expect(Object.values(BILLING_TELEMETRY_EVENTS)).toContain(
-      'billing.local_handoff.launched'
+      'billing.local_handoff.launched',
     )
     expect(getCloudAppBillingTelemetryEventPayload(event)).toStrictEqual({
       ...event,
-      billing_surface: 'cloud_app'
+      billing_surface: 'cloud_app',
     })
   })
 })

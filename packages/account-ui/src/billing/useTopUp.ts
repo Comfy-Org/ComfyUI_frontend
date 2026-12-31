@@ -1,3 +1,9 @@
+import type {
+  CapabilitiesSnapshot,
+  CapabilityDenialReason,
+  TopupInvalidAmount,
+  TopupResult,
+} from '@comfyorg/account-core/billing'
 /**
  * The headless top-up: amount selection against host-owned presets and
  * bounds, the server's `can_top_up` verdict, one command on the shared
@@ -7,13 +13,6 @@
 import { computed, ref, shallowReadonly } from 'vue'
 import type { Ref } from 'vue'
 
-import type {
-  CapabilitiesSnapshot,
-  CapabilityDenialReason,
-  TopupInvalidAmount,
-  TopupResult
-} from '@comfyorg/account-core/billing'
-
 import type { BillingClient } from './billingClient'
 import { useBillingClient } from './billingClient'
 import type { PaymentAttempt, PaymentNavigation } from './usePaymentAttempt'
@@ -21,6 +20,7 @@ import { usePaymentAttempt } from './usePaymentAttempt'
 
 export interface TopUpOptions extends PaymentNavigation {
   readonly client?: Pick<BillingClient, 'lifecycle' | 'capabilities' | 'topup'>
+  readonly dispatchSignal?: AbortSignal
   /** Host-owned, in cents; the core knows only the contract floor. */
   readonly presetsCents?: readonly number[]
   readonly minAmountCents?: number
@@ -54,22 +54,23 @@ const DEFAULT_MAX_AMOUNT_CENTS = 1_000_000
 
 const INVALID_AMOUNT = {
   status: 'error',
-  code: 'INVALID_AMOUNT'
+  code: 'INVALID_AMOUNT',
 } as const satisfies TopupInvalidAmount
 
 export function useTopUp(options: TopUpOptions): TopUp {
   const client = useBillingClient(options.client)
   const {
+    dispatchSignal,
     presetsCents = DEFAULT_PRESETS_CENTS,
     minAmountCents = DEFAULT_MIN_AMOUNT_CENTS,
     maxAmountCents = DEFAULT_MAX_AMOUNT_CENTS,
     initialAmountCents = presetsCents[0] ?? minAmountCents,
-    creditsPerDollar
+    creditsPerDollar,
   } = options
   const attempt = usePaymentAttempt('topup', client, options)
 
   const capabilities = ref<CapabilitiesSnapshot | undefined>(
-    client.capabilities.getSnapshot()
+    client.capabilities.getSnapshot(),
   )
   const canTopUp = computed(() => capabilities.value?.capabilities.can_top_up)
   const denial = computed(() => capabilities.value?.denials.can_top_up)
@@ -85,12 +86,12 @@ export function useTopUp(options: TopUpOptions): TopUp {
     () =>
       Number.isInteger(amountCents.value) &&
       amountCents.value >= minAmountCents &&
-      amountCents.value <= maxAmountCents
+      amountCents.value <= maxAmountCents,
   )
   const credits = computed(() =>
     creditsPerDollar === undefined
       ? undefined
-      : Math.round((amountCents.value / 100) * creditsPerDollar)
+      : Math.round((amountCents.value / 100) * creditsPerDollar),
   )
 
   const submitting = ref(false)
@@ -103,7 +104,8 @@ export function useTopUp(options: TopUpOptions): TopUp {
     }
     submitting.value = true
     const outcome = await client.topup.createTopupCheckout({
-      amountCents: amountCents.value
+      amountCents: amountCents.value,
+      ...(dispatchSignal && { dispatchSignal }),
     })
     submitting.value = false
     result.value = outcome
@@ -134,6 +136,6 @@ export function useTopUp(options: TopUpOptions): TopUp {
     submitting: shallowReadonly(submitting),
     result: shallowReadonly(result),
     submit,
-    retry
+    retry,
   }
 }

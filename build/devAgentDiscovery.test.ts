@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { readAgentDiscoveryToken } from './devAgentDiscovery.ts'
@@ -18,7 +19,7 @@ describe('agent discovery token', () => {
 
   async function publish(contents: string): Promise<void> {
     await writeFile(join(dataDir, 'agent.json'), contents, {
-      mode: 0o600
+      mode: 0o600,
     })
   }
 
@@ -62,7 +63,7 @@ describe('agent discovery token', () => {
     ['a token with a control character', '{"token":"line\\nbreak"}'],
     ['a token with non-ASCII text', '{"token":"café"}'],
     ['an oversized token', JSON.stringify({ token: 'a'.repeat(4097) })],
-    ['a JSON null', 'null']
+    ['a JSON null', 'null'],
   ] as const)('publishes no usable token from %s', async ([, contents]) => {
     await publish(contents)
     expect(readAgentDiscoveryToken(dataDir)).toBeUndefined()

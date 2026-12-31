@@ -1,8 +1,7 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const ICON_CLASS = 'icon-[lucide--star]'
 const BUTTON_LABEL = 'Test Action'
@@ -15,46 +14,46 @@ async function registerTestButton(
     icon?: string
     label?: string
     tooltip?: string
-  } = {}
+  } = {},
 ): Promise<void> {
   await page.evaluate(
     ({ name, icon, label, tooltip }) => {
       window.app!.registerExtension({
         name,
-        actionBarButtons: [{ icon, label, tooltip, onClick: () => {} }]
+        actionBarButtons: [{ icon, label, tooltip, onClick: () => {} }],
       })
     },
     {
       name: opts.name ?? 'TestActionBarButton',
       icon: opts.icon ?? ICON_CLASS,
       label: opts.label ?? BUTTON_LABEL,
-      tooltip: opts.tooltip ?? BUTTON_TOOLTIP
-    }
+      tooltip: opts.tooltip ?? BUTTON_TOOLTIP,
+    },
   )
 }
 
 test.describe('ActionBar Buttons', { tag: ['@ui'] }, () => {
   test.describe('Empty state', () => {
     test('container is hidden when no extension registers buttons', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await expect(
-        comfyPage.page.getByTestId(TestIds.topbar.actionBarButtons)
+        comfyPage.page.getByTestId(TestIds.topbar.actionBarButtons),
       ).toBeHidden()
     })
   })
 
   test.describe('Button rendering', () => {
     test('registered button is visible with correct label', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await registerTestButton(comfyPage.page)
       const container = comfyPage.page.getByTestId(
-        TestIds.topbar.actionBarButtons
+        TestIds.topbar.actionBarButtons,
       )
       await expect(container).toBeVisible()
       await expect(
-        container.getByRole('button', { name: BUTTON_TOOLTIP })
+        container.getByRole('button', { name: BUTTON_TOOLTIP }),
       ).toBeVisible()
       await expect(container.getByText(BUTTON_LABEL)).toBeVisible()
     })
@@ -77,33 +76,33 @@ test.describe('ActionBar Buttons', { tag: ['@ui'] }, () => {
               icon: 'icon-[lucide--star]',
               label: 'First',
               tooltip: 'First action',
-              onClick: () => {}
+              onClick: () => {},
             },
             {
               icon: 'icon-[lucide--heart]',
               label: 'Second',
               tooltip: 'Second action',
-              onClick: () => {}
-            }
-          ]
+              onClick: () => {},
+            },
+          ],
         })
       })
 
       const container = comfyPage.page.getByTestId(
-        TestIds.topbar.actionBarButtons
+        TestIds.topbar.actionBarButtons,
       )
       await expect(
-        container.getByRole('button', { name: 'First action' })
+        container.getByRole('button', { name: 'First action' }),
       ).toBeVisible()
       await expect(
-        container.getByRole('button', { name: 'Second action' })
+        container.getByRole('button', { name: 'Second action' }),
       ).toBeVisible()
     })
   })
 
   test.describe('Click handler', () => {
     test('clicking a button fires its onClick handler', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const onClickFired = comfyPage.page.evaluate(
         ({ icon, label, tooltip }) =>
@@ -111,11 +110,11 @@ test.describe('ActionBar Buttons', { tag: ['@ui'] }, () => {
             window.app!.registerExtension({
               name: 'TestActionBarButton',
               actionBarButtons: [
-                { icon, label, tooltip, onClick: () => resolve(true) }
-              ]
+                { icon, label, tooltip, onClick: () => resolve(true) },
+              ],
             })
           }),
-        { icon: ICON_CLASS, label: BUTTON_LABEL, tooltip: BUTTON_TOOLTIP }
+        { icon: ICON_CLASS, label: BUTTON_LABEL, tooltip: BUTTON_TOOLTIP },
       )
 
       const button = comfyPage.page
@@ -131,7 +130,7 @@ test.describe('ActionBar Buttons', { tag: ['@ui'] }, () => {
     test('button label is hidden on mobile viewport', async ({ comfyPage }) => {
       await registerTestButton(comfyPage.page)
       const container = comfyPage.page.getByTestId(
-        TestIds.topbar.actionBarButtons
+        TestIds.topbar.actionBarButtons,
       )
       await expect(container).toBeVisible()
       await expect(container.getByText(BUTTON_LABEL)).toBeHidden()

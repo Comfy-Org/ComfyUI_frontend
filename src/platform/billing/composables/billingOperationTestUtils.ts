@@ -5,7 +5,7 @@ export type BillingOperation = Awaited<
 >
 
 export function billingOperation(
-  overrides: Partial<BillingOperation> = {}
+  overrides: Partial<BillingOperation> = {},
 ): BillingOperation {
   return {
     opId: 'op-test',
@@ -24,6 +24,6 @@ export function billingOperation(
     workspaceId: 'workspace-1',
     phase: null,
     dismissed: false,
-    ...overrides
+    ...overrides,
   }
 }

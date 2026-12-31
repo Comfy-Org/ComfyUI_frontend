@@ -1,9 +1,7 @@
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { clamp } from 'es-toolkit'
 import { onScopeDispose } from 'vue'
 import type { Ref } from 'vue'
-
-import { clamp } from 'es-toolkit'
-
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 
 export const MIN_CROP_SIZE = 16
 
@@ -21,7 +19,7 @@ interface UseCropBoxEditorOptions {
 
 export function useCropBoxEditor(
   bounds: Ref<Bounds>,
-  options: UseCropBoxEditorOptions
+  options: UseCropBoxEditorOptions,
 ) {
   const { rootEl, sourceWidth, sourceHeight, isDisabled, lockedRatio } = options
 
@@ -31,7 +29,7 @@ export function useCropBoxEditor(
     mode: CropResizeDir,
     start: Bounds,
     dx: number,
-    dy: number
+    dy: number,
   ): Bounds {
     const maxW = sourceWidth.value
     const maxH = sourceHeight.value
@@ -54,7 +52,7 @@ export function useCropBoxEditor(
     mode: CropResizeDir,
     start: Bounds,
     free: Bounds,
-    ratio: number
+    ratio: number,
   ): number {
     const widthFromHeight = free.height * ratio
     if (mode === 'n' || mode === 's') return widthFromHeight
@@ -70,7 +68,7 @@ export function useCropBoxEditor(
     start: Bounds,
     dx: number,
     dy: number,
-    ratio: number
+    ratio: number,
   ): Bounds {
     const maxW = sourceWidth.value
     const maxH = sourceHeight.value
@@ -122,7 +120,7 @@ export function useCropBoxEditor(
       x: clamp(x, 0, Math.max(maxW - width, 0)),
       y: clamp(y, 0, Math.max(maxH - height, 0)),
       width,
-      height
+      height,
     }
   }
 
@@ -130,7 +128,7 @@ export function useCropBoxEditor(
     mode: CropDragMode,
     start: Bounds,
     dx: number,
-    dy: number
+    dy: number,
   ): Bounds {
     const maxW = sourceWidth.value
     const maxH = sourceHeight.value
@@ -140,7 +138,7 @@ export function useCropBoxEditor(
         x: clamp(Math.round(start.x + dx), 0, Math.max(maxW - start.width, 0)),
         y: clamp(Math.round(start.y + dy), 0, Math.max(maxH - start.height, 0)),
         width: start.width,
-        height: start.height
+        height: start.height,
       }
     }
 

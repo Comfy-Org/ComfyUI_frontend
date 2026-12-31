@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 import {
   OrbitHandles,
-  isOrbitHandleType
+  isOrbitHandleType,
 } from '#/cameraInfo/handles/OrbitHandles'
 import type { OrbitHandleType } from '#/cameraInfo/handles/OrbitHandles'
 import { TargetHandle } from '#/cameraInfo/handles/TargetHandle'
@@ -10,7 +10,7 @@ import { pickHandleAtPointer } from '#/cameraInfo/handles/handlePicking'
 import {
   pointToDistance,
   pointToPitchAngle,
-  pointToYawAngle
+  pointToYawAngle,
 } from '#/cameraInfo/handles/orbitDragMath'
 import type { Viewport3d } from '#/load3d/Viewport3d'
 import { createViewport3d } from '#/load3d/createViewport3d'
@@ -20,7 +20,7 @@ import { LightInfoOverlay } from './LightInfoOverlay'
 import {
   orbitAnglesFor,
   orbitHandleState,
-  orbitPosition
+  orbitPosition,
 } from './lightTransform'
 import { lightTarget } from './types'
 import type { LightInfoEntry, LightInfoType } from './types'
@@ -30,7 +30,7 @@ export type LightTransformGizmoMode = 'none' | 'light-position' | 'target'
 const OUTPUT_VIEW = {
   position: { x: 0, y: 6, z: 8 },
   target: { x: 0, y: -0.5, z: 0 },
-  fov: 35
+  fov: 35,
 } as const
 
 export interface LightInfoViewportOptions extends Load3DOptions {
@@ -67,7 +67,7 @@ export class LightInfoViewport {
   constructor(
     container: HTMLElement,
     initialLights: LightInfoEntry[] = [],
-    options?: LightInfoViewportOptions
+    options?: LightInfoViewportOptions,
   ) {
     this.onLightsChange = options?.onLightsChange
     this.onSelectLight = options?.onSelectLight
@@ -92,10 +92,10 @@ export class LightInfoViewport {
       (position) => {
         this.mutateSelected((light) => ({
           ...light,
-          position: { ...position }
+          position: { ...position },
         }))
       },
-      'LightInfoPosition'
+      'LightInfoPosition',
     )
     this.positionHandle.attach(this.viewport.sceneManager.scene)
 
@@ -106,7 +106,7 @@ export class LightInfoViewport {
       (target) => {
         this.mutateSelected((light) => ({ ...light, target: { ...target } }))
       },
-      'LightInfoTarget'
+      'LightInfoTarget',
     )
     this.targetHandle.attach(this.viewport.sceneManager.scene)
 
@@ -141,16 +141,16 @@ export class LightInfoViewport {
       position: new THREE.Vector3(
         OUTPUT_VIEW.position.x,
         OUTPUT_VIEW.position.y,
-        OUTPUT_VIEW.position.z
+        OUTPUT_VIEW.position.z,
       ),
       target: new THREE.Vector3(
         OUTPUT_VIEW.target.x,
         OUTPUT_VIEW.target.y,
-        OUTPUT_VIEW.target.z
+        OUTPUT_VIEW.target.z,
       ),
       zoom: 1,
       cameraType: 'perspective',
-      fov: OUTPUT_VIEW.fov
+      fov: OUTPUT_VIEW.fov,
     })
     this.viewport.forceRender()
   }
@@ -175,7 +175,7 @@ export class LightInfoViewport {
   }
 
   private mutateSelected(
-    mutate: (light: LightInfoEntry) => LightInfoEntry
+    mutate: (light: LightInfoEntry) => LightInfoEntry,
   ): void {
     const lights = this.overlay.getLights()
     const index = this.overlay.getSelectedIndex()
@@ -199,12 +199,12 @@ export class LightInfoViewport {
     this.positionHandle.setVisible(
       this.transformGizmoMode === 'light-position' &&
         type !== null &&
-        lightPositionApplies(type)
+        lightPositionApplies(type),
     )
     this.targetHandle.setVisible(
       this.transformGizmoMode === 'target' &&
         type !== null &&
-        targetApplies(type)
+        targetApplies(type),
     )
   }
 
@@ -251,7 +251,7 @@ export class LightInfoViewport {
       this.pointer,
       this.viewport.cameraManager.activeCamera,
       this.orbitHandles.pickableMeshes(),
-      this.canvas
+      this.canvas,
     )
     return picked !== null && isOrbitHandleType(picked) ? picked : null
   }
@@ -264,7 +264,7 @@ export class LightInfoViewport {
       this.pointer,
       this.viewport.cameraManager.activeCamera,
       this.overlay.markerMeshes(),
-      this.canvas
+      this.canvas,
     )
     if (picked === null) return null
     const index = Number(picked)
@@ -326,14 +326,14 @@ export class LightInfoViewport {
     this.updatePointer(event)
     this.raycaster.setFromCamera(
       this.pointer,
-      this.viewport.cameraManager.activeCamera
+      this.viewport.cameraManager.activeCamera,
     )
 
     const light = this.selectedLight
     if (!light) return
     const plane = this.orbitHandles.dragPlaneFor(
       this.dragState.type,
-      orbitHandleState(light)
+      orbitHandleState(light),
     )
     const point = new THREE.Vector3()
     if (!this.raycaster.ray.intersectPlane(plane, point)) return
@@ -363,7 +363,7 @@ export class LightInfoViewport {
 function applyOrbitDrag(
   type: OrbitHandleType,
   light: LightInfoEntry,
-  point: THREE.Vector3
+  point: THREE.Vector3,
 ): LightInfoEntry {
   const target = lightTarget(light)
   const angles = orbitAnglesFor(light.position, target)
@@ -376,7 +376,7 @@ function applyOrbitDrag(
   }
   return {
     ...light,
-    position: orbitPosition(target, angles.yaw, angles.pitch, angles.distance)
+    position: orbitPosition(target, angles.yaw, angles.pitch, angles.distance),
   }
 }
 

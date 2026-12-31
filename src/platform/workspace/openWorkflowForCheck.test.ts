@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { workflowNodeTypes } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
-import { sanitizeNodeName } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -11,15 +10,12 @@ vi.mock(
   import('@/platform/workspace/composables/useDeploymentCompatibility'),
   () => ({
     workflowNodeTypes: vi.fn(() => ['BiRefNet', 'SaveImage']),
-    useDeploymentCompatibility: vi.fn()
-  })
+    useDeploymentCompatibility: vi.fn(),
+  }),
 )
 
 describe(openWorkflowForCheck, () => {
   beforeEach(() => {
-    vi.mocked(sanitizeNodeName).mockImplementation((name) =>
-      name.replace(/[&<>"'`=]/g, '')
-    )
     vi.mocked(useFeatureFlags().flags).deploymentCompatibilityMarksEnabled =
       true
   })
@@ -28,11 +24,11 @@ describe(openWorkflowForCheck, () => {
     expect(
       openWorkflowForCheck([
         { type: 'BiRefNet', isReplaceable: false },
-        'workflow>Cutout'
-      ])
+        'workflow>Cutout',
+      ]),
     ).toEqual({
       nodeTypes: ['BiRefNet', 'SaveImage'],
-      missingNodeTypes: ['BiRefNet', 'workflowCutout']
+      missingNodeTypes: ['BiRefNet', 'workflowCutout'],
     })
   })
 

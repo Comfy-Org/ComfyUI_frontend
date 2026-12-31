@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createHighPrecisionTarget,
   createRegionFxaaFragmentShader,
-  ensureTargetSize
+  ensureTargetSize,
 } from './highPrecisionOutput'
 
 describe('createRegionFxaaFragmentShader', () => {
@@ -14,7 +14,7 @@ describe('createRegionFxaaFragmentShader', () => {
 
     expect(shader).toContain('uniform vec2 uvScale;')
     expect(shader).toContain(
-      'texture( tex2D, clamp( uv, 0.5 * resolution, uvScale - 0.5 * resolution ) )'
+      'texture( tex2D, clamp( uv, 0.5 * resolution, uvScale - 0.5 * resolution ) )',
     )
     expect(shader).not.toContain('return texture( tex2D, uv );')
     expect(shader).not.toBe(FXAAShader.fragmentShader)

@@ -1,25 +1,36 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { useArgs } from 'storybook/preview-api'
-import { fn } from 'storybook/test'
-import { computed, onScopeDispose, ref } from 'vue'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { useArgs } from 'storybook/preview-api'
+import { fn } from 'storybook/test'
+import { computed, onScopeDispose, ref, watch, watchEffect } from 'vue'
+
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import {
+  CONTROL_OPTIONS,
+  isControlOption,
+} from '@/core/graph/widgets/controlWidget'
+import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
-import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import WidgetColorPicker from '@/renderer/extensions/vueNodes/widgets/components/WidgetColorPicker.vue'
 import WidgetInputNumberGradientSlider from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumberGradientSlider.vue'
 import WidgetInputNumberSlider from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumberSlider.vue'
+import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import WidgetToggleSwitch from '@/renderer/extensions/vueNodes/widgets/components/WidgetToggleSwitch.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import {
   ModelNodeProvider,
-  useModelToNodeStore
+  useModelToNodeStore,
 } from '@/stores/modelToNodeStore'
-import { CONTROL_OPTIONS, isControlOption } from '@/types/simplifiedWidget'
-import type { ControlOptions, SimplifiedWidget } from '@/types/simplifiedWidget'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { registerStorybookApp } from '@/storybook/mocks/app'
+import { createUuidv4 } from '@/utils/uuid'
 
 import NodeHeader from './components/NodeHeader.vue'
 import SlotConnectionDot from './components/SlotConnectionDot.vue'
@@ -28,7 +39,7 @@ import WidgetGrid from './components/WidgetGrid.vue'
 const modelOptions = [
   'checkpoints/sdxl/base/model.safetensors',
   'checkpoints/sdxl/finetuned/model.safetensors',
-  'checkpoints/portraits/portrait-v2.safetensors'
+  'checkpoints/portraits/portrait-v2.safetensors',
 ]
 const samplerOptions = ['euler', 'euler_ancestral', 'dpmpp_2m', 'heun']
 
@@ -63,15 +74,15 @@ const meta: Meta<StoryArgs> = {
         'canSelectInputs',
         'nodeId',
         'nodeTitle',
-        'syncLayout'
-      ]
+        'syncLayout',
+      ],
     },
     docs: {
       description: {
         component:
-          'Interactive Nodes 2.0 header and widget grid without a canvas or backend. Controls and widget edits stay in sync. Slot dots are display-only; model summaries retain their full path values.'
-      }
-    }
+          'Interactive Nodes 2.0 header and widget grid without a canvas or backend. Controls and widget edits stay in sync. Slot dots are display-only; model summaries retain their full path values.',
+      },
+    },
   },
   args: {
     title: 'Vue Node',
@@ -88,7 +99,7 @@ const meta: Meta<StoryArgs> = {
     enabled: true,
     disabled: false,
     labels: {},
-    onWidgetChange: fn()
+    onWidgetChange: fn(),
   },
   argTypes: {
     title: { control: 'text' },
@@ -107,9 +118,9 @@ const meta: Meta<StoryArgs> = {
     labels: {
       control: 'object',
       description:
-        'Display-label overrides keyed by widget name, such as seed, steps, ckpt_name or prompt.'
+        'Display-label overrides keyed by widget name, such as seed, steps, ckpt_name or prompt.',
     },
-    onWidgetChange: { control: false, table: { disable: true } }
+    onWidgetChange: { control: false, table: { disable: true } },
   },
   render: (args) => {
     const [, updateArgs] = useArgs<StoryArgs>()
@@ -129,11 +140,11 @@ const meta: Meta<StoryArgs> = {
                 description: '',
                 output_node: false,
                 input: { required: { ckpt_name: [modelOptions] } },
-                output: ['MODEL', 'CLIP', 'VAE']
+                output: ['MODEL', 'CLIP', 'VAE'],
               }),
-              'ckpt_name'
-            )
-          ]
+              'ckpt_name',
+            ),
+          ],
         }
         onScopeDispose(() => {
           store.modelToNodeMap = previousMappings
@@ -152,122 +163,158 @@ const meta: Meta<StoryArgs> = {
               name: 'model',
               type: 'MODEL',
               boundingRect: [0, 0, 0, 0],
-              link: null
+              link: null,
             },
             {
               name: 'positive',
               type: 'CONDITIONING',
               boundingRect: [0, 0, 0, 0],
-              link: null
+              link: null,
             },
             {
               name: 'negative',
               type: 'CONDITIONING',
               boundingRect: [0, 0, 0, 0],
-              link: null
+              link: null,
             },
             {
               name: 'latent_image',
               type: 'LATENT',
               boundingRect: [0, 0, 0, 0],
-              link: null
-            }
+              link: null,
+            },
           ],
           outputs: [
             {
               name: 'LATENT',
               type: 'LATENT',
               boundingRect: [0, 0, 0, 0],
-              links: []
-            }
-          ]
+              links: [],
+            },
+          ],
         }))
 
-        const widgets = computed<WidgetGridItem[]>(() => {
-          const definitions: (SimplifiedWidget & { arg: keyof StoryArgs })[] = [
-            {
-              arg: 'seed',
-              name: 'seed',
-              type: 'INT',
-              value: args.seed,
-              options: {
-                min: 0,
-                max: Number.MAX_SAFE_INTEGER,
-                step: 10,
-                precision: 0
-              },
-              controlWidget: {
-                value: args.seedMode,
-                update(value) {
-                  if (isControlOption(value)) updateArgs({ seedMode: value })
-                }
-              }
-            },
-            {
-              arg: 'steps',
-              name: 'steps',
-              type: 'INT',
-              value: args.steps,
-              options: { min: 1, max: 100, step: 10, precision: 0 }
-            },
-            {
-              arg: 'cfg',
-              name: 'cfg',
-              type: 'FLOAT',
-              value: args.cfg,
-              options: { min: 0, max: 20, step: 5, precision: 1 }
-            },
-            {
-              arg: 'sampler',
-              name: 'sampler_name',
-              type: 'COMBO',
-              value: args.sampler,
-              options: { values: samplerOptions }
-            },
-            {
-              arg: 'model',
-              name: 'ckpt_name',
-              type: 'COMBO',
-              value: args.model,
-              options: { values: modelOptions }
-            },
-            {
-              arg: 'text',
-              name: 'filename_prefix',
-              type: 'STRING',
-              value: args.text
-            },
-            {
-              arg: 'prompt',
-              name: 'prompt',
-              type: 'customtext',
-              value: args.prompt
-            },
-            {
-              arg: 'enabled',
-              name: 'enabled',
-              type: 'BOOLEAN',
-              value: args.enabled
-            }
-          ]
-          return definitions.map(({ arg, ...widget }) => ({
-            renderKey:
-              widget.name === 'seed'
-                ? `${widget.name}:${args.seedMode}`
-                : widget.name,
-            visible: true,
-            simplified: {
-              ...widget,
-              label: args.labels[widget.name] ?? widget.name,
-              options: { ...widget.options, disabled: args.disabled }
-            },
-            vueComponent: getComponent(widget.type) ?? WidgetLegacy,
-            updateHandler(value) {
-              args.onWidgetChange(widget.name, value)
-              updateArgs({ [arg]: value })
-            }
-          }))
+        const graph = new LGraph()
+        registerStorybookApp(graph)
+        const node = new LGraphNode('CheckpointLoaderSimple')
+        graph.add(node)
+        const seed = node.addWidget('number', 'seed', args.seed, () => {})
+        const seedControl = addValueControlWidget(node, seed, args.seedMode)
+        seed.linkedWidgets = [seedControl]
+        const widgetValueStore = useWidgetValueStore()
+        const idOf = (name: string) => widgetId(graph.id, node.id, name)
+        onScopeDispose(() => {
+          widgetValueStore.clearGraph(graph.id)
+          registerStorybookApp()
         })
+
+        const definitions = computed<
+          {
+            arg: keyof StoryArgs
+            name: string
+            type: string
+            value: WidgetValue
+            options?: IWidgetOptions
+          }[]
+        >(() => [
+          {
+            arg: 'seed',
+            name: 'seed',
+            type: 'number',
+            value: args.seed,
+            options: {
+              min: 0,
+              max: Number.MAX_SAFE_INTEGER,
+              step: 10,
+              precision: 0,
+            },
+          },
+          {
+            arg: 'steps',
+            name: 'steps',
+            type: 'INT',
+            value: args.steps,
+            options: { min: 1, max: 100, step: 10, precision: 0 },
+          },
+          {
+            arg: 'cfg',
+            name: 'cfg',
+            type: 'FLOAT',
+            value: args.cfg,
+            options: { min: 0, max: 20, step: 5, precision: 1 },
+          },
+          {
+            arg: 'sampler',
+            name: 'sampler_name',
+            type: 'COMBO',
+            value: args.sampler,
+            options: { values: samplerOptions },
+          },
+          {
+            arg: 'model',
+            name: 'ckpt_name',
+            type: 'COMBO',
+            value: args.model,
+            options: { values: modelOptions },
+          },
+          {
+            arg: 'text',
+            name: 'filename_prefix',
+            type: 'STRING',
+            value: args.text,
+          },
+          {
+            arg: 'prompt',
+            name: 'prompt',
+            type: 'customtext',
+            value: args.prompt,
+          },
+          {
+            arg: 'enabled',
+            name: 'enabled',
+            type: 'BOOLEAN',
+            value: args.enabled,
+          },
+        ])
+
+        watchEffect(() => {
+          for (const { name, type, value, options = {} } of definitions.value) {
+            widgetValueStore.registerWidget(idOf(name), {
+              type,
+              value,
+              label: args.labels[name] ?? name,
+              disabled: args.disabled,
+              options,
+            })
+            widgetValueStore.setValue(idOf(name), value)
+          }
+          seedControl.value = args.seedMode
+        })
+        watch(
+          () => widgetValueStore.getWidget(idOf(seedControl.name))?.value,
+          (mode) => {
+            if (isControlOption(mode) && mode !== args.seedMode)
+              updateArgs({ seedMode: mode })
+          },
+        )
+
+        const widgets = computed<WidgetGridItem[]>(() =>
+          definitions.value.map(({ arg, name, type, value }) => ({
+            renderKey: name === 'seed' ? `${name}:${args.seedMode}` : name,
+            visible: true,
+            widgetId: idOf(name),
+            name,
+            type,
+            value,
+            label: args.labels[name] ?? name,
+            disabled: args.disabled,
+            vueComponent: getComponent(type) ?? WidgetLegacy,
+            updateHandler(next) {
+              args.onWidgetChange(name, next)
+              updateArgs({ [arg]: next })
+            },
+          })),
+        )
 
         return { args, nodeData, widgets, updateArgs }
       },
@@ -308,9 +355,9 @@ const meta: Meta<StoryArgs> = {
             />
           </div>
         </div>
-      `
+      `,
     }
-  }
+  },
 }
 
 export default meta
@@ -326,11 +373,11 @@ export const NarrowLongLabels: Story = {
       seed: 'Random noise generation seed',
       steps: 'Number of sampling steps',
       ckpt_name: 'Checkpoint model filename',
-      prompt: 'Positive conditioning prompt'
+      prompt: 'Positive conditioning prompt',
     },
     model: modelOptions[1],
-    prompt: ''
-  }
+    prompt: '',
+  },
 }
 
 export const OtherControlTypes: Story = {
@@ -339,56 +386,76 @@ export const OtherControlTypes: Story = {
       WidgetColorPicker,
       WidgetInputNumberGradientSlider,
       WidgetInputNumberSlider,
-      WidgetToggleSwitch
+      WidgetToggleSwitch,
     },
     setup() {
       const slider = ref(37)
       const gradient = ref(63)
       const color = ref('#E06CBD')
       const enabled = ref(true)
-      const labelled = ref(false)
-      const widgets = computed(() => ({
-        slider: {
-          name: 'slider',
+      const labeled = ref(false)
+      const graphId = createUuidv4()
+      const widgetValueStore = useWidgetValueStore()
+      const idOf = (name: string) => widgetId(graphId, toNodeId(1), name)
+      const widgets = {
+        slider: idOf('slider'),
+        gradient: idOf('gradient'),
+        color: idOf('color'),
+        enabled: idOf('enabled'),
+        labelled: idOf('labelled_boolean'),
+      }
+      watchEffect(() => {
+        const disabled = args.disabled
+        widgetValueStore.registerWidget(widgets.slider, {
           type: 'slider',
           value: 37,
-          options: { min: 0, max: 100, step2: 1, disabled: args.disabled }
-        },
-        gradient: {
-          name: 'gradient',
+          disabled,
+          options: { min: 0, max: 100, step2: 1 },
+        })
+        widgetValueStore.registerWidget(widgets.gradient, {
           type: 'gradientslider',
           value: 63,
-          options: { min: 0, max: 100, step2: 1, disabled: args.disabled }
-        },
-        color: {
-          name: 'color',
+          disabled,
+          options: { min: 0, max: 100, step2: 1 },
+        })
+        widgetValueStore.registerWidget(widgets.color, {
           type: 'STRING',
           value: '#E06CBD',
-          options: { disabled: args.disabled }
-        },
-        enabled: {
-          name: 'enabled',
+          disabled,
+          options: {},
+        })
+        widgetValueStore.registerWidget(widgets.enabled, {
           type: 'BOOLEAN',
           value: true,
-          options: { disabled: args.disabled }
-        },
-        labelled: {
-          name: 'labelled_boolean',
+          disabled,
+          options: {},
+        })
+        widgetValueStore.registerWidget(widgets.labelled, {
           type: 'BOOLEAN',
           value: false,
-          options: { on: 'On', off: 'Off', disabled: args.disabled }
-        }
-      }))
-      return { args, widgets, slider, gradient, color, enabled, labelled }
+          disabled,
+          options: { on: 'On', off: 'Off' },
+        })
+      })
+      onScopeDispose(() => widgetValueStore.clearGraph(graphId))
+      return {
+        args,
+        widgets,
+        slider,
+        gradient,
+        color,
+        enabled,
+        labelled: labeled,
+      }
     },
     template: `
       <div class="lg-node flex flex-col gap-3 rounded-2xl bg-node p-3 text-xs text-node-foreground" :style="{ width: args.width + 'px' }">
-        <WidgetInputNumberSlider v-model="slider" :widget="widgets.slider" />
-        <WidgetInputNumberGradientSlider v-model="gradient" :widget="widgets.gradient" />
-        <WidgetColorPicker v-model="color" :widget="widgets.color" />
-        <WidgetToggleSwitch v-model="enabled" :widget="widgets.enabled" />
-        <WidgetToggleSwitch v-model="labelled" :widget="widgets.labelled" />
+        <WidgetInputNumberSlider v-model="slider" :widget-id="widgets.slider" />
+        <WidgetInputNumberGradientSlider v-model="gradient" :widget-id="widgets.gradient" />
+        <WidgetColorPicker v-model="color" :widget-id="widgets.color" />
+        <WidgetToggleSwitch v-model="enabled" :widget-id="widgets.enabled" />
+        <WidgetToggleSwitch v-model="labelled" :widget-id="widgets.labelled" />
       </div>
-    `
-  })
+    `,
+  }),
 }

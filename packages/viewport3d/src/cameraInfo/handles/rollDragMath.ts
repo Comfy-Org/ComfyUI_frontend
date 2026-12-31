@@ -10,12 +10,12 @@ export interface RollBasis {
 
 export function rollBasis(
   target: THREE.Vector3Like,
-  cameraPos: THREE.Vector3Like
+  cameraPos: THREE.Vector3Like,
 ): RollBasis {
   const backward = new THREE.Vector3(
     cameraPos.x - target.x,
     cameraPos.y - target.y,
-    cameraPos.z - target.z
+    cameraPos.z - target.z,
   )
   if (backward.lengthSq() < 1e-8) backward.set(0, 0, 1)
   else backward.normalize()
@@ -30,13 +30,13 @@ export function rollBasis(
 export function pointToRollAngle(
   point: THREE.Vector3Like,
   target: THREE.Vector3Like,
-  cameraPos: THREE.Vector3Like
+  cameraPos: THREE.Vector3Like,
 ): number {
   const { up, right } = rollBasis(target, cameraPos)
   const rel = new THREE.Vector3(
     point.x - target.x,
     point.y - target.y,
-    point.z - target.z
+    point.z - target.z,
   )
   return Math.atan2(rel.dot(right), rel.dot(up)) * RAD2DEG
 }

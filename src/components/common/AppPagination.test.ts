@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -19,26 +19,26 @@ it('translates navigation and preserves page and page-size updates', async () =>
           itemsPerPage: 'Items per page',
           previous: 'Previous',
           next: 'Next',
-          pageNumber: 'Page {page}'
-        }
+          pageNumber: 'Page {page}',
+        },
       },
       fr: {
         g: {
           itemsPerPage: 'Par page',
           previous: 'Précédent',
           next: 'Suivant',
-          pageNumber: 'Page {page}'
-        }
-      }
-    }
+          pageNumber: 'Page {page}',
+        },
+      },
+    },
   })
   render(
     {
       components: { AppPagination },
       setup: () => ({ page, itemsPerPage }),
-      template: `<AppPagination v-model:page="page" v-model:items-per-page="itemsPerPage" :total="240" :items-per-page-options="[25, 50, 100]" />`
+      template: `<AppPagination v-model:page="page" v-model:items-per-page="itemsPerPage" :total="240" :items-per-page-options="[25, 50, 100]" />`,
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
 
   await user.click(screen.getByRole('button', { name: 'Next' }))
