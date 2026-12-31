@@ -17,7 +17,11 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
-import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import {
+  usePlanCreditLine,
+  usePlanRequiredNote,
+} from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import type { PlanCreditLine } from '@/platform/billing/topUpPlanCreditLine'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
@@ -41,6 +45,32 @@ const i18n = createI18n({
   messages: { en: enMessages },
 })
 
+const BILLING_CALLOUT = enMessages.credits.topUp.planCallout
+const FLYOUT_CALLOUT = enMessages.credits.topUp.planCalloutFlyout
+
+const NEVER_SUBSCRIBED = [
+  {
+    name: 'free Cloud runs remain',
+    planLine: 'planRequiredFreeRuns' as const,
+    sharedNote: {
+      title: BILLING_CALLOUT.titleFreeRuns,
+      body: BILLING_CALLOUT.bodyFreeRuns,
+      action: BILLING_CALLOUT.choosePlan,
+    },
+    message: FLYOUT_CALLOUT.freeRuns,
+  },
+  {
+    name: 'no free Cloud runs remain',
+    planLine: 'planRequiredSubscribe' as const,
+    sharedNote: {
+      title: BILLING_CALLOUT.titleNoPlan,
+      body: BILLING_CALLOUT.bodyNoPlan,
+      action: BILLING_CALLOUT.choosePlan,
+    },
+    message: FLYOUT_CALLOUT.noFreeRuns,
+  },
+]
+
 type Served = {
   canTopUp: boolean
   denial?: BillingTopUpDenial
@@ -49,6 +79,7 @@ type Served = {
   planKind: PlanRowState['kind']
   grant: BillingContext['periodCreditGrant']['value']
   planNote: PlanRequiredNote | null
+  planLine: PlanCreditLine | null
 }
 
 const BALANCE: NonNullable<Served['balance']> = {
@@ -64,7 +95,8 @@ function serveBilling({
   planKind,
   grant,
   planNote,
-}: Pick<Served, 'balance' | 'planKind' | 'grant' | 'planNote'>) {
+  planLine,
+}: Pick<Served, 'balance' | 'planKind' | 'grant' | 'planNote' | 'planLine'>) {
   const context = useBillingContext()
   vi.mocked(useBillingContext).mockReturnValue({
     ...context,
@@ -77,6 +109,7 @@ function serveBilling({
     state: computed(() => ({ kind: planKind }) as PlanRowState),
   })
   vi.mocked(usePlanRequiredNote).mockReturnValue(computed(() => planNote))
+  vi.mocked(usePlanCreditLine).mockReturnValue(computed(() => planLine))
 }
 
 const DEFAULTS: Served = {
@@ -86,6 +119,7 @@ const DEFAULTS: Served = {
   planKind: 'active',
   grant: { state: 'amount', credits: 8440, period: 'MONTHLY' },
   planNote: null,
+  planLine: null,
 }
 
 function renderFlyout(served: Partial<Served> = {}) {
@@ -257,41 +291,126 @@ describe('ProfileMenuCreditsFlyout', () => {
   })
 
   it('shows top-up credits only, with the plan callout, when there is no plan', () => {
-    const callout = enMessages.credits.topUp.planCallout
     renderFlyout({
       planKind: 'noPlan',
+      planLine: 'planRequiredSubscribe',
       planNote: {
-        title: callout.titleNoPlan,
-        body: callout.bodyNoPlan,
-        action: callout.choosePlan,
+        title: BILLING_CALLOUT.titleNoPlan,
+        body: BILLING_CALLOUT.bodyNoPlan,
+        action: BILLING_CALLOUT.choosePlan,
       },
     })
 
     expect(screen.queryByText('Plan credits')).not.toBeInTheDocument()
     expect(textOf('credits-breakdown-top-up')).toBe('211')
-    expect(
-      screen.getByTestId('credits-flyout-plan-note').textContent.trim(),
-    ).toMatch(/^You need a Cloud plan to run workflows on Cloud/)
-    expect(screen.getByText(callout.bodyNoPlan)).toBeInTheDocument()
+    expect(screen.getByRole('note')).toBeInTheDocument()
+    expect(screen.getByText(FLYOUT_CALLOUT.noFreeRuns)).toBeInTheDocument()
   })
 
-  it('opens the plans dialog from Choose a plan, then closes the menu', async () => {
-    const callout = enMessages.credits.topUp.planCallout
-    const { onClose } = renderFlyout({
-      planKind: 'noPlan',
+  it.for(NEVER_SUBSCRIBED)(
+    'shows only the short warning and an underlined Choose a Cloud plan link when $name',
+    ({ planLine, sharedNote, message }) => {
+      renderFlyout({
+        planKind: 'noPlan',
+        planLine,
+        planNote: sharedNote,
+      })
+
+      const warning = screen.getByTestId('credits-flyout-plan-note')
+      const action = screen.getByRole('button', {
+        name: FLYOUT_CALLOUT.choosePlan,
+      })
+      expect(screen.getByText(message)).toBeInTheDocument()
+      expect(screen.queryByText(sharedNote.body)).not.toBeInTheDocument()
+      expect(action).toHaveAttribute('data-variant', 'link')
+      expect(
+        screen.queryByRole('button', { name: BILLING_CALLOUT.choosePlan }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByText(message).compareDocumentPosition(action) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(warning.contains(action)).toBe(true)
+    },
+  )
+
+  it.for(NEVER_SUBSCRIBED)(
+    'opens the plans dialog from Choose a Cloud plan, then closes the menu, when $name',
+    async ({ planLine, sharedNote }) => {
+      const { onClose } = renderFlyout({
+        planKind: 'noPlan',
+        planLine,
+        planNote: sharedNote,
+      })
+
+      await userEvent.click(
+        screen.getByRole('button', { name: FLYOUT_CALLOUT.choosePlan }),
+      )
+
+      expect(
+        useSubscriptionPaywall().showSubscriptionDialog,
+      ).toHaveBeenCalledWith({ reason: 'avatar_menu_plans' })
+      expect(onClose).toHaveBeenCalledOnce()
+    },
+  )
+
+  it.for(NEVER_SUBSCRIBED)(
+    'hides the plan link when the user cannot open plans and $name',
+    ({ planLine, sharedNote, message }) => {
+      renderFlyout({
+        planKind: 'noPlan',
+        planLine,
+        planNote: { title: sharedNote.title, body: sharedNote.body },
+      })
+
+      expect(screen.getByText(message)).toBeInTheDocument()
+      expect(screen.getByRole('note')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: FLYOUT_CALLOUT.choosePlan }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('plan-required-choose-plan'),
+      ).not.toBeInTheDocument()
+    },
+  )
+
+  it('keeps the full warning when the plan has ended', () => {
+    renderFlyout({
+      planKind: 'ended',
+      planLine: 'planRequiredResubscribe',
       planNote: {
-        title: callout.titleNoPlan,
-        body: callout.bodyNoPlan,
-        action: callout.choosePlan,
+        title: BILLING_CALLOUT.titleEnded,
+        body: BILLING_CALLOUT.bodyEnded,
+        action: BILLING_CALLOUT.choosePlan,
       },
     })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Choose a plan' }))
+    expect(screen.getByText(BILLING_CALLOUT.titleEnded)).toBeInTheDocument()
+    expect(screen.getByText(BILLING_CALLOUT.bodyEnded)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: BILLING_CALLOUT.choosePlan }),
+    ).toHaveAttribute('data-variant', 'secondary')
+    expect(
+      screen.queryByRole('button', { name: FLYOUT_CALLOUT.choosePlan }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the full warning with no plan action when the ended plan is sales-managed', () => {
+    renderFlyout({
+      planKind: 'ended',
+      planLine: 'planRequiredContactSales',
+      planNote: {
+        title: BILLING_CALLOUT.titleEnded,
+        body: BILLING_CALLOUT.bodyContactSales,
+      },
+    })
 
     expect(
-      useSubscriptionPaywall().showSubscriptionDialog,
-    ).toHaveBeenCalledWith({ reason: 'avatar_menu_plans' })
-    expect(onClose).toHaveBeenCalledOnce()
+      screen.getByText(BILLING_CALLOUT.bodyContactSales),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByTestId('plan-required-choose-plan'),
+    ).not.toBeInTheDocument()
   })
 
   it('shows dashes, and keeps Add credits on can_top_up, when the balance is unavailable', () => {

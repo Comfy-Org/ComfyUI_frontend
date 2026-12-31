@@ -3,7 +3,8 @@
     role="note"
     :class="
       cn(
-        'flex flex-col gap-2 rounded-lg border border-solid border-warning/60 bg-warning/10 p-3 text-sm',
+        'flex flex-col gap-2 rounded-lg border border-solid border-warning/60 bg-warning/10 text-sm',
+        compact ? 'p-2' : 'p-3',
         calloutClass,
       )
     "
@@ -16,11 +17,23 @@
       />
       <div class="flex min-w-0 flex-col">
         <span class="font-medium text-foreground">{{ note.title }}</span>
-        <span class="text-muted-foreground">{{ note.body }}</span>
+        <span v-if="!compact" class="text-muted-foreground">{{
+          note.body
+        }}</span>
+        <CheckoutButton
+          v-if="compact && note.action"
+          variant="link"
+          size="unset"
+          :class="compactActionClass"
+          data-testid="plan-required-choose-plan"
+          @click="emit('choosePlan')"
+        >
+          {{ note.action }}
+        </CheckoutButton>
       </div>
     </div>
     <a
-      v-if="note.action && note.href"
+      v-if="!compact && note.action && note.href"
       :href="note.href"
       target="_blank"
       rel="noopener"
@@ -36,7 +49,7 @@
       {{ note.action }}
     </a>
     <CheckoutButton
-      v-else-if="note.action"
+      v-else-if="!compact && note.action"
       variant="secondary"
       size="sm"
       class="self-start"
@@ -64,10 +77,18 @@ export interface PlanRequiredNote {
   readonly href?: string
 }
 
-const { note, calloutClass } = defineProps<{
+const {
+  note,
+  calloutClass,
+  compact = false,
+} = defineProps<{
   note: PlanRequiredNote
   calloutClass?: string
+  compact?: boolean
 }>()
+
+const compactActionClass =
+  'max-w-full self-start justify-start p-0 text-left text-inherit font-normal whitespace-normal underline underline-offset-4'
 
 const emit = defineEmits<{ choosePlan: [] }>()
 </script>
