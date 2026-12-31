@@ -47,8 +47,8 @@ function remainingValidity(
 
 async function readCapabilities(signal: AbortSignal) {
   await nextTick()
-  const cancelled = () => signal.aborted
-  if (cancelled()) return
+  const canceled = () => signal.aborted
+  if (canceled()) return
   try {
     const response = await billingApi.getBillingCapabilities(signal)
     if (!signal.aborted) return response
