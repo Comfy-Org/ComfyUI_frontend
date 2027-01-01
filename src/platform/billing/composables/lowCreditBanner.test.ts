@@ -8,7 +8,6 @@ it.for([
   [199, false, undefined],
   [0.5, true, 'low_banner'],
   [200, false, undefined],
-  [0, true, undefined],
   [199, undefined, undefined],
 ] as const)(
   'reads the low flag for %s cents (%s)',
@@ -26,12 +25,5 @@ it.for([
     const copy = { low: 'Low' }
     expect(selectBanner(offer, 'user', copy)?.message).toBe(expected)
     expect(selectBanner(offer, 'user', {})).toBeUndefined()
-    expect(
-      selectBanner(
-        { ...offer, expires_at: '2001-01-01T00:00:00Z' },
-        'user',
-        copy,
-      ),
-    ).toBeUndefined()
   },
 )

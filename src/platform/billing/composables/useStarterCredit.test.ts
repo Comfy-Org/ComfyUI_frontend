@@ -6,6 +6,7 @@ import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 
+import { selectBanner } from './creditBanner'
 import {
   currentCreditScope,
   fetchStarterCredit,
@@ -109,6 +110,9 @@ describe('starter credit messages', () => {
     { ...notice.offer, state: 'failed' },
     { ...notice.offer, offer_ref: '' },
     { ...notice.offer, remaining_cents: undefined },
+    { ...notice.offer, remaining_cents: 1 },
+    { ...notice.offer, state: 'exhausted', remaining_cents: 1 },
+    { ...notice.offer, state: 'active', low_credit: true, remaining_cents: 0 },
     { ...notice.offer, expires_at: undefined },
     { ...notice.offer, amount_cents: 0 },
   ])('rejects an unconfirmed offer %#', (offer) => {
@@ -123,6 +127,18 @@ describe('starter credit messages', () => {
     }
     expect(readOffer({ deployment_trial: updated }, 'workspace')).toEqual(
       updated,
+    )
+  })
+
+  it('uses the low flag even when the local clock is past expiry', () => {
+    const active = {
+      ...notice.offer,
+      state: 'active',
+      remaining_cents: 1,
+      low_credit: true,
+    } as const
+    expect(selectBanner(active, 'member', { low: 'Low' })?.message).toBe(
+      'low_banner',
     )
   })
 

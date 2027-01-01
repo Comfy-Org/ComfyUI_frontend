@@ -12,6 +12,9 @@ it('remembers each warning by user, workspace, grant and notice type', () => {
       workspace_id: 'one',
       offer_ref: 'grant',
       state: 'active',
+      amount_cents: 1000,
+      remaining_cents: 10,
+      expires_at: '2099-01-01T00:00:00Z',
       scope: 'shared',
     },
   }
