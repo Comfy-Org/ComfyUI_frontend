@@ -1066,7 +1066,7 @@ export type CustomDeploymentTelemetryEvent =
     }
   | {
       readonly name:
-        | typeof TelemetryEvents.FREE_DEPLOYS_MESSAGE_QUALIFIED
+        | typeof TelemetryEvents.FREE_DEPLOYS_PAYMENT_REFUSED
         | typeof TelemetryEvents.FREE_DEPLOYS_MESSAGE_SHOWN
         | typeof TelemetryEvents.FREE_DEPLOYS_MESSAGE_DISMISSED
         | typeof TelemetryEvents.FREE_DEPLOYS_MESSAGE_CLICKED
@@ -1078,7 +1078,7 @@ export type CustomDeploymentTelemetryEvent =
         surface: 'cloud_editor'
         message: 'low_banner' | 'ended_banner' | 'run_payment'
         reason: 'low' | 'exhausted' | 'expired'
-        stage: 'eligible' | 'shown' | 'dismissed' | 'clicked'
+        stage: 'refused' | 'shown' | 'dismissed' | 'clicked'
         destination?: 'plans' | 'top_up'
         event_id: string
         timestamp: string
@@ -3233,7 +3233,7 @@ export const TelemetryEvents = {
   LOCAL_MCP_DESKTOP_TOOLS_FAILED: 'app:local_mcp_desktop_tools_failed',
 
   CUSTOM_DEPLOYMENT_DIALOG_EXITED: 'platform:editor_deploy_exited',
-  FREE_DEPLOYS_MESSAGE_QUALIFIED: 'platform:free_deploys_message_qualified',
+  FREE_DEPLOYS_PAYMENT_REFUSED: 'platform:free_deploys_payment_refused',
   FREE_DEPLOYS_MESSAGE_SHOWN: 'platform:free_deploys_message_shown',
   FREE_DEPLOYS_MESSAGE_DISMISSED: 'platform:free_deploys_message_dismissed',
   FREE_DEPLOYS_MESSAGE_CLICKED: 'platform:free_deploys_message_clicked',
