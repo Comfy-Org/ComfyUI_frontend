@@ -70,7 +70,7 @@ import {
   UnreadableWorkflowError,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
-import { UserFileRequestError } from '@/platform/workflow/management/stores/userFile'
+import { UserFileRequestError } from '@/platform/workflow/management/stores/userFileRequestError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'

@@ -67,7 +67,7 @@ import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTa
 import {
   rateLimitedLoadReporting,
   UserFileRequestError,
-} from '@/platform/workflow/management/stores/userFile'
+} from '@/platform/workflow/management/stores/userFileRequestError'
 import {
   ComfyWorkflow,
   useWorkflowStore,

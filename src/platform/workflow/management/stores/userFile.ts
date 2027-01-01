@@ -1,6 +1,6 @@
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 
+import { UserFileRequestError } from '@/platform/workflow/management/stores/userFileRequestError'
 import { api } from '@/scripts/api'
 import { getPathDetails } from '@/utils/formatUtil'
 
@@ -15,28 +15,6 @@ function normalizeTimestamp(value: number | string): number {
     return Number.isNaN(ms) ? Date.now() : ms
   }
   return value
-}
-
-/** A refused user data load, delete or rename; no file path, so reports group. */
-export class UserFileRequestError extends Error {
-  constructor(
-    readonly action: 'load' | 'delete' | 'rename',
-    readonly status: number,
-    statusText: string,
-  ) {
-    super(`Failed to ${action} file: ${status} ${statusText}`)
-  }
-}
-
-/** Disables Sentry reporting for a rate-limited (429) user file load. */
-export function rateLimitedLoadReporting(
-  error: unknown,
-): Pick<ReportErrorOptions, 'sentryMode'> {
-  return error instanceof UserFileRequestError &&
-    error.action === 'load' &&
-    error.status === 429
-    ? { sentryMode: 'never' }
-    : {}
 }
 
 export async function readUserFileContent(path: string): Promise<string> {

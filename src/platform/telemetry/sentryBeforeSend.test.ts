@@ -6,6 +6,7 @@ import {
   NoWorkspaceAccessError,
   WorkspaceApiError,
 } from '@/platform/remote/ingest/ingestApiError'
+import { UserFileRequestError } from '@/platform/workflow/management/stores/userFileRequestError'
 
 import { sentryBeforeSend } from './sentryBeforeSend'
 
@@ -204,6 +205,21 @@ describe('sentryBeforeSend', () => {
 
   it('leaves other errors untouched', () => {
     const error = new Error('boom')
+    const event = eventFor(error)
+
+    expect(sentryBeforeSend(event, { originalException: error })).toBe(event)
+  })
+
+  it('drops a rethrown workflow load still rate-limited after retries', () => {
+    const error = new UserFileRequestError('load', 429, 'Too Many Requests')
+
+    expect(
+      sentryBeforeSend(eventFor(error), { originalException: error }),
+    ).toBeNull()
+  })
+
+  it('keeps other workflow load failures', () => {
+    const error = new UserFileRequestError('load', 500, 'Internal Server Error')
     const event = eventFor(error)
 
     expect(sentryBeforeSend(event, { originalException: error })).toBe(event)
