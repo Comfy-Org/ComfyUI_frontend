@@ -124,6 +124,7 @@ describe('graphTraversalUtil', () => {
           nodes,
         )
         nodes.push(
+          Object.assign(new LGraphNode('leaf'), { id: toNodeId(10) }),
           createMockNode(3, {
             isSubgraph: true,
             subgraph: reference(definition),
