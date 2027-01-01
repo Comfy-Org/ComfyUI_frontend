@@ -14,7 +14,7 @@ const offerSchema = z.object({
   offer_ref: z.string().regex(/^[^\s:]{1,256}$/),
   state: z.enum(['active', 'exhausted', 'expired']),
   scope: z.enum(['dev_platform', 'shared']),
-  amount_cents: z.literal(1000).optional(),
+  amount_cents: z.number().int().positive().safe().optional(),
   remaining_cents: z.number().finite().nonnegative().optional(),
   expires_at: z.string().datetime({ offset: true }).optional(),
   low_credit: z.boolean().optional(),
@@ -33,13 +33,7 @@ export function currentCreditScope() {
   const identity = useWorkspaceIdentity()
   const userId = useCloudWebSessionStore().signedInUser?.id
   const workspaceId = identity.activeWorkspaceId
-  if (
-    !userId ||
-    !workspaceId ||
-    !identity.isInPersonalWorkspace ||
-    identity.activeWorkspace?.role !== 'owner'
-  )
-    return
+  if (!userId || !workspaceId) return
   const key = JSON.stringify([
     userId,
     workspaceId,
@@ -56,20 +50,11 @@ export function readOffer(body: unknown, workspaceId: string) {
   const offer = parsed.data.deployment_trial
   if (offer.workspace_id === workspaceId) {
     if (
-      offer.amount_cents !== 1000 ||
+      !offer.amount_cents ||
       !offer.expires_at ||
       offer.remaining_cents === undefined
     )
       return
-    const expired = Date.parse(offer.expires_at) <= Date.now()
-    if (expired !== (offer.state === 'expired')) return
-    if (offer.state === 'active') {
-      if (
-        offer.remaining_cents <= 0 ||
-        offer.remaining_cents > offer.amount_cents
-      )
-        return
-    } else if (offer.remaining_cents !== 0) return
     return offer
   }
   reportError(new Error('Stale deployment credit'), {
@@ -90,7 +75,7 @@ export async function fetchStarterCredit(workspaceId: string) {
 }
 
 const names = {
-  eligible: 'platform:free_deploys_message_qualified',
+  refused: 'platform:free_deploys_payment_refused',
   shown: 'platform:free_deploys_message_shown',
   clicked: 'platform:free_deploys_message_clicked',
   dismissed: 'platform:free_deploys_message_dismissed',
