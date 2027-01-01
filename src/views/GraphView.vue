@@ -16,6 +16,9 @@
       </GraphCanvas>
     </div>
     <LinearView v-if="linearMode" />
+    <StarterCreditBanner
+      v-if="isCloud && !linearMode && !platformFrame.isShown && !isGuestPreview"
+    />
     <SignedOutPreviewBanner v-if="isGuestPreview && !linearMode" />
     <template v-if="isBuilderMode">
       <BuilderToolbar />
@@ -85,6 +88,7 @@ import { registerAssetBrowserModalComponent } from '@/platform/assets/composable
 import HistoryExportProgressPanel from '@/platform/assets/lineage/HistoryExportProgressPanel.vue'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import StarterCreditBanner from '@/platform/billing/components/StarterCreditBanner.vue'
 import { loadTopUpDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useDesktopCloudNotification } from '@/platform/cloud/notification/composables/useDesktopCloudNotification'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'

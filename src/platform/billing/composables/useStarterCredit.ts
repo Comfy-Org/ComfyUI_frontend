@@ -73,6 +73,7 @@ export function readOffer(body: unknown, workspaceId: string) {
     return offer
   }
   reportError(new Error('Stale deployment credit'), {
+    surface: 'billing',
     errorType: 'error_reading_stale_deployment_credit',
   })
 }
@@ -82,6 +83,7 @@ export async function fetchStarterCredit(workspaceId: string) {
     return readOffer(await billingApi.getBillingStatus(), workspaceId)
   } catch {
     reportError(new Error('Deployment credit unavailable'), {
+      surface: 'billing',
       errorType: 'error_loading_deployment_credit',
     })
   }
