@@ -361,6 +361,12 @@ export function useFeatureFlags() {
           : remoteConfig().billing_new_ux_enabled,
       )
     },
+    get deploymentEndedCreditBanner() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.DEPLOYMENT_ENDED_CREDIT_BANNER,
+        remoteConfig().deployment_ended_credit_banner,
+      )
+    },
     get billingAutoTopUpAtCheckoutEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED,
@@ -529,6 +535,8 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.WORKSPACE_BUDGETS_HARD_CAPS_ENABLED]:
         flags.workspaceBudgetsHardCapsEnabled,
       [ServerFeatureFlag.BILLING_NEW_UX_ENABLED]: flags.billingNewUxEnabled,
+      [ServerFeatureFlag.DEPLOYMENT_ENDED_CREDIT_BANNER]:
+        flags.deploymentEndedCreditBanner,
       [ServerFeatureFlag.BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED]:
         flags.billingAutoTopUpAtCheckoutEnabled,
       [ServerFeatureFlag.BILLING_ADDRESS_CORRECTION_ENABLED]:

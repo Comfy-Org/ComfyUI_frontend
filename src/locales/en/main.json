@@ -4852,6 +4852,7 @@
       "ended": "Plan ended"
     }
   },
+  "deploymentEndedCredit": "Your starter credit has ended.",
   "deploymentSwitcher": {
     "runOn": "Run on",
     "runningOn": "Running on",
