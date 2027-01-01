@@ -1,8 +1,39 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { readOffer, recordCreditMessage } from './useStarterCredit'
+import {
+  currentCreditScope,
+  fetchStarterCredit,
+  readOffer,
+  recordCreditMessage,
+} from './useStarterCredit'
 import type { CreditMessage } from './useStarterCredit'
 
+const fixture = vi.hoisted(() => ({
+  status: vi.fn(),
+  user: 'member',
+  owner: true,
+  generation: 1,
+  release: 'release',
+}))
+vi.mock('@/platform/billing/api/billingApi', () => ({
+  billingApi: { getBillingStatus: fixture.status },
+}))
+vi.mock('@/platform/auth/session/cloudWebSessionStore', () => ({
+  useCloudWebSessionStore: () => ({ signedInUser: { id: fixture.user } }),
+}))
+vi.mock('@/platform/distribution/types', () => ({ isCloud: true }))
+vi.mock('@/platform/workspace/loadedRelease', () => ({
+  loadedReleaseId: () => fixture.release,
+}))
+vi.mock('@/platform/workspace/ports/workspaceIdentity', () => ({
+  useWorkspaceIdentity: () => ({
+    activeWorkspaceId: 'workspace',
+    isInPersonalWorkspace: true,
+    activeWorkspace: { role: fixture.owner ? 'owner' : 'member' },
+    identityGeneration: fixture.generation,
+    workspaceTransitionGeneration: 0,
+  }),
+}))
 const track = vi.hoisted(() => vi.fn())
 vi.mock('@comfyorg/telemetry', () => ({
   useTelemetry: () => ({ trackCustomDeploymentEvent: track }),
@@ -25,6 +56,29 @@ const notice: CreditMessage = {
 }
 
 describe('starter credit messages', () => {
+  it('invalidates an in-flight read when the signed-in owner changes', () => {
+    const original = currentCreditScope()
+    expect(original?.userId).toBe('member')
+    fixture.user = 'another'
+    expect(currentCreditScope()?.key).not.toBe(original?.key)
+    fixture.user = 'member'
+    fixture.generation++
+    expect(currentCreditScope()?.key).not.toBe(original?.key)
+    fixture.owner = false
+    expect(currentCreditScope()).toBeUndefined()
+    fixture.owner = true
+    fixture.release = ''
+    expect(currentCreditScope()).toBeUndefined()
+    fixture.release = 'release'
+  })
+
+  it('uses the billing client and fails closed if it is unavailable', async () => {
+    fixture.status.mockResolvedValueOnce({ deployment_trial: notice.offer })
+    expect(await fetchStarterCredit('workspace')).toEqual(notice.offer)
+    fixture.status.mockRejectedValueOnce(new Error('offline'))
+    expect(await fetchStarterCredit('workspace')).toBeUndefined()
+  })
+
   it('only reads a confirmed offer for the current workspace', () => {
     const body = { deployment_trial: notice.offer }
     expect(readOffer(body, 'workspace')).toEqual(notice.offer)
