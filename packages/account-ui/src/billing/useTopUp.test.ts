@@ -3,7 +3,10 @@ import {
   TOPUP_ROUTE,
   operationRoute,
 } from '@comfyorg/account-core/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
 
 import {
   CAPABILITIES,
@@ -33,6 +36,52 @@ beforeEach(() => {
 })
 
 describe('useTopUp', () => {
+  it('accepts a direct Vue click binding without forwarding the event as a dispatch signal', async () => {
+    const { client, calls } = createBillingHarness()
+    const topUp = useTopUp({ client, openUrl: vi.fn() })
+    render(
+      defineComponent({
+        setup: () => ({ topUp }),
+        template: '<button @click="topUp.submit">Pay</button>',
+      }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pay' }))
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.maxMs)
+
+    expect(postedBodies(calls)).toEqual([
+      {
+        route: TOPUP_ROUTE,
+        body: { amount_cents: 1000, idempotency_key: 'key-1' },
+      },
+    ])
+    expect(
+      calls.find((call) => call.method === 'POST')?.dispatchSignal,
+    ).toBeUndefined()
+    expect(topUp.submitting.value).toBe(false)
+    expect(topUp.result.value?.status).toBe('ok')
+  })
+
+  it('blocks dispatch when the configured signal is aborted during preflight', async () => {
+    const { client, calls } = createBillingHarness()
+    const controller = new AbortController()
+    const topUp = useTopUp({
+      client,
+      openUrl: vi.fn(),
+      dispatchSignal: controller.signal,
+    })
+
+    const result = topUp.submit()
+    controller.abort()
+
+    await expect(settle(result)).resolves.toMatchObject({
+      status: 'error',
+      code: 'SUPERSEDED',
+    })
+    expect(postedBodies(calls)).toEqual([])
+    expect(topUp.submitting.value).toBe(false)
+  })
+
   it('exposes the server verdict on can_top_up with its coded denial, and a refused submit sends nothing', async () => {
     const { client, routes } = createBillingHarness({
       capabilities: {

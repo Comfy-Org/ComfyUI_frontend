@@ -102,7 +102,20 @@ const gptImageNodeDef: ComfyNodeDef = {
 const catalog: WidgetCatalog = {
   types: {
     [IMAGE_SOURCE_NODE_TYPE]: { widget_order: [] },
-    [GPT_IMAGE_NODE_TYPE]: { widget_order: [] },
+    // The host splits at the first dot. Keep its collision names aligned with the canvas.
+    [GPT_IMAGE_NODE_TYPE]: {
+      widget_order: [],
+      autogrow_templates: {
+        model: {
+          names: [
+            'images.image_1',
+            'images.image_2',
+            'images.image_3',
+            'images.image_4',
+          ],
+        },
+      },
+    },
   },
 }
 
@@ -198,7 +211,9 @@ async function readImageInputs(page: Page) {
 async function setUpFixture(
   page: Page,
   holdUpdates: boolean,
+  holdConnect: boolean,
   controlledClock: boolean,
+  crdtDebugEnabled: boolean,
 ) {
   if (controlledClock) await page.clock.install()
   await page.route('**/api/object_info', (route) =>
@@ -221,7 +236,7 @@ async function setUpFixture(
     page,
     WORKFLOW_ID,
     host,
-    'apply',
+    holdConnect ? 'hold' : 'apply',
     deliverUpdate,
   )
   await hostSocket.install()
@@ -245,6 +260,7 @@ async function setUpFixture(
   })
 
   await bootAgentApp(page, true, {
+    features: { 'Comfy.Agent.CrdtDebug': crdtDebugEnabled },
     objectInfo: 'server',
     settings: {
       'Comfy.VueNodes.Enabled': true,
@@ -291,6 +307,10 @@ async function setUpFixture(
       ])
   })
 
+  const beforeConnect = await page.evaluate(
+    async () => (await window.app!.graphToPrompt()).workflow,
+  )
+
   await test.step('the user hand-wires a source into the free slot on the live canvas', async () => {
     const freeIndex = await page.evaluate((id) => {
       const node = window.app!.graph.getNodeById(id)!
@@ -333,6 +353,7 @@ async function setUpFixture(
     host,
     hostSocket,
     deliverUpdate,
+    beforeConnect,
     releaseUpdates() {
       holding = false
       for (const send of queued.splice(0)) send()
@@ -399,17 +420,27 @@ async function sendSecondTurnAndReconnectFirstSlot(
 }
 
 export const autogrowHandWiredLinkTest = test.extend<{
+  holdConnect: boolean
   holdImageUpdates: boolean
   controlledClock: boolean
   autogrowHandWiredLink: AutogrowHandWiredLinkContext
 }>({
+  holdConnect: [false, { option: true }],
   holdImageUpdates: [false, { option: true }],
   controlledClock: [false, { option: true }],
   autogrowHandWiredLink: async (
-    { page, holdImageUpdates, controlledClock },
+    { page, holdConnect, holdImageUpdates, controlledClock, crdtDebugEnabled },
     use,
   ) => {
-    await use(await setUpFixture(page, holdImageUpdates, controlledClock))
+    await use(
+      await setUpFixture(
+        page,
+        holdImageUpdates,
+        holdConnect,
+        controlledClock,
+        crdtDebugEnabled,
+      ),
+    )
   },
 })
 

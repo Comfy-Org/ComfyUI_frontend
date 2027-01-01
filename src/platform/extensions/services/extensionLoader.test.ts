@@ -123,12 +123,14 @@ describe('extension loading', () => {
       expect(reportError).not.toHaveBeenCalled()
     })
 
-    it('does not hold startup open on rollback-alias persistence', async () => {
+    it('does not hold startup open while a saved local scoped alias is repaired', async () => {
       window.history.replaceState(null, '', '/?safe')
       captureSafeExtensionBoot()
       useSettingStore().$patch({
         settingValues: {
-          'Comfy.Extension.DisabledPacks': ['/extensions/pack-a/'],
+          'Comfy.Extension.DisabledPacks': [
+            '/extensions/pack-a@v1-fedcba9876543210fedcba9876543210/',
+          ],
         },
       })
       vi.spyOn(api, 'getExtensions').mockResolvedValue([
@@ -142,8 +144,34 @@ describe('extension loading', () => {
       await loadExtensions()
 
       expect(useExtensionStore().isCoreExtension('core.test')).toBe(true)
-      await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledOnce())
+      await vi.waitFor(() =>
+        expect(api.storeSetting).toHaveBeenCalledWith(
+          'Comfy.Extension.DisabledPacks',
+          ['/extensions/pack-a/'],
+        ),
+      )
       finishWrite(new Response())
+    })
+
+    it('negotiates versioned scripts without replacing the local rollback key', async () => {
+      window.history.replaceState(null, '', '/?safe')
+      captureSafeExtensionBoot()
+      useSettingStore().$patch({
+        settingValues: {
+          'Comfy.Extension.DisabledPacks': ['/extensions/pack-a/'],
+        },
+      })
+      const getExtensions = vi
+        .spyOn(api, 'getExtensions')
+        .mockResolvedValue([
+          '/extensions/pack-a@v1-0123456789abcdef0123456789abcdef/main.js',
+        ])
+      const storeSetting = vi.spyOn(api, 'storeSetting')
+
+      await loadExtensions()
+
+      expect(getExtensions).toHaveBeenCalledWith({ contentScoped: true })
+      expect(storeSetting).not.toHaveBeenCalled()
     })
 
     it('skips core extensions', async () => {

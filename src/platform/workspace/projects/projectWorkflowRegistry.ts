@@ -67,7 +67,7 @@ export function projectWorkflowDraftKey(workflow: {
 
 export function parseWorkflowTimestamp(iso: string): number {
   const ms = Date.parse(iso)
-  return Number.isNaN(ms) ? Date.now() : ms
+  return Number.isNaN(ms) ? 0 : ms
 }
 
 export function projectWorkflowPath(

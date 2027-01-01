@@ -10,6 +10,7 @@
     :action-url
     :authentication-state
     :parked-checkout-recovery
+    :reconciliation-operation-id
     @add-credit-card="emit('addCreditCard')"
     @back="emit('back')"
   />
@@ -44,6 +45,7 @@ interface Props {
   actionUrl?: string | null
   authenticationState?: BillingAuthenticationState | null
   parkedCheckoutRecovery?: boolean
+  reconciliationOperationId?: string | null
 }
 
 const {
@@ -55,6 +57,7 @@ const {
   actionUrl = null,
   authenticationState = null,
   parkedCheckoutRecovery = false,
+  reconciliationOperationId = null,
 } = defineProps<Props>()
 
 const emit = defineEmits<{

@@ -128,7 +128,7 @@ const queueRows = computed(() =>
     .map((item) => ({
       id: item.id,
       text: item.text,
-      status: 'waiting' as const,
+      status: item.held ? ('held' as const) : ('waiting' as const),
     })),
 )
 

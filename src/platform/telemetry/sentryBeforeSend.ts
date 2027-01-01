@@ -1,6 +1,7 @@
 import type { ErrorEvent, EventHint } from '@sentry/vue'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { isRateLimitedUserFileLoad } from '@/platform/workflow/management/stores/userFileRequestError'
 
 import { tagSentryEvaluatedCommandCaller } from './sentryEvaluatedCommandCaller'
 import { tagSentryStaleChunkCause } from './sentryStaleChunkCause'
@@ -39,18 +40,72 @@ function groupWorkspaceApiError(
   }
 }
 
+const SIGNED_OUT_CODE = 'not_authenticated'
+const NOT_AUTHENTICATED_CODES: ReadonlySet<unknown> = new Set([
+  SIGNED_OUT_CODE,
+  'auth_header_unavailable',
+])
+
+function hasDefaultFingerprint(event: ErrorEvent): boolean {
+  const { fingerprint } = event
+  return (
+    !fingerprint?.length ||
+    (fingerprint.length === 1 && fingerprint[0] === '{{ default }}')
+  )
+}
+
+function hasCallerErrorLevel(hint: EventHint): boolean {
+  const context = hint.captureContext
+  return (
+    typeof context === 'object' &&
+    'level' in context &&
+    context.level === 'error'
+  )
+}
+
+function groupNotAuthenticatedError(
+  event: ErrorEvent,
+  hint: EventHint,
+): ErrorEvent {
+  const error = hint.originalException
+  if (!(error instanceof Error) || error.name !== 'AuthStoreError') return event
+  const code = 'code' in error ? error.code : undefined
+  if (typeof code !== 'string' || !NOT_AUTHENTICATED_CODES.has(code)) {
+    return event
+  }
+  const caller = event.tags?.error_type
+  return {
+    ...event,
+    tags: { ...event.tags, auth_store_code: code },
+    ...(hasDefaultFingerprint(event) && {
+      fingerprint: [
+        error.name,
+        code,
+        typeof caller === 'string' ? caller : 'none',
+      ],
+    }),
+    ...(code === SIGNED_OUT_CODE &&
+      !hasCallerErrorLevel(hint) &&
+      (event.level ?? 'error') === 'error' && { level: 'warning' }),
+  }
+}
+
 export function sentryBeforeSend(
   event: ErrorEvent,
   hint: EventHint,
 ): ErrorEvent | null {
+  if (isRateLimitedUserFileLoad(hint.originalException)) return null
   const kept = sentryThirdPartyErrorFilter(event, hint)
   return (
     kept &&
-    groupWorkspaceApiError(
-      tagSentryEvaluatedCommandCaller(
-        tagSentryNonFirstPartyOrigin(
-          tagSentryStaleChunkCause(addVueDirectiveDiagnostics(kept, hint)),
+    groupNotAuthenticatedError(
+      groupWorkspaceApiError(
+        tagSentryEvaluatedCommandCaller(
+          tagSentryNonFirstPartyOrigin(
+            tagSentryStaleChunkCause(addVueDirectiveDiagnostics(kept, hint)),
+          ),
         ),
+        hint,
       ),
       hint,
     )

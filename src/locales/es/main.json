@@ -5388,7 +5388,6 @@
       "searchLabel": "Buscar miembros del espacio de trabajo",
       "searchPlaceholder": "Invitar por correo electrónico"
     },
-    "newProject": "Nuevo proyecto",
     "notFound": {
       "itemMessage": "Es posible que este elemento se haya eliminado o que no esté disponible para ti.",
       "itemTitle": "Elemento no encontrado"

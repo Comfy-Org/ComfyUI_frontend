@@ -79,8 +79,6 @@
       </PopoverRoot>
     </div>
 
-    <CreateProjectButton v-if="!accountActionsOnly" class="mx-4 mb-2" />
-
     <!-- Credits Section -->
 
     <div v-if="!accountActionsOnly" class="flex items-center gap-2 px-4 py-2">
@@ -305,7 +303,6 @@ import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
-import CreateProjectButton from '@/platform/workspace/projects/CreateProjectButton.vue'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const workspaceStore = useTeamWorkspaceStore()

@@ -7,9 +7,9 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import {
   readWorkflowDraftLineage,
   writeWorkflowDraftLineage,
-} from '@/platform/workflow/core/services/workflowService'
+} from '@/platform/workflow/management/services/workflowService'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import { useApp } from '@/scripts/appInstance'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
 import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
 import type { LiveGraphApplierDeps } from '@/workbench/extensions/agent/crdt/liveGraphApplier'
@@ -113,6 +113,10 @@ export function useAgentDocumentSync({
     identityReady: () => userId.value !== null,
     isTargetActive: isBoundWorkflowActive,
     getGraph: boundCanvasGraph,
+    configuredGraphMatchesTarget: (graph) => {
+      const graphId = boundRootGraphId()
+      return graphId !== null && graphId === toRootGraphId(graph.rootGraph.id)
+    },
     events: {
       onAppliedUpdate({ workflowId, opIds, isLive }) {
         conversationStore.notifyCanvasCaughtUp({ workflowId, opIds, isLive })
@@ -163,8 +167,8 @@ export function useAgentDocumentSync({
       getCanvas: () => useApp().canvas,
       withRemoteActor: renderer.withRemoteActor,
       viewportBounds: renderer.viewportBounds,
-      holdsLocalLink: ({ graphId, nodeId, inputName }) =>
-        docOpMinter.defersLinkIntent(graphId, nodeId, inputName),
+      holdsLocalLink: ({ graphId, nodeId, inputName, inputSlot }) =>
+        docOpMinter.defersLinkIntent(graphId, nodeId, inputName, inputSlot),
     },
     canvasFor,
     knownLineageFor(workflowId) {

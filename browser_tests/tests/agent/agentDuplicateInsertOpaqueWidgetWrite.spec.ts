@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -14,6 +14,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   ASK_WORKFLOW_ID,
@@ -24,6 +25,7 @@ import {
   askResolved,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
 import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
+import { WorkflowImageExportHelper } from '@e2e/fixtures/helpers/WorkflowImageExportHelper'
 import {
   createRouteMockJob,
   JobsRouteMocker,
@@ -286,6 +288,37 @@ async function driveThroughDuplicateInsert(
   }
 }
 
+async function holdOfflineSeedEdit(
+  page: Page,
+  getAgentSocket: () => Promise<WebSocketRoute>,
+) {
+  await page.clock.install()
+  const { vueNodes, copyBNodeId, outboundFrames, socket } =
+    await driveThroughDuplicateInsert(page, getAgentSocket)
+  const seed = vueNodes
+    .getNodeLocator(copyBNodeId)
+    .getByRole('spinbutton', { name: 'seed', exact: true })
+  await seed.fill(String(EDITED_SEED_VALUE))
+  await seed.blur()
+  await expect
+    .poll(() =>
+      outboundFrames.some(
+        (frame) =>
+          frame.includes('"op":"set_widget"') &&
+          frame.includes(String(EDITED_SEED_VALUE)),
+      ),
+    )
+    .toBe(true)
+  await socket.close()
+  return { vueNodes, seed }
+}
+
+function importDefaultWorkflow(page: Page) {
+  return page
+    .locator('#comfy-file-input')
+    .setInputFiles('browser_tests/assets/default.json')
+}
+
 interface WidgetEditHandles extends DuplicateInsertHandles {
   accepted?: Awaited<ReturnType<typeof exportGraph>>
   seedInput: Locator
@@ -317,8 +350,12 @@ async function exportGraph(page: Page, name: string, image = false) {
 async function reopenExport(
   page: Page,
   { seedInput, vueNodes, copyBNodeId }: WidgetEditHandles,
-  source: Awaited<ReturnType<typeof exportGraph>>,
+  source: {
+    file: string
+    graph: { nodes: ReturnType<typeof zComfyWorkflow.parse>['nodes'] }
+  },
   expectedSeed: number,
+  expectedText = EDITED_TEXT,
 ) {
   const seed = source.graph.nodes.find(
     (n) => String(n.id) === copyBNodeId,
@@ -332,7 +369,7 @@ async function reopenExport(
   await page.getByRole('button', { name: 'Fit View (.)', exact: true }).click()
   await expect(seedInput).toHaveValue(String(expectedSeed))
   await expect(vueNodes.nodes.locator('textarea').first()).toHaveValue(
-    EDITED_TEXT,
+    expectedText,
   )
 }
 
@@ -709,13 +746,123 @@ test.describe(
         }),
       ).toBeVisible()
       await expect(handles.seedInput).toHaveValue(String(SEED_VALUE))
+      await expect(
+        handles.vueNodes.nodes.locator('textarea').first(),
+      ).toHaveValue(EDITED_TEXT)
       const retry = await exportGraph(page, 'retry')
+      const save = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          decodeURIComponent(new URL(response.url()).pathname).endsWith(
+            '/userdata/workflows/AfterStop.json',
+          ),
+      )
+      await new Topbar(page).saveWorkflow('AfterStop')
+      const response = await save
+      expect(response.ok()).toBe(true)
+      const saved = zComfyWorkflow.parse(response.request().postDataJSON())
+      const widgets = (nodes: typeof saved.nodes) =>
+        nodes
+          .map(({ id, widgets_values }) => ({ id, widgets_values }))
+          .sort((a, b) => String(a.id).localeCompare(String(b.id)))
+      expect(widgets(saved.nodes)).toStrictEqual(widgets(retry.graph.nodes))
       const settled = await exportGraph(page, 'settled')
       expect(retry.graph).toEqual(settled.graph)
       await reopenExport(page, handles, retry, SEED_VALUE)
       await reopenExport(page, handles, settled, SEED_VALUE)
+      const file = test.info().outputPath('AfterStop.json')
+      await writeFile(file, response.request().postDataBuffer()!)
+      await reopenExport(page, handles, { file, graph: saved }, SEED_VALUE)
       expect(downloads).toHaveLength(2)
       expect(prompts).toEqual([])
+    })
+
+    test('FRONT-5482 stops PNG export when the workflow changes during filename entry', async ({
+      page,
+      getAgentSocket,
+      toast,
+    }) => {
+      const { vueNodes } = await holdOfflineSeedEdit(page, getAgentSocket)
+      await page.clock.fastForward(31_000)
+      const png = new WorkflowImageExportHelper(page, toast)
+      await png.enterFilename('original')
+      await importDefaultWorkflow(page)
+      await expect(vueNodes.nodes).toHaveCount(7)
+      await png.confirmAndExpectWorkflowChangedCancel()
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26160#pullrequestreview-6541944574
+    test('FRONT-5482 cancels PNG export after a same-name file replaces the graph', async ({
+      page,
+      toast,
+    }) => {
+      await bootAgentApp(page, true, { objectInfo: nodeDefs })
+      const nodes = new VueNodeHelpers(page).nodes
+      const input = page.locator('#comfy-file-input')
+      await input.setInputFiles({
+        name: 'workflow.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(BLANK_WORKFLOW)),
+      })
+      await expect(nodes).toHaveCount(0)
+      const png = new WorkflowImageExportHelper(page, toast)
+      await png.enterFilename('original')
+      await input.setInputFiles({
+        name: 'workflow.json',
+        mimeType: 'application/json',
+        buffer: await readFile('browser_tests/assets/default.json'),
+      })
+      await expect(nodes).toHaveCount(7)
+      await png.confirmAndExpectWorkflowChangedCancel()
+    })
+
+    test('FRONT-5482 stops PNG export while the incoming canvas awaits workflow activation', async ({
+      page,
+      getAgentSocket,
+      toast,
+    }) => {
+      const { vueNodes } = await holdOfflineSeedEdit(page, getAgentSocket)
+      await page.clock.fastForward(31_000)
+      const png = new WorkflowImageExportHelper(page, toast)
+
+      await page.evaluate(() => {
+        const pause = (event: string) =>
+          new Promise<void>((resolve) => {
+            window.addEventListener(event, () => resolve(), { once: true })
+            document.body.setAttribute('data-export-phase', event)
+          })
+        window.app!.registerExtension({
+          name: 'e2e.pngExportDuringLoad',
+          beforeLoadGraph: () => pause('resumeLoad'),
+          afterConfigureGraph: () => pause('finishLoad'),
+          afterLoadGraph: () => {
+            document.body.setAttribute('data-export-phase', 'loaded')
+          },
+        })
+      })
+      await importDefaultWorkflow(page)
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-export-phase',
+        'resumeLoad',
+      )
+      await png.enterFilename('original')
+
+      await page.evaluate(() => window.dispatchEvent(new Event('resumeLoad')))
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-export-phase',
+        'finishLoad',
+      )
+      try {
+        await expect(vueNodes.nodes).toHaveCount(7)
+        await png.confirmAndExpectWorkflowChangedCancel()
+      } finally {
+        await page.evaluate(() => window.dispatchEvent(new Event('finishLoad')))
+      }
+      await expect(page.locator('body')).toHaveAttribute(
+        'data-export-phase',
+        'loaded',
+      )
+      await png.expectNoDownloads()
     })
 
     test('a second pending edit does not restart the offline export deadline', async ({
@@ -728,24 +875,7 @@ test.describe(
         description:
           'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26124#discussion_r5068589619',
       })
-      await page.clock.install()
-      const { vueNodes, copyBNodeId, outboundFrames, socket } =
-        await driveThroughDuplicateInsert(page, getAgentSocket)
-      const seed = vueNodes
-        .getNodeLocator(copyBNodeId)
-        .getByRole('spinbutton', { name: 'seed', exact: true })
-      await seed.fill(String(EDITED_SEED_VALUE))
-      await seed.blur()
-      await expect
-        .poll(() =>
-          outboundFrames.some(
-            (frame) =>
-              frame.includes('"op":"set_widget"') &&
-              frame.includes(String(EDITED_SEED_VALUE)),
-          ),
-        )
-        .toBe(true)
-      await socket.close()
+      const { seed } = await holdOfflineSeedEdit(page, getAgentSocket)
       await page.clock.fastForward(20_000)
       const nextSeed = String(EDITED_SEED_VALUE + 1)
       await seed.fill(nextSeed)
@@ -761,6 +891,148 @@ test.describe(
       await page.clock.fastForward(11_000)
       await topbar.triggerTopbarCommand(['File', 'Export'])
       await expect(topbar.getSaveDialog()).toBeVisible()
+    })
+
+    test('FRONT-5440 Save As twice keeps the pending export hold on the renamed original', async ({
+      page,
+      getAgentSocket,
+      toast,
+    }) => {
+      test.info().annotations.push({
+        type: 'issue',
+        description:
+          'https://github.com/Comfy-Org/ComfyUI_frontend/pull/26124#discussion_r5066963997',
+      })
+      const prompts = await capturePromptSubmissions(page)
+      const topbar = new Topbar(page)
+      test.setTimeout(180_000)
+      const handles = await driveThroughDuplicateInsert(page, getAgentSocket)
+      const beforeSave = handles.outboundFrames.length
+      await topbar.saveWorkflow('Original')
+      // Saving renames the tab, so the page subscribes to the document again.
+      const resubscribe = () =>
+        handles.outboundFrames
+          .slice(beforeSave)
+          .map(
+            (frame) =>
+              JSON.parse(frame) as {
+                type: string
+                data: { state_vector_b64?: string }
+              },
+          )
+          .find((frame) => frame.type === 'doc_subscribe')
+      await expect.poll(resubscribe).toBeDefined()
+      const vector = resubscribe()?.data.state_vector_b64
+      expect(vector, 'doc_subscribe requires state_vector_b64').toBeTruthy()
+      expect(Buffer.from(vector!, 'base64').length).toBeGreaterThan(0)
+      handles.socket.send(JSON.stringify(handles.host.subscribed()))
+      handles.socket.send(JSON.stringify(handles.host.catchUp(vector!)))
+      const start = handles.outboundFrames.length
+      const seedInput = handles.vueNodes
+        .getNodeLocator(handles.copyBNodeId)
+        .getByRole('spinbutton', { name: 'seed', exact: true })
+      // Date controls export expiry, but the sender also retires the edit
+      // after two 10s result timeouts. Defer that timeout past the test
+      // budget only while sending the edit. Leave UI timers running.
+      const started = Date.now()
+      await page.clock.setFixedTime(started)
+      const restoreTimeout = await page.evaluateHandle((budget) => {
+        const original = window.setTimeout
+        window.setTimeout = new Proxy(original, {
+          apply(target, receiver, args) {
+            if (args[1] === 10_000) args[1] = budget
+            return Reflect.apply(target, receiver, args)
+          },
+        })
+        return () => {
+          window.setTimeout = original
+        }
+      }, test.info().timeout)
+      await seedInput.fill(String(EDITED_SEED_VALUE))
+      await seedInput.blur()
+      const seedFrame = () =>
+        handles.outboundFrames
+          .slice(start)
+          .map(
+            (frame) =>
+              JSON.parse(frame) as { type: string; data: { ops: Op[] } },
+          )
+          .find(
+            (frame) =>
+              frame.type === 'doc_ops' &&
+              frame.data.ops.some(
+                (op) =>
+                  op.op === 'set_widget' && op.value === EDITED_SEED_VALUE,
+              ),
+          )
+      await expect.poll(seedFrame).toBeDefined()
+      await restoreTimeout.evaluate((restore) => restore())
+
+      await expect(seedInput).toHaveValue(String(EDITED_SEED_VALUE))
+      const saveCopy = async (name: string) => {
+        await topbar.saveWorkflowAs(name)
+        await expect.poll(() => topbar.getActiveTabName()).toBe(name)
+        await expect(seedInput).toHaveValue(String(EDITED_SEED_VALUE))
+        const file = await exportGraph(page, name)
+        await expect(
+          toast.withText(enMessages.workflowService.pendingAgentExport),
+        ).toBeHidden()
+        await topbar.getWorkflowTab('Original').click()
+        await expect.poll(() => topbar.getActiveTabName()).toBe('Original')
+        return file
+      }
+      const first = await saveCopy('First copy')
+      const second = await saveCopy('Second copy')
+
+      const held = toast.withText(enMessages.workflowService.pendingAgentExport)
+      const assertHeld = async () => {
+        await topbar.triggerTopbarCommand(['File', 'Export'])
+        await expect(held).toBeVisible()
+        await expect(topbar.getSaveDialog()).toBeHidden()
+      }
+      await assertHeld()
+      await toast.dismiss(held)
+      await expect(held).toBeHidden()
+      const sidebar = new WorkflowsSidebarTab(page)
+      await sidebar.open()
+      // Advance past the sidebar mount so Vue accepts the context-menu event.
+      await page.clock.setFixedTime(started + 500)
+      await sidebar.renameWorkflow(
+        sidebar.getPersistedItem('Original'),
+        'Renamed',
+      )
+      await sidebar.close()
+      await expect.poll(() => topbar.getActiveTabName()).toBe('Renamed')
+      await assertHeld()
+      await toast.dismiss(held)
+      await expect(held).toBeHidden()
+
+      const { result, update } = handles.host.applyWire(seedFrame()!.data.ops)
+      expect(update).not.toBeNull()
+      handles.socket.send(JSON.stringify(result))
+      handles.socket.send(JSON.stringify(update))
+      const original = await exportGraph(page, 'confirmed-owner')
+      // The pending hold also clears on expiry, so check browser time after download.
+      const finished = await page.evaluate(() => Date.now())
+      expect(finished - started).toBe(500)
+      await expect(held).toBeHidden()
+      const verify = async (file: typeof original) => {
+        await reopenExport(
+          page,
+          { ...handles, seedInput },
+          file,
+          EDITED_SEED_VALUE,
+          PROMPT_TEXT,
+        )
+        const unchanged = handles.vueNodes
+          .getNodeLocator(handles.copyANodeId)
+          .getByRole('spinbutton', { name: 'seed', exact: true })
+        await expect(unchanged).toHaveValue(String(SEED_VALUE))
+      }
+      await verify(first)
+      await verify(second)
+      await verify(original)
+      expect(prompts).toEqual([])
     })
 
     test('two insert_workflow calls with different op ids leave two copies of the template clear of each other', async ({

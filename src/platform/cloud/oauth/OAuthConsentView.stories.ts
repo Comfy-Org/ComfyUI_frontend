@@ -104,6 +104,18 @@ export const ComfyCli: Story = {
   },
 }
 
+export const ComfyRouterForMac: Story = {
+  args: {
+    initialChallenge: {
+      ...baseChallenge,
+      client_display_name: 'Comfy Router for Mac',
+      resource_display_name: 'Comfy Router',
+      redirect_uri: 'org.comfy.router.mac://oauth-callback',
+      scopes: ['comfy-router:models:read', 'comfy-router:models:invoke'],
+    },
+  },
+}
+
 export const RemoteWebClient: Story = {
   args: {
     initialChallenge: {

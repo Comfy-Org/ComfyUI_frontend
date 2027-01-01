@@ -1172,6 +1172,7 @@ describe('AssetDetailsModal', () => {
       function openWithOrigin(
         edit: AssetLineageResponse['asset']['edit'],
         failedReads = 0,
+        name = 'a.png',
       ) {
         let failuresLeft = failedReads
         const get = enableLineagePanel().mockImplementation(async (url) => {
@@ -1183,7 +1184,7 @@ describe('AssetDetailsModal', () => {
           if (failuresLeft-- > 0) throw new Error('refused')
           return { data: asset('original.png', { id: ORIGINAL_ID }) }
         })
-        return { get, rendered: renderModal(asset('a.png', { id, hash })) }
+        return { get, rendered: renderModal(asset(name, { id, hash })) }
       }
 
       const details = () =>
@@ -1218,6 +1219,16 @@ describe('AssetDetailsModal', () => {
           ])
         },
       )
+
+      it('names an identical file with the title of the open one as another file', async () => {
+        await openWithOrigin(null, 0, 'original.png').rendered
+
+        expect(
+          await info().findByText(/^This file is identical to/),
+        ).toHaveTextContent(
+          'This file is identical to another file named original.png.',
+        )
+      })
 
       it.for([
         {
@@ -1522,11 +1533,13 @@ describe('AssetDetailsModal', () => {
         const open = asset('a.png', { id, hash })
         await renderModal(open, [open])
 
-        expect(info().getByText('0f8fad…950e')).toHaveAttribute('title', id)
-        expect(info().getByText('blake3:ababab…abab')).toHaveAttribute(
+        expect(info().getByText('0f8fad5b…70867728950e')).toHaveAttribute(
           'title',
-          hash,
+          id,
         )
+        expect(
+          info().getByText('blake3:abababab…abababababab'),
+        ).toHaveAttribute('title', hash)
       })
 
       it('leaves out the hash until the asset has one', async () => {
@@ -1563,10 +1576,29 @@ describe('AssetDetailsModal', () => {
                 .filter(Boolean),
             ).toEqual(['Copied']),
           )
+          expect(screen.getByTestId('tooltip-text')).toHaveTextContent('Copied')
+          const button = info().getByRole('button', { name })
+          expect(button).not.toHaveAccessibleDescription()
+          await user.hover(info().getByText('Content hash'))
+          expect(screen.getByTestId('tooltip-text')).toBeInTheDocument()
           expect(await navigator.clipboard.readText()).toBe(value)
           expect(info().queryByRole('alert')).not.toBeInTheDocument()
         },
       )
+
+      it('closes only the "Copied" tooltip on the first Escape', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        const user = userEvent.setup()
+        await user.click(info().getByRole('button', { name: 'Copy asset ID' }))
+        await screen.findByTestId('tooltip-text')
+
+        await user.keyboard('{Escape}')
+
+        expect(screen.queryByTestId('tooltip-text')).not.toBeInTheDocument()
+        expect(screen.getByRole('dialog', { name: 'a.png' })).toBeVisible()
+      })
 
       it('offers the whole value to select when copying fails, until a copy works', async () => {
         enableLineagePanel()

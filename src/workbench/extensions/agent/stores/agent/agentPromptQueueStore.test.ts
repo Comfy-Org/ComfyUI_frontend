@@ -346,4 +346,54 @@ describe('useAgentPromptQueueStore', () => {
     expect(revoke).toHaveBeenCalledWith('blob:queued-cat')
     revoke.mockRestore()
   })
+
+  it('returns a withdrawn prompt to an empty composer', () => {
+    const composer = useAgentComposerStore()
+    const queue = useAgentPromptQueueStore()
+    composer.setText('only')
+    const item = queue.enqueueFromComposer('only', [], [])
+    composer.clearDraft()
+    queue.begin(item.id)
+
+    queue.withdraw(item.id)
+
+    expect(queue.count).toBe(0)
+    expect(composer.draft).toBe('only')
+  })
+
+  it('holds a withdrawn prompt in place when a draft or a waiting prompt exists', () => {
+    const composer = useAgentComposerStore()
+    const queue = queueTwoWaiting()
+    queue.withdraw(queue.items[0].id)
+    expect(queue.items).toMatchObject([
+      { text: 'first', held: true },
+      { text: 'second' },
+    ])
+    expect(queue.hasHeld).toBe(true)
+    expect(composer.draft).toBe('')
+  })
+
+  it('keeps only held prompts when a new chat starts', () => {
+    const composer = useAgentComposerStore()
+    const queue = queueTwoWaiting()
+    composer.setText('newer draft')
+    queue.withdraw(queue.items[0].id)
+
+    queue.resetForNewChat()
+
+    expect(queue.items.map((item) => item.text)).toEqual(['first'])
+    expect(queue.items[0].held).toBe(true)
+    expect(queue.runningId).toBeNull()
+  })
+
+  it('reports a held prompt that is being edited', () => {
+    const composer = useAgentComposerStore()
+    const queue = queueTwoWaiting()
+    composer.setText('draft')
+    queue.withdraw(queue.items[0].id)
+    queue.startEdit(queue.items[0].id)
+
+    expect(queue.items.map((item) => item.text)).toEqual(['second'])
+    expect(queue.hasHeld).toBe(true)
+  })
 })

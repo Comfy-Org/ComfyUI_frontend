@@ -3,10 +3,11 @@ import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import RunNoticeBanner from './RunNoticeBanner.vue'
 
-const STORAGE_KEY = 'Comfy.AgentPanel.runNoticeDismissed'
+const STORAGE_KEY = StorageKeys.agentRunNoticeDismissed('personal')
 
 function mount({
   workflowName,
