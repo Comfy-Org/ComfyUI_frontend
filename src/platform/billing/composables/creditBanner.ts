@@ -7,24 +7,13 @@ export interface BannerCopy {
   ended?: string
 }
 
-function isLow(offer: StarterCredit) {
-  return (
-    offer.state === 'active' &&
-    offer.low_credit === true &&
-    offer.remaining_cents !== undefined &&
-    offer.remaining_cents > 0 &&
-    offer.expires_at !== undefined &&
-    Date.parse(offer.expires_at) > Date.now()
-  )
-}
-
 export function selectBanner(
   offer: StarterCredit,
   userId: string,
   copy: BannerCopy,
 ): CreditBanner | undefined {
-  if (offer.state === 'expired' || offer.state === 'exhausted') {
-    if (copy.ended && offer.remaining_cents === 0)
+  if (offer.state !== 'active') {
+    if (copy.ended)
       return {
         offer,
         userId,
@@ -34,7 +23,7 @@ export function selectBanner(
       }
     return
   }
-  if (copy.low && isLow(offer))
+  if (copy.low && offer.low_credit === true)
     return {
       offer,
       userId,
