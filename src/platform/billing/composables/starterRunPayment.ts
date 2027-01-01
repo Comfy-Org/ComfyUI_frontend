@@ -1,4 +1,6 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { withTimeout } from 'es-toolkit'
 import { z } from 'zod'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -41,7 +43,16 @@ export async function showRunPayment(
   )
     return false
   if (scope.key !== runPaymentScope()?.key) return false
-  const offer = await fetchStarterCredit(scope.workspaceId)
+  const offer = await withTimeout(
+    () => fetchStarterCredit(scope.workspaceId),
+    1500,
+  ).catch(() => {
+    reportError(new Error('Deployment credit check timed out'), {
+      surface: 'billing',
+      errorType: 'error_loading_deployment_credit',
+    })
+    return undefined
+  })
   if (
     scope.key !== runPaymentScope()?.key ||
     !offer?.amount_cents ||

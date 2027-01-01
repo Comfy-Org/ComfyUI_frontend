@@ -11,12 +11,15 @@ const fixture = vi.hoisted(() => ({
   plans: vi.fn(),
   topUp: vi.fn(),
 }))
-vi.mock(import('@/platform/billing/composables/useBillingDialogs'), () => ({
-  useBillingDialogs: () => ({
-    showSubscriptionRequiredDialog: fixture.plans,
-    showTopUpCreditsDialog: fixture.topUp,
+vi.mock<unknown>(
+  import('@/platform/billing/composables/useBillingDialogs'),
+  () => ({
+    useBillingDialogs: () => ({
+      showSubscriptionRequiredDialog: fixture.plans,
+      showTopUpCreditsDialog: fixture.topUp,
+    }),
   }),
-}))
+)
 vi.mock(import('@/platform/billing/composables/useStarterCredit'), () => ({
   recordCreditMessage: fixture.track,
 }))

@@ -1,5 +1,5 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -12,10 +12,16 @@ const fixture = vi.hoisted(() => ({
   record: vi.fn(),
 }))
 vi.mock(import('@/scripts/api'))
-vi.mock('@/platform/billing/components/StarterRunPayment.vue', () => ({
-  default: {},
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn(),
 }))
-vi.mock('./useStarterCredit', () => ({
+vi.mock<unknown>(
+  import('@/platform/billing/components/StarterRunPayment.vue'),
+  () => ({
+    default: {},
+  }),
+)
+vi.mock<unknown>(import('./useStarterCredit'), () => ({
   currentCreditScope: fixture.scope,
   fetchStarterCredit: fixture.read,
   recordCreditMessage: fixture.record,
@@ -41,20 +47,20 @@ function refused(type: string, reason?: string) {
   )
 }
 
-it.for(['expired', 'exhausted'])(
-  'opens recovery only after a confirmed %s payment refusal',
-  async (state) => {
+it.for([
+  { state: 'expired', type: 'PAYMENT_REQUIRED', reason: 'no_funds' },
+  { state: 'exhausted', type: 'FREE_TIER_EXHAUSTED', reason: undefined },
+])(
+  'opens recovery only after a confirmed $state payment refusal',
+  async ({ state, type, reason }) => {
     fixture.read.mockResolvedValue({
       state,
       amount_cents: 1000,
       remaining_cents: 0,
     })
-    expect(
-      await showRunPayment(
-        runPaymentScope(),
-        refused('PAYMENT_REQUIRED', 'no_funds'),
-      ),
-    ).toBe(true)
+    expect(await showRunPayment(runPaymentScope(), refused(type, reason))).toBe(
+      true,
+    )
     expect(useDialogStore().showDialog).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         props: expect.objectContaining({ amountCents: 1000 }),
@@ -94,6 +100,59 @@ it('leaves unrelated errors, budget stops and disabled offers alone', async () =
     await showRunPayment(runPaymentScope(), refused('FREE_TIER_EXHAUSTED')),
   ).toBe(false)
   expect(fixture.read).not.toHaveBeenCalled()
+})
+
+it('preserves a delegated manual hold even when the offer has ended', async () => {
+  fixture.read.mockResolvedValue({
+    state: 'exhausted',
+    amount_cents: 1000,
+    remaining_cents: 0,
+  })
+  const hold = new PromptExecutionError(
+    {
+      error: {
+        type: 'PLATFORM_REFUSED',
+        details: 'insufficient_credits',
+        message: 'Spending is blocked by policy',
+        extra_info: {},
+      },
+    },
+    402,
+  )
+  expect(await showRunPayment(runPaymentScope(), hold)).toBe(false)
+  expect(fixture.read).not.toHaveBeenCalled()
+  expect(useDialogStore().showDialog).not.toHaveBeenCalled()
+  expect(fixture.record).not.toHaveBeenCalled()
+})
+
+it('restores ordinary recovery when the status request stalls', async () => {
+  vi.useFakeTimers()
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  fixture.read.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(
+          () =>
+            resolve({
+              state: 'expired',
+              amount_cents: 1000,
+              remaining_cents: 0,
+            }),
+          1600,
+        )
+      }),
+  )
+  const result = showRunPayment(
+    runPaymentScope(),
+    refused('FREE_TIER_EXHAUSTED'),
+  )
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(await result).toBe(false)
+  await vi.advanceTimersByTimeAsync(100)
+  expect(useDialogStore().showDialog).not.toHaveBeenCalled()
+  expect(fixture.record).not.toHaveBeenCalled()
 })
 
 it('drops a response after a workspace switch', async () => {
