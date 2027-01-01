@@ -56,7 +56,14 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -79,7 +86,15 @@ const { wrapWithErrorHandlingAsync } = useErrorHandling()
 
 const isOpen = ref(false)
 watch(isOpen, (open) => {
-  if (open) trackProjectSwitcherOpened(projectsStore.projects.length)
+  if (!open) return
+  trackProjectSwitcherOpened(projectsStore.projects.length)
+  void projectsStore.refresh({ reportFailure: false })
+})
+onMounted(() => {
+  projectsStore.switcherMounts++
+})
+onUnmounted(() => {
+  projectsStore.switcherMounts--
 })
 const menu = useTemplateRef('menu')
 const current = computed(() =>
@@ -87,6 +102,13 @@ const current = computed(() =>
 )
 const canSwitch = computed(
   () => workflowStore.tabsRestored && !projectSwitch.isSwitching,
+)
+watch(
+  () => projectsStore.switcherOpenAsks,
+  () => {
+    // A request made while hidden must not open the menu later.
+    if (current.value && canSwitch.value) isOpen.value = true
+  },
 )
 
 function focusSearch(event: Event) {

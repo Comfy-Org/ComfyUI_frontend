@@ -890,6 +890,7 @@ describe('useErrorGroups', () => {
       useMissingNodesErrorStore().setMissingNodeTypes(ROOT, [
         makeMissingNodeType('NodeA', { cnrId: 'pack-1' }),
       ])
+      store.surfaceMissingModels(ROOT, [makeModel('model_a.safetensors')])
 
       showGraphOnCanvas(new LGraph())
       await nextTick()
@@ -902,7 +903,7 @@ describe('useErrorGroups', () => {
         backOnErroredGraph: groups.allErrorGroups.value.map((g) => g.type),
       }).toEqual({
         onOtherGraph: [],
-        backOnErroredGraph: ['execution', 'missing_node'],
+        backOnErroredGraph: ['execution', 'missing_node', 'missing_model'],
       })
     })
 

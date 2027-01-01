@@ -254,6 +254,40 @@ describe('generateModelThumbnail', () => {
     expect(createLoad3d).not.toHaveBeenCalled()
   })
 
+  it('reports a renderer outage once until a render succeeds again', async () => {
+    createLoad3d.mockImplementation(() => mockInstance())
+    await generateModelThumbnail('/view?filename=ok.glb', 'ok.glb')
+    vi.mocked(acquireSharedRenderer).mockImplementation(() => {
+      throw new Error('Error creating WebGL context.')
+    })
+    const outage = await Promise.all([
+      generateModelThumbnail('/view?filename=a.glb', 'a.glb'),
+      generateModelThumbnail('/view?filename=b.glb', 'b.glb'),
+      generateModelThumbnail('/view?filename=a.glb', 'a.glb'),
+    ])
+
+    expect(outage).toEqual(Array(3).fill({ status: 'failed' }))
+    expect(reportErrorMock).toHaveBeenCalledOnce()
+    expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
+      errorType: 'agent_model_thumbnail_generation_failure',
+      surface: 'agent',
+      tags: { reason: 'webgl_context_unavailable' },
+    })
+
+    vi.mocked(acquireSharedRenderer).mockReturnValue({
+      renderer: fromPartial<THREE.WebGLRenderer>({}),
+      release: releaseSharedRenderer,
+    })
+    await expect(
+      generateModelThumbnail('/view?filename=c.glb', 'c.glb'),
+    ).resolves.toMatchObject({ status: 'rendered' })
+    vi.mocked(acquireSharedRenderer).mockImplementation(() => {
+      throw new Error('Error creating WebGL context.')
+    })
+    await generateModelThumbnail('/view?filename=d.glb', 'd.glb')
+    expect(reportErrorMock).toHaveBeenCalledTimes(2)
+  })
+
   it('redacts credentials from protocol-relative URLs before reporting', async () => {
     const failure = new Error(
       'Could not load //user:secret@example.com/model.glb?token=private',

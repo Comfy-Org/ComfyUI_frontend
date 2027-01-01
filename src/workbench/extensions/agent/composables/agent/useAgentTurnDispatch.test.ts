@@ -17,6 +17,7 @@ import type { SubmissionMeta } from './useAgentDraftSubmission'
 import type { useAgentSession } from './useAgentSession'
 import { useAgentTurnDispatch } from './useAgentTurnDispatch'
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(
   import('@/platform/telemetry/providers/host/HostTelemetrySink'),

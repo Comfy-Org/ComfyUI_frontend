@@ -4,7 +4,7 @@ import { nextTick, ref, watch } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
@@ -419,7 +419,8 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
           cancelOutcome = 'failed'
         },
       }).catch(recordAbort)
-      if (!proceed) {
+      const stillListed = projectsStore.projects.some(({ id }) => id === to.id)
+      if (!proceed || !stillListed) {
         outcomeRecorded = true
         trackProjectSwitched({ ...switchProps, outcome: cancelOutcome })
         return cancelOutcome

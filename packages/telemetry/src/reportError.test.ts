@@ -251,6 +251,60 @@ describe('reportError', () => {
     expect(captureException.mock.calls[1][1]).not.toHaveProperty('fingerprint')
   })
 
+  it('groups and tags reasonless rejections across callers', async () => {
+    const { reportError } = await loadReportError()
+
+    reportError(undefined, {
+      surface: 'platform',
+      errorType: 'error_loading_markdown_editor',
+    })
+    reportError(null, {
+      surface: 'agent',
+      errorType: 'agent_panel_load_failed',
+      tags: { panel: 'docked' },
+    })
+
+    expect(captureException.mock.calls[0][1]).toMatchObject({
+      fingerprint: ['empty-rejection'],
+      tags: {
+        empty_rejection: true,
+        error_type: 'error_loading_markdown_editor',
+      },
+    })
+    expect(captureException.mock.calls[1][1]).toMatchObject({
+      fingerprint: ['empty-rejection'],
+      tags: {
+        empty_rejection: true,
+        panel: 'docked',
+        error_type: 'agent_panel_load_failed',
+      },
+    })
+    expect(addError.mock.calls[0][1]).toMatchObject({ empty_rejection: true })
+  })
+
+  it('keeps a caller fingerprint and leaves real errors untagged', async () => {
+    const { reportError } = await loadReportError()
+
+    reportError(undefined, {
+      surface: 'agent',
+      errorType: 'agent_history_load_failed',
+      fingerprint: ['agent-request-failure'],
+    })
+    reportError(new Error('boom'), {
+      surface: 'platform',
+      errorType: 'error_loading_markdown_editor',
+    })
+
+    expect(captureException.mock.calls[0][1]).toMatchObject({
+      fingerprint: ['agent-request-failure'],
+      tags: { empty_rejection: true },
+    })
+    expect(captureException.mock.calls[1][1]).not.toHaveProperty('fingerprint')
+    expect(captureException.mock.calls[1][1].tags).not.toHaveProperty(
+      'empty_rejection',
+    )
+  })
+
   it('does not send a fingerprint to Datadog, which groups on errorType', async () => {
     const { reportError } = await loadReportError()
 

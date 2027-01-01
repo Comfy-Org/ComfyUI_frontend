@@ -148,6 +148,12 @@ export function enqueuePrompt<T>(
   return result
 }
 
+const STACK_FRAME = /(?:^\s*at\s|@).*:\d+:\d+\)?\s*$/
+
+function throwingFrame(stack: string | undefined): string | undefined {
+  return stack?.split('\n').find((line) => STACK_FRAME.test(line))
+}
+
 export const useDialogService = (): CoreDialogService => {
   const dialogStore = useDialogStore()
 
@@ -194,7 +200,7 @@ export const useDialogService = (): CoreDialogService => {
     const filename =
       'fileName' in error
         ? (error.fileName as string)
-        : error.stack?.match(/(\/extensions\/.*\.js)/)?.[1]
+        : throwingFrame(error.stack)?.match(/(\/extensions\/[^\s:]*\.js)/)?.[1]
 
     const extensionFile = filename
       ? filename.substring(filename.indexOf('/extensions/'))

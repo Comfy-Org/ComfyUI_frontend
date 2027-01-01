@@ -4,6 +4,8 @@
  */
 import type { Page } from '@playwright/test'
 
+import type { MockCloud } from './fixtures/cloud'
+import { holdNextCloudReply } from './fixtures/cloud'
 import {
   capabilitiesWith,
   challengeRequiredOperation,
@@ -136,6 +138,123 @@ test('180-6679: Pay reads just Pay, over terms that authorize one charge and lin
   await expect(
     page.getByRole('link', { name: 'Privacy Policy' }),
   ).toHaveAttribute('href', 'https://comfy.org/privacy-policy/')
+})
+
+async function retryDefaultCard(
+  page: Page,
+  cloud: MockCloud,
+  signIn: (path: string) => Promise<void>,
+  quoteStatus: 400 | 422 | 200,
+) {
+  const firstQuote = await holdNextCloudReply(page, '/billing/topup/quote', {
+    status: quoteStatus,
+    body:
+      quoteStatus === 200
+        ? cloud.scenario.topupQuote
+        : {
+            code: 'TOPUP_TAX_CLASSIFICATION_REQUIRED',
+            message: 'Tax classification required',
+          },
+  })
+  let firstStatus = true
+  cloud.reply('GET', '/billing/status', () => {
+    if (!firstStatus) return { body: cloud.scenario.status }
+    firstStatus = false
+    return { status: 503, body: { error: 'unavailable' } }
+  })
+  cloud.scenario.operations.op_topup = {
+    ...succeededOperation('op_topup'),
+    amount_charged_cents: 2500,
+    credits_added: 5275,
+  }
+  await signIn(TOPUP)
+  await firstQuote.started
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(payButton(page)).toBeEnabled()
+  return firstQuote
+}
+
+async function releaseQuoteDuringBalance(
+  page: Page,
+  cloud: MockCloud,
+  signIn: (path: string) => Promise<void>,
+  quoteStatus: 400 | 422 | 200,
+) {
+  const firstQuote = await retryDefaultCard(page, cloud, signIn, quoteStatus)
+  const balance = await holdNextCloudReply(page, '/billing/balance', {
+    body: cloud.scenario.balance,
+  })
+  const payments = () =>
+    cloud.requests.filter((request) => request.path === '/billing/topup')
+  await payButton(page).click()
+  await balance.started
+  expect(payments()).toHaveLength(0)
+  expect((await firstQuote.release())?.status()).toBe(quoteStatus)
+  await balance.release()
+  return payments
+}
+
+for (const quoteStatus of [400, 422] as const) {
+  test(`default-card Pay stops on a late ${quoteStatus} quote refusal before dispatch`, async ({
+    page,
+    cloud,
+    signIn,
+  }) => {
+    const payments = await releaseQuoteDuringBalance(
+      page,
+      cloud,
+      signIn,
+      quoteStatus,
+    )
+    const support = page.getByText(
+      /can't determine this workspace's tax category/,
+    )
+    await expect
+      .poll(async () => (await support.isVisible()) || payments().length > 0)
+      .toBe(true)
+    expect(payments()).toHaveLength(0)
+    await expect(support).toBeVisible()
+    await expect(payButton(page)).toBeHidden()
+  })
+}
+
+test('default-card Pay sends once when the late quote succeeds', async ({
+  page,
+  cloud,
+  signIn,
+}) => {
+  const payments = await releaseQuoteDuringBalance(page, cloud, signIn, 200)
+  await expect(page.getByTestId('checkout-ending-receipt')).toContainText(
+    'Amount paid$25.00',
+  )
+  expect(payments()).toHaveLength(1)
+})
+
+test('default-card Pay keeps the receipt when a refusal follows dispatch', async ({
+  page,
+  cloud,
+  signIn,
+}) => {
+  const quote = await retryDefaultCard(page, cloud, signIn, 422)
+  const payment = await holdNextCloudReply(page, '/billing/topup', {
+    body: {
+      amount_cents: 2500,
+      billing_op_id: 'op_topup',
+      status: 'pending',
+      topup_id: 'topup_e2e',
+    },
+  })
+  await payButton(page).click()
+  expect((await payment.started).method()).toBe('POST')
+  expect((await quote.release())?.status()).toBe(422)
+  expect((await payment.release())?.status()).toBe(200)
+  await expect(page.getByTestId('checkout-ending-receipt')).toContainText(
+    'Amount paid$25.00',
+  )
+  expect(
+    cloud.requests.filter((request) => request.path === '/billing/topup'),
+    'No additional payment attempt',
+  ).toHaveLength(0)
 })
 
 test('77-3783: a Pay that goes through names the credits added and what they cost', async ({

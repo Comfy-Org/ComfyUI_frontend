@@ -64,13 +64,26 @@ export function sessionClientPort(): SignInPort {
      * default.
      */
     establish: async (requestedUser) => {
-      const result = await billingWebSessionClient().ensureFresh(
-        requestedUser,
-        { workspaceId: boundWorkspaceId() },
-      )
-      return result?.status === 'ok'
-        ? { status: 'ok' }
-        : { status: 'error', code: result?.code ?? 'NOT_AUTHENTICATED' }
+      const session = billingWebSessionClient()
+      let target = boundWorkspaceId()
+      for (;;) {
+        const result = await session.ensureFresh(requestedUser, {
+          workspaceId: target,
+        })
+        const currentTarget = boundWorkspaceId()
+        if (currentTarget !== target) {
+          if (
+            requestedUser &&
+            (user.value as { uid?: string } | null)?.uid !== requestedUser.uid
+          )
+            return { status: 'error', code: 'NOT_AUTHENTICATED' }
+          target = currentTarget
+          continue
+        }
+        return result?.status === 'ok'
+          ? { status: 'ok' }
+          : { status: 'error', code: result?.code ?? 'NOT_AUTHENTICATED' }
+      }
     },
   }
 }

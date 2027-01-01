@@ -1,6 +1,5 @@
+import type { InputWidgetConfig } from '@comfyorg/graph-model/appMode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-
-import type { InputWidgetConfig } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 const RESIZABLE_SELECTOR = 'textarea, [data-slot="drop-zone-indicator"]'
 

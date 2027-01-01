@@ -1,4 +1,9 @@
 import type { BillingClient } from '@comfyorg/account-core/billing'
+import {
+  TOPUP_TAX_CLASSIFICATION_REQUIRED,
+  TOPUP_TAX_REFUSAL,
+} from '@comfyorg/account-core/billing'
+import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import type { TopupAutoTopUpSettings } from '@comfyorg/ingest-types'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
@@ -57,9 +62,14 @@ export function useTopupOperation() {
       : operationStore.topupActionOperation,
   )
 
-  function topup(amountCents: number): Promise<CreateTopupResponse | void> {
-    if (sdkStore) return sdkStore.createTopup(amountCents)
-    return billingContext.topup(amountCents)
+  function topup(
+    amountCents: number,
+    dispatchSignal?: AbortSignal,
+  ): Promise<CreateTopupResponse | void> {
+    if (sdkStore) return sdkStore.createTopup(amountCents, dispatchSignal)
+    return dispatchSignal
+      ? billingContext.topup(amountCents, dispatchSignal)
+      : billingContext.topup(amountCents)
   }
 
   async function createHostedCheckout(
@@ -68,28 +78,26 @@ export function useTopupOperation() {
     signal?: AbortSignal,
     autoTopUp?: TopupAutoTopUpSettings,
   ): Promise<HostedCheckoutSession> {
+    if (autoTopUp !== undefined)
+      return mintHostedCheckout(amountCents, returnUrl, signal, autoTopUp)
     for (const retryDelayMs of CHECKOUT_RETRY_DELAYS_MS) {
       try {
-        return await mintHostedCheckout(
-          amountCents,
-          returnUrl,
-          signal,
-          autoTopUp,
-        )
+        return await mintHostedCheckout(amountCents, returnUrl, signal)
       } catch (error) {
         if (!isRetryableCheckoutRefusal(error)) throw error
         await delay(retryDelayMs, { signal })
       }
     }
-    return mintHostedCheckout(amountCents, returnUrl, signal, autoTopUp)
+    return mintHostedCheckout(amountCents, returnUrl, signal)
   }
 
   async function mintHostedCheckout(
     amountCents: number,
     returnUrl: string,
-    signal: AbortSignal | undefined,
-    autoTopUp: TopupAutoTopUpSettings | undefined,
+    signal?: AbortSignal,
+    autoTopUp?: TopupAutoTopUpSettings,
   ): Promise<HostedCheckoutSession> {
+    throwIfAborted(signal)
     if (sdkStore) {
       return sdkStore.createHostedTopupCheckout(
         amountCents,
@@ -134,7 +142,7 @@ export function useTopupOperation() {
     amountCents: number,
     signal: AbortSignal,
     autoTopUp: TopupAutoTopUpSettings | undefined,
-  ): Promise<OpenedTopupPurchase | undefined> {
+  ): Promise<OpenedTopupPurchase | typeof TOPUP_TAX_REFUSAL | undefined> {
     if (sdkStore)
       return useBillingSdkStore().openTopupPurchase(
         amountCents,
@@ -151,15 +159,18 @@ export function useTopupOperation() {
         purchaseId: opened.purchase_id,
         offersEnrollment: Boolean(opened.auto_top_up_consent_token?.trim()),
       }
-    } catch {
-      return undefined
+    } catch (error) {
+      return error instanceof WorkspaceApiError &&
+        error.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
+        ? TOPUP_TAX_REFUSAL
+        : undefined
     }
   }
 
   async function quoteTopup(
     amountCents: number,
     signal: AbortSignal,
-  ): Promise<TopupQuoteFacts | null> {
+  ): Promise<TopupQuoteFacts | typeof TOPUP_TAX_REFUSAL | null> {
     if (sdkStore) return sdkStore.quoteTopup(amountCents, signal)
     try {
       const quoted = await billingApi.quoteTopup(amountCents, signal)
@@ -180,8 +191,11 @@ export function useTopupOperation() {
               runsPaused: quoted.runs_paused_after,
             },
           }
-    } catch {
-      return null
+    } catch (error) {
+      return error instanceof WorkspaceApiError &&
+        error.code === TOPUP_TAX_CLASSIFICATION_REQUIRED
+        ? TOPUP_TAX_REFUSAL
+        : null
     }
   }
 

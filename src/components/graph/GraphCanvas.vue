@@ -130,11 +130,12 @@
       <PromptPanel v-else-if="promptPanelStore.isPromptViewShown" />
       <PropertiesPanel v-else />
     </template>
-    <template v-if="showUI" #agent-panel="{ hasOpaqueNeighbor }">
+    <template v-if="showUI" #agent-panel="{ hasOpaqueNeighbor, dockSide }">
       <component
         :is="DockedAgentPanel"
         v-if="agentDocked && !linearMode"
         :has-opaque-neighbor="hasOpaqueNeighbor"
+        :dock-side="dockSide"
       />
     </template>
     <template #graph-canvas-panel>
@@ -210,7 +211,6 @@ import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitter
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
-import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
@@ -229,6 +229,8 @@ import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidge
 import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
@@ -237,7 +239,6 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useLitegraphSettings } from '@/platform/settings/composables/useLitegraphSettings'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import {
   isWorkspaceTemplateEntryAbandoned,
   markWorkspaceRunEntryConsumed,
@@ -246,7 +247,8 @@ import {
 } from '@/platform/telemetry/workspaceRunEntry'
 import { useThemeService } from '@/platform/theme/themeService'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import WorkflowTabs from '@/platform/workflow/management/components/tabs/WorkflowTabs.vue'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
@@ -290,7 +292,6 @@ import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useNewUserService } from '@/services/useNewUserService'
-import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
@@ -778,6 +779,7 @@ useEventListener(
 )
 
 let disposed = false
+let setupCanvas: HTMLCanvasElement | undefined
 const lateCustomNodeWork = new AbortController()
 const startupOwner = Symbol()
 
@@ -1312,6 +1314,9 @@ onMounted(async () => {
       )
     }
 
+    // Extensions and everything after them load in the boot project.
+    await projectsStore.settleBootProject()
+
     await bootstrapTracer.settle('bootstrap/extensions-load', () =>
       loadExtensions(lateCustomNodeWork.signal),
     )
@@ -1322,7 +1327,12 @@ onMounted(async () => {
       hasLinkedTemplateNavigation,
     )
     if (disposed) return
-    await comfyApp.setup(canvas)
+    setupCanvas = canvas
+    try {
+      await comfyApp.setup(canvas)
+    } finally {
+      if (disposed) comfyApp.disposeCanvasResize(canvas)
+    }
     await themeService.loadCustomThemePresets()
     if (disposed) return
     canvasStore.canvas = comfyApp.canvas
@@ -1389,6 +1399,7 @@ onUnmounted(() => {
   })
   cleanupErrorHooks?.()
   cleanupErrorHooks = null
+  if (setupCanvas) comfyApp.disposeCanvasResize(setupCanvas)
 })
 
 useEventListener(

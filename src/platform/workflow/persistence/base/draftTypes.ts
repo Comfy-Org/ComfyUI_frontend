@@ -51,6 +51,7 @@ export function isDraftIndexV2(value: unknown): value is DraftIndexV2 {
  * Key: `Comfy.Workflow.Draft.v2:${workspaceId}:${draftKey}`
  */
 export interface DraftPayloadV2 {
+  baseFingerprint?: string
   /** Serialized workflow JSON */
   data: string
   /** Last workflow content write timestamp. */

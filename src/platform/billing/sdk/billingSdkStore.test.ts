@@ -1193,6 +1193,30 @@ describe('useBillingSdkStore operation projections', () => {
     expect(store.subscriptionActionOperation?.opId).toBe('op-here')
   })
 
+  it.for([
+    ['a running subscribe', pendingSubscription(), 'op-1'],
+    [
+      'a subscribe parked on the customer',
+      pendingSubscription({ serverPhase: 'awaiting_payment_method' }),
+      'op-1',
+    ],
+    ['a pending top-up', pendingTopup(), undefined],
+    [
+      'another workspace’s subscribe',
+      pendingSubscription({ scope: otherWorkspace }),
+      undefined,
+    ],
+  ] as const)(
+    'reports %s as an unsettled subscription only here',
+    ([, state, expected]) => {
+      const store = useBillingSdkStore()
+
+      harness.publish(state)
+
+      expect(store.unsettledSubscriptionOperation?.opId).toBe(expected)
+    },
+  )
+
   it('has no action operation while the subscribe just runs', () => {
     const store = useBillingSdkStore()
 

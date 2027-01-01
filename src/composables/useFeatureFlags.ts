@@ -460,6 +460,14 @@ export function useFeatureFlags() {
         remoteConfig().lineage_panel_enabled,
       )
     },
+    get openLatestSavedWorkflowEnabled() {
+      if (!isCloud) return false
+
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.OPEN_LATEST_SAVED_WORKFLOW,
+        remoteConfig().open_latest_saved_workflow_enabled,
+      )
+    },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.AGENT_CRDT_DEBUG,
@@ -552,6 +560,8 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
       [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
       [ServerFeatureFlag.LINEAGE_PANEL_ENABLED]: flags.lineagePanelEnabled,
+      [ServerFeatureFlag.OPEN_LATEST_SAVED_WORKFLOW]:
+        flags.openLatestSavedWorkflowEnabled,
       assets: flags.assetsEnabled,
     }
 

@@ -6,20 +6,21 @@ import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
+import {
+  agentSettingsAuthHeader,
+  agentSettingsCredentialRail,
+} from '@/platform/auth/agentAuth'
+import type { AgentCredentialRail } from '@/platform/auth/agentAuth'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
 import { AuthStoreError } from '@/platform/auth/stores/authStore'
+import { isAccountScheduledForDeletion } from '@/platform/remote/ingest/ingestApiError'
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 import {
   getGlobalSetting,
   setGlobalSetting,
 } from '@/platform/settings/globalSettingsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import {
-  agentSettingsAuthHeader,
-  agentSettingsCredentialRail,
-} from '@/workbench/extensions/agent/services/agent/agentAuth'
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
 class AgentConsentAuthenticationError extends Error {
   override name = 'AgentConsentAuthenticationError'
@@ -52,8 +53,21 @@ function isRecoverableScopeFailure(error: object): error is Error {
   )
 }
 
-/** Report level, tags and fingerprint for a failed consent load or write. */
+/**
+ * Report level, tags and fingerprint for a failed consent load or write. An
+ * account scheduled for deletion is an expected refusal: Datadog only.
+ */
 export function agentConsentFailureReport(
+  error: unknown,
+  errorType: string,
+): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint' | 'sentryMode'> {
+  const report = consentFailureReport(error, errorType)
+  return isAccountScheduledForDeletion(error)
+    ? { ...report, sentryMode: 'never' }
+    : report
+}
+
+function consentFailureReport(
   error: unknown,
   errorType: string,
 ): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint'> {
@@ -65,7 +79,11 @@ export function agentConsentFailureReport(
     error !== null &&
     workspaceScopeFailures.has(error)
   if (!isScopeFailure) return revoked ? { level: 'warning', tags } : { tags }
-  const scopeTags = { ...tags, consent_stage: 'workspace_scope' }
+  const scopeTags = {
+    ...tags,
+    consent_stage: 'workspace_scope',
+    failure_code: tags?.failure_code ?? 'workspace_scope',
+  }
   if (!isRecoverableScopeFailure(error)) return { tags: scopeTags }
   return {
     level: 'warning',

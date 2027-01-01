@@ -11,7 +11,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 import { openCloudExtensions } from './openCloudExtensions'
 import { usePlatformFrameStore } from './platformFrameStore'
-import { NEW_DEPLOYMENT_FROM_NODES } from './platformFrameWaysIn'
+import { NEW_DEPLOYMENT_FOR_WORKFLOW } from './platformFrameWaysIn'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
@@ -97,12 +97,12 @@ describe('openCloudExtensions', () => {
     expect(openDeployCustomNodesDialog).not.toHaveBeenCalled()
   })
 
-  it('opens a new deployment at its nodes on Comfy Cloud when the workspace has one already', async () => {
+  it('opens a new build at import on Comfy Cloud when the workspace has one already', async () => {
     listing([deployment])
 
     expect(await openCloudExtensions()).toBe(true)
 
-    expect(framedAt()).toEqual({ step: 'new', start: 'nodes' })
+    expect(framedAt()).toEqual({ step: 'new' })
     expect(openDeployCustomNodesDialog).not.toHaveBeenCalled()
   })
 
@@ -113,7 +113,7 @@ describe('openCloudExtensions', () => {
 
     expect(framedAt()).toBeNull()
     expect(openDeployCustomNodesDialog).toHaveBeenCalledExactlyOnceWith(
-      NEW_DEPLOYMENT_FROM_NODES,
+      NEW_DEPLOYMENT_FOR_WORKFLOW,
     )
   })
 

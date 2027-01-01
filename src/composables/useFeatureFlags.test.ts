@@ -295,6 +295,7 @@ describe('useFeatureFlags', () => {
     'ssoEnabled',
     'mcpSettingsEnabled',
     'lineagePanelEnabled',
+    'openLatestSavedWorkflowEnabled',
   ] as const)('%s', (flag) => {
     it.for([
       {

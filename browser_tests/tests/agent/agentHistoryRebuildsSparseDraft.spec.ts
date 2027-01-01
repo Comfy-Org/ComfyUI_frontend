@@ -69,6 +69,28 @@ function agentDraft(
   }
 }
 
+function lanternSubgraph(extra: Record<string, unknown> = {}) {
+  return {
+    id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
+    revision: 0,
+    name: 'Lantern glow',
+    version: 1,
+    state: {
+      lastGroupId: 0,
+      lastNodeId: 0,
+      lastLinkId: 0,
+      lastRerouteId: 0,
+    },
+    inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+    outputNode: { id: -20, bounding: [400, 0, 10, 10] },
+    inputs: [{ id: 'input_0', name: 'image', type: 'IMAGE' }],
+    outputs: [{ id: 'output_0', name: 'IMAGE', type: 'IMAGE' }],
+    nodes: [],
+    links: [],
+    ...extra,
+  }
+}
+
 const AGENT_DRAFTS = [
   { shape: 'sparse node fields', draft: agentDraft(MARKER_NODE) },
   {
@@ -97,28 +119,35 @@ const AGENT_DRAFTS = [
   {
     shape: 'subgraph slot ids that are not GUIDs',
     draft: agentDraft(MARKER_NODE, {
+      definitions: { subgraphs: [lanternSubgraph()] },
+    }),
+  },
+  {
+    shape: 'group ids and subgraph counters stored as strings',
+    draft: agentDraft(MARKER_NODE, {
+      groups: [{ id: '1', title: 'Lantern', bounding: [300, 180, 400, 200] }],
       definitions: {
         subgraphs: [
-          {
-            id: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
-            revision: 0,
-            name: 'Lantern glow',
-            version: 1,
+          lanternSubgraph({
             state: {
-              lastGroupId: 0,
-              lastNodeId: 0,
+              lastGroupId: '0',
+              lastNodeId: '0',
               lastLinkId: 0,
               lastRerouteId: 0,
             },
-            inputNode: { id: -10, bounding: [0, 0, 10, 10] },
-            outputNode: { id: -20, bounding: [400, 0, 10, 10] },
-            inputs: [{ id: 'input_0', name: 'image', type: 'IMAGE' }],
-            outputs: [{ id: 'output_0', name: 'IMAGE', type: 'IMAGE' }],
-            nodes: [],
-            links: [],
-          },
+          }),
         ],
       },
+    }),
+  },
+  {
+    shape: 'a graph id that is not a GUID',
+    draft: agentDraft(MARKER_NODE, { id: 'lantern-scene' }),
+  },
+  {
+    shape: 'a link with no fields set',
+    draft: agentDraft(MARKER_NODE, {
+      links: [[null, null, null, null, null, null]],
     }),
   },
 ]

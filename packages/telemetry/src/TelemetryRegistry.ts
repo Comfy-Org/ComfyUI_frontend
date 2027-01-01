@@ -38,6 +38,7 @@ import type {
   NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
+  EmbeddedWorkflowLiftMetadata,
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
@@ -62,6 +63,7 @@ import type {
   CustomDeploymentTelemetryEvent,
   McpSettingsTelemetryEvent,
   ProjectsTelemetryEvent,
+  LineageTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
@@ -73,6 +75,7 @@ import type {
   HelpCenterOpenedMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   HelpResourceClickedMetadata,
   ImageLoadFailureMetadata,
   InAppSurveyEvent,
@@ -205,6 +208,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) =>
       provider.trackAgentReplyMediaLoadFailed?.(metadata),
     )
+  }
+
+  trackEmbeddedWorkflowLift(metadata: EmbeddedWorkflowLiftMetadata): void {
+    this.dispatch((provider) => provider.trackEmbeddedWorkflowLift?.(metadata))
   }
 
   trackAssetDownload(metadata: AssetDownloadMetadata): void {
@@ -540,6 +547,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     )
   }
 
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackMessageLifecycleRecorded?.(metadata),
+    )
+  }
+
   trackHelpCenterOpened(metadata: HelpCenterOpenedMetadata): void {
     this.dispatch((provider) => provider.trackHelpCenterOpened?.(metadata))
   }
@@ -606,6 +621,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackProjectsEvent(event: ProjectsTelemetryEvent): void {
     this.dispatch((provider) => provider.trackProjectsEvent?.(event))
+  }
+
+  trackLineageEvent(event: LineageTelemetryEvent): void {
+    this.dispatch((provider) => provider.trackLineageEvent?.(event))
   }
 
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {

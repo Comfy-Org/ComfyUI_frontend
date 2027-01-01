@@ -134,6 +134,7 @@ function isStorageReadable(): boolean {
 export function resetStorageAvailable(): void {
   workflowStorageState = { status: 'ready', availability: 'available' }
   authStateFence = undefined
+  allowNextSignOutDraftCleanup()
 }
 
 function isDraftWritten(outcome: StorageWriteOutcome): boolean {
@@ -631,6 +632,14 @@ const legacyAgentKeys = [
   'Comfy.Agent.WorkflowTabBindings.v2',
   'Comfy.Agent.ChatTitles',
   'Comfy.Agent.DeletedThreads',
+  'Comfy.AgentPanel.onboarded',
+  'Comfy.Agent.RunModePreference',
+  'Comfy.Agent.RunMode',
+  'Comfy.Agent.RunCreditLimit',
+  'Comfy.AgentPanel.discovered',
+  'Comfy.AgentPanel.runNoticeDismissed',
+  'Comfy.AgentPanel.freeUseNoticeDismissed',
+  'Comfy.Agent.CrdtDevPanel.note',
 ]
 
 const sessionRestorePrefixes = [
@@ -678,6 +687,41 @@ export function clearLegacyAgentStorage(): void {
   removeStorageKeys(safeLocalStorage, legacyAgentKeys)
 }
 
+function moveLegacyAgentValue(legacyKey: string, scopedKey: string): void {
+  const legacy = safeLocalStorage.getItem(legacyKey)
+  if (legacy === null) return
+  if (
+    safeLocalStorage.getItem(scopedKey) === null &&
+    safeLocalStorage.setItem(scopedKey, legacy) !== 'ok'
+  )
+    return
+  safeLocalStorage.removeItem(legacyKey)
+}
+
+/** The onboarding key kept per user and workspace before agent storage was account scoped. */
+export function legacyUserScopedOnboardedKey(
+  userId: string,
+  workspaceId: string,
+): string {
+  return `Comfy.AgentPanel.onboarded.${userId}.${workspaceId}`
+}
+
+/** Moves agent flags kept per user and workspace before agent storage was account scoped into the given scope. */
+export function adoptUserScopedAgentFlags(
+  userId: string,
+  workspaceId: string,
+  scope: string,
+): void {
+  moveLegacyAgentValue(
+    legacyUserScopedOnboardedKey(userId, workspaceId),
+    StorageKeys.agentOnboarded(scope),
+  )
+  moveLegacyAgentValue(
+    `Comfy.AgentPanel.freeUseNoticeDismissed.${userId}`,
+    StorageKeys.agentFreeUseNoticeDismissed(scope),
+  )
+}
+
 export function clearWorkflowRestoreState(): void {
   removeStorageKeys(safeLocalStorage, legacyLocalRestoreKeys)
   removeStorageKeys(
@@ -696,6 +740,7 @@ export function prepareWorkflowWorkspaceTransition(): WorkflowStorageFence {
 }
 
 export function prepareWorkflowLogoutTransition(): WorkflowStorageFence {
+  allowNextSignOutDraftCleanup()
   const fence = acquireWorkflowStorageFence('identity')
   runPendingWorkflowPersistence('cancel')
   return fence
@@ -839,6 +884,12 @@ export function clearUnscopedAgentStorage(): void {
     StorageKeys.prefixes.agentDeletedThreads,
     StorageKeys.prefixes.agentComposerDraft,
     StorageKeys.prefixes.agentPendingSendDraft,
+    StorageKeys.prefixes.agentOnboarded,
+    StorageKeys.prefixes.agentRunModePreference,
+    StorageKeys.prefixes.agentPanelDiscovered,
+    StorageKeys.prefixes.agentRunNoticeDismissed,
+    StorageKeys.prefixes.agentFreeUseNoticeDismissed,
+    StorageKeys.prefixes.agentCrdtNote,
   ]
   for (const key of safeLocalStorage.keys()) {
     const prefix = prefixes.find((candidate) => key.startsWith(candidate))
@@ -847,10 +898,39 @@ export function clearUnscopedAgentStorage(): void {
   }
 }
 
-export function clearAllWorkflowStorage(): Promise<boolean> {
+let signOutDraftCleanup: Promise<boolean> | undefined
+
+/** Lets the next sign-out clear drafts again instead of joining the last one. */
+export function allowNextSignOutDraftCleanup(): void {
+  signOutDraftCleanup = undefined
+}
+
+function clearDraftsOncePerSignOut(): Promise<boolean> {
+  if (signOutDraftCleanup) return signOutDraftCleanup
+  const cleanup = clearDrafts().then((cleared) => {
+    if (!cleared && signOutDraftCleanup === cleanup)
+      allowNextSignOutDraftCleanup()
+    return cleared
+  })
+  signOutDraftCleanup = cleanup
+  return cleanup
+}
+
+function clearDrafts(): Promise<boolean> {
+  const indexesCleared = removeStorageKeys(
+    safeLocalStorage,
+    [],
+    [StorageKeys.prefixes.draftIndex, StorageKeys.prefixes.draftIndexV3],
+  )
+  return clearMirroredPayloads().then(
+    (payloadsCleared) => indexesCleared && payloadsCleared,
+  )
+}
+
+export function clearAllWorkflowStorage(
+  clearStoredDrafts: () => Promise<boolean> = clearDrafts,
+): Promise<boolean> {
   const localPrefixes = [
-    StorageKeys.prefixes.draftIndex,
-    StorageKeys.prefixes.draftIndexV3,
     StorageKeys.prefixes.lastActivePath,
     StorageKeys.prefixes.lastOpenPaths,
     'Comfy.Workflow.Drafts:',
@@ -867,13 +947,13 @@ export function clearAllWorkflowStorage(): Promise<boolean> {
     sessionRestoreKeys,
     sessionRestorePrefixes,
   )
-  return clearMirroredPayloads().then(
-    (payloadsCleared) => localCleared && sessionCleared && payloadsCleared,
+  return clearStoredDrafts().then(
+    (draftsCleared) => localCleared && sessionCleared && draftsCleared,
   )
 }
 
 export function clearAllWorkspaceStorage(): Promise<boolean> {
-  const cleared = clearAllWorkflowStorage()
+  const cleared = clearAllWorkflowStorage(clearDraftsOncePerSignOut)
   clearLegacyAgentStorage()
   removeStorageKeys(safeSessionStorage, [KEPT_BUILD_KEY])
   removeStorageKeys(

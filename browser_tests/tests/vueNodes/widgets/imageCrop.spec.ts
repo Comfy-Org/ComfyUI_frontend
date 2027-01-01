@@ -1291,8 +1291,8 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         await expect(upscale).not.toHaveClass(bypassed)
         await expect(
           crop,
-          'Upscale Image has no live preview, so nothing derives past it',
-        ).toContainText('No input image connected')
+          'Upscale Image is connected but has no picture before a run',
+        ).toContainText('Run the workflow to see the input image')
         await expect(crop.locator('img')).toHaveCount(0)
       })
 
@@ -1305,9 +1305,10 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
       await test.step('Mute Invert Image Colors with Ctrl+M', async () => {
         await comfyPage.vueNodes.selectNode('3')
         await comfyPage.page.keyboard.press('Control+m')
-        await expect(crop, 'a muted node passes nothing through').toContainText(
-          'No input image connected',
-        )
+        await expect(
+          crop,
+          'a muted node passes nothing through, but the input is still connected',
+        ).toContainText('Run the workflow to see the input image')
         await expect(crop.locator('img')).toHaveCount(0)
       })
 
