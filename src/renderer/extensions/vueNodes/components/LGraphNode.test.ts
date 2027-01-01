@@ -820,16 +820,38 @@ describe('LGraphNode', () => {
       shows: string
       promotedPreviews: PromotedPreviews
       urls: string[]
+      exposedOutputRegions: number
     }>([
       {
         shows: 'one live preview per interior source running in parallel',
         promotedPreviews: [],
         urls: ['blob:ten', 'blob:eleven'],
+        exposedOutputRegions: 0,
       },
       {
         shows: 'the live previews inside below an exposed final output',
-        promotedPreviews: [{ ...exposure, parts: [exposedImage] }],
+        promotedPreviews: [
+          {
+            ...exposure,
+            sourceNodeId: toNodeId(12),
+            parts: [
+              {
+                kind: 'media',
+                type: 'image',
+                items: [
+                  {
+                    filename: 'exposed.png',
+                    mediaType: 'images',
+                    nodeId: '12',
+                    subfolder: '',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
         urls: ['blob:ten', 'blob:eleven'],
+        exposedOutputRegions: 1,
       },
       {
         shows: 'an exposed source once, in its exposure',
@@ -840,8 +862,9 @@ describe('LGraphNode', () => {
           },
         ],
         urls: ['blob:ten', 'blob:eleven'],
+        exposedOutputRegions: 0,
       },
-    ])('shows $shows', ({ promotedPreviews, urls }) => {
+    ])('shows $shows', ({ promotedPreviews, urls, exposedOutputRegions }) => {
       const rootGraph: Record<string, unknown> = {
         id: 'graph-test',
         getNodeById: () => undefined,
@@ -861,11 +884,15 @@ describe('LGraphNode', () => {
 
       renderLGraphNode({ nodeData: mockNodeData })
 
-      expect(
-        screen
+      expect({
+        urls: screen
           .getAllByRole('img', { name: 'g.liveSamplingPreview' })
           .map((img) => img.getAttribute('src')),
-      ).toEqual(urls)
+        exposedOutputRegions: screen
+          .queryAllByTestId('node-preview-region')
+          .filter((region) => within(region).queryByText(/exposed\.png/))
+          .length,
+      }).toEqual({ urls, exposedOutputRegions })
     })
 
     it('keeps exposed previews first when the preview zone is shown', () => {
