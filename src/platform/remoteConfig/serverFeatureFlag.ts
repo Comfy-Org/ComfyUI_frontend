@@ -14,6 +14,7 @@ export enum ServerFeatureFlag {
   PARTNER_RUN_GATE_ENABLED = 'partner_run_gate_enabled',
   PARTNER_NODE_TOKEN = 'partner_node_token',
   DEPLOYMENT_START_ENABLED = 'deployment_start_enabled',
+  DEPLOYMENT_RUN_PAYMENT = 'deployment_run_payment',
   USER_SECRETS_ENABLED = 'user_secrets_enabled',
   NODE_REPLACEMENTS = 'node_replacements',
   OPEN_ON_CLOUD_ENABLED = 'open_on_cloud_enabled',

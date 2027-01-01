@@ -187,6 +187,12 @@ export function useFeatureFlags() {
         remoteConfig().deployment_start_enabled,
       )
     },
+    get deploymentRunPayment() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.DEPLOYMENT_RUN_PAYMENT,
+        remoteConfig().deployment_run_payment,
+      )
+    },
     get partnerNodeTokenEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.PARTNER_NODE_TOKEN,
@@ -503,6 +509,7 @@ export function startFeatureFlagTelemetry() {
         flags.signedOutRerouteEnabled,
       [ServerFeatureFlag.PARTNER_NODE_GOVERNANCE_ENABLED]:
         flags.partnerNodeGovernanceEnabled,
+      [ServerFeatureFlag.DEPLOYMENT_RUN_PAYMENT]: flags.deploymentRunPayment,
       [ServerFeatureFlag.USER_SECRETS_ENABLED]: flags.userSecretsEnabled,
       [ServerFeatureFlag.NODE_REPLACEMENTS]: flags.nodeReplacementsEnabled,
       [ServerFeatureFlag.OPEN_ON_CLOUD_ENABLED]: flags.openOnCloudEnabled,
