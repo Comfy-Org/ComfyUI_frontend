@@ -1,7 +1,9 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 import StarterCreditBanner from './StarterCreditBanner.vue'
 
@@ -23,6 +25,13 @@ vi.mock('@/scripts/api', () => ({ api: new EventTarget() }))
 vi.mock('@/platform/billing/composables/useBillingDialogs', () => ({
   useBillingDialogs: () => ({}),
 }))
+
+beforeEach(() => {
+  fixture.userId = 'alice'
+  fixture.read.mockClear()
+  fixture.track.mockClear()
+  safeLocalStorage.asStorage().clear()
+})
 
 it('keeps a dismissed warning hidden on remount without hiding the end', async () => {
   const offer = {
@@ -57,7 +66,11 @@ it('keeps a dismissed warning hidden on remount without hiding the end', async (
   expect(screen.queryByText('Low')).toBeNull()
   first.unmount()
   const reopened = openBanner()
-  await waitFor(() => expect(fixture.track).toHaveBeenCalledTimes(3))
+  await waitFor(() => expect(fixture.read).toHaveBeenCalledTimes(2))
+  expect(fixture.track).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ message: 'low_banner' }),
+    'dismissed',
+  )
   expect(screen.queryByText('Low')).toBeNull()
   reopened.unmount()
   fixture.userId = 'bob'
