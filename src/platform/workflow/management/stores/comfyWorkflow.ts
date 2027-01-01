@@ -1,4 +1,3 @@
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { getLegacyWorkflowId } from '@comfyorg/graph-model/workflowId'
@@ -26,6 +25,7 @@ import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMed
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { generateUUID, isValidUuid } from '@/utils/formatUtil'
+import type { NodeOutputLayers } from '@/utils/nodeOutputUtil'
 
 const ownedGraphs = new WeakMap<ComfyWorkflow, ShallowRef<Raw<LGraph> | null>>()
 
@@ -153,7 +153,7 @@ export interface WorkflowChangeTracker {
   ds?: { scale: number; offset: [number, number] }
   /** Whether the graph had no nodes when the view was last stored. */
   leftEmpty: boolean
-  nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
+  nodeOutputs?: NodeOutputLayers
   reset(state?: ComfyWorkflowJSON): void
   store(): void
   deactivate(): void

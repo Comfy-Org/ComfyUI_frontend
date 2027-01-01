@@ -1,6 +1,7 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
@@ -279,7 +280,7 @@ describe('useImageCrop', () => {
     )
   })
 
-  const SOURCE_LOCATOR = 'source'
+  const SOURCE_LOCATOR = createNodeLocatorId(null, 'source')
 
   /**
    * The real `getNodeImageUrls` reads the output store, so these stand-ins do
@@ -293,7 +294,7 @@ describe('useImageCrop', () => {
   }
 
   function setSourcePreview(url: string) {
-    outputStore.nodePreviewImages[SOURCE_LOCATOR] = [url]
+    outputStore.setNodePreviewsByLocatorId(SOURCE_LOCATOR, [url])
   }
 
   function useSourceOutputs() {
@@ -307,9 +308,12 @@ describe('useImageCrop', () => {
   }
 
   function setSourceOutput(url: string) {
-    outputStore.nodeOutputs[SOURCE_LOCATOR] = fromPartial({
-      images: [{ filename: url }],
-    })
+    outputStore.setOutputsByLocatorId(
+      SOURCE_LOCATOR,
+      fromPartial({
+        images: [{ filename: url }],
+      }),
+    )
   }
 
   function useLinkedCropNode(inputs = [{ name: 'image', type: 'IMAGE' }]) {
@@ -538,10 +542,10 @@ describe('useImageCrop', () => {
     },
   ])('shows $name', async ({ upstream, expected }) => {
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue(upstream)
-    outputStore.nodeOutputs[String(cropNode.id)] = {
+    outputStore.setOutputsByLocatorId(createNodeLocatorId(null, cropNode.id), {
       images: [{ filename: 'cropped.png', type: 'temp' }],
       input_images: [{ filename: 'saved.png', type: 'temp' }],
-    }
+    })
 
     const vm = await mountHarness()
 
@@ -557,10 +561,13 @@ describe('useImageCrop', () => {
     })
 
     function runCrop() {
-      outputStore.nodeOutputs[String(cropNode.id)] = {
-        images: CROPPED,
-        input_images: [{ filename: 'saved.png', type: 'temp' }],
-      }
+      outputStore.setOutputsByLocatorId(
+        createNodeLocatorId(null, cropNode.id),
+        {
+          images: CROPPED,
+          input_images: [{ filename: 'saved.png', type: 'temp' }],
+        },
+      )
     }
 
     function connectOtherSource() {
@@ -582,8 +589,8 @@ describe('useImageCrop', () => {
         await flushTicks()
 
         expect(vm.imageUrl).toBeNull()
-        expect(outputStore.snapshotOutputs()).toEqual({
-          [String(cropNode.id)]: { images: CROPPED },
+        expect(outputStore.getNodeOutputs(cropNode)).toEqual({
+          images: CROPPED,
         })
       },
     )

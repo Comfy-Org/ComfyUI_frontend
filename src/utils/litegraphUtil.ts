@@ -1,5 +1,5 @@
 import type {
-  ExecutedWsMessage,
+  NodeExecutionOutput,
   ResultItem,
 } from '@comfyorg/api-client/executionTypes'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
@@ -58,7 +58,7 @@ export function isVideoNode(node: LGraphNode | undefined): node is VideoNode {
  * Check if output data indicates animated content (an animated image or video).
  */
 export function isAnimatedOutput(
-  output: Pick<ExecutedWsMessage['output'], 'animated'> | undefined,
+  output: Pick<NodeExecutionOutput, 'animated'> | undefined,
 ): boolean {
   return !!output?.animated?.find(Boolean)
 }
@@ -67,7 +67,7 @@ export function isAnimatedOutput(
  * Check if output data indicates video content (animated, and no file is an image).
  */
 export function isVideoOutput(
-  output: ExecutedWsMessage['output'] | undefined,
+  output: NodeExecutionOutput | undefined,
 ): boolean {
   if (!isAnimatedOutput(output)) return false
 

@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
@@ -9,6 +10,7 @@ import { createI18n } from 'vue-i18n'
 
 import { resetImageFailureProbesForTest } from '@/platform/telemetry/imageFailureDiagnostics'
 import VideoPreview from '@/renderer/extensions/vueNodes/VideoPreview.vue'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 vi.mock(import('@/base/common/downloadUtil'), () => ({
   downloadFile: vi.fn(),
@@ -57,6 +59,19 @@ describe('VideoPreview', () => {
       },
     })
   }
+
+  it('retains whole-result removal for callers without output items', async () => {
+    const remove = vi
+      .spyOn(useNodeOutputStore(), 'removeNodeOutputs')
+      .mockReturnValue(true)
+    renderVideoPreview({ nodeId: toNodeId(7) })
+
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.hover(screen.getByRole('region', { name: /Video preview/ }))
+    await user.click(screen.getByRole('button', { name: 'Remove video' }))
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith(toNodeId(7))
+  })
 
   describe('load failure telemetry', () => {
     it('reports the media error code from the video element', async () => {

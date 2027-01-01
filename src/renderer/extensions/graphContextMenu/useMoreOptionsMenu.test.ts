@@ -1,3 +1,4 @@
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
@@ -178,9 +179,10 @@ describe('useMoreOptionsMenu "How it was made" option', () => {
     })
     Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: flag })
     for (const node of nodes) {
-      useNodeOutputStore().nodeOutputs[node.id] = {
-        images: [{ filename: 'a.png', type: 'output', id }],
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, node.id),
+        { images: [{ filename: 'a.png', type: 'output', id }] },
+      )
     }
     selectedItemsRef.value = nodes
     return mountMoreOptionsMenu().menuOptions.value.find(

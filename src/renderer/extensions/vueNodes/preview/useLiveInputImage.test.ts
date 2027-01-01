@@ -1,3 +1,4 @@
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, computed } from 'vue'
 import type { EffectScope } from 'vue'
@@ -35,9 +36,12 @@ function loadedImage(graph: LGraph) {
   const source = new LGraphNode('LoadImage')
   source.addOutput('IMAGE', 'IMAGE')
   graph.add(source)
-  useNodeOutputStore().nodeOutputs[String(source.id)] = {
-    images: [{ filename: 'cat.png', type: 'input' }],
-  }
+  useNodeOutputStore().setOutputsByLocatorId(
+    createNodeLocatorId(null, source.id),
+    {
+      images: [{ filename: 'cat.png', type: 'input' }],
+    },
+  )
   return source
 }
 

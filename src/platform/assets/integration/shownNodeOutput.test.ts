@@ -1,4 +1,5 @@
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { describe, expect, it } from 'vitest'
 
 import { shownOutputAssetId } from '@/platform/assets/integration/shownNodeOutput'
@@ -23,7 +24,10 @@ function assetIdOf(
   output: Record<string, unknown> | undefined,
   shown: { imgs?: HTMLImageElement[]; imageIndex?: number | null } = {},
 ) {
-  if (output) useNodeOutputStore().nodeOutputs['7'] = output
+  useNodeOutputStore().setOutputsByLocatorId(
+    createNodeLocatorId(null, 7),
+    output,
+  )
   return shownOutputAssetId(createMockLGraphNode({ id: 7, ...shown }))
 }
 

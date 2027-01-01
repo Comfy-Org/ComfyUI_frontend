@@ -1,4 +1,4 @@
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 /**
  * PM-2037 / PM-1826 / PM-1668: an agent-built graph's run output must land on
  * the canvas node that produced it.
@@ -53,7 +53,7 @@ const CATALOG: WidgetCatalog = {
   types: { SaveImage: { widget_order: [] } },
 }
 
-function outputFor(filename: string): ExecutedWsMessage['output'] {
+function outputFor(filename: string): NodeExecutionOutput {
   return { images: [{ filename, subfolder: '', type: 'output' }] }
 }
 

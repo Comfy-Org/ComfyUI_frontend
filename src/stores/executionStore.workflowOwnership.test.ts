@@ -322,7 +322,8 @@ describe('executionStore workflow ownership', () => {
     fire('executed', { ...job, node: '1', output: { text: ['done'] } })
 
     expect(uniqueWorkflow.changeTracker.nodeOutputs).toEqual({
-      '1': { text: ['done'] },
+      shared: { '1': { text: ['done'] } },
+      instances: {},
     })
   })
 

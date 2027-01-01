@@ -1,7 +1,12 @@
 <template>
   <div
     v-if="imageUrls.length > 0"
-    class="video-preview flex size-full min-h-55 min-w-16 flex-col px-2"
+    :class="
+      cn(
+        'video-preview flex size-full min-w-16 flex-col px-2',
+        fitsContainer ? 'min-h-0' : 'min-h-55',
+      )
+    "
     @keydown="handleKeyDown"
   >
     <!-- Video Wrapper -->
@@ -128,6 +133,7 @@
 </template>
 
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -146,10 +152,10 @@ import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagn
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 interface VideoPreviewProps {
-  /** Array of video URLs to display */
-  readonly imageUrls: readonly string[] // Named imageUrls for consistency with parent components
-  /** Optional node ID for context-aware actions */
+  readonly imageUrls: readonly string[]
+  readonly outputItems?: readonly AugmentedResultItem[]
   readonly nodeId?: NodeId
+  readonly fitsContainer?: boolean
 }
 
 const props = defineProps<VideoPreviewProps>()
@@ -296,7 +302,9 @@ const handleDownload = () => {
 
 const handleRemove = () => {
   if (!props.nodeId) return
-  nodeOutputStore.removeNodeOutputs(props.nodeId)
+  if (props.outputItems !== undefined)
+    nodeOutputStore.removeNodeOutputItems(props.nodeId, props.outputItems)
+  else nodeOutputStore.removeNodeOutputs(props.nodeId)
 }
 
 const setCurrentIndex = (index: number) => {

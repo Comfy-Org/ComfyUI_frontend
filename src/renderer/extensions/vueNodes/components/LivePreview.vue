@@ -11,7 +11,12 @@
       v-else
       :src="imageUrl"
       :alt="$t('g.liveSamplingPreview')"
-      class="pointer-events-none min-h-55 w-full flex-1 object-contain contain-size"
+      :class="
+        cn(
+          'pointer-events-none w-full flex-1 object-contain contain-size',
+          fitsContainer ? 'min-h-0' : 'min-h-55',
+        )
+      "
       @load="handleImageLoad"
       @error="handleImageError"
     />
@@ -26,22 +31,20 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { ref, watch } from 'vue'
 
-interface LivePreviewProps {
+const { imageUrl, fitsContainer = false } = defineProps<{
   imageUrl: string
-}
-
-const props = defineProps<LivePreviewProps>()
+  fitsContainer?: boolean
+}>()
 
 const actualDimensions = ref<string | null>(null)
 const imageError = ref(false)
 
 watch(
-  () => props.imageUrl,
+  () => imageUrl,
   () => {
-    // Reset error state when URL changes, but keep previous dimensions
-    // to avoid flickering "Calculating dimensions" text during live preview
     imageError.value = false
   },
 )
