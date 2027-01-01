@@ -384,7 +384,9 @@ function assetsQueryInternal(
         pending = undefined
       } else if (overlap?.id === boundary.id) {
         break
-      } else if (overlap || (!page.has_more && page.byOffset)) {
+      } else if (!page.has_more && page.byOffset) {
+        return refreshRange(signal, kind)
+      } else if (overlap) {
         return stopPaging()
       } else {
         advanced = advance(head, page, additions.size - before)
@@ -519,6 +521,15 @@ function assetsQueryInternal(
 
   function applyDeletions(previous: ListState, ids?: Set<string>): ListState {
     if (!ids?.size) return previous
+    if (previous.pendingHead?.preview) {
+      next = undefined
+      return {
+        items: [...previous.pendingHead.preview, ...previous.items].filter(
+          ({ id }) => !ids.has(id),
+        ),
+        pagination: 'recheck',
+      }
+    }
     if (previous.pendingHead) previous = { ...previous, pendingHead: undefined }
     const recheck =
       previous.pagination === 'complete' || previous.pagination === 'limited'

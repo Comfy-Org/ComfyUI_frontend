@@ -3697,6 +3697,76 @@ describe('useAssetsQuery loadNew pagination', () => {
     expect(requestedAfterCursors()).toEqual([null, 'page-2'])
   })
 
+  it.for([
+    { initial: ['old'], current: ['new'] },
+    { initial: ['old', 'tail'], current: ['new', 'tail'] },
+    { initial: ['old'], current: [] },
+  ])(
+    'refreshes a missing feed head when $initial becomes $current',
+    async ({ initial, current }) => {
+      const rows = initial.map((id, i) => dated(id, 1 - i))
+      assetServer(rows)
+      const { list } = await openList({})
+      rows.splice(
+        0,
+        rows.length,
+        ...current.map((id) => dated(id, id === 'new' ? 2 : 0)),
+      )
+
+      await list.loadNew()
+
+      expect(listedIds(list)).toEqual(current)
+      expect(toValue(list.isComplete)).toBe(true)
+      expect(fetchApiMock.mock.calls.length).toBeLessThanOrEqual(3)
+    },
+  )
+
+  it('keeps the previous feed when a replacement recheck stalls and retries on the next change', async () => {
+    const list = await createList('replacement', ['old'])
+    fetchApiMock
+      .mockResolvedValueOnce(response(['new']))
+      .mockResolvedValueOnce(response(['new'], { hasMore: true }))
+      .mockResolvedValueOnce(response(['new'], { hasMore: true }))
+
+    await list.loadNew()
+
+    expect(listedIds(list)).toEqual(['old'])
+    expect(fetchApiMock).toHaveBeenCalledTimes(4)
+    fetchApiMock.mockImplementation(async () => response(['new']))
+    await list.loadNew()
+    expect(listedIds(list)).toEqual(['new'])
+  })
+
+  it.for([
+    { stale: ['unrelated'], kept: ['D', 'C', 'known'] },
+    { stale: ['C'], kept: ['D', 'known'] },
+    { stale: ['known'], kept: ['D', 'C'] },
+  ])(
+    'keeps the stalled preview except for $stale and resumes paging',
+    async ({ stale, kept }) => {
+      const list = await createList('preview', ['known'])
+      fetchApiMock
+        .mockResolvedValueOnce(
+          response(['D'], { hasMore: true, nextCursor: 'x' }),
+        )
+        .mockResolvedValueOnce(
+          response(['C'], { hasMore: true, nextCursor: 'x' }),
+        )
+      await list.loadNew()
+      expect(listedIds(list)).toEqual(['D', 'C', 'known'])
+      expect(toValue(list.hasMore)).toBe(false)
+
+      await list.invalidate(stale)
+
+      expect(listedIds(list)).toEqual(kept)
+      expect(toValue(list.isComplete)).toBe(false)
+      expect(toValue(list.hasMore)).toBe(true)
+      fetchApiMock.mockResolvedValueOnce(response([...kept, 'tail']))
+      expect(await finishPages(list)).toEqual([...kept, 'tail'])
+      expect(requestedAfterCursors()).toEqual([null, 'x', null])
+    },
+  )
+
   it('terminates when the cursor does not advance', async () => {
     const list = await createList('stuck-cursor', ['known'])
     fetchApiMock
