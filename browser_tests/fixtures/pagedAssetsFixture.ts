@@ -4,7 +4,17 @@ import { generateOutputAssets } from '@e2e/fixtures/data/assetFixtures'
 
 export const PAGED_ASSETS_PAGE_SIZE = 8
 
-const PAGED_ASSETS_NEWEST_FIRST = generateOutputAssets(400).reverse()
+const PAGED_ASSETS_NEWEST_FIRST = generateOutputAssets(400)
+  .map((asset, index) =>
+    index === 0
+      ? {
+          ...asset,
+          name: asset.name.replace('.png', '.mp4'),
+          mime_type: 'video/mp4',
+        }
+      : asset,
+  )
+  .reverse()
 
 export const NEWEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST[0].id
 export const OLDEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST.at(-1)!.id
@@ -22,8 +32,15 @@ export function pagedAssetPosition(id: string) {
 
 function listedFor(url: URL, newestFirst: Asset[]) {
   const search = url.searchParams.get('name_contains')?.toLowerCase() ?? ''
-  const matching = newestFirst.filter(({ name }) =>
-    name.toLowerCase().includes(search),
+  const mediaTypes =
+    url.searchParams.get('media_type')?.split(',').filter(Boolean) ?? []
+  const createdAfter = Date.parse(url.searchParams.get('created_after') ?? '')
+  const matching = newestFirst.filter(
+    ({ name, mime_type, created_at }) =>
+      name.toLowerCase().includes(search) &&
+      (!mediaTypes.length ||
+        mediaTypes.some((kind) => mime_type?.startsWith(`${kind}/`))) &&
+      (Number.isNaN(createdAfter) || Date.parse(created_at) >= createdAfter),
   )
   const descending =
     url.searchParams.get('sort') === 'name'

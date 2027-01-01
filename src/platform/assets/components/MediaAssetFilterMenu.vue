@@ -155,11 +155,12 @@ import {
   dateFilterOptions,
   mediaTypeFilterOptions,
 } from '@/platform/assets/mediaAssetFilterOptions'
+import type { MediaTypeFilter } from '@/platform/assets/mediaAssetFilterOptions'
 
 const dateFilter = defineModel<MediaAssetDateFilter>('dateFilter', {
   required: true,
 })
-const mediaTypeFilters = defineModel<string[]>('mediaTypeFilters', {
+const mediaTypeFilters = defineModel<MediaTypeFilter[]>('mediaTypeFilters', {
   required: true,
 })
 
@@ -186,7 +187,7 @@ onMounted(() => {
   void nextTick(() => searchInput.value?.focus())
 })
 
-function toggleMediaType(type: string) {
+function toggleMediaType(type: MediaTypeFilter) {
   if (mediaTypeFilters.value.includes(type)) {
     mediaTypeFilters.value = mediaTypeFilters.value.filter(
       (filter) => filter !== type,

@@ -1,11 +1,13 @@
 import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
 
+export type MediaTypeFilter = 'image' | 'video' | 'audio' | '3d' | 'text'
+
 interface FilterOption<T extends string> {
   value: T
   label: string
 }
 
-export const mediaTypeFilterOptions: FilterOption<string>[] = [
+export const mediaTypeFilterOptions: FilterOption<MediaTypeFilter>[] = [
   { value: 'image', label: 'sideToolbar.mediaAssets.filterImage' },
   { value: 'video', label: 'sideToolbar.mediaAssets.filterVideo' },
   { value: 'audio', label: 'sideToolbar.mediaAssets.filterAudio' },

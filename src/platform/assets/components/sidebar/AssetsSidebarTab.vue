@@ -34,7 +34,7 @@
         v-model:view-mode="viewMode"
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
-        :show-filters="isCloud && flags.assetsEnabled"
+        :show-filters="(isCloud && flags.assetsEnabled) || isServerSorted"
         :show-sort-options="isCloud || isServerSorted"
         :show-generation-time-sort="activeTab === 'output' && !isServerSorted"
       />
@@ -155,7 +155,10 @@
 
 <script setup lang="ts">
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
+import type {
+  MediaAssetDateFilter,
+  MediaAssetSortOption,
+} from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
@@ -173,6 +176,7 @@ import {
   useDebounceFn,
   useElementVisibility,
 } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
 import {
   computed,
   onMounted,
@@ -221,7 +225,9 @@ import { useServerSortedAssets } from '@/platform/assets/composables/useServerSo
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
 import { openDedicatedViewer } from '@/platform/assets/integration/openDedicatedViewer'
 import ExportSelectedHistoryDialog from '@/platform/assets/lineage/ExportSelectedHistoryDialog.vue'
+import type { MediaTypeFilter } from '@/platform/assets/mediaAssetFilterOptions'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useMediaAssetFilterStore } from '@/platform/assets/stores/useMediaAssetFilterStore'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetContentId } from '@/platform/assets/utils/assetUrlUtil'
@@ -390,16 +396,31 @@ const sortBy = ref<MediaAssetSortOption>('newest')
 const isServerSorted = computed(
   () => flags.assetsEnabled && flags.assetManagementEnabled,
 )
+const { mediaTypeFilters, dateFilter } = storeToRefs(useMediaAssetFilterStore())
 const serverSearch = ref('')
-const appliedServerSearch = computed(() =>
-  isServerSorted.value ? serverSearch.value : '',
+const serverMediaTypes = computed<MediaTypeFilter[]>((held) =>
+  held && isInFolderView.value ? held : mediaTypeFilters.value,
 )
-const sortedAssets = useServerSortedAssets(
-  activeTab,
+const serverDateFilter = computed<MediaAssetDateFilter>((held) =>
+  held !== undefined && isInFolderView.value ? held : dateFilter.value,
+)
+const serverQueryKey = computed(() =>
+  isServerSorted.value
+    ? JSON.stringify([
+        serverSearch.value,
+        serverMediaTypes.value,
+        serverDateFilter.value,
+      ])
+    : '',
+)
+const sortedAssets = useServerSortedAssets({
+  tab: activeTab,
   sortBy,
-  serverSearch,
-  isServerSorted,
-)
+  search: serverSearch,
+  mediaTypes: serverMediaTypes,
+  dateFilter: serverDateFilter,
+  enabled: isServerSorted,
+})
 const currentAssets = computed(
   () =>
     sortedAssets.value ??
@@ -481,12 +502,14 @@ const baseAssets = computed(() => {
   return mediaAssets.value
 })
 
-// Use media asset filtering composable
-const { searchQuery, dateFilter, mediaTypeFilters, filteredAssets } =
-  useMediaAssetFiltering(baseAssets, {
-    sortBy,
-    isServerQueried: () => isServerSorted.value && !isInFolderView.value,
-  })
+const { searchQuery, filteredAssets } = useMediaAssetFiltering(baseAssets, {
+  sortBy,
+  isServerQueried: () => isServerSorted.value && !isInFolderView.value,
+  isServerFiltered: () =>
+    isServerSorted.value &&
+    serverMediaTypes.value === mediaTypeFilters.value &&
+    serverDateFilter.value === dateFilter.value,
+})
 
 const SERVER_SEARCH_DEBOUNCE_MS = 300
 const setServerSearch = useDebounceFn(
@@ -518,7 +541,7 @@ const {
   toggleStack: toggleListViewStack,
 } = useOutputStacks({
   assets: filteredAssets,
-  search: appliedServerSearch,
+  query: serverQueryKey,
 })
 const shownListViewAssets = computed(() =>
   isInFolderView.value
@@ -648,7 +671,7 @@ watch(
   { immediate: true },
 )
 
-watch(appliedServerSearch, () => {
+watch(serverQueryKey, () => {
   clearSelection()
   hideContextMenu()
 })

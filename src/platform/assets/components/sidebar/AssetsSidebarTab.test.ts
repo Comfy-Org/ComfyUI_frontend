@@ -18,6 +18,7 @@ import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebar
 import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useMediaAssetFilterStore } from '@/platform/assets/stores/useMediaAssetFilterStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { PROJECT_ITEM_NOT_FOUND_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
@@ -199,10 +200,12 @@ function renderTab({
               }
             : searchable
               ? {
-                  props: ['searchQuery'],
+                  props: ['searchQuery', 'showFilters'],
                   emits: ['update:searchQuery'],
-                  template:
-                    '<input aria-label="Search" :value="searchQuery" @input="$emit(\'update:searchQuery\', $event.target.value)" />',
+                  template: `
+                    <input aria-label="Search" :value="searchQuery" @input="$emit('update:searchQuery', $event.target.value)" />
+                    <button v-if="showFilters">Filter by</button>
+                  `,
                 }
               : true,
         VirtualGrid: {
@@ -1346,6 +1349,173 @@ describe('AssetsSidebarTab asset details modal', () => {
         expect(screen.getByText('forest.png')).toBeVisible()
         expect(screen.queryByText('multi-output.png')).not.toBeInTheDocument()
         expect(requests().map(([, search]) => search)).not.toContain('forrest')
+      },
+    )
+  })
+
+  describe('filtering', () => {
+    function mockServer(assets: unknown[] = []) {
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation(async () =>
+          Response.json({ assets, total: assets.length, has_more: false }),
+        )
+      const requests = () =>
+        fetchApi.mock.calls.map(([url]) => {
+          const { searchParams } = new URL(url, 'http://localhost')
+          return [searchParams.get('tags_any'), searchParams.get('media_type')]
+        })
+      return { fetchApi, requests }
+    }
+
+    it.for([
+      { isCloud: false, flags: ['assets', 'asset_management'], shown: true },
+      { isCloud: false, flags: ['assets'], shown: false },
+      { isCloud: false, flags: ['asset_management'], shown: false },
+      { isCloud: true, flags: ['assets'], shown: true },
+    ])(
+      'offers the filters: $shown, with $flags on and Cloud $isCloud',
+      ({ isCloud, flags, shown }) => {
+        distribution.isCloud = isCloud
+        enableFlags(...flags)
+        mockServer()
+
+        renderTab({ searchable: true })
+
+        expect(
+          screen.queryAllByRole('button', { name: 'Filter by' }),
+        ).toHaveLength(shown ? 1 : 0)
+      },
+    )
+
+    it('lists what the server finds, and the store again once the filter is cleared', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer([
+        { ...folderAsset, id: 'unlisted', name: 'film.unknown' },
+      ])
+      const filters = useMediaAssetFilterStore()
+      renderTab({ searchable: true })
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+      expect(requests()).toEqual([])
+
+      filters.mediaTypeFilters = ['video']
+      expect(await screen.findByText('film.unknown')).toBeVisible()
+      expect(screen.queryByText('multi-output.png')).not.toBeInTheDocument()
+      expect(requests()).toEqual([['output,temp', 'video']])
+
+      filters.mediaTypeFilters = []
+      expect(await screen.findByText('multi-output.png')).toBeVisible()
+      expect(requests()).toHaveLength(1)
+    })
+
+    it('drops the selection when a filter is set and when it is cleared', async () => {
+      enableFlags('assets', 'asset_management')
+      mockServer()
+      const filters = useMediaAssetFilterStore()
+      renderTab()
+      const { clearSelection } = vi
+        .mocked(useAssetSelection)
+        .mock.results.at(-1)!.value
+      vi.mocked(clearSelection).mockClear()
+
+      filters.dateFilter = 'week'
+      await nextTick()
+      expect(clearSelection).toHaveBeenCalledTimes(1)
+
+      filters.dateFilter = ''
+      await nextTick()
+      expect(clearSelection).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the filter on the other tab and loads it once', async () => {
+      enableFlags('assets', 'asset_management')
+      const { fetchApi, requests } = mockServer()
+      useMediaAssetFilterStore().mediaTypeFilters = ['video']
+      renderTab({ realTemplate: true })
+      await vi.waitFor(() => expect(fetchApi).toHaveBeenCalled())
+      fetchApi.mockClear()
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+
+      await vi.waitFor(() => expect(requests()).toEqual([['input', 'video']]))
+    })
+
+    it('filters an open folder in the browser and asks the server when leaving it', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer([folderAsset])
+      const filters = useMediaAssetFilterStore()
+      filters.mediaTypeFilters = ['image']
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        { ...folderAsset, id: 'photo', name: 'photo.png' },
+        { ...folderAsset, id: 'scan', name: 'scan.unknown' },
+      ])
+      renderTab()
+      expect(await screen.findByText('multi-output.png')).toBeVisible()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      expect(await screen.findByText('scan.unknown')).toBeVisible()
+      expect(screen.getByText('photo.png')).toBeVisible()
+
+      filters.mediaTypeFilters = ['video']
+      await waitFor(() =>
+        expect(screen.queryByText('photo.png')).not.toBeInTheDocument(),
+      )
+      expect(requests()).toEqual([['output,temp', 'image']])
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Back to all assets' }),
+      )
+      await vi.waitFor(() =>
+        expect(requests()).toEqual([
+          ['output,temp', 'image'],
+          ['output,temp', 'video'],
+        ]),
+      )
+    })
+
+    it('reloads nothing when a folder is left with the same filter', async () => {
+      enableFlags('assets', 'asset_management')
+      const { requests } = mockServer([folderAsset])
+      useMediaAssetFilterStore().mediaTypeFilters = ['image']
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([folderAsset])
+      renderTab()
+      await screen.findByText('multi-output.png')
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Back to all assets' }),
+      )
+
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+      expect(requests()).toEqual([['output,temp', 'image']])
+    })
+
+    it.for([['assets'], ['asset_management']])(
+      'filters the loaded assets in the browser with only %s on',
+      async ([flag]) => {
+        enableFlags(flag)
+        const { requests } = mockServer()
+        useAssetsStore().outputAssets.items = [
+          folderAsset,
+          { ...folderAsset, id: 'film', name: 'film.mp4' },
+        ]
+        renderTab()
+
+        useMediaAssetFilterStore().mediaTypeFilters = ['video']
+        await waitFor(() =>
+          expect(
+            screen.queryByText('multi-output.png'),
+          ).not.toBeInTheDocument(),
+        )
+
+        expect(screen.getByText('film.mp4')).toBeVisible()
+        expect(requests().map(([, mediaType]) => mediaType)).not.toContain(
+          'video',
+        )
       },
     )
   })

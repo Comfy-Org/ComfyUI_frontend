@@ -402,8 +402,8 @@ describe('useMediaAssetFiltering', () => {
     })
   })
 
-  describe('assets the server searched and sorted', () => {
-    it('keeps every asset in its order, also one the local search would not match', async () => {
+  describe('assets the server searched, filtered and sorted', () => {
+    it('keeps every asset in its order, also one the browser would not match', async () => {
       vi.useFakeTimers()
       onTestFinished(() => {
         vi.useRealTimers()
@@ -413,15 +413,15 @@ describe('useMediaAssetFiltering', () => {
         makeAsset({ id: 'unlike', name: 'city.png', createTime: 3 }),
         makeAsset({ id: 'video', name: 'forest.mp4', createTime: 2 }),
       ])
-      const { searchQuery, mediaTypeFilters, filteredAssets } =
+      const { searchQuery, mediaTypeFilters, dateFilter, filteredAssets } =
         useMediaAssetFiltering(assets, { isServerQueried: true })
 
       searchQuery.value = 'forest'
-      await vi.advanceTimersByTimeAsync(100)
-      expect(ids(filteredAssets.value)).toEqual(['old', 'unlike', 'video'])
-
       mediaTypeFilters.value = ['image']
-      expect(ids(filteredAssets.value)).toEqual(['old', 'unlike'])
+      dateFilter.value = 'week'
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(ids(filteredAssets.value)).toEqual(['old', 'unlike', 'video'])
     })
   })
 

@@ -12,6 +12,7 @@ import { createTermSearch } from '@/platform/searchRanking/termSearch'
 interface FilteringOptions {
   sortBy?: Ref<MediaAssetSortOption>
   isServerQueried?: MaybeRefOrGetter<boolean>
+  isServerFiltered?: MaybeRefOrGetter<boolean>
 }
 
 export function useMediaAssetFiltering(
@@ -19,6 +20,7 @@ export function useMediaAssetFiltering(
   {
     sortBy = ref<MediaAssetSortOption>('newest'),
     isServerQueried = false,
+    isServerFiltered = false,
   }: FilteringOptions = {},
 ) {
   const searchQuery = ref('')
@@ -32,21 +34,22 @@ export function useMediaAssetFiltering(
       asset.name,
     ]),
   )
-  const searchFiltered = computed(() => {
-    if (toValue(isServerQueried) || !debouncedSearchQuery.value.trim())
-      return toValue(assets)
-    return search.value(debouncedSearchQuery.value)
-  })
+  const searchFiltered = computed(() =>
+    debouncedSearchQuery.value.trim()
+      ? search.value(debouncedSearchQuery.value)
+      : toValue(assets),
+  )
   const filteredAssets = computed(() => {
-    const filtered = filterMediaAssets(
-      searchFiltered.value,
-      mediaTypeFilters.value,
-      dateFilter.value,
-      Date.now(),
-    )
-    return toValue(isServerQueried)
-      ? filtered
-      : sortMediaAssets(filtered, sortBy.value)
+    if (toValue(isServerQueried)) return [...toValue(assets)]
+    const filtered = toValue(isServerFiltered)
+      ? searchFiltered.value
+      : filterMediaAssets(
+          searchFiltered.value,
+          mediaTypeFilters.value,
+          dateFilter.value,
+          Date.now(),
+        )
+    return sortMediaAssets(filtered, sortBy.value)
   })
 
   return { searchQuery, sortBy, mediaTypeFilters, dateFilter, filteredAssets }
