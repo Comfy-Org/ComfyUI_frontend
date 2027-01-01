@@ -119,7 +119,7 @@ describe('useOnboarding', () => {
     )
   })
 
-  it('drops a per-user entry migration queued behind another write once the account changes', async () => {
+  it('drops a per-user entry migration and the coach sync it triggers, both queued behind another write, once the account changes', async () => {
     setStorageAccountSubject('user-a')
     onTestFinished(() => setStorageAccountSubject(undefined))
     const legacyKey = legacyUserScopedOnboardedKey('user-a', 'ws-1')
@@ -136,6 +136,7 @@ describe('useOnboarding', () => {
     await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledOnce())
 
     adoptLegacyOnboardedScope(legacyKey, KEY)
+    useOnboarding(STEPS, KEY)
     setStorageAccountSubject('user-b')
     completeFirstWrite(new Response())
     useOnboarding(STEPS, 'last.onboarded').finish()

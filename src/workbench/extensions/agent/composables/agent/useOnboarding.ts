@@ -126,12 +126,17 @@ async function saveScopes(
   }
 }
 
+function queueSettingsWriteForCurrentScope(write: () => Promise<void>): void {
+  const scope = agentStorageScope()
+  settingsWrites = settingsWrites
+    .then(() => (agentStorageScope() === scope ? write() : undefined))
+    .catch(reportWriteFailure)
+}
+
 function persistSeenToSettings(scopedKey: string, seen: boolean): void {
   if (seen) replayRequested.delete(scopedKey)
   else replayRequested.add(scopedKey)
-  settingsWrites = settingsWrites
-    .then(() => writeSeen(scopedKey, seen))
-    .catch(reportWriteFailure)
+  queueSettingsWriteForCurrentScope(() => writeSeen(scopedKey, seen))
 }
 
 /** Moves completion that the onboarded-scopes setting records under a per-user key onto the account scope. */
@@ -142,20 +147,13 @@ export function adoptLegacyOnboardedScope(
   if (!onboardedScopes().includes(legacyKey)) return
   safeLocalStorage.setItem(scopedKey, 'true')
   replayRequested.delete(scopedKey)
-  const scope = agentStorageScope()
-  settingsWrites = settingsWrites
-    .then(async () => {
-      if (agentStorageScope() !== scope) return
-      const scopes = onboardedScopes()
-      if (!scopes.includes(legacyKey)) return
-      await saveScopes(scopedKey, true, [
-        ...new Set([
-          ...scopes.filter((scope) => scope !== legacyKey),
-          scopedKey,
-        ]),
-      ])
-    })
-    .catch(reportWriteFailure)
+  queueSettingsWriteForCurrentScope(async () => {
+    const scopes = onboardedScopes()
+    if (!scopes.includes(legacyKey)) return
+    await saveScopes(scopedKey, true, [
+      ...new Set([...scopes.filter((scope) => scope !== legacyKey), scopedKey]),
+    ])
+  })
 }
 
 function localStorageRecordsSeen(scopedKey: string): boolean {
