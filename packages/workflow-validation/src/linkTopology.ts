@@ -168,7 +168,8 @@ function validateGraph({
 
 /**
  * Serialized subgraphs keep their virtual input (-10) and output (-20) nodes
- * outside `nodes`; those resolve to the subgraph's own input/output slots.
+ * outside `nodes`; those resolve to the subgraph's own input/output slots and
+ * take precedence over a regular node with the same ID, as in the runtime.
  */
 function resolveEndpoint(
   id: string | number,
@@ -178,10 +179,16 @@ function resolveEndpoint(
   isSubgraph: boolean,
   realSlotCount: (node: WorkflowNode) => number,
 ): Endpoint {
+  if (isSubgraph && String(id) === virtualId) {
+    return {
+      node: undefined,
+      virtual: true,
+      slotCount: virtualSlots?.length ?? 0,
+    }
+  }
   const node = nodesById.get(String(id))
   if (node) return { node, virtual: false, slotCount: realSlotCount(node) }
-  const virtual = isSubgraph && String(id) === virtualId
-  return { node: undefined, virtual, slotCount: virtualSlots?.length ?? 0 }
+  return { node: undefined, virtual: false, slotCount: 0 }
 }
 
 function validateLink({

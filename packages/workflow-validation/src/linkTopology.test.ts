@@ -134,6 +134,28 @@ describe('validateLinkTopology', () => {
     ])
   })
 
+  it('prefers the virtual input endpoint over a regular node with the same id', () => {
+    const graph: WorkflowGraph = {
+      definitions: {
+        subgraphs: [
+          {
+            id: 'sg',
+            inputs: [],
+            nodes: [
+              { id: -10, outputs: [{ links: [1] }] },
+              { id: 5, inputs: [{ link: 1 }] },
+            ],
+            links: [[1, -10, 0, 5, 0]],
+          },
+        ],
+      },
+    }
+
+    expect(validateLinkTopology(graph)).toMatchObject([
+      { kind: 'origin-slot-out-of-bounds', slotCount: 0 },
+    ])
+  })
+
   it('does not treat -10 or -20 as virtual endpoints at the root graph', () => {
     const graph: WorkflowGraph = {
       nodes: [{ id: 5, inputs: [{ link: 1 }] }],
