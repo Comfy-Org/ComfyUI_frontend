@@ -39,6 +39,7 @@ for (const { distribution, tag } of [
         await test.step('A date filter narrows the videos further', async () => {
           await tab.selectDateFilter('Past 7 days')
           await tab.closeFilterMenu()
+          await expect(tab.emptyStateMessage).toBeVisible()
           await expect(tab.assetCards).toHaveCount(0)
         })
 

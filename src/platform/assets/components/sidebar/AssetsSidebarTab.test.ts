@@ -1440,7 +1440,7 @@ describe('AssetsSidebarTab asset details modal', () => {
       await vi.waitFor(() => expect(requests()).toEqual([['input', 'video']]))
     })
 
-    it('filters an open folder in the browser and asks the server when leaving it', async () => {
+    it('shows every file of an open folder, and leaves it when a filter changes', async () => {
       enableFlags('assets', 'asset_management')
       const { requests } = mockServer([folderAsset])
       const filters = useMediaAssetFilterStore()
@@ -1451,28 +1451,22 @@ describe('AssetsSidebarTab asset details modal', () => {
       ])
       renderTab()
       expect(await screen.findByText('multi-output.png')).toBeVisible()
-
       await userEvent.click(
         screen.getByRole('button', { name: 'Enter output folder' }),
       )
       expect(await screen.findByText('scan.unknown')).toBeVisible()
       expect(screen.getByText('photo.png')).toBeVisible()
 
-      filters.mediaTypeFilters = ['video']
-      await waitFor(() =>
-        expect(screen.queryByText('photo.png')).not.toBeInTheDocument(),
-      )
-      expect(requests()).toEqual([['output,temp', 'image']])
+      filters.mediaTypeFilters = []
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Back to all assets' }),
+      await waitFor(() =>
+        expect(screen.queryByText('scan.unknown')).not.toBeInTheDocument(),
       )
-      await vi.waitFor(() =>
-        expect(requests()).toEqual([
-          ['output,temp', 'image'],
-          ['output,temp', 'video'],
-        ]),
-      )
+      expect(
+        screen.queryByRole('button', { name: 'Back to all assets' }),
+      ).not.toBeInTheDocument()
+      expect(screen.getByText('multi-output.png')).toBeVisible()
+      expect(requests()).toEqual([['output,temp', 'image']])
     })
 
     it('reloads nothing when a folder is left with the same filter', async () => {
