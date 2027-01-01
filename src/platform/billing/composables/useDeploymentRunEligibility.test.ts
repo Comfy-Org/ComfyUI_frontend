@@ -452,6 +452,32 @@ describe('Run on a Free deployment', () => {
     },
   )
 
+  it.for([
+    { duringRead: 'device sleep', clockJump: 2_000, remaining: 25_000 },
+    { duringRead: 'a clock rollback', clockJump: -2_000, remaining: 27_000 },
+  ])(
+    'expires Run on time despite $duringRead during a delayed response',
+    async ({ clockJump, remaining }) => {
+      const serverTime = new Date('2027-01-01T00:00:00Z')
+      vi.setSystemTime(serverTime)
+      read.mockImplementationOnce(async (_signal, onServerDate) => {
+        const response = answer()
+        await new Promise<void>((resolve) => setTimeout(resolve, 2_000))
+        onServerDate?.(serverTime.toUTCString())
+        return response
+      })
+      const billing = await start()
+      vi.setSystemTime(Date.now() + clockJump)
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      deferRead()
+      await vi.advanceTimersByTimeAsync(remaining - 1)
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    },
+  )
+
   it('rechecks on focus when the clock has passed expiry before the timer fires', async () => {
     const billing = await start()
     vi.setSystemTime(Date.now() + 31_000)

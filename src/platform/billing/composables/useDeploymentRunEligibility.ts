@@ -77,12 +77,16 @@ function isTransientFailure(error: unknown) {
 }
 
 async function readTimedCapabilities(signal: AbortSignal) {
-  const startedAt = performance.now()
+  const wallStart = Date.now()
+  const monotonicStart = performance.now()
   let serverDate = Number.NaN
   const response = await billingApi.getBillingCapabilities(signal, (date) => {
     serverDate = Date.parse(date)
   })
-  const elapsed = performance.now() - startedAt
+  const elapsed = Math.max(
+    performance.now() - monotonicStart,
+    Date.now() - wallStart,
+  )
   const now = Number.isFinite(serverDate)
     ? serverDate + HTTP_DATE_PRECISION_MS + elapsed
     : Date.now()
