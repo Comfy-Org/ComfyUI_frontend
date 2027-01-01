@@ -3,13 +3,16 @@ import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import * as distributionModule from '@/platform/distribution/types'
@@ -21,6 +24,8 @@ import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMed
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useDeploymentSelection } from '@/platform/workspace/ports/deploymentSelection'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import LinearControls from '@/renderer/extensions/linearMode/LinearControls.vue'
 import { LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID } from '@/renderer/extensions/linearMode/linearRunErrorWarningIds'
@@ -44,6 +49,10 @@ vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
   },
 }))
 
+vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/ports/deploymentSelection'), { spy: true })
+vi.mock(import('@/platform/workspace/ports/workspaceIdentity'), { spy: true })
 vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -219,6 +228,44 @@ describe('LinearControls', () => {
     guestMock.blocked = false
     guestMock.asked = 0
   })
+
+  it.for([
+    { mobile: false, subscribe: false, action: 'run' },
+    { mobile: false, subscribe: true, action: 'subscribe' },
+    { mobile: true, subscribe: false, action: 'run' },
+    { mobile: true, subscribe: true, action: 'subscribe' },
+  ])(
+    'reports one $action view for the selected deployment with mobile=$mobile',
+    async ({ mobile, subscribe, action }) => {
+      vi.stubEnv('VITE_DEPLOYMENT_RUN_ELIGIBILITY', 'true')
+      vi.mocked(useFeatureFlags().flags).customDeploymentsEditorEnabled = true
+      vi.mocked(useWorkspaceIdentity).mockReturnValue(
+        fromPartial({ activeWorkspaceId: 'ws-1' }),
+      )
+      vi.mocked(useDeploymentSelection).mockReturnValue(
+        fromPartial({ ready: true, target: 'dep-1' }),
+      )
+
+      renderControls({
+        mobile,
+        canRunWorkflows: false,
+        showsSubscribeToRunPrompt: subscribe,
+      })
+      await nextTick()
+
+      const track = vi.mocked(useTelemetry()!.trackCustomDeploymentEvent)
+      expect(track.mock.calls.map(([event]) => event)).toEqual([
+        {
+          name: 'platform:editor_deployment_action_shown',
+          properties: {
+            workspace_id: 'ws-1',
+            deployment_id: 'dep-1',
+            action,
+          },
+        },
+      ])
+    },
+  )
 
   it('asks a signed-out guest to sign up instead of queueing a run', async () => {
     guestMock.blocked = true

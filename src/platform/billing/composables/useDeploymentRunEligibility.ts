@@ -129,15 +129,15 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
         allowanceExhausted()
       ) {
         refreshingAllowance.value = true
-        let current = true
+        const superseded = new AbortController()
         onCleanup(() => {
-          current = false
+          superseded.abort()
           refreshingAllowance.value = false
         })
         try {
           await refreshCapabilities()
         } finally {
-          if (current) refreshingAllowance.value = false
+          if (!superseded.signal.aborted) refreshingAllowance.value = false
         }
       }
     },

@@ -215,6 +215,43 @@ describe('Run on a Free deployment', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
+  it('keeps the newer allowance refresh pending when the first one finishes', async () => {
+    setAllowance(1)
+    const capabilities = useBillingCapabilities()
+    capabilities.runWorkflowsDenial = runWorkflowsDenialFact(undefined)
+    const billing = await start()
+
+    function deferRefresh() {
+      let finish!: () => void
+      vi.mocked(capabilities.refresh).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+      )
+      return finish
+    }
+
+    const finishFirst = deferRefresh()
+    setAllowance(0)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.isDeploymentRunPending.value).toBe(true)
+
+    setAllowance(1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.isDeploymentRunPending.value).toBe(false)
+
+    const finishSecond = deferRefresh()
+    setAllowance(0)
+    await vi.advanceTimersByTimeAsync(0)
+    finishFirst()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.isDeploymentRunPending.value).toBe(true)
+
+    finishSecond()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.isDeploymentRunPending.value).toBe(false)
+  })
+
   it('checks the deployment when the last free run changes the shared denial', async () => {
     setAllowance(1)
     const denial = ref<string>()

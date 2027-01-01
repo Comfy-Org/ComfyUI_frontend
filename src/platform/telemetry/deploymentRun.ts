@@ -66,7 +66,6 @@ function isDeploymentError(status: number | undefined, body: unknown) {
 }
 
 function isDeploymentRunRefusal({ status, response }: PromptExecutionError) {
-  if (response.error_type === 'budget_check_unavailable') return false
   return (
     status === 402 ||
     status === 403 ||
