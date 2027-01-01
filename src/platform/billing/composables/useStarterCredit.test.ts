@@ -1,7 +1,8 @@
 import type { WebSession } from '@comfyorg/account-core/webSession'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 
@@ -15,7 +16,6 @@ import type { CreditMessage } from './useStarterCredit'
 
 const fixture = vi.hoisted(() => ({
   status: vi.fn(),
-  owner: true,
   generation: 1,
   release: 'release',
 }))
@@ -30,15 +30,12 @@ vi.mock('@/platform/workspace/loadedRelease', () => ({
 vi.mock('@/platform/workspace/ports/workspaceIdentity', () => ({
   useWorkspaceIdentity: () => ({
     activeWorkspaceId: 'workspace',
-    isInPersonalWorkspace: true,
-    activeWorkspace: { role: fixture.owner ? 'owner' : 'member' },
     identityGeneration: fixture.generation,
     workspaceTransitionGeneration: 0,
   }),
 }))
 const track = vi.hoisted(() => vi.fn())
-vi.mock('@comfyorg/telemetry', async (original) => ({
-  ...(await original<typeof import('@comfyorg/telemetry')>()),
+vi.mock('@comfyorg/telemetry', () => ({
   useTelemetry: () => ({ trackCustomDeploymentEvent: track }),
 }))
 vi.mock('@comfyorg/telemetry/reportError', () => ({ reportError: vi.fn() }))
@@ -66,7 +63,14 @@ const notice: CreditMessage = {
 }
 
 describe('starter credit messages', () => {
-  it('invalidates an in-flight read when the signed-in owner changes', () => {
+  beforeEach(() => {
+    fixture.generation = 1
+    fixture.release = 'release'
+    track.mockClear()
+    safeLocalStorage.asStorage().clear()
+  })
+
+  it('invalidates an in-flight read when the signed-in user changes', () => {
     stubFirebaseAuthHarness()
     signIn('member')
     const original = currentCreditScope()
@@ -76,9 +80,6 @@ describe('starter credit messages', () => {
     signIn('member')
     fixture.generation++
     expect(currentCreditScope()?.key).not.toBe(original?.key)
-    fixture.owner = false
-    expect(currentCreditScope()).toBeUndefined()
-    fixture.owner = true
     fixture.release = ''
     expect(currentCreditScope()).toBeUndefined()
     fixture.release = 'release'
@@ -103,21 +104,25 @@ describe('starter credit messages', () => {
     { ...notice.offer, state: 'failed' },
     { ...notice.offer, offer_ref: '' },
     { ...notice.offer, remaining_cents: undefined },
-    { ...notice.offer, remaining_cents: 2 },
-    { ...notice.offer, expires_at: '2099-01-01T00:00:00Z' },
-    { ...notice.offer, state: 'exhausted' },
-    {
-      ...notice.offer,
-      state: 'active',
-      remaining_cents: 2,
-      low_credit: true,
-    },
+    { ...notice.offer, expires_at: undefined },
+    { ...notice.offer, amount_cents: 0 },
   ])('rejects an unconfirmed offer %#', (offer) => {
     expect(readOffer({ deployment_trial: offer }, 'workspace')).toBeUndefined()
   })
 
+  it('uses the confirmed state and amount even with a skewed clock', () => {
+    const updated = {
+      ...notice.offer,
+      amount_cents: 500,
+      expires_at: '2099-01-01T00:00:00Z',
+    }
+    expect(readOffer({ deployment_trial: updated }, 'workspace')).toEqual(
+      updated,
+    )
+  })
+
   it('counts distinct stages and destinations once per offer', () => {
-    recordCreditMessage(notice, 'eligible')
+    recordCreditMessage({ ...notice, message: 'run_payment' }, 'refused')
     recordCreditMessage(notice, 'shown')
     recordCreditMessage({ ...notice }, 'shown')
     recordCreditMessage(notice, 'clicked', 'plans')
@@ -125,7 +130,7 @@ describe('starter credit messages', () => {
     expect(
       track.mock.calls.map(([event]) => event.properties.event_id),
     ).toEqual([
-      'workspace:offer:cloud_editor:ended_banner:expired:eligible:',
+      'workspace:offer:cloud_editor:run_payment:expired:refused:',
       'workspace:offer:cloud_editor:ended_banner:expired:shown:',
       'workspace:offer:cloud_editor:ended_banner:expired:clicked:plans',
       'workspace:offer:cloud_editor:ended_banner:expired:clicked:top_up',
