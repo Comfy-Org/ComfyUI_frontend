@@ -6,6 +6,7 @@ import type {
   agentSocketAuthParams as realAgentSocketAuthParams,
   ensureSignedIn as realEnsureSignedIn,
   hasAgentCredential as realHasAgentCredential,
+  isWorkspaceBoundCredential as realIsWorkspaceBoundCredential,
   peekLastAgentCredential as realPeekLastAgentCredential,
   reportAgentSocketCredentialRefused as realReportAgentSocketCredentialRefused,
   withAgentAuth as realWithAgentAuth,
@@ -34,6 +35,10 @@ export const agentSocketAuthParams = vi.fn<typeof realAgentSocketAuthParams>(
 export const hasAgentCredential = vi.fn<typeof realHasAgentCredential>(
   () => true,
 )
+
+export const isWorkspaceBoundCredential = vi.fn<
+  typeof realIsWorkspaceBoundCredential
+>(() => false)
 
 export const ensureSignedIn = vi.fn<typeof realEnsureSignedIn>(async () => true)
 

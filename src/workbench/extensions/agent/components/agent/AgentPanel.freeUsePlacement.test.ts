@@ -11,6 +11,7 @@ import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSet
 
 setupInlinePromptEditorDom()
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function mount(

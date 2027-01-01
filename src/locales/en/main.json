@@ -595,6 +595,9 @@
     "applyChanges": "Apply Changes",
     "restartToApplyChanges": "To apply changes, please restart ComfyUI",
     "someTasksFailed": "{count} task failed | {count} tasks failed",
+    "restartToApplyChangesSomeTasksFailed": "To apply changes, please restart ComfyUI. {count} task failed | To apply changes, please restart ComfyUI. {count} tasks failed",
+    "restartCompleted": "Restart complete. Installed extensions are ready to use.",
+    "restartCompletedSomeTasksFailed": "Restart complete. Installed extensions are ready to use. {count} task failed | Restart complete. Installed extensions are ready to use. {count} tasks failed",
     "clickToFinishSetup": "Click",
     "toFinishSetup": "to finish setup",
     "restartingBackend": "Restarting backend to apply changes...",
@@ -1507,6 +1510,7 @@
     "resyncError": "Unable to resync logs after the backend reconnected. Reopen the console to retry."
   },
   "workflowService": {
+    "imageExportWorkflowChanged": "You switched workflows. Return to the original workflow and export the image again.",
     "pendingAgentExport": "Wait for Agent to confirm your edits, then export again.",
     "exportWorkflow": "Export Workflow",
     "enterFilename": "Enter the filename",
@@ -3373,6 +3377,8 @@
       "reopenCheckout": "Reopen checkout",
       "checkoutOpenFailed": "The payment page couldn't open. Nothing was charged. Try again.",
       "amountAboveMax": "This amount is above your workspace's top-up limit. Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.",
+      "taxClassificationRequired": "We can't determine this workspace's tax category.",
+      "taxClassificationSupport": "Contact support to add credits.",
       "setDefaultCard": "Set a default card",
       "setDefaultCardError": "Couldn't open card settings",
       "defaultCardBlockedTitle": "Payment page didn't open",
@@ -3729,6 +3735,7 @@
       "openPlansPage": "Open Plans page",
       "checkoutUnfinishedTitle": "Your checkout didn't finish",
       "checkoutUnfinishedBody": "Open the Plans page to try again. Your browser blocked it from opening on its own.",
+      "checkoutRetryBody": "Open the Plans page to try again.",
       "runRefusedTitle": "Your workflow didn't run",
       "runRefusedNoPlan": "Running workflows on Cloud needs a plan.",
       "runRefusedEnded": "Your plan has ended. Resubscribe to keep running workflows on Cloud.",
@@ -4008,6 +4015,8 @@
       "applyPromoCode": "Apply",
       "renewsAt": "Renews at {amount} on {date}. Cancel anytime.",
       "renewsAtAmount": "Renews at {amount}. Cancel anytime.",
+      "renewalTax": "Renews on {date}. Tax is calculated at renewal. Cancel anytime.",
+      "renewalTaxUndated": "Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.",
       "discountComposition": "Discounts",
       "discount": {
         "plan": "Plan discount",
@@ -4665,7 +4674,11 @@
     }
   },
   "projects": {
-    "newProject": "New project",
+    "defaultRunRestricted": {
+      "message": "Your workspace admin only lets members run inside projects. Switch to one of your projects to run.",
+      "noProjectMessage": "Your workspace admin only lets members run inside projects. Ask them to add you to a project.",
+      "switchProject": "Switch project"
+    },
     "assetsVisibilityNotice": "Everyone with access to this project can see media uploaded or generated here.",
     "assetOpenError": "Couldn't open this item",
     "notFound": {
@@ -5735,7 +5748,16 @@
       "ids": "Asset IDs and content hashes",
       "people": "Names of people who ran each step",
       "excluded": "Not included",
-      "prompts": "Prompts"
+      "prompts": "Prompts",
+      "descriptionMany": "Download the history of these {count} files as one ZIP to keep or share.",
+      "tooMany": "You can export the history of up to {max} files at a time. Unselect {count} file to continue. | You can export the history of up to {max} files at a time. Unselect {count} files to continue.",
+      "exportingHistory": "Exporting history",
+      "historyOf": "History of {count} file | History of {count} files",
+      "preparing": "Preparing the ZIP for {count} file… | Preparing the ZIP for {count} files…",
+      "preparingSeveral": "Preparing {count} ZIPs…",
+      "keepWorking": "You can keep working. The ZIP downloads when it is ready.",
+      "cancelExport": "Cancel export",
+      "canceled": "Export canceled. Nothing was downloaded."
     },
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",
@@ -5753,6 +5775,7 @@
       "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
     },
     "identicalTo": "This file is identical to {file}.",
+    "identicalToSameName": "This file is identical to another file named {file}.",
     "noInputs": "Made without any files",
     "notChecked": "Not checked",
     "openedFiles": "Files you opened",
@@ -7709,7 +7732,8 @@
       "collapse": "Hide queued messages",
       "edit": "Edit queued message",
       "delete": "Delete queued message",
-      "cancelEdit": "Cancel"
+      "cancelEdit": "Cancel",
+      "held": "Not sent. Edit it to send it."
     },
     "send": "Send",
     "sendBlockedByInvalidAttachments": "{count} files can’t be sent. Remove them to send.",
@@ -7910,7 +7934,7 @@
       "body2": "To build your workflows, Comfy Agent processes some of your data. Please rest assured, your data is never used for AI model training. By clicking Start, you agree to its usage.",
       "readDocs": "Read the docs",
       "reject": "Skip for now",
-      "skippedQueuedSend": "Your queued message wasn’t sent. The Agent needs your OK before it can reply.",
+      "skippedQueuedSend": "Your queued message wasn’t sent, so it was kept for you. The Agent needs your OK before it can reply.",
       "skippedSend": "The Agent needs your OK before it can reply. Send again to choose.",
       "accept": "Start using Comfy Agent",
       "agreeAndContinue": "Agree and continue with sign in",
@@ -8073,6 +8097,10 @@
       "title": "Buying credits isn't available right now",
       "body": "Try again later, or {support}."
     },
+    "taxClassification": {
+      "title": "We can't determine this workspace's tax category",
+      "body": "To add credits, {support}."
+    },
     "messageSupport": "message support",
     "wait": {
       "minute": "a minute",
@@ -8138,7 +8166,7 @@
       "title": "Auto top-up is on",
       "summary": "Below {threshold} credits, tops up to {target}.",
       "limit": "Up to {limit} a month.",
-      "noLimit": "No monthly limit.",
+      "checkLimit": "Check your monthly limit in Billing.",
       "done": "Done"
     },
     "autoTopUpFailed": {

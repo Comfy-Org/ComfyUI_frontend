@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+
 import type { AgentCrdtStatus } from './agentCrdtStatus'
 import CrdtDevPanel from './CrdtDevPanel.vue'
 
@@ -42,15 +44,20 @@ type Story = StoryObj<typeof meta>
 
 function withPanelPreferences(open: boolean) {
   return () => {
+    const noteKeys = () =>
+      Object.keys(localStorage).filter((key) =>
+        key.startsWith(StorageKeys.prefixes.agentCrdtNote),
+      )
     const keys = [
-      'Comfy.Agent.CrdtDevPanel.open',
-      'Comfy.Agent.CrdtDevPanel.hidden',
-      'Comfy.Agent.CrdtDevPanel.note',
+      StorageKeys.agentCrdtPanelOpen,
+      StorageKeys.agentCrdtPanelHidden,
+      ...noteKeys(),
     ]
     const previous = keys.map((key) => localStorage.getItem(key))
-    localStorage.setItem(keys[0], String(open))
-    localStorage.setItem(keys[1], 'false')
+    localStorage.setItem(StorageKeys.agentCrdtPanelOpen, String(open))
+    localStorage.setItem(StorageKeys.agentCrdtPanelHidden, 'false')
     return () => {
+      noteKeys().forEach((key) => localStorage.removeItem(key))
       keys.forEach((key, index) => {
         const value = previous[index]
         if (value === null) localStorage.removeItem(key)

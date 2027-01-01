@@ -14,6 +14,7 @@ import {
   ENDED_STANDARD_BILLING_STATUS,
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { WORKSPACE_SWITCHER_WORKSPACES } from '@e2e/fixtures/data/workspaceSwitcher'
+import { agentOnboardedKeys } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
@@ -55,15 +56,12 @@ export const agentWorkspaceSwitcherTest = base.extend<{
     }
 
     await page.addInitScript(
-      (workspaceIds) => {
-        for (const workspaceId of workspaceIds) {
-          localStorage.setItem(
-            `Comfy.AgentPanel.onboarded.test-user-e2e.${workspaceId}`,
-            'true',
-          )
-        }
+      (onboardingKeys) => {
+        for (const key of onboardingKeys) localStorage.setItem(key, 'true')
       },
-      ['ws-personal', 'ws-team'],
+      ['personal', 'ws-team'].flatMap((scopeWorkspace) =>
+        agentOnboardedKeys(scopeWorkspace),
+      ),
     )
 
     await bootAgentApp(page, agentFlagEnabled, {

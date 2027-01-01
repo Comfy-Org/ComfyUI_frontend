@@ -131,9 +131,15 @@ describe('LocalMcpSidebarTab', () => {
     }
 
     it('shows configs with Desktop tool paths and no pip command', async () => {
+      const trackDesktopToolsFailed = vi.spyOn(
+        useLocalMcpStore(),
+        'trackDesktopToolsFailed',
+      )
       withDesktopTools(() => Promise.resolve(tools))
       renderTab()
       await settle()
+
+      expect(trackDesktopToolsFailed).not.toHaveBeenCalled()
 
       expect(
         screen.getByTestId('local-mcp-desktop-installed'),
@@ -158,19 +164,33 @@ describe('LocalMcpSidebarTab', () => {
       expect(cursor).not.toHaveTextContent('comfy-mcp')
     })
 
-    it.for<{ name: string; result: () => Promise<typeof tools | null> }>([
-      { name: 'returns null', result: () => Promise.resolve(null) },
+    it.for<{
+      name: string
+      result: () => Promise<typeof tools | null>
+      reason: 'unavailable' | 'rejected'
+    }>([
+      {
+        name: 'returns null',
+        result: () => Promise.resolve(null),
+        reason: 'unavailable',
+      },
       {
         name: 'fails',
         result: () => Promise.reject(new Error('install failed')),
+        reason: 'rejected',
       },
     ])(
       'falls back to the pip command when Desktop $name',
-      async ({ result }) => {
+      async ({ result, reason }) => {
+        const trackDesktopToolsFailed = vi.spyOn(
+          useLocalMcpStore(),
+          'trackDesktopToolsFailed',
+        )
         withDesktopTools(result)
         renderTab()
         await settle()
 
+        expect(trackDesktopToolsFailed).toHaveBeenCalledExactlyOnceWith(reason)
         expect(screen.getByTestId('local-mcp-install')).toBeInTheDocument()
         expect(
           screen.getByTestId('local-mcp-client-cursor'),

@@ -53,9 +53,16 @@ interface BoundTarget {
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
+  failedRepair: FailedRepair | null
   unreportedCreatedNodeIds: NodeId[]
   unreportedRecovered: RemoteApplyContext[]
   deferred: 'none' | 'catch-up' | 'stored' | 'mixed'
+}
+
+/** Document links a configure repair could not put on the graph it ran on. */
+interface FailedRepair {
+  graph: LGraph
+  links: ReadonlySet<string>
 }
 
 interface FailedProjection {
@@ -159,7 +166,12 @@ function withRecoveryDecided(
 }
 
 function linkChanges(links: ReadonlySet<string>): FrameChanges {
-  return { nodes: new Map(), widgets: new Map(), resyncNodes: new Map(), links }
+  return {
+    nodes: new Map(),
+    widgets: new Map(),
+    resyncNodes: new Map(),
+    links,
+  }
 }
 
 function liveInteriorAt(
@@ -420,6 +432,7 @@ export class AgentCrdtProjection {
       collector: new DocChangeCollector(follower.doc),
       reportedPendingNodes: new Map(),
       failedProjections: [],
+      failedRepair: null,
       unreportedCreatedNodeIds: [],
       unreportedRecovered: [],
       deferred: 'none',
@@ -473,11 +486,7 @@ export class AgentCrdtProjection {
     )
   }
 
-  /**
-   * Applies the changes collected while no graph could take them: frames
-   * delivered before the graph loaded, or while its tab was inactive.
-   * @returns the apply result for the whole collected batch.
-   */
+  /** Applies changes collected while no graph could take them. */
   applyCollected(workflowId: string): FrameOutcome {
     const target = this.targets.get(workflowId)
     if (!target || !this.getGraph())
@@ -486,13 +495,112 @@ export class AgentCrdtProjection {
     const catchUp = target.deferred === 'catch-up'
     const storedBeforeAck = target.deferred === 'stored'
     target.deferred = 'none'
+    const collected = target.collector.take()
     return this.apply(
       workflowId,
       target,
-      target.collector.take(),
+      collected,
       { actor: 'agent-collected', opIds: [], catchUp, storedBeforeAck },
       this.takeApplyMode(workflowId),
     )
+  }
+
+  /**
+   * Reconciles only root links that differ after the active graph was loaded.
+   * This deliberately leaves collected frames and lineage-replacement state
+   * untouched: graph configuration is not a delivered document frame.
+   */
+  reconcileLinks(
+    workflowId: string,
+    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
+  ): FrameOutcome {
+    const target = this.targets.get(workflowId)
+    const graph = this.getGraph()
+    if (!target || !graph) return { applied: false, nodes: EMPTY_DELTA }
+    const doc = target.follower.doc
+    if (!hasReadableSchema(doc)) return { applied: false, nodes: EMPTY_DELTA }
+
+    const docLinks = linksMap(doc)
+    const candidates = withoutOwnedInputs(
+      doc,
+      [...docLinks.keys()].filter(
+        (key) => !this.applier.documentLinkIsPresent(doc, key),
+      ),
+      ownsInput,
+    )
+    // A live endpoint whose id was reused by another node type is not the
+    // node the document link names: never wire it, and keep the link unresolved.
+    const reused = [...candidates].filter(
+      (key) => !this.applier.documentLinkEndpointTypesMatch(doc, key),
+    )
+    const links = new Set(
+      [...candidates].filter(
+        (key) =>
+          !reused.includes(key) &&
+          !this.applier.documentLinkInputHeldLiveOnly(doc, key),
+      ),
+    )
+    // Evidence of an earlier failure on this graph outlives a repair that
+    // skips its link; only an attempt that succeeds, or hasFailedRepair, ends it.
+    const carried = [
+      ...(target.failedRepair?.graph === graph
+        ? target.failedRepair.links
+        : []),
+    ].filter((key) => !links.has(key))
+    const held = [...carried, ...reused]
+    target.failedRepair =
+      held.length > 0 ? { graph, links: new Set(held) } : null
+    if (links.size === 0) return { applied: false, nodes: EMPTY_DELTA }
+    const { outcome } = this.project(
+      workflowId,
+      target,
+      linkChanges(links),
+      {
+        actor: 'agent:reconcile',
+        opIds: [],
+      },
+      'merge',
+    )
+    // A missing endpoint skips connect without incrementing failureCount.
+    const unresolved = [...links].filter(
+      (key) => !this.applier.documentLinkIsPresent(doc, key),
+    )
+    if (unresolved.length > 0)
+      target.failedRepair = {
+        graph,
+        links: new Set([...held, ...unresolved]),
+      }
+    return outcome
+  }
+
+  /**
+   * Snapshot before reconciliation can discard evidence of a repaired link.
+   */
+  hasRecordedRepair(workflowId: string): boolean {
+    return this.targets.get(workflowId)?.failedRepair != null
+  }
+
+  /**
+   * Whether a failed configure repair still leaves a document link off the
+   * graph it ran on. Read-only: it is never replayed, and it ends once the
+   * links are present or gone from the document, or the graph is replaced.
+   */
+  hasFailedRepair(workflowId: string): boolean {
+    const target = this.targets.get(workflowId)
+    const repair = target?.failedRepair
+    if (!target || !repair) return false
+    const graph = this.getGraph()
+    const doc = target.follower.doc
+    if (graph === null || !hasReadableSchema(doc)) return true
+    const docLinks = linksMap(doc)
+    const unresolved =
+      graph === repair.graph &&
+      [...repair.links].some(
+        (key) =>
+          docLinks.has(key) && !this.applier.documentLinkIsPresent(doc, key),
+      )
+    if (!unresolved) target.failedRepair = null
+    return unresolved
   }
 
   /** Replays every failed frame oldest first; frames that fail again stay queued. */
@@ -627,6 +735,7 @@ export class AgentCrdtProjection {
     target?.reportedPendingNodes.clear()
     if (target) {
       target.failedProjections.length = 0
+      target.failedRepair = null
       target.unreportedCreatedNodeIds.length = 0
       target.unreportedRecovered.length = 0
       target.deferred = 'none'

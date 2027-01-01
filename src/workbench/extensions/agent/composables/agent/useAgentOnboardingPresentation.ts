@@ -13,16 +13,21 @@ import {
 } from '@/platform/telemetry/hostProactiveGreeting'
 import { enrollHostProactiveGreeting } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import {
+  adoptUserScopedAgentFlags,
+  legacyUserScopedOnboardedKey,
+} from '@/platform/workflow/persistence/base/storageIO'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
 import type OnboardingCoach from '@/workbench/extensions/agent/components/agent/OnboardingCoach.vue'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 import { resolveProactiveGreetingCopyLocale } from '@/workbench/extensions/agent/utils/proactiveGreetingCopy'
 
 import {
-  adoptSharedOnboardingFlag,
+  adoptLegacyOnboardedScope,
   hasSeenCoach,
   resetCoach,
   scopedOnboardingKey,
@@ -66,7 +71,14 @@ export function useAgentOnboardingPresentation({
   watch(
     onboardingKey,
     (key) => {
-      if (key && consentAccepted()) adoptSharedOnboardingFlag(key)
+      const user = userId()
+      const workspaceId = workspaceStore.activeWorkspaceId
+      if (!key || !user || !workspaceId) return
+      adoptUserScopedAgentFlags(user, workspaceId, agentStorageScope())
+      adoptLegacyOnboardedScope(
+        legacyUserScopedOnboardedKey(user, workspaceId),
+        key,
+      )
     },
     { immediate: true },
   )

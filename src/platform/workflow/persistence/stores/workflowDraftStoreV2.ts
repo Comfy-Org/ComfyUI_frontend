@@ -1,6 +1,7 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
+import { v5 as uuidv5 } from 'uuid'
 import { ref } from 'vue'
 
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -25,6 +26,8 @@ import {
   draftPayloadStorage,
   isDraftPayloadStoreReady,
   mirroredPayloadBytes,
+  carryDraftDurabilityFailure,
+  onDraftDurabilityFailure,
   reclaimMirroredPayload,
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import type {
@@ -49,6 +52,7 @@ import {
   getWorkflowPersistenceScope,
   getWorkspaceId,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import { useApp } from '@/scripts/appInstance'
 
 interface DraftMeta {
@@ -57,6 +61,7 @@ interface DraftMeta {
 }
 
 interface SaveDraftOptions {
+  baseContent?: string | null
   evict?: boolean
   minUpdatedAt?: number
   evictionPolicy?: DraftEvictionPolicy
@@ -97,6 +102,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     name: string
     isTemporary: boolean
     updatedAt: number
+    baseFingerprint?: string
     lineage?: DraftLineage
   } | null {
     const index = readIndex(legacyScope)
@@ -108,6 +114,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const payload = readPayload(legacyScope, draftKey)
     if (!payload) return null
     return {
+      baseFingerprint: payload.baseFingerprint,
       data: payload.data,
       name: entry.name,
       isTemporary: entry.isTemporary,
@@ -275,7 +282,12 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     path: string,
     data: string,
     meta: DraftMeta,
-    { evict = true, minUpdatedAt = 0, evictionPolicy }: SaveDraftOptions = {},
+    {
+      baseContent,
+      evict = true,
+      minUpdatedAt = 0,
+      evictionPolicy,
+    }: SaveDraftOptions = {},
   ): boolean {
     if (!isStorageAvailable() || !isDraftPayloadStoreReady()) return false
 
@@ -301,6 +313,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       !evict,
       previousPayload,
     )
+
+    if (baseContent) payload.baseFingerprint = uuidv5(baseContent, uuidv5.URL)
 
     let baseIndex = index
     let evictedDrafts = 0
@@ -352,6 +366,12 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
 
     pendingLineageByPath.delete(lineageKey(workspaceId, path))
+    const { name } = meta
+    onDraftDurabilityFailure(payload, () =>
+      showDraftSaveFailedToast(
+        readIndex(workspaceId)?.entries[draftKey]?.name ?? name,
+      ),
+    )
     reportedQuotaByDraft.delete(draftId)
     return true
   }
@@ -613,6 +633,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     name: string
     isTemporary: boolean
     updatedAt: number
+    baseFingerprint?: string
     lineage?: DraftLineage
   } | null {
     const workspaceId = currentWorkspaceId()
@@ -632,6 +653,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       lineageByDraft.set(lineageKey(workspaceId, draftKey), payload.lineage)
 
     return {
+      baseFingerprint: payload.baseFingerprint,
       data: payload.data,
       name: entry.name,
       isTemporary: entry.isTemporary,
@@ -648,6 +670,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     name: string
     isTemporary: boolean
     updatedAt: number
+    baseFingerprint?: string
     lineage?: DraftLineage
   } | null {
     const current = readDraftInCurrentScope(path, fresh)
@@ -680,8 +703,11 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       payload &&
       (payload.lineage?.workflowId !== lineage.workflowId ||
         payload.lineage.lineageSeq !== lineage.lineageSeq)
-    )
-      writePayload(workspaceId, draftKey, { ...payload, lineage })
+    ) {
+      const next = { ...payload, lineage }
+      carryDraftDurabilityFailure(payload, next)
+      writePayload(workspaceId, draftKey, next)
+    }
   }
 
   /**

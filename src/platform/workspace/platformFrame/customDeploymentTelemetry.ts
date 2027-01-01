@@ -1,5 +1,6 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
+  BuilderExitReason,
   CustomDeploymentEntry,
   CustomDeploymentFailedStep,
   CustomDeploymentLink,
@@ -12,6 +13,7 @@ import type {
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import type { BuilderState } from '@/platform/workspace/platformFrame/platformFrameMessages'
 import type { PlatformFrameRequest } from '@/platform/workspace/platformFrame/platformFrameUrl'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -37,6 +39,27 @@ export function trackDeploymentDialogOpened(
       step: request.step,
       workspace_id: workspaceId,
       deployment_id: request.deploymentId ?? null,
+    },
+  })
+}
+
+export function trackBuilderExit(
+  entry: CustomDeploymentEntry,
+  workspaceId: string | null,
+  reason: BuilderExitReason,
+  state: BuilderState | undefined,
+) {
+  send({
+    name: 'platform:editor_deploy_exited',
+    properties: {
+      entry,
+      workspace_id: workspaceId,
+      builder_session_id: state?.sessionId ?? null,
+      reason,
+      had_user_action: state?.acted ?? null,
+      continued: state?.continued ?? null,
+      cloud_compatibility: state?.compatibility ?? 'unknown',
+      guidance_shown: state?.guidance ?? 'none',
     },
   })
 }

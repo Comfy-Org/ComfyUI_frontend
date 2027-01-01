@@ -1,11 +1,15 @@
 import { agentConsentAccountSwitchTest as base } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import type { Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+
 // https://linear.app/comfyorg/issue/PM-2905
 const promptText = 'Make a paper lighthouse'
-const ACCOUNT_B_COACH_SEEN_KEY =
-  'Comfy.AgentPanel.onboarded.test-user-b.ws-personal'
+const ACCOUNT_B_COACH_SEEN_KEY = StorageKeys.agentOnboarded(
+  agentStorageScope('personal', 'test-user-b'),
+)
 
 const test = base.extend<{
   refusal: {

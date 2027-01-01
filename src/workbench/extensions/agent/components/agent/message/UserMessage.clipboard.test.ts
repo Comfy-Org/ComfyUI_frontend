@@ -18,6 +18,7 @@ import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 
 import UserMessage from './UserMessage.vue'
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 vi.mock(import('./ReplyAssetGroup.vue'), () => ({

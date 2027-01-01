@@ -150,7 +150,7 @@
         "src/core/graph/subgraph/migration/**",
         "src/core/schemas/**",
         "src/extensions/core/load3d/load3dSerialize*",
-        "src/platform/workflow/core/services/workflowService.ts",
+        "src/platform/workflow/management/services/workflowService.ts",
         "src/platform/workflow/persistence/**",
         "src/platform/workflow/validation/schemas/**",
         "src/utils/migration/**",

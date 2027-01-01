@@ -239,9 +239,13 @@ vi.mock<unknown>(
   import('@/platform/assets/components/AssetExportProgressDialog.vue'),
   () => stubModule,
 )
+vi.mock<unknown>(
+  import('@/platform/assets/lineage/HistoryExportProgressPanel.vue'),
+  () => stubModule,
+)
 vi.mock<unknown>(import('@/components/MenuHamburger.vue'), () => stubModule)
 vi.mock<unknown>(
-  import('@/components/dialog/UnloadWindowConfirmDialog.vue'),
+  import('@/platform/workflow/management/components/UnloadWindowConfirmDialog.vue'),
   () => stubModule,
 )
 vi.mock<unknown>(

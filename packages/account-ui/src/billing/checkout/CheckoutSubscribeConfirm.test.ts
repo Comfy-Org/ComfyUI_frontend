@@ -87,6 +87,41 @@ describe('CheckoutSubscribeConfirm', () => {
     expect(screen.getByText('Renews at $25.00 on Jul 19, 2026.')).toBeTruthy()
   })
 
+  it('keeps dated renewal terms when the quote has no currency', () => {
+    const renewalTerms =
+      'Renews on July 19, 2026. Tax is calculated at renewal.'
+    renderConfirm({
+      previewData: exactPreview({ automatic_tax: true, currency: undefined }),
+      tax: { label: 'Tax', subtotal: 'Subtotal', renewalTerms },
+    })
+    expect(screen.getByText(renewalTerms)).toBeTruthy()
+    expect(screen.queryByText('Total due today')).toBeNull()
+    expect(screen.queryByText('Tax')).toBeNull()
+  })
+
+  it.for([
+    {
+      name: 'a preliminary amount',
+      preview: exactPreview({ automatic_tax: true }),
+      expected:
+        'Renews on Jul 19, 2026. Tax is calculated at renewal. Cancel anytime.',
+    },
+    {
+      name: 'a catalog fallback and an invalid date',
+      preview: legacyPreview({ automatic_tax: true, renewal_at: 'invalid' }),
+      expected:
+        'Your plan renews automatically. Tax is calculated at renewal. Cancel anytime.',
+    },
+  ])(
+    'withholds a fixed renewal for $name when the host cannot quote tax',
+    ({ preview, expected }) => {
+      renderConfirm({ previewData: preview })
+      expect(screen.getByText(expected)).toBeTruthy()
+      expect(screen.getByText('Total due today')).toBeTruthy()
+      expect(screen.queryByText(/Renews at/)).toBeNull()
+    },
+  )
+
   it('prices a legacy preview from the server costs', () => {
     renderConfirm({ previewData: legacyPreview() })
     expect(screen.getByText('$20.00')).toBeTruthy()
@@ -304,6 +339,21 @@ describe('CheckoutSubscribeConfirm', () => {
     expect(
       screen.queryByRole('button', { name: 'Complete verification' }),
     ).toBeNull()
+  })
+
+  it('holds the hosted subscribe action until reconciliation settles', async () => {
+    const { rerender } = renderConfirm({ reconciliationOperationId: 'op_42' })
+    const subscribe = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Subscribe to Creator',
+    })
+
+    expect(subscribe.disabled).toBe(true)
+    expect(screen.getByText('op_42')).toBeTruthy()
+
+    await rerender({ reconciliationOperationId: null })
+
+    expect(subscribe.disabled).toBe(false)
+    expect(screen.queryByText('op_42')).toBeNull()
   })
 
   it('links the terms and privacy policy under the pay action', () => {

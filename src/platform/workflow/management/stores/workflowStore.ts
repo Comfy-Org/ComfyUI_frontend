@@ -12,6 +12,11 @@ import {
   parseNodeLocatorId,
   tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import {
+  areWorkflowIdsEquivalent,
+  ensureWorkflowId,
+  getLegacyWorkflowId,
+} from '@comfyorg/graph-model/workflowId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -32,12 +37,8 @@ import type {
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
-import {
-  areWorkflowIdsEquivalent,
-  ensureWorkflowId,
-  getLegacyWorkflowId,
-} from '@/platform/workflow/core/utils/workflowId'
+import { getDefaultWorkflow } from '@/platform/workflow/management/services/defaultWorkflowService'
+import { syncEntities } from '@/platform/workflow/management/utils/syncUtil'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -68,7 +69,6 @@ import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import { generateUUID, getPathDetails } from '@/utils/formatUtil'
-import { syncEntities } from '@/utils/syncUtil'
 import { isAbortError, isSubgraph } from '@/utils/typeGuardUtil'
 
 import {
@@ -119,6 +119,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const detachMissingWorkflow = (workflow: ComfyWorkflow) => {
     if (isActive(workflow)) return
+    if (toRaw(workflowLookup.value[workflow.path]) !== toRaw(workflow)) return
     deleteProjectWorkflowMeta(workflow.instanceId)
     detachWorkflow(workflow)
   }
@@ -159,7 +160,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
           draftKey,
           JSON.stringify(state),
           { name: workflow.key, isTemporary: workflow.isTemporary },
-          { minUpdatedAt: workflow.lastModified },
+          {
+            baseContent: workflow.originalContent,
+            minUpdatedAt: workflow.lastModified,
+          },
         )
         if (saved) return true
       } catch (error) {
@@ -168,7 +172,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
           errorType: 'error_persisting_workflow_draft',
         })
       }
-      showDraftSaveFailedToast()
+      showDraftSaveFailedToast(workflow.key)
       return false
     },
     removeDraft(path) {
@@ -201,7 +205,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         return null
       }
     },
-    async loadRemote(workflow) {
+    async loadRemote(workflow, read) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (!meta) return null
       const restoreRevisionBeforeLoad = getDeleteRestorableRevision(
@@ -212,33 +216,36 @@ export const useWorkflowStore = defineStore('workflow', () => {
           projectWorkflowsApi.get(meta.id),
           projectWorkflowsApi.getContent(meta.id),
         ]),
-        () => detachMissingWorkflow(workflow),
+        () => {
+          if (read.isCurrent()) detachMissingWorkflow(workflow)
+        },
       )
-      const current = getProjectWorkflowMeta(workflow.instanceId)
-      if (current) {
-        const canApplyDeleteRestorable =
-          getDeleteRestorableRevision(workflow.instanceId) ===
-          restoreRevisionBeforeLoad
-        if (canApplyDeleteRestorable) {
-          bumpDeleteRestorableRevision(workflow.instanceId)
-        }
-        setProjectWorkflowMeta(workflow.instanceId, {
-          ...current,
-          ...(canApplyDeleteRestorable
-            ? { delete_restorable: details.delete_restorable }
-            : {}),
-          latestVersion: Math.max(
-            current.latestVersion,
-            details.latest_version,
-            versionContent.version,
-          ),
-          loadedVersion: versionContent.version,
-          versionId: versionContent.id,
-        })
-      }
       return {
         content: JSON.stringify(versionContent.workflow_json),
         lastModified: parseWorkflowTimestamp(details.updated_at),
+        applyMetadata() {
+          const current = getProjectWorkflowMeta(workflow.instanceId)
+          if (current?.id !== meta.id) return
+          const canApplyDeleteRestorable =
+            getDeleteRestorableRevision(workflow.instanceId) ===
+            restoreRevisionBeforeLoad
+          if (canApplyDeleteRestorable) {
+            bumpDeleteRestorableRevision(workflow.instanceId)
+          }
+          setProjectWorkflowMeta(workflow.instanceId, {
+            ...current,
+            ...(canApplyDeleteRestorable
+              ? { delete_restorable: details.delete_restorable }
+              : {}),
+            latestVersion: Math.max(
+              current.latestVersion,
+              details.latest_version,
+              versionContent.version,
+            ),
+            loadedVersion: versionContent.version,
+            versionId: versionContent.id,
+          })
+        },
       }
     },
     async saveRemote(workflow, state, content) {

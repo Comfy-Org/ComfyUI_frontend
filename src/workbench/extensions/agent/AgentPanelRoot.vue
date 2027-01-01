@@ -37,9 +37,10 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import { usePlanCreditLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
@@ -54,7 +55,6 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { api } from '@/scripts/api'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
@@ -1560,6 +1560,7 @@ const {
   queuedConsentSkipped,
   ensureSendAllowed,
   ensureRetryAllowed,
+  takeConsentDeclined,
   sendWithFundsRecheck,
   dropConsentHoldOnPanelClose,
 } = useAgentSubmissionPrerequisites({
@@ -1633,6 +1634,7 @@ const { handleComposerSend, retryPendingSend: onRetryPendingSend } =
     },
     submitDraft,
     ensureRetryAllowed,
+    takeConsentDeclined,
     isBusy: () =>
       isHydrating.value ||
       isStreaming.value ||
@@ -1955,20 +1957,16 @@ function onNewChat(
     agentPanelStore.startFollowingVisibleWorkflow()
     return
   }
-  if (source === 'history_delete') {
-    resetComposerForChatSwitch()
-    advanceBlankTabIfPending()
-    openBlankChat(source)
-    void proactive.refresh()
-    agentPanelStore.startFollowingVisibleWorkflow()
-    return
-  }
-  discardBlankComposerBeforeNewChat()
+  discardBlankComposerBeforeNewChat({
+    keepUploads: source === 'history_delete' || promptQueueStore.hasHeld,
+  })
   resetComposerForChatSwitch()
   advanceBlankTabIfPending()
   openBlankChat(source)
-  composerStore.clearDraft()
-  promptQueueStore.clear()
+  if (source === 'new_chat_button') {
+    promptQueueStore.resetForNewChat()
+    if (!promptQueueStore.count) composerStore.clearDraft()
+  }
   void proactive.refresh()
   agentPanelStore.startFollowingVisibleWorkflow()
 }

@@ -1,5 +1,12 @@
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import {
+  areWorkflowIdsEquivalent,
+  getLegacyWorkflowId,
+} from '@comfyorg/graph-model/workflowId'
+import { isValidUuid } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
+import { v5 as uuidv5 } from 'uuid'
 import { computed, onScopeDispose, shallowReactive, toRaw, watch } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
@@ -8,7 +15,6 @@ import {
   lenientJsonSerializer,
   useSafeLocalStorage,
 } from '@/platform/storage/useSafeStorage'
-import { areWorkflowIdsEquivalent } from '@/platform/workflow/core/utils/workflowId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { WorkflowSavedAsEvent } from '@/platform/workflow/management/stores/workflowStoreTypes'
@@ -17,6 +23,8 @@ import {
   getAccountStorageScope,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { lastPersistedDraft } from '@/platform/workflow/persistence/lastPersistedDraft'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { api } from '@/scripts/api'
 
@@ -26,6 +34,8 @@ interface PersistedBinding {
   tabPath: string
   graphId: string | null
   confirmedAt: number
+  legacyFingerprint?: string
+  draftFingerprint?: string
   followsSaveAs?: true
   /** The copy's own cloud ID, recorded once a turn or chip has named it. */
   copyId?: string
@@ -48,7 +58,7 @@ interface HeldSaveAsSource {
 
 /** A failed read is retried; a read that answered is kept. */
 type StoredGraphIdRead =
-  | { answered: true; graphId: string | undefined }
+  | { answered: true; graphId: string | undefined; fingerprint?: string }
   | {
       answered: false
     }
@@ -81,6 +91,8 @@ function isPersistedBinding(value: unknown): value is PersistedBinding {
     typeof tabPath === 'string' &&
     (graphId === null || isNonEmptyString(graphId)) &&
     typeof confirmedAt === 'number' &&
+    (!('draftFingerprint' in value) || isValidUuid(value.draftFingerprint)) &&
+    (!('legacyFingerprint' in value) || isValidUuid(value.legacyFingerprint)) &&
     (followsSaveAs === undefined || followsSaveAs === true) &&
     (copyId === undefined || isNonEmptyString(copyId)) &&
     (saveAsSource === undefined ||
@@ -129,6 +141,21 @@ function parseBindings(
   }
 }
 
+function legacyFingerprint(tab: ComfyWorkflow): string | undefined {
+  if (tab.isTemporary || !tab.originalContent) return undefined
+  const id = graphIdIn(tab.originalContent)
+  return id === zeroUuid || getLegacyWorkflowId(id)
+    ? uuidv5(tab.originalContent, uuidv5.URL)
+    : undefined
+}
+
+function bindingGraphId(
+  graphId: string | undefined,
+  previous: string | null,
+): string | null {
+  return isValidUuid(graphId) && graphId !== zeroUuid ? graphId : previous
+}
+
 function graphIdOf(tab: ComfyWorkflow): string | undefined {
   const activeId = tab.activeState?.id
   if (activeId !== undefined) return activeId
@@ -168,18 +195,37 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     )
     tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
     const workflows = useWorkflowStore()
-    const boundInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    const boundInstances = shallowReactive(
+      new Map<
+        string,
+        {
+          tab: ComfyWorkflow
+          tracker: ComfyWorkflow['changeTracker']
+        }
+      >(),
+    )
     // Chat ownership moves to the copy. Document ownership stays with the
     // original instance, even if it is renamed before the index catches up.
     // The expected document id stays with it, because another window may
     // drop the persisted source while this window still holds the original.
     const saveAsSources = shallowReactive(new Map<string, HeldSaveAsSource>())
-    const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    const refusedInstances = shallowReactive(
+      new Map<
+        string,
+        {
+          tab: ComfyWorkflow
+          reason: 'refused' | 'replaced'
+        }
+      >(),
+    )
     // Document ids read from storage for restored tabs nobody has shown yet.
     // Loading such a tab would mark it as opened, and opening it would then
     // skip its missing node, model and media scans.
     const storedGraphIds = shallowReactive(
-      new Map<ComfyWorkflow, { path: string; graphId: string | undefined }>(),
+      new Map<
+        ComfyWorkflow,
+        { path: string; graphId: string | undefined; fingerprint?: string }
+      >(),
     )
     const readingGraphIds = new Set<ComfyWorkflow>()
     const failedGraphIdReads = new Map<ComfyWorkflow, number>()
@@ -296,23 +342,125 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return undefined
     }
 
+    function rememberOwner(workflowId: string, tab: ComfyWorkflow): void {
+      const record = recordFor(workflowId)
+      const fingerprint = legacyFingerprint(tab)
+      const graphId = graphIdOf(tab)
+      if (record && fingerprint) {
+        const persisted =
+          tab.changeTracker && lastPersistedDraft.get(tab.changeTracker)
+        tabByWorkflow.value[workflowId] = {
+          ...record,
+          ...(persisted &&
+            useWorkflowDraftStoreV2().getDraft(tab.path)?.data ===
+              persisted && {
+              draftFingerprint: uuidv5(persisted, uuidv5.URL),
+            }),
+          legacyFingerprint: fingerprint,
+          graphId: bindingGraphId(graphId, record.graphId),
+        }
+      }
+      refusedInstances.delete(workflowId)
+      boundInstances.set(workflowId, {
+        tab: toRaw(tab),
+        tracker: toRaw(tab.changeTracker),
+      })
+    }
+
+    function ownsLoadedGraph(workflowId: string, tab: ComfyWorkflow): boolean {
+      const owner = boundInstances.get(workflowId)
+      return (
+        tab.changeTracker !== null &&
+        owner?.tab === toRaw(tab) &&
+        owner.tracker === toRaw(tab.changeTracker)
+      )
+    }
+
+    useWorkflowDraftStoreV2().$onAction(({ name, args, after }) => {
+      if (name !== 'saveDraft') return
+      const [path, data] = args
+      const id = recordIdFor(path)
+      const tab = workflows.getWorkflowByPath(path)
+      if (!id || !tab || !ownsLoadedGraph(id, tab)) return
+      const record = recordFor(id)
+      if (!record?.legacyFingerprint) return
+      after((saved) => {
+        if (saved && recordFor(id) === record)
+          record.draftFingerprint = uuidv5(data, uuidv5.URL)
+      })
+    })
+
     function isVerifiedOwner(workflowId: string, tab: ComfyWorkflow): boolean {
-      return boundInstances.get(workflowId) === toRaw(tab)
+      return boundInstances.get(workflowId)?.tab === toRaw(tab)
     }
 
     // The document id is the proof. A saved workflow may still claim a record
     // that predates ids, and a tab refused as a draft does not become the owner
     // by being saved in place at the record's path.
+    function isUnreadUnfingerprinted(record: PersistedBinding): boolean {
+      return record.graphId === null && record.legacyFingerprint === undefined
+    }
+
     function claimable(
       workflowId: string,
       record: PersistedBinding,
       tab: ComfyWorkflow,
     ): boolean {
-      if (refusedInstances.get(workflowId) === toRaw(tab)) return false
       const graphId = graphIdOf(tab)
-      if (record.graphId === null || graphId === undefined)
-        return !tab.isTemporary
-      return areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
+      const refusal = refusedInstances.get(workflowId)
+      if (
+        refusal?.tab === toRaw(tab) &&
+        (refusal.reason === 'refused' ||
+          !tab.isLoaded ||
+          isUnreadUnfingerprinted(record) ||
+          graphId === undefined)
+      )
+        return false
+      if (graphId === undefined) return !tab.isTemporary
+      return matchesDocument(record, tab, graphId)
+    }
+
+    function matchesDocument(
+      record: PersistedBinding,
+      tab: ComfyWorkflow,
+      graphId: string,
+    ): boolean {
+      if (isUnreadUnfingerprinted(record)) return !tab.isTemporary
+      const fingerprint = record.legacyFingerprint
+      if (fingerprint && tab.isLoaded && legacyFingerprint(tab) !== fingerprint)
+        return (
+          record.graphId !== null &&
+          isValidUuid(record.graphId) &&
+          record.graphId !== zeroUuid &&
+          graphIdIn(tab.originalContent) === record.graphId &&
+          graphId === record.graphId
+        )
+      if (
+        record.graphId !== null &&
+        areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
+      )
+        return true
+      return (
+        fingerprint !== undefined && matchesLegacyState(record, tab, graphId)
+      )
+    }
+
+    function matchesLegacyState(
+      record: PersistedBinding,
+      tab: ComfyWorkflow,
+      graphId: string,
+    ): boolean {
+      return (
+        !tab.isTemporary &&
+        tab.isLoaded &&
+        ((tab.content === tab.originalContent &&
+          tab.initialState?.id === graphId) ||
+          (tab.loadedDraftBaseFingerprint !== undefined &&
+            tab.loadedDraftBaseFingerprint === record.legacyFingerprint) ||
+          (record.draftFingerprint !== undefined &&
+            tab.content !== null &&
+            uuidv5(tab.content, uuidv5.URL) === record.draftFingerprint))
+      )
     }
 
     function blockedByOccupant(
@@ -324,7 +472,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       )
       return (
         occupant !== undefined &&
-        !isVerifiedOwner(workflowId, occupant) &&
+        !ownsLoadedGraph(workflowId, occupant) &&
         !claimable(workflowId, record, occupant)
       )
     }
@@ -351,6 +499,19 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       refusedInstances.delete(workflowId)
     }
 
+    workflows.$onAction(({ name, args }) => {
+      if (name !== 'closeWorkflow') return
+      const [tab] = args
+      const id = recordIdFor(tab.path)
+      if (!id || !isVerifiedOwner(id, tab) || ownsLoadedGraph(id, tab)) return
+      if (tab.isLoaded) verifyLoadedOwner(tab)
+      else if (
+        holdsOtherDocument(tab, tabByWorkflow.value[id].graphId) &&
+        !storedFingerprintMatches(tab, tabByWorkflow.value[id])
+      )
+        boundInstances.delete(id)
+    })
+
     function releaseClosedTab({ tab, path }: OpenTab): void {
       for (const [id, source] of saveAsSources) {
         if (source.tab !== toRaw(tab)) continue
@@ -374,7 +535,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       failedGraphIdReads.delete(toRaw(tab))
       const workflowId = recordIdFor(path)
       if (workflowId === undefined) return
-      if (refusedInstances.get(workflowId) === toRaw(tab))
+      if (refusedInstances.get(workflowId)?.tab === toRaw(tab))
         refusedInstances.delete(workflowId)
       if (isVerifiedOwner(workflowId, tab)) unbind(path)
     }
@@ -384,12 +545,19 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       if (workflowId === undefined || boundInstances.has(workflowId)) return
       const record = tabByWorkflow.value[workflowId]
       if (!claimable(workflowId, record, tab)) {
-        refusedInstances.set(workflowId, toRaw(tab))
+        if (refusedInstances.get(workflowId)?.tab === toRaw(tab)) return
+        refusedInstances.set(workflowId, {
+          tab: toRaw(tab),
+          reason: 'refused',
+        })
         return
       }
-      boundInstances.set(workflowId, toRaw(tab))
       if (restamp)
-        tabByWorkflow.value[workflowId] = { ...record, confirmedAt: Date.now() }
+        tabByWorkflow.value[workflowId] = {
+          ...record,
+          confirmedAt: Date.now(),
+        }
+      rememberOwner(workflowId, tab)
     }
 
     function forgetSaveAsSource(workflowId: string): void {
@@ -440,6 +608,18 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return tab.activeState?.id
     }
 
+    function storedFingerprintMatches(
+      tab: ComfyWorkflow,
+      record: PersistedBinding,
+    ): boolean {
+      const stored = storedGraphIds.get(toRaw(tab))
+      return (
+        record.legacyFingerprint !== undefined &&
+        stored?.path === tab.path &&
+        stored.fingerprint === record.legacyFingerprint
+      )
+    }
+
     function holdsOtherDocument(
       tab: ComfyWorkflow,
       expectedGraphId: string | null,
@@ -467,8 +647,14 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       void api
         .getUserData(path)
         .then(async (response): Promise<StoredGraphIdRead> => {
-          if (response.status === 200)
-            return { answered: true, graphId: graphIdIn(await response.text()) }
+          if (response.status === 200) {
+            const text = await response.text()
+            return {
+              answered: true,
+              graphId: graphIdIn(text),
+              fingerprint: uuidv5(text, uuidv5.URL),
+            }
+          }
           // A missing file is an answer. Any other status may clear up.
           return response.status === 404
             ? { answered: true, graphId: undefined }
@@ -492,7 +678,11 @@ export const useAgentWorkflowTabBindingStore = defineStore(
             return
           }
           failedGraphIdReads.delete(raw)
-          storedGraphIds.set(raw, { path, graphId: read.graphId })
+          storedGraphIds.set(raw, {
+            path,
+            graphId: read.graphId,
+            fingerprint: read.fingerprint,
+          })
           restoreSaveAsSource(tab)
         })
     }
@@ -579,11 +769,14 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         const graphId = graphIdOf(tab)
         const sameDocument =
           graphId === undefined ||
-          record.graphId === null ||
-          areWorkflowIdsEquivalent(graphId, record.graphId, tab.legacyId)
+          isUnreadUnfingerprinted(record) ||
+          matchesDocument(record, tab, graphId)
         if (sameDocument) return [{ workflowId, tab, path, record }]
         boundInstances.delete(workflowId)
-        refusedInstances.set(workflowId, toRaw(tab))
+        refusedInstances.set(workflowId, {
+          tab: toRaw(tab),
+          reason: 'refused',
+        })
         return []
       })
       if (moves.length === 0) return
@@ -601,11 +794,19 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         refusedInstances.delete(workflowId)
       }
       for (const { workflowId, tab, path, record } of moves) {
-        boundInstances.set(workflowId, toRaw(tab))
+        rememberOwner(workflowId, tab)
         next[workflowId] = {
           tabPath: path,
-          graphId: graphIdOf(tab) ?? record.graphId,
+          graphId: record.legacyFingerprint
+            ? bindingGraphId(graphIdOf(tab), record.graphId)
+            : (graphIdOf(tab) ?? record.graphId),
           confirmedAt: Date.now(),
+          ...(record.legacyFingerprint !== undefined && {
+            legacyFingerprint: record.legacyFingerprint,
+          }),
+          ...(record.draftFingerprint !== undefined && {
+            draftFingerprint: record.draftFingerprint,
+          }),
           ...(record.followsSaveAs && { followsSaveAs: true }),
           ...(record.copyId !== undefined && { copyId: record.copyId }),
           ...(record.saveAsSource && { saveAsSource: record.saveAsSource }),
@@ -625,7 +826,10 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         if (workflowId === undefined || isVerifiedOwner(workflowId, tab))
           continue
         if (open.some((entry) => isVerifiedOwner(workflowId, entry.tab)))
-          refusedInstances.set(workflowId, toRaw(tab))
+          refusedInstances.set(workflowId, {
+            tab: toRaw(tab),
+            reason: 'refused',
+          })
         else unbindWorkflow(workflowId)
       }
     }
@@ -647,15 +851,89 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       { immediate: true },
     )
 
+    function refreshSavedGraphId(workflowId: string, tab: ComfyWorkflow): void {
+      const record = tabByWorkflow.value[workflowId]
+      const graphId = graphIdOf(tab)
+      if (
+        record.legacyFingerprint !== undefined &&
+        graphId !== undefined &&
+        graphIdIn(tab.originalContent) === graphId &&
+        (graphId === zeroUuid || !isValidUuid(graphId))
+      ) {
+        const fingerprint = legacyFingerprint(tab)
+        if (
+          fingerprint !== undefined &&
+          fingerprint !== record.legacyFingerprint
+        ) {
+          const { draftFingerprint: _stale, ...rest } = record
+          tabByWorkflow.value[workflowId] = {
+            ...rest,
+            legacyFingerprint: fingerprint,
+          }
+        }
+        return
+      }
+      if (
+        !isValidUuid(graphId) ||
+        graphId === zeroUuid ||
+        isUnreadUnfingerprinted(record)
+      )
+        return
+      if (graphIdIn(tab.originalContent) === graphId) {
+        if (record.graphId === graphId && !record.legacyFingerprint) return
+        const next = { ...record, graphId }
+        delete next.legacyFingerprint
+        delete next.draftFingerprint
+        tabByWorkflow.value[workflowId] = next
+      } else if (hasNewRuntimeId(record, tab, graphId)) {
+        tabByWorkflow.value[workflowId] = { ...record, graphId }
+      }
+    }
+
+    function hasNewRuntimeId(
+      record: PersistedBinding,
+      tab: ComfyWorkflow,
+      graphId: string,
+    ): boolean {
+      return (
+        record.legacyFingerprint !== undefined &&
+        graphId !== record.graphId &&
+        tab.initialState?.id === graphId &&
+        legacyFingerprint(tab) === record.legacyFingerprint
+      )
+    }
+
+    function verifyLoadedOwner(tab: ComfyWorkflow): void {
+      if (!tab.isLoaded) return
+      const id = recordIdFor(tab.path)
+      if (id === undefined) return
+      if (ownsLoadedGraph(id, tab)) {
+        refreshSavedGraphId(id, tab)
+        return
+      }
+      if (claimable(id, tabByWorkflow.value[id], tab)) rememberOwner(id, tab)
+      else if (isVerifiedOwner(id, tab)) {
+        boundInstances.delete(id)
+        refusedInstances.set(id, {
+          tab: toRaw(tab),
+          reason: 'replaced',
+        })
+      }
+    }
+
     watch(
-      (): string =>
-        workflows.openWorkflows
-          .map(
-            (tab) =>
-              `${tab.path}\u0000${graphIdOf(tab) ?? ''}\u0000${documentIdOf(tab) ?? ''}`,
-          )
-          .join('\n'),
+      () =>
+        workflows.openWorkflows.map((tab) => [
+          tab.path,
+          tab.changeTracker,
+          tab.isLoaded,
+          tab.isModified,
+          tab.legacyId,
+          graphIdOf(tab),
+          documentIdOf(tab),
+        ]),
       () => {
+        workflows.openWorkflows.forEach(verifyLoadedOwner)
         dropReplacedSaveAsSources()
         workflows.openWorkflows.forEach(restoreSaveAsSource)
       },
@@ -693,7 +971,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           tab: toRaw(source),
           graphId: saveAsSource.graphId,
         })
-      boundInstances.set(workflowId, toRaw(target))
+      rememberOwner(workflowId, target)
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
         [workflowId]: {
@@ -711,7 +989,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         recordFor(copyId) !== undefined
       )
         return
-      boundInstances.set(copyId, toRaw(source))
+      rememberOwner(copyId, source)
       refusedInstances.delete(copyId)
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
@@ -772,6 +1050,36 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       return !workflow.isTemporary || isVerifiedOwner(workflowId, workflow)
     }
 
+    function savedDraftFingerprint(tab: ComfyWorkflow): string | undefined {
+      const draft = useWorkflowDraftStoreV2().getDraft(tab.path)
+      if (!draft || tab.content === null || draft.data !== tab.content)
+        return undefined
+      return uuidv5(draft.data, uuidv5.URL)
+    }
+
+    function carriedFingerprints(
+      workflowId: string,
+      tabPath: string,
+      workflow: ComfyWorkflow | null,
+    ): Pick<PersistedBinding, 'legacyFingerprint' | 'draftFingerprint'> {
+      if (!workflow) return {}
+      const current = recordFor(workflowId)
+      if (current?.tabPath === tabPath && isVerifiedOwner(workflowId, workflow))
+        return {
+          ...(current.legacyFingerprint !== undefined && {
+            legacyFingerprint: current.legacyFingerprint,
+          }),
+          ...(current.draftFingerprint !== undefined && {
+            draftFingerprint: current.draftFingerprint,
+          }),
+        }
+      const draft =
+        legacyFingerprint(workflow) !== undefined
+          ? savedDraftFingerprint(workflow)
+          : undefined
+      return draft !== undefined ? { draftFingerprint: draft } : {}
+    }
+
     function bind(workflowId: string, tabPath: string): void {
       const current = recordFor(workflowId)
       const keepsSaveAs =
@@ -786,22 +1094,27 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         areWorkflowIdsEquivalent(graphId, current.graphId, workflow.legacyId)
           ? current.copyId
           : undefined
+      const fingerprints = carriedFingerprints(workflowId, tabPath, workflow)
       unbind(tabPath)
       refusedInstances.delete(workflowId)
-      if (workflow) boundInstances.set(workflowId, toRaw(workflow))
-      else boundInstances.delete(workflowId)
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
         [workflowId]: {
           tabPath,
-          graphId: graphId ?? null,
+          graphId:
+            fingerprints.legacyFingerprint && current
+              ? bindingGraphId(graphId, current.graphId)
+              : (graphId ?? null),
           confirmedAt: Date.now(),
+          ...fingerprints,
           ...(keepsSaveAs && { followsSaveAs: true }),
           ...(copyId !== undefined && { copyId }),
           ...(keepsSaveAs &&
             current.saveAsSource && { saveAsSource: current.saveAsSource }),
         },
       }
+      if (workflow) rememberOwner(workflowId, workflow)
+      else boundInstances.delete(workflowId)
     }
 
     function tabPathFor(
