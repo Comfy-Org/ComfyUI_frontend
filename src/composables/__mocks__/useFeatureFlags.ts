@@ -20,6 +20,7 @@ const defaultFlags: FeatureFlags = {
   partnerRunGateEnabled: false,
   partnerNodeTokenEnabled: false,
   deploymentStartEnabled: false,
+  deploymentRunPayment: false,
   userSecretsEnabled: false,
   nodeReplacementsEnabled: false,
   deployToCloud: false,

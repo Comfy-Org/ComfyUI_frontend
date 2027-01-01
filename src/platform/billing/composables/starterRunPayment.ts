@@ -55,8 +55,7 @@ export async function showRunPayment(
   })
   if (
     scope.key !== runPaymentScope()?.key ||
-    !offer?.amount_cents ||
-    offer.remaining_cents !== 0 ||
+    !offer ||
     (offer.state !== 'expired' && offer.state !== 'exhausted')
   )
     return false

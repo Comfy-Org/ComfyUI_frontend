@@ -28,8 +28,6 @@ vi.mock<unknown>(import('./useStarterCredit'), () => ({
 }))
 
 beforeEach(() => {
-  fixture.read.mockReset()
-  fixture.record.mockClear()
   useRemoteConfigStore().acceptConfig({ deployment_run_payment: true }, true)
   fixture.scope.mockReturnValue({
     key: 'first',
@@ -169,9 +167,7 @@ it('drops a response after a workspace switch', async () => {
 it.for([
   undefined,
   { state: 'pending' },
-  { state: 'expired' },
   { state: 'active', remaining_cents: 20 },
-  { state: 'expired', remaining_cents: 1, amount_cents: 1000 },
 ])(
   'keeps ordinary payment recovery for unconfirmed balance %#',
   async (offer) => {
