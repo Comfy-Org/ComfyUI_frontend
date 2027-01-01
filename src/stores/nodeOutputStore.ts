@@ -523,23 +523,32 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     setNodePreviewsByLocatorId(nodeIdToNodeLocatorId(nodeId), previewImages)
   }
 
+  function previewLayersOfWorkflow(workflowPath: string | undefined) {
+    if (workflowPath === workflowStore.activeWorkflow?.path)
+      return previewLayers.value
+    return workflowPath ? stashedPreviews.get(workflowPath) : undefined
+  }
+
   function revokePreviewsByExecutionId(executionId: NodeExecutionId) {
     const nodeLocatorId = resolveLocator(executionId)
     if (!nodeLocatorId) return
+    const workflowPath = workflowStore.activeWorkflow?.path
     const sharedFrame = previewLayers.value.shared[nodeLocatorId]
     const instances = previewLayers.value.instances[nodeLocatorId]
     const instanceFrame = instances?.[executionId]
 
-    if (!instances || isEqual(sharedFrame, instanceFrame))
+    if (sharedFrame && (!instances || isEqual(sharedFrame, instanceFrame)))
       useTimeoutFn(() => {
-        if (previewLayers.value.shared[nodeLocatorId] !== sharedFrame) return
-        releaseSharedPreviews(nodeLocatorId)
+        const layers = previewLayersOfWorkflow(workflowPath)
+        if (layers?.shared[nodeLocatorId] !== sharedFrame) return
+        releaseSharedPreviews(nodeLocatorId, layers)
         useCanvasStore().canvas?.setDirty(true, false)
       }, PREVIEW_REVOKE_DELAY_MS)
     if (!instanceFrame) return
 
     useTimeoutFn(() => {
-      const current = previewLayers.value.instances[nodeLocatorId]
+      const current =
+        previewLayersOfWorkflow(workflowPath)?.instances[nodeLocatorId]
       if (current?.[executionId] !== instanceFrame) return
       releaseUrls(instanceFrame)
       delete current[executionId]
@@ -547,13 +556,17 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     }, PREVIEW_REVOKE_DELAY_MS)
   }
 
-  function releaseSharedPreviews(nodeLocatorId: NodeLocatorId) {
-    const previews = previewLayers.value.shared[nodeLocatorId]
+  function releaseSharedPreviews(
+    nodeLocatorId: NodeLocatorId,
+    layers = previewLayers.value,
+  ) {
+    const previews = layers.shared[nodeLocatorId]
     if (!previews) return
 
     releaseUrls(previews)
-    delete previewLayers.value.shared[nodeLocatorId]
-    delete useApp().nodePreviewImages[nodeLocatorId]
+    delete layers.shared[nodeLocatorId]
+    if (layers === previewLayers.value)
+      delete useApp().nodePreviewImages[nodeLocatorId]
   }
 
   /** Removes the node's previews from every instance. */

@@ -275,6 +275,21 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
     expect(revokeObjectURL).not.toHaveBeenCalledWith(workflowBPreview)
   })
 
+  it('releases a frame whose revoke fires while its workflow is in the background', () => {
+    const store = useNodeOutputStore()
+    const node = createMockNode(5)
+    const staleFrame = createBlobUrl()
+    store.setNodePreviewsByNodeId(node.id, [staleFrame])
+
+    store.revokePreviewsByExecutionId(createNodeExecutionId([node.id]))
+    switchToWorkflow(WORKFLOW_B)
+    vi.runAllTimers()
+    switchToWorkflow(WORKFLOW_A)
+
+    expect(store.getNodePreviews(node)).toBeUndefined()
+    expect(revokeObjectURL).toHaveBeenCalledWith(staleFrame)
+  })
+
   it('still revokes previews when the workflow is cleared in place', () => {
     const store = useNodeOutputStore()
     const node = createMockNode(5)
