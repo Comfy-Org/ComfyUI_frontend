@@ -110,14 +110,26 @@ describe('starter credit messages', () => {
     { ...notice.offer, state: 'failed' },
     { ...notice.offer, offer_ref: '' },
     { ...notice.offer, remaining_cents: undefined },
-    { ...notice.offer, remaining_cents: 1 },
-    { ...notice.offer, state: 'exhausted', remaining_cents: 1 },
-    { ...notice.offer, state: 'active', low_credit: true, remaining_cents: 0 },
+    { ...notice.offer, remaining_cents: -1 },
     { ...notice.offer, expires_at: undefined },
     { ...notice.offer, amount_cents: 0 },
   ])('rejects an unconfirmed offer %#', (offer) => {
     expect(readOffer({ deployment_trial: offer }, 'workspace')).toBeUndefined()
   })
+
+  it.for([
+    { state: 'expired', remaining_cents: 1, reason: 'expired' },
+    { state: 'exhausted', remaining_cents: 1, reason: 'exhausted' },
+    { state: 'active', remaining_cents: 0, low_credit: true, reason: 'low' },
+  ])(
+    'uses the reported $state state independently of balance',
+    ({ reason, ...fields }) => {
+      const body = { deployment_trial: { ...notice.offer, ...fields } }
+      const offer = readOffer(body, 'workspace')
+      const copy = { low: 'Low', ended: 'Ended' }
+      expect(offer && selectBanner(offer, 'member', copy)?.reason).toBe(reason)
+    },
+  )
 
   it('uses the confirmed state and amount even with a skewed clock', () => {
     const updated = {

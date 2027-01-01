@@ -9,24 +9,16 @@ import { isCloud } from '@/platform/distribution/types'
 import { loadedReleaseId } from '@/platform/workspace/loadedRelease'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
-const confirmed = z.object({
+const offerSchema = z.object({
   workspace_id: z.string().min(1),
   offer_ref: z.string().regex(/^[^\s:]{1,256}$/),
   scope: z.enum(['dev_platform', 'shared']),
   amount_cents: z.number().int().positive().safe(),
   expires_at: z.string().datetime({ offset: true }),
+  state: z.enum(['active', 'exhausted', 'expired']),
+  remaining_cents: z.number().finite().nonnegative(),
+  low_credit: z.boolean().optional(),
 })
-const offerSchema = z.discriminatedUnion('state', [
-  confirmed.extend({
-    state: z.literal('active'),
-    remaining_cents: z.number().finite().positive(),
-    low_credit: z.boolean().optional(),
-  }),
-  confirmed.extend({
-    state: z.enum(['exhausted', 'expired']),
-    remaining_cents: z.literal(0),
-  }),
-])
 
 export type StarterCredit = z.infer<typeof offerSchema>
 export type CreditMessage = {
