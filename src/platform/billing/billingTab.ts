@@ -1,3 +1,5 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 
 export interface OpeningPage {
@@ -41,9 +43,26 @@ export interface BillingTab {
   close(): void
 }
 
+/**
+ * `window.open` that reports a refused open as `null`: Chrome can throw
+ * ("The provided callback is no longer runnable") instead of returning `null`.
+ */
+function tryOpen(url: string): Window | null | 'threw' {
+  try {
+    return window.open(url, '_blank')
+  } catch (error) {
+    reportError(error, {
+      surface: 'billing',
+      errorType: 'error_opening_billing_tab',
+    })
+    return 'threw'
+  }
+}
+
 /** Opens a billing page in a new tab; `false` only when the browser blocked it. */
 export function openBillingUrl(url: string): boolean {
-  const tab = window.open(url, '_blank')
+  const tab = tryOpen(url)
+  if (tab === 'threw') return false
   return tab !== null || handsPopupsToSystemBrowser()
 }
 
@@ -61,8 +80,8 @@ export function reserveBillingTab(opening?: OpeningPage): BillingTab | null {
       close: () => {},
     }
   }
-  const tab = window.open('', '_blank')
-  if (!tab) return null
+  const tab = tryOpen('')
+  if (!tab || tab === 'threw') return null
   tab.opener = null
   if (opening) paintOpeningPage(tab.document, opening)
   return {

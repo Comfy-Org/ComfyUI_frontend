@@ -4,8 +4,6 @@ import {
   expectStepsWritten,
 } from '@e2e/fixtures/crossOriginSessionFixture'
 
-// Milestone 2 QA plan cases SS1-SS6 and SO1-SO6, restated for billing-web on
-// the shared session.
 test.describe(
   'Cross-origin session, billing-web handoff',
   { tag: ['@session', '@flag-on'] },
@@ -87,12 +85,6 @@ test.describe(
       blockedBy(
         'FE-2894 boot rules, FE-2903 Cloud lifecycle; C3 BE-17063 on testcloud',
       ),
-      expectStepsWritten,
-    )
-
-    test.fixme(
-      '[SO6] a malformed link while signed out shows the entry error, not sign-in',
-      blockedBy('FE-2898 billing-web on session'),
       expectStepsWritten,
     )
   },

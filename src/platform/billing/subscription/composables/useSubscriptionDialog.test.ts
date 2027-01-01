@@ -102,6 +102,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
   },
+  isDesktop: false,
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -311,6 +312,24 @@ describe('useSubscriptionDialog', () => {
       expect(shownDialogProps()).toMatchObject({
         title: "Plans page didn't open",
         body: 'Your browser blocked the new tab. Open the Plans page to choose a plan.',
+        linkLabel: 'Open Plans page',
+      })
+    })
+
+    it('explains the blocked tab when opening the Plans page throws', async () => {
+      vi.mocked(openBillingUrl).mockReset()
+      vi.spyOn(window, 'open').mockImplementation(() => {
+        throw new Error('The provided callback is no longer runnable.')
+      })
+
+      await expect(
+        useSubscriptionDialog().showPricingTable({
+          reason: 'subscribe_to_run',
+        }),
+      ).resolves.toBe(true)
+
+      expect(shownDialogProps()).toMatchObject({
+        title: "Plans page didn't open",
         linkLabel: 'Open Plans page',
       })
     })
@@ -1283,6 +1302,46 @@ describe('useSubscriptionDialog', () => {
             }),
           }),
         )
+      },
+    )
+
+    it.for([
+      {
+        plan: 'Standard',
+        selection: {
+          planMode: 'personal',
+          tierKey: 'standard',
+          billingCycle: 'yearly',
+        },
+      },
+      {
+        plan: 'Team',
+        selection: {
+          planMode: 'team',
+          teamCreditStopId: 'team_700',
+          billingCycle: 'yearly',
+        },
+      },
+    ] as const)(
+      'reopens a failed $plan checkout once, marked as resuming',
+      async ({ selection }) => {
+        mockStartOperation.mockResolvedValue({ status: 'failed' })
+        savePendingSubscriptionCheckout({
+          operationId: 'op-failed',
+          workspaceId: 'workspace-1',
+          ownerUid: 'user-1',
+          selection,
+          attemptedAt: Date.now(),
+        })
+
+        await useSubscriptionDialog().resumePendingPricingFlow()
+        await useSubscriptionDialog().resumePendingPricingFlow()
+
+        expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
+        expect(shownDialogProps()).toMatchObject({
+          initialPlanMode: selection.planMode,
+          resumingCheckout: true,
+        })
       },
     )
 

@@ -422,6 +422,7 @@ export const useWorkflowService = () => {
       return
     }
 
+    if (activeWorkflow.hasForeignDraft && !activeWorkflow.isModified) return
     const activeState = activeWorkflow.activeState
     if (!activeState) return
 
@@ -438,6 +439,7 @@ export const useWorkflowService = () => {
         ChangeTracker.graphEqual(savedState, activeState)
       ) {
         workflowDraftStore.removeDraft(draftKey)
+        activeWorkflow.hasForeignDraft = false
         return
       }
 
@@ -449,17 +451,20 @@ export const useWorkflowService = () => {
           isTemporary: activeWorkflow.isTemporary,
         },
         {
+          baseContent: activeWorkflow.originalContent,
           minUpdatedAt: activeWorkflow.lastModified,
           evictionPolicy: createDraftEvictionPolicy(workflowStore),
         },
       )
 
-      if (!saved) {
-        showDraftSaveFailedToast()
+      if (saved) {
+        activeWorkflow.hasForeignDraft = false
+      } else {
+        showDraftSaveFailedToast(activeWorkflow.key)
       }
     } catch (err) {
       console.error('Failed to persist active workflow draft', err)
-      showDraftSaveFailedToast()
+      showDraftSaveFailedToast(activeWorkflow.key)
     }
   }
 
@@ -553,11 +558,21 @@ export const useWorkflowService = () => {
   }: ExportWorkflowImageOptions): Promise<void> {
     if (blockForSignUp()) return
     const workflow = workflowStore.activeWorkflow
+    // A same-name import can reuse the tab while replacing its graph.
+    const originalGraph = useApp().rootGraphOrUndefined
     if (workflow?.path) {
       filename = workflow.filename
     }
     const file = await promptFilename(`${filename}.png`, '.png')
     if (!file) return
+    if (
+      workflowStore.activeWorkflow !== workflow ||
+      useApp().rootGraphOrUndefined !== originalGraph ||
+      isCanvasCaptureBlocked()
+    ) {
+      toast.warning(t('workflowService.imageExportWorkflowChanged'))
+      return
+    }
 
     let json = ''
     let render: WorkflowImageRender
@@ -991,6 +1006,7 @@ export const useWorkflowService = () => {
       initiator?: 'user'
       keepSavedBaseline?: boolean
       opening?: WorkflowOpening
+      contentTimeoutMs?: number
       /** Receives the reason when the open resolves false. */
       failure?: { reason?: OpenWorkflowFailure }
     } = {},
@@ -1045,7 +1061,7 @@ export const useWorkflowService = () => {
         const loadFromRemote = !workflow.isLoaded
         const wasModified = workflow.isModified
         if (loadFromRemote) {
-          await workflow.load()
+          await workflow.load({ contentTimeoutMs: options.contentTimeoutMs })
         }
         if (options.isCurrent?.() === false) {
           if (loadFromRemote) discardSupersededLoad(workflow, wasModified)

@@ -1,3 +1,4 @@
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type {
   Asset,
@@ -38,6 +39,21 @@ export const GENERATED_FILE: Asset = {
   can_modify: true,
   created_at: '2026-12-02T09:00:00Z',
   updated_at: '2026-12-02T09:00:00Z',
+}
+
+export const SECOND_OUTPUT: Asset = {
+  ...GENERATED_FILE,
+  id: '7c1f1c52-3b0e-4c39-9b8e-0d5f3f1f7a09',
+  name: 'harbor-upscaled.png',
+  hash: `blake3:${'c'.repeat(64)}`,
+  created_at: '2026-12-02T08:59:30Z',
+}
+
+export const OTHER_RUN_FILE: Asset = {
+  ...SECOND_OUTPUT,
+  id: '7c1f1c52-3b0e-4c39-9b8e-0d5f3f1f7a0a',
+  name: 'harbor-night.png',
+  job_id: '7c1f1c52-3b0e-4c39-9b8e-0d5f3f1f7a0b',
 }
 
 export const GENERATED_FILE_LINEAGE: AssetLineageResponse = {
@@ -137,14 +153,37 @@ const GENERATED_FILE_WORKFLOW: ComfyWorkflowJSON = {
   version: 0.4,
 }
 
+const GENERATED_FILE_OUTPUT = {
+  filename: `${'b'.repeat(64)}.png`,
+  subfolder: '',
+  type: 'output',
+} as const
+
 export const GENERATED_FILE_JOB: JobDetailResponse = {
   id: JOB_ID,
   status: 'completed',
   create_time: 1_796_201_940_000,
   update_time: 1_796_202_000_000,
   outputs_count: 1,
+  outputs: {
+    '9': { images: [{ ...GENERATED_FILE_OUTPUT, id: GENERATED_FILE.id }] },
+  },
   workflow: {
     extra_data: { extra_pnginfo: { workflow: GENERATED_FILE_WORKFLOW } },
+  },
+}
+
+export const GENERATED_FILE_JOB_ROW: RawJobListItem = {
+  id: JOB_ID,
+  status: 'completed',
+  create_time: 1_796_201_940_000,
+  execution_start_time: 1_796_201_940_000,
+  execution_end_time: 1_796_202_000_000,
+  outputs_count: 1,
+  preview_output: {
+    ...GENERATED_FILE_OUTPUT,
+    nodeId: '9',
+    mediaType: 'images',
   },
 }
 

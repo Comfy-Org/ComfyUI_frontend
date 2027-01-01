@@ -323,6 +323,233 @@ describe('project workflows panel integration', () => {
     )
   })
 
+  async function reopenAfterTimeout() {
+    await enableProjectsAndSelect('proj-studio')
+    const details = row('wf-1', 'relight', { latest_version: 1 })
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([details])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/relight.json')
+    assert.exists(workflow)
+
+    const pending = deferred<WorkflowVersionContentResponse>()
+    const initial = {
+      id: 'ver-1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph),
+    }
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(details)
+    vi.mocked(projectWorkflowsApi.getContent)
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(initial)
+    await expect(workflow.load({ contentTimeoutMs: 1 })).rejects.toThrow(
+      /timed out/i,
+    )
+    store.activeWorkflow = await workflow.load()
+
+    let serverVersion = 1
+    vi.mocked(projectWorkflowsApi.saveVersion).mockImplementation(
+      async (_, payload) => {
+        if (payload.base_version !== serverVersion)
+          throw new WorkspaceApiError(
+            'Version conflict',
+            409,
+            'version_conflict',
+          )
+        serverVersion++
+        return {
+          ...initial,
+          id: `ver-${serverVersion}`,
+          version: serverVersion,
+          latest_version: serverVersion,
+        }
+      },
+    )
+    return {
+      save: () => store.saveWorkflow(workflow),
+      teammateSave: () => {
+        serverVersion++
+      },
+      async finishStartup(lateVersion: number) {
+        pending.resolve({
+          ...initial,
+          version: lateVersion,
+          id: `ver-${lateVersion}`,
+        })
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      },
+    }
+  }
+
+  it('ignores late startup v1 after saving v2 and allows another save', async () => {
+    const { save, finishStartup } = await reopenAfterTimeout()
+    await save()
+    await finishStartup(1)
+    await save()
+    expect(projectWorkflowsApi.saveVersion).toHaveBeenLastCalledWith(
+      'wf-1',
+      expect.objectContaining({ base_version: 2 }),
+    )
+  })
+
+  it('ignores late startup v2 and detects a teammate edit after opening v1', async () => {
+    const { save, finishStartup, teammateSave } = await reopenAfterTimeout()
+    teammateSave()
+    await finishStartup(2)
+    await expect(save()).rejects.toThrow('Version conflict')
+    expect(projectWorkflowsApi.saveVersion).toHaveBeenLastCalledWith(
+      'wf-1',
+      expect.objectContaining({ base_version: 1 }),
+    )
+  })
+
+  describe('a late 404 for a read', () => {
+    const notFound = () =>
+      new WorkspaceApiError('Workflow not found', 404, 'not_found')
+    const content = (version: number): WorkflowVersionContentResponse => ({
+      id: `ver-${version}`,
+      version,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph),
+    })
+
+    async function syncTwo(
+      ...relightReads: Array<() => Promise<WorkflowVersionContentResponse>>
+    ) {
+      vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+        fromPartial({ read_only: false }),
+      )
+      await enableProjectsAndSelect('proj-studio')
+      const relight = row('wf-1', 'relight')
+      const other = row('wf-2', 'other')
+      vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+        relight,
+        other,
+      ])
+      const store = useWorkflowStore()
+      await store.syncWorkflows()
+      vi.mocked(projectWorkflowsApi.get).mockImplementation(async (id) =>
+        id === 'wf-1' ? relight : other,
+      )
+      vi.mocked(projectWorkflowsApi.getContent).mockImplementation(
+        async (id) => (id === 'wf-1' && relightReads.shift()?.()) || content(2),
+      )
+      const workflow = store.getWorkflowByPath('workflows/relight.json')
+      const otherWorkflow = store.getWorkflowByPath('workflows/other.json')
+      assert.exists(workflow)
+      assert.exists(otherWorkflow)
+      return { store, workflow, otherWorkflow }
+    }
+
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+    it('keeps an edited reopened tab when the timed-out read answers 404 after a tab switch', async () => {
+      const late = deferred<WorkflowVersionContentResponse>()
+      const { store, workflow, otherWorkflow } = await syncTwo(
+        () => late.promise,
+      )
+      await expect(workflow.load({ contentTimeoutMs: 1 })).rejects.toThrow(
+        /timed out/i,
+      )
+      const reopened = await store.openWorkflow(workflow)
+      reopened.isModified = true
+      await store.openWorkflow(otherWorkflow)
+
+      late.reject(notFound())
+      await settle()
+
+      expect(store.getWorkflowByPath('workflows/relight.json')).toBe(workflow)
+      expect(store.openWorkflows).toContain(workflow)
+      expect(workflow.isModified).toBe(true)
+      expect(store.activeWorkflow).toBe(otherWorkflow)
+    })
+
+    it('keeps a different workflow that took the path while the read was pending', async () => {
+      const late = deferred<WorkflowVersionContentResponse>()
+      const { store, workflow, otherWorkflow } = await syncTwo(
+        () => late.promise,
+      )
+      const stale = workflow.load()
+      vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+        row('wf-9', 'relight'),
+        row('wf-2', 'other'),
+      ])
+      await store.syncWorkflows()
+      const replacement = store.getWorkflowByPath('workflows/relight.json')
+      assert.exists(replacement)
+      expect(replacement).not.toBe(workflow)
+      const opened = await store.openWorkflow(replacement)
+      opened.isModified = true
+      await store.openWorkflow(otherWorkflow)
+
+      late.reject(notFound())
+      await expect(stale).rejects.toThrow('Workflow not found')
+
+      expect(store.getWorkflowByPath('workflows/relight.json')).toBe(
+        replacement,
+      )
+      expect(store.openWorkflows).toContain(replacement)
+      expect(getProjectWorkflowMeta(replacement.instanceId)?.id).toBe('wf-9')
+    })
+
+    it('removes a missing file when the read the user is waiting for answers 404', async () => {
+      const late = deferred<WorkflowVersionContentResponse>()
+      const { store, workflow, otherWorkflow } = await syncTwo(
+        () => late.promise,
+        () => Promise.reject(notFound()),
+      )
+      await expect(workflow.load({ contentTimeoutMs: 1 })).rejects.toThrow(
+        /timed out/i,
+      )
+      await store.openWorkflow(otherWorkflow)
+
+      await expect(store.openWorkflow(workflow)).rejects.toThrow(
+        'Workflow not found',
+      )
+
+      expect(store.getWorkflowByPath('workflows/relight.json')).toBeNull()
+      expect(store.openWorkflows).not.toContain(workflow)
+      expect(store.activeWorkflow).toBe(otherWorkflow)
+      late.resolve(content(2))
+      await settle()
+      expect(store.getWorkflowByPath('workflows/relight.json')).toBeNull()
+    })
+  })
+
+  it('lets an untimed open finish a read that a timed caller gave up on', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const relight = row('wf-1', 'relight')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([relight])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/relight.json')
+    assert.exists(workflow)
+    const pending = deferred<WorkflowVersionContentResponse>()
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(relight)
+    vi.mocked(projectWorkflowsApi.getContent).mockReturnValueOnce(
+      pending.promise,
+    )
+
+    const timed = workflow.load({ contentTimeoutMs: 1 })
+    const untimed = workflow.load()
+    await expect(timed).rejects.toThrow(/timed out/i)
+    pending.resolve({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph),
+    })
+
+    await expect(untimed).resolves.toBe(workflow)
+    expect(workflow.isLoaded).toBe(true)
+    expect(projectWorkflowsApi.getContent).toHaveBeenCalledTimes(1)
+    expect(getProjectWorkflowMeta(workflow.instanceId)?.loadedVersion).toBe(2)
+  })
+
   it('opens, saves, renames, copies, and deletes a non-default project workflow through /api/workflows', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([

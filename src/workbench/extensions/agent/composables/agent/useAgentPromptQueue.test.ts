@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 const { reportError } = vi.hoisted(() => ({ reportError: vi.fn() }))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({ reportError }))
 
+import { nextTick } from 'vue'
+
 import { zAgentAdmissionError } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
@@ -19,10 +21,12 @@ function setup() {
     busy.value = true
     sent.push(text)
   })
-  const sendItem = vi.fn(async (item: PromptQueueItem) => {
-    busy.value = true
-    sent.push(item.text)
-  })
+  const sendItem = vi.fn(
+    async (item: PromptQueueItem): Promise<void | 'withdrawn'> => {
+      busy.value = true
+      sent.push(item.text)
+    },
+  )
   const queueApi = useAgentPromptQueue({
     isBusy: () => busy.value,
     submitDraft,
@@ -34,6 +38,7 @@ function setup() {
     sent,
     deferred,
     submitDraft,
+    sendItem,
     ...queueApi,
     queue: useAgentPromptQueueStore(),
     composer: useAgentComposerStore(),
@@ -275,5 +280,80 @@ describe('useAgentPromptQueue', () => {
     expect(sendItem).toHaveBeenCalledOnce()
     expect(queue.runningId).toBeNull()
     expect(queue.items.map((item) => item.text)).toEqual(['queued on A'])
+  })
+
+  it('preserves queue order when retrying a prompt withdrawn with another prompt waiting behind it', async () => {
+    const {
+      busy,
+      sent,
+      sendItem,
+      handleComposerSend,
+      settleActiveAndPump,
+      composer,
+      queue,
+    } = setup()
+    composer.setText('one')
+    handleComposerSend('one', [])
+    composer.setText('two')
+    handleComposerSend('two', [])
+    composer.setText('three')
+    handleComposerSend('three', [])
+
+    sendItem.mockImplementationOnce(async () => 'withdrawn')
+    busy.value = false
+    await settleActiveAndPump()
+
+    expect(composer.draft).toBe('')
+    expect(queue.startEdit(queue.items[0].id)).toBe(true)
+    handleComposerSend(composer.draft, [])
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    busy.value = false
+    await settleActiveAndPump()
+
+    expect(sent).toEqual(['one', 'two', 'three'])
+  })
+
+  it('does not immediately start the next waiting prompt when an edited held retry is withdrawn', async () => {
+    const {
+      busy,
+      sent,
+      sendItem,
+      handleComposerSend,
+      settleActiveAndPump,
+      composer,
+      queue,
+    } = setup()
+    composer.setText('one')
+    handleComposerSend('one', [])
+    composer.setText('two')
+    handleComposerSend('two', [])
+    composer.setText('three')
+    handleComposerSend('three', [])
+    composer.setText('keep this draft')
+
+    sendItem.mockImplementationOnce(async () => 'withdrawn')
+    busy.value = false
+    await settleActiveAndPump()
+    expect(sendItem).toHaveBeenCalledTimes(1)
+
+    let resolveRetry!: (result: 'withdrawn') => void
+    sendItem.mockImplementationOnce(
+      () =>
+        new Promise<'withdrawn'>((resolve) => {
+          resolveRetry = resolve
+        }),
+    )
+    expect(queue.startEdit(queue.items[0].id)).toBe(true)
+    await nextTick()
+    composer.setText('two revised')
+    handleComposerSend('two revised', [])
+    await nextTick()
+    resolveRetry('withdrawn')
+    await nextTick()
+    await Promise.resolve()
+
+    expect(sendItem).toHaveBeenCalledTimes(2)
+    expect(sent).toEqual(['one'])
+    expect(queue.items.map((item) => item.held ?? false)).toEqual([true, false])
   })
 })

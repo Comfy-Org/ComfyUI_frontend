@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="embeddedCheckoutEnabled && reconciliationOperationId"
+    v-if="reconciliationOperationId"
     class="rounded-lg border bg-secondary p-4"
   >
     <p class="m-0 font-semibold text-foreground">

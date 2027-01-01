@@ -200,6 +200,45 @@ export function createTabLocalLocks(): SlotLocks {
   }
 }
 
+/**
+ * One tab-only lock manager per page, so every caller that falls back (or has
+ * no Web Locks) contends for the same slot instead of holding its own.
+ */
+export const sharedTabLocalLocks: SlotLocks = createTabLocalLocks()
+
+/**
+ * Uses `locks`, but switches to a lock for this tab only once the browser
+ * denies a request with `SecurityError` (some restricted contexts expose
+ * `navigator.locks` and refuse every request). Errors thrown while the
+ * lock is held are not treated as a denial.
+ */
+export function fallBackWhenLocksDenied(locks: SlotLocks): SlotLocks {
+  const tabLocal = sharedTabLocalLocks
+  let denied = false
+  return {
+    request(name, options, callback) {
+      if (denied) return tabLocal.request(name, options, callback)
+      let entered = false
+      return Promise.resolve()
+        .then(() =>
+          locks.request(name, options, (lock) => {
+            entered = true
+            return callback(lock)
+          }),
+        )
+        .catch((error: unknown) => {
+          if (entered || !isSecurityError(error)) return Promise.reject(error)
+          denied = true
+          return tabLocal.request(name, options, callback)
+        })
+    },
+  }
+}
+
+function isSecurityError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'SecurityError'
+}
+
 /** Budget record shared by all tabs through one storage key. */
 export function createStorageBudgetStore(
   storage: {

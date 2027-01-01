@@ -2,6 +2,7 @@ import type {
   AutoReloadSettings,
   BillingBalanceResponse,
   CreateTopupCheckoutResponse,
+  ErrorResponse,
   HostedTopupCheckout,
   ListSavedPaymentMethodsResponse,
   TopupQuoteResponse,
@@ -12,6 +13,11 @@ export const AUTO_TOP_UP_CHECKOUT_SESSION_ID = 'cs_test_front3912'
 export const AUTO_TOP_UP_CHECKOUT: CreateTopupCheckoutResponse = {
   checkout_url: `https://checkout.stripe.com/c/pay/${AUTO_TOP_UP_CHECKOUT_SESSION_ID}`,
   session_id: AUTO_TOP_UP_CHECKOUT_SESSION_ID,
+}
+
+export const CHECKOUT_REFUSED: ErrorResponse = {
+  code: 'INVALID_REQUEST',
+  message: 'refused',
 }
 
 export const DEFAULT_VISA: ListSavedPaymentMethodsResponse[number] = {

@@ -37,6 +37,22 @@ export function configValueOrDefault<K extends keyof RemoteConfig>(
 /** Runtime configuration served by `/features`, changed only through its actions. */
 export const useRemoteConfigStore = defineStore('remoteConfig', () => {
   const config = shallowRef<RemoteConfig>({})
+  let balanceRead = 0
+  let lastBalanceWrite = 0
+
+  function beginBalanceRead() {
+    return ++balanceRead
+  }
+
+  function acceptFreeTierBalance(
+    balance: RemoteConfig['free_tier_balance'],
+    read = beginBalanceRead(),
+  ) {
+    if (read < lastBalanceWrite) return
+    lastBalanceWrite = read
+    publishConfig(withBalance(config.value, balance))
+  }
+
   const loadState = ref<RemoteConfigLoadState>('unloaded')
   const authenticatedLoadState =
     ref<AuthenticatedRemoteConfigLoadState>('unloaded')
@@ -56,6 +72,16 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
     undefined,
     { serializer: StorageSerializers.boolean },
   )
+
+  function withBalance(
+    source: RemoteConfig,
+    balance: RemoteConfig['free_tier_balance'],
+  ) {
+    const next = { ...source }
+    if (balance) next.free_tier_balance = balance
+    else delete next.free_tier_balance
+    return next
+  }
 
   function publishConfig(next: RemoteConfig): void {
     window.__CONFIG__ = next
@@ -90,7 +116,16 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
     authenticatedLoadState.value = previous
   }
 
-  function acceptConfig(next: RemoteConfig, authenticated: boolean): void {
+  function acceptConfig(
+    next: RemoteConfig,
+    authenticated: boolean,
+    read = beginBalanceRead(),
+  ): void {
+    if (read < lastBalanceWrite) {
+      next = withBalance(next, config.value.free_tier_balance)
+    } else {
+      lastBalanceWrite = read
+    }
     publishConfig(next)
     errorStatus.value = null
     failure.value = null
@@ -115,6 +150,7 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
     const identityRejected = authenticated && (status === 401 || status === 403)
     errorStatus.value = identityRejected ? status : null
     if (identityRejected) {
+      lastBalanceWrite = beginBalanceRead()
       const { assets } = config.value
       publishConfig(assets === undefined ? {} : { assets })
       clearAgentGrant()
@@ -124,6 +160,7 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
   }
 
   function invalidate(): void {
+    lastBalanceWrite = beginBalanceRead()
     const {
       assets,
       comfy_api_base_url,
@@ -160,6 +197,8 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
     cachedV1PaymentRecovery: computed(() => cachedV1PaymentRecovery.value),
     beginAuthenticatedLoad,
     abandonAuthenticatedLoad,
+    beginBalanceRead,
+    acceptFreeTierBalance,
     acceptConfig,
     failLoad,
     invalidate,

@@ -11,10 +11,12 @@ import {
   cloudAppFixture as test,
   waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
+import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expectPlansLinkDialog } from '@e2e/fixtures/utils/platformPlans'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { expect } from '@playwright/test'
 import type { Page, Request } from '@playwright/test'
@@ -146,8 +148,11 @@ async function setupCloudApp(page: Page) {
     settings: BOOT_SETTINGS,
   })
   await mockGraphBootExtras(page)
-  await mockBilling(page)
-  await mockWorkspace(page, workspace('personal', 'owner'), [])
+  const ws = workspace('personal', 'owner')
+  await mockBilling(page, {
+    billingCapabilities: createWorkspaceBillingCapabilities(ws),
+  })
+  await mockWorkspace(page, ws, [])
   await bootCloud(page)
 }
 
@@ -230,11 +235,12 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
   test.describe('with billing_new_ux_enabled off', () => {
     test.use({ billingNewUx: false })
 
-    test('reopens checkout for the attempted plan when reconciliation fails', async ({
-      page,
-    }) => {
-      const subscribeRequests: Request[] = []
-      const operationPollRequests: Request[] = []
+    let subscribeRequests: Request[]
+    let operationPollRequests: Request[]
+
+    test.beforeEach(async ({ page }) => {
+      subscribeRequests = []
+      operationPollRequests = []
       await seedPendingCheckout(page, PENDING_CREATOR_CHECKOUT)
       await setupCloudApp(page)
       await page.route('**/api/billing/status', (route) =>
@@ -246,9 +252,6 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
             plans: [CREATOR_ANNUAL_PLAN],
           } satisfies BillingPlansResponse),
         ),
-      )
-      await page.route('**/api/billing/preview-subscribe', (route) =>
-        route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION)),
       )
       await page.route('**/api/billing/subscribe', (route) => {
         subscribeRequests.push(route.request())
@@ -267,19 +270,45 @@ test.describe('Redirect checkout recovery', { tag: '@cloud' }, () => {
           return route.fulfill(jsonRoute(FAILED_RECOVERY_OPERATION))
         },
       )
+    })
+
+    test('sends a failed first subscription to the Plans page', async ({
+      page,
+    }) => {
+      await page.route('**/api/billing/preview-subscribe', (route) =>
+        route.fulfill(jsonRoute(NEW_CREATOR_SUBSCRIPTION)),
+      )
 
       await page.goto(APP_URL)
 
-      await cloudAppExpect(confirmPaymentHeading(page)).toBeVisible()
-      const checkoutDialog = page.getByRole('dialog')
-      await expect(
-        checkoutDialog.getByRole('button', { name: 'Subscribe to Creator' }),
+      await expectPlansLinkDialog(page, "Your checkout didn't finish")
+      expect(operationPollRequests.length).toBeGreaterThan(0)
+      expect(subscribeRequests).toHaveLength(0)
+      await expect.poll(() => readPendingCheckout(page)).toBeNull()
+    })
+
+    test('reopens checkout for the attempted plan when a plan change fails', async ({
+      page,
+    }) => {
+      const previewRequests: Request[] = []
+      await page.route('**/api/billing/preview-subscribe', (route) => {
+        previewRequests.push(route.request())
+        return route.fulfill(
+          jsonRoute({
+            ...NEW_CREATOR_SUBSCRIPTION,
+            transition_type: 'upgrade',
+          } satisfies PreviewSubscribeResponse),
+        )
+      })
+
+      await page.goto(APP_URL)
+
+      await cloudAppExpect(
+        page.getByRole('heading', { name: 'Confirm your upgrade' }),
       ).toBeVisible()
-      await expect(
-        checkoutDialog
-          .getByText('$336 Billed yearly')
-          .filter({ visible: true }),
-      ).toBeVisible()
+      expect(previewRequests[0].postDataJSON()).toMatchObject({
+        plan_slug: CREATOR_ANNUAL_PLAN.slug,
+      })
       expect(operationPollRequests.length).toBeGreaterThan(0)
       expect(subscribeRequests).toHaveLength(0)
       await expect.poll(() => readPendingCheckout(page)).toBeNull()

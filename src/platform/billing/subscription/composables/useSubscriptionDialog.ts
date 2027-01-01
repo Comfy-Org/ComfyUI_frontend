@@ -25,6 +25,8 @@ import { useBillingOperationStore } from '@/platform/billing/stores/billingOpera
 import { provideSubscriptionDialog } from '@/platform/billing/subscription/composables/subscriptionDialogAccess'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { toCurrentTier } from '@/platform/billing/subscription/utils/billingPlanTelemetry'
+import { blockedPlansLinkCopy } from '@/platform/billing/subscription/utils/plansLinkCopy'
+import type { PlansLinkCopy } from '@/platform/billing/subscription/utils/plansLinkCopy'
 import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
 import {
   clearPendingSubscriptionCheckout,
@@ -39,12 +41,6 @@ import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const DIALOG_KEY = 'subscription-required'
-
-interface PlansLinkCopy {
-  title: string
-  body: string
-  linkLabel: string
-}
 
 function paymentIntentSourceOf(
   options?: SubscriptionDialogOptions,
@@ -184,17 +180,7 @@ export const useSubscriptionDialog = () => {
       return
     }
     await showPlansLinkDialog(
-      options?.resumingCheckout
-        ? {
-            title: t('subscription.plansLink.checkoutUnfinishedTitle'),
-            body: t('subscription.plansLink.checkoutUnfinishedBody'),
-            linkLabel: t('subscription.plansLink.openPlansPage'),
-          }
-        : {
-            title: t('subscription.plansLink.blockedTitle'),
-            body: t('subscription.plansLink.blockedBody'),
-            linkLabel: t('subscription.plansLink.openPlansPage'),
-          },
+      blockedPlansLinkCopy(options?.resumingCheckout ?? false),
     )
     trackEntry()
   }
@@ -220,6 +206,7 @@ export const useSubscriptionDialog = () => {
         reason,
         paymentIntentSource,
         creditsLocked,
+        resumingCheckout: options?.resumingCheckout,
       }
       const trackEntry = () =>
         trackPaywallEntry(reason, paymentIntentSource, refusalType)
