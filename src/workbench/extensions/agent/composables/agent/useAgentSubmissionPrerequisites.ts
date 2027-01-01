@@ -49,6 +49,7 @@ export function useAgentSubmissionPrerequisites({
 
   const consentSkipped = ref(false)
   const queuedConsentSkipped = ref(false)
+  const declinedConsent = new Set<string>()
   watch(
     () => composerStore.hasDraft,
     (hasDraft) => {
@@ -82,6 +83,7 @@ export function useAgentSubmissionPrerequisites({
         {
           onExit: (consentExit) => {
             offer.exit = consentExit
+            if (submissionId === undefined) declinedConsent.add(clientMessageId)
             if (!isCurrent()) return
             if (submissionId === undefined) queuedConsentSkipped.value = true
             else if (composerStore.gateHold?.id === submissionId)
@@ -160,6 +162,11 @@ export function useAgentSubmissionPrerequisites({
     return hasAgentCredential() || signedInForSend(submissionId, isCurrent)
   }
 
+  /** True once, when the user explicitly skipped consent for this send. */
+  function takeConsentDeclined(clientMessageId: string): boolean {
+    return declinedConsent.delete(clientMessageId)
+  }
+
   async function ensureRetryAllowed(): Promise<boolean> {
     return hasAgentCredential() || ensureSignedIn()
   }
@@ -233,6 +240,7 @@ export function useAgentSubmissionPrerequisites({
     queuedConsentSkipped,
     ensureSendAllowed,
     ensureRetryAllowed,
+    takeConsentDeclined,
     sendWithFundsRecheck,
     dropConsentHoldOnPanelClose,
   }

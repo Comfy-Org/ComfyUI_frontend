@@ -20,6 +20,8 @@ export type PromptQueueItem = {
   nodes: SelectedNode[]
   target: ComfyWorkflow | null
   removedSlots?: RemovedSlots
+  /** Withdrawn before sending; only an explicit edit sends it again. */
+  held?: boolean
 }
 
 export type PromptQueueState = {
@@ -35,6 +37,7 @@ export type PromptQueueEvent =
   | { type: 'started'; id: string }
   | { type: 'released'; id: string }
   | { type: 'finished'; id: string }
+  | { type: 'withdrawn'; id: string }
   | { type: 'editStarted'; id: string; draft: PromptQueueDraft }
   | { type: 'editSubmitted'; item: PromptQueueItem }
   | { type: 'editCancelled' }
@@ -70,7 +73,7 @@ export function nextPromptQueueItem(
   state: PromptQueueState,
 ): PromptQueueItem | undefined {
   if (state.runningId) return undefined
-  return state.items.find((item) => item.id !== state.editingId)
+  return state.items.find((item) => item.id !== state.editingId && !item.held)
 }
 
 function itemById(
@@ -104,6 +107,20 @@ function reduceFinished(state: PromptQueueState, id: string): PromptQueueState {
   }
 }
 
+function reduceWithdrawn(
+  state: PromptQueueState,
+  id: string,
+): PromptQueueState {
+  if (state.runningId !== id) return state
+  return {
+    ...state,
+    runningId: null,
+    items: state.items.map((item) =>
+      item.id === id ? { ...item, held: true } : item,
+    ),
+  }
+}
+
 function reduceEditStarted(
   state: PromptQueueState,
   id: string,
@@ -121,7 +138,11 @@ function reduceEditSubmitted(
   if (state.editingId === null) return state
   return {
     ...state,
-    items: [...withoutItem(state.items, state.editingId), item],
+    items: itemById(state.items, state.editingId)?.held
+      ? state.items.map((entry) =>
+          entry.id === state.editingId ? item : entry,
+        )
+      : [...withoutItem(state.items, state.editingId), item],
     editingId: null,
     draft: null,
   }
@@ -151,6 +172,8 @@ export function reducePromptQueue(
       return reduceReleased(state, event.id)
     case 'finished':
       return reduceFinished(state, event.id)
+    case 'withdrawn':
+      return reduceWithdrawn(state, event.id)
     case 'editStarted':
       return reduceEditStarted(state, event.id, event.draft)
     case 'editSubmitted':
