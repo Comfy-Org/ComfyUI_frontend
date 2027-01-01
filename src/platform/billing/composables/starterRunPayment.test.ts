@@ -37,10 +37,9 @@ beforeEach(() => {
 })
 
 function refused(type: string, reason?: string) {
+  const error = { type, message: 'refused' }
   return new PromptExecutionError(
-    {
-      error: { type, message: 'refused', details: '', extra_info: {}, reason },
-    },
+    { error: reason === undefined ? error : { ...error, reason } },
     402,
   )
 }
@@ -93,6 +92,17 @@ it('leaves unrelated errors, budget stops and disabled offers alone', async () =
       refused('FREE_TIER_EXHAUSTED', 'google_sign_in_required'),
     ),
   ).toBe(false)
+  const locked = new PromptExecutionError(
+    {
+      error: {
+        type: 'FREE_TIER_EXHAUSTED',
+        message: 'Subscription required',
+        credits_locked: true,
+      },
+    },
+    402,
+  )
+  expect(await showRunPayment(runPaymentScope(), locked)).toBe(false)
   useRemoteConfigStore().acceptConfig({ deployment_run_payment: false }, true)
   expect(
     await showRunPayment(runPaymentScope(), refused('FREE_TIER_EXHAUSTED')),

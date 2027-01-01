@@ -21,7 +21,7 @@ const refusal = z.union([
   }),
   z.object({
     type: z.literal('FREE_TIER_EXHAUSTED'),
-    reason: z.undefined(),
+    reason: z.undefined().optional(),
     credits_locked: z.literal(false).optional(),
   }),
 ])
