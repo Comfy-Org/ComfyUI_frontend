@@ -2811,6 +2811,109 @@ describe('useAssetsQuery joined pagination', () => {
   }
 
   it.for(
+    variants.map((variant) => ({
+      ...variant,
+      expected:
+        variant.query === sorted ? ['A', 'M', 'Z'] : ['A', 'M', 'Z', 'ZZ'],
+      requests: variant.query === sorted ? 4 : 3,
+    })),
+  )(
+    'retries a queued refresh once after partial invalidations, $query cursors=$cursors',
+    async ({ query, cursors, expected, requests }) => {
+      const rows = [dated('M', 3), dated('Z', 2), dated('ZZ', 1)]
+      const server = assetServer(rows, { cursors })
+      const { list } = await openList({ ...query, limit: 2 })
+      const release = holdPage(server)
+      const paging = list.loadMore()
+      await vi.advanceTimersByTimeAsync(0)
+      rows.unshift(dated('A', 4))
+      const refreshes = [refreshAll(), refreshAll()]
+      await vi.advanceTimersByTimeAsync(0)
+      expect(fetchApiMock).toHaveBeenCalledTimes(2)
+
+      const removing = [list.invalidate(['X']), list.invalidate(['Y'])]
+      release()
+      await Promise.all([paging, ...refreshes, ...removing])
+
+      expect(listedIds(list)).toEqual(expected)
+      expect(fetchApiMock).toHaveBeenCalledTimes(requests)
+      expect(await finishPages(list)).toEqual(['A', 'M', 'Z', 'ZZ'])
+    },
+  )
+
+  it('retries a queued refresh after invalidation without bypassing Retry-After', async () => {
+    vi.setTimerTickMode('manual')
+    const rows = ['M', 'Z'].map(asset)
+    assetServer(rows)
+    const { list } = await openList(sorted)
+    fetchApiMock.mockResolvedValueOnce(
+      new Response(null, { status: 429, headers: { 'Retry-After': '5' } }),
+    )
+    await refreshAll()
+    rows.unshift(asset('A'))
+    const refreshing = refreshAll()
+    await vi.advanceTimersByTimeAsync(0)
+    const removing = list.invalidate(['unrelated'])
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(fetchApiMock).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+    await Promise.all([refreshing, removing])
+
+    expect(listedIds(list)).toEqual(['A', 'M', 'Z'])
+    expect(fetchApiMock).toHaveBeenCalledTimes(3)
+  })
+
+  async function queueInterruptedRefresh() {
+    const rows = ['M', 'Z', 'ZZ'].map(asset)
+    const server = assetServer(rows)
+    const { list, scope } = await openList({ ...sorted, limit: 2 })
+    const release = holdPage(server)
+    const paging = list.loadMore()
+    const refreshing = refreshAll()
+    await vi.advanceTimersByTimeAsync(0)
+    const removing = list.invalidate(['X'])
+    const pending = Promise.all([paging, refreshing, removing])
+    return { list, rows, scope, release, pending }
+  }
+
+  it('cancels a queued refresh on project reset after a partial invalidation', async () => {
+    const { list, rows, release, pending } = await queueInterruptedRefresh()
+    rows.splice(0, rows.length, asset('current'))
+    const reset = list.invalidate()
+    release()
+    await Promise.all([pending, reset])
+
+    expect(fetchApiMock).toHaveBeenCalledTimes(3)
+    expect(listedIds(list)).toEqual(['current'])
+  })
+
+  it('cancels a queued refresh on disposal after a partial invalidation', async () => {
+    const { list, scope, release, pending } = await queueInterruptedRefresh()
+    scope.stop()
+    release()
+    await pending
+
+    expect(fetchApiMock).toHaveBeenCalledTimes(2)
+    expect(listedIds(list)).toEqual(['M', 'Z'])
+  })
+
+  it('does not repeat a shared refresh that started before a partial invalidation', async () => {
+    const rows = ['M', 'Z'].map(asset)
+    const server = assetServer(rows)
+    const { list } = await openList(sorted)
+    rows.unshift(asset('A'))
+    const release = holdPage(server)
+    const refreshes = [refreshAll(), refreshAll()]
+    await vi.advanceTimersByTimeAsync(0)
+    const removing = list.invalidate(['Z'])
+    release()
+    await Promise.all([...refreshes, removing])
+
+    expect(listedIds(list)).toEqual(['A', 'M'])
+    expect(fetchApiMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.for(
     variants.flatMap((variant) =>
       ['captured', 'current', 'abort'].flatMap((timing) =>
         [

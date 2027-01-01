@@ -484,8 +484,9 @@ function assetsQueryInternal(
       await pending.ready
       if (active.aborted) return
       if (pending !== pages) continue
+      const queuedGeneration = generation[kind]
       await enqueue(
-        `${kind}:${generation[kind]}:${retry}:${pending.version}`,
+        `${kind}:${queuedGeneration}:${retry}:${pending.version}`,
         async () => {
           if (retry !== generation.retry || active.aborted || pending !== pages)
             return
@@ -515,7 +516,8 @@ function assetsQueryInternal(
           await refreshRange(signal, kind)
         },
       )
-      if (pending === pages || kind === 'refresh') return
+      if (pending === pages) return
+      if (kind === 'refresh' && generation.refresh !== queuedGeneration) return
     }
   }
 
