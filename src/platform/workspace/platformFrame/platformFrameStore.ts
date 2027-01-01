@@ -14,11 +14,6 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n, t } from '@/i18n'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import {
-  showCreditReceived,
-  showDeployPayment,
-} from '@/platform/billing/composables/starterRunPayment'
-import { readOffer } from '@/platform/billing/composables/useStarterCredit'
 import { isCloud } from '@/platform/distribution/types'
 import { skipLeavePromptOnce } from '@/platform/workflow/management/leavePrompt'
 import { DEPLOYMENT_LISTING_BACKSTOP_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
@@ -128,6 +123,14 @@ interface PlatformFrameSession {
   shownStep?: 'models'
 }
 
+export interface BuildStarterCredit {
+  userId: string
+  workspaceId: string
+  offer: unknown
+  deploymentName: string | null
+  isCurrent: () => boolean
+}
+
 function workflowRequest(
   request: PlatformFrameRequest,
 ): Pick<PlatformFrameSession, 'request' | 'workflow'> {
@@ -155,6 +158,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const isUnanswered = ref(false)
   const build = shallowRef<FollowedBuild | null>(null)
   const contentHeight = ref<number | null>(null)
+  const starterCredit = shallowRef<BuildStarterCredit | null>(null)
   const isLimitShown = ref(false)
   const isSignedOut = ref(false)
   const isHidden = ref(false)
@@ -1146,34 +1150,23 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
 
   function takeStarterCredit({
     releaseId,
-    offer: body,
+    offer,
   }: Extract<FrameMessage, { type: 'starter-credit' }>) {
     const owner = session.value?.owner
     if (!owner?.accountId || !owner.workspaceId) return
-    const offer = readOffer({ deployment_trial: body }, owner.workspaceId)
-    if (!offer) return
-    const isCurrent = () => isStillOwner(owner)
-    const userId = owner.accountId
-    if (offer.state === 'active') {
-      showCreditReceived({
-        notice: {
-          userId,
-          offer,
-          message: 'build_confirmation',
-          reason: offer.state,
-        },
-        isCurrent,
-      })
-      return
-    }
-    const refused = build.value
-    if (refused?.releaseId !== releaseId) return
-    showDeployPayment({
-      notice: { userId, offer, message: 'deploy_payment', reason: offer.state },
-      isCurrent,
+    const named = build.value?.releaseId === releaseId ? build.value : null
+    starterCredit.value = {
+      userId: owner.accountId,
+      workspaceId: owner.workspaceId,
+      offer,
       deploymentName:
-        refused.deploymentName || t('deploymentSwitcher.newDeploymentName'),
-    })
+        named &&
+        (named.deploymentName || t('deploymentSwitcher.newDeploymentName')),
+      isCurrent: () => isStillOwner(owner),
+    }
+  }
+
+  function dismissRefused() {
     if (buildNotice !== undefined) useToast().dismiss(buildNotice)
     dismiss()
   }
@@ -1236,6 +1229,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
 
   return {
     session,
+    starterCredit,
     contentHeight,
     isLimitShown,
     isSignedOut,
@@ -1254,6 +1248,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     reveal,
     reportBuilderExit,
     dismiss,
+    dismissRefused,
     close,
   }
 })

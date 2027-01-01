@@ -4,8 +4,11 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { getActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
+import type { EffectScope } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useBuildStarterCredit } from '@/composables/useBuildStarterCredit'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
@@ -955,9 +958,15 @@ describe('following a build after the dialog closes', () => {
         .mock.calls.map(([dialog]) => dialog)
     }
 
+    let scope: EffectScope
+
     beforeEach(() => {
       vi.spyOn(useDialogStore(), 'showDialog').mockReturnValue(fromPartial({}))
+      scope = effectScope()
+      scope.run(useBuildStarterCredit)
     })
+
+    afterEach(() => scope.stop())
 
     it('says the credit was received once, and leaves the build alone', () => {
       const { store, frame } = startBuild()

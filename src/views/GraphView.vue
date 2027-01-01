@@ -74,6 +74,7 @@ import { useProgressTextPreviews } from '@/composables/node/useProgressTextPrevi
 import { registerCoreSidebarTabs } from '@/composables/sidebarTabs/registerCoreSidebarTabs'
 import { useAppMode } from '@/composables/useAppMode'
 import { useBrowserTabTitle } from '@/composables/useBrowserTabTitle'
+import { useBuildStarterCredit } from '@/composables/useBuildStarterCredit'
 import { useCoreCommands } from '@/composables/useCoreCommands'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useProgressFavicon } from '@/composables/useProgressFavicon'
@@ -176,6 +177,7 @@ const queueStore = useQueueStore()
 const assetsStore = useAssetsStore()
 const versionCompatibilityStore = useVersionCompatibilityStore()
 const platformFrame = usePlatformFrameStore()
+useBuildStarterCredit()
 const legacyMenuContainerRef = ref<HTMLDivElement | null>(null)
 const graphReady = ref(false)
 const { isBuilderMode, mode, isAppMode } = useAppMode()
