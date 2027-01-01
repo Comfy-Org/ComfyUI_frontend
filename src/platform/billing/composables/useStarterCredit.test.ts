@@ -16,6 +16,9 @@ const notice: CreditMessage = {
     offer_ref: 'offer',
     scope: 'dev_platform',
     state: 'expired',
+    remaining_cents: 0,
+    amount_cents: 1000,
+    expires_at: '2020-01-01T00:00:00Z',
   },
   message: 'ended_banner',
   reason: 'expired',
@@ -31,6 +34,16 @@ describe('starter credit messages', () => {
       {},
       { ...notice.offer, state: 'failed' },
       { ...notice.offer, offer_ref: '' },
+      { ...notice.offer, remaining_cents: undefined },
+      { ...notice.offer, remaining_cents: 2 },
+      { ...notice.offer, expires_at: '2099-01-01T00:00:00Z' },
+      { ...notice.offer, state: 'exhausted' },
+      {
+        ...notice.offer,
+        state: 'active',
+        remaining_cents: 2,
+        low_credit: true,
+      },
     ])
       expect(
         readOffer({ deployment_trial: offer }, 'workspace'),

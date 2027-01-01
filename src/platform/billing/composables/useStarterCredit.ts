@@ -3,7 +3,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { z } from 'zod'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { isCloud } from '@/platform/distribution/types'
 import { loadedReleaseId } from '@/platform/workspace/loadedRelease'
@@ -11,7 +11,7 @@ import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdenti
 
 const offerSchema = z.object({
   workspace_id: z.string().min(1),
-  offer_ref: z.string().regex(/^\S{1,256}$/),
+  offer_ref: z.string().regex(/^[^\s:]{1,256}$/),
   state: z.enum(['active', 'exhausted', 'expired']),
   scope: z.enum(['dev_platform', 'shared']),
   amount_cents: z.literal(1000).optional(),
@@ -31,9 +31,15 @@ export type CreditMessage = {
 export function currentCreditScope() {
   if (!isCloud || !loadedReleaseId()) return
   const identity = useWorkspaceIdentity()
-  const userId = useAuthStore().userId
+  const userId = useCloudWebSessionStore().signedInUser?.id
   const workspaceId = identity.activeWorkspaceId
-  if (!userId || !workspaceId) return
+  if (
+    !userId ||
+    !workspaceId ||
+    !identity.isInPersonalWorkspace ||
+    identity.activeWorkspace?.role !== 'owner'
+  )
+    return
   const key = JSON.stringify([
     userId,
     workspaceId,
@@ -48,7 +54,24 @@ export function readOffer(body: unknown, workspaceId: string) {
   const parsed = z.object({ deployment_trial: offerSchema }).safeParse(body)
   if (!parsed.success) return
   const offer = parsed.data.deployment_trial
-  if (offer.workspace_id === workspaceId) return offer
+  if (offer.workspace_id === workspaceId) {
+    if (
+      offer.amount_cents !== 1000 ||
+      !offer.expires_at ||
+      offer.remaining_cents === undefined
+    )
+      return
+    const expired = Date.parse(offer.expires_at) <= Date.now()
+    if (expired !== (offer.state === 'expired')) return
+    if (offer.state === 'active') {
+      if (
+        offer.remaining_cents <= 0 ||
+        offer.remaining_cents > offer.amount_cents
+      )
+        return
+    } else if (offer.remaining_cents !== 0) return
+    return offer
+  }
   reportError(new Error('Stale deployment credit'), {
     errorType: 'error_reading_stale_deployment_credit',
   })
@@ -95,6 +118,8 @@ export function recordCreditMessage(
     properties: {
       workspace_id,
       offer_ref,
+      scope: offer.scope,
+      $insert_id: event_id,
       surface: 'cloud_editor',
       message,
       reason,

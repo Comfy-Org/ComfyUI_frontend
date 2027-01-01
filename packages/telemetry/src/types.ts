@@ -1073,6 +1073,8 @@ export type CustomDeploymentTelemetryEvent =
       readonly properties: {
         workspace_id: string
         offer_ref: string
+        scope: 'dev_platform' | 'shared'
+        $insert_id: string
         surface: 'cloud_editor'
         message: 'low_banner' | 'ended_banner' | 'run_payment'
         reason: 'low' | 'exhausted' | 'expired'

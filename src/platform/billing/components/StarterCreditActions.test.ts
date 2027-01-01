@@ -27,7 +27,7 @@ afterEach(() => {
 })
 
 it('waits for a visible tab and on-screen actions before tracking the view', async () => {
-  let show = () => {}
+  let show = (_ratio: number) => {}
   const state = vi
     .spyOn(document, 'visibilityState', 'get')
     .mockReturnValue('hidden')
@@ -40,9 +40,9 @@ it('waits for a visible tab and on-screen actions before tracking the view', asy
         ) => void,
       ) {}
       observe(target: Element) {
-        show = () =>
+        show = (ratio) =>
           this.callback([
-            { target, isIntersecting: true, intersectionRatio: 1, time: 1 },
+            { target, isIntersecting: true, intersectionRatio: ratio, time: 1 },
           ])
       }
       disconnect() {}
@@ -76,11 +76,15 @@ it('waits for a visible tab and on-screen actions before tracking the view', asy
     },
   })
   await nextTick()
-  show()
+  show(1)
   await nextTick()
   expect(fixture.track).not.toHaveBeenCalled()
+  show(0)
   state.mockReturnValue('visible')
   document.dispatchEvent(new Event('visibilitychange'))
+  await nextTick()
+  expect(fixture.track).not.toHaveBeenCalled()
+  show(1)
   await nextTick()
   expect(fixture.track).toHaveBeenCalledExactlyOnceWith(notice, 'shown')
   const [plans, add] = screen.getAllByRole('button')

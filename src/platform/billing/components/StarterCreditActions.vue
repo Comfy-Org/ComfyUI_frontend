@@ -11,8 +11,8 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import { useDocumentVisibility, useElementVisibility } from '@vueuse/core'
-import { useTemplateRef, watchEffect } from 'vue'
+import { useDocumentVisibility, useIntersectionObserver } from '@vueuse/core'
+import { ref, useTemplateRef, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -24,7 +24,18 @@ const emit = defineEmits<{ chosen: [] }>()
 const { t } = useI18n()
 const dialogs = useBillingDialogs()
 const actions = useTemplateRef('actions')
-const visible = useElementVisibility(actions)
+const visible = ref(false)
+useIntersectionObserver(
+  actions,
+  ([entry]) => {
+    visible.value =
+      !!entry &&
+      entry.target === actions.value &&
+      entry.isIntersecting &&
+      entry.intersectionRatio > 0
+  },
+  { threshold: 0.01 },
+)
 const tab = useDocumentVisibility()
 
 watchEffect(() => {
