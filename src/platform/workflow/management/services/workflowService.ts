@@ -64,7 +64,10 @@ import {
   UnreadableWorkflowError,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
-import { UserFileRequestError } from '@/platform/workflow/management/stores/userFile'
+import {
+  rateLimitedLoadReporting,
+  UserFileRequestError,
+} from '@/platform/workflow/management/stores/userFile'
 import {
   ComfyWorkflow,
   useWorkflowStore,
@@ -353,6 +356,7 @@ function queueWorkflowLoad<T>(
       reportError(error, {
         surface: 'graph',
         errorType: 'workflow_load_failure',
+        ...rateLimitedLoadReporting(error),
       })
       if (error instanceof Error) reportedWorkflowLoadFailures.add(error)
       return undefined

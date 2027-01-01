@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  rateLimitedLoadReporting,
   UserFile,
   UserFileRequestError,
 } from '@/platform/workflow/management/stores/userFile'
@@ -195,5 +196,29 @@ describe('UserFile', () => {
       expect(newFile.size).toBe(200)
       expect(newFile.content).toBe('file content')
     })
+  })
+})
+
+describe('rateLimitedLoadReporting', () => {
+  it('keeps a load rate-limited after retries (429) out of Sentry', () => {
+    expect(
+      rateLimitedLoadReporting(
+        new UserFileRequestError('load', 429, 'Too Many Requests'),
+      ),
+    ).toEqual({ sentryMode: 'never' })
+  })
+
+  it.for([
+    {
+      name: 'a 500 load',
+      error: new UserFileRequestError('load', 500, 'Internal Server Error'),
+    },
+    {
+      name: 'a 429 delete',
+      error: new UserFileRequestError('delete', 429, 'Too Many Requests'),
+    },
+    { name: 'a plain error', error: new Error('offline') },
+  ])('keeps $name on the default reporting', ({ error }) => {
+    expect(rateLimitedLoadReporting(error)).toEqual({})
   })
 })

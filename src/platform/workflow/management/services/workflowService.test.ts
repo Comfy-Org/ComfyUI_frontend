@@ -4116,6 +4116,28 @@ describe('useWorkflowService', () => {
       )
       expect(app.loadGraphData).not.toHaveBeenCalled()
     })
+
+    it('reports a read still rate-limited after retries to Datadog only', async () => {
+      const workflow = new ComfyWorkflowClass({
+        path: 'workflows/limited.json',
+        modified: Date.now(),
+        size: 4,
+      })
+      vi.spyOn(api, 'getUserData').mockResolvedValue(
+        new Response(null, { status: 429, statusText: 'Too Many Requests' }),
+      )
+
+      await expect(useWorkflowService().openWorkflow(workflow)).rejects.toThrow(
+        '429 Too Many Requests',
+      )
+
+      expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'workflow_load_failure',
+        sentryMode: 'never',
+      })
+      expect(app.loadGraphData).not.toHaveBeenCalled()
+    })
   })
 
   describe('openWorkflow with unreadable stored content', () => {

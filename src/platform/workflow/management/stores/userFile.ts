@@ -1,4 +1,5 @@
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 
 import { api } from '@/scripts/api'
 import { getPathDetails } from '@/utils/formatUtil'
@@ -25,6 +26,21 @@ export class UserFileRequestError extends Error {
   ) {
     super(`Failed to ${action} file: ${status} ${statusText}`)
   }
+}
+
+/**
+ * Keeps a rate-limited (429) user file load out of Sentry: the request already
+ * used its retry budget, so it is cloud throttling, not a bug. Datadog still
+ * counts it.
+ */
+export function rateLimitedLoadReporting(
+  error: unknown,
+): Pick<ReportErrorOptions, 'sentryMode'> {
+  return error instanceof UserFileRequestError &&
+    error.action === 'load' &&
+    error.status === 429
+    ? { sentryMode: 'never' }
+    : {}
 }
 
 export async function readUserFileContent(path: string): Promise<string> {
