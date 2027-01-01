@@ -26,6 +26,7 @@ import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { isCanvasCaptureBlocked } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
@@ -186,6 +187,10 @@ export function useWorkflowPersistenceV2() {
     reportedPersistenceFailurePaths.delete(cacheKey)
   }
 
+  function canvasHoldsCurrentWorkflow(): boolean {
+    return !isGraphLoading(useApp().rootGraph) && !isCanvasCaptureBlocked()
+  }
+
   function retryFailedDraft(
     allowIdleRetry: boolean,
     isCurrent: () => boolean,
@@ -197,9 +202,7 @@ export function useWorkflowPersistenceV2() {
       cancelIdleRetry()
       idleRetry = setTimeout(() => {
         idleRetry = undefined
-        // While another workflow loads, the canvas already holds the incoming
-        // graph; saving now would write it under this workflow's key.
-        if (isCurrent() && !isGraphLoading(useApp().rootGraph))
+        if (isCurrent() && canvasHoldsCurrentWorkflow())
           persistCurrentWorkflow(false)
       }, PERSIST_RETRY_BACKOFF_MS)
     }

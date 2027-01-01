@@ -20,6 +20,10 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  invalidateCanvasTracker,
+  resetCanvasTrackerForTest,
+} from '@/platform/workflow/core/canvasTrackerOwnership'
 import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -1880,6 +1884,18 @@ describe('useWorkflowPersistenceV2', () => {
     beginGraphLoad(graph)
     await vi.advanceTimersByTimeAsync(12_000)
     endGraphLoad(graph)
+    expect(save).toHaveBeenCalledOnce()
+    expect(drafts.getDraft(workflow.path)?.data).not.toBe(JSON.stringify(edit))
+  })
+
+  it('skips the idle retry while canvas capture is blocked', async () => {
+    const { workflow, save, drafts, edit } = await refuseDraftOnce()
+    invalidateCanvasTracker()
+    try {
+      await vi.advanceTimersByTimeAsync(12_000)
+    } finally {
+      resetCanvasTrackerForTest()
+    }
     expect(save).toHaveBeenCalledOnce()
     expect(drafts.getDraft(workflow.path)?.data).not.toBe(JSON.stringify(edit))
   })
