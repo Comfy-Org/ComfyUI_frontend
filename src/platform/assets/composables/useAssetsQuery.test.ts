@@ -199,6 +199,19 @@ function assetServer(
   }
 }
 
+function afterServerPage(
+  server: ReturnType<typeof assetServer>,
+  count: number,
+  update: () => void,
+) {
+  const target = server.pages.length + count
+  fetchApiMock.mockImplementation(async (url) => {
+    const reply = server.page(url)
+    if (server.pages.length === target) update()
+    return reply
+  })
+}
+
 function listedIds(list: List) {
   return toValue(list.items).map(({ id }) => id)
 }
@@ -3391,6 +3404,211 @@ describe('useAssetsQuery joined pagination', () => {
 })
 
 describe('useAssetsQuery loadNew pagination', () => {
+  async function startLargeRefresh(cursors: boolean, older: string[] = []) {
+    const rows = ['known', ...older].map((id, i) => dated(id, -i))
+    assetServer(rows, { cap: 1, cursors })
+    const { list } = await openList({})
+    const burst = Array.from({ length: 1001 }, (_, i) =>
+      dated(`new-${i}`, 1001 - i),
+    )
+    rows.unshift(...burst)
+    fetchApiMock.mockClear()
+
+    await list.loadNew()
+
+    expect(fetchApiMock.mock.calls.length).toBeLessThanOrEqual(1000)
+    expect(toValue(list.isComplete)).toBe(false)
+    expect(toValue(list.hasMore)).toBe(true)
+    fetchApiMock.mockClear()
+    return { list, rows, burst }
+  }
+
+  it.for([
+    { cursors: false, older: ['old'] },
+    { cursors: true, older: [] },
+  ])(
+    'resumes a burst beyond the page limit without losing the middle, cursors=$cursors',
+    async ({ cursors, older }) => {
+      const { list, rows, burst } = await startLargeRefresh(cursors, older)
+
+      await list.loadNew()
+
+      expect(listedIds(list)).toEqual([...burst.map(({ id }) => id), 'known'])
+      expect(fetchApiMock.mock.calls.length).toBeLessThan(1000)
+      expect(toValue(list.isComplete)).toBe(older.length === 0)
+      expect(toValue(list.hasMore)).toBe(older.length > 0)
+      expect(await finishPages(list)).toEqual(rows.map(({ id }) => id))
+    },
+  )
+
+  it('keeps the middle when another arrival shifts the saved offset between refreshes', async () => {
+    const { list, rows } = await startLargeRefresh(false)
+    rows.unshift(dated('latest', 1002))
+
+    await list.loadNew()
+    await list.loadNew()
+
+    expect(await finishPages(list)).toEqual(rows.map(({ id }) => id))
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('case-004 stays incomplete when an insertion repeats the last offset page of a large refresh', async () => {
+    const rows = [dated('A', 0)]
+    const server = assetServer(rows, { cap: 1, cursors: false })
+    const { list } = await openList({})
+    const burst = Array.from({ length: 1001 }, (_, i) =>
+      dated(`new-${i}`, 1001 - i),
+    )
+    rows.unshift(...burst)
+    fetchApiMock.mockClear()
+    afterServerPage(server, 999, () => rows.unshift(dated('latest', 1002)))
+
+    await list.loadNew()
+
+    expect(fetchApiMock).toHaveBeenCalledTimes(1000)
+    expect.soft(toValue(list.isComplete)).toBe(false)
+    await list.loadNew()
+    await list.loadNew()
+
+    expect(await finishPages(list)).toEqual([
+      'latest',
+      ...burst.map(({ id }) => id),
+      'A',
+    ])
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('case-006 stops requesting an invalid continuation of a large refresh', async () => {
+    const { list } = await startLargeRefresh(false, ['old'])
+    fetchApiMock.mockImplementation(async () => Response.json({ assets: [] }))
+
+    await expect(list.loadMore()).resolves.toBe(false)
+    expect.soft(toValue(list.hasMore)).toBe(false)
+    await expect(list.loadMore()).resolves.toBe(false)
+
+    expect(fetchApiMock).toHaveBeenCalledOnce()
+    expect(toValue(list.hasMore)).toBe(false)
+    expect(toValue(list.isComplete)).toBe(false)
+  })
+
+  it('case-008 retains skipped rows when an insertion shifts the offset during a head check', async () => {
+    const rows = [dated('A', 1)]
+    const server = assetServer(rows, { cap: 1, cursors: false })
+    const { list } = await openList({})
+    rows.unshift(dated('C', 3), dated('B', 2))
+    afterServerPage(server, 1, () => rows.unshift(dated('D', 4)))
+
+    await list.loadNew()
+    await list.loadNew()
+    await list.loadNew()
+
+    expect(await finishPages(list)).toEqual(['D', 'C', 'B', 'A'])
+  })
+
+  it('case-010 recovers the old tail on a head check after a malformed continuation', async () => {
+    const { list, rows } = await startLargeRefresh(false, ['old'])
+    fetchApiMock.mockResolvedValueOnce(Response.json({ assets: [] }))
+
+    await expect(list.loadMore()).resolves.toBe(false)
+    expect.soft(toValue(list.hasMore)).toBe(false)
+    expect(toValue(list.isComplete)).toBe(false)
+    await expect.soft(list.loadMore()).resolves.toBe(false)
+    expect.soft(fetchApiMock).toHaveBeenCalledOnce()
+    await list.loadNew()
+    await list.loadMore()
+
+    expect(listedIds(list)).toEqual(rows.map(({ id }) => id))
+    expect(toValue(list.isComplete)).toBe(true)
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it.for([
+    { scenario: 'case-015', known: 'A', added: ['D', 'C', 'B'], repeatAt: 2 },
+    {
+      scenario: 'case-016',
+      known: 'known',
+      added: Array.from({ length: 1001 }, (_, i) => `new-${i}`),
+      repeatAt: 1000,
+    },
+  ])(
+    '$scenario recovers the missing rows when page $repeatAt repeats a cursor with a new ID',
+    async ({ known, added, repeatAt }) => {
+      const rows = [dated(known, 0)]
+      const server = assetServer(rows, { cap: 1 })
+      const { list } = await openList({ limit: 1 })
+      rows.unshift(...added.map((id, i) => dated(id, added.length - i)))
+      fetchApiMock.mockClear()
+      afterServerPage(server, repeatAt - 1, () => {
+        fetchApiMock.mockResolvedValueOnce(
+          response([added[repeatAt - 1]], {
+            hasMore: true,
+            nextCursor: server.issued.at(-1),
+          }),
+        )
+      })
+
+      await list.loadNew()
+
+      expect(fetchApiMock.mock.calls.length).toBeGreaterThanOrEqual(repeatAt)
+      expect(fetchApiMock.mock.calls.length).toBeLessThanOrEqual(1000)
+      expect.soft(toValue(list.isComplete)).toBe(false)
+      await list.loadNew()
+      await list.loadNew()
+
+      expect(await finishPages(list)).toEqual([...added, known])
+      expect(toValue(list.hasMore)).toBe(false)
+    },
+  )
+
+  it('case-018 recovers a row skipped by a page that repeats the previous cursor', async () => {
+    const rows = [dated('A', 0)]
+    const server = assetServer(rows, { cap: 1 })
+    const { list } = await openList({ limit: 1 })
+    const b = dated('B', 1)
+    rows.unshift(dated('D', 3), dated('C', 2), b)
+    afterServerPage(server, 1, () => {
+      fetchApiMock.mockResolvedValueOnce(
+        Response.json({
+          assets: [b],
+          has_more: true,
+          total: 4,
+          next_cursor: server.issued.at(-1),
+        } satisfies AssetResponse),
+      )
+    })
+
+    await list.loadNew()
+    expect(toValue(list.isComplete)).toBe(false)
+    await list.loadNew()
+    await list.loadNew()
+
+    expect(await finishPages(list)).toEqual(['D', 'C', 'B', 'A'])
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('case-020 recovers a gap left by a deletion just before the refresh page limit', async () => {
+    const rows = [dated('A', 0)]
+    const server = assetServer(rows, { cap: 1, cursors: false })
+    const { list } = await openList({ limit: 1 })
+    const burst = Array.from({ length: 1001 }, (_, i) =>
+      dated(`new-${i}`, 1001 - i),
+    )
+    rows.unshift(...burst)
+    afterServerPage(server, 999, () => rows.splice(1, 1))
+
+    await list.loadNew()
+    expect(toValue(list.isComplete)).toBe(false)
+    await list.loadNew()
+    const gapRemains = !listedIds(list).includes('new-999')
+    expect.soft(gapRemains && toValue(list.isComplete)).toBe(false)
+    await list.loadNew()
+
+    const listed = new Set(listedIds(list))
+    expect(rows.filter(({ id }) => !listed.has(id))).toEqual([])
+    expect(toValue(list.isComplete)).toBe(true)
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
   it('keeps ordinary offset pages aligned after new rows arrive without a cursor', async () => {
     const rows = [dated('old', 1), dated('known', 2), dated('top', 3)]
     assetServer(rows, { cap: 2, cursors: false })
@@ -3529,6 +3747,187 @@ describe('useAssetsQuery loadNew pagination', () => {
 })
 
 describe('useAssetsQuery loadMore pagination', () => {
+  async function shiftedOffsetFeed() {
+    const rows = [dated('C', 3), dated('B', 2), dated('A', 1)]
+    const server = assetServer(rows, { cap: 2, cursors: false })
+    const { list } = await openList({ limit: 2 })
+    expect(listedIds(list)).toEqual(['C', 'B'])
+    rows.unshift(dated('E', 5), dated('D', 4))
+    return { list, rows, server }
+  }
+
+  it('scrolls past a full offset page of duplicates after insertions', async () => {
+    const { list } = await shiftedOffsetFeed()
+
+    expect((await finishPages(list)).slice(-3)).toEqual(['C', 'B', 'A'])
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('keeps the tail reachable after a duplicate offset page and a head check', async () => {
+    const { list } = await shiftedOffsetFeed()
+
+    await list.loadMore()
+    await list.loadNew()
+
+    expect(await finishPages(list)).toEqual(['E', 'D', 'C', 'B', 'A'])
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('stops repeated offset pages without claiming the list is complete', async () => {
+    const maxRequests = 1001
+    fetchApiMock.mockImplementation(async () =>
+      response(['C', 'B'], {
+        hasMore: fetchApiMock.mock.calls.length <= maxRequests,
+      }),
+    )
+    const { list } = await openList({ limit: 2 })
+
+    expect(await finishPages(list, false)).toEqual(['C', 'B'])
+    expect(toValue(list.hasMore)).toBe(false)
+    await expect(list.loadMore()).resolves.toBe(false)
+    expect(fetchApiMock.mock.calls.length).toBeLessThanOrEqual(maxRequests)
+  })
+
+  it('case-005 reaches the tail when a repeated cursor boundary falls back to a shifted offset', async () => {
+    const rows = [dated('B', 2), dated('A', 1)]
+    assetServer(rows, { cap: 1, cursors: 'first', overlap: true })
+    const { list } = await openList({ limit: 1 })
+    expect(listedIds(list)).toEqual(['B'])
+    rows.unshift(dated('C', 3))
+
+    await list.loadMore()
+    await list.loadNew()
+    await list.loadMore()
+
+    expect(listedIds(list)).toEqual(['C', 'B', 'A'])
+    expect(toValue(list.isComplete)).toBe(true)
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('case-007 resumes paging after the rows that shifted the offset disappear', async () => {
+    const { list, rows, server } = await shiftedOffsetFeed()
+    afterServerPage(server, 1, () => rows.splice(0, 2))
+
+    await list.loadMore()
+    rows.unshift(dated('G', 7), dated('F', 6))
+    await list.loadNew()
+    await list.loadMore()
+
+    expect(listedIds(list)).toEqual(['G', 'F', 'C', 'B', 'A'])
+    expect(toValue(list.isComplete)).toBe(true)
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('case-009 resumes paging after a duplicate offset page and a stale head', async () => {
+    const { list, server } = await shiftedOffsetFeed()
+    fetchApiMock
+      .mockImplementationOnce(async (url) => server.page(url))
+      .mockResolvedValueOnce(response(['C', 'B'], { hasMore: true }))
+
+    await list.loadMore()
+    await list.loadNew()
+    await list.loadMore()
+
+    expect(listedIds(list)).toEqual(['E', 'D', 'C', 'B', 'A'])
+    expect(toValue(list.isComplete)).toBe(true)
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('case-011 keeps server order when insertions shift the offset by two pages', async () => {
+    const { list, rows } = await shiftedOffsetFeed()
+    rows.unshift(dated('G', 7), dated('F', 6))
+
+    await list.loadMore()
+    await list.loadMore()
+    await list.loadNew()
+
+    expect(await finishPages(list)).toEqual(['G', 'F', 'E', 'D', 'C', 'B', 'A'])
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('case-012 preserves the order of surviving rows when the new head disappears mid-scan', async () => {
+    const { list, rows, server } = await shiftedOffsetFeed()
+    afterServerPage(server, 2, () => rows.splice(0, 2))
+
+    await list.loadMore()
+    rows.unshift(dated('G', 7), dated('F', 6))
+    await list.loadNew()
+    await list.loadMore()
+    await list.loadNew()
+
+    const survivors = ['C', 'B', 'A']
+    expect(listedIds(list).filter((id) => survivors.includes(id))).toEqual(
+      survivors,
+    )
+    expect(toValue(list.isComplete)).toBe(true)
+  })
+
+  it('case-013 keeps the tail in order after the disappearing head is invalidated', async () => {
+    const { list, rows, server } = await shiftedOffsetFeed()
+    afterServerPage(server, 2, () => rows.splice(0, 2))
+
+    await list.loadMore()
+    await list.invalidate(['E', 'D'])
+    rows.unshift(dated('G', 7), dated('F', 6))
+    await list.loadNew()
+    await list.loadMore()
+    await list.loadNew()
+
+    expect(listedIds(list)).toEqual(['G', 'F', 'C', 'B', 'A'])
+    expect(toValue(list.isComplete)).toBe(true)
+  })
+
+  it('case-014 preserves order when a repeating cursor falls back to an offset after insertions', async () => {
+    const rows = [dated('B', 2), dated('A', 1)]
+    assetServer(rows, { cap: 1, cursors: true, overlap: true })
+    const { list } = await openList({ limit: 1 })
+    rows.unshift(dated('D', 4), dated('C', 3))
+
+    await list.loadMore()
+    await list.loadNew()
+    await list.loadMore()
+    await list.loadNew()
+
+    expect(listedIds(list)).toEqual(['D', 'C', 'B', 'A'])
+    expect(toValue(list.isComplete)).toBe(true)
+  })
+
+  it('case-017 recovers the skipped row after part of the new head is deleted', async () => {
+    const { list, rows, server } = await shiftedOffsetFeed()
+    rows.unshift(dated('F', 6))
+    afterServerPage(server, 2, () => rows.splice(1, 1))
+
+    await list.loadMore()
+    await list.invalidate(['E'])
+    rows.unshift(dated('G', 7))
+    await list.loadNew()
+    await list.loadMore()
+    await list.loadNew()
+
+    expect(await finishPages(list)).toEqual(['G', 'F', 'D', 'C', 'B', 'A'])
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
+  it('case-019 reaches the original tail after the new head is replaced mid-scan', async () => {
+    const { list, rows, server } = await shiftedOffsetFeed()
+    afterServerPage(server, 2, () =>
+      rows.splice(0, 2, dated('G', 7), dated('F', 6)),
+    )
+
+    await list.loadMore()
+    await list.loadNew()
+    await list.loadMore()
+    await list.loadNew()
+    await list.loadMore()
+
+    const survivors = ['C', 'B', 'A']
+    expect(listedIds(list).filter((id) => survivors.includes(id))).toEqual(
+      survivors,
+    )
+    expect(toValue(list.isComplete)).toBe(true)
+    expect(toValue(list.hasMore)).toBe(false)
+  })
+
   it('deduplicates overlapping pages and reports successful progress', async () => {
     const list = await createList('load-more', ['newest', 'overlap'], {
       hasMore: true,

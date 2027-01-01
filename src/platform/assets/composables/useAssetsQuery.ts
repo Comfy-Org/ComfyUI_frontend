@@ -49,6 +49,7 @@ type Position = {
   after?: string
   offset: number
   seen: Set<string>
+  overlap?: boolean
   window?: { count: number; limit: number }
 }
 
@@ -58,7 +59,12 @@ type Pagination = 'more' | 'complete' | 'recheck' | 'limited' | 'stopped'
 interface ListState {
   items: AssetItem[]
   pagination: Pagination
-  autoLoad?: 'retry' | 'paused'
+  pendingHead?: {
+    head: Position
+    additions: AssetItem[]
+    preview?: AssetItem[]
+  }
+  autoLoad?: 'retry' | 'paused' | 'stopped'
 }
 
 interface PageRequests {
@@ -66,6 +72,10 @@ interface PageRequests {
   controller: AbortController
   ready?: Promise<void>
   loading?: Promise<boolean>
+}
+
+function anyAborted(...signals: AbortSignal[]) {
+  return signals.some((signal) => signal.aborted)
 }
 
 function pageParams({ after, offset }: Position, limit: number) {
@@ -89,11 +99,19 @@ function assetsQueryInternal(
     params.offset !== undefined
   const state = ref<ListState>({ items: [], pagination: 'more' })
   const items = computed(() => state.value.items)
-  const isComplete = computed(() => state.value.pagination === 'complete')
+  const visibleItems = computed(() => {
+    const { items, pendingHead } = state.value
+    return pendingHead?.preview ? [...pendingHead.preview, ...items] : items
+  })
+  const isComplete = computed(() => {
+    const { pagination, pendingHead, autoLoad } = state.value
+    return pagination === 'complete' && !pendingHead && autoLoad !== 'stopped'
+  })
   const backingOff = ref(false)
   const canPage = computed(() => {
-    const { pagination } = state.value
-    return pagination === 'more' || pagination === 'recheck'
+    const { pagination, pendingHead, autoLoad } = state.value
+    if (autoLoad === 'stopped') return false
+    return !!pendingHead || pagination === 'more' || pagination === 'recheck'
   })
   const hasMore = computed(
     () =>
@@ -148,6 +166,10 @@ function assetsQueryInternal(
     position.after = page.next_cursor
     position.offset += added
     if (!page.has_more || !page.assets.length) return false
+    if (!requiresRangeCheck) {
+      if (!added && position.overlap) return false
+      position.overlap = !added
+    }
     return position.after !== undefined
       ? !position.seen.has(position.after)
       : params.after === undefined && added > 0
@@ -172,6 +194,12 @@ function assetsQueryInternal(
     state.value = { ...state.value, pagination }
   }
 
+  function stopPaging() {
+    if (requiresRangeCheck) setPagination('stopped')
+    else state.value = { ...state.value, autoLoad: 'stopped' }
+    return false
+  }
+
   async function readPage(
     position: Position,
     limit: number,
@@ -192,14 +220,16 @@ function assetsQueryInternal(
       (page.next_cursor === position.after || page.next_cursor === undefined)
     )
       return doQuery({ offset: position.offset, limit }, signal, kind)
-    if (limit === 1) return doQuery(pageParams(position, 2), signal, kind)
+    if (limit === 1 && (requiresRangeCheck || page.next_cursor !== undefined))
+      return doQuery(pageParams(position, 2), signal, kind)
     return page
   }
 
   async function doLoadMore(signal: AbortSignal) {
     const first = firstPage
-    if ((!first && !canPage.value) || signal.aborted || backingOff.value)
-      return false
+    const blocked = signal.aborted || backingOff.value
+    if (blocked || (!first && !canPage.value)) return false
+    if (state.value.pendingHead) return prependNew(signal, 'page')
     const active = project.signal
     if (!next) return refreshRange(signal, 'page')
     const position = next
@@ -224,12 +254,43 @@ function assetsQueryInternal(
       setPagination('limited')
       return false
     }
+    const last = page.assets.at(-1)
+    if (
+      params.after === undefined &&
+      (page.byOffset || page.next_cursor === undefined) &&
+      page.has_more &&
+      last
+    ) {
+      if (ids.has(last.id))
+        return requiresRangeCheck
+          ? refreshRange(signal, 'page')
+          : prependNew(signal, 'page')
+      const boundary = items.value.at(-1)
+      const firstRow = page.assets[0]
+      if (!requiresRangeCheck && boundary && !ids.has(firstRow.id)) {
+        const order =
+          Date.parse(firstRow.created_at) - Date.parse(boundary.created_at)
+        if (order > 0) return prependNew(signal, 'page')
+        if (order === 0) {
+          const check = await doQuery(
+            { offset: position.offset - 1, limit: 1 },
+            signal,
+            'page',
+          )
+          if (!check || anyAborted(signal) || position !== next) return false
+          if (check.assets[0]?.id !== boundary.id)
+            return prependNew(signal, 'page')
+        }
+      }
+    }
     const additions = page.assets.filter(({ id }) => {
       if (ids.has(id) || deleted.has(id)) return false
       ids.add(id)
       return true
     })
     const more = advance(position, page, additions.length, limit)
+    if (!requiresRangeCheck && page.has_more && !more && !additions.length)
+      return stopPaging()
     publish(position, page, more, [...(prefix ?? items.value), ...additions])
     return !window || more || additions.length > window.count
   }
@@ -267,40 +328,95 @@ function assetsQueryInternal(
     return requests.loading
   }
 
-  async function prependNew(signal: AbortSignal) {
+  async function prependNew(signal: AbortSignal, kind: 'page' | 'refresh') {
+    ordinaryPage = undefined
+    const boundary = items.value[0]
+    const newest = Date.parse(boundary.created_at)
     const known = new Set(items.value.map(({ id }) => id))
     const additions = new Map<string, AssetItem>()
-    const head = start()
-    let reachedKnownOrEnd = false
+    let pending = state.value.pendingHead
+    const pendingStart = pending?.additions[0]?.id
+    const recovering = kind === 'page' && !pending
+    let anchor: string | undefined
+    let head = start()
     for (let i = 0; i < MAX_PAGES; i++) {
+      const limit = i ? pageSize : 10
       const page = await readPage(
-        head,
-        i ? pageSize : 10,
+        anchor === undefined ? head : { ...head, offset: head.offset - 1 },
+        anchor === undefined ? limit : Math.min(MAX_PAGE_SIZE, limit + 1),
         additions,
         signal,
-        'refresh',
+        kind,
       )
-      if (!page || signal.aborted) return
+      if (!page || signal.aborted) return false
+      if (anchor !== undefined) {
+        const matches = page.assets[0]?.id === anchor
+        anchor = undefined
+        if (!matches) {
+          if (recovering || i + 1 === MAX_PAGES) return stopPaging()
+          additions.clear()
+          head = start()
+          continue
+        }
+        if (page.assets.length === 1 && page.has_more && i + 1 < MAX_PAGES)
+          continue
+      }
       const before = additions.size
-      const overlaps = page.assets.some((asset) => {
-        if (known.has(asset.id)) return true
+      const overlap = page.assets.find((asset) => {
+        if (
+          known.has(asset.id) ||
+          (pending && asset.id === pendingStart) ||
+          Date.parse(asset.created_at) < newest
+        )
+          return true
         additions.set(asset.id, asset)
         return false
       })
-      reachedKnownOrEnd = overlaps || !page.has_more
-      if (reachedKnownOrEnd || !advance(head, page, additions.size - before))
+      let advanced = true
+      if (pending && overlap && overlap.id === pendingStart) {
+        for (const asset of pending.additions) additions.set(asset.id, asset)
+        head = {
+          ...pending.head,
+          offset: additions.size,
+          seen: new Set(pending.head.seen),
+        }
+        if (head.after === undefined) anchor = pending.additions.at(-1)?.id
+        pending = undefined
+      } else if (overlap?.id === boundary.id) {
         break
+      } else if (overlap || (!page.has_more && page.byOffset)) {
+        return stopPaging()
+      } else {
+        advanced = advance(head, page, additions.size - before)
+        if (recovering && head.after === undefined && page.assets.length > 1)
+          anchor = page.assets.at(-1)?.id
+      }
+      if (!advanced || i + 1 === MAX_PAGES) {
+        if (!additions.size) return stopPaging()
+        const rows = [...additions.values()]
+        const hasCursor = advanced && head.after !== undefined
+        state.value = {
+          ...state.value,
+          pendingHead: {
+            head: hasCursor ? head : start(),
+            additions: hasCursor ? rows : rows.slice(0, before),
+            preview: !advanced && additions.size > before ? rows : undefined,
+          },
+          autoLoad: advanced ? undefined : 'stopped',
+        }
+        return advanced
+      }
     }
-    const autoLoad = reachedKnownOrEnd ? undefined : state.value.autoLoad
-    if (!additions.size && autoLoad === state.value.autoLoad) return
+    if (!additions.size && kind === 'page' && !pending) return stopPaging()
+    if (!additions.size && !state.value.autoLoad && !pending) return false
     if (next) next.offset += additions.size
     state.value = {
       pagination: state.value.pagination,
-      autoLoad,
       items: additions.size
         ? [...additions.values(), ...items.value]
         : items.value,
     }
+    return additions.size > 0
   }
 
   async function refreshRange(signal: AbortSignal, kind: RequestKind) {
@@ -361,7 +477,7 @@ function assetsQueryInternal(
   async function update(kind: 'refresh' | 'check') {
     const active = project.signal
     const retry = generation.retry
-    while (!active.aborted && retry === generation.retry) {
+    while (!anyAborted(active) && retry === generation.retry) {
       const pending = pages
       await pending.ready
       if (active.aborted) return
@@ -390,8 +506,8 @@ function assetsQueryInternal(
             return
           }
           if (!requiresRangeCheck) {
-            if (items.value.length) return prependNew(signal)
-            await refreshRange(signal, 'refresh')
+            if (items.value.length) await prependNew(signal, 'refresh')
+            else await refreshRange(signal, 'refresh')
             return
           }
           await refreshRange(signal, kind)
@@ -403,6 +519,7 @@ function assetsQueryInternal(
 
   function applyDeletions(previous: ListState, ids?: Set<string>): ListState {
     if (!ids?.size) return previous
+    if (previous.pendingHead) previous = { ...previous, pendingHead: undefined }
     const recheck =
       previous.pagination === 'complete' || previous.pagination === 'limited'
     if (requiresRangeCheck || recheck) next = undefined
@@ -440,7 +557,7 @@ function assetsQueryInternal(
     const ready = (pending.ready ?? Promise.resolve()).then(() => {
       if (signal.aborted) return
       return enqueue(`invalidate:${version}`, async () => {
-        if (signal.aborted) return
+        if (anyAborted(signal)) return
         if (!first) {
           state.value = applyDeletions(state.value, ids)
           return
@@ -463,7 +580,7 @@ function assetsQueryInternal(
         state.value.autoLoad
       )
         state.value = { items: [], pagination: 'stopped' }
-    } else if (ids) {
+    } else {
       for (const id of ids) deletedDuringPage?.add(id)
       state.value = applyDeletions(state.value, ids)
       pending.controller.abort()
@@ -510,14 +627,14 @@ function assetsQueryInternal(
       kind === 'page' && ordinaryPage
         ? combineAbortSignals([project.signal, ordinaryPage.signal])
         : signal
-    if (signal.aborted || active.aborted) return
-    const query = encodeParams({
+    if (anyAborted(signal, active)) return
+    const query = {
       ...BASE_PARAMS,
       ...params,
       ...overrideParams,
       ...cappedTotalParams(),
-    })
-    const url = `/assets?${query}`
+    }
+    const url = `/assets?${encodeParams(query)}`
     let attempts = 0
     function send() {
       attempts++
@@ -538,17 +655,17 @@ function assetsQueryInternal(
           : send()
       resp = await awaitWithAbort(request, signal.aborted ? signal : active)
     } catch (e) {
-      if (isAbortError(e) || active.aborted || signal.aborted) return
+      if (isAbortError(e) || anyAborted(active, signal)) return
       onError('asset fetch failed', e)
       pause()
       return
     }
-    if (active.aborted) return
+    if (anyAborted(active)) return
     if (!resp.ok) {
       if (signal.aborted) return
       onError('asset request failed', resp)
       if (resp.status === 429 || resp.status >= 500) pause(resp)
-      else if (kind === 'page' && !active.aborted) setPagination('stopped')
+      else if (kind === 'page' && !active.aborted) stopPaging()
       return
     }
 
@@ -556,21 +673,21 @@ function assetsQueryInternal(
     try {
       jsonresp = await awaitWithAbort(resp.json(), active)
     } catch (e) {
-      if (isAbortError(e) || active.aborted || signal.aborted) return
+      if (isAbortError(e) || anyAborted(active, signal)) return
       onError('failed to decode asset json response', e)
       if (!(e instanceof SyntaxError)) pause()
-      else if (kind === 'page' && !active.aborted) setPagination('stopped')
+      else if (kind === 'page' && !active.aborted) stopPaging()
       return
     }
-    if (active.aborted) return
+    if (anyAborted(active)) return
     const parseResult = assetResponseSchema.safeParse(jsonresp)
     if (!parseResult.success) {
       if (signal.aborted) return
       onError('Failed to parse asset response', fromZodError(parseResult.error))
-      if (kind === 'page' && !active.aborted) setPagination('stopped')
+      if (kind === 'page' && !active.aborted) stopPaging()
       return
     }
-    return parseResult.data
+    return { ...parseResult.data, byOffset: query.after === undefined }
   }
 
   void loadMore()
@@ -580,7 +697,7 @@ function assetsQueryInternal(
     invalidate,
     isComplete,
     isLoading,
-    items,
+    items: visibleItems,
     loadMore,
     loadNew: () => update('check'),
     refresh: () => update('refresh'),
