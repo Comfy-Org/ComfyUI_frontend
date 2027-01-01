@@ -1065,6 +1065,26 @@ export type CustomDeploymentTelemetryEvent =
       }
     }
   | {
+      readonly name:
+        | typeof TelemetryEvents.FREE_DEPLOYS_PAYMENT_REFUSED
+        | typeof TelemetryEvents.FREE_DEPLOYS_MESSAGE_SHOWN
+        | typeof TelemetryEvents.FREE_DEPLOYS_MESSAGE_DISMISSED
+        | typeof TelemetryEvents.FREE_DEPLOYS_MESSAGE_CLICKED
+      readonly properties: {
+        workspace_id: string
+        offer_ref: string
+        scope: 'dev_platform' | 'shared'
+        $insert_id: string
+        surface: 'cloud_editor'
+        message: 'low_banner' | 'ended_banner' | 'run_payment'
+        reason: 'low' | 'exhausted' | 'expired'
+        stage: 'refused' | 'shown' | 'dismissed' | 'clicked'
+        destination?: 'plans' | 'top_up'
+        event_id: string
+        timestamp: string
+      }
+    }
+  | {
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_OPENED
       readonly properties: {
         readonly entry: CustomDeploymentEntry
@@ -3213,6 +3233,10 @@ export const TelemetryEvents = {
   LOCAL_MCP_DESKTOP_TOOLS_FAILED: 'app:local_mcp_desktop_tools_failed',
 
   CUSTOM_DEPLOYMENT_DIALOG_EXITED: 'platform:editor_deploy_exited',
+  FREE_DEPLOYS_PAYMENT_REFUSED: 'platform:free_deploys_payment_refused',
+  FREE_DEPLOYS_MESSAGE_SHOWN: 'platform:free_deploys_message_shown',
+  FREE_DEPLOYS_MESSAGE_DISMISSED: 'platform:free_deploys_message_dismissed',
+  FREE_DEPLOYS_MESSAGE_CLICKED: 'platform:free_deploys_message_clicked',
   CUSTOM_DEPLOYMENT_DIALOG_OPENED: 'platform:editor_deploy_opened',
   CUSTOM_DEPLOYMENT_CREATE_CLICKED: 'platform:deployment_create_clicked',
   CUSTOM_DEPLOYMENT_LINK_CLICKED: 'platform:deployment_link_clicked',
