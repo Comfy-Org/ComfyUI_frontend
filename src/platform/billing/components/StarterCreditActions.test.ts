@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -20,11 +20,6 @@ vi.mock('@/platform/billing/composables/useBillingDialogs', () => ({
 vi.mock('@/platform/billing/composables/useStarterCredit', () => ({
   recordCreditMessage: fixture.track,
 }))
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
-})
 
 it('waits for a visible tab and on-screen actions before tracking the view', async () => {
   let show = (_ratio: number) => {}

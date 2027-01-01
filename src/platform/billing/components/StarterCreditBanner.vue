@@ -109,6 +109,7 @@ onScopeDispose(() => {
 onErrorCaptured(() => {
   notice.value = undefined
   reportError(new Error('Could not display deployment credit'), {
+    surface: 'billing',
     errorType: 'error_rendering_deployment_credit',
   })
   return false
