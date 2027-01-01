@@ -22,7 +22,8 @@ describe('scanDistDirectory', () => {
   it('passes on a clean OSS build directory', () => {
     const dir = makeDistFixture({
       'index.html': '<!doctype html><html><title>ComfyUI</title></html>',
-      'assets/app-123.js': 'export const ok = true;',
+      'assets/app-123.js': 'import "./nodeReplacementStore-Tr1psYFt.js";',
+      'assets/nodeReplacementStore-Tr1psYFt.js': 'export const ok = true;',
       'assets/inter.woff2': 'font-bytes',
     })
 
@@ -81,6 +82,18 @@ describe('scanDistDirectory', () => {
       file: 'assets/chunk.js',
       content: 'fetch("https://sy-d.io/collect");',
     },
+    ...[
+      'window.syft.track("event");',
+      'window.syftc = { sourceId: "source" };',
+      'const config = { syftdata_source_id: "source" };',
+      'class SyftTelemetryProvider {}',
+      'const sdk = "https://cdn.sy-d.io/syftnext/syft.umd.js";',
+      'import "./nodeReplacementStore-Tr1psYFt.js"; window.syft.page();',
+    ].map((content) => ({
+      checkId: 'syft',
+      file: 'assets/chunk.js',
+      content,
+    })),
     {
       checkId: 'turnstile',
       file: 'assets/chunk.js',
