@@ -27,6 +27,7 @@ import { BILLING_WEB_ENV } from '@/config/env'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { buildBillingWebReturnUrl } from '@/entry/returnUrl'
 import { HANDOFF_PATH, handoffTab, isHandoffPath } from '@/handoff/handoffTab'
+import { limitOrigin, limitPath } from '@/limit/fixture'
 import {
   billingWebLivePhase,
   billingWebPhase,
@@ -76,6 +77,15 @@ const INTENT_VIEWS: Record<BillingIntent, Component> = {
 }
 
 const routes: RouteRecordRaw[] = [
+  ...(limitOrigin()
+    ? [
+        {
+          path: limitPath,
+          name: 'limit-reload',
+          component: () => import('@/views/LimitReloadView.vue'),
+        },
+      ]
+    : []),
   {
     path: APP_ENTRY_PATH,
     name: 'billing',
@@ -373,6 +383,12 @@ export function createBillingRouter(
     return authenticated || HANDOFF_PATH
   }
 
+  async function requireSession(path: string, fullPath: string) {
+    const phase = await readPhase()
+    if (path === SIGN_IN_PATH || phase === 'authenticated') return true
+    return { path: SIGN_IN_PATH, query: { returnTo: fullPath } }
+  }
+
   router.beforeEach(async (to) => {
     latestNavigation += 1
     if (to.meta.public) {
@@ -380,12 +396,13 @@ export function createBillingRouter(
       return true
     }
     if (handoffTab.value !== undefined) return guardHandoffTab(to)
-    if (to.path === APP_ENTRY_PATH) recordBillingEntry(undefined)
+    if (to.name === 'limit-reload') {
+      if (to.fullPath !== limitPath) return APP_ENTRY_PATH
+      recordBillingEntry(undefined)
+    } else if (to.path === APP_ENTRY_PATH) recordBillingEntry(undefined)
     else if (to.path !== SIGN_IN_PATH && !(await readEntry(to.fullPath)))
       return false
-    const phase = await readPhase()
-    if (to.path === SIGN_IN_PATH || phase === 'authenticated') return true
-    return { path: SIGN_IN_PATH, query: { returnTo: to.fullPath } }
+    return requireSession(to.path, to.fullPath)
   })
 
   return router
