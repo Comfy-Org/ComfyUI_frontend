@@ -1442,7 +1442,7 @@ describe('AssetsSidebarTab asset details modal', () => {
       expect(requests()).toEqual([['input', 'video']])
     })
 
-    it('shows every file of an open folder, and leaves it when a filter changes', async () => {
+    it('does not filter an open folder again, and leaves it when a filter changes', async () => {
       enableFlags('assets', 'asset_management')
       const { requests } = mockServer([folderAsset])
       const filters = useMediaAssetFilterStore()

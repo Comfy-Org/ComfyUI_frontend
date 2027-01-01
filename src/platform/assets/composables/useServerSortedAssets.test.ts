@@ -308,7 +308,7 @@ describe('useServerSortedAssets', () => {
   it('downloads the whole job of a card when nothing narrows the list', async () => {
     const assets = await listSorted('output', 'oldest')
 
-    const request = buildAssetExportRequest(assets)
+    const request = buildAssetExportRequest([...assets])
 
     expect(request.job_ids).toEqual([JOB_1, JOB_2])
     expect(request.job_asset_name_filters).toBeUndefined()

@@ -121,7 +121,7 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
 export function unflattenOutputAssets(
   flatAssets: readonly AssetItem[],
   order: 'asc' | 'desc' = 'desc',
-  hasMatchesOnly = false,
+  { hasMatchesOnly }: { hasMatchesOnly?: boolean } = {},
 ): AssetItem[] {
   const assetsByJob = new Map<string, AssetItem[]>()
   const ungrouped: AssetItem[] = []
@@ -154,7 +154,7 @@ export function unflattenOutputAssets(
         assetId: representative.id,
         outputCount: ordered.length,
         allOutputs: ordered.map(flatAssetToResultItem),
-        ...(hasMatchesOnly && { hasMatchesOnly }),
+        hasMatchesOnly,
       },
     }
   })
