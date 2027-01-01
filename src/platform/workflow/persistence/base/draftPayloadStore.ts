@@ -221,6 +221,14 @@ function isSamePayload(a: DraftPayloadV2, b: DraftPayloadV2): boolean {
   )
 }
 
+export function isConfirmedDraftPayload(
+  id: string,
+  payload: DraftPayloadV2,
+): boolean {
+  const saved = confirmed.get(id)
+  return !!saved && isSamePayload(saved, payload)
+}
+
 function applyEviction(id: string, payload: DraftPayloadV2): boolean {
   const current = mirror.get(id)
   if (

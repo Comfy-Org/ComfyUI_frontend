@@ -133,6 +133,48 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     expect(localStorage.getItem(V3_INDEX_KEY)).toContain(missing)
   })
 
+  function refuseIndexWrites() {
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation(
+      (key: string, value: string) => {
+        if (key === V3_INDEX_KEY)
+          throw new DOMException('Quota exceeded', 'QuotaExceededError')
+        realSetItem(key, value)
+      },
+    )
+  }
+
+  it('keeps an unconfirmed draft pending after index refusal', async () => {
+    const path = 'workflows/previous.json'
+    const { backend } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    const meta = { name: 'previous', isTemporary: true }
+    expect(store.saveDraft(path, '{}', meta)).toBe(true)
+    refuseIndexWrites()
+    expect(store.saveDraft(path, '{}', meta)).toBe(false)
+    await flushPromises()
+  })
+
+  it('accepts only an unchanged confirmed draft after index refusal', async () => {
+    const path = 'workflows/previous.json'
+    const { backend } = createMemoryBackend()
+    await hydrateWith(backend)
+    const store = useWorkflowDraftStoreV2()
+    const meta = { name: 'previous', isTemporary: true }
+    expect(store.saveDraft(path, '{}', meta)).toBe(true)
+    await flushPromises()
+    refuseIndexWrites()
+    expect(store.saveDraft(path, '{}', meta)).toBe(true)
+    expect(store.saveDraft(path, '{}', { ...meta, name: 'renamed' })).toBe(
+      false,
+    )
+    expect(
+      store.saveDraft(path, '{}', meta, { minUpdatedAt: Date.now() + 1000 }),
+    ).toBe(false)
+    await flushPromises()
+  })
+
   it('rolls the payload back when the index write for a save fails', async () => {
     const path = 'workflows/rollback.json'
     const { data, backend } = createMemoryBackend()

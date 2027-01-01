@@ -559,6 +559,24 @@ describe('workflowDraftStoreV2', () => {
       )
     })
 
+    it.for([1, 2])(
+      'checks the previous tab at revision %i under index quota',
+      (version) => {
+        const store = useWorkflowDraftStoreV2()
+        const path = 'workflows/previous.json'
+        const meta = { name: 'previous', isTemporary: true }
+        const initial = '{"version":1}'
+        expect(store.saveDraft(path, initial, meta)).toBe(true)
+        store.reset()
+        expect(store.getDraft(path)?.data).toBe(initial)
+        withQuotaMock((key) => key === INDEX_KEY)
+        const result = store.saveDraft(path, JSON.stringify({ version }), meta)
+        store.reset()
+        expect(store.getDraft(path)?.data).toBe(initial)
+        expect(result).toBe(version === 1)
+      },
+    )
+
     it('keeps every existing draft when a new index entry cannot be written', () => {
       const store = useWorkflowDraftStoreV2()
       saveNumberedDrafts(store, MAX_DRAFTS + 1)
