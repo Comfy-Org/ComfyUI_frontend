@@ -240,6 +240,7 @@ export function createBillingApi({
     },
     async getBillingCapabilities(
       signal?: AbortSignal,
+      onServerDate?: (date: string) => void,
     ): Promise<BillingCapabilitiesResponse> {
       const auth = await requestAuth()
       try {
@@ -247,6 +248,9 @@ export function createBillingApi({
           resolveUrl('/billing/capabilities'),
           { ...auth, timeout: 10_000, signal },
         )
+        if (onServerDate && typeof response.headers.date === 'string') {
+          onServerDate(response.headers.date)
+        }
         return response.data
       } catch (err) {
         handleAxiosError(err, 'getBillingCapabilities')

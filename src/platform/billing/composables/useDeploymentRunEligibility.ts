@@ -22,6 +22,7 @@ import { useProjectPermissions } from '@/platform/workspace/projects/useProjectP
 
 type CapabilityRead = Partial<BillingCapabilitiesResponse>
 
+const HTTP_DATE_PRECISION_MS = 1_000
 const MIN_REFRESH_DELAY_MS = 5_000
 const FALLBACK_REFRESH_DELAY_MS = 60_000
 const MAX_REFRESH_DELAY_MS = 3_600_000
@@ -37,7 +38,7 @@ function renewalDelay(remaining: number, previousShort: boolean) {
 
 function deniedOnlyForAllowance(response: CapabilityRead) {
   return pendingServerFact(
-    'BE-30471',
+    'BE-30651',
     response.capabilities?.can_run_workflows === false &&
       response.denied_reasons?.can_run_workflows === 'free_tier_exhausted' &&
       (response.payment_recovery_available === undefined ||
@@ -47,6 +48,7 @@ function deniedOnlyForAllowance(response: CapabilityRead) {
 
 function remainingValidity(
   response: CapabilityRead,
+  now: number,
   userId: string,
   workspaceId: string,
   deploymentId: string,
@@ -55,7 +57,7 @@ function remainingValidity(
     response.resolved_for?.user_id !== userId ||
     response.resolved_for.workspace_id !== workspaceId ||
     !pendingServerFact(
-      'BE-30471',
+      'BE-30651',
       'runnable_deployment_id' in response &&
         response.runnable_deployment_id === deploymentId &&
         deniedOnlyForAllowance(response),
@@ -64,7 +66,7 @@ function remainingValidity(
   ) {
     return 0
   }
-  return Date.parse(response.expires_at) - Date.now()
+  return Date.parse(response.expires_at) - now
 }
 
 function isTransientFailure(error: unknown) {
@@ -74,6 +76,19 @@ function isTransientFailure(error: unknown) {
   )
 }
 
+async function readTimedCapabilities(signal: AbortSignal) {
+  const startedAt = performance.now()
+  let serverDate = Number.NaN
+  const response = await billingApi.getBillingCapabilities(signal, (date) => {
+    serverDate = Date.parse(date)
+  })
+  const elapsed = performance.now() - startedAt
+  const now = Number.isFinite(serverDate)
+    ? serverDate + HTTP_DATE_PRECISION_MS + elapsed
+    : Date.now()
+  return { response, now }
+}
+
 function createCapabilityReader() {
   let failureReported = false
   return async (signal: AbortSignal) => {
@@ -81,7 +96,7 @@ function createCapabilityReader() {
     const canceled = () => signal.aborted
     if (canceled()) return
     try {
-      const response = await billingApi.getBillingCapabilities(signal)
+      const response = await readTimedCapabilities(signal)
       if (canceled()) return
       failureReported = false
       return response
@@ -166,7 +181,7 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
 
   const eligible = computed<boolean>(() =>
     pendingServerFact(
-      'BE-30471',
+      'BE-30651',
       flags.customDeploymentsEditorEnabled &&
         allowanceExhausted() &&
         runWorkflowsDenial.value === 'free_tier_exhausted' &&
@@ -211,21 +226,22 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
           return
         }
         resumeRefresh = undefined
-        const response = await readCapabilities(controller.signal)
+        const snapshot = await readCapabilities(controller.signal)
         if (controller.signal.aborted) return
-        if (response === 'retry' && canRetry) {
+        if (snapshot === 'retry' && canRetry) {
           timer = setTimeout(() => void update(false), MIN_REFRESH_DELAY_MS)
           return
         }
         checking.value = false
-        if (response === 'retry') return
+        if (snapshot === 'retry') return
         clearTimeout(expiry)
-        if (!response) {
+        if (!snapshot) {
           allowed.value = false
           return
         }
         const remaining = remainingValidity(
-          response,
+          snapshot.response,
+          snapshot.now,
           userId,
           workspaceId,
           deploymentId,

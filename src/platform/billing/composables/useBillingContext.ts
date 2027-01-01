@@ -185,7 +185,7 @@ function useBillingContextInternal(): BillingContext {
     isCloud && import.meta.env.VITE_DEPLOYMENT_RUN_ELIGIBILITY === 'true'
       ? useDeploymentRunEligibility(() =>
           pendingServerFact(
-            'BE-30471',
+            'BE-30651',
             isInitialized.value &&
               isFreeTier.value &&
               canAccessSubscriptionFeatures.value &&
@@ -206,7 +206,7 @@ function useBillingContextInternal(): BillingContext {
 
   const showsSubscribeToRunPrompt = computed<boolean>(() =>
     pendingServerFact(
-      'BE-30471',
+      'BE-30651',
       isInitialized.value &&
         !canRunWorkflows.value &&
         !deploymentRun?.allowed.value,

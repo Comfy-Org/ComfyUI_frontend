@@ -1,4 +1,5 @@
 import type { WebSession } from '@comfyorg/account-core/webSession'
+import { createBillingApi } from '@comfyorg/billing-core'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -417,6 +418,39 @@ describe('Run on a Free deployment', () => {
     await vi.advanceTimersByTimeAsync(4_000)
     expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
   })
+
+  it.for([-60_000, 60_000])(
+    'uses server time for the grant when the device clock is off by %i ms',
+    async (skew) => {
+      const serverTime = new Date('2027-01-01T00:00:00Z')
+      vi.setSystemTime(serverTime.getTime() + skew)
+      const client = axios.create({
+        adapter: async (config) => ({
+          data: { ...answer(), expires_at: '2027-01-01T00:00:30Z' },
+          status: 200,
+          statusText: 'OK',
+          headers: { date: serverTime.toUTCString() },
+          config,
+        }),
+      })
+      const api = createBillingApi({
+        client,
+        requestAuth: async () => ({}),
+        resolveUrl: (route) => route,
+        handleError: (error) => {
+          throw error
+        },
+        trackBillingEvent: vi.fn(),
+      })
+      read.mockImplementationOnce(api.getBillingCapabilities)
+      const billing = await start()
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+
+      deferRead()
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    },
+  )
 
   it('rechecks on focus when the clock has passed expiry before the timer fires', async () => {
     const billing = await start()
