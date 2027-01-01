@@ -215,6 +215,27 @@ describe('clipboard ID allocation', () => {
     expect(onAction).toHaveBeenCalledOnce()
   })
 
+  it('does not broadcast to a pasted node that removes itself in onAdded', () => {
+    const nodeType = 'test/clipboard-add-self-removal'
+    const onAction = vi.fn()
+    class SelfRemovingNode extends LGraphNode {
+      override onAdded(graph: LGraph) {
+        this.onAction = onAction
+        graph.remove(this)
+      }
+    }
+    LiteGraph.registerNodeType(nodeType, SelfRemovingNode)
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    vi.spyOn(canvas, 'checkPanels').mockReturnValue()
+    rootGraph.onNodeAdded = () =>
+      rootGraph.sendEventToAllNodes('onAction', ['added', {}])
+
+    canvas._deserializeItems({ nodes: [createSerializedNode(1, nodeType)] }, {})
+
+    expect(onAction).not.toHaveBeenCalled()
+  })
+
   it('preserves advisory model properties through a cached copy and paste', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
