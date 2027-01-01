@@ -1333,7 +1333,9 @@ export class LGraph
     if (this.config.align_to_grid) node.alignToGrid()
 
     if (opts.deferComputeOrder) {
-      this._nodes_in_order = [...this._nodes_in_order, node]
+      if (!this._nodes_in_order.includes(node)) {
+        this._nodes_in_order = [...this._nodes_in_order, node]
+      }
     } else if (!shouldSkipComputeOrder) {
       this.updateExecutionOrder()
     }

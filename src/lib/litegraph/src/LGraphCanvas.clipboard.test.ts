@@ -195,6 +195,26 @@ describe('clipboard ID allocation', () => {
     expect(received).toEqual([[first], [first, second]])
   })
 
+  it('broadcasts once to a pasted node whose onAdded rebuilds the order', () => {
+    const nodeType = 'test/clipboard-add-rebuild'
+    const onAction = vi.fn()
+    class OrderRebuildingNode extends LGraphNode {
+      override onAdded(graph: LGraph) {
+        this.onAction = onAction
+        graph.updateExecutionOrder()
+      }
+    }
+    LiteGraph.registerNodeType(nodeType, OrderRebuildingNode)
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    rootGraph.onNodeAdded = () =>
+      rootGraph.sendEventToAllNodes('onAction', ['added', {}])
+
+    canvas._deserializeItems({ nodes: [createSerializedNode(1, nodeType)] }, {})
+
+    expect(onAction).toHaveBeenCalledOnce()
+  })
+
   it('preserves advisory model properties through a cached copy and paste', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
