@@ -45,6 +45,7 @@ const defaultFlags: FeatureFlags = {
   memberCreditLimitsEnabled: false,
   workspaceBudgetsHardCapsEnabled: false,
   billingNewUxEnabled: false,
+  deploymentEndedCreditBanner: false,
   billingAutoTopUpAtCheckoutEnabled: false,
   billingAddressCorrectionEnabled: false,
   taxExemptionUploadEnabled: false,
