@@ -31,6 +31,7 @@ import {
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { connectPlatformFrame } from '@/platform/workspace/platformFrame/platformFrameBridge'
 import {
+  buildingName,
   advanceBuild,
   followingListed,
   forgetBuild,
@@ -123,6 +124,14 @@ interface PlatformFrameSession {
   shownStep?: 'models'
 }
 
+interface BuildStarterCredit {
+  userId: string
+  workspaceId: string
+  offer: unknown
+  refusedDeployment: string | null
+  isCurrent: () => boolean
+}
+
 function workflowRequest(
   request: PlatformFrameRequest,
 ): Pick<PlatformFrameSession, 'request' | 'workflow'> {
@@ -150,6 +159,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const isUnanswered = ref(false)
   const build = shallowRef<FollowedBuild | null>(null)
   const contentHeight = ref<number | null>(null)
+  const starterCredit = shallowRef<BuildStarterCredit | null>(null)
   const isLimitShown = ref(false)
   const isSignedOut = ref(false)
   const isHidden = ref(false)
@@ -1139,6 +1149,33 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     dismiss()
   }
 
+  function takeStarterCredit({
+    releaseId,
+    offer,
+  }: Extract<FrameMessage, { type: 'starter-credit' }>) {
+    const owner = session.value?.owner
+    if (!owner?.accountId || !owner.workspaceId) return
+    const current = build.value
+    const refused =
+      current?.releaseId === releaseId && current.stage === 'failed'
+        ? current
+        : null
+    starterCredit.value = {
+      userId: owner.accountId,
+      workspaceId: owner.workspaceId,
+      offer,
+      refusedDeployment:
+        refused &&
+        (buildingName(refused) || t('deploymentSwitcher.newDeploymentName')),
+      isCurrent: () => isStillOwner(owner),
+    }
+  }
+
+  function dismissRefused() {
+    if (buildNotice !== undefined) useToast().dismiss(buildNotice)
+    dismiss()
+  }
+
   function take(message: FrameMessage) {
     if (message.type === 'builder-state') {
       builderState = message
@@ -1152,6 +1189,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     else if (message.type === 'build-started') startBuild(message)
     else if (message.type === 'dismiss') takeDismiss()
     else if (message.type === 'escape') takeEscape()
+    else if (message.type === 'starter-credit') takeStarterCredit(message)
     else follow(message)
   }
 
@@ -1196,6 +1234,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
 
   return {
     session,
+    starterCredit,
     contentHeight,
     isLimitShown,
     isSignedOut,
@@ -1214,6 +1253,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     reveal,
     reportBuilderExit,
     dismiss,
+    dismissRefused,
     close,
   }
 })

@@ -4,8 +4,11 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { getActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
+import type { EffectScope } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useBuildStarterCredit } from '@/composables/useBuildStarterCredit'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
@@ -24,6 +27,7 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useDialogStore } from '@/stores/dialogStore'
 
 import {
   KEPT_BUILD_KEY,
@@ -927,6 +931,170 @@ describe('following a build after the dialog closes', () => {
       stage: 'building',
     })
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
+  })
+
+  describe('starter credit', () => {
+    const offer = {
+      workspace_id: 'ws-1',
+      offer_ref: 'offer',
+      scope: 'dev_platform',
+      state: 'active',
+      amount_cents: 1000,
+      remaining_cents: 1000,
+      expires_at: '2099-01-16T12:00:00Z',
+    }
+
+    function credit(over: Record<string, unknown> = {}) {
+      return {
+        type: 'starter-credit',
+        releaseId: 'r-2',
+        offer: { ...offer, ...over },
+      }
+    }
+
+    function shown() {
+      return vi
+        .mocked(useDialogStore().showDialog)
+        .mock.calls.map(([dialog]) => dialog)
+    }
+
+    let scope: EffectScope
+
+    beforeEach(() => {
+      vi.spyOn(useDialogStore(), 'showDialog').mockReturnValue(fromPartial({}))
+      scope = effectScope()
+      scope.run(useBuildStarterCredit)
+    })
+
+    afterEach(() => scope.stop())
+
+    it('says the credit was received once, and leaves the build alone', () => {
+      const { store, frame } = startBuild()
+
+      receive(credit(), frame)
+
+      expect(shown()).toEqual([
+        expect.objectContaining({
+          key: 'starter-credit-received',
+          props: expect.objectContaining({
+            notice: expect.objectContaining({
+              offer,
+              message: 'build_confirmation',
+            }),
+          }),
+        }),
+      ])
+      expect(store.build?.stage).toBe('building')
+      expect(store.isHidden).toBe(false)
+
+      shown()[0].dialogComponentProps?.onClose?.()
+      receive(credit(), frame)
+
+      expect(shown()).toHaveLength(1)
+    })
+
+    it('says it again when the owner changed before anyone read it', () => {
+      const { frame } = startBuild()
+      receive(credit(), frame)
+      const [dialog] = shown()
+      const team = useTeamWorkspaceStore()
+      const workspace = team.activeWorkspaceId
+
+      Object.assign(team, { activeWorkspaceId: 'ws-2' })
+      dialog.dialogComponentProps?.onClose?.()
+      Object.assign(team, { activeWorkspaceId: workspace })
+      const next = startBuild()
+      receive(credit(), next.frame)
+
+      expect(shown()).toHaveLength(2)
+    })
+
+    it('waits for the refusal before saying a build was not deployed', () => {
+      const { store, frame } = startBuild()
+
+      receive(credit({ state: 'exhausted', remaining_cents: 0 }), frame)
+
+      expect(shown()).toEqual([])
+      expect(store.build?.stage).toBe('building')
+      expect(toastTitles()).toEqual(['Building portrait-upscale'])
+    })
+
+    it.for(['expired', 'exhausted'])(
+      'replaces the refused deployment with the %s credit dialog',
+      (state) => {
+        const { store, frame } = startBuild()
+        receive(
+          {
+            type: 'deploy-failed',
+            releaseId: 'r-2',
+            deploymentId: 'dep-1',
+            reason: 'Payment required',
+          },
+          frame,
+        )
+        expect(toastTitles()).toHaveLength(1)
+
+        receive(credit({ state, remaining_cents: 0 }), frame)
+
+        expect(shown()).toEqual([
+          expect.objectContaining({
+            key: 'deployment-run-payment',
+            props: expect.objectContaining({
+              deploymentName: 'portrait-upscale',
+              notice: expect.objectContaining({
+                message: 'deploy_payment',
+                reason: state,
+              }),
+            }),
+          }),
+        ])
+        expect(toastTitles()).toEqual([])
+        expect(store.isShown).toBe(false)
+      },
+    )
+
+    it('names a refused build the way its failure toast does', () => {
+      const store = usePlatformFrameStore()
+      const { frame } = framedWindow()
+      store.open({ step: 'new', canvas: 'empty' }, 'run_on_row')
+      store.attach(frame)
+      receive(
+        { ...started, kind: 'new', buildName: 'My build', deploymentName: '' },
+        frame,
+      )
+      receive(
+        {
+          type: 'deploy-failed',
+          releaseId: 'r-2',
+          deploymentId: 'dep-1',
+          reason: 'Payment required',
+        },
+        frame,
+      )
+
+      receive(credit({ state: 'exhausted', remaining_cents: 0 }), frame)
+
+      expect(shown()).toEqual([
+        expect.objectContaining({
+          props: expect.objectContaining({ deploymentName: 'My build' }),
+        }),
+      ])
+    })
+
+    it('ignores credit for another workspace or another build', () => {
+      const { frame } = startBuild()
+
+      receive(credit({ workspace_id: 'ws-2' }), frame)
+      receive(
+        {
+          ...credit({ state: 'exhausted', remaining_cents: 0 }),
+          releaseId: 'r-9',
+        },
+        frame,
+      )
+
+      expect(shown()).toEqual([])
+    })
   })
 
   it('hides the frame and keeps following when Platform says Keep working', () => {

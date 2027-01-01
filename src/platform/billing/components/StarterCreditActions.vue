@@ -1,10 +1,10 @@
 <template>
   <div ref="actions" class="flex flex-wrap items-center gap-2">
-    <Button variant="primary" @click="choose('plans')">{{
-      t('starterCredit.plans')
-    }}</Button>
-    <Button variant="secondary" @click="choose('top_up')">{{
+    <Button variant="secondary" :size @click="choose('top_up')">{{
       t('starterCredit.add')
+    }}</Button>
+    <Button variant="inverted" :size @click="choose('plans')">{{
+      t('starterCredit.plans')
     }}</Button>
   </div>
 </template>
@@ -19,7 +19,10 @@ import { useBillingDialogs } from '@/platform/billing/composables/useBillingDial
 import type { CreditMessage } from '@/platform/billing/composables/useStarterCredit'
 import { recordCreditMessage } from '@/platform/billing/composables/useStarterCredit'
 
-const { notice } = defineProps<{ notice: CreditMessage }>()
+const { notice, size = 'md' } = defineProps<{
+  notice: CreditMessage
+  size?: 'md' | 'lg'
+}>()
 const emit = defineEmits<{ chosen: [] }>()
 const { t } = useI18n()
 const dialogs = useBillingDialogs()

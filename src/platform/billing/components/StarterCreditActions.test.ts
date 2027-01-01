@@ -88,7 +88,7 @@ it('waits for a visible tab and on-screen actions before tracking the view', asy
   show(1)
   await nextTick()
   expect(fixture.track).toHaveBeenCalledExactlyOnceWith(notice, 'shown')
-  const [plans, add] = screen.getAllByRole('button')
+  const [add, plans] = screen.getAllByRole('button')
   expect(plans).toHaveAccessibleName('Plans')
   expect(add).toHaveAccessibleName('Add credits')
   await user.click(plans)

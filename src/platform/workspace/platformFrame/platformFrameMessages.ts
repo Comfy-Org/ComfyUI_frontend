@@ -49,6 +49,7 @@ export type FrameMessage =
       releaseId: string
       reason: string
     }
+  | { type: 'starter-credit'; releaseId: string; offer: unknown }
 
 export interface HandedWorkflow {
   filename: string
@@ -224,6 +225,14 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
       return readBuildStarted(data)
     case 'build-progress':
       return readBuildProgress(data)
+    case 'starter-credit':
+      return strings(data, 'releaseId')
+        ? {
+            type: 'starter-credit',
+            releaseId: String(data.releaseId),
+            offer: data.offer,
+          }
+        : null
     default:
       return readRelease(data)
   }

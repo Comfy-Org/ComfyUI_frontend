@@ -32,8 +32,13 @@ export type StarterCredit = z.infer<typeof offerSchema>
 export type CreditMessage = {
   userId: string
   offer: StarterCredit
-  message: 'low_banner' | 'ended_banner' | 'run_payment'
-  reason: 'low' | 'expired' | 'exhausted'
+  message:
+    | 'low_banner'
+    | 'ended_banner'
+    | 'run_payment'
+    | 'build_confirmation'
+    | 'deploy_payment'
+  reason: 'active' | 'low' | 'expired' | 'exhausted'
 }
 
 export function currentCreditScope() {
