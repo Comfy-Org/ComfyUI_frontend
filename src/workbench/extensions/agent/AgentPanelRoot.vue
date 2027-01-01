@@ -2,7 +2,7 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { until, useClipboard, useEventListener } from '@vueuse/core'
+import { until, useEventListener } from '@vueuse/core'
 
 import './agentPanel.css'
 import { storeToRefs } from 'pinia'
@@ -24,6 +24,7 @@ import { useI18n } from 'vue-i18n'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
@@ -1028,7 +1029,7 @@ onBeforeUnmount(() => {
   })
 })
 
-const { copy } = useClipboard({ legacy: true })
+const { copyToClipboard } = useCopyToClipboard({ showSuccessToast: false })
 
 function onFeedback(turnId: string, vote: 'up' | 'down' | null): void {
   const message = entries.value.find(
@@ -1550,7 +1551,7 @@ function buildTranscriptMarkdown(entries: ConversationEntry[]): string {
 
 function onCopyMarkdown(id: string): void {
   if (id === history.activeId && id === threadId.value)
-    void copy(buildTranscriptMarkdown(entries.value))
+    void copyToClipboard(buildTranscriptMarkdown(entries.value))
   else toast.info(t('agent.copyUnavailable'))
 }
 

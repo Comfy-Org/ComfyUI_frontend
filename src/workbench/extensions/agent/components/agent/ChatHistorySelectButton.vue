@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import Message from '@comfyorg/design-system/message/Message'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -77,12 +78,13 @@ const errorId = useId()
     <span v-if="loading" role="status" class="sr-only">{{
       t('g.loading')
     }}</span>
-    <span
+    <Message
       v-if="failed"
       :id="errorId"
-      role="alert"
-      class="-mt-1 pb-2 pl-6 text-xs whitespace-normal text-destructive"
-      >{{ t('agent.historyOpenFailed') }}</span
+      severity="error"
+      class="mt-1 whitespace-normal"
     >
+      {{ t('agent.historyOpenFailed') }}
+    </Message>
   </div>
 </template>
