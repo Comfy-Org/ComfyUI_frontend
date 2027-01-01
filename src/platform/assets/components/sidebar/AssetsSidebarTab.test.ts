@@ -1437,7 +1437,9 @@ describe('AssetsSidebarTab asset details modal', () => {
 
       await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
 
-      await vi.waitFor(() => expect(requests()).toEqual([['input', 'video']]))
+      await vi.waitFor(() => expect(fetchApi).toHaveBeenCalled())
+      await vi.advanceTimersByTimeAsync(400)
+      expect(requests()).toEqual([['input', 'video']])
     })
 
     it('shows every file of an open folder, and leaves it when a filter changes', async () => {
@@ -1492,6 +1494,24 @@ describe('AssetsSidebarTab asset details modal', () => {
       expect(searchParams.get('name_contains')).toBe('output')
       expect(searchParams.get('media_type')).toBe('image')
       expect(searchBox).toHaveValue('output')
+    })
+
+    it('reports an open folder that fails to load, and leaves it', async () => {
+      enableFlags('assets', 'asset_management')
+      mockServer([folderAsset])
+      vi.stubGlobal('reportError', vi.fn())
+      vi.mocked(resolveOutputAssetItems).mockRejectedValue(new Error('offline'))
+      const showError = vi.spyOn(useToast(), 'error')
+      renderTab()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+
+      await vi.waitFor(() => expect(showError).toHaveBeenCalledOnce())
+      expect(
+        screen.queryByRole('button', { name: 'Back to all assets' }),
+      ).not.toBeInTheDocument()
     })
 
     it('stays quiet about a folder that fails to load after a filter change closed it', async () => {

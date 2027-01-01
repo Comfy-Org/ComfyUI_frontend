@@ -47,6 +47,7 @@ function createSortedList(
   serverFilter: ServerFilter,
 ): PagedList<AssetItem> {
   const query: AssetsQuery = { ...serverSort, ...serverFilter }
+  const isNarrowed = Object.values(serverFilter).some(Boolean)
   if (tab === 'input') return useAssetsQuery({ tags_any: ['input'], ...query })
   return new WrappedList(
     useAssetsQuery({ tags_any: ['output', 'temp'], ...query }),
@@ -54,7 +55,7 @@ function createSortedList(
       const outputs = withoutInputCopies(assets)
       return serverSort.sort === 'name'
         ? outputs.map(mapOutputFileToAssetItem)
-        : unflattenOutputAssets(outputs, serverSort.order)
+        : unflattenOutputAssets(outputs, serverSort.order, isNarrowed)
     },
   )
 }

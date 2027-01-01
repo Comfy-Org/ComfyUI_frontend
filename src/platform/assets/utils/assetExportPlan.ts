@@ -1,6 +1,7 @@
 import { getAssetType } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { CreateAssetExportData } from '@comfyorg/ingest-types'
+import { compact } from 'es-toolkit'
 
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -54,14 +55,18 @@ export function buildAssetExportRequest(
       continue
     }
     jobIds.add(jobId)
-    if (metadata.outputCount != null) {
+    if (metadata.outputCount != null && !metadata.hasMatchesOnly) {
       wholeJobIds.add(jobId)
       continue
     }
-    if (!asset.name) continue
-    const names = namesByJobId.get(jobId) ?? new Set<string>()
-    names.add(asset.name)
-    namesByJobId.set(jobId, names)
+    const listedNames = metadata.hasMatchesOnly
+      ? (metadata.allOutputs ?? []).map(({ filename }) => filename)
+      : [asset.name]
+    const names = new Set([
+      ...(namesByJobId.get(jobId) ?? []),
+      ...compact(listedNames),
+    ])
+    if (names.size > 0) namesByJobId.set(jobId, names)
   }
 
   const jobAssetNameFilters = Object.fromEntries(

@@ -35,6 +35,10 @@ for (const { distribution, tag } of [
         await expect
           .poll(() => tab.renderedAssetIds())
           .toEqual([OLDEST_PAGED_ASSET_ID])
+        expect(
+          pagedAssets.canPageFurther(),
+          'the video came from the server, not from loading every page',
+        ).toBe(true)
 
         await test.step('A date filter narrows the videos further', async () => {
           await tab.selectDateFilter('Past 7 days')

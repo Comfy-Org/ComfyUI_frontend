@@ -10,6 +10,7 @@ import { useServerSortedAssets } from '@/platform/assets/composables/useServerSo
 import type { MediaTypeFilter } from '@/platform/assets/mediaAssetFilterOptions'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { buildAssetDeletionPlan } from '@/platform/assets/utils/assetDeletionPlan'
+import { buildAssetExportRequest } from '@/platform/assets/utils/assetExportPlan'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
@@ -251,6 +252,10 @@ describe('useServerSortedAssets', () => {
         ['asset', 'cat-1'],
         ['asset', 'cat-2'],
       ])
+      expect(buildAssetExportRequest([card])).toMatchObject({
+        job_ids: [JOB_1],
+        job_asset_name_filters: { [JOB_1]: ['cat-1.png', 'cat-2.png'] },
+      })
     },
   )
 
@@ -298,5 +303,14 @@ describe('useServerSortedAssets', () => {
     const assets = await listSorted('output', 'oldest')
 
     expect(assets.map(({ id }) => id)).toEqual([JOB_1, JOB_2])
+  })
+
+  it('downloads the whole job of a card when nothing narrows the list', async () => {
+    const assets = await listSorted('output', 'oldest')
+
+    const request = buildAssetExportRequest(assets)
+
+    expect(request.job_ids).toEqual([JOB_1, JOB_2])
+    expect(request.job_asset_name_filters).toBeUndefined()
   })
 })

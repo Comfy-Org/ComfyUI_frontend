@@ -2,8 +2,8 @@ import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
 
-// The assets sidebar's attribute filter menu only renders in cloud mode
-// (`MediaAssetFilterBar.vue` gates the filter menu behind `isCloud`).
+// Without the `asset_management` flag, the assets sidebar's attribute filter
+// menu only renders in cloud mode (`AssetsSidebarTab.vue` sets `showFilters`).
 // We tag tests `@cloud` so they run against the cloud Playwright project,
 // and register `/api/assets` route handlers as auto fixtures — Playwright
 // runs auto fixtures before the `comfyPage` fixture's internal `setup()`,

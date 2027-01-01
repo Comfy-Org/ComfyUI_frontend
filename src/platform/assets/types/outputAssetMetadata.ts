@@ -14,6 +14,8 @@ export interface OutputAssetMetadata extends Record<string, unknown> {
   workflow?: ComfyWorkflowJSON
   outputCount?: number
   allOutputs?: AugmentedResultItem[]
+  /** The outputs are only those of the job that match a server search or filter. */
+  hasMatchesOnly?: boolean
   assetId?: string
   can_delete?: boolean
 }
