@@ -238,10 +238,60 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
     }, id)
   }
 
+  function previewZonePixels(comfyPage: ComfyPage, id: NodeId) {
+    return comfyPage.page.evaluate(async (nodeId) => {
+      const app = window.app!
+      const node = app.graph.getNodeById(nodeId)!
+      const zone = node.widgets?.find(
+        (widget) => widget.name === '$$canvas-image-preview',
+      )
+      if (!zone?.computedHeight) return null
+      app.canvas.draw(true, true)
+      await new Promise<void>((resolve) => queueMicrotask(resolve))
+      const element = app.canvas.canvas
+      const scale = element.width / element.getBoundingClientRect().width
+      const toCanvas = (x: number, y: number) =>
+        app.canvas.ds
+          .convertOffsetToCanvas([node.pos[0] + x, node.pos[1] + y])
+          .map((value) => Math.round(value * scale))
+      const [left, top] = toCanvas(2, zone.y + 2)
+      const [right, bottom] = toCanvas(
+        node.size[0] - 2,
+        zone.y + zone.computedHeight - 2,
+      )
+      const ctx = element.getContext('2d')!
+      const [centerRed, centerGreen, centerBlue] = ctx.getImageData(
+        Math.round((left + right) / 2),
+        Math.round((top + bottom) / 2),
+        1,
+        1,
+      ).data
+      const band = ctx.getImageData(
+        left,
+        top,
+        right - left,
+        Math.round((bottom - top) / 4),
+      ).data
+      let outlinePixels = 0
+      for (let offset = 0; offset < band.length; offset += 4)
+        if (band[offset] - centerRed > 15) outlinePixels++
+      return {
+        showsFixture:
+          Math.abs(centerRed - 196) < 8 &&
+          Math.abs(centerGreen - 60) < 8 &&
+          Math.abs(centerBlue - 60) < 8,
+        outlinePixels,
+      }
+    }, id)
+  }
+
   test('Show Preview Zone on a canvas node reserves room before the first run, and the first output fills it without the node resizing', async ({
     comfyPage,
     getWebSocket,
   }) => {
+    await mockViewFiles(comfyPage.page, {
+      [still.filename]: { path: assetPath('agent/asset-grid-repro-a.png') },
+    })
     const node = await addCanvasPreviewImage(comfyPage)
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
     const before = await canvasNodeState(comfyPage, node.id)
@@ -251,6 +301,12 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
       .poll(async () => (await canvasNodeState(comfyPage, node.id)).size[1])
       .toBeGreaterThan(before.size[1] + 200)
     const reserved = await canvasNodeState(comfyPage, node.id)
+    await expect
+      .poll(
+        async () =>
+          (await previewZonePixels(comfyPage, node.id))?.outlinePixels,
+      )
+      .toBeGreaterThan(0)
 
     const firstRun = await execution.run()
     execution.executed(firstRun, String(node.id), { images: [still] })
@@ -258,6 +314,11 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
     await expect
       .poll(async () => (await canvasNodeState(comfyPage, node.id)).images)
       .toBe(1)
+    await expect
+      .poll(
+        async () => (await previewZonePixels(comfyPage, node.id))?.showsFixture,
+      )
+      .toBe(true)
     expect((await canvasNodeState(comfyPage, node.id)).size).toEqual(
       reserved.size,
     )
@@ -267,6 +328,9 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
     comfyPage,
     getWebSocket,
   }) => {
+    await mockViewFiles(comfyPage.page, {
+      [still.filename]: { path: assetPath('agent/asset-grid-repro-a.png') },
+    })
     const node = await addCanvasPreviewImage(comfyPage)
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
 
@@ -286,6 +350,11 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
         const state = await canvasNodeState(comfyPage, node.id)
         return state.drawsPreview && state.images === 1
       })
+      .toBe(true)
+    await expect
+      .poll(
+        async () => (await previewZonePixels(comfyPage, node.id))?.showsFixture,
+      )
       .toBe(true)
   })
 

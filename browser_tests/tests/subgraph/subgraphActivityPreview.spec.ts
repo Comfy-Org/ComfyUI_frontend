@@ -89,7 +89,9 @@ test.describe(
           })
 
           await test.step('the frame goes away when the inner node runs again', async () => {
+            await expect(comfyPage.actionbar.cancelButton).toBeEnabled()
             execution.executionSuccess(firstRun)
+            await expect(comfyPage.actionbar.cancelButton).toBeDisabled()
             await expect(liveFrame).toBeVisible()
             execution.nodeRunning(await execution.run(), INTERIOR_SAMPLER, 0, 1)
             await expect(liveFrame).toBeHidden()
@@ -137,7 +139,9 @@ test.describe(
         })
 
         await test.step('the frame remains after the run finishes', async () => {
+          await expect(comfyPage.actionbar.cancelButton).toBeEnabled()
           execution.executionSuccess(firstRun)
+          await expect(comfyPage.actionbar.cancelButton).toBeDisabled()
           await comfyPage.nextFrame()
           await expect.poll(() => liveFramesDrawnOnCanvas(comfyPage)).toBe(1)
         })
