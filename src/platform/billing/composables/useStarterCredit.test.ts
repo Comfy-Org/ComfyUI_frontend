@@ -19,7 +19,7 @@ const fixture = vi.hoisted(() => ({
   generation: 1,
   release: 'release',
 }))
-vi.mock(import('@/platform/billing/api/billingApi'), () => ({
+vi.mock<unknown>(import('@/platform/billing/api/billingApi'), () => ({
   billingApi: { getBillingStatus: fixture.status },
 }))
 vi.mock(import('firebase/auth'), { spy: true })
@@ -27,15 +27,18 @@ vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 vi.mock(import('@/platform/workspace/loadedRelease'), () => ({
   loadedReleaseId: () => fixture.release,
 }))
-vi.mock(import('@/platform/workspace/ports/workspaceIdentity'), () => ({
-  useWorkspaceIdentity: () => ({
-    activeWorkspaceId: 'workspace',
-    identityGeneration: fixture.generation,
-    workspaceTransitionGeneration: 0,
+vi.mock<unknown>(
+  import('@/platform/workspace/ports/workspaceIdentity'),
+  () => ({
+    useWorkspaceIdentity: () => ({
+      activeWorkspaceId: 'workspace',
+      identityGeneration: fixture.generation,
+      workspaceTransitionGeneration: 0,
+    }),
   }),
-}))
+)
 const track = vi.hoisted(() => vi.fn())
-vi.mock(import('@comfyorg/telemetry'), () => ({
+vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
   useTelemetry: () => ({ trackCustomDeploymentEvent: track }),
 }))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({

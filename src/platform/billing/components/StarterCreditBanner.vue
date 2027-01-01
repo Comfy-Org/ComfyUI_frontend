@@ -38,7 +38,7 @@ import StarterCreditActions from './StarterCreditActions.vue'
 const copy = defineProps<BannerCopy>()
 const tab = useDocumentVisibility()
 const scope = computed(() => {
-  if (tab.value !== 'visible' || (!copy.low && !copy.ended)) return
+  if (tab.value !== 'visible' || (!copy.low && !copy.ended)) return undefined
   return currentCreditScope()
 })
 const notice = shallowRef<CreditBanner>()
