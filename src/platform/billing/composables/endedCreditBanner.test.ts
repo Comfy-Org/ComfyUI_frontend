@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { selectBanner } from './creditBanner'
 import type { StarterCredit } from './useStarterCredit'
 
-it.each(['expired', 'exhausted'] as const)(
+it.for(['expired', 'exhausted'] as const)(
   'shows the %s notice independently',
   (state) => {
     const offer: StarterCredit = {
