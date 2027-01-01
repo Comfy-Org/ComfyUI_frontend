@@ -43,10 +43,10 @@ vi.mock(import('@/systems/badgeSystem'), { spy: true })
 
 const read = vi.mocked(billingApi.getBillingCapabilities)
 
-function answer() {
+function answer(workspaceId = 'ws-1') {
   return {
     ...fromPartial<BillingCapabilitiesResponse>({
-      resolved_for: { user_id: 'user-1', workspace_id: 'ws-1' },
+      resolved_for: { user_id: 'user-1', workspace_id: workspaceId },
       capabilities: { can_run_workflows: false },
       denied_reasons: { can_run_workflows: 'free_tier_exhausted' },
       expires_at: new Date(Date.now() + 30_000).toISOString(),
@@ -310,19 +310,40 @@ describe('Run on a Free deployment', () => {
     return { billing, resolve }
   }
 
-  it('aborts the old workspace read and waits for a new selection', async () => {
+  it('aborts the old workspace read and ignores a late grant while the picker resets', async () => {
     const { billing, resolve } = await startWithPendingRead()
     activateWorkspace('ws-2')
     await vi.advanceTimersByTimeAsync(0)
     expect(useDeploymentPickStore().state.phase).toBe('idle')
-    expect(read).toHaveBeenCalledOnce()
     expect(read.mock.calls[0]?.[0]?.aborted).toBe(true)
 
-    select('dep-1')
     resolve(answer())
     await vi.advanceTimersByTimeAsync(0)
     expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).toHaveBeenCalledOnce()
+  })
+
+  it('requires a fresh workspace grant after Cloud reloads with the same pick', async () => {
+    const oldBilling = await start()
+    expect(oldBilling.showsSubscribeToRunPrompt.value).toBe(false)
+    activateWorkspace('ws-2')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(oldBilling.showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).toHaveBeenCalledOnce()
+
+    scope.stop()
+    scope = effectScope()
+    select('dep-1')
+    read.mockResolvedValueOnce(answer('ws-1'))
+    const newBilling = await start()
     expect(read).toHaveBeenCalledTimes(2)
+    expect(newBilling.showsSubscribeToRunPrompt.value).toBe(true)
+
+    read.mockResolvedValueOnce(answer('ws-2'))
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(read).toHaveBeenCalledTimes(3)
+    expect(newBilling.showsSubscribeToRunPrompt.value).toBe(false)
   })
 
   it.for([
