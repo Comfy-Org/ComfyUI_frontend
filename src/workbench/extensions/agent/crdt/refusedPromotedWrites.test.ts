@@ -89,4 +89,46 @@ describe('refused promoted writes', () => {
       true,
     )
   })
+
+  it('carries the original baseline when the canvas already shows the next edit', () => {
+    const node = hostIn()
+    replaceRefusedWrite(node, 'text', {
+      previous: 'orig',
+      active: () => false,
+      scoped: () => true,
+      replay: vi.fn(),
+    })
+    replaceRefusedWrite(node, 'text', {
+      previous: 'first',
+      active: () => true,
+      replay: vi.fn(),
+    })
+    expect(holdsRefusedWrite(node, 'text', 'orig', { normalized: false })).toBe(
+      true,
+    )
+  })
+
+  it('keeps the baseline when a replay is refused again', async () => {
+    const node = hostIn()
+    const write = {
+      previous: 'orig',
+      active: () => true,
+      replay: vi.fn(() =>
+        replaceRefusedWrite(node, 'text', {
+          previous: 'intermediate',
+          active: () => true,
+          replay: vi.fn(),
+        }),
+      ),
+    }
+    replaceRefusedWrite(node, 'text', write)
+    expect(holdsRefusedWrite(node, 'text', 'orig', { normalized: true })).toBe(
+      true,
+    )
+    await Promise.resolve()
+    expect(write.replay).toHaveBeenCalledOnce()
+    expect(holdsRefusedWrite(node, 'text', 'orig', { normalized: false })).toBe(
+      true,
+    )
+  })
 })

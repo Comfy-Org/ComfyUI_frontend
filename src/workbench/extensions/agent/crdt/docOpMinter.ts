@@ -81,7 +81,7 @@ import {
 } from './lifecycleTiming'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
-import { replaceRefusedWrite } from './refusedPromotedWrites'
+import { hasRefusedWrite, replaceRefusedWrite } from './refusedPromotedWrites'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 import { reportLostEdit } from './reportLostEdit'
 import {
@@ -1655,19 +1655,24 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     routed: GraphOperation | PromotedWriteRefusal,
   ): void {
     if (owner?.isSubgraphNode() && owner.graph?.isRootGraph) {
-      if ('reason' in routed && routed.reason === 'layout_drift') {
+      const reason = 'reason' in routed ? routed.reason : null
+      if (reason === 'layout_drift' || reason === 'doc_not_synced') {
+        if (reason === 'doc_not_synced' && !hasRefusedWrite(owner, event.name))
+          return
         const identity = deps.boundDoc?.()?.identity
+        const scoped = () =>
+          !detached &&
+          deps.isEnabled() &&
+          deps.isDocBound() &&
+          deps.boundDoc?.()?.identity === identity &&
+          deps.getGraph()?.rootGraph.id === graph.rootGraph.id &&
+          deps.boundRootGraphId() === rootGraphId &&
+          hostStillTakes(deps.getGraph(), event)
         replaceRefusedWrite(owner, event.name, {
           previous: event.previous,
-          active: () =>
-            !detached &&
-            deps.isEnabled() &&
-            deps.isDocBound() &&
-            deps.boundDoc?.()?.identity === identity &&
-            deps.getGraph()?.rootGraph.id === graph.rootGraph.id &&
-            deps.boundRootGraphId() === rootGraphId &&
-            hostStillTakes(deps.getGraph(), event) &&
-            canvasStillHolds(deps.getGraph(), event),
+          value: event.value,
+          scoped,
+          active: () => scoped() && canvasStillHolds(deps.getGraph(), event),
           replay: () => routeSetWidget(event, null),
         })
         return

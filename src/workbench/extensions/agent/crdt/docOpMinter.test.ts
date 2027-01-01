@@ -2804,6 +2804,13 @@ describe('attachDocOpMinter', () => {
     expect(held()).toBe(false)
   })
 
+  it('keeps the original baseline across a second refused edit', async () => {
+    const { held, widget } = await refusePromotedEdit()
+    widget.value = 'pasted again'
+    await afterFlush()
+    expect(held()).toBe(true)
+  })
+
   it('drops a refused edit after a newer unbound edit', async () => {
     const { held, widget } = await refusePromotedEdit()
     bound = false

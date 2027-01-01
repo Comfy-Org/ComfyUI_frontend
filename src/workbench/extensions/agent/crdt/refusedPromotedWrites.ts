@@ -4,7 +4,11 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 interface RefusedWrite {
   previous: unknown
+  /** The edit being held; typing back to the baseline leaves nothing to hold. */
+  value?: unknown
   active: () => boolean
+  /** Same host and document, ignoring whether the canvas still shows the edit. */
+  scoped?: () => boolean
   replay: () => void
 }
 
@@ -26,9 +30,18 @@ export function replaceRefusedWrite(
   const prior = pending.get(name)
   pending.delete(name)
   if (!next) return
-  if (prior?.active()) next.previous = prior.previous
+  if (prior && (prior.scoped ?? prior.active)()) next.previous = prior.previous
+  if (next.value !== undefined && isEqual(next.previous, next.value)) {
+    if (pending.size === 0) writes.delete(key)
+    return
+  }
   pending.set(name, next)
   writes.set(key, pending)
+}
+
+export function hasRefusedWrite(node: LGraphNode, name: string): boolean {
+  const key = hostKey(node)
+  return key !== null && !!writes.get(key)?.get(name)
 }
 
 export function holdsRefusedWrite(
@@ -54,8 +67,10 @@ export function holdsRefusedWrite(
   if (!normalized) return true
   queueMicrotask(() => {
     if (pending.get(name) !== write) return
-    pending.delete(name)
     if (write.active()) write.replay()
+    if (pending.get(name) !== write) return
+    pending.delete(name)
+    if (pending.size === 0 && writes.get(key) === pending) writes.delete(key)
   })
   return true
 }
