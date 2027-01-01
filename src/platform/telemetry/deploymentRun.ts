@@ -55,16 +55,22 @@ export function useDeploymentRunPresentation(
   )
 }
 
-function isDeploymentRunRefusal({ status, response }: PromptExecutionError) {
-  if (response.error_type === 'budget_check_unavailable') return false
-  if (status === 402 || status === 403) return true
-  const body = response.error
+function isDeploymentError(status: number | undefined, body: unknown) {
   if (!body || typeof body !== 'object') return false
   if (status === 409) return 'type' in body && body.type === 'RELEASE_CHANGED'
+  if (status !== 400) return false
   return (
-    status === 400 &&
-    (('type' in body && body.type === 'PLATFORM_REFUSED') ||
-      ('details' in body && body.details === 'deployment_not_permitted'))
+    ('type' in body && body.type === 'PLATFORM_REFUSED') ||
+    ('details' in body && body.details === 'deployment_not_permitted')
+  )
+}
+
+function isDeploymentRunRefusal({ status, response }: PromptExecutionError) {
+  if (response.error_type === 'budget_check_unavailable') return false
+  return (
+    status === 402 ||
+    status === 403 ||
+    isDeploymentError(status, response.error)
   )
 }
 
