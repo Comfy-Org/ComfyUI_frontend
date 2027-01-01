@@ -987,13 +987,36 @@ describe('following a build after the dialog closes', () => {
       expect(store.build?.stage).toBe('building')
       expect(store.isHidden).toBe(false)
 
-      const { onClose } = fromPartial<{ onClose: () => void }>(
-        shown()[0].props ?? {},
-      )
-      onClose()
+      shown()[0].dialogComponentProps?.onClose?.()
       receive(credit(), frame)
 
       expect(shown()).toHaveLength(1)
+    })
+
+    it('says it again when the owner changed before anyone read it', () => {
+      const { frame } = startBuild()
+      receive(credit(), frame)
+      const [dialog] = shown()
+      const team = useTeamWorkspaceStore()
+      const workspace = team.activeWorkspaceId
+
+      Object.assign(team, { activeWorkspaceId: 'ws-2' })
+      dialog.dialogComponentProps?.onClose?.()
+      Object.assign(team, { activeWorkspaceId: workspace })
+      const next = startBuild()
+      receive(credit(), next.frame)
+
+      expect(shown()).toHaveLength(2)
+    })
+
+    it('waits for the refusal before saying a build was not deployed', () => {
+      const { store, frame } = startBuild()
+
+      receive(credit({ state: 'exhausted', remaining_cents: 0 }), frame)
+
+      expect(shown()).toEqual([])
+      expect(store.build?.stage).toBe('building')
+      expect(toastTitles()).toEqual(['Building portrait-upscale'])
     })
 
     it.for(['expired', 'exhausted'])(

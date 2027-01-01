@@ -123,11 +123,11 @@ interface PlatformFrameSession {
   shownStep?: 'models'
 }
 
-export interface BuildStarterCredit {
+interface BuildStarterCredit {
   userId: string
   workspaceId: string
   offer: unknown
-  deploymentName: string | null
+  refusedDeployment: string | null
   isCurrent: () => boolean
 }
 
@@ -1154,14 +1154,18 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }: Extract<FrameMessage, { type: 'starter-credit' }>) {
     const owner = session.value?.owner
     if (!owner?.accountId || !owner.workspaceId) return
-    const named = build.value?.releaseId === releaseId ? build.value : null
+    const current = build.value
+    const refused =
+      current?.releaseId === releaseId && current.stage === 'failed'
+        ? current
+        : null
     starterCredit.value = {
       userId: owner.accountId,
       workspaceId: owner.workspaceId,
       offer,
-      deploymentName:
-        named &&
-        (named.deploymentName || t('deploymentSwitcher.newDeploymentName')),
+      refusedDeployment:
+        refused &&
+        (refused.deploymentName || t('deploymentSwitcher.newDeploymentName')),
       isCurrent: () => isStillOwner(owner),
     }
   }

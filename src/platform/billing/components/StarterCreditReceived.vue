@@ -49,7 +49,8 @@ const date = computed(() =>
 )
 const tab = useDocumentVisibility()
 watchEffect(() => {
-  if (tab.value === 'visible') recordCreditMessage(notice, 'shown')
+  if (tab.value === 'visible' && isCurrent())
+    recordCreditMessage(notice, 'shown')
 })
 watch(
   () => isCurrent(),

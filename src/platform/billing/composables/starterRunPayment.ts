@@ -42,6 +42,7 @@ interface CreditDialog {
 function openPayment(props: CreditDialog) {
   const dialogs = useDialogStore()
   const key = 'deployment-run-payment'
+  dialogs.closeDialog({ key })
   dialogs.showDialog({
     key,
     component: StarterRunPayment,
@@ -73,12 +74,14 @@ export function showCreditReceived({ notice, isCurrent }: CreditDialog) {
     props: {
       notice,
       isCurrent,
+      onClose: () => dialogs.closeDialog({ key }),
+    },
+    dialogComponentProps: {
+      headless: true,
       onClose: () => {
-        safeLocalStorage.setItem(seen, '1')
-        dialogs.closeDialog({ key })
+        if (isCurrent()) safeLocalStorage.setItem(seen, '1')
       },
     },
-    dialogComponentProps: { headless: true },
   })
 }
 

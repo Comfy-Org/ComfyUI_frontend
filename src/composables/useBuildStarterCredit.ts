@@ -13,7 +13,7 @@ export function useBuildStarterCredit() {
     () => frame.starterCredit,
     (credit) => {
       if (!credit) return
-      const { userId, workspaceId, deploymentName, isCurrent } = credit
+      const { userId, workspaceId, refusedDeployment, isCurrent } = credit
       const offer = readOffer({ deployment_trial: credit.offer }, workspaceId)
       if (!offer) return
       const reason = offer.state
@@ -22,11 +22,11 @@ export function useBuildStarterCredit() {
           notice: { userId, offer, message: 'build_confirmation', reason },
           isCurrent,
         })
-      } else if (deploymentName) {
+      } else if (refusedDeployment) {
         showDeployPayment({
           notice: { userId, offer, message: 'deploy_payment', reason },
           isCurrent,
-          deploymentName,
+          deploymentName: refusedDeployment,
         })
         frame.dismissRefused()
       }

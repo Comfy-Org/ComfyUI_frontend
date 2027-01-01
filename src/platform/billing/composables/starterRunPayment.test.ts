@@ -1,10 +1,15 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
-import { runPaymentScope, showRunPayment } from './starterRunPayment'
+import {
+  runPaymentScope,
+  showDeployPayment,
+  showRunPayment,
+} from './starterRunPayment'
 
 const fixture = vi.hoisted(() => ({
   read: vi.fn(),
@@ -192,3 +197,22 @@ it.for([
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
   },
 )
+
+it('replaces an open payment dialog with the latest refusal', () => {
+  const dialogs = useDialogStore()
+  vi.mocked(dialogs.showDialog).mockRestore()
+  vi.mocked(dialogs.closeDialog).mockRestore()
+  const open = (deploymentName: string) =>
+    showDeployPayment({
+      notice: fromPartial({}),
+      isCurrent: () => true,
+      deploymentName,
+    })
+
+  open('first')
+  open('second')
+
+  expect(
+    dialogs.dialogStack.map(({ contentProps }) => contentProps.deploymentName),
+  ).toEqual(['second'])
+})
