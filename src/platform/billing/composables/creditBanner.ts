@@ -2,6 +2,16 @@ import type { CreditMessage, StarterCredit } from './useStarterCredit'
 
 export type CreditBanner = CreditMessage & { text: string }
 
+export function dismissalKey({ userId, offer, message }: CreditMessage) {
+  return JSON.stringify([
+    'starterCredit.dismissed',
+    userId,
+    offer.workspace_id,
+    offer.offer_ref,
+    message,
+  ])
+}
+
 export interface BannerCopy {
   low?: string
   ended?: string

@@ -1,16 +1,24 @@
 <template>
   <aside
-    v-if="notice"
-    :key="notice.offer.offer_ref"
+    v-if="notice && !dismissed"
+    :key="dismissalKey(notice)"
     role="status"
     class="fixed inset-x-3 bottom-24 z-panel mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-xl border border-border bg-popover p-3 text-sm text-foreground shadow-lg md:bottom-16"
   >
     <span class="min-w-0 flex-1 basis-48">{{ notice.text }}</span>
     <StarterCreditActions :notice />
+    <Button
+      variant="muted-textonly"
+      :aria-label="t('g.close')"
+      @click="dismiss"
+    >
+      <i aria-hidden="true" class="icon-[lucide--x]" />
+    </Button>
   </aside>
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useDocumentVisibility, useEventListener } from '@vueuse/core'
 import {
@@ -20,9 +28,13 @@ import {
   shallowRef,
   watch,
 } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { onBillingRefresh } from '@/platform/billing/billingRefresh'
-import { selectBanner } from '@/platform/billing/composables/creditBanner'
+import {
+  dismissalKey,
+  selectBanner,
+} from '@/platform/billing/composables/creditBanner'
 import type {
   BannerCopy,
   CreditBanner,
@@ -30,18 +42,26 @@ import type {
 import {
   currentCreditScope,
   fetchStarterCredit,
+  recordCreditMessage,
 } from '@/platform/billing/composables/useStarterCredit'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { api } from '@/scripts/api'
 
 import StarterCreditActions from './StarterCreditActions.vue'
 
 const copy = defineProps<BannerCopy>()
+const { t } = useI18n()
 const tab = useDocumentVisibility()
 const scope = computed(() => {
   if (tab.value !== 'visible' || (!copy.low && !copy.ended)) return undefined
   return currentCreditScope()
 })
 const notice = shallowRef<CreditBanner>()
+const dismissed = useSafeLocalStorage(
+  () => (notice.value ? dismissalKey(notice.value) : 'starterCredit.inactive'),
+  false,
+  { writeDefaults: false, flush: 'sync' },
+)
 let generation = 0
 let expiry: ReturnType<typeof setTimeout> | undefined
 
@@ -64,6 +84,12 @@ function scheduleExpiry(expiresAt?: string) {
     if (remaining > 0)
       expiry = setTimeout(refresh, Math.min(remaining, 2147483647))
   }
+}
+
+function dismiss() {
+  if (!notice.value) return
+  dismissed.value = true
+  recordCreditMessage(notice.value, 'dismissed')
 }
 
 watch([scope, () => copy.low, () => copy.ended], refresh, {
