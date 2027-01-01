@@ -289,10 +289,11 @@ export function writeExecutedOutput(
   const inputPreview =
     layers.inputPreviews?.[nodeLocatorId] ?? inputPreviewOf(shared)
   if (inputPreview) (layers.inputPreviews ??= {})[nodeLocatorId] = inputPreview
-  const merged = mergeOutput(shared, outputs, options)
-  writeFromExecution(layers, nodeLocatorId, executionId, merged, (previous) =>
-    mergeOutput(previous ?? inputPreview, outputs, options),
-  )
+  const ownPrevious = isInteriorLocator(nodeLocatorId)
+    ? (layers.instances[nodeLocatorId]?.[executionId] ?? inputPreview)
+    : shared
+  const merged = mergeOutput(ownPrevious, outputs, options)
+  writeFromExecution(layers, nodeLocatorId, executionId, merged, () => merged)
   const group = layers.instances[nodeLocatorId]
   if (group && inputPreview && !isInputPreviewOutput(merged))
     for (const instanceId of instancesOf()) group[instanceId] ??= inputPreview

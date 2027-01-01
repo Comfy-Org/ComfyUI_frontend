@@ -27,6 +27,36 @@ const firstRun = createNodeExecutionId([toNodeId(5), toNodeId(10)])
 const secondRun = createNodeExecutionId([toNodeId(6), toNodeId(10)])
 const thirdRun = createNodeExecutionId([toNodeId(7), toNodeId(10)])
 
+describe('incremental execution output', () => {
+  it('publishes the writing instance result without a sibling result', () => {
+    const live: NodeOutputLayers = { shared: {}, instances: {} }
+    const image = (filename: string): NodeExecutionOutput => ({
+      images: [{ filename, type: 'output' }],
+    })
+    writeExecutedOutput(live, interior, firstRun, image('a.png'), {}, () => [])
+    writeExecutedOutput(live, interior, secondRun, image('b.png'), {}, () => [])
+
+    writeExecutedOutput(
+      live,
+      interior,
+      firstRun,
+      image('c.png'),
+      { merge: true },
+      () => [],
+    )
+
+    const expected = {
+      images: [
+        { filename: 'a.png', type: 'output' },
+        { filename: 'c.png', type: 'output' },
+      ],
+    }
+    expect(live.instances[interior]?.[firstRun]).toEqual(expected)
+    expect(live.shared[interior]).toEqual(expected)
+    expect(live.instances[interior]?.[secondRun]).toEqual(image('b.png'))
+  })
+})
+
 describe('shared uploaded input previews', () => {
   it('keeps an image-only stable fallback for hosts added after execution', () => {
     const upload: NodeExecutionOutput = {
