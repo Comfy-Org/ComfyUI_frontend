@@ -18507,26 +18507,39 @@ describe('AgentPanelRoot workflow binding', () => {
       },
     },
     {
-      label: 'Create with the agent (populated Skills screen)',
+      label: 'Create with the agent over an unsent draft',
       packs: [PORTRAIT_SKILL_PACK],
       expectedSource: 'skills_create_with_agent',
+      trigger: async () => {
+        const composer = useAgentComposerStore()
+        composer.setText('unfinished draft')
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'Create with the agent' }),
+        )
+        expect(composer.prompt.text).toBe('Create a skill that ')
+      },
+    },
+    {
+      label: 'Edit with the agent over an unsent Create suggestion',
+      packs: [PORTRAIT_SKILL_PACK],
+      expectedSource: 'skills_edit_with_agent',
       trigger: async () => {
         await userEvent.click(
           await screen.findByRole('button', { name: 'Create with the agent' }),
         )
-      },
-    },
-    {
-      label: 'Edit with the agent (skill row menu)',
-      packs: [PORTRAIT_SKILL_PACK],
-      expectedSource: 'skills_edit_with_agent',
-      trigger: async () => {
+        const composer = useAgentComposerStore()
+        expect(composer.prompt.text).toBe('Create a skill that ')
+        useAgentPanelStore().view = { screen: 'skills' }
         await userEvent.click(
           await screen.findByRole('button', { name: 'Options for portrait' }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', { name: 'Edit with the agent' }),
         )
+        expect(composer.prompt).toMatchObject({
+          text: 'Update the skill  so it ',
+          references: [{ kind: 'skill', name: 'portrait' }],
+        })
       },
     },
     {
