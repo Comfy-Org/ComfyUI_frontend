@@ -15,6 +15,7 @@ import { loadTopUpDialogs } from '@/platform/billing/composables/useBillingDialo
 import type * as DistributionTypes from '@/platform/distribution/types'
 import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
 import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
@@ -510,6 +511,35 @@ describe('GraphView - output assets refresh', () => {
     })
     await waitFor(() => expect(loadNew).toHaveBeenCalledTimes(1))
     expect(updateQueue).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('GraphView - low credit notice', () => {
+  afterEach(() => {
+    distribution.isCloud = false
+  })
+
+  it('passes the low copy only while the Cloud flag is on', async () => {
+    distribution.isCloud = true
+    const config = useRemoteConfigStore()
+    render(GraphView, {
+      global: {
+        plugins: [i18n],
+        stubs: {
+          StarterCreditBanner: {
+            props: ['low'],
+            template: '<span>{{ low }}</span>',
+          },
+        },
+      },
+    })
+    expect(screen.queryByText('deploymentLowCredit')).not.toBeInTheDocument()
+    config.acceptConfig({ deployment_low_credit_banner: true }, true)
+    expect(await screen.findByText('deploymentLowCredit')).toBeInTheDocument()
+    config.acceptConfig({ deployment_low_credit_banner: false }, true)
+    await waitFor(() =>
+      expect(screen.queryByText('deploymentLowCredit')).not.toBeInTheDocument(),
+    )
   })
 })
 

@@ -42,6 +42,7 @@ const defaultFlags: FeatureFlags = {
   localWebSsoEnabled: false,
   localMcpConnectEnabled: false,
   billingControlEnabled: false,
+  deploymentLowCreditBanner: false,
   memberCreditLimitsEnabled: false,
   workspaceBudgetsHardCapsEnabled: false,
   billingNewUxEnabled: false,

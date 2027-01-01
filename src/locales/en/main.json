@@ -3322,6 +3322,7 @@
     },
     "personalDataConsentRequired": "You must agree to the processing of your personal data."
   },
+  "deploymentLowCredit": "Less than $2 of your starter credit remains.",
   "starterCredit": {
     "plans": "View Cloud plans",
     "add": "Add credits"
