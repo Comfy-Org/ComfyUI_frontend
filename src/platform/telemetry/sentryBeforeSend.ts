@@ -1,6 +1,7 @@
 import type { ErrorEvent, EventHint } from '@sentry/vue'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { isRateLimitedUserFileLoad } from '@/platform/workflow/management/stores/userFileRequestError'
 
 import { tagSentryEvaluatedCommandCaller } from './sentryEvaluatedCommandCaller'
 import { tagSentryStaleChunkCause } from './sentryStaleChunkCause'
@@ -93,6 +94,7 @@ export function sentryBeforeSend(
   event: ErrorEvent,
   hint: EventHint,
 ): ErrorEvent | null {
+  if (isRateLimitedUserFileLoad(hint.originalException)) return null
   const kept = sentryThirdPartyErrorFilter(event, hint)
   return (
     kept &&
