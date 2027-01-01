@@ -5,6 +5,7 @@ import { resolveNodeDefText } from '@/i18n'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import type {
+  CanvasPointerEvent,
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
@@ -28,13 +29,19 @@ import {
   useContextMenuTranslation,
 } from './useContextMenuTranslation'
 
-vi.mock(import('@/i18n'), () => ({
-  resolveNodeDefText: vi.fn(),
-  st: (key: string, fallback: string) =>
-    key === 'contextMenu.Clone' ? 'Klonen' : fallback,
-  t: (key: string) => key,
-  te: (key: string) => key === 'contextMenu.Clone',
-}))
+vi.mock(import('@/i18n'), () => {
+  const translations: Record<string, string> = {
+    'contextMenu.Clone': 'Klonen',
+    'contextMenu.Remove Slot': '移除插槽',
+    'contextMenu.Rename Slot': '重命名插槽',
+  }
+  return {
+    resolveNodeDefText: vi.fn(),
+    st: (key: string, fallback: string) => translations[key] ?? fallback,
+    t: (key: string) => key,
+    te: (key: string) => key in translations,
+  }
+})
 
 vi.mock(import('@/platform/graphRepair/repairMenu'), { spy: true })
 
@@ -261,5 +268,104 @@ describe('useContextMenuTranslation', () => {
     const contents = collect(canvas, node).map((item) => item?.content)
 
     expect(contents.filter((content) => content === 'Convert')).toHaveLength(1)
+  })
+
+  function setupSlotMenu(translated: boolean) {
+    if (translated) installMenuHooks()
+
+    const graph = new LGraph()
+    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    const container = document.createElement('div')
+    container.append(canvas.canvas)
+    document.body.append(container)
+    onTestFinished(() => {
+      for (const menu of document.querySelectorAll('.litecontextmenu')) {
+        menu.remove()
+      }
+      container.remove()
+    })
+
+    const node = new LGraphNode('Node')
+    node.addInput('a', '*', { removable: true })
+    node.addInput('b', '*', { removable: true })
+    graph.add(node)
+
+    const [canvasX, canvasY] = node.getInputPos(0)
+    const event = Object.assign(new MouseEvent('contextmenu'), {
+      canvasX,
+      canvasY,
+    }) as CanvasPointerEvent
+
+    function openAndClick(label: string) {
+      canvas.processContextMenu(node, event)
+      const entries = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '.litecontextmenu .litemenu-entry',
+        ),
+      )
+      const entry = entries.find((item) => item.textContent === label)
+      assert.exists(entry, `Expected menu entry "${label}"`)
+      entry.click()
+    }
+
+    return { canvas, container, node, openAndClick }
+  }
+
+  it.for([
+    { locale: 'English', translated: false, label: 'Remove Slot' },
+    { locale: 'translated', translated: true, label: '移除插槽' },
+  ])(
+    'removes a slot exactly once in $locale locale',
+    ({ translated, label }) => {
+      const { node, openAndClick } = setupSlotMenu(translated)
+      const removeSpy = vi.spyOn(node, 'removeInput')
+
+      openAndClick(label)
+
+      expect(removeSpy).toHaveBeenCalledTimes(1)
+      expect(removeSpy).toHaveBeenCalledWith(0)
+      expect(node.inputs.map((input) => input.name)).toEqual(['b'])
+    },
+  )
+
+  it.for([
+    { locale: 'English', translated: false, label: 'Rename Slot' },
+    { locale: 'translated', translated: true, label: '重命名插槽' },
+  ])(
+    'opens exactly one rename dialog and updates the label in $locale locale',
+    ({ translated, label }) => {
+      const { canvas, container, node, openAndClick } =
+        setupSlotMenu(translated)
+      const dialogSpy = vi.spyOn(canvas, 'createDialog')
+
+      openAndClick(label)
+
+      expect(dialogSpy).toHaveBeenCalledTimes(1)
+      const dialogs = container.querySelectorAll('.graphdialog')
+      expect(dialogs).toHaveLength(1)
+
+      const input = dialogs[0].querySelector<HTMLInputElement>('input')
+      const button = dialogs[0].querySelector<HTMLButtonElement>('button')
+      assert.exists(input)
+      assert.exists(button)
+
+      input.value = 'Renamed'
+      button.click()
+
+      expect(node.inputs[0].label).toBe('Renamed')
+      expect(container.querySelectorAll('.graphdialog')).toHaveLength(0)
+    },
+  )
+
+  it('dispatches callback-less English fallback entries exactly once', () => {
+    const { node, openAndClick } = setupSlotMenu(false)
+    node.getSlotMenuOptions = (slot) => [{ content: 'Remove Slot', slot }]
+    const removeSpy = vi.spyOn(node, 'removeInput')
+
+    openAndClick('Remove Slot')
+
+    expect(removeSpy).toHaveBeenCalledTimes(1)
+    expect(removeSpy).toHaveBeenCalledWith(0)
+    expect(node.inputs.map((input) => input.name)).toEqual(['b'])
   })
 })
