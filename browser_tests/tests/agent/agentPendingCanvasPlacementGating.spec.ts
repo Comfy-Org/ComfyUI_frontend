@@ -1,5 +1,8 @@
 import { agentPendingPlacementTest as test } from '@e2e/fixtures/agentPendingPlacementFixture'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { expect } from '@playwright/test'
+
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 test.describe(
   'Pending canvas placement: which panel gestures place the node',
@@ -80,7 +83,7 @@ test.describe(
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
           'true',
-        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
+        [StorageKeys.agentOnboarded(agentStorageScope())]: 'true',
       },
       objectInfo: 'server',
     })

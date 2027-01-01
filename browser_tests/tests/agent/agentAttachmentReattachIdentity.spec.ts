@@ -12,11 +12,13 @@ import {
   twinRegression,
   writeTwin,
 } from '@e2e/fixtures/utils/agentAttachmentTwins'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { agentTest as test, sentTurn } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 test.describe('Agent attachment identity', { tag: '@cloud' }, () => {
   test(
@@ -514,7 +516,7 @@ test.describe(
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
           'true',
-        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
+        [StorageKeys.agentOnboarded(agentStorageScope())]: 'true',
       },
     })
 

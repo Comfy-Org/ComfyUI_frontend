@@ -21,7 +21,10 @@ import {
 } from '@e2e/fixtures/data/agent/agentComposerPerformance'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
-import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import {
+  agentOnboardedKeys,
+  agentStorageScope,
+} from '@e2e/fixtures/utils/agentStorageScope'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -45,7 +48,7 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const onboardedScopesByPage = new WeakMap<Page, string[]>()
 
 export const AGENT_ONBOARDING_SCOPE_KEY =
-  'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal'
+  StorageKeys.agentOnboarded(agentStorageScope())
 
 export function storedOnboardedScopes(page: Page): readonly string[] {
   return onboardedScopesByPage.get(page) ?? []
@@ -356,11 +359,14 @@ export async function bootAgentApp(
   options: BootAgentAppOptions = {},
 ): Promise<void> {
   const { onboardingCompleted = true } = options
-  await page.addInitScript((completed) => {
-    if (localStorage.getItem('Comfy.AgentPanel.onboarded') === null) {
-      localStorage.setItem('Comfy.AgentPanel.onboarded', String(completed))
-    }
-  }, onboardingCompleted)
+  await page.addInitScript(
+    ({ keys, completed }) => {
+      for (const key of keys)
+        if (localStorage.getItem(key) === null)
+          localStorage.setItem(key, String(completed))
+    },
+    { keys: agentOnboardedKeys(), completed: onboardingCompleted },
+  )
   await mockAgentBoot(page, { agentFlag, ...options })
   await options.beforeNavigate?.(page)
   await bootCloud(page)

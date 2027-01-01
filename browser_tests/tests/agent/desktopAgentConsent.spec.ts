@@ -1,6 +1,8 @@
-import { desktopAgentConsentTest as test } from '@e2e/fixtures/desktopAgentConsentFixture'
 import {
-  AGENT_COACH_SEEN_KEY,
+  DESKTOP_AGENT_COACH_SEEN_KEY,
+  desktopAgentConsentTest as test,
+} from '@e2e/fixtures/desktopAgentConsentFixture'
+import {
   MESSAGE_DONE_EVENT,
   agentMessageDeltaEvent,
   pushAgentEvent,
@@ -13,7 +15,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
   test.use({
     agentConsentAccepted: false,
-    initialLocalStorage: { [AGENT_COACH_SEEN_KEY]: 'true' },
+    initialLocalStorage: { [DESKTOP_AGENT_COACH_SEEN_KEY]: 'true' },
   })
 
   test('remembers Skip, asks on Send and the Agent button, and keeps the panel closed once the user closes it', async ({
