@@ -60,7 +60,11 @@ it.for([
     )
     expect(useDialogStore().showDialog).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        props: expect.objectContaining({ amountCents: 1000 }),
+        props: expect.objectContaining({
+          notice: expect.objectContaining({
+            offer: expect.objectContaining({ amount_cents: 1000 }),
+          }),
+        }),
       }),
     )
     expect(fixture.record).toHaveBeenCalledExactlyOnceWith(

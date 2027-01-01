@@ -24,6 +24,7 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useDialogStore } from '@/stores/dialogStore'
 
 import {
   KEPT_BUILD_KEY,
@@ -927,6 +928,113 @@ describe('following a build after the dialog closes', () => {
       stage: 'building',
     })
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
+  })
+
+  describe('starter credit', () => {
+    const offer = {
+      workspace_id: 'ws-1',
+      offer_ref: 'offer',
+      scope: 'dev_platform',
+      state: 'active',
+      amount_cents: 1000,
+      remaining_cents: 1000,
+      expires_at: '2099-01-16T12:00:00Z',
+    }
+
+    function credit(over: Record<string, unknown> = {}) {
+      return {
+        type: 'starter-credit',
+        releaseId: 'r-2',
+        offer: { ...offer, ...over },
+      }
+    }
+
+    function shown() {
+      return vi
+        .mocked(useDialogStore().showDialog)
+        .mock.calls.map(([dialog]) => dialog)
+    }
+
+    beforeEach(() => {
+      vi.spyOn(useDialogStore(), 'showDialog').mockReturnValue(fromPartial({}))
+    })
+
+    it('says the credit was received once, and leaves the build alone', () => {
+      const { store, frame } = startBuild()
+
+      receive(credit(), frame)
+
+      expect(shown()).toEqual([
+        expect.objectContaining({
+          key: 'starter-credit-received',
+          props: expect.objectContaining({
+            notice: expect.objectContaining({
+              offer,
+              message: 'build_confirmation',
+            }),
+          }),
+        }),
+      ])
+      expect(store.build?.stage).toBe('building')
+      expect(store.isHidden).toBe(false)
+
+      const { onClose } = fromPartial<{ onClose: () => void }>(
+        shown()[0].props ?? {},
+      )
+      onClose()
+      receive(credit(), frame)
+
+      expect(shown()).toHaveLength(1)
+    })
+
+    it.for(['expired', 'exhausted'])(
+      'replaces the refused deployment with the %s credit dialog',
+      (state) => {
+        const { store, frame } = startBuild()
+        receive(
+          {
+            type: 'deploy-failed',
+            releaseId: 'r-2',
+            deploymentId: 'dep-1',
+            reason: 'Payment required',
+          },
+          frame,
+        )
+        expect(toastTitles()).toHaveLength(1)
+
+        receive(credit({ state, remaining_cents: 0 }), frame)
+
+        expect(shown()).toEqual([
+          expect.objectContaining({
+            key: 'deployment-run-payment',
+            props: expect.objectContaining({
+              deploymentName: 'portrait-upscale',
+              notice: expect.objectContaining({
+                message: 'deploy_payment',
+                reason: state,
+              }),
+            }),
+          }),
+        ])
+        expect(toastTitles()).toEqual([])
+        expect(store.isShown).toBe(false)
+      },
+    )
+
+    it('ignores credit for another workspace or another build', () => {
+      const { frame } = startBuild()
+
+      receive(credit({ workspace_id: 'ws-2' }), frame)
+      receive(
+        {
+          ...credit({ state: 'exhausted', remaining_cents: 0 }),
+          releaseId: 'r-9',
+        },
+        frame,
+      )
+
+      expect(shown()).toEqual([])
+    })
   })
 
   it('hides the frame and keeps following when Platform says Keep working', () => {

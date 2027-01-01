@@ -3,7 +3,9 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { withTimeout } from 'es-toolkit'
 import { z } from 'zod'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import StarterCreditReceived from '@/platform/billing/components/StarterCreditReceived.vue'
 import StarterRunPayment from '@/platform/billing/components/StarterRunPayment.vue'
 import {
   currentCreditScope,
@@ -29,6 +31,55 @@ const refusal = z.union([
 export function runPaymentScope() {
   if (!useFeatureFlags().flags.deploymentRunPayment) return
   return currentCreditScope()
+}
+
+interface CreditDialog {
+  notice: CreditMessage
+  isCurrent: () => boolean
+  deploymentName?: string
+}
+
+function openPayment(props: CreditDialog) {
+  const dialogs = useDialogStore()
+  const key = 'deployment-run-payment'
+  dialogs.showDialog({
+    key,
+    component: StarterRunPayment,
+    props: { ...props, onClose: () => dialogs.closeDialog({ key }) },
+    dialogComponentProps: { headless: true },
+  })
+}
+
+export function showDeployPayment(
+  props: CreditDialog & { deploymentName: string },
+) {
+  openPayment(props)
+}
+
+export function showCreditReceived({ notice, isCurrent }: CreditDialog) {
+  const { workspace_id, offer_ref } = notice.offer
+  const seen = JSON.stringify([
+    'starterCreditReceived',
+    notice.userId,
+    workspace_id,
+    offer_ref,
+  ])
+  if (safeLocalStorage.getItem(seen)) return
+  const dialogs = useDialogStore()
+  const key = 'starter-credit-received'
+  dialogs.showDialog({
+    key,
+    component: StarterCreditReceived,
+    props: {
+      notice,
+      isCurrent,
+      onClose: () => {
+        safeLocalStorage.setItem(seen, '1')
+        dialogs.closeDialog({ key })
+      },
+    },
+    dialogComponentProps: { headless: true },
+  })
 }
 
 export async function showRunPayment(
@@ -65,19 +116,7 @@ export async function showRunPayment(
     message: 'run_payment',
     reason: offer.state,
   }
-  const dialogs = useDialogStore()
-  const key = 'deployment-run-payment'
   recordCreditMessage(notice, 'refused')
-  dialogs.showDialog({
-    key,
-    component: StarterRunPayment,
-    props: {
-      notice,
-      scopeKey: scope.key,
-      amountCents: offer.amount_cents,
-      onClose: () => dialogs.closeDialog({ key }),
-    },
-    dialogComponentProps: { headless: true },
-  })
+  openPayment({ notice, isCurrent: () => scope.key === runPaymentScope()?.key })
   return true
 }

@@ -14,6 +14,11 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n, t } from '@/i18n'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import {
+  showCreditReceived,
+  showDeployPayment,
+} from '@/platform/billing/composables/starterRunPayment'
+import { readOffer } from '@/platform/billing/composables/useStarterCredit'
 import { isCloud } from '@/platform/distribution/types'
 import { skipLeavePromptOnce } from '@/platform/workflow/management/leavePrompt'
 import { DEPLOYMENT_LISTING_BACKSTOP_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
@@ -1139,6 +1144,40 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     dismiss()
   }
 
+  function takeStarterCredit({
+    releaseId,
+    offer: body,
+  }: Extract<FrameMessage, { type: 'starter-credit' }>) {
+    const owner = session.value?.owner
+    if (!owner?.accountId || !owner.workspaceId) return
+    const offer = readOffer({ deployment_trial: body }, owner.workspaceId)
+    if (!offer) return
+    const isCurrent = () => isStillOwner(owner)
+    const userId = owner.accountId
+    if (offer.state === 'active') {
+      showCreditReceived({
+        notice: {
+          userId,
+          offer,
+          message: 'build_confirmation',
+          reason: offer.state,
+        },
+        isCurrent,
+      })
+      return
+    }
+    const refused = build.value
+    if (refused?.releaseId !== releaseId) return
+    showDeployPayment({
+      notice: { userId, offer, message: 'deploy_payment', reason: offer.state },
+      isCurrent,
+      deploymentName:
+        refused.deploymentName || t('deploymentSwitcher.newDeploymentName'),
+    })
+    if (buildNotice !== undefined) useToast().dismiss(buildNotice)
+    dismiss()
+  }
+
   function take(message: FrameMessage) {
     if (message.type === 'builder-state') {
       builderState = message
@@ -1152,6 +1191,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     else if (message.type === 'build-started') startBuild(message)
     else if (message.type === 'dismiss') takeDismiss()
     else if (message.type === 'escape') takeEscape()
+    else if (message.type === 'starter-credit') takeStarterCredit(message)
     else follow(message)
   }
 

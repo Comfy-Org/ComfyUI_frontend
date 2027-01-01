@@ -3323,8 +3323,11 @@
     "personalDataConsentRequired": "You must agree to the processing of your personal data."
   },
   "starterCredit": {
-    "plans": "View Cloud plans",
-    "add": "Add credits"
+    "plans": "Choose a plan",
+    "add": "Add credits",
+    "received": "You've received {amount} in starter credit",
+    "coversDeployments": "It covers GPU time and storage for your deployments until {date}.",
+    "coversCloud": "You can use it on Comfy Cloud until {date}."
   },
   "credits": {
     "activity": "Activity",
@@ -3516,7 +3519,8 @@
   "deploymentRun": {
     "expired": "Your {amount} starter credit expired",
     "exhausted": "You've used your {amount} starter credit",
-    "next": "Choose a Cloud plan or add credits to run this workflow again."
+    "next": "Choose a Cloud plan or add credits to run this workflow again.",
+    "notDeployed": "{name} wasn't deployed. Choose a Cloud plan or add credits to deploy it."
   },
   "subscription": {
     "planNotAvailable": "This plan is not available",

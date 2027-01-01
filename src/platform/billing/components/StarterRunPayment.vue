@@ -7,9 +7,19 @@
           : t('deploymentRun.exhausted', { amount })
       }}
     </template>
-    <p class="text-sm text-muted-foreground">{{ t('deploymentRun.next') }}</p>
+    <p class="text-sm wrap-break-word text-muted-foreground">
+      {{
+        deploymentName
+          ? t(
+              'deploymentRun.notDeployed',
+              { name: deploymentName },
+              { escapeParameter: false },
+            )
+          : t('deploymentRun.next')
+      }}
+    </p>
     <template #footer>
-      <StarterCreditActions :notice @chosen="onClose" />
+      <StarterCreditActions :notice size="lg" @chosen="onClose" />
     </template>
   </AppDialogPanel>
 </template>
@@ -21,20 +31,19 @@ import { useI18n } from 'vue-i18n'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import type { CreditMessage } from '@/platform/billing/composables/useStarterCredit'
-import { currentCreditScope } from '@/platform/billing/composables/useStarterCredit'
 
 import StarterCreditActions from './StarterCreditActions.vue'
 
-const { notice, scopeKey, amountCents, onClose } = defineProps<{
+const { notice, isCurrent, deploymentName, onClose } = defineProps<{
   notice: CreditMessage
-  scopeKey: string
-  amountCents: number
+  isCurrent: () => boolean
+  deploymentName?: string
   onClose: () => void
 }>()
 const { t, locale } = useI18n()
 const amount = computed(() =>
   formatUsdFromCents({
-    cents: amountCents,
+    cents: notice.offer.amount_cents,
     locale: locale.value,
     numberOptions: {
       style: 'currency',
@@ -44,9 +53,9 @@ const amount = computed(() =>
   }),
 )
 watch(
-  () => currentCreditScope()?.key,
-  (key) => {
-    if (key !== scopeKey) onClose()
+  () => isCurrent(),
+  (current) => {
+    if (!current) onClose()
   },
   { immediate: true, flush: 'sync' },
 )

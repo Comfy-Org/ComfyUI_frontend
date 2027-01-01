@@ -1076,8 +1076,13 @@ export type CustomDeploymentTelemetryEvent =
         scope: 'dev_platform' | 'shared'
         $insert_id: string
         surface: 'cloud_editor'
-        message: 'low_banner' | 'ended_banner' | 'run_payment'
-        reason: 'low' | 'exhausted' | 'expired'
+        message:
+          | 'low_banner'
+          | 'ended_banner'
+          | 'run_payment'
+          | 'build_confirmation'
+          | 'deploy_payment'
+        reason: 'active' | 'low' | 'exhausted' | 'expired'
         stage: 'refused' | 'shown' | 'dismissed' | 'clicked'
         destination?: 'plans' | 'top_up'
         event_id: string
