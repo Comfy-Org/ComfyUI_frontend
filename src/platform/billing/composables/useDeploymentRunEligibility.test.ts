@@ -1,27 +1,36 @@
 import type { WebSession } from '@comfyorg/account-core/webSession'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
+import axios from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, effectScope } from 'vue'
+import { computed, effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import { runWorkflowsDenialFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import {
+  paymentRecoveryAvailableFact,
+  runWorkflowsDenialFact,
+} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type { WorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
+import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
+import { attachCapabilityRevisionInterceptor } from '@/platform/remote/ingest/capabilityRevision'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import {
   loadedEvent,
   reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { graphCreditsBadges } from '@/systems/badgeSystem'
@@ -101,12 +110,13 @@ function setAllowance(remaining: number) {
 function setSubscription(
   active: boolean,
   state: 'active' | 'never_subscribed' | 'ended' = 'active',
+  tier: SubscriptionInfo['tier'] = 'FREE',
 ) {
   vi.mocked(useWorkspaceBilling).mockReturnValue(
     fromPartial<WorkspaceBilling>({
       initialize: async () => {},
       subscription: computed(() =>
-        fromPartial<SubscriptionInfo>({ isActive: active, tier: 'FREE' }),
+        fromPartial<SubscriptionInfo>({ isActive: active, tier }),
       ),
       subscriptionState: computed(() => state),
       canAccessSubscriptionFeatures: computed(() => active),
@@ -160,7 +170,7 @@ describe('Run on a Free deployment', () => {
       select(null)
       expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
       await vi.advanceTimersByTimeAsync(0)
-      expect(read).toHaveBeenCalledTimes(2)
+      expect(read).toHaveBeenCalledOnce()
       expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
     },
   )
@@ -204,6 +214,25 @@ describe('Run on a Free deployment', () => {
     select(null)
     expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
     expect(read).not.toHaveBeenCalled()
+  })
+
+  it('checks the deployment when the last free run changes the shared denial', async () => {
+    setAllowance(1)
+    const denial = ref<string>()
+    const capabilities = useBillingCapabilities()
+    capabilities.runWorkflowsDenial = runWorkflowsDenialFact(denial)
+    vi.mocked(capabilities.refresh).mockImplementationOnce(async () => {
+      denial.value = 'free_tier_exhausted'
+    })
+    const billing = await start()
+    expect(read).not.toHaveBeenCalled()
+
+    useFreeTierQuota().trackRun()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(billing.canRunWorkflows.value).toBe(false)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+    expect(read).toHaveBeenCalledOnce()
   })
 
   it('leaves remaining ordinary runs alone', async () => {
@@ -252,6 +281,7 @@ describe('Run on a Free deployment', () => {
     { expires_at: 'invalid' },
     { expires_at: '2000-01-01T00:00:00Z' },
     { payment_recovery_available: true },
+    { capabilities: { ...answer().capabilities, can_run_workflows: true } },
     { denied_reasons: {} },
     { denied_reasons: { can_run_workflows: 'manual_block' } },
     { denied_reasons: { can_run_workflows: 'subscription_inactive' } },
@@ -265,6 +295,82 @@ describe('Run on a Free deployment', () => {
     expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
   })
 
+  it('leaves paid plans on their ordinary Run path', async () => {
+    setSubscription(true, 'active', 'PRO')
+    expect((await start()).canRunWorkflows.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('requires the deployment editor to be enabled', async () => {
+    vi.mocked(useFeatureFlags().flags).customDeploymentsEditorEnabled = false
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('keeps the prompt when the project has no queue permission', async () => {
+    useProjectsStore().available = true
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('respects payment recovery in the shared snapshot', async () => {
+    useBillingCapabilities().paymentRecoveryAvailable =
+      paymentRecoveryAvailableFact(true)
+    expect((await start()).showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('keeps a valid grant across tabs but defers hidden reads until return', async () => {
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('visible')
+    const billing = await start()
+    visibility.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(read).toHaveBeenCalledOnce()
+
+    visibility.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).toHaveBeenCalledOnce()
+
+    read.mockResolvedValueOnce(answer())
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+  })
+
+  it('rechecks on focus when the clock has passed expiry before the timer fires', async () => {
+    const billing = await start()
+    vi.setSystemTime(Date.now() + 31_000)
+    window.dispatchEvent(new Event('focus'))
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+  })
+
+  it('withdraws a grant when a mutation changes the capability revision', async () => {
+    const billing = await start()
+    const client = axios.create({
+      adapter: async (config) => ({
+        data: {},
+        status: 200,
+        statusText: 'OK',
+        headers: { 'X-Capability-Revision': '2' },
+        config,
+      }),
+    })
+    attachCapabilityRevisionInterceptor(client)
+    read.mockResolvedValueOnce({ ...answer(), denied_reasons: {} })
+    await client.post('/api/billing/subscribe')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+  })
+
   it('keeps a fresh answer on focus until the selection changes', async () => {
     const billing = await start()
     window.dispatchEvent(new Event('focus'))
@@ -274,6 +380,73 @@ describe('Run on a Free deployment', () => {
 
     setSelectedProjectId('another')
     expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+  })
+
+  it('expires a short grant before refreshing it at the minimum interval', async () => {
+    read.mockResolvedValueOnce({
+      ...answer(),
+      expires_at: new Date(Date.now() + 1_000).toISOString(),
+    })
+    const billing = await start()
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    expect(read).toHaveBeenCalledOnce()
+
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+  })
+
+  it('restores Run after a temporary network failure', async () => {
+    read.mockRejectedValueOnce(new WorkspaceApiError('offline'))
+    const billing = await start()
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+  })
+
+  it.for([
+    { error: new WorkspaceApiError('unavailable', 503), attempts: 2 },
+    { error: new WorkspaceApiError('forbidden', 403), attempts: 1 },
+    { error: new DOMException('canceled', 'AbortError'), attempts: 1 },
+  ])(
+    'limits a failed read to $attempts attempt(s) for $error',
+    async ({ error, attempts }) => {
+      read.mockRejectedValue(error)
+      const billing = await start()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(read).toHaveBeenCalledTimes(attempts)
+      expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    },
+  )
+
+  it('cancels a pending retry when the user switches to Cloud', async () => {
+    read.mockRejectedValueOnce(new WorkspaceApiError('offline'))
+    const billing = await start()
+    select(null)
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(read).toHaveBeenCalledOnce()
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+  })
+
+  it('reports one warning per outage across focus and retry reads', async () => {
+    const failure = new WorkspaceApiError('unavailable', 503)
+    read.mockRejectedValue(failure)
+    const billing = await start()
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(reportError).toHaveBeenCalledOnce()
+
+    read.mockResolvedValueOnce(answer())
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(reportError).toHaveBeenCalledTimes(2)
   })
 
   it('withdraws access at expiry and stays blocked on a failed read', async () => {

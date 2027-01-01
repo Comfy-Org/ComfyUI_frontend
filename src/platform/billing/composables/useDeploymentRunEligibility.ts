@@ -6,9 +6,14 @@ import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
+import {
+  isUnansweredRead,
+  transientReadReporting,
+} from '@/platform/billing/composables/transientReadReporting'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { onCapabilityRevision } from '@/platform/remote/ingest/capabilityRevision'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useDeploymentSelection } from '@/platform/workspace/ports/deploymentSelection'
@@ -16,6 +21,8 @@ import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdenti
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 type CapabilityRead = Partial<BillingCapabilitiesResponse>
+
+const MIN_REFRESH_DELAY_MS = 5_000
 
 function deniedOnlyForAllowance(response: CapabilityRead) {
   return pendingServerFact(
@@ -31,10 +38,9 @@ function remainingValidity(
   response: CapabilityRead,
   userId: string,
   workspaceId: string,
-  deploymentId: string | null,
+  deploymentId: string,
 ): number {
   if (
-    !deploymentId ||
     response.resolved_for?.user_id !== userId ||
     response.resolved_for.workspace_id !== workspaceId ||
     !pendingServerFact(
@@ -50,21 +56,42 @@ function remainingValidity(
   return Date.parse(response.expires_at) - Date.now()
 }
 
-async function readCapabilities(signal: AbortSignal) {
-  await nextTick()
-  const canceled = () => signal.aborted
-  if (canceled()) return
-  try {
-    const response = await billingApi.getBillingCapabilities(signal)
-    if (!signal.aborted) return response
-  } catch (error) {
-    if (signal.aborted) return
-    reportError(error, {
-      surface: 'workspace',
-      errorType: 'billing_capabilities_read_failure',
-      level: 'warning',
-      ...transientReadReporting(error),
-    })
+function isTransientFailure(error: unknown) {
+  return (
+    isUnansweredRead(error) ||
+    (error instanceof WorkspaceApiError && (error.status ?? 0) >= 500)
+  )
+}
+
+function createCapabilityReader() {
+  let failureReported = false
+  return async (signal: AbortSignal) => {
+    await nextTick()
+    const canceled = () => signal.aborted
+    if (canceled()) return
+    try {
+      const response = await billingApi.getBillingCapabilities(signal)
+      if (canceled()) return
+      failureReported = false
+      return response
+    } catch (error) {
+      if (
+        canceled() ||
+        (error instanceof DOMException && error.name === 'AbortError')
+      ) {
+        return
+      }
+      if (!failureReported) {
+        failureReported = true
+        reportError(error, {
+          surface: 'workspace',
+          errorType: 'billing_capabilities_read_failure',
+          level: 'warning',
+          ...transientReadReporting(error),
+        })
+      }
+      if (isTransientFailure(error)) return 'retry' as const
+    }
   }
 }
 
@@ -74,8 +101,22 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
   const selection = useDeploymentSelection()
   const { flags } = useFeatureFlags()
   const { can } = useProjectPermissions()
-  const { runWorkflowsDenial, paymentRecoveryAvailable } =
-    useBillingCapabilities()
+  const {
+    runWorkflowsDenial,
+    paymentRecoveryAvailable,
+    refresh: refreshCapabilities,
+  } = useBillingCapabilities()
+  watch(useFreeTierQuota().available, (remaining, previous) => {
+    if (
+      previous > 0 &&
+      remaining === 0 &&
+      flags.customDeploymentsEditorEnabled &&
+      allowanceExhausted()
+    ) {
+      void refreshCapabilities()
+    }
+  })
+  const readCapabilities = createCapabilityReader()
   const visibility = useDocumentVisibility()
   const allowed = ref(false)
   let expiresAt = 0
@@ -84,9 +125,16 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
     refresh.value++
   }
   onScopeDispose(onCapabilityRevision(invalidate))
-  useEventListener(window, 'focus', () => {
-    if (!allowed.value || Date.now() >= expiresAt) invalidate()
-  })
+  function refreshIfStale() {
+    if (
+      visibility.value !== 'hidden' &&
+      (!allowed.value || Date.now() >= expiresAt)
+    ) {
+      invalidate()
+    }
+  }
+  useEventListener(window, 'focus', refreshIfStale)
+  watch(visibility, refreshIfStale, { flush: 'sync' })
 
   const eligible = computed<boolean>(() =>
     pendingServerFact(
@@ -95,8 +143,7 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
         allowanceExhausted() &&
         runWorkflowsDenial.value === 'free_tier_exhausted' &&
         !paymentRecoveryAvailable.value &&
-        can('project.queue', 'write_own') &&
-        visibility.value !== 'hidden',
+        can('project.queue', 'write_own'),
     ),
   )
   watch(
@@ -116,34 +163,50 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
     ],
     async (
       [ready, userId, workspaceId, deploymentId],
-      [, , , previousDeploymentId],
+      _previous,
       onCleanup,
     ) => {
       allowed.value = false
-      if (!ready || !userId || !workspaceId) return
-      if (!deploymentId && !previousDeploymentId) return
+      if (!ready || !userId || !workspaceId || !deploymentId) return
 
       const controller = new AbortController()
       onCleanup(() => controller.abort())
-      const response = await readCapabilities(controller.signal)
-      if (!response || controller.signal.aborted) return
-      const remaining = remainingValidity(
-        response,
-        userId,
-        workspaceId,
-        deploymentId,
-      )
-      if (!(remaining > 0)) return
-      expiresAt = Date.now() + remaining
-      allowed.value = true
-      const timer = setTimeout(
-        () => {
-          allowed.value = false
-          if (remaining >= 5_000) invalidate()
-        },
-        Math.min(remaining, 3_600_000),
-      )
-      onCleanup(() => clearTimeout(timer))
+      const update = async (canRetry: boolean) => {
+        if (visibility.value === 'hidden') return
+        const response = await readCapabilities(controller.signal)
+        if (!response || controller.signal.aborted) return
+        if (response === 'retry') {
+          if (canRetry) {
+            const retry = setTimeout(
+              () => void update(false),
+              MIN_REFRESH_DELAY_MS,
+            )
+            onCleanup(() => clearTimeout(retry))
+          }
+          return
+        }
+        const remaining = remainingValidity(
+          response,
+          userId,
+          workspaceId,
+          deploymentId,
+        )
+        if (!(remaining > 0)) return
+        expiresAt = Date.now() + remaining
+        allowed.value = true
+        if (remaining < MIN_REFRESH_DELAY_MS) {
+          const expiry = setTimeout(() => {
+            allowed.value = false
+          }, remaining)
+          onCleanup(() => clearTimeout(expiry))
+        }
+        const timer = setTimeout(
+          invalidate,
+          Math.max(MIN_REFRESH_DELAY_MS, Math.min(remaining, 3_600_000)),
+        )
+        onCleanup(() => clearTimeout(timer))
+      }
+      await update(true)
     },
     { immediate: true, flush: 'sync' },
   )

@@ -41,7 +41,7 @@ const { can } = useProjectPermissions()
 const commandStore = useCommandStore()
 const { batchCount } = storeToRefs(useQueueSettingsStore())
 const settingStore = useSettingStore()
-const { canRunWorkflows, showsSubscribeToRunPrompt } = useBillingContext()
+const { showsSubscribeToRunPrompt } = useBillingContext()
 const showsCloudSubscribePrompt = computed(
   () => isCloud && showsSubscribeToRunPrompt.value,
 )
@@ -118,7 +118,7 @@ const runButtonIconClass = computed(() =>
 const showRunErrorWarning = computed(
   () =>
     !!executionErrorStore.viewedDiagnostics?.hasAnyError &&
-    toValue(canRunWorkflows) &&
+    !showsCloudSubscribePrompt.value &&
     toValue(overlayMessage).trim().length > 0,
 )
 

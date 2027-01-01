@@ -426,11 +426,28 @@ describe('LinearControls', () => {
     { label: 'desktop', mobile: false },
     { label: 'mobile', mobile: true },
   ])(
+    'links Run to the workflow error in $label controls for an eligible deployment with no free runs',
+    ({ mobile }) => {
+      renderControls({ hasError: true, canRunWorkflows: false, mobile })
+
+      expect(screen.getByRole('status')).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Run' })).toHaveAttribute(
+        'aria-describedby',
+        LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID,
+      )
+    },
+  )
+
+  it.for([
+    { label: 'desktop', mobile: false },
+    { label: 'mobile', mobile: true },
+  ])(
     'does not show the workflow error warning in $label controls without an active subscription',
     ({ mobile }) => {
       renderControls({
         hasError: true,
         canRunWorkflows: false,
+        showsSubscribeToRunPrompt: true,
         mobile,
       })
 
