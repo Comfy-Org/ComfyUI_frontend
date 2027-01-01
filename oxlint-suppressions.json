@@ -4727,7 +4727,7 @@
   },
   "src/workbench/extensions/agent/components/agent/ConversationView.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 4
+      "count": 2
     },
     "comfy/no-unread-hoisted-mock-state": {
       "count": 2

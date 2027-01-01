@@ -34,7 +34,10 @@ import type {
   AgentTurnAccepted,
   AgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { zAgentAdmissionError } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import {
+  zAgentAdmissionError,
+  zAgentWsEvent,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'
@@ -51,6 +54,36 @@ const CANCEL_ACCEPTED: AgentCancelAccepted = { status: 'cancelling' }
 
 export function pushAgentEvent(ws: WebSocketRoute, event: AgentWsEvent): void {
   ws.send(JSON.stringify(event))
+}
+
+export function pushTurnEvent(
+  ws: WebSocketRoute,
+  event: AgentWsEvent,
+  messageId: string,
+): void {
+  pushAgentEvent(
+    ws,
+    zAgentWsEvent.parse({
+      ...event,
+      data: { ...event.data, message_id: messageId },
+    }),
+  )
+}
+
+export function pushThinking(
+  ws: WebSocketRoute,
+  delta: string,
+  messageId: string,
+): void {
+  pushTurnEvent(ws, thinkingEvent(delta), messageId)
+}
+
+export function pushDelta(
+  ws: WebSocketRoute,
+  delta: string,
+  messageId: string,
+): void {
+  pushTurnEvent(ws, agentMessageDeltaEvent(delta), messageId)
 }
 
 export function toolCallEvent(
