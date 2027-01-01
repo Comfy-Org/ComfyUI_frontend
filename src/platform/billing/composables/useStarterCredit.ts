@@ -9,16 +9,24 @@ import { isCloud } from '@/platform/distribution/types'
 import { loadedReleaseId } from '@/platform/workspace/loadedRelease'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
-const offerSchema = z.object({
+const confirmed = z.object({
   workspace_id: z.string().min(1),
   offer_ref: z.string().regex(/^[^\s:]{1,256}$/),
-  state: z.enum(['active', 'exhausted', 'expired']),
   scope: z.enum(['dev_platform', 'shared']),
-  amount_cents: z.number().int().positive().safe().optional(),
-  remaining_cents: z.number().finite().nonnegative().optional(),
-  expires_at: z.string().datetime({ offset: true }).optional(),
-  low_credit: z.boolean().optional(),
+  amount_cents: z.number().int().positive().safe(),
+  expires_at: z.string().datetime({ offset: true }),
 })
+const offerSchema = z.discriminatedUnion('state', [
+  confirmed.extend({
+    state: z.literal('active'),
+    remaining_cents: z.number().finite().positive(),
+    low_credit: z.boolean().optional(),
+  }),
+  confirmed.extend({
+    state: z.enum(['exhausted', 'expired']),
+    remaining_cents: z.literal(0),
+  }),
+])
 
 export type StarterCredit = z.infer<typeof offerSchema>
 export type CreditMessage = {
@@ -48,15 +56,7 @@ export function readOffer(body: unknown, workspaceId: string) {
   const parsed = z.object({ deployment_trial: offerSchema }).safeParse(body)
   if (!parsed.success) return
   const offer = parsed.data.deployment_trial
-  if (offer.workspace_id === workspaceId) {
-    if (
-      !offer.amount_cents ||
-      !offer.expires_at ||
-      offer.remaining_cents === undefined
-    )
-      return
-    return offer
-  }
+  if (offer.workspace_id === workspaceId) return offer
   reportError(new Error('Stale deployment credit'), {
     surface: 'billing',
     errorType: 'error_reading_stale_deployment_credit',
