@@ -15,10 +15,10 @@
 </template>
 
 <script setup lang="ts">
+import { formatUsdFromCents } from '@comfyorg/shared-frontend-utils/creditsUtil'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { formatUsdFromCents } from '@/base/credits/comfyCredits'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import type { CreditMessage } from '@/platform/billing/composables/useStarterCredit'
 import { currentCreditScope } from '@/platform/billing/composables/useStarterCredit'
