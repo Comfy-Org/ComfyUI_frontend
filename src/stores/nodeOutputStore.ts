@@ -735,6 +735,13 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     if (group)
       for (const [executionId, output] of Object.entries(group))
         if (output) group[executionId] = withoutItems(output)
+    const inputPreviews = outputLayers.value.inputPreviews
+    const inputPreview = inputPreviews?.[locator]
+    if (inputPreviews && inputPreview) {
+      const remaining = withoutItems(inputPreview)
+      if (remaining.images?.length) inputPreviews[locator] = remaining
+      else delete inputPreviews[locator]
+    }
   }
 
   function removeNodeOutputEntry(node: LGraphNode, key: string) {

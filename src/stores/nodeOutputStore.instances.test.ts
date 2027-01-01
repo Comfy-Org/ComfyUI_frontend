@@ -128,6 +128,26 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     ])
   })
 
+  it('does not bring back a removed uploaded video on a host added later', () => {
+    const { rootGraph, interior, first, firstRun } = arrangeTwoInstances()
+    const store = useNodeOutputStore()
+    store.setNodeOutputs(interior, 'upload.mp4')
+    store.setNodeOutputsByExecutionId(firstRun, { text: ['done'] })
+    const items = store
+      .getNodeOutputItems(interior, store.getNodeOutputByExecutionId(firstRun))
+      .filter((item) => item.filename === 'upload.mp4')
+
+    store.removeNodeOutputItems(interior.id, items)
+    const later = createTestSubgraphNode(first.subgraph, { id: 7 })
+    rootGraph.add(later)
+
+    expect(
+      store.getNodeOutputByExecutionId(
+        createNodeExecutionId([later.id, interior.id]),
+      ),
+    ).toBeUndefined()
+  })
+
   it('retains the uploaded input through snapshot restore for a host added later', () => {
     const { rootGraph, interior, first, firstRun } = arrangeTwoInstances()
     const store = useNodeOutputStore()
