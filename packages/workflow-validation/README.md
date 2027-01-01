@@ -5,7 +5,7 @@ Framework-free validation of ComfyUI workflow link topology. Runs in Node or the
 ## Install
 
 ```sh
-npm install @comfyorg/workflow-validation
+pnpm add @comfyorg/workflow-validation
 ```
 
 ## Usage
@@ -13,21 +13,21 @@ npm install @comfyorg/workflow-validation
 ```ts
 import {
   describeTopologyError,
-  validateLinkTopology
+  validateLinkTopology,
 } from '@comfyorg/workflow-validation'
 
 const errors = validateLinkTopology(workflow)
 for (const error of errors) console.error(describeTopologyError(error))
 ```
 
-`validateLinkTopology` returns an array of `TopologyError`; an empty array means the topology is consistent.
+`validateLinkTopology` returns an array of `TopologyError`; an empty array means none of the checks below found a problem. Only entries in `graph.links` are checked; dangling node slot references and duplicate link IDs are outside this checker's scope.
 
 ## Accepted workflow forms
 
 - Links as tuples `[id, originId, originSlot, targetId, targetSlot, type?]` or objects `{ id, origin_id, origin_slot, target_id, target_slot }`.
 - Node IDs may be numbers or strings; a numeric ID matches its string form.
 - `null` link entries are ignored. Missing `nodes`, `links`, `inputs` or `outputs` are treated as empty.
-- Subgraphs under `definitions.subgraphs` are validated recursively, each with its own node namespace. Diagnostics carry a `graphPath` whose segments include the subgraph ID.
+- Subgraphs under `definitions.subgraphs` are validated recursively, each with its own node namespace. Inside a subgraph, IDs `-10` and `-20` refer to its virtual input and output nodes and are checked against the subgraph's `inputs` and `outputs` slot counts. Diagnostics carry a `graphPath` whose segments include the subgraph ID.
 
 ## Checks
 
