@@ -323,27 +323,27 @@ describe('Run on a Free deployment', () => {
     expect(read).toHaveBeenCalledOnce()
   })
 
-  it('requires a fresh workspace grant after Cloud reloads with the same pick', async () => {
-    const oldBilling = await start()
-    expect(oldBilling.showsSubscribeToRunPrompt.value).toBe(false)
+  it('withdraws a current grant as the workspace changes', async () => {
+    const billing = await start()
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
     activateWorkspace('ws-2')
     await vi.advanceTimersByTimeAsync(0)
-    expect(oldBilling.showsSubscribeToRunPrompt.value).toBe(true)
+    expect(useDeploymentPickStore().state.phase).toBe('idle')
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
     expect(read).toHaveBeenCalledOnce()
+  })
 
-    scope.stop()
-    scope = effectScope()
-    select('dep-1')
-    read.mockResolvedValueOnce(answer('ws-1'))
-    const newBilling = await start()
-    expect(read).toHaveBeenCalledTimes(2)
-    expect(newBilling.showsSubscribeToRunPrompt.value).toBe(true)
-
+  it('requires a grant for the current workspace on a fresh page with the same pick', async () => {
     read.mockResolvedValueOnce(answer('ws-2'))
+    const billing = await start()
+    expect(read).toHaveBeenCalledOnce()
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+
+    read.mockResolvedValueOnce(answer('ws-1'))
     window.dispatchEvent(new Event('focus'))
     await vi.advanceTimersByTimeAsync(0)
-    expect(read).toHaveBeenCalledTimes(3)
-    expect(newBilling.showsSubscribeToRunPrompt.value).toBe(false)
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
   })
 
   it.for([
