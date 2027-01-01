@@ -521,6 +521,15 @@ watch(
   },
   { flush: 'sync' },
 )
+watch(
+  [mediaTypeFilters, dateFilter],
+  () => {
+    if (!isServerSorted.value || !isInFolderView.value) return
+    serverSearch.value = searchQuery.value.trim()
+    closeFolder()
+  },
+  { flush: 'sync' },
+)
 
 const {
   assetItems: listViewAssetItems,
@@ -662,7 +671,6 @@ watch(
 watch(serverQueryKey, () => {
   clearSelection()
   hideContextMenu()
-  if (isInFolderView.value) closeFolder()
 })
 
 function handleAssetSelect(asset: AssetItem, assets?: AssetItem[]) {
@@ -998,7 +1006,7 @@ const enterFolderView = async (asset: AssetItem) => {
 
   await loadFolderAssets(0, metadata, { createdAt: asset.created_at })
 
-  if (folderError.value) {
+  if (folderError.value && folderJobId.value === jobId) {
     toast.error(t('sideToolbar.folderView.errorSummary'), {
       description: t('sideToolbar.folderView.errorDetail'),
     })

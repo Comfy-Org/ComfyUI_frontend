@@ -1469,7 +1469,7 @@ describe('AssetsSidebarTab asset details modal', () => {
       expect(requests()).toEqual([['output,temp', 'image']])
     })
 
-    it('keeps the search when a filter change leaves an open folder', async () => {
+    it('asks once for the text in the search box when a filter change leaves an open folder', async () => {
       enableFlags('assets', 'asset_management')
       const { fetchApi } = mockServer([folderAsset])
       vi.mocked(resolveOutputAssetItems).mockResolvedValue([folderAsset])
@@ -1481,15 +1481,39 @@ describe('AssetsSidebarTab asset details modal', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Enter output folder' }),
       )
+      await fireEvent.update(searchBox, 'output')
 
       useMediaAssetFilterStore().mediaTypeFilters = ['image']
+      await vi.advanceTimersByTimeAsync(400)
 
-      await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(2))
+      expect(fetchApi).toHaveBeenCalledTimes(2)
       const [url] = fetchApi.mock.calls[1]
       const { searchParams } = new URL(url, 'http://localhost')
-      expect(searchParams.get('name_contains')).toBe('multi')
+      expect(searchParams.get('name_contains')).toBe('output')
       expect(searchParams.get('media_type')).toBe('image')
-      expect(searchBox).toHaveValue('multi')
+      expect(searchBox).toHaveValue('output')
+    })
+
+    it('stays quiet about a folder that fails to load after a filter change closed it', async () => {
+      enableFlags('assets', 'asset_management')
+      mockServer([folderAsset])
+      vi.stubGlobal('reportError', vi.fn())
+      let fail: (error: Error) => void = () => {}
+      vi.mocked(resolveOutputAssetItems).mockReturnValue(
+        new Promise((_, reject) => (fail = reject)),
+      )
+      const showError = vi.spyOn(useToast(), 'error')
+      renderTab()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+
+      useMediaAssetFilterStore().dateFilter = 'week'
+      await nextTick()
+      fail(new Error('offline'))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(showError).not.toHaveBeenCalled()
     })
 
     it('reloads nothing when a folder is left with the same filter', async () => {
