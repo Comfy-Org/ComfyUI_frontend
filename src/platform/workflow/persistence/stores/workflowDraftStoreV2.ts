@@ -24,6 +24,7 @@ import {
 } from '@/platform/workflow/persistence/base/draftCacheV2'
 import {
   draftPayloadStorage,
+  isConfirmedDraftPayload,
   isDraftPayloadStoreReady,
   mirroredPayloadBytes,
   carryDraftDurabilityFailure,
@@ -278,6 +279,36 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
   }
 
+  function hasDurableDraft(
+    workspaceId: string,
+    draftKey: string,
+    path: string,
+    meta: DraftMeta,
+    payload: DraftPayloadV2,
+    minUpdatedAt: number,
+  ): boolean {
+    const entry = readIndex(workspaceId)?.entries[draftKey]
+    if (
+      entry?.path !== path ||
+      entry.name !== meta.name ||
+      entry.isTemporary !== meta.isTemporary
+    )
+      return false
+    const stored = readPayload(workspaceId, draftKey)
+    if (
+      !stored ||
+      stored.updatedAt < minUpdatedAt ||
+      entry.updatedAt !== stored.updatedAt
+    )
+      return false
+    if (!isEqual(stored, { ...payload, updatedAt: stored.updatedAt }))
+      return false
+    return (
+      draftPayloadStorage() === 'localStorage' ||
+      isConfirmedDraftPayload(lineageKey(workspaceId, draftKey), stored)
+    )
+  }
+
   function saveDraft(
     path: string,
     data: string,
@@ -355,6 +386,18 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (
       !commitDraftIndex(newIndex, baseIndex, draftKey, payload, previousPayload)
     ) {
+      if (
+        previousPayload?.data === data &&
+        hasDurableDraft(
+          workspaceId,
+          draftKey,
+          path,
+          meta,
+          payload,
+          minUpdatedAt,
+        )
+      )
+        return true
       reportQuotaExhausted(
         draftId,
         baseIndex,
