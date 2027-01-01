@@ -6,13 +6,14 @@ import { createI18n } from 'vue-i18n'
 import StarterCreditBanner from './StarterCreditBanner.vue'
 
 const fixture = vi.hoisted(() => ({
+  userId: 'alice',
   read: vi.fn(),
   track: vi.fn(),
 }))
 vi.mock('@/platform/billing/composables/useStarterCredit', () => ({
   currentCreditScope: () => ({
-    key: 'current',
-    userId: 'alice',
+    key: fixture.userId,
+    userId: fixture.userId,
     workspaceId: 'workspace',
   }),
   fetchStarterCredit: fixture.read,
@@ -59,6 +60,11 @@ it('keeps a dismissed warning hidden on remount without hiding the end', async (
   await waitFor(() => expect(fixture.track).toHaveBeenCalledTimes(3))
   expect(screen.queryByText('Low')).toBeNull()
   reopened.unmount()
+  fixture.userId = 'bob'
+  const another = openBanner()
+  await screen.findByText('Low')
+  another.unmount()
+  fixture.userId = 'alice'
   fixture.read.mockResolvedValue({
     ...offer,
     state: 'exhausted',

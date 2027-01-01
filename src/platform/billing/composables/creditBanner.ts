@@ -34,7 +34,7 @@ export function selectBanner(
   copy: BannerCopy,
 ): CreditBanner | undefined {
   if (offer.state === 'expired' || offer.state === 'exhausted') {
-    if (copy.ended && !offer.remaining_cents)
+    if (copy.ended && offer.remaining_cents === 0)
       return {
         offer,
         userId,
