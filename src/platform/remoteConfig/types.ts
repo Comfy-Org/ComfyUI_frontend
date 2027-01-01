@@ -139,6 +139,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   /** Comfy MCP connect surface on local installs. Never served on Cloud. */
   local_mcp_connect?: boolean
   billing_control_enabled?: boolean
+  deployment_low_credit_banner?: boolean
   member_credit_limits_enabled?: boolean
   workspace_budgets_hard_caps_enabled?: boolean
   lineage_panel_enabled?: boolean

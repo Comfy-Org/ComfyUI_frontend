@@ -341,6 +341,12 @@ export function useFeatureFlags() {
         remoteConfigStore().cachedBillingControlEnabled,
       )
     },
+    get deploymentLowCreditBanner() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.DEPLOYMENT_LOW_CREDIT_BANNER,
+        remoteConfig().deployment_low_credit_banner,
+      )
+    },
     get memberCreditLimitsEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.MEMBER_CREDIT_LIMITS_ENABLED,
@@ -524,6 +530,8 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.WEB_SESSION_LAPSE_RECOVERY_ENABLED]:
         flags.webSessionLapseRecoveryEnabled,
       [ServerFeatureFlag.BILLING_CONTROL_ENABLED]: flags.billingControlEnabled,
+      [ServerFeatureFlag.DEPLOYMENT_LOW_CREDIT_BANNER]:
+        flags.deploymentLowCreditBanner,
       [ServerFeatureFlag.MEMBER_CREDIT_LIMITS_ENABLED]:
         flags.memberCreditLimitsEnabled,
       [ServerFeatureFlag.WORKSPACE_BUDGETS_HARD_CAPS_ENABLED]:

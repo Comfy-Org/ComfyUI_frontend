@@ -36,6 +36,7 @@ export enum ServerFeatureFlag {
   LOCAL_WEB_SSO = 'local_web_sso',
   LOCAL_MCP_CONNECT = 'local_mcp_connect',
   BILLING_CONTROL_ENABLED = 'billing_control_enabled',
+  DEPLOYMENT_LOW_CREDIT_BANNER = 'deployment_low_credit_banner',
   MEMBER_CREDIT_LIMITS_ENABLED = 'member_credit_limits_enabled',
   WORKSPACE_BUDGETS_HARD_CAPS_ENABLED = 'workspace_budgets_hard_caps_enabled',
   BILLING_NEW_UX_ENABLED = 'billing_new_ux_enabled',
