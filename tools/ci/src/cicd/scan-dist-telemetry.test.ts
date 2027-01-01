@@ -102,18 +102,21 @@ describe('scanDistDirectory', () => {
       file: 'assets/chunk.js',
       content: 'const key = "0x4AAAAAADnYZPVOpFCL_zeo";',
     },
-  ])('flags $checkId violation in $file', ({ checkId, file, content }) => {
-    const dir = makeDistFixture({
-      'index.html':
-        '<!doctype html><script type="module" src="/assets/entry.mjs"></script>',
-      'assets/app.js': 'console.info("clean");',
-      [file]: content,
-    })
+  ])(
+    'flags $checkId violation in $file: $content',
+    ({ checkId, file, content }) => {
+      const dir = makeDistFixture({
+        'index.html':
+          '<!doctype html><script type="module" src="/assets/entry.mjs"></script>',
+        'assets/app.js': 'console.info("clean");',
+        [file]: content,
+      })
 
-    const matches = scanDistDirectory(dir, [checkId])
-    expect(matches.length).toBeGreaterThan(0)
-    expect(matches[0]).toMatchObject({ checkId, file })
-  })
+      const matches = scanDistDirectory(dir, [checkId])
+      expect(matches.length).toBeGreaterThan(0)
+      expect(matches[0]).toMatchObject({ checkId, file })
+    },
+  )
 
   it('fails closed on missing or empty dist directories and unknown checks', () => {
     expect(() => scanDistDirectory('/nonexistent-dist-dir')).toThrow(
