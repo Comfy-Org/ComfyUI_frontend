@@ -21,8 +21,13 @@ it('remembers each warning by user, workspace, grant and notice type', () => {
   expect(
     dismissalKey({ ...notice, message: 'ended_banner', reason: 'expired' }),
   ).not.toBe(key)
-  for (const change of [{ workspace_id: 'two' }, { offer_ref: 'other' }])
-    expect(
-      dismissalKey({ ...notice, offer: { ...notice.offer, ...change } }),
-    ).not.toBe(key)
+  expect(
+    dismissalKey({
+      ...notice,
+      offer: { ...notice.offer, workspace_id: 'two' },
+    }),
+  ).not.toBe(key)
+  expect(
+    dismissalKey({ ...notice, offer: { ...notice.offer, offer_ref: 'other' } }),
+  ).not.toBe(key)
 })
