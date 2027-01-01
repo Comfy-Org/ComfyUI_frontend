@@ -1,10 +1,11 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { beforeEach, expect, it, vi } from 'vitest'
 
+import { useDialogStore } from '@/stores/dialogStore'
+
 import { runPaymentScope, showRunPayment } from './starterRunPayment'
 
 const fixture = vi.hoisted(() => ({
-  show: vi.fn(),
   read: vi.fn(),
   scope: vi.fn(),
   enabled: vi.fn(),
@@ -14,9 +15,6 @@ vi.mock('@/scripts/api', () => ({ api: { getServerFeature: fixture.enabled } }))
 vi.mock('@/platform/billing/components/StarterRunPayment.vue', () => ({
   default: {},
 }))
-vi.mock('@/stores/dialogStore', () => ({
-  useDialogStore: () => ({ showDialog: fixture.show }),
-}))
 vi.mock('./useStarterCredit', () => ({
   currentCreditScope: fixture.scope,
   fetchStarterCredit: fixture.read,
@@ -24,7 +22,6 @@ vi.mock('./useStarterCredit', () => ({
 }))
 
 beforeEach(() => {
-  vi.clearAllMocks()
   fixture.enabled.mockReturnValue(true)
   fixture.scope.mockReturnValue({
     key: 'first',
@@ -42,7 +39,7 @@ function refused(type: string, reason?: string) {
   )
 }
 
-it.each(['expired', 'exhausted'])(
+it.for(['expired', 'exhausted'])(
   'opens recovery only after a confirmed %s payment refusal',
   async (state) => {
     fixture.read.mockResolvedValue({ state, remaining_cents: 0 })
@@ -52,7 +49,7 @@ it.each(['expired', 'exhausted'])(
         refused('PAYMENT_REQUIRED', 'no_funds'),
       ),
     ).toBe(true)
-    expect(fixture.show).toHaveBeenCalledOnce()
+    expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
     expect(fixture.record).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ reason: state }),
       'eligible',
@@ -97,21 +94,22 @@ it('drops a response after a workspace switch', async () => {
   expect(
     await showRunPayment(runPaymentScope(), refused('FREE_TIER_EXHAUSTED')),
   ).toBe(false)
-  expect(fixture.show).not.toHaveBeenCalled()
+  expect(useDialogStore().showDialog).not.toHaveBeenCalled()
 })
 
-it('keeps ordinary payment recovery for missing and unconfirmed balances', async () => {
-  for (const offer of [
-    undefined,
-    { state: 'pending' },
-    { state: 'expired' },
-    { state: 'active', remaining_cents: 20 },
-    { state: 'expired', remaining_cents: 1 },
-  ]) {
+it.for([
+  undefined,
+  { state: 'pending' },
+  { state: 'expired' },
+  { state: 'active', remaining_cents: 20 },
+  { state: 'expired', remaining_cents: 1 },
+])(
+  'keeps ordinary payment recovery for unconfirmed balance %#',
+  async (offer) => {
     fixture.read.mockResolvedValueOnce(offer)
     expect(
       await showRunPayment(runPaymentScope(), refused('FREE_TIER_EXHAUSTED')),
     ).toBe(false)
-  }
-  expect(fixture.show).not.toHaveBeenCalled()
-})
+    expect(useDialogStore().showDialog).not.toHaveBeenCalled()
+  },
+)
