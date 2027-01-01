@@ -114,7 +114,7 @@ export const DIST_CHECKS: readonly DistCheck[] = [
     label: 'Syft',
     kind: 'text-patterns',
     patterns: [
-      /\bsyft(?:c|data_source_id)?\b/i,
+      /(?<![\w$-])syft(?:c|data_source_id)?(?![\w$-])/i,
       /SyftTelemetryProvider/,
       /sy-d\.io/i,
     ],

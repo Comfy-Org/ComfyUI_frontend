@@ -19,16 +19,19 @@ function makeDistFixture(files: Record<string, string>) {
 }
 
 describe('scanDistDirectory', () => {
-  it('passes on a clean OSS build directory', () => {
-    const dir = makeDistFixture({
-      'index.html': '<!doctype html><html><title>ComfyUI</title></html>',
-      'assets/app-123.js': 'import "./nodeReplacementStore-Tr1psYFt.js";',
-      'assets/nodeReplacementStore-Tr1psYFt.js': 'export const ok = true;',
-      'assets/inter.woff2': 'font-bytes',
-    })
+  it.for(['Tr1psYFt', 'SyFt-abc', 'abc-SyFt'])(
+    'passes on a clean OSS build with chunk hash %s',
+    (hash) => {
+      const dir = makeDistFixture({
+        'index.html': '<!doctype html><html><title>ComfyUI</title></html>',
+        'assets/app-123.js': `import "./nodeReplacementStore-${hash}.js";`,
+        [`assets/nodeReplacementStore-${hash}.js`]: 'export const ok = true;',
+        'assets/inter.woff2': 'font-bytes',
+      })
 
-    expect(scanDistDirectory(dir)).toEqual([])
-  })
+      expect(scanDistDirectory(dir)).toEqual([])
+    },
+  )
 
   it.for([
     {
