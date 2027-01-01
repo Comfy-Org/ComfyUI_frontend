@@ -4,7 +4,7 @@ export type WorkflowLinkTuple = readonly [
   originSlot: number,
   targetId: string | number,
   targetSlot: number,
-  type?: unknown
+  type?: unknown,
 ]
 
 export interface WorkflowLinkObject {
@@ -27,6 +27,10 @@ export interface WorkflowGraph {
   id?: string
   name?: string
   nodes?: readonly WorkflowNode[]
+  /** Subgraph input slots; the virtual input node (-10) exposes these as outputs. */
+  inputs?: readonly unknown[]
+  /** Subgraph output slots; the virtual output node (-20) exposes these as inputs. */
+  outputs?: readonly unknown[]
   links?: readonly (WorkflowLink | null)[]
   definitions?: {
     subgraphs?: readonly WorkflowGraph[]
@@ -61,7 +65,7 @@ function graphLabel(graph: WorkflowGraph, index: number): string {
 
 function toLinkContext(
   link: WorkflowLink,
-  graphPath: readonly string[]
+  graphPath: readonly string[],
 ): LinkContext {
   if (isLinkTuple(link)) {
     return {
@@ -70,7 +74,7 @@ function toLinkContext(
       originId: link[1],
       originSlot: link[2],
       targetId: link[3],
-      targetSlot: link[4]
+      targetSlot: link[4],
     }
   }
   return {
@@ -79,7 +83,7 @@ function toLinkContext(
     originId: link.origin_id,
     originSlot: link.origin_slot,
     targetId: link.target_id,
-    targetSlot: link.target_slot
+    targetSlot: link.target_slot,
   }
 }
 
@@ -87,62 +91,157 @@ function isLinkTuple(link: WorkflowLink): link is WorkflowLinkTuple {
   return Array.isArray(link)
 }
 
-function validateGraph(
-  graph: WorkflowGraph,
-  graphPath: readonly string[],
+const VIRTUAL_INPUT_NODE_ID = '-10'
+const VIRTUAL_OUTPUT_NODE_ID = '-20'
+
+interface ValidateGraphOptions {
+  graph: WorkflowGraph
+  graphPath: readonly string[]
   errors: TopologyError[]
-): void {
-  const nodes = graph.nodes ?? []
-  const nodesById = new Map(nodes.map((node) => [String(node.id), node]))
+  isSubgraph: boolean
+}
+
+interface Endpoint {
+  node: WorkflowNode | undefined
+  virtual: boolean
+  slotCount: number
+}
+
+interface ValidateLinkOptions {
+  candidate: WorkflowLink
+  graph: WorkflowGraph
+  graphPath: readonly string[]
+  nodesById: ReadonlyMap<string, WorkflowNode>
+  errors: TopologyError[]
+  isSubgraph: boolean
+}
+
+interface SlotBoundsOptions {
+  link: LinkContext
+  outputCount: number
+  inputCount: number
+  errors: TopologyError[]
+}
+
+interface SlotMembershipOptions {
+  link: LinkContext
+  origin: WorkflowNode | undefined
+  target: WorkflowNode | undefined
+  errors: TopologyError[]
+}
+
+function toNodeEntry(node: WorkflowNode): [string, WorkflowNode] {
+  return [String(node.id), node]
+}
+
+function validateGraph({
+  graph,
+  graphPath,
+  errors,
+  isSubgraph,
+}: ValidateGraphOptions): void {
+  const nodesById = new Map((graph.nodes ?? []).map(toNodeEntry))
 
   for (const candidate of graph.links ?? []) {
     if (!candidate) continue
-    validateLink(candidate, graphPath, nodesById, errors)
+    validateLink({
+      candidate,
+      graph,
+      graphPath,
+      nodesById,
+      errors,
+      isSubgraph,
+    })
   }
 
   for (const [index, subgraph] of (
     graph.definitions?.subgraphs ?? []
   ).entries()) {
-    validateGraph(subgraph, [...graphPath, graphLabel(subgraph, index)], errors)
+    validateGraph({
+      graph: subgraph,
+      graphPath: [...graphPath, graphLabel(subgraph, index)],
+      errors,
+      isSubgraph: true,
+    })
   }
 }
 
-function validateLink(
-  candidate: WorkflowLink,
-  graphPath: readonly string[],
+/**
+ * Serialized subgraphs keep their virtual input (-10) and output (-20) nodes
+ * outside `nodes`; those resolve to the subgraph's own input/output slots.
+ */
+function resolveEndpoint(
+  id: string | number,
   nodesById: ReadonlyMap<string, WorkflowNode>,
-  errors: TopologyError[]
-): void {
+  virtualId: string,
+  virtualSlots: readonly unknown[] | undefined,
+  isSubgraph: boolean,
+  realSlotCount: (node: WorkflowNode) => number,
+): Endpoint {
+  const node = nodesById.get(String(id))
+  if (node) return { node, virtual: false, slotCount: realSlotCount(node) }
+  const virtual = isSubgraph && String(id) === virtualId
+  return { node: undefined, virtual, slotCount: virtualSlots?.length ?? 0 }
+}
+
+function validateLink({
+  candidate,
+  graph,
+  graphPath,
+  nodesById,
+  errors,
+  isSubgraph,
+}: ValidateLinkOptions): void {
   const link = toLinkContext(candidate, graphPath)
-  const origin = nodesById.get(String(link.originId))
-  const target = nodesById.get(String(link.targetId))
+  const origin = resolveEndpoint(
+    link.originId,
+    nodesById,
+    VIRTUAL_INPUT_NODE_ID,
+    graph.inputs,
+    isSubgraph,
+    (node) => node.outputs?.length ?? 0,
+  )
+  const target = resolveEndpoint(
+    link.targetId,
+    nodesById,
+    VIRTUAL_OUTPUT_NODE_ID,
+    graph.outputs,
+    isSubgraph,
+    (node) => node.inputs?.length ?? 0,
+  )
 
-  if (!origin) errors.push({ kind: 'missing-origin-node', link })
-  if (!target) errors.push({ kind: 'missing-target-node', link })
-  if (!origin || !target) return
+  if (!origin.node && !origin.virtual) {
+    errors.push({ kind: 'missing-origin-node', link })
+  }
+  if (!target.node && !target.virtual) {
+    errors.push({ kind: 'missing-target-node', link })
+  }
+  if ((!origin.node && !origin.virtual) || (!target.node && !target.virtual)) {
+    return
+  }
 
-  validateConnectedLink(link, origin, target, errors)
+  const inBounds = validateSlotBounds({
+    link,
+    outputCount: origin.slotCount,
+    inputCount: target.slotCount,
+    errors,
+  })
+  if (!inBounds) return
+
+  validateSlotMembership({
+    link,
+    origin: origin.node,
+    target: target.node,
+    errors,
+  })
 }
 
-function validateConnectedLink(
-  link: LinkContext,
-  origin: WorkflowNode,
-  target: WorkflowNode,
-  errors: TopologyError[]
-): void {
-  const outputs = origin.outputs ?? []
-  const inputs = target.inputs ?? []
-  if (!validateSlotBounds(link, outputs.length, inputs.length, errors)) return
-
-  validateSlotMembership(link, outputs, inputs, errors)
-}
-
-function validateSlotBounds(
-  link: LinkContext,
-  outputCount: number,
-  inputCount: number,
-  errors: TopologyError[]
-): boolean {
+function validateSlotBounds({
+  link,
+  outputCount,
+  inputCount,
+  errors,
+}: SlotBoundsOptions): boolean {
   const originOutOfBounds =
     link.originSlot < 0 || link.originSlot >= outputCount
   const targetOutOfBounds = link.targetSlot < 0 || link.targetSlot >= inputCount
@@ -151,29 +250,34 @@ function validateSlotBounds(
     errors.push({
       kind: 'origin-slot-out-of-bounds',
       link,
-      slotCount: outputCount
+      slotCount: outputCount,
     })
   }
   if (targetOutOfBounds) {
     errors.push({
       kind: 'target-slot-out-of-bounds',
       link,
-      slotCount: inputCount
+      slotCount: inputCount,
     })
   }
   return !originOutOfBounds && !targetOutOfBounds
 }
 
-function validateSlotMembership(
-  link: LinkContext,
-  outputs: NonNullable<WorkflowNode['outputs']>,
-  inputs: NonNullable<WorkflowNode['inputs']>,
-  errors: TopologyError[]
-): void {
-  if (!(outputs[link.originSlot]?.links ?? []).includes(link.linkId)) {
+/** Virtual subgraph endpoints have no per-slot link lists, so only real nodes are checked. */
+function validateSlotMembership({
+  link,
+  origin,
+  target,
+  errors,
+}: SlotMembershipOptions): void {
+  if (
+    origin &&
+    !(origin.outputs?.[link.originSlot]?.links ?? []).includes(link.linkId)
+  ) {
     errors.push({ kind: 'origin-link-not-listed', link })
   }
-  const actualLink = inputs[link.targetSlot]?.link ?? null
+  if (!target) return
+  const actualLink = target.inputs?.[link.targetSlot]?.link ?? null
   if (actualLink !== link.linkId) {
     errors.push({ kind: 'target-link-mismatch', link, actualLink })
   }
@@ -182,7 +286,7 @@ function validateSlotMembership(
 /** Validates link topology without mutating the workflow or attempting repair. */
 export function validateLinkTopology(graph: WorkflowGraph): TopologyError[] {
   const errors: TopologyError[] = []
-  validateGraph(graph, ['root'], errors)
+  validateGraph({ graph, graphPath: ['root'], errors, isSubgraph: false })
   return errors
 }
 
