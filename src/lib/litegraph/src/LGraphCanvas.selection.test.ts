@@ -638,9 +638,9 @@ describe('LGraphCanvas selection', () => {
 
     it('deleteSelected() rebuilds the order even when a deselection hook throws', () => {
       canvas.selectItems([a, b])
-      // Throw from deleteSelected's own call, after the node has left the graph
       canvas.onNodeDeselected = (node) => {
-        if (graph.getNodeById(node.id) == null) throw new Error('hook failed')
+        const hasLeftGraph = graph.getNodeById(node.id) == null
+        if (hasLeftGraph) throw new Error('hook failed')
       }
 
       expect(() => canvas.deleteSelected()).toThrow('hook failed')
@@ -662,6 +662,18 @@ describe('LGraphCanvas selection', () => {
 
       expect(received).toContainEqual({ node: b, attached: true })
       expect(received.filter(({ attached }) => !attached)).toEqual([])
+    })
+
+    it('deleteSelected() keeps broadcasting to a node that a removal callback re-adds', () => {
+      canvas.selectItems([a])
+      graph.onNodeRemoved = (node) => graph.add(node)
+      a.onAction = vi.fn()
+
+      canvas.deleteSelected()
+      graph.sendEventToAllNodes('onAction', ['ping', {}])
+
+      expect(graph.nodes).toContain(a)
+      expect(a.onAction).toHaveBeenCalledOnce()
     })
 
     it('selectItems() preserves incremental hook state and reports one outer change', () => {

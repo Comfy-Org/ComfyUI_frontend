@@ -4390,10 +4390,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             const node = item
             if (node.block_delete) continue
             node.connectInputToOutput()
-            // One execution order update after the loop, not one per node
             graph.remove(node, { skipComputeOrder: true })
-            // remove() can decline (e.g. ignore_remove); count only real removals
-            if (graph.getNodeById(node.id) !== node) removedNodes++
+            const wasRemoved = graph.getNodeById(node.id) !== node
+            if (wasRemoved) removedNodes++
             this.onNodeDeselected?.(node)
           } else if (item instanceof LGraphGroup) {
             graph.remove(item)
@@ -4403,7 +4402,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       })
     } finally {
-      // Also when a deselection hook throws, so removed nodes never stay in the execution order
       if (removedNodes > 0) graph.updateExecutionOrder()
     }
 

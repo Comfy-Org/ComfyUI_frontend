@@ -152,19 +152,47 @@ describe('clipboard ID allocation', () => {
       target_slot: 0,
       type: '*',
     })
-    // Listed downstream-first: insertion order is the reverse of the topology.
-    const parsed: ClipboardItems = {
+    const downstreamFirst: ClipboardItems = {
       nodes: [chainNode(9), chainNode(8), chainNode(7)],
       links: [link(1, 7, 8), link(2, 8, 9)],
     }
     const computeOrder = vi.spyOn(rootGraph, 'computeExecutionOrder')
 
-    const result = canvas._deserializeItems(parsed, {})
+    const result = canvas._deserializeItems(downstreamFirst, {})
 
     expect(computeOrder).toHaveBeenCalledOnce()
     expect(rootGraph.links.size).toBe(2)
     const pasted = (id: number) => result?.nodes.get(id)
     expect(rootGraph._nodes_in_order).toEqual([pasted(7), pasted(8), pasted(9)])
+  })
+
+  it('broadcasts from an add callback to the nodes pasted so far', () => {
+    const nodeType = 'test/clipboard-add-broadcast'
+    registerClipboardNodeType(nodeType)
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    const received: LGraphNode['id'][][] = []
+    rootGraph.onNodeAdded = (added) => {
+      const batch: LGraphNode['id'][] = []
+      received.push(batch)
+      for (const node of rootGraph.nodes)
+        node.onAction = () => void batch.push(node.id)
+      rootGraph.sendEventToAllNodes('onAction', ['added', { id: added.id }])
+    }
+
+    const result = canvas._deserializeItems(
+      {
+        nodes: [
+          createSerializedNode(1, nodeType),
+          createSerializedNode(2, nodeType),
+        ],
+      },
+      {},
+    )
+
+    const first = result?.nodes.get(1)?.id
+    const second = result?.nodes.get(2)?.id
+    expect(received).toEqual([[first], [first, second]])
   })
 
   it('preserves advisory model properties through a cached copy and paste', () => {

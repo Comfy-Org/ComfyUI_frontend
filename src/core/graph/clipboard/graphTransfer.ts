@@ -195,8 +195,7 @@ export function insertItems(
       recordDocumentSlots(context, node, info)
       node.pos = [info.pos[0] + context.dx, info.pos[1] + context.dy]
       try {
-        // Execution order is updated once, after the pasted links exist
-        graph.add(node, { skipComputeOrder: true })
+        graph.add(node, { deferComputeOrder: true })
         result.created.push(node)
       } catch (error) {
         if (graph.nodes.includes(node)) result.created.push(node)
