@@ -1848,6 +1848,49 @@ describe('useWorkflowPersistenceV2', () => {
     )
   })
 
+  async function refuseDraftOnce() {
+    const store = useWorkflowStore()
+    const workflow = await store.createTemporary('Draft.json').load()
+    await store.openWorkflow(workflow)
+    mountWorkflowPersistence()
+    await nextTick()
+    const drafts = useWorkflowDraftStoreV2()
+    const save = vi.spyOn(drafts, 'saveDraft').mockReturnValueOnce(false)
+    const edit = { ...blankGraph, extra: { marker: 'idle' } }
+    mocks.state.currentGraph = edit
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.advanceTimersByTimeAsync(512)
+    expect(save).toHaveBeenCalledOnce()
+
+    return { store, workflow, save, drafts, edit }
+  }
+
+  it('persists a refused draft after recovery without another edit', async () => {
+    const { workflow, save, drafts, edit } = await refuseDraftOnce()
+    await vi.advanceTimersByTimeAsync(12_000)
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(drafts.getDraft(workflow.path)?.data).toBe(JSON.stringify(edit))
+  })
+
+  it('drops the idle retry after switching workflows', async () => {
+    const { store, save } = await refuseDraftOnce()
+    const other = await store.createTemporary('Other.json').load()
+    await store.openWorkflow(other)
+    await nextTick()
+    save.mockClear()
+    await vi.advanceTimersByTimeAsync(12_000)
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('drops the idle retry after closing the workflow', async () => {
+    const { store, workflow, save } = await refuseDraftOnce()
+    await store.closeWorkflow(workflow)
+    await nextTick()
+    save.mockClear()
+    await vi.advanceTimersByTimeAsync(12_000)
+    expect(save).not.toHaveBeenCalled()
+  })
+
   it('backs off repeated quota writes and reports one toast per failure episode', async () => {
     const workflowStore = useWorkflowStore()
     const workflow = await workflowStore.createTemporary('Draft.json').load()
@@ -1886,6 +1929,7 @@ describe('useWorkflowPersistenceV2', () => {
     apiEvents.dispatchEvent(new Event('graphChanged'))
     await vi.advanceTimersByTimeAsync(512)
 
+    await vi.advanceTimersByTimeAsync(60_000)
     expect(payloadWrites()).toHaveLength(2)
     expect(toastError).toHaveBeenCalledOnce()
   })

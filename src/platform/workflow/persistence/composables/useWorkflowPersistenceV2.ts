@@ -135,11 +135,18 @@ export function useWorkflowPersistenceV2() {
   const lastSavedJsonByPath = ref<Record<string, string>>({})
   const persistenceRetryAfterByPath = new Map<string, number>()
   const reportedPersistenceFailurePaths = new Set<string>()
+  let idleRetry: ReturnType<typeof setTimeout> | undefined
+  function cancelIdleRetry() {
+    clearTimeout(idleRetry)
+    idleRetry = undefined
+  }
+
   let reclaiming = false
   let disposed = false
 
   watch(workflowPersistenceEnabled, (enabled) => {
     if (!enabled) {
+      cancelIdleRetry()
       draftStore.reset()
       lastSavedJsonByPath.value = {}
       persistenceRetryAfterByPath.clear()
@@ -178,7 +185,39 @@ export function useWorkflowPersistenceV2() {
     reportedPersistenceFailurePaths.delete(cacheKey)
   }
 
-  const persistCurrentWorkflow = () => {
+  function retryFailedDraft(
+    allowIdleRetry: boolean,
+    isCurrent: () => boolean,
+    draftKey: string,
+    cacheKey: string,
+    evictionPolicy: ReturnType<typeof createDraftEvictionPolicy>,
+  ) {
+    if (allowIdleRetry) {
+      cancelIdleRetry()
+      idleRetry = setTimeout(() => {
+        idleRetry = undefined
+        if (isCurrent()) persistCurrentWorkflow(false)
+      }, PERSIST_RETRY_BACKOFF_MS)
+    }
+    if (reclaiming || !allowIdleRetry) return
+    reclaiming = true
+    void draftStore
+      .reclaimDraftSpace({
+        path: draftKey,
+        policy: evictionPolicy,
+        isCurrent,
+      })
+      .then((reclaimed) => {
+        if (!reclaimed || !isCurrent()) return
+        persistenceRetryAfterByPath.delete(cacheKey)
+        persistCurrentWorkflow(false)
+      })
+      .finally(() => {
+        reclaiming = false
+      })
+  }
+
+  const persistCurrentWorkflow = (allowIdleRetry = true) => {
     if (!workflowPersistenceEnabled.value) return
     if (isWorkflowStorageTransitioning() || isProjectSwitching()) return
     const activeWorkflow = workflowStore.activeWorkflow
@@ -215,7 +254,6 @@ export function useWorkflowPersistenceV2() {
 
     if (!saved) {
       recordPersistenceFailure(cacheKey, activeWorkflow.key)
-      if (reclaiming) return
       const transitionVersion = authTransitionVersion
       const isCurrent = () =>
         !disposed &&
@@ -225,25 +263,18 @@ export function useWorkflowPersistenceV2() {
         activeWorkflow.path === workflowPath &&
         persistenceCacheKey(projectWorkflowDraftKey(activeWorkflow)) ===
           cacheKey
-      reclaiming = true
-      void draftStore
-        .reclaimDraftSpace({
-          path: draftKey,
-          policy: evictionPolicy,
-          isCurrent,
-        })
-        .then((reclaimed) => {
-          if (!reclaimed || !isCurrent()) return
-          persistenceRetryAfterByPath.delete(cacheKey)
-          persistCurrentWorkflow()
-        })
-        .finally(() => {
-          reclaiming = false
-        })
+      retryFailedDraft(
+        allowIdleRetry,
+        isCurrent,
+        draftKey,
+        cacheKey,
+        evictionPolicy,
+      )
       return
     }
 
     activeWorkflow.hasForeignDraft = false
+    cancelIdleRetry()
     clearPersistenceFailure(cacheKey)
     tabState.setActivePath(workflowPath)
 
@@ -257,7 +288,10 @@ export function useWorkflowPersistenceV2() {
   }
 
   // Debounced version for graphChanged events
-  const debouncedPersist = debounce(persistCurrentWorkflow, PERSIST_DEBOUNCE_MS)
+  const debouncedPersist = debounce(
+    () => persistCurrentWorkflow(),
+    PERSIST_DEBOUNCE_MS,
+  )
 
   function flushPendingPersistence() {
     debouncedPersist.flush()
@@ -265,7 +299,10 @@ export function useWorkflowPersistenceV2() {
 
   const unregisterPersistence = registerWorkflowPersistence({
     flush: flushPendingPersistence,
-    cancel: debouncedPersist.cancel,
+    cancel: () => {
+      cancelIdleRetry()
+      debouncedPersist.cancel()
+    },
     resumeAfterAbort: persistCurrentWorkflow,
   })
   window.addEventListener('pagehide', flushPendingPersistence)
@@ -652,6 +689,7 @@ export function useWorkflowPersistenceV2() {
   // Clean up event listener when component unmounts
   tryOnScopeDispose(() => {
     disposed = true
+    cancelIdleRetry()
     api.removeEventListener('graphChanged', debouncedPersist)
     window.removeEventListener('pagehide', flushPendingPersistence)
     unregisterPersistence()
