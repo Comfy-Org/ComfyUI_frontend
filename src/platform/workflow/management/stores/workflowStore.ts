@@ -119,6 +119,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const detachMissingWorkflow = (workflow: ComfyWorkflow) => {
     if (isActive(workflow)) return
+    if (toRaw(workflowLookup.value[workflow.path]) !== toRaw(workflow)) return
     deleteProjectWorkflowMeta(workflow.instanceId)
     detachWorkflow(workflow)
   }
@@ -204,7 +205,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         return null
       }
     },
-    async loadRemote(workflow) {
+    async loadRemote(workflow, read) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (!meta) return null
       const restoreRevisionBeforeLoad = getDeleteRestorableRevision(
@@ -215,33 +216,36 @@ export const useWorkflowStore = defineStore('workflow', () => {
           projectWorkflowsApi.get(meta.id),
           projectWorkflowsApi.getContent(meta.id),
         ]),
-        () => detachMissingWorkflow(workflow),
+        () => {
+          if (read.isCurrent()) detachMissingWorkflow(workflow)
+        },
       )
-      const current = getProjectWorkflowMeta(workflow.instanceId)
-      if (current) {
-        const canApplyDeleteRestorable =
-          getDeleteRestorableRevision(workflow.instanceId) ===
-          restoreRevisionBeforeLoad
-        if (canApplyDeleteRestorable) {
-          bumpDeleteRestorableRevision(workflow.instanceId)
-        }
-        setProjectWorkflowMeta(workflow.instanceId, {
-          ...current,
-          ...(canApplyDeleteRestorable
-            ? { delete_restorable: details.delete_restorable }
-            : {}),
-          latestVersion: Math.max(
-            current.latestVersion,
-            details.latest_version,
-            versionContent.version,
-          ),
-          loadedVersion: versionContent.version,
-          versionId: versionContent.id,
-        })
-      }
       return {
         content: JSON.stringify(versionContent.workflow_json),
         lastModified: parseWorkflowTimestamp(details.updated_at),
+        applyMetadata() {
+          const current = getProjectWorkflowMeta(workflow.instanceId)
+          if (current?.id !== meta.id) return
+          const canApplyDeleteRestorable =
+            getDeleteRestorableRevision(workflow.instanceId) ===
+            restoreRevisionBeforeLoad
+          if (canApplyDeleteRestorable) {
+            bumpDeleteRestorableRevision(workflow.instanceId)
+          }
+          setProjectWorkflowMeta(workflow.instanceId, {
+            ...current,
+            ...(canApplyDeleteRestorable
+              ? { delete_restorable: details.delete_restorable }
+              : {}),
+            latestVersion: Math.max(
+              current.latestVersion,
+              details.latest_version,
+              versionContent.version,
+            ),
+            loadedVersion: versionContent.version,
+            versionId: versionContent.id,
+          })
+        },
       }
     },
     async saveRemote(workflow, state, content) {

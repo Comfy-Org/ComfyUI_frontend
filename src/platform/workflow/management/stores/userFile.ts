@@ -27,6 +27,14 @@ export class UserFileRequestError extends Error {
   }
 }
 
+export async function readUserFileContent(path: string): Promise<string> {
+  const resp = await api.getUserData(path)
+  if (resp.status !== 200) {
+    throw new UserFileRequestError('load', resp.status, resp.statusText)
+  }
+  return resp.text()
+}
+
 export interface UserFileSaveOptions {
   force?: boolean
   overwrite?: boolean
@@ -119,11 +127,7 @@ export class UserFile {
 
     this.isLoading = true
     try {
-      const resp = await api.getUserData(this.path)
-      if (resp.status !== 200) {
-        throw new UserFileRequestError('load', resp.status, resp.statusText)
-      }
-      this.content = await resp.text()
+      this.content = await readUserFileContent(this.path)
       this.originalContent = this.content
     } finally {
       this.isLoading = false

@@ -1,12 +1,14 @@
+import missingNodes from '@e2e/assets/missing/missing_nodes.json' with { type: 'json' }
 import {
   cloudAppFixture as test,
   waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { deferred } from '@e2e/fixtures/utils/agentDeferred'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
@@ -136,3 +138,89 @@ test(
     }
   },
 )
+
+const startupReads = [
+  { timing: 'pending', beforeReopen: async () => {} },
+  {
+    timing: 'late',
+    beforeReopen: async (release: () => void, request: Request) => {
+      release()
+      await (await request.response())?.finished()
+    },
+  },
+]
+
+for (const { timing, beforeReopen } of startupReads) {
+  test(
+    `manual reopen after a ${timing} startup read`,
+    { tag: '@cloud' },
+    async ({ page }) => {
+      const release = deferred<void>()
+      await mockCloudBoot(page, {
+        features: { open_latest_saved_workflow_enabled: true },
+        settings: RETURNING_USER_SETTINGS,
+      })
+      await mockSavedWorkflows(page)
+      const url = '**/api/userdata/*newest-flow.json*'
+      await page.route(url, (route) => route.fulfill(jsonRoute(missingNodes)))
+      await page.route(
+        url,
+        async (route) => {
+          await release.promise
+          await route.fulfill(jsonRoute(missingNodes))
+        },
+        { times: 1 },
+      )
+      await bootCloud(page)
+      const started = page.waitForRequest(url)
+      await page.goto(APP_URL)
+      try {
+        const request = await started
+        await expect(page.getByTestId('app-loading-overlay')).toBeHidden({
+          timeout: 8000,
+        })
+        await beforeReopen(release.resolve, request)
+        const sidebar = new WorkflowsSidebarTab(page)
+        await sidebar.openSavedWorkflow('newest-flow')
+        await expect(
+          page.getByRole('tab', { name: 'newest-flow' }),
+        ).toHaveAttribute('aria-selected', 'true')
+        await expect(page.getByTestId('error-overlay')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await sidebar.getPersistedItem('older-flow').click()
+        await expect(
+          page.getByRole('tab', { name: 'older-flow' }),
+        ).toHaveAttribute('aria-selected', 'true')
+        release.resolve()
+        await (await request.response())?.finished()
+        await expect(
+          page.getByRole('tab', { name: 'older-flow' }),
+        ).toHaveAttribute('aria-selected', 'true')
+      } finally {
+        release.resolve()
+      }
+    },
+  )
+}
+
+for (const body of ['', '<html>Unavailable</html>', 'null']) {
+  test(
+    `retry opens a workflow after receiving ${body || 'an empty body'}`,
+    { tag: '@cloud' },
+    async ({ page, toast }) => {
+      await bootWithFlag(page, false)
+      await page.route(
+        '**/api/userdata/*newest-flow.json*',
+        (route) => route.fulfill({ status: 200, body }),
+        { times: 1 },
+      )
+      const sidebar = new WorkflowsSidebarTab(page)
+      await sidebar.openSavedWorkflow('newest-flow')
+      await expect(toast.withText("Can't open this workflow")).toBeVisible()
+      await sidebar.getPersistedItem('newest-flow').click()
+      await expect(
+        page.getByRole('tab', { name: 'newest-flow' }),
+      ).toHaveAttribute('aria-selected', 'true')
+    },
+  )
+}
