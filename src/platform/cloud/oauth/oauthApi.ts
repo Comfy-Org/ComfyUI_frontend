@@ -79,6 +79,23 @@ export function verifiedClientIcon(
   return verifiedClientIcons[platform]
 }
 
+const FIRST_PARTY_CLIENT_ICONS: Readonly<Record<string, string>> = {
+  'org.comfy.router.mac:': '/assets/images/comfy-router-mac-icon.png',
+}
+
+export function firstPartyClientIcon(
+  challenge: Pick<OAuthConsentChallenge, 'client_provenance' | 'redirect_uri'>,
+): string | undefined {
+  if (!isFirstPartyClient(challenge) || !challenge.redirect_uri) {
+    return undefined
+  }
+  try {
+    return FIRST_PARTY_CLIENT_ICONS[new URL(challenge.redirect_uri).protocol]
+  } catch {
+    return undefined
+  }
+}
+
 export function verifiedClient(
   challenge: Pick<
     OAuthConsentChallenge,
