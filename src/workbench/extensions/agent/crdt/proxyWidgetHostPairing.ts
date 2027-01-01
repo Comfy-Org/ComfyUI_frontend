@@ -44,6 +44,7 @@ export function pairHostValuesByProxyWidgets(
     return { refusal: 'values_exceed_proxy_widgets' }
   if (
     !declared ||
+    liveInputs.length === 0 ||
     new Set(liveInputs.map((input) => input.name)).size !== liveInputs.length
   )
     return { refusal: 'proxy_positions_differ' }
@@ -59,6 +60,7 @@ export function pairHostValuesByProxyWidgets(
       widgetName,
       disambiguator,
     )
+    if (entry.disambiguatingSourceNodeId != null) return null
     return `${String(entry.sourceNodeId)}\u0000${entry.sourceWidgetName}`
   })
   const used = new Set<number>()
