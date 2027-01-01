@@ -484,10 +484,11 @@ function bypassWorkflow() {
 async function exerciseRejectedBypass(
   browser: Browser,
   agentFlagEnabled: boolean,
-  neighbor: 'source' | 'sink' | undefined,
+  scenario: 'source' | 'sink' | 'renumbered sink' | undefined,
 ) {
   const { saved, d, latent } = bypassWorkflow()
-  if (neighbor === 'sink') saved.nodes = saved.nodes.filter((n) => n.id !== 13)
+  const neighbor = scenario === 'renumbered sink' ? 'sink' : scenario
+  if (scenario === 'sink') saved.nodes = saved.nodes.filter((n) => n.id !== 13)
   const host = agentSubgraphHostDocFor(saved)
   const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
   const [{ page, nodes }] = fresh.tabs
@@ -505,7 +506,7 @@ async function exerciseRejectedBypass(
     }, latent)
   try {
     const before = await chain()
-    if (neighbor !== 'sink') expect(before.sink).not.toBe('13')
+    if (scenario !== 'sink') expect(before.sink).not.toBe('13')
     expect(before.middle).not.toBe('30')
     expect(before.source).toBe('20')
     if (neighbor) {
@@ -566,7 +567,12 @@ test.describe(
   'Agent widgetless subgraph interiors across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
-    for (const neighbor of ['source', 'sink', undefined] as const) {
+    for (const neighbor of [
+      'source',
+      'sink',
+      'renumbered sink',
+      undefined,
+    ] as const) {
       test(`a rejected bypass with ${neighbor ?? 'middle only'} allows later peer edits`, async ({
         browser,
         agentFlagEnabled,

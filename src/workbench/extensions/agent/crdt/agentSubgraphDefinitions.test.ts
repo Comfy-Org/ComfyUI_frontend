@@ -934,6 +934,13 @@ describe('docRoutesRenumberedInterior', () => {
     return { definition, doc }
   }
 
+  it('accepts a fresh bypass link alongside an existing incident link', () => {
+    const { definition, doc } = seedCollidingHost()
+    expect(
+      docRoutesRenumberedInterior(doc, '10', definition.id, '10', ['5', '7']),
+    ).toBe(true)
+  })
+
   it('routes an interior id the root host also holds, and the applier deletes only the interior node', () => {
     const { definition, doc } = seedCollidingHost()
 

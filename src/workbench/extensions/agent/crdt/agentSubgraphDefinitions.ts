@@ -519,9 +519,9 @@ export function docRoutesInteriorThroughHost(
 
 /**
  * Whether the applier accepts an op routed through root host `hostId` to
- * document interior `docInteriorId`, an id a root node may also hold. Every
- * link in `interiorLinkIds` must be a document link of that interior, so a
- * renumbered live link id cannot name an unrelated link.
+ * document interior `docInteriorId`, an id a root node may also hold. Existing links
+ * must touch that interior. A bypass link created earlier in the same
+ * batch may not be in the document yet.
  */
 export function docRoutesRenumberedInterior(
   doc: Y.Doc,
@@ -541,7 +541,11 @@ export function docRoutesRenumberedInterior(
   const links = readSubgraphInteriorLinks(doc).get(definitionId)
   return interiorLinkIds.every((linkId) => {
     const link = links?.get(linkId)
-    return link?.origin === docInteriorId || link?.target === docInteriorId
+    return (
+      link === undefined ||
+      link.origin === docInteriorId ||
+      link.target === docInteriorId
+    )
   })
 }
 
