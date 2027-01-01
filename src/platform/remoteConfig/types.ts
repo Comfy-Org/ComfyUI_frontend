@@ -117,6 +117,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   partner_node_token?: boolean
   /** Offers Start on a stopped deployment in the Run bar's deployment menu. */
   deployment_start_enabled?: boolean
+  deployment_run_payment?: boolean
   user_secrets_enabled?: boolean
   node_library_essentials_enabled?: boolean
   supports_model_type_tags?: boolean

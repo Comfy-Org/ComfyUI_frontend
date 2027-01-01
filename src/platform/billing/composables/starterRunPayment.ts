@@ -1,6 +1,7 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { z } from 'zod'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import StarterRunPayment from '@/platform/billing/components/StarterRunPayment.vue'
 import {
   currentCreditScope,
@@ -8,7 +9,6 @@ import {
   recordCreditMessage,
 } from '@/platform/billing/composables/useStarterCredit'
 import type { CreditMessage } from '@/platform/billing/composables/useStarterCredit'
-import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const refusal = z.union([
@@ -25,8 +25,7 @@ const refusal = z.union([
 ])
 
 export function runPaymentScope() {
-  if (api.getServerFeature<boolean>('deployment_run_payment', false) !== true)
-    return
+  if (!useFeatureFlags().flags.deploymentRunPayment) return
   return currentCreditScope()
 }
 

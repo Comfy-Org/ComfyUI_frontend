@@ -1,6 +1,7 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { beforeEach, expect, it, vi } from 'vitest'
 
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import { runPaymentScope, showRunPayment } from './starterRunPayment'
@@ -8,10 +9,9 @@ import { runPaymentScope, showRunPayment } from './starterRunPayment'
 const fixture = vi.hoisted(() => ({
   read: vi.fn(),
   scope: vi.fn(),
-  enabled: vi.fn(),
   record: vi.fn(),
 }))
-vi.mock('@/scripts/api', () => ({ api: { getServerFeature: fixture.enabled } }))
+vi.mock(import('@/scripts/api'))
 vi.mock('@/platform/billing/components/StarterRunPayment.vue', () => ({
   default: {},
 }))
@@ -22,7 +22,9 @@ vi.mock('./useStarterCredit', () => ({
 }))
 
 beforeEach(() => {
-  fixture.enabled.mockReturnValue(true)
+  fixture.read.mockReset()
+  fixture.record.mockClear()
+  useRemoteConfigStore().acceptConfig({ deployment_run_payment: true }, true)
   fixture.scope.mockReturnValue({
     key: 'first',
     userId: 'u',
@@ -87,7 +89,7 @@ it('leaves unrelated errors, budget stops and disabled offers alone', async () =
       refused('FREE_TIER_EXHAUSTED', 'google_sign_in_required'),
     ),
   ).toBe(false)
-  fixture.enabled.mockReturnValue(false)
+  useRemoteConfigStore().acceptConfig({ deployment_run_payment: false }, true)
   expect(
     await showRunPayment(runPaymentScope(), refused('FREE_TIER_EXHAUSTED')),
   ).toBe(false)
@@ -97,7 +99,7 @@ it('leaves unrelated errors, budget stops and disabled offers alone', async () =
 it('drops a response after a workspace switch', async () => {
   fixture.read.mockImplementationOnce(async () => {
     fixture.scope.mockReturnValue({ key: 'next' })
-    return { state: 'expired' }
+    return { state: 'expired', remaining_cents: 0, amount_cents: 1000 }
   })
   expect(
     await showRunPayment(runPaymentScope(), refused('FREE_TIER_EXHAUSTED')),
@@ -110,7 +112,7 @@ it.for([
   { state: 'pending' },
   { state: 'expired' },
   { state: 'active', remaining_cents: 20 },
-  { state: 'expired', remaining_cents: 1 },
+  { state: 'expired', remaining_cents: 1, amount_cents: 1000 },
 ])(
   'keeps ordinary payment recovery for unconfirmed balance %#',
   async (offer) => {
