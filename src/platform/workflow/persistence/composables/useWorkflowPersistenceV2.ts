@@ -14,6 +14,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isCloud } from '@/platform/distribution/types'
 import {
@@ -196,7 +197,10 @@ export function useWorkflowPersistenceV2() {
       cancelIdleRetry()
       idleRetry = setTimeout(() => {
         idleRetry = undefined
-        if (isCurrent()) persistCurrentWorkflow(false)
+        // While another workflow loads, the canvas already holds the incoming
+        // graph; saving now would write it under this workflow's key.
+        if (isCurrent() && !isGraphLoading(useApp().rootGraph))
+          persistCurrentWorkflow(false)
       }, PERSIST_RETRY_BACKOFF_MS)
     }
     if (reclaiming || !allowIdleRetry) return

@@ -14,6 +14,7 @@ import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { endGraphLoad, beginGraphLoad } from '@/core/graph/graphLoadState'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -36,6 +37,7 @@ import {
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { useNewUserService } from '@/services/useNewUserService'
@@ -1870,6 +1872,16 @@ describe('useWorkflowPersistenceV2', () => {
     await vi.advanceTimersByTimeAsync(12_000)
     expect(save).toHaveBeenCalledTimes(2)
     expect(drafts.getDraft(workflow.path)?.data).toBe(JSON.stringify(edit))
+  })
+
+  it('skips the idle retry while the canvas graph is loading', async () => {
+    const { workflow, save, drafts, edit } = await refuseDraftOnce()
+    const graph = useApp().rootGraph
+    beginGraphLoad(graph)
+    await vi.advanceTimersByTimeAsync(12_000)
+    endGraphLoad(graph)
+    expect(save).toHaveBeenCalledOnce()
+    expect(drafts.getDraft(workflow.path)?.data).not.toBe(JSON.stringify(edit))
   })
 
   it('drops the idle retry after switching workflows', async () => {
