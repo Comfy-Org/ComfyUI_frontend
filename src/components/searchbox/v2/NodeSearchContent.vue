@@ -320,9 +320,6 @@ const searchResults = computed(() => {
   if (!searchQuery.value && filters.length === 0) {
     return nodeDefStore.topNodeDefs
   }
-  // The category/root filters below narrow these results further, so
-  // capping here would drop matches that rank past the cap before those
-  // filters run. Only cap the unfiltered "most relevant" list.
   const isNarrowed =
     selectedCategory.value !== DEFAULT_CATEGORY || rootFilter.value !== null
   return nodeDefStore.nodeSearchService.searchNode(
