@@ -48,10 +48,10 @@ export function connect(
     ? targetNode.onBeforeConnectInput(inputIndex, inputSlot)
     : inputIndex
 
+  if (typeof targetIndex !== 'number') return null
+
   const input =
-    typeof targetIndex === 'number' &&
-    Number.isInteger(targetIndex) &&
-    targetIndex >= 0
+    Number.isInteger(targetIndex) && targetIndex >= 0
       ? legacyArrayItem(targetNode.inputs, targetIndex)
       : undefined
 
@@ -66,8 +66,7 @@ export function connect(
         targetNodeId: targetNode.id,
         targetNodeType: targetNode.type,
         requestedInputSlot: inputSlot,
-        resolvedInputIndex:
-          typeof targetIndex === 'number' ? targetIndex : null,
+        resolvedInputIndex: targetIndex,
         inputCount: targetNode.inputs.length,
       },
       graph,
@@ -158,7 +157,12 @@ function resolveTargetNode(
 ): LGraphNode | null {
   if (target !== null && typeof target === 'object') return target
 
-  const targetId = typeof target === 'number' ? toNodeId(target) : target
+  const targetId =
+    typeof target === 'string'
+      ? target
+      : typeof target === 'number'
+        ? toNodeId(target)
+        : null
   const targetNode = targetId === null ? null : graph.getNodeById(targetId)
   if (targetNode) return targetNode
   if (!shouldReportMissingTarget(graph, String(targetId))) return null
@@ -187,7 +191,8 @@ function resolveInputIndex(
       return refuseConnection(
         'Connect: input slot name not found',
         {
-          graphId: targetNode.graph?.id,
+          graphId: graph.id,
+          targetGraphId: targetNode.graph?.id,
           targetNodeId: targetNode.id,
           targetNodeType: targetNode.type,
           requestedInputSlot: inputSlot,

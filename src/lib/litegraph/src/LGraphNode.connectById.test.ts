@@ -1,4 +1,7 @@
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import {
+  LGraphEventMode,
+  NodeSlotType,
+} from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -90,6 +93,76 @@ describe('LGraphNode.connect', () => {
     source.connect(0, toNodeId(999), 0)
 
     expect(reportError).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports undefined and null JavaScript targets as the same missing target', () => {
+    const { graph, source, target } = sourceAndTarget()
+    const saved = source.connect(0, target, 0)
+    assert.exists(saved)
+
+    expect(Reflect.apply(source.connect, source, [0, undefined, 0])).toBeNull()
+    expect(source.connect(0, null, 0)).toBeNull()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Connect: target node is null'),
+      expect.objectContaining({
+        context: expect.objectContaining({ targetNodeId: null }),
+      }),
+    )
+    expect(graph.getLink(saved.id)).toBe(saved)
+    expect(target.getInputLink(0)).toBe(saved)
+  })
+
+  describe('EVENT input sentinel', () => {
+    const original = LiteGraph.do_add_triggers_slots
+    afterEach(() => {
+      LiteGraph.do_add_triggers_slots = original
+    })
+
+    it('creates and connects the trigger input when enabled', () => {
+      LiteGraph.do_add_triggers_slots = true
+      const graph = new LGraph()
+      const source = createTestNode(graph, [], [LiteGraph.EVENT], 'Source')
+      const target = createTestNode(graph, [], [], 'Target')
+
+      const link = source.connect(0, target, LiteGraph.EVENT)
+
+      assert.exists(link)
+      expect(target.mode).toBe(LGraphEventMode.ON_TRIGGER)
+      expect(target.inputs.map((input) => input.name)).toEqual(['onTrigger'])
+      expect(target.outputs.map((output) => output.name)).toEqual([
+        'onExecuted',
+      ])
+      expect(link.target_slot).toBe(0)
+      expect(target.getInputLink(0)).toBe(link)
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      {
+        name: 'trigger creation disabled',
+        enabled: false,
+        output: 0,
+        reports: 0,
+      },
+      { name: 'invalid output', enabled: true, output: -1, reports: 1 },
+    ])(
+      'leaves the target unchanged with $name',
+      ({ enabled, output, reports }) => {
+        LiteGraph.do_add_triggers_slots = enabled
+        const graph = new LGraph()
+        const source = createTestNode(graph, [], [LiteGraph.EVENT], 'Source')
+        const target = createTestNode(graph, [], [], 'Target')
+
+        expect(source.connect(output, target, LiteGraph.EVENT)).toBeNull()
+
+        expect(target.mode).toBe(LGraphEventMode.ALWAYS)
+        expect(target.inputs).toEqual([])
+        expect(target.outputs).toEqual([])
+        expect(source.outputs[0].links).toBeNull()
+        expect(reportError).toHaveBeenCalledTimes(reports)
+      },
+    )
   })
 
   describe('single-link event outputs', () => {
@@ -381,12 +454,6 @@ describe('LGraphNode.connect', () => {
       message: 'Connect: input slot unavailable',
     },
     {
-      name: 'callback refusal',
-      slot: 0,
-      redirect: (): null => null,
-      message: 'Connect: input slot unavailable',
-    },
-    {
       name: 'negative callback index',
       slot: 0,
       redirect: (): number => -1,
@@ -431,36 +498,44 @@ describe('LGraphNode.connect', () => {
     },
   )
 
-  it('omits extension callback objects from refusal diagnostics', () => {
+  it.for([
+    { name: 'null', result: null },
+    { name: 'false', result: false },
+    { name: 'undefined', result: undefined },
+    { name: 'object', result: { privateData: 'extension-private-marker' } },
+  ])('silently refuses an extension veto returning $name', ({ result }) => {
     const { graph, source, target } = sourceAndTarget()
     const saved = source.connect(0, target, 0)
     assert.exists(saved)
     Object.defineProperty(target, 'onBeforeConnectInput', {
-      value: () => ({ privateData: 'extension-private-marker' }),
+      value: () => result,
     })
 
     expect(source.connect(0, target, 0)).toBeNull()
 
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(
-      new Error('Connect: input slot unavailable'),
-      {
-        errorType: 'error_connecting_node',
-        surface: 'graph',
-        context: {
-          graphId: graph.id,
-          sourceNodeId: source.id,
-          sourceNodeType: source.type,
-          requestedOutputSlot: 0,
-          targetNodeId: target.id,
-          targetNodeType: target.type,
-          requestedInputSlot: 0,
-          resolvedInputIndex: null,
-          inputCount: 1,
-        },
-      },
-    )
+    expect(reportError).not.toHaveBeenCalled()
     expect(graph.getLink(saved.id)).toBe(saved)
     expect(target.getInputLink(0)).toBe(saved)
+  })
+
+  it('identifies both graphs when an object target has no matching input', () => {
+    const { graph, source } = sourceAndTarget()
+    const other = sourceAndTarget()
+
+    expect(source.connect(0, other.target, 'missing_input')).toBeNull()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Connect: input slot name not found'),
+      expect.objectContaining({
+        context: expect.objectContaining({
+          graphId: graph.id,
+          targetGraphId: other.graph.id,
+          targetNodeId: other.target.id,
+        }),
+      }),
+    )
+    expect(other.target.getInputLink(0)).toBeFalsy()
+    expect(source.outputs[0].links).toBeNull()
   })
 
   it('budgets each slot refusal separately in each graph', () => {
