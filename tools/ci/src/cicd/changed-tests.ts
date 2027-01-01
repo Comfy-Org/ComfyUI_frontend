@@ -125,7 +125,11 @@ function enclosingContext(
       .filter((part) => !ts.isFunctionLike(part))
       .map((part) => tokens(part, file))
   const isLoop = ['forEach', 'map'].includes(chain.at(-1) ?? '')
-  return isLoop ? [tokens(node.expression, file)] : []
+  if (!isLoop) return []
+  const bindings = node.arguments.flatMap((argument) =>
+    ts.isFunctionLike(argument) ? [...argument.parameters] : [],
+  )
+  return [node.expression, ...bindings].map((part) => tokens(part, file))
 }
 
 function testCases(path: string, source: string) {

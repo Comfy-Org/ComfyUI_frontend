@@ -86,6 +86,18 @@ describe('changedTestLines', () => {
       expected: [2],
     },
     {
+      change: 'a forEach callback binding',
+      base: "[[1, 2]].forEach(([a, b]) => {\n  it('row', () => check(a))\n})\n",
+      head: "[[1, 2]].forEach(([b, a]) => {\n  it('row', () => check(a))\n})\n",
+      expected: [2],
+    },
+    {
+      change: 'a map callback binding',
+      base: "[[1, 2]].map(([a, b]) => {\n  it('row', () => check(a))\n})\n",
+      head: "[[1, 2]].map(([b, a]) => {\n  it('row', () => check(a))\n})\n",
+      expected: [2],
+    },
+    {
       change: 'a renamed aliased suite',
       base: "import { describe as group } from 'vitest'\ngroup('old', () => {\n  it('a', () => {})\n})\n",
       head: "import { describe as group } from 'vitest'\ngroup('new', () => {\n  it('a', () => {})\n})\n",
