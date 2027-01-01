@@ -1900,6 +1900,66 @@ describe('useWorkflowPersistenceV2', () => {
     expect(drafts.getDraft(workflow.path)?.data).not.toBe(JSON.stringify(edit))
   })
 
+  it('does not save after reclaiming space while canvas capture is blocked', async () => {
+    const store = useWorkflowStore()
+    const workflow = await store.createTemporary('Draft.json').load()
+    await store.openWorkflow(workflow)
+    mountWorkflowPersistence()
+    await nextTick()
+    const drafts = useWorkflowDraftStoreV2()
+    let finishReclaim: (reclaimed: boolean) => void = () => {}
+    vi.spyOn(drafts, 'reclaimDraftSpace').mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finishReclaim = resolve
+      }),
+    )
+    const save = vi.spyOn(drafts, 'saveDraft').mockReturnValueOnce(false)
+    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'idle' } }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.advanceTimersByTimeAsync(512)
+    expect(save).toHaveBeenCalledOnce()
+
+    invalidateCanvasTracker()
+    try {
+      finishReclaim(true)
+      await vi.advanceTimersByTimeAsync(0)
+    } finally {
+      resetCanvasTrackerForTest()
+    }
+    expect(save).toHaveBeenCalledOnce()
+  })
+
+  it('retries at the later deadline when a second refusal extends the backoff', async () => {
+    const store = useWorkflowStore()
+    const workflow = await store.createTemporary('Draft.json').load()
+    await store.openWorkflow(workflow)
+    mountWorkflowPersistence()
+    await nextTick()
+    const drafts = useWorkflowDraftStoreV2()
+    let finishReclaim: (reclaimed: boolean) => void = () => {}
+    vi.spyOn(drafts, 'reclaimDraftSpace').mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finishReclaim = resolve
+      }),
+    )
+    const save = vi
+      .spyOn(drafts, 'saveDraft')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(false)
+    mocks.state.currentGraph = { ...blankGraph, extra: { marker: 'idle' } }
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.advanceTimersByTimeAsync(512)
+    expect(save).toHaveBeenCalledOnce()
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    finishReclaim(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(save).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(12_000)
+    expect(save).toHaveBeenCalledTimes(3)
+  })
+
   it('drops the idle retry after switching workflows', async () => {
     const { store, save } = await refuseDraftOnce()
     const other = await store.createTemporary('Other.json').load()

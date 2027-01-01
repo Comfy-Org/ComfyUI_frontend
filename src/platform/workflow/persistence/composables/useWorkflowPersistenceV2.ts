@@ -200,11 +200,19 @@ export function useWorkflowPersistenceV2() {
   ) {
     if (allowIdleRetry) {
       cancelIdleRetry()
-      idleRetry = setTimeout(() => {
-        idleRetry = undefined
-        if (isCurrent() && canvasHoldsCurrentWorkflow())
-          persistCurrentWorkflow(false)
-      }, PERSIST_RETRY_BACKOFF_MS)
+      const armIdleRetry = (delay: number) => {
+        idleRetry = setTimeout(() => {
+          idleRetry = undefined
+          if (!isCurrent()) return
+          const retryAfter = persistenceRetryAfterByPath.get(cacheKey)
+          if (retryAfter !== undefined && Date.now() < retryAfter) {
+            armIdleRetry(retryAfter - Date.now())
+            return
+          }
+          if (canvasHoldsCurrentWorkflow()) persistCurrentWorkflow(false)
+        }, delay)
+      }
+      armIdleRetry(PERSIST_RETRY_BACKOFF_MS)
     }
     if (reclaiming || !allowIdleRetry) return
     reclaiming = true
@@ -215,7 +223,7 @@ export function useWorkflowPersistenceV2() {
         isCurrent,
       })
       .then((reclaimed) => {
-        if (!reclaimed || !isCurrent()) return
+        if (!reclaimed || !isCurrent() || !canvasHoldsCurrentWorkflow()) return
         persistenceRetryAfterByPath.delete(cacheKey)
         persistCurrentWorkflow(false)
       })
