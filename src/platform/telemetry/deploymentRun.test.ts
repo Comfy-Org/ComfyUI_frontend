@@ -67,7 +67,7 @@ it.for([
   { status: 400, error: { details: 'deployment_not_permitted' } },
   { status: 409, error: { type: 'RELEASE_CHANGED' } },
 ])(
-  'attributes a $status refusal to the attempted deployment after a switch',
+  'attributes the $status refusal $error to the attempted deployment after a switch',
   ({ status, error }) => {
     const refused = trackDeploymentRunAttempt('ws-1')
     vi.mocked(useDeploymentSelection).mockReturnValue(
