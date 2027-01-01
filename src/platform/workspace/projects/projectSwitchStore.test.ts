@@ -385,6 +385,37 @@ describe('useProjectSwitchStore', () => {
     expect(scenario.state.modified.has('workflows/b.json')).toBe(true)
   })
 
+  it('stays in the project and closes nothing when the chosen project is gone after the dialog', async () => {
+    let answerDialog!: (choice: boolean) => void
+    vi.mocked(showUnsavedWorkDialog).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerDialog = resolve
+      }),
+    )
+    const projectSwitch = await loadedSwitch()
+    scenario.state.modified.add('workflows/b.json')
+    scenario.showTabs()
+
+    const outcome = projectSwitch.switchToOutcome('proj-studio')
+    await vi.waitFor(() => expect(showUnsavedWorkDialog).toHaveBeenCalled())
+    vi.mocked(projectsApi.list).mockResolvedValue({
+      ...listProjectsByRole.owner,
+      projects: listProjectsByRole.owner.projects.filter(
+        ({ id }) => id !== 'proj-studio',
+      ),
+    })
+    await useProjectsStore().refresh()
+    answerDialog(true)
+
+    expect(await outcome).toBe('stayed')
+    expect(useProjectsStore().selectedProject?.id).toBe('proj-default')
+    expect(scenario.state.open).toEqual([
+      'workflows/a.json',
+      'workflows/b.json',
+    ])
+    expect(scenario.state.active).toBe('workflows/b.json')
+  })
+
   it('restores per-project tabs after a page reload', async () => {
     const projectSwitch = await loadedSwitch()
     await projectSwitch.switchTo('proj-studio')
