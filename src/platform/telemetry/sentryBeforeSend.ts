@@ -94,7 +94,6 @@ export function sentryBeforeSend(
   event: ErrorEvent,
   hint: EventHint,
 ): ErrorEvent | null {
-  // Datadog already has it (workflow_load_failure); drop the rethrow's capture.
   if (isRateLimitedUserFileLoad(hint.originalException)) return null
   const kept = sentryThirdPartyErrorFilter(event, hint)
   return (
