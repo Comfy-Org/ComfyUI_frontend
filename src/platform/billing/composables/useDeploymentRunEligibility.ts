@@ -23,6 +23,17 @@ import { useProjectPermissions } from '@/platform/workspace/projects/useProjectP
 type CapabilityRead = Partial<BillingCapabilitiesResponse>
 
 const MIN_REFRESH_DELAY_MS = 5_000
+const FALLBACK_REFRESH_DELAY_MS = 60_000
+const MAX_REFRESH_DELAY_MS = 3_600_000
+
+function renewalDelay(remaining: number, previousShort: boolean) {
+  if (previousShort && remaining < MIN_REFRESH_DELAY_MS)
+    return FALLBACK_REFRESH_DELAY_MS
+  return Math.min(
+    MAX_REFRESH_DELAY_MS,
+    Math.max(MIN_REFRESH_DELAY_MS, remaining - MIN_REFRESH_DELAY_MS),
+  )
+}
 
 function deniedOnlyForAllowance(response: CapabilityRead) {
   return pendingServerFact(
@@ -120,18 +131,16 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
   const visibility = useDocumentVisibility()
   const allowed = ref(false)
   let expiresAt = 0
+  let resumeRefresh: (() => void) | undefined
   const refresh = ref(0)
   function invalidate() {
     refresh.value++
   }
   onScopeDispose(onCapabilityRevision(invalidate))
   function refreshIfStale() {
-    if (
-      visibility.value !== 'hidden' &&
-      (!allowed.value || Date.now() >= expiresAt)
-    ) {
-      invalidate()
-    }
+    if (visibility.value === 'hidden') return
+    if (!allowed.value || Date.now() >= expiresAt) invalidate()
+    else resumeRefresh?.()
   }
   useEventListener(window, 'focus', refreshIfStale)
   watch(visibility, refreshIfStale, { flush: 'sync' })
@@ -161,28 +170,36 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
       currentProjectId,
       refresh,
     ],
-    async (
-      [ready, userId, workspaceId, deploymentId],
-      _previous,
-      onCleanup,
-    ) => {
+    ([ready, userId, workspaceId, deploymentId], _previous, onCleanup) => {
       allowed.value = false
       if (!ready || !userId || !workspaceId || !deploymentId) return
 
       const controller = new AbortController()
-      onCleanup(() => controller.abort())
+      let expiry: ReturnType<typeof setTimeout> | undefined
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let previousShort = false
+      onCleanup(() => {
+        controller.abort()
+        clearTimeout(expiry)
+        clearTimeout(timer)
+        resumeRefresh = undefined
+      })
       const update = async (canRetry: boolean) => {
-        if (visibility.value === 'hidden') return
+        if (visibility.value === 'hidden') {
+          resumeRefresh = () => void update(canRetry)
+          return
+        }
+        resumeRefresh = undefined
         const response = await readCapabilities(controller.signal)
-        if (!response || controller.signal.aborted) return
+        if (controller.signal.aborted) return
         if (response === 'retry') {
-          if (canRetry) {
-            const retry = setTimeout(
-              () => void update(false),
-              MIN_REFRESH_DELAY_MS,
-            )
-            onCleanup(() => clearTimeout(retry))
-          }
+          if (canRetry)
+            timer = setTimeout(() => void update(false), MIN_REFRESH_DELAY_MS)
+          return
+        }
+        clearTimeout(expiry)
+        if (!response) {
+          allowed.value = false
           return
         }
         const remaining = remainingValidity(
@@ -191,22 +208,22 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
           workspaceId,
           deploymentId,
         )
-        if (!(remaining > 0)) return
+        allowed.value = remaining > 0
+        if (!allowed.value) return
         expiresAt = Date.now() + remaining
-        allowed.value = true
-        if (remaining < MIN_REFRESH_DELAY_MS) {
-          const expiry = setTimeout(() => {
+        expiry = setTimeout(
+          () => {
             allowed.value = false
-          }, remaining)
-          onCleanup(() => clearTimeout(expiry))
-        }
-        const timer = setTimeout(
-          invalidate,
-          Math.max(MIN_REFRESH_DELAY_MS, Math.min(remaining, 3_600_000)),
+          },
+          Math.min(remaining, MAX_REFRESH_DELAY_MS + MIN_REFRESH_DELAY_MS),
         )
-        onCleanup(() => clearTimeout(timer))
+        timer = setTimeout(
+          () => void update(true),
+          renewalDelay(remaining, previousShort),
+        )
+        previousShort = remaining < MIN_REFRESH_DELAY_MS
       }
-      await update(true)
+      void update(true)
     },
     { immediate: true, flush: 'sync' },
   )

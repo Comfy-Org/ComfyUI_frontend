@@ -234,6 +234,25 @@ describe('Run on a Free deployment', () => {
     expect(read).toHaveBeenCalledOnce()
   })
 
+  it.for([
+    { editor: false, active: true },
+    { editor: true, active: false },
+  ])(
+    'skips the last-run refresh with editor=$editor and active=$active',
+    async ({ editor, active }) => {
+      vi.mocked(useFeatureFlags().flags).customDeploymentsEditorEnabled = editor
+      setSubscription(active)
+      setAllowance(1)
+      await start()
+      const { refresh } = useBillingCapabilities()
+
+      setAllowance(0)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(refresh).not.toHaveBeenCalled()
+      expect(read).not.toHaveBeenCalled()
+    },
+  )
+
   it('leaves remaining ordinary runs alone', async () => {
     setAllowance(1)
     expect((await start()).canRunWorkflows.value).toBe(true)
@@ -345,6 +364,23 @@ describe('Run on a Free deployment', () => {
     expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
   })
 
+  it('resumes an early renewal on return while the grant is still valid', async () => {
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('visible')
+    const billing = await start()
+    visibility.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(26_000)
+    expect(read).toHaveBeenCalledOnce()
+
+    read.mockResolvedValueOnce(answer())
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+  })
+
   it('rechecks on focus when the clock has passed expiry before the timer fires', async () => {
     const billing = await start()
     vi.setSystemTime(Date.now() + 31_000)
@@ -395,6 +431,66 @@ describe('Run on a Free deployment', () => {
 
     await vi.advanceTimersByTimeAsync(4_000)
     expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+  })
+
+  it('keeps Run during renewal and past the original expiry on success', async () => {
+    const billing = await start()
+    const resolveRenewal = deferRead()
+    await vi.advanceTimersByTimeAsync(26_000)
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+
+    resolveRenewal(answer())
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+  })
+
+  it('expires on time if renewal stalls and ignores it after a switch', async () => {
+    const billing = await start()
+    const resolveRenewal = deferRead()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+
+    select(null)
+    resolveRenewal(answer())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+  })
+
+  it('withdraws Run immediately when renewal is refused', async () => {
+    const billing = await start()
+    read.mockResolvedValueOnce({ ...answer(), denied_reasons: {} })
+    await vi.advanceTimersByTimeAsync(26_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+  })
+
+  it('backs off repeated short grants without extending either grant', async () => {
+    read.mockImplementation(async () => ({
+      ...answer(),
+      expires_at: new Date(Date.now() + 1_000).toISOString(),
+    }))
+    const billing = await start()
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(58_000)
+    expect(read).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(read).toHaveBeenCalledTimes(3)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+  })
+
+  it('cancels both short-grant timers when leaving and reselecting', async () => {
+    read.mockResolvedValueOnce({
+      ...answer(),
+      expires_at: new Date(Date.now() + 4_000).toISOString(),
+    })
+    const billing = await start()
+    select(null)
+    select('dep-1')
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+    expect(read).toHaveBeenCalledTimes(2)
   })
 
   it('restores Run after a temporary network failure', async () => {
@@ -470,13 +566,18 @@ describe('Run on a Free deployment', () => {
     expect(read).toHaveBeenCalledTimes(2)
   })
 
-  async function startWithPendingRead() {
+  function deferRead() {
     let resolve!: (response: BillingCapabilitiesResponse) => void
     read.mockReturnValueOnce(
       new Promise((done) => {
         resolve = done
       }),
     )
+    return resolve
+  }
+
+  async function startWithPendingRead() {
+    const resolve = deferRead()
     read.mockResolvedValue({ ...answer(), denied_reasons: {} })
     const billing = await start()
     return { billing, resolve }

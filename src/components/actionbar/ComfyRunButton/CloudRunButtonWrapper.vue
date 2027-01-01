@@ -23,6 +23,7 @@ import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaym
 import SubscribeToRunButton from '@/platform/billing/subscription/components/SubscribeToRun.vue'
 import { isSalesManagedTier } from '@/platform/billing/subscription/constants/tierPricing'
 import ComfyQueueButton from '@/platform/queue/components/run/ComfyQueueButton.vue'
+import { useDeploymentRunPresentation } from '@/platform/telemetry/deploymentRun'
 
 const { showsSubscribeToRunPrompt, subscription, fetchStatus, fetchBalance } =
   useBillingContext()
@@ -35,6 +36,13 @@ const { paymentRecoveryLock, refreshCapabilities, showPaymentRecoveryDialog } =
 const isSalesManagedPlan = computed(() =>
   isSalesManagedTier(subscription.value?.tier),
 )
+useDeploymentRunPresentation(() => {
+  if (paymentRecoveryLock.value || isSalesManagedPlan.value) return
+  return canRunWorkflows.value || !showsSubscribeToRunPrompt.value
+    ? 'run'
+    : 'subscribe'
+})
+
 let billingRefreshRequest: Promise<void> | null = null
 let refreshBillingOnFocus = false
 

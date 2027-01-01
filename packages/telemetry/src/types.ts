@@ -1033,7 +1033,24 @@ export type BuilderCompatibility =
   | 'unknown'
 export type BuilderGuidance = 'empty' | 'cloud' | 'none'
 
+interface DeploymentRunTarget {
+  readonly workspace_id: string
+  readonly deployment_id: string
+}
+
 export type CustomDeploymentTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_ACTION_SHOWN
+      readonly properties: DeploymentRunTarget & {
+        readonly action: 'run' | 'subscribe'
+      }
+    }
+  | {
+      readonly name:
+        | typeof TelemetryEvents.CUSTOM_DEPLOYMENT_RUN_ATTEMPTED
+        | typeof TelemetryEvents.CUSTOM_DEPLOYMENT_RUN_REFUSED
+      readonly properties: DeploymentRunTarget
+    }
   | {
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_EXITED
       readonly properties: {
@@ -3202,6 +3219,9 @@ export const TelemetryEvents = {
   CUSTOM_DEPLOYMENT_OFFER_SHOWN: 'platform:editor_build_offer_shown',
   CUSTOM_DEPLOYMENT_OFFER_CLICKED: 'platform:editor_build_offer_clicked',
   CUSTOM_DEPLOYMENT_SWITCH_CLICKED: 'platform:editor_deployment_switch_clicked',
+  CUSTOM_DEPLOYMENT_ACTION_SHOWN: 'platform:editor_deployment_action_shown',
+  CUSTOM_DEPLOYMENT_RUN_ATTEMPTED: 'platform:editor_deployment_run_attempted',
+  CUSTOM_DEPLOYMENT_RUN_REFUSED: 'platform:editor_deployment_run_refused',
   CUSTOM_DEPLOYMENT_BUILD_FAILED: 'platform:editor_build_failed',
 
   PROJECTS_SWITCHER_OPENED: 'projects:switcher_opened',

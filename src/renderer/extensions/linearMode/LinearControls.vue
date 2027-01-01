@@ -24,6 +24,7 @@ import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStor
 import { vCoachmark } from '@/platform/onboarding/vCoachmark'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useDeploymentRunPresentation } from '@/platform/telemetry/deploymentRun'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
@@ -49,6 +50,15 @@ const workflowStore = useWorkflowStore()
 const { isBuilderMode } = useAppMode()
 const appModeStore = useAppModeStore()
 const { hasOutputs } = storeToRefs(appModeStore)
+useDeploymentRunPresentation(() => {
+  if (
+    isBuilderMode.value ||
+    !hasOutputs.value ||
+    !can('project.queue', 'write_own')
+  )
+    return
+  return showsCloudSubscribePrompt.value ? 'subscribe' : 'run'
+})
 const executionErrorStore = useExecutionErrorStore()
 const missingMediaStore = useMissingMediaStore()
 const templateInputDownloadStore = useTemplateInputDownloadStore()

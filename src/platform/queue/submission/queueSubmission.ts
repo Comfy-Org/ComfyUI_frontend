@@ -46,6 +46,7 @@ import {
 } from '@/platform/remote/ingest/selectedProject'
 import { refreshFreeTierBalance } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { trackDeploymentRunAttempt } from '@/platform/telemetry/deploymentRun'
 import {
   forwardDesktopRunImageOutput,
   getDesktopRunImageOutputBridge,
@@ -661,6 +662,7 @@ export class QueueSubmission {
           if (projectChanged()) break
           const runSentAt = Date.now()
           const runProjectId = currentProjectId()
+          const trackRefusal = trackDeploymentRunAttempt(executionWorkspaceId)
           executionStore.beginQueueSubmission()
           try {
             api.authToken = comfyOrgAuthToken
@@ -763,6 +765,7 @@ export class QueueSubmission {
                 error.status < 500)
                 ? 'rejected'
                 : 'unknown'
+            if (outcome === 'rejected') trackRefusal?.()
             activeSubmission?.settle(outcome)
             activeSubmission = undefined
             if (
