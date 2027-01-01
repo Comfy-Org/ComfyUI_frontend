@@ -34,6 +34,11 @@ describe('addCreditsRefusalFor', () => {
     expected: unknown
   }>([
     {
+      name: '400 missing top-up tax category',
+      failure: serverFailure(400, 'TOPUP_TAX_CLASSIFICATION_REQUIRED'),
+      expected: { kind: 'tax_classification_required' },
+    },
+    {
       name: '429 with Retry-After',
       failure: serverFailure(429, 'TOPUP_RATE_LIMITED', {
         retryAfterSeconds: 2400,

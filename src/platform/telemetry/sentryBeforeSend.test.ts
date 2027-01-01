@@ -1,6 +1,7 @@
 import type { ErrorEvent } from '@sentry/vue'
 import { describe, expect, it } from 'vitest'
 
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
 import {
   NoWorkspaceAccessError,
   WorkspaceApiError,
@@ -15,6 +16,110 @@ function eventFor(error: Error): ErrorEvent {
     exception: { values: [{ type: error.name, value: error.message }] },
   }
 }
+
+function authEventFor(
+  error: Error,
+  overrides: Partial<ErrorEvent> = {},
+): ErrorEvent {
+  return {
+    type: undefined,
+    level: 'error',
+    tags: { surface: 'workspace', error_type: 'failure_loading_projects' },
+    exception: { values: [{ type: error.name, value: error.message }] },
+    ...overrides,
+  }
+}
+
+describe('sentryBeforeSend missing auth header', () => {
+  it('groups a signed-in token gap by caller across languages and keeps it an error', () => {
+    const english = new AuthStoreError(
+      'User not authenticated',
+      undefined,
+      'auth_header_unavailable',
+    )
+    const spanish = new AuthStoreError(
+      'Usuario no autenticado',
+      undefined,
+      'auth_header_unavailable',
+    )
+
+    const first = sentryBeforeSend(authEventFor(english), {
+      originalException: english,
+    })
+    const second = sentryBeforeSend(authEventFor(spanish), {
+      originalException: spanish,
+    })
+
+    expect(first?.fingerprint).toEqual([
+      'AuthStoreError',
+      'auth_header_unavailable',
+      'failure_loading_projects',
+    ])
+    expect(second?.fingerprint).toEqual(first?.fingerprint)
+    expect(first?.level).toBe('error')
+    expect(first?.tags).toMatchObject({
+      auth_store_code: 'auth_header_unavailable',
+    })
+  })
+
+  it('reports a read with nobody signed in as a warning', () => {
+    const error = new AuthStoreError(
+      'User not authenticated',
+      undefined,
+      'not_authenticated',
+    )
+
+    const result = sentryBeforeSend(authEventFor(error), {
+      originalException: error,
+    })
+
+    expect(result?.level).toBe('warning')
+    expect(result?.fingerprint).toEqual([
+      'AuthStoreError',
+      'not_authenticated',
+      'failure_loading_projects',
+    ])
+  })
+
+  it('keeps an explicit caller error level for a signed-out read', () => {
+    const error = new AuthStoreError(
+      'User not authenticated',
+      undefined,
+      'not_authenticated',
+    )
+
+    const result = sentryBeforeSend(authEventFor(error), {
+      originalException: error,
+      captureContext: { level: 'error' },
+    })
+
+    expect(result?.level).toBe('error')
+  })
+
+  it('keeps a grouping the caller already chose', () => {
+    const error = new AuthStoreError(
+      'User not authenticated',
+      undefined,
+      'auth_header_unavailable',
+    )
+    const fingerprint = ['agent-consent-workspace-scope', 'x', 'AuthStoreError']
+
+    const result = sentryBeforeSend(
+      authEventFor(error, { level: 'warning', fingerprint }),
+      { originalException: error },
+    )
+
+    expect(result?.fingerprint).toEqual(fingerprint)
+    expect(result?.level).toBe('warning')
+  })
+
+  it('leaves other auth store errors alone', () => {
+    const error = new AuthStoreError('Bad', 500, 'server_error')
+    const event = authEventFor(error)
+
+    expect(sentryBeforeSend(event, { originalException: error })).toEqual(event)
+  })
+})
 
 describe('sentryBeforeSend', () => {
   it.for([
@@ -85,7 +190,9 @@ describe('sentryBeforeSend', () => {
   it('tags but keeps default grouping when the operation is unknown', () => {
     const error = new WorkspaceApiError('declined', 402, 'card_declined')
 
-    const sent = sentryBeforeSend(eventFor(error), { originalException: error })
+    const sent = sentryBeforeSend(eventFor(error), {
+      originalException: error,
+    })
 
     expect(sent?.fingerprint).toBeUndefined()
     expect(sent?.tags).toEqual({
@@ -344,6 +451,10 @@ describe('sentryBeforeSend', () => {
       case: 'a top-level eval frame with no file',
       frames: [{ function: 'eval', lineno: 1, colno: 206 }],
     },
+    {
+      case: 'a handler frame from a script with no URL',
+      frames: [{ function: 'i.onchange', lineno: 24, colno: 23 }],
+    },
   ])('tags an error thrown only from evaluated code: $case', ({ frames }) => {
     expect(
       sentryBeforeSend(eventWithFrames('fetchApi is not defined', frames), {}),
@@ -361,19 +472,10 @@ describe('sentryBeforeSend', () => {
     expect(result?.tags?.error_origin).toBeUndefined()
   })
 
-  it.for([
-    {
-      case: 'a fileless frame without a line number',
-      frame: { function: 'eval' },
-    },
-    {
-      case: 'a fileless frame that is not eval',
-      frame: { function: 'loadWorkflow', lineno: 1, colno: 206 },
-    },
-  ])('leaves $case untagged', ({ frame }) => {
+  it('leaves a fileless frame without a line number untagged', () => {
     const result = sentryBeforeSend(
       eventWithFrames("Cannot read properties of undefined (reading 'up')", [
-        frame,
+        { function: 'eval' },
       ]),
       {},
     )

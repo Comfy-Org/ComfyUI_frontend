@@ -29,6 +29,7 @@ import { withGraphConfiguring } from '@/platform/extensions/services/withGraphCo
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
@@ -89,6 +90,7 @@ import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import * as distribution from '@/platform/distribution/types'
 import type { useExtensionService } from '@/platform/extensions/services/extensionService'
@@ -105,8 +107,11 @@ import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelem
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import {
+  getDefaultWorkflow,
+  initDefaultWorkflow,
+} from '@/platform/workflow/management/services/defaultWorkflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
   ComfyWorkflow,
@@ -133,6 +138,7 @@ import {
   setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasResize } from '@/renderer/core/canvas/useCanvasResize'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
   pasteAudioNode,
@@ -244,10 +250,14 @@ vi.mock(import('./pnginfo'), () => ({
   importA1111: mockImportA1111,
 }))
 
-vi.mock(import('@/platform/workflow/core/services/defaultWorkflowService'), {
-  spy: true,
-})
-vi.mock(import('@/platform/workflow/core/services/workflowService'), {
+vi.mock(import('@/renderer/core/canvas/useCanvasResize'), { spy: true })
+vi.mock(
+  import('@/platform/workflow/management/services/defaultWorkflowService'),
+  {
+    spy: true,
+  },
+)
+vi.mock(import('@/platform/workflow/management/services/workflowService'), {
   spy: true,
 })
 
@@ -1426,9 +1436,15 @@ describe('ComfyApp', () => {
       workflow.adoptGraph(owned)
       Reflect.set(app, 'rootGraphInternal', new LGraph())
 
-      await app.loadGraphData(createWorkflowGraphData(), false, false, workflow)
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        false,
+        false,
+        workflow,
+        { restoreHistory: true },
+      )
 
-      const target = { graph: owned, workflow }
+      const target = { graph: owned, workflow, restoreHistory: true }
       expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
         'beforeConfigureGraph',
         expect.anything(),
@@ -3641,6 +3657,133 @@ describe('ComfyApp', () => {
       return workflow
     }
 
+    function preparePendingBalanceRead() {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      useAuthStore().currentUser = fromPartial({ uid: 'owner' })
+      const config = useRemoteConfigStore()
+      config.acceptConfig(
+        {
+          free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
+        },
+        true,
+      )
+      const quota = useFreeTierQuota()
+      let resolveRead!: (response: Response) => void
+      const pending = new Promise<Response>((resolve) => {
+        resolveRead = resolve
+      })
+      const read = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation((_route, options) => {
+          options?.onAuthHeader?.(true)
+          return pending
+        })
+      return { config, quota, read, resolveRead }
+    }
+
+    it.for([
+      {
+        scenario: 'several prompts are accepted during a slow read',
+        batchCount: 3,
+        second: async () => ({ prompt_id: 'second' }),
+        firstRead: () =>
+          Response.json({
+            free_tier_balance: { allowance: 5, used: 4, remaining: 1 },
+          }),
+      },
+      {
+        scenario: 'Cloud reports exhaustion while a read is failing',
+        batchCount: 2,
+        second: async () => {
+          throw new PromptExecutionError(
+            {
+              error: {
+                type: 'FREE_TIER_EXHAUSTED',
+                message: 'No free runs left',
+                details: '',
+              },
+              node_errors: {},
+            },
+            402,
+          )
+        },
+        firstRead: () => new Response(null, { status: 503 }),
+      },
+    ])(
+      'gets the final balance in one trailing read when $scenario',
+      async ({ batchCount, second, firstRead }) => {
+        const { quota, read, resolveRead } = preparePendingBalanceRead()
+        const post = vi
+          .spyOn(api, 'queuePrompt')
+          .mockResolvedValueOnce({ prompt_id: 'first' })
+          .mockImplementationOnce(second)
+          .mockResolvedValueOnce({ prompt_id: 'third' })
+        vi.mocked(
+          useBillingDialogs().showSubscriptionRequiredDialog,
+        ).mockResolvedValueOnce(true)
+
+        await app.queuePrompt(0, batchCount)
+        await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+        expect(post).toHaveBeenCalledTimes(batchCount)
+        expect(quota.available.value).toBe(1)
+        read.mockImplementationOnce(async (_route, options) => {
+          options?.onAuthHeader?.(true)
+          return Response.json({
+            free_tier_balance: { allowance: 5, used: 5, remaining: 0 },
+          })
+        })
+        resolveRead(firstRead())
+
+        await vi.waitFor(() => expect(quota.available.value).toBe(0))
+        expect(read).toHaveBeenCalledTimes(2)
+      },
+    )
+
+    it.for([
+      {
+        destination: 'custom deployment',
+        remaining: 1,
+        second: async () => ({ node_errors: {} }),
+      },
+      {
+        destination: 'ordinary Cloud fallback',
+        remaining: 0,
+        second: async () => {
+          throw new PromptExecutionError({ error: null }, 402)
+        },
+      },
+    ])(
+      'uses the confirmed balance for $destination after a partial batch',
+      async ({ remaining, second }) => {
+        const { config, quota, read, resolveRead } = preparePendingBalanceRead()
+        const initial = config.config.free_tier_balance
+        const post = vi
+          .spyOn(api, 'queuePrompt')
+          .mockResolvedValueOnce({ prompt_id: 'accepted' })
+          .mockImplementationOnce(second)
+        const pick = useDeploymentPickStore()
+        Object.assign(pick, { pickedDeploymentId: 'deployment-a' })
+        await app.queuePrompt(0, 2)
+        await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+        expect(quota.available.value).toBe(1)
+        expect(post).toHaveBeenCalledTimes(2)
+        Object.assign(pick, { pickedDeploymentId: 'deployment-b' })
+        setSelectedProjectId('project-b')
+        onTestFinished(() => setSelectedProjectId(undefined))
+        resolveRead(
+          Response.json({
+            free_tier_balance: { allowance: 5, used: 5 - remaining, remaining },
+          }),
+        )
+        await vi.waitFor(() =>
+          expect(config.config.free_tier_balance).not.toBe(initial),
+        )
+        expect(quota.available.value).toBe(remaining)
+        expect(quota.freeTierExecutionPermitted.value).toBe(remaining > 0)
+      },
+    )
+
     function prepareVisibleImageRunRefusal() {
       const graph = new LGraph()
       const node = new LGraphNode('SaveImage')
@@ -5645,6 +5788,33 @@ describe('ComfyApp', () => {
         now.mockRestore()
         setTelemetryRegistry(null)
       }
+    })
+
+    it('explains a run refused in the default project instead of the access dialog', async () => {
+      prepareEmptyPromptQueue()
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError(
+          {
+            error: {
+              type: 'DEFAULT_PROJECT_RUN_NOT_PERMITTED',
+              code: 'default_project_run_not_permitted',
+              message: 'Run refused',
+            },
+          },
+          403,
+        ),
+      )
+      const showErrorDialog = vi.spyOn(useDialogStore(), 'showDialog')
+
+      await app.queuePrompt(0)
+
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ kind: 'warning' }),
+      ])
+      expect(showErrorDialog).not.toHaveBeenCalled()
+      expect(
+        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
+      ).toBeNull()
     })
 
     it('falls back to the error panel when the subscription dialog cannot open', async () => {
@@ -11213,5 +11383,57 @@ describe('ComfyApp', () => {
       expect(change).toHaveBeenCalledOnce()
       expect(event.defaultPrevented).toBe(false)
     })
+  })
+})
+
+describe('ComfyApp.disposeCanvasResize', () => {
+  it('does not start the canvas after its view unmounts during workflow sync', async () => {
+    const app = new ComfyApp()
+    const canvas = document.createElement('canvas')
+    vi.mocked(initDefaultWorkflow).mockResolvedValueOnce(undefined)
+    const sync = vi
+      .spyOn(bootstrapTracer, 'settle')
+      .mockResolvedValueOnce(undefined)
+    const createGraph = vi.spyOn(app, 'createRootGraph')
+
+    const setup = app.setup(canvas)
+    expect(sync).toHaveBeenCalledWith(
+      'bootstrap/sync-workflows',
+      expect.any(Function),
+    )
+    app.disposeCanvasResize(canvas)
+    await setup
+
+    expect(createGraph).not.toHaveBeenCalled()
+  })
+
+  it('keeps resizing after an unrelated canvas is disposed, then stops for its own canvas', async () => {
+    const app = new ComfyApp()
+    const canvas = document.createElement('canvas')
+    const context = new Proxy({}, { get: () => vi.fn() })
+    vi.spyOn(canvas, 'getContext').mockReturnValue(fromAny(context))
+    const stop = vi.fn()
+    vi.mocked(useCanvasResize).mockReturnValueOnce(stop)
+    vi.mocked(initDefaultWorkflow).mockResolvedValueOnce(undefined)
+    vi.spyOn(bootstrapTracer, 'settle').mockResolvedValueOnce(undefined)
+    const store = useSettingStore()
+    let releaseStartup!: () => void
+    vi.spyOn(store, 'activateExtensionSettingCallbacks').mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        releaseStartup = resolve
+      }),
+    )
+
+    const setup = app.setup(canvas)
+    await vi.waitFor(() => expect(useCanvasResize).toHaveBeenCalledOnce())
+
+    app.disposeCanvasResize(document.createElement('canvas'))
+    expect(stop).not.toHaveBeenCalled()
+
+    app.disposeCanvasResize(canvas)
+    expect(stop).toHaveBeenCalledOnce()
+
+    releaseStartup()
+    await setup.catch(() => {})
   })
 })

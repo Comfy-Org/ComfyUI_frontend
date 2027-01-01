@@ -223,6 +223,10 @@ import { SubgraphNode } from './subgraph/SubgraphNode'
 import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import { SubgraphOutput } from './subgraph/SubgraphOutput'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
+import {
+  moveCanvasesOffReleasedSubgraphs,
+  prepareSubgraphRemoval,
+} from './subgraph/subgraphRemovalViews'
 import { provideSubgraphGuard } from './subgraph/subgraphTypeGuards'
 import {
   findUnresolvableSubgraphLink,
@@ -377,32 +381,6 @@ function fireNodeRemovalLifecycles(nodes: LGraphNode[]): void {
     for (const node of pending) {
       closeSubgraphNodeLifetime(node)
       nodesBeingRemoved.delete(node)
-    }
-  }
-}
-
-function moveCanvasesOffReleasedSubgraphs(
-  rootGraph: LGraph,
-  subgraphs: readonly Subgraph[],
-): void {
-  const released = new Set<LGraph>(subgraphs)
-  const canvases = new Set(
-    subgraphs.flatMap((subgraph) => subgraph.list_of_graphcanvas ?? []),
-  )
-  for (const canvas of canvases) {
-    const { graph } = canvas
-    if (!graph || !released.has(graph)) continue
-    for (let attempt = 0; attempt < 2 && canvas.graph === graph; attempt++) {
-      try {
-        canvas.setGraph(rootGraph)
-      } catch (error) {
-        if (attempt > 0) continue
-        reportError(error, {
-          surface: 'graph',
-          errorType: 'error_moving_canvas_off_released_subgraph',
-          context: { subgraphId: graph.id },
-        })
-      }
     }
   }
 }
@@ -712,11 +690,12 @@ export class LGraph
       this.id,
     ).config
   }
-  set config(value: LGraphConfig) {
+  /** Workflows saved with `"config": null` load as an empty config, so readers never see null. */
+  set config(value: LGraphConfig | null | undefined) {
     useGraphMetadataStore().get(
       getRuntimeRootGraph(this)?.id ?? this.id,
       this.id,
-    ).config = value
+    ).config = value ?? {}
   }
   vars: Dictionary<unknown> = {}
   nodes_executing = nodeStatusArray<boolean>()
@@ -981,10 +960,10 @@ export class LGraph
   detachCanvas(canvas: LGraphCanvas): void {
     canvas.graph = null
     const canvases = this.list_of_graphcanvas
-    if (canvases) {
-      const pos = canvases.indexOf(canvas)
-      if (pos !== -1) canvases.splice(pos, 1)
-    }
+    const pos = canvases ? canvases.indexOf(canvas) : -1
+    if (!canvases || pos === -1) return
+    canvases.splice(pos, 1)
+    this.rootGraph.events.dispatch('canvas:detached', { graph: this })
   }
 
   /**
@@ -1436,6 +1415,10 @@ export class LGraph
   }
 
   private removeNode(node: LGraphNode, options: GraphRemoveOptions): void {
+    if (node.isSubgraphNode() && !options.preserveSubgraphDefinitions) {
+      if (!prepareSubgraphRemoval(this, [node])) return
+    }
+
     this.beforeChange()
 
     this.events.dispatch('node:before-removed', { node })
@@ -1527,7 +1510,7 @@ export class LGraph
     const wasRegistered = subgraphs.filter(
       (subgraph) => registered.get(subgraph.id) === subgraph,
     )
-    moveCanvasesOffReleasedSubgraphs(this.rootGraph, subgraphs)
+    if (!moveCanvasesOffReleasedSubgraphs(this.rootGraph, subgraphs)) return
     const pending = subgraphs.filter(
       (subgraph) =>
         !wasRegistered.includes(subgraph) ||
@@ -2491,6 +2474,12 @@ export class LGraph
       )
       return false
     }
+
+    if (
+      subgraphNode.ignore_remove ||
+      !prepareSubgraphRemoval(this, [subgraphNode])
+    )
+      return false
 
     this.beforeChange()
 

@@ -379,6 +379,7 @@ const SKILL_TOKEN_SENTINEL = '\u0000'
 
 function onCreateSkillWithAgent(): void {
   onNewChat('skills_create_with_agent')
+  if (composerStore.hasDraft) return
   composerStore.setText(t('agent.createSkillPrompt'))
   composerStore.markSuggestedPrompt()
   composerStore.focusAtEnd()
@@ -386,6 +387,7 @@ function onCreateSkillWithAgent(): void {
 
 function onEditSkillWithAgent(pack: SkillPack): void {
   onNewChat('skills_edit_with_agent')
+  if (composerStore.hasDraft) return
   const template = t('agent.editSkillPrompt', {
     skill: SKILL_TOKEN_SENTINEL,
   })
@@ -518,6 +520,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           :answering-ask-ids
           :retry-blocked
           :paywall-presentation
+          :credits-stopped="creditsExhausted"
           @edit-prompt="composerRef?.replaceDraft($event)"
           @feedback="(id, vote) => emit('feedback', id, vote)"
           @answer-ask="

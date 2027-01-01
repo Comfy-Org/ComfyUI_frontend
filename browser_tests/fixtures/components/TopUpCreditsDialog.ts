@@ -78,10 +78,25 @@ export class TopUpCreditsDialog extends BaseDialog {
     await expect(this.heading).toBeVisible({ timeout: 45_000 })
   }
 
-  async payAndReturn(checkoutUrl: string, balance: BillingBalanceResponse) {
+  async expectTaxClassificationRefusal() {
+    await expect(this.notice).toContainText(
+      "We can't determine this workspace's tax category",
+    )
+    await expect(
+      this.notice.getByRole('link', { name: 'message support' }),
+    ).toBeVisible()
+    await expect(this.continueButton).toBeDisabled()
+    await expect(this.openedHeading).toBeHidden()
+  }
+
+  async continueToCheckout(checkoutUrl: string) {
     const checkoutPage = this.page.context().waitForEvent('page')
     await this.continueButton.click()
     await expect(await checkoutPage).toHaveURL(checkoutUrl)
+  }
+
+  async payAndReturn(checkoutUrl: string, balance: BillingBalanceResponse) {
+    await this.continueToCheckout(checkoutUrl)
     await this.page.route('**/api/billing/balance', (route) =>
       route.fulfill({ json: balance }),
     )

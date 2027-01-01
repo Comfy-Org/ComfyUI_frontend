@@ -1,4 +1,5 @@
 import type { SystemStats } from '@comfyorg/api-client/types'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
@@ -39,6 +40,20 @@ describe('useSystemStatsStore', () => {
   })
 
   describe('refetchSystemStats', () => {
+    it('keeps a maintenance refusal body out of systemStats', async () => {
+      vi.mocked(api.getSystemStats).mockResolvedValue(
+        fromAny({
+          code: 'SERVICE_UNAVAILABLE',
+          message: 'Comfy Cloud is down for maintenance',
+        }),
+      )
+
+      await store.refetchSystemStats()
+
+      expect(store.systemStats).toBeNull()
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
     it('should fetch system stats successfully', async () => {
       const mockStats = {
         system: {

@@ -164,7 +164,26 @@ export class Topbar {
     return this._saveWorkflow(workflowName, 'Export (Workflow Image)')
   }
 
-  async _saveWorkflow(
+  /**
+   * Submits the filename dialog for `command` without waiting for the save to
+   * be acknowledged, for tests that hold or fail the save request.
+   */
+  async submitSaveDialog(
+    workflowName: string,
+    command:
+      | 'Save'
+      | 'Save As'
+      | 'Export'
+      | 'Export (API)'
+      | 'Export (Workflow Image)' = 'Save',
+  ) {
+    await this.fillSaveDialog(workflowName, command)
+    await this.page.keyboard.press('Enter')
+    await this.getSaveDialog().waitFor({ state: 'hidden' })
+  }
+
+  /** Opens the filename dialog for `command` and types a name without submitting it. */
+  async fillSaveDialog(
     workflowName: string,
     command:
       | 'Save'
@@ -175,9 +194,18 @@ export class Topbar {
   ) {
     await this.triggerTopbarCommand(['File', command])
     await this.getSaveDialog().fill(workflowName)
-    await this.page.keyboard.press('Enter')
+  }
 
-    await this.getSaveDialog().waitFor({ state: 'hidden' })
+  async _saveWorkflow(
+    workflowName: string,
+    command:
+      | 'Save'
+      | 'Save As'
+      | 'Export'
+      | 'Export (API)'
+      | 'Export (Workflow Image)',
+  ) {
+    await this.submitSaveDialog(workflowName, command)
 
     if (
       command === 'Export' ||

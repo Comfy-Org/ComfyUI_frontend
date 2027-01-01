@@ -1,5 +1,6 @@
+import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -28,6 +29,8 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   let activeChatKey: string | null = null
   const state = shallowRef(emptyPromptQueue())
   let nextId = 0
+  const dispatchingIds = ref<ReadonlySet<string>>(new Set())
+  const dispatchFailed = createEventHook<void>()
 
   const items = computed(() => visiblePromptQueueItems(state.value))
   const count = computed(() => items.value.length)
@@ -35,6 +38,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   const runningId = computed(() => state.value.runningId)
   const editingId = computed(() => state.value.editingId)
   const nextItem = computed(() => nextPromptQueueItem(state.value))
+  const hasHeld = computed(() => state.value.items.some((item) => item.held))
   const hasWaiting = computed(() =>
     items.value.some((item) => item.id !== state.value.runningId),
   )
@@ -116,6 +120,17 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     return item
   }
 
+  function markDispatching(id: string, dispatching: boolean): void {
+    const next = new Set(dispatchingIds.value)
+    if (dispatching) next.add(id)
+    else next.delete(id)
+    dispatchingIds.value = next
+  }
+
+  function isDispatching(id: string): boolean {
+    return dispatchingIds.value.has(id)
+  }
+
   function begin(id: string): boolean {
     if (state.value.runningId) return false
     dispatch({ type: 'started', id })
@@ -124,7 +139,10 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
 
   function applyToRunningQueue(
     id: string,
-    event: Extract<PromptQueueEvent, { type: 'finished' | 'released' }>,
+    event: Extract<
+      PromptQueueEvent,
+      { type: 'finished' | 'released' | 'withdrawn' }
+    >,
   ): void {
     if (state.value.runningId === id) {
       dispatch(event)
@@ -145,7 +163,48 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   }
 
   function finish(id: string): void {
+    const failedDispatch = state.value.runningId === id && isDispatching(id)
     applyToRunningQueue(id, { type: 'finished', id })
+    if (failedDispatch) void dispatchFailed.trigger()
+  }
+
+  /**
+   * Keeps a prompt whose send was withdrawn before it reached the Agent. An
+   * empty composer gets it back; otherwise it stays queued but held, so it
+   * is never sent without the user sending it again. It also stays held in
+   * place when prompts are waiting behind it, so sending it again keeps the
+   * order the user queued.
+   */
+  function withdraw(id: string): void {
+    const item =
+      state.value.runningId === id
+        ? state.value.items.find((queued) => queued.id === id)
+        : undefined
+    const hasWaitingBehind =
+      item !== undefined &&
+      state.value.items
+        .slice(state.value.items.indexOf(item) + 1)
+        .some((queued) => !queued.held)
+    if (
+      item &&
+      !hasWaitingBehind &&
+      state.value.editingId === null &&
+      !composer.hasDraft &&
+      composer.gateHold === null
+    ) {
+      composer.restorePrompt(
+        item.prompt,
+        item.attachments,
+        item.removedSlots ?? new Map(),
+      )
+      dispatch({ type: 'finished', id })
+      return
+    }
+    applyToRunningQueue(id, { type: 'withdrawn', id })
+  }
+
+  function hasItem(id: string): boolean {
+    return state.value.items.some((item) => item.id === id)
   }
 
   function startEdit(id: string): boolean {
@@ -199,6 +258,20 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
 
   function toggle(): void {
     dispatch({ type: 'toggled' })
+  }
+
+  /** Whether the chat stored under `key` holds a skipped prompt, active or not. */
+  function hasHeldFor(key: string): boolean {
+    const queued = key === activeChatKey ? state.value : keptQueues.get(key)
+    return queued?.items.some((item) => item.held) ?? false
+  }
+
+  function resetForNewChat(): void {
+    cancelEdit()
+    const held = state.value.items.filter((item) => item.held)
+    state.value = { ...emptyPromptQueue(), items: held }
+    composer.holdAssets(heldAssetIds())
+    composer.releaseUnusedAssets()
   }
 
   function clear(): void {
@@ -259,6 +332,10 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     items,
     count,
     hasWaiting,
+    hasHeld,
+    hasItem,
+    isDispatching,
+    markDispatching,
     expanded,
     runningId,
     editingId,
@@ -267,12 +344,16 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     begin,
     release,
     finish,
+    onDispatchFailed: dispatchFailed.on,
+    withdraw,
     startEdit,
     submitEdit,
     cancelEdit,
     deleteItem,
     toggle,
     clear,
+    resetForNewChat,
+    hasHeldFor,
     clearAccountQueues,
     activateQueue,
     rekeyQueue,

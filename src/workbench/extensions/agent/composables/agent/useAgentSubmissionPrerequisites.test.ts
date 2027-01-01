@@ -132,6 +132,7 @@ describe('useAgentSubmissionPrerequisites', () => {
           withConsent,
         } = setup()
         Object.assign(consentStore, { accepted: false })
+        await Promise.resolve()
         withConsent.mockImplementation(async (_trigger, _onAccept, hooks) => {
           hooks?.onExit?.(exit)
         })
@@ -140,10 +141,33 @@ describe('useAgentSubmissionPrerequisites', () => {
         await expect(
           prerequisites.ensureSendAllowed(id, 'client-1', () => true),
         ).resolves.toBe(false)
+        expect(prerequisites.consentSkipped.value).toBe(true)
         expect(sendGates.end).toHaveBeenCalledWith(
           { gate: 'consent', outcome: 'dropped', reason: exit },
           'client-1',
         )
+      },
+    )
+
+    it.for([false, true])(
+      'leaves composer notice visibility at %s after queued Skip',
+      async (visible) => {
+        const { prerequisites, consentStore, withConsent } = setup()
+        Object.assign(consentStore, { accepted: false })
+        await Promise.resolve()
+        withConsent.mockImplementation(async (_trigger, _onAccept, hooks) => {
+          hooks?.onExit?.('declined')
+        })
+        prerequisites.consentSkipped.value = visible
+        await expect(
+          prerequisites.ensureSendAllowed(undefined, 'queued', () => true),
+        ).resolves.toBe(false)
+        expect(prerequisites.consentSkipped.value).toBe(visible)
+        expect(prerequisites.queuedConsentSkipped.value).toBe(true)
+        Object.assign(consentStore, { identity: 'user-b' })
+        await Promise.resolve()
+        expect(prerequisites.queuedConsentSkipped.value).toBe(false)
+        expect(prerequisites.consentSkipped.value).toBe(false)
       },
     )
 
@@ -316,11 +340,21 @@ describe('useAgentSubmissionPrerequisites', () => {
     })
 
     it.for([
-      { panelVisible: true, kept: true },
-      { panelVisible: false, kept: false },
+      {
+        panelVisible: true,
+        kept: true,
+        calls: 0,
+        expectedId: (id: number) => id,
+      },
+      {
+        panelVisible: false,
+        kept: false,
+        calls: 1,
+        expectedId: () => undefined,
+      },
     ])(
       'with App Mode deferring the coach and panel visible=$panelVisible, keeps the submission: $kept',
-      ({ panelVisible: visible, kept }) => {
+      ({ panelVisible: visible, calls, expectedId }) => {
         const {
           prerequisites,
           composer,
@@ -339,8 +373,8 @@ describe('useAgentSubmissionPrerequisites', () => {
 
         prerequisites.dropConsentHoldOnPanelClose(withdraw)
 
-        expect(withdraw).toHaveBeenCalledTimes(kept ? 0 : 1)
-        expect(composer.gateHold?.id).toBe(kept ? id : undefined)
+        expect(withdraw).toHaveBeenCalledTimes(calls)
+        expect(composer.gateHold?.id).toBe(expectedId(id))
       },
     )
 

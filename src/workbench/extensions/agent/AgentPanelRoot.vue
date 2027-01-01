@@ -36,9 +36,10 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import { usePlanCreditLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
@@ -53,7 +54,6 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { api } from '@/scripts/api'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
@@ -77,6 +77,7 @@ import {
   agentBoundWorkflowActiveKey,
   agentBoundWorkflowIdKey,
 } from './components/agent/agentBoundWorkflowId'
+import AgentConsentSkippedNotice from './components/agent/AgentConsentSkippedNotice.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
 import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
@@ -95,6 +96,7 @@ import { useAgentNodeReferences } from './composables/agent/useAgentNodeReferenc
 import { useAgentOnboardingPresentation } from './composables/agent/useAgentOnboardingPresentation'
 import { useAgentPaywallPresentation } from './composables/agent/useAgentPaywallPresentation'
 import { useAgentQueuedSend } from './composables/agent/useAgentQueuedSend'
+import { useAgentSaveAsTargetFollow } from './composables/agent/useAgentSaveAsTargetFollow'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
 import type {
   AgentSessionThreadStartSource,
@@ -396,6 +398,7 @@ const {
   cloudWorkflowListingForSend,
   forgetCloudWorkflowId,
   cloudIdFor,
+  ownCloudIdFor,
   authoritativeCloudIdFor,
   nonStaleBoundCloudIdFor,
   persistedCloudIdFor,
@@ -557,7 +560,7 @@ const selectedTargetTab = computed<ActiveTab | null>(() => {
 
 const editableWorkflowId = computed(() => {
   const target = selectedTarget.value
-  return target ? cloudIdFor(target) : undefined
+  return target ? ownCloudIdFor(target) : undefined
 })
 
 const workflowNavigation = useAgentWorkflowNavigation({
@@ -649,6 +652,7 @@ const {
   entries,
   editableTurnId,
   isStreaming,
+  isTurnUnconfirmed,
   status,
   notices,
   threadId,
@@ -707,6 +711,14 @@ const {
   onAskResolved: forgetApproval,
   refreshCredentialDuringTurns: !isCloud,
   workspaceId: () => workspaceStore.activeWorkspaceId ?? null,
+  accountScope: () =>
+    workspaceStore.isSwitching
+      ? null
+      : JSON.stringify([
+          authStore.userId ?? null,
+          workspaceStore.activeWorkspaceId ?? null,
+          workspaceStore.workspaceTransitionGeneration,
+        ]),
   workflow: {
     initialize: agentPanelStore.initializeTargetTracking,
     current: targetWorkflowTurnContext,
@@ -749,6 +761,12 @@ const gateHoldOnCurrentChat = computed(() => {
 const isSending = computed(
   () => sessionIsSending.value || gateHoldOnCurrentChat.value,
 )
+
+useAgentSaveAsTargetFollow({
+  boundWorkflowId: () => boundWorkflowId.value,
+  turnRunning: () => isSending.value || isStreaming.value,
+  showsOpenChat: (workflow) => remembersOpenChat(workflow),
+})
 
 conversationStore.adoptInitialBlankTab(
   workflowStore.activeWorkflow?.instanceId ?? null,
@@ -1445,6 +1463,15 @@ async function openChatForErroredWorkflow(
   return errorAttachRun
 }
 
+function remembersOpenChat(workflow: ComfyWorkflow): boolean {
+  const workflowId = followedCloudIdFor(workflow)
+  return (
+    workflowId !== undefined &&
+    threadId.value !== null &&
+    openChats.recall(workflowId) === threadId.value
+  )
+}
+
 function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
   const workflowId = authoritativeCloudIdFor(workflow)
   return (
@@ -1531,8 +1558,11 @@ function onCopyMarkdown(id: string): void {
 }
 
 const {
+  consentSkipped,
+  queuedConsentSkipped,
   ensureSendAllowed,
   ensureRetryAllowed,
+  takeConsentDeclined,
   sendWithFundsRecheck,
   dropConsentHoldOnPanelClose,
 } = useAgentSubmissionPrerequisites({
@@ -1606,7 +1636,12 @@ const { handleComposerSend, retryPendingSend: onRetryPendingSend } =
     },
     submitDraft,
     ensureRetryAllowed,
-    isBusy: () => isHydrating.value || isStreaming.value || isSending.value,
+    takeConsentDeclined,
+    isBusy: () =>
+      isHydrating.value ||
+      isStreaming.value ||
+      isSending.value ||
+      isTurnUnconfirmed.value,
     currentChatReady,
     selectedTargetPath: () => selectedTarget.value?.path,
     savingReferenceFor,
@@ -1666,7 +1701,12 @@ function nodeAskTargetMismatch(ask: AgentNodeAsk): boolean {
 }
 
 function isChatBusyForNodeAsk(): boolean {
-  return isStreaming.value || isSending.value || status.value === 'thinking'
+  return (
+    isStreaming.value ||
+    isSending.value ||
+    status.value === 'thinking' ||
+    isTurnUnconfirmed.value
+  )
 }
 
 function needsNodeAskFollow(workflow: ComfyWorkflow | null): boolean {
@@ -1739,7 +1779,18 @@ function onDeleteHistory(id: string): void {
   void deleteChat(id)
 }
 
+watch(
+  chatDrafts.draftKey,
+  () => {
+    consentSkipped.value = false
+    queuedConsentSkipped.value = false
+  },
+  { flush: 'sync' },
+)
+
 function resetComposerForChatSwitch(): void {
+  consentSkipped.value = false
+  queuedConsentSkipped.value = false
   dropProvisionalTitleUnlessPending()
   const canceled = composerStore.cancelGateHold()
   if (canceled !== null)
@@ -1908,20 +1959,16 @@ function onNewChat(
     agentPanelStore.startFollowingVisibleWorkflow()
     return
   }
-  if (source === 'history_delete') {
-    resetComposerForChatSwitch()
-    advanceBlankTabIfPending()
-    openBlankChat(source)
-    void proactive.refresh()
-    agentPanelStore.startFollowingVisibleWorkflow()
-    return
-  }
-  discardBlankComposerBeforeNewChat()
+  discardBlankComposerBeforeNewChat({
+    keepUploads: source === 'history_delete' || promptQueueStore.hasHeld,
+  })
   resetComposerForChatSwitch()
   advanceBlankTabIfPending()
   openBlankChat(source)
-  composerStore.clearDraft()
-  promptQueueStore.clear()
+  if (source === 'new_chat_button') {
+    promptQueueStore.resetForNewChat()
+    if (!promptQueueStore.count) composerStore.clearDraft()
+  }
   void proactive.refresh()
   agentPanelStore.startFollowingVisibleWorkflow()
 }
@@ -2218,7 +2265,7 @@ watch(
       :answering-ask-ids="answeringAskIds"
       :user-name="userName"
       :streaming="isStreaming"
-      :submitting="isSending || status === 'thinking'"
+      :submitting="isSending || status === 'thinking' || isTurnUnconfirmed"
       :can-attach="true"
       :can-open-assets="!isBuilderMode"
       :is-maximized="agentPanelStore.isMaximized"
@@ -2315,6 +2362,10 @@ watch(
         />
       </template>
       <template #composerNotice>
+        <AgentConsentSkippedNotice
+          :visible="consentSkipped"
+          :queued="queuedConsentSkipped"
+        />
         <AgentErrorReportUnavailableNotice
           :visible="composerStore.errorReportMissing"
         />

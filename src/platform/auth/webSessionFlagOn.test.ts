@@ -1380,6 +1380,26 @@ describe('workspace API and global settings on the shared web session', () => {
     ])
   })
 
+  it('does not replay a top-up after a refusal', async () => {
+    const ingest = await bootOnSession()
+    ingest.refusals.push('csrf_invalid')
+    ingest.csrfToken = 'csrf-2'
+    const scope = new AbortController()
+    const respond = vi.mocked(fetch).getMockImplementation()
+    assert.exists(respond)
+    vi.mocked(fetch).mockImplementationOnce(async (input, init) => {
+      const reply = await respond(input, init)
+      scope.abort()
+      return reply
+    })
+    await expect(
+      billingApi.createTopup(500, 'purchase-key', scope.signal),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(
+      ingest.requests.filter(({ path }) => path === '/api/billing/topup'),
+    ).toHaveLength(1)
+  })
+
   it('retries a write once on csrf_invalid with the fresh token', async () => {
     const ingest = await bootOnSession()
     ingest.refusals.push('csrf_invalid')

@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import {
+  setStorageAccountSubject,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -590,6 +594,23 @@ describe('agentPanelStore discovery', () => {
     await nextTick()
 
     expect(store.hasEverOpened).toBe(true)
+  })
+
+  it('records discovery for an account that signs in while the panel is docked', async () => {
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    setStorageAccountSubject('user-1')
+    const store = useConsentedAgentPanelStore()
+    store.enabled = true
+    store.open()
+    await nextTick()
+
+    setStorageAccountSubject('user-2')
+    await nextTick()
+
+    expect(store.hasEverOpened).toBe(true)
+    expect(
+      localStorage.getItem(StorageKeys.agentPanelDiscovered('user-2:personal')),
+    ).toBe('true')
   })
 
   it('records discovery for a panel restored from a previous visit', async () => {

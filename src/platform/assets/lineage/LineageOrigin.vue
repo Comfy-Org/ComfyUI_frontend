@@ -21,13 +21,7 @@
   </div>
   <div v-else-if="source.phase === 'ready'">
     <LineageNote>
-      <i18n-t
-        :keypath="
-          hasMore ? 'assetLineage.sameContentAs' : 'assetLineage.identicalTo'
-        "
-        tag="span"
-        class="block"
-      >
+      <i18n-t :keypath="identicalKey" tag="span" class="block">
         <template #file>
           <button
             type="button"
@@ -56,6 +50,7 @@ import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { AssetLineageResponse } from '@comfyorg/ingest-types'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import LineageLoadFailure from '@/platform/assets/lineage/LineageLoadFailure.vue'
@@ -65,7 +60,11 @@ import { useLineageOrigin } from '@/platform/assets/lineage/useLineageOrigin'
 const FILE_BUTTON =
   'cursor-pointer appearance-none border-none bg-transparent p-0 text-xs font-medium text-white hover:underline focus-visible:underline'
 
-const { asset } = defineProps<{ asset: AssetLineageResponse['asset'] }>()
+const { asset, fileName } = defineProps<{
+  asset: AssetLineageResponse['asset']
+  /** The name shown for the file `asset` describes. */
+  fileName: string
+}>()
 
 const emit = defineEmits<{ openFile: [asset: AssetItem] }>()
 
@@ -73,4 +72,12 @@ const { t } = useI18n()
 const { source, reload, isEdit, hasMore, editNote } = useLineageOrigin(
   () => asset,
 )
+
+const identicalKey = computed(() => {
+  if (hasMore.value) return 'assetLineage.sameContentAs'
+  return source.value.phase === 'ready' &&
+    getAssetDisplayName(source.value.asset) === fileName
+    ? 'assetLineage.identicalToSameName'
+    : 'assetLineage.identicalTo'
+})
 </script>

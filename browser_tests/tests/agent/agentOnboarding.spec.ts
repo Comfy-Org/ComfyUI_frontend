@@ -221,11 +221,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect
         .poll(() =>
-          page.evaluate(() =>
-            localStorage.getItem(
-              'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal',
-            ),
-          ),
+          page.evaluate((key) => localStorage.getItem(key), SCOPE_KEY),
         )
         .toBe('true')
 

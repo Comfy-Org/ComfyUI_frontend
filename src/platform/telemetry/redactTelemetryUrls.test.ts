@@ -694,6 +694,29 @@ describe('redactTelemetryUrls', () => {
     expect(redacted).toBe('https://a.test/x|https://b.test/y')
   })
 
+  it.for([
+    {
+      source: 'a request URL',
+      input: 'https://cloud.comfy.org/api/invites/ab%2Fcd/accept?x=1',
+      expected: 'https://cloud.comfy.org/api/invites/[redacted]/accept',
+    },
+    {
+      source: 'every relative path in a message',
+      input:
+        'POST /api/invites/abc/accept failed, then /api/invites/def/accept',
+      expected:
+        'POST /api/invites/[redacted]/accept failed, then /api/invites/[redacted]/accept',
+    },
+  ])('redacts the workspace invite token in $source', ({ input, expected }) => {
+    expect(redactTelemetryUrls(input)).toBe(expected)
+  })
+
+  it('keeps the invite id in paths that do not carry the token', () => {
+    const url = 'https://cloud.comfy.org/api/workspace/invites/invite-1/resend'
+
+    expect(redactTelemetryUrls(url)).toBe(url)
+  })
+
   it('redacts proxy-like paths without changing ordinary question text', () => {
     expect(
       redactTelemetryUrls(

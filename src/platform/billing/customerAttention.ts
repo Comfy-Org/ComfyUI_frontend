@@ -39,6 +39,11 @@ export function needsCustomerAttention(
   )
 }
 
+/** True while the server can still settle the operation as paid. */
+export function isUnsettled({ status }: { status: OperationStatus }): boolean {
+  return status === 'pending' || status === 'reconciliation_needed'
+}
+
 export type ProgressToastKind = 'processing' | 'action'
 
 export interface ProgressToast {

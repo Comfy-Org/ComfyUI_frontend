@@ -189,10 +189,8 @@ jobs:
     if: (github.event.action != 'edited' || github.event.changes.base) && github.event_name == 'pull_request'
     uses: ./.github/workflows/ci-lint-format.yaml
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
-    secrets:
-      PR_GH_TOKEN: ${{ secrets.PR_GH_TOKEN }}
 
   lint-queue:
     if: github.event_name == 'merge_group'
