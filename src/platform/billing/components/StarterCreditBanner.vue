@@ -12,7 +12,7 @@
       :aria-label="t('g.close')"
       @click="dismiss"
     >
-      <i aria-hidden="true" class="icon-[lucide--x] size-4" />
+      <i aria-hidden="true" class="icon-[lucide--x]" />
     </Button>
   </aside>
 </template>
@@ -53,7 +53,7 @@ const copy = defineProps<BannerCopy>()
 const { t } = useI18n()
 const tab = useDocumentVisibility()
 const scope = computed(() => {
-  if (tab.value !== 'visible' || (!copy.low && !copy.ended)) return
+  if (tab.value !== 'visible' || (!copy.low && !copy.ended)) return undefined
   return currentCreditScope()
 })
 const notice = shallowRef<CreditBanner>()

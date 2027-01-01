@@ -12,19 +12,25 @@ const fixture = vi.hoisted(() => ({
   read: vi.fn(),
   track: vi.fn(),
 }))
-vi.mock('@/platform/billing/composables/useStarterCredit', () => ({
-  currentCreditScope: () => ({
-    key: fixture.userId,
-    userId: fixture.userId,
-    workspaceId: 'workspace',
+vi.mock<unknown>(
+  import('@/platform/billing/composables/useStarterCredit'),
+  () => ({
+    currentCreditScope: () => ({
+      key: fixture.userId,
+      userId: fixture.userId,
+      workspaceId: 'workspace',
+    }),
+    fetchStarterCredit: fixture.read,
+    recordCreditMessage: fixture.track,
   }),
-  fetchStarterCredit: fixture.read,
-  recordCreditMessage: fixture.track,
-}))
-vi.mock('@/scripts/api', () => ({ api: new EventTarget() }))
-vi.mock('@/platform/billing/composables/useBillingDialogs', () => ({
-  useBillingDialogs: () => ({}),
-}))
+)
+vi.mock<unknown>(import('@/scripts/api'), () => ({ api: new EventTarget() }))
+vi.mock<unknown>(
+  import('@/platform/billing/composables/useBillingDialogs'),
+  () => ({
+    useBillingDialogs: () => ({}),
+  }),
+)
 
 beforeEach(() => {
   fixture.userId = 'alice'
