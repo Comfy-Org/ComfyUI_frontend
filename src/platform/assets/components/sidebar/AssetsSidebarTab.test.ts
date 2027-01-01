@@ -1469,6 +1469,29 @@ describe('AssetsSidebarTab asset details modal', () => {
       expect(requests()).toEqual([['output,temp', 'image']])
     })
 
+    it('keeps the search when a filter change leaves an open folder', async () => {
+      enableFlags('assets', 'asset_management')
+      const { fetchApi } = mockServer([folderAsset])
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([folderAsset])
+      renderTab({ searchable: true })
+      const searchBox = screen.getByRole('textbox', { name: 'Search' })
+      await fireEvent.update(searchBox, 'multi')
+      await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledOnce())
+      await screen.findByText('multi-output.png')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' }),
+      )
+
+      useMediaAssetFilterStore().mediaTypeFilters = ['image']
+
+      await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(2))
+      const [url] = fetchApi.mock.calls[1]
+      const { searchParams } = new URL(url, 'http://localhost')
+      expect(searchParams.get('name_contains')).toBe('multi')
+      expect(searchParams.get('media_type')).toBe('image')
+      expect(searchBox).toHaveValue('multi')
+    })
+
     it('reloads nothing when a folder is left with the same filter', async () => {
       enableFlags('assets', 'asset_management')
       const { requests } = mockServer([folderAsset])

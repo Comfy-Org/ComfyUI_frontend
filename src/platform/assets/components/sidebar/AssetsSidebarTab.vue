@@ -394,15 +394,16 @@ const isServerSorted = computed(
 )
 const { mediaTypeFilters, dateFilter } = storeToRefs(useMediaAssetFilterStore())
 const serverSearch = ref('')
-const serverQueryKey = computed(() =>
-  isServerSorted.value
-    ? JSON.stringify([
-        serverSearch.value,
-        mediaTypeFilters.value,
-        dateFilter.value,
-      ])
-    : '',
-)
+const serverQueryKey = computed(() => {
+  const terms = [
+    serverSearch.value,
+    ...mediaTypeFilters.value,
+    dateFilter.value,
+  ]
+  return isServerSorted.value && terms.some(Boolean)
+    ? JSON.stringify(terms)
+    : ''
+})
 const sortedAssets = useServerSortedAssets({
   tab: activeTab,
   sortBy,
@@ -661,7 +662,7 @@ watch(
 watch(serverQueryKey, () => {
   clearSelection()
   hideContextMenu()
-  if (isInFolderView.value) exitFolderView()
+  if (isInFolderView.value) closeFolder()
 })
 
 function handleAssetSelect(asset: AssetItem, assets?: AssetItem[]) {
@@ -1005,7 +1006,7 @@ const enterFolderView = async (asset: AssetItem) => {
   }
 }
 
-const exitFolderView = () => {
+const closeFolder = () => {
   folderJobId.value = null
   folderParentAssetId.value = null
   folderParentCanModify.value = undefined
@@ -1013,6 +1014,10 @@ const exitFolderView = () => {
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
   loadedFolderAssets.value = []
+}
+
+const exitFolderView = () => {
+  closeFolder()
   searchQuery.value = ''
 }
 
