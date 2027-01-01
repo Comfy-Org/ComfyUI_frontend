@@ -86,7 +86,9 @@ const { wrapWithErrorHandlingAsync } = useErrorHandling()
 
 const isOpen = ref(false)
 watch(isOpen, (open) => {
-  if (open) trackProjectSwitcherOpened(projectsStore.projects.length)
+  if (!open) return
+  trackProjectSwitcherOpened(projectsStore.projects.length)
+  void projectsStore.refresh({ reportFailure: false })
 })
 onMounted(() => {
   projectsStore.switcherMounts++
