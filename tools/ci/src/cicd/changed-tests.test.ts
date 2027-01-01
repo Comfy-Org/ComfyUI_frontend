@@ -66,6 +66,41 @@ describe('changedTestLines', () => {
     expect(lines(head)).toEqual(expected)
   })
 
+  it.for([
+    {
+      change: 'a case with a named body',
+      base: '',
+      head: "it('named', body)\n",
+      expected: [1],
+    },
+    {
+      change: 'a classic loop bound',
+      base: "for (let n = 0; n < 1; n++) {\n  it('loops', () => {})\n}\n",
+      head: "for (let n = 0; n < 2; n++) {\n  it('loops', () => {})\n}\n",
+      expected: [2],
+    },
+    {
+      change: 'a loop binding',
+      base: "for (const { a: n } of rows) {\n  it('loops', () => {})\n}\n",
+      head: "for (const { b: n } of rows) {\n  it('loops', () => {})\n}\n",
+      expected: [2],
+    },
+    {
+      change: 'a renamed aliased suite',
+      base: "import { describe as group } from 'vitest'\ngroup('old', () => {\n  it('a', () => {})\n})\n",
+      head: "import { describe as group } from 'vitest'\ngroup('new', () => {\n  it('a', () => {})\n})\n",
+      expected: [3],
+    },
+    {
+      change: 'a duplicated declaration',
+      base: "it('twin', () => {})\n",
+      head: "it('twin', () => {})\nit('twin', () => {})\n",
+      expected: [2],
+    },
+  ])('selects $expected for $change', ({ base, head, expected }) => {
+    expect(lines(head, base)).toEqual(expected)
+  })
+
   it('points at the line that takes the title of a table case', () => {
     const head = `it.each([
   [1],

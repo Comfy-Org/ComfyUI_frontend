@@ -67,6 +67,7 @@ function repeatVitest(targets: string[]) {
         '--reporter=default',
         '--reporter=github-actions',
         '--reporter=json',
+        `--reporter=${resolve(import.meta.dirname, 'fail-on-flaky-reporter.ts')}`,
         `--outputFile.json=${resultsPath}`,
         ...rootTargets.map((target) => resolve(target)),
       ])
@@ -91,6 +92,7 @@ function repeatPlaywright({
     'test',
     `--repeat-each=${REPEATS}`,
     '--retries=0',
+    '--fail-on-flaky-tests',
     ...projects.map((project) => `--project=${project}`),
     ...targets.map((target) => playwrightFilter(process.cwd(), target)),
   ])

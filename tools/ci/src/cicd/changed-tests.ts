@@ -66,8 +66,9 @@ function tokens(node: ts.Node, file: ts.SourceFile): string {
   return children.map((child) => tokens(child, file)).join(' ')
 }
 
-function testAliases(file: ts.SourceFile) {
+function localNames(file: ts.SourceFile) {
   const aliases = new Set<string>()
+  const suites = new Set(['suite'])
   function visit(node: ts.Node) {
     if (
       ts.isImportSpecifier(node) &&
@@ -75,6 +76,8 @@ function testAliases(file: ts.SourceFile) {
       TEST_FUNCTION.test(node.propertyName.text)
     )
       aliases.add(node.name.text)
+    if (ts.isImportSpecifier(node) && node.propertyName?.text === 'describe')
+      suites.add(node.name.text)
     if (ts.isVariableDeclaration(node) && node.initializer) {
       const chain = calleeChain(node.initializer)
       if (TEST_FUNCTION.test(chain[0]) && chain.at(-1) === 'extend')
@@ -83,7 +86,7 @@ function testAliases(file: ts.SourceFile) {
     node.forEachChild(visit)
   }
   visit(file)
-  return aliases
+  return { aliases, suites }
 }
 
 function isTestCase(node: ts.CallExpression, aliases: Set<string>) {
@@ -91,16 +94,33 @@ function isTestCase(node: ts.CallExpression, aliases: Set<string>) {
   return (
     (TEST_FUNCTION.test(root) || aliases.has(root)) &&
     modifiers.every((modifier) => CASE_MODIFIERS.has(modifier)) &&
-    node.arguments.slice(1).some((argument) => ts.isFunctionLike(argument))
+    (node.arguments.slice(1).some((argument) => ts.isFunctionLike(argument)) ||
+      isTitleWithNamedBody(node.arguments))
   )
 }
 
-function enclosingContext(node: ts.Node, file: ts.SourceFile): string[] {
-  if (ts.isForOfStatement(node) || ts.isForInStatement(node))
-    return [tokens(node.expression, file)]
+function isTitleWithNamedBody(args: ts.NodeArray<ts.Expression>) {
+  if (args.length < 2) return false
+  const [title, body] = args
+  return (
+    (ts.isStringLiteralLike(title) || ts.isTemplateExpression(title)) &&
+    ts.isIdentifier(body)
+  )
+}
+
+function enclosingContext(
+  node: ts.Node,
+  file: ts.SourceFile,
+  suites: Set<string>,
+): string[] {
+  if (ts.isIterationStatement(node, false))
+    return node
+      .getChildren(file)
+      .filter((part) => part !== node.statement)
+      .map((part) => tokens(part, file))
   if (!ts.isCallExpression(node)) return []
   const chain = calleeChain(node.expression)
-  if (chain.includes('describe'))
+  if (chain.includes('describe') || suites.has(chain[0]))
     return [node.expression, ...node.arguments]
       .filter((part) => !ts.isFunctionLike(part))
       .map((part) => tokens(part, file))
@@ -111,7 +131,7 @@ function enclosingContext(node: ts.Node, file: ts.SourceFile): string[] {
 function testCases(path: string, source: string) {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true)
   const cases: { line: number; identity: string }[] = []
-  const aliases = testAliases(file)
+  const { aliases, suites } = localNames(file)
   function visit(node: ts.Node, context: string[]) {
     if (ts.isCallExpression(node) && isTestCase(node, aliases)) {
       cases.push({
@@ -120,7 +140,7 @@ function testCases(path: string, source: string) {
       })
       return
     }
-    const inner = [...context, ...enclosingContext(node, file)]
+    const inner = [...context, ...enclosingContext(node, file, suites)]
     node.forEachChild((child) => visit(child, inner))
   }
   visit(file, [])
@@ -129,9 +149,15 @@ function testCases(path: string, source: string) {
 
 /** Lines of the test cases in `head` that are new or edited since `base`. */
 export function changedTestLines(path: string, base: string, head: string) {
-  const known = new Set(testCases(path, base).map(({ identity }) => identity))
+  const unmatched = new Map<string, number>()
+  for (const { identity } of testCases(path, base))
+    unmatched.set(identity, (unmatched.get(identity) ?? 0) + 1)
   const lines = testCases(path, head)
-    .filter(({ identity }) => !known.has(identity))
+    .filter(({ identity }) => {
+      const count = unmatched.get(identity) ?? 0
+      unmatched.set(identity, count - 1)
+      return count <= 0
+    })
     .map(({ line }) => line)
   return [...new Set(lines)]
 }
@@ -139,7 +165,7 @@ export function changedTestLines(path: string, base: string, head: string) {
 function runnerFor(path: string) {
   if (/^(browser_tests|apps\/billing-web\/e2e)\/.*\.spec\.ts$/.test(path))
     return 'playwright'
-  return /\.test\.[cm]?[jt]sx?$/.test(path) ? 'vitest' : undefined
+  return /\.(test|spec)\.[cm]?[jt]sx?$/.test(path) ? 'vitest' : undefined
 }
 
 function git(cwd: string, ...args: string[]) {
