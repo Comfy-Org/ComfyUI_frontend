@@ -73,6 +73,15 @@ it('leaves unrelated errors, budget stops and disabled offers alone', async () =
       refused('PARTNER_NODE_PAYMENT_REQUIRED'),
     ),
   ).toBe(false)
+  expect(
+    await showRunPayment(runPaymentScope(), refused('PAYMENT_REQUIRED')),
+  ).toBe(false)
+  expect(
+    await showRunPayment(
+      runPaymentScope(),
+      refused('FREE_TIER_EXHAUSTED', 'google_sign_in_required'),
+    ),
+  ).toBe(false)
   fixture.enabled.mockReturnValue(false)
   expect(
     await showRunPayment(runPaymentScope(), refused('FREE_TIER_EXHAUSTED')),
@@ -88,5 +97,21 @@ it('drops a response after a workspace switch', async () => {
   expect(
     await showRunPayment(runPaymentScope(), refused('FREE_TIER_EXHAUSTED')),
   ).toBe(false)
+  expect(fixture.show).not.toHaveBeenCalled()
+})
+
+it('keeps ordinary payment recovery for missing and unconfirmed balances', async () => {
+  for (const offer of [
+    undefined,
+    { state: 'pending' },
+    { state: 'expired' },
+    { state: 'active', remaining_cents: 20 },
+    { state: 'expired', remaining_cents: 1 },
+  ]) {
+    fixture.read.mockResolvedValueOnce(offer)
+    expect(
+      await showRunPayment(runPaymentScope(), refused('FREE_TIER_EXHAUSTED')),
+    ).toBe(false)
+  }
   expect(fixture.show).not.toHaveBeenCalled()
 })

@@ -15,6 +15,7 @@ const refusal = z.union([
   z.object({
     type: z.literal('PAYMENT_REQUIRED'),
     reason: z.literal('no_funds'),
+    credits_locked: z.literal(false).optional(),
   }),
   z.object({
     type: z.literal('FREE_TIER_EXHAUSTED'),
@@ -45,7 +46,7 @@ export async function showRunPayment(
   if (
     scope.key !== runPaymentScope()?.key ||
     !offer ||
-    offer.remaining_cents ||
+    offer.remaining_cents !== 0 ||
     (offer.state !== 'expired' && offer.state !== 'exhausted')
   )
     return false
