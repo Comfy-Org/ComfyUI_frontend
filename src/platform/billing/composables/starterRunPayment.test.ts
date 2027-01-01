@@ -42,17 +42,25 @@ function refused(type: string, reason?: string) {
 it.for(['expired', 'exhausted'])(
   'opens recovery only after a confirmed %s payment refusal',
   async (state) => {
-    fixture.read.mockResolvedValue({ state, remaining_cents: 0 })
+    fixture.read.mockResolvedValue({
+      state,
+      amount_cents: 1000,
+      remaining_cents: 0,
+    })
     expect(
       await showRunPayment(
         runPaymentScope(),
         refused('PAYMENT_REQUIRED', 'no_funds'),
       ),
     ).toBe(true)
-    expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+    expect(useDialogStore().showDialog).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        props: expect.objectContaining({ amountCents: 1000 }),
+      }),
+    )
     expect(fixture.record).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ reason: state }),
-      'eligible',
+      'refused',
     )
   },
 )

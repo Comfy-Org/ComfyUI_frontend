@@ -45,7 +45,7 @@ export async function showRunPayment(
   const offer = await fetchStarterCredit(scope.workspaceId)
   if (
     scope.key !== runPaymentScope()?.key ||
-    !offer ||
+    !offer?.amount_cents ||
     offer.remaining_cents !== 0 ||
     (offer.state !== 'expired' && offer.state !== 'exhausted')
   )
@@ -58,13 +58,14 @@ export async function showRunPayment(
   }
   const dialogs = useDialogStore()
   const key = 'deployment-run-payment'
-  recordCreditMessage(notice, 'eligible')
+  recordCreditMessage(notice, 'refused')
   dialogs.showDialog({
     key,
     component: StarterRunPayment,
     props: {
       notice,
       scopeKey: scope.key,
+      amountCents: offer.amount_cents,
       onClose: () => dialogs.closeDialog({ key }),
     },
     dialogComponentProps: { headless: true },

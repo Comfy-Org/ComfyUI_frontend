@@ -3,8 +3,8 @@
     <template #title>
       {{
         notice.reason === 'expired'
-          ? t('deploymentRun.expired')
-          : t('deploymentRun.exhausted')
+          ? t('deploymentRun.expired', { amount })
+          : t('deploymentRun.exhausted', { amount })
       }}
     </template>
     <p class="text-sm text-muted-foreground">{{ t('deploymentRun.next') }}</p>
@@ -15,21 +15,34 @@
 </template>
 
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { formatUsdFromCents } from '@/base/credits/comfyCredits'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import type { CreditMessage } from '@/platform/billing/composables/useStarterCredit'
 import { currentCreditScope } from '@/platform/billing/composables/useStarterCredit'
 
 import StarterCreditActions from './StarterCreditActions.vue'
 
-const { notice, scopeKey, onClose } = defineProps<{
+const { notice, scopeKey, amountCents, onClose } = defineProps<{
   notice: CreditMessage
   scopeKey: string
+  amountCents: number
   onClose: () => void
 }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const amount = computed(() =>
+  formatUsdFromCents({
+    cents: amountCents,
+    locale: locale.value,
+    numberOptions: {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 0,
+    },
+  }),
+)
 watch(
   () => currentCreditScope()?.key,
   (key) => {

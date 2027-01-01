@@ -30,7 +30,6 @@ import type {
 import {
   currentCreditScope,
   fetchStarterCredit,
-  recordCreditMessage,
 } from '@/platform/billing/composables/useStarterCredit'
 import { api } from '@/scripts/api'
 
@@ -55,11 +54,7 @@ async function refresh() {
   const offer = await fetchStarterCredit(current.workspaceId)
   if (generation !== request || current.key !== scope.value?.key || !offer)
     return
-  const banner = selectBanner(offer, current.userId, copy)
-  if (banner) {
-    recordCreditMessage(banner, 'eligible')
-    notice.value = banner
-  }
+  notice.value = selectBanner(offer, current.userId, copy)
   if (offer.state === 'active') scheduleExpiry(offer.expires_at)
 }
 
