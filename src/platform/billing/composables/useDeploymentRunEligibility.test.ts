@@ -21,7 +21,6 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type { WorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
-import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { attachCapabilityRevisionInterceptor } from '@/platform/remote/ingest/capabilityRevision'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -227,7 +226,7 @@ describe('Run on a Free deployment', () => {
     const billing = await start()
     expect(read).not.toHaveBeenCalled()
 
-    useFreeTierQuota().trackRun()
+    setAllowance(0)
     await vi.advanceTimersByTimeAsync(0)
 
     expect(billing.canRunWorkflows.value).toBe(false)
