@@ -3,16 +3,16 @@ import { expect, it } from 'vitest'
 import { selectBanner } from './creditBanner'
 import type { StarterCredit } from './useStarterCredit'
 
-it.each([
-  [199, true, true],
-  [0.5, true, true],
-  [200, false, false],
-  [0, true, false],
-  [undefined, true, false],
-  [199, undefined, false],
+it.for([
+  [199, true, 'low_banner'],
+  [0.5, true, 'low_banner'],
+  [200, false, undefined],
+  [0, true, undefined],
+  [undefined, true, undefined],
+  [199, undefined, undefined],
 ] as const)(
   'reads the low flag for %s cents (%s)',
-  (remaining_cents, low_credit, shown) => {
+  ([remaining_cents, low_credit, expected]) => {
     const offer: StarterCredit = {
       workspace_id: 'w',
       offer_ref: 'offer',
@@ -23,9 +23,7 @@ it.each([
       expires_at: '2099-01-01T00:00:00Z',
     }
     const copy = { low: 'Low' }
-    expect(selectBanner(offer, 'user', copy)?.message).toBe(
-      shown ? 'low_banner' : undefined,
-    )
+    expect(selectBanner(offer, 'user', copy)?.message).toBe(expected)
     expect(selectBanner(offer, 'user', {})).toBeUndefined()
     expect(
       selectBanner(
