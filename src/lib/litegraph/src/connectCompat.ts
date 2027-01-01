@@ -14,6 +14,12 @@ import { legacyArrayItem } from './utils/collections'
 const reportedMissingTargets = new WeakMap<LGraph, Set<string>>()
 const reportedDetachedSources = new WeakSet<LGraphNode>()
 
+function diagnosticSlot(value: unknown): number | string {
+  if (typeof value === 'string') return value.slice(0, 256)
+  if (typeof value === 'number') return value
+  return value === null ? '[null]' : `[${typeof value}]`
+}
+
 function shouldReportMissingTarget(graph: LGraph, key: string): boolean {
   let seen = reportedMissingTargets.get(graph)
   if (!seen) reportedMissingTargets.set(graph, (seen = new Set()))
@@ -62,10 +68,10 @@ export function connect(
         graphId: graph.id,
         sourceNodeId: sourceNode.id,
         sourceNodeType: sourceNode.type,
-        requestedOutputSlot: outputSlot,
+        requestedOutputSlot: diagnosticSlot(outputSlot),
         targetNodeId: targetNode.id,
         targetNodeType: targetNode.type,
-        requestedInputSlot: inputSlot,
+        requestedInputSlot: diagnosticSlot(inputSlot),
         resolvedInputIndex: targetIndex,
         inputCount: targetNode.inputs.length,
       },
@@ -75,7 +81,22 @@ export function connect(
 
   const output = legacyArrayItem(outputs, outputIndex)
 
-  if (!output) return null
+  if (!output) {
+    return refuseConnection(
+      'Connect: output slot unavailable',
+      {
+        graphId: graph.id,
+        sourceNodeId: sourceNode.id,
+        sourceNodeType: sourceNode.type,
+        targetNodeId: targetNode.id,
+        targetNodeType: targetNode.type,
+        requestedOutputSlot: diagnosticSlot(outputSlot),
+        resolvedOutputIndex: outputIndex,
+        outputCount: outputs.length,
+      },
+      graph,
+    )
+  }
 
   const replacesEventLink =
     output.type === LiteGraph.EVENT &&
@@ -111,9 +132,9 @@ function refuseDetachedSource(
   return refuseConnection('Connect: source node does not belong to a graph', {
     sourceNodeId: sourceNode.id,
     sourceNodeType: sourceNode.type,
-    requestedOutputSlot: outputSlot,
+    requestedOutputSlot: diagnosticSlot(outputSlot),
     targetNodeId: typeof target === 'object' ? target?.id : target,
-    requestedInputSlot: inputSlot,
+    requestedInputSlot: diagnosticSlot(inputSlot),
   })
 }
 
@@ -142,8 +163,8 @@ function resolveOutputIndex(
       graphId: graph.id,
       sourceNodeId: sourceNode.id,
       sourceNodeType: sourceNode.type,
-      requestedOutputSlot: outputSlot,
-      resolvedOutputIndex: outputIndex,
+      requestedOutputSlot: diagnosticSlot(outputSlot),
+      resolvedOutputIndex: diagnosticSlot(outputIndex),
       outputCount: outputs.length,
     },
     graph,
@@ -195,7 +216,7 @@ function resolveInputIndex(
           targetGraphId: targetNode.graph?.id,
           targetNodeId: targetNode.id,
           targetNodeType: targetNode.type,
-          requestedInputSlot: inputSlot,
+          requestedInputSlot: diagnosticSlot(inputSlot),
           resolvedInputIndex: inputIndex,
           inputCount: targetNode.inputs.length,
         },

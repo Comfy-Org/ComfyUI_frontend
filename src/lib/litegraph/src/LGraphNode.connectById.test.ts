@@ -5,7 +5,7 @@ import {
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { afterEach, assert, describe, expect, it } from 'vitest'
+import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -400,6 +400,136 @@ describe('LGraphNode.connect', () => {
     expect(reportError).toHaveBeenCalledTimes(2)
     expect(first.target.getInputLink(0)).toBeFalsy()
     expect(second.target.getInputLink(0)).toBeFalsy()
+  })
+
+  it.for([
+    {
+      name: 'output index refusal',
+      outputSlot: { privateData: 'extension-private-marker' },
+      inputSlot: 0,
+      expected: {
+        requestedOutputSlot: '[object]',
+        resolvedOutputIndex: '[object]',
+      },
+    },
+    {
+      name: 'null output slot',
+      outputSlot: null,
+      inputSlot: 0,
+      expected: {
+        requestedOutputSlot: '[null]',
+        resolvedOutputIndex: '[null]',
+      },
+    },
+    {
+      name: 'long output name',
+      outputSlot: 'x'.repeat(300),
+      inputSlot: 0,
+      expected: { requestedOutputSlot: 'x'.repeat(256) },
+    },
+    {
+      name: 'long input name',
+      outputSlot: 0,
+      inputSlot: 'y'.repeat(300),
+      expected: { requestedInputSlot: 'y'.repeat(256) },
+    },
+    {
+      name: 'unavailable input',
+      outputSlot: 0,
+      inputSlot: { privateData: 'extension-private-marker' },
+      expected: {
+        requestedOutputSlot: 0,
+        requestedInputSlot: '[object]',
+        resolvedInputIndex: 1,
+      },
+    },
+  ])(
+    'bounds diagnostic slot values for $name',
+    ({ outputSlot, inputSlot, expected }) => {
+      const { source, target } = sourceAndTarget()
+      target.onBeforeConnectInput = () => 1
+
+      expect(
+        Reflect.apply(source.connect, source, [outputSlot, target, inputSlot]),
+      ).toBeNull()
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({ context: expect.objectContaining(expected) }),
+      )
+      expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain(
+        'extension-private-marker',
+      )
+      expect(target.getInputLink(0)).toBeFalsy()
+      expect(source.outputs[0].links).toBeNull()
+    },
+  )
+
+  it('redacts malformed JavaScript slots for a detached source', () => {
+    const { graph, source, target } = sourceAndTarget()
+    graph.remove(source)
+    const slot = { privateData: 'extension-private-marker' }
+
+    expect(
+      Reflect.apply(source.connect, source, [slot, target, slot]),
+    ).toBeNull()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Connect: source node does not belong to a graph'),
+      expect.objectContaining({
+        context: expect.objectContaining({
+          requestedOutputSlot: '[object]',
+          requestedInputSlot: '[object]',
+        }),
+      }),
+    )
+    expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain(
+      'extension-private-marker',
+    )
+    expect(target.getInputLink(0)).toBeFalsy()
+  })
+
+  it('reports an output removed by the input callback once per graph', () => {
+    const { graph, source, target } = sourceAndTarget()
+    target.onBeforeConnectInput = (index) => {
+      source.outputs.splice(0, 1)
+      return index
+    }
+
+    expect(source.connect(0, target, 0)).toBeNull()
+    source.addOutput('replacement', 'CLIP')
+    expect(source.connect(0, target, 0)).toBeNull()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Connect: output slot unavailable'),
+      expect.objectContaining({
+        context: expect.objectContaining({
+          graphId: graph.id,
+          sourceNodeId: source.id,
+          targetNodeId: target.id,
+          requestedOutputSlot: 0,
+          resolvedOutputIndex: 0,
+          outputCount: 0,
+        }),
+      }),
+    )
+    expect(target.getInputLink(0)).toBeFalsy()
+    expect(source.outputs).toEqual([])
+  })
+
+  it('connects to the input redirected by its resolved index and requested name', () => {
+    const { source, target } = sourceAndTarget()
+    target.addInput('redirected', 'CLIP')
+    target.onBeforeConnectInput = (index, requestedSlot) =>
+      requestedSlot === 'input_0' ? index + 1 : -1
+
+    const link = source.connect('output_0', target, 'input_0')
+
+    assert.exists(link)
+    expect(link.target_slot).toBe(1)
+    expect(target.getInputLink(1)).toBe(link)
+    expect(target.getInputLink(0)).toBeFalsy()
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it.for([
