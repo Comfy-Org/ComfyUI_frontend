@@ -792,6 +792,64 @@ describe('agentRunModeStore', () => {
     ).toEqual({ mode: 'auto', credit_limit: null })
   })
 
+  it.for([
+    {
+      case: 'keeps the new mode',
+      otherTabScope: 'user-2:personal',
+      mode: 'auto',
+    },
+    {
+      case: 'keeps a mode another tab wrote meanwhile',
+      otherTabScope: 'user-1:personal',
+      mode: 'auto_limited',
+    },
+  ] as const)(
+    '$case when the account is left and re-entered during a save that falls back to local storage',
+    async ({ otherTabScope, mode }) => {
+      setStorageAccountSubject('user-1')
+      onTestFinished(() => setStorageAccountSubject(undefined))
+      const ownKey = StorageKeys.agentRunModePreference('user-1:personal')
+      localStorage.setItem(
+        ownKey,
+        JSON.stringify({ mode: 'ask_approval', credit_limit: null }),
+      )
+      let completePut!: (response: Response) => void
+      vi.mocked(api.fetchApi)
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            completePut = resolve
+          }),
+        )
+        .mockResolvedValue(jsonResponse(404, { error: 'not found' }))
+      const store = useAgentRunModeStore()
+
+      const save = store.save('auto', null)
+      await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledOnce())
+      setStorageAccountSubject('user-2')
+      setStorageAccountSubject('user-1')
+      const otherTabKey = StorageKeys.agentRunModePreference(otherTabScope)
+      const newValue = JSON.stringify({
+        mode: 'auto_limited',
+        credit_limit: 25,
+      })
+      localStorage.setItem(otherTabKey, newValue)
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: otherTabKey,
+          newValue,
+          storageArea: localStorage,
+        }),
+      )
+      completePut(jsonResponse(404, { error: 'not found' }))
+      await save
+
+      expect(store.mode).toBe(mode)
+      expect(JSON.parse(localStorage.getItem(ownKey) ?? 'null')).toMatchObject({
+        mode,
+      })
+    },
+  )
+
   it('shows a save whose account was left and re-entered once the server holds it, after a return load read the older mode', async () => {
     setStorageAccountSubject('user-1')
     onTestFinished(() => setStorageAccountSubject(undefined))

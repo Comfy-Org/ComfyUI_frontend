@@ -49,6 +49,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
   const preference = shallowRef(readPreference(storageKey.value))
   let syncRevision = 0
   let scopeRevision = 0
+  let otherTabRevision = 0
   watch(
     storageKey,
     (key) => {
@@ -63,6 +64,7 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     if (storageKey.value === null) return
     if (event.key !== null && event.key !== storageKey.value) return
     syncRevision++
+    otherTabRevision++
     preference.value = parsePreference(event.newValue)
   })
   const mode = computed(() => preference.value.mode)
@@ -100,6 +102,26 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     }
   }
 
+  function commitSaved(
+    revision: number,
+    savedPreference: AgentRunModePreference,
+  ): void {
+    appliedSaveRevision = revision
+    apply(savedPreference)
+    void userSaved.trigger(savedPreference)
+  }
+
+  async function reconcileReturnedScope(
+    revision: number,
+    next: AgentRunModePreference,
+    keptLocally: boolean,
+    startOtherTabRevision: number,
+  ): Promise<void> {
+    if (!keptLocally) return load()
+    if (otherTabRevision !== startOtherTabRevision) return
+    if (revision > appliedSaveRevision) commitSaved(revision, next)
+  }
+
   async function save(
     nextMode: AgentRunModeValue,
     nextLimit: number | null,
@@ -112,15 +134,15 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
     const revision = ++saveRevision
     let storageRevision = syncRevision
     const startScopeRevision = scopeRevision
+    const startOtherTabRevision = otherTabRevision
     let applied: boolean
+    let keptLocally = false
     const isCurrent = () =>
       owner === settledAgentStorageScope() && storageRevision === syncRevision
     const applySaved = (savedPreference: AgentRunModePreference): boolean => {
       if (owner === null || !isCurrent() || revision <= appliedSaveRevision)
         return false
-      appliedSaveRevision = revision
-      apply(savedPreference)
-      void userSaved.trigger(savedPreference)
+      commitSaved(revision, savedPreference)
       return true
     }
     try {
@@ -136,16 +158,20 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
       applied = applySaved(await api.putRunMode(next))
     } catch (error) {
       if (!(error instanceof AgentApiError && error.status === 404)) throw error
+      keptLocally = true
       applied = applySaved(next)
     }
-    const reenteredOwner =
+    if (owner === null) return load()
+    const returnedToOwner =
       scopeRevision !== startScopeRevision &&
       owner === settledAgentStorageScope()
-    if (
-      owner === null ||
-      (!applied && revision === saveRevision && reenteredOwner)
+    if (applied || revision !== saveRevision || !returnedToOwner) return
+    await reconcileReturnedScope(
+      revision,
+      next,
+      keptLocally,
+      startOtherTabRevision,
     )
-      await load()
   }
 
   return { mode, creditLimit, load, save, onUserSaved: userSaved.on }
