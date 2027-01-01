@@ -14,6 +14,7 @@ test.describe('Run after the last free run', { tag: '@cloud' }, () => {
     initialLocalStorage: { 'Comfy.Workspace.LastWorkspaceId': 'ws-personal' },
     serverFeatures: {
       custom_deployments_editor_enabled: true,
+      subscription_required: true,
       free_tier_balance: { allowance: 5, used: 5, remaining: 0 },
     },
   })
