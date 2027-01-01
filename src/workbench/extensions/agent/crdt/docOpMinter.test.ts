@@ -3347,6 +3347,23 @@ describe('attachDocOpMinter', () => {
       doc.destroy()
     })
 
+    it('mints nothing when the held edit is typed back to its starting value', async () => {
+      const { host, doc } = seedPromotedHost()
+      const original = host.widgets[1].value
+      mayWrite = false
+
+      host.widgets[1].value = 'changed'
+      await afterFlush()
+      host.widgets[1].value = original
+      await afterFlush()
+      mayWrite = true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+
+      expect(minted).toEqual([])
+      expect(refusals).toEqual([])
+      doc.destroy()
+    })
+
     it('is superseded by a newer write to the same widget made after catch-up', async () => {
       const { host, doc } = seedPromotedHost()
       mayWrite = false

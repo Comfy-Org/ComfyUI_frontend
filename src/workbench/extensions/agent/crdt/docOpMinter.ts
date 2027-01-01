@@ -1637,9 +1637,21 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       })
       return
     }
-    trackRefusedWrite(owner, graph, rootGraphId, event, routed)
+    const revertedToBaseline = trackRefusedWrite(
+      owner,
+      graph,
+      rootGraphId,
+      event,
+      routed,
+    )
     if ('reason' in routed) {
-      holdOrRefuseWidgetWrite(rootGraphId, event, routed, held)
+      holdOrRefuseWidgetWrite(
+        rootGraphId,
+        event,
+        routed,
+        held,
+        revertedToBaseline,
+      )
       return
     }
     if (refusedSharedInteriorWrite(routed, owner, event)) return
@@ -1653,12 +1665,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     rootGraphId: string,
     event: IntentOf<'set_widget'>,
     routed: GraphOperation | PromotedWriteRefusal,
-  ): void {
+  ): boolean {
     if (owner?.isSubgraphNode() && owner.graph?.isRootGraph) {
       const reason = 'reason' in routed ? routed.reason : null
       if (reason === 'layout_drift' || reason === 'doc_not_synced') {
         if (reason === 'doc_not_synced' && !hasRefusedWrite(owner, event.name))
-          return
+          return false
         const identity = deps.boundDoc?.()?.identity
         const scoped = () =>
           !detached &&
@@ -1668,17 +1680,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           deps.getGraph()?.rootGraph.id === graph.rootGraph.id &&
           deps.boundRootGraphId() === rootGraphId &&
           hostStillTakes(deps.getGraph(), event)
-        replaceRefusedWrite(owner, event.name, {
+        return replaceRefusedWrite(owner, event.name, {
           previous: event.previous,
           value: event.value,
           scoped,
           active: () => scoped() && canvasStillHolds(deps.getGraph(), event),
           replay: () => routeSetWidget(event, null),
         })
-        return
       }
       replaceRefusedWrite(owner, event.name)
     }
+    return false
   }
 
   function canvasStillHolds(
@@ -1804,13 +1816,22 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     event: IntentOf<'set_widget'>,
     refusal: PromotedWriteRefusal,
     held: HeldPromotedWrite | null,
+    revertedToBaseline: boolean,
   ): void {
+    if (revertedToBaseline && refusal.reason === 'doc_not_synced') return
     const heldSince = held?.heldSince ?? performance.now()
     const mayWait =
       refusal.reason === 'doc_not_synced' &&
       performance.now() - heldSince < PROMOTED_WRITE_CATCH_UP_DEADLINE_MS
-    if (mayWait) holdPromotedWrite({ event, rootGraphId, heldSince })
-    else if (refusal.reason === 'doc_not_synced')
+    if (mayWait) {
+      // Keep the baseline from before the first held edit; back at it, nothing to send.
+      const effective =
+        held && held.event !== event
+          ? { ...event, previous: held.event.previous }
+          : event
+      if (isEqual(effective.previous, effective.value)) return
+      holdPromotedWrite({ event: effective, rootGraphId, heldSince })
+    } else if (refusal.reason === 'doc_not_synced')
       giveUpUnsynced(rootGraphId, event)
     else refuseWidgetWrite(rootGraphId, event, refusal)
   }

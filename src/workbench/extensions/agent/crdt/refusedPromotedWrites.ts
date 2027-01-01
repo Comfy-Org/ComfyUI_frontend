@@ -23,25 +23,35 @@ export function replaceRefusedWrite(
   node: LGraphNode,
   name: string,
   next?: RefusedWrite,
-): void {
+): boolean {
   const key = hostKey(node)
-  if (key === null) return
+  if (key === null) return false
   const pending = writes.get(key) ?? new Map<string, RefusedWrite>()
   const prior = pending.get(name)
   pending.delete(name)
-  if (!next) return
+  if (!next) {
+    if (pending.size === 0) writes.delete(key)
+    return false
+  }
   if (prior && (prior.scoped ?? prior.active)()) next.previous = prior.previous
   if (next.value !== undefined && isEqual(next.previous, next.value)) {
     if (pending.size === 0) writes.delete(key)
-    return
+    return true
   }
   pending.set(name, next)
   writes.set(key, pending)
+  return false
 }
 
 export function hasRefusedWrite(node: LGraphNode, name: string): boolean {
   const key = hostKey(node)
-  return key !== null && !!writes.get(key)?.get(name)
+  const pending = key === null ? undefined : writes.get(key)
+  const write = pending?.get(name)
+  if (!key || !pending || !write) return false
+  if ((write.scoped ?? write.active)()) return true
+  pending.delete(name)
+  if (pending.size === 0 && writes.get(key) === pending) writes.delete(key)
+  return false
 }
 
 export function holdsRefusedWrite(

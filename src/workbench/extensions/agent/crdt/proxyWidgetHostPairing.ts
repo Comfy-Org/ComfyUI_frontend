@@ -60,7 +60,8 @@ export function pairHostValuesByProxyWidgets(
       widgetName,
       disambiguator,
     )
-    if (entry.disambiguatingSourceNodeId != null) return null
+    if (disambiguator != null || entry.disambiguatingSourceNodeId != null)
+      return null
     return `${String(entry.sourceNodeId)}\u0000${entry.sourceWidgetName}`
   })
   const used = new Set<number>()
