@@ -42,7 +42,8 @@ const { can } = useProjectPermissions()
 const commandStore = useCommandStore()
 const { batchCount } = storeToRefs(useQueueSettingsStore())
 const settingStore = useSettingStore()
-const { showsSubscribeToRunPrompt } = useBillingContext()
+const { showsSubscribeToRunPrompt, isDeploymentRunPending } =
+  useBillingContext()
 const showsCloudSubscribePrompt = computed(
   () => isCloud && showsSubscribeToRunPrompt.value,
 )
@@ -50,15 +51,12 @@ const workflowStore = useWorkflowStore()
 const { isBuilderMode } = useAppMode()
 const appModeStore = useAppModeStore()
 const { hasOutputs } = storeToRefs(appModeStore)
+const runButton = useTemplateRef('runButton')
+const subscribeButton = useTemplateRef('subscribeButton')
 useDeploymentRunPresentation(() => {
-  if (
-    isBuilderMode.value ||
-    !hasOutputs.value ||
-    !can('project.queue', 'write_own')
-  )
-    return
-  return showsCloudSubscribePrompt.value ? 'subscribe' : 'run'
-})
+  if (runButton.value) return 'run'
+  if (subscribeButton.value) return 'subscribe'
+}, isDeploymentRunPending)
 const executionErrorStore = useExecutionErrorStore()
 const missingMediaStore = useMissingMediaStore()
 const templateInputDownloadStore = useTemplateInputDownloadStore()
@@ -282,6 +280,7 @@ function replayAppModeTour() {
         <div v-coachmark="COACH_IDS.appRunButton">
           <SubscribeToRunButton
             v-if="showsCloudSubscribePrompt"
+            ref="subscribeButton"
             class="mt-4 w-full"
           />
           <div v-else class="mt-4 flex">
@@ -318,6 +317,7 @@ function replayAppModeTour() {
               </PopoverContent>
             </PopoverRoot>
             <Button
+              ref="runButton"
               variant="inverted"
               class="grow"
               size="lg"
@@ -361,10 +361,12 @@ function replayAppModeTour() {
           />
           <SubscribeToRunButton
             v-if="showsCloudSubscribePrompt"
+            ref="subscribeButton"
             class="mt-4 w-full"
           />
           <Button
             v-else
+            ref="runButton"
             variant="inverted"
             class="mt-4 w-full"
             size="lg"

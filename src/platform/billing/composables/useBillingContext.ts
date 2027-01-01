@@ -181,7 +181,7 @@ function useBillingContextInternal(): BillingContext {
         freeTierQuota.freeTierExecutionPermitted.value),
   )
 
-  const canRunDeployment =
+  const deploymentRun =
     isCloud && import.meta.env.VITE_DEPLOYMENT_RUN_ELIGIBILITY === 'true'
       ? useDeploymentRunEligibility(() =>
           pendingServerFact(
@@ -197,10 +197,19 @@ function useBillingContextInternal(): BillingContext {
         )
       : null
 
+  const isDeploymentRunPending = computed(
+    () =>
+      !isInitialized.value ||
+      !remoteConfigStore.isAuthenticatedConfigLoaded ||
+      Boolean(deploymentRun?.pending.value),
+  )
+
   const showsSubscribeToRunPrompt = computed<boolean>(() =>
     pendingServerFact(
       'BE-30471',
-      isInitialized.value && !canRunWorkflows.value && !canRunDeployment?.value,
+      isInitialized.value &&
+        !canRunWorkflows.value &&
+        !deploymentRun?.allowed.value,
     ),
   )
 
@@ -581,6 +590,7 @@ function useBillingContextInternal(): BillingContext {
     isLoading,
     error,
     balanceReadFailed,
+    isDeploymentRunPending,
     showsSubscribeToRunPrompt,
     canAccessSubscriptionFeatures,
     canRunWorkflows,

@@ -1,15 +1,21 @@
 import type { BillingStatus } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useAppMode } from '@/composables/useAppMode'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import TopbarSubscribeButton from '@/platform/billing/components/TopbarSubscribeButton.vue'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { useDeploymentSelection } from '@/platform/workspace/ports/deploymentSelection'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 import CloudRunButtonWrapper from './CloudRunButtonWrapper.vue'
 
@@ -21,6 +27,11 @@ const mockPaymentRecoveryLock = ref<'owner' | 'member' | null>(null)
 const showPaymentRecoveryDialog = vi.fn()
 const refreshCapabilities = vi.fn(async () => undefined)
 
+vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/composables/useAppMode'))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/ports/deploymentSelection'))
+vi.mock(import('@/platform/workspace/ports/workspaceIdentity'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -131,6 +142,105 @@ describe('CloudRunButtonWrapper', () => {
       payInvoiceAmount: computed(() => null),
       paymentRecoveryLock: computed(() => mockPaymentRecoveryLock.value),
       refreshCapabilities,
+    })
+  })
+
+  describe('deployment action views', () => {
+    beforeEach(() => {
+      vi.stubEnv('VITE_DEPLOYMENT_RUN_ELIGIBILITY', 'true')
+      vi.mocked(useFeatureFlags().flags).customDeploymentsEditorEnabled = true
+      vi.mocked(useWorkspaceIdentity).mockReturnValue(
+        fromPartial({ activeWorkspaceId: 'ws-1' }),
+      )
+      vi.mocked(useDeploymentSelection).mockReturnValue(
+        fromPartial({ ready: true, target: 'dep-1' }),
+      )
+    })
+
+    it.for([
+      { tier: 'ENTERPRISE', lock: null },
+      { tier: 'FREE', lock: 'owner' },
+    ] as const)(
+      'counts the unlocked Run button for $tier',
+      async ({ tier, lock }) => {
+        mockSubscriptionTier.value = tier
+        mockPaymentRecoveryLock.value = lock
+        useBillingCapabilities().canRunWorkflows = computed(() => true)
+        renderWrapper()
+        await nextTick()
+
+        expect(screen.getByRole('button', { name: 'Run' })).toBeVisible()
+        expect(useTelemetry()!.trackCustomDeploymentEvent).toHaveBeenCalledWith(
+          {
+            name: 'platform:editor_deployment_action_shown',
+            properties: {
+              workspace_id: 'ws-1',
+              deployment_id: 'dep-1',
+              action: 'run',
+            },
+          },
+        )
+      },
+    )
+
+    it('does not count the payment recovery button as Run', async () => {
+      mockCanRunWorkflows.value = false
+      mockPaymentRecoveryLock.value = 'owner'
+      renderWrapper()
+      await nextTick()
+
+      expect(
+        screen.getByRole('button', { name: 'Update payment to run' }),
+      ).toBeVisible()
+      expect(useTelemetry()!.trackCustomDeploymentEvent).not.toHaveBeenCalled()
+    })
+
+    it('skips the hidden top bar until the graph returns', async () => {
+      const appMode = ref(true)
+      vi.mocked(useAppMode).mockReturnValue({
+        ...useAppMode(),
+        isAppMode: computed(() => appMode.value),
+      })
+      renderWrapper()
+      await nextTick()
+      mockCanRunWorkflows.value = false
+      await nextTick()
+      const track = vi.mocked(useTelemetry()!.trackCustomDeploymentEvent)
+      expect(track).not.toHaveBeenCalled()
+
+      appMode.value = false
+      await nextTick()
+      expect(track).toHaveBeenCalledOnce()
+      expect(track).toHaveBeenCalledWith(
+        expect.objectContaining({
+          properties: expect.objectContaining({ action: 'subscribe' }),
+        }),
+      )
+    })
+
+    it('reports only the settled action and skips unchanged renewals', async () => {
+      const pending = ref(true)
+      useBillingContext().isDeploymentRunPending = computed(() => pending.value)
+      renderWrapper()
+      await nextTick()
+      mockCanRunWorkflows.value = false
+      await nextTick()
+      const track = vi.mocked(useTelemetry()!.trackCustomDeploymentEvent)
+      expect(track).not.toHaveBeenCalled()
+
+      mockCanRunWorkflows.value = true
+      pending.value = false
+      await nextTick()
+      pending.value = true
+      await nextTick()
+      pending.value = false
+      await nextTick()
+      expect(track).toHaveBeenCalledOnce()
+      expect(track).toHaveBeenCalledWith(
+        expect.objectContaining({
+          properties: expect.objectContaining({ action: 'run' }),
+        }),
+      )
     })
   })
 

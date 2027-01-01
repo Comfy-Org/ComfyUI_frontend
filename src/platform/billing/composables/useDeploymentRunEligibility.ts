@@ -113,23 +113,42 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
   const { flags } = useFeatureFlags()
   const { can } = useProjectPermissions()
   const {
+    isReady,
     runWorkflowsDenial,
     paymentRecoveryAvailable,
     refresh: refreshCapabilities,
   } = useBillingCapabilities()
-  watch(useFreeTierQuota().available, (remaining, previous) => {
-    if (
-      previous > 0 &&
-      remaining === 0 &&
-      flags.customDeploymentsEditorEnabled &&
-      allowanceExhausted()
-    ) {
-      void refreshCapabilities()
-    }
-  })
+  const refreshingAllowance = ref(false)
+  watch(
+    useFreeTierQuota().available,
+    async (remaining, previous, onCleanup) => {
+      if (
+        previous > 0 &&
+        remaining === 0 &&
+        flags.customDeploymentsEditorEnabled &&
+        allowanceExhausted()
+      ) {
+        refreshingAllowance.value = true
+        let current = true
+        onCleanup(() => {
+          current = false
+          refreshingAllowance.value = false
+        })
+        try {
+          await refreshCapabilities()
+        } finally {
+          if (current) refreshingAllowance.value = false
+        }
+      }
+    },
+  )
   const readCapabilities = createCapabilityReader()
   const visibility = useDocumentVisibility()
   const allowed = ref(false)
+  const checking = ref(false)
+  const pending = computed(
+    () => !isReady.value || refreshingAllowance.value || checking.value,
+  )
   let expiresAt = 0
   let resumeRefresh: (() => void) | undefined
   const refresh = ref(0)
@@ -172,6 +191,7 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
     ],
     ([ready, userId, workspaceId, deploymentId], _previous, onCleanup) => {
       allowed.value = false
+      checking.value = false
       if (!ready || !userId || !workspaceId || !deploymentId) return
 
       const controller = new AbortController()
@@ -185,6 +205,7 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
         resumeRefresh = undefined
       })
       const update = async (canRetry: boolean) => {
+        checking.value = true
         if (visibility.value === 'hidden') {
           resumeRefresh = () => void update(canRetry)
           return
@@ -192,11 +213,12 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
         resumeRefresh = undefined
         const response = await readCapabilities(controller.signal)
         if (controller.signal.aborted) return
-        if (response === 'retry') {
-          if (canRetry)
-            timer = setTimeout(() => void update(false), MIN_REFRESH_DELAY_MS)
+        if (response === 'retry' && canRetry) {
+          timer = setTimeout(() => void update(false), MIN_REFRESH_DELAY_MS)
           return
         }
+        checking.value = false
+        if (response === 'retry') return
         clearTimeout(expiry)
         if (!response) {
           allowed.value = false
@@ -228,5 +250,5 @@ export function useDeploymentRunEligibility(allowanceExhausted: () => boolean) {
     { immediate: true, flush: 'sync' },
   )
 
-  return allowed
+  return { allowed, pending }
 }

@@ -70,6 +70,7 @@ export function useBillingContext(): BillingContext {
       () => state.value.canAccessSubscriptionFeatures,
     ),
     canRunWorkflows: computed(() => state.value.canAccessSubscriptionFeatures),
+    isDeploymentRunPending: computed(() => false),
     showsSubscribeToRunPrompt: computed(
       () => !state.value.canAccessSubscriptionFeatures,
     ),

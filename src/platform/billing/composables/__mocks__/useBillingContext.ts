@@ -34,6 +34,7 @@ function createBillingContextMock(): BillingContext {
     isLegacyTeamPlan: computed(() => false),
     isTeamPlan: computed(() => false),
     canRunWorkflows: computed(() => false),
+    isDeploymentRunPending: computed(() => false),
     showsSubscribeToRunPrompt: computed(() => false),
     getMaxSeats: vi.fn(() => 1),
     initialize: vi.fn(async () => {}),

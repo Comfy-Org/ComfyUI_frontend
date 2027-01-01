@@ -445,6 +445,20 @@ describe('Run on a Free deployment', () => {
     expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
   })
 
+  it('keeps a new grant when an abandoned renewal settles', async () => {
+    const billing = await start()
+    const resolveRenewal = deferRead()
+    await vi.advanceTimersByTimeAsync(26_000)
+    select(null)
+    read.mockResolvedValueOnce(answer())
+    select('dep-1')
+    await vi.advanceTimersByTimeAsync(0)
+
+    resolveRenewal(answer())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+  })
+
   it('expires on time if renewal stalls and ignores it after a switch', async () => {
     const billing = await start()
     const resolveRenewal = deferRead()
@@ -582,6 +596,25 @@ describe('Run on a Free deployment', () => {
     const billing = await start()
     return { billing, resolve }
   }
+
+  it('waits for both capability reads before counting the prompt', async () => {
+    const ready = ref(false)
+    useBillingCapabilities().isReady = computed(() => ready.value)
+    const denial = ref<string>()
+    useBillingCapabilities().runWorkflowsDenial = runWorkflowsDenialFact(denial)
+    const { billing, resolve } = await startWithPendingRead()
+    expect(billing.isDeploymentRunPending.value).toBe(true)
+
+    denial.value = 'free_tier_exhausted'
+    ready.value = true
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.isDeploymentRunPending.value).toBe(true)
+
+    resolve(answer())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(billing.isDeploymentRunPending.value).toBe(false)
+    expect(billing.showsSubscribeToRunPrompt.value).toBe(false)
+  })
 
   it('aborts the old workspace read and ignores a late grant while the picker resets', async () => {
     const { billing, resolve } = await startWithPendingRead()

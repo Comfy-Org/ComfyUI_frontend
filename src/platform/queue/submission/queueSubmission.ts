@@ -765,7 +765,7 @@ export class QueueSubmission {
                 error.status < 500)
                 ? 'rejected'
                 : 'unknown'
-            if (outcome === 'rejected') trackRefusal?.()
+            if (error instanceof PromptExecutionError) trackRefusal?.(error)
             activeSubmission?.settle(outcome)
             activeSubmission = undefined
             if (
