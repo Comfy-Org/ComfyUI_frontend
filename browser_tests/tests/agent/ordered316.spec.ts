@@ -156,10 +156,6 @@ test.describe(
         'apply',
       )
       await hostSocket.install()
-      const reports: string[] = []
-      page.on('console', (message) => {
-        if (DRIFT.test(message.text())) reports.push(message.text())
-      })
       await bootAgentApp(page, agentFlagEnabled, {
         objectInfo: agentSubgraphNodeDefs,
         beforeNavigate: async (page) => {
@@ -334,6 +330,10 @@ test.describe(
         'https://github.com/Comfy-Org/comfy-multi-player/issues/316 unsent=' +
           scenario,
         async ({ page, agentFlagEnabled }) => {
+          const reports: string[] = []
+          page.on('console', (message) => {
+            if (DRIFT.test(message.text())) reports.push(message.text())
+          })
           await runScenario(page, agentFlagEnabled, scenario)
           await expect
             .poll(
@@ -343,6 +343,9 @@ test.describe(
                 )?.[1],
             )
             .toBe(50)
+          await expect
+            .poll(() => reports.length)
+            .toBe(Number(scenario !== 'after'))
         },
       )
   },
