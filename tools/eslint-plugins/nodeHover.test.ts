@@ -14,8 +14,9 @@ async function nodeHoverMessages(source: string, filePath = vueNodePath) {
   )
 }
 
-const withClass = (classes: string) =>
-  `<template><div class="${classes}" /></template>`
+function withClass(classes: string) {
+  return `<template><div class="${classes}" /></template>`
+}
 
 describe('Vue node hover utilities', () => {
   it.for<[string, number]>([
