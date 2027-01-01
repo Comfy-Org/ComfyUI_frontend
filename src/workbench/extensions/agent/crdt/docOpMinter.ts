@@ -81,7 +81,11 @@ import {
 } from './lifecycleTiming'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
-import { hasRefusedWrite, replaceRefusedWrite } from './refusedPromotedWrites'
+import {
+  clearRefusedWrites,
+  hasRefusedWrite,
+  replaceRefusedWrite,
+} from './refusedPromotedWrites'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 import { reportLostEdit } from './reportLostEdit'
 import {
@@ -832,6 +836,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   let grownSlotRetryTimer: ReturnType<typeof setTimeout> | null = null
   let flushScheduled = false
   let detached = false
+  // Events whose refusal already notified the user: a replay refused again stays
+  // silent so a persistent layout_drift cannot re-toast on every normalized frame.
+  const notifiedRefusals = new WeakSet<object>()
+  // A queued baseline-preserving copy notifies for the edit it copies.
+  const copiedFrom = new WeakMap<object, object>()
+  const refusalOwner = {}
 
   function grownSlotKey(
     rootGraphId: string,
@@ -1671,26 +1681,36 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       if (reason === 'layout_drift' || reason === 'doc_not_synced') {
         if (reason === 'doc_not_synced' && !hasRefusedWrite(owner, event.name))
           return false
-        const identity = deps.boundDoc?.()?.identity
-        const scoped = () =>
-          !detached &&
-          deps.isEnabled() &&
-          deps.isDocBound() &&
-          deps.boundDoc?.()?.identity === identity &&
-          deps.getGraph()?.rootGraph.id === graph.rootGraph.id &&
-          deps.boundRootGraphId() === rootGraphId &&
-          hostStillTakes(deps.getGraph(), event)
-        return replaceRefusedWrite(owner, event.name, {
-          previous: event.previous,
-          value: event.value,
-          scoped,
-          active: () => scoped() && canvasStillHolds(deps.getGraph(), event),
-          replay: () => routeSetWidget(event, null),
-        })
+        return holdRefusedEdit(owner, graph, rootGraphId, event)
       }
       replaceRefusedWrite(owner, event.name)
     }
     return false
+  }
+
+  function holdRefusedEdit(
+    owner: LGraphNode,
+    graph: LGraph,
+    rootGraphId: string,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    const identity = deps.boundDoc?.()?.identity
+    const scoped = () =>
+      !detached &&
+      deps.isEnabled() &&
+      deps.isDocBound() &&
+      deps.boundDoc?.()?.identity === identity &&
+      deps.getGraph()?.rootGraph.id === graph.rootGraph.id &&
+      deps.boundRootGraphId() === rootGraphId &&
+      hostStillTakes(deps.getGraph(), event)
+    return replaceRefusedWrite(owner, event.name, {
+      previous: event.previous,
+      value: event.value,
+      owner: refusalOwner,
+      scoped,
+      active: () => scoped() && canvasStillHolds(deps.getGraph(), event),
+      replay: () => routeSetWidget(event, null),
+    })
   }
 
   function canvasStillHolds(
@@ -1830,6 +1850,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           ? { ...event, previous: held.event.previous }
           : event
       if (isEqual(effective.previous, effective.value)) return
+      if (effective !== event) copiedFrom.set(effective, event)
       holdPromotedWrite({ event: effective, rootGraphId, heldSince })
     } else if (refusal.reason === 'doc_not_synced')
       giveUpUnsynced(rootGraphId, event)
@@ -1853,6 +1874,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     refusal: PromotedWriteRefusal,
   ): void {
     reportRefusal(rootGraphId, event, refusal)
+    const edit = copiedFrom.get(event) ?? event
+    if (notifiedRefusals.has(edit)) return
+    notifiedRefusals.add(edit)
     deps.onWidgetWriteRefused(event.nodeId, event.name)
   }
 
@@ -2630,6 +2654,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       pendingGrownSlots.clear()
       pendingWidgetValues.clear()
       heldPromotedWrites.clear()
+      clearRefusedWrites(refusalOwner)
       for (const { timer } of pendingRefusedRestores.values())
         clearTimeout(timer)
       pendingRefusedRestores.clear()

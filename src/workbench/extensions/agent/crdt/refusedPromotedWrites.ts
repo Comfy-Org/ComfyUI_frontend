@@ -6,6 +6,8 @@ interface RefusedWrite {
   previous: unknown
   /** The edit being held; typing back to the baseline leaves nothing to hold. */
   value?: unknown
+  /** The minter that registered the hold; its teardown drops it. */
+  owner?: object
   active: () => boolean
   /** Same host and document, ignoring whether the canvas still shows the edit. */
   scoped?: () => boolean
@@ -41,6 +43,15 @@ export function replaceRefusedWrite(
   pending.set(name, next)
   writes.set(key, pending)
   return false
+}
+
+/** Drop every hold a torn-down minter registered; its closures pin the graph. */
+export function clearRefusedWrites(owner: object): void {
+  for (const [key, pending] of writes) {
+    for (const [name, write] of pending)
+      if (write.owner === owner) pending.delete(name)
+    if (pending.size === 0) writes.delete(key)
+  }
 }
 
 export function hasRefusedWrite(node: LGraphNode, name: string): boolean {

@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
-import { holdsRefusedWrite, replaceRefusedWrite } from './refusedPromotedWrites'
+import {
+  clearRefusedWrites,
+  holdsRefusedWrite,
+  replaceRefusedWrite,
+} from './refusedPromotedWrites'
 
 function hostIn(graph = new LGraph()): LGraphNode {
   const node = new LGraphNode('host')
@@ -130,5 +134,31 @@ describe('refused promoted writes', () => {
     expect(holdsRefusedWrite(node, 'text', 'orig', { normalized: false })).toBe(
       true,
     )
+  })
+
+  it('drops only the holds a torn-down owner registered', () => {
+    const node = hostIn()
+    const owner = {}
+    replaceRefusedWrite(node, 'text', {
+      previous: 'old',
+      owner,
+      active: () => true,
+      replay: vi.fn(),
+    })
+    const other = {}
+    replaceRefusedWrite(node, 'other', {
+      previous: 'old',
+      owner: other,
+      active: () => true,
+      replay: vi.fn(),
+    })
+    clearRefusedWrites(owner)
+    expect(holdsRefusedWrite(node, 'text', 'old', { normalized: false })).toBe(
+      false,
+    )
+    expect(holdsRefusedWrite(node, 'other', 'old', { normalized: false })).toBe(
+      true,
+    )
+    clearRefusedWrites(other)
   })
 })

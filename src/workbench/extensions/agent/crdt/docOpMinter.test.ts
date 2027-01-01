@@ -70,7 +70,9 @@ import {
 } from './liveGraphApplier'
 import { mintWireOps } from './opEnvelope'
 import { promotedHostInputs } from './promotedHostInputs'
-import { holdsRefusedWrite } from './refusedPromotedWrites'
+import { clearRefusedWrites, holdsRefusedWrite } from './refusedPromotedWrites'
+
+vi.mock(import('./refusedPromotedWrites'), { spy: true })
 
 class TestSource extends LGraphNode {
   constructor() {
@@ -2808,6 +2810,31 @@ describe('attachDocOpMinter', () => {
     const { held, widget } = await refusePromotedEdit()
     widget.value = 'pasted again'
     await afterFlush()
+    expect(held()).toBe(true)
+    expect(refusals).toHaveLength(2)
+  })
+
+  it('releases the holds it registered when the minter detaches', async () => {
+    await refusePromotedEdit()
+    vi.mocked(clearRefusedWrites).mockClear()
+    minter.detach()
+    expect(clearRefusedWrites).toHaveBeenCalledOnce()
+  })
+
+  it('does not toast again when a replayed edit is refused again', async () => {
+    const { held, previous } = await refusePromotedEdit()
+    const [host] = graph.nodes
+    expect(refusals).toHaveLength(1)
+    const real = docPromotedWidgets
+    let lookups = 0
+    docPromotedWidgets = (nodeId) => {
+      lookups++
+      return real(nodeId)
+    }
+    holdsRefusedWrite(host, 'text', previous, { normalized: true })
+    await afterFlush()
+    expect(lookups).toBeGreaterThan(0)
+    expect(refusals).toHaveLength(1)
     expect(held()).toBe(true)
   })
 
