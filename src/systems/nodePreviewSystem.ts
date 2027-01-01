@@ -185,7 +185,7 @@ export function canHavePreview(node: LGraphNode): boolean {
   return (
     supportsVirtualCanvasImagePreview(node) ||
     !!node.widgets?.some((widget) => isMediaPreviewWidgetName(widget.name)) ||
-    !!useNodeOutputStore().getNodeOutputs(node)?.images?.length
+    nodePreview(node).length > 0
   )
 }
 
