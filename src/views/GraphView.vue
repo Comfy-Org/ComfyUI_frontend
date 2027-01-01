@@ -17,10 +17,10 @@
     </div>
     <LinearView v-if="linearMode" />
     <StarterCreditBanner
+      v-if="isCloud && !linearMode && !platformFrame.isShown && !isGuestPreview"
       :low="
         flags.deploymentLowCreditBanner ? $t('deploymentLowCredit') : undefined
       "
-      v-if="isCloud && !linearMode && !platformFrame.isShown && !isGuestPreview"
     />
     <SignedOutPreviewBanner v-if="isGuestPreview && !linearMode" />
     <template v-if="isBuilderMode">
