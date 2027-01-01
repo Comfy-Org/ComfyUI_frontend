@@ -13,6 +13,7 @@
       <NodeContent
         v-else
         :node-id
+        :source-execution-id
         :media="part"
         :full-resolution
         :sole-image
@@ -24,6 +25,7 @@
 
 <script setup lang="ts">
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
 import type { NodePreviewPart } from '@/systems/nodePreviewSystem'
 
@@ -33,6 +35,7 @@ import NodeContent from './NodeContent.vue'
 const { fitsContainer = false } = defineProps<{
   parts: readonly NodePreviewPart[]
   nodeId?: NodeId
+  sourceExecutionId?: NodeExecutionId
   fullResolution?: boolean
   soleImage?: boolean
   fitsContainer?: boolean

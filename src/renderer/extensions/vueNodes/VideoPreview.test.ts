@@ -1,4 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
@@ -71,6 +72,33 @@ describe('VideoPreview', () => {
     await user.click(screen.getByRole('button', { name: 'Remove video' }))
 
     expect(remove).toHaveBeenCalledExactlyOnceWith(toNodeId(7))
+  })
+
+  it('removes a promoted video from the interior execution that supplied it', async () => {
+    const remove = vi
+      .spyOn(useNodeOutputStore(), 'removeExecutionOutputItems')
+      .mockReturnValue()
+    const source = createNodeExecutionId([5, 12])
+    const outputItems = [
+      {
+        filename: 'clip.mp4',
+        mediaType: 'video',
+        nodeId: '12',
+        subfolder: '',
+        type: 'output',
+      },
+    ] as const
+    renderVideoPreview({
+      nodeId: toNodeId(5),
+      sourceExecutionId: source,
+      outputItems,
+    })
+
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.hover(screen.getByRole('region', { name: /Video preview/ }))
+    await user.click(screen.getByRole('button', { name: 'Remove video' }))
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith(source, outputItems)
   })
 
   describe('load failure telemetry', () => {

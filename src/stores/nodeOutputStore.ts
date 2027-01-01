@@ -39,6 +39,7 @@ import { parseFilePath } from '@/utils/formatUtil'
 import {
   executionIdToNodeLocatorId,
   executionIdsOfLocator,
+  getNodeByExecutionId,
   getNodeByLocatorId,
 } from '@/utils/graphTraversalUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
@@ -702,59 +703,84 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return removeOutputsByLocatorId(nodeToNodeLocatorId(node))
   }
 
-  function removeNodeOutputItems(
-    nodeId: NodeId,
+  function withoutItems(
+    node: LGraphNode,
+    output: NodeExecutionOutput,
     items: readonly AugmentedResultItem[],
   ) {
-    const node = resolveNode(nodeId)
-    if (!node) return
-    const locator = nodeToNodeLocatorId(node)
-    const withoutItems = (output: NodeExecutionOutput) => {
-      let remaining = output
-      for (const [key, entries] of Object.entries(output)) {
-        if (!Array.isArray(entries) || key === 'animated') continue
-        const keep = entries.map((entry: unknown) => {
-          const candidate = getNodeOutputItems(node, { [key]: [entry] }).at(0)
-          return (
-            !candidate ||
-            !items.some(
-              (item) =>
-                item.mediaType === candidate.mediaType &&
-                item.filename === candidate.filename &&
-                item.subfolder === candidate.subfolder &&
-                item.type === candidate.type,
-            )
+    let remaining = output
+    for (const [key, entries] of Object.entries(output)) {
+      if (!Array.isArray(entries) || key === 'animated') continue
+      const keep = entries.map((entry: unknown) => {
+        const candidate = getNodeOutputItems(node, { [key]: [entry] }).at(0)
+        return (
+          !candidate ||
+          !items.some(
+            (item) =>
+              item.mediaType === candidate.mediaType &&
+              item.filename === candidate.filename &&
+              item.subfolder === candidate.subfolder &&
+              item.type === candidate.type,
           )
-        })
-        if (keep.every(Boolean)) continue
-        remaining = {
-          ...remaining,
-          [key]: entries.filter((_: unknown, index: number) => keep[index]),
-          ...(key === 'images' &&
-            output.animated && {
-              animated: output.animated.filter((_, index) => keep[index]),
-            }),
-        }
+        )
+      })
+      if (keep.every(Boolean)) continue
+      remaining = {
+        ...remaining,
+        [key]: entries.filter((_: unknown, index: number) => keep[index]),
+        ...(key === 'images' &&
+          output.animated && {
+            animated: output.animated.filter((_, index) => keep[index]),
+          }),
       }
-      return remaining
     }
+    return remaining
+  }
+
+  function removeLocatorOutputItems(
+    node: LGraphNode,
+    items: readonly AugmentedResultItem[],
+  ) {
+    const locator = nodeToNodeLocatorId(node)
     const shared = outputLayers.value.shared[locator]
     if (shared) {
-      const remaining = withoutItems(shared)
+      const remaining = withoutItems(node, shared, items)
       outputLayers.value.shared[locator] = remaining
       useApp().nodeOutputs[locator] = cloneOutput(remaining)
     }
     const group = outputLayers.value.instances[locator]
     if (group)
       for (const [executionId, output] of Object.entries(group))
-        if (output) group[executionId] = withoutItems(output)
+        if (output) group[executionId] = withoutItems(node, output, items)
     const inputPreviews = outputLayers.value.inputPreviews
     const inputPreview = inputPreviews?.[locator]
     if (inputPreviews && inputPreview) {
-      const remaining = withoutItems(inputPreview)
+      const remaining = withoutItems(node, inputPreview, items)
       if (remaining.images?.length) inputPreviews[locator] = remaining
       else delete inputPreviews[locator]
     }
+  }
+
+  function removeNodeOutputItems(
+    nodeId: NodeId,
+    items: readonly AugmentedResultItem[],
+  ) {
+    const node = resolveNode(nodeId)
+    if (node) removeLocatorOutputItems(node, items)
+  }
+
+  function removeExecutionOutputItems(
+    executionId: NodeExecutionId,
+    items: readonly AugmentedResultItem[],
+  ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    const node = rootGraph && getNodeByExecutionId(rootGraph, executionId)
+    const locator = resolveLocator(executionId)
+    if (!node || !locator) return
+    const group = outputLayers.value.instances[locator]
+    const output = group?.[executionId]
+    if (group && output) group[executionId] = withoutItems(node, output, items)
+    else removeLocatorOutputItems(node, items)
   }
 
   function removeNodeOutputEntry(node: LGraphNode, key: string) {
@@ -916,6 +942,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     removeNodeOutputs,
     removeNodeOutputsForNode,
     removeNodeOutputItems,
+    removeExecutionOutputItems,
     removeNodeOutputEntry,
     snapshotOutputs,
     replaceOutputsFromLegacy,

@@ -128,6 +128,25 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     ])
   })
 
+  it('removes a video from the execution that supplied it but not from a sibling with the same file', () => {
+    const { interior, firstRun, secondRun } = arrangeTwoInstances()
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(firstRun, images('clip.mp4'))
+    store.setNodeOutputsByExecutionId(secondRun, images('clip.mp4', 'b.png'))
+    const items = store
+      .getNodeOutputItems(interior, store.getNodeOutputByExecutionId(secondRun))
+      .filter((item) => item.filename === 'clip.mp4')
+
+    store.removeExecutionOutputItems(secondRun, items)
+
+    expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
+      'b.png',
+    ])
+    expect(filenames(store.getNodeOutputByExecutionId(firstRun))).toEqual([
+      'clip.mp4',
+    ])
+  })
+
   it('does not bring back a removed uploaded video on a host added later', () => {
     const { rootGraph, interior, first, firstRun } = arrangeTwoInstances()
     const store = useNodeOutputStore()

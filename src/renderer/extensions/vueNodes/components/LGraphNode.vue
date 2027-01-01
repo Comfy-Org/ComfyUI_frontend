@@ -239,6 +239,7 @@
                   <NodePreviewParts
                     :parts="region.parts"
                     :node-id
+                    :source-execution-id="region.sourceExecutionId"
                     :full-resolution="nodeData.flags.fullResolutionPreview"
                     :sole-image="hasSoleImage"
                     :fits-container="
@@ -793,6 +794,7 @@ const mediaRegions = computed(() => [
   ...promotedPreviews.value.map((preview) => ({
     name: preview.name,
     parts: preview.parts,
+    sourceExecutionId: preview.sourceExecutionId,
     height: growable.heightOf(preview.name),
     fills: true,
     growsIntoLeftover: false,
@@ -803,6 +805,7 @@ const mediaRegions = computed(() => [
         {
           name: ownRegionName.value,
           parts: ownPreviewParts.value,
+          sourceExecutionId: undefined,
           height: previewZoneShown.value
             ? (mediaUserHeight.value ?? PREVIEW_ZONE_DEFAULT_HEIGHT)
             : mediaUserHeight.value,

@@ -239,9 +239,9 @@ function renderLGraphNode(props: ComponentProps<typeof LGraphNode>) {
             '<div data-testid="node-widgets">{{ processedWidgetModel.processedWidgets.map((widget) => widget.widgetId).join(",") }}</div>',
         },
         NodeContent: {
-          props: ['media'],
+          props: ['media', 'sourceExecutionId'],
           template:
-            '<div data-testid="node-content">{{ media?.items?.map((item) => item.filename).join(",") }}</div>',
+            '<div data-testid="node-content" :data-source-execution-id="sourceExecutionId">{{ media?.items?.map((item) => item.filename).join(",") }}</div>',
         },
         SlotConnectionDot: true,
       },
@@ -801,6 +801,7 @@ describe('LGraphNode', () => {
     const exposure = {
       name: '$$canvas-image-preview',
       sourceNodeId: toNodeId(10),
+      sourceExecutionId: createNodeExecutionId([5, 10]),
       sourceWidgetName: '$$canvas-image-preview',
     }
     const exposedImage: NodePreviewPart = {
@@ -893,6 +894,21 @@ describe('LGraphNode', () => {
           .filter((region) => within(region).queryByText(/exposed\.png/))
           .length,
       }).toEqual({ urls, exposedOutputRegions })
+    })
+
+    it('tells an exposed output which interior execution supplied it', () => {
+      mockData.mockLgraphNode = {
+        ...baseLgraphNodeMock,
+        id: toNodeId(5),
+        isSubgraphNode: () => true,
+      }
+      mockData.promotedPreviews = [{ ...exposure, parts: [exposedImage] }]
+
+      renderLGraphNode({ nodeData: mockNodeData })
+
+      expect(screen.getByTestId('node-content').dataset.sourceExecutionId).toBe(
+        '5:10',
+      )
     })
 
     it('keeps exposed previews first when the preview zone is shown', () => {

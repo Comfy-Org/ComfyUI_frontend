@@ -149,6 +149,7 @@ describe(usePromotedPreviews, () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
+        sourceExecutionId: '1:10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         parts: [{ kind: 'media', type: 'image', items }],
       },
@@ -175,6 +176,7 @@ describe(usePromotedPreviews, () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: 'insert:op:root:node:10',
+        sourceExecutionId: '11:insert:op:root:node:10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         parts: [
           {
@@ -292,6 +294,7 @@ describe(usePromotedPreviews, () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
+        sourceExecutionId: '1:10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         parts: [{ kind: 'live', source: expect.any(String), url: blobUrl }],
       },
@@ -330,6 +333,7 @@ describe(usePromotedPreviews, () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
+        sourceExecutionId: '1:10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         parts: [{ kind: 'live', source: expect.any(String), url: blobUrl }],
       },
@@ -390,6 +394,7 @@ describe(usePromotedPreviews, () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: '10',
+        sourceExecutionId: '1:20:10',
         sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
         parts: [
           { kind: 'media', type: 'image', items: outputItems('leaf.png') },
@@ -465,6 +470,7 @@ describe(usePromotedPreviews, () => {
         {
           name: CANVAS_IMAGE_PREVIEW_WIDGET,
           sourceNodeId: '10',
+          sourceExecutionId: '11:20:10',
           sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
           parts: [
             { kind: 'live', source: expect.any(String), url: 'blob:first' },
@@ -477,6 +483,7 @@ describe(usePromotedPreviews, () => {
         {
           name: CANVAS_IMAGE_PREVIEW_WIDGET,
           sourceNodeId: '10',
+          sourceExecutionId: '12:20:10',
           sourceWidgetName: CANVAS_IMAGE_PREVIEW_WIDGET,
           parts: [
             { kind: 'live', source: expect.any(String), url: 'blob:second' },

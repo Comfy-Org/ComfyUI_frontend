@@ -25,6 +25,7 @@ import type { UUID } from '@/utils/uuid'
 type PromotedPreview = {
   name: string
   sourceNodeId: NodeId
+  sourceExecutionId: NodeExecutionId
   sourceWidgetName: string
   parts: NodePreviewPart[]
 }
@@ -138,6 +139,7 @@ export function usePromotedPreviews(
         {
           name: exposure.name,
           sourceNodeId: leaf.sourceNodeId,
+          sourceExecutionId: leafExecutionId,
           sourceWidgetName: leaf.sourcePreviewName,
           parts,
         },

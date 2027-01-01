@@ -9,6 +9,7 @@
         :image-urls="media.items.map((item) => resultItemPreviewUrl(item))"
         :output-items="media.items"
         :node-id
+        :source-execution-id
         :fits-container
         class="mt-2 flex-auto"
       />
@@ -37,6 +38,7 @@
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import AudioPreview from '@comfyorg/design-system/media/AudioPreview'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { computed, onErrorCaptured, ref } from 'vue'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -47,14 +49,21 @@ import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 import ImagePreview from './ImagePreview.vue'
 import { IMAGE_PREVIEW_MARGIN_TOP } from './imagePreviewLayout'
 
-const { nodeId, media, fullResolution, soleImage, fitsContainer } =
-  defineProps<{
-    nodeId?: NodeId
-    media?: { type: 'video' | 'image' | 'audio'; items: AugmentedResultItem[] }
-    fullResolution?: boolean
-    soleImage?: boolean
-    fitsContainer?: boolean
-  }>()
+const {
+  nodeId,
+  sourceExecutionId,
+  media,
+  fullResolution,
+  soleImage,
+  fitsContainer,
+} = defineProps<{
+  nodeId?: NodeId
+  sourceExecutionId?: NodeExecutionId
+  media?: { type: 'video' | 'image' | 'audio'; items: AugmentedResultItem[] }
+  fullResolution?: boolean
+  soleImage?: boolean
+  fitsContainer?: boolean
+}>()
 
 const hasMedia = computed(() => media && media.items.length > 0)
 
