@@ -164,21 +164,22 @@ describe('useServerSortedAssets', () => {
   })
 
   it('pages through the matching assets with the same filters', async () => {
-    fetchApiMock.mockImplementation(async (url) => {
-      const isFirstPage = !url.includes('after=page-2')
-      return Response.json({
-        assets: [
-          outputFile(
-            isFirstPage ? 'first' : 'second',
-            isFirstPage ? JOB_1 : JOB_2,
-            '2026-01-01T00:00:00Z',
-          ),
-        ],
-        total: 2,
-        has_more: isFirstPage,
-        ...(isFirstPage && { next_cursor: 'page-2' }),
-      })
-    })
+    fetchApiMock
+      .mockResolvedValueOnce(
+        Response.json({
+          assets: [outputFile('first', JOB_1, '2026-01-02T00:00:00Z')],
+          total: 2,
+          has_more: true,
+          next_cursor: 'page-2',
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          assets: [outputFile('second', JOB_2, '2026-01-01T00:00:00Z')],
+          total: 2,
+          has_more: false,
+        }),
+      )
     const scope = effectScope()
     onTestFinished(() => scope.stop())
     const list = scope.run(() =>
@@ -209,24 +210,22 @@ describe('useServerSortedAssets', () => {
   ])(
     'makes a job card of the files that match the $by only',
     async ({ query }) => {
-      const files = [
-        outputFile('cat-2', JOB_1, '2026-01-02T00:00:00Z'),
-        outputFile('cat-1', JOB_1, '2026-01-01T00:00:00Z'),
-        {
-          ...outputFile('dog', JOB_1, '2026-01-01T00:00:00Z'),
-          name: 'dog.mp4',
-        },
-      ]
       fetchApiMock.mockImplementation(async (url) => {
         const { searchParams } = new URL(url, 'http://localhost')
-        const isNarrowed =
-          searchParams.get('name_contains') === 'cat' ||
-          searchParams.get('media_type') === 'image'
-        return Response.json({
-          assets: isNarrowed ? files.slice(0, 2) : files,
-          total: files.length,
-          has_more: false,
-        })
+        const assets = [
+          outputFile('cat-2', JOB_1, '2026-01-02T00:00:00Z'),
+          outputFile('cat-1', JOB_1, '2026-01-01T00:00:00Z'),
+          {
+            ...outputFile('dog', JOB_1, '2026-01-01T00:00:00Z'),
+            name: 'dog.mp4',
+          },
+        ].filter(
+          ({ name }) =>
+            name.includes(searchParams.get('name_contains') ?? '') &&
+            (searchParams.get('media_type') !== 'image' ||
+              name.endsWith('.png')),
+        )
+        return Response.json({ assets, total: assets.length, has_more: false })
       })
       const scope = effectScope()
       onTestFinished(() => scope.stop())

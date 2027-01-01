@@ -1369,13 +1369,13 @@ describe('AssetsSidebarTab asset details modal', () => {
     }
 
     it.for([
-      { isCloud: false, flags: ['assets', 'asset_management'], shown: true },
-      { isCloud: false, flags: ['assets'], shown: false },
-      { isCloud: false, flags: ['asset_management'], shown: false },
-      { isCloud: true, flags: ['assets'], shown: true },
+      { isCloud: false, flags: ['assets', 'asset_management'], menus: 1 },
+      { isCloud: false, flags: ['assets'], menus: 0 },
+      { isCloud: false, flags: ['asset_management'], menus: 0 },
+      { isCloud: true, flags: ['assets'], menus: 1 },
     ])(
-      'offers the filters: $shown, with $flags on and Cloud $isCloud',
-      ({ isCloud, flags, shown }) => {
+      'shows $menus filter menus with $flags on, where Cloud is $isCloud',
+      ({ isCloud, flags, menus }) => {
         distribution.isCloud = isCloud
         enableFlags(...flags)
         mockServer()
@@ -1384,7 +1384,7 @@ describe('AssetsSidebarTab asset details modal', () => {
 
         expect(
           screen.queryAllByRole('button', { name: 'Filter by' }),
-        ).toHaveLength(shown ? 1 : 0)
+        ).toHaveLength(menus)
       },
     )
 
