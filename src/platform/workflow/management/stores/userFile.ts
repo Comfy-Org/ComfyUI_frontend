@@ -28,11 +28,7 @@ export class UserFileRequestError extends Error {
   }
 }
 
-/**
- * Keeps a rate-limited (429) user file load out of Sentry: the request already
- * used its retry budget, so it is cloud throttling, not a bug. Datadog still
- * counts it.
- */
+/** Disables Sentry reporting for a rate-limited (429) user file load. */
 export function rateLimitedLoadReporting(
   error: unknown,
 ): Pick<ReportErrorOptions, 'sentryMode'> {
