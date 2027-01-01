@@ -19,10 +19,7 @@
     <StarterCreditBanner
       v-if="isCloud && !linearMode && !platformFrame.isShown && !isGuestPreview"
       :ended="
-        api.getServerFeature<boolean>(
-          'deployment_ended_credit_banner',
-          false,
-        ) === true
+        flags.deploymentEndedCreditBanner
           ? $t('deploymentEndedCredit')
           : undefined
       "
@@ -84,6 +81,7 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useBrowserTabTitle } from '@/composables/useBrowserTabTitle'
 import { useCoreCommands } from '@/composables/useCoreCommands'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useProgressFavicon } from '@/composables/useProgressFavicon'
 import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
 import { SERVER_CONFIG_ITEMS } from '@/constants/serverConfig'
@@ -184,6 +182,7 @@ const queueStore = useQueueStore()
 const assetsStore = useAssetsStore()
 const versionCompatibilityStore = useVersionCompatibilityStore()
 const platformFrame = usePlatformFrameStore()
+const { flags } = useFeatureFlags()
 const legacyMenuContainerRef = ref<HTMLDivElement | null>(null)
 const graphReady = ref(false)
 const { isBuilderMode, mode, isAppMode } = useAppMode()

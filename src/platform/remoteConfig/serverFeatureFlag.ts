@@ -39,6 +39,7 @@ export enum ServerFeatureFlag {
   MEMBER_CREDIT_LIMITS_ENABLED = 'member_credit_limits_enabled',
   WORKSPACE_BUDGETS_HARD_CAPS_ENABLED = 'workspace_budgets_hard_caps_enabled',
   BILLING_NEW_UX_ENABLED = 'billing_new_ux_enabled',
+  DEPLOYMENT_ENDED_CREDIT_BANNER = 'deployment_ended_credit_banner',
   BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED = 'billing_auto_top_up_at_checkout_enabled',
   BILLING_ADDRESS_CORRECTION_ENABLED = 'billing_address_correction_enabled',
   TAX_EXEMPTION_UPLOAD_ENABLED = 'tax_exemption_upload_enabled',
