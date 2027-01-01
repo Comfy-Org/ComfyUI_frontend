@@ -31,6 +31,7 @@ import {
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { connectPlatformFrame } from '@/platform/workspace/platformFrame/platformFrameBridge'
 import {
+  buildingName,
   advanceBuild,
   followingListed,
   forgetBuild,
@@ -1165,7 +1166,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       offer,
       refusedDeployment:
         refused &&
-        (refused.deploymentName || t('deploymentSwitcher.newDeploymentName')),
+        (buildingName(refused) || t('deploymentSwitcher.newDeploymentName')),
       isCurrent: () => isStillOwner(owner),
     }
   }

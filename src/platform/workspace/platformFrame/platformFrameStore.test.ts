@@ -1053,6 +1053,34 @@ describe('following a build after the dialog closes', () => {
       },
     )
 
+    it('names a refused build the way its failure toast does', () => {
+      const store = usePlatformFrameStore()
+      const { frame } = framedWindow()
+      store.open({ step: 'new', canvas: 'empty' }, 'run_on_row')
+      store.attach(frame)
+      receive(
+        { ...started, kind: 'new', buildName: 'My build', deploymentName: '' },
+        frame,
+      )
+      receive(
+        {
+          type: 'deploy-failed',
+          releaseId: 'r-2',
+          deploymentId: 'dep-1',
+          reason: 'Payment required',
+        },
+        frame,
+      )
+
+      receive(credit({ state: 'exhausted', remaining_cents: 0 }), frame)
+
+      expect(shown()).toEqual([
+        expect.objectContaining({
+          props: expect.objectContaining({ deploymentName: 'My build' }),
+        }),
+      ])
+    })
+
     it('ignores credit for another workspace or another build', () => {
       const { frame } = startBuild()
 

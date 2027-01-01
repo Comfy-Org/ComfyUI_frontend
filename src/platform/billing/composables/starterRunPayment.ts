@@ -39,10 +39,19 @@ interface CreditDialog {
   deploymentName?: string
 }
 
-function openPayment(props: CreditDialog) {
+const PAYMENT_KEY = 'deployment-run-payment'
+const RECEIVED_KEY = 'starter-credit-received'
+
+function closeCreditDialogs() {
   const dialogs = useDialogStore()
-  const key = 'deployment-run-payment'
-  dialogs.closeDialog({ key })
+  dialogs.closeDialog({ key: PAYMENT_KEY })
+  dialogs.closeDialog({ key: RECEIVED_KEY })
+  return dialogs
+}
+
+function openPayment(props: CreditDialog) {
+  const dialogs = closeCreditDialogs()
+  const key = PAYMENT_KEY
   dialogs.showDialog({
     key,
     component: StarterRunPayment,
@@ -66,8 +75,8 @@ export function showCreditReceived({ notice, isCurrent }: CreditDialog) {
     offer_ref,
   ])
   if (safeLocalStorage.getItem(seen)) return
-  const dialogs = useDialogStore()
-  const key = 'starter-credit-received'
+  const dialogs = closeCreditDialogs()
+  const key = RECEIVED_KEY
   dialogs.showDialog({
     key,
     component: StarterCreditReceived,

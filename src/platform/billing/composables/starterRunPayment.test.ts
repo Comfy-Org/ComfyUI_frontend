@@ -7,6 +7,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 
 import {
   runPaymentScope,
+  showCreditReceived,
   showDeployPayment,
   showRunPayment,
 } from './starterRunPayment'
@@ -22,6 +23,12 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
 }))
 vi.mock<unknown>(
   import('@/platform/billing/components/StarterRunPayment.vue'),
+  () => ({
+    default: {},
+  }),
+)
+vi.mock<unknown>(
+  import('@/platform/billing/components/StarterCreditReceived.vue'),
   () => ({
     default: {},
   }),
@@ -215,4 +222,47 @@ it('replaces an open payment dialog with the latest refusal', () => {
   expect(
     dialogs.dialogStack.map(({ contentProps }) => contentProps.deploymentName),
   ).toEqual(['second'])
+})
+
+it('shows only the latest credit dialog', () => {
+  const dialogs = useDialogStore()
+  vi.mocked(dialogs.showDialog).mockRestore()
+  vi.mocked(dialogs.closeDialog).mockRestore()
+  const receive = (offer_ref: string) =>
+    showCreditReceived({
+      notice: fromPartial({
+        userId: 'u',
+        offer: { workspace_id: 'workspace', offer_ref },
+      }),
+      isCurrent: () => true,
+    })
+  const expectOnly = (key: string, offer_ref: string) => {
+    expect(
+      dialogs.dialogStack.map((dialog) => ({
+        key: dialog.key,
+        notice: dialog.contentProps.notice,
+      })),
+    ).toEqual([
+      {
+        key,
+        notice: expect.objectContaining({
+          offer: expect.objectContaining({ offer_ref }),
+        }),
+      },
+    ])
+  }
+
+  receive('first')
+  receive('second')
+  expectOnly('starter-credit-received', 'second')
+
+  showDeployPayment({
+    notice: fromPartial({ offer: { offer_ref: 'second' } }),
+    isCurrent: () => true,
+    deploymentName: 'portraits',
+  })
+  expectOnly('deployment-run-payment', 'second')
+
+  receive('third')
+  expectOnly('starter-credit-received', 'third')
 })
