@@ -25,6 +25,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { consultEscapeOverride } from '@/platform/keybindings/escapeOverride'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { api } from '@/scripts/api'
@@ -1582,7 +1583,7 @@ describe('Composer', () => {
           : pendingGet,
       )
       localStorage.setItem(
-        'Comfy.Agent.RunModePreference',
+        StorageKeys.agentRunModePreference('personal'),
         JSON.stringify({ mode: 'auto', credit_limit: null }),
       )
       mount()

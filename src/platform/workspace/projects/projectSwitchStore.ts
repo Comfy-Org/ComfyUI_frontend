@@ -419,7 +419,8 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
           cancelOutcome = 'failed'
         },
       }).catch(recordAbort)
-      if (!proceed) {
+      const stillListed = projectsStore.projects.some(({ id }) => id === to.id)
+      if (!proceed || !stillListed) {
         outcomeRecorded = true
         trackProjectSwitched({ ...switchProps, outcome: cancelOutcome })
         return cancelOutcome

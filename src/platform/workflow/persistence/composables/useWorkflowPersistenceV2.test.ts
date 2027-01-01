@@ -1956,7 +1956,9 @@ describe('useWorkflowPersistenceV2', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(save).toHaveBeenCalledTimes(2)
 
-    await vi.advanceTimersByTimeAsync(12_000)
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(save).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
     expect(save).toHaveBeenCalledTimes(3)
   })
 

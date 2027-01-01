@@ -173,8 +173,10 @@ either unresolved there is no scope to record, so no tour is shown at all. It
 is written to `localStorage` and to the hidden user setting
 `Comfy.AgentPanel.OnboardedScopes`, and the tour counts as seen if either says
 so. The setting keeps Desktop from showing the tour again when its local
-origin (port) changes. A different user or workspace gets its own tour. The legacy unscoped
-completion flag is adopted once by the current scope, then removed.
+origin (port) changes. A different user or workspace gets its own tour.
+Completion recorded per user and workspace before agent storage was scoped to
+the account, in `localStorage` or in the setting, moves to the current scope.
+The old device-wide completion flag is discarded rather than inherited.
 
 The tour waits rather than marking itself complete when its target is not yet
 available. It is also deferred while App Mode is active or another onboarding

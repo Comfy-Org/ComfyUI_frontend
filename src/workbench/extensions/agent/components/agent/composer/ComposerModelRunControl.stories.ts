@@ -3,6 +3,10 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, screen, userEvent, waitFor } from 'storybook/test'
 import { onMounted, onUnmounted } from 'vue'
 
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 
 import '@/workbench/extensions/agent/agentPanel.css'
@@ -15,7 +19,9 @@ import type { AgentRunModeValue } from '@/workbench/extensions/agent/stores/agen
 
 import ComposerModelRunControl from './ComposerModelRunControl.vue'
 
-const RUN_MODE_STORAGE_KEY = 'Comfy.Agent.RunModePreference'
+const RUN_MODE_STORAGE_KEY = StorageKeys.agentRunModePreference(
+  getAccountStorageScope(),
+)
 
 type StoryMode =
   | 'enabled'

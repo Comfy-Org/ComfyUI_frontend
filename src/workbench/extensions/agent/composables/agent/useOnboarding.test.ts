@@ -1,21 +1,35 @@
 import type { reportError } from '@comfyorg/telemetry/reportError'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { nextTick, ref } from 'vue'
 
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  adoptUserScopedAgentFlags,
+  legacyUserScopedOnboardedKey,
+} from '@/platform/workflow/persistence/base/storageIO'
+import {
+  setStorageAccountSubject,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
+import { initializeApiKeyTeamWorkspace } from '@/workbench/extensions/agent/__tests__/apiKeyTeamWorkspace'
+import { agentStorageScope } from '@/workbench/extensions/agent/utils/agentStorageScope'
 
 import type { CoachStep } from './useOnboarding'
 import type * as OnboardingModule from './useOnboarding'
 import {
-  adoptSharedOnboardingFlag,
+  adoptLegacyOnboardedScope,
   hasSeenCoach,
   resetCoach,
   scopedOnboardingKey,
   useOnboarding,
 } from './useOnboarding'
+
+const distribution = vi.hoisted(() => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => distribution)
+vi.mock(import('firebase/auth'))
 
 const KEY = 'test.onboarded'
 const STEPS: CoachStep[] = Array.from({ length: 4 }, (_, index) => ({
@@ -86,6 +100,72 @@ describe('useOnboarding', () => {
         ['other.onboarded'],
       ),
     )
+  })
+
+  it('keeps a tour finished on another origin under the per-user setting entry finished for the account scope', async () => {
+    const legacyKey = legacyUserScopedOnboardedKey('user-a', 'ws-1')
+    Object.assign(useSettingStore().settingValues, {
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: ['other.onboarded', legacyKey],
+    })
+
+    adoptLegacyOnboardedScope(legacyKey, KEY)
+
+    expect(useOnboarding(STEPS, KEY).active.value).toBe(false)
+    await vi.waitFor(() =>
+      expect(api.storeSetting).toHaveBeenCalledWith(
+        AGENT_ONBOARDED_SCOPES_SETTING_ID,
+        ['other.onboarded', KEY],
+      ),
+    )
+  })
+
+  it('drops a per-user entry migration and the coach sync it triggers, both queued behind another write, once the account changes', async () => {
+    setStorageAccountSubject('user-a')
+    onTestFinished(() => setStorageAccountSubject(undefined))
+    const legacyKey = legacyUserScopedOnboardedKey('user-a', 'ws-1')
+    Object.assign(useSettingStore().settingValues, {
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [legacyKey],
+    })
+    let completeFirstWrite!: (response: Response) => void
+    vi.mocked(api.storeSetting).mockReturnValueOnce(
+      new Promise((resolve) => {
+        completeFirstWrite = resolve
+      }),
+    )
+    useOnboarding(STEPS, 'first.onboarded').finish()
+    await vi.waitFor(() => expect(api.storeSetting).toHaveBeenCalledOnce())
+
+    adoptLegacyOnboardedScope(legacyKey, KEY)
+    useOnboarding(STEPS, KEY)
+    setStorageAccountSubject('user-b')
+    completeFirstWrite(new Response())
+    useOnboarding(STEPS, 'last.onboarded').finish()
+    await vi.waitFor(() =>
+      expect(api.storeSetting).toHaveBeenLastCalledWith(
+        AGENT_ONBOARDED_SCOPES_SETTING_ID,
+        expect.arrayContaining(['last.onboarded']),
+      ),
+    )
+
+    expect(api.storeSetting).not.toHaveBeenCalledWith(
+      AGENT_ONBOARDED_SCOPES_SETTING_ID,
+      expect.arrayContaining([KEY]),
+    )
+  })
+
+  it('leaves a scope without a per-user setting entry to run the tour', () => {
+    Object.assign(useSettingStore().settingValues, {
+      [AGENT_ONBOARDED_SCOPES_SETTING_ID]: [
+        legacyUserScopedOnboardedKey('user-b', 'ws-1'),
+      ],
+    })
+
+    adoptLegacyOnboardedScope(
+      legacyUserScopedOnboardedKey('user-a', 'ws-1'),
+      KEY,
+    )
+
+    expect(useOnboarding(STEPS, KEY).active.value).toBe(true)
   })
 
   it('copies a completion recorded only in localStorage into settings', async () => {
@@ -181,14 +261,6 @@ describe('useOnboarding', () => {
     expect(resumed.step.value).toEqual(STEPS[0])
   })
 
-  it('honors the existing default completion key', () => {
-    localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
-    const tour = useOnboarding(STEPS)
-    expect(tour.active.value).toBe(false)
-    tour.next()
-    expect(tour.index.value).toBe(0)
-  })
-
   it('reflects translated step updates without resetting progress', () => {
     const steps = ref(STEPS)
     const tour = useOnboarding(steps, KEY)
@@ -201,9 +273,11 @@ describe('useOnboarding', () => {
     expect(tour.step.value.title).toBe('Translated Card 2')
   })
 
-  it('scopes the stored flag to the account and workspace', () => {
-    expect(scopedOnboardingKey('user-a', 'workspace-a')).toBe(
-      'Comfy.AgentPanel.onboarded.user-a.workspace-a',
+  it('scopes the stored flag to the signed-in account and workspace', () => {
+    setStorageAccountSubject('user-a')
+
+    expect(scopedOnboardingKey('user-a', 'personal')).toBe(
+      StorageKeys.agentOnboarded('user-a:personal'),
     )
   })
 
@@ -212,45 +286,79 @@ describe('useOnboarding', () => {
     expect(scopedOnboardingKey('user-a', null)).toBeNull()
   })
 
-  it('carries a device-wide flag onto the scope in front of the user', () => {
-    localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
+  it('carries the per-user flag onto the account scope in front of the user', () => {
+    setStorageAccountSubject('user-a')
+    localStorage.setItem('Comfy.AgentPanel.onboarded.user-a.personal', 'true')
 
-    adoptSharedOnboardingFlag('Comfy.AgentPanel.onboarded.user-a.workspace-a')
+    adoptUserScopedAgentFlags('user-a', 'personal', agentStorageScope())
 
     expect(
-      localStorage.getItem('Comfy.AgentPanel.onboarded.user-a.workspace-a'),
+      localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
     ).toBe('true')
-    expect(localStorage.getItem('Comfy.AgentPanel.onboarded')).toBeNull()
-  })
-
-  it('leaves a workspace the user has not seen clear of the old flag', () => {
-    localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
-    adoptSharedOnboardingFlag('Comfy.AgentPanel.onboarded.user-a.workspace-a')
-
-    adoptSharedOnboardingFlag('Comfy.AgentPanel.onboarded.user-a.workspace-b')
-
     expect(
-      localStorage.getItem('Comfy.AgentPanel.onboarded.user-a.workspace-b'),
+      localStorage.getItem('Comfy.AgentPanel.onboarded.user-a.personal'),
     ).toBeNull()
   })
 
-  it('runs the tour again for another account in the same browser and workspace', async () => {
-    const first = useOnboarding(
-      STEPS,
-      scopedOnboardingKey('user-a', 'workspace-a')!,
-    )
-    first.finish()
-    expect(first.active.value).toBe(false)
-    await nextTick()
-
-    const second = useOnboarding(
-      STEPS,
-      scopedOnboardingKey('user-b', 'workspace-a')!,
+  it('leaves another workspace clear of a flag the user earned elsewhere', () => {
+    setStorageAccountSubject('user-a')
+    localStorage.setItem(
+      'Comfy.AgentPanel.onboarded.user-a.workspace-a',
+      'true',
     )
 
-    expect(second.active.value).toBe(true)
-    expect(second.index.value).toBe(0)
+    adoptUserScopedAgentFlags('user-a', 'personal', agentStorageScope())
+
+    expect(
+      localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
+    ).toBeNull()
   })
+
+  it('carries an API-key team flag onto that team and keeps it seen there', async () => {
+    setStorageAccountSubject('user-a')
+    localStorage.setItem('Comfy.AgentPanel.onboarded.user-a.ws-team', 'true')
+    await initializeApiKeyTeamWorkspace('ws-team', 'user-a')
+
+    adoptUserScopedAgentFlags('user-a', 'ws-team', agentStorageScope())
+
+    expect(scopedOnboardingKey('user-a', 'ws-team')).toBe(
+      StorageKeys.agentOnboarded('user-a:ws-team'),
+    )
+    expect(hasSeenCoach(scopedOnboardingKey('user-a', 'ws-team')!)).toBe(true)
+    expect(
+      localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
+    ).toBeNull()
+  })
+
+  it.for([
+    { distributionName: 'Cloud', isCloud: true },
+    { distributionName: 'Local', isCloud: false },
+  ])(
+    'runs the tour again for another account in the same $distributionName browser and workspace',
+    async ({ isCloud }) => {
+      distribution.isCloud = isCloud
+      onTestFinished(() => {
+        distribution.isCloud = true
+      })
+      setStorageAccountSubject('user-a')
+      const first = useOnboarding(
+        STEPS,
+        scopedOnboardingKey('user-a', 'personal')!,
+      )
+      first.finish()
+      expect(first.active.value).toBe(false)
+      await nextTick()
+
+      setStorageAccountSubject('user-b')
+      const second = useOnboarding(
+        STEPS,
+        scopedOnboardingKey('user-b', 'personal')!,
+      )
+
+      expect(second.active.value).toBe(true)
+      expect(second.index.value).toBe(0)
+    },
+  )
 
   it('does not complete when there are no cards', () => {
     const tour = useOnboarding([], KEY)

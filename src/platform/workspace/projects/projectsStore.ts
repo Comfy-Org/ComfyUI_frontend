@@ -323,6 +323,13 @@ export const useProjectsStore = defineStore('projects', () => {
     if (available.value && !hasPendingDeploymentSwitchProject()) {
       return Promise.resolve('loaded')
     }
+    return refresh(options)
+  }
+
+  /** Reloads the list, joining a load already in flight. */
+  function refresh(
+    options: { reportFailure?: boolean } = {},
+  ): Promise<ProjectsLoadResult> {
     return inFlightLoad ?? load(options)
   }
 
@@ -421,6 +428,7 @@ export const useProjectsStore = defineStore('projects', () => {
     requestSwitcherOpen,
     load,
     ensureLoaded,
+    refresh,
     settleBootProject,
     consumeRestoredProject,
     select,

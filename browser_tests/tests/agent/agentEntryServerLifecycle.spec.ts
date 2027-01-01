@@ -1,4 +1,5 @@
 import type { ListMembersResponse } from '@comfyorg/ingest-types'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
@@ -6,6 +7,7 @@ import { expect, mergeTests } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 const test = mergeTests(agentTest, webSocketFixture).extend<{
   completedTokenMints: string[]
@@ -48,7 +50,7 @@ test.describe(
         'Comfy.AgentPanel.activationVisits': '2',
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
           'true',
-        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
+        [StorageKeys.agentOnboarded(agentStorageScope())]: 'true',
       },
     })
 

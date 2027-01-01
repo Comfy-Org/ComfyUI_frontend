@@ -36,6 +36,7 @@ import {
   agentSettingsAuthHeader,
   agentSettingsCredentialRail,
   hasAgentCredential,
+  isWorkspaceBoundCredential,
   peekLastAgentCredential,
   reportAgentSocketCredentialRefused,
   withAgentAuth,
@@ -754,4 +755,31 @@ describe('agentSettingsCredentialRail', () => {
     distribution.isCloud = true
     expect(agentSettingsCredentialRail()).toBe('workspace_token')
   })
+})
+
+describe('isWorkspaceBoundCredential', () => {
+  it.for([
+    { distributionName: 'Cloud', isCloud: true },
+    { distributionName: 'Local', isCloud: false },
+  ])(
+    'binds a stored API key to its workspace on $distributionName',
+    ({ isCloud }) => {
+      distribution.isCloud = isCloud
+      storedApiKey('stored-key')
+      expect(isWorkspaceBoundCredential()).toBe(true)
+    },
+  )
+
+  it.for([
+    { distributionName: 'Cloud', isCloud: true },
+    { distributionName: 'Local', isCloud: false },
+  ])(
+    'leaves a signed-in account with a stored key free to pick its workspace on $distributionName',
+    ({ isCloud }) => {
+      distribution.isCloud = isCloud
+      signInPersonal()
+      storedApiKey('stored-key')
+      expect(isWorkspaceBoundCredential()).toBe(false)
+    },
+  )
 })
