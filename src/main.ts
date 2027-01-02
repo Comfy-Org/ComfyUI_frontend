@@ -40,6 +40,7 @@ import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHan
 import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
 import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
+import { installCoreRouteFetch } from '@/platform/cloud/coreRouteFetch'
 import { isDesktop, isNightly } from '@/platform/distribution/types'
 import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
 import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
@@ -230,6 +231,7 @@ async function bootstrap(pinia: Pinia): Promise<void> {
     stripPaymentReturnParams()
     captureSignInHandoff()
     installCloudApiAuth()
+    installCoreRouteFetch()
   }
   installWorkspaceApiAuth()
 
