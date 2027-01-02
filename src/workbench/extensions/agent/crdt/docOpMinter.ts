@@ -1704,11 +1704,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return { ownerRoot: bound, eventGraph: reached }
   }
 
-  /**
-   * Drops a write the host already refused instead of sending it again. The
-   * canvas keeps the value: putting the old one back is what made the canvas
-   * re-emit the write in a loop (BE-29481), and the host refused it anyway.
-   */
   function repeatsHostRefusedWrite(
     routed: GraphOperation,
     event: IntentOf<'set_widget'>,
