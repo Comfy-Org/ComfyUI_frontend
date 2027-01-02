@@ -293,12 +293,7 @@ const { messages: conversationMessages } = storeToRefs(conversationStore)
 /**
  * The standing credit-exhaustion surface.
  *
- * The inline card above is reachable from exactly one moment: a turn POST that
- * came back 402/`no_funds` (`recordSendError` -> `recordPaywall`). Every other
- * way a user meets the ceiling — including a refusal inside a server-side LLM
- * hop that the browser cannot observe — needs a durable upgrade path.
- *
- * So this reads the funds signal the client already holds rather than waiting
+ * This reads the funds signal the client already holds rather than waiting
  * for a refusal to carry it. It is deliberately the symmetric half of the
  * `hasFunds` watch above, which already clears paywalls when funds return.
  *

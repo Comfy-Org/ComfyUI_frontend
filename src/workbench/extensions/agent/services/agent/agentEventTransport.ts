@@ -923,6 +923,8 @@ export function createAgentEventTransport(
       message.creditsUsed = creditsFromChargeMicroUsd(
         event.data.usage?.charge_micro_usd,
       )
+      if (event.data.refusal?.can_add_credit)
+        message.parts.push({ type: 'paywall' })
       settle()
       return
     }

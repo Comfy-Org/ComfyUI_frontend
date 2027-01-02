@@ -425,6 +425,34 @@ describe('agentApiSchema contract subtleties', () => {
     expect(parsed.data.usage).toBeUndefined()
   })
 
+  it('accepts a refusal kind this panel does not know', () => {
+    const refusal = { kind: 'future_kind', can_add_credit: false }
+    const parsed = zAgentWsEvent.parse({
+      ...doneBase,
+      data: { ...doneBase.data, usage: null, refusal },
+    })
+
+    assert(parsed.type === 'agent_message_done')
+    expect(parsed.data.refusal).toEqual(refusal)
+  })
+
+  it.for([
+    { name: 'null', refusal: null },
+    { name: 'string', refusal: 'no_funds' },
+    { name: 'incomplete', refusal: { kind: 'no_funds' } },
+  ])(
+    'degrades a $name refusal instead of failing the done frame',
+    ({ refusal }) => {
+      const parsed = zAgentWsEvent.parse({
+        ...doneBase,
+        data: { ...doneBase.data, refusal },
+      })
+
+      assert(parsed.type === 'agent_message_done')
+      expect(parsed.data.refusal).toBeUndefined()
+    },
+  )
+
   it('keeps draft frames foreign to this union', () => {
     expect(isAgentEvent('draft_patch')).toBe(false)
     expect(isAgentEvent('draft_version')).toBe(false)

@@ -24,6 +24,7 @@ import {
   zAgentToolCallData as zGeneratedAgentToolCallData,
   zAgentThinkingEntry,
   zAgentTurnAccepted as zGeneratedAgentTurnAccepted,
+  zAgentTurnRefusal as zGeneratedAgentTurnRefusal,
   zAgentTurnUsage as zGeneratedAgentTurnUsage,
   zToolCallSummary,
   zWorkflowListResponse,
@@ -364,11 +365,16 @@ const zAgentUsage = z
   })
   .passthrough()
 
+const zAgentTurnRefusal = zGeneratedAgentTurnRefusal.extend({
+  kind: z.string(),
+})
+
 const zAgentMessageDoneData = z
   .object({
     message_id: z.string(),
     thread_id: z.string(),
     usage: zAgentUsage.nullish().catch(undefined),
+    refusal: zAgentTurnRefusal.optional().catch(undefined),
   })
   .passthrough()
 
