@@ -414,15 +414,13 @@ export function createWidgetRestorationState(
   { restoreNamed = false }: { restoreNamed?: boolean } = {},
 ) {
   const positional = Array.from(info.widgets_values ?? [])
-  const named =
-    info.widgets_values_named ??
-    (info.widgets_values && fallbackNames
-      ? Object.fromEntries(
-          positional.flatMap((value, index) =>
-            fallbackNames[index] ? [[fallbackNames[index], value]] : [],
-          ),
-        )
-      : undefined)
+  let named = info.widgets_values_named
+  if (!named && fallbackNames) {
+    const entries = positional.flatMap((value, index) =>
+      fallbackNames[index] ? [[fallbackNames[index], value] as const] : [],
+    )
+    if (entries.length) named = Object.fromEntries(entries)
+  }
 
   return {
     positional,
