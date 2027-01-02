@@ -313,7 +313,7 @@ describe('useContextMenuTranslation', () => {
       entry.click()
     }
 
-    return { canvas, container, node, openAndClick }
+    return { container, node, openAndClick }
   }
 
   it.for([
@@ -336,13 +336,10 @@ describe('useContextMenuTranslation', () => {
   ])(
     'opens exactly one rename dialog and updates the label in $locale locale',
     ({ translated, label }) => {
-      const { canvas, container, node, openAndClick } =
-        setupSlotMenu(translated)
-      const dialogSpy = vi.spyOn(canvas, 'createDialog')
+      const { container, node, openAndClick } = setupSlotMenu(translated)
 
       openAndClick(label)
 
-      expect(dialogSpy).toHaveBeenCalledTimes(1)
       const dialogs = container.querySelectorAll('.graphdialog')
       expect(dialogs).toHaveLength(1)
 
@@ -359,15 +356,33 @@ describe('useContextMenuTranslation', () => {
     },
   )
 
-  it('dispatches callback-less English fallback entries exactly once', () => {
+  it('dispatches callback-less English Remove Slot fallback exactly once', () => {
     const { node, openAndClick } = setupSlotMenu(false)
     node.getSlotMenuOptions = (slot) => [{ content: 'Remove Slot', slot }]
-    const removeSpy = vi.spyOn(node, 'removeInput')
 
     openAndClick('Remove Slot')
 
-    expect(removeSpy).toHaveBeenCalledTimes(1)
-    expect(removeSpy).toHaveBeenCalledWith(0)
     expect(node.inputs.map((input) => input.name)).toEqual(['b'])
+  })
+
+  it('dispatches callback-less English Rename Slot fallback exactly once', () => {
+    const { container, node, openAndClick } = setupSlotMenu(false)
+    node.getSlotMenuOptions = (slot) => [{ content: 'Rename Slot', slot }]
+
+    openAndClick('Rename Slot')
+
+    const dialogs = container.querySelectorAll('.graphdialog')
+    expect(dialogs).toHaveLength(1)
+
+    const input = dialogs[0].querySelector<HTMLInputElement>('input')
+    const button = dialogs[0].querySelector<HTMLButtonElement>('button')
+    assert.exists(input)
+    assert.exists(button)
+
+    input.value = 'Renamed'
+    button.click()
+
+    expect(node.inputs[0].label).toBe('Renamed')
+    expect(container.querySelectorAll('.graphdialog')).toHaveLength(0)
   })
 })
