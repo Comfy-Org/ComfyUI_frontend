@@ -38,6 +38,8 @@ export interface ToolPart {
   downloadBytes?: number
   /** The download's full size, once the server has said it. */
   downloadTotalBytes?: number
+  /** What a bash call runs ("python train.py"), never its command line. Live only. */
+  command?: string
   state: PartState
   ok?: boolean
   runApprovalBlocked?: boolean

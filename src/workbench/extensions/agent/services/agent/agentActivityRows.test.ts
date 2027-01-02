@@ -112,6 +112,19 @@ describe('foldActivity', () => {
     ])
   })
 
+  it('keeps each named command as its own step', () => {
+    const rows = foldActivity([
+      { ...tool('bash'), command: 'pip install' },
+      { ...tool('bash'), command: 'python train.py' },
+      { ...tool('bash'), command: 'python train.py' },
+    ])
+
+    expect(rows).toEqual([
+      expect.objectContaining({ command: 'pip install', count: 1 }),
+      expect.objectContaining({ command: 'python train.py', count: 2 }),
+    ])
+  })
+
   it('shows the latest download progress on a folded step', () => {
     const rows = foldActivity([
       { ...tool('bash'), download: 'ae.safetensors', downloadBytes: 10 },

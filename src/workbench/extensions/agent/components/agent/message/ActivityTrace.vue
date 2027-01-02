@@ -91,6 +91,17 @@ function downloadLabel(
   return t('agent.toolOutcomeUnknown', { tool: activeLabel })
 }
 
+function commandLabel(
+  row: Extract<ActivityRow, { kind: 'tool' }>,
+  command: string,
+): string {
+  const activeLabel = t('agent.toolRunningCommand', { command })
+  if (row.state === 'streaming') return activeLabel
+  if (row.ok === true) return t('agent.toolRanCommand', { command })
+  if (row.ok === false) return t('agent.toolFailed', { tool: command })
+  return t('agent.toolOutcomeUnknown', { tool: activeLabel })
+}
+
 function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   if (!toolUsesOutcomeCopy(row.name)) return toolLabel(row.name, row.state, t)
   const activeLabel = toolLabel(row.name, 'streaming', t)
@@ -108,6 +119,7 @@ function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
     })
   if (row.name === 'load_skill' && row.skill) return skillLabel(row, row.skill)
   if (row.download) return downloadLabel(row, row.download)
+  if (row.command) return commandLabel(row, row.command)
   if (row.state === 'streaming' || row.ok === true)
     return toolLabel(row.name, row.state, t)
   return settledToolLabel(row)
@@ -134,8 +146,9 @@ function isCanvasConfirmed(row: Extract<ActivityRow, { kind: 'tool' }>) {
   )
 }
 
-function downloadTitle(row: Extract<ActivityRow, { kind: 'tool' }>) {
-  return row.download ? labelOf(row) : undefined
+/** These labels carry a name that can be long enough to be cut off. */
+function fullLabelTitle(row: Extract<ActivityRow, { kind: 'tool' }>) {
+  return row.download || row.command ? labelOf(row) : undefined
 }
 
 /** A finished turn can keep a call nobody saw end; its clock must not run on. */
@@ -152,6 +165,7 @@ function rowSignature(row: ActivityRow): string {
         row.download,
         row.downloadBytes,
         row.downloadTotalBytes,
+        row.command,
         row.state,
         row.ok,
         row.partialEdits,
@@ -202,7 +216,7 @@ function rowSignature(row: ActivityRow): string {
         </div>
         <template v-else>
           <div class="flex min-w-0 flex-col">
-            <span :class="toolLabelClass(row)" :title="downloadTitle(row)">{{
+            <span :class="toolLabelClass(row)" :title="fullLabelTitle(row)">{{
               labelOf(row)
             }}</span>
             <span

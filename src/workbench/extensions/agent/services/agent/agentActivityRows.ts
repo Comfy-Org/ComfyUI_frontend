@@ -12,6 +12,7 @@ interface ToolRow {
   download?: string
   downloadBytes?: number
   downloadTotalBytes?: number
+  command?: string
   state: PartState
   ok?: boolean
   runApprovalBlocked?: boolean
@@ -42,6 +43,7 @@ function matchingToolStep(
     previous.name !== part.name ||
     (part.name === 'load_skill' && previous.skill !== part.skill) ||
     previous.download !== part.download ||
+    previous.command !== part.command ||
     previous.runApprovalBlocked !== part.runApprovalBlocked
   )
     return undefined
@@ -98,6 +100,7 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
         download: part.download,
         downloadBytes: part.downloadBytes,
         downloadTotalBytes: part.downloadTotalBytes,
+        command: part.command,
         state: part.state,
         ok: part.ok,
         partialEdits: part.partialEdits,

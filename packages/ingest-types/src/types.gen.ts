@@ -1312,6 +1312,10 @@ export type AgentThreadSummary = {
  */
 export type AgentToolCallData = {
   /**
+   * bash only. What the call's command runs, as known program and subcommand names plus a script's file name (for example "pip install" or "python train.py"), on its running frame and on its terminal frame, so the client can say what a long command is. Never the command line, so no arguments, paths, URLs or environment values. Omitted when the frame carries download, when the command names nothing known, and on every other tool.
+   */
+  command?: string
+  /**
    * Terminal success frame of wait_for_job or get_output only. The before/after pairs the server derived for image outputs of the completed job: each is one output the run made from exactly one input image through a recognised pixel path (upscale or edit). The client may render that output as a compare slider; any output without a pair renders as before. Absence means no recognised pair, not that the output is unrelated to an input. Never part of the text the model reads. align is exact (draw before in after's box) or cover (the path centre-cropped: draw before centred with object-fit cover). job_started_at is when the job started running; a Local client compares it with the before file's Last-Modified and shows no slider when the input changed after the run.
    */
   compare_pairs?: Array<{
