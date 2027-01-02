@@ -11,13 +11,13 @@ test.describe(
 
     test('rgthree comparer pointer selection survives save and full reload in Nodes 2.0', async ({
       comfyPage,
-      savedWorkflows
+      savedWorkflows,
     }, testInfo) => {
       const expectedSelection = [
         { name: 'A1', selected: true },
         { name: 'A2', selected: false },
         { name: 'B1', selected: false },
-        { name: 'B2', selected: true }
+        { name: 'B2', selected: true },
       ]
       test.setTimeout(60_000)
       await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', true)
@@ -33,16 +33,16 @@ test.describe(
         .poll(() =>
           comfyPage.page.evaluate(() => ({
             extension: window.app!.extensions.some(
-              ({ name }) => name === 'rgthree.ImageComparer'
+              ({ name }) => name === 'rgthree.ImageComparer',
             ),
             widget: window.LiteGraph!.createNode('Image Comparer (rgthree)')
-              ?.widgets?.[0]?.name
-          }))
+              ?.widgets?.[0]?.name,
+          })),
         )
         .toEqual({ extension: true, widget: 'rgthree_comparer' })
       const nodeId = await comfyPage.page.evaluate(() => {
         const comparer = window.LiteGraph!.createNode(
-          'Image Comparer (rgthree)'
+          'Image Comparer (rgthree)',
         )!
         window.app!.graph.add(comparer)
         comparer.pos = [100, 100]
@@ -52,24 +52,24 @@ test.describe(
             {
               name: 'A1',
               selected: true,
-              url: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="red"/%3E%3C/svg%3E'
+              url: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="red"/%3E%3C/svg%3E',
             },
             {
               name: 'A2',
               selected: false,
-              url: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="green"/%3E%3C/svg%3E'
+              url: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="green"/%3E%3C/svg%3E',
             },
             {
               name: 'B1',
               selected: true,
-              url: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="blue"/%3E%3C/svg%3E'
+              url: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="blue"/%3E%3C/svg%3E',
             },
             {
               name: 'B2',
               selected: false,
-              url: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="yellow"/%3E%3C/svg%3E'
-            }
-          ]
+              url: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="yellow"/%3E%3C/svg%3E',
+            },
+          ],
         }
         window.app!.canvas.centerOnNode(comparer)
         comparer.setDirtyCanvas(true, true)
@@ -82,7 +82,7 @@ test.describe(
         .poll(() =>
           comfyPage.page.evaluate((id) => {
             const node = window.app!.graph.nodes.find(
-              (candidate) => String(candidate.id) === id
+              (candidate) => String(candidate.id) === id,
             )!
             const widget = node.widgets![0]
             if (
@@ -93,18 +93,18 @@ test.describe(
               throw new Error('rgthree comparer hit areas are unavailable')
             return {
               hitAreaNames: Object.keys(widget.hitAreas),
-              imagesReady: node.imgs?.every((image) => image.complete)
+              imagesReady: node.imgs?.every((image) => image.complete),
             }
-          }, nodeId)
+          }, nodeId),
         )
         .toEqual({
           hitAreaNames: ['A1', 'A2', 'B1', 'B2'],
-          imagesReady: true
+          imagesReady: true,
         })
 
       const b2 = await comfyPage.page.evaluate((id) => {
         const node = window.app!.graph.nodes.find(
-          (candidate) => String(candidate.id) === id
+          (candidate) => String(candidate.id) === id,
         )!
         const widget = node.widgets![0]
         const hitAreas = Reflect.get(widget, 'hitAreas')
@@ -120,13 +120,13 @@ test.describe(
         return [x, y, width, height]
       }, nodeId)
       await canvas.click({
-        position: { x: b2[0] + b2[2] / 2, y: b2[1] + b2[3] / 2 }
+        position: { x: b2[0] + b2[2] / 2, y: b2[1] + b2[3] / 2 },
       })
 
       const selection = () =>
         comfyPage.page.evaluate((id) => {
           const node = window.app!.graph.nodes.find(
-            (candidate) => String(candidate.id) === id
+            (candidate) => String(candidate.id) === id,
           )!
           const value = node.widgets![0].value
           if (
@@ -157,12 +157,12 @@ test.describe(
       await comfyPage.nextFrame()
 
       const beforeReload = testInfo.outputPath(
-        'rgthree-custom-draw-selected.png'
+        'rgthree-custom-draw-selected.png',
       )
       await canvas.screenshot({ path: beforeReload })
       await testInfo.attach('rgthree custom draw after pointer selection', {
         path: beforeReload,
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await comfyPage.menu.topbar.saveWorkflow(workflowName)
@@ -185,7 +185,7 @@ test.describe(
               0,
               0,
               canvas.width,
-              canvas.height
+              canvas.height,
             ).data
             let red = 0
             for (let index = 0; index < pixels.length; index += 4) {
@@ -197,20 +197,20 @@ test.describe(
                 red++
             }
             return red
-          })
+          }),
         )
         .toBeGreaterThan(100)
       await reloadedCanvas.hover({ position: { x: 315, y: 150 } })
       await comfyPage.nextFrame()
       const afterReload = testInfo.outputPath(
-        'rgthree-custom-draw-reloaded.png'
+        'rgthree-custom-draw-reloaded.png',
       )
       await reloadedCanvas.screenshot({ path: afterReload })
       await testInfo.attach('rgthree custom draw after full reload', {
         path: afterReload,
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
       await expect(comfyPage.toast.toastErrors).toHaveCount(0)
     })
-  }
+  },
 )

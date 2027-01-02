@@ -1,9 +1,8 @@
-import { z } from 'zod'
-
-import { openWorkflowFromSidebar } from '@e2e/fixtures/utils/builderTestUtils'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { packPersistenceTest } from '@e2e/fixtures/customNode/packPersistenceFixture'
+import { openWorkflowFromSidebar } from '@e2e/fixtures/utils/builderTestUtils'
 import { hasInstalledPack } from '@e2e/fixtures/utils/customNodeSuite'
+import { z } from 'zod'
 
 const test = packPersistenceTest.extend({
   comfyPage: async ({ comfyPage }, use) => {
@@ -12,14 +11,14 @@ const test = packPersistenceTest.extend({
     expect(response.ok()).toBe(true)
     const config = z
       .object({
-        features: z.object({ show_alerts_for_corrupt_workflows: z.boolean() })
+        features: z.object({ show_alerts_for_corrupt_workflows: z.boolean() }),
       })
       .parse(await response.json())
     const key = 'features.show_alerts_for_corrupt_workflows'
 
     try {
       const enabled = await comfyPage.request.post(configUrl, {
-        multipart: { json: JSON.stringify({ [key]: true }) }
+        multipart: { json: JSON.stringify({ [key]: true }) },
       })
       expect(enabled.ok()).toBe(true)
       expect(await enabled.json()).toEqual({ status: 'ok' })
@@ -29,14 +28,14 @@ const test = packPersistenceTest.extend({
       const restored = await comfyPage.request.post(configUrl, {
         multipart: {
           json: JSON.stringify({
-            [key]: config.features.show_alerts_for_corrupt_workflows
-          })
-        }
+            [key]: config.features.show_alerts_for_corrupt_workflows,
+          }),
+        },
       })
       expect(restored.ok()).toBe(true)
       expect(await restored.json()).toEqual({ status: 'ok' })
     }
-  }
+  },
 })
 
 test.describe(
@@ -55,7 +54,7 @@ test.describe(
           test.slow()
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
-            vueNodesEnabled
+            vueNodesEnabled,
           )
           await comfyPage.workflow.setupWorkflowsDirectory({})
           await comfyPage.workflow.reloadAndWaitForApp()
@@ -64,11 +63,13 @@ test.describe(
 
           const registration = await comfyPage.page.evaluate(() => ({
             context: Boolean(
-              window.LiteGraph!.registered_node_types['Context (rgthree)']
+              window.LiteGraph!.registered_node_types['Context (rgthree)'],
             ),
             contextMerge: Boolean(
-              window.LiteGraph!.registered_node_types['Context Merge (rgthree)']
-            )
+              window.LiteGraph!.registered_node_types[
+                'Context Merge (rgthree)'
+              ],
+            ),
           }))
           expect(registration).toEqual({ context: true, contextMerge: true })
 
@@ -76,7 +77,7 @@ test.describe(
             const graph = window.app!.graph
             const source = window.LiteGraph!.createNode('Context (rgthree)')!
             const target = window.LiteGraph!.createNode(
-              'Context Merge (rgthree)'
+              'Context Merge (rgthree)',
             )!
             graph.add(source)
             graph.add(target)
@@ -102,24 +103,24 @@ test.describe(
               outputPosition.x,
               outputPosition.y,
               {
-                button: 'right'
-              }
+                button: 'right',
+              },
             )
           }
           await expect(
             comfyPage.contextMenu.litegraphContextMenu.getByText(
               'Disconnect Links',
-              { exact: true }
-            )
+              { exact: true },
+            ),
           )
             .toBeVisible()
             .catch((error: unknown) => {
               expect(error).toMatchObject({
-                matcherResult: { name: 'toBeVisible', pass: false }
+                matcherResult: { name: 'toBeVisible', pass: false },
               })
               test.fail(
                 vueNodesEnabled,
-                'Vue Nodes opens the node menu instead of the rgthree output-slot menu'
+                'Vue Nodes opens the node menu instead of the rgthree output-slot menu',
               )
               throw error
             })
@@ -137,27 +138,27 @@ test.describe(
               comfyPage.page.evaluate((ids) => {
                 const graph = window.app!.graph
                 const source = graph.nodes.find(
-                  (node) => String(node.id) === ids.sourceId
+                  (node) => String(node.id) === ids.sourceId,
                 )
                 const target = graph.nodes.find(
-                  (node) => String(node.id) === ids.targetId
+                  (node) => String(node.id) === ids.targetId,
                 )
                 return {
                   sourceId: source && String(source.id),
                   targetId: target && String(target.id),
                   links: graph.links.size,
                   sourceLinks: source?.outputs[0]?.links?.length ?? 0,
-                  targetLink: target?.inputs[0]?.link ?? null
+                  targetLink: target?.inputs[0]?.link ?? null,
                 }
-              }, nodes)
+              }, nodes),
             )
             .toEqual({
               ...nodes,
               links: 0,
               sourceLinks: 0,
-              targetLink: null
+              targetLink: null,
             })
-        }
+        },
       )
 
       test(
@@ -167,18 +168,18 @@ test.describe(
           test.slow()
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
-            vueNodesEnabled
+            vueNodesEnabled,
           )
           await comfyPage.workflow.setupWorkflowsDirectory({})
           await comfyPage.workflow.loadWorkflow('links/rgthree_corrupt_link')
 
           const corruptLinkAlert = comfyPage.page.getByText(
             "The workflow you've loaded has corrupt linking data that may be able to be fixed.",
-            { exact: true }
+            { exact: true },
           )
           const fixInPlace = comfyPage.page.getByRole('link', {
             name: 'Fix in place',
-            exact: true
+            exact: true,
           })
           await expect(corruptLinkAlert).toBeVisible()
           await expect(fixInPlace).toBeVisible()
@@ -201,10 +202,10 @@ test.describe(
                     String(link.target_id),
                     window.app!.graph.getNodeById(link.target_id)?.inputs[
                       link.target_slot
-                    ]?.name
-                  ])
+                    ]?.name,
+                  ]),
                 }
-              })
+              }),
             )
             .toEqual({ rendered: true, tuples: [['5', 0, '4', 'steps']] })
 
@@ -227,14 +228,14 @@ test.describe(
                     String(link.target_id),
                     window.app!.graph.getNodeById(link.target_id)?.inputs[
                       link.target_slot
-                    ]?.name
-                  ])
+                    ]?.name,
+                  ]),
                 }
-              })
+              }),
             )
             .toEqual({ rendered: true, tuples: [['5', 0, '4', 'steps']] })
-        }
+        },
       )
     }
-  }
+  },
 )

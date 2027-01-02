@@ -20,7 +20,7 @@ test.describe(
           test.slow()
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
-            vueNodesEnabled
+            vueNodesEnabled,
           )
           await comfyPage.workflow.reloadAndWaitForApp()
           await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
@@ -40,7 +40,7 @@ test.describe(
               await comfyPage.vueNodes.selectComboOption(
                 'Image Transform KJ',
                 name.replace('keep_proportion.', ''),
-                value
+                value,
               )
               return
             }
@@ -53,7 +53,7 @@ test.describe(
             if (vueNodesEnabled) {
               const widget = comfyPage.vueNodes.getWidgetRowByLabel(
                 'Image Transform KJ',
-                name.replace('keep_proportion.', '')
+                name.replace('keep_proportion.', ''),
               )
               const { input } =
                 comfyPage.vueNodes.getInputNumberControls(widget)
@@ -68,12 +68,12 @@ test.describe(
           const dependentState = () =>
             comfyPage.page.evaluate((id) => {
               const mounted = window.app!.graph.nodes.find(
-                (candidate) => String(candidate.id) === id
+                (candidate) => String(candidate.id) === id,
               )
               if (!mounted) throw new Error(`Node ${id} is not mounted`)
               return mounted
                 .widgets!.filter(({ name }) =>
-                  name.startsWith('keep_proportion.')
+                  name.startsWith('keep_proportion.'),
                 )
                 .map(({ name, value }) => ({ name, value }))
             }, nodeId)
@@ -86,7 +86,7 @@ test.describe(
             .toEqual([
               'keep_proportion.edge_mode',
               'keep_proportion.pad_x',
-              'keep_proportion.pad_y'
+              'keep_proportion.pad_y',
             ])
           await selectCombo('keep_proportion.edge_mode', 'mirror')
           await fillNumber('keep_proportion.pad_x', 0.23)
@@ -97,7 +97,7 @@ test.describe(
             .poll(dependentRoster)
             .toEqual([
               'keep_proportion.width_mult',
-              'keep_proportion.height_mult'
+              'keep_proportion.height_mult',
             ])
           await fillNumber('keep_proportion.width_mult', 1.7)
           await fillNumber('keep_proportion.height_mult', 0.65)
@@ -106,15 +106,15 @@ test.describe(
           await expect.poll(dependentState).toEqual([
             { name: 'keep_proportion.edge_mode', value: 'mirror' },
             { name: 'keep_proportion.pad_x', value: 0.23 },
-            { name: 'keep_proportion.pad_y', value: 0.81 }
+            { name: 'keep_proportion.pad_y', value: 0.81 },
           ])
 
           await selectCombo('keep_proportion', 'multiplier')
           await expect.poll(dependentState).toEqual([
             { name: 'keep_proportion.width_mult', value: 1.7 },
-            { name: 'keep_proportion.height_mult', value: 0.65 }
+            { name: 'keep_proportion.height_mult', value: 0.65 },
           ])
-        }
+        },
       )
-  }
+  },
 )

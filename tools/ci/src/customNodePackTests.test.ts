@@ -10,7 +10,7 @@ describe('packSpecTestCount', () => {
     { pack: 'ComfyUI-Easy-Use', expected: 2 },
     { pack: 'ComfyUI-PromptChain', expected: 1 },
     { pack: 'ComfyUI-Prompt-Combinator', expected: 1 },
-    { pack: 'rgthree-comfy', expected: 13 }
+    { pack: 'rgthree-comfy', expected: 13 },
   ])('counts $pack pack specs', ({ pack, expected }) => {
     expect(packSpecTestCount([{ pack }])).toBe(expected)
   })
@@ -25,8 +25,8 @@ describe('packSpecTestCount', () => {
         { pack: 'comfyui-videohelpersuite' },
         { pack: 'comfyui-easy-use' },
         { pack: 'comfyui-promptchain' },
-        { pack: 'RGTHREE-COMFY' }
-      ])
+        { pack: 'RGTHREE-COMFY' },
+      ]),
     ).toBe(26)
   })
 })

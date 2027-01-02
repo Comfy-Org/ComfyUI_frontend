@@ -1,12 +1,11 @@
 import { readFile } from 'node:fs/promises'
 
-import type { Response } from '@playwright/test'
-
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { packPersistenceTest as test } from '@e2e/fixtures/customNode/packPersistenceFixture'
 import { openWorkflowFromSidebar } from '@e2e/fixtures/utils/builderTestUtils'
 import { hasInstalledPack } from '@e2e/fixtures/utils/customNodeSuite'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import type { Response } from '@playwright/test'
 
 test.describe(
   'actual custom-pack persistence @custom-nodes',
@@ -27,7 +26,7 @@ test.describe(
           const video = window.LiteGraph!.createNode('VHS_VideoCombine')!
           graph.add(video)
           const format = video.widgets!.find(
-            (widget) => widget.name === 'format'
+            (widget) => widget.name === 'format',
           )!
           format.value = 'video/h264-mp4'
           format.callback?.('video/h264-mp4')
@@ -36,7 +35,7 @@ test.describe(
         })
 
         expect(before.names).toEqual(
-          expect.arrayContaining(['format', 'pix_fmt', 'crf', 'save_metadata'])
+          expect.arrayContaining(['format', 'pix_fmt', 'crf', 'save_metadata']),
         )
         await comfyPage.page.evaluate((workflow) => {
           window.app!.graph.configure(workflow)
@@ -49,29 +48,29 @@ test.describe(
                 window
                   .app!.graph.getNodeById(nodeId)!
                   .widgets!.map((widget) => widget.name),
-              before.nodeId
-            )
+              before.nodeId,
+            ),
           )
           .toEqual(before.names)
-      }
+      },
     )
 
     for (const renderer of [
       { name: 'legacy', tags: [] },
-      { name: 'Vue', tags: ['@vue-nodes'] }
+      { name: 'Vue', tags: ['@vue-nodes'] },
     ]) {
       test(
         `VHS uploads and combines a real video with format controls (${renderer.name} renderer)`,
         { tag: renderer.tags },
         async (
           { comfyFiles, comfyPage, packPersistence, savedWorkflows },
-          testInfo
+          testInfo,
         ) => {
           test.slow()
           const useVueNodes = renderer.name === 'Vue'
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
-            useVueNodes
+            useVueNodes,
           )
           await comfyPage.workflow.setupWorkflowsDirectory({})
           await comfyPage.workflow.reloadAndWaitForApp()
@@ -104,7 +103,7 @@ test.describe(
           })
           comfyFiles.deleteAfterTest({
             filename: videoName,
-            type: 'input'
+            type: 'input',
           })
           const upload = await comfyPage.request.post(
             `${comfyPage.apiUrl}/upload/image`,
@@ -113,35 +112,35 @@ test.describe(
                 image: {
                   name: videoName,
                   mimeType: 'video/mp4',
-                  buffer: await readFile(assetPath('vhs_video_with_audio.mp4'))
+                  buffer: await readFile(assetPath('vhs_video_with_audio.mp4')),
                 },
                 type: 'input',
-                overwrite: 'true'
-              }
-            }
+                overwrite: 'true',
+              },
+            },
           )
           expect(
             upload.ok(),
-            `VHS fixture upload failed (${upload.status()}): ${await upload.text()}`
+            `VHS fixture upload failed (${upload.status()}): ${await upload.text()}`,
           ).toBe(true)
           await comfyPage.page.evaluate(
             ({ loadId, videoName }) => {
               const load = window.app!.graph.nodes.find(
-                (node) => String(node.id) === loadId
+                (node) => String(node.id) === loadId,
               )!
               const video = load.widgets!.find(
-                (widget) => widget.name === 'video'
+                (widget) => widget.name === 'video',
               )!
               if (!Array.isArray(video.options.values)) {
                 throw new Error(
-                  'VHS video widget options.values is not an array'
+                  'VHS video widget options.values is not an array',
                 )
               }
               video.options.values = [...video.options.values, videoName]
               video.value = videoName
               video.callback?.(videoName)
             },
-            { loadId: ids.load, videoName }
+            { loadId: ids.load, videoName },
           )
           await expect
             .poll(() =>
@@ -150,8 +149,8 @@ test.describe(
                   window
                     .app!.graph.nodes.find((node) => String(node.id) === loadId)
                     ?.widgets?.find((widget) => widget.name === 'video')?.value,
-                ids.load
-              )
+                ids.load,
+              ),
             )
             .toBe(videoName)
 
@@ -160,13 +159,13 @@ test.describe(
               await comfyPage.vueNodes.selectComboOption(
                 'Video Combine 🎥🅥🅗🅢',
                 'format',
-                value
+                value,
               )
               return
             }
 
             const combineNode = await comfyPage.nodeOps.getNodeRefById(
-              ids.combine
+              ids.combine,
             )
             await (await combineNode.getWidgetByName('format')).click()
             await comfyPage.contextMenu.clickLitegraphMenuItem(value)
@@ -180,7 +179,7 @@ test.describe(
                   document.querySelector<HTMLCanvasElement>('#graph-canvas')!
                 const context = canvas.getContext('2d')!
                 const node = window.app!.graph.nodes.find(
-                  (candidate) => String(candidate.id) === combineId
+                  (candidate) => String(candidate.id) === combineId,
                 )!
                 const original = CanvasRenderingContext2D.prototype.fillText
                 const crops: {
@@ -193,7 +192,7 @@ test.describe(
                   new Promise<void>((resolve) => {
                     node.setDirtyCanvas(true, true)
                     requestAnimationFrame(() =>
-                      requestAnimationFrame(() => resolve())
+                      requestAnimationFrame(() => resolve()),
                     )
                   })
 
@@ -202,7 +201,7 @@ test.describe(
                     text,
                     x,
                     y,
-                    maxWidth
+                    maxWidth,
                   ) {
                     if (this.canvas === canvas && text === label) {
                       const metrics = this.measureText(text)
@@ -218,13 +217,13 @@ test.describe(
                         y: Math.max(0, Math.floor(baseline - ascent)),
                         width: Math.min(
                           canvas.width - Math.max(0, Math.floor(left)),
-                          Math.ceil(metrics.width * transform.a + 8)
+                          Math.ceil(metrics.width * transform.a + 8),
                         ),
                         height: Math.min(
                           canvas.height -
                             Math.max(0, Math.floor(baseline - ascent)),
-                          Math.ceil(ascent + descent)
-                        )
+                          Math.ceil(ascent + descent),
+                        ),
                       })
                     }
                     if (maxWidth === undefined) original.call(this, text, x, y)
@@ -243,7 +242,7 @@ test.describe(
                   targetCrop.x,
                   targetCrop.y,
                   targetCrop.width,
-                  targetCrop.height
+                  targetCrop.height,
                 )
                 let drawCalls = 0
                 try {
@@ -251,7 +250,7 @@ test.describe(
                     text,
                     x,
                     y,
-                    maxWidth
+                    maxWidth,
                   ) {
                     if (this.canvas === canvas && text === label) {
                       drawCalls++
@@ -265,17 +264,17 @@ test.describe(
                     targetCrop.x,
                     targetCrop.y,
                     targetCrop.width,
-                    targetCrop.height
+                    targetCrop.height,
                   )
                   let changedPixels = 0
                   for (let index = 0; index < visible.data.length; index += 4) {
                     const difference =
                       Math.abs(visible.data[index] - suppressed.data[index]) +
                       Math.abs(
-                        visible.data[index + 1] - suppressed.data[index + 1]
+                        visible.data[index + 1] - suppressed.data[index + 1],
                       ) +
                       Math.abs(
-                        visible.data[index + 2] - suppressed.data[index + 2]
+                        visible.data[index + 2] - suppressed.data[index + 2],
                       )
                     if (difference >= 24) changedPixels++
                   }
@@ -285,27 +284,27 @@ test.describe(
                   await paint()
                 }
               },
-              { combineId: ids.combine, label }
+              { combineId: ids.combine, label },
             )
 
           const attachLegacyControls = async (name: string) => {
             const clip = await comfyPage.page.evaluate((combineId) => {
               const node = window.app!.graph.nodes.find(
-                (candidate) => String(candidate.id) === combineId
+                (candidate) => String(candidate.id) === combineId,
               )!
               const topLeft = window.app!.canvasPosToClientPos([
                 node.pos[0],
-                node.pos[1] + window.LiteGraph!['NODE_TITLE_HEIGHT']
+                node.pos[1] + window.LiteGraph!['NODE_TITLE_HEIGHT'],
               ])
               const bottomRight = window.app!.canvasPosToClientPos([
                 node.pos[0] + node.size[0],
-                node.pos[1] + node.size[1]
+                node.pos[1] + node.size[1],
               ])
               return {
                 x: topLeft[0],
                 y: topLeft[1],
                 width: bottomRight[0] - topLeft[0],
-                height: bottomRight[1] - topLeft[1]
+                height: bottomRight[1] - topLeft[1],
               }
             }, ids.combine)
             const path = testInfo.outputPath(`${name}.png`)
@@ -316,7 +315,7 @@ test.describe(
           const controls = () =>
             comfyPage.page.evaluate((combineId) => {
               const node = window.app!.graph.nodes.find(
-                (candidate) => String(candidate.id) === combineId
+                (candidate) => String(candidate.id) === combineId,
               )!
               return node.widgets!.map((widget) => widget.label ?? widget.name)
             }, ids.combine)
@@ -325,7 +324,7 @@ test.describe(
           await expect
             .poll(controls)
             .toEqual(
-              expect.arrayContaining(['pix_fmt', 'crf', 'save_metadata'])
+              expect.arrayContaining(['pix_fmt', 'crf', 'save_metadata']),
             )
           if (useVueNodes) {
             const node = comfyPage.vueNodes.getNodeLocator(ids.combine)
@@ -357,18 +356,18 @@ test.describe(
                   (combineId) =>
                     window
                       .app!.graph.nodes.find(
-                        (candidate) => String(candidate.id) === combineId
+                        (candidate) => String(candidate.id) === combineId,
                       )
                       ?.widgets?.find((widget) => widget.name === 'format')
                       ?.value,
-                  ids.combine
-                )
+                  ids.combine,
+                ),
               )
               .toBe('image/gif')
           } else {
             await comfyPage.page.evaluate((combineId) => {
               const node = window.app!.graph.nodes.find(
-                (candidate) => String(candidate.id) === combineId
+                (candidate) => String(candidate.id) === combineId,
               )!
               window.app!.canvas.centerOnNode(node)
               node.setDirtyCanvas(true, true)
@@ -393,12 +392,12 @@ test.describe(
             {
               expectedNodeIds: [ids.combine],
               graphNodeIds: [ids.load, ids.combine],
-              timeoutMs: 30_000
-            }
+              timeoutMs: 30_000,
+            },
           )
           expect(result.outcome).toBe('PASS')
           expect(result.executedNodes).toEqual(
-            expect.arrayContaining([ids.load, ids.combine])
+            expect.arrayContaining([ids.load, ids.combine]),
           )
 
           const workflowName = `vhs-persistence-${crypto.randomUUID()}`
@@ -422,20 +421,20 @@ test.describe(
                       (node?.widgets ?? [])
                         .filter(
                           ({ name }) =>
-                            name === (id === load ? 'video' : 'format')
+                            name === (id === load ? 'video' : 'format'),
                         )
-                        .map(({ name, value }) => [name, value])
-                    )
+                        .map(({ name, value }) => [name, value]),
+                    ),
                   }
                 })
-              }, ids)
+              }, ids),
             )
             .toEqual([
               { type: 'VHS_LoadVideo', widgets: { video: videoName } },
               {
                 type: 'VHS_VideoCombine',
-                widgets: { format: 'video/h264-mp4' }
-              }
+                widgets: { format: 'video/h264-mp4' },
+              },
             ])
           const video = comfyPage.page.locator(`video[src*="${videoName}"]`)
           await expect(video).toHaveJSProperty('readyState', 4)
@@ -444,8 +443,8 @@ test.describe(
           expect(preview).toBeDefined()
           expect(preview!.ok()).toBe(true)
           expect(await preview!.finished()).toBeNull()
-        }
+        },
       )
     }
-  }
+  },
 )

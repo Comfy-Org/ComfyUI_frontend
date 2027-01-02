@@ -37,7 +37,7 @@ test.use({ initialSettings: customNodeSuiteSettings })
 test.beforeEach(async ({ comfyPage, context }) => {
   await context.route(
     'https://raw.githubusercontent.com/lllyasviel/Fooocus/main/sdxl_styles/samples/*.jpg',
-    (route) => route.fulfill({ path: assetPath('image32x32.webp') })
+    (route) => route.fulfill({ path: assetPath('image32x32.webp') }),
   )
   trackSubmittedPrompts(comfyPage.page)
 })
@@ -51,12 +51,12 @@ for (const entry of interactionProfileEntries) {
   }) => {
     test.setTimeout(entry.timeoutMs + 120_000)
     const registered = await comfyPage.page.evaluate(() =>
-      window.app!.extensions.map((extension) => extension.name)
+      window.app!.extensions.map((extension) => extension.name),
     )
     for (const name of expectedExtensionsFor(entry))
       expect(
         registered,
-        `${entry.pack}: frontend extension not loaded`
+        `${entry.pack}: frontend extension not loaded`,
       ).toContain(name)
     const defs = (await comfyPage.page.evaluate(() =>
       window.app!.api.getNodeDefs(),

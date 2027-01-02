@@ -2,7 +2,7 @@ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { packPersistenceTest as test } from '@e2e/fixtures/customNode/packPersistenceFixture'
 import {
   customNodeSuiteSettings,
-  hasInstalledPack
+  hasInstalledPack,
 } from '@e2e/fixtures/utils/customNodeSuite'
 
 test.use({ initialSettings: customNodeSuiteSettings })
@@ -20,15 +20,15 @@ test.describe(
           test.setTimeout(90_000)
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
-            vueNodesEnabled
+            vueNodesEnabled,
           )
           await comfyPage.nodeOps.clearGraph()
 
           await expect
             .poll(() =>
               comfyPage.page.evaluate(() =>
-                window.app!.extensions.map((extension) => extension.name)
-              )
+                window.app!.extensions.map((extension) => extension.name),
+              ),
             )
             .toContain('Comfy.Impack')
 
@@ -55,7 +55,7 @@ test.describe(
               first: String(first.id),
               second: String(second.id),
               list: String(list.id),
-              preview: String(preview.id)
+              preview: String(preview.id),
             }
           })
           await comfyPage.nextFrame()
@@ -71,10 +71,10 @@ test.describe(
               comfyPage.page.evaluate(
                 (id) =>
                   window.app!.graph.nodes.find(
-                    (node) => String(node.id) === id
+                    (node) => String(node.id) === id,
                   )!.inputs.length,
-                ids.list
-              )
+                ids.list,
+              ),
             )
             .toBe(2)
           await second.connectOutput(0, list, 1)
@@ -82,7 +82,7 @@ test.describe(
 
           const expectedLinks = [
             [ids.first, 0, ids.list, 0],
-            [ids.second, 0, ids.list, 1]
+            [ids.second, 0, ids.list, 1],
           ]
           const inputLinks = () => packPersistence.projectInputLinks(ids.list)
           await expect.poll(inputLinks).toEqual(expectedLinks)
@@ -110,13 +110,13 @@ test.describe(
                             String(path.origin_id),
                             path.origin_slot,
                             String(path.target_id),
-                            path.target_slot
-                          ]
+                            path.target_slot,
+                          ],
                         ]
-                      : []
+                      : [],
                   ),
-                ids.list
-              )
+                ids.list,
+              ),
             )
             .toEqual(expectedLinks)
 
@@ -124,8 +124,8 @@ test.describe(
             comfyPage.page,
             {
               expectedNodeIds: [ids.first, ids.second, ids.list, ids.preview],
-              timeoutMs: 60_000
-            }
+              timeoutMs: 60_000,
+            },
           )
           expect(result.outcome, result.clientError).toBe('PASS')
           expect(result.outputsByNode[ids.preview]).toBeDefined()
@@ -133,9 +133,9 @@ test.describe(
           await comfyPage.page.screenshot({ path: screenshotPath })
           await testInfo.attach('dynamic input output', {
             path: screenshotPath,
-            contentType: 'image/png'
+            contentType: 'image/png',
           })
-        }
+        },
       )
-  }
+  },
 )

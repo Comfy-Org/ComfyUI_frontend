@@ -1,9 +1,8 @@
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { packPersistenceTest as test } from '@e2e/fixtures/customNode/packPersistenceFixture'
 import { openWorkflowFromSidebar } from '@e2e/fixtures/utils/builderTestUtils'
 import { hasInstalledPack } from '@e2e/fixtures/utils/customNodeSuite'
-
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
 test.describe(
   'actual custom-pack persistence @custom-nodes',
@@ -17,7 +16,7 @@ test.describe(
 
     for (const renderer of [
       { name: 'legacy', tags: [] },
-      { name: 'Vue', tags: ['@vue-nodes'] }
+      { name: 'Vue', tags: ['@vue-nodes'] },
     ]) {
       test(
         `rgthree comparer receives two real backend images and retains them through a tab switch (${renderer.name} renderer)`,
@@ -27,7 +26,7 @@ test.describe(
           const useVueNodes = renderer.name === 'Vue'
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
-            useVueNodes
+            useVueNodes,
           )
           await comfyPage.workflow.setupWorkflowsDirectory({})
           await comfyPage.workflow.reloadAndWaitForApp()
@@ -39,32 +38,32 @@ test.describe(
             const response = await fetch('/api/extensions')
             const extensions: unknown = await response.json()
             const comparer = window.LiteGraph!.createNode(
-              'Image Comparer (rgthree)'
+              'Image Comparer (rgthree)',
             )
             return {
               comparerWidgetRegistered: Boolean(
                 comparer?.widgets?.some(
-                  (widget) => widget.name === 'rgthree_comparer'
-                )
+                  (widget) => widget.name === 'rgthree_comparer',
+                ),
               ),
               rgthreeExtensionServed:
                 Array.isArray(extensions) &&
                 extensions.some(
                   (extension) =>
                     typeof extension === 'string' &&
-                    extension.includes('/rgthree-comfy/image_comparer.js')
-                )
+                    extension.includes('/rgthree-comfy/image_comparer.js'),
+                ),
             }
           })
           expect(extensionSetup).toEqual({
             comparerWidgetRegistered: true,
-            rgthreeExtensionServed: true
+            rgthreeExtensionServed: true,
           })
 
           const workflowName = await comfyPage.page.evaluate(
             (renderer) =>
               `actual-rgthree-comparer-${renderer}-${crypto.randomUUID()}`,
-            renderer.name.toLowerCase()
+            renderer.name.toLowerCase(),
           )
           savedWorkflows.track(workflowName)
           const ids = await comfyPage.page.evaluate(() => {
@@ -72,7 +71,7 @@ test.describe(
             const first = window.LiteGraph!.createNode('EmptyImage')!
             const second = window.LiteGraph!.createNode('EmptyImage')!
             const comparer = window.LiteGraph!.createNode(
-              'Image Comparer (rgthree)'
+              'Image Comparer (rgthree)',
             )!
             first.widgets!.find((widget) => widget.name === 'color')!.value =
               0xff0000
@@ -92,9 +91,9 @@ test.describe(
               expectedIds: [
                 String(first.id),
                 String(second.id),
-                String(comparer.id)
+                String(comparer.id),
               ],
-              comparerId: String(comparer.id)
+              comparerId: String(comparer.id),
             }
           })
 
@@ -104,8 +103,8 @@ test.describe(
               {
                 expectedNodeIds: [ids.comparerId],
                 graphNodeIds: ids.expectedIds,
-                timeoutMs: 15_000
-              }
+                timeoutMs: 15_000,
+              },
             )
             expect(result.outcome).toBe('PASS')
           })
@@ -114,7 +113,7 @@ test.describe(
             comfyPage.page.evaluate((nodeId) => {
               const graph = window.app?.graph
               const node = graph?.nodes.find(
-                (candidate) => String(candidate.id) === nodeId
+                (candidate) => String(candidate.id) === nodeId,
               )
               if (!node) return undefined
               const value = node.widgets?.[0]?.value
@@ -122,7 +121,7 @@ test.describe(
                 complete: image.complete,
                 naturalHeight: image.naturalHeight,
                 naturalWidth: image.naturalWidth,
-                src: image.src
+                src: image.src,
               }))
               return { renderedImages, value }
             }, ids.comparerId)
@@ -132,20 +131,20 @@ test.describe(
               expect.objectContaining({
                 complete: true,
                 naturalHeight: 512,
-                naturalWidth: 512
+                naturalWidth: 512,
               }),
               expect.objectContaining({
                 complete: true,
                 naturalHeight: 512,
-                naturalWidth: 512
-              })
+                naturalWidth: 512,
+              }),
             ],
             value: {
               images: [
                 expect.objectContaining({ name: 'A', selected: true }),
-                expect.objectContaining({ name: 'B', selected: true })
-              ]
-            }
+                expect.objectContaining({ name: 'B', selected: true }),
+              ],
+            },
           }
 
           const initialState =
@@ -153,7 +152,7 @@ test.describe(
               await expect.poll(comparerState).toEqual(expectedComparison)
               const state = await comparerState()
               expect(state?.renderedImages?.[0].src).not.toBe(
-                state?.renderedImages?.[1].src
+                state?.renderedImages?.[1].src,
               )
               return state
             })
@@ -161,7 +160,7 @@ test.describe(
           const expectVisibleComparison = async (stage: string) => {
             await comfyPage.page.evaluate((nodeId) => {
               const node = window.app!.graph.nodes.find(
-                (candidate) => String(candidate.id) === nodeId
+                (candidate) => String(candidate.id) === nodeId,
               )!
               window.app!.canvas.centerOnNode(node)
               node.setDirtyCanvas(true, true)
@@ -172,7 +171,7 @@ test.describe(
               .getNodeLocator(ids.comparerId)
               .locator('canvas')
             const screenshotPath = testInfo.outputPath(
-              `rgthree-comparer-${renderer.name.toLowerCase()}-${stage}.png`
+              `rgthree-comparer-${renderer.name.toLowerCase()}-${stage}.png`,
             )
             let screenshot: Buffer
             if (useVueNodes) {
@@ -189,23 +188,23 @@ test.describe(
               await expect(vueCanvas).toBeHidden()
               const bounds = await comfyPage.page.evaluate((nodeId) => {
                 const node = window.app!.graph.nodes.find(
-                  (candidate) => String(candidate.id) === nodeId
+                  (candidate) => String(candidate.id) === nodeId,
                 )!
                 const [x, y] = window.app!.canvasPosToClientPos(node.pos)
                 const [right, bottom] = window.app!.canvasPosToClientPos([
                   node.pos[0] + node.size[0],
-                  node.pos[1] + node.size[1]
+                  node.pos[1] + node.size[1],
                 ])
                 return { x, y, width: right - x, height: bottom - y }
               }, ids.comparerId)
               await comfyPage.page.mouse.move(
                 bounds.x + bounds.width / 2,
-                bounds.y + bounds.height / 2
+                bounds.y + bounds.height / 2,
               )
               await comfyPage.nextFrame()
               screenshot = await comfyPage.page.screenshot({
                 clip: bounds,
-                path: screenshotPath
+                path: screenshotPath,
               })
             }
 
@@ -223,7 +222,7 @@ test.describe(
                   0,
                   0,
                   canvas.width,
-                  canvas.height
+                  canvas.height,
                 ).data
                 let red = 0
                 let blue = 0
@@ -233,14 +232,14 @@ test.describe(
                 }
                 return { blue, red }
               },
-              screenshot.toString('base64')
+              screenshot.toString('base64'),
             )
             expect(visiblePixels.red).toBeGreaterThan(1_000)
             expect(visiblePixels.blue).toBeGreaterThan(1_000)
 
             await testInfo.attach(`comparer ${renderer.name} ${stage}`, {
               path: screenshotPath,
-              contentType: 'image/png'
+              contentType: 'image/png',
             })
           }
           await expectVisibleComparison('queued')
@@ -260,22 +259,22 @@ test.describe(
               (request) =>
                 request.method() === 'POST' &&
                 request.url().includes('/userdata/') &&
-                request.url().includes(encodeURIComponent(workflowName))
+                request.url().includes(encodeURIComponent(workflowName)),
             ),
-            comfyPage.command.executeCommand('Comfy.SaveWorkflow')
+            comfyPage.command.executeCommand('Comfy.SaveWorkflow'),
           ])
           await comfyPage.workflow.waitForWorkflowIdle()
           const savedWorkflow = zComfyWorkflow.parse(saveRequest.postDataJSON())
           expect(savedWorkflow.nodes).toHaveLength(3)
           expect(
             savedWorkflow.nodes.find(
-              (node) => node.type === 'Image Comparer (rgthree)'
-            )?.widgets_values
+              (node) => node.type === 'Image Comparer (rgthree)',
+            )?.widgets_values,
           ).toEqual([
             [
               expect.objectContaining({ name: 'A', selected: true }),
-              expect.objectContaining({ name: 'B', selected: true })
-            ]
+              expect.objectContaining({ name: 'B', selected: true }),
+            ],
           ])
           await expect(comfyPage.toast.toastErrors).toHaveCount(0)
 
@@ -287,12 +286,12 @@ test.describe(
               .toEqual(expectedComparison)
             const reloadedState = await comparerState()
             expect(
-              reloadedState?.renderedImages?.map(({ src }) => src)
+              reloadedState?.renderedImages?.map(({ src }) => src),
             ).toEqual(initialState?.renderedImages?.map(({ src }) => src))
             await expectVisibleComparison('reloaded')
           })
-        }
+        },
       )
     }
-  }
+  },
 )

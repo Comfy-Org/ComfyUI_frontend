@@ -1,16 +1,15 @@
-import type { Page } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { LocalDesktopTarget } from '@e2e/fixtures/customNode/ComfyTarget'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import {
   drainBackendToIdle,
-  trackSubmittedPrompts
+  trackSubmittedPrompts,
 } from '@e2e/fixtures/utils/customNodeSuite'
+import type { Page } from '@playwright/test'
 
 export type LinkTuple = [string, number, string, number]
 
@@ -34,8 +33,8 @@ export class PackPersistenceHelper {
                 String(link.origin_id),
                 link.origin_slot,
                 String(link.target_id),
-                targetSlot
-              ]
+                targetSlot,
+              ],
             ]
           : []
       })
@@ -56,10 +55,10 @@ class SavedWorkflowCleanup {
     const userData = new UserDataHelper(
       this.comfyPage.request,
       this.comfyPage.id,
-      this.comfyPage.url
+      this.comfyPage.url,
     )
     await Promise.all(
-      [...this.names].map((name) => userData.delete(`workflows/${name}.json`))
+      [...this.names].map((name) => userData.delete(`workflows/${name}.json`)),
     )
   }
 }
@@ -75,7 +74,7 @@ export const packPersistenceTest = comfyPageFixture.extend<{
     } finally {
       expect(
         await drainBackendToIdle(comfyPage.page, 10_000),
-        'pack persistence left test-owned backend work running'
+        'pack persistence left test-owned backend work running',
       ).toBe(0)
     }
   },
@@ -83,5 +82,5 @@ export const packPersistenceTest = comfyPageFixture.extend<{
     const cleanup = new SavedWorkflowCleanup(comfyPage)
     await use(cleanup)
     await cleanup.teardown()
-  }
+  },
 })

@@ -11,7 +11,7 @@ test.describe(
 
     test.beforeEach(async ({ page }) => {
       await page.route('**/promptchain/onboarding/status', (route) =>
-        route.fulfill({ json: { onboarded: true } })
+        route.fulfill({ json: { onboarded: true } }),
       )
     })
 
@@ -34,10 +34,10 @@ test.describe(
           const makeNode = (
             title: string,
             promptValue: string,
-            modeValue: string
+            modeValue: string,
           ) => {
             const node = window.LiteGraph!.createNode(
-              'PromptChain_PromptChain'
+              'PromptChain_PromptChain',
             )!
             node.title = title
             graph.add(node)
@@ -51,20 +51,20 @@ test.describe(
           const children = [
             makeNode('Chain Alpha', 'SETUP alpha prompt', 'switch'),
             makeNode('Chain Beta', 'SETUP beta prompt', 'iterate'),
-            makeNode('Chain Gamma', 'SETUP gamma prompt', 'combine')
+            makeNode('Chain Gamma', 'SETUP gamma prompt', 'combine'),
           ]
           for (const child of children) {
             const targetSlot = root.inputs.findIndex(
-              (input) => input.name.includes('in_') && input.link == null
+              (input) => input.name.includes('in_') && input.link == null,
             )
             child.connect(0, root, targetSlot)
           }
           return {
             root: String(root.id),
             firstChainInputSlot: root.inputs.findIndex((input) =>
-              input.name.startsWith('inputs.in_')
+              input.name.startsWith('inputs.in_'),
             ),
-            children: children.map((node) => String(node.id))
+            children: children.map((node) => String(node.id)),
           }
         })
 
@@ -73,7 +73,7 @@ test.describe(
         const initialLinks = [
           [ids.children[0], 0, ids.root, ids.firstChainInputSlot],
           [ids.children[1], 0, ids.root, ids.firstChainInputSlot + 1],
-          [ids.children[2], 0, ids.root, ids.firstChainInputSlot + 2]
+          [ids.children[2], 0, ids.root, ids.firstChainInputSlot + 2],
         ]
         await expect.poll(inputLinks).toEqual(initialLinks)
 
@@ -101,7 +101,7 @@ test.describe(
         await expect.poll(inputLinks).toEqual([
           [ids.children[1], 0, ids.root, ids.firstChainInputSlot],
           [ids.children[2], 0, ids.root, ids.firstChainInputSlot + 1],
-          [ids.children[0], 0, ids.root, ids.firstChainInputSlot + 2]
+          [ids.children[0], 0, ids.root, ids.firstChainInputSlot + 2],
         ])
         await comfyPage.page.getByTitle('Close (Escape)').click()
 
@@ -112,7 +112,7 @@ test.describe(
         await expect.poll(inputLinks).toEqual([
           [ids.children[1], 0, ids.root, ids.firstChainInputSlot],
           [ids.children[2], 0, ids.root, ids.firstChainInputSlot + 1],
-          [ids.children[0], 0, ids.root, ids.firstChainInputSlot + 2]
+          [ids.children[0], 0, ids.root, ids.firstChainInputSlot + 2],
         ])
         await expect
           .poll(() =>
@@ -120,7 +120,7 @@ test.describe(
               (nodeIds) => {
                 return nodeIds.map((nodeId) => {
                   const node = window.app!.graph.nodes.find(
-                    (candidate) => String(candidate.id) === nodeId
+                    (candidate) => String(candidate.id) === nodeId,
                   )!
                   return {
                     title: node.title,
@@ -128,17 +128,17 @@ test.describe(
                     widgets: node
                       .widgets!.filter(
                         (widget) =>
-                          widget.name === 'prompt' || widget.name === 'mode'
+                          widget.name === 'prompt' || widget.name === 'mode',
                       )
                       .map((widget) => ({
                         name: widget.name,
-                        value: widget.value
-                      }))
+                        value: widget.value,
+                      })),
                   }
                 })
               },
-              [ids.root, ...ids.children]
-            )
+              [ids.root, ...ids.children],
+            ),
           )
           .toEqual([
             {
@@ -146,35 +146,35 @@ test.describe(
               type: 'PromptChain_PromptChain',
               widgets: [
                 { name: 'prompt', value: 'SETUP root prompt' },
-                { name: 'mode', value: 'combine' }
-              ]
+                { name: 'mode', value: 'combine' },
+              ],
             },
             {
               title: 'Prompt Chain',
               type: 'PromptChain_PromptChain',
               widgets: [
                 { name: 'prompt', value: 'SETUP alpha prompt' },
-                { name: 'mode', value: 'switch' }
-              ]
+                { name: 'mode', value: 'switch' },
+              ],
             },
             {
               title: 'Prompt Chain',
               type: 'PromptChain_PromptChain',
               widgets: [
                 { name: 'prompt', value: 'SETUP beta prompt' },
-                { name: 'mode', value: 'iterate' }
-              ]
+                { name: 'mode', value: 'iterate' },
+              ],
             },
             {
               title: 'Prompt Chain',
               type: 'PromptChain_PromptChain',
               widgets: [
                 { name: 'prompt', value: 'SETUP gamma prompt' },
-                { name: 'mode', value: 'combine' }
-              ]
-            }
+                { name: 'mode', value: 'combine' },
+              ],
+            },
           ])
-      }
+      },
     )
-  }
+  },
 )

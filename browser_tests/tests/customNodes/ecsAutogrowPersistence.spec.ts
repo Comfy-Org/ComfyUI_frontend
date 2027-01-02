@@ -16,7 +16,7 @@ test.describe(
 
     for (const renderer of [
       { name: 'legacy', tags: [] },
-      { name: 'Vue', tags: ['@vue-nodes'] }
+      { name: 'Vue', tags: ['@vue-nodes'] },
     ]) {
       test(
         `rgthree Context Merge retains three grown inputs and links after save and full reload (${renderer.name} renderer)`,
@@ -42,13 +42,13 @@ test.describe(
                   return source
                 })
                 const target = window.LiteGraph!.createNode(
-                  'Context Merge (rgthree)'
+                  'Context Merge (rgthree)',
                 )!
                 graph.add(target)
 
                 for (const source of sources) {
                   const nextInput = target.inputs.findIndex(
-                    (input) => input.link == null
+                    (input) => input.link == null,
                   )
                   source.connect(0, target, nextInput)
                 }
@@ -58,18 +58,18 @@ test.describe(
                     .filter((input) => input.link != null)
                     .map((input) => input.name),
                   sourceIds: sources.map((source) => String(source.id)),
-                  targetId: String(target.id)
+                  targetId: String(target.id),
                 }
               })
               await comfyPage.nextFrame()
               const tuples = await packPersistence.projectInputLinks(
-                graphState.targetId
+                graphState.targetId,
               )
 
               expect(graphState.inputNames).toEqual([
                 'ctx_01',
                 'ctx_02',
-                'ctx_03'
+                'ctx_03',
               ])
               expect(new Set(graphState.sourceIds).size).toBe(3)
               return { ...graphState, tuples }
@@ -80,8 +80,8 @@ test.describe(
               sourceId,
               0,
               expected.targetId,
-              targetSlot
-            ]
+              targetSlot,
+            ],
           )
 
           expect(expected.tuples).toEqual(expectedTuples)
@@ -91,7 +91,7 @@ test.describe(
               (response) =>
                 response.request().method() === 'POST' &&
                 response.url().includes('/userdata/') &&
-                response.url().includes(encodeURIComponent(workflowName))
+                response.url().includes(encodeURIComponent(workflowName)),
             )
             await comfyPage.menu.topbar.saveWorkflow(workflowName)
             expect((await saveResponsePromise).ok()).toBe(true)
@@ -106,7 +106,7 @@ test.describe(
                 graph: await comfyPage.page.evaluate((targetId) => {
                   const graph = window.app!.graph
                   const target = graph.nodes.find(
-                    (node) => String(node.id) === targetId
+                    (node) => String(node.id) === targetId,
                   )
                   if (!target) return undefined
                   return {
@@ -117,24 +117,24 @@ test.describe(
                       .filter((node) => node.type === 'Context (rgthree)')
                       .map((node) => String(node.id))
                       .sort(),
-                    targetType: target.type
+                    targetType: target.type,
                   }
                 }, expected.targetId),
                 tuples: await packPersistence.projectInputLinks(
-                  expected.targetId
-                )
+                  expected.targetId,
+                ),
               }))
               .toEqual({
                 graph: {
                   inputNames: expected.inputNames,
                   sourceNodes: [...expected.sourceIds].sort(),
-                  targetType: 'Context Merge (rgthree)'
+                  targetType: 'Context Merge (rgthree)',
                 },
-                tuples: expectedTuples
+                tuples: expectedTuples,
               })
           })
-        }
+        },
       )
     }
-  }
+  },
 )

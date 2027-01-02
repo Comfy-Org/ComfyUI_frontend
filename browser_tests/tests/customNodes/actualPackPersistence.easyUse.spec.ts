@@ -22,7 +22,7 @@ test.describe(
           test.slow()
           await comfyPage.settings.setSetting(
             'Comfy.VueNodes.Enabled',
-            vueNodesEnabled
+            vueNodesEnabled,
           )
           await comfyPage.workflow.setupWorkflowsDirectory({})
           await comfyPage.workflow.reloadAndWaitForApp()
@@ -54,7 +54,7 @@ test.describe(
             return {
               global: String(global.id),
               list: String(list.id),
-              seed: String(seed.id)
+              seed: String(seed.id),
             }
           })
 
@@ -65,19 +65,19 @@ test.describe(
             await comfyPage.vueNodes.selectComboOption(
               'EasyGlobalSeed',
               'action',
-              'decrement for each node'
+              'decrement for each node',
             )
           } else {
             const actionWidget = await globalNode.getWidgetByName('action')
             await actionWidget.click()
             await comfyPage.contextMenu.clickLitegraphMenuItem(
-              'decrement for each node'
+              'decrement for each node',
             )
             await comfyPage.contextMenu.waitForHidden()
           }
 
           const expectedLink = [
-            [ids.seed, 0, ids.list, 4]
+            [ids.seed, 0, ids.list, 4],
           ] satisfies LinkTuple[]
           const inputLinks = () => packPersistence.projectInputLinks(ids.list)
           const readState = () =>
@@ -85,33 +85,33 @@ test.describe(
               ({ globalId, listId, seedId }) => {
                 const nodes = window.app!.graph.nodes
                 const seed = nodes.find(
-                  (candidate) => String(candidate.id) === seedId
+                  (candidate) => String(candidate.id) === seedId,
                 )!
                 const list = nodes.find(
-                  (candidate) => String(candidate.id) === listId
+                  (candidate) => String(candidate.id) === listId,
                 )!
                 const global = nodes.find(
-                  (candidate) => String(candidate.id) === globalId
+                  (candidate) => String(candidate.id) === globalId,
                 )!
                 return {
                   global: {
                     type: global.type,
                     widgets: global.widgets!.map(({ name, value }) => ({
                       name,
-                      value
-                    }))
+                      value,
+                    })),
                   },
                   list: list
                     .widgets!.filter(({ name }) =>
-                      ['min_num', 'max_num', 'total'].includes(name)
+                      ['min_num', 'max_num', 'total'].includes(name),
                     )
                     .map(({ name, value }) => ({ name, value })),
                   seed: seed.widgets!.find(({ name }) => name === 'seed')!
                     .value,
-                  types: [seed.type, list.type]
+                  types: [seed.type, list.type],
                 }
               },
-              { globalId: ids.global, listId: ids.list, seedId: ids.seed }
+              { globalId: ids.global, listId: ids.list, seedId: ids.seed },
             )
           const expectedState = {
             global: {
@@ -120,16 +120,16 @@ test.describe(
                 { name: 'value', value: 0 },
                 { name: 'mode', value: true },
                 { name: 'action', value: 'decrement for each node' },
-                { name: 'last_seed', value: '' }
-              ]
+                { name: 'last_seed', value: '' },
+              ],
             },
             list: [
               { name: 'min_num', value: 37 },
               { name: 'max_num', value: 9_731 },
-              { name: 'total', value: 23 }
+              { name: 'total', value: 23 },
             ],
             seed: 812_345,
-            types: ['easy seed', 'easy seedList']
+            types: ['easy seed', 'easy seedList'],
           }
 
           await expect.poll(inputLinks).toEqual(expectedLink)
@@ -141,7 +141,7 @@ test.describe(
 
           await expect.poll(inputLinks).toEqual(expectedLink)
           await expect.poll(readState).toEqual(expectedState)
-        }
+        },
       )
-  }
+  },
 )
