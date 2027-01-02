@@ -3,7 +3,7 @@ import type { GlobalSetting } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, nextTick, ref } from 'vue'
+import { computed, effectScope, nextTick, ref } from 'vue'
 
 import type { AgentCredentialRail } from '@/platform/auth/agentAuth'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
@@ -761,11 +761,13 @@ describe('useAgentDockMount', () => {
             fromPartial<SubscriptionInfo>(subscription.value),
           ),
         })
-        useAgentDockMount()
+        const scope = effectScope()
+        scope.run(() => useAgentDockMount())
         return {
           consent: useAgentConsentStore(),
           store: useAgentPanelStore(),
           fetchStatusFresh,
+          scope,
         }
       }
 
@@ -789,6 +791,25 @@ describe('useAgentDockMount', () => {
 
           await vi.advanceTimersByTimeAsync(10_000)
           expect(fetchStatusFresh).toHaveBeenCalledTimes(3)
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('stops pending grant re-reads when the mounting scope is disposed', async () => {
+        vi.useFakeTimers()
+        try {
+          const { consent, store, fetchStatusFresh, scope } =
+            mountWithLateGrant(Number.POSITIVE_INFINITY)
+
+          consent.confirmedAcceptances += 1
+          await vi.advanceTimersByTimeAsync(0)
+          expect(fetchStatusFresh).toHaveBeenCalledOnce()
+
+          scope.stop()
+          await vi.advanceTimersByTimeAsync(20_000)
+          expect(fetchStatusFresh).toHaveBeenCalledOnce()
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
         } finally {
           vi.useRealTimers()
         }

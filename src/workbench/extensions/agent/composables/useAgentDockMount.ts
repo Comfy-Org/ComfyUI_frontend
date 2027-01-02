@@ -1,6 +1,6 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { Component, ComputedRef } from 'vue'
-import { computed, defineAsyncComponent, watch } from 'vue'
+import { computed, defineAsyncComponent, onScopeDispose, watch } from 'vue'
 
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
@@ -56,18 +56,61 @@ export function useAgentDockMount(): AgentDockMount {
     return fetchStatusFresh?.({ fresh: true }) ?? false
   }
 
-  const readAcceptanceBillingFresh = async (): Promise<boolean> => {
-    let adopted = await readBillingFresh()
-    for (const delayMs of ACCEPTANCE_GRANT_RETRY_DELAYS_MS) {
-      if (subscription.value?.agentHasFunds !== false) return adopted
-      await new Promise((resolve) => setTimeout(resolve, delayMs))
-      try {
-        adopted = (await readBillingFresh()) || adopted
-      } catch (error) {
-        reportBillingRefreshError(error)
-      }
+  let cancelGrantRetries: (() => void) | null = null
+  onScopeDispose(() => cancelGrantRetries?.())
+
+  // Runs after the initial read adopts, outside refreshBillingStatus's single
+  // read timeout. Bound to the acceptance's identity/type; ends (and settles the
+  // recheck) on a switch, dispose, funds arriving, or the schedule running out.
+  function startGrantRetries(
+    billingType: string,
+    identity: string,
+    settle: () => void,
+  ): void {
+    cancelGrantRetries?.()
+    let live = true
+    let index = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stopWatch = watch(
+      [billingIdentity, type, () => subscription.value?.agentHasFunds],
+      () => {
+        if (
+          billingIdentity.value !== identity ||
+          type.value !== billingType ||
+          subscription.value?.agentHasFunds !== false
+        )
+          end()
+      },
+      { flush: 'sync' },
+    )
+    function end(): void {
+      if (!live) return
+      live = false
+      clearTimeout(timer)
+      stopWatch()
+      if (cancelGrantRetries === end) cancelGrantRetries = null
+      settle()
     }
-    return adopted
+    function next(): void {
+      if (!live) return
+      if (
+        subscription.value?.agentHasFunds !== false ||
+        index >= ACCEPTANCE_GRANT_RETRY_DELAYS_MS.length
+      )
+        return end()
+      timer = setTimeout(async () => {
+        if (!live) return
+        try {
+          await readBillingFresh()
+        } catch (error) {
+          reportBillingRefreshError(error)
+        }
+        index++
+        next()
+      }, ACCEPTANCE_GRANT_RETRY_DELAYS_MS[index])
+    }
+    cancelGrantRetries = end
+    next()
   }
 
   watch(
@@ -76,6 +119,7 @@ export function useAgentDockMount(): AgentDockMount {
       if (!count || count <= agentPanelStore.billingRefreshedAcceptances) return
       agentPanelStore.billingRefreshedAcceptances = count
       const identity = billingIdentity.value
+      const billingType = type.value
       if (type.value === 'unknown') {
         void fetchStatus({ fresh: true }).catch(reportBillingRefreshError)
         return
@@ -94,7 +138,7 @@ export function useAgentDockMount(): AgentDockMount {
       }
       const read = agentPanelStore.refreshBillingStatus(
         acceptanceRefreshKey(type.value, identity, count),
-        readAcceptanceBillingFresh,
+        readBillingFresh,
         false,
         reportBillingRefreshError,
         settle,
@@ -107,7 +151,10 @@ export function useAgentDockMount(): AgentDockMount {
       )
       void read.then(
         (adopted) => {
-          if (adopted) settle()
+          if (!adopted) return
+          if (subscription.value?.agentHasFunds === false)
+            startGrantRetries(billingType, identity, settle)
+          else settle()
         },
         (error: unknown) => {
           reportBillingRefreshError(error)
