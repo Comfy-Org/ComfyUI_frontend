@@ -394,6 +394,9 @@ const cursors = {
 const linkBadgePresses = new WeakSet<CanvasPointerEvent>()
 const slotPresses = new WeakSet<CanvasPointerEvent>()
 
+const renameSlotAction = Symbol('renameSlot')
+const removeSlotAction = Symbol('removeSlot')
+
 const reportedKeyboardFailures = new WeakMap<LGraphNode, Set<string>>()
 
 function reportKeyboardCallbackFailure(
@@ -7934,7 +7937,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           )
 
         if (!_slot.nameLocked && !slot.input?.widget) {
-          menu_info.push({ content: 'Rename Slot', slot })
+          menu_info.push({
+            content: 'Rename Slot',
+            value: renameSlotAction,
+            slot,
+          })
         }
 
         if (_slot.removable) {
@@ -7942,7 +7949,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           menu_info.push(
             _slot.locked
               ? 'Cannot remove'
-              : { content: 'Remove Slot', slot, className: 'danger' },
+              : {
+                  content: 'Remove Slot',
+                  value: removeSlotAction,
+                  slot,
+                  className: 'danger',
+                },
           )
         }
 
@@ -8030,7 +8042,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       v: IContextMenuValue,
       options: IDialogOptions,
     ) {
-      if (v.content == 'Remove Slot') {
+      if (v.value === removeSlotAction) {
         if (!node?.graph) throw new NullGraphError()
 
         const info = v.slot
@@ -8047,7 +8059,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
         node.graph.afterChange()
         return
-      } else if (v.content == 'Rename Slot') {
+      } else if (v.value === renameSlotAction) {
         if (!node)
           throw new TypeError(
             '`node` was null when processing the context menu.',
