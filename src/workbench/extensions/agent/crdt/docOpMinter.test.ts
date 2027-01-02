@@ -74,6 +74,9 @@ import {
 } from './liveGraphApplier'
 import { mintWireOps } from './opEnvelope'
 import { promotedHostInputs } from './promotedHostInputs'
+import { clearRefusedWrites, holdsRefusedWrite } from './refusedPromotedWrites'
+
+vi.mock(import('./refusedPromotedWrites'), { spy: true })
 
 class TestSource extends LGraphNode {
   constructor() {
@@ -2930,6 +2933,73 @@ describe('attachDocOpMinter', () => {
     doc.destroy()
   })
 
+  async function refusePromotedEdit() {
+    const { host, doc } = seedPromotedHost(['first', 'second', 'extra'])
+    boundDoc = { identity: doc, caughtUp: true, integrated: true }
+    const widget = host.widgets[1]
+    const previous = widget.value
+    widget.value = 'pasted'
+    await afterFlush()
+    expect(minted).toEqual([])
+    const held = () =>
+      holdsRefusedWrite(host, 'text', previous, { normalized: false })
+    expect(held()).toBe(true)
+    return { held, widget, previous }
+  }
+
+  it('drops a refused edit after a document reset', async () => {
+    const { held } = await refusePromotedEdit()
+    boundDoc = { identity: {}, caughtUp: true, integrated: true }
+    expect(held()).toBe(false)
+  })
+
+  it('drops a refused edit when the canvas no longer shows it', async () => {
+    const { held, widget, previous } = await refusePromotedEdit()
+    widget.value = previous
+    expect(held()).toBe(false)
+  })
+
+  it('keeps the original baseline across a second refused edit', async () => {
+    const { held, widget } = await refusePromotedEdit()
+    widget.value = 'pasted again'
+    await afterFlush()
+    expect(held()).toBe(true)
+    expect(refusals).toHaveLength(2)
+  })
+
+  it('releases the holds it registered when the minter detaches', async () => {
+    await refusePromotedEdit()
+    vi.mocked(clearRefusedWrites).mockClear()
+    minter.detach()
+    expect(clearRefusedWrites).toHaveBeenCalledOnce()
+  })
+
+  it('does not toast again when a replayed edit is refused again', async () => {
+    const { held, previous } = await refusePromotedEdit()
+    const [host] = graph.nodes
+    expect(refusals).toHaveLength(1)
+    const real = docPromotedWidgets
+    let lookups = 0
+    docPromotedWidgets = (nodeId) => {
+      lookups++
+      return real(nodeId)
+    }
+    holdsRefusedWrite(host, 'text', previous, { normalized: true })
+    await afterFlush()
+    expect(lookups).toBeGreaterThan(0)
+    expect(refusals).toHaveLength(1)
+    expect(held()).toBe(true)
+  })
+
+  it('drops a refused edit after a newer unbound edit', async () => {
+    const { held, widget } = await refusePromotedEdit()
+    bound = false
+    widget.value = 'newer'
+    await afterFlush()
+    bound = true
+    expect(held()).toBe(false)
+  })
+
   it.for([
     { name: 'outnumbers', stored: ['first', 'second', 'extra'] },
     { name: 'undercounts', stored: ['only'] },
@@ -3869,6 +3939,23 @@ describe('attachDocOpMinter', () => {
       assert(write.op === 'set_widget')
       expect(write.value).toBe('second')
       expect(write.promoted?.host_widgets_values[1]).toBeUndefined()
+      doc.destroy()
+    })
+
+    it('mints nothing when the held edit is typed back to its starting value', async () => {
+      const { host, doc } = seedPromotedHost()
+      const original = host.widgets[1].value
+      mayWrite = false
+
+      host.widgets[1].value = 'changed'
+      await afterFlush()
+      host.widgets[1].value = original
+      await afterFlush()
+      mayWrite = true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+
+      expect(minted).toEqual([])
+      expect(refusals).toEqual([])
       doc.destroy()
     })
 

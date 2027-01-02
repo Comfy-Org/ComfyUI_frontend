@@ -86,6 +86,11 @@ import {
 } from './lifecycleTiming'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
+import {
+  clearRefusedWrites,
+  hasRefusedWrite,
+  replaceRefusedWrite,
+} from './refusedPromotedWrites'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 import { reportLostEdit } from './reportLostEdit'
 import {
@@ -879,6 +884,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   let grownSlotRetryTimer: ReturnType<typeof setTimeout> | null = null
   let flushScheduled = false
   let detached = false
+  // Events whose refusal already notified the user: a replay refused again stays
+  // silent so a persistent layout_drift cannot re-toast on every normalized frame.
+  const notifiedRefusals = new WeakSet<object>()
+  // A queued baseline-preserving copy notifies for the edit it copies.
+  const copiedFrom = new WeakMap<object, object>()
+  const refusalOwner = {}
 
   // A blank name can repeat, and a live index can be reused before the
   // host confirms the grow. Keep the key stable across both changes.
@@ -1737,13 +1748,89 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       })
       return
     }
+    const revertedToBaseline = trackRefusedWrite(
+      owner,
+      graph,
+      rootGraphId,
+      event,
+      routed,
+    )
     if ('reason' in routed) {
-      holdOrRefuseWidgetWrite(rootGraphId, event, routed, held)
+      holdOrRefuseWidgetWrite(
+        rootGraphId,
+        event,
+        routed,
+        held,
+        revertedToBaseline,
+      )
       return
     }
     if (refusedSharedInteriorWrite(routed, owner, event)) return
     rememberPendingWidgetValue(routed, event)
     schedule(scheduledWidgetOperation(routed, owner, rootGraphId, event))
+  }
+
+  function trackRefusedWrite(
+    owner: LGraphNode | null,
+    graph: LGraph,
+    rootGraphId: string,
+    event: IntentOf<'set_widget'>,
+    routed: GraphOperation | PromotedWriteRefusal,
+  ): boolean {
+    if (owner?.isSubgraphNode() && owner.graph?.isRootGraph) {
+      const reason = 'reason' in routed ? routed.reason : null
+      if (reason === 'layout_drift' || reason === 'doc_not_synced') {
+        if (reason === 'doc_not_synced' && !hasRefusedWrite(owner, event.name))
+          return false
+        return holdRefusedEdit(owner, graph, rootGraphId, event)
+      }
+      replaceRefusedWrite(owner, event.name)
+    }
+    return false
+  }
+
+  function holdRefusedEdit(
+    owner: LGraphNode,
+    graph: LGraph,
+    rootGraphId: string,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    const identity = deps.boundDoc?.()?.identity
+    const scoped = () =>
+      !detached &&
+      deps.isEnabled() &&
+      deps.isDocBound() &&
+      deps.boundDoc?.()?.identity === identity &&
+      deps.getGraph()?.rootGraph.id === graph.rootGraph.id &&
+      deps.boundRootGraphId() === rootGraphId &&
+      hostStillTakes(deps.getGraph(), event)
+    return replaceRefusedWrite(owner, event.name, {
+      previous: event.previous,
+      value: event.value,
+      owner: refusalOwner,
+      scoped,
+      active: () => scoped() && canvasStillHolds(deps.getGraph(), event),
+      replay: () => routeSetWidget(event, null),
+    })
+  }
+
+  function canvasStillHolds(
+    graph: LGraph | null,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    return !!graph && !canvasReplaced(graph, event)
+  }
+
+  function hostStillTakes(
+    graph: LGraph | null,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    const host = graph?.getNodeById(event.nodeId)
+    return (
+      !!host?.isSubgraphNode() &&
+      !!host.graph?.isRootGraph &&
+      host.inputs.some((slot) => slot.name === event.name)
+    )
   }
 
   function scheduledWidgetOperation(
@@ -1850,13 +1937,23 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     event: IntentOf<'set_widget'>,
     refusal: PromotedWriteRefusal,
     held: HeldPromotedWrite | null,
+    revertedToBaseline: boolean,
   ): void {
+    if (revertedToBaseline && refusal.reason === 'doc_not_synced') return
     const heldSince = held?.heldSince ?? performance.now()
     const mayWait =
       refusal.reason === 'doc_not_synced' &&
       performance.now() - heldSince < PROMOTED_WRITE_CATCH_UP_DEADLINE_MS
-    if (mayWait) holdPromotedWrite({ event, rootGraphId, heldSince })
-    else if (refusal.reason === 'doc_not_synced')
+    if (mayWait) {
+      // Keep the baseline from before the first held edit; back at it, nothing to send.
+      const effective =
+        held && held.event !== event
+          ? { ...event, previous: held.event.previous }
+          : event
+      if (isEqual(effective.previous, effective.value)) return
+      if (effective !== event) copiedFrom.set(effective, event)
+      holdPromotedWrite({ event: effective, rootGraphId, heldSince })
+    } else if (refusal.reason === 'doc_not_synced')
       giveUpUnsynced(rootGraphId, event)
     else refuseWidgetWrite(rootGraphId, event, refusal)
   }
@@ -1878,6 +1975,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     refusal: PromotedWriteRefusal,
   ): void {
     reportRefusal(rootGraphId, event, refusal)
+    const edit = copiedFrom.get(event) ?? event
+    if (notifiedRefusals.has(edit)) return
+    notifiedRefusals.add(edit)
     deps.onWidgetWriteRefused(event.nodeId, event.name)
   }
 
@@ -2704,6 +2804,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         ? findNodeInHierarchy(eventGraph, event.nodeId)
         : null
       if (!isValueWidgetWrite(owner, event)) return
+      if (owner) replaceRefusedWrite(owner, event.name)
     }
     if (eventRootGraphId === deps.boundRootGraphId())
       deps.onUnboundLocalIntent?.('dropped')
@@ -2799,6 +2900,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       pendingGrownSlots.clear()
       pendingWidgetValues.clear()
       heldPromotedWrites.clear()
+      clearRefusedWrites(refusalOwner)
       for (const { timer } of pendingRefusedRestores.values())
         clearTimeout(timer)
       pendingRefusedRestores.clear()
