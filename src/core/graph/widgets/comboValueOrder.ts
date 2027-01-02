@@ -33,3 +33,20 @@ function compareLowercase(a: string, b: string) {
   const right = b.toLocaleLowerCase()
   return left < right ? -1 : left > right ? 1 : 0
 }
+
+/** Splits a file path into its folders and filename, or `undefined` when it is not a nested file. */
+export function fileParts(value: string) {
+  return /[/\\][^/\\]+\.[a-z][a-z0-9]{0,15}$/i.test(value)
+    ? value.split(/[/\\]/).filter(Boolean)
+    : undefined
+}
+
+/** Whether `value` is a file inside `path` or one of its subfolders. */
+export function isInDirectory(value: string, path: readonly string[]) {
+  const parts = fileParts(value)
+  return (
+    parts !== undefined &&
+    path.length < parts.length &&
+    path.every((part, index) => parts[index] === part)
+  )
+}

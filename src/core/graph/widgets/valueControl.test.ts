@@ -246,6 +246,24 @@ describe('computeNextControlledValue (combo)', () => {
     ).toBe('foo2')
   })
 
+  it('steps within a folder in the order of the whole list', () => {
+    const settings = useSettingStore()
+    settings.settingValues['Comfy.VueNodes.Enabled'] = true
+    settings.settingValues['Comfy.VueNodes.CaseInsensitiveModelSort'] = true
+    const widget = makeComboWidget('sdxl/B.pt', [
+      'sdxl/B.pt',
+      'other/z.pt',
+      'sdxl/a.pt',
+      'sdxl/c.pt',
+    ])
+
+    expect(
+      computeNextControlledValue(widget, 'increment-wrap', {
+        directory: ['sdxl'],
+      }),
+    ).toBe('sdxl/a.pt')
+  })
+
   it('returns undefined when the filter eliminates all values', () => {
     const widget = makeComboWidget('a', ['a', 'b'])
     expect(
