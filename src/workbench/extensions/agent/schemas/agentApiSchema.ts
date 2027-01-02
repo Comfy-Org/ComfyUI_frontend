@@ -231,6 +231,9 @@ export const zAgentErrorCode = zGeneratedAgentError
   .pick({ code: true })
   .required()
 
+/** The class of the cause a local agent sends beside a 500's `code`. */
+export const zAgentErrorReason = z.object({ reason: z.string() })
+
 export const zLoopbackOnlyRefusal = zGeneratedAgentError
   .extend({
     error: z.string().trim().min(1),
