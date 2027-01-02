@@ -7,7 +7,6 @@ class FakeTrack {
   }
 }
 
-/** Installs a fake microphone. Call inside a test or `beforeEach`. */
 export function installFakeMicrophone() {
   const tracks: FakeTrack[] = []
   const recorders: FakeRecorder[] = []
@@ -60,7 +59,6 @@ export function installFakeMicrophone() {
     recorder: () => recorders[recorders.length - 1],
     recorderCount: () => recorders.length,
     isLive: () => tracks.some(({ live }) => live),
-    /** Keeps the permission prompt open until the returned function runs. */
     holdPrompt(): () => void {
       let answer = () => {}
       const held = new Promise<void>((resolve) => {
@@ -73,7 +71,6 @@ export function installFakeMicrophone() {
   }
 }
 
-/** Lets every already-settled promise chain finish. */
 export function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }

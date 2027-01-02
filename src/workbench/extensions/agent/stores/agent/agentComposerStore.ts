@@ -1353,7 +1353,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     }
 
     function applyTo(current: ComposerPrompt, text: string): ComposerPrompt {
-      // The offset means nothing once the text around it has changed.
       const point =
         current.text === capturedText
           ? captured.insertionPoint
@@ -1364,7 +1363,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       return insertDictatedText(current, text, point)
     }
 
-    /** `insertInEditor` runs only while the original draft is still on screen. */
     function insert(text: string, insertInEditor: () => boolean): void {
       const live = isLive()
       if (!activeCaptures.delete(captured)) return

@@ -124,13 +124,13 @@ describe('useVoiceInput', () => {
     expect(phase()).toBe('recording')
   })
 
-  it('aborts the upload when the composer goes away', async () => {
+  it('keeps an upload alive when the composer goes away', async () => {
     const { voice, speak, scope, clips } = setup()
     await speak()
     voice.finish()
     await settle()
     scope.stop()
-    expect(clips[0].signal.aborted).toBe(true)
+    expect(clips[0].signal.aborted).toBe(false)
   })
 
   it('cancels a recording when the user leaves the chat', async () => {

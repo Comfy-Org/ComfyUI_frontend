@@ -7,6 +7,7 @@ import {
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { AgentTranscription } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const voice = enMessages.agent.voice
 const TRANSCRIPTIONS = '**/api/agent/transcriptions'
@@ -26,7 +27,9 @@ test.describe('Agent composer voice input', { tag: '@cloud' }, () => {
         bytes: route.request().postDataBuffer()?.byteLength ?? 0,
       })
       await held
-      await route.fulfill(jsonRoute({ text: 'make the sky warmer' }))
+      await route.fulfill(
+        jsonRoute({ text: 'make the sky warmer' } satisfies AgentTranscription),
+      )
     })
     let sentMessages = 0
     page.on('request', (request) => {
@@ -60,7 +63,9 @@ test.describe('Agent composer voice input', { tag: '@cloud' }, () => {
     let uploads = 0
     await page.route(TRANSCRIPTIONS, async (route) => {
       uploads++
-      await route.fulfill(jsonRoute({ text: 'unwanted' }))
+      await route.fulfill(
+        jsonRoute({ text: 'unwanted' } satisfies AgentTranscription),
+      )
     })
     const agentPanel = await openVoicePanel(page)
     await agentPanel.root.getByRole('button', { name: voice.start }).click()

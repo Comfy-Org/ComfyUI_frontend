@@ -745,7 +745,6 @@ function captureInsertion(from?: number, to?: number) {
       if (!view || !insertions.delete(insertion)) return false
       const { doc, selection } = view.state
       const at = insertion.to
-      // A chip reads as a word, so dictated text is spaced away from it.
       const neighbor = (from: number, to: number) =>
         doc.textBetween(from, to, undefined, 'x')
       const spaced = spaceDictatedText(
@@ -759,6 +758,7 @@ function captureInsertion(from?: number, to?: number) {
           TextSelection.create(transaction.doc, at + spaced.length),
         )
       view.dispatch(closeHistory(transaction).scrollIntoView())
+      view.dispatch(closeHistory(view.state.tr))
       return true
     },
     cancel: () => insertions.delete(insertion),

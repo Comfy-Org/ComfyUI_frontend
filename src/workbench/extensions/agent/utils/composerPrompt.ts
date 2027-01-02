@@ -68,7 +68,6 @@ function wantsSpaceBetween(before: string, after: string): boolean {
   )
 }
 
-/** Separates dictated text from its neighbors the way the user would type it. */
 export function spaceDictatedText(
   before: string,
   text: string,

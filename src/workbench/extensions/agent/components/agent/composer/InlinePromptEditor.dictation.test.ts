@@ -1,4 +1,5 @@
-import { render } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref, shallowRef } from 'vue'
 
@@ -56,6 +57,17 @@ describe('InlinePromptEditor dictation', () => {
     expect(prompt.value.references).toEqual([
       expect.objectContaining({ id: 'w', textOffset: 4 }),
     ])
+  })
+
+  it('undoes a later correction without removing the dictation', async () => {
+    const { prompt, editor } = setup({ text: '', references: [] })
+    const user = userEvent.setup()
+    editor.captureInsertion().insertDictation('dictated')
+    editor.replaceText(8, 8, '!')
+    expect(prompt.value.text).toBe('dictated!')
+    screen.getByRole('textbox').focus()
+    await user.keyboard('{Control>}z{/Control}')
+    expect(prompt.value.text).toBe('dictated')
   })
 
   it('refuses once the place was given up', () => {

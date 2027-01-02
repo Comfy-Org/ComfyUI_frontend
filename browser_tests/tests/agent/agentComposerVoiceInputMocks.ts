@@ -2,7 +2,6 @@ import { bootAgentApp, mockAgentTurnApi } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import type { Page } from '@playwright/test'
 
-/** Replaces the microphone with a tone, so the browser's real recorder runs. */
 async function installToneMicrophone(
   page: Page,
   denied: boolean,

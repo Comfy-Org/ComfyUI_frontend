@@ -19,7 +19,6 @@ export interface PromptEditor {
     to?: number,
   ) => {
     insert: (reference: WorkflowReferenceMetadata) => void
-    /** False when the captured place no longer exists. */
     insertDictation: (text: string) => boolean
     cancel: () => void
   }

@@ -22,7 +22,6 @@ const elapsed = computed(() => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 })
 
-/** The button that had focus is gone in the next phase, so keep focus in the row. */
 function focusMainButton(): void {
   row.value
     ?.querySelector<HTMLButtonElement>(

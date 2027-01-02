@@ -6,7 +6,6 @@ export type VoiceInputFailure =
   | 'limited'
   | 'unavailable'
 
-/** `attempt` names the recording a phase belongs to, so late results from a superseded one are ignored. */
 export type VoiceInputState =
   | { phase: 'idle' }
   | { phase: 'requesting'; attempt: number }
@@ -18,10 +17,8 @@ export type VoiceInputEvent =
   | { type: 'started'; attempt: number }
   | { type: 'granted'; attempt: number; startedAt: number }
   | { type: 'stopped'; attempt: number }
-  /** The transcript arrived, the user canceled, or the chat was left. */
   | { type: 'released'; attempt: number }
   | { type: 'failed'; attempt: number; reason: VoiceInputFailure }
-  /** An attempt whose chat was left while it was transcribing has failed. */
   | { type: 'backgroundFailed'; reason: VoiceInputFailure }
   | { type: 'dismissed' }
 

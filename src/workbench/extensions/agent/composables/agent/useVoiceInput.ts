@@ -12,7 +12,6 @@ import {
 
 const MAX_RECORDING_MS = 120_000
 const MAX_CLIP_BYTES = 2 * 1024 * 1024
-/** Stops early enough that the last chunk and the container trailer still fit. */
 const STOP_RECORDING_BYTES = 1.8 * 1024 * 1024
 const CHUNK_MS = 1_000
 const AUDIO_BITS_PER_SECOND = 32_000
@@ -22,9 +21,7 @@ export type TranscriptionResult =
   | { ok: true; text: string }
   | { ok: false; reason: VoiceInputFailure }
 
-/** The place in a draft a transcript was spoken for. */
 interface VoiceInputTarget {
-  /** False once the composer shows a different chat's draft. */
   isLive: () => boolean
   insert: (text: string) => void
   release: () => void
@@ -42,6 +39,7 @@ interface Attempt {
   chunks: Blob[]
   stream?: MediaStream
   recorder?: MediaRecorder
+  recorded?: true
   stopTimer?: ReturnType<typeof setTimeout>
 }
 
@@ -51,7 +49,6 @@ function recorderType(): string | undefined {
 }
 
 export function isVoiceInputSupported(): boolean {
-  // The property is missing on insecure origins.
   return 'mediaDevices' in navigator && recorderType() !== undefined
 }
 
@@ -73,7 +70,6 @@ export function useVoiceInput({
   const state = ref<VoiceInputState>({ phase: 'idle' })
   const busy = computed(() => isVoiceInputBusy(state.value))
   const openAttempts = new Set<Attempt>()
-  /** The attempt the composer shows; one left behind by a chat switch is not. */
   let shown: Attempt | undefined
   let lastAttemptId = 0
 
@@ -142,7 +138,6 @@ export function useVoiceInput({
         if (!attempt.abort.signal.aborted)
           fail(attempt, 'microphone-unavailable')
       }
-      // Also fires by itself when the microphone is unplugged.
       recorder.onstop = () => {
         if (attempt.abort.signal.aborted) return
         finishAttempt(attempt)
@@ -177,7 +172,6 @@ export function useVoiceInput({
       if (!attempt.abort.signal.aborted) fail(attempt, microphoneFailure(error))
       return
     }
-    // The prompt can be answered after the user canceled or closed the panel.
     if (attempt.abort.signal.aborted) {
       stopTracks(stream)
       return
@@ -195,6 +189,7 @@ export function useVoiceInput({
   }
 
   function finishAttempt(attempt: Attempt): void {
+    attempt.recorded = true
     dispatch({ type: 'stopped', attempt: attempt.id })
     stopCapture(attempt)
   }
@@ -209,11 +204,6 @@ export function useVoiceInput({
     close(shown)
   }
 
-  /**
-   * Call when the composer may have moved to another draft. The microphone
-   * never follows the user into a different chat, but a clip already being
-   * transcribed still reaches the draft it was spoken into.
-   */
   function syncTarget(): void {
     if (!shown || shown.target.isLive()) return
     if (state.value.phase !== 'transcribing') {
@@ -225,7 +215,7 @@ export function useVoiceInput({
   }
 
   onScopeDispose(() => {
-    for (const attempt of openAttempts) close(attempt)
+    for (const attempt of openAttempts) if (!attempt.recorded) close(attempt)
   })
 
   return {

@@ -56,6 +56,7 @@ import type {
   AgentMessages,
   AgentRunModePreference,
   AgentThreadSummary,
+  AgentTranscription,
   AgentTurnReceipt,
   CloudWorkflowEntry,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -1594,7 +1595,7 @@ export function createAgentRestClient() {
   async function transcribeAudio(
     clip: Blob,
     signal: AbortSignal,
-  ): Promise<RequestResult<{ text: string }>> {
+  ): Promise<RequestResult<AgentTranscription>> {
     return requestOutcome(
       'transcribe_audio',
       '/agent/transcriptions',

@@ -285,7 +285,6 @@ watch(
   },
 )
 
-/** Canceling a recording wins over stopping the turn, so one press never does both. */
 function cancelVoiceOnEscape(event: KeyboardEvent): boolean {
   if (
     event.key !== 'Escape' ||
@@ -715,7 +714,6 @@ onMounted(() => {
   void skills.startFlagGate({ fetch: false })
   escapeOverrides.push(
     registerEscapeOverride(handleEscapeOverride),
-    // Registered last, so it is consulted first.
     registerEscapeOverride(
       (event) => focusIsWithinComposerOrUnset() && cancelVoiceOnEscape(event),
     ),

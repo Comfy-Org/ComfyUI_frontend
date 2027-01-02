@@ -79,6 +79,7 @@ const zTolerantPendingAsk = zAgentPendingAskBase.extend({
 })
 
 export const zAgentTranscription = z.object({ text: z.string() })
+export type AgentTranscription = z.infer<typeof zAgentTranscription>
 
 export const zAgentRunMode = zGeneratedAgentRunMode.superRefine(
   ({ mode, credit_limit }, ctx) => {

@@ -19,7 +19,6 @@ interface ComposerVoiceInputOptions {
     insert: (text: string, insertInEditor: () => boolean) => void
     release: () => void
   }
-  /** Changes whenever the composer swaps its draft out from under the editor. */
   promptEpoch: () => number
 }
 
@@ -42,7 +41,6 @@ function transcriptionFailure(cause: unknown): VoiceInputFailure {
   const status = cause instanceof AgentApiError ? cause.status : undefined
   const expected = status === undefined ? undefined : STATUS_FAILURES[status]
   if (expected) return expected
-  // The cause stays out of the report: a parse error can quote the transcript.
   reportError(new Error('Agent voice transcription failed'), {
     surface: 'agent',
     errorType: 'agent_voice_transcription_failed',

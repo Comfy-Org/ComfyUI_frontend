@@ -164,6 +164,47 @@ describe('Composer voice input', () => {
     expect(store.draft).toBe('for chat a')
   })
 
+  it('delivers a late transcript after the composer is unmounted', async () => {
+    const { store, record, finish, answer, unmount } = setup()
+    store.setText('Please')
+    await nextTick()
+    await record()
+    await finish()
+    unmount()
+    await answer(transcript('make it warmer'))
+    expect(store.draft).toBe('Please make it warmer')
+  })
+
+  it('stops the microphone and uploads nothing when unmounted mid-recording', async () => {
+    const { record, unmount } = setup()
+    await record()
+    unmount()
+    await settle()
+    expect(microphone.isLive()).toBe(false)
+    expect(fetchApi).not.toHaveBeenCalledWith(
+      '/agent/transcriptions',
+      expect.anything(),
+    )
+  })
+
+  it('reports an unexpected failure by status, without its cause', async () => {
+    const { record, finish, answer } = setup()
+    await record()
+    await finish()
+    await answer(new Response('{}', { status: 503 }))
+    expect(vi.mocked(reportError).mock.calls).toEqual([
+      [
+        new Error('Agent voice transcription failed'),
+        {
+          surface: 'agent',
+          errorType: 'agent_voice_transcription_failed',
+          tags: { status: 503 },
+          level: 'warning',
+        },
+      ],
+    ])
+  })
+
   it.for([
     [400, "We didn't hear anything. Try again.", 0],
     [413, 'That recording is too long. Try a shorter one.', 0],
