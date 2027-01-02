@@ -619,6 +619,46 @@ describe('WidgetLegacy growable pointer events', () => {
   })
 })
 
+describe('WidgetLegacy on multiple surfaces', () => {
+  it('redraws both surfaces and keeps redrawing the node after the panel unmounts', async () => {
+    const graph = app.rootGraph
+    const node = new LGraphNode('Legacy')
+    const widget = node.addWidget('text', 'legacy', 'initial', () => {})
+    graph.add(node)
+    useCanvasStore().canvas = fromPartial({ graph })
+    await nextTick()
+
+    const drawnValues = new Map<HTMLCanvasElement, unknown>()
+    stubCanvasGetContext()
+    widget.draw = (context) => {
+      drawnValues.set(context.canvas, widget.value)
+    }
+    const props = {
+      nodeId: node.id,
+      widgetId: widgetId(graph.id, node.id, 'legacy'),
+    }
+    render(WidgetLegacy, { props })
+    const nodeCanvas = screen.getByTestId<HTMLCanvasElement>(
+      'legacy-widget-canvas',
+    )
+    const panelView = render(WidgetLegacy, { props })
+    const panelCanvas = screen.getAllByTestId<HTMLCanvasElement>(
+      'legacy-widget-canvas',
+    )[1]
+
+    widget.value = 'selected'
+    widget.triggerDraw?.()
+    expect(drawnValues.get(nodeCanvas)).toBe('selected')
+    expect(drawnValues.get(panelCanvas)).toBe('selected')
+
+    panelView.unmount()
+    widget.value = 'deselected'
+    widget.triggerDraw?.()
+    expect(drawnValues.get(nodeCanvas)).toBe('deselected')
+    expect(drawnValues.get(panelCanvas)).toBe('selected')
+  })
+})
+
 describe('WidgetLegacy when a pack replaces its widget', () => {
   const coords = { offsetX: 28, offsetY: 11 }
 
