@@ -45,7 +45,6 @@ type RebuildCause = Extract<
 
 type RestorationOutcome =
   | { outcome: 'open'; target: ComfyWorkflow | null; skipExactPath?: boolean }
-  | { outcome: 'reopen'; file: ComfyWorkflow }
   | {
       outcome: 'rebuild'
       row: CloudWorkflowRecord
@@ -502,11 +501,6 @@ export function useAgentWorkflowSelection({
         cause: 'restore_not_listed',
         startupTabRestoreSettled,
       }
-    if (row.latest_version < 1) {
-      const file = await bindingStore.closedFileFor(workflowId)
-      if (!isCurrent()) return { outcome: 'superseded' }
-      if (file !== null) return { outcome: 'reopen', file }
-    }
     return {
       outcome: 'rebuild',
       row,
@@ -612,15 +606,6 @@ export function useAgentWorkflowSelection({
       })
       return NOT_RESTORED
     }
-    if (resolved.outcome === 'reopen')
-      return openRestoredWorkflow(
-        resolved.file,
-        workflowId,
-        isCurrent,
-        'resolved',
-        true,
-        true,
-      )
     if (resolved.outcome === 'rebuild')
       return rebuildFromServer(
         resolved.row,
@@ -758,12 +743,36 @@ export function useAgentWorkflowSelection({
     return NOT_RESTORED
   }
 
+  async function reopenClosedFile(
+    row: CloudWorkflowRecord,
+    isCurrent: () => boolean,
+  ): Promise<WorkflowRestoration | null> {
+    if (row.latest_version >= 1) return null
+    const closed = await bindingStore.closedFileFor(row.id)
+    if (!isCurrent()) return RESTORE_ABANDONED
+    if (closed.outcome === 'none') return null
+    if (closed.outcome === 'found')
+      return openRestoredWorkflow(
+        closed.file,
+        row.id,
+        isCurrent,
+        'resolved',
+        true,
+        true,
+      )
+    panelStore.setWorkflowTarget(null)
+    failRestore(row.id, closed.cause, { source: 'resolved' })
+    return RESTORE_ABANDONED
+  }
+
   async function rebuildFromServer(
     row: CloudWorkflowRecord,
     isCurrent: () => boolean,
     cause: RebuildCause,
     startupTabRestoreSettled: boolean,
   ): Promise<WorkflowRestoration> {
+    const reopened = await reopenClosedFile(row, isCurrent)
+    if (reopened !== null) return reopened
     const server = await serverWorkflowContent(row)
     if (!isCurrent()) return RESTORE_ABANDONED
     const owner = localOwnerFor(row.id)
