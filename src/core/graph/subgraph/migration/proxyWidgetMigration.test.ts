@@ -260,20 +260,29 @@ describe('flushProxyWidgetMigration', () => {
       expect(getPromotedInputValue(host, 'steps')).toBe(20)
     })
 
-    it('createSubgraphInput: keeps the source value on every host that saved the legacy hole as null', () => {
-      const { first, second } = buildTwoHosts()
-      const inner = addInnerNode(first, 'Inner', (n) => {
-        const seed = n.addInput('seed', 'INT')
-        seed.widget = { name: 'seed' }
-        n.addWidget('number', 'seed', 7, () => {})
-      })
+    it.for([
+      { saved: [[null], [null]], expected: [7, 7] },
+      { saved: [[20], [null]], expected: [20, 7] },
+      { saved: [[null], [20]], expected: [7, 20] },
+    ])(
+      'createSubgraphInput: two hosts that saved $saved get $expected',
+      ({ saved, expected }) => {
+        const { first, second } = buildTwoHosts()
+        const inner = addInnerNode(first, 'Inner', (n) => {
+          const seed = n.addInput('seed', 'INT')
+          seed.widget = { name: 'seed' }
+          n.addWidget('number', 'seed', 7, () => {})
+        })
 
-      migrateEntry(first, inner, 'seed', [null])
-      migrateEntry(second, inner, 'seed', [null])
+        migrateEntry(first, inner, 'seed', saved[0])
+        migrateEntry(second, inner, 'seed', saved[1])
 
-      expect(getPromotedInputValue(first, 'seed')).toBe(7)
-      expect(getPromotedInputValue(second, 'seed')).toBe(7)
-    })
+        expect([
+          getPromotedInputValue(first, 'seed'),
+          getPromotedInputValue(second, 'seed'),
+        ]).toEqual(expected)
+      },
+    )
 
     it('createSubgraphInput: creates exactly one new SubgraphInput linked to the source widget', () => {
       const host = buildHost()
@@ -415,22 +424,26 @@ describe('flushProxyWidgetMigration', () => {
     })
 
     it.for([
-      { saved: 'null', hostWidgetValues: [null] },
-      { saved: 'nothing', hostWidgetValues: undefined },
+      { saved: [[], []], expected: [11, 11] },
+      { saved: [[null], [null]], expected: [11, 11] },
+      { saved: [[20], [null]], expected: [20, 11] },
+      { saved: [[null], [20]], expected: [11, 20] },
     ])(
-      'seeds every host from the primitive widget when each saved $saved',
-      ({ hostWidgetValues }) => {
+      'seeds two hosts that saved $saved with $expected',
+      ({ saved, expected }) => {
         const { first, second } = buildTwoHosts()
         const { primitive } = addPrimitiveWithTargets(first, {
           primitiveValue: 11,
           targetCount: 1,
         })
 
-        migrateEntry(first, primitive, 'value', hostWidgetValues)
-        migrateEntry(second, primitive, 'value', hostWidgetValues)
+        migrateEntry(first, primitive, 'value', saved[0])
+        migrateEntry(second, primitive, 'value', saved[1])
 
-        expect(getPromotedInputValue(first, 'value')).toBe(11)
-        expect(getPromotedInputValue(second, 'value')).toBe(11)
+        expect([
+          getPromotedInputValue(first, 'value'),
+          getPromotedInputValue(second, 'value'),
+        ]).toEqual(expected)
       },
     )
 
