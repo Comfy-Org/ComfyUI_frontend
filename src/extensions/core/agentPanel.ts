@@ -317,7 +317,9 @@ export function registerAgentPanelExtension(): void {
           },
           {
             canShow: () => {
-              if (!cardShown && startupOfferAnswered()) {
+              const startupOfferAnsweredBeforeCardShown =
+                !cardShown && startupOfferAnswered()
+              if (startupOfferAnsweredBeforeCardShown) {
                 reportOfferExit('activation_window_complete', 'offer')
                 return false
               }

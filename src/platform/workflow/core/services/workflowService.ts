@@ -1096,7 +1096,8 @@ export const useWorkflowService = () => {
           hint: options.hint,
           denyLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway'),
         })
-        if (confirmed === null) return false
+        const canceled = confirmed === null
+        if (canceled) return false
 
         if (confirmed) {
           if (!canWriteWorkflow(workflow)) {
@@ -1614,7 +1615,8 @@ export const useWorkflowService = () => {
     options: { initiator?: 'user' } = {},
   ) => {
     const suffix = workflow.isPersisted ? ' (Copy)' : ''
-    const filename = workflow.filename.replace(/\s*\(\d+\)$/, '') + suffix
+    const withoutCounterSuffix = workflow.filename.replace(/\s*\(\d+\)$/, '')
+    const filename = withoutCounterSuffix + suffix
     const dirPrefix = workflow.key.includes('/')
       ? workflow.key.slice(0, workflow.key.lastIndexOf('/') + 1)
       : ''

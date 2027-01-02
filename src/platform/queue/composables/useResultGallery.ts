@@ -24,7 +24,8 @@ export function useResultGallery(getFilteredTasks: () => TaskItemImpl[]) {
       ? await getOutputsForTask(targetTask)
       : null
 
-    if (targetOutputs === null && targetTask) return
+    const supersededByNewerRequest = targetOutputs === null && !!targetTask
+    if (supersededByNewerRequest) return
 
     const previewOutput = targetTask?.previewOutput
     if (previewOutput && isHdrImageFilename(previewOutput.filename)) {

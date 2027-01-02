@@ -384,6 +384,7 @@ describe('missing resource validation error absorption', () => {
         error,
         nodeId,
       ),
+      'the error names a different input than the candidate tracks, so equal values alone must not absorb it',
     ).toBeNull()
   })
 

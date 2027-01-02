@@ -4,6 +4,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -12,6 +13,7 @@ import { downloadFile } from '@/base/common/downloadUtil'
 import { useAppMode } from '@/composables/useAppMode'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import type { WorkflowChangeTracker } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { extractWorkflowFromAsset } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -116,6 +118,13 @@ async function loadWorkflow(item: AssetItem | undefined) {
     return useApp().loadGraphData(workflow, true, true, null, {
       initiator: 'user',
     })
+  await replaceGraphKeepingOldOnUndo(changeTracker, workflow)
+}
+
+async function replaceGraphKeepingOldOnUndo(
+  changeTracker: WorkflowChangeTracker,
+  workflow: ComfyWorkflowJSON,
+) {
   changeTracker.redoQueue = []
   await changeTracker.updateState([workflow], changeTracker.undoQueue)
 }

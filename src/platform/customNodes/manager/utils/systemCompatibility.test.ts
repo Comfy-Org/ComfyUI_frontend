@@ -45,7 +45,7 @@ describe('systemCompatibility', () => {
       expect(result).toBeNull()
     })
 
-    it('should return conflict when OS is incompatible', () => {
+    it('maps darwin to macOS, not Windows, so a Windows-only pack conflicts', () => {
       const supported: RegistryOS[] = ['Windows']
       const result = checkOSCompatibility(supported, 'darwin')
       expect(result).toEqual({

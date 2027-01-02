@@ -99,7 +99,9 @@ export interface ExtensionManager {
   }
   workflow: WorkflowStore
 
+  /** Read-only. */
   lastNodeErrors: Record<string, NodeError> | null
+  /** Read-only. */
   lastExecutionError: ExecutionErrorWsMessage | null
 
   /**

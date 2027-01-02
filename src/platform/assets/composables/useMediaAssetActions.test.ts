@@ -1681,7 +1681,10 @@ describe('useMediaAssetActions', () => {
 
       await actions.deleteAssets(modelAsset)
 
-      expect(mockInvalidateModelsForCategory).toHaveBeenCalledTimes(1)
+      expect(
+        mockInvalidateModelsForCategory,
+        'the models root tag is never invalidated as a category',
+      ).toHaveBeenCalledTimes(1)
       expect(mockInvalidateModelsForCategory).toHaveBeenCalledWith(
         'checkpoints',
       )

@@ -117,7 +117,7 @@ function nodeInputItemLabel(nodeName: string, inputName: string): string {
   return `${nodeName} - ${inputName}`
 }
 
-function formatDependencyCycleDetails(details: string): string {
+function dependencyCycleArrowsAsProse(details: string): string {
   return details.replace(/\s*->\s*/g, ' to ')
 }
 
@@ -244,7 +244,7 @@ function resolveValidationCatalogCopy(
   const trimmedDetails = error.details?.trim() ?? ''
   const rawDetails =
     error.type === 'dependency_cycle'
-      ? formatDependencyCycleDetails(trimmedDetails)
+      ? dependencyCycleArrowsAsProse(trimmedDetails)
       : trimmedDetails
   const params = {
     ...getValidationParams(error, nodeName, inputName),

@@ -232,7 +232,7 @@ export function reportWorkflowStateAnomaly(
   })
 }
 
-function readUsableDraft(
+function readUsableDraftDiscardingUnusable(
   runtime: WorkflowRuntime,
   workflow: ComfyWorkflow,
 ): { state: ComfyWorkflowJSON; content: string } | null {
@@ -384,7 +384,7 @@ function applyLoadedDraft(
   workflow: ComfyWorkflow,
   runtime: WorkflowRuntime,
   initialState: ComfyWorkflowJSON,
-  draft: ReturnType<typeof readUsableDraft>,
+  draft: ReturnType<typeof readUsableDraftDiscardingUnusable>,
 ): void {
   if (!draft?.state || !draft.content || !workflow.changeTracker) return
   const state = withTabId(draft.state, initialState)
@@ -504,7 +504,7 @@ export class ComfyWorkflow extends UserFile {
       const runtime = workflowRuntime()
       const draft =
         !force && runtime.isDraftPersistenceEnabled()
-          ? readUsableDraft(runtime, this)
+          ? readUsableDraftDiscardingUnusable(runtime, this)
           : null
 
       await loadStoredWorkflowContent(this, runtime, force, () =>

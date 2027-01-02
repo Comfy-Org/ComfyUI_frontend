@@ -542,7 +542,7 @@ describe('useAssetBrowser', () => {
       expect(filteredAssets.value).toHaveLength(3)
     })
 
-    it('filters by ownership - imported models only via nav selection', async () => {
+    it('filters by ownership - imported models only via nav selection, which needs more than one type category', async () => {
       const assets = [
         createApiAsset({ name: 'my-model.safetensors', is_immutable: false }),
         createApiAsset({
@@ -666,7 +666,7 @@ describe('useAssetBrowser', () => {
       )
     })
 
-    it('nav imported selection overrides filter bar ownership', async () => {
+    it('nav imported selection overrides filter bar ownership set inside a specific category, given more than one type category', async () => {
       const assets = [
         createApiAsset({
           name: 'my-model.safetensors',

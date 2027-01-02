@@ -15,9 +15,10 @@ export function getGridThumbnailUrl(url: string): string {
 
   const { searchParams } = parsed
   const filename = searchParams.get('filename') ?? undefined
-  const isSvg = !!filename && filename.toLowerCase().endsWith('.svg')
+  const serverCannotRasterizePreview =
+    !!filename && filename.toLowerCase().endsWith('.svg')
   appendCloudResParam(searchParams, filename)
-  if (!isSvg && !searchParams.has('preview'))
+  if (!serverCannotRasterizePreview && !searchParams.has('preview'))
     searchParams.set('preview', GRID_THUMBNAIL_PREVIEW_FORMAT)
 
   return url.startsWith('http')

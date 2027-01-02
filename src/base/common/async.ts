@@ -46,6 +46,8 @@ export let runWhenGlobalIdle: (
   timeout?: number,
 ) => IDisposable
 
+const IDLE_FALLBACK_BUDGET_MS = 15
+
 ;(function () {
   const safeGlobal: GlobalWindow = globalThis
 
@@ -59,7 +61,7 @@ export let runWhenGlobalIdle: (
           return
         }
 
-        const end = Date.now() + 15
+        const end = Date.now() + IDLE_FALLBACK_BUDGET_MS
         const deadline: IdleDeadline = {
           didTimeout: true,
           timeRemaining() {

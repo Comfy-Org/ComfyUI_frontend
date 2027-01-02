@@ -184,7 +184,9 @@ async function requiresUnifiedToken(): Promise<boolean> {
   )
 }
 
-async function missingUnifiedToken(hasToken: boolean): Promise<boolean> {
+async function unifiedTokenStillRequiredButMissing(
+  hasToken: boolean,
+): Promise<boolean> {
   return !hasToken && (await requiresUnifiedToken())
 }
 
@@ -236,7 +238,7 @@ async function initialize(): Promise<void> {
     if (needsUnifiedToken) {
       const authenticated = await workspaceAuthStore.mintAtLogin()
       if (generation !== initializationGeneration) return
-      if (await missingUnifiedToken(authenticated)) {
+      if (await unifiedTokenStillRequiredButMissing(authenticated)) {
         throw new Error('Failed to initialize unified cloud auth')
       }
     }
@@ -245,7 +247,10 @@ async function initialize(): Promise<void> {
     if (generation !== initializationGeneration) return
     void billingCapabilities.initialize(controller.signal)
     const hasUnifiedToken = Boolean(workspaceAuthStore.getUnifiedToken())
-    if (needsUnifiedToken && (await missingUnifiedToken(hasUnifiedToken))) {
+    if (
+      needsUnifiedToken &&
+      (await unifiedTokenStillRequiredButMissing(hasUnifiedToken))
+    ) {
       throw new Error('Unified cloud auth was cleared during workspace setup')
     }
 

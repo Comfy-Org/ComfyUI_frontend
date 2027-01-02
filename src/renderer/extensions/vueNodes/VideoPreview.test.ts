@@ -39,7 +39,7 @@ const i18n = createI18n({
 
 describe('VideoPreview', () => {
   const defaultProps: ComponentProps<typeof VideoPreview> = {
-    imageUrls: [
+    videoUrls: [
       '/api/view?filename=test1.mp4&type=output',
       '/api/view?filename=test2.mp4&type=output',
     ],
@@ -65,7 +65,7 @@ describe('VideoPreview', () => {
         async () => new Response(null, { status: 200 }),
       )
       renderVideoPreview({
-        imageUrls: ['/api/view?filename=prores.mov&type=output'],
+        videoUrls: ['/api/view?filename=prores.mov&type=output'],
       })
       const video = screen.getByTestId('main-video')
       Object.defineProperty(video, 'error', {
@@ -93,7 +93,7 @@ describe('VideoPreview', () => {
         async () => new Response(null, { status: 404 }),
       )
       renderVideoPreview({
-        imageUrls: ['/api/view?filename=broken.mp4&type=output'],
+        videoUrls: ['/api/view?filename=broken.mp4&type=output'],
       })
 
       await fireEvent.error(screen.getByTestId('main-video'))
@@ -126,7 +126,7 @@ describe('VideoPreview', () => {
         async () => new Response(null, { status: 200 }),
       )
       renderVideoPreview({
-        imageUrls: ['/api/view?filename=stalled.mp4&type=output'],
+        videoUrls: ['/api/view?filename=stalled.mp4&type=output'],
       })
 
       expect(videoRegion()).toHaveAttribute('aria-busy', 'true')
@@ -158,7 +158,7 @@ describe('VideoPreview', () => {
     it('does not report a load that completes before the timeout', async () => {
       resetImageFailureProbesForTest()
       renderVideoPreview({
-        imageUrls: ['/api/view?filename=fine.mp4&type=output'],
+        videoUrls: ['/api/view?filename=fine.mp4&type=output'],
       })
 
       await fireEvent.loadedData(screen.getByTestId('main-video'))
@@ -172,7 +172,7 @@ describe('VideoPreview', () => {
     it('reveals without reporting when the browser stopped after metadata', async () => {
       resetImageFailureProbesForTest()
       renderVideoPreview({
-        imageUrls: ['/api/view?filename=suspended.mp4&type=output'],
+        videoUrls: ['/api/view?filename=suspended.mp4&type=output'],
       })
       const video = screen.getByTestId('main-video')
       Object.defineProperty(video, 'readyState', {
@@ -227,7 +227,7 @@ describe('VideoPreview', () => {
         async () => new Response(null, { status: 200 }),
       )
       renderVideoPreview({
-        imageUrls: ['/api/view?filename=late-error.mp4&type=output'],
+        videoUrls: ['/api/view?filename=late-error.mp4&type=output'],
       })
 
       await vi.advanceTimersByTimeAsync(8192)
@@ -249,7 +249,7 @@ describe('VideoPreview', () => {
         async () => new Response(null, { status: 200 }),
       )
       const sameUrl = '/api/view?filename=twice.mp4&type=output'
-      renderVideoPreview({ imageUrls: [sameUrl, sameUrl] })
+      renderVideoPreview({ videoUrls: [sameUrl, sameUrl] })
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
       await vi.advanceTimersByTimeAsync(8192)
@@ -274,7 +274,7 @@ describe('VideoPreview', () => {
     it('should not enter persistent loading state when cycling through identical videos', async () => {
       const sameUrl = '/api/view?filename=test.mp4&type=output'
       const { container } = renderVideoPreview({
-        imageUrls: [sameUrl, sameUrl, sameUrl],
+        videoUrls: [sameUrl, sameUrl, sameUrl],
       })
       const user = userEvent.setup()
 
@@ -300,7 +300,7 @@ describe('VideoPreview', () => {
 
     it('should show loader when cycling to a different URL', async () => {
       const { container } = renderVideoPreview({
-        imageUrls: [
+        videoUrls: [
           '/api/view?filename=a.mp4&type=output',
           '/api/view?filename=b.mp4&type=output',
         ],

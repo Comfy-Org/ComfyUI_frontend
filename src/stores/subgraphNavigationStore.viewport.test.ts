@@ -368,7 +368,8 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
 
     it('should evict oldest viewport entry when LRU cache exceeds capacity', () => {
       const navigationStore = useSubgraphNavigationStore()
-      const overflowEntryCount = VIEWPORT_CACHE_MAX_SIZE * 2 + 1
+      const quickLruDoubleBufferedCapacity = VIEWPORT_CACHE_MAX_SIZE * 2
+      const overflowEntryCount = quickLruDoubleBufferedCapacity + 1
 
       for (let i = 0; i < overflowEntryCount; i++) {
         navigationStore.viewportCache.set(`:sub-${i}`, {

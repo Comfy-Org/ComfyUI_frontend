@@ -128,7 +128,10 @@ describe('missingNodesErrorStore', () => {
         { type: 'NodeB', isReplaceable: false },
       ])
 
-      expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(4)
+      expect(
+        store.missingNodesErrorFor(ROOT)?.nodeTypes,
+        'strings dedupe by value, objects by nodeId when present and by type otherwise: GroupNode, NodeA#1, NodeA#2, NodeB',
+      ).toHaveLength(4)
     })
   })
 

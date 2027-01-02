@@ -8,19 +8,21 @@ export type GroupingStrategyId = 'category' | 'module' | 'source'
 export type SortingStrategyId = 'original' | 'alphabetical'
 export type TabId = 'essentials' | 'all' | 'blueprints'
 
+type I18nKey = string
+
 export interface NodeGroupingStrategy {
   id: string
-  label: string
+  label: I18nKey
   icon: string
-  description?: string
+  description?: I18nKey
   getNodePath: (nodeDef: ComfyNodeDefImpl) => string[]
 }
 
 export interface NodeSortStrategy {
   id: string
-  label: string
+  label: I18nKey
   icon: string
-  description?: string
+  description?: I18nKey
   compare: (a: ComfyNodeDefImpl, b: ComfyNodeDefImpl) => number
 }
 

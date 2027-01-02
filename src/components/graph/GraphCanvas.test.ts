@@ -368,6 +368,7 @@ describe('GraphCanvas first-run tour wiring', () => {
 
     expect(
       mocks.runUrlActionLoaders.mock.invocationCallOrder[0],
+      'dialogs the URL loaders open must land on top of the overlays handleStartupOutcome establishes',
     ).toBeGreaterThan(mocks.handleStartupOutcome.mock.invocationCallOrder[0])
   })
 

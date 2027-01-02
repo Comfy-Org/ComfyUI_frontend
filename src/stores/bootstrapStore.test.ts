@@ -46,6 +46,9 @@ function requestFailure(status: number) {
   return error
 }
 
+const AUTH_WAIT_TIMEOUT_MS = 16_000
+const AUTH_WAIT_RETRY_DELAY_MS = 3_000
+
 describe('bootstrapStore', () => {
   beforeEach(() => {
     document.getElementById(USER_STYLESHEET_ID)?.remove()
@@ -428,11 +431,14 @@ describe('bootstrapStore', () => {
         const settingStore = useSettingStore()
         void store.startStoreBootstrap()
 
-        await vi.advanceTimersByTimeAsync(16_001)
-        expect(settingStore.isReady).toBe(false)
+        await vi.advanceTimersByTimeAsync(AUTH_WAIT_TIMEOUT_MS + 1)
+        expect(
+          settingStore.isReady,
+          'the first auth wait times out with Firebase still not initialized',
+        ).toBe(false)
 
         useAuthStore().isInitialized = true
-        await vi.advanceTimersByTimeAsync(3_001)
+        await vi.advanceTimersByTimeAsync(AUTH_WAIT_RETRY_DELAY_MS + 1)
 
         expect(settingStore.isReady).toBe(false)
         expect(mockReportError).not.toHaveBeenCalled()
@@ -448,7 +454,12 @@ describe('bootstrapStore', () => {
         const settingStore = useSettingStore()
         void store.startStoreBootstrap()
 
-        await vi.advanceTimersByTimeAsync(16_000 + 3_000 + 16_001)
+        await vi.advanceTimersByTimeAsync(
+          AUTH_WAIT_TIMEOUT_MS +
+            AUTH_WAIT_RETRY_DELAY_MS +
+            AUTH_WAIT_TIMEOUT_MS +
+            1,
+        )
 
         expect(mockReportError).toHaveBeenCalledOnce()
         expect(mockReportError).toHaveBeenCalledWith(expect.anything(), {

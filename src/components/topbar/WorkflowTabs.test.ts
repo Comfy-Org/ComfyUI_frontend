@@ -437,6 +437,7 @@ describe('WorkflowTabs agent entry button', () => {
 
     expect(
       screen.getAllByRole('button', { name: enMessages.agent.entryButton }),
+      'role-based lookups of the agent entry button need exactly one match',
     ).toHaveLength(1)
   })
 

@@ -253,12 +253,11 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   function autoSelect(slotId: string, jobId: JobId) {
     if (!isJobForActiveWorkflow(jobId)) return
 
-    const sel = selectedId.value
-    if (!sel || isFollowing.value) {
-      selectedId.value = slotId
-      isFollowing.value = true
-      return
-    }
+    const hasManualSelection = !!selectedId.value && !isFollowing.value
+    if (hasManualSelection) return
+
+    selectedId.value = slotId
+    isFollowing.value = true
   }
 
   function handleExecuted({ detail }: CustomEvent<ExecutedWsMessage>) {

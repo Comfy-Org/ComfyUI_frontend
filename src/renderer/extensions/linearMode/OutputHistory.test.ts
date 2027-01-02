@@ -729,7 +729,10 @@ describe('OutputHistory', () => {
       mountComponent()
       await nextTick()
 
-      expect(useLinearOutputStore().selectedId).toBe('slot:ip1')
+      expect(
+        useLinearOutputStore().selectedId,
+        'the mount watcher selects the in-progress item',
+      ).toBe('slot:ip1')
 
       pressKey('ArrowRight')
       await nextTick()

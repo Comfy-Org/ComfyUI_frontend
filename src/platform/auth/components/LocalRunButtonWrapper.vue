@@ -32,12 +32,14 @@ const { gate, partnerNodes } = usePartnerNodesRunGate()
 const { showApiNodesSignInDialog } = useAuthDialogs()
 const root = useTemplateRef<HTMLElement>('root')
 
-watch(gate, async () => {
+async function keepFocusOnSwappedButton() {
   const hadFocus = root.value?.contains(document.activeElement)
   if (!hadFocus) return
   await nextTick()
   root.value?.querySelector('button')?.focus()
-})
+}
+
+watch(gate, keepFocusOnSwappedButton)
 
 function openPartnerSignInDialog() {
   void showApiNodesSignInDialog(

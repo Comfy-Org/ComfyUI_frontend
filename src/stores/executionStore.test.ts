@@ -2100,9 +2100,10 @@ describe('useExecutionStore - primary running node', () => {
   })
 
   it('names the node that started last while a lazy switch waits on it', () => {
-    fireProgressState({ '5': runningNode('5', 0, 1) })
+    const switchStillRunningOnLazyInput = runningNode('5', 0, 1)
+    fireProgressState({ '5': switchStillRunningOnLazyInput })
     fireProgressState({
-      '5': runningNode('5', 0, 1),
+      '5': switchStillRunningOnLazyInput,
       '12': runningNode('12', 3, 20),
     })
 

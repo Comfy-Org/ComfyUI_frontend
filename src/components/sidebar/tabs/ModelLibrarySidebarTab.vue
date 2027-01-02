@@ -207,6 +207,9 @@ const handleSearch = async (query: string) => {
 
 type ModelOrFolder = ComfyModelDef | ModelFolder
 
+const DEFAULT_BADGE_TEXT = undefined
+const HIDDEN_BADGE_TEXT = ''
+
 const root = computed<TreeNode<ModelOrFolder>>(() => {
   const allNodes: ModelOrFolder[] = activeSearchQuery.value
     ? searchResults.value.models
@@ -268,9 +271,11 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
       },
       getBadgeText() {
         if (!folder) {
-          return
+          return DEFAULT_BADGE_TEXT
         }
-        return folder.state === ResourceState.Loaded ? undefined : ''
+        return folder.state === ResourceState.Loaded
+          ? DEFAULT_BADGE_TEXT
+          : HIDDEN_BADGE_TEXT
       },
       children,
       draggable: node.leaf,

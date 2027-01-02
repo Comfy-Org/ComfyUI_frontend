@@ -317,9 +317,10 @@ The MEDIA_SRC_REGEX handles both single and double quotes in img, video and sour
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
     await flushPromises()
 
-    expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/video1.mp4"`,
-    )
+    expect(
+      renderedHelpHtml.value,
+      'the rendered HTML uses double quotes whichever quotes the source used',
+    ).toContain(`src="/docs/${mockCoreNode.name}/video1.mp4"`)
     expect(renderedHelpHtml.value).toContain(
       `src="/docs/${mockCoreNode.name}/video2.mp4"`,
     )

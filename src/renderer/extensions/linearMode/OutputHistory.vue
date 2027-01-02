@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   useEventListener,
@@ -165,32 +166,34 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => toValue(outputs.items),
-  (newAssets, oldAssets) => {
-    if (
-      newAssets.length === oldAssets.length ||
-      (oldAssets.length === 0 && newAssets.length !== 1)
-    )
-      return
+watch(() => toValue(outputs.items), keepHistorySelectionStable)
 
-    if (store.selectedId?.startsWith('slot:')) return
+function keepHistorySelectionStable(
+  newAssets: readonly AssetItem[],
+  oldAssets: readonly AssetItem[],
+) {
+  if (
+    newAssets.length === oldAssets.length ||
+    (oldAssets.length === 0 && newAssets.length !== 1)
+  )
+    return
 
-    const sv = store.selectedId
-      ? selectionMap.value.get(store.selectedId)
-      : undefined
+  if (store.selectedId?.startsWith('slot:')) return
 
-    if (!sv || sv.kind !== 'history') {
-      if (hasOutputs.value) selectFirstHistory()
-      return
-    }
+  const sv = store.selectedId
+    ? selectionMap.value.get(store.selectedId)
+    : undefined
 
-    const wasFirst = sv.assetId === oldAssets[0]?.id
-    if (wasFirst || !newAssets.some((a) => a.id === sv.assetId)) {
-      if (hasOutputs.value) selectFirstHistory()
-    }
-  },
-)
+  if (!sv || sv.kind !== 'history') {
+    if (hasOutputs.value) selectFirstHistory()
+    return
+  }
+
+  const wasFirst = sv.assetId === oldAssets[0]?.id
+  if (wasFirst || !newAssets.some((a) => a.id === sv.assetId)) {
+    if (hasOutputs.value) selectFirstHistory()
+  }
+}
 
 const outputsRef = useTemplateRef('outputsRef')
 

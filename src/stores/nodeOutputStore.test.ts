@@ -722,7 +722,10 @@ describe('nodeOutputStore restoreOutputs', () => {
       widgetOutput,
     )
 
-    expect(store.nodeOutputs['3']).toStrictEqual(widgetOutput)
+    expect(
+      store.nodeOutputs['3'],
+      'a widget output written after restoreOutputs reaches the store',
+    ).toStrictEqual(widgetOutput)
     expect(app.nodeOutputs['3']).toStrictEqual(widgetOutput)
   })
 })

@@ -246,11 +246,10 @@ describe('nodeDataStore registration via LGraph', () => {
     ])
 
     lgraphNode.inputs = [...lgraphNode.inputs].reverse()
-    expect(state?.inputs.map((i) => i.name)).toEqual([
-      'third',
-      'second',
-      'first',
-    ])
+    expect(
+      state?.inputs.map((i) => i.name),
+      'the registered inputs follow the new order',
+    ).toEqual(['third', 'second', 'first'])
 
     lgraphNode.removeInput(1)
     expect(state?.inputs.map((i) => i.name)).toEqual(['third', 'first'])
