@@ -10,14 +10,26 @@ import { useI18n } from 'vue-i18n'
 
 import WorkflowTabStatus from '@/platform/workflow/management/components/tabs/WorkflowTabStatus.vue'
 import type { ChatHistoryItem } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+import type {
+  ChatSearchField,
+  ChatSearchRange,
+} from '@/workbench/extensions/agent/utils/chatHistorySearch'
 
 import ChatHistorySelectButton from './ChatHistorySelectButton.vue'
+
+interface ChatHistoryRowSearchResult {
+  preview?: string
+  date: string
+  workflowName?: string
+  ranges: Partial<Record<ChatSearchField, ChatSearchRange[]>>
+}
 
 const MAX_TITLE_LENGTH = 200
 
 const {
   item,
   showWorkflowName = false,
+  searchResult,
   loading = false,
   failed = false,
   renaming = false,
@@ -26,6 +38,7 @@ const {
 } = defineProps<{
   item: ChatHistoryItem
   showWorkflowName?: boolean
+  searchResult?: ChatHistoryRowSearchResult
   loading?: boolean
   failed?: boolean
   renaming?: boolean
@@ -63,6 +76,23 @@ const menuItems = computed<MenuItem[]>(() => [
   },
 ])
 
+const isMultiLineRow = computed(
+  () => showWorkflowName || searchResult !== undefined,
+)
+const buttonSubtitle = computed(() =>
+  showWorkflowName && searchResult === undefined
+    ? item.workflowName
+    : undefined,
+)
+const isSoftTitle = computed(
+  () => !showWorkflowName && searchResult === undefined,
+)
+const rowAlignClass = computed(() => {
+  if (renaming) return 'items-center py-1'
+  return isMultiLineRow.value ? 'items-start' : 'items-center'
+})
+const highlightCurrent = computed(() => item.isCurrent && !renaming)
+
 function onRenameKeydown(event: KeyboardEvent): void {
   if (event.isComposing) return
   if (event.key === 'Enter') {
@@ -85,12 +115,8 @@ function onRenameBlur(event: FocusEvent): void {
     :class="
       cn(
         'group relative flex min-h-8 min-w-0 gap-2 rounded-sm px-2 hover:bg-accent',
-        renaming
-          ? 'items-center py-1'
-          : showWorkflowName
-            ? 'items-start'
-            : 'items-center',
-        item.isCurrent && !renaming && 'bg-foreground/7 hover:bg-foreground/11',
+        rowAlignClass,
+        highlightCurrent && 'bg-foreground/7 hover:bg-foreground/11',
       )
     "
   >
@@ -110,11 +136,16 @@ function onRenameBlur(event: FocusEvent): void {
     <template v-else>
       <ChatHistorySelectButton
         :title="item.session.title"
-        :subtitle="showWorkflowName ? item.workflowName : undefined"
+        :subtitle="buttonSubtitle"
+        :preview="searchResult?.preview"
+        :date="searchResult?.date"
+        :workflow-name="searchResult?.workflowName"
+        :ranges="searchResult?.ranges"
+        :current="item.isCurrent"
         :status="item.status"
         :loading
         :failed
-        :soft="!showWorkflowName"
+        :soft="isSoftTitle"
         :class="
           cn(
             'group-focus-within:pr-13 group-hover:pr-13 pointer-coarse:pr-13',

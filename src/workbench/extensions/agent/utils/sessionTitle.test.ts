@@ -28,6 +28,22 @@ describe('deriveSessionTitle', () => {
     )
   })
 
+  it('normalizes raw workflow reference links in derived fallback titles', () => {
+    expect(
+      deriveSessionTitle([
+        userEntry('Fix [Portrait flow](workflow://wf-123)  lighting'),
+      ]),
+    ).toBe('Fix Portrait flow lighting')
+  })
+
+  it('keeps an earlier unbalanced literal bracket before a workflow link', () => {
+    expect(
+      deriveSessionTitle([
+        userEntry('Normalize to [0,1) in [Flow](workflow://wf-1)'),
+      ]),
+    ).toBe('Normalize to [0,1) in Flow')
+  })
+
   it('returns undefined without a user message', () => {
     expect(deriveSessionTitle([])).toBeUndefined()
   })
