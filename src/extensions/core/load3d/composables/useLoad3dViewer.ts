@@ -493,11 +493,12 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
   const initializeStandaloneViewer = async (
     containerRef: HTMLElement,
     modelUrl: string,
+    saveThumbnail = true,
   ) => {
     let mounted: Load3d | null = null
     try {
       if (load3d) {
-        await loadStandaloneModel(modelUrl)
+        await loadStandaloneModel(modelUrl, saveThumbnail)
         return
       }
 
@@ -525,7 +526,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       if (outcome !== 'loaded') return
       currentModelUrl = modelUrl
       captureAdapterFlags(load3d)
-      persistStandaloneThumbnail(modelUrl)
+      if (saveThumbnail) persistStandaloneThumbnail(modelUrl)
     } catch (error) {
       if (mounted && load3d !== mounted) return
       console.error('Error initializing standalone 3D viewer:', error)
@@ -549,7 +550,10 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
    * Load a new model into an existing standalone viewer,
    * reusing the same WebGLRenderer.
    */
-  const loadStandaloneModel = async (modelUrl: string) => {
+  const loadStandaloneModel = async (
+    modelUrl: string,
+    saveThumbnail: boolean,
+  ) => {
     if (!load3d) return
 
     try {
@@ -560,7 +564,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       currentModelUrl = modelUrl
       restoreStandaloneConfig(modelUrl)
       captureAdapterFlags(load3d)
-      persistStandaloneThumbnail(modelUrl)
+      if (saveThumbnail) persistStandaloneThumbnail(modelUrl)
     } catch (error) {
       console.error('Error loading model in standalone viewer:', error)
       useToast().warning(t('toastMessages.failedToLoadModel'))

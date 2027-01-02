@@ -25,7 +25,10 @@
       class="relative aspect-square overflow-hidden"
       @click.stop="handlePreviewClick"
       @dblclick.stop="
-        (fileKind === 'image' || fileKind === 'video' || isHdr) &&
+        (fileKind === 'image' ||
+          fileKind === 'video' ||
+          fileKind === '3D' ||
+          isHdr) &&
         handleZoomClick()
       "
     >

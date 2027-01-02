@@ -123,6 +123,7 @@ const { t } = useI18n()
 const props = defineProps<{
   node?: LGraphNode
   modelUrl?: string
+  skipThumbnail?: boolean
 }>()
 
 const viewerContentRef = ref<HTMLDivElement>()
@@ -148,7 +149,11 @@ onMounted(async () => {
   if (!containerRef.value) return
 
   if (isStandaloneMode && props.modelUrl) {
-    await viewer.initializeStandaloneViewer(containerRef.value, props.modelUrl)
+    await viewer.initializeStandaloneViewer(
+      containerRef.value,
+      props.modelUrl,
+      !props.skipThumbnail,
+    )
   } else if (props.node) {
     const source = await useLoad3dService().getLoad3dAsync(props.node)
     if (source) {

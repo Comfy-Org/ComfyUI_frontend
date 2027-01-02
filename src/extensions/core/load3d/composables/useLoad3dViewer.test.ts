@@ -812,6 +812,22 @@ describe('useLoad3dViewer', () => {
       expect(mockLoad3d.captureThumbnail).toHaveBeenCalledWith(256, 256)
     })
 
+    it('does not save a thumbnail after a successful load when the caller opts out', async () => {
+      isAssetPreviewSupported.mockReturnValue(true)
+      const viewer = useLoad3dViewer()
+      const modelUrl = '/api/view?filename=mesh.glb&type=output'
+
+      await viewer.initializeStandaloneViewer(
+        document.createElement('div'),
+        modelUrl,
+        false,
+      )
+      expect(mockLoad3d.loadModel).toHaveBeenCalledWith(modelUrl)
+      expect(viewer.canExport.value).toBe(true)
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(persistThumbnail).not.toHaveBeenCalled()
+    })
+
     it('skips thumbnail persistence when the asset API is unavailable', async () => {
       const viewer = useLoad3dViewer()
       const containerRef = document.createElement('div')

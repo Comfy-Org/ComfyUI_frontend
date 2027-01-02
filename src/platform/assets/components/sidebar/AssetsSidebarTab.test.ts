@@ -177,13 +177,15 @@ function renderTab({
   sortable = false,
   searchable = false,
   realModal = false,
+  realGrid = false,
+  realGallery = false,
 } = {}) {
   return render(AssetsSidebarTab, {
     global: {
       plugins: [i18n],
       stubs: {
         ...(realTemplate ? {} : { SidebarTabTemplate: sidebarTabTemplateStub }),
-        AssetsSidebarGridView: assetsGridStub,
+        ...(realGrid ? {} : { AssetsSidebarGridView: assetsGridStub }),
         AssetsSidebarListView: !realList,
         MediaAssetFilterBar: realList
           ? {
@@ -215,7 +217,14 @@ function renderTab({
           `,
         },
         MediaAssetSelectionBar: true,
-        MediaLightbox: mediaLightboxStub,
+        ...(realGallery ? {} : { MediaLightbox: mediaLightboxStub }),
+        AssetDetails3dPreview: {
+          props: {
+            src: String,
+            saveThumbnail: { type: Boolean, default: true },
+          },
+          template: `<output aria-label="3D model URL" :data-save-thumbnail="saveThumbnail">{{ src }}</output>`,
+        },
         ...(realModal ? {} : { AssetDetailsModal: assetDetailsModalStub }),
       },
     },
@@ -543,6 +552,101 @@ it('gives the lightbox a playable URL for a video without a preview_url', async 
   expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
 })
 
+it.for([
+  {
+    view: 'grid',
+    flags: [],
+    target: 'assetBrowser.media.threeDModelPlaceholder',
+    file: { user_metadata: { subfolder: 'scenes' } },
+  },
+  {
+    view: 'list',
+    flags: ['assets'],
+    target: 'mesh.glb',
+    file: { loader_path: 'scenes/mesh.glb' },
+  },
+])(
+  'opens the model file in the gallery on double-click in $view view',
+  async ({ view, flags, target, file }) => {
+    enableFlags(...flags)
+    localStorage.setItem('Comfy.Assets.Sidebar.ViewMode', view)
+    onTestFinished(() =>
+      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode'),
+    )
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'mesh',
+        name: 'mesh.glb',
+        preview_url: '/api/view?filename=thumbnail.png',
+        ...file,
+      },
+    ]
+    renderTab({ realGrid: true, realList: true, realGallery: true })
+
+    await userEvent.dblClick(await screen.findByText(target))
+
+    expect(screen.queryAllByRole('dialog', { name: 'g.gallery' })).toHaveLength(
+      1,
+    )
+    const preview = await screen.findByRole('status', { name: '3D model URL' })
+    const url = new URL(preview.textContent.trim(), location.href)
+    expect(url.pathname).toMatch(/\/view$/)
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      filename: 'mesh.glb',
+      type: 'output',
+      subfolder: 'scenes',
+    })
+    expect(preview).toHaveAttribute('data-save-thumbnail', 'false')
+  },
+)
+
+it('opens Controls for the model stepped to without closing the gallery', async () => {
+  useAssetsStore().outputAssets.items = [
+    { ...folderAsset, id: 'photo', name: 'photo.png' },
+    { ...folderAsset, id: 'mesh', name: 'mesh.glb' },
+  ]
+  renderTab({ realGallery: true })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+  const gallery = within(screen.getByRole('dialog', { name: 'g.gallery' }))
+  await userEvent.click(gallery.getByRole('button', { name: 'g.next' }))
+  expect(
+    await gallery.findByRole('status', { name: '3D model URL' }),
+  ).toHaveTextContent('filename=mesh.glb')
+  await userEvent.click(
+    gallery.getByRole('button', { name: 'assetDetails.controls' }),
+  )
+
+  const { modelUrl, skipThumbnail } =
+    useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
+  expect(
+    new URL(String(modelUrl), location.href).searchParams.get('filename'),
+  ).toBe('mesh.glb')
+  expect(skipThumbnail).toBe(true)
+  expect(screen.getByRole('dialog', { name: 'g.gallery' })).toBeVisible()
+})
+
+it('does not show Controls when stepping from a model to an image', async () => {
+  useAssetsStore().outputAssets.items = [
+    { ...folderAsset, id: 'mesh', name: 'mesh.glb' },
+    { ...folderAsset, id: 'photo', name: 'photo.png' },
+  ]
+  renderTab({ realGallery: true })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+  const gallery = within(screen.getByRole('dialog', { name: 'g.gallery' }))
+  expect(
+    gallery.getByRole('button', { name: 'assetDetails.controls' }),
+  ).toBeVisible()
+  await userEvent.click(gallery.getByRole('button', { name: 'g.next' }))
+
+  expect(gallery.getByRole('img', { name: 'photo.png' })).toBeVisible()
+  expect(
+    gallery.queryByRole('button', { name: 'assetDetails.controls' }),
+  ).not.toBeInTheDocument()
+})
+
 it('opens a 3D asset through a URL that names its file when the assets API is on', async () => {
   distribution.isCloud = true
   useAssetsStore().outputAssets.items = [
@@ -550,12 +654,19 @@ it('opens a 3D asset through a URL that names its file when the assets API is on
   ]
   renderTab()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+  await fireEvent.contextMenu(
+    screen.getByRole('button', { name: 'Enter output folder' }),
+  )
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: 'mediaAsset.actions.inspect' }),
+  )
 
-  const { modelUrl } = useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
+  const { modelUrl, skipThumbnail } =
+    useDialogStore().dialogStack.at(-1)?.contentProps ?? {}
   expect(
     new URL(String(modelUrl), location.href).searchParams.get('filename'),
   ).toBe('mesh.glb')
+  expect(skipThumbnail).toBe(false)
 })
 
 it.for([
