@@ -92,6 +92,7 @@ export const AGENT_REQUEST_ERROR_NAMES = [
   'TimeoutError',
   'AbortError',
   'TypeError',
+  'AuthStoreError',
   'other',
 ] as const
 
