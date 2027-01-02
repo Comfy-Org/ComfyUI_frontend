@@ -6,6 +6,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentChatOpenFailureReason,
+  AgentCredentialRail,
   AgentErrorClass,
   AgentErrorMetadata,
   AgentRunApprovalRecoveryOutcome,
@@ -513,6 +514,7 @@ export function trackAgentError(
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
     syncRefusalCode?: AgentSyncRefusalCode
+    credentialRail?: AgentCredentialRail
     refusedClasses?: string[]
     refusedTotal?: number
     chatOpenFailureReason?: AgentChatOpenFailureReason
@@ -525,6 +527,9 @@ export function trackAgentError(
     }),
     ...(overrides.syncRefusalCode !== undefined && {
       sync_refusal_code: overrides.syncRefusalCode,
+    }),
+    ...(overrides.credentialRail !== undefined && {
+      credential_rail: overrides.credentialRail,
     }),
     ...(overrides.refusedClasses !== undefined && {
       refused_classes: overrides.refusedClasses,

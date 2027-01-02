@@ -2,6 +2,7 @@ import { authCredentialOf } from '@comfyorg/api-client/authCredential'
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { AgentCredentialRail } from '@comfyorg/telemetry/types'
 
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import {
@@ -72,12 +73,7 @@ export async function agentSettingsAuthHeader(): Promise<AuthHeader | null> {
 }
 
 /** Which credential source Agent-owned Global Settings rows read from now. */
-export type AgentCredentialRail =
-  | 'desktop_host'
-  | 'web_session'
-  | 'api_key'
-  | 'workspace_token'
-  | 'signed_out'
+export type { AgentCredentialRail }
 
 /**
  * Names the source `agentSettingsAuthHeader` asks, so a missing credential can

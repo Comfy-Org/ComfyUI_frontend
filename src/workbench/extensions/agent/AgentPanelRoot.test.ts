@@ -17872,6 +17872,7 @@ describe('AgentPanelRoot workflow binding', () => {
         ui_treatment: uiTreatment,
         sync_error_code: 'retry_exhausted',
         sync_refusal_code: 'too_large',
+        credential_rail: 'workspace_token',
       })
     },
   )
