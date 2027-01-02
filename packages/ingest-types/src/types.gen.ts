@@ -6177,18 +6177,71 @@ export type CatalogRetryAnswer = {
 }
 
 /**
+ * Coupled flat-file public search bundle manifest returned by `GET /api/v1/catalog/search-bundle`. Additive only; clients must ignore unknown fields.
+ */
+export type CatalogSearchBundle = {
+  /**
+   * Flat list of every immutable file in the coupled bundle (`weights.bin`, `tokenizer.model`, `search_bank.npz`, `GEMMA_TERMS_OF_USE.txt`, `NOTICE`); clients compute total download size by summing `files[].bytes`.
+   */
+  files: Array<CatalogSearchBundleFile>
+  /**
+   * Encoder bundle revision (for example `v1`) used for local cache keying and diagnostics.
+   */
+  model_version: string
+  /**
+   * Catalog snapshot hash echoed in `X-Catalog-Snapshot`; changes on every catalog publish or ranking refresh.
+   */
+  snapshot_id: string
+}
+
+/**
+ * One content-addressed immutable file in the coupled search bundle, with primary CDN and optional non-GCS China-reachable mirror HTTPS URLs.
+ */
+export type CatalogSearchBundleFile = {
+  /**
+   * Exact file size in bytes.
+   */
+  bytes: number
+  /**
+   * Optional Mainland-China-reachable non-GCS HTTPS mirror URL pointing at a digest-specific immutable path.
+   */
+  mirror_url?: string
+  /**
+   * Clean relative POSIX file path inside the coupled search bundle cache directory (for example `weights.bin`, `tokenizer.model`, `catalog.json`, `vecs.npz`, `taxonomy.toml`, `GEMMA_TERMS_OF_USE.txt`, `NOTICE`).
+   */
+  path: string
+  /**
+   * Exact SHA-256 digest of the file bytes, lower-case hex.
+   */
+  sha256: string
+  /**
+   * Primary public HTTPS CDN URL pointing at a digest-specific immutable path.
+   */
+  url: string
+}
+
+/**
  * One template, with the fields of the static file plus catalog paths and hashes. It has no author name, account id or logo position.
  */
 export type CatalogTemplate = {
+  aliases?: Array<string>
   date?: string
   /**
    * The long description when one exists, else the description. Translated when a translation exists.
    */
   description: string
+  hardware?: {
+    provenance?: 'measured' | 'estimated' | 'unknown'
+    resident_gb?: number
+    vram_bound?: boolean
+  }
   /**
    * Left out on `cloud_templates`. On `local_templates` it holds only `local`, `desktop`, `mac` or `windows`.
    */
   includeOnDistributions?: Array<string>
+  inputModalities?: Array<
+    'none' | 'text' | 'image' | 'video' | 'audio' | '3d' | 'mask'
+  >
   /**
    * Sample input file name to its SHA-256, lower-case hex. It has exactly the keys of `inputUrls`.
    */
@@ -6218,13 +6271,19 @@ export type CatalogTemplate = {
    */
   name: string
   openSource?: boolean
+  outputType?: 'image' | 'video' | 'audio' | '3d' | 'text' | 'mixed'
   requiresCustomNodes?: Array<string>
+  requiresHfAuth?: boolean
+  sampleSearches?: Array<string>
   searchRank?: number
+  searchVisibility?: 'generic' | 'name_only' | 'hidden'
   /**
    * Download size in bytes. A plain JSON number with no format, as in the static index.json, so generated clients keep it exact (Go int) and sort it with number math (zod number, never BigInt).
    */
   size?: number
   tags?: Array<string>
+  taskCategory?: string
+  templateKind?: 'workflow' | 'app' | 'tutorial' | 'node_demo'
   /**
    * Paths to the one or two thumbnails in catalog media. On `cloud_templates` it is empty when the record has no thumbnail or each thumbnail is still the imported file, and the client uses the static path. On `local_templates` it always holds the catalog paths. It is positional: the thumbnail, then the comparison image. When the first cannot be delivered, it is empty.
    */
@@ -6232,6 +6291,10 @@ export type CatalogTemplate = {
   thumbnailVariant?: string
   title: string
   tutorialUrl?: string
+  /**
+   * Immutable catalog resource UID (`content_resources.uid`), when backed by a catalog resource.
+   */
+  uid?: string
   /**
    * Popularity: the template's Cloud runs over the last 14 days once the usage sync has run, else the record's own value
    */
@@ -8572,7 +8635,16 @@ export type JobEntry = {
    */
   outputs_count?: number
   /**
-   * Primary preview output (only present for terminal states)
+   * Primary preview output (only present for terminal states).
+   * `asset_id` (string, UUID) is the file's asset, the one
+   * `GET /api/assets/{id}` opens. A missing `asset_id` means no asset
+   * is known for this file: it has none the caller can open, or the
+   * server predates the field. It must not be read as the run having
+   * no output files.
+   * When one run saved the same bytes more than once, it is the
+   * smallest of those assets' ids, which can differ from the
+   * `asset_id` the job detail gives that output.
+   *
    */
   preview_output?: {
     [key: string]: unknown
@@ -12404,7 +12476,10 @@ export type TopupPurchase = {
   /**
    * open: payable, by a first attempt or after the latest attempt failed. processing: an attempt is unresolved.
    * paid: an attempt succeeded; never payable again. reconciliation_needed: the payment was taken but its credit
-   * is not confirmed; never payable again; contact support rather than paying again. superseded: replaced by a newer purchase or hosted checkout.
+   * is not confirmed; never payable again; contact support rather than paying again.
+   * superseded: a newer purchase or hosted checkout replaced this purchase. An interactive purchase with auto_top_up
+   * also becomes superseded if an owner saves settings, the default limit used by the purchase changes
+   * or the chosen budget exceeds the new ceiling. Review the current terms before starting over.
    * expired: past expires_at. A purchase superseded or expired while an attempt was in flight reports that attempt's outcome.
    *
    */
@@ -13085,9 +13160,12 @@ export type WorkspaceApiKeyInfo = {
  */
 export type WorkspaceCreationDenials = {
   /**
-   * organization_managed: the SSO organization manages this account's workspaces. owned_workspace_limit: the caller owns at least max_owned_workspaces live workspaces. Reasons are evaluated in this order; an absent reason is no explanation, never permission.
+   * managed_test_account: this leased test account (tfx_) may only use Admin-provisioned workspaces and cannot create new workspaces. organization_managed: the SSO organization manages this account's workspaces. owned_workspace_limit: the caller owns at least max_owned_workspaces live workspaces. Reasons are evaluated in this order; an absent reason is no explanation, never permission.
    */
-  can_create_workspace?: 'organization_managed' | 'owned_workspace_limit'
+  can_create_workspace?:
+    | 'managed_test_account'
+    | 'organization_managed'
+    | 'owned_workspace_limit'
 }
 
 /**
@@ -13485,7 +13563,7 @@ export type CatalogTemplatesComfyuiVersion = string
 export type CatalogTemplatesCursor = string
 
 /**
- * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+ * Query mode, `local_templates` only. The modal's distribution filter. When omitted on `local_templates`, templates restricted strictly to `["desktop"]` (Desktop-only) are excluded while unrestricted, `local`, `mac` and `windows` templates remain visible; pass `distribution=desktop` to include Desktop-only templates. 400 on `cloud_templates`.
  */
 export type CatalogTemplatesDistribution = Array<
   'local' | 'desktop' | 'mac' | 'windows'
@@ -16019,6 +16097,70 @@ export type AgentCancelTurnResponses = {
 export type AgentCancelTurnResponse =
   AgentCancelTurnResponses[keyof AgentCancelTurnResponses]
 
+export type AgentTranscribeData = {
+  /**
+   * A MediaRecorder recording of at most 2 MiB.
+   */
+  body: Blob | File
+  path?: never
+  query?: never
+  url: '/api/agent/transcriptions'
+}
+
+export type AgentTranscribeErrors = {
+  /**
+   * The recording is empty or unreadable.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * The caller is not enrolled in agent-in-app-experience and agent-voice-input.
+   */
+  404: ErrorResponse
+  /**
+   * The recording exceeds 2 MiB.
+   */
+  413: ErrorResponse
+  /**
+   * Not audio/webm or audio/mp4.
+   */
+  415: ErrorResponse
+  /**
+   * The daily allowance is spent (code user_budget), a recording is already being transcribed (code busy), or the account is refused.
+   */
+  429: ErrorResponse
+  /**
+   * The transcription provider failed.
+   */
+  502: ErrorResponse
+  /**
+   * Transcription is not available right now.
+   */
+  503: ErrorResponse
+}
+
+export type AgentTranscribeError =
+  AgentTranscribeErrors[keyof AgentTranscribeErrors]
+
+export type AgentTranscribeResponses = {
+  /**
+   * The transcript; empty when nothing was said.
+   */
+  200: {
+    text: string
+  }
+}
+
+export type AgentTranscribeResponse =
+  AgentTranscribeResponses[keyof AgentTranscribeResponses]
+
 export type AgentGetUsageStatusData = {
   body?: never
   path?: never
@@ -18178,7 +18320,7 @@ export type ExchangeDesktopLoginCodeErrors = {
    */
   400: ErrorResponse
   /**
-   * Code verifier does not match the challenge
+   * Code verifier mismatch or a managed account claimed the code
    */
   403: ErrorResponse
   /**
@@ -18220,6 +18362,10 @@ export type RedeemDesktopLoginCodeErrors = {
    * Unauthorized - authentication required
    */
   401: ErrorResponse
+  /**
+   * Managed accounts cannot claim a login code because the Firebase custom token cannot inherit the sign-in deadline.
+   */
+  403: ErrorResponse
   /**
    * Unknown or expired code
    */
@@ -18264,7 +18410,7 @@ export type CreateDesktopWebSessionErrors = {
    */
   401: ErrorResponse
   /**
-   * `auth_type_not_allowed` (not an OAuth access token, or a token derived from one; answered by the auth policy), `CREDENTIAL_UNSUPPORTED` (not the Desktop grant's own access token), `insufficient_scope` (no `comfy-cloud:web-session:mint`), or `web_session_unavailable` (an SSO sign-in, or no single enabled Firebase account)
+   * `auth_type_not_allowed` (not an OAuth access token, or a token derived from one; answered by the auth policy), `CREDENTIAL_UNSUPPORTED` (not the Desktop grant's own access token), `insufficient_scope` (no `comfy-cloud:web-session:mint`), or `web_session_unavailable` (an SSO sign-in, or no single enabled Firebase account), or `managed_identity_refused` (the custom token cannot inherit the managed sign-in deadline)
    */
   403: ErrorResponse
   /**
@@ -20435,7 +20581,7 @@ export type CreateTopupCheckoutData = {
 
 export type CreateTopupCheckoutErrors = {
   /**
-   * Bad request (invalid amount or return URL)
+   * Invalid amount or return URL. `OUTSTANDING_PAYMENT_REQUIRED` means the workspace has a past-due subscription payment. Resolve the outstanding payment before buying credits. `TOPUP_TAX_CLASSIFICATION_REQUIRED` means this workspace lacks a tax category for a new hosted purchase. Contact support before retrying.
    */
   400: ErrorResponse
   /**
@@ -20457,7 +20603,7 @@ export type CreateTopupCheckoutErrors = {
    */
   404: ErrorResponse
   /**
-   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly. `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key. `TOPUP_ENROLLMENT_PURCHASE_REQUIRED` requires a purchase with confirmed auto top-up terms.
+   * `TOPUP_CHECKOUT_BUSY` means retry shortly. `TOPUP_CHECKOUT_NOT_PAYABLE` means this key cannot be reused, including when the auto top-up terms are stale. Check the original outcome and use a new purchase key if starting over. `TOPUP_ENROLLMENT_PURCHASE_REQUIRED` requires a purchase with confirmed auto top-up terms.
    */
   409: ErrorResponse
   /**
@@ -20509,7 +20655,7 @@ export type PurchaseTopupCheckoutData = {
 
 export type PurchaseTopupCheckoutErrors = {
   /**
-   * Bad request (invalid amount or return URL)
+   * Invalid amount or return URL. `OUTSTANDING_PAYMENT_REQUIRED` means the workspace has a past-due subscription payment. Resolve the outstanding payment before buying credits. `TOPUP_TAX_CLASSIFICATION_REQUIRED` means this workspace lacks a tax category for a new hosted purchase. Contact support before retrying.
    */
   400: ErrorResponse
   /**
@@ -20531,7 +20677,7 @@ export type PurchaseTopupCheckoutErrors = {
    */
   404: ErrorResponse
   /**
-   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   * `TOPUP_CHECKOUT_BUSY` means retry shortly. `TOPUP_CHECKOUT_NOT_PAYABLE` means the purchase cannot be claimed, its auto top-up terms are stale or the session is closed. Stop retrying this purchase. Check its outcome and review the current terms before starting a new purchase. Changing idempotency_key has no effect.
    */
   409: ErrorResponse
   /**
@@ -20605,7 +20751,7 @@ export type RecoverTopupCheckoutErrors = {
    */
   404: ErrorResponse
   /**
-   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   * `TOPUP_CHECKOUT_BUSY` means retry shortly. `TOPUP_CHECKOUT_NOT_PAYABLE` means the purchase cannot be claimed, its auto top-up terms are stale or the session is closed. Stop retrying this purchase. Check its outcome and review the current terms before starting a new purchase. Changing idempotency_key has no effect.
    */
   409: ErrorResponse
   /**
@@ -20769,9 +20915,12 @@ export type CreateInteractiveTopupErrors = {
    * Immutable request mismatch, another pending operation, billing reconciliation required, or a failed operation under this key.
    * `PREVIOUS_OPERATION_FAILED` is terminal: the operation under this idempotency key failed for good, and the same key keeps answering this 409.
    * The next Pay may start a new purchase with a new key. Unlike 503 `TOPUP_STATE_UNKNOWN`, which keeps the original request and key, nothing is left to retry under this key.
-   * Any other 409 keeps the original operation: do not start another purchase while it is unresolved.
+   * `SUBSCRIPTION_CHANGE_IN_PROGRESS` means the workspace is busy. Preserve the request and key until it clears.
+   * `PURCHASE_SUPERSEDED` means a newer purchase or hosted checkout replaced this purchase or its auto top-up terms
+   * are stale. Check the original outcome and review the current terms before starting over. Do not assume a newer checkout page exists.
+   * Do not start another purchase while an earlier attempt is unresolved.
    * With purchase_id, nothing was charged by this request and GET /api/billing/topup/purchases/{id} has the purchase's outcome:
-   * `PURCHASE_ATTEMPT_IN_PROGRESS` (an earlier attempt is unresolved), `PURCHASE_ALREADY_PAID`, `PURCHASE_SUPERSEDED` (a newer purchase or hosted checkout replaced it),
+   * `PURCHASE_ATTEMPT_IN_PROGRESS` (an earlier attempt is unresolved), `PURCHASE_ALREADY_PAID`, `PURCHASE_SUPERSEDED`,
    * `PURCHASE_EXPIRED`, or `PURCHASE_MISMATCH` (amount or auto_top_up differ from the purchase).
    *
    */
@@ -20816,7 +20965,7 @@ export type CreateTopupPurchaseData = {
 
 export type CreateTopupPurchaseErrors = {
   /**
-   * Invalid amount, auto top-up settings, or billing rail
+   * Invalid amount, auto top-up settings, or billing rail. `OUTSTANDING_PAYMENT_REQUIRED` means the workspace has a past-due payment. `BILLING_PLAN_ENDED` means the existing plan or subscription state could not be resolved. `AUTO_TOP_UP_NOT_ELIGIBLE` means this purchase cannot enable the requested auto top-up. `TOPUP_TAX_CLASSIFICATION_REQUIRED` means this workspace lacks a tax category for a new hosted purchase. Contact support before retrying.
    */
   400: ErrorResponse
   /**
@@ -20836,7 +20985,7 @@ export type CreateTopupPurchaseErrors = {
    */
   502: ErrorResponse
   /**
-   * The purchase could not be opened; retry.
+   * The purchase could not be opened. `TOPUP_CHECKOUT_UNAVAILABLE` can indicate a temporary tax category lookup failure.
    */
   503: ErrorResponse
 }
@@ -20916,6 +21065,9 @@ export type CreateTopupQuoteErrors = {
    * `TRANSITION_NOT_ALLOWED` (workspace not on the `stripe` billing rail),
    * `BILLING_PLAN_ENDED` (retained code for unresolved existing plan/tier/status), or
    * `BILLING_DISABLED`.
+   * `OUTSTANDING_PAYMENT_REQUIRED` means the workspace has a past-due
+   * subscription payment. Resolve the outstanding payment before buying credits.
+   * `TOPUP_TAX_CLASSIFICATION_REQUIRED` means this workspace lacks a tax category for a new hosted purchase. Contact support before retrying.
    *
    */
   400: ErrorResponse
@@ -21651,6 +21803,10 @@ export type GetFeaturesResponses = {
       | 'near-composer'
       | 'above-input'
       | 'inside-input'
+    /**
+     * Whether the agent composer shows its microphone. POST /api/agent/transcriptions enforces the same flag.
+     */
+    'agent-voice-input'?: boolean
     /**
      * The signed-in caller's arm in the local agent free-credit experiment (PostHog flag agent-gratis-cents-local-experiment): control or treatment. It answers which arm the caller is in, not whether credit has been granted, and does not depend on the grant being issued.
      * Absent, never null or empty, when no arm is resolved: unauthenticated callers, a failed or unavailable flag evaluation, or no variant assigned yet. It has no default; a consumer treats absence as "no arm known" and shows no free-credit surface, without recording the caller as outside the experiment. Served on this HTTP response only, never in the WebSocket feature_flags push, and dynamic configuration cannot set it.
@@ -26061,6 +26217,14 @@ export type DeleteUserdataFileErrors = {
    */
   404: string
   /**
+   * The file is a workflow file and several of the caller's live workflows that
+   * hold a version have its workflow name, so the workflow saved from it cannot
+   * be told apart. Nothing is
+   * deleted or retired, and a retry gets the same answer while the name stays shared.
+   *
+   */
+  409: string
+  /**
    * Internal server error.
    */
   500: string
@@ -26586,7 +26750,7 @@ export type ListCccWebsiteCardsData = {
   body?: never
   headers?: {
     /**
-     * Optional exact public cache version from public-authority for an initial page. Cursor continuations are not cache fills. Invalid, superseded or cursor-bearing pins fail with 409. A guarded response is returned only when the version is unchanged before and after complete presentation.
+     * Optional exact public cache version from public-authority for an initial page. Cursor continuations are not cache fills. The response is always of exactly the named version. While the pod's card index is still at that version, a version that a publish just replaced is answered with 200, for at most 60 s after it was last confirmed current, so a 200 does not prove that the version is the newest. Any other superseded version, and an invalid or cursor-bearing pin, is answered with 409.
      */
     'X-Comfy-Catalog-Authority'?: string
   }
@@ -26607,6 +26771,9 @@ export type ListCccWebsiteCardsData = {
       | 'fr'
       | 'tr'
       | 'ar'
+    /**
+     * Case-insensitive text to find in the card title, provider, categories, models, uses, capabilities and modalities. With kind WORKFLOW it also finds the workflows of a creator whose username or public display name holds the text from the start of a word.
+     */
     q?: string
     /**
      * newest orders by the time each page first went live on the Hub, newest first, then title and uid; pages with no recorded time come last.
@@ -28128,13 +28295,17 @@ export type GetCccPublicMediaBytesData = {
 
 export type GetCccPublicMediaBytesErrors = {
   /**
-   * Missing or unverifiable authority, unpublished/scheduled/private, or query alias; no-store
+   * The file is known to be missing, unpublished, scheduled or private, or the request has a query; no-store
    */
   404: unknown
   /**
    * Requested range is outside the file; no-store
    */
   416: unknown
+  /**
+   * The server cannot tell now whether the file is public, or cannot read it. This says nothing about the file; no-store
+   */
+  503: unknown
 }
 
 export type GetCccPublicMediaBytesResponses = {
@@ -28163,9 +28334,13 @@ export type HeadCccPublicMediaBytesData = {
 
 export type HeadCccPublicMediaBytesErrors = {
   /**
-   * Missing or unverifiable authority, unpublished/scheduled/private, or query alias; no body
+   * The file is known to be missing, unpublished, scheduled or private, or the request has a query; no body
    */
   404: unknown
+  /**
+   * The server cannot tell now whether the file is public; no body
+   */
+  503: unknown
 }
 
 export type HeadCccPublicMediaBytesResponses = {
@@ -28953,7 +29128,7 @@ export type GetCccPublicCacheAuthorityData = {
 
 export type GetCccPublicCacheAuthorityErrors = {
   /**
-   * Current authority unavailable, and the pod has no earlier authority still inside its valid_until (at most one minute after its as_of); do not reuse an earlier artifact
+   * Current authority unavailable, and the pod has no earlier authority still inside its valid_until (at most one minute after its as_of) and no copy of the catalog confirmed in the last hour; do not reuse an earlier artifact
    */
   503: unknown
 }
@@ -29159,6 +29334,47 @@ export type GetCccTypeSchemaResponses = {
 
 export type GetCccTypeSchemaResponse =
   GetCccTypeSchemaResponses[keyof GetCccTypeSchemaResponses]
+
+export type GetCatalogSearchBundleData = {
+  body?: never
+  headers?: {
+    /**
+     * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+     */
+    'Comfy-Usage-Source'?: string
+    /**
+     * An ETag from an earlier answer. A match returns 304.
+     */
+    'If-None-Match'?: string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/search-bundle'
+}
+
+export type GetCatalogSearchBundleErrors = {
+  /**
+   * `INVALID_REQUEST`: an unexpected query parameter or a query string the server cannot parse
+   */
+  400: ErrorResponse
+  /**
+   * `SEARCH_BUNDLE_DISABLED` when `CATALOG_SEARCH_BUNDLE_ENABLED` is false, `CATALOG_NOT_READY` when the pod has no validated bundle manifest yet, or an empty 503 when ingest cannot reach catalog-api
+   */
+  503: ErrorResponse
+}
+
+export type GetCatalogSearchBundleError =
+  GetCatalogSearchBundleErrors[keyof GetCatalogSearchBundleErrors]
+
+export type GetCatalogSearchBundleResponses = {
+  /**
+   * Active coupled flat-file search bundle manifest with `snapshot_id`, `model_version`, `files[]`, optional China-reachable `mirror_url`s, and deterministic strong `ETag`.
+   */
+  200: CatalogSearchBundle
+}
+
+export type GetCatalogSearchBundleResponse =
+  GetCatalogSearchBundleResponses[keyof GetCatalogSearchBundleResponses]
 
 export type ListCccWebsiteSectionDirectoryData = {
   body?: never
@@ -29445,7 +29661,7 @@ export type ListCatalogTemplatesData = {
      */
     comfyui_version?: string
     /**
-     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     * Query mode, `local_templates` only. The modal's distribution filter. When omitted on `local_templates`, templates restricted strictly to `["desktop"]` (Desktop-only) are excluded while unrestricted, `local`, `mac` and `windows` templates remain visible; pass `distribution=desktop` to include Desktop-only templates. 400 on `cloud_templates`.
      */
     distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
     /**
@@ -29576,7 +29792,7 @@ export type HeadCatalogTemplatesData = {
      */
     comfyui_version?: string
     /**
-     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     * Query mode, `local_templates` only. The modal's distribution filter. When omitted on `local_templates`, templates restricted strictly to `["desktop"]` (Desktop-only) are excluded while unrestricted, `local`, `mac` and `windows` templates remain visible; pass `distribution=desktop` to include Desktop-only templates. 400 on `cloud_templates`.
      */
     distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
     /**
@@ -30953,7 +31169,7 @@ export type CreateWorkspaceApiKeyErrors = {
    */
   401: ErrorResponse
   /**
-   * Not a workspace member
+   * Workspace access denied or managed identity refused
    */
   403: ErrorResponse
   /**
@@ -30972,6 +31188,10 @@ export type CreateWorkspaceApiKeyErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * MANAGED_IDENTITY_BUSY means another transaction holds the managed registration lock. No key was created. Retry after a short delay.
+   */
+  503: ErrorResponse
 }
 
 export type CreateWorkspaceApiKeyError =
