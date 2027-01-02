@@ -48,6 +48,10 @@ export class QueuePanel {
     return this.jobAssetsList.locator(`[data-job-id="${jobId}"]`)
   }
 
+  jobRowSurface(jobId: string): Locator {
+    return this.jobRow(jobId).locator('[data-part="job-row"]')
+  }
+
   async open() {
     await this.overlayToggle.click()
     await expect(this.jobAssetsList).toBeVisible()
