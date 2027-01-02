@@ -61,6 +61,8 @@ type RestorationOutcome =
 
 type RestorationSource = 'cached' | 'resolved' | 'rebuilt'
 
+type ExactCheck = 'none' | 'binding' | 'recorded' | 'lookup'
+
 interface WorkflowRestoration {
   ready: boolean
   committedWorkflowId: string | null
@@ -546,7 +548,9 @@ export function useAgentWorkflowSelection({
     workflowId: string,
     target: ComfyWorkflow | null,
     skipExactPath: boolean,
-  ): 'none' | 'binding' | 'lookup' {
+    wasClosed: boolean,
+  ): ExactCheck {
+    if (wasClosed) return 'recorded'
     if (boundLocally(workflowId, target) && !target?.isTemporary)
       return 'binding'
     if (
@@ -558,31 +562,14 @@ export function useAgentWorkflowSelection({
     return 'lookup'
   }
 
-  // A closed tab passes the binding check by path alone. Once loaded, a
-  // different document at that path no longer holds the binding.
-  function bindingLostOnLoad(
+  function keptDocumentOnLoad(
+    exactCheck: ExactCheck,
     workflowId: string,
     target: ComfyWorkflow,
   ): boolean {
-    if (boundLocally(workflowId, target)) return false
-    panelStore.markWorkflowTargetUnavailable({
-      cause: 'restore_gone',
-      workflow_id: workflowId,
-      startup_tab_restore_settled: workflowStore.tabsRestored,
-    })
-    return true
-  }
-
-  function documentReplacedOnLoad(
-    workflowId: string,
-    file: ComfyWorkflow,
-  ): boolean {
-    if (bindingStore.holdsRecordedDocument(workflowId, file)) return false
-    panelStore.markWorkflowTargetUnavailable({
-      cause: 'restore_gone',
-      workflow_id: workflowId,
-      startup_tab_restore_settled: workflowStore.tabsRestored,
-    })
+    if (exactCheck === 'binding') return boundLocally(workflowId, target)
+    if (exactCheck === 'recorded')
+      return bindingStore.holdsRecordedDocument(workflowId, target)
     return true
   }
 
@@ -659,7 +646,12 @@ export function useAgentWorkflowSelection({
     wasClosed = false,
   ): Promise<WorkflowRestoration> {
     try {
-      const exactCheck = exactCheckFor(workflowId, target, skipExactPath)
+      const exactCheck = exactCheckFor(
+        workflowId,
+        target,
+        skipExactPath,
+        wasClosed,
+      )
       if (exactCheck === 'lookup') {
         const exact = await exactPathRestoration(workflowId, isCurrent, source)
         if (exact.outcome === 'complete') return exact.restoration
@@ -690,10 +682,14 @@ export function useAgentWorkflowSelection({
         )
         return RESTORE_ABANDONED
       }
-      if (exactCheck === 'binding' && bindingLostOnLoad(workflowId, target))
+      if (!keptDocumentOnLoad(exactCheck, workflowId, target)) {
+        panelStore.markWorkflowTargetUnavailable({
+          cause: 'restore_gone',
+          workflow_id: workflowId,
+          startup_tab_restore_settled: workflowStore.tabsRestored,
+        })
         return NOT_RESTORED
-      if (wasClosed && documentReplacedOnLoad(workflowId, target))
-        return NOT_RESTORED
+      }
       commitWorkflowTarget(target, workflowId, 'restored')
       return { ready: true, committedWorkflowId: workflowId }
     } catch (error) {
