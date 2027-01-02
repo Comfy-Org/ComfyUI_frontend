@@ -2,7 +2,8 @@ import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 
-const isWildcard = (slotType: ISlotType) => slotType === '*' || slotType === ''
+const isWildcard = (slotType: ISlotType) =>
+  slotType === '*' || slotType === '' || slotType === 0
 
 /**
  * The input a bypassed node passes through to its output `slot`, or `-1`.
