@@ -1,10 +1,10 @@
-import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core'
+import { useResizeObserver } from '@vueuse/core'
 import type { Ref } from 'vue'
-import { effectScope, watch } from 'vue'
+import { effectScope } from 'vue'
 
 /**
- * Calls `onResize` on a canvas CSS size change or a device pixel ratio change.
- * Returns a function that stops both subscriptions.
+ * Calls `onResize` when the canvas CSS size changes; DPR-only changes are
+ * handled by `LGraphCanvas.draw`. Returns a function that stops observing.
  */
 export function useCanvasResize(
   target: Ref<HTMLCanvasElement | undefined>,
@@ -14,11 +14,6 @@ export function useCanvasResize(
   scope.run(() => {
     useResizeObserver(target, ([entry]) => {
       if (entry.target instanceof HTMLCanvasElement) onResize(entry.target)
-    })
-
-    const { pixelRatio } = useDevicePixelRatio()
-    watch(pixelRatio, () => {
-      if (target.value) onResize(target.value)
     })
   })
   return () => scope.stop()

@@ -1,58 +1,78 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Ref } from 'vue'
-import { nextTick, ref, shallowRef } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 
 import { useCanvasResize } from './useCanvasResize'
 
-vi.mock(import('@vueuse/core'), { spy: true })
-
 describe('useCanvasResize', () => {
-  let dpr: Ref<number>
+  let observers: FakeResizeObserver[]
+
+  class FakeResizeObserver {
+    readonly observed = new Set<Element>()
+    disconnected = false
+    constructor(readonly callback: ResizeObserverCallback) {
+      observers.push(this)
+    }
+    observe(target: Element) {
+      this.observed.add(target)
+    }
+    unobserve(target: Element) {
+      this.observed.delete(target)
+    }
+    disconnect() {
+      this.disconnected = true
+      this.observed.clear()
+    }
+    notify(target: Element) {
+      this.callback(
+        [fromPartial<ResizeObserverEntry>({ target })],
+        fromPartial<ResizeObserver>(this),
+      )
+    }
+  }
 
   beforeEach(() => {
-    dpr = ref(1)
-    vi.mocked(useDevicePixelRatio).mockReturnValue(
-      fromPartial({ pixelRatio: dpr }),
-    )
-    vi.mocked(useResizeObserver).mockReturnValue(fromPartial({}))
+    observers = []
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
   })
 
-  it('resizes the canvas when the device pixel ratio changes at the same CSS size', async () => {
+  it('resizes the observed canvas when its CSS size changes', async () => {
     const canvas = document.createElement('canvas')
     const onResize = vi.fn()
     const stop = useCanvasResize(shallowRef(canvas), onResize)
-
-    dpr.value = 1.5
     await nextTick()
+
+    const [observer] = observers
+    expect(observer.observed.has(canvas)).toBe(true)
+    observer.notify(canvas)
 
     expect(onResize).toHaveBeenCalledExactlyOnceWith(canvas)
     stop()
   })
 
-  it('does nothing on a DPR change before the canvas exists', async () => {
-    const onResize = vi.fn()
-    const stop = useCanvasResize(shallowRef<HTMLCanvasElement>(), onResize)
-
-    dpr.value = 2
-    await nextTick()
-
-    expect(onResize).not.toHaveBeenCalled()
-    stop()
-  })
-
-  it('stops resizing on a DPR change once stopped, even when registered outside any scope', async () => {
+  it('ignores entries whose target is not a canvas', async () => {
     const onResize = vi.fn()
     const stop = useCanvasResize(
       shallowRef(document.createElement('canvas')),
       onResize,
     )
-
-    stop()
-    dpr.value = 2
     await nextTick()
 
+    observers[0].notify(document.createElement('div'))
+
     expect(onResize).not.toHaveBeenCalled()
+    stop()
+  })
+
+  it('stops observing once stopped, even when registered outside any scope', async () => {
+    const stop = useCanvasResize(
+      shallowRef(document.createElement('canvas')),
+      vi.fn(),
+    )
+    await nextTick()
+
+    stop()
+
+    expect(observers.every((observer) => observer.disconnected)).toBe(true)
   })
 })
