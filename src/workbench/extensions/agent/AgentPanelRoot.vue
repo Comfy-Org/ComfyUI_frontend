@@ -293,10 +293,7 @@ const { messages: conversationMessages } = storeToRefs(conversationStore)
 /**
  * The standing credit-exhaustion surface.
  *
- * The inline card above needs a typed refusal. A Cloud LLM hop refusal and a
- * reloaded thread have none, so they need a durable upgrade path.
- *
- * So this reads the funds signal the client already holds rather than waiting
+ * This reads the funds signal the client already holds rather than waiting
  * for a refusal to carry it. It is deliberately the symmetric half of the
  * `hasFunds` watch above, which already clears paywalls when funds return.
  *
