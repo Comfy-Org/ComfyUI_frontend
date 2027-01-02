@@ -6,7 +6,10 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
-import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
+import {
+  AGENT_VIDEO_ASSET,
+  STABLE_OUTPUT,
+} from '@e2e/fixtures/data/assetFixtures'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expect } from '@playwright/test'
 
@@ -317,3 +320,62 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
     })
   })
 })
+
+test(
+  'accepts a hashed video with a conflicting display label',
+  { tag: '@cloud' },
+  async ({ page, agentFlagEnabled }) => {
+    const label = 'Flux.dev'
+    await bootAgentApp(page, agentFlagEnabled, {
+      assets: {
+        assets: [{ ...AGENT_VIDEO_ASSET, display_name: label }],
+        total: 1,
+        has_more: false,
+      },
+    })
+    const panel = new AgentPanel(page)
+    await panel.open()
+    const assets = new AssetsSidebarTab(page)
+    await assets.open()
+    await assets.assetCards.first().dragTo(panel.root)
+    await expect(panel.attachmentChip(label)).toBeVisible()
+    await panel.composer.fill('Describe this video')
+    await expect(panel.sendButton).toBeEnabled()
+  },
+)
+
+test(
+  'uploads a downloaded HEIC under its file name and keeps the card label',
+  { tag: '@cloud' },
+  async ({ page, agentFlagEnabled }) => {
+    const asset = {
+      ...STABLE_OUTPUT,
+      name: 'photo.heic',
+      display_name: 'Holiday.mp4',
+      mime_type: 'image/heic',
+    }
+    await page.route(`**/api/assets/${asset.id}/content*`, (route) =>
+      route.fulfill({ body: 'heic', contentType: 'application/octet-stream' }),
+    )
+    await bootAgentApp(page, agentFlagEnabled, {
+      assets: { assets: [asset], total: 1, has_more: false },
+    })
+    await page.route('**/api/upload/image', (route) =>
+      route.fulfill({
+        json: { name: asset.name, subfolder: '', type: 'input' },
+      }),
+    )
+    const panel = new AgentPanel(page)
+    await panel.open()
+    await panel.composer.fill('Describe this photo')
+    const assets = new AssetsSidebarTab(page)
+    await assets.open()
+    const upload = page.waitForRequest('**/api/upload/image')
+    await assets.assetCards.first().dragTo(panel.root)
+    expect((await upload).postDataBuffer()?.toString('latin1')).toContain(
+      `filename="${asset.name}"`,
+    )
+    await expect(panel.sendButton).toBeEnabled()
+    await expect(panel.attachmentChip(asset.display_name)).toBeVisible()
+  },
+)

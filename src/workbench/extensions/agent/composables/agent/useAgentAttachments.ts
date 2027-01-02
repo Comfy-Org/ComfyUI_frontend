@@ -20,7 +20,6 @@ import {
   agentAttachVerdict,
   isValidAgentAttachment,
 } from '@/workbench/extensions/agent/utils/attachableFiles'
-import type { AgentAttachVerdict } from '@/workbench/extensions/agent/utils/attachableFiles'
 import { ownApiUrl } from '@/workbench/extensions/agent/utils/ownApiUrl'
 
 import {
@@ -28,6 +27,12 @@ import {
   MAX_TURN_ATTACHMENTS,
   useAttachment,
 } from './useAttachment'
+
+function getTypeSourceName(asset: DroppedAsset): string | undefined {
+  return [asset.ref, asset.storedName].find(
+    (name) => name && agentAttachRefVerdict(name) !== 'unknown',
+  )
+}
 
 interface AgentAttachmentsOptions {
   uploadImage: ReturnType<typeof createAgentRestClient>['uploadImage']
@@ -126,11 +131,6 @@ export function useAgentAttachments({
     return true
   }
 
-  function droppedAssetVerdict(asset: DroppedAsset): AgentAttachVerdict {
-    const fromRef = asset.ref ? agentAttachRefVerdict(asset.ref) : 'unknown'
-    return fromRef === 'unknown' ? agentAttachVerdict(asset.name) : fromRef
-  }
-
   function stageAcceptedAssetCard(
     asset: DroppedAsset,
     ref: string,
@@ -191,7 +191,12 @@ export function useAgentAttachments({
 
   async function stageDroppedAsset(asset: DroppedAsset): Promise<boolean> {
     const sourceKey = asset.ref ? `asset:${asset.ref}` : `uri:${asset.uri}`
-    if (droppedAssetVerdict(asset) === 'rejected') {
+    const typeSourceName = getTypeSourceName(asset)
+    const sourceName = typeSourceName ?? asset.storedName ?? asset.name
+    const verdict = typeSourceName
+      ? agentAttachRefVerdict(sourceName)
+      : agentAttachVerdict(sourceName)
+    if (verdict === 'rejected') {
       await attachment.addUnsupportedAsset(asset.name, sourceKey)
       return false
     }
@@ -208,11 +213,14 @@ export function useAgentAttachments({
     const result = await attachment.addDeferredFile(
       asset.name,
       (signal) =>
-        fetchDroppedFile(asset, {
-          signal,
-          nameFromSource: true,
-          maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
-        }),
+        fetchDroppedFile(
+          { ...asset, name: sourceName },
+          {
+            signal,
+            nameFromSource: !typeSourceName,
+            maxBytes: flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
+          },
+        ),
       sourceKey,
     )
     if (result === 'fetch_failed')

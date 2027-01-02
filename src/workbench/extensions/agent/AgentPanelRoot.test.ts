@@ -3822,19 +3822,139 @@ describe('AgentPanelRoot attach flow', () => {
     },
   )
 
-  it('deduplicates an assets-panel item that needs fetching to identify its media type', async () => {
-    const data = assetPanelDrag('Recording.mp3', { name: 'recording' })
+  it('attaches a hashed image by reference despite a misleading label', async () => {
+    const label = 'Flux.dev'
+    stubUploadFetch()
+    renderWithSelectedTarget()
+    await nextTick()
+    const data = assetPanelDrag(label, {
+      name: 'abcdef0123456789.png',
+      hash: 'blake3:abcdef0123456789',
+    })
+
+    dispatchDrag(screen.getByRole('textbox'), 'drop', data)
+
+    await screen.findByRole('group', { name: label })
+    expect(useAgentComposerStore().attachments).toEqual([
+      expect.objectContaining({
+        name: label,
+        ref: 'blake3:abcdef0123456789',
+      }),
+    ])
+    await userEvent.type(screen.getByRole('textbox'), 'Describe this')
+    expect(screen.getByRole('button', { name: 'Send' })).not.toHaveAttribute(
+      'aria-disabled',
+    )
+  })
+
+  it('refuses a hashed card whose stored file is a refused type behind an extensionless label', async () => {
+    stubUploadFetch()
+    renderWithSelectedTarget()
+    await nextTick()
+    const data = assetPanelDrag('My scene', {
+      name: 'abcdef0123456789.usdz',
+      hash: 'blake3:abcdef0123456789',
+    })
+
+    dispatchDrag(screen.getByRole('textbox'), 'drop', data)
+
+    expect(
+      await screen.findByRole('status', {
+        name: unsupportedTypeMessage('My scene'),
+      }),
+    ).toBeVisible()
+    expect(useAgentComposerStore().attachments).toEqual([
+      expect.objectContaining({
+        name: 'My scene',
+        ref: '',
+        validationError: 'unsupported-type',
+      }),
+    ])
+    expect(fetchRequests(data.getData('text/uri-list'))).toEqual([])
+  })
+
+  it.for([
+    { label: 'Holiday.v2', cloud: true, hash: 'blake3:abcdef0123456789' },
+    { label: 'Holiday.mp4', cloud: true, hash: 'blake3:abcdef0123456789' },
+    { label: 'Holiday', cloud: false, hash: undefined },
+  ])(
+    'uploads a fetched HEIC as photo.heic and keeps the chip labelled $label (cloud: $cloud)',
+    async ({ label, cloud, hash }) => {
+      distribution.isCloud = cloud
+      vi.spyOn(
+        useAuthStore(),
+        'getWorkspaceAuthTokenOrThrow',
+      ).mockResolvedValue('workspace-token')
+      const uploaded = stubUploadFetch()
+      renderWithSelectedTarget()
+      await nextTick()
+      const data = assetPanelDrag(label, {
+        name: 'photo.heic',
+        hash,
+      })
+      const source = data.getData('text/uri-list')
+      let finishDownload = () => {}
+      respondToFetch(
+        source,
+        () =>
+          new Promise<Response>((resolve) => {
+            finishDownload = () =>
+              resolve(
+                new Response(
+                  new Blob(['heic'], { type: 'application/octet-stream' }),
+                ),
+              )
+          }),
+      )
+
+      dispatchDrag(screen.getByRole('textbox'), 'drop', data)
+
+      await vi.waitFor(() => expect(fetchRequests(source)).toHaveLength(1))
+      expect(screen.getByRole('group', { name: label })).toBeVisible()
+      finishDownload()
+      await vi.waitFor(() =>
+        expect(useAgentComposerStore().attachments[0]?.uploading).toBe(false),
+      )
+      expect(uploaded).toEqual(['photo.heic'])
+      expect(screen.getByRole('group', { name: label })).toBeVisible()
+      expect(useAgentComposerStore().attachments[0]?.mediaKind).not.toBe(
+        'video',
+      )
+    },
+  )
+
+  it('rejects an extensionless stored file despite an image label', async () => {
+    const uploaded = stubUploadFetch()
+    const data = assetPanelDrag('Holiday.png', {
+      name: 'recording',
+      hash: 'abcdef0123456789',
+    })
+    respondToFetch(data.getData('text/uri-list'), () => new Response('bytes'))
+    renderWithSelectedTarget()
+    await nextTick()
+
+    dispatchDrag(screen.getByRole('textbox'), 'drop', data)
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().attachments[0]?.uploading).toBe(false),
+    )
+    expect(useAgentComposerStore().attachments[0]).toMatchObject({
+      name: 'Holiday.png',
+      validationError: 'unsupported-type',
+    })
+    expect(uploaded).toEqual([])
+  })
+
+  it('deduplicates a downloaded audio card uploaded under its attachment ref', async () => {
+    const data = assetPanelDrag('Recording.mp3', {
+      name: 'recording',
+      hash: 'stored-recording.mp3',
+    })
     expect(
       JSON.parse(data.getData('application/x-comfy-asset-info')),
     ).toMatchObject({ media_kind: 'other' })
     const source = data.getData('text/uri-list')
-    respondToFetch({}, () => json(200, agentThreadList()))
-    respondToFetch(/\/assets/, () =>
-      json(200, { assets: [], total: 0, has_more: false }),
-    )
-    respondToFetch({ method: 'POST' }, () =>
-      json(200, { name: 'recording.mp3' }),
-    )
+    const uploaded = stubUploadFetch()
     respondToFetch(
       source,
       () => new Response(new Blob(['audio'], { type: 'audio/mpeg' })),
@@ -3845,6 +3965,7 @@ describe('AgentPanelRoot attach flow', () => {
     const target = screen.getByRole('textbox')
     dispatchDrag(target, 'drop', data)
     await vi.waitFor(() => expect(store.attachments[0]?.uploading).toBe(false))
+    expect(uploaded).toEqual(['stored-recording.mp3'])
     dispatchDrag(target, 'drop', data)
     await nextTick()
     expect(store.attachments).toHaveLength(1)
@@ -5374,7 +5495,62 @@ describe('AgentPanelRoot attach flow', () => {
     expect(useToast().toasts).toEqual([])
   })
 
-  it('keeps a fetched asset of an unaccepted type as an invalid chip under its stored name', async () => {
+  it('checks the downloaded source before rejecting an extensionless stored asset labelled Recording.usdz', async () => {
+    const uploaded = stubUploadFetch()
+    const uri = `${location.origin}/api/view?filename=recording.mp3`
+    respondToFetch(uri, () => new Response('audio'))
+    renderWithSelectedTarget()
+    await nextTick()
+
+    dispatchDrag(screen.getByRole('textbox'), 'drop', {
+      types: ['application/x-comfy-asset-info', 'text/uri-list'],
+      getData: (type: string) =>
+        type === 'application/x-comfy-asset-info'
+          ? JSON.stringify({
+              filename: 'abcdef0123456789',
+              stored_name: 'recording',
+              display_name: 'Recording.usdz',
+              attachment_ref: 'abcdef0123456789',
+              media_kind: 'other',
+              type: 'input',
+            })
+          : uri,
+    })
+
+    await vi.waitFor(() => expect(uploaded).toEqual(['recording.mp3']))
+    expect(screen.getByRole('group', { name: 'Recording.usdz' })).toBeVisible()
+  })
+
+  it.for([
+    { source: 'scan.pdf', validationError: 'unsupported-type' },
+    { source: 'clip.mp4', validationError: 'invalid-video' },
+  ])(
+    'validates a legacy drop against $source despite PNG metadata',
+    async ({ source, validationError }) => {
+      const uploaded = stubUploadFetch()
+      const uri = `${location.origin}/api/view?filename=${source}`
+      respondToFetch(uri, () => new Response('invalid media'))
+      renderWithSelectedTarget()
+      await nextTick()
+
+      dispatchDrag(screen.getByRole('textbox'), 'drop', {
+        types: ['application/x-comfy-asset-info', 'text/uri-list'],
+        getData: (type: string) =>
+          type === 'application/x-comfy-asset-info'
+            ? JSON.stringify({ filename: 'preview.png', type: 'input' })
+            : uri,
+      })
+
+      await vi.waitFor(() =>
+        expect(useAgentComposerStore().attachments).toEqual([
+          expect.objectContaining({ name: 'preview.png', validationError }),
+        ]),
+      )
+      expect(uploaded).toEqual([])
+    },
+  )
+
+  it('keeps a fetched asset of an unaccepted type as an invalid chip under its original label', async () => {
     const uploads: File[] = []
     vi.mocked(fetch).mockImplementation(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -5407,7 +5583,7 @@ describe('AgentPanelRoot attach flow', () => {
 
     expect(
       await screen.findByRole('status', {
-        name: unsupportedTypeMessage('scan.pdf'),
+        name: unsupportedTypeMessage('My scan'),
       }),
     ).toBeVisible()
     expect(uploads).toEqual([])
@@ -5455,7 +5631,7 @@ describe('AgentPanelRoot attach flow', () => {
     ).toHaveLength(MAX_TURN_ATTACHMENTS)
   })
 
-  it('judges an asset by its stored filename rather than its display label', async () => {
+  it('judges an asset by its attachment ref before its stored name', async () => {
     stubUploadFetch()
     renderWithSelectedTarget()
     await nextTick()
@@ -5465,6 +5641,7 @@ describe('AgentPanelRoot attach flow', () => {
       getData: () =>
         JSON.stringify({
           filename: 'renamed.usdz',
+          stored_name: 'renamed.usdz',
           type: 'input',
           attachment_ref: 'stored.png',
           media_kind: 'image',
@@ -5477,6 +5654,7 @@ describe('AgentPanelRoot attach flow', () => {
         { name: 'renamed.usdz' },
       ),
     ).toBeInTheDocument()
+    expect(useAgentComposerStore().attachments[0]?.ref).toBe('stored.png')
     expect(useToast().toasts).toEqual([])
   })
 

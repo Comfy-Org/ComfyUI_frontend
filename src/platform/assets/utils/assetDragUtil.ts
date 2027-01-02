@@ -54,16 +54,7 @@ function assetMediaSources(asset: AssetItem) {
   }
 }
 
-/**
- * Start a native drag carrying `asset`.
- *
- * Ctrl/Meta cancels the drag rather than carrying the asset: those modifiers
- * belong to panel selection (marquee, range select), and a native drag would
- * swallow the gesture.
- *
- * @param event The `dragstart` event from the dragged row or card
- * @param asset The asset that row or card renders, if it has one yet
- */
+/** Starts a native drag carrying `asset`; Ctrl/Meta cancels it instead. */
 export function startAssetDrag(
   event: DragEvent,
   asset: AssetItem | undefined,
@@ -81,6 +72,7 @@ export function startAssetDrag(
   const storedHash = asset.hash ?? getStoredOutputIdentity(asset)?.hash
   const assetInfo = {
     filename: getAssetStoredFilename(asset, storedHash),
+    stored_name: asset.name,
     subfolder: getOutputSubfolder(asset),
     type: isGeneratedTempOutput(asset) ? 'temp' : getAssetType(asset.tags),
     display_name: asset.display_name || asset.name,

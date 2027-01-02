@@ -391,17 +391,15 @@ export function useAttachment(options: UseAttachmentOptions) {
     return file.size > MAX_IMPORTED_WORKFLOW_BYTES
   }
 
-  function hasUnacceptableSize(file: File): boolean {
+  function hasUnacceptableSize(file: File, name = file.name): boolean {
     if (file.size === 0) {
-      options.onError?.(
-        i18n.global.t('agent.attachmentEmpty', { name: file.name }),
-      )
+      options.onError?.(i18n.global.t('agent.attachmentEmpty', { name }))
       return true
     }
     const maxBytes = options.maxBytes?.(file) ?? MAX_ATTACHMENT_BYTES
     if (file.size <= maxBytes) return false
 
-    reportOversizedFile(file.name, maxBytes)
+    reportOversizedFile(name, maxBytes)
     return true
   }
 
@@ -484,7 +482,11 @@ export function useAttachment(options: UseAttachmentOptions) {
               : sessionEnded
                 ? 'agent.attachmentSessionEnded'
                 : 'agent.attachmentUploadFailed',
-            { name: file.name },
+            {
+              name:
+                sourceStaged(id)?.find((item) => item.id === id)?.name ??
+                file.name,
+            },
           ),
         )
       discard(id)
@@ -573,8 +575,8 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (canceled.has(id)) return 'cancelled'
     if (valid) return 'ok'
     options.update(id, {
-      name: file.name,
       uploading: false,
+      mediaKind: attachmentMediaKind(file),
       validationError: 'invalid-video',
     })
     return 'failed'
@@ -597,7 +599,6 @@ export function useAttachment(options: UseAttachmentOptions) {
       }
       const mediaKind = attachmentMediaKind(file)
       options.update(id, {
-        name: file.name,
         mediaKind,
         ...localPreview(file, mediaKind),
       })
@@ -731,13 +732,12 @@ export function useAttachment(options: UseAttachmentOptions) {
       }
       if (!isAgentAttachable(file)) {
         options.update(id, {
-          name: file.name,
           uploading: false,
           validationError: 'unsupported-type',
         })
         return 'unsupported'
       }
-      if (hasUnacceptableSize(file)) {
+      if (hasUnacceptableSize(file, name)) {
         discard(id)
         return 'failed'
       }

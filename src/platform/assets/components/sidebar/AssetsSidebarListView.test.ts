@@ -9,7 +9,7 @@ import { createI18n } from 'vue-i18n'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AssetsSidebarListView from '@/platform/assets/components/sidebar/AssetsSidebarListView.vue'
 import type { OutputStackListItem } from '@/platform/assets/composables/useOutputStacks'
-import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
 import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 import { pagedItems } from '@/utils/pagedList'
 
@@ -183,6 +183,7 @@ describe('AssetsSidebarListView', () => {
     const dragAsset = {
       ...buildAsset('drag-asset', 'clip.mp4'),
       tags: ['output'],
+      hash: 'abcdef0123456789',
       display_name: 'Clip',
       preview_url: '/api/view?filename=clip.mp4&type=output&subfolder=',
       user_metadata: {},
@@ -199,21 +200,17 @@ describe('AssetsSidebarListView', () => {
       init: { ctrlKey?: boolean; metaKey?: boolean } = {},
     ) {
       const dataTransfer = new DataTransfer()
-      const add = vi
-        .spyOn(dataTransfer.items, 'add')
-        .mockImplementation(() => null)
       const event = new DragEvent('dragstart', {
         bubbles: true,
         cancelable: true,
       })
-      // happy-dom's DragEvent ignores dataTransfer/modifier init, so set them here.
       Object.defineProperties(event, {
         dataTransfer: { value: dataTransfer, configurable: true },
         ctrlKey: { value: init.ctrlKey ?? false, configurable: true },
         metaKey: { value: init.metaKey ?? false, configurable: true },
       })
       row.dispatchEvent(event)
-      return { event, add }
+      return { event, dataTransfer }
     }
 
     it('marks rows draggable so a native drag can start at all', () => {
@@ -221,42 +218,36 @@ describe('AssetsSidebarListView', () => {
     })
 
     it('publishes the asset payload the composer resolves an attachment from', () => {
-      const { event, add } = dispatchDragStart(renderDraggableRow())
+      const { event, dataTransfer } = dispatchDragStart(renderDraggableRow())
 
       expect(event.defaultPrevented).toBe(false)
-      expect(add).toHaveBeenCalledWith(
-        JSON.stringify({
-          filename: 'clip.mp4',
-          type: 'output',
-          display_name: 'Clip',
-          attachment_ref: 'clip.mp4',
-          media_kind: 'video',
-          preview_url: undefined,
-          media_url:
-            'http://localhost:3000/api/view?filename=clip.mp4&type=output&subfolder=',
-        }),
-        MIME_ASSET_INFO,
-      )
+      expect(getDroppedAsset(dataTransfer)).toMatchObject({
+        name: 'Clip',
+        storedName: 'clip.mp4',
+        ref: 'abcdef0123456789',
+      })
     })
 
     it('publishes the file URL as the uri-list flavour, as the grid card does', () => {
-      const { add } = dispatchDragStart(renderDraggableRow())
+      const { dataTransfer } = dispatchDragStart(renderDraggableRow())
 
-      expect(add).toHaveBeenCalledWith(
+      expect(dataTransfer.getData('text/uri-list')).toBe(
         'http://localhost:3000/api/view?filename=clip.mp4&type=output&subfolder=',
-        'text/uri-list',
       )
     })
 
     it.for([{ modifier: 'ctrlKey' }, { modifier: 'metaKey' }] as const)(
       'cancels the drag while $modifier is held, matching the grid card',
       ({ modifier }) => {
-        const { event, add } = dispatchDragStart(renderDraggableRow(), {
-          [modifier]: true,
-        })
+        const { event, dataTransfer } = dispatchDragStart(
+          renderDraggableRow(),
+          {
+            [modifier]: true,
+          },
+        )
 
         expect(event.defaultPrevented).toBe(true)
-        expect(add).not.toHaveBeenCalled()
+        expect(dataTransfer.types).toHaveLength(0)
       },
     )
   })
