@@ -1586,6 +1586,55 @@ describe('historical workflow restoration', () => {
         expect(workflows.activeWorkflow?.path).toBe(filePath)
       })
 
+      it('opens the file when the listing is incomplete and the server calls it out of sync', async () => {
+        const {
+          selection,
+          panel,
+          content,
+          filePath,
+          listCloudWorkflows,
+          getWorkflowSidebarFile,
+        } = await setupClosedFile()
+        vi.spyOn(api, 'getUserData').mockImplementation(
+          async () => new Response(content),
+        )
+        listCloudWorkflows.mockResolvedValue(listing([], false))
+        getWorkflowSidebarFile.mockRejectedValue(
+          new AgentApiError('out of sync', 409, undefined),
+        )
+
+        await selection.restoreTarget('wf-draft', () => true)
+
+        expect(panel.selectedWorkflow?.path).toBe(filePath)
+      })
+
+      it('reports a failed file read and keeps the file for the next try', async () => {
+        const {
+          selection,
+          panel,
+          workflows,
+          current,
+          content,
+          filePath,
+          warnRestoreFailed,
+        } = await setupClosedFile()
+        const read = vi
+          .spyOn(api, 'getUserData')
+          .mockResolvedValueOnce(new Response(null, { status: 503 }))
+
+        expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+          ready: false,
+          committedWorkflowId: null,
+        })
+        expect(warnRestoreFailed).toHaveBeenCalledOnce()
+        expect(workflows.activeWorkflow?.path).toBe(current.path)
+
+        read.mockImplementation(async () => new Response(content))
+        panel.beginWorkflowRestoration()
+        await selection.restoreTarget('wf-draft', () => true)
+        expect(panel.selectedWorkflow?.path).toBe(filePath)
+      })
+
       it('does not give the chat to a document written over the file while it opens', async () => {
         const { selection, bindings, panel, content, filePath } =
           await setupClosedFile()

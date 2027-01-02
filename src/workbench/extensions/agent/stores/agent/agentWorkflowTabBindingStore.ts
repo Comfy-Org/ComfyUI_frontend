@@ -66,6 +66,17 @@ type StoredGraphIdRead =
       answered: false
     }
 
+type FileGraphIdRead =
+  | { outcome: 'read'; graphId: string | undefined }
+  | { outcome: 'failed'; cause: unknown }
+
+type ClosedFileLookup =
+  | { outcome: 'found'; file: ComfyWorkflow }
+  | { outcome: 'none' }
+  | { outcome: 'failed'; cause: unknown }
+
+const NO_CLOSED_FILE: ClosedFileLookup = { outcome: 'none' }
+
 /** Delays before re-reading an original whose identity read failed. */
 const STORED_GRAPH_ID_RETRY_MS = [500, 2000, 5000]
 
@@ -196,6 +207,23 @@ function graphIdIn(content: string | null): string | undefined {
   }
 }
 
+async function readFileGraphId(path: string): Promise<FileGraphIdRead> {
+  try {
+    const response = await api.getUserData(path)
+    if (response.status === 200)
+      return { outcome: 'read', graphId: graphIdIn(await response.text()) }
+    if (response.status === 404) return { outcome: 'read', graphId: undefined }
+    return {
+      outcome: 'failed',
+      cause: new Error(
+        `Reading the saved workflow answered ${response.status}`,
+      ),
+    }
+  } catch (cause) {
+    return { outcome: 'failed', cause }
+  }
+}
+
 export const useAgentWorkflowTabBindingStore = defineStore(
   'agentWorkflowTabBinding',
   () => {
@@ -302,7 +330,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           : undefined
         if (
           incoming?.tabPath === current.tabPath &&
-          incoming.graphId === current.graphId
+          incoming.graphId === current.graphId &&
+          incoming.closed === current.closed
         )
           continue
         boundInstances.delete(workflowId)
@@ -371,10 +400,17 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       graphId: string | undefined,
     ): boolean {
       return (
-        graphId !== undefined &&
-        record.graphId !== null &&
-        areWorkflowIdsEquivalent(graphId, record.graphId)
+        isValidUuid(graphId) &&
+        graphId !== zeroUuid &&
+        graphId === record.graphId
       )
+    }
+
+    function dropClosedRecordsAt(tabPath: string): void {
+      for (const [workflowId, record] of Object.entries(tabByWorkflow.value)) {
+        if (record.closed && record.tabPath === tabPath)
+          delete tabByWorkflow.value[workflowId]
+      }
     }
 
     function closeRecord(workflowId: string, tab: ComfyWorkflow): void {
@@ -424,19 +460,40 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       )
     }
 
-    /** The saved file whose closed tab held the workflow, while the file still holds that document. */
+    function stillClosedAt(
+      workflowId: string,
+      { tabPath, graphId }: PersistedBinding,
+      file: ComfyWorkflow,
+    ): boolean {
+      const record = anyRecordFor(workflowId)
+      return (
+        record?.closed === true &&
+        record.tabPath === tabPath &&
+        record.graphId === graphId &&
+        recordIdFor(tabPath) === undefined &&
+        workflows.getWorkflowByPath(tabPath) === file
+      )
+    }
+
+    /** The saved file whose closed tab held the workflow, while it still holds that document. */
     async function closedFileFor(
       workflowId: string,
-    ): Promise<ComfyWorkflow | null> {
+    ): Promise<ClosedFileLookup> {
       const record = anyRecordFor(workflowId)
-      if (!record?.closed) return null
+      if (!record?.closed) return NO_CLOSED_FILE
       const file = workflows.getWorkflowByPath(record.tabPath)
-      if (file === null || file.isTemporary) return null
-      const content = await api
-        .getUserData(file.path)
-        .then((response) => (response.status === 200 ? response.text() : null))
-        .catch(() => null)
-      return isSameFile(record, graphIdIn(content)) ? file : null
+      if (
+        file === null ||
+        file.isTemporary ||
+        getProjectWorkflowMeta(file.instanceId) !== undefined
+      )
+        return NO_CLOSED_FILE
+      const read = await readFileGraphId(file.path)
+      if (read.outcome === 'failed') return read
+      return isSameFile(record, read.graphId) &&
+        stillClosedAt(workflowId, record, file)
+        ? { outcome: 'found', file }
+        : NO_CLOSED_FILE
     }
 
     function rememberOwner(workflowId: string, tab: ComfyWorkflow): void {
@@ -923,6 +980,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       for (const { tab, path } of open) {
         const before = previous.find((entry) => entry.tab === tab)
         if (before === undefined || before.path === path) continue
+        dropClosedRecordsAt(path)
         const workflowId = recordIdFor(path)
         if (workflowId === undefined || isVerifiedOwner(workflowId, tab))
           continue
@@ -1057,6 +1115,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         )
       )
         return
+      dropClosedRecordsAt(target.path)
       const occupant = recordIdFor(target.path)
       if (occupant !== undefined && occupant !== workflowId)
         unbindWorkflow(occupant)
