@@ -2,30 +2,15 @@ import { render } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 
-import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { blankGraph } from '@/scripts/defaultGraph'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { PendingSendFailure } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
-import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
 import type { DraftSendOutcome } from './useAgentDraftSubmission'
 import { useAgentQueuedSend } from './useAgentQueuedSend'
 
-vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
-
 type Options = Parameters<typeof useAgentQueuedSend>[0]
-
-function openSavedTab(path: string, graphId: string): ComfyWorkflow {
-  const tab = new ComfyWorkflow({ path, modified: 1, size: 1 })
-  tab.originalContent = JSON.stringify({ ...blankGraph, id: graphId })
-  useWorkflowStore().attachWorkflow(tab)
-  useWorkflowStore().openWorkflowsInBackground({ right: [path] })
-  return tab
-}
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -186,42 +171,6 @@ describe('useAgentQueuedSend', () => {
 
       expect(queue.count).toBe(0)
       expect(sendTurn).toHaveBeenCalledOnce()
-    })
-
-    it('keeps node tags queued on the original when Save As moves the chat to its copy', async () => {
-      const workflows = useWorkflowStore()
-      const bindings = useAgentWorkflowTabBindingStore()
-      const source = openSavedTab(
-        'workflows/Portrait.json',
-        '3d4d7f1e-3c8b-4a0a-9a3c-1d2e3f4a5b6c',
-      )
-      const other = openSavedTab(
-        'workflows/Landscape.json',
-        '0f1e2d3c-4b5a-4968-8776-655443322110',
-      )
-      await nextTick()
-      bindings.bind('wf-source', source.path)
-      useAgentPanelStore().setWorkflowTarget(source)
-      const node = { id: '3', title: 'KSampler' }
-      const composer = useAgentComposerStore()
-      composer.setNodeScope(source.path)
-      composer.setNodes([node])
-      const { queued, isBusy, sendTurn } = setup({ busy: true })
-      queued.handleComposerSend('sharpen this', [])
-
-      const copy = openSavedTab(
-        'workflows/Portrait v2.json',
-        '9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
-      )
-      await nextTick()
-      workflows.reportSavedAs(source, copy)
-      isBusy.value = false
-      await flush()
-
-      const nodesAt = sendTurn.mock.calls[0][2]
-      assert(typeof nodesAt === 'function')
-      expect(nodesAt(copy)).toEqual([node])
-      expect(nodesAt(other)).toEqual([])
     })
 
     it('defers the captured selection when queueing', async () => {

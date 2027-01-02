@@ -53,13 +53,14 @@ function nodeTitlesOf(graph: Record<string, unknown> | undefined): string[] {
 
 /** Adds a titled note to the visible tab's graph, so its sent graph can be recognized. */
 async function markVisibleGraph(page: Page, title: string) {
-  await page.evaluate((noteTitle) => {
+  return page.evaluate((noteTitle) => {
     const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
       .activeWorkflow!
     const note = window.LiteGraph!.createNode('Note')!
     note.title = noteTitle
     window.app!.graph.add(note)
     workflow.changeTracker.captureCanvasState()
+    return String(note.id)
   }, title)
 }
 
@@ -67,6 +68,7 @@ interface PostedMessage {
   content: string
   workflowId: string | undefined
   nodeTitles: string[]
+  selectedNodeIds: unknown
 }
 
 /**
@@ -111,12 +113,13 @@ async function chatOnSavedWorkflow(
   await page.route('**/api/agent/threads/*/messages', (route) => {
     const request = route.request()
     if (request.method() === 'GET') return route.fulfill(jsonRoute(transcript))
-    const { client_message_id, workflow_id, content, draft } =
+    const { client_message_id, workflow_id, content, draft, selection } =
       zAgentPostMessageRequest.parse(request.postDataJSON())
     posted.push({
       content,
       workflowId: workflow_id,
       nodeTitles: nodeTitlesOf(draft?.content),
+      selectedNodeIds: selection?.node_ids,
     })
     if (transcript.length === 0)
       transcript = agentUserTranscript(TURN.thread_id, chatId(), PROMPT).map(
@@ -138,7 +141,7 @@ async function chatOnSavedWorkflow(
 
   const panel = new AgentPanel(page)
   const topbar = new Topbar(page)
-  const finishTurn = async () => {
+  const endTurn = () => {
     assert(socket, 'Agent WebSocket was not connected')
     socket.send(
       JSON.stringify({
@@ -146,6 +149,9 @@ async function chatOnSavedWorkflow(
         data: { message_id: messageId, thread_id: TURN.thread_id },
       }),
     )
+  }
+  const finishTurn = async () => {
+    endTurn()
     await expect(panel.stopButton).toHaveCount(0)
   }
   const saveAs = async (name: string) => {
@@ -184,6 +190,7 @@ async function chatOnSavedWorkflow(
     savedTab,
     originalId,
     saveAs,
+    endTurn,
     finishTurn,
     targetMismatch,
   }
@@ -399,6 +406,39 @@ test.describe(
         FOLLOW_UP,
       ])
       await expect(chat.targetMismatch).toHaveCount(0)
+    })
+
+    test('sends a queued prompt to the copy with the node it was tagged with before Save As', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      const { panel, posted } = chat
+      const nodeId = await markVisibleGraph(page, 'Tagged note')
+
+      await panel.sendMessage(SECOND_PROMPT)
+      await expect(panel.stopButton).toBeVisible()
+      await expect.poll(() => posted.length).toBe(2)
+
+      await panel.composer.pressSequentially(`${FOLLOW_UP} @`)
+      await panel.root
+        .getByRole('menuitem', { name: enMessages.agent.nodes, exact: true })
+        .click()
+      await panel.root.getByRole('menuitem', { name: 'Tagged note' }).click()
+      await expect(panel.root.getByTestId('node-reference-chip')).toContainText(
+        `#${nodeId}`,
+      )
+      await panel.sendButton.click()
+      await expect(panel.composer).toHaveText('')
+
+      await chat.saveAs(COPY_NAME)
+      chat.endTurn()
+
+      await expect.poll(() => posted.length).toBe(3)
+      expect(posted[2]).toMatchObject({
+        workflowId: workflowSelection.savedWorkflowId(COPY_NAME),
+        selectedNodeIds: [nodeId],
+      })
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052693412

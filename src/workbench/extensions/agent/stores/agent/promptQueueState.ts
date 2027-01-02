@@ -1,4 +1,7 @@
+import { toRaw } from 'vue'
+
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { WorkflowSavedAsEvent } from '@/platform/workflow/management/stores/workflowStoreTypes'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type { RemovedSlots } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
@@ -19,6 +22,8 @@ export type PromptQueueItem = {
   references: WorkflowReference[]
   nodes: SelectedNode[]
   target: ComfyWorkflow | null
+  /** Save As copies made of the target after the prompt was queued. */
+  targetCopies?: readonly ComfyWorkflow[]
   removedSlots?: RemovedSlots
   /** Withdrawn before sending; only an explicit edit sends it again. */
   held?: boolean
@@ -43,6 +48,7 @@ export type PromptQueueEvent =
   | { type: 'editCancelled' }
   | { type: 'deleted'; id: string }
   | { type: 'toggled' }
+  | { type: 'savedAs'; event: WorkflowSavedAsEvent }
   | { type: 'cleared' }
 
 export function emptyPromptQueue(): PromptQueueState {
@@ -55,12 +61,21 @@ export function emptyPromptQueue(): PromptQueueState {
   }
 }
 
-/** Node tags of a queued prompt, only for the target it was queued for. */
+function holdsQueuedNodes(
+  item: PromptQueueItem,
+  workflow: ComfyWorkflow | null,
+): boolean {
+  return [item.target, ...(item.targetCopies ?? [])].some(
+    (holder) => holder !== null && toRaw(holder) === toRaw(workflow),
+  )
+}
+
+/** Node tags of a queued prompt, only for its target and later copies of it. */
 export function queuedNodesFor(
   item: PromptQueueItem,
   target: ComfyWorkflow | null,
 ): SelectedNode[] {
-  return item.target === target ? item.nodes : []
+  return holdsQueuedNodes(item, target) ? item.nodes : []
 }
 
 export function visiblePromptQueueItems(
@@ -159,6 +174,20 @@ function reduceDeleted(state: PromptQueueState, id: string): PromptQueueState {
   return { ...state, items: withoutItem(state.items, id) }
 }
 
+function reduceSavedAs(
+  state: PromptQueueState,
+  { source, target }: WorkflowSavedAsEvent,
+): PromptQueueState {
+  return {
+    ...state,
+    items: state.items.map((item) =>
+      holdsQueuedNodes(item, source)
+        ? { ...item, targetCopies: [...(item.targetCopies ?? []), target] }
+        : item,
+    ),
+  }
+}
+
 export function reducePromptQueue(
   state: PromptQueueState,
   event: PromptQueueEvent,
@@ -184,6 +213,8 @@ export function reducePromptQueue(
       return reduceDeleted(state, event.id)
     case 'toggled':
       return { ...state, expanded: !state.expanded }
+    case 'savedAs':
+      return reduceSavedAs(state, event.event)
     case 'cleared':
       return emptyPromptQueue()
   }

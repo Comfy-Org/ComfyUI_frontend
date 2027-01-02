@@ -265,4 +265,52 @@ describe('queuedNodesFor', () => {
     expect(queuedNodesFor(queued, b)).toEqual([])
     expect(queuedNodesFor(queued, null)).toEqual([])
   })
+  describe('after Save As', () => {
+    const original = { path: 'workflows/original.json' } as ComfyWorkflow
+    const copy = { path: 'workflows/copy.json' } as ComfyWorkflow
+    const second = { path: 'workflows/second.json' } as ComfyWorkflow
+    const node = { id: '1' } as SelectedNode
+    function saveAs(
+      source: ComfyWorkflow,
+      target: ComfyWorkflow,
+    ): PromptQueueEvent {
+      return { type: 'savedAs', event: { source, target } }
+    }
+    function queue(id: string, target: ComfyWorkflow): PromptQueueEvent {
+      return {
+        type: 'enqueued',
+        item: { ...item(id), nodes: [node], target },
+      }
+    }
+
+    it('sends the nodes of every prompt queued before it to the copy', () => {
+      const { items } = apply([
+        queue('one', original),
+        queue('two', original),
+        saveAs(original, copy),
+      ])
+
+      expect(items.map((queued) => queuedNodesFor(queued, copy))).toEqual([
+        [node],
+        [node],
+      ])
+      expect(queuedNodesFor(items[0], original)).toEqual([node])
+    })
+
+    it('follows a chain of copies', () => {
+      const { items } = apply([
+        queue('one', original),
+        saveAs(original, copy),
+        saveAs(copy, second),
+      ])
+
+      expect(queuedNodesFor(items[0], second)).toEqual([node])
+    })
+
+    it('keeps nodes picked on the original after the copy was made away from the copy', () => {
+      const { items } = apply([saveAs(original, copy), queue('one', original)])
+
+      expect(queuedNodesFor(items[0], copy)).toEqual([])
+    })
+  })
 })
