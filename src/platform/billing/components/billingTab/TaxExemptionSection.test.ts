@@ -516,6 +516,36 @@ describe('TaxExemptionSection', () => {
     },
   )
 
+  it.for([
+    { status: 'none', sections: 1 },
+    { status: 'not_eligible', sections: 0 },
+  ] as const)(
+    'closes the dialog when recovery returns $status without upload permission',
+    async ({ status, sections }) => {
+      const port = fixtureTaxExemptionPort('none', { upload: { status: 503 } })
+      const { read, upload } = renderSection(port)
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Upload certificate' }),
+      )
+      await chooseCertificate()
+      read.mockImplementation(
+        fixtureTaxExemptionPort(status, { served: { can_upload: false } }).read,
+      )
+
+      await userEvent.click(screen.getByRole('button', { name: SEND }))
+
+      await vi.waitFor(() =>
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull(),
+      )
+      expect(screen.queryAllByText(SECTION_TITLE)).toHaveLength(sections)
+      expect(
+        screen.queryByRole('button', { name: 'Upload certificate' }),
+      ).toBeNull()
+      expect(upload).toHaveBeenCalledExactlyOnceWith(FIXTURE_WORKSPACE_ID, PDF)
+      expect(useTelemetry()?.trackTaxExemptionSubmitted).not.toHaveBeenCalled()
+    },
+  )
+
   it('keeps Try again and claims nothing when the review state cannot be confirmed after a lost response', async () => {
     const port = fixtureTaxExemptionPort('none', {
       upload: { status: 503, body: null },
@@ -537,6 +567,8 @@ describe('TaxExemptionSection', () => {
     )
     expect(port.read).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    expect(screen.getByText(PDF.name)).toBeVisible()
     expect(useToast().toasts.map((toast) => toast.title)).not.toContain(
       RECEIVED,
     )
