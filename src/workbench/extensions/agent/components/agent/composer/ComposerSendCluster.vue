@@ -14,6 +14,8 @@ const {
   ariaDisabled,
   cancelEditDisabled,
   disabled,
+  showVoice,
+  voiceDisabled,
 } = defineProps<{
   editing: boolean
   showStop: boolean
@@ -24,12 +26,15 @@ const {
   ariaDisabled?: boolean
   cancelEditDisabled?: boolean
   disabled: boolean
+  showVoice?: boolean
+  voiceDisabled?: boolean
 }>()
 
 const emit = defineEmits<{
   cancelEdit: []
   primary: [event: MouseEvent]
   stop: []
+  startVoice: []
 }>()
 
 const { t } = useI18n()
@@ -48,6 +53,18 @@ const { t } = useI18n()
       @click="emit('cancelEdit')"
     >
       {{ t('agent.queue.cancelEdit') }}
+    </Button>
+    <Button
+      v-if="showVoice"
+      :tooltip="t('agent.voice.start')"
+      type="button"
+      variant="muted-textonly"
+      size="icon"
+      :aria-label="t('agent.voice.start')"
+      :disabled="voiceDisabled"
+      @click="emit('startVoice')"
+    >
+      <i-lucide:mic class="size-4" />
     </Button>
     <Button
       v-if="!hideSend"

@@ -7999,6 +7999,23 @@
       },
       "busy": "Comfy Agent is still working. Send your question when it's done.",
       "notSent": "Your question wasn't sent because you already have a draft in the chat."
+    },
+    "voice": {
+      "start": "Speak your message",
+      "requesting": "Allow microphone access to speak",
+      "recording": "Recording",
+      "transcribing": "Turning speech into text…",
+      "cancel": "Cancel voice input",
+      "finish": "Use this recording",
+      "inserted": "Text added. Review it, then send.",
+      "errors": {
+        "permissionDenied": "Microphone access is blocked. Allow it in your browser settings, then try again.",
+        "microphoneUnavailable": "Couldn't use your microphone. Check that it's connected and not in use.",
+        "empty": "We didn't hear anything. Try again.",
+        "tooLong": "That recording is too long. Try a shorter one.",
+        "limited": "Voice input isn't available right now. Wait a moment and try again. You may have reached today's limit.",
+        "unavailable": "Couldn't turn that into text. Try again, or type your message."
+      }
     }
   },
   "skillPacks": {
