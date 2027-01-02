@@ -1,5 +1,4 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { loadManifest } from '@e2e/fixtures/customNode/manifest'
 import type { Page, Request, Response } from '@playwright/test'
 

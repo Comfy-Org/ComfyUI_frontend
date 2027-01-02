@@ -124,7 +124,7 @@ test.describe(
               )
               throw error
             })
-          await comfyPage.contextMenu.clickLitegraphMenuItem('Disconnect Links')
+          await comfyPage.contextMenu.clickMenuEntry('Disconnect Links')
           await sourceOutput.expectLinkCount(0)
 
           const workflowName = `rgthree-disconnect-${renderer.toLowerCase()}`

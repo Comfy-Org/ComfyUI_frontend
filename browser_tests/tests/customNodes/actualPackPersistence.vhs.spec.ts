@@ -168,7 +168,7 @@ test.describe(
               ids.combine,
             )
             await (await combineNode.getWidgetByName('format')).click()
-            await comfyPage.contextMenu.clickLitegraphMenuItem(value)
+            await comfyPage.contextMenu.clickMenuEntry(value)
             await comfyPage.contextMenu.waitForHidden()
           }
 

@@ -70,7 +70,7 @@ test.describe(
           } else {
             const actionWidget = await globalNode.getWidgetByName('action')
             await actionWidget.click()
-            await comfyPage.contextMenu.clickLitegraphMenuItem(
+            await comfyPage.contextMenu.clickMenuEntry(
               'decrement for each node',
             )
             await comfyPage.contextMenu.waitForHidden()

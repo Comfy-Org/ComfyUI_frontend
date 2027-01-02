@@ -46,7 +46,7 @@ test.describe(
             }
 
             await (await node.getWidgetByName(name)).click()
-            await comfyPage.contextMenu.clickLitegraphMenuItem(value)
+            await comfyPage.contextMenu.clickMenuEntry(value)
             await comfyPage.contextMenu.waitForHidden()
           }
           const fillNumber = async (name: string, value: number) => {
