@@ -229,21 +229,52 @@ export const addWidget = (node: LGraphNode, widget: BaseDOMWidget) => {
     useDomWidgetStore().registerWidget(widget)
   }
 
+  if (widget.options.bindToWidgetList) {
+    bindListedWidgets(node)
+  } else {
+    const widgets = [widget]
+    bindWidgetEvents(node, () => widgets)
+  }
+}
+
+const boundNodes = new WeakSet<LGraphNode>()
+
+// A node can replace its preview many times. Keep the node callbacks independent
+// of each widget so removed previews and their DOM subtrees can be collected.
+function bindListedWidgets(node: LGraphNode) {
+  if (boundNodes.has(node)) return
+  boundNodes.add(node)
+  bindWidgetEvents(node, () =>
+    (node.widgets ?? []).filter(
+      (widget): widget is BaseDOMWidget =>
+        widget instanceof BaseDOMWidgetImpl &&
+        !!widget.options.bindToWidgetList,
+    ),
+  )
+}
+
+function bindWidgetEvents(node: LGraphNode, widgets: () => BaseDOMWidget[]) {
   node.onAdded = useChainCallback(node.onAdded, () => {
-    if (wasWidgetRefused(node, widget)) return
-    useDomWidgetStore().registerWidget(widget)
+    for (const widget of widgets()) {
+      if (!wasWidgetRefused(node, widget))
+        useDomWidgetStore().registerWidget(widget)
+    }
   })
 
   node.onRemoved = useChainCallback(node.onRemoved, () => {
-    const stillOwned =
-      node.widgets?.includes(widget) ||
-      useDomWidgetStore().widgetStates.has(widget.id)
-    if (stillOwned) widget.onRemove?.()
+    for (const widget of widgets()) {
+      const stillOwned =
+        node.widgets?.includes(widget) ||
+        useDomWidgetStore().widgetStates.has(widget.id)
+      if (stillOwned) widget.onRemove?.()
+    }
   })
 
   node.onResize = useChainCallback(node.onResize, () => {
-    widget.options.beforeResize?.call(widget, node)
-    widget.options.afterResize?.call(widget, node)
+    for (const widget of widgets()) {
+      widget.options.beforeResize?.call(widget, node)
+      widget.options.afterResize?.call(widget, node)
+    }
   })
 }
 

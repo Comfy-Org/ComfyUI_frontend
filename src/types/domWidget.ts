@@ -63,6 +63,8 @@ export interface ComponentWidget<
 export interface DOMWidgetOptions<
   V extends object | string,
 > extends IWidgetOptions {
+  /** Resolve replaceable widgets from the current node list on each lifecycle event. */
+  bindToWidgetList?: boolean
   vueNodeRenderer?: 'dom' | 'native'
   /**
    * Whether to render a placeholder rectangle when zoomed out.
