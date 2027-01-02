@@ -22,6 +22,7 @@ import {
   UserFile,
 } from '@/platform/workflow/management/stores/userFile'
 import type { UserFileSaveOptions } from '@/platform/workflow/management/stores/userFile'
+import { getValidWorkflowViewState } from '@/platform/workflow/persistence/base/workflowViewState'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
@@ -191,6 +192,7 @@ interface WorkflowDraft {
   baseFingerprint?: string
   data: string
   updatedAt: number
+  isModified?: boolean
 }
 
 /**
@@ -344,18 +346,44 @@ export function reportWorkflowStateAnomaly(
  * The saved draft to overlay on a freshly loaded workflow, if there is a usable
  * one. A stale or unparseable draft is removed.
  */
+interface DraftViewStateOverlay {
+  state: ComfyWorkflowJSON | null
+  content: string | null
+}
+
+function applySavedViewStateFallback(
+  initialState: ComfyWorkflowJSON,
+  draftState: ComfyWorkflowJSON | null,
+  draftContent: string | null,
+): DraftViewStateOverlay {
+  if (!Array.isArray(draftState?.nodes)) {
+    return { state: draftState, content: draftContent }
+  }
+  const savedViewState = getValidWorkflowViewState(initialState.extra?.ds)
+  const draftViewState = getValidWorkflowViewState(draftState.extra?.ds)
+  if (draftViewState || !savedViewState) {
+    return { state: draftState, content: draftContent }
+  }
+  const state = {
+    ...draftState,
+    extra: { ...draftState.extra, ds: savedViewState },
+  }
+  return { state, content: JSON.stringify(state) }
+}
+
 function readUsableDraft(
   runtime: WorkflowRuntime,
   workflow: ComfyWorkflow,
 ): {
   state: ComfyWorkflowJSON
   content: string
+  isModified?: boolean
   baseFingerprint?: string
 } | null {
   const draftKey = runtime.getDraftKey(workflow)
   const draft = runtime.getDraft(draftKey)
   if (!draft) return null
-  if (draft.updatedAt < workflow.lastModified) {
+  if (!workflow.isTemporary && draft.updatedAt < workflow.lastModified) {
     runtime.removeDraft(draftKey)
     return null
   }
@@ -364,6 +392,7 @@ function readUsableDraft(
       state: JSON.parse(draft.data),
       content: draft.data,
       baseFingerprint: draft.baseFingerprint,
+      isModified: draft.isModified,
     }
   } catch (err) {
     console.warn('Failed to parse workflow draft, clearing it', err)
@@ -529,15 +558,22 @@ function applyLoadedDraft(
     return
   }
   workflow.loadedDraftBaseFingerprint = draft.baseFingerprint
-  const state = withTabId(draft.state, initialState)
-  const draftId: unknown = draft.state.id
-  if (state !== draft.state && typeof draftId === 'string') {
+  const overlay = applySavedViewStateFallback(
+    initialState,
+    draft.state,
+    draft.content,
+  )
+  if (!overlay.state || !overlay.content) return
+  const state = withTabId(overlay.state, initialState)
+  const draftId: unknown = overlay.state.id
+  if (state !== overlay.state && typeof draftId === 'string') {
     workflow.legacyId ??= getLegacyWorkflowId(draftId)
   }
   workflow.changeTracker.activeState = state
   workflow.content =
-    state === draft.state ? draft.content : JSON.stringify(state)
-  workflow._isModified = !draftMatchesSavedFile(runtime, initialState, state)
+    state === overlay.state ? overlay.content : JSON.stringify(state)
+  workflow._isModified =
+    draft.isModified ?? !draftMatchesSavedFile(runtime, initialState, state)
   runtime.markDraftUsed(runtime.getDraftKey(workflow))
 }
 

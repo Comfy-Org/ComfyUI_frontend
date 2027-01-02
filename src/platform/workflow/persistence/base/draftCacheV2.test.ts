@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  adoptContendedSlot,
+  restoreMissingSlots,
+  revertEntriesMetadata,
   createEmptyIndex,
   getEntryByPath,
   getMostRecentKey,
@@ -10,11 +11,9 @@ import {
   removeEntry,
   removeKeys,
   removeOrphanedEntries,
-  resolveDraftKey,
   touchOrder,
   upsertEntry,
 } from './draftCacheV2'
-import type { DraftIndexV2 } from './draftTypes'
 import { hashPath } from './hashUtil'
 
 describe('draftCacheV2', () => {
@@ -297,63 +296,53 @@ describe('draftCacheV2', () => {
     })
   })
 
-  describe('adoptContendedSlot', () => {
-    function indexWith(path: string, name: string): DraftIndexV2 {
-      return upsertEntry(createEmptyIndex(), path, {
-        name,
-        isTemporary: false,
-        updatedAt: 1000,
-      }).index
-    }
+  describe('restoreMissingSlots', () => {
+    const path = 'workflows/a.json'
+    const entry = { path, name: 'a', isTemporary: true, updatedAt: 10 }
+    const batch = new Map([['slot', entry]])
+    const read = () => ({ data: '{}', updatedAt: 10 })
 
-    it('leaves an uncontended index untouched', () => {
-      const cached = indexWith('workflows/a.json', 'a')
-
-      expect(adoptContendedSlot(cached, cached, 'workflows/a.json')).toBe(
-        cached,
-      )
-      expect(adoptContendedSlot(cached, null, 'workflows/a.json')).toBe(cached)
-      expect(
-        adoptContendedSlot(cached, createEmptyIndex(), 'workflows/a.json'),
-      ).toBe(cached)
-    })
-
-    it('hands a renamed-into slot to the path that holds it', () => {
-      const cached = indexWith('workflows/a.json', 'a')
-      const stored = moveEntry(
-        cached,
-        'workflows/a.json',
-        'workflows/b.json',
-        'b',
-      )!.index
-
-      const adopted = adoptContendedSlot(cached, stored, 'workflows/a.json')
-
-      const slot = hashPath('workflows/a.json')
-      expect(adopted.entries[slot]).toMatchObject({ path: 'workflows/b.json' })
-      expect(getEntryByPath(adopted, 'workflows/a.json')).toBeNull()
-      // So the next write for the old path allocates somewhere else.
-      expect(resolveDraftKey(adopted, 'workflows/a.json')).not.toBe(slot)
-      expect(adopted.order).toContain(slot)
-    })
-
-    it('adopts a slot the cached index has never seen', () => {
-      const stored = moveEntry(
-        indexWith('workflows/a.json', 'a'),
-        'workflows/a.json',
-        'workflows/b.json',
-        'b',
-      )!.index
-
-      const adopted = adoptContendedSlot(
+    it('recovers a simultaneous insert without replacing the winning writer', () => {
+      const current = upsertEntry(
         createEmptyIndex(),
-        stored,
-        'workflows/a.json',
-      )
+        'workflows/b.json',
+        entry,
+        10,
+        'other',
+      ).index
+      const restored = restoreMissingSlots(current, batch, read)
+      expect(restored.order).toEqual(['other', 'slot'])
+      expect(getEntryByPath(restored, path)).toEqual(entry)
+    })
 
-      const slot = hashPath('workflows/a.json')
-      expect(adopted.entries[slot]).toMatchObject({ path: 'workflows/b.json' })
-      expect(adopted.order).toEqual([slot])
+    it('does not reassign a renamed slot or a path moved to a different slot', () => {
+      const moved = upsertEntry(
+        createEmptyIndex(),
+        'workflows/b.json',
+        entry,
+        10,
+        'slot',
+      ).index
+      const reused = upsertEntry(
+        createEmptyIndex(),
+        path,
+        entry,
+        10,
+        'other',
+      ).index
+      expect(restoreMissingSlots(moved, batch, read)).toBe(moved)
+      expect(restoreMissingSlots(reused, batch, read)).toBe(reused)
+    })
+
+    it('ignores deleted and superseded payloads', () => {
+      const current = createEmptyIndex()
+      expect(restoreMissingSlots(current, batch, () => null)).toBe(current)
+      expect(
+        restoreMissingSlots(current, batch, () => ({
+          ...read(),
+          updatedAt: 11,
+        })),
+      ).toBe(current)
     })
   })
 
@@ -476,5 +465,164 @@ describe('draftCacheV2', () => {
       expect(result.order).toEqual([])
       expect(result.entries).toEqual({})
     })
+  })
+
+  describe('revertEntriesMetadata', () => {
+    const indexAt = (revision: number) =>
+      upsertEntry(
+        createEmptyIndex(),
+        'workflows/a.json',
+        { name: 'stale', isTemporary: false, updatedAt: revision },
+        Number.POSITIVE_INFINITY,
+        'slot',
+      ).index
+
+    it('restores an entry a concurrent document rewound to an older revision', () => {
+      const current = indexAt(100)
+      const observed = new Map([
+        [
+          'slot',
+          {
+            path: 'workflows/a.json',
+            name: 'newer',
+            isTemporary: false,
+            updatedAt: 300,
+          },
+        ],
+      ])
+
+      const repaired = revertEntriesMetadata(current, observed)
+
+      expect(repaired).not.toBe(current)
+      expect(repaired.entries.slot).toMatchObject({
+        name: 'newer',
+        updatedAt: 300,
+      })
+      expect(repaired.order).toEqual(current.order)
+    })
+
+    it('keeps stored metadata that is at least as new as the observation', () => {
+      const current = indexAt(300)
+      const older = new Map([
+        [
+          'slot',
+          {
+            path: 'workflows/a.json',
+            name: 'older',
+            isTemporary: false,
+            updatedAt: 100,
+          },
+        ],
+      ])
+      const equal = new Map([
+        [
+          'slot',
+          {
+            path: 'workflows/a.json',
+            name: 'tied',
+            isTemporary: false,
+            updatedAt: 300,
+          },
+        ],
+      ])
+
+      expect(revertEntriesMetadata(current, older)).toBe(current)
+      expect(revertEntriesMetadata(current, equal)).toBe(current)
+    })
+
+    it('checks destinations against earlier changes in the same pass', () => {
+      const initial = indexAt(100)
+      const second = upsertEntry(
+        initial,
+        'workflows/b.json',
+        { name: 'b', isTemporary: true, updatedAt: 90 },
+        10,
+        'second',
+      ).index
+      const target = {
+        name: 'destination',
+        isTemporary: true,
+        path: 'workflows/c.json',
+        updatedAt: 200,
+      }
+      const next = revertEntriesMetadata(
+        second,
+        new Map([
+          ['slot', target],
+          ['second', target],
+        ]),
+      )
+      expect(next.entries.slot.path).toBe(target.path)
+      expect(next.entries.second.path).toBe('workflows/b.json')
+    })
+
+    it('resolves a chain even when the occupied destination moves last', () => {
+      const initial = indexAt(100)
+      const second = upsertEntry(
+        initial,
+        'workflows/b.json',
+        { name: 'b', isTemporary: true, updatedAt: 90 },
+        10,
+        'second',
+      ).index
+      const moved = {
+        name: 'destination',
+        isTemporary: true,
+        path: 'workflows/c.json',
+        updatedAt: 200,
+      }
+      const next = revertEntriesMetadata(
+        second,
+        new Map([
+          ['slot', { ...moved, path: 'workflows/b.json' }],
+          ['second', moved],
+        ]),
+      )
+      expect(next.entries.slot.path).toBe('workflows/b.json')
+      expect(next.entries.second.path).toBe('workflows/c.json')
+    })
+
+    it('never invents entries for keys the document dropped', () => {
+      const base = indexAt(100)
+      const repaired = revertEntriesMetadata(
+        base,
+        new Map([
+          [
+            'gone',
+            {
+              path: 'workflows/b.json',
+              name: 'b',
+              isTemporary: false,
+              updatedAt: 300,
+            },
+          ],
+        ]),
+      )
+
+      expect(repaired).toBe(base)
+      expect(Object.keys(repaired.entries)).toEqual(['slot'])
+    })
+  })
+
+  it('keeps move revisions strictly after the entry revision it replaces', () => {
+    const future = Date.now() + 10_000
+    const index = upsertEntry(
+      createEmptyIndex(),
+      'workflows/old.json',
+      { name: 'old', isTemporary: false, updatedAt: future },
+      Number.POSITIVE_INFINITY,
+      'slot',
+    ).index
+
+    const moved = moveEntry(
+      index,
+      'workflows/old.json',
+      'workflows/new.json',
+      'new',
+    )!
+
+    // Concurrent-snapshot ordering relies on strict revision growth even when
+    // the wall clock has not advanced between the two writes.
+    expect(moved.index.entries.slot.updatedAt).toBe(future + 1)
   })
 })
