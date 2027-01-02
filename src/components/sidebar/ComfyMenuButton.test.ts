@@ -33,6 +33,7 @@ async function openMenu({ vueNodesEnabled = false } = {}) {
   vi.mocked(settingStore.setInBackground).mockImplementation((key, value) => {
     if (key === 'Comfy.VueNodes.Enabled') enabled.value = Boolean(value)
   })
+  vi.mocked(settingStore.set).mockResolvedValue({ status: 'saved' })
 
   render(ComfyMenuButton, {
     global: {
@@ -261,6 +262,23 @@ describe('ComfyMenuButton', () => {
       expect(reportedEvents()).toEqual([MENU_OPENED, expected])
     },
   )
+
+  it('saves a theme picked from the menu even when it is already showing', async () => {
+    const menu = await openMenu()
+
+    await menu.user.hover(screen.getByRole('menuitem', { name: 'menu.theme' }))
+    await screen.findByRole('menu', { name: 'menu.theme' })
+    await menu.user.keyboard('{ArrowRight}')
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Dark (Default)' }),
+    ).toHaveFocus()
+    await menu.user.keyboard('{Enter}')
+
+    expect(menu.settingStore.set).toHaveBeenCalledExactlyOnceWith(
+      'Comfy.ColorPalette',
+      'dark',
+    )
+  })
 
   describe('Back home', () => {
     it('opens Desktop Home from the first menu item', async () => {

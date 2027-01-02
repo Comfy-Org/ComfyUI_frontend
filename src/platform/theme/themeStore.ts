@@ -10,8 +10,20 @@ import type {
   ThemePreset,
   ThemePresets,
 } from '@comfyorg/theme-core/themePresetSchema'
+import { mapValues } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+
+/** A theme an extension provides: a palette preset and an optional stylesheet URL. */
+export interface ProvidedTheme {
+  preset: ThemePreset
+  /** A relative URL resolves against the page, not the extension's script. */
+  stylesheetUrl?: string
+}
+
+interface RegisteredTheme extends ProvidedTheme {
+  source: string
+}
 
 const SELECTABLE_BUILT_IN_PRESET_IDS = [
   DEFAULT_DARK_THEME_PRESET.id,
@@ -20,10 +32,12 @@ const SELECTABLE_BUILT_IN_PRESET_IDS = [
 
 export const useThemeStore = defineStore('theme', () => {
   const customPresets = ref<ThemePresets>({})
+  const providedThemes = ref<Partial<Record<string, RegisteredTheme>>>({})
   const activePresetId = ref<string>(DEFAULT_THEME_PRESET.id)
   const presetsLookup = computed<Partial<ThemePresets>>(() => ({
     ...BUILT_IN_THEME_PRESETS,
     ...customPresets.value,
+    ...mapValues(providedThemes.value, (theme) => theme?.preset),
   }))
   const presets = computed(() =>
     Object.values(presetsLookup.value).filter(
@@ -31,6 +45,7 @@ export const useThemeStore = defineStore('theme', () => {
         preset !== undefined &&
         (SELECTABLE_BUILT_IN_PRESET_IDS.includes(preset.id) ||
           preset.id in customPresets.value ||
+          isProvidedTheme(preset.id) ||
           preset.id === activePresetId.value),
     ),
   )
@@ -55,14 +70,32 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   function deleteCustomPreset(id: string) {
-    if (!(id in customPresets.value)) return false
+    if (!isCustomPreset(id)) return false
     delete customPresets.value[id]
     activePresetId.value = BUILT_IN_THEME_PRESETS.dark.id
     return true
   }
 
   function isCustomPreset(id: string) {
-    return id in customPresets.value
+    return id in customPresets.value && !isProvidedTheme(id)
+  }
+
+  function addProvidedTheme(source: string, theme: ProvidedTheme) {
+    const id = theme.preset.id
+    const owner =
+      providedThemes.value[id]?.source ??
+      (Object.hasOwn(BUILT_IN_THEME_PRESETS, id) ? 'core' : undefined)
+    if (owner) return { added: false as const, owner }
+    providedThemes.value[id] = { ...theme, source }
+    return { added: true as const }
+  }
+
+  function isProvidedTheme(id: string) {
+    return id in providedThemes.value
+  }
+
+  function stylesheetUrlFor(id: string) {
+    return providedThemes.value[id]?.stylesheetUrl
   }
 
   return {
@@ -74,6 +107,9 @@ export const useThemeStore = defineStore('theme', () => {
     colorScheme,
     toNodeColor,
     isCustomPreset,
+    addProvidedTheme,
+    isProvidedTheme,
+    stylesheetUrlFor,
     addCustomPreset,
     deleteCustomPreset,
   }
