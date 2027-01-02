@@ -149,8 +149,10 @@ async function loadDesktopTools() {
   installing.value = true
   try {
     tools.value = await bridge.getLocalMcpTools()
+    if (!tools.value) store.trackDesktopToolsFailed('unavailable')
   } catch {
     tools.value = null
+    store.trackDesktopToolsFailed('rejected')
   } finally {
     installing.value = false
   }

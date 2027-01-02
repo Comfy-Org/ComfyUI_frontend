@@ -64,6 +64,24 @@ describe('useStringWidget (multiline)', () => {
     expect(entries.every((s) => s.type === 'customtext')).toBe(true)
   })
 
+  it('accepts a value write while the widget is still being added (FRONT-5475)', () => {
+    vi.clearAllMocks()
+    app.rootGraph.id = 'root'
+    const node = createDOMWidgetNode()
+    const addDOMWidget = node.addDOMWidget.bind(node)
+    // Extensions restoring a saved value write it before addDOMWidget returns,
+    // i.e. before the constructor's `widget` binding is initialized.
+    vi.spyOn(node, 'addDOMWidget').mockImplementation((...args) => {
+      const options = args[3]
+      expect(() => options?.setValue?.('restored')).not.toThrow()
+      return addDOMWidget(...args)
+    })
+
+    const widget = createStringWidget(node)
+
+    expect(widget.element.value).toBe('restored')
+  })
+
   it('writes and reads under its new name after a rename', () => {
     const { graph, node } = setupInGraph()
     const widget = createStringWidget(node)

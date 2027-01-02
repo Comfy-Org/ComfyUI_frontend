@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { menuContentClass } from '@comfyorg/design-system/lib/menu/menuStyles'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -128,7 +129,7 @@ const queueRows = computed(() =>
     .map((item) => ({
       id: item.id,
       text: item.text,
-      status: 'waiting' as const,
+      status: item.held ? ('held' as const) : ('waiting' as const),
     })),
 )
 
@@ -279,7 +280,7 @@ const {
   editor: () => editorRef.value,
   selectionTags: () => selectionTags,
   workflows: () => eligibleWorkflows.value,
-  skills: () => skills.packs,
+  skills: () => builtinSkills.visibleUserPacks,
   comfySkills: () => builtinSkills.visibleSkills,
   skillsEnabled: () => skills.enabled,
   assets: () =>
@@ -463,7 +464,7 @@ const mentionMenuHeading = computed(() => {
 })
 const skillsMenuStatus = useSkillCatalogStatus()
 const skillsMenuStatusMessage = computed(() =>
-  skillsMenuStatus.value === 'failed' ? skills.loadFailureReason : undefined,
+  skillsMenuStatus.value === 'refused' ? skills.loadFailureReason : undefined,
 )
 const comfySkillsMenuStatusMessage = computed(() =>
   comfySkillsMenuStatus.value === 'refused'
@@ -475,11 +476,14 @@ const userSkillMentionStatus = computed(() => {
   if (skills.packs.length === 0 && skills.loading) {
     return { label: t('agent.skillsLoading'), retryable: false }
   }
-  if (skillsMenuStatus.value === 'failed') {
+  if (skillsMenuStatus.value === 'refused') {
     return {
       label: skills.loadFailureReason ?? t('agent.skillsLoadError'),
-      retryable: true,
+      retryable: false,
     }
+  }
+  if (skillsMenuStatus.value === 'failed') {
+    return { label: t('agent.skillsLoadError'), retryable: true }
   }
   return undefined
 })
@@ -736,13 +740,18 @@ defineExpose({
         data-testid="agent-reference-menu"
         role="menu"
         :aria-label="mentionMenuLabel"
-        class="absolute inset-x-0 bottom-full z-1 mb-1 max-h-64 overflow-y-auto rounded-lg border border-border/50 bg-secondary p-1 font-inter shadow-md"
+        :class="
+          cn(
+            menuContentClass,
+            'absolute inset-x-0 bottom-full z-1 mb-1 max-h-64 font-inter',
+          )
+        "
         @mousedown.prevent
         @mouseleave="leaveDescription"
       >
         <div
           v-if="mentionMenuHeading"
-          class="flex h-6 items-center px-1.5 py-1 text-xs/4 text-muted-foreground"
+          class="px-3 py-1.5 text-xs font-semibold text-muted-foreground"
         >
           {{ mentionMenuHeading }}
         </div>
@@ -890,7 +899,7 @@ defineExpose({
               :workflow-selecting
               :select-workflow="selectWorkflow"
               :skills-enabled="skills.enabled"
-              :skills="skills.packs"
+              :skills="builtinSkills.visibleUserPacks"
               :skills-status="skillsMenuStatus"
               :skills-status-message="skillsMenuStatusMessage"
               :comfy-skills="builtinSkills.visibleSkills"
@@ -909,7 +918,7 @@ defineExpose({
             />
             <ComposerSkillsMenu
               v-if="skills.enabled"
-              :skills="skills.packs"
+              :skills="builtinSkills.visibleUserPacks"
               :status="skillsMenuStatus"
               :status-message="skillsMenuStatusMessage"
               :comfy-skills="builtinSkills.visibleSkills"

@@ -30,6 +30,8 @@ import { zQueueInfo } from '@comfyorg/ingest-types/zod'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
+  ExecutionErrorMetadata,
+  QueuedExecutionSnapshot,
   WorkflowExecutionContext,
   WorkflowExecutionFailureReason,
   WorkflowExecutionIntent,
@@ -43,6 +45,7 @@ import { useAppMode } from '@/composables/useAppMode'
 import { isCloud } from '@/platform/distribution/types'
 import { useExtensionServiceAccess } from '@/platform/extensions/services/extensionServiceAccess'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import { getQueuedExecutionSnapshot } from '@/platform/telemetry/utils/getExecutionContext'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
@@ -127,6 +130,23 @@ export interface QueuedJob {
    */
   viewMode?: AppMode
   isAppMode?: boolean
+  executionSnapshot?: QueuedExecutionSnapshot | null
+}
+
+const PENDING_TELEMETRY_SETTLE_MS = 5_000
+
+type PendingCompletionTelemetryPayload =
+  | {
+      kind: 'success'
+      jobId: JobId
+    }
+  | {
+      kind: 'error'
+      metadata: ExecutionErrorMetadata
+    }
+
+type PendingCompletionTelemetry = PendingCompletionTelemetryPayload & {
+  timer: ReturnType<typeof setTimeout>
 }
 
 const defaultWorkflowExecutionIntent: WorkflowExecutionIntent = {
@@ -329,6 +349,7 @@ export const useExecutionStore = defineStore('execution', () => {
   >(new Map())
 
   const jobIdToWorkflow = new Map<string, ComfyWorkflow>()
+  const nonPageSubmittedJobIds = new Set<JobId>()
 
   // Buffers statuses arriving before storeJob attaches the workflow.
   // FIFO-capped to bound growth if a matching storeJob never fires.
@@ -338,6 +359,11 @@ export const useExecutionStore = defineStore('execution', () => {
     string,
     Record<string, NodeError>
   >()
+  const pendingCompletionTelemetryByJobId = new Map<
+    JobId,
+    PendingCompletionTelemetry
+  >()
+  let inFlightSubmissionCount = 0
 
   function bufferPendingWorkflowStatus(
     jobId: string,
@@ -354,18 +380,33 @@ export const useExecutionStore = defineStore('execution', () => {
     })
   }
 
-  function bufferByJobId<T>(buffer: Map<string, T>, jobId: string, value: T) {
+  function bufferByJobId<T>(
+    buffer: Map<string, T>,
+    jobId: string,
+    value: T,
+  ): string[] {
     buffer.delete(jobId)
     buffer.set(jobId, value)
+    const evicted: string[] = []
     while (buffer.size > MAX_PROGRESS_JOBS) {
       const oldest = buffer.keys().next().value
       if (oldest === undefined) break
       buffer.delete(oldest)
+      evicted.push(oldest)
     }
+    return evicted
   }
 
   function bufferPendingExecutionError(error: PendingExecutionError) {
-    bufferByJobId(pendingExecutionErrorsByJobId, error.detail.prompt_id, error)
+    for (const evictedId of bufferByJobId(
+      pendingExecutionErrorsByJobId,
+      error.detail.prompt_id,
+      error,
+    )) {
+      if (!(evictedId in queuedJobs.value) && !jobIdToWorkflow.has(evictedId)) {
+        nonPageSubmittedJobIds.delete(evictedId)
+      }
+    }
   }
 
   function mutateStatus(
@@ -668,6 +709,15 @@ export const useExecutionStore = defineStore('execution', () => {
       handlePromptOutputsSkipped,
     )
 
+    for (const jobId of pendingCompletionTelemetryByJobId.keys()) {
+      settlePendingExecutionTelemetry(jobId)
+    }
+    for (const jobId of pendingExecutionErrorsByJobId.keys()) {
+      if (!(jobId in queuedJobs.value) && !jobIdToWorkflow.has(jobId)) {
+        nonPageSubmittedJobIds.delete(jobId)
+      }
+    }
+
     if (workflowStatus.value.size > 0) workflowStatus.value = new Map()
     pendingWorkflowStatusByJobId.clear()
     pendingExecutionErrorsByJobId.clear()
@@ -716,7 +766,15 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function recordJobIdsAtLoad(jobIds: Iterable<JobId>) {
-    jobIdsAtLoad ??= new Set(jobIds)
+    if (jobIdsAtLoad) return
+    jobIdsAtLoad = new Set(jobIds)
+    if (inFlightSubmissionCount === 0) {
+      for (const id of jobIdsAtLoad) {
+        if (queuedJobs.value[id]?.executionSnapshot === undefined) {
+          nonPageSubmittedJobIds.add(id)
+        }
+      }
+    }
   }
 
   function predatesLoad(jobId: JobId): boolean {
@@ -822,8 +880,18 @@ export const useExecutionStore = defineStore('execution', () => {
     pruneNodeWarnings()
   }
 
+  function markNonPageSubmittedIfObservedIdle(jobId: JobId) {
+    if (
+      inFlightSubmissionCount === 0 &&
+      queuedJobs.value[jobId]?.executionSnapshot === undefined
+    ) {
+      nonPageSubmittedJobIds.add(jobId)
+    }
+  }
+
   function activateIfIdle(jobId: JobId) {
     queuedJobs.value[jobId] ??= { nodes: {} }
+    markNonPageSubmittedIfObservedIdle(jobId)
     queuedJobs.value[jobId].executionStartedAt ??= performance.now()
     if (!activeJobId.value) setActiveJob(jobId)
   }
@@ -849,6 +917,7 @@ export const useExecutionStore = defineStore('execution', () => {
   function handleExecutionStart(e: CustomEvent<ExecutionStartWsMessage>) {
     const jobId = e.detail.prompt_id
     queuedJobs.value[jobId] ??= { nodes: {} }
+    markNonPageSubmittedIfObservedIdle(jobId)
     clearInitializationByJobId(jobId)
 
     if (!jobIdToSessionWorkflowPath.value.has(jobId)) {
@@ -910,6 +979,7 @@ export const useExecutionStore = defineStore('execution', () => {
   function handleExecutionCached(e: CustomEvent<ExecutionCachedWsMessage>) {
     const jobId = e.detail.prompt_id
     if (!(jobId in queuedJobs.value)) return
+    markNonPageSubmittedIfObservedIdle(jobId)
     for (const n of e.detail.nodes) {
       queuedJobs.value[jobId].nodes[n] = true
     }
@@ -920,6 +990,7 @@ export const useExecutionStore = defineStore('execution', () => {
   ) {
     const jobId = e.detail.prompt_id
     pendingExecutionErrorsByJobId.delete(jobId)
+    clearPendingCompletionTelemetry(jobId)
     setWorkflowStatus(jobId, {
       status: 'failed',
       endTime: performance.now(),
@@ -935,6 +1006,7 @@ export const useExecutionStore = defineStore('execution', () => {
   function handleExecuted(e: CustomEvent<ExecutedWsMessage>) {
     const jobId = e.detail.prompt_id
     if (!(jobId in queuedJobs.value)) return
+    markNonPageSubmittedIfObservedIdle(jobId)
     const queuedJob = queuedJobs.value[jobId]
     queuedJob.nodes[e.detail.node] = true
     recordJobOutput(queuedJob, e.detail)
@@ -966,6 +1038,134 @@ export const useExecutionStore = defineStore('execution', () => {
     )
   }
 
+  function toExecutionSnapshotFields(
+    snapshot: QueuedExecutionSnapshot | null | undefined,
+  ) {
+    if (!snapshot) return {}
+    return {
+      ...(snapshot.is_template &&
+        snapshot.workflow_name !== undefined && {
+          workflow_name: snapshot.workflow_name,
+        }),
+      is_template: snapshot.is_template,
+      is_app: snapshot.is_app,
+      is_app_mode: snapshot.is_app_mode,
+      ...(snapshot.search_id && { search_id: snapshot.search_id }),
+      ...(snapshot.search_session_id && {
+        search_session_id: snapshot.search_session_id,
+      }),
+    }
+  }
+
+  function emitExecutionSuccessTelemetry(
+    jobId: JobId,
+    queuedJob: QueuedJob | undefined,
+  ) {
+    if (!queuedJob) return
+    const telemetry = useTelemetry()
+    telemetry?.trackExecutionSuccess({
+      jobId,
+      ...toExecutionSnapshotFields(queuedJob.executionSnapshot),
+    })
+    if (queuedJob.shareId) {
+      telemetry?.trackSharedWorkflowRun({
+        job_id: jobId,
+        share_id: queuedJob.shareId,
+        view_mode: queuedJob.viewMode ?? mode.value,
+        is_app_mode: queuedJob.isAppMode ?? isAppMode.value,
+      })
+    }
+  }
+
+  function clearPendingCompletionTelemetry(jobId: JobId) {
+    const existing = pendingCompletionTelemetryByJobId.get(jobId)
+    if (!existing) return
+    clearTimeout(existing.timer)
+    pendingCompletionTelemetryByJobId.delete(jobId)
+  }
+
+  function settlePendingExecutionTelemetry(jobId: JobId) {
+    const pending = pendingCompletionTelemetryByJobId.get(jobId)
+    if (!pending) return
+    clearTimeout(pending.timer)
+    pendingCompletionTelemetryByJobId.delete(jobId)
+    switch (pending.kind) {
+      case 'success':
+        useTelemetry()?.trackExecutionSuccess({ jobId: pending.jobId })
+        return
+      case 'error':
+        useTelemetry()?.trackExecutionError(pending.metadata)
+        return
+      default: {
+        const exhaustive: never = pending
+        return exhaustive
+      }
+    }
+  }
+
+  function deferCompletionTelemetry(
+    jobId: JobId,
+    payload: PendingCompletionTelemetryPayload,
+  ) {
+    clearPendingCompletionTelemetry(jobId)
+    const timer = setTimeout(() => {
+      settlePendingExecutionTelemetry(jobId)
+    }, PENDING_TELEMETRY_SETTLE_MS)
+    pendingCompletionTelemetryByJobId.set(jobId, { ...payload, timer })
+    while (pendingCompletionTelemetryByJobId.size > MAX_PROGRESS_JOBS) {
+      const oldestJobId = pendingCompletionTelemetryByJobId.keys().next().value
+      if (oldestJobId === undefined) break
+      settlePendingExecutionTelemetry(oldestJobId)
+    }
+  }
+
+  function flushPendingCompletionTelemetry(
+    jobId: JobId,
+    queuedJob: QueuedJob,
+  ): boolean {
+    const pending = pendingCompletionTelemetryByJobId.get(jobId)
+    if (!pending) return false
+    clearTimeout(pending.timer)
+    pendingCompletionTelemetryByJobId.delete(jobId)
+    switch (pending.kind) {
+      case 'success':
+        emitExecutionSuccessTelemetry(jobId, queuedJob)
+        return true
+      case 'error':
+        useTelemetry()?.trackExecutionError({
+          ...pending.metadata,
+          ...toExecutionSnapshotFields(queuedJob.executionSnapshot),
+        })
+        return true
+      default: {
+        const exhaustive: never = pending
+        return exhaustive
+      }
+    }
+  }
+
+  function beginQueueSubmission() {
+    inFlightSubmissionCount += 1
+  }
+
+  function endQueueSubmission() {
+    if (inFlightSubmissionCount === 0) return
+    inFlightSubmissionCount -= 1
+    if (inFlightSubmissionCount === 0) {
+      for (const jobId of pendingCompletionTelemetryByJobId.keys()) {
+        settlePendingExecutionTelemetry(jobId)
+      }
+    }
+  }
+
+  function shouldDeferCompletionTelemetry(jobId: JobId): boolean {
+    return (
+      inFlightSubmissionCount > 0 &&
+      queuedJobs.value[jobId]?.executionSnapshot === undefined &&
+      !nonPageSubmittedJobIds.has(jobId)
+    )
+  }
+
   function handleExecutionSuccess(e: CustomEvent<ExecutionSuccessWsMessage>) {
     const jobId = e.detail.prompt_id
     pendingExecutionErrorsByJobId.delete(jobId)
@@ -974,18 +1174,11 @@ export const useExecutionStore = defineStore('execution', () => {
       endTime: performance.now(),
     })
     const queuedJob = queuedJobs.value[jobId]
-    const telemetry = useTelemetry()
     if (jobId in queuedJobs.value) {
-      telemetry?.trackExecutionSuccess({
-        jobId,
-      })
-      if (queuedJob.shareId) {
-        telemetry?.trackSharedWorkflowRun({
-          job_id: jobId,
-          share_id: queuedJob.shareId,
-          view_mode: queuedJob.viewMode ?? mode.value,
-          is_app_mode: queuedJob.isAppMode ?? isAppMode.value,
-        })
+      if (shouldDeferCompletionTelemetry(jobId)) {
+        deferCompletionTelemetry(jobId, { kind: 'success', jobId })
+      } else {
+        emitExecutionSuccessTelemetry(jobId, queuedJob)
       }
     }
     resetExecutionState(jobId)
@@ -1243,7 +1436,7 @@ export const useExecutionStore = defineStore('execution', () => {
       failureReason: 'execution_failed',
       showStatus: false,
     })
-    useTelemetry()?.trackExecutionError({
+    const errorMetadata: ExecutionErrorMetadata = {
       jobId: detail.prompt_id,
       nodeId: String(detail.node_id),
       nodeType: detail.node_type,
@@ -1254,22 +1447,29 @@ export const useExecutionStore = defineStore('execution', () => {
           exceptionType: detail.exception_type,
           exceptionMessage: detail.exception_message,
         })?.catalogId ?? EXECUTION_FAILED_CATALOG_ID,
-    })
+    }
+    const snapshot = queuedJobs.value[detail.prompt_id]?.executionSnapshot
+    if (shouldDeferCompletionTelemetry(detail.prompt_id)) {
+      deferCompletionTelemetry(detail.prompt_id, {
+        kind: 'error',
+        metadata: errorMetadata,
+      })
+    } else {
+      useTelemetry()?.trackExecutionError({
+        ...errorMetadata,
+        ...toExecutionSnapshotFields(snapshot),
+      })
+    }
 
     if (isCloud) {
-      // Cloud wraps validation errors (400) in exception_message as embedded JSON.
-      // Pre-flight validation isn't a runtime failure — no badge.
       if (handleCloudValidationError(detail, rootGraphId)) {
         showExecutionErrorIfViewed(rootGraphId, detail)
         return
       }
     }
 
-    // Account preconditions (sign-in, subscription, credits) open their own
-    // modal and must stay out of the error panel and error count.
     if (handleAccountPreconditionError(detail)) return
 
-    // Service-level errors (e.g. "Job has stagnated") have no associated node.
     if (handleServiceLevelError(detail, rootGraphId)) {
       showExecutionErrorIfViewed(rootGraphId, detail)
       return
@@ -1418,6 +1618,7 @@ export const useExecutionStore = defineStore('execution', () => {
     initializationCheck?.abort()
     clearInitializationByJobIds([...initializingJobIds.value])
     forgetFinishedJobs(Object.keys(queuedJobs.value))
+    nonPageSubmittedJobIds.clear()
     cancelPendingProgressUpdates()
     setActiveJob(null)
   }
@@ -1441,6 +1642,9 @@ export const useExecutionStore = defineStore('execution', () => {
     runningStartOrderByJob.delete(jobId)
     useJobPreviewStore().clearPreview(jobId)
     jobIdToWorkflow.delete(jobId)
+    if (!pendingExecutionErrorsByJobId.has(jobId)) {
+      nonPageSubmittedJobIds.delete(jobId)
+    }
     jobIdToStampedWorkflowId.delete(jobId)
     if (jobId in queuedJobs.value)
       void jobReset.trigger(queuedJobs.value[jobId])
@@ -1480,6 +1684,7 @@ export const useExecutionStore = defineStore('execution', () => {
     mode,
     workflowContext,
     workflowExecutionIntent = defaultWorkflowExecutionIntent,
+    executionSnapshot,
   }: {
     nodes: string[]
     id: JobId
@@ -1490,6 +1695,7 @@ export const useExecutionStore = defineStore('execution', () => {
     mode: AppMode
     workflowContext?: WorkflowExecutionContext
     workflowExecutionIntent?: WorkflowExecutionIntent
+    executionSnapshot?: QueuedExecutionSnapshot | null
   }) {
     queuedJobs.value[id] ??= { nodes: {} }
     const queuedJob = queuedJobs.value[id]
@@ -1505,14 +1711,43 @@ export const useExecutionStore = defineStore('execution', () => {
     queuedJob.submissionAcceptedAt = submissionAcceptedAt
     queuedJob.workflowContext = workflowContext
     queuedJob.workflowExecutionIntent = workflowExecutionIntent
+    nonPageSubmittedJobIds.delete(id)
     queuedJob.shareId = workflow.shareId
     queuedJob.viewMode = mode
     queuedJob.isAppMode = isAppModeValue(mode)
-    registerJobOwner(id, workflow)
+    if (executionSnapshot !== undefined) {
+      queuedJob.executionSnapshot = executionSnapshot
+    } else {
+      try {
+        queuedJob.executionSnapshot = getQueuedExecutionSnapshot({
+          workflow,
+          modeOverride: mode,
+        })
+      } catch (error) {
+        queuedJob.executionSnapshot = null
+        reportError(error, {
+          surface: 'graph',
+          errorType: 'warning_queued_execution_snapshot_failed',
+          level: 'warning',
+        })
+      }
+    }
+    const flushedTerminal = flushPendingCompletionTelemetry(id, queuedJob)
+    attachJobOwner(id, workflow)
+    if (flushedTerminal && activeJobId.value !== id) {
+      delete queuedJobs.value[id]
+      jobIdToWorkflow.delete(id)
+    }
   }
 
   /** Routes a job's frames and outputs to `workflow`, including jobs queued elsewhere. */
   function registerJobOwner(id: JobId, workflow: ComfyWorkflow) {
+    nonPageSubmittedJobIds.add(id)
+    settlePendingExecutionTelemetry(id)
+    attachJobOwner(id, workflow)
+  }
+
+  function attachJobOwner(id: JobId, workflow: ComfyWorkflow) {
     queuedJobs.value[id] ??= { nodes: {} }
     const queuedJob = queuedJobs.value[id]
     queuedJob.workflow = workflow
@@ -1723,6 +1958,9 @@ export const useExecutionStore = defineStore('execution', () => {
     unbindExecutionEvents,
     onJobReset: jobReset.on,
     storeJob,
+    beginQueueSubmission,
+    endQueueSubmission,
+    settlePendingExecutionTelemetry,
     registerJobOwner,
     registerJobWorkflowIdMapping,
     uniqueExecutingNodeIdStrings,

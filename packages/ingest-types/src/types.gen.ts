@@ -947,6 +947,10 @@ export type AgentPostMessageRequest = {
    */
   current_tab_unbound?: boolean
   /**
+   * Auto-attached error context (for example from "Ask agent" on a failed run), kept apart from `content` so the backend can redact secrets, URLs and local paths before it is stored or shown to the model. `content` is never redacted. Older clients that fold diagnostics into `content` are treated as user text.
+   */
+  diagnostics?: string
+  /**
    * The client's live canvas, sent so the agent operates on what the user currently sees instead of an empty or stale draft. The canvas is authoritative for this send and carries no version token — the draft version returned by GET /api/agent/draft is a projection-cache snapshot counter, not a concurrency token, so there is no version to reconcile and no 409 on this field. Additive — older clients omit the whole object and the agent falls back to the stored draft.
    */
   draft?: {
@@ -2319,7 +2323,11 @@ export type BillingAddressSkip = {
 
 export type BillingAddressStatus = {
   /**
-   * correction_required prompts the owner to correct a reviewed location.
+   * Present only when correction_required relies on a skipped reload. Echo it when opening the editor.
+   */
+  skipped_reload_id?: string
+  /**
+   * correction_required prompts the owner to correct a location flagged by review or a skipped reload.
    * verified confirms that a previously flagged customer now has a recognized address.
    * not_required hides the prompt without confirming a correction.
    * unconfirmed retains an existing prompt for this workspace and never confirms success.
@@ -4301,6 +4309,10 @@ export type BillingProfileSessionRequest = {
    * Exact Cloud Plan and Credits URL for this workspace.
    */
   return_url: string
+  /**
+   * Send the skipped_reload_id from address-status when present. Omit for a reviewed correction. A stale or missing required ID returns 409.
+   */
+  skipped_reload_id?: string
   workspace_id: string
 }
 
@@ -4360,6 +4372,10 @@ export type BillingStatusResponse = {
    */
   billing_rail?: 'stripe'
   billing_status?: BillingStatus
+  /**
+   * Whether an administrator has blocked this workspace, so Comfy services refuse its requests. A blocked workspace also reports has_funds false; read this field to tell the two apart. Omitted by older servers and billing-disabled deployments.
+   */
+  blocked?: boolean
   /**
    * When the subscription will become inactive (if canceled)
    */
@@ -9057,6 +9073,18 @@ export type ListProjectMembersResponse = {
  */
 export type ListProjectsResponse = {
   /**
+   * Whether the caller may change `members_run_in_default_project` through PUT /api/workspaces/{id}/members-run-in-default-project: the owner or a Workspace admin. Answers whether to enable the toggle.
+   */
+  can_change_members_run_in_default_project: boolean
+  /**
+   * Whether the caller may run in the workspace's default project now. Answers whether to start the caller in the default project and whether to offer Run there; when false, start them in one of their projects. It is false only when `members_run_in_default_project` is false and the caller is neither the owner nor a Workspace admin. It says nothing about viewing the default project's runs, assets or workflows, nor about running in any other project.
+   */
+  can_run_in_default_project: boolean
+  /**
+   * The workspace setting: whether members who are not the owner or a Workspace admin may run in the default project. For the setting's toggle; do not read it as whether the caller may run there, which is `can_run_in_default_project`.
+   */
+  members_run_in_default_project: boolean
+  /**
    * Only projects the caller may view, the default project first.
    */
   projects: Array<Project>
@@ -9167,6 +9195,13 @@ export type Member = {
    * Whether this member is a Workspace admin: a member who may create projects, act as Project admin in every project other than the default, and invite and remove ordinary members. `role` stays `member`. Absent where Projects is not enabled for the workspace, which reads as false. It does not answer whether the member may manage billing or change roles; only an owner may.
    */
   workspace_admin?: boolean
+}
+
+/**
+ * Whether members who are not the owner or a Workspace admin may run in the workspace's default project.
+ */
+export type MembersRunInDefaultProject = {
+  allowed: boolean
 }
 
 /**
@@ -10480,6 +10515,10 @@ export type Project = {
    * Whether the caller may cancel their own runs in this project. Stays true in a frozen project for a role that may cancel. Render as received; the cancel route still checks.
    */
   can_cancel_runs: boolean
+  /**
+   * Whether to show Share for workflows in this project: whether the project allows publishing or public links from it. False in every project but the default, whatever the role; refused with `project_content_not_publishable`. Project-level: the publish routes still check email and token scope. Not identity: read `is_default`.
+   */
+  can_publish: boolean
   capabilities: ProjectCapabilities
   create_time: string
   /**
@@ -18632,7 +18671,7 @@ export type ExchangeTokenErrors = {
    */
   401: ErrorResponse
   /**
-   * A refused web session request. `code` is `origin_not_allowed`, `cross_site_request` or `csrf_invalid` (see the `WebSessionAuth` scheme). While `web_session_enabled` is off for the user, and for a credential this route does not take, the body is instead `{"error": {"message", "type": "auth_type_not_allowed"}, "accepted": [...]}`. An API key whose user is not allowed to use it, whose workspace was deleted, or whose registry account is on the free tier gets `code` `FORBIDDEN`. `sso_required`: an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not that organization's, or the target workspace is an SSO organization's and the account is not on its domains or the credential is not its SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization`: the target workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled`: the target is the account's personal workspace and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization.
+   * A refused web session request. `code` is `origin_not_allowed`, `cross_site_request` or `csrf_invalid` (see the `WebSessionAuth` scheme). While `web_session_enabled` is off for the user, and for a credential this route does not take, the body is instead `{"error": {"message", "type": "auth_type_not_allowed"}, "accepted": [...]}`. An API key whose user is not allowed to use it, whose workspace was deleted, or whose registry account is on the free tier gets `code` `FORBIDDEN`. `sso_required`: an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not that organization's, or the target workspace is an SSO organization's and the account is not on its domains or the credential is not its SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization`: the target workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled`: the target is the account's personal workspace and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `WORKSPACE_BLOCKED`: the target workspace is blocked.
    */
   403: ErrorResponse
   /**
@@ -24286,7 +24325,7 @@ export type ExecutePromptErrors = {
    */
   402: PromptPaymentRequired
   /**
-   * Workspace governance policy blocks one or more partner providers (error.type PARTNER_NODE_DISABLED; error.class_types lists the offending nodes, error.providers the disabled providers), or a refused request with `code` and `message` (see SessionWriteForbidden).
+   * Workspace governance policy blocks one or more partner providers (error.type PARTNER_NODE_DISABLED; error.class_types lists the offending nodes, error.providers the disabled providers), or error.type DEFAULT_PROJECT_RUN_NOT_PERMITTED with error.code `default_project_run_not_permitted`: the run is in the workspace's default project, Projects is on, the workspace's plan includes Projects, its `members_run_in_default_project` setting is off and the caller is neither its owner nor a Workspace admin. Nothing was queued; the caller can run in a project they are a member of. Or a refused request with `code` and `message` (see SessionWriteForbidden).
    */
   403: PromptErrorResponse
   /**
@@ -32856,6 +32895,54 @@ export type CheckWorkspaceDeploymentCompatibilityResponses = {
 
 export type CheckWorkspaceDeploymentCompatibilityResponse =
   CheckWorkspaceDeploymentCompatibilityResponses[keyof CheckWorkspaceDeploymentCompatibilityResponses]
+
+export type SetMembersRunInDefaultProjectData = {
+  body: MembersRunInDefaultProject
+  path: {
+    /**
+     * Workspace ID (w-{uuid} format)
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/workspaces/{id}/members-run-in-default-project'
+}
+
+export type SetMembersRunInDefaultProjectErrors = {
+  /**
+   * `invalid_request`: no body. Or `workspace_id_invalid`; see `SessionWorkspaceIDInvalid`.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * `permission_denied`: the caller lacks `workspace.projects` write; `details.permission` names it. Or `projects_not_available`: Projects is turned off for the workspace. For a web session, `code` may also be one of the SessionWriteForbidden refusals.
+   */
+  403: ErrorResponse
+  /**
+   * `not_found`: `id` is not the caller's current workspace
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type SetMembersRunInDefaultProjectError =
+  SetMembersRunInDefaultProjectErrors[keyof SetMembersRunInDefaultProjectErrors]
+
+export type SetMembersRunInDefaultProjectResponses = {
+  /**
+   * The setting's value after the change
+   */
+  200: MembersRunInDefaultProject
+}
+
+export type SetMembersRunInDefaultProjectResponse =
+  SetMembersRunInDefaultProjectResponses[keyof SetMembersRunInDefaultProjectResponses]
 
 export type GetCurrentWorkspaceData = {
   body?: never

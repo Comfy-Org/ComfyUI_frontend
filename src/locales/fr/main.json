@@ -5388,7 +5388,6 @@
       "searchLabel": "Rechercher des membres de l’espace de travail",
       "searchPlaceholder": "Inviter par e-mail"
     },
-    "newProject": "Nouveau projet",
     "notFound": {
       "itemMessage": "Cet élément a peut-être été supprimé ou n’est pas accessible pour vous.",
       "itemTitle": "Élément introuvable"
@@ -7423,7 +7422,8 @@
           "title": "Le rechargement automatique nécessite votre adresse de facturation"
         },
         "overLimit": {
-          "body": "Ce rechargement coûterait {attempted}, taxes comprises, ce qui est supérieur aux {remaining} restants de votre limite mensuelle. Aucun montant ne vous a été facturé.",
+          "body": "Ce rechargement coûterait {attempted}, ce qui est supérieur aux {remaining} restants de votre limite mensuelle. Aucun montant ne vous a été facturé.",
+          "bodyWithTax": "Ce rechargement coûterait {attempted}, taxes comprises, ce qui est supérieur aux {remaining} restants de votre limite mensuelle. Aucun montant ne vous a été facturé.",
           "title": "Rechargement automatique ignoré"
         }
       },

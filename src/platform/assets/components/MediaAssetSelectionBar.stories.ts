@@ -27,3 +27,11 @@ export const SingleSelection: Story = {
 export const WithoutDelete: Story = {
   args: { count: 3, showDelete: false },
 }
+
+export const WithExportHistory: Story = {
+  args: { count: 2, showExportHistory: true },
+}
+
+export const OverExportLimit: Story = {
+  args: { count: 52, showExportHistory: true },
+}

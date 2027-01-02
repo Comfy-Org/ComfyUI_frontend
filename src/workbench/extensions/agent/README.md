@@ -44,10 +44,11 @@ The panel speaks one contract on the cloud and on the local agent:
   definitions after `refresh_catalog`.
 - **Saved workflows, `GET /api/workflows`**. Saved tabs resolve through the
   saved-workflow index on every backend.
-- **Credential** (`services/agent/agentAuth.ts`). In the cloud, agent requests
+- **Credential** (`src/platform/auth/agentAuth.ts`). In the cloud, agent requests
   authenticate through `api.fetchApi` like every other request. Elsewhere they
-  carry the signed-in user's auth header, or the stored API key when no one is
-  signed in, and a running turn re-sends it. A signed-out send opens the sign-in
+  carry the signed-in user's auth header, or a validated API key when no one is
+  signed in (a stored key that has not been validated is never sent), and a
+  running turn re-sends it. A signed-out send opens the sign-in
   dialog, unless the dev proxy injects `DEV_AGENT_COMFY_TOKEN`. Signing out or
   switching account (or API key) reconnects the socket and looks the identity
   up again.
@@ -172,8 +173,10 @@ either unresolved there is no scope to record, so no tour is shown at all. It
 is written to `localStorage` and to the hidden user setting
 `Comfy.AgentPanel.OnboardedScopes`, and the tour counts as seen if either says
 so. The setting keeps Desktop from showing the tour again when its local
-origin (port) changes. A different user or workspace gets its own tour. The legacy unscoped
-completion flag is adopted once by the current scope, then removed.
+origin (port) changes. A different user or workspace gets its own tour.
+Completion recorded per user and workspace before agent storage was scoped to
+the account, in `localStorage` or in the setting, moves to the current scope.
+The old device-wide completion flag is discarded rather than inherited.
 
 The tour waits rather than marking itself complete when its target is not yet
 available. It is also deferred while App Mode is active or another onboarding

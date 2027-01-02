@@ -58,3 +58,11 @@ confirmed a render, but two tabs claiming at the same instant are not
 excluded there. Producer adapters (onboarding,
 What's New/release, CMS, PostHog, custom) are still next on #22003; until
 one exists, nothing calls these modules.
+
+2026-12-31: some restricted browser contexts expose `navigator.locks` but deny
+every request with `SecurityError`. `defaultSlotLocks()` wraps it in
+`fallBackWhenLocksDenied`, which switches that tab to `createTabLocalLocks()`
+after the first denial instead of reporting a slot error, with the same
+one-tab-only consequence as above. Rejected: dropping the pushed message
+silently (users in those contexts would never see one) and filtering the
+error only in Sentry (the slot would still fail).

@@ -292,6 +292,19 @@ describe('useBillingContext', () => {
     })
   })
 
+  it('passes the direct payment guard through workspace billing', async () => {
+    useRemoteConfigStore().acceptConfig({}, true)
+    const context = useBillingContext()
+    await nextTick()
+    const { signal } = new AbortController()
+    await context.topup(500, signal)
+    expect(billingApi.createTopup).toHaveBeenCalledWith(
+      500,
+      expect.any(String),
+      signal,
+    )
+  })
+
   it('routes migrated Stripe topups through workspace billing', async () => {
     useRemoteConfigStore().acceptConfig({}, true)
 
@@ -847,6 +860,19 @@ describe('useBillingContext', () => {
       expect(billingApi.getBillingStatus).toHaveBeenCalled()
       expect(mockFetchPlans).toHaveBeenCalled()
       await expect(routing).resolves.toBe(true)
+    })
+
+    it('drops an unsent top-up refused while the workspace loads', async () => {
+      const loaded = holdWorkspaceUnloaded('team')
+      const context = useBillingContext()
+      const scope = new AbortController()
+      vi.clearAllMocks()
+      const pending = context.topup(500, scope.signal)
+      await nextTick()
+      scope.abort()
+      loaded.value = true
+      await pending
+      expect(billingApi.createTopup).not.toHaveBeenCalled()
     })
 
     it('holds a user-initiated action until the workspace loads', async () => {

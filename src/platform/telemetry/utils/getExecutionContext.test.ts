@@ -34,7 +34,10 @@ vi.mock(import('@/utils/graphTraversalUtil'), () => ({
 
 vi.mock(import('@/scripts/app'))
 
-import { getExecutionContext } from './getExecutionContext'
+import {
+  getExecutionContext,
+  getQueuedExecutionSnapshot,
+} from './getExecutionContext'
 
 beforeEach(() => {
   vi.mocked(useNodeDefStore().fromLGraphNode).mockImplementation(
@@ -219,6 +222,231 @@ describe('getExecutionContext', () => {
       const context = getExecutionContext()
 
       expect(context.is_template).toBe(false)
+      expect(context.is_app).toBe(false)
+      expect(context.is_app_mode).toBe(false)
+    })
+
+    it('attaches is_app, is_app_mode, search_id, and search_session_id for search-opened templates', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set([
+        'utility_upscaler.app',
+      ])
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        fromPartial({ sourceModule: 'default', isApp: true }),
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'utility_upscaler',
+        fullFilename: 'utility_upscaler.app.json',
+        initialMode: 'app',
+        activeMode: 'app',
+        searchId: 'search-uuid-123',
+        searchSessionId: 'session-uuid-456',
+      })
+
+      const context = getExecutionContext()
+
+      expect(context).toMatchObject({
+        is_template: true,
+        workflow_name: 'utility_upscaler.app',
+        is_app: true,
+        is_app_mode: true,
+        search_id: 'search-uuid-123',
+        search_session_id: 'session-uuid-456',
+      })
+    })
+
+    it('tracks is_app=true with is_app_mode=false when user toggles an app template to graph mode', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set([
+        'utility_upscaler.app',
+      ])
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        fromPartial({ sourceModule: 'default', isApp: true }),
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'utility_upscaler',
+        fullFilename: 'utility_upscaler.app.json',
+        initialMode: 'app',
+        activeMode: 'graph',
+        searchId: 'search-uuid-789',
+      })
+
+      const context = getExecutionContext()
+
+      expect(context).toMatchObject({
+        is_template: true,
+        workflow_name: 'utility_upscaler.app',
+        is_app: true,
+        is_app_mode: false,
+        search_id: 'search-uuid-789',
+      })
+    })
+
+    it('omits search_id and search_session_id when active workflow is not search-attributed', () => {
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'unrelated-custom',
+        fullFilename: 'unrelated-custom.json',
+      })
+
+      const cleared = getExecutionContext()
+      expect(cleared.is_template).toBe(false)
+      expect(cleared.workflow_name).toBe('unrelated-custom')
+      expect(cleared).not.toHaveProperty('search_id')
+      expect(cleared).not.toHaveProperty('search_session_id')
+    })
+
+    it('captures an immutable queued execution snapshot that survives activeWorkflow tab switches', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set(['flux-dev'])
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        fromPartial({ sourceModule: 'default', isApp: false }),
+      )
+      const searchTab = fromPartial<
+        NonNullable<ReturnType<typeof useWorkflowStore>['activeWorkflow']>
+      >({
+        filename: 'flux-dev',
+        fullFilename: 'flux-dev.json',
+        initialMode: 'graph',
+        searchId: 'search-tab-a',
+        searchSessionId: 'session-tab-a',
+      })
+      useWorkflowStore().activeWorkflow = searchTab
+
+      const snapshot = getQueuedExecutionSnapshot({
+        workflow: searchTab,
+        modeOverride: 'graph',
+      })
+
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'other-tab',
+        fullFilename: 'other-tab.json',
+      })
+
+      expect(snapshot).toEqual({
+        workflow_name: 'flux-dev',
+        is_template: true,
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-tab-a',
+        search_session_id: 'session-tab-a',
+      })
+      expect(getQueuedExecutionSnapshot()).toEqual({
+        workflow_name: 'other-tab',
+        is_template: false,
+        is_app: false,
+        is_app_mode: false,
+      })
+    })
+
+    it('preserves is_template and canonical workflow_name for unpersisted display-titled template tabs', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set([
+        'video_wan2_2_14B_t2v',
+      ])
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        fromPartial({ sourceModule: 'default', isApp: false }),
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'Wan 2.2 14B Text to Video',
+        fullFilename: 'Wan 2.2 14B Text to Video.json',
+        isPersisted: false,
+        templateName: 'video_wan2_2_14B_t2v',
+        searchId: 'search-saved-1',
+        searchSessionId: 'session-saved-1',
+      })
+
+      expect(getExecutionContext()).toMatchObject({
+        is_template: true,
+        workflow_name: 'video_wan2_2_14B_t2v',
+        search_id: 'search-saved-1',
+        search_session_id: 'session-saved-1',
+      })
+      expect(getQueuedExecutionSnapshot()).toEqual({
+        is_template: true,
+        workflow_name: 'video_wan2_2_14B_t2v',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-saved-1',
+        search_session_id: 'session-saved-1',
+      })
+    })
+
+    it('reports is_template as false when persisted under a custom filename while keeping search attribution', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set([
+        'video_wan2_2_14B_t2v',
+      ])
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        fromPartial({ sourceModule: 'default', isApp: false }),
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'My Client Shot',
+        fullFilename: 'My Client Shot.json',
+        isPersisted: true,
+        templateName: 'video_wan2_2_14B_t2v',
+        searchId: 'search-custom-save-1',
+        searchSessionId: 'session-custom-save-1',
+      })
+
+      const context = getExecutionContext()
+      expect(context).toMatchObject({
+        is_template: false,
+        workflow_name: 'My Client Shot',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-custom-save-1',
+        search_session_id: 'session-custom-save-1',
+      })
+      expect(context.template_source).toBeUndefined()
+      expect(getQueuedExecutionSnapshot()).toEqual({
+        is_template: false,
+        workflow_name: 'My Client Shot',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-custom-save-1',
+        search_session_id: 'session-custom-save-1',
+      })
+    })
+
+    it('preserves is_template and canonical workflow_name for unpersisted CCC-only templates absent from local templates store', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set()
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        undefined,
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'Wan 2.2 14B Text to Video',
+        fullFilename: 'Wan 2.2 14B Text to Video.json',
+        isPersisted: false,
+        templateName: 'video_wan2_2_14B_t2v',
+        searchId: 'search-ccc-only-1',
+        searchSessionId: 'session-ccc-only-1',
+      })
+
+      const context = getExecutionContext()
+      expect(context).toMatchObject({
+        is_template: true,
+        workflow_name: 'video_wan2_2_14B_t2v',
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-ccc-only-1',
+        search_session_id: 'session-ccc-only-1',
+      })
+      expect(context.template_source).toBeUndefined()
+    })
+
+    it('preserves is_template for unpersisted CCC-only templates with searchId provenance without reporting user-authored filenames as canonical workflow_name', () => {
+      useWorkflowTemplatesStore().knownTemplateNames = new Set()
+      vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
+        undefined,
+      )
+      useWorkflowStore().activeWorkflow = fromPartial({
+        filename: 'My Private Client Project',
+        fullFilename: 'My Private Client Project.json',
+        isPersisted: false,
+        searchId: 'search-ccc-only-2',
+      })
+
+      const context = getExecutionContext()
+      expect(context).toMatchObject({
+        is_template: true,
+        search_id: 'search-ccc-only-2',
+      })
+      expect(context.workflow_name).toBeUndefined()
     })
   })
 })

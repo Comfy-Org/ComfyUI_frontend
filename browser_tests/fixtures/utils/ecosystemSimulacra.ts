@@ -49,11 +49,11 @@ export function undoWorkflowInBackground(
 }
 
 export function captureUndoCheckpoint(comfyPage: ComfyPage): Promise<void> {
-  return comfyPage.page.evaluate(() =>
-    (
+  return comfyPage.page.evaluate(() => {
+    ;(
       window.app!.extensionManager as WorkspaceStore
-    ).workflow.activeWorkflow?.changeTracker.captureCanvasState(),
-  )
+    ).workflow.activeWorkflow?.changeTracker.captureCanvasState()
+  })
 }
 
 export function undoQueueLength(comfyPage: ComfyPage): Promise<number> {

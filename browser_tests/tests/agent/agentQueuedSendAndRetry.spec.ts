@@ -1,4 +1,7 @@
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { tabChatTransitionsTest as test } from '@e2e/fixtures/agentTabChatTransitionsFixture'
+import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { deferred } from '@e2e/fixtures/utils/agentDeferred'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -62,6 +65,75 @@ test.describe(
         await panel.expectTurnSettled()
       })
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26128#discussion_r5103631057
+    for (const { scenario, remount, succeeds } of [
+      { scenario: 'failure', remount: false, succeeds: false },
+      { scenario: 'remount failure', remount: true, succeeds: false },
+      { scenario: 'remount success', remount: true, succeeds: true },
+    ]) {
+      const afterResponse = succeeds
+        ? (complete: () => Promise<void>) => complete()
+        : async () => {}
+      const duringRequest = remount
+        ? async (panel: AgentPanel) => {
+            await panel.close()
+            await panel.open()
+          }
+        : async () => {}
+
+      test(`next queued prompt sends once after ${scenario}`, async ({
+        page,
+        tabChats,
+      }) => {
+        const { panel } = tabChats
+        const queue = panel.root.getByTestId('agent-prompt-queue')
+        const last = 'Finally save the image'
+        await panel.sendMessage(FIRST_PROMPT)
+        await expect(tabChats.working(0)).toBeVisible()
+        await panel.sendMessage(QUEUED_PROMPT)
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        await panel.sendMessage(last)
+        await expect(queue).toContainText(last)
+        const pending = deferred<void>()
+        const attempts: string[] = []
+        await page.route('**/api/agent/threads/*/messages', async (route) => {
+          const request = route.request()
+          if (request.method() !== 'POST') return route.fallback()
+          attempts.push(
+            zAgentPostMessageRequest.parse(request.postDataJSON()).content,
+          )
+          if (attempts.length === 1) {
+            await pending.promise
+            if (!succeeds)
+              return route.fulfill({
+                status: 500,
+                body: 'Agent temporarily unavailable',
+              })
+          }
+          return route.fallback()
+        })
+        tabChats.complete(0)
+        try {
+          await expect.poll(() => attempts).toEqual([QUEUED_PROMPT])
+          await duringRequest(panel)
+          await expect(queue).toContainText(last)
+          expect(attempts).toEqual([QUEUED_PROMPT])
+        } finally {
+          pending.resolve()
+        }
+        await afterResponse(async () => {
+          await expect(tabChats.working(0)).toBeVisible()
+          expect(attempts).toEqual([QUEUED_PROMPT])
+          tabChats.complete(0)
+        })
+        await expect.poll(() => attempts).toEqual([QUEUED_PROMPT, last])
+        await expect(tabChats.working(0)).toBeVisible()
+        tabChats.complete(0)
+        await panel.expectTurnSettled()
+        expect(attempts).toEqual([QUEUED_PROMPT, last])
+      })
+    }
 
     test('a queued prompt whose send fails can be retried in place', async ({
       page,

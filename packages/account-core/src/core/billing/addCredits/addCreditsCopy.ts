@@ -66,6 +66,8 @@ export const ADD_CREDITS_COPY = {
   'rateLimited.bodyNoWait': 'Try again later, or {support}.',
   'purchasesPaused.title': "Buying credits isn't available right now",
   'purchasesPaused.body': 'Try again later, or {support}.',
+  'taxClassification.title': "We can't determine this workspace's tax category",
+  'taxClassification.body': 'To add credits, {support}.',
   messageSupport: 'message support',
   'wait.minute': 'a minute',
   'wait.minutes': '{count} minutes',
@@ -130,7 +132,7 @@ export const ADD_CREDITS_COPY = {
   'autoTopUpOn.title': 'Auto top-up is on',
   'autoTopUpOn.summary': 'Below {threshold} credits, tops up to {target}.',
   'autoTopUpOn.limit': 'Up to {limit} a month.',
-  'autoTopUpOn.noLimit': 'No monthly limit.',
+  'autoTopUpOn.checkLimit': 'Check your monthly limit in Billing.',
   'autoTopUpOn.done': 'Done',
   'autoTopUpFailed.title': "Auto top-up didn't turn on",
   'autoTopUpFailed.consentChanged':

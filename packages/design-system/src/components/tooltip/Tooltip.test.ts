@@ -447,6 +447,44 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
+  it('stays open when the window itself scrolls', async () => {
+    const user = userEvent.setup()
+    render(TooltipHarness)
+
+    await user.hover(screen.getByRole('button', { name: 'Trigger' }))
+    await screen.findByRole('tooltip')
+    const onError = vi.fn((event: Event) => event.preventDefault())
+    window.addEventListener('error', onError)
+    onTestFinished(() => window.removeEventListener('error', onError))
+    await fireEvent.scroll(window)
+
+    expect(onError).not.toHaveBeenCalled()
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+  })
+
+  it('closes when an ancestor of the trigger scrolls', async () => {
+    const user = userEvent.setup()
+    render({
+      components: { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger },
+      template: `
+        <TooltipProvider :delay-duration="0">
+          <div data-testid="scroller">
+            <Tooltip>
+              <TooltipTrigger as-child><button>Trigger</button></TooltipTrigger>
+              <TooltipContent>Helpful text</TooltipContent>
+            </Tooltip>
+          </div>
+        </TooltipProvider>
+      `,
+    })
+
+    await user.hover(screen.getByRole('button', { name: 'Trigger' }))
+    await screen.findByRole('tooltip')
+    await fireEvent.scroll(screen.getByTestId('scroller'))
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
   it.for([
     { openOnClick: true, tooltips: ['Helpful text'] },
     { openOnClick: false, tooltips: [] },

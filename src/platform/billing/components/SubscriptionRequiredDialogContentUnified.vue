@@ -1,5 +1,11 @@
 <template>
+  <PlatformPlansLinkDialog
+    v-if="signupPlansLink"
+    v-bind="signupPlansLink"
+    :on-close
+  />
   <div
+    v-else
     :class="
       cn(
         'relative flex h-full max-h-[90vh] max-w-[min(1280px,95vw)] flex-col gap-4 overflow-y-auto rounded-2xl border bg-secondary p-4 pt-6 shadow-2xl',
@@ -73,6 +79,7 @@
         :is-loading="isPreviewLoading"
         :action-url="activeCheckoutActionUrl"
         :authentication-state
+        :reconciliation-operation-id="reconcilingSignupOperationId"
         :payment-cancelable
         :canceling-payment="isCancelingPayment"
         :cancel-payment-error
@@ -97,6 +104,7 @@
         :action-url="activeCheckoutActionUrl"
         :authentication-state
         :parked-checkout-recovery
+        :reconciliation-operation-id="reconcilingSignupOperationId"
         @add-credit-card="
           isTeamPreview ? handleTeamSubscribe() : handleAddCreditCard()
         "
@@ -130,6 +138,7 @@ import { useSubscriptionCheckout } from '@/platform/billing/composables/useSubsc
 import { isCloud } from '@/platform/distribution/types'
 
 import CreditsLockedNotice from './CreditsLockedNotice.vue'
+import PlatformPlansLinkDialog from './PlatformPlansLinkDialog.vue'
 import SubscriptionAddPaymentPreviewWorkspace from './SubscriptionAddPaymentPreviewWorkspace.vue'
 import SubscriptionSuccessWorkspace from './SubscriptionSuccessWorkspace.vue'
 import SubscriptionTransitionPreviewWorkspace from './SubscriptionTransitionPreviewWorkspace.vue'
@@ -142,6 +151,7 @@ const {
   creditsLocked,
   initialPlanMode,
   initialCheckout,
+  resumingCheckout,
 } = defineProps<{
   onClose: () => void
   reason?: PaymentIntentSource
@@ -149,6 +159,7 @@ const {
   creditsLocked?: boolean
   initialPlanMode?: 'personal' | 'team'
   initialCheckout?: SubscriptionCheckoutSelection
+  resumingCheckout?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -159,6 +170,7 @@ const { paymentRecoveryLock } = usePaymentRecoveryDialog()
 
 const {
   checkoutStep,
+  signupPlansLink,
   isLoadingPreview,
   loadingTier,
   isSubscribing,
@@ -171,6 +183,7 @@ const {
   activeCheckoutActionUrl,
   authenticationState,
   parkedCheckoutRecovery,
+  reconcilingSignupOperationId,
   isPolling,
   paymentCancelable,
   isCancelingPayment,
@@ -188,6 +201,7 @@ const {
   handleResubscribe,
 } = useSubscriptionCheckout(emit, paymentIntentSource, {
   rendersPastDueNotice: () => isCloud && paymentRecoveryLock.value === 'owner',
+  resumingCheckout,
 })
 
 const isTeamPreview = computed(

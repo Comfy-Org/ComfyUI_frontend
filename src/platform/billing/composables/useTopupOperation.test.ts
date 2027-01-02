@@ -1,5 +1,6 @@
 import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
+import type { TopupAutoTopUpSettings } from '@comfyorg/ingest-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
@@ -15,6 +16,10 @@ import {
 } from '@/platform/billing/sdk/billingSdkTestUtils'
 import type { HostedCheckoutSession } from '@/platform/billing/sdk/topupOperationView'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import {
+  ingestApiClient,
+  setIngestApiAuth,
+} from '@/platform/remote/ingest/ingestApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 vi.mock(import('firebase/auth'))
@@ -84,6 +89,54 @@ describe('useTopupOperation', () => {
     harness.publish(pendingTopup({ actionUrl: 'https://verify.example/op-1' }))
 
     expect(view.topupOperation.value?.opId).toBe('op-1')
+  })
+
+  it.for([false, true])(
+    'preserves a tax refusal at quote and purchase with SDK %s',
+    async (enabled) => {
+      flagState.billingSdkRailEnabled = enabled
+      const code = 'TOPUP_TAX_CLASSIFICATION_REQUIRED'
+      const failure = {
+        status: 'error',
+        code: 'REQUEST_FAILED',
+        httpStatus: 400,
+        serverCode: serverCode(code),
+      } as const
+      vi.mocked(harness.sdk.topup.quoteTopup).mockResolvedValueOnce(failure)
+      vi.mocked(harness.sdk.topup.createTopupPurchase).mockResolvedValueOnce(
+        failure,
+      )
+      const error = new WorkspaceApiError('refused', 400, code)
+      vi.spyOn(billingApi, 'quoteTopup').mockRejectedValueOnce(error)
+      vi.spyOn(billingApi, 'createTopupPurchase').mockRejectedValueOnce(error)
+      const view = useTopupOperation()
+      const signal = new AbortController().signal
+      const refusal = {
+        status: 'error',
+        refusal: { kind: 'tax_classification_required' },
+      }
+
+      await expect(view.quoteTopup(2000, signal)).resolves.toStrictEqual(
+        refusal,
+      )
+      await expect(
+        view.openTopupPurchase(2000, signal, undefined),
+      ).resolves.toStrictEqual(refusal)
+    },
+  )
+
+  it('keeps an ordinary legacy purchase failure eligible for fallback', async () => {
+    flagState.billingSdkRailEnabled = false
+    vi.spyOn(billingApi, 'createTopupPurchase').mockRejectedValueOnce(
+      new WorkspaceApiError('unavailable', 503, 'REQUEST_FAILED'),
+    )
+    await expect(
+      useTopupOperation().openTopupPurchase(
+        2000,
+        new AbortController().signal,
+        undefined,
+      ),
+    ).resolves.toBeUndefined()
   })
 
   it('quotes on the legacy rail and reads a failure as no quote', async () => {
@@ -368,6 +421,11 @@ describe('useTopupOperation', () => {
       code: 'TOPUP_CHECKOUT_UNAVAILABLE',
     }
     const returnUrl = 'https://cloud.comfy.org/topup-return'
+    const autoTopUp: TopupAutoTopUpSettings = {
+      threshold_credits: 1000,
+      target_credits: 11_550,
+      monthly_budget_cents: null,
+    }
 
     const rails = [
       {
@@ -477,6 +535,80 @@ describe('useTopupOperation', () => {
 
         expect(outcome).toEqual({ error: expect.any(WorkspaceApiError) })
         expect(mintCheckout).toHaveBeenCalledTimes(attempts)
+      },
+    )
+
+    it.for(
+      rails.flatMap((rail) =>
+        [busy, notPayable, unavailable].map((refusal) => ({
+          ...rail,
+          refusal,
+          code: refusal.code,
+        })),
+      ),
+    )(
+      'sends a checkout that turns on auto top-up once after $code on the $rail rail',
+      async ({ flagOn, mint, refusal }) => {
+        flagState.billingSdkRailEnabled = flagOn
+        const mintCheckout = mint([refusal, 'https://stripe/new'])
+
+        const outcome = await settle(
+          useTopupOperation().createHostedCheckout(
+            1000,
+            returnUrl,
+            undefined,
+            autoTopUp,
+          ),
+        )
+
+        expect(outcome).toMatchObject({ error: refusal })
+        expect(mintCheckout).toHaveBeenCalledOnce()
+      },
+    )
+
+    it('retries a plain not-payable checkout with a fresh key on the legacy rail', async () => {
+      flagState.billingSdkRailEnabled = false
+      setIngestApiAuth({
+        getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
+        getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer token' }),
+        attachRetryInterceptor: () => {},
+      })
+      const post = vi
+        .spyOn(ingestApiClient, 'post')
+        .mockRejectedValueOnce(
+          new WorkspaceApiError('refused', notPayable.status, notPayable.code),
+        )
+        .mockResolvedValueOnce({ data: { checkout_url: 'https://stripe/new' } })
+
+      const outcome = await settle(
+        useTopupOperation().createHostedCheckout(1000, returnUrl),
+      )
+
+      expect(outcome).toEqual({ url: 'https://stripe/new' })
+      const keys = post.mock.calls.map(([, body]) => body)
+      expect(keys).toEqual([
+        expect.objectContaining({ idempotency_key: expect.any(String) }),
+        expect.objectContaining({ idempotency_key: expect.any(String) }),
+      ])
+      expect(keys[0]).not.toEqual(keys[1])
+    })
+
+    it.for(rails)(
+      'skips the $rail checkout if the scope was cancelled during preflight',
+      async ({ flagOn, mint }) => {
+        flagState.billingSdkRailEnabled = flagOn
+        const mintCheckout = mint(['https://stripe/other-scope'])
+        const scope = new AbortController()
+        scope.abort()
+
+        await expect(
+          useTopupOperation().createHostedCheckout(
+            1000,
+            returnUrl,
+            scope.signal,
+          ),
+        ).rejects.toBe(scope.signal.reason)
+        expect(mintCheckout).not.toHaveBeenCalled()
       },
     )
 

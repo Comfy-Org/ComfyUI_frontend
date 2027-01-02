@@ -1,4 +1,7 @@
-import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import {
+  combineAbortSignals,
+  throwIfAborted,
+} from '@comfyorg/api-client/abortSignal'
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import {
   webSessionRequests,
@@ -75,11 +78,17 @@ function cancelOnProjectChange(
 }
 
 /** `inSelectedProject: false` acts in the default project and ignores selection changes. */
-export async function requestAuth({ inSelectedProject = true } = {}) {
+export async function requestAuth({
+  inSelectedProject = true,
+  dispatchSignal,
+}: {
+  inSelectedProject?: boolean
+  dispatchSignal?: AbortSignal
+} = {}) {
   const project = inSelectedProject ? currentProjectScope() : undefined
   const headers = project ? { 'X-Comfy-Project-ID': project.projectId } : {}
   if (webSessionRequests()) {
-    const send = await webSessionSend()
+    const send = await webSessionSend(dispatchSignal)
     if (send) {
       const adapter = createWebSessionAdapter(send)
       return {
@@ -89,15 +98,16 @@ export async function requestAuth({ inSelectedProject = true } = {}) {
     }
   }
   const authHeader = await requireIngestApiAuth().getWorkspaceAuthHeader()
-  return {
-    headers: { ...authHeader, ...headers },
-    ...(project && {
-      adapter: cancelOnProjectChange(
-        axios.getAdapter(ingestApiClient.defaults.adapter),
-        project,
-      ),
-    }),
+  const config = { headers: { ...authHeader, ...headers } }
+  if (!project && !dispatchSignal) return config
+  const transport = axios.getAdapter(ingestApiClient.defaults.adapter)
+  const send = project ? cancelOnProjectChange(transport, project) : transport
+  if (!dispatchSignal) return { ...config, adapter: send }
+  const adapter: AxiosAdapter = async (request) => {
+    throwIfAborted(dispatchSignal)
+    return send(request)
   }
+  return { ...config, adapter }
 }
 
 function retryAfterSeconds(header: unknown): number | undefined {

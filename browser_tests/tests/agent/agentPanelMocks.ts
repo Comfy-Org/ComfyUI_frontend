@@ -16,6 +16,7 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
+import { agentOnboardedKeys } from '@e2e/fixtures/utils/agentStorageScope'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -37,8 +38,6 @@ import { zAgentAdmissionError } from '@/workbench/extensions/agent/schemas/agent
 
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'
-export const AGENT_COACH_SEEN_KEY =
-  'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal'
 /** The cloud workflow id a turn ack binds the posting tab to. */
 export const WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 
@@ -266,7 +265,7 @@ export function thinkingEvent(delta: string): AgentWsEvent {
 
 export const THINKING_EVENT = thinkingEvent(THINKING_TEXT)
 
-export const TOOL_CALL_EVENT: AgentWsEvent = {
+export const TOOL_CALL_EVENT = {
   type: 'agent_tool_call',
   data: {
     tool_call_id: 'call-set-widget',
@@ -276,7 +275,7 @@ export const TOOL_CALL_EVENT: AgentWsEvent = {
     message_id: TURN_ID,
     thread_id: THREAD_ID,
   },
-}
+} satisfies AgentWsEvent
 
 export const INTERMEDIATE_MESSAGE_EVENT: AgentWsEvent = {
   type: 'agent_message_delta',
@@ -410,22 +409,20 @@ async function mockAgentBoot(
   const csrfToken = 'csrf-e2e'
 
   await page.addInitScript(
-    ({ initiallyOpen, onboardingCompleted, debugEnabled }) => {
+    ({ initiallyOpen, onboardingKeys, onboardingCompleted, debugEnabled }) => {
       if (localStorage.getItem('Comfy.AgentPanel.open') === null) {
         localStorage.setItem('Comfy.AgentPanel.open', String(initiallyOpen))
       }
-      if (localStorage.getItem('Comfy.AgentPanel.onboarded') === null) {
-        localStorage.setItem(
-          'Comfy.AgentPanel.onboarded',
-          String(onboardingCompleted),
-        )
-      }
+      for (const key of onboardingKeys)
+        if (localStorage.getItem(key) === null)
+          localStorage.setItem(key, String(onboardingCompleted))
       if (debugEnabled) {
         localStorage.setItem('Comfy.Agent.CrdtDevPanel.open', 'true')
       }
     },
     {
       initiallyOpen: agentPanelInitiallyOpen,
+      onboardingKeys: agentOnboardedKeys(),
       onboardingCompleted: agentOnboardingCompleted,
       debugEnabled: crdtDebugEnabled,
     },

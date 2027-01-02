@@ -3,6 +3,7 @@ import type { FreeMemoryResult } from '@comfyorg/api-client/ComfyApi'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import { reportBackendResponse } from '@/platform/cloud/maintenance/maintenanceStore'
 import { isCloud } from '@/platform/distribution/types'
 import {
   currentProjectScope,
@@ -54,4 +55,5 @@ export const api = new ComfyApi({
   projectScope: currentProjectScope,
   onProjectNotFound: notifyProjectNotFound,
   socketPolicy: appSocketPolicy,
+  onResponse: reportBackendResponse,
 })

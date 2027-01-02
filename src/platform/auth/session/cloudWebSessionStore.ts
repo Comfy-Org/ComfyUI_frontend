@@ -77,6 +77,7 @@ import {
   trackSsoSignInCompleted,
 } from '@/platform/auth/sso/ssoTelemetry'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import { reportBackendResponse } from '@/platform/cloud/maintenance/maintenanceStore'
 import { isCloud } from '@/platform/distribution/types'
 import {
   abortWorkflowStorageAuthFence,
@@ -195,7 +196,11 @@ async function resolveCloudUser(
 function sessionOptions(): WebSessionOptions {
   return {
     apiBaseUrl: api.apiURL(''),
-    fetchImpl: (input, init) => fetch(input, init),
+    fetchImpl: async (input, init) => {
+      const response = await fetch(input, init)
+      reportBackendResponse(response)
+      return response
+    },
     timeoutMs: SESSION_REQUEST_TIMEOUT_MS,
   }
 }

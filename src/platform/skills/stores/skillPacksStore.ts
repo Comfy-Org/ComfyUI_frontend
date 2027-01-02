@@ -30,6 +30,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
   const catalogConfirmed = ref(false)
   const loadFailed = ref(false)
   const loadFailureReason = ref<string>()
+  const loopbackRefused = ref(false)
   const catalogUnavailable = ref(false)
   const flagsEnabled = ref(false)
   // Disabled backend gates answer 404, independently of PostHog flags.
@@ -66,6 +67,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     catalogConfirmed.value = false
     loadFailed.value = false
     loadFailureReason.value = undefined
+    loopbackRefused.value = false
     catalogUnavailable.value = false
     routesAvailable.value = true
   }
@@ -92,20 +94,8 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     { flush: 'sync' },
   )
 
-  async function startFlagGate({
-    fetch = true,
-  }: { fetch?: boolean } = {}): Promise<void> {
-    catalogRequested ||= fetch
-    if (flagGateStarted) {
-      if (fetch && surfaceEnabled.value) {
-        if (!routesAvailable.value) void fetchPacks().catch(reportFetchFailure)
-        else void ensurePacks()
-      }
-      return
-    }
-    flagGateStarted = true
-    if (fetch && surfaceEnabled.value)
-      void fetchPacks().catch(reportFetchFailure)
+  async function subscribeCloudSkillPackFlags(): Promise<void> {
+    if (__DISTRIBUTION__ !== 'cloud') return
     try {
       const { default: posthog } = await import('posthog-js')
       const sync = () => {
@@ -126,6 +116,23 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
         surface: 'agent',
       })
     }
+  }
+
+  async function startFlagGate({
+    fetch = true,
+  }: { fetch?: boolean } = {}): Promise<void> {
+    catalogRequested ||= fetch
+    if (flagGateStarted) {
+      if (fetch && surfaceEnabled.value) {
+        if (!routesAvailable.value) void fetchPacks().catch(reportFetchFailure)
+        else void ensurePacks()
+      }
+      return
+    }
+    flagGateStarted = true
+    if (fetch && surfaceEnabled.value)
+      void fetchPacks().catch(reportFetchFailure)
+    await subscribeCloudSkillPackFlags()
   }
 
   function reportFetchFailure(error: unknown): void {
@@ -186,6 +193,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     loading.value = true
     loadFailed.value = false
     loadFailureReason.value = undefined
+    loopbackRefused.value = false
     catalogUnavailable.value = false
     try {
       const nextPacks = await listSkillPacks()
@@ -201,8 +209,10 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
         return false
       }
       loadFailed.value = true
-      if (isLoopbackOnlyRefusal(error))
+      if (isLoopbackOnlyRefusal(error)) {
+        loopbackRefused.value = true
         loadFailureReason.value = error.message.trim() || undefined
+      }
       throw error
     } finally {
       if (generation === fetchGeneration) loading.value = false
@@ -218,6 +228,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     hasLoaded.value = true
     loadFailed.value = false
     loadFailureReason.value = undefined
+    loopbackRefused.value = false
     catalogUnavailable.value = false
     const rest = packs.value.filter((existing) => existing.name !== pack.name)
     packs.value = [...rest, pack].sort((a, b) => a.name.localeCompare(b.name))
@@ -232,6 +243,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     if (catalogConfirmed.value) {
       loadFailed.value = false
       loadFailureReason.value = undefined
+      loopbackRefused.value = false
     } else if (loadFailed.value) {
       hasLoaded.value = false
     }
@@ -283,6 +295,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     catalogGeneration,
     loadFailed,
     loadFailureReason,
+    loopbackRefused,
     catalogUnavailable,
     scope,
     enabled,

@@ -28,6 +28,19 @@ export async function expectPlatformPlansOpened(
   return plans
 }
 
+/** Expects the dialog linking to the platform Plans page, with the in-app pricing dialog closed behind it. */
+export async function expectPlansLinkDialog(
+  page: Page,
+  title: "Plans page didn't open" | "Your checkout didn't finish",
+): Promise<void> {
+  const dialog = page.getByTestId('platform-plans-link-dialog')
+  await expect(dialog.getByText(title)).toBeVisible({ timeout: 45_000 })
+  await expect(
+    dialog.getByRole('link', { name: 'Open Plans page' }),
+  ).toHaveAttribute('href', new RegExp(PLATFORM_PLANS_PATH))
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+}
+
 /** Turns the new billing UX off and blocks only the Plans tab, so the app opens the in-app pricing table; a `window.open` stub installed later still handles every other URL. */
 export async function keepPricingTableInApp(page: Page): Promise<void> {
   await page.addInitScript(() => {

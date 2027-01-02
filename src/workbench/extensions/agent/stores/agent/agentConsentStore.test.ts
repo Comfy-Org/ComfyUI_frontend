@@ -9,10 +9,11 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
+import type { AgentCredentialRail } from '@/platform/auth/agentAuth'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { AuthStoreError } from '@/platform/auth/stores/authStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
 import {
   agentConsentErrorTags,
@@ -30,13 +31,10 @@ vi.mock(import('@/platform/settings/globalSettingsApi'), () => ({
   getGlobalSetting: accountApi.get,
   setGlobalSetting: accountApi.set,
 }))
-vi.mock(
-  import('@/workbench/extensions/agent/services/agent/agentAuth'),
-  () => ({
-    agentSettingsAuthHeader: accountApi.header,
-    agentSettingsCredentialRail: accountApi.rail,
-  }),
-)
+vi.mock(import('@/platform/auth/agentAuth'), () => ({
+  agentSettingsAuthHeader: accountApi.header,
+  agentSettingsCredentialRail: accountApi.rail,
+}))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 const stored: GlobalSetting = {
@@ -128,8 +126,25 @@ describe('agentConsentStore', () => {
     expect(accountApi.get).not.toHaveBeenCalled()
     expect(agentConsentFailureReport(error, LOAD)).toEqual({
       level: 'warning',
-      tags: { consent_stage: 'workspace_scope' },
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'workspace_scope',
+      },
       fingerprint: ['agent-consent-workspace-scope', LOAD, 'AuthStoreError'],
+    })
+  })
+
+  it('names the workspace-scope stage in failure_code, the tag Desktop telemetry forwards', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new AuthStoreError('User not authenticated'),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD).tags).toMatchObject({
+      failure_code: 'workspace_scope',
     })
   })
 
@@ -143,7 +158,49 @@ describe('agentConsentStore', () => {
     const error = await store.load().catch((caught: unknown) => caught)
 
     expect(agentConsentFailureReport(error, LOAD)).toEqual({
-      tags: { consent_stage: 'workspace_scope' },
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'workspace_scope',
+      },
+    })
+  })
+
+  it('keeps a workspace setup refused because the account is scheduled for deletion out of Sentry', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      ),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'workspace_scope',
+      },
+      sentryMode: 'never',
+    })
+  })
+
+  it('still reports a workspace setup 403 for another reason', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new WorkspaceApiError('Forbidden', 403, 'FORBIDDEN'),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'workspace_scope',
+      },
     })
   })
 

@@ -265,6 +265,7 @@ export interface CreateTopupCheckoutInput {
    * the lifecycle owns it, and the wait follows it to a terminal state.
    */
   readonly signal?: AbortSignal
+  readonly dispatchSignal?: AbortSignal
 }
 
 /** Exactly one payment authority: a new card's confirmation token, or a saved card the customer chose. */
@@ -281,6 +282,7 @@ export interface CreateInteractiveTopupInput {
   readonly idempotencyKey: string
   /** The server-owned purchase this Pay attempts; the server admits one successful charge per purchase. */
   readonly purchaseId?: string
+  /** Cancels preflight and unsent retries without interrupting an in-flight payment. */
   readonly signal?: AbortSignal
 }
 
@@ -519,6 +521,8 @@ function purchaseStateOf(purchase: TopupPurchase): TopupPurchaseState {
   }
 }
 
+type PaymentCancellation = Pick<BillingRequest, 'signal' | 'dispatchSignal'>
+
 export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   const {
     transport,
@@ -531,7 +535,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   async function issue(
     route: string,
     body: PurchaseBody,
-    signal: AbortSignal | undefined,
+    cancellation: PaymentCancellation,
   ): Promise<BillingResult<IssuedBillingOperation>> {
     const response = await readValidatedBillingResponse(
       transport,
@@ -540,7 +544,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
         route,
         body,
         idempotencyKey: body.idempotency_key,
-        ...(signal === undefined ? {} : { signal }),
+        ...cancellation,
       },
       (raw) => zCreateTopupResponse.safeParse(raw),
     )
@@ -598,12 +602,15 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   async function purchase(
     route: string,
     body: PurchaseBody,
-    signal: AbortSignal | undefined,
+    cancellation: PaymentCancellation,
   ): Promise<TopupResult> {
-    const refused = await readTopupEligibility(signal)
+    const preflight = cancellation.dispatchSignal
+    const refused = await readTopupEligibility(preflight ?? cancellation.signal)
+    if (preflight?.aborted) return SUPERSEDED
     if (refused) return refused
 
-    const baseline = await credits.read()
+    const baseline = await credits.read(preflight && { signal: preflight })
+    if (preflight?.aborted) return SUPERSEDED
     const baselineMicros =
       baseline.status === 'ok'
         ? baseline.value.balance.amount_micros
@@ -611,7 +618,8 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
 
     let issueFailure: TopupFailure | undefined
     const began = await lifecycle.begin('topup', async () => {
-      const issued = await issue(route, body, signal)
+      if (preflight?.aborted) return SUPERSEDED
+      const issued = await issue(route, body, cancellation)
       if (issued.status === 'error') issueFailure = commandFailure(issued)
       return issued
     })
@@ -625,14 +633,14 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   async function createTopupCheckout(
     input: CreateTopupCheckoutInput,
   ): Promise<TopupResult> {
-    const { amountCents, signal } = input
+    const { amountCents, signal, dispatchSignal } = input
     if (!zCreateTopupRequest.safeParse({ amount_cents: amountCents }).success) {
       return INVALID_AMOUNT
     }
     return purchase(
       TOPUP_ROUTE,
       { amount_cents: amountCents, idempotency_key: idempotencyKey() },
-      signal,
+      { signal, dispatchSignal },
     )
   }
 
@@ -657,7 +665,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
         : { purchase_id: input.purchaseId }),
     }
     if (!zInteractiveTopupRequest.safeParse(body).success) return INVALID_AMOUNT
-    return purchase(INTERACTIVE_TOPUP_ROUTE, body, signal)
+    return purchase(INTERACTIVE_TOPUP_ROUTE, body, { dispatchSignal: signal })
   }
 
   async function readPurchase(
@@ -748,7 +756,9 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
     const refused = await readTopupEligibility(input.signal)
     if (refused) return refused
 
-    const baseline = await credits.read()
+    const baseline = await credits.read(
+      input.signal && { signal: input.signal },
+    )
     if (input.signal?.aborted)
       return { status: 'error', code: 'REQUEST_FAILED' }
     const maxCents =

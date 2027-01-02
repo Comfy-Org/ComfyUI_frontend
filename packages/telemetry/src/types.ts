@@ -94,6 +94,32 @@ export interface UnifiedAuthRefreshMetadata {
   retry_count?: number
 }
 
+/**
+ * One attempt to lift a workflow out of an attached image, so the Agent can read
+ * the graph instead of only seeing the picture.
+ *
+ * Counts and reason codes only: never the workflow, the graph, or the file name.
+ * `no_workflow` dominates by design, because most attached images are ordinary
+ * pictures, so read the other outcomes against it rather than against the total.
+ */
+export interface EmbeddedWorkflowLiftMetadata {
+  outcome:
+    | 'lifted'
+    | 'unsupported_type'
+    | 'oversized_metadata'
+    | 'unreadable_metadata'
+    | 'parser_error'
+    | 'no_workflow'
+    | 'prompt_only'
+    | 'too_large'
+    | 'parse_error'
+    | 'not_editor_workflow'
+    | 'serialize_error'
+  source_type: 'png' | 'webp' | 'avif' | 'other'
+  /** Serialized workflow size, present only for `lifted` and `too_large`. */
+  workflow_bytes?: number
+}
+
 export interface AgentReplyMediaLoadFailureMetadata {
   media_kind: 'image' | 'video' | 'audio'
   url_type: 'api_view' | 'external' | 'other'
@@ -217,6 +243,8 @@ export interface AssetDownloadMetadata {
  * the ones absent from the data.
  */
 export interface BootstrapCompleteMetadata {
+  custom_load_mode?: 'deadline' | 'parallel'
+  custom_script_count_bucket?: '0' | '1-5' | '6-20' | '21+'
   total_ms: number
   outcome: 'completed' | 'failed' | 'timed_out'
   phase_count: number
@@ -384,6 +412,9 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
   trigger_source?: ExecutionTriggerSource
   view_mode: AppMode
   is_app_mode: boolean
+  is_app?: boolean
+  search_id?: string
+  search_session_id?: string
   dock_state: ActionbarDockState
   /** Whether the agent panel was open when the run was submitted. */
   agent_panel_open: boolean
@@ -395,6 +426,10 @@ export interface RunButtonProperties extends Partial<WorkspaceTelemetryContext> 
 export interface ExecutionContext {
   is_template: boolean
   workflow_name?: string
+  is_app?: boolean
+  is_app_mode?: boolean
+  search_id?: string
+  search_session_id?: string
   // Template metadata (only present when is_template = true)
   template_source?: string
   template_category?: string
@@ -415,10 +450,19 @@ export interface ExecutionContext {
   trigger_source?: ExecutionTriggerSource
 }
 
+export interface QueuedExecutionSnapshot {
+  workflow_name?: string
+  is_template: boolean
+  is_app: boolean
+  is_app_mode: boolean
+  search_id?: string
+  search_session_id?: string
+}
+
 /**
  * Execution error metadata
  */
-export interface ExecutionErrorMetadata {
+export interface ExecutionErrorMetadata extends Partial<QueuedExecutionSnapshot> {
   jobId: string
   nodeId?: string
   nodeType?: string
@@ -501,7 +545,7 @@ export type ExecutionOutcomeMetadata = ExecutionOutcomeBaseMetadata &
 /**
  * Execution success metadata
  */
-export interface ExecutionSuccessMetadata {
+export interface ExecutionSuccessMetadata extends Partial<QueuedExecutionSnapshot> {
   jobId: string
 }
 
@@ -527,6 +571,9 @@ export interface TemplateMetadata {
   template_license?: string
   template_catalog_source?: string
   template_catalog_version?: string
+  open_source?: WorkflowOpenSource
+  search_id?: string
+  search_session_id?: string
 }
 
 /**
@@ -563,9 +610,12 @@ export interface WorkflowImportMetadata {
     | 'file_button'
     | 'file_drop'
     | 'template'
+    | 'launcher_search'
     | 'shared_url'
     | 'unknown'
   share_id?: string
+  search_id?: string
+  search_session_id?: string
   /**
    * Kind of file that carried the workflow. Set only for `file_drop` opens.
    */
@@ -716,6 +766,8 @@ export type SearchSurface =
   | 'apps'
   | 'templates'
   | 'settings'
+  | 'model_browser'
+  | 'model_sidebar'
 
 export interface SearchQueryMetadata {
   surface: SearchSurface
@@ -799,6 +851,8 @@ export type LocalMcpClient = 'claude_code' | 'claude_desktop' | 'cursor'
 
 export type LocalMcpPathAction = 'copy_install' | 'copy_config' | 'open_docs'
 
+export type LocalMcpDesktopToolsFailure = 'unavailable' | 'rejected'
+
 /**
  * Funnel for the Comfy MCP connect surface on local installs:
  * exposed -> opened -> path_selected -> connected.
@@ -826,6 +880,12 @@ export type LocalMcpTelemetryEvent =
         readonly usage_source: string
         /** Whether the surface had been opened in this session first. */
         readonly panel_opened_this_session: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LOCAL_MCP_DESKTOP_TOOLS_FAILED
+      readonly properties: {
+        readonly reason: LocalMcpDesktopToolsFailure
       }
     }
 
@@ -959,7 +1019,34 @@ interface CustomDeploymentOfferProperties {
   readonly workspace_id: string | null
 }
 
+export type BuilderExitReason =
+  | 'close_button'
+  | 'page_unload'
+  | 'back_to_cloud'
+  | 'dismissed'
+  | 'build_started'
+  | 'open_on_platform'
+export type BuilderCompatibility =
+  | 'empty'
+  | 'supported'
+  | 'unsupported'
+  | 'unknown'
+export type BuilderGuidance = 'empty' | 'cloud' | 'none'
+
 export type CustomDeploymentTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_EXITED
+      readonly properties: {
+        readonly entry: CustomDeploymentEntry
+        readonly workspace_id: string | null
+        readonly builder_session_id: string | null
+        readonly reason: BuilderExitReason
+        readonly had_user_action: boolean | null
+        readonly continued: boolean | null
+        readonly cloud_compatibility: BuilderCompatibility
+        readonly guidance_shown: BuilderGuidance
+      }
+    }
   | {
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_DIALOG_OPENED
       readonly properties: {
@@ -1176,6 +1263,38 @@ export type ProjectsTelemetryEvent =
       }
     }
 
+export type LineagePin = 'verified' | 'mismatch' | 'none' | 'unavailable'
+
+export type LineageExportOutcome = 'downloaded' | 'limited' | 'failed'
+
+export type LineageTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PANEL_OPENED
+      readonly properties: { readonly is_upload: boolean }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_INPUTS_VIEWED
+      readonly properties: {
+        readonly recorded: boolean
+        readonly ok_count: number
+        readonly ambiguous_count: number
+        readonly deleted_count: number
+        readonly external_count: number
+        readonly unavailable_count: number
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PIN_VIEWED
+      readonly properties: {
+        readonly pin: LineagePin
+        readonly has_version: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_EXPORT_CREATED
+      readonly properties: { readonly outcome: LineageExportOutcome }
+    }
+
 /**
  * In-App Agent message rating metadata (PM-98). `vote` is null when the user retracts a
  * prior thumb, which the eval pipeline records as a retraction rather than dropping.
@@ -1289,6 +1408,7 @@ export type AgentConsentOfferExit =
   | 'card_already_seen'
   /** This launch is past the panel's automatic-open launches. */
   | 'activation_window_complete'
+  | 'host_declined'
   /** The first-run startup probe rejected. */
   | 'startup_probe_failed'
   /**
@@ -2024,6 +2144,7 @@ export type AgentRequestErrorName =
   | 'TimeoutError'
   | 'AbortError'
   | 'TypeError'
+  | 'AuthStoreError'
   | 'other'
 
 export interface AgentErrorMetadata extends Record<string, unknown> {
@@ -2171,6 +2292,26 @@ export interface VersionUpdateSurfaceResolvedMetadata {
   surface: VersionUpdateSurface
   release_version: string
   action: VersionUpdateSurfaceAction
+}
+
+/**
+ * One pushed-message lifecycle step after eligibility (shown or an ending).
+ */
+export interface MessageLifecycleRecordedMetadata {
+  message_id: string
+  message_version: number
+  kind:
+    | 'shown'
+    | 'collision'
+    | 'deferred'
+    | 'suppressed'
+    | 'dismissed'
+    | 'actioned'
+    | 'completed'
+    | 'expired'
+    | 'displaced'
+  attempt_id: string
+  reason?: string
 }
 
 /**
@@ -2538,6 +2679,7 @@ export interface TelemetryProvider {
   trackAgentReplyMediaLoadFailed?(
     metadata: AgentReplyMediaLoadFailureMetadata,
   ): void
+  trackEmbeddedWorkflowLift?(metadata: EmbeddedWorkflowLiftMetadata): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
   trackCatalogTemplatesSessionStarted?(): void
@@ -2664,6 +2806,9 @@ export interface TelemetryProvider {
   trackVersionUpdateSurfaceResolved?(
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void
+  trackMessageLifecycleRecorded?(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void
 
   // Help center events
   trackHelpCenterOpened?(metadata: HelpCenterOpenedMetadata): void
@@ -2694,6 +2839,8 @@ export interface TelemetryProvider {
   trackCustomDeploymentEvent?(event: CustomDeploymentTelemetryEvent): void
 
   trackProjectsEvent?(event: ProjectsTelemetryEvent): void
+
+  trackLineageEvent?(event: LineageTelemetryEvent): void
 
   // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
@@ -2834,6 +2981,8 @@ export const TelemetryEvents = {
   WORKFLOW_RUN_IMAGE_OUTPUT_STARTED: 'app:workflow_run_image_output_started',
   WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED: 'app:workflow_run_image_output_resolved',
   AGENT_REPLY_MEDIA_LOAD_FAILED: 'agent:reply_media_load_failed',
+  AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED:
+    'agent:embedded_workflow_lift_attempted',
   ASSET_DOWNLOAD_COMPLETED: 'app:asset_download_completed',
   ASSET_DOWNLOAD_FAILED: 'app:asset_download_failed',
   BOOTSTRAP_COMPLETE: 'app:bootstrap_complete',
@@ -3023,6 +3172,7 @@ export const TelemetryEvents = {
 
   VERSION_UPDATE_SURFACE_SHOWN: 'app:version_update_surface_shown',
   VERSION_UPDATE_SURFACE_RESOLVED: 'app:version_update_surface_resolved',
+  MESSAGE_LIFECYCLE_RECORDED: 'app:message_lifecycle_recorded',
 
   // Page View
   PAGE_VIEW: 'app:page_view',
@@ -3043,7 +3193,9 @@ export const TelemetryEvents = {
   LOCAL_MCP_OPENED: 'app:local_mcp_opened',
   LOCAL_MCP_PATH_SELECTED: 'app:local_mcp_path_selected',
   LOCAL_MCP_CONNECTED: 'app:local_mcp_connected',
+  LOCAL_MCP_DESKTOP_TOOLS_FAILED: 'app:local_mcp_desktop_tools_failed',
 
+  CUSTOM_DEPLOYMENT_DIALOG_EXITED: 'platform:editor_deploy_exited',
   CUSTOM_DEPLOYMENT_DIALOG_OPENED: 'platform:editor_deploy_opened',
   CUSTOM_DEPLOYMENT_CREATE_CLICKED: 'platform:deployment_create_clicked',
   CUSTOM_DEPLOYMENT_LINK_CLICKED: 'platform:deployment_link_clicked',
@@ -3069,6 +3221,11 @@ export const TelemetryEvents = {
   PROJECTS_PROJECT_UPDATED: 'projects:project_updated',
   PROJECTS_CREATE_BLOCKED_SHOWN: 'projects:create_blocked_shown',
   PROJECTS_UPGRADE_CLICKED: 'projects:upgrade_clicked',
+
+  LINEAGE_PANEL_OPENED: 'lineage:panel_opened',
+  LINEAGE_INPUTS_VIEWED: 'lineage:inputs_viewed',
+  LINEAGE_PIN_VIEWED: 'lineage:pin_viewed',
+  LINEAGE_EXPORT_CREATED: 'lineage:export_created',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch',
 } as const
@@ -3159,6 +3316,7 @@ export type TelemetryEventProperties =
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
   | Exclude<ProjectsTelemetryEvent['properties'], undefined>
+  | LineageTelemetryEvent['properties']
   | WidgetFavoriteToggledMetadata
   | PromptEditorExposureMetadata
   | PromptEditorOpenedMetadata
@@ -3168,6 +3326,7 @@ export type TelemetryEventProperties =
   | LinkDedupDropMetadata
   | VersionUpdateSurfaceShownMetadata
   | VersionUpdateSurfaceResolvedMetadata
+  | MessageLifecycleRecordedMetadata
   | HelpCenterOpenedMetadata
   | HelpResourceClickedMetadata
   | HelpCenterClosedMetadata

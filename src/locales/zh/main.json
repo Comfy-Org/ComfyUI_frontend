@@ -5388,7 +5388,6 @@
       "searchLabel": "搜索工作区成员",
       "searchPlaceholder": "通过电子邮件邀请"
     },
-    "newProject": "新建项目",
     "notFound": {
       "itemMessage": "此项目可能已被删除，或您无权访问。",
       "itemTitle": "未找到项目"
@@ -7423,7 +7422,8 @@
           "title": "自动充值需要你的账单地址"
         },
         "overLimit": {
-          "body": "此次充值含税费用为 {attempted}，超过了你的每月限额中剩余的 {remaining}。你未被扣费。",
+          "body": "此次充值费用为 {attempted}，超过了你的每月限额中剩余的 {remaining}。你未被扣费。",
+          "bodyWithTax": "此次充值含税费用为 {attempted}，超过了你的每月限额中剩余的 {remaining}。你未被扣费。",
           "title": "已跳过自动充值"
         }
       },

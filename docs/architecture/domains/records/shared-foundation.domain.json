@@ -1,0 +1,26 @@
+{
+  "id": "shared-foundation",
+  "capability": "Shared pure utilities",
+  "description": "Value formatting, numeric geometry, and runtime narrowing. Feature state and browser effects remain outside this boundary.",
+  "modules": [
+    {
+      "path": "src/utils/dateTimeUtil.ts"
+    },
+    {
+      "path": "src/utils/mathUtil.ts"
+    },
+    {
+      "path": "src/utils/numberUtil.ts"
+    },
+    {
+      "path": "src/utils/typeGuardUtil.ts"
+    }
+  ],
+  "publicEntryPoints": [
+    "src/utils/dateTimeUtil.ts",
+    "src/utils/mathUtil.ts",
+    "src/utils/numberUtil.ts",
+    "src/utils/typeGuardUtil.ts"
+  ],
+  "deepImports": "inventory"
+}

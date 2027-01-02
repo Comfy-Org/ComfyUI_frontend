@@ -10,6 +10,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { normalizeExecutionTriggerSource } from '@comfyorg/telemetry/types'
 import type {
   ExecutionContext,
+  QueuedExecutionSnapshot,
   WorkflowExecutionContext,
   WorkflowExecutionIntent,
   WorkflowQueueIntent,
@@ -36,7 +37,6 @@ import {
   trackMemberBudgetRefusalViewed,
 } from '@/platform/billing/budgetRefusalDialog'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
-import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
 import { lineageWorkflowPath } from '@/platform/queue/submission/lineageWorkflowPath'
 import {
@@ -44,6 +44,7 @@ import {
   isAbortError,
   isProjectChangedAbort,
 } from '@/platform/remote/ingest/selectedProject'
+import { refreshFreeTierBalance } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   forwardDesktopRunImageOutput,
@@ -55,7 +56,10 @@ import {
   runImageOutput,
 } from '@/platform/telemetry/runImageOutput'
 import type { RunImageOutputAttempt } from '@/platform/telemetry/runImageOutput'
-import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import {
+  getExecutionContext,
+  getQueuedExecutionSnapshot,
+} from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
 import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
@@ -73,6 +77,7 @@ import {
   withRefusalReason,
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
+import { handledDefaultProjectRunNotPermitted } from '@/platform/workspace/defaultProjectRunNotPermitted'
 import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
 import {
   handledReleaseChange,
@@ -318,6 +323,26 @@ function startRunImageOutput(
   )
 }
 
+function createBatchBalanceRefresh(isCurrent: () => boolean) {
+  let inFlight = false
+  let queued = false
+
+  return function refresh() {
+    if (!isCurrent()) return
+    if (inFlight) {
+      queued = true
+      return
+    }
+    inFlight = true
+    void refreshFreeTierBalance(isCurrent).finally(() => {
+      inFlight = false
+      if (!queued) return
+      queued = false
+      refresh()
+    })
+  }
+}
+
 export class QueueSubmission {
   private queueItems: (QueueingScope & {
     number: number
@@ -327,6 +352,7 @@ export class QueueSubmission {
     workflowQueueIntent?: WorkflowQueueIntent
     submission?: QueuePromptOptions['submission']
     imageRun?: RunImageOutputAttempt
+    executionSnapshot?: QueuedExecutionSnapshot | null
   })[] = []
   private nextQueueRequestId = 1
   private processingQueue = false
@@ -360,6 +386,19 @@ export class QueueSubmission {
       imageRun?.rejectSubmission()
       return false
     }
+    let executionSnapshot: QueuedExecutionSnapshot | null = null
+    try {
+      executionSnapshot = getQueuedExecutionSnapshot({
+        workflow: queueingWorkflow,
+        modeOverride: getWorkflowMode(queueingWorkflow),
+      })
+    } catch (error) {
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'warning_queued_execution_snapshot_failed',
+        level: 'warning',
+      })
+    }
     const requestId = this.nextQueueRequestId++
     this.queueItems.push({
       number,
@@ -374,6 +413,7 @@ export class QueueSubmission {
       queueingGraphGeneration: getGraphLoadGeneration(queueingGraph),
       queueingProjectId: currentProjectId(),
       imageRun,
+      executionSnapshot,
     })
     api.dispatchCustomEvent('promptQueueing', {
       requestId,
@@ -411,11 +451,14 @@ export class QueueSubmission {
         this.processingQueue = false
         return false
       }
+      const auth = useAuthStore()
+      const submittingUserId = auth.userId
+      const submittingIdentity = teamWorkspaceStore.identityGeneration
       const workspaceIdBeforeAuthentication =
         teamWorkspaceStore.activeWorkspaceId
       const workspaceGenerationBeforeAuthentication =
         teamWorkspaceStore.workspaceTransitionGeneration
-      const workspaceAuthToken = await useAuthStore().getWorkspaceAuthToken()
+      const workspaceAuthToken = await auth.getWorkspaceAuthToken()
       const executionWorkspaceId = teamWorkspaceStore.activeWorkspaceId
       const executionWorkspaceGeneration =
         teamWorkspaceStore.workspaceTransitionGeneration
@@ -457,6 +500,16 @@ export class QueueSubmission {
         return false
       }
 
+      const refreshBalance = createBatchBalanceRefresh(
+        () =>
+          isCloud &&
+          Boolean(submittingUserId) &&
+          auth.userId === submittingUserId &&
+          teamWorkspaceStore.identityGeneration === submittingIdentity &&
+          teamWorkspaceStore.activeWorkspaceId === executionWorkspaceId &&
+          teamWorkspaceStore.workspaceTransitionGeneration ===
+            executionWorkspaceGeneration,
+      )
       while (this.queueItems.length) {
         const {
           number,
@@ -466,6 +519,7 @@ export class QueueSubmission {
           workflowQueueIntent,
           submission,
           imageRun,
+          executionSnapshot,
           ...queueingScope
         } = this.queueItems.pop()!
         activeSubmission = submission
@@ -499,7 +553,10 @@ export class QueueSubmission {
           let submissionAccepted = false
           if (telemetry) {
             try {
-              executionContext = getExecutionContext()
+              executionContext = getExecutionContext({
+                workflow: useWorkspaceStore().workflow.activeWorkflow,
+                graph: queueingGraph,
+              })
             } catch (error) {
               console.error(
                 '[Telemetry] Workflow context collection failed',
@@ -604,6 +661,7 @@ export class QueueSubmission {
           if (projectChanged()) break
           const runSentAt = Date.now()
           const runProjectId = currentProjectId()
+          executionStore.beginQueueSubmission()
           try {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined
@@ -667,9 +725,17 @@ export class QueueSubmission {
                   mode: queuedMode,
                   workflowContext,
                   workflowExecutionIntent,
+                  executionSnapshot,
                 })
+              } else if (submission?.promptId) {
+                executionStore.settlePendingExecutionTelemetry(
+                  submission.promptId,
+                )
               }
             } catch (error) {
+              if (res.prompt_id) {
+                executionStore.settlePendingExecutionTelemetry(res.prompt_id)
+              }
               console.warn('Failed to store queued job metadata', {
                 promptId: res.prompt_id,
                 error,
@@ -683,6 +749,11 @@ export class QueueSubmission {
               this.app.canvas.draw(true, true)
             }
           } catch (error: unknown) {
+            if (submission?.promptId) {
+              executionStore.settlePendingExecutionTelemetry(
+                submission.promptId,
+              )
+            }
             imageRun?.rejectSubmission()
             const outageRetryAfterSeconds = servedBudgetCheckOutage(error)
             const outcome =
@@ -716,6 +787,7 @@ export class QueueSubmission {
               queueResultOverride = !error.response.node_errors
             }
             if (
+              handledDefaultProjectRunNotPermitted(error) ||
               handledReleaseChange(error) ||
               handledNotRunningDeployment(error, runSentAt) ||
               handledDeploymentNotPermitted(error, runProjectId)
@@ -772,6 +844,7 @@ export class QueueSubmission {
                 ? (normalizePromptError(error.response.error) ??
                   unshapedPromptFailure(error))
                 : null
+            if (promptError?.type === 'FREE_TIER_EXHAUSTED') refreshBalance()
             const promptPrecondition = promptError
               ? (resolveAccountPrecondition({
                   exceptionType: promptError.type,
@@ -873,11 +946,14 @@ export class QueueSubmission {
               this.app.canvas.draw(true, true)
             }
             break
+          } finally {
+            executionStore.endQueueSubmission()
           }
 
           queuedCount++
           if (submissionAccepted) {
             acceptedCount++
+            refreshBalance()
           }
 
           executeWidgetsCallback(queuedNodes, 'afterQueued', {
@@ -886,7 +962,6 @@ export class QueueSubmission {
           for (const node of queuedNodes) {
             applyPromotedWidgetControl(node, 'afterQueued')
           }
-          useFreeTierQuota().trackRun()
         }
 
         activeSubmission?.settle('rejected')

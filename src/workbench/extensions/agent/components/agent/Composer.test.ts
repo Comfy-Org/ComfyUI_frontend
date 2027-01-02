@@ -25,6 +25,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { consultEscapeOverride } from '@/platform/keybindings/escapeOverride'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { api } from '@/scripts/api'
@@ -49,7 +50,7 @@ setupInlinePromptEditorDom()
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 const fetchApi = vi.mocked(api.fetchApi)
 const telemetryProvider = useTelemetry()
 assert.exists(telemetryProvider)
@@ -1582,7 +1583,7 @@ describe('Composer', () => {
           : pendingGet,
       )
       localStorage.setItem(
-        'Comfy.Agent.RunModePreference',
+        StorageKeys.agentRunModePreference('personal'),
         JSON.stringify({ mode: 'auto', credit_limit: null }),
       )
       mount()

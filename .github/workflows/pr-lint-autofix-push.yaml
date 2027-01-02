@@ -1,0 +1,171 @@
+name: 'PR: Push Lint Autofix'
+
+on:
+  workflow_run:
+    workflows: ['CI: Tests E2E']
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: lint-autofix-push-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  push:
+    if: >
+      github.repository == 'Comfy-Org/ComfyUI_frontend' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion)
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve pull request
+        id: pr
+        uses: ./.github/actions/resolve-pr-from-workflow-run
+
+      - name: Resolve push target
+        id: target
+        env:
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_SKIP: ${{ steps.pr.outputs.skip }}
+          PR_HEAD_REF: ${{ steps.pr.outputs.head-ref }}
+          PR_HEAD_REPOSITORY: ${{ steps.pr.outputs.head-repository }}
+        run: |
+          if [ "$PR_SKIP" = 'false' ] && \
+             [ "$PR_HEAD_REPOSITORY" = "$GITHUB_REPOSITORY" ] && \
+             [ "$PR_HEAD_REF" = "$RUN_BRANCH" ]; then
+            echo "branch=$PR_HEAD_REF" >> "$GITHUB_OUTPUT"
+            echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: List auto-fix patch artifact
+        id: artifact
+        if: steps.target.outputs.sha != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.payload.workflow_run.id,
+              name: 'lint-autofix-patch',
+            });
+            core.setOutput('present', String(data.artifacts.some((a) => !a.expired)));
+
+      - name: Download auto-fix patch
+        if: steps.artifact.outputs.present == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lint-autofix-patch
+          path: ${{ runner.temp }}/lint-autofix
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Validate auto-fix patch base
+        id: patch
+        if: steps.artifact.outputs.present == 'true'
+        env:
+          PATCH_DIR: ${{ runner.temp }}/lint-autofix
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          for file in autofix.patch base-sha; do
+            test -f "$PATCH_DIR/$file"
+            test ! -L "$PATCH_DIR/$file"
+          done
+          if [ "$(cat "$PATCH_DIR/base-sha")" = "$TARGET_SHA" ]; then
+            echo 'valid=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout linted commit
+        if: steps.patch.outputs.valid == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          path: linted
+          token: ${{ secrets.PR_GH_TOKEN }}
+
+      - name: Apply auto-fix patch
+        if: steps.patch.outputs.valid == 'true'
+        env:
+          PATCH: ${{ runner.temp }}/lint-autofix/autofix.patch
+        working-directory: linted
+        run: |
+          git apply --index "$PATCH"
+          if ! git diff --cached --quiet --no-renames -- .github/; then
+            echo "::error::Auto-fix patch changes .github/; refusing to push it, so no auto-fixes were applied." >&2
+            echo "Files under .github/ in the patch:"
+            git diff --cached --name-only --no-renames -- .github/
+            echo "Run these commands locally and push the result:"
+            echo "  pnpm lint:fix"
+            echo "  pnpm stylelint:fix"
+            echo "  pnpm -r --include-workspace-root format"
+            exit 1
+          fi
+          case "$(git diff --cached --no-renames --raw)" in
+            *' 120000 '*) exit 1 ;;
+          esac
+
+      - name: Revalidate pull request before push
+        id: final-pr
+        if: steps.patch.outputs.valid == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          EXPECTED_HEAD_REF: ${{ steps.target.outputs.branch }}
+          EXPECTED_HEAD_SHA: ${{ steps.target.outputs.sha }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        with:
+          script: |
+            const { data: pull } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: Number(process.env.PR_NUMBER),
+            });
+            const valid =
+              pull.state === 'open' &&
+              pull.head.sha === process.env.EXPECTED_HEAD_SHA &&
+              pull.head.repo?.full_name === process.env.GITHUB_REPOSITORY &&
+              pull.head.ref === process.env.EXPECTED_HEAD_REF;
+            core.setOutput('valid', String(valid));
+
+      - name: Commit and push auto-fixes
+        id: push
+        if: steps.final-pr.outputs.valid == 'true'
+        env:
+          TARGET_BRANCH: ${{ steps.target.outputs.branch }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        working-directory: linted
+        run: |
+          git -c user.name="GitHub Action" -c user.email=action@github.com \
+            commit -m "[automated] Apply ESLint and Oxfmt fixes"
+          git push --force-with-lease="refs/heads/$TARGET_BRANCH:$TARGET_SHA" \
+            origin "HEAD:refs/heads/$TARGET_BRANCH"
+
+      - name: Comment on PR about auto-fix
+        if: steps.push.outcome == 'success'
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              issue_number: Number(process.env.PR_NUMBER),
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '## 🔧 Auto-fixes Applied\n\nThis PR has been automatically updated to fix linting and formatting issues.\n\n**⚠️ Important**: Your local branch is now behind. Run `git pull` before making additional changes to avoid conflicts.\n\n### Changes made:\n- ESLint auto-fixes\n- Oxfmt formatting'
+            })

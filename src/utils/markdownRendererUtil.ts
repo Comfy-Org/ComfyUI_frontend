@@ -1,4 +1,5 @@
 import { default as DOMPurify } from 'dompurify'
+import { trim } from 'es-toolkit'
 import { Renderer, marked } from 'marked'
 import type { Tokenizer, Tokens } from 'marked'
 
@@ -29,16 +30,11 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;')
 }
 
-// Matches relative src attributes in img, source, and video HTML tags
-// Captures: 1) opening tag with src=", 2) relative path, 3) closing quote
-// Excludes absolute paths (starting with /) and URLs (http:// or https://)
-const MEDIA_SRC_REGEX =
-  /(<(?:img|source|video)[^>]*\ssrc=['"])(?!(?:[/#?]|[a-z][a-z0-9+.-]*:))([^'"\s>]+)(['"])/gi
-
 // Rooted paths, fragments, queries, and anything carrying a scheme (http,
 // javascript, data, ...) must keep their original form for sanitizing.
 const NON_REBASEABLE_HREF = /^(?:[/#?]|[a-z][a-z0-9+.-]*:)/i
 const COMFY_ORG_HOST = /(?:^|\.)comfy\.org$/
+const ASCII_WHITESPACE = ['\t', '\n', '\f', '\r', ' ']
 
 export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   if (!baseUrl) return href
@@ -54,6 +50,17 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   }
 
   return href
+}
+
+function rebaseMediaSources(html: string, baseUrl: string): string {
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  for (const media of body.querySelectorAll('img, source, video')) {
+    const src = trim(media.getAttribute('src') ?? '', ASCII_WHITESPACE)
+    if (src && !NON_REBASEABLE_HREF.test(src)) {
+      media.setAttribute('src', `${baseUrl}/${src}`)
+    }
+  }
+  return body.innerHTML
 }
 
 interface MarkdownOverrides {
@@ -101,10 +108,7 @@ export function renderMarkdownToHtml(
   }) as string
 
   if (baseUrl) {
-    html = html.replace(
-      MEDIA_SRC_REGEX,
-      `$1${baseUrl.replace(/\/+$/, '')}/$2$3`,
-    )
+    html = rebaseMediaSources(html, baseUrl.replace(/\/+$/, ''))
   }
 
   return DOMPurify.sanitize(html, {

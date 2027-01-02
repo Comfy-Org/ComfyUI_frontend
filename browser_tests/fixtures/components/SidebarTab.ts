@@ -411,6 +411,10 @@ export class AssetsSidebarTab extends SidebarTab {
   public readonly deselectAllButton: Locator
   public readonly deleteSelectedButton: Locator
   public readonly downloadSelectedButton: Locator
+  public readonly selectionMenuButton: Locator
+  public readonly exportHistoryItem: Locator
+  public readonly exportLimitBanner: Locator
+  public readonly exportHistoryPanel: Locator
 
   // --- Folder view ---
   public readonly backToAssetsButton: Locator
@@ -472,6 +476,18 @@ export class AssetsSidebarTab extends SidebarTab {
     this.deselectAllButton = page.getByTestId('assets-deselect-selected')
     this.deleteSelectedButton = page.getByTestId('assets-delete-selected')
     this.downloadSelectedButton = page.getByTestId('assets-download-selected')
+    this.selectionMenuButton = this.selectionFooter.getByRole('button', {
+      name: 'More options',
+    })
+    this.exportHistoryItem = page.getByRole('menuitem', {
+      name: 'Export history',
+    })
+    this.exportLimitBanner = page
+      .getByRole('alert')
+      .filter({ hasText: 'up to 50 files' })
+    this.exportHistoryPanel = page
+      .getByTestId('toast-panel')
+      .filter({ hasText: 'Exporting history' })
     this.backToAssetsButton = page.getByRole('button', {
       name: 'Back to all assets',
     })
@@ -479,6 +495,11 @@ export class AssetsSidebarTab extends SidebarTab {
       '.sidebar-content-container .animate-pulse',
     )
     this.toast = new ToastHelper(page)
+  }
+
+  async exportSelectedHistory() {
+    await this.selectionMenuButton.click()
+    await this.exportHistoryItem.click()
   }
 
   emptyStateTitle(title: string) {

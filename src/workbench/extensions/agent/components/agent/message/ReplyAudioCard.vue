@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import Slider from '@comfyorg/design-system/slider/Slider'
-import { toRef } from 'vue'
+import { onBeforeUnmount, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useWaveAudioPlayer } from '@/composables/useWaveAudioPlayer'
 import { useAssetDownload } from '@/platform/assets/composables/useAssetDownload'
+import {
+  playReplyAudioExclusively,
+  releaseReplyAudio,
+} from '@/workbench/extensions/agent/utils/exclusiveReplyAudio'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
 import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
@@ -41,6 +45,14 @@ function reportLoadError(event: Event): void {
   }
 }
 
+onBeforeUnmount(() => releaseReplyAudio(audioRef.value))
+
+function onPlay(event: Event): void {
+  if (event.currentTarget instanceof HTMLAudioElement) {
+    playReplyAudioExclusively(event.currentTarget)
+  }
+}
+
 function onScrub(value: number[] | undefined): void {
   if (value?.length) seekToRatio(value[0] / 100)
 }
@@ -60,6 +72,7 @@ async function download(): Promise<void> {
       class="hidden"
       :src="asset.url"
       preload="metadata"
+      @play="onPlay"
       @error="reportLoadError"
     />
     <Button
@@ -97,7 +110,6 @@ async function download(): Promise<void> {
             variant="muted-textonly"
             size="icon-sm"
             :aria-label="muted ? t('g.unmute') : t('g.mute')"
-            class="size-6 rounded-lg"
             @click="toggleMute"
           >
             <i aria-hidden="true" :class="volumeIcon" />
@@ -107,7 +119,6 @@ async function download(): Promise<void> {
             variant="muted-textonly"
             size="icon-sm"
             :aria-label="t('g.download')"
-            class="size-6 rounded-lg"
             @click="download"
           >
             <i aria-hidden="true" class="icon-[lucide--download]" />

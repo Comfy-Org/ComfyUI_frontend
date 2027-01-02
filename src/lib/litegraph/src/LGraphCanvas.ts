@@ -231,6 +231,7 @@ import { SubgraphInputNode } from './subgraph/SubgraphInputNode'
 import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
 import { SubgraphNode } from './subgraph/SubgraphNode'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
+import { prepareSubgraphRemoval } from './subgraph/subgraphRemovalViews'
 import { isSubgraphInput, isSubgraphOutput } from './subgraph/subgraphUtils'
 import type {
   IContextMenuOptions,
@@ -537,6 +538,12 @@ function isDeselectAllOptions(
   value: Positionable | DeselectAllOptions | undefined,
 ): value is DeselectAllOptions {
   return value != null && !('boundingRect' in value)
+}
+
+function isWritableMouseOver(
+  value: unknown,
+): value is NonNullable<LGraphNode['mouseOver']> {
+  return typeof value === 'object' && value !== null && !Object.isFrozen(value)
 }
 
 function marqueeSelectsLinks(
@@ -3320,7 +3327,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         node.onMouseMove?.(e, [x - node.pos[0], y - node.pos[1]], this)
 
-        const { mouseOver } = node
+        let { mouseOver } = node
+        if (!isWritableMouseOver(mouseOver)) {
+          mouseOver = {}
+          node.mouseOver = mouseOver
+        }
         if (
           mouseOver.inputId !== inputId ||
           mouseOver.outputId !== outputId ||
@@ -4350,14 +4361,24 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.deselectAll()
   }
 
-  deleteSelected(): void {
+  deleteSelected(): boolean {
     const { graph } = this
     if (!graph) throw new NullGraphError()
+
+    const toDelete = [...this.selectedItems]
+    const nodes = toDelete.filter(
+      (item): item is LGraphNode =>
+        item instanceof LGraphNode && !item.block_delete,
+    )
+    if (
+      nodes.some((node) => node.ignore_remove) ||
+      !prepareSubgraphRemoval(graph, nodes)
+    )
+      return false
 
     this.emitBeforeChange()
     graph.beforeChange()
 
-    const toDelete = [...this.selectedItems]
     this.withSelectionNotificationsSuppressed(() => {
       for (const item of toDelete) {
         if (item instanceof LGraphNode) {
@@ -4381,6 +4402,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.setDirty(true)
     graph.afterChange()
     this.emitAfterChange()
+    return true
   }
 
   /**
@@ -7026,7 +7048,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         for (let iK = 0; iK < nSlots; iK++) {
           const opt = document.createElement('option')
           opt.value = aSlots[iK]
-          opt.innerHTML = aSlots[iK]
+          opt.textContent = aSlots[iK]
           selIn.append(opt)
           if (
             options.type_filter_in !== false &&
@@ -7052,7 +7074,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         for (const aSlot of aSlots) {
           const opt = document.createElement('option')
           opt.value = aSlot
-          opt.innerHTML = aSlot
+          opt.textContent = aSlot
           selOut.append(opt)
           if (
             options.type_filter_out !== false &&
