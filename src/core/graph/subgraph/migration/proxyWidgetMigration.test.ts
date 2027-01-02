@@ -217,6 +217,32 @@ describe('flushProxyWidgetMigration', () => {
       expect(getPromotedInputValue(host, 'seed')).toBeNull()
     })
 
+    it('createSubgraphInput: keeps the source value when JSON saved the legacy hole as null', () => {
+      const host = buildHost()
+      const inner = addInnerNode(host, 'Inner', (n) => {
+        const seed = n.addInput('seed', 'INT')
+        seed.widget = { name: 'seed' }
+        n.addWidget('number', 'seed', 7, () => {})
+        const steps = n.addInput('steps', 'INT')
+        steps.widget = { name: 'steps' }
+        n.addWidget('number', 'steps', 8, () => {})
+      })
+      const sparse: unknown[] = []
+      sparse[1] = 20
+
+      host.properties.proxyWidgets = [
+        [String(inner.id), 'seed'],
+        [String(inner.id), 'steps'],
+      ]
+      flushProxyWidgetMigration({
+        hostNode: host,
+        hostWidgetValues: JSON.parse(JSON.stringify(sparse)),
+      })
+
+      expect(getPromotedInputValue(host, 'seed')).toBe(7)
+      expect(getPromotedInputValue(host, 'steps')).toBe(20)
+    })
+
     it('createSubgraphInput: creates exactly one new SubgraphInput linked to the source widget', () => {
       const host = buildHost()
       const inner = addInnerNode(host, 'Inner', (n) => {
@@ -339,6 +365,19 @@ describe('flushProxyWidgetMigration', () => {
 
       host.properties.proxyWidgets = [[String(primitive.id), 'value']]
       flushProxyWidgetMigration({ hostNode: host })
+
+      expect(getPromotedInputValue(host, 'value')).toBe(11)
+    })
+
+    it('seeds value from the primitive widget when JSON saved the legacy hole as null', () => {
+      const host = buildHost()
+      const { primitive } = addPrimitiveWithTargets(host, {
+        primitiveValue: 11,
+        targetCount: 1,
+      })
+
+      host.properties.proxyWidgets = [[String(primitive.id), 'value']]
+      flushProxyWidgetMigration({ hostNode: host, hostWidgetValues: [null] })
 
       expect(getPromotedInputValue(host, 'value')).toBe(11)
     })

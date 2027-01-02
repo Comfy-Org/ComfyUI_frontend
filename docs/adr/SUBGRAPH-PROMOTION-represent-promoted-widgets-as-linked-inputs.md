@@ -130,7 +130,9 @@ Loading a workflow with legacy `proxyWidgets` runs a one-way repair:
 3. Build a multi-pass association map before mutation:
    - normalized legacy proxy entry;
    - projected legacy promoted-widget order;
-   - host `widgets_values` value, preserving sparse holes;
+   - host `widgets_values` value, preserving sparse holes. JSON saves a hole as
+     `null`, so `null` for an entry with no linked input is a hole, and the source
+     widget keeps its value;
    - repair strategy or failure reason;
    - whether the entry is a value widget or display-only preview exposure.
 4. Defer mutations until node IDs/entity IDs are stable and the subgraph graph

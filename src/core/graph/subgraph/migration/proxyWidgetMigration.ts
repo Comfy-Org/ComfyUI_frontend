@@ -193,11 +193,12 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
 
   const pending: PendingEntry[] = normalizedEntries.map((entry, index) => {
     const { value, isHole } = pickHostValue(hostWidgetValues, index)
+    const plan = classify(hostNode, entry.normalized, cohort)
     return {
       ...entry,
       hostValue: value,
-      isHole,
-      plan: classify(hostNode, entry.normalized, cohort),
+      isHole: isHole || (value === null && sourceOwnsLegacyValue(plan)),
+      plan,
     }
   })
 
@@ -253,6 +254,15 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
   }
 
   delete hostNode.properties.proxyWidgets
+}
+
+/**
+ * An unlinked legacy proxy was `serialize: false`, so the host saved a sparse
+ * hole for it, and JSON turns that hole into `null`. The source widget holds
+ * the value.
+ */
+function sourceOwnsLegacyValue(plan: Plan): boolean {
+  return plan.kind === 'createSubgraphInput' || plan.kind === 'primitiveBypass'
 }
 
 function pickHostValue(
