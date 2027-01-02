@@ -54,6 +54,52 @@ export function insertComposerReference(
   }
 }
 
+const UNSPACED_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u
+
+function wantsSpaceBetween(before: string, after: string): boolean {
+  return (
+    before !== '' &&
+    after !== '' &&
+    !/\s/.test(before) &&
+    !/\s/.test(after) &&
+    !/[\p{Pe}\p{Pf}\p{Po}]/u.test(after) &&
+    !(UNSPACED_SCRIPT.test(before) && UNSPACED_SCRIPT.test(after))
+  )
+}
+
+export function spaceDictatedText(
+  before: string,
+  text: string,
+  after: string,
+): string {
+  const lead = wantsSpaceBetween(before.slice(-1), text.slice(0, 1)) ? ' ' : ''
+  const trail = wantsSpaceBetween(text.slice(-1), after.slice(0, 1)) ? ' ' : ''
+  return `${lead}${text}${trail}`
+}
+
+export function insertDictatedText(
+  prompt: ComposerPrompt,
+  dictated: string,
+  insertion: ComposerInsertionPoint,
+): ComposerPrompt {
+  const offset = Math.min(prompt.text.length, Math.max(0, insertion.textOffset))
+  const before = prompt.text.slice(0, offset)
+  const after = prompt.text.slice(offset)
+  const text = spaceDictatedText(before, dictated, after)
+  return {
+    text: `${before}${text}${after}`,
+    references: prompt.references.map((item, index) => ({
+      ...item,
+      textOffset:
+        item.textOffset > offset ||
+        (item.textOffset === offset && index >= insertion.referenceIndex)
+          ? item.textOffset + text.length
+          : item.textOffset,
+    })),
+  }
+}
+
 export function composerPromptForSend(prompt: ComposerPrompt): PromptSnapshot {
   let text = ''
   let offset = 0

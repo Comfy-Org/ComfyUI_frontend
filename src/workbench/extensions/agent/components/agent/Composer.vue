@@ -18,6 +18,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import {
   useBuiltinSkillCatalogStatus,
@@ -30,6 +31,7 @@ import type { MentionSection } from '@/workbench/extensions/agent/composables/ag
 import { useAgentMentionPicker } from '@/workbench/extensions/agent/composables/agent/useAgentMentionPicker'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { useComposer } from '@/workbench/extensions/agent/composables/agent/useComposer'
+import { useComposerVoiceInput } from '@/workbench/extensions/agent/composables/agent/useComposerVoiceInput'
 import { useSkillMenuDescription } from '@/workbench/extensions/agent/composables/agent/useSkillMenuDescription'
 import { useWorkflowReferencePicker } from '@/workbench/extensions/agent/composables/agent/useWorkflowReferencePicker'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
@@ -47,6 +49,7 @@ import type {
 import { composerPromptForSubmission } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { formatAgentErrorContext } from '@/workbench/extensions/agent/utils/formatAgentErrorContext'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
+import { isVoiceInputBusy } from '@/workbench/extensions/agent/utils/voiceInputState'
 
 import AssetTray from './composer/AssetTray.vue'
 import ComposerAddMenu from './composer/ComposerAddMenu.vue'
@@ -54,6 +57,8 @@ import { COMPOSER_FRAME_CLASS } from './composer/composerFrame'
 import ComposerPlaceholder from './composer/ComposerPlaceholder.vue'
 import ComposerSendCluster from './composer/ComposerSendCluster.vue'
 import ComposerSkillsMenu from './composer/ComposerSkillsMenu.vue'
+import ComposerVoiceNotice from './composer/ComposerVoiceNotice.vue'
+import ComposerVoiceRow from './composer/ComposerVoiceRow.vue'
 import InlinePromptEditor from './composer/InlinePromptEditor.vue'
 import MentionMenuList from './composer/MentionMenuList.vue'
 import MentionMenuStatus from './composer/MentionMenuStatus.vue'
@@ -243,6 +248,57 @@ const { eligibleWorkflows, selectWorkflow } = useWorkflowReferencePicker({
   isInsertionLive: (target) => target.isLive(),
   insertInBackground: (target, reference) => target.insert(reference),
 })
+
+const { flags } = useFeatureFlags()
+const voice = useComposerVoiceInput({
+  editor: () => editorRef.value,
+  captureDictation: () =>
+    composer.captureDictation(editorRef.value?.insertionPoint()),
+  promptEpoch: () => composer.promptEpoch.value,
+})
+const showVoice = computed(
+  () => flags.agentVoiceInputEnabled && voice.supported,
+)
+const voiceRowState = computed(() =>
+  isVoiceInputBusy(voice.state.value) ? voice.state.value : undefined,
+)
+const voiceStatus = computed(() => {
+  if (voiceRowState.value) return t(`agent.voice.${voiceRowState.value.phase}`)
+  return voice.inserted.value ? t('agent.voice.inserted') : ''
+})
+
+const queueEditDisabled = computed(() => derivingWorkflow || voice.busy.value)
+
+function startVoice(): void {
+  if (openingChat) return
+  closeMention()
+  void voice.start()
+}
+
+watch(
+  () => voice.busy.value,
+  async (busy) => {
+    if (busy) return
+    const focusWasInRow = focusIsWithinComposerOrUnset()
+    await nextTick()
+    if (focusWasInRow) focusEditor()
+  },
+)
+
+function cancelVoiceOnEscape(event: KeyboardEvent): boolean {
+  if (
+    event.key !== 'Escape' ||
+    !voice.busy.value ||
+    event.isComposing ||
+    event.defaultPrevented ||
+    isModifiedEscape(event)
+  )
+    return false
+  event.preventDefault()
+  event.stopPropagation()
+  voice.cancel()
+  return true
+}
 
 function pickSkill(
   skill: SkillReferenceMetadata,
@@ -503,12 +559,6 @@ const comfySkillMentionStatus = computed(() => {
   }
   return undefined
 })
-const showEmptyMentionStatus = computed(
-  () =>
-    !mentionHasResults.value &&
-    !userSkillMentionStatus.value &&
-    !comfySkillMentionStatus.value,
-)
 const emptyMentionLabel = computed(() =>
   mentionSection.value === 'skills'
     ? skillsEmptyLabel()
@@ -519,6 +569,24 @@ const emptyMentionLabel = computed(() =>
       ),
 )
 
+const mentionStatuses = computed(() => {
+  const catalogs: { label: string; retryable: boolean; retry?: () => void }[] =
+    []
+  if (userSkillMentionStatus.value)
+    catalogs.push({
+      ...userSkillMentionStatus.value,
+      retry: () => skills.ensurePacks(),
+    })
+  if (comfySkillMentionStatus.value)
+    catalogs.push({
+      ...comfySkillMentionStatus.value,
+      retry: () => builtinSkills.refreshSkills(),
+    })
+  return mentionHasResults.value || catalogs.length > 0
+    ? catalogs
+    : [{ label: emptyMentionLabel.value, retryable: false }]
+})
+
 function skillsEmptyLabel(): string {
   if (skills.catalogUnavailable) return t('agent.skillsUnavailable')
   return t('agent.noSkillsFound')
@@ -527,7 +595,7 @@ function skillsEmptyLabel(): string {
 function onEnter(event: KeyboardEvent): void {
   if (event.isComposing || event.shiftKey) return
   event.preventDefault()
-  if (hideSend.value || !composer.canSend.value) return
+  if (voice.busy.value || hideSend.value || !composer.canSend.value) return
   composer.submit('keyboard')
 }
 
@@ -558,6 +626,7 @@ const primaryActionAriaDisabled = computed(() =>
 const primaryActionDisabled = computed(
   () =>
     openingChat ||
+    voice.busy.value ||
     (!sendBlockedReason.value &&
       (!hasWorkflowTarget ||
         workflowSelecting ||
@@ -640,13 +709,18 @@ watch(
   },
 )
 
-let unregisterEscapeOverride: (() => void) | undefined
+const escapeOverrides: (() => void)[] = []
 onMounted(() => {
   void skills.startFlagGate({ fetch: false })
-  unregisterEscapeOverride = registerEscapeOverride(handleEscapeOverride)
+  escapeOverrides.push(
+    registerEscapeOverride(handleEscapeOverride),
+    registerEscapeOverride(
+      (event) => focusIsWithinComposerOrUnset() && cancelVoiceOnEscape(event),
+    ),
+  )
 })
 onUnmounted(() => {
-  unregisterEscapeOverride?.()
+  for (const unregister of escapeOverrides) unregister()
 })
 
 const prefillFadeMs = ref<number | null>(null)
@@ -722,11 +796,12 @@ defineExpose({
     ref="composerContainerRef"
     data-testid="agent-composer"
     class="flex min-w-0 flex-col gap-2"
+    @keydown.capture="cancelVoiceOnEscape"
   >
     <PromptQueue
       :items="queueRows"
       :expanded="promptQueue.expanded"
-      :edit-disabled="derivingWorkflow"
+      :edit-disabled="queueEditDisabled"
       @toggle="promptQueue.toggle"
       @edit="promptQueue.startEdit"
       @delete="promptQueue.deleteItem"
@@ -773,20 +848,11 @@ defineExpose({
           @description-dismiss="onDescriptionDismiss"
         />
         <MentionMenuStatus
-          v-if="showEmptyMentionStatus"
-          :label="emptyMentionLabel"
-        />
-        <MentionMenuStatus
-          v-if="userSkillMentionStatus"
-          :label="userSkillMentionStatus.label"
-          :retryable="userSkillMentionStatus.retryable"
-          @retry="skills.ensurePacks()"
-        />
-        <MentionMenuStatus
-          v-if="comfySkillMentionStatus"
-          :label="comfySkillMentionStatus.label"
-          :retryable="comfySkillMentionStatus.retryable"
-          @retry="builtinSkills.refreshSkills()"
+          v-for="status in mentionStatuses"
+          :key="status.label"
+          :label="status.label"
+          :retryable="status.retryable"
+          @retry="status.retry?.()"
         />
       </div>
 
@@ -889,7 +955,22 @@ defineExpose({
           </div>
         </div>
 
-        <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+        <ComposerVoiceNotice
+          v-if="showVoice"
+          :status="voiceStatus"
+          :error="voice.errorMessage.value"
+          @dismiss="voice.dismissError()"
+        />
+        <ComposerVoiceRow
+          v-if="voiceRowState"
+          :state="voiceRowState"
+          @cancel="voice.cancel()"
+          @finish="voice.finish()"
+        />
+        <div
+          v-show="!voiceRowState"
+          class="flex shrink-0 items-center justify-between gap-2 px-3 py-2"
+        >
           <div class="flex items-center gap-1">
             <ComposerAddMenu
               :can-attach
@@ -943,9 +1024,12 @@ defineExpose({
             :aria-disabled="primaryActionAriaDisabled"
             :cancel-edit-disabled="derivingWorkflow"
             :disabled="primaryActionDisabled"
+            :show-voice="showVoice"
+            :voice-disabled="openingChat"
             @cancel-edit="promptQueue.cancelEdit()"
             @primary="onPrimaryAction"
             @stop="onStopButton"
+            @start-voice="startVoice"
           />
         </div>
       </div>

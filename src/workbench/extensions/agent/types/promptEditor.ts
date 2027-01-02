@@ -19,6 +19,7 @@ export interface PromptEditor {
     to?: number,
   ) => {
     insert: (reference: WorkflowReferenceMetadata) => void
+    insertDictation: (text: string) => boolean
     cancel: () => void
   }
 }

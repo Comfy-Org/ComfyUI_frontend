@@ -37,7 +37,10 @@ import {
   assetReferenceText,
   nodeReferenceText,
 } from '@/workbench/extensions/agent/utils/agentMessageText'
-import { sameComposerReferenceOrder } from '@/workbench/extensions/agent/utils/composerPrompt'
+import {
+  sameComposerReferenceOrder,
+  spaceDictatedText,
+} from '@/workbench/extensions/agent/utils/composerPrompt'
 
 import ComposerSkillReference from './ComposerSkillReference.vue'
 import { focusPromptView } from './focusPromptView'
@@ -737,6 +740,26 @@ function captureInsertion(from?: number, to?: number) {
           .scrollIntoView(),
       )
       focusPromptView(view)
+    },
+    insertDictation(text: string): boolean {
+      if (!view || !insertions.delete(insertion)) return false
+      const { doc, selection } = view.state
+      const at = insertion.to
+      const neighbor = (from: number, to: number) =>
+        doc.textBetween(from, to, undefined, 'x')
+      const spaced = spaceDictatedText(
+        neighbor(Math.max(0, at - 1), at),
+        text,
+        neighbor(at, Math.min(doc.content.size, at + 1)),
+      )
+      const transaction = view.state.tr.insertText(spaced, at)
+      if (selection.empty && selection.from === at)
+        transaction.setSelection(
+          TextSelection.create(transaction.doc, at + spaced.length),
+        )
+      view.dispatch(closeHistory(transaction).scrollIntoView())
+      view.dispatch(closeHistory(view.state.tr))
+      return true
     },
     cancel: () => insertions.delete(insertion),
   }

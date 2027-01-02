@@ -44,6 +44,7 @@ import type {
 import {
   composerPromptForSubmission,
   insertComposerReference,
+  insertDictatedText,
 } from '@/workbench/extensions/agent/utils/composerPrompt'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
 import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
@@ -1343,6 +1344,49 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     persistDraft(key)
   }
 
+  function captureDictation(point?: ComposerInsertionPoint) {
+    const captured = captureReferenceInsertion(undefined, undefined, point)
+    const capturedText = prompt.value.text
+
+    function isLive(): boolean {
+      return activeCaptures.has(captured) && isCapturedInsertionLive(captured)
+    }
+
+    function applyTo(current: ComposerPrompt, text: string): ComposerPrompt {
+      const point =
+        current.text === capturedText
+          ? captured.insertionPoint
+          : {
+              textOffset: current.text.length,
+              referenceIndex: current.references.length,
+            }
+      return insertDictatedText(current, text, point)
+    }
+
+    function insert(text: string, insertInEditor: () => boolean): void {
+      const live = isLive()
+      if (!activeCaptures.delete(captured)) return
+      if (live && insertInEditor()) return
+      const key = captured.draftKey
+      if (key === activeDraftKey) {
+        updateDraft(applyTo(prompt.value, text))
+        return
+      }
+      if (key === null) return
+      const kept = keptDrafts.get(key) ?? emptyKeptDraft()
+      keptDrafts.delete(key)
+      keptDrafts.set(key, { ...kept, prompt: applyTo(kept.prompt, text) })
+      trimKeptDrafts()
+      persistDraft(key)
+    }
+
+    return {
+      isLive,
+      insert,
+      release: () => void activeCaptures.delete(captured),
+    }
+  }
+
   function discardDraft(key: string): void {
     for (const captured of activeCaptures) {
       if (captured.draftKey === key) activeCaptures.delete(captured)
@@ -1914,6 +1958,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     captureReferenceInsertion,
     isCapturedInsertionLive,
     insertWorkflowReferenceInDraft,
+    captureDictation,
     discardDraft,
     trackDraftThread,
   }

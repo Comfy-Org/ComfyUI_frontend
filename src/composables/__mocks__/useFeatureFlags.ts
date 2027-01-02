@@ -63,6 +63,7 @@ const defaultFlags: FeatureFlags = {
   openLatestSavedWorkflowEnabled: false,
   agentCrdtDebugEnabled: false,
   agentInAppExperienceEnabled: false,
+  agentVoiceInputEnabled: false,
 }
 
 const featureFlags: ReturnType<typeof realUseFeatureFlags> = {
