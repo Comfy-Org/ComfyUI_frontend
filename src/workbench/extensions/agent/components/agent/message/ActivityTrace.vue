@@ -29,7 +29,6 @@ const { t } = useI18n()
 
 const rows = computed(() => foldActivity(parts))
 
-// Vue escapes these labels, so i18n must not escape the names in them as well.
 const PLAIN_TEXT = { escapeParameter: false }
 
 const LABEL = 'text-muted-foreground min-w-0 text-sm/5'
