@@ -167,9 +167,9 @@ import { RootCategory } from '@/components/searchbox/v2/rootCategories'
 import type { RootCategoryId } from '@/components/searchbox/v2/rootCategories'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type {
+import {
   OptionFilter,
-  OptionFilterWithValue,
+  type OptionFilterWithValue,
 } from '@/platform/searchRanking/rankedSearch'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
@@ -193,6 +193,22 @@ const sourceCategoryFilters: Record<string, (n: ComfyNodeDefImpl) => boolean> =
     [RootCategory.Comfy]: (n) => n.nodeSource.type === NodeSourceType.Core,
     [RootCategory.Custom]: isCustomNode,
   }
+
+class SelectionFilter extends OptionFilter<ComfyNodeDefImpl, string> {
+  readonly predicate: (node: ComfyNodeDefImpl, value: string) => boolean
+
+  constructor(
+    id: string,
+    predicate: (node: ComfyNodeDefImpl, value: string) => boolean,
+  ) {
+    super([], { id, name: id, invokeSequence: '', getItemOptions: () => [] })
+    this.predicate = predicate
+  }
+
+  public override matches(item: ComfyNodeDefImpl, value: string): boolean {
+    return this.predicate(item, value)
+  }
+}
 
 const { filters } = defineProps<{
   filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[]
@@ -316,13 +332,72 @@ function onSelectCategory(category: RootCategoryId) {
   nextTick(() => searchInputRef.value?.focus())
 }
 
+const rootSelectionFilter = new SelectionFilter(
+  'rootSelection',
+  (node, root) => {
+    switch (root as RootCategoryId) {
+      case RootCategory.Favorites:
+        return nodeBookmarkStore.isBookmarked(node)
+      case RootCategory.Blueprint:
+        return node.category.startsWith(BLUEPRINT_CATEGORY)
+      case RootCategory.PartnerNodes:
+        return node.api_node
+      case RootCategory.Essentials:
+        return isEssentialNode(node)
+      case RootCategory.Comfy:
+        return node.nodeSource.type === NodeSourceType.Core
+      case RootCategory.Custom:
+        return isCustomNode(node)
+      default:
+        return true
+    }
+  },
+)
+const categorySelectionFilter = new SelectionFilter(
+  'categorySelection',
+  (node, category) => {
+    const rootPrefix = rootFilter.value ? rootFilter.value + '/' : ''
+    const categoryPath = category.startsWith(rootPrefix)
+      ? category.slice(rootPrefix.length)
+      : category
+    const nodeCategory = node.category.startsWith(rootPrefix)
+      ? node.category.slice(rootPrefix.length)
+      : node.category
+    return (
+      nodeCategory === categoryPath ||
+      nodeCategory.startsWith(categoryPath + '/')
+    )
+  },
+)
+
+const selectionFilters = computed<
+  OptionFilterWithValue<ComfyNodeDefImpl, string>[]
+>(() => {
+  const selected: OptionFilterWithValue<ComfyNodeDefImpl, string>[] = []
+  if (rootFilter.value) {
+    selected.push({ filterDef: rootSelectionFilter, value: rootFilter.value })
+  }
+  if (
+    selectedCategory.value !== DEFAULT_CATEGORY &&
+    selectedCategory.value !== rootFilter.value
+  ) {
+    selected.push({
+      filterDef: categorySelectionFilter,
+      value: selectedCategory.value,
+    })
+  }
+  return selected
+})
+
 const searchResults = computed(() => {
   if (!searchQuery.value && filters.length === 0) {
     return nodeDefStore.topNodeDefs
   }
-  return nodeDefStore.nodeSearchService.searchNode(searchQuery.value, filters, {
-    limit: 64,
-  })
+  return nodeDefStore.nodeSearchService.searchNode(
+    searchQuery.value,
+    [...filters, ...selectionFilters.value],
+    { limit: 64 },
+  )
 })
 
 const sidebarCategory = computed({
