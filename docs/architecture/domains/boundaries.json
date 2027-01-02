@@ -562,6 +562,7 @@
           "src/router.ts",
           "src/router.cloudAuthGuard.test.ts",
           "src/router.desktopLoginReroute.test.ts",
+          "src/router.signedOutPreviewLateAdmission.test.ts",
           "src/router.signedOutReroute.test.ts",
           "src/router.test.ts",
           "src/utils/electronMirrorCheck.ts",
