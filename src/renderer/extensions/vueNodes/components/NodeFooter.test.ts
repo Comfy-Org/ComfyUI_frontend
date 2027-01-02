@@ -27,6 +27,7 @@ const i18n = createI18n({
       },
       rightSidePanel: {
         errors: 'Issues',
+        missingInput: 'Missing input',
         showAdvancedShort: 'Show Advanced',
         hideAdvancedShort: 'Hide Advanced',
         showAdvancedInputsButton: 'Show Advanced Inputs',
@@ -135,6 +136,17 @@ describe('NodeFooter', () => {
       screen.queryByRole('button', { name: 'Error' }),
     ).not.toBeInTheDocument()
     await user.click(button)
+    expect(emitted()).toHaveProperty('openErrors')
+  })
+
+  it('names a missing input and opens the issues from it', async () => {
+    const user = userEvent.setup()
+    const { emitted } = renderFooter({
+      errorSeverity: 'missing',
+      needsOnlyMissingInput: true,
+      showErrorsTabEnabled: true,
+    })
+    await user.click(screen.getByRole('button', { name: 'Missing input' }))
     expect(emitted()).toHaveProperty('openErrors')
   })
 
