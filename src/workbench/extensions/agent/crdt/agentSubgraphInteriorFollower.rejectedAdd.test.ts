@@ -7,6 +7,7 @@ import type {
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -143,7 +144,7 @@ function workflow({
     const node = serialized.nodes.find((n) => n.id === ROOT_NODE_ID)
     if (node) node.id = SOURCE_ID
   }
-  return serialized as unknown as WorkflowJSON
+  return fromAny<WorkflowJSON, unknown>(serialized)
 }
 
 function startFollower(options: WorkflowOptions = {}) {

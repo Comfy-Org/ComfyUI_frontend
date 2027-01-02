@@ -32,6 +32,7 @@ import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+import { fromAny } from '@total-typescript/shoehorn'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
@@ -1350,11 +1351,11 @@ test.describe(
         pos: [500, 900 + id] as [number, number],
         inputs: node.inputs.map((input) => ({
           ...input,
-          link: null as unknown as number,
+          link: fromAny<number, unknown>(null),
         })),
         outputs: node.outputs.map((output) => ({
           ...output,
-          links: [] as unknown as null,
+          links: fromAny<null, unknown>([]),
         })),
       })
       const seed = structuredClone(subgraphWorkflow)
@@ -3559,11 +3560,11 @@ function unlinkedCopy(node: DualSeedNode, id: number): DualSeedNode {
     id,
     inputs: node.inputs.map((input) => ({
       ...input,
-      link: null as unknown as number,
+      link: fromAny<number, unknown>(null),
     })),
     outputs: node.outputs.map((output) => ({
       ...output,
-      links: [] as unknown as null,
+      links: fromAny<null, unknown>([]),
     })),
   }
 }
@@ -3574,14 +3575,14 @@ function dualSamplerSeed({ unlinked }: DualCase) {
   const definition = seed.definitions.subgraphs[0]
   const [encoder, sampler] = definition.nodes
   seed.nodes.push(
-    unlinkedCopy(encoder, 9) as unknown as (typeof seed.nodes)[number],
+    fromAny<(typeof seed.nodes)[number], unknown>(unlinkedCopy(encoder, 9)),
   )
   const second = unlinkedCopy(sampler, 9)
   second.pos = [second.pos[0], second.pos[1] + 360]
   definition.nodes.push(second)
   if (unlinked === 0) {
     definition.links.find((link) => link.id === 13)!.target_id = 9
-    sampler.inputs[1].link = null as unknown as number
+    sampler.inputs[1].link = fromAny<number, unknown>(null)
     second.inputs[1].link = 13
   } else if (unlinked === 11) {
     sampler.id = 9

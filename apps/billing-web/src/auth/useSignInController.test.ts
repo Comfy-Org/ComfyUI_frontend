@@ -1,5 +1,6 @@
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import type { AccountUser } from '@comfyorg/account-core/session'
+import { fromAny } from '@total-typescript/shoehorn'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 
@@ -33,11 +34,11 @@ vi.mock<unknown>(import('@/session/billingWebSession'), async () => {
 })
 
 function makeIdentity(): FirebaseIdentity {
-  return {
+  return fromAny<FirebaseIdentity, unknown>({
     signInWithGoogle: vi.fn(async () => ({
       user: { uid: 'uid-1' },
     })),
-  } as unknown as FirebaseIdentity
+  })
 }
 
 function signedInUser(): AccountUser {

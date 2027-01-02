@@ -29,6 +29,7 @@ import {
   submittedPromptCount,
   trackSubmittedPrompts,
 } from '@e2e/fixtures/utils/customNodeSuite'
+import { fromPartial } from '@total-typescript/shoehorn'
 
 test.use({ initialSettings: customNodeSuiteSettings })
 
@@ -44,9 +45,9 @@ for (const entry of interactionProfileEntries) {
     comfyPage,
   }) => {
     test.setTimeout(entry.timeoutMs + 120_000)
-    const defs = (await comfyPage.page.evaluate(() =>
-      window.app!.api.getNodeDefs(),
-    )) as unknown as Record<string, RawNodeDef>
+    const defs = fromPartial<Record<string, RawNodeDef>>(
+      await comfyPage.page.evaluate(() => window.app!.api.getNodeDefs()),
+    )
     const plans = planInteractionProbes(defs, entry.pack)
     expect(
       plans.length,

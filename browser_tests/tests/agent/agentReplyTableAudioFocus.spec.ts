@@ -8,6 +8,12 @@ import {
 import { expect, mergeTests } from '@playwright/test'
 import type { ElementHandle, Locator, Page } from '@playwright/test'
 
+declare global {
+  interface Window {
+    __agentAudioSeen?: Set<HTMLAudioElement>
+  }
+}
+
 const test = mergeTests(agentTest, webSocketFixture)
 
 // A 30-second 440 Hz tone keeps natural completion outside the assertion window.
@@ -96,18 +102,16 @@ async function trackAudio(page: Page) {
       childList: true,
       subtree: true,
     })
-    Object.assign(window, { __agentAudioSeen: seen })
+    window.__agentAudioSeen = seen
   })
 }
 
 function playingAnywhere(page: Page) {
-  return page.evaluate(
-    () =>
-      Array.from(
-        (window as unknown as { __agentAudioSeen: Set<HTMLAudioElement> })
-          .__agentAudioSeen,
-      ).filter((el) => !el.paused && !el.ended).length,
-  )
+  return page.evaluate(() => {
+    const seen = window.__agentAudioSeen
+    if (!seen) throw new Error('trackAudio has not run')
+    return Array.from(seen).filter((el) => !el.paused && !el.ended).length
+  })
 }
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26053

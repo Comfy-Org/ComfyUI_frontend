@@ -1,6 +1,8 @@
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { render } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, watch } from 'vue'
 
@@ -22,7 +24,7 @@ vi.mock(import('@/platform/distribution/cloudPreviewUtil'), () => ({
 }))
 
 function fakeNode(overrides: Record<string, unknown> = {}): LGraphNode {
-  return {
+  return fromAny<LGraphNode, unknown>({
     id: 'node',
     graph: { rootGraph: { id: 'graph' } },
     inputs: [],
@@ -30,7 +32,7 @@ function fakeNode(overrides: Record<string, unknown> = {}): LGraphNode {
     isSubgraphNode: () => false,
     getInputLink: () => null,
     ...overrides,
-  } as unknown as LGraphNode
+  })
 }
 
 function givenFileWidget(nodeId: string, value: string) {
@@ -101,9 +103,13 @@ describe('useVideoSourceUrl', () => {
 
     connected = true
     outputStore.nodeOutputs['upstream'] = { images: [{ filename: 'out.mp4' }] }
-    const fireConnectionsChange =
-      node.onConnectionsChange as unknown as () => void
-    fireConnectionsChange()
+    node.onConnectionsChange?.(
+      NodeSlotType.INPUT,
+      0,
+      true,
+      null,
+      node.inputs[0],
+    )
     await nextTick()
 
     expect(videoUrl.value).toBe('/api/view?filename=out.mp4&type=temp')

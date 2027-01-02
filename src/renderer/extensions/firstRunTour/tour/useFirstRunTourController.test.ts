@@ -2,7 +2,6 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { OnboardingTourSkipReason } from '@comfyorg/telemetry/types'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type { DetachedWindowAPI } from 'happy-dom'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref, computed } from 'vue'
 import type { EffectScope, Ref } from 'vue'
@@ -23,6 +22,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import type { WorkflowExecutionStatus } from '@/stores/executionStore'
+import { setHappyDomViewport } from '@/utils/__tests__/happyDomTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 
 const TOUR_WORKFLOW = fromPartial<
@@ -184,11 +184,7 @@ function dropRun(workflow: unknown) {
 }
 
 function setViewportWidth(width: number) {
-  const happyDOM = (window as unknown as { happyDOM?: DetachedWindowAPI })
-    .happyDOM
-  if (!happyDOM)
-    throw new Error('window.happyDOM is unavailable to set viewport')
-  happyDOM.setViewport({ width })
+  setHappyDomViewport({ width })
   window.dispatchEvent(new Event('resize'))
 }
 

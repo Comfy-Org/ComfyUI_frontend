@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -47,20 +47,16 @@ vi.mock<unknown>(
 
 const mockShowConfirmDialog = vi.mocked(showConfirmDialog)
 
-interface CapturedConfirmOptions {
-  headerProps: { title: string }
-  props: { promptText: string }
-  footerProps: {
-    confirmText: string
-    confirmVariant: string
-    onCancel: () => void
-    onConfirm: () => Promise<void>
-  }
+function capturedOptions() {
+  const options = mockShowConfirmDialog.mock.calls[0]?.[0]
+  assert.exists(options, 'showConfirmDialog was not called')
+  return options
 }
 
-function capturedOptions(): CapturedConfirmOptions {
-  return mockShowConfirmDialog.mock
-    .calls[0][0] as unknown as CapturedConfirmOptions
+function footerHandler(name: 'onConfirm' | 'onCancel') {
+  const handler = capturedOptions().footerProps?.[name]
+  if (typeof handler !== 'function') throw new Error(`${name} is missing`)
+  return handler
 }
 
 const i18n = createI18n({
@@ -119,10 +115,10 @@ describe('SecretsPanel', () => {
 
     expect(mockShowConfirmDialog).toHaveBeenCalledOnce()
     const opts = capturedOptions()
-    expect(opts.headerProps.title).toBe('Delete secret')
-    expect(opts.props.promptText).toBe('Delete My API Key?')
-    expect(opts.footerProps.confirmText).toBe('Delete')
-    expect(opts.footerProps.confirmVariant).toBe('destructive')
+    expect(opts.headerProps?.title).toBe('Delete secret')
+    expect(opts.props?.promptText).toBe('Delete My API Key?')
+    expect(opts.footerProps?.confirmText).toBe('Delete')
+    expect(opts.footerProps?.confirmVariant).toBe('destructive')
   })
 
   it('onConfirm closes the dialog with the helper handle and deletes the secret', async () => {
@@ -130,7 +126,7 @@ describe('SecretsPanel', () => {
     renderPanel()
     await user.click(screen.getByTestId('delete-trigger'))
 
-    await capturedOptions().footerProps.onConfirm()
+    await footerHandler('onConfirm')()
 
     expect(mockCloseDialog).toHaveBeenCalledExactlyOnceWith(DIALOG_HANDLE)
     expect(mockDeleteSecret).toHaveBeenCalledWith(mockSecret)
@@ -141,7 +137,7 @@ describe('SecretsPanel', () => {
     renderPanel()
     await user.click(screen.getByTestId('delete-trigger'))
 
-    capturedOptions().footerProps.onCancel()
+    footerHandler('onCancel')()
 
     expect(mockCloseDialog).toHaveBeenCalledExactlyOnceWith(DIALOG_HANDLE)
     expect(mockDeleteSecret).not.toHaveBeenCalled()

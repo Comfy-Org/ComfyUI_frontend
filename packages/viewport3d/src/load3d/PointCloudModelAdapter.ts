@@ -1,16 +1,15 @@
 import * as THREE from 'three'
 import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader'
 
+import type { Load3dHost, MaterialMode } from './interfaces'
+import { FastPLYLoader } from './loader/FastPLYLoader'
 import { isPLYAsciiFormat } from './loader/ply'
-
 import type {
   ModelAdapter,
   ModelAdapterCapabilities,
   ModelLoadContext,
   ModelLoadResult,
 } from './ModelAdapter'
-import type { Load3dHost, MaterialMode } from './interfaces'
-import { FastPLYLoader } from './loader/FastPLYLoader'
 
 const POINT_CLOUD_CAPABILITIES: ModelAdapterCapabilities = {
   fitToViewer: true,
@@ -95,7 +94,7 @@ function buildPointsGroup(
       })
 
   const points = new THREE.Points(geometry, pointMaterial)
-  ctx.registerOriginalMaterial(points as unknown as THREE.Mesh, pointMaterial)
+  ctx.registerOriginalMaterial(points, pointMaterial)
 
   const group = new THREE.Group()
   group.add(points)
@@ -132,7 +131,7 @@ export function buildPointCloudForMaterialMode(
   originalGeometry: THREE.BufferGeometry,
   mode: MaterialMode,
   standardMaterial: THREE.MeshStandardMaterial,
-  originalMaterials: WeakMap<THREE.Mesh, THREE.Material | THREE.Material[]>,
+  originalMaterials: WeakMap<THREE.Object3D, THREE.Material | THREE.Material[]>,
 ): THREE.Group {
   const geometry = originalGeometry.clone()
   const hasVertexColors = geometry.hasAttribute('color')

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 
 import type { SystemStats } from '@comfyorg/api-client/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
@@ -30,7 +31,10 @@ const baseSystemStats: SystemStats = {
   devices: [],
 }
 
-const baseWorkflow = { nodes: [], links: [] } as unknown as ISerialisedGraph
+const baseWorkflow = fromPartial<ISerialisedGraph>({
+  nodes: [],
+  links: [],
+})
 
 function buildError(serverLogs: unknown): ErrorReportData {
   return {

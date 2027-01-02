@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import { useCompositorEditor } from './useCompositorEditor'
@@ -39,7 +39,8 @@ function mountComposable(): ReturnType<typeof useCompositorEditor> {
 }
 
 describe('useCompositorEditor', () => {
-  const node = { id: toNodeId(1) } as unknown as LGraphNode
+  const node = new LGraphNode('Compositor')
+  node.id = toNodeId(1)
 
   beforeEach(() => {
     clearCompositorLayers(node)

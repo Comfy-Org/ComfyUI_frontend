@@ -13,6 +13,12 @@ import { expect, mergeTests } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
+declare global {
+  interface Window {
+    __webglBlocked?: boolean
+  }
+}
+
 const test = mergeTests(agentTest, webSocketFixture)
 
 const THUMBNAIL_FAILURE =
@@ -24,14 +30,13 @@ const COLLAPSED_COUNT = 12
 /** Make every new WebGL context request fail until unblockWebgl runs. */
 async function blockWebgl(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const flags = window as unknown as { __webglBlocked: boolean }
-    flags.__webglBlocked = true
+    window.__webglBlocked = true
     const original = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (
       this: HTMLCanvasElement,
       ...args: Parameters<HTMLCanvasElement['getContext']>
     ) {
-      if (flags.__webglBlocked && /webgl/.test(args[0])) return null
+      if (window.__webglBlocked && /webgl/.test(args[0])) return null
       return Reflect.apply(original, this, args)
     } as HTMLCanvasElement['getContext']
   })
@@ -39,7 +44,7 @@ async function blockWebgl(page: Page): Promise<void> {
 
 async function unblockWebgl(page: Page): Promise<void> {
   await page.evaluate(() => {
-    ;(window as unknown as { __webglBlocked: boolean }).__webglBlocked = false
+    window.__webglBlocked = false
   })
 }
 

@@ -1,4 +1,5 @@
 import type { Op } from '@comfyorg/comfy-multi-player'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
@@ -8,7 +9,7 @@ async function loadPage() {
 }
 
 const op = (opId: string, baseVersion = 4): Op =>
-  ({
+  fromAny<Op, unknown>({
     op: 'delete_node',
     path: [],
     node_id: '7',
@@ -17,7 +18,7 @@ const op = (opId: string, baseVersion = 4): Op =>
     actor: 'human:user:tab-0',
     base_version: baseVersion,
     stamp: [baseVersion, 'human:user:tab-0'],
-  }) as unknown as Op
+  })
 
 describe('heldHumanOps', () => {
   beforeEach(() => {
@@ -105,12 +106,12 @@ describe('heldHumanOps', () => {
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288722
   it('saves the other documents when one entry cannot be serialized', async () => {
-    const unserializable = {
+    const unserializable = fromAny<Op, unknown>({
       ...op('bad'),
       toJSON() {
         throw new Error('cannot serialize')
       },
-    } as unknown as Op
+    })
     ;(await loadPage()).recordHeldHumanOps(
       'tab-0',
       new Map([

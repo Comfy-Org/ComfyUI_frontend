@@ -2,6 +2,7 @@ import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -52,9 +53,11 @@ describe('useLocalMcpStore', () => {
     localStorage.clear()
     trackLocalMcpEvent.mockClear()
     vi.mocked(getJobDetail).mockReset()
-    vi.mocked(useTelemetry).mockReturnValue({
-      trackLocalMcpEvent,
-    } as unknown as ReturnType<typeof useTelemetry>)
+    vi.mocked(useTelemetry).mockReturnValue(
+      fromAny<ReturnType<typeof useTelemetry>, unknown>({
+        trackLocalMcpEvent,
+      }),
+    )
     vi.spyOn(Date, 'now').mockReturnValue(NOW)
   })
 

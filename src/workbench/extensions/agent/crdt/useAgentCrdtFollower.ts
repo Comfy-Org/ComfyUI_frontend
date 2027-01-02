@@ -9,6 +9,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
+import { fromAny } from '@total-typescript/shoehorn'
 import {
   computed,
   effectScope,
@@ -56,6 +57,7 @@ import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
 import { recordDevEvent } from './crdtLog'
 import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import { readCrdtSnapshot } from './crdtSnapshot'
+import type { DocOp } from './docFrameClient'
 import { DocFrameClient } from './docFrameClient'
 import type {
   CatalogRefusalDetail,
@@ -1201,7 +1203,7 @@ function startAgentCrdtFollower(
   const replayableOps = (ops: readonly Op[]): Op[] =>
     ops.flatMap((op) => {
       const wire = admittedWire(op)
-      return wire ? [wire as unknown as Op] : []
+      return wire ? [fromAny<Op, DocOp>(wire)] : []
     })
   const unacknowledgedOps = new Map<string, HeldHumanOps>()
   const mintedLineages = new Map<string, number | null>()

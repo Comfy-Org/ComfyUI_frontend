@@ -1,3 +1,4 @@
+import type { CompactRect as Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Layer, LayerMaskData, LinkedFile, Psd } from 'ag-psd'
 
 import type { Compositor } from '#/compositor'
@@ -5,10 +6,10 @@ import type { ContentEntry, ContentStore } from '#/content'
 import type { Document } from '#/document'
 import type { Editor } from '#/editor/editor'
 import type { RasterData, SceneNode, Transform } from '#/node'
-import type { CompactRect as Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { getNodeKind } from '#/nodeKind'
 import type { RenderNodeCtx } from '#/nodeKind'
 import { placeBitmap } from '#/render/place'
+
 import { PSD_BLEND_MODES, fillToVectorContent } from './psdMapping'
 
 export interface PsdGuides {
@@ -183,7 +184,6 @@ export function rasterizeLeafPlaced(
   const bounds = leafPlacedBounds(node.transform, doc)
   const captured: HTMLCanvasElement[] = []
   const ctx: RenderNodeCtx = {
-    compositor: null as unknown as Compositor,
     content: content as ContentStore,
     renderChild: () => null,
     placed: (_key, _stamp, bitmap, tf, linear) => {

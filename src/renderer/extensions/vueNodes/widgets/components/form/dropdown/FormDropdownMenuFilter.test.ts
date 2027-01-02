@@ -1,6 +1,7 @@
 import type { FilterOption } from '@comfyorg/assets-core/filtering'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { defineComponent, ref } from 'vue'
@@ -28,8 +29,9 @@ import FormDropdownMenuFilter from './FormDropdownMenuFilter.vue'
 function getUploadMock() {
   const service = useModelUpload()
   return {
-    isUploadButtonEnabled:
-      service.isUploadButtonEnabled as unknown as Ref<boolean>,
+    isUploadButtonEnabled: fromPartial<Ref<boolean>>(
+      service.isUploadButtonEnabled,
+    ),
     showUploadDialog: vi.mocked(service.showUploadDialog),
   }
 }

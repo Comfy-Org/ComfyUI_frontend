@@ -25,6 +25,7 @@ import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+import { fromAny } from '@total-typescript/shoehorn'
 
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
@@ -272,7 +273,7 @@ interface MutableWorkflow {
 
 function seedWithCollidingLinkId(): typeof seed {
   const saved = structuredClone(seed)
-  const workflow = saved as unknown as MutableWorkflow
+  const workflow = saved as MutableWorkflow
   const inner = workflow.definitions.subgraphs[0]
   const byId = (nodes: MutableNode[], id: number) => {
     const node = nodes.find((n) => n.id === id)
@@ -339,7 +340,7 @@ function expectEveryTabLinks(
  */
 function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
   const replaced = structuredClone(saved.definitions.subgraphs[0])
-  const inner = replaced as unknown as MutableDefinition
+  const inner = replaced as MutableDefinition
   inner.links = inner.links.filter((link) => link.id !== PEER_LINK_ID)
   for (const node of inner.nodes) {
     for (const input of node.inputs)
@@ -347,7 +348,7 @@ function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
     for (const output of node.outputs)
       output.links = output.links?.filter((id) => id !== PEER_LINK_ID) ?? null
   }
-  return replaced as unknown as ExportedSubgraph
+  return fromAny<ExportedSubgraph, unknown>(replaced)
 }
 
 /**
@@ -357,7 +358,7 @@ function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
 function withoutInterior(id: number): ExportedSubgraph {
   const replaced = structuredClone(definition)
   replaced.nodes = replaced.nodes.filter((node) => node.id !== id)
-  return replaced as unknown as ExportedSubgraph
+  return fromAny<ExportedSubgraph, unknown>(replaced)
 }
 
 /**
@@ -378,7 +379,7 @@ function withAddedPrompt(
     pos: [pos[0], pos[1]],
     widgets_values: [text],
   })
-  return replaced as unknown as ExportedSubgraph
+  return fromAny<ExportedSubgraph, unknown>(replaced)
 }
 
 /** The seed's definition after a peer moved interior `id` to `pos`. */
@@ -390,7 +391,7 @@ function withMovedInterior(
   const node = replaced.nodes.find((n) => n.id === id)
   if (!node) throw new Error(`Missing interior ${id}`)
   node.pos = [pos[0], pos[1]]
-  return replaced as unknown as ExportedSubgraph
+  return fromAny<ExportedSubgraph, unknown>(replaced)
 }
 
 /** The live id of the subgraph link feeding the sampler's positive input. */
@@ -447,9 +448,8 @@ test.describe(
       let saved: typeof seed
       try {
         await expectEveryTab(live.tabs, original)
-        saved = await live.tabs[0].page.evaluate(
-          ([seed]) => window.app!.graph.serialize() as unknown as typeof seed,
-          [seed],
+        saved = fromAny<typeof seed, unknown>(
+          await live.tabs[0].page.evaluate(() => window.app!.graph.serialize()),
         )
       } finally {
         await live.close()
@@ -507,9 +507,8 @@ test.describe(
         await local.nodes.deleteNode(String(olderId))
         await expectEveryTab([local], original)
         await expectEveryTab([peer], before)
-        saved = await local.page.evaluate(
-          ([seed]) => window.app!.graph.serialize() as unknown as typeof seed,
-          [seed],
+        saved = fromAny<typeof seed, unknown>(
+          await local.page.evaluate(() => window.app!.graph.serialize()),
         )
 
         await deliverDeletion(live, host, saved, original)
@@ -553,15 +552,13 @@ test.describe(
         await local.nodes.deleteNode(String(olderId))
         await expectEveryTab([local], original)
         await expectEveryTab([peer], before)
-        saved = await local.page.evaluate(
-          ([seed]) => window.app!.graph.serialize() as unknown as typeof seed,
-          [seed],
+        saved = fromAny<typeof seed, unknown>(
+          await local.page.evaluate(() => window.app!.graph.serialize()),
         )
-        exported = await local.page.evaluate(
-          async ([seed]) =>
-            (await window.app!.graphToPrompt())
-              .workflow as unknown as typeof seed,
-          [seed],
+        exported = fromAny<typeof seed, unknown>(
+          await local.page.evaluate(
+            async () => (await window.app!.graphToPrompt()).workflow,
+          ),
         )
 
         await deliverDeletion(live, host, saved, original)
@@ -757,7 +754,9 @@ test.describe(
           Math.min(...before.map((state) => state.siblingLinks)),
         ).toBeGreaterThan(0)
         fresh.broadcast(
-          host.seedDefinition(nested([sibling]) as unknown as ExportedSubgraph),
+          host.seedDefinition(
+            fromAny<ExportedSubgraph, unknown>(nested([sibling])),
+          ),
         )
         await Promise.all(
           fresh.tabs.map(({ page }, index) =>

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import * as VueUse from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
@@ -14,9 +15,9 @@ vi.mock(import('@vueuse/core'), { spy: true })
 
 function resizeTo(height: number): void {
   observer.onResize?.([
-    {
+    fromAny<ResizeObserverEntry, unknown>({
       borderBoxSize: [{ blockSize: height }],
-    } as unknown as ResizeObserverEntry,
+    }),
   ])
 }
 

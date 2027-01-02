@@ -1,6 +1,6 @@
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick, ref, shallowRef } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
@@ -99,7 +99,7 @@ function wrapNode(
 }
 
 function ensureImageBitmap(global: { ImageBitmap?: typeof ImageBitmap }): void {
-  global.ImageBitmap ??= class ImageBitmap {} as unknown as typeof ImageBitmap
+  global.ImageBitmap ??= fromPartial<typeof ImageBitmap>(class ImageBitmap {})
 }
 
 beforeEach(() => {

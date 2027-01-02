@@ -1,15 +1,12 @@
-import type * as childProcess from 'node:child_process'
-
 import {
-  assert,
   beforeEach,
   describe,
   expect,
   it,
   onTestFinished,
   vi,
+  assert,
 } from 'vitest'
-
 // The startup branch is worth asserting at the boundary it actually crosses,
 // so `spawn` is replaced rather than the argv helper behind it. `spawnedChild`
 // is the narrow surface ensureDevServer touches; `pid` is undefined so the
@@ -28,19 +25,15 @@ const spawnedChild = {
   kill: vi.fn(),
 }
 
-// `spawn` is overloaded per stdio shape and `spawnedChild` is deliberately not
-// a whole ChildProcess, so the module shape is asserted here rather than grown
-// into a full stub the assertions would not read.
-vi.mock(import('node:child_process'), () => {
-  const mocked = { spawn } as unknown as typeof childProcess
-  return { default: mocked, spawn: mocked.spawn }
-})
+vi.mock<unknown>(import('node:child_process'), () => ({
+  default: { spawn },
+  spawn,
+}))
 vi.mock(import('../checks/devServer'), { spy: true })
 
 import { probeDevServer } from '../checks/devServer'
 import { customDistribution, resolveDistribution } from './distributions'
 import { ensureDevServer } from './manager'
-
 function thrownError(caught: unknown): Error {
   if (!(caught instanceof Error)) {
     throw new Error(`Expected a thrown Error, got ${String(caught)}`)

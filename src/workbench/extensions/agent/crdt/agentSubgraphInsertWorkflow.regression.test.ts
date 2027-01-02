@@ -1,3 +1,11 @@
+import { applyOps, mint } from '@comfyorg/comfy-multi-player'
+import type {
+  Op,
+  WidgetCatalog,
+  WorkflowJSON,
+} from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 /**
  * Pasting a subgraph blueprint arrives as an `insert_workflow` op. cmp's
  * `remapInsertedWorkflowIds` mints fresh ids for everything the op carries,
@@ -7,14 +15,7 @@
  * left the host's promoted widgets unresolvable. The live graph must resolve
  * the host's promoted widgets and carry the blueprint value onto them.
  */
-import { applyOps, mint } from '@comfyorg/comfy-multi-player'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON,
-} from '@comfyorg/comfy-multi-player'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
@@ -94,14 +95,14 @@ function blueprint(): WorkflowJSON {
 }
 
 function insertOp(workflow: WorkflowJSON): Op {
-  return {
+  return fromAny<Op, unknown>({
     op_id: 'insert-blueprint-op'.padEnd(32, '0'),
     actor: 'agent:test',
     base_version: 1,
     stamp: [1, 'agent:test'],
     op: 'insert_workflow',
     workflow,
-  } as unknown as Op
+  })
 }
 
 beforeEach(() => {

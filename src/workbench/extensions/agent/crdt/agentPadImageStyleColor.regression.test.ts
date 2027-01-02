@@ -15,6 +15,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
@@ -79,7 +80,10 @@ const paddingStyleSpec: InputSpec = [
 ]
 
 class TestPadImageNode extends LGraphNode {
-  static override nodeData = {
+  static override nodeData = fromAny<
+    LGraphNode['constructor']['nodeData'],
+    unknown
+  >({
     name: CLASS,
     inputs: {
       padding_type: transformInputSpecV1ToV2(paddingTypeSpec, {
@@ -91,7 +95,7 @@ class TestPadImageNode extends LGraphNode {
         isOptional: false,
       }),
     },
-  } as unknown as LGraphNode['constructor']['nodeData']
+  })
 
   constructor() {
     super('Test Pad Image')
@@ -180,7 +184,10 @@ const modeSpec: InputSpec = [
 ]
 
 class TestModeNode extends LGraphNode {
-  static override nodeData = {
+  static override nodeData = fromAny<
+    LGraphNode['constructor']['nodeData'],
+    unknown
+  >({
     name: MODE_CLASS,
     inputs: {
       mode: transformInputSpecV1ToV2(modeSpec, {
@@ -188,7 +195,7 @@ class TestModeNode extends LGraphNode {
         isOptional: false,
       }),
     },
-  } as unknown as LGraphNode['constructor']['nodeData']
+  })
 
   constructor() {
     super('Test Mode')

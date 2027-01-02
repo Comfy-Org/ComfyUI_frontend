@@ -9,7 +9,7 @@ import { render, screen, waitFor } from '@testing-library/vue'
 /* oxlint-disable testing-library/no-node-access */
 import { fromPartial } from '@total-typescript/shoehorn'
 import { useResizeObserver } from '@vueuse/core'
-import type { DetachedWindowAPI } from 'happy-dom'
+import { DetachedWindowAPI } from 'happy-dom'
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import {
@@ -846,7 +846,9 @@ describe('TopMenuSection', () => {
 
   describe('Cloud button', () => {
     function servedFrom(origin: string) {
-      const { happyDOM } = window as unknown as { happyDOM: DetachedWindowAPI }
+      assert('happyDOM' in window)
+      const { happyDOM } = window
+      assert.instanceOf(happyDOM, DetachedWindowAPI)
       const previous = window.location.href
       happyDOM.setURL(`${origin}/`)
       onTestFinished(() => happyDOM.setURL(previous))

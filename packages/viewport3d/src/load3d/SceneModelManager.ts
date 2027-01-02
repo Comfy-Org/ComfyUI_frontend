@@ -4,9 +4,6 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader'
 
 import type { RendererViewState } from '#/three/sharedWebGLRenderer'
 
-import { DEFAULT_MODEL_CAPABILITIES } from './ModelAdapter'
-import type { ModelAdapterCapabilities } from './ModelAdapter'
-import { buildPointCloudForMaterialMode } from './PointCloudModelAdapter'
 import type {
   EventManagerInterface,
   MaterialMode,
@@ -14,6 +11,9 @@ import type {
   UpDirection,
 } from './interfaces'
 import { materialTextures } from './materialTextures'
+import { DEFAULT_MODEL_CAPABILITIES } from './ModelAdapter'
+import type { ModelAdapterCapabilities } from './ModelAdapter'
+import { buildPointCloudForMaterialMode } from './PointCloudModelAdapter'
 import { QuadWireframeManager } from './quadWireframe/QuadWireframeManager'
 
 type ResourceRenderable = THREE.Mesh | THREE.Points | THREE.Line
@@ -101,8 +101,10 @@ export class SceneModelManager implements ModelManagerInterface {
   originalRotation: THREE.Euler | null = null
   currentUpDirection: UpDirection = 'original'
   materialMode: MaterialMode = 'original'
-  originalMaterials: WeakMap<THREE.Mesh, THREE.Material | THREE.Material[]> =
-    new WeakMap()
+  originalMaterials: WeakMap<
+    THREE.Object3D,
+    THREE.Material | THREE.Material[]
+  > = new WeakMap()
   normalMaterial: THREE.MeshNormalMaterial
   standardMaterial: THREE.MeshStandardMaterial
   wireframeMaterial: THREE.MeshBasicMaterial

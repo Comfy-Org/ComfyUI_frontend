@@ -9,6 +9,7 @@ import type {
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
@@ -95,7 +96,7 @@ function workflow(types: [string, string] = ['prompt', 'prompt']) {
       inputs: [],
       outputs: [],
     })
-  return serialized as unknown as WorkflowJSON
+  return fromAny<WorkflowJSON, unknown>(serialized)
 }
 
 function start(types?: [string, string]) {

@@ -5,6 +5,7 @@ import type {
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
@@ -47,7 +48,7 @@ function workflow(): WorkflowJSON {
   interior.id = toNodeId(INTERIOR_ID)
   subgraph.add(interior)
   graph.add(createTestSubgraphNode(subgraph, { id: HOST_ID }))
-  return graph.serialize() as unknown as WorkflowJSON
+  return fromAny<WorkflowJSON, unknown>(graph.serialize())
 }
 
 function startFollower(catalog: WidgetCatalog = CATALOG) {

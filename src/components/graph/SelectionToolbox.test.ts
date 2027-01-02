@@ -2,6 +2,7 @@ import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -427,9 +428,11 @@ describe('SelectionToolbox Ask agent', () => {
 
   it('turns the toolbar into the composer and tracks the button click', async () => {
     const trackUiButtonClicked = vi.fn()
-    vi.mocked(useTelemetry).mockReturnValue({
-      trackUiButtonClicked,
-    } as unknown as ReturnType<typeof useTelemetry>)
+    vi.mocked(useTelemetry).mockReturnValue(
+      fromPartial<NonNullable<ReturnType<typeof useTelemetry>>>({
+        trackUiButtonClicked,
+      }),
+    )
     useAgentPanelStore().enabled = true
     setCanvasSelection(nodes(1))
     renderToolbox()

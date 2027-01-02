@@ -1,7 +1,7 @@
 import { setImmediate } from 'node:timers/promises'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
@@ -343,7 +343,7 @@ describe('Desktop remote assignment', () => {
       window.__comfyDesktop2!.Telemetry!,
       {
         onProactiveGreetingAdmissionChanged: () =>
-          undefined as unknown as () => void,
+          fromAny<() => void, unknown>(undefined),
       },
     )
     vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue('allowed')

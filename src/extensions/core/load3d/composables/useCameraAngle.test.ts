@@ -3,13 +3,12 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, shallowRef } from 'vue'
+import { shallowRef, effectScope, nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-
 interface ViewportInstance {
   ctorArgs: unknown[]
   applyState: ReturnType<typeof vi.fn>
@@ -56,7 +55,6 @@ vi.mock<unknown>(
 )
 
 import { useCameraAngle } from './useCameraAngle'
-
 function makeNode(values: Record<string, number | string>): LGraphNode {
   const node = new LGraphNode('CameraAngle')
   for (const [name, value] of Object.entries(values))

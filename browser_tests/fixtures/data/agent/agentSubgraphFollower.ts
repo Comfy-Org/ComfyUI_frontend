@@ -9,6 +9,7 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { fromAny } from '@total-typescript/shoehorn'
 
 export const AGENT_SUBGRAPH_WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 export const AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID =
@@ -418,27 +419,29 @@ export function agentSubgraphTwinPromptsWorkflow(): typeof subgraphWorkflow {
   const sampler = definition.nodes.find((node) => node.id === 11)
   if (!first || !sampler) throw new Error('Subgraph asset is missing nodes')
   // Unlinked, so the asset's links still name only the first prompt.
-  const second = {
+  const second = fromAny<typeof first, unknown>({
     ...structuredClone(first),
     id: 12,
     pos: [first.pos[0], first.pos[1] + 520],
     widgets_values: [AGENT_SUBGRAPH_TWIN_TEXT],
     inputs: first.inputs.map((input) => ({ ...input, link: null })),
     outputs: first.outputs.map((output) => ({ ...output, links: [] })),
-  } as unknown as typeof first
+  })
   definition.nodes = [sampler, first, second]
   const root = workflow.nodes[0]
   for (const id of [10, 12])
-    workflow.nodes.push({
-      ...structuredClone(root),
-      id,
-      type: 'AgentClipSource',
-      pos: [40, id * 40],
-      inputs: [],
-      outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
-      widgets_values: [],
-      properties: {},
-    } as unknown as (typeof workflow.nodes)[number])
+    workflow.nodes.push(
+      fromAny<(typeof workflow.nodes)[number], unknown>({
+        ...structuredClone(root),
+        id,
+        type: 'AgentClipSource',
+        pos: [40, id * 40],
+        inputs: [],
+        outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+        widgets_values: [],
+        properties: {},
+      }),
+    )
   workflow.last_node_id = 12
   definition.state.lastNodeId = 12
   return workflow
@@ -457,29 +460,33 @@ export function agentSubgraphWidgetlessSinksWorkflow(): typeof subgraphWorkflow 
   const sampler = definition.nodes.find((node) => node.id === 11)
   if (!sampler) throw new Error('Subgraph asset is missing the sampler')
   for (const [index, id] of AGENT_SUBGRAPH_SINK_IDS.entries()) {
-    definition.nodes.push({
-      id,
-      type: 'AgentLatentSink',
-      pos: [sampler.pos[0] + 420, sampler.pos[1] + index * 220],
-      size: [220, 60],
-      flags: {},
-      order: definition.nodes.length,
-      mode: 0,
-      inputs: [{ name: 'samples', type: 'LATENT', link: null }],
-      outputs: [],
-      properties: {},
-      widgets_values: [],
-    } as unknown as (typeof definition.nodes)[number])
-    workflow.nodes.push({
-      ...structuredClone(workflow.nodes[0]),
-      id,
-      type: 'AgentClipSource',
-      pos: [40, id * 40],
-      inputs: [],
-      outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
-      widgets_values: [],
-      properties: {},
-    } as unknown as (typeof workflow.nodes)[number])
+    definition.nodes.push(
+      fromAny<(typeof definition.nodes)[number], unknown>({
+        id,
+        type: 'AgentLatentSink',
+        pos: [sampler.pos[0] + 420, sampler.pos[1] + index * 220],
+        size: [220, 60],
+        flags: {},
+        order: definition.nodes.length,
+        mode: 0,
+        inputs: [{ name: 'samples', type: 'LATENT', link: null }],
+        outputs: [],
+        properties: {},
+        widgets_values: [],
+      }),
+    )
+    workflow.nodes.push(
+      fromAny<(typeof workflow.nodes)[number], unknown>({
+        ...structuredClone(workflow.nodes[0]),
+        id,
+        type: 'AgentClipSource',
+        pos: [40, id * 40],
+        inputs: [],
+        outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+        widgets_values: [],
+        properties: {},
+      }),
+    )
   }
   workflow.last_node_id = 14
   definition.state.lastNodeId = 14

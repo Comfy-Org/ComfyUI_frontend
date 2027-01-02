@@ -1,5 +1,6 @@
 import { toGroupId } from '@comfyorg/graph-model/groupId'
-import { assert, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi, assert } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
@@ -8,7 +9,6 @@ import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMuta
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { createUuidv4 } from '@/utils/uuid'
-
 function setup() {
   const graph = new LGraph()
   graph.id = createUuidv4()
@@ -16,7 +16,7 @@ function setup() {
   graph.add(node)
 
   const setDirty = vi.fn()
-  const canvas = { graph, setDirty } as unknown as LGraphCanvas
+  const canvas = fromPartial<LGraphCanvas>({ graph, setDirty })
   const stop = notifyLayoutChanges(canvas)
   return {
     graph,

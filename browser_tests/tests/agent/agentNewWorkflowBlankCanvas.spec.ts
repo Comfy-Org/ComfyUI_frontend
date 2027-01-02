@@ -25,6 +25,14 @@ import type { WorkspaceStore } from '@e2e/types/globals'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+declare global {
+  interface Window {
+    __holdAdoption?: Promise<void> | null
+    __releaseAdoption?: () => void
+    __heldAdoption?: boolean
+  }
+}
+
 const ORIGINAL_NAME = 'original1619'
 const BLANK_NAME = 'local1619'
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
@@ -410,23 +418,22 @@ async function followWithSameIdNode(
  */
 async function holdNewWorkflowBeforeAdoption(page: Page, topbar: Topbar) {
   await page.evaluate(() => {
-    const w = window as unknown as Record<string, unknown>
-    w.__holdAdoption = new Promise<void>((r) => (w.__releaseAdoption = r))
+    window.__holdAdoption = new Promise<void>(
+      (r) => (window.__releaseAdoption = r),
+    )
     window.app!.registerExtension({
       name: 'e2e.holdNewWorkflowAdoption',
       async afterConfigureGraph() {
-        const hold = w.__holdAdoption as Promise<void> | null
+        const hold = window.__holdAdoption
         if (!hold) return
-        w.__holdAdoption = null
-        w.__heldAdoption = true
+        window.__holdAdoption = null
+        window.__heldAdoption = true
         await hold
       },
     })
   })
   await topbar.newWorkflowButton.click()
-  await page.waitForFunction(
-    () => (window as unknown as Record<string, unknown>).__heldAdoption,
-  )
+  await page.waitForFunction(() => window.__heldAdoption)
   await expect
     .poll(() =>
       page.evaluate(() => ({
@@ -437,12 +444,7 @@ async function holdNewWorkflowBeforeAdoption(page: Page, topbar: Topbar) {
     )
     .toEqual({ active: `workflows/${ORIGINAL_NAME}.json`, nodes: 0 })
   return async () => {
-    await page.evaluate(() =>
-      (
-        (window as unknown as Record<string, unknown>)
-          .__releaseAdoption as () => void
-      )(),
-    )
+    await page.evaluate(() => window.__releaseAdoption?.())
     await expect(topbar.tabs).toHaveCount(2)
     await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
   }
@@ -485,9 +487,8 @@ function nodesWithText(page: Page, text: string) {
 function releaseRetainedGraph(page: Page, path: string) {
   return page.evaluate((path) => {
     const store = (window.app!.extensionManager as WorkspaceStore).workflow
-    const workflow = store.getWorkflowByPath(path) as unknown as {
-      releaseGraph(): void
-    }
+    const workflow = store.getWorkflowByPath(path)
+    if (!workflow) throw new Error(`Missing workflow ${path}`)
     workflow.releaseGraph()
   }, path)
 }

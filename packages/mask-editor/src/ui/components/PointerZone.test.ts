@@ -1,11 +1,13 @@
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import PointerZone from './PointerZone.vue'
+import { useMaskEditorStore } from '#/maskEditorStore'
 import type { usePanAndZoom } from '#/usePanAndZoom'
 import type { useToolManager } from '#/useToolManager'
-import { useMaskEditorStore } from '#/maskEditorStore'
+
+import PointerZone from './PointerZone.vue'
 
 type ToolManager = ReturnType<typeof useToolManager>
 type PanZoom = ReturnType<typeof usePanAndZoom>
@@ -30,8 +32,8 @@ const mockPanZoom = {
 const renderZone = () =>
   render(PointerZone, {
     props: {
-      toolManager: mockToolManager as unknown as ToolManager,
-      panZoom: mockPanZoom as unknown as PanZoom,
+      toolManager: fromPartial<ToolManager>(mockToolManager),
+      panZoom: fromPartial<PanZoom>(mockPanZoom),
     },
   })
 

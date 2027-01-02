@@ -37,6 +37,7 @@ import type {
   Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny } from '@total-typescript/shoehorn'
 import { isEqual, isPlainObject, omit } from 'es-toolkit'
 import * as Y from 'yjs'
 import { z } from 'zod'
@@ -2823,7 +2824,9 @@ export class LiveGraphApplier {
       ),
     }
     if (docNode.widgetRecord)
-      info.widgets_values = docNode.widgetRecord as unknown as WidgetValue[]
+      info.widgets_values = fromAny<WidgetValue[], unknown>(
+        docNode.widgetRecord,
+      )
     detachSerializedLinks(info)
     const resolvedPos: [number, number] = layout
       ? [layout.pos[0], layout.pos[1]]
@@ -3686,7 +3689,7 @@ export class LiveGraphApplier {
       return
     }
     const fields = parsed.data
-    const info = {
+    const info = fromAny<ISerialisedNode, unknown>({
       ...fields,
       id: toNodeId(nodeId),
       pos: fields.pos ?? [0, 0],
@@ -3694,7 +3697,7 @@ export class LiveGraphApplier {
       flags: syncedFlags(fields.flags),
       order: fields.order ?? 0,
       mode: fields.mode ?? 0,
-    } as unknown as ISerialisedNode
+    })
     const node = this.createNodeOrPlaceholder(subgraph, {
       id: nodeId,
       type,
@@ -5090,7 +5093,7 @@ function restoreWidgetRecord(
   node: LGraphNode,
   record: Record<string, unknown>,
 ): void {
-  const widgets_values = record as unknown as WidgetValue[]
+  const widgets_values = fromAny<WidgetValue[], Record<string, unknown>>(record)
   if (node.has_errors) {
     const snapshot = node.last_serialization
     if (snapshot) node.last_serialization = { ...snapshot, widgets_values }
@@ -6091,7 +6094,7 @@ function configureBuiltInterior(
   detachSerializedLinks(info)
   if (node.has_errors) {
     if (widgets !== undefined)
-      info.widgets_values = widgets as unknown as WidgetValue[]
+      info.widgets_values = fromAny<WidgetValue[], unknown>(widgets)
     node.last_serialization = info
     configureRemoteNode(node, info)
   } else {

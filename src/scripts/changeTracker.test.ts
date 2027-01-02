@@ -692,7 +692,7 @@ describe('ChangeTracker', () => {
   describe('unserializable state', () => {
     function cyclicState() {
       const state = createState(2)
-      const node = state.nodes[0] as unknown as Record<string, unknown>
+      const node = fromAny<Record<string, unknown>, unknown>(state.nodes[0])
       node.mode = { 0: { graph: state } }
       return state
     }

@@ -1,4 +1,5 @@
 import { respondToFetch } from '@comfyorg/test-utils/fetch'
+import { fromAny } from '@total-typescript/shoehorn'
 import type { Auth, User, UserCredential } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -818,10 +819,10 @@ describe('sign-in and sign-out delegation', () => {
   })
 
   it('promotes a completed custom-token sign-in from in-memory Firebase Auth', async () => {
-    const primary = {
+    const primary = fromAny<Auth, unknown>({
       currentUser: null,
       app: { name: 'primary', options: { apiKey: 'test' } },
-    } as unknown as Auth
+    })
     sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
     const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({ auth: primary })
@@ -856,7 +857,7 @@ describe('sign-in and sign-out delegation', () => {
     sdk.signInWithCustomToken.mockImplementationOnce(() => pending.promise)
     const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({
-      auth: primary as unknown as Auth,
+      auth: fromAny<Auth, unknown>(primary),
     })
     const controller = new AbortController()
     const result = identity.signInWithCustomToken(
@@ -887,7 +888,7 @@ describe('sign-in and sign-out delegation', () => {
     })
     const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({
-      auth: primary as unknown as Auth,
+      auth: fromAny<Auth, unknown>(primary),
     })
 
     await expect(
@@ -912,7 +913,7 @@ describe('sign-in and sign-out delegation', () => {
     })
     const { createFirebaseIdentity } = await import('./index')
     const identity = createFirebaseIdentity({
-      auth: primary as unknown as Auth,
+      auth: fromAny<Auth, unknown>(primary),
     })
     const controller = new AbortController()
     const result = identity.signInWithCustomToken(
@@ -928,10 +929,10 @@ describe('sign-in and sign-out delegation', () => {
   })
 
   it('rejects cancellation while the isolated Firebase app is being cleaned up', async () => {
-    const primary = {
+    const primary = fromAny<Auth, unknown>({
       currentUser: null,
       app: { name: 'primary', options: { apiKey: 'test' } },
-    } as unknown as Auth
+    })
     const cleanup = deferred<void>()
     sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
     app.deleteApp.mockReturnValueOnce(cleanup.promise)

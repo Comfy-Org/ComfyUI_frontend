@@ -1,12 +1,14 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import ToolPanel from './ToolPanel.vue'
-import type { useToolManager } from '#/useToolManager'
-import { Tools, allTools } from '#/types'
 import { useMaskEditorStore } from '#/maskEditorStore'
+import { Tools, allTools } from '#/types'
+import type { useToolManager } from '#/useToolManager'
+
+import ToolPanel from './ToolPanel.vue'
 
 type ToolManager = ReturnType<typeof useToolManager>
 
@@ -37,7 +39,7 @@ const mockToolManager = {
 const renderPanel = () =>
   render(ToolPanel, {
     global: { plugins: [i18n] },
-    props: { toolManager: mockToolManager as unknown as ToolManager },
+    props: { toolManager: fromPartial<ToolManager>(mockToolManager) },
   })
 
 const getToolButton = (name: string): HTMLElement =>

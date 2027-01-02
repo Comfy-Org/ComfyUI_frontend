@@ -2,6 +2,7 @@ import type {
   ListProjectsResponse,
   ProjectPermissionLevel,
 } from '@comfyorg/ingest-types'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -377,7 +378,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
           listProjectsByRole.editor.projects[0],
           {
             ...listProjectsByRole.editor.projects[1],
-            can_cancel_runs: undefined as unknown as boolean,
+            can_cancel_runs: fromAny<boolean, unknown>(undefined),
           },
         ],
       },
@@ -392,7 +393,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
           listProjectsByRole.viewer.projects[0],
           {
             ...listProjectsByRole.viewer.projects[1],
-            can_cancel_runs: undefined as unknown as boolean,
+            can_cancel_runs: fromAny<boolean, unknown>(undefined),
           },
         ],
       },
@@ -408,7 +409,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
           {
             ...frozenProject,
             my_role: projectRoles.editor,
-            can_cancel_runs: undefined as unknown as boolean,
+            can_cancel_runs: fromAny<boolean, unknown>(undefined),
           },
         ],
       },
@@ -424,7 +425,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
           {
             ...frozenProject,
             my_role: projectRoles.viewer,
-            can_cancel_runs: undefined as unknown as boolean,
+            can_cancel_runs: fromAny<boolean, unknown>(undefined),
           },
         ],
       },
@@ -440,7 +441,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
           {
             ...frozenProject,
             my_role: undefined,
-            can_cancel_runs: undefined as unknown as boolean,
+            can_cancel_runs: fromAny<boolean, unknown>(undefined),
           },
         ],
       },
@@ -484,7 +485,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         listProjectsByRole.editor.projects[0],
         {
           ...listProjectsByRole.editor.projects[1],
-          can_cancel_runs: undefined as unknown as boolean,
+          can_cancel_runs: fromAny<boolean, unknown>(undefined),
         },
       ],
     }

@@ -1683,7 +1683,7 @@ export class ComfyApp implements IComfyApp {
                 onClick: async () => {
                   await this.loadGraphData(
                     migrateLegacyRerouteNodes(
-                      this.rootGraph.serialize() as unknown as WorkflowJSON04,
+                      this.rootGraph.serialize() as WorkflowJSON04,
                     ),
                     false,
                     false,
@@ -1918,8 +1918,7 @@ export class ComfyApp implements IComfyApp {
           await cancelReplacedLoad()
           return { loaded: false }
         }
-        const configuredGraphData =
-          graph.serialize() as unknown as ComfyWorkflowJSON
+        const configuredGraphData = graph.serialize() as ComfyWorkflowJSON
 
         if (
           !clean &&
@@ -2383,7 +2382,7 @@ export class ComfyApp implements IComfyApp {
           )
           await useWorkflowService().afterLoadNewGraph({
             value: fileName,
-            workflowData: graph.serialize() as unknown as ComfyWorkflowJSON,
+            workflowData: graph.serialize() as ComfyWorkflowJSON,
             graph,
             newWorkflow: activationOptions.newWorkflow,
           })
@@ -2744,7 +2743,7 @@ export class ComfyApp implements IComfyApp {
       )
       await useWorkflowService().afterLoadNewGraph({
         value: fileName ?? null,
-        workflowData: graph.serialize() as unknown as ComfyWorkflowJSON,
+        workflowData: graph.serialize() as ComfyWorkflowJSON,
         graph,
         newWorkflow: options.newWorkflow,
       })

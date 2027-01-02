@@ -3,6 +3,7 @@ import type {
   ChartInputSpec,
   InputSpec,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -92,7 +93,10 @@ describe('useChartWidget', () => {
 
   it('throws when the input spec is not a chart spec', () => {
     const { node } = createMockNode()
-    const inputSpec = { type: 'STRING', name: 'chart' } as unknown as InputSpec
+    const inputSpec = fromPartial<InputSpec>({
+      type: 'STRING',
+      name: 'chart',
+    })
 
     expect(() => useChartWidget()(node, inputSpec)).toThrow(
       'Invalid input spec for chart widget',

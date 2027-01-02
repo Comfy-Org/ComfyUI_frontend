@@ -4,6 +4,7 @@ import {
 } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { redactTelemetryUrls } from '@comfyorg/telemetry/redactTelemetryUrls'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny } from '@total-typescript/shoehorn'
 
 import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import type { CpuServerReading } from '@/platform/customNodes/lateLoading/cpuServerStep'
@@ -33,9 +34,9 @@ export type NormalizedDisabledExtensionPathSet = Set<string> & {
 export function toNormalizedDisabledExtensionPathSet(
   paths: readonly string[],
 ): NormalizedDisabledExtensionPathSet {
-  return new Set(
-    normalizeDisabledExtensionPaths(paths),
-  ) as unknown as NormalizedDisabledExtensionPathSet
+  return fromAny<NormalizedDisabledExtensionPathSet, Set<string>>(
+    new Set(normalizeDisabledExtensionPaths(paths)),
+  )
 }
 
 export function getExtensionPath(script: string): string | undefined {

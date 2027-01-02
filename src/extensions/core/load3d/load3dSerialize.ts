@@ -2,9 +2,11 @@ import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
 import type {
   CameraConfig,
   CameraState,
+  CameraType,
+  Model3DTransform,
   Model3DInfo,
+  ModelAnimationState,
 } from '@comfyorg/viewport3d/load3d/interfaces'
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { toRaw } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -15,9 +17,19 @@ type Load3dSerializedBase = {
   light_info: LightInfoSet
 }
 
+interface Load3dStateSource {
+  cameraManager: { perspectiveCamera: { fov: number } }
+  getCameraState(): CameraState
+  getCurrentCameraType(): CameraType
+  getModelInfo(): Model3DTransform | null
+  getAppliedAnimation(): ModelAnimationState | null
+  getLightInfo(): LightInfoSet
+  stopRecording(): void
+}
+
 export function snapshotLoad3dState(
-  node: LGraphNode,
-  load3d: Load3d,
+  node: Pick<LGraphNode, 'properties'>,
+  load3d: Load3dStateSource,
 ): Load3dSerializedBase {
   const properties = toRaw(node.properties)
   const cameraConfig: CameraConfig = (properties['Camera Config'] as

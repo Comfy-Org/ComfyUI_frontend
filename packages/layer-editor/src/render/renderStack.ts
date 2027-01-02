@@ -1,3 +1,5 @@
+import type { CompactRect as Rect } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type {
   Compositor,
   CompositeInput,
@@ -8,9 +10,9 @@ import type { ContentStore } from '#/content'
 import type { Document } from '#/document'
 import { resolveMode } from '#/mode'
 import type { GroupData, SceneNode, Transform } from '#/node'
-import type { CompactRect as Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { RenderNodeCtx } from '#/nodeKind'
 import { getNodeKind } from '#/nodeKind'
+
 import type { Bitmap } from './place'
 import { placeBitmap } from './place'
 
@@ -225,7 +227,6 @@ function buildInputs(
   const cleanups: Array<() => void> = []
   const placed = makePlaced(deps, region, used)
   const ctx: RenderNodeCtx = {
-    compositor: deps.compositor,
     content: deps.content,
     renderChild: () => null,
     placed,
