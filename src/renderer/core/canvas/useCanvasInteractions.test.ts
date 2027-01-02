@@ -129,6 +129,121 @@ describe('useCanvasInteractions', () => {
     })
   })
 
+  describe('forwarding wheel events from text previews', () => {
+    it.for([
+      { name: 'top boundary', scrollHeight: 200, scrollTop: 0, deltaY: -30 },
+      { name: 'bottom boundary', scrollHeight: 200, scrollTop: 100, deltaY: 30 }
+    ])('leaves the wheel event native at the $name', (scenario) => {
+      const { forwardEventToCanvas } = useCanvasInteractions()
+      const preview = document.createElement('div')
+      preview.dataset.captureWheel = 'scrollable'
+      Object.defineProperties(preview, {
+        clientHeight: { value: 100 },
+        scrollHeight: { value: scenario.scrollHeight },
+        scrollTop: { value: scenario.scrollTop }
+      })
+      const link = document.createElement('a')
+      preview.append(link)
+      preview.addEventListener('wheel', forwardEventToCanvas, { capture: true })
+      const event = new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaY: scenario.deltaY
+      })
+
+      link.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(canvasElement.dispatchEvent).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      { name: 'short text', scrollHeight: 100, wheel: { deltaY: 30 } },
+      { name: 'zoom', scrollHeight: 200, wheel: { deltaY: 30, ctrlKey: true } },
+      { name: 'horizontal pan', scrollHeight: 200, wheel: { deltaX: 30 } }
+    ])('passes $name through to the canvas', ({ scrollHeight, wheel }) => {
+      const { forwardEventToCanvas } = useCanvasInteractions()
+      const preview = document.createElement('textarea')
+      preview.dataset.captureWheel = 'scrollable'
+      Object.defineProperties(preview, {
+        clientHeight: { value: 100 },
+        scrollHeight: { value: scrollHeight }
+      })
+      preview.addEventListener('wheel', forwardEventToCanvas, { capture: true })
+      const event = new WheelEvent('wheel', { cancelable: true, ...wheel })
+      Object.defineProperty(event, 'ctrlKey', { value: wheel.ctrlKey })
+
+      preview.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(canvasElement.dispatchEvent).toHaveBeenCalledOnce()
+    })
+
+    it.for([
+      { scrollHeight: 200, forwarded: false },
+      { scrollHeight: 100, forwarded: true }
+    ])(
+      'routes wheel over the preview controls according to text overflow ($scrollHeight)',
+      ({ scrollHeight, forwarded }) => {
+        const { forwardEventToCanvas } = useCanvasInteractions()
+        const widget = document.createElement('div')
+        widget.dataset.captureWheel = 'scrollable-container'
+        const preview = document.createElement('textarea')
+        preview.dataset.captureWheel = 'scrollable'
+        Object.defineProperties(preview, {
+          clientHeight: { value: 100 },
+          scrollHeight: { value: scrollHeight }
+        })
+        const button = document.createElement('button')
+        widget.append(preview, button)
+        widget.addEventListener('wheel', forwardEventToCanvas, {
+          capture: true
+        })
+        const event = new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          deltaY: 30
+        })
+
+        button.dispatchEvent(event)
+
+        expect(event.defaultPrevented).toBe(forwarded)
+        expect(canvasElement.dispatchEvent).toHaveBeenCalledTimes(
+          forwarded ? 1 : 0
+        )
+      }
+    )
+
+    it.for([
+      { mode: 'panning', forwarded: true },
+      { mode: 'zoom', forwarded: false }
+    ])(
+      'routes Shift-wheel over a scrollable preview in $mode mode',
+      ({ mode, forwarded }) => {
+        vi.mocked(useSettingStore().get).mockReturnValue(mode)
+        const { forwardEventToCanvas } = useCanvasInteractions()
+        const preview = document.createElement('textarea')
+        preview.dataset.captureWheel = 'scrollable'
+        Object.defineProperties(preview, {
+          clientHeight: { value: 100 },
+          scrollHeight: { value: 200 }
+        })
+        preview.addEventListener('wheel', forwardEventToCanvas, {
+          capture: true
+        })
+        const event = new WheelEvent('wheel', { cancelable: true, deltaY: 30 })
+        Object.defineProperty(event, 'shiftKey', { value: true })
+
+        preview.dispatchEvent(event)
+
+        expect(event.defaultPrevented).toBe(forwarded)
+        expect(canvasElement.dispatchEvent).toHaveBeenCalledTimes(
+          forwarded ? 1 : 0
+        )
+      }
+    )
+  })
+
   describe('handleWheel', () => {
     it('should forward ctrl+wheel events to canvas in standard nav mode', () => {
       const { get } = useSettingStore()
