@@ -120,6 +120,7 @@ export function useComposer(options: UseComposerOptions) {
     setSkillScope: store.setSkillScope,
     removeReference: store.removeReference,
     captureReferenceTarget,
+    captureDictation: store.captureDictation,
     workflowReferences,
     canSend,
     submit,

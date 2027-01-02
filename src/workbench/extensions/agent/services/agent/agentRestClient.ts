@@ -43,6 +43,7 @@ import {
   zAgentMessages,
   zAgentRunMode,
   zAgentThreads,
+  zAgentTranscription,
   zAgentTurnAccepted,
   zAttachmentRejection,
   zCloudWorkflowIndex,
@@ -135,6 +136,7 @@ type AgentApiOperation =
   | 'put_run_mode'
   | 'put_thread_model_selection'
   | 'refresh_credential'
+  | 'transcribe_audio'
   | 'upload_image'
 
 type ReportedAuthScheme = AuthScheme | 'unreported'
@@ -1589,6 +1591,23 @@ export function createAgentRestClient() {
     )
   }
 
+  async function transcribeAudio(
+    clip: Blob,
+    signal: AbortSignal,
+  ): Promise<RequestResult<{ text: string }>> {
+    return requestOutcome(
+      'transcribe_audio',
+      '/agent/transcriptions',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': clip.type },
+        body: clip,
+        signal,
+      },
+      zAgentTranscription,
+    )
+  }
+
   return {
     postMessage,
     getUsageStatus,
@@ -1610,6 +1629,7 @@ export function createAgentRestClient() {
     deleteThread,
     refreshCredential,
     uploadImage,
+    transcribeAudio,
   }
 }
 

@@ -161,6 +161,10 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
     })),
     deleteThread: vi.fn(async () => undefined),
     refreshCredential: vi.fn(async () => {}),
+    transcribeAudio: vi.fn(async () => ({
+      ok: true as const,
+      value: { text: '' },
+    })),
     uploadImage: vi.fn(async (): Promise<UploadImageResponse> => ({
       name: 'n',
       subfolder: '',

@@ -466,6 +466,14 @@ export function useFeatureFlags() {
         remoteConfig()['Comfy.Agent.CrdtDebug'],
       )
     },
+    get agentVoiceInputEnabled() {
+      if (!isCloud) return false
+
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.AGENT_VOICE_INPUT,
+        remoteConfig()['agent-voice-input'],
+      )
+    },
     get agentInAppExperienceEnabled() {
       return resolveWhitelistFlag(
         remoteConfigStore(),
@@ -547,6 +555,7 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,
+      [ServerFeatureFlag.AGENT_VOICE_INPUT]: flags.agentVoiceInputEnabled,
       [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
       [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
       [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
