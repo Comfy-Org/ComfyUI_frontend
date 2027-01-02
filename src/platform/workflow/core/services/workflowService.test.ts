@@ -3119,21 +3119,19 @@ describe('useWorkflowService', () => {
       const closingActive = useWorkflowService().closeWorkflow(active, {
         warnIfUnsaved: false,
       })
-      const letReplacementDecisionRunWhileNeighborCloseIsHeld = async () => {
-        for (let tick = 0; tick < 8; tick++) await Promise.resolve()
-      }
-      await letReplacementDecisionRunWhileNeighborCloseIsHeld()
+      await vi.waitFor(() =>
+        expect(app.loadGraphData).toHaveBeenCalledWith(
+          expect.anything(),
+          true,
+          true,
+          expect.objectContaining({ path: survivor.path }),
+          expect.anything(),
+        ),
+      )
       storeClose.mockImplementation(async () => {})
       while (storeCloseReleases.length) storeCloseReleases.shift()?.()
       await Promise.all([closingNeighborPromise, closingActive])
 
-      expect(app.loadGraphData).toHaveBeenCalledWith(
-        expect.anything(),
-        true,
-        true,
-        expect.objectContaining({ path: survivor.path }),
-        expect.anything(),
-      )
       expect(
         app.loadGraphData,
         'the neighbor is still open but already closing while its store close is held',

@@ -298,12 +298,18 @@ describe('linearOutputStore', () => {
 
   it('does not fall back selection to items of an earlier job that never completed', () => {
     const store = useLinearOutputStore()
+    setJobWorkflowPath('job-1', 'workflows/test-workflow.json')
+    setJobWorkflowPath('job-2', 'workflows/test-workflow.json')
 
     store.onJobStart('job-1')
     store.onNodeExecuted('job-1', makeExecutedDetail('job-1'))
 
     store.onJobStart('job-2')
     store.onNodeExecuted('job-2', makeExecutedDetail('job-2'))
+    const job2Image = store.inProgressItems.find(
+      (i) => i.jobId === 'job-2' && i.state === 'image',
+    )
+    expect(store.selectedId).toBe(`slot:${job2Image?.id}`)
     store.onJobComplete('job-2')
 
     store.resolveIfReady('job-2', true)

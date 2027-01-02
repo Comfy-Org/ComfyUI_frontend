@@ -35,10 +35,7 @@
 
       <div class="flex max-h-full max-w-full items-center justify-center">
         <template v-if="activeItem">
-          <KeepAlive
-            :max="ACTIVE_AND_NEIGHBOR_VIDEOS_KEPT_ALIVE"
-            include="ResultVideo"
-          >
+          <KeepAlive :max="MAX_CACHED_VIDEOS" include="ResultVideo">
             <ComfyImage
               v-if="isImageResult(activeItem)"
               :key="resultItemUrl(activeItem)"
@@ -107,7 +104,7 @@ const props = defineProps<{
   autoplayVideo?: boolean
 }>()
 
-const ACTIVE_AND_NEIGHBOR_VIDEOS_KEPT_ALIVE = 3
+const MAX_CACHED_VIDEOS = 3
 
 const galleryVisible = ref(false)
 const dialogRef = ref<HTMLElement>()

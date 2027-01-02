@@ -248,7 +248,7 @@ describe('nodeDataStore registration via LGraph', () => {
     lgraphNode.inputs = [...lgraphNode.inputs].reverse()
     expect(
       state?.inputs.map((i) => i.name),
-      'a pure permutation rules out index-based keying',
+      'the registered inputs follow the new order',
     ).toEqual(['third', 'second', 'first'])
 
     lgraphNode.removeInput(1)

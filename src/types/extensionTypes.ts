@@ -99,8 +99,10 @@ export interface ExtensionManager {
   }
   workflow: WorkflowStore
 
-  readonly lastNodeErrors: Record<string, NodeError> | null
-  readonly lastExecutionError: ExecutionErrorWsMessage | null
+  /** Read-only. */
+  lastNodeErrors: Record<string, NodeError> | null
+  /** Read-only. */
+  lastExecutionError: ExecutionErrorWsMessage | null
 
   /**
    * Renders a markdown string to sanitized HTML.

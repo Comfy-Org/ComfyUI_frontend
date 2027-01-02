@@ -271,7 +271,7 @@ describe('useMinimapInteraction', () => {
 
     expect(
       mockCanvas.ds.scale,
-      'zooming out at the minimum scale leaves it unchanged',
+      'a zoom-out step that would cross the 0.01 minimum is rejected, not clamped',
     ).toBe(0.011)
     expect(centerViewOnMock).not.toHaveBeenCalled()
   })

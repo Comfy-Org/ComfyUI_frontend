@@ -253,8 +253,8 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   function autoSelect(slotId: string, jobId: JobId) {
     if (!isJobForActiveWorkflow(jobId)) return
 
-    const userIsBrowsingHistory = !!selectedId.value && !isFollowing.value
-    if (userIsBrowsingHistory) return
+    const hasManualSelection = !!selectedId.value && !isFollowing.value
+    if (hasManualSelection) return
 
     selectedId.value = slotId
     isFollowing.value = true

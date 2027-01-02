@@ -543,7 +543,7 @@ describe('useTemplateModelRowDownloads', () => {
 
     expect(
       downloads.stateFor(replacement),
-      'rows are keyed by filename, so the replacement URL takes over the row',
+      'a new URL for the same filename and directory takes over the row',
     ).toMatchObject({
       status: 'downloading',
       attempt: 1,

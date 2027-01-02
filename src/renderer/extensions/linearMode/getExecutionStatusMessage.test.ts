@@ -33,7 +33,7 @@ describe('getExecutionStatusMessage', () => {
       ).toBe('execution.processing')
     })
 
-    it('statusMap takes precedence over api_node flag', () => {
+    it('a node type rule takes precedence over the api_node flag', () => {
       const apiDef = { api_node: true } as ComfyNodeDefImpl
       expect(
         getExecutionStatusMessage(keyAsTranslation, 'KSampler', apiDef),

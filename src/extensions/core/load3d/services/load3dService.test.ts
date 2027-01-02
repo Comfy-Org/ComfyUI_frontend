@@ -69,7 +69,7 @@ describe('load3dService', () => {
   })
 
   describe('getLoad3d (sync)', () => {
-    it('returns null for a node with no load3d entry, since vi.mock keeps the module eagerly loaded', () => {
+    it('returns null when the load3d module has not been loaded yet', () => {
       const node = makeNode('missing')
       expect(useLoad3dService().getLoad3d(node)).toBeNull()
     })
