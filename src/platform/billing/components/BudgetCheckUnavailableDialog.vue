@@ -44,7 +44,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import { useNow } from '@vueuse/core'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
@@ -57,9 +57,18 @@ const { availableAt, onTryAgain, onClose } = defineProps<{
 
 const { t } = useI18n()
 
-const now = useNow({ interval: 1000 })
+const { now, resume } = useNow({ interval: 1000, controls: true })
 const waitSeconds = computed(() =>
   Math.max(0, Math.ceil((availableAt - now.value.getTime()) / 1000)),
+)
+
+watch(
+  () => availableAt,
+  () => {
+    now.value = new Date()
+    resume()
+  },
+  { flush: 'sync' },
 )
 
 function tryAgain() {

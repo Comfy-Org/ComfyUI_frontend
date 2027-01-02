@@ -67,6 +67,35 @@ describe('BudgetCheckUnavailableDialog', () => {
     ).toBeDisabled()
   })
 
+  it.for([
+    { state: 'active', initialSeconds: 5, elapsedMs: 500 },
+    { state: 'expired', initialSeconds: 1, elapsedMs: 1500 },
+  ])(
+    'restarts at 3s and counts down to the deadline when replacing an $state countdown mid-interval',
+    async ({ initialSeconds, elapsedMs }) => {
+      const { rerender } = renderDialog(initialSeconds)
+      await vi.advanceTimersByTimeAsync(elapsedMs)
+
+      await rerender({ availableAt: deadlineIn(3) })
+      expect(
+        screen.getByRole('button', { name: 'Try again in 3s' }),
+      ).toBeDisabled()
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(
+        screen.getByRole('button', { name: 'Try again in 2s' }),
+      ).toBeDisabled()
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(
+        screen.getByRole('button', { name: 'Try again in 1s' }),
+      ).toBeDisabled()
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    },
+  )
+
   it('never resubmits on its own', async () => {
     const { onTryAgain } = renderDialog(1)
 
