@@ -1,5 +1,6 @@
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -24,6 +25,8 @@ import {
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+
+vi.mock(import('@comfyorg/telemetry'))
 import type {
   MissingModelCandidate,
   MissingModelViewModel,
@@ -234,7 +237,15 @@ describe('MissingModelRow', () => {
       const button = screen.getByTestId('missing-model-ask-agent')
       expect(button).toHaveAccessibleName('Ask agent about model.safetensors')
 
+      expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
       await userEvent.click(button)
+
+      expect(
+        useTelemetry()?.trackUiButtonClicked,
+      ).toHaveBeenCalledExactlyOnceWith({
+        button_id: 'error_tab_ask_agent_missing_model_clicked',
+        element_group: 'errors_panel',
+      })
 
       expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -252,6 +263,30 @@ describe('MissingModelRow', () => {
               nodeType: 'CheckpointLoaderSimple',
             }),
           ],
+        }),
+      )
+    })
+
+    it('still hands off when telemetry is unavailable', async () => {
+      mockIsCloud.value = false
+      vi.mocked(useTelemetry).mockReturnValue(null)
+      const port = agentPort()
+
+      renderRow(
+        makeUnresolvableModel(),
+        vi.fn(),
+        true,
+        'checkpoints',
+        true,
+        port,
+      )
+
+      await userEvent.click(screen.getByTestId('missing-model-ask-agent'))
+
+      expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scope: 'card',
+          problems: [expect.objectContaining({ category: 'missing_model' })],
         }),
       )
     })

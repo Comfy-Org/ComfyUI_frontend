@@ -1,6 +1,7 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -30,6 +31,8 @@ import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 import { useErrorsTabRequestStore } from './errorsTabRequestStore'
 import TabErrors from './TabErrors.vue'
+vi.mock(import('@comfyorg/telemetry'))
+
 vi.mock(import('@/services/comfyRegistryService'), () => ({
   useComfyRegistryService: () =>
     fromAny<ReturnType<typeof useComfyRegistryService>, unknown>({
@@ -415,11 +418,61 @@ describe('TabErrors.vue', () => {
 
     const card = screen.getByTestId('error-card-ask-agent')
     expect(card).toHaveTextContent('Ask agent')
+    expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
     await user.click(card)
+
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledTimes(1)
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenLastCalledWith({
+      button_id: 'error_tab_ask_agent_card_clicked',
+      element_group: 'errors_panel',
+    })
 
     const footer = screen.getByTestId('errors-footer-ask-agent')
     expect(footer).toHaveTextContent('Ask agent about 1 issue')
     await user.click(footer)
+
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledTimes(2)
+    expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenLastCalledWith({
+      button_id: 'error_tab_ask_agent_all_clicked',
+      element_group: 'errors_panel',
+    })
+
+    expect(askAgentMock.askAgentAboutIssues).toHaveBeenCalledTimes(2)
+    expect(askAgentMock.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
+      scope: 'card',
+      severity: 'error',
+      count: 1,
+      label: 'Execution failed',
+    })
+    expect(askAgentMock.askAgentAboutIssues.mock.calls[1][0]).toMatchObject({
+      scope: 'all',
+      label: 'All issues',
+      count: 1,
+    })
+  })
+
+  it('hands off from the card and footer when telemetry is unavailable', async () => {
+    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    vi.mocked(getNodeByExecutionId).mockReturnValue(
+      Object.assign(new LGraphNode('KSampler'), { id: toNodeId(10) }),
+    )
+    vi.mocked(useTelemetry).mockReturnValue(null)
+
+    const { user } = renderComponent((pinia) => {
+      useExecutionErrorStore(pinia).recordExecutionError(ROOT, {
+        prompt_id: 'abc',
+        node_id: '10',
+        node_type: 'KSampler',
+        executed: [],
+        exception_message: 'Out of memory',
+        exception_type: 'RuntimeError',
+        traceback: ['Line 1', 'Line 2'],
+        timestamp: Date.now(),
+      })
+    })
+
+    await user.click(screen.getByTestId('error-card-ask-agent'))
+    await user.click(screen.getByTestId('errors-footer-ask-agent'))
 
     expect(askAgentMock.askAgentAboutIssues).toHaveBeenCalledTimes(2)
     expect(askAgentMock.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
@@ -467,7 +520,14 @@ describe('TabErrors.vue', () => {
     expect(screen.getByTestId('errors-footer-ask-agent')).toHaveTextContent(
       'Ask agent about all 2 issues',
     )
+    expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
     await user.click(screen.getByTestId('errors-footer-ask-agent'))
+    expect(
+      useTelemetry()?.trackUiButtonClicked,
+    ).toHaveBeenCalledExactlyOnceWith({
+      button_id: 'error_tab_ask_agent_all_clicked',
+      element_group: 'errors_panel',
+    })
     expect(askAgentMock.askAgentAboutIssues).toHaveBeenCalledTimes(1)
     expect(askAgentMock.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
       scope: 'all',
