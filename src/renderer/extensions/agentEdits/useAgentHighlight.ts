@@ -436,6 +436,9 @@ function uncoveredViewport(canvas: LGraphCanvas): ReadOnlyRect {
 
 function viewportToFrameIn(canvas: LGraphCanvas): ReadOnlyRect {
   const uncovered = uncoveredViewport(canvas)
+  const inset = insideChrome(uncovered)
+  if (inset.width > 0 && inset.height > 0)
+    return [inset.x, inset.y, inset.width, inset.height]
   const hasRoom = uncovered[2] > 0 && uncovered[3] > 0
   return hasRoom ? uncovered : visibleCanvasViewport(canvas)
 }

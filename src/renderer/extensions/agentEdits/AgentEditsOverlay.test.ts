@@ -912,7 +912,33 @@ describe('AgentEditsOverlay', () => {
       await settleView()
 
       const center = (y + height / 2 + canvas.ds.offset[1]) * canvas.ds.scale
-      expect(center).toBeCloseTo(200)
+      expect(center).toBeCloseTo(88 + (400 - 88 - 72) / 2)
+      expect(canvas.ds.scale).toBeCloseTo(1)
+      await vi.advanceTimersByTimeAsync(1100)
+      expect(banner()).toBeNull()
+    })
+
+    it('views edits far apart above an open bottom panel inside the banner insets', async () => {
+      const { graph, canvas, panel, edit, settleView } = setup()
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      const top = addNode(graph, 1, [3000, 0])
+      const bottom = addNode(graph, 2, [3000, 1500])
+      await edit(at(1), at(2))
+      await settleView()
+      expect(banner()).toHaveTextContent('off screen')
+      vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 1000, 400),
+      )
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+      await user.click(screen.getByRole('button', { name: 'View' }))
+      await settleView()
+
+      const centers = [top, bottom].map(({ boundingRect: [, y, , height] }) => {
+        return (y + height / 2 + canvas.ds.offset[1]) * canvas.ds.scale
+      })
+      expect(Math.min(...centers)).toBeGreaterThanOrEqual(88)
+      expect(Math.max(...centers)).toBeLessThanOrEqual(400 - 72)
       await vi.advanceTimersByTimeAsync(1100)
       expect(banner()).toBeNull()
     })
