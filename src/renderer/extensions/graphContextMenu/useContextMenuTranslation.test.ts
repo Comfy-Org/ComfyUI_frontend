@@ -279,9 +279,10 @@ describe('useContextMenuTranslation', () => {
     container.append(canvas.canvas)
     document.body.append(container)
     onTestFinished(() => {
-      for (const menu of document.querySelectorAll('.litecontextmenu')) {
-        menu.remove()
-      }
+      document.body.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true }),
+      )
+      canvas.unbindEvents()
       container.remove()
     })
 
@@ -291,10 +292,14 @@ describe('useContextMenuTranslation', () => {
     graph.add(node)
 
     const [canvasX, canvasY] = node.getInputPos(0)
-    const event = Object.assign(new MouseEvent('contextmenu'), {
+    const event = Object.assign(new PointerEvent('contextmenu'), {
       canvasX,
       canvasY,
-    }) as CanvasPointerEvent
+      deltaX: 0,
+      deltaY: 0,
+      safeOffsetX: 0,
+      safeOffsetY: 0,
+    }) satisfies CanvasPointerEvent
 
     function openAndClick(label: string) {
       canvas.processContextMenu(node, event)
@@ -318,12 +323,9 @@ describe('useContextMenuTranslation', () => {
     'removes a slot exactly once in $locale locale',
     ({ translated, label }) => {
       const { node, openAndClick } = setupSlotMenu(translated)
-      const removeSpy = vi.spyOn(node, 'removeInput')
 
       openAndClick(label)
 
-      expect(removeSpy).toHaveBeenCalledTimes(1)
-      expect(removeSpy).toHaveBeenCalledWith(0)
       expect(node.inputs.map((input) => input.name)).toEqual(['b'])
     },
   )

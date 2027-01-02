@@ -8008,9 +8008,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           menu_info.push({
             content: 'Rename Slot',
             slot,
-            callback: (_value, dialogOptions) => {
-              renameSlot(slot, dialogOptions as IDialogOptions)
-            },
+            callback: () => renameSlot(slot, options),
           })
         }
 
