@@ -805,6 +805,43 @@ describe('ChangeTracker', () => {
           expect(mockAssert).toHaveBeenCalledWith(
             false,
             "ChangeTracker.captureCanvasState() called while another workflow's graph is on the canvas",
+            expect.objectContaining({
+              ownerIsTracker: true,
+              ownerSameWorkflow: false,
+            }),
+          )
+        })
+
+        it('reports a canvas still bound to the replaced tracker of the same workflow', () => {
+          const staleTracker = createTracker(createState(1))
+          bindCanvasTracker(staleTracker)
+          mockCanvasState(createState(1))
+          const workflow = staleTracker.workflow
+          const replacement = markRaw(
+            new ChangeTracker(workflow, createState(1)),
+          )
+          workflow.changeTracker = replacement
+          useWorkflowStore().activeWorkflow = fromPartial({
+            changeTracker: replacement,
+          })
+
+          replacement.captureCanvasState()
+
+          expect(mockAssert).toHaveBeenCalledWith(
+            false,
+            "ChangeTracker.captureCanvasState() called while another workflow's graph is on the canvas",
+            {
+              ownerIsTracker: true,
+              ownerSameWorkflow: true,
+              ownerSamePath: true,
+              ownerIsWorkflowsCurrentTracker: false,
+              ownerWorkflowOpen: false,
+              ownerWorkflowLoaded: workflow.isLoaded,
+              ownerWorkflowTemporary: workflow.isTemporary,
+              activeWorkflowTemporary: workflow.isTemporary,
+              canvasShowsOwnerGraph: true,
+              canvasShowsActiveGraph: true,
+            },
           )
         })
 

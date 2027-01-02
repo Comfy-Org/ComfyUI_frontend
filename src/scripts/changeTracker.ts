@@ -4,6 +4,7 @@ import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useDebounceFn } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
+import { toRaw } from 'vue'
 
 import { assert } from '@/base/assert'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
@@ -19,6 +20,7 @@ import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import {
   canCaptureCanvas,
+  getCanvasTrackerOwner,
   isCanvasCaptureBlocked,
   resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
@@ -441,13 +443,38 @@ function reportInactiveTrackerCall(method: string, workflowPath: string) {
 
 const reportedCanvasMismatchCalls = new Set<string>()
 
-function reportCanvasMismatchCall(method: string, workflowPath: string) {
-  const key = `${method}:${workflowPath}`
+function describeCanvasMismatch(
+  tracker: ChangeTracker,
+): Record<string, unknown> {
+  const owner = getCanvasTrackerOwner()
+  if (!(owner instanceof ChangeTracker)) return { ownerIsTracker: false }
+  const ownerWorkflow = owner.workflow
+  const workflowStore = useWorkflowStore()
+  const canvasGraph = useApp().rootGraphOrUndefined
+  return {
+    ownerIsTracker: true,
+    ownerSameWorkflow: toRaw(ownerWorkflow) === toRaw(tracker.workflow),
+    ownerSamePath: ownerWorkflow.path === tracker.workflow.path,
+    ownerIsWorkflowsCurrentTracker: ownerWorkflow.changeTracker === owner,
+    ownerWorkflowOpen: workflowStore.isOpen(ownerWorkflow),
+    ownerWorkflowLoaded: ownerWorkflow.isLoaded,
+    ownerWorkflowTemporary: ownerWorkflow.isTemporary,
+    activeWorkflowTemporary: tracker.workflow.isTemporary,
+    canvasShowsOwnerGraph:
+      canvasGraph !== undefined && canvasGraph === ownerWorkflow.graph,
+    canvasShowsActiveGraph:
+      canvasGraph !== undefined && canvasGraph === tracker.workflow.graph,
+  }
+}
+
+function reportCanvasMismatchCall(method: string, tracker: ChangeTracker) {
+  const key = `${method}:${tracker.workflow.path}`
   if (reportedCanvasMismatchCalls.has(key)) return
   reportedCanvasMismatchCalls.add(key)
   assert(
     false,
     `ChangeTracker.${method}() called while another workflow's graph is on the canvas`,
+    describeCanvasMismatch(tracker),
   )
 }
 
@@ -661,7 +688,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
     if (isCanvasCaptureBlocked()) return false
     if (!canCaptureCanvas(this)) {
-      reportCanvasMismatchCall('captureCanvasState', this.workflow.path)
+      reportCanvasMismatchCall('captureCanvasState', this)
       return false
     }
 
